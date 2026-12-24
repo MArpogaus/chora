@@ -56,7 +56,7 @@ impl Control {
     /// The click of a control by the keyboard.
     fn pressed(&self) -> Hit {
         match self.kind {
-            Kind::Area(_) => Hit::Key(self.name.clone(), Stroke::Press),
+            Kind::Area(_) | Kind::Slider { .. } => Hit::Key(self.name.clone(), Stroke::Press),
             _ => Hit::Control(self.name.clone(), [0, 0]),
         }
     }
@@ -149,7 +149,9 @@ impl Content {
         let next = match &control.kind {
             Kind::Tab(_) => ring(|k| matches!(k, Kind::Tab(_))),
             Kind::Radio(_) => ring(|k| matches!(k, Kind::Radio(_))),
-            Kind::Area(_) => return (Vec::new(), Some(Hit::Key(control.name.clone(), key))),
+            Kind::Area(_) | Kind::Slider { .. } => {
+                return (Vec::new(), Some(Hit::Key(control.name.clone(), key)));
+            }
             Kind::Push { .. } | Kind::Check(_) => return (self.tab(theme, key.step()), None),
         };
         let Some(next) = next else {

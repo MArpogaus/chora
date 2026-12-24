@@ -745,6 +745,26 @@ mod taskbar_settings {
         }
     }
 
+    /// The thumb of Screen resolution follows the pointer while the button
+    /// holds it, before the release.
+    #[test]
+    fn the_slider_of_a_dialog_follows_the_pointer() {
+        let (mut wm, _methods) = wm_on_fake_core("slide");
+        wm.open_display_dialog(area_of(&wm));
+        let i = index_of(&wm, |p| matches!(p, Panel::Display(_)));
+        click(&mut wm, i, "tab-4");
+        let [x, y] = point_of(&mut wm, i, "slider");
+        let mut shown = Vec::new();
+        wm.pressed("xp-dlg-display-content-c-slider", LEFT_BUTTON, [x, y]);
+        for dx in [-60.0, 60.0] {
+            assert_ne!(wm.dragged([x + dx, y]).len(), 0, "{dx}");
+            shown.push(page_of(&mut wm, i));
+        }
+        assert_ne!(shown[0], shown[1]);
+        wm.released("xp-dlg-display-content-c-slider", [x + 60.0, y]);
+        assert!(wm.dragged([x, y]).is_empty(), "it let go");
+    }
+
     /// Customize of the tab Start Menu opens its dialog, and OK changes the
     /// start menu.
     #[test]

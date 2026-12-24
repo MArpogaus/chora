@@ -11,8 +11,10 @@
 //! its state and shows it again after each click.
 
 mod focus;
+mod slider;
 
 pub use focus::{Stroke, around};
+pub use slider::along;
 
 use std::fmt::Write as _;
 
@@ -56,6 +58,13 @@ pub enum Kind {
     Tab(bool),
     /// A picture of the owner that takes clicks, such as a calendar.
     Area(Picture),
+    /// A slider that goes from left to right.
+    Slider {
+        /// The x of its thumb.
+        thumb: i32,
+        /// The number of ticks below it.
+        ticks: i32,
+    },
 }
 
 /// A control of a page.
@@ -150,7 +159,7 @@ impl Control {
             Kind::Push { .. } => [3, 3, w - 6, h - 6],
             Kind::Check(_) | Kind::Radio(_) => [BOX + 3, 1, (label + 4).min(w - BOX - 3), h - 2],
             Kind::Tab(_) => [3, 4, w - 6, TAB_HEIGHT - 5],
-            Kind::Area(_) => [1, 1, w - 2, h - 2],
+            Kind::Area(_) | Kind::Slider { .. } => [1, 1, w - 2, h - 2],
         }
     }
 
@@ -202,6 +211,14 @@ impl Control {
                 )
             }
             Kind::Area(picture) => picture.clone(),
+            Kind::Slider { thumb, ticks } => {
+                let look = match (self.enabled, hovered || down) {
+                    (false, _) => slider::Thumb::Gray,
+                    (true, true) => slider::Thumb::Hot,
+                    (true, false) => slider::Thumb::Normal,
+                };
+                slider::picture([w, h], *thumb, *ticks, look)
+            }
         }
     }
 }
@@ -721,8 +738,8 @@ pub struct Content {
     page: Page,
     /// The control under the pointer, by name.
     hovered: Option<String>,
-    /// The control that is down, by name.
-    down: Option<String>,
+    /// The control that is down.
+    down: Option<slider::Held>,
     /// The control that the keyboard works, by name.
     focus: Option<String>,
     /// Whether the frame of the focus shows.
@@ -865,7 +882,7 @@ impl Content {
     fn control_look(&self, theme: &mut Theme, i: usize) -> Command {
         let control = &self.page.controls[i];
         let hovered = self.hovered.as_deref() == Some(control.name.as_str());
-        let down = self.down.as_deref() == Some(control.name.as_str());
+        let down = (self.down.as_ref()).is_some_and(|held| held.name == control.name);
         let mut picture = self.as_default(control).picture(hovered, down);
         if self.cues && self.focus.as_ref() == Some(&control.name) {
             let label = theme.text_pixels(&control.label, Font::Ui);
@@ -903,18 +920,37 @@ impl Content {
         self.relook(theme, &name)
     }
 
-    /// A press on a node: an enabled control goes down. `None` when the
-    /// node is no such control.
-    pub fn press(&mut self, theme: &mut Theme, node: &str) -> Option<Vec<Command>> {
+    /// A press on a node at a point of the group: an enabled control goes
+    /// down. `None` when the node is no such control.
+    pub fn press(
+        &mut self,
+        theme: &mut Theme,
+        node: &str,
+        [x, _]: [i32; 2],
+    ) -> Option<Vec<Command>> {
         let name = self.name_of(node)?;
-        self.down = Some(name.clone());
+        let control = &self.page.controls[self.index(node)?];
+        self.down = Some(slider::Held::new(control, x - control.rect[0]));
         Some(self.focus_on(theme, &name, false))
+    }
+
+    /// Where the thumb of the slider that is down goes for the pointer at a
+    /// point of the group. `None` without one.
+    pub fn slide(&self, [px, py]: [i32; 2]) -> Option<Hit> {
+        let held = self.down.as_ref()?;
+        let control = (self.page.controls.iter())
+            .find(|c| c.name == held.name && matches!(c.kind, Kind::Slider { .. }))?;
+        let [x, y, ..] = control.rect;
+        Some(Hit::Control(
+            held.name.clone(),
+            [held.thumb(px - x), py - y],
+        ))
     }
 
     /// The release of the button at a point of the group: what was
     /// clicked, if the pointer is still on what went down.
     pub fn release(&mut self, theme: &mut Theme, point: [i32; 2]) -> (Vec<Command>, Option<Hit>) {
-        let Some(name) = self.down.take() else {
+        let Some(slider::Held { name, .. }) = self.down.take() else {
             return (Vec::new(), None);
         };
         let commands = self.relook(theme, &name);
@@ -922,7 +958,7 @@ impl Content {
             .page
             .controls
             .iter()
-            .find(|c| c.name == name)
+            .find(|c| c.name == name && !matches!(c.kind, Kind::Slider { .. }))
             .and_then(|c| {
                 let [x, y, w, h] = c.rect;
                 let [px, py] = [point[0] - x, point[1] - y];
@@ -1111,7 +1147,24 @@ impl Dialog {
             self.down = Some(Down::Close);
             return vec![self.close_look(theme)];
         }
-        self.content.press(theme, node).unwrap_or_default()
+        let point = self.in_client(position);
+        (self.content.press(theme, node, point)).unwrap_or_default()
+    }
+
+    /// A point of the scene in the client area.
+    fn in_client(&self, [px, py]: [f64; 2]) -> [i32; 2] {
+        let [left, top] = self.client();
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a pointer position in pixels"
+        )]
+        [px.floor() as i32 - left, py.floor() as i32 - top]
+    }
+
+    /// Where the slider that is down goes for the pointer at a point of the
+    /// scene. `None` without one.
+    pub fn slide(&self, position: [f64; 2]) -> Option<Hit> {
+        self.content.slide(self.in_client(position))
     }
 
     /// The frame of the dialog in the scene.
@@ -1152,16 +1205,10 @@ impl Dialog {
     pub fn release(
         &mut self,
         theme: &mut Theme,
-        [px, py]: [f64; 2],
+        position: [f64; 2],
     ) -> (Vec<Command>, Option<Hit>) {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a pointer position in pixels"
-        )]
-        let [x, y] = [
-            px.floor() as i32 - self.origin[0],
-            py.floor() as i32 - self.origin[1],
-        ];
+        let point = self.in_client(position);
+        let [x, y] = [point[0] + BORDER, point[1] + TITLE];
         match self.down.take() {
             Some(Down::Close) => {
                 let [bx, by, bw, bh] = decoration::button_rect(outer(self.size)[0], Button::Close);
@@ -1169,7 +1216,7 @@ impl Dialog {
                 (vec![self.close_look(theme)], inside.then_some(Hit::Close))
             }
             Some(Down::Title(..)) => (Vec::new(), None),
-            None => self.content.release(theme, [x - BORDER, y - TITLE]),
+            None => self.content.release(theme, point),
         }
     }
 

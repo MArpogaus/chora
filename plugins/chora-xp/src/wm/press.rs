@@ -77,6 +77,7 @@ impl Wm {
             self.start_wobble(&group, position);
         }
         commands.extend(self.keys_to_panel());
+        commands.extend(self.slide_panel(position));
         commands
     }
 

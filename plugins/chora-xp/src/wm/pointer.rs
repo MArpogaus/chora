@@ -187,6 +187,14 @@ impl Wm {
         commands
     }
 
+    /// The pointer is at a point with the button down: the slider of a
+    /// dialog that it holds goes there.
+    pub(super) fn slide_panel(&mut self, position: [f64; 2]) -> Vec<Command> {
+        let mut panels = self.panels.iter().enumerate();
+        let held = panels.find_map(|(i, p)| Some((i, p.window_ref().slide(position)?)));
+        held.map_or_else(Vec::new, |(i, hit)| self.click_panel(i, &hit))
+    }
+
     pub(super) fn dragged(&mut self, [px, py]: [f64; 2]) -> Vec<Command> {
         if let Some((popup, area)) = self.context.as_mut() {
             let area = *area;
@@ -196,6 +204,10 @@ impl Wm {
         }
         if let Some(panel) = self.panels.iter().position(|p| p.window_ref().dragging()) {
             return self.drag_panel(panel, [px, py]);
+        }
+        let slid = self.slide_panel([px, py]);
+        if !slid.is_empty() {
+            return slid;
         }
         if self.desk.pressed() {
             return self.desk.drag(&mut self.theme, &mut self.icons, [px, py]);

@@ -50,6 +50,12 @@ const POSITION: Rect = [303, 286, 75, 21];
 const COLOR: Rect = [303, 333, 74, 21];
 /// The slider of the screen resolution.
 const SLIDER: Rect = [56, 290, 100, 26];
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "a handful of scales"
+)]
+const TICKS: i32 = SCALES.len() as i32;
 /// The sample of Themes and Appearance.
 const SAMPLE: Rect = [21, 145, 356, 224];
 const APPEARANCE: Rect = [21, 40, 356, 150];
@@ -481,7 +487,7 @@ impl DisplayDialog {
         );
         body = body.svg(spectrum([213, 318, 155, 14]));
         controls.extend([
-            Control::area("slider", SLIDER, slider(tick_of(self.scale))),
+            Control::slider("slider", SLIDER, TICKS, part_of(tick_of(self.scale))),
             Control::area(
                 "depth",
                 [213, 291, 155, 21],
@@ -645,45 +651,17 @@ fn tick_of(scale: u32) -> usize {
         .map_or(SCALES.len() - 1, |i| SCALES.len() - 1 - i)
 }
 
-/// The x of a tick in the slider.
-fn tick_x(tick: usize) -> i32 {
-    let steps = i32::try_from(SCALES.len() - 1).unwrap_or(1);
-    8 + i32::try_from(tick).unwrap_or(0) * (SLIDER[2] - 16) / steps
+/// The part of the way of the slider, 0 to 1, at a tick.
+fn part_of(tick: usize) -> f64 {
+    f64::from(u32::try_from(tick).unwrap_or(0)) / f64::from(TICKS - 1)
 }
 
 /// The tick nearest to a point of the slider.
 fn nearest_tick(x: i32) -> usize {
+    let away = |tick: &usize| (part_of(*tick) - dialog::along(x, SLIDER[2])).abs();
     (0..SCALES.len())
-        .min_by_key(|t| (tick_x(*t) - x).abs())
+        .min_by(|a, b| away(a).total_cmp(&away(b)))
         .unwrap_or(0)
-}
-
-/// XP's track bar: the sunken channel, the ticks below it and the thumb
-/// that points down at its tick.
-fn slider(tick: usize) -> Picture {
-    let [.., w, h] = SLIDER;
-    let mut svg = format!(
-        r##"<rect x="8.5" y="7.5" width="{}" height="3" fill="#F4F3EE" stroke="#9D9C99"/><path d="M9 10.5H{}" stroke="#fff"/>"##,
-        w - 17,
-        w - 8
-    );
-    for t in 0..SCALES.len() {
-        let _ = write!(
-            svg,
-            r##"<rect x="{}" y="21" width="1" height="4" fill="#000"/>"##,
-            tick_x(t)
-        );
-    }
-    let x = f64::from(tick_x(tick));
-    let _ = write!(
-        svg,
-        r##"<defs><linearGradient id="th" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#E4E3DB"/></linearGradient></defs><path d="M{l} 0.5H{r}V13.5L{x} 18.5L{l} 13.5Z" fill="url(#th)" stroke="#778892"/><path d="M{l2} 13L{x} 17L{r2} 13" fill="none" stroke="#21A121" stroke-width="1.2"/>"##,
-        l = x - 5.0,
-        r = x + 6.0,
-        l2 = x - 4.0,
-        r2 = x + 5.0,
-    );
-    Picture::new(w, h).svg(svg)
 }
 
 /// The colors of the color depth, three rainbows side by side.
@@ -1001,7 +979,7 @@ mod tests {
         let mut p = panel(4);
         assert_eq!(tick_of(125), 2);
         assert_eq!(p.logical(125), [1280, 800]);
-        click(&mut p, "slider", [tick_x(0) + 2, 10]);
+        click(&mut p, "slider", [10, 10]);
         assert_eq!(p.scale, 200);
         assert_eq!(p.logical(p.scale), [800, 500]);
         click(&mut p, "slider", [SLIDER[2], 10]);
