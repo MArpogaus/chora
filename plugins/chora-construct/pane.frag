@@ -6,7 +6,8 @@
 // `facing` of the plane in its 3D context, so the haze and the hairline
 // follow the camera without updates. The hairline is 1.5 output pixels
 // wide: wider on the texture with the distance, and on the sides that
-// the turn of the pane narrows.
+// the turn of the pane narrows. The outer edge is soft, but whole for a
+// pane that stands 1:1 before the eye: it ends on whole pixels there.
 precision highp float;
 
 // Texture pixels per screen pixel: the screen derivative where the driver
@@ -47,5 +48,6 @@ void main() {
         float line = 0.9 * clamp((width - side) / w + 0.5, 0.0, 1.0);
         c = c * (1.0 - line) + vec4(edge.rgb * line, line);
     }
-    gl_FragColor = c * alpha * smoothstep(0.0, 1.25 * w, d);
+    float home = step(abs(depth - 1.0), 1e-3) * step(1.0 - 1e-3, facing);
+    gl_FragColor = c * alpha * max(smoothstep(0.0, 1.25 * w, d), home);
 }

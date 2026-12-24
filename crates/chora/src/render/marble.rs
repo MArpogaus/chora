@@ -278,3 +278,38 @@ fn a_still_reflection_renders_once() {
     }
     assert_eq!(passes(&core), first, "a still reflection runs no pass");
 }
+
+/// Take of 12-24: a pane that fills the screen at 1:1 had a light seam all
+/// around, the space behind its softened edge. Its edge is whole there; a
+/// pane that stands back or turned keeps the soft edge.
+#[test]
+fn a_pane_at_1_to_1_covers_the_screen_to_its_last_pixel() {
+    let (mut core, mut wm) = world();
+    let mut edge = |id: &str, depth: f64, facing: f64| {
+        let commands = json!({"commands": [
+            {"create": {"id": id, "kind": "group", "parent": "root", "props": {
+                "size": [640, 480],
+                "effects": [{"shader": shader("pane.frag"), "uniforms": {
+                    "depth": depth, "facing": facing, "fog": [0, 0, 0], "edge": [0, 0, 0, 0],
+                    "reach": 1, "fade": [9, 1, 0]}}]}}},
+            {"create": {"id": format!("{id}-white"), "kind": "rect", "parent": id,
+                "props": {"size": [640, 480], "color": [1, 1, 1, 1]}}},
+        ]});
+        wm.ok(&mut core, "scene.apply", commands);
+        let (width, rgba) = capture(&mut core, &mut wm);
+        wm.ok(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [{"remove": {"id": id}}]}),
+        );
+        [(0, 240), (639, 240), (320, 0), (320, 479), (320, 240)]
+            .map(|(x, y)| red(&rgba, width, x, y))
+    };
+    assert!(
+        edge("home", 1.0, 1.0).iter().all(|v| *v > 254.0),
+        "a seam around a pane at 1:1"
+    );
+    for (id, depth, facing) in [("far", 1.5, 1.0), ("turned", 1.0, 0.9)] {
+        assert!(edge(id, depth, facing)[0] < 200.0, "{id}: a hard edge");
+    }
+}
