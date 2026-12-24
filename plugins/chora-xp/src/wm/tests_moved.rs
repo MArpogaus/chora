@@ -1043,6 +1043,20 @@ mod press {
         assert!(wm.node_key("x").is_empty(), "an unknown key with no menu");
     }
 
+    /// Tile Windows Vertically left out a window that hung over the edge of
+    /// the screen (round 1 of the simulated users, 12-24).
+    #[test]
+    fn a_window_that_hangs_over_the_edge_is_tiled_too() {
+        let (mut wm, _methods) = wm_on_fake_core("tile-edge");
+        placed(&mut wm, "s1", [100, 100], [300, 200]);
+        placed(&mut wm, "s2", [1200, 200], [300, 200]);
+        let area = wm.bars[0].area();
+        wm.act(Act::TileColumns, area);
+        let (left, right) = (wm.windows[0].rect(), wm.windows[1].rect());
+        assert_eq!([left[0], right[0]], [area[0], area[0] + area[2] / 2]);
+        assert_eq!(left[2], right[2], "side by side: {left:?} {right:?}");
+    }
+
     /// The rows of the desktop and window menus act on their output: cascade
     /// and tile the windows of the desktop, and open the properties dialogs.
     #[test]

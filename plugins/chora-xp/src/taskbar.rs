@@ -388,9 +388,9 @@ impl Bar {
     }
 
     /// The height that the taskbar reserves at the bottom of its output:
-    /// its own, its strip when it hides itself, none on a virtual output.
+    /// its own, its strip while it is hidden, none on a virtual output.
     pub fn reserve(&self) -> i32 {
-        match (self.is_virtual(), self.auto_hide) {
+        match (self.is_virtual(), self.target > 0.0) {
             (true, _) => 0,
             (false, true) => HIDDEN_STRIP,
             (false, false) => HEIGHT,

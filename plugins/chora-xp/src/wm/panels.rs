@@ -664,6 +664,7 @@ impl Wm {
         if let Some(i) = on {
             self.bars[i].hide(false);
             self.hide_at = None;
+            self.reserve_bars();
         } else if self.hide_at.is_none() {
             self.hide_at = Some(clock::now() + HIDE_DELAY);
         }
@@ -682,6 +683,7 @@ impl Wm {
                 for bar in self.bars.iter_mut().filter(|b| !b.owns(&hover)) {
                     bar.hide(true);
                 }
+                self.reserve_bars();
             }
         }
         self.bars

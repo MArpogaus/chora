@@ -437,17 +437,13 @@ impl Wm {
     /// Cascades the windows of the current desktop on an output, from the
     /// bottom one, or tiles them in rows or columns.
     pub(super) fn arrange_windows(&mut self, area: Rect, columns: Option<bool>) -> Vec<Command> {
-        let [ax, ay, aw, ah] = area;
-        let inside = |[x, y, w, h]: Rect| {
-            let [cx, cy] = [x + w / 2, y + h / 2];
-            (ax..ax + aw).contains(&cx) && (ay..ay + ah).contains(&cy)
-        };
-        let chosen: Vec<usize> = (0..self.windows.len())
-            .filter(|&i| {
-                let w = &self.windows[i];
-                w.shown && !w.minimized && w.desktop == self.desktop && inside(w.rect())
-            })
-            .collect();
+        let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
+        let bar = self.bars.iter().position(|bar| bar.contains(center));
+        let mut chosen = self.windows_on(bar.unwrap_or(0));
+        chosen.retain(|&i| {
+            let w = &self.windows[i];
+            w.shown && !w.minimized && w.desktop == self.desktop
+        });
         let tiles = columns.map(|c| window::tile(chosen.len(), area, c));
         let icons = self.desk.strip(area);
         let mut places = window::Places::default();

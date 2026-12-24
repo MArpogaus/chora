@@ -868,6 +868,25 @@ mod taskbar_settings {
         assert!(wm.hide_at.is_some(), "the wait starts again");
     }
 
+    /// The paper clip stood on the clock when a hidden taskbar came back
+    /// (round 1 of the simulated users, 12-24): the taskbar takes its room
+    /// on the output while it shows, and the clip moves over it.
+    #[test]
+    fn a_hiding_taskbar_has_its_room_on_the_output_while_it_shows() {
+        let (mut wm, _methods) = wm_on_fake_core("taskbar-room");
+        let mut next = wm.taskbar;
+        next.auto_hide = true;
+        wm.set_taskbar(next);
+        assert_eq!(wm.reserved["X"], 2, "hidden");
+        wm.hover = Some("xp-panel-X".into());
+        wm.auto_hide();
+        assert_eq!(wm.reserved["X"], 30, "it comes back");
+        wm.hover = None;
+        wm.auto_hide();
+        wm.slide_frame(Instant::now() + HIDE_DELAY * 2, 0.05);
+        assert_eq!(wm.reserved["X"], 2, "it goes");
+    }
+
     /// A taskbar stays while the start menu is open, even when the pointer
     /// left it.
     #[test]
