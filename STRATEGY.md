@@ -59,7 +59,8 @@ D. Glitches: the 19 of rec51 are fixed or judged (see Done 12-24). Film 67 gave 
  Notepad gone for 0.3 s at 151.3 s (7dbd85e1f, only in a recording: a recorded press was not held on the screen).
  Judged right: tiling pane pale at 101-103 s, blank dark cards are free seats. Tell the owner: the dark switch cross-fades
  in the space and snaps in mc and tiling; mc scrolls in wheel notches; the Notepad stays demo/notepad.py.
-E. Next: film 68 frame check, area gates on the new binaries, full gate, dev, CI, report with the film.
+E. Film 69 (binaries at 06b7e6cea): 9 PASS, no red, frame check clean. Next: the rest of the full gate (log /tmp/full3.log),
+   `selftests` alone, then dev, CI, report. Known red here: `test` (foot of the container knows no colors-light).
 
 ## Closed list (owner 12-14 12:50)
 1. Ending: burn panes and windows; walk back until all are visible first.
@@ -84,6 +85,9 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Beat subsets mislead: beat 9 alone toggles Super+y into a cylinder; use 1-9 for the ending.
 
 ## Done
+- 12-24 film 68 and the gates: a burnt cube has no hints; the card of mc covers whole lines; captions leave room for a card;
+  the mark of a menu step is the frame of its click; the door reader has a deadline; the notice place is shared in chora-kit;
+  a window of xp belongs to the screen that shows most of it (it jumped to the first screen before). Commits 8ecb28e20..cee66ef86.
 - 12-24 cleanup, split preparation and the glitch rounds: 55 commits ce4a19943..8ecb28e20 on the session branch. The space
   stands still (11443a1f0, 9c49aa360), xp Start menu and icons as the original (be7a2a3a6, cc42da4d5), clocks of xp and notify
   step with a recording (cb870d4c9, 201ad560c), hint bar own file, fades and lines up, terminal of the space greets with the
