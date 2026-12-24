@@ -748,6 +748,9 @@ struct Construct {
     /// The windows of the panes that have no buffer yet: their pane and
     /// its mirror image are clear until the first buffer comes.
     unfilled: Vec<String>,
+    /// The windows whose pane fades in, by surface, each with the time of
+    /// its first buffer.
+    comes: BTreeMap<String, Instant>,
     /// The size that a window had before it filled its pane, by surface: a
     /// drop on a face asks for it.
     own_sizes: BTreeMap<String, [f64; 2]>,
@@ -920,6 +923,7 @@ impl Construct {
             label_glass: None,
             label_text: String::new(),
             unfilled: Vec::new(),
+            comes: BTreeMap::new(),
             own_sizes: BTreeMap::new(),
             notice_id: None,
             glass: Glass::default(),

@@ -85,6 +85,7 @@ impl Construct {
             || self.cube_turns()
             || self.cylinders_move()
             || self.theme_fade.is_some()
+            || !self.comes.is_empty()
         {
             self.next_frame_in()
         } else if self.waits_for_plugins() {
@@ -177,6 +178,9 @@ impl Construct {
         }
         if self.theme_fade.is_some() {
             self.fade_frame()?;
+        }
+        if !self.comes.is_empty() {
+            self.step_comes()?;
         }
         self.recolour()
     }

@@ -1393,7 +1393,7 @@ never the label. The label changes when the title does, fades out over
 in use mode.
 
 A pane whose window has no first buffer yet is clear: it has its place
-and takes the keyboard, and it shows with the first buffer, so that the
+and takes the keyboard, and it fades in over 160 ms from the first buffer, so that the
 pane never shows a grey slab.
 
 ### The window list

@@ -204,7 +204,7 @@ impl Construct {
         commands.extend(self.back_faces());
         commands.extend(self.cylinder_frame());
         commands.extend(self.cube_faces());
-        let focus = self.focus().filter(|k| !self.vanished_pane(*k));
+        let focus = self.focus().filter(|k| self.shows_whole(*k));
         let look = self.pane_look(focus.map(|k| self.panes[k].name.clone()));
         if self.glow_bend.focus(look.focus.as_deref()) {
             commands.push(crate::wobble::flat_glow());

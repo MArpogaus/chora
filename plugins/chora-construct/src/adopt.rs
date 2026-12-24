@@ -171,16 +171,12 @@ impl Construct {
     }
 
     /// The first buffer of a window came: its pane and the mirror image,
-    /// clear until now, show, unless another client hid them (D58). No
-    /// animation: the frames of the camera update both nodes, and an
-    /// update ends the animation of its node.
+    /// clear until now, fade in, unless another client hid them (D58). The
+    /// buffer has the size that the program chose, and the one of the size
+    /// of the pane follows, so the first does not show.
     fn fill(&mut self, surface: &str) -> Result<(), ClientError> {
-        let pane = self.panes.iter().find(|p| p.window() == Some(surface));
-        let Some(pane) = pane.filter(|p| !self.vanished_at(p)) else {
-            return Ok(());
-        };
-        let nodes = crate::panes::shown(pane);
-        self.rt.conn.apply(nodes.into())
+        self.comes.insert(surface.into(), chora_kit::clock::now());
+        self.step_comes()
     }
 
     /// A new window: the launcher's own window, a pane of the construct,
@@ -456,6 +452,7 @@ impl Construct {
         };
         let pane = self.panes.remove(i);
         self.unfilled.retain(|s| s != surface);
+        self.comes.remove(surface);
         self.own_sizes.remove(surface);
         self.rt.conn.apply(pane.remove().into())?;
         if let Some(flown) = self.flown.take_if(|f| f.surface == surface) {

@@ -2104,8 +2104,16 @@ fn a_pane_stays_clear_until_its_first_buffer() {
     );
     construct.resize("s9", [640.0, 480.0]).unwrap();
     for id in ["construct-pane-s9", mirror.as_str()] {
-        assert_eq!(opacity(id), 1.0, "{id} shows with the first buffer");
+        assert!(opacity(id) < 0.2, "{id} pops in with the first buffer");
     }
+    let whole = std::time::Duration::from_millis(200);
+    let start = construct.comes.get_mut("s9").expect("the pane fades in");
+    *start -= whole;
+    construct.moving_frame().unwrap();
+    for id in ["construct-pane-s9", mirror.as_str()] {
+        assert_eq!(opacity(id), 1.0, "{id} shows whole after the fade");
+    }
+    assert!(construct.comes.is_empty(), "the fade ended");
 }
 
 /// The open of a cube levels the camera (the faces stand upright): a

@@ -132,9 +132,14 @@ pub(crate) const HAZE: [f64; 3] = [0.5, 3.0, 0.9];
 
 /// The updates that show a pane that was clear, with its mirror image.
 pub(crate) fn shown(pane: &Pane) -> [Command; 2] {
+    faded(pane, 1.0)
+}
+
+/// The updates that show a pane and its mirror image at `opacity`.
+pub(crate) fn faded(pane: &Pane, opacity: f64) -> [Command; 2] {
     [pane.node(), pane.mirror()].map(|id| {
         let props = PropsUpdate {
-            opacity: Some(1.0),
+            opacity: Some(opacity),
             ..PropsUpdate::default()
         };
         update(&id, props)
@@ -679,6 +684,34 @@ impl Construct {
         pane.window()
             .is_some_and(|w| self.vanished.contains(w) || self.waits(w))
             || self.burnt.contains(&pane.node())
+    }
+
+    /// Whether a pane shows whole, so that its label and the glow of the
+    /// focus show with it: it does not fade in any more.
+    pub(crate) fn shows_whole(&self, k: usize) -> bool {
+        let comes = |p: &Pane| p.window().is_some_and(|w| self.comes.contains_key(w));
+        !self.vanished_pane(k) && !self.panes.get(k).is_some_and(comes)
+    }
+
+    /// One step of the panes that fade in over the time of a surface
+    /// (docs/construct-style.md, rule 24). No animation of the core: the
+    /// frames of the camera update both nodes, and an update ends the
+    /// animation of its node.
+    pub(crate) fn step_comes(&mut self) -> Result<(), ClientError> {
+        let mut commands = Vec::new();
+        for (surface, start) in std::mem::take(&mut self.comes) {
+            let ms = chora_kit::clock::since(start).as_secs_f64() * 1000.0;
+            let share = (ms / chora_kit::glass::APPEAR_MS).min(1.0);
+            let pane = self.panes.iter().find(|p| p.window() == Some(&surface));
+            let Some(pane) = pane.filter(|p| !self.vanished_at(p)) else {
+                continue;
+            };
+            commands.extend(faded(pane, crate::camera::ease(share)));
+            if share < 1.0 {
+                self.comes.insert(surface, start);
+            }
+        }
+        self.frame_with(commands)
     }
 
     /// Whether the pane of a window waits: for its first buffer, or for

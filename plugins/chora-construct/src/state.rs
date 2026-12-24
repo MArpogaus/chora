@@ -106,6 +106,7 @@ impl Construct {
             (self.cube_turns(), "cube"),
             (self.cylinders_move(), "cylinder"),
             (!self.waiting.is_empty(), "waiting"),
+            (!self.comes.is_empty(), "pane"),
         ];
         (running.into_iter().filter(|(on, _)| *on))
             .map(|(_, name)| name)

@@ -75,7 +75,7 @@ impl Construct {
         let pick = if hidden {
             None
         } else {
-            self.focus().filter(|k| !self.vanished_pane(*k))
+            self.focus().filter(|k| self.shows_whole(*k))
         };
         let glass = Some(self.glass_now());
         if self.label_glass != glass {
@@ -107,7 +107,7 @@ impl Construct {
                 .filter(|k| {
                     Some(*k) != focus
                         && !self.backs.contains(&self.panes[*k].name)
-                        && !self.vanished_pane(*k)
+                        && self.shows_whole(*k)
                         && !self.foot_covered(*k)
                 })
                 .filter_map(|k| {
