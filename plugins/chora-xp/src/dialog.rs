@@ -231,8 +231,7 @@ pub fn tabs(theme: &Theme, [x, y]: [i32; 2], labels: &[&str], selected: usize) -
     let mut left = x + 2;
     let mut out = Vec::new();
     for (i, label) in labels.iter().enumerate() {
-        #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
-        let w = theme.text_width(label, Font::Ui).ceil() as i32 + 10;
+        let w = theme.text_pixels(label, Font::Ui) + 10;
         let rect = if i == selected {
             [left - 2, y - TAB_HEIGHT - 2, w + 4, TAB_HEIGHT + 3]
         } else {
@@ -281,8 +280,7 @@ pub fn tab_page([x, y, w, h]: Rect) -> String {
 /// The line runs through the middle of the caption.
 #[allow(clippy::many_single_char_names, reason = "coordinates")]
 pub fn group_box(theme: &Theme, picture: Picture, [x, y, w, h]: Rect, caption: &str) -> Picture {
-    #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
-    let width = theme.text_width(caption, Font::Ui).ceil() as i32;
+    let width = theme.text_pixels(caption, Font::Ui);
     let top = f64::from(y + 6) + 0.5;
     let [l, r, b] = [
         f64::from(x) + 0.5,
@@ -860,8 +858,7 @@ impl Content {
         let down = self.down.as_deref() == Some(control.name.as_str());
         let mut picture = self.as_default(control).picture(hovered, down);
         if self.cues && self.focus.as_ref() == Some(&control.name) {
-            #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
-            let label = theme.text_width(&control.label, Font::Ui).ceil() as i32;
+            let label = theme.text_pixels(&control.label, Font::Ui);
             picture = picture.svg(dotted(control.focus_frame(label)));
         }
         update(self.node(control), theme.render(&picture))

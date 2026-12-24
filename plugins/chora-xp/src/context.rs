@@ -1132,8 +1132,7 @@ fn system_parts(
         ));
     }
     if !entry.key.is_empty() {
-        #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
-        let kw = theme.text_width(entry.key, Font::Ui).ceil() as i32;
+        let kw = theme.text_pixels(entry.key, Font::Ui);
         picture = picture.text(Text::new(
             entry.key,
             Font::Ui,

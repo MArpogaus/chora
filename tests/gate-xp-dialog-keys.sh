@@ -37,12 +37,7 @@ ctl wait id:xp-panel-HEADLESS-1 --timeout 20 >/dev/null || fail "no taskbar"
 foot -W 60x8 sh -c "while read -r line; do echo \"\$line\" >>'$typed'; done" >/dev/null 2>&1 &
 pids+=($!)
 heard() { grep -qxF "$1" "$typed" 2>/dev/null; }
-for _ in $(seq 40); do
-    type_line before
-    heard before && break
-    sleep 0.25
-done
-heard before || fail "the terminal does not get the keys"
+until_ok "type_line before; heard before" 40 || fail "the terminal does not get the keys"
 
 rows=$(ctl query "id:xp-panel-HEADLESS-1" | jq -r '.[0].rects | to_entries[0].value | "\(.[0] + .[2] * 0.6 | floor),\(.[1] + 15 | floor)"')
 inj "[{\"pointer_move\": {\"position\": [$rows]}}, {\"click\": {\"button\": 273}}]"
@@ -68,11 +63,6 @@ key Escape
 ctl wait "id:$dialog" --gone --timeout 10 >/dev/null || fail "Escape does not close Display Properties"
 ok "Escape closes Display Properties"
 
-for _ in $(seq 20); do
-    type_line after
-    heard after && break
-    sleep 0.25
-done
-heard after || fail "the terminal does not get the keys back"
+until_ok "type_line after; heard after" 20 || fail "the terminal does not get the keys back"
 grep -q "secret\|hidden" "$typed" && fail "RED: the terminal heard a dialog: $(tr '\n' '|' <"$typed")"
 ok "the terminal hears the keys again after the dialogs"

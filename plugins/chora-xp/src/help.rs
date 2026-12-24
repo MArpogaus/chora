@@ -521,7 +521,7 @@ impl HelpDialog {
     fn line(&self, theme: &Theme, canvas: &mut Canvas, row: &Row, y: i32) {
         let mut x = PAGE_LEFT;
         for chord in &row.keys {
-            let width = theme.text_width(chord, Font::Body).ceil() as i32 + 16;
+            let width = theme.text_pixels(chord, Font::Body) + 16;
             canvas.cap(
                 chord,
                 [x, y + (self.row - CAP_HEIGHT) / 2 + 1, width, CAP_HEIGHT],

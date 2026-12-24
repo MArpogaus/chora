@@ -1137,8 +1137,7 @@ fn footer(theme: &Theme, height: i32) -> Vec<Entry> {
     let mut right = WIDTH - 5;
     let mut button = |title: &str, icon: &str, action| {
         let (pad, side) = icon_box(Kind::Footer);
-        #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
-        let text = theme.text_width(title, Font::Ui).ceil() as i32;
+        let text = theme.text_pixels(title, Font::Ui);
         let w = pad + side + 6 + text + 6;
         right -= w;
         let rect = [right, y, w, 30];
@@ -1247,8 +1246,7 @@ fn all_programs(theme: &Theme, picture: Picture, entry: &Entry, down: bool) -> P
     let arrow = theme
         .size(sheets::WINXP, "startmenu-allprograms-arrow")
         .unwrap_or([17, 22]);
-    #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
-    let label = theme.text_width(&entry.title, Font::UiBold).ceil() as i32;
+    let label = theme.text_pixels(&entry.title, Font::UiBold);
     let x = (w - label - 18 - arrow[0]) / 2;
     let color = text_color(entry.kind, down);
     picture

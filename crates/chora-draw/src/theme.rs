@@ -486,6 +486,14 @@ impl Theme {
         width
     }
 
+    /// The width of a line of text in whole logical pixels, no less than it needs.
+    #[must_use]
+    pub fn text_pixels(&self, line: &str, font: Font) -> i32 {
+        #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
+        let width = self.text_width(line, font).ceil() as i32;
+        width
+    }
+
     /// The right edge of the ink of SVG text elements drawn from x 0, in
     /// logical pixels, kept for the next ask.
     pub fn svg_width(&self, body: &str) -> f64 {

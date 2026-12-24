@@ -345,8 +345,7 @@ impl DisplayDialog {
             } else if let Some(icon) = &self.art.picture {
                 picture = picture.file(icon, [5, y, 16, 16]);
             }
-            #[expect(clippy::cast_possible_truncation, reason = "a text width in pixels")]
-            let tw = theme.text_width(name, Font::Ui).ceil() as i32;
+            let tw = theme.text_pixels(name, Font::Ui);
             let color = if i == chosen {
                 picture = picture.svg(format!(
                     r#"<rect x="24" y="{y}" width="{}" height="{}" fill="{BLUE}"/>"#,

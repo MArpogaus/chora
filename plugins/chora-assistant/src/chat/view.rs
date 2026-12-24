@@ -808,8 +808,7 @@ fn page_shape([w, h]: [i32; 2], colours: Colours) -> String {
 /// A word as a link in the margin: text in the colour of the names, with no
 /// box, that takes the click.
 fn link(theme: &mut Theme, label: &str, colours: Colours) -> (String, [i32; 2]) {
-    #[allow(clippy::cast_possible_truncation, reason = "a width of a few pixels")]
-    let w = theme.text_width(label, Font::Body).ceil() as i32;
+    let w = theme.text_pixels(label, Font::Body);
     let picture = Picture::new(w, MARGIN_ROW).text(Text::new(
         label,
         Font::Body,
@@ -920,8 +919,7 @@ fn xp_header(
         .map_or((header, String::new()), |(name, rest)| {
             (name, format!(" \u{2014} {rest}"))
         });
-    #[allow(clippy::cast_possible_truncation, reason = "a width of a few pixels")]
-    let name_w = theme.text_width(name, Font::BodyBold).ceil() as i32;
+    let name_w = theme.text_pixels(name, Font::BodyBold);
     picture = picture.text(Text::new(
         name,
         Font::BodyBold,
@@ -1205,8 +1203,7 @@ fn plain_buttons(
     language: Language,
 ) -> Vec<Command> {
     let w = parts.rect[2];
-    #[allow(clippy::cast_possible_truncation, reason = "a width of a few pixels")]
-    let close = theme.text_width(CLOSE_LABEL, Font::Body).ceil() as i32;
+    let close = theme.text_pixels(CLOSE_LABEL, Font::Body);
     let mut commands = Vec::new();
     let shown: Vec<_> = parts
         .buttons

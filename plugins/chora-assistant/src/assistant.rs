@@ -791,12 +791,8 @@ impl Assistant {
         let template = self.values.word.as_deref()?;
         let text = chora_kit::hud::render(template, &serde_json::json!({ "state": label }));
         let font = Font::Body;
-        #[allow(
-            clippy::cast_possible_truncation,
-            reason = "a word is narrower than a screen"
-        )]
         let size = [
-            theme.text_width(&text, font).ceil() as i32 + 2 * WORD_PAD,
+            theme.text_pixels(&text, font) + 2 * WORD_PAD,
             WORD_LINE + 2 * BACKING,
         ];
         self.word = size;
