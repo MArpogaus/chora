@@ -1,6 +1,6 @@
 //! Outputs coming, changing and going, and the windows that follow them.
 
-use super::{Bar, Command, OutputInfo, Rect, Wm, moved, wallpaper, window};
+use super::{Bar, Command, OutputInfo, Rect, Wm, moved, taskbar, wallpaper, window};
 
 impl Wm {
     /// The taskbar of the output at a point, else the first.
@@ -17,7 +17,7 @@ impl Wm {
 
     /// The work area of the first output.
     pub(super) fn work_area(&self) -> Rect {
-        self.bars.first().map_or([0, 0, 1280, 770], Bar::usable)
+        taskbar::usable(self.bars.first())
     }
 
     pub(super) fn output_changed(&mut self, output: &OutputInfo) -> Vec<Command> {

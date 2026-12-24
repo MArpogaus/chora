@@ -6,7 +6,7 @@ use chora_kit::{
 };
 
 use super::{
-    Bar, Call, ClientError, Command, Duration, Event, Instant, Language, MENUS, Panel, Reading,
+    Call, ClientError, Command, Duration, Event, Instant, Language, MENUS, Panel, Reading,
     RpcError, SurfaceRequest, VOLUME_AGAIN, Value, Wm, control, give, is_own, known, taskbar,
     volume, without_reserve,
 };
@@ -200,7 +200,7 @@ impl Wm {
     /// tooltip of a part of the taskbar that it rests on.
     pub fn menu_rest(&mut self, now: Instant) -> Result<(), ClientError> {
         let mut commands = self.menu.rest(&mut self.theme, &mut self.icons, now);
-        let area = self.front_bar().map_or([0, 0, 1280, 800], Bar::area);
+        let area = taskbar::area(self.front_bar());
         commands.extend(self.tip.show(&mut self.theme, MENUS, area, now));
         if commands.is_empty() {
             return Ok(());

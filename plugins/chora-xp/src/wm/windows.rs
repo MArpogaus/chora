@@ -257,9 +257,7 @@ impl Wm {
         if self.windows[i].maximized() {
             commands.extend(self.windows[i].unmaximize(active));
         } else {
-            let area = self
-                .bar_at(self.windows[i].rect())
-                .map_or([0, 0, 1280, 770], Bar::usable);
+            let area = taskbar::usable(self.bar_at(self.windows[i].rect()));
             self.windows[i].maximize(area);
             commands.push(self.windows[i].configure(active));
         }
@@ -444,7 +442,7 @@ impl Wm {
     /// entered last, else on the first one.
     pub(super) fn home(&self) -> Rect {
         let bar = home_bar(&self.bars, self.pointer_output.as_deref());
-        bar.map_or([0, 0, 1280, 770], Bar::usable)
+        taskbar::usable(bar)
     }
 
     /// Moves a window to another output of the plugin, to the same place

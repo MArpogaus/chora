@@ -19,7 +19,7 @@ use chora_kit::{
 
 use crate::{
     context::{Act, Entry},
-    dialog::{self, BLACK, Control, Dialog, Hit, Page, Stroke},
+    dialog::{self, BLACK, BLUE, Control, Dialog, Hit, Page, Stroke},
     level::{Shown, percent_at},
     sound::Sound,
     text::{Font, Text},
@@ -147,12 +147,10 @@ impl SoundDialog {
         } else {
             self.sounds(theme, body, &mut controls)
         };
-        let y = SIZE[1] - 31;
-        controls.extend([
-            Control::push("ok", "OK", [156, y]).default(),
-            Control::push("cancel", "Cancel", [237, y]),
-            Control::push("apply", "Apply", [318, y]).enabled(self.shown != self.applied),
-        ]);
+        controls.extend(dialog::footer(
+            [SIZE[0] - 5, SIZE[1] - 31],
+            Some(self.shown != self.applied),
+        ));
         Page {
             body: Some(body),
             controls,
@@ -264,7 +262,7 @@ impl SoundDialog {
             if self.event == Some(row) {
                 let wide = theme.text_pixels(sound.event(), Font::Ui) + 4;
                 picture = picture.svg(format!(
-                    r##"<rect x="28" y="{y}" width="{wide}" height="16" fill="#316AC5"/>"##
+                    r#"<rect x="28" y="{y}" width="{wide}" height="16" fill="{BLUE}"/>"#
                 ));
                 color = [255; 4];
             }

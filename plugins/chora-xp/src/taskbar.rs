@@ -276,6 +276,17 @@ pub struct Bar {
     target: f64,
 }
 
+/// The work area of the output of a taskbar, with the taskbar; a screen of
+/// 1280 by 800 before the first output is known.
+pub fn area(bar: Option<&Bar>) -> Rect {
+    bar.map_or([0, 0, 1280, 800], Bar::area)
+}
+
+/// The part of [`area`] that the taskbar leaves to the windows.
+pub fn usable(bar: Option<&Bar>) -> Rect {
+    bar.map_or([0, 0, 1280, 800 - HEIGHT], Bar::usable)
+}
+
 impl Bar {
     /// The taskbar of an output.
     pub fn new(output: &OutputInfo) -> Self {

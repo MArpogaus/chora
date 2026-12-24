@@ -31,6 +31,10 @@ use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 pub const FACE: &str = "#ECE9D8";
 /// Black text.
 pub const BLACK: [u8; 4] = [0, 0, 0, 255];
+/// White, the text on a selection.
+pub const WHITE: [u8; 4] = [255, 255, 255, 255];
+/// The ground of a selection.
+pub const BLUE: &str = "#316AC5";
 /// The text of a disabled control.
 pub const GRAY: [u8; 4] = [161, 161, 146, 255];
 /// The caption of a group box.
@@ -413,6 +417,20 @@ pub fn arrow_button([x, y, w, h]: Rect, spin: bool) -> String {
         chevron(&mut svg, mid, false);
     }
     svg
+}
+
+/// The buttons at the bottom of a dialog, in the order of the keys: OK,
+/// Cancel and, for a dialog that has it, Apply, enabled or gray. The last
+/// one ends at a place, the top right corner of the row.
+pub fn footer([right, top]: [i32; 2], apply: Option<bool>) -> Vec<Control> {
+    let count = if apply.is_some() { 3 } else { 2 };
+    let at = |place: i32| [right + 6 - (count - place) * (BUTTON[0] + 6), top];
+    let mut row = vec![
+        Control::push("ok", "OK", at(0)).default(),
+        Control::push("cancel", "Cancel", at(1)),
+    ];
+    row.extend(apply.map(|enabled| Control::push("apply", "Apply", at(2)).enabled(enabled)));
+    row
 }
 
 /// The face of a push button of a size, enabled or gray, without its

@@ -3,9 +3,9 @@
 use chora_kit::clock;
 
 use super::{
-    Bar, Choice, Command, DESKTOP, Dialog, FADE, Instant, Mode, NAME, OutputConfigure, OutputInfo,
+    Choice, Command, DESKTOP, Dialog, FADE, Instant, Mode, NAME, OutputConfigure, OutputInfo,
     PropsUpdate, Setting, ShaderEffect, Sound, Uniform, Value, Wm, give, json, session, shared,
-    sound, without_reserve,
+    sound, taskbar, without_reserve,
 };
 
 impl Wm {
@@ -60,7 +60,7 @@ impl Wm {
                 Vec::new()
             }
             Setting::Taskbar | Setting::DateTime | Setting::Display | Setting::Sounds => {
-                let area = self.bar_on(output).map_or([0, 0, 1280, 770], Bar::usable);
+                let area = taskbar::usable(self.bar_on(output));
                 match setting {
                     Setting::Taskbar => {
                         self.open_taskbar_dialog(area, crate::taskbar_dialog::TASKBAR)

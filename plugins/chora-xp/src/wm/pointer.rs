@@ -174,9 +174,7 @@ impl Wm {
     /// The pointer moved with the title bar of a dialog down: the dialog
     /// follows inside the work area of the output that shows most of it.
     fn drag_panel(&mut self, panel: usize, [px, py]: [f64; 2]) -> Vec<Command> {
-        let area = self
-            .bar_at(self.panels[panel].window_ref().frame())
-            .map_or([0, 0, 1280, 770], Bar::usable);
+        let area = taskbar::usable(self.bar_at(self.panels[panel].window_ref().frame()));
         let panel = &mut self.panels[panel];
         let group = panel.window_ref().group();
         let mut commands = panel.window().drag([px, py], area);

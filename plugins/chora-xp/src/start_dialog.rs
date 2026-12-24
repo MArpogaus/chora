@@ -8,7 +8,7 @@
 use std::{collections::BTreeSet, path::PathBuf};
 
 use crate::{
-    dialog::{self, BUTTON, Control, Dialog, Hit, Page, Stroke},
+    dialog::{self, Control, Dialog, Hit, Page, Stroke},
     theme::{Picture, Rect, Theme},
 };
 
@@ -158,11 +158,7 @@ impl StartDialog {
         } else {
             self.advanced(theme, body, &mut controls)
         };
-        let [w, h] = SIZE;
-        controls.extend([
-            Control::push("ok", "OK", [w - 2 * BUTTON[0] - 14, h - 31]).default(),
-            Control::push("cancel", "Cancel", [w - BUTTON[0] - 8, h - 31]),
-        ]);
+        controls.extend(dialog::footer([SIZE[0] - 8, SIZE[1] - 31], None));
         Page {
             body: Some(body),
             controls,

@@ -76,12 +76,10 @@ impl TaskbarDialog {
         } else {
             start_menu_tab(theme, &mut body, &mut controls);
         }
-        let [_, h] = SIZE;
-        controls.extend([
-            Control::push("ok", "OK", [156, h - 31]).default(),
-            Control::push("cancel", "Cancel", [237, h - 31]),
-            Control::push("apply", "Apply", [318, h - 31]).enabled(self.shown != self.applied),
-        ]);
+        controls.extend(dialog::footer(
+            [SIZE[0] - 5, SIZE[1] - 31],
+            Some(self.shown != self.applied),
+        ));
         Page {
             body: Some(body),
             controls,

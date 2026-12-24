@@ -22,8 +22,8 @@ use crate::{
     control::Toggles,
     decoration::{self, BORDER, TITLE},
     dialog::{
-        self, BLACK, BUTTON, Control, Dialog, Hit, Page, SCROLL, Stroke, bar_click, scroll_bar,
-        thumb,
+        self, BLACK, BLUE, Control, Dialog, Hit, Page, SCROLL, Stroke, WHITE, bar_click,
+        scroll_bar, thumb,
     },
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
@@ -77,8 +77,6 @@ const COLORS: [(&str, [u8; 3]); 12] = [
     ("Maroon", [0x80, 0, 0]),
     ("Purple", [0x80, 0, 0x80]),
 ];
-const WHITE: [u8; 4] = [255, 255, 255, 255];
-const BLUE: &str = "#316AC5";
 
 /// The output of the dialog.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -234,13 +232,8 @@ impl DisplayDialog {
             3 => body = self.appearance_tab(theme, body, &mut controls),
             _ => body = self.settings_tab(theme, body, &mut controls),
         }
-        let [_, h] = SIZE;
         let changed = self.shown != self.applied || self.scale != self.screen.scale;
-        controls.extend([
-            Control::push("ok", "OK", [156, h - 31]).default(),
-            Control::push("cancel", "Cancel", [237, h - 31]),
-            Control::push("apply", "Apply", [318, h - 31]).enabled(changed),
-        ]);
+        controls.extend(dialog::footer([SIZE[0] - 5, SIZE[1] - 31], Some(changed)));
         Page {
             body: Some(body),
             controls,
@@ -845,31 +838,31 @@ impl EffectsDialog {
     pub fn page(&self) -> Page {
         let t = self.toggles;
         let row = |i: i32| [13, 14 + i * 24, 320, 17];
+        let mut controls = vec![
+            Control::check(
+                "wobbly",
+                "Let windows wobble while they move",
+                row(0),
+                t.wobbly,
+            ),
+            Control::check(
+                "lamp",
+                "Minimize windows through the magic lamp",
+                row(1),
+                t.lamp,
+            ),
+            Control::check(
+                "dark",
+                "Use dark mode for the helper and the apps",
+                row(2),
+                self.dark,
+            ),
+        ];
         let [w, h] = EFFECTS_SIZE;
+        controls.extend(dialog::footer([w - 11, h - 34], None));
         Page {
             body: Some(dialog::face(EFFECTS_SIZE)),
-            controls: vec![
-                Control::check(
-                    "wobbly",
-                    "Let windows wobble while they move",
-                    row(0),
-                    t.wobbly,
-                ),
-                Control::check(
-                    "lamp",
-                    "Minimize windows through the magic lamp",
-                    row(1),
-                    t.lamp,
-                ),
-                Control::check(
-                    "dark",
-                    "Use dark mode for the helper and the apps",
-                    row(2),
-                    self.dark,
-                ),
-                Control::push("ok", "OK", [w - 2 * BUTTON[0] - 6 - 11, h - 34]).default(),
-                Control::push("cancel", "Cancel", [w - BUTTON[0] - 11, h - 34]),
-            ],
+            controls,
         }
     }
 

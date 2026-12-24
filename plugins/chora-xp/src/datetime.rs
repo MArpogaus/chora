@@ -9,7 +9,7 @@ use std::{fmt::Write as _, path::Path};
 
 use crate::{
     context::{Act, Entry},
-    dialog::{self, Control, Dialog, Hit, Page, Stroke},
+    dialog::{self, BLUE, Control, Dialog, Hit, Page, Stroke, WHITE},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
@@ -46,9 +46,6 @@ const TIME: Rect = [245, 200, 108, dialog::FIELD_HEIGHT];
 /// The rows of the calendar.
 const HEADER: i32 = 18;
 const CELL_HEIGHT: i32 = 18;
-/// The selection of XP.
-const BLUE: &str = "#316AC5";
-const WHITE: [u8; 4] = [255, 255, 255, 255];
 
 /// The days of a month.
 pub fn days_in_month(year: i32, month: u32) -> u32 {
@@ -169,14 +166,7 @@ impl DateDialog {
         } else {
             let offset = self::now().format("%:z").to_string();
             let line = format!("(GMT{offset}) {}", zone());
-            let combo = [13, 40, 370, 21];
-            body = body
-                .svg(dialog::field(combo))
-                .svg(dialog::arrow_button(
-                    [combo[0] + combo[2] - 18, 42, 16, 17],
-                    false,
-                ))
-                .text(dialog::field_text(&line, dialog::BLACK, combo, 20));
+            body = body.layers_of(dialog::combo([370, 21], &line, true), [13, 40]);
             controls.push(
                 Control::check(
                     "dst",
@@ -187,11 +177,7 @@ impl DateDialog {
                 .enabled(false),
             );
         }
-        controls.extend([
-            Control::push("ok", "OK", [156, 285]).default(),
-            Control::push("cancel", "Cancel", [237, 285]),
-            Control::push("apply", "Apply", [318, 285]).enabled(false),
-        ]);
+        controls.extend(dialog::footer([SIZE[0] - 5, SIZE[1] - 31], Some(false)));
         Page {
             body: Some(body),
             controls,

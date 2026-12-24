@@ -358,7 +358,7 @@ impl Wm {
     ) -> Vec<Command> {
         let [left, top] = self.panels[i].window_ref().client();
         let point = [left + x, top + y + height];
-        let area = self.bar_near(point).map_or([0, 0, 1280, 800], Bar::area);
+        let area = taskbar::area(self.bar_near(point));
         let menu = context::Menu::list(&self.theme, entries, point, area, width);
         self.show_context(menu, area)
     }
