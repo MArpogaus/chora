@@ -27,11 +27,12 @@ impl Construct {
     /// in a face of the cube, from its arrival there until it leaves.
     fn look_around(&mut self) {
         let flown = self.in_pane();
+        let command = self.help || self.list.is_some();
         let face = if flown {
             self.manager_on_screen()
         } else {
             let in_face = |c: &&crate::cube::Host| {
-                c.view().mode() == chora_kit::modes::Mode::Use && !c.steps()
+                c.view().mode() == chora_kit::modes::Mode::Use && !c.steps() && !command
             };
             (self.cube.as_ref().filter(in_face)).map_or("", |c| c.client())
         }

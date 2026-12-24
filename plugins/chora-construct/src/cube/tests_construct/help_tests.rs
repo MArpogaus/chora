@@ -137,3 +137,22 @@ fn the_key_list_names_the_walk_keys_only_where_they_walk() {
         super::close_tests::in_a_face_beside_a_pane("help-face-rows", true);
     assert!(!walk_rows(&inside), "in a face the program has the keys");
 }
+
+/// The key list and the window list lie over the face, so the helper of
+/// the face goes while one shows: the paperclip of xp lay over `Esc Close`
+/// (12-24).
+#[test]
+fn the_helper_of_a_face_goes_while_the_key_list_shows() {
+    let (mut construct, _core, _lines) = in_a_face_beside_a_pane("help-helper", true);
+    construct.cube.as_mut().unwrap().program = "xp".into();
+    let face = |construct: &mut Construct| {
+        construct.draw_hints().unwrap();
+        construct.hints.face.clone()
+    };
+    let own = face(&mut construct);
+    assert!(!own.is_empty(), "in the face its helper shows");
+    construct.toggle_help().unwrap();
+    assert_eq!(face(&mut construct), "");
+    construct.toggle_help().unwrap();
+    assert_eq!(face(&mut construct), own);
+}
