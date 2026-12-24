@@ -46,20 +46,24 @@ pub mod tests {
 
     use super::*;
 
+    /// The folder of the theme in the source tree.
+    pub fn theme_dir() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/theme")
+    }
+
     /// The theme of the source tree, with a cache of its own for each
     /// call, so that tests in parallel never share one, whatever `test`
     /// they pass.
     pub fn theme(test: &str) -> (Theme, PathBuf) {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/theme");
         let cache = chora_kit::testing::TempDir::unmade(&format!("chora-xp-{test}")).keep();
-        let theme = Theme::load(&dir, &cache, &ALL, FAMILY);
+        let theme = Theme::load(&theme_dir(), &cache, &ALL, FAMILY);
         (theme.expect("the theme loads"), cache)
     }
 
     /// The icons of the look, with those that the theme of the source tree
     /// draws.
     pub fn icons() -> Icons {
-        icons_in(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/theme/icons"))
+        icons_in(&theme_dir().join("icons"))
     }
 
     /// The sides of the icon slots of the look.

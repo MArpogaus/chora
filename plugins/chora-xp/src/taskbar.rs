@@ -1005,10 +1005,7 @@ mod tests {
 
     #[test]
     fn the_start_button_draws_no_flag() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/theme");
-        let cache = chora_kit::testing::TempDir::unmade("chora-xp-start");
-        let theme =
-            Theme::load(&dir, &cache, &sheets::ALL, sheets::FAMILY).expect("the theme loads");
+        let (theme, cache) = sheets::tests::theme("start");
         for look in ["normal", "hover", "pressed"] {
             let picture = start_button(&theme, look);
             for layer in &picture.layers {
@@ -1023,7 +1020,7 @@ mod tests {
 
     #[test]
     fn no_flag_asset_ships_with_the_xp_flavor() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp");
+        let root = sheets::tests::theme_dir().join("..");
         let mut dirs = vec![root];
         while let Some(dir) = dirs.pop() {
             for entry in std::fs::read_dir(&dir).unwrap().flatten() {

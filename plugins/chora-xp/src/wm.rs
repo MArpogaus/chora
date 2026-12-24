@@ -1080,10 +1080,8 @@ mod tests {
     /// start in `dir`.
     fn wm_on(mut rt: Runtime<KeyAction>, dir: &Path) -> Wm {
         rt.pin_accepts_injected(false);
-        let theme_dir =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/theme");
         let theme = Theme::load(
-            &theme_dir,
+            &crate::sheets::tests::theme_dir(),
             &dir.join("cache"),
             &crate::sheets::ALL,
             crate::sheets::FAMILY,
