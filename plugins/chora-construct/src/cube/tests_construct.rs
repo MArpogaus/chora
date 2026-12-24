@@ -1107,6 +1107,29 @@ fn a_press_on_a_pane_window_starts_no_look() {
     );
 }
 
+/// Take 67: a drag on the empty space beside a cube that stands back did
+/// not look round, though the walk keys walk there and the space stands
+/// still. In a face the view is fixed, so nothing looks there.
+#[test]
+fn a_drag_beside_a_cube_that_stands_back_looks_round() {
+    let mut construct = standing_back("look-beside");
+    let drag = |construct: &mut Construct| {
+        let yaw = construct.pose.yaw;
+        construct.press([716.0, 130.0], false).unwrap();
+        construct.moved([564.0, 130.0]).unwrap();
+        construct.release([564.0, 130.0], None).unwrap();
+        construct.pose.yaw - yaw
+    };
+    assert!((drag(&mut construct) - 152.0 * crate::LOOK_RATE).abs() < 1e-9);
+    stepped_in(&mut construct);
+    construct
+        .cube
+        .as_mut()
+        .unwrap()
+        .act(Act::StepIn, Instant::now());
+    assert!(drag(&mut construct).abs() < 1e-9, "in a face it does not");
+}
+
 /// co-pane r2 (rv-8): the toggle of the key sheet regrabs, because the sheet
 /// moves the keyboard from a pressed pane window to the walk and back, and
 /// the chords held for that window go and come with it.
