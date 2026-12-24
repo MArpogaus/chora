@@ -30,14 +30,13 @@
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct chora-xp chora-tiling chora-probe
 temp_config
 work=$XDG_CONFIG_HOME
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
-call() { ctl call construct "$@"; }
-virtuals() { ctl outputs | python3 -I -c 'import json, sys; print(" ".join(sorted(o["name"] for o in json.load(sys.stdin) if o.get("virtual"))))'; }
 panes() { call construct.list | python3 -I -c 'import json, sys; print(" ".join(sorted(p["name"] for p in json.load(sys.stdin)["panes"] if p["kind"] == "manager")))'; }
 output_of() { call construct.list | python3 -I -c 'import json, sys; print(next((p["output"] for p in json.load(sys.stdin)["panes"] if p.get("manager") == sys.argv[1]), ""))' "$1"; }
 rect() { ctl query "id:construct-manager-$1-source" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(*[round(v) for v in n[0]["rects"]["HEADLESS-1"]] if n and n[0]["rects"] else [0, 0, 0, 0])'; }
@@ -45,19 +44,6 @@ middle() { read -r px py pw ph <<<"$(rect "$1")"; echo "$((px + pw / 2)), $((py 
 focused() { ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(n[0].get("focused") if n else "")'; }
 windows_of() { ctl query "kind:surface owner:$1" | python3 -I -c 'import json, sys; print(" ".join(n["id"] for n in json.load(sys.stdin) if n["surface"].get("app_id") == "chora-probe"))'; }
 window_on() { ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(*[round(v) for v in n[0]["rects"].get(sys.argv[1], [0, 0, 0, 0])] if n else [0, 0, 0, 0])' "$2"; }
-pid_of() {
-    python3 -I - "$CHORA_SOCKET" "$1" <<'PY' | head -n 1
-import os, sys
-for pid in sorted(filter(str.isdigit, os.listdir("/proc")), key=int):
-    try:
-        cmd = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
-        env = open(f"/proc/{pid}/environ", "rb").read().split(b"\0")
-    except OSError:
-        continue
-    if cmd[0].endswith(sys.argv[2].encode()) and b"CHORA_SOCKET=" + sys.argv[1].encode() in env:
-        print(pid)
-PY
-}
 
 session_start 1280x800 -- "$bin/chora-construct"
 grant input.inject screen.capture

@@ -76,21 +76,14 @@
 # shellcheck disable=SC2016
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct chora-xp chora-probe
 temp_config
 work=$XDG_CONFIG_HOME
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
-call() { ctl call construct "$@"; }
-probe() {
-    ctl query kind:surface | python3 -I -c '
-import json, sys
-for n in json.load(sys.stdin):
-    if n["surface"].get("app_id") == "chora-probe":
-        out, r = next(iter(n["rects"].items()), ("-", [0, 0, 0, 0]))
-        print(n["id"], n.get("owner"), out, round(r[0]), round(r[1]))'
-}
+probe() { probe_windows | cut -d' ' -f1-5; }
 owner() { probe | awk '{print $2}'; }
 pane_of() {
     call window.list '{}' | python3 -I -c '
@@ -124,7 +117,6 @@ import json, sys
 nodes = json.load(sys.stdin)
 print(nodes[0].get("text", "") if nodes and nodes[0].get("visible", True) else "")'
 }
-prop() { ctl query "id:$1" | python3 -I -c "import json, sys; n = json.load(sys.stdin); print(n[0].get('$2', False) if n else 'gone')"; }
 width() { ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(round(n[0]["rects"]["HEADLESS-1"][2]) if n and n[0]["rects"] else 0)'; }
 stood_back='test "$(prop construct-cube-face-0 forward)" = False && test "$(width construct-cube-face-0)" -lt 1100 && test "$(width construct-cube-face-0)" -gt 300'
 closed_cube_breaches() {
@@ -501,7 +493,6 @@ print("%d %d" % (r[0] + r[2] * (0.4 if sys.argv[1] == "0" else 0.5), r[1] + r[3]
     [ "$(pane_drawn)" != True ] || fail "a pane is still drawn in front of the cube after the drag back: $(ctl query "id:construct-pane-$surface" | tr -d "\n " | cut -c1-600)"
     ok "stood back, the pane dragged ($how) over face $drop_face is a window of xp again, on the taskbar of that face, with no pane drawn: $(probe)"
     log=$work/behind-probe.log
-    mode() { call cube.list | jq -r .mode; }
     if [ "$drop_face" = 0 ]; then
         until_ok 'test "$(mode)" = use' 20 ||
             fail "rcr5-2: after the drop ($how) onto the face at the front the cube did not step in: mode $(mode), keyboard $(keyboard_holder)"
@@ -694,7 +685,6 @@ inject '[{"button": {"state": "released"}}]'
 [ -z "$(hint_text)" ] || fail "the pull hint stays after the drag: $(hint_text)"
 ok "one output: a title drag to the edge and back shows no pull hint over the flat face (dm-1), moves no window across, and no hint stays after the drag"
 start_menu_open() { ctl query id:xp-item-0 | python3 -I -c 'import json, sys; n = json.load(sys.stdin); sys.exit(0 if n and n[0]["rects"] else 1)'; }
-help_shown() { ctl query id:construct-help | python3 -I -c 'import json, sys; n = json.load(sys.stdin); sys.exit(0 if n and n[0].get("opacity") == 1.0 else 1)'; }
 with_super() {
     local keys=""
     for k in "$@"; do

@@ -14,13 +14,12 @@
 # Usage: tests/gate-construct-focus.sh   BIN: directory with the binaries
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct chora-xp chora-probe
 temp_config
 export PATH=$bin:$PATH
 
-core_focus() { ctl query '*' | python3 -I -c 'import json, sys; print("\n".join(n["id"] for n in json.load(sys.stdin) if n.get("focused")))'; }
 xp_focus() { ctl call xp state.get '{}' 2>/dev/null | python3 -I -c 'import json, sys; f = json.load(sys.stdin)["focus"]; print(f.get("holder") or "-", f.get("surface") or "-")' 2>/dev/null || echo "- -"; }
-quiet() { ctl call construct state.get '{}' | python3 -I -c 'import json, sys; sys.exit(1 if json.load(sys.stdin)["busy"] else 0)'; }
 dump() { echo "core: $(core_focus | tr '\n' ' ') xp: $(xp_focus) construct: $(ctl call construct state.get '{}' | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["focus"])')"; }
 
 first_held() { core_focus | grep -qx "$first"; }

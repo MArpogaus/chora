@@ -55,6 +55,7 @@
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct chora-xp chora-probe chora-notify
 need foot
 need jq
@@ -75,8 +76,6 @@ work=$XDG_CONFIG_HOME
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
-call() { ctl call construct "$@"; }
-virtuals() { ctl outputs | jq -r '[.[] | select(.virtual) | .name] | sort | join(" ")'; }
 windows() { ctl query kind:surface | jq -r '[.[] | select(.surface.app_id == "term") | .owner] | group_by(.) | map("\(.[0]):\(length)") | join(" ")'; }
 count_of() { windows | tr ' ' '\n' | sed -n "s/^$1://p" | head -n 1 | grep . || echo 0; }
 
@@ -89,24 +88,6 @@ start() {
     trap 'status=$?; end_cube_xp; gate_cleanup $status' EXIT
     grant input.inject screen.capture
     ctl wait id:construct-look >/dev/null || fail "no space: $(tail -n 5 "$GATE_ENV")"
-}
-pid_of() {
-    python3 -I - "$CHORA_SOCKET" "$1" <<'EOF' | head -n 1
-import os, sys
-for pid in sorted(filter(str.isdigit, os.listdir("/proc")), key=int):
-    try:
-        cmd = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
-        env = open(f"/proc/{pid}/environ", "rb").read().split(b"\0")
-    except OSError:
-        continue
-    if cmd[0].endswith(sys.argv[2].encode()) and b"CHORA_SOCKET=" + sys.argv[1].encode() in env:
-        print(pid)
-EOF
-}
-end_cube_xp() {
-    local xp
-    xp=$(pid_of chora-xp)
-    [ -z "$xp" ] || kill "$xp" 2>/dev/null
 }
 start
 shown_beside() { call window.list '{}' | jq -e '[.windows[] | select(.pane == "shown")] | length == 2' >/dev/null; }
@@ -121,7 +102,6 @@ want_two() {
     until_ok 'test "$(count_of construct)" = 2' 80 || fail "$1: two Super+T started no two panes: $(windows)"
 }
 
-mode() { call cube.list 2>/dev/null | jq -r .mode; }
 look_shown() { ctl query id:construct-look | jq -e '.[0].visible' >/dev/null; }
 typed() { cat "$work"/typed.* 2>/dev/null | od -An -c | tr -d ' \n'; }
 text() { echo "[{\"text\": {\"text\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject text $1"; }
@@ -136,7 +116,6 @@ if [ "$HANDOVER_CELL" = co93 ]; then
     pids+=($!)
     ctl wait id:xp-icons --timeout 20 >/dev/null || fail "co-93: xp does not start on HEADLESS-2: $(tail -n 3 "$work/xp.log")"
     settle
-    help_shown() { ctl query id:construct-help | jq -e '.[0].opacity == 1' >/dev/null; }
     xp_help() { ctl query id:xp-dlg-help | jq -e 'length > 0' >/dev/null; }
     key Super+F1
     until_ok 'help_shown || xp_help' 60

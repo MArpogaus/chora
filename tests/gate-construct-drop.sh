@@ -24,6 +24,7 @@
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct chora-xp chora-probe
 if [ -z "${DROP_SIZE:-}" ]; then
     for size in ${SIZES:-1280x800 2560x1600@2}; do
@@ -39,34 +40,7 @@ work=$XDG_CONFIG_HOME
 export PATH=$bin:$PATH
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 
-call() { ctl call construct "$@"; }
-virtuals() { ctl outputs | python3 -I -c 'import json, sys; print(" ".join(sorted(o["name"] for o in json.load(sys.stdin) if o.get("virtual"))))'; }
-probe() {
-    ctl query kind:surface | python3 -I -c '
-import json, sys
-for n in json.load(sys.stdin):
-    if n["surface"].get("app_id") == "chora-probe":
-        for out, r in n["rects"].items():
-            print(n["id"], n.get("owner"), out, round(r[0]), round(r[1]), round(r[2]), round(r[3]))
-            break
-        else:
-            print(n["id"], n.get("owner"), "-", 0, 0, 0, 0)'
-}
-pid_of() {
-    python3 -I - "$CHORA_SOCKET" "$1" <<'EOF' | head -n 1
-import os, sys
-for pid in sorted(filter(str.isdigit, os.listdir("/proc")), key=int):
-    try:
-        cmd = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
-        env = open(f"/proc/{pid}/environ", "rb").read().split(b"\0")
-    except OSError:
-        continue
-    if cmd[0].endswith(sys.argv[2].encode()) and b"CHORA_SOCKET=" + sys.argv[1].encode() in env:
-        print(pid)
-EOF
-}
-box() { ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); r = n[0]["rects"].get("HEADLESS-1") if n else None; print(" ".join(str(round(v)) for v in r) if r else "")'; }
-center() { ctl query "id:$1" | python3 -I -c 'import json, sys; r = next(iter(json.load(sys.stdin)[0]["rects"].values())); print(round(r[0] + r[2] / 2), round(r[1] + r[3] / 2))'; }
+probe() { probe_windows; }
 
 cat >"$work/chora-construct.yaml.tmp" <<CONFIG
 terminal: exec chora-probe window 200 80 40 --report >$work/term.log 2>&1
@@ -74,11 +48,6 @@ CONFIG
 mkdir -p "$work/chora"
 mv "$work/chora-construct.yaml.tmp" "$work/chora/chora-construct.yaml"
 session_start "$DROP_SIZE" -- "$bin/chora-construct"
-end_cube_xp() {
-    local xp
-    xp=$(pid_of chora-xp)
-    [ -z "$xp" ] || kill "$xp" 2>/dev/null
-}
 trap 'status=$?; end_cube_xp; gate_cleanup $status' EXIT
 grant input.inject screen.capture
 ctl wait id:construct-look >/dev/null || fail "no space: $(tail -n 5 "$GATE_ENV")"

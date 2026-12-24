@@ -22,6 +22,7 @@
 # shellcheck disable=SC2016,SC2034 # until_ok evaluates its code later; front0 is read there
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct chora-xp chora-probe
 temp_config
 work=$XDG_CONFIG_HOME
@@ -70,27 +71,9 @@ for _ in $(seq 40); do
 done
 ok "one focus holder after a click in the xp face with a window in a pane (construct: $construct, xp: $xp)"
 
-call() { ctl call construct "$@"; }
-plain() { inject "[{\"key\": {\"key\": \"$1\", \"state\": \"pressed\"}}, {\"key\": {\"key\": \"$1\", \"state\": \"released\"}}]"; }
 keys_in() { grep -c '^key' "$1" 2>/dev/null || true; }
-probe() {
-    ctl query kind:surface | python3 -I -c '
-import json, sys
-for n in json.load(sys.stdin):
-    if n["surface"].get("app_id") == "chora-probe":
-        for out, r in n["rects"].items():
-            print(n["id"], n.get("owner"), out, round(r[0]), round(r[1]), round(r[2]), round(r[3]))
-            break
-        else:
-            print(n["id"], n.get("owner"), "-", 0, 0, 0, 0)'
-}
-box() { ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); r = n[0]["rects"].get("HEADLESS-1") if n else None; print(" ".join(str(round(v)) for v in r) if r else "")'; }
-center() { ctl query "id:$1" | python3 -I -c 'import json, sys; r = next(iter(json.load(sys.stdin)[0]["rects"].values())); print(round(r[0] + r[2] / 2), round(r[1] + r[3] / 2))'; }
+probe() { probe_windows; }
 no_hint_bar() { ctl query '*' | python3 -I -c 'import json, sys; sys.exit(1 if any(n["id"].startswith("construct-hint") and n.get("rects") for n in json.load(sys.stdin)) else 0)'; }
-prop() { ctl query "id:$1" | python3 -I -c "import json, sys; n = json.load(sys.stdin); print(n[0].get('$2', False) if n else 'gone')"; }
-quiet() { call state.get '{}' | python3 -I -c 'import json, sys; sys.exit(1 if json.load(sys.stdin)["busy"] else 0)'; }
-mode() { call cube.list 2>/dev/null | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["mode"])'; }
-core_focus() { ctl query '*' | python3 -I -c 'import json, sys; print("\n".join(n["id"] for n in json.load(sys.stdin) if n.get("focused")))'; }
 shown_holder() {
     ctl query kind:surface | python3 -I -c '
 import json, sys

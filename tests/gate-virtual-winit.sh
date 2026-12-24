@@ -16,6 +16,7 @@
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-tiling chora-xp chora-probe
 need python3
 temp_config
@@ -55,17 +56,7 @@ pids+=($!)
 ctl wait "id:xp-bar-$face" --timeout 20 >/dev/null || fail "xp does not start on $face: $(tail -n 3 "$work/xp.log")"
 ok "on winit, output.add gave the virtual output $face, and xp has its taskbar on it"
 
-probe() {
-    ctl query kind:surface | python3 -I -c '
-import json, sys
-for n in json.load(sys.stdin):
-    if n["surface"].get("app_id") == "chora-probe":
-        for out, r in n["rects"].items():
-            print(n["id"], n.get("owner"), out, round(r[0]), round(r[1]))
-            break
-        else:
-            print(n["id"], n.get("owner"), "-", 0, 0)'
-}
+probe() { probe_windows | cut -d' ' -f1-5; }
 inject '[{"pointer_move": {"position": [320, 220]}}]'
 "$bin/chora-probe" window 40 120 200 --report >"$work/probe.log" 2>&1 &
 pids+=($!)

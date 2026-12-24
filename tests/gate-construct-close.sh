@@ -18,21 +18,18 @@
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct chora-xp chora-probe
 temp_config
 export PATH=$bin:$PATH
 
-core_focus() { ctl query '*' | python3 -I -c 'import json, sys; print("\n".join(n["id"] for n in json.load(sys.stdin) if n.get("focused")))'; }
 xp_focus() { ctl call xp state.get '{}' 2>/dev/null | python3 -I -c 'import json, sys; f = json.load(sys.stdin)["focus"]; print(f.get("holder") or "-", f.get("surface") or "-")' 2>/dev/null || echo "- -"; }
-quiet() { ctl call construct state.get '{}' | python3 -I -c 'import json, sys; sys.exit(1 if json.load(sys.stdin)["busy"] else 0)'; }
-mode() { ctl call construct cube.list | python3 -I -c 'import json, sys; print(json.load(sys.stdin).get("mode", ""))'; }
 pane_sources() { ctl query kind:surface | python3 -I -c 'import json, sys; print(" ".join(n["id"] for n in json.load(sys.stdin) if n.get("owner") == "construct"))'; }
 panes_n() { ctl call construct construct.list | python3 -I -c 'import json, sys; print(len(json.load(sys.stdin)["panes"]))'; }
 rect_of() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | @tsv' 2>/dev/null; }
 handled() { ctl query '*' >/dev/null && ctl call construct state.get '{}' >/dev/null && until_ok quiet 40 && ctl call construct state.get '{}' >/dev/null; }
 no_hint_bar() { ctl query '*' | python3 -I -c 'import json, sys; sys.exit(1 if any(n["id"].startswith("construct-hint") and n.get("rects") for n in json.load(sys.stdin)) else 0)'; }
 help_words() { ctl query '*' | jq -r '[.[] | select((.id | startswith("construct-help")) and (.text != null)) | .text] | join("|")'; }
-help_shown() { ctl query id:construct-help | python3 -I -c 'import json, sys; n = json.load(sys.stdin); sys.exit(0 if n and n[0].get("opacity") == 1.0 else 1)'; }
 alive() { kill -0 "$1" 2>/dev/null; }
 dump() { echo "core: $(core_focus | tr '\n' ' ') xp: $(xp_focus) panes: $(panes_n) cube: $(ctl call construct cube.list | tr -d ' \n' | cut -c1-200)"; }
 

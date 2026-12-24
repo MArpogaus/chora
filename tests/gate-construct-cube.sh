@@ -126,6 +126,7 @@
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/construct-lib.sh"
 need_bins chora choractl chora-construct chora-xp chora-probe
 temp_config
 work=$XDG_CONFIG_HOME
@@ -152,9 +153,7 @@ settle_poll() {
     done
     settle_max=$(($(now_ms) - began))
 }
-call() { ctl call construct "$@"; }
 inject() { sleep "${INJECT_LAG:-0}"; echo "$1" | ctl inject >/dev/null || fail "inject $1"; }
-virtuals() { ctl outputs | python3 -I -c 'import json, sys; print(" ".join(sorted(o["name"] for o in json.load(sys.stdin) if o.get("virtual"))))'; }
 bars() {
     local n=0 o
     for o in $(virtuals); do
@@ -162,31 +161,7 @@ bars() {
     done
     echo "$n"
 }
-prop() { ctl query "id:$1" | python3 -I -c "import json, sys; n = json.load(sys.stdin); print(n[0].get('$2', False) if n else 'gone')"; }
-probe() {
-    ctl query kind:surface | python3 -I -c '
-import json, sys
-for n in json.load(sys.stdin):
-    if n["surface"].get("app_id") == "chora-probe":
-        for out, r in n["rects"].items():
-            print(n["id"], n.get("owner"), out, round(r[0]), round(r[1]))
-            break
-        else:
-            print(n["id"], n.get("owner"), "-", 0, 0)'
-}
-pid_of() {
-    python3 -I - "$CHORA_SOCKET" "$1" <<'EOF' | head -n 1
-import os, sys
-for pid in sorted(filter(str.isdigit, os.listdir("/proc")), key=int):
-    try:
-        cmd = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
-        env = open(f"/proc/{pid}/environ", "rb").read().split(b"\0")
-    except OSError:
-        continue
-    if cmd[0].endswith(sys.argv[2].encode()) and b"CHORA_SOCKET=" + sys.argv[1].encode() in env:
-        print(pid)
-EOF
-}
+probe() { probe_windows | cut -d' ' -f1-5; }
 
 mkdir -p "$work/chora"
 cat >"$work/launch.sh" <<'LAUNCH'
@@ -206,11 +181,6 @@ if [ "${CUBE_LOAD:-0}" = 1 ]; then
         pids+=($!)
     done
 fi
-end_cube_xp() {
-    local xp
-    xp=$(pid_of chora-xp)
-    [ -z "$xp" ] || kill "$xp" 2>/dev/null
-}
 trap 'status=$?; end_cube_xp; gate_cleanup $status' EXIT
 grant input.inject screen.capture
 ctl wait id:construct-look >/dev/null || fail "no space: $(tail -n 5 "$GATE_ENV")"
@@ -289,7 +259,6 @@ still() {
     done
     return 1
 }
-plain() { inject "[{\"key\": {\"key\": \"$1\", \"state\": \"pressed\"}}, {\"key\": {\"key\": \"$1\", \"state\": \"released\"}}]"; }
 keys_got() { grep -c "^key $1\$" "$work/probe.log"; }
 front_face0_label() { prop construct-face-label-words text | grep -q "face 1 of 4"; }
 front_is() { test "$(prop "construct-cube-face-$1" visible)" = True && test "$(prop "construct-cube-face-$1" forward)" = True; }
@@ -301,7 +270,6 @@ no_hint_bar() { ctl query '*' | jq -e '[.[] | select((.id | test("^construct-hin
 hint_words() { ctl query '*' | jq -r '[.[] | select((.id | test("^construct-hints-.*-word$")) and (.rects | length > 0)) | .text] | join(", ")'; }
 bar_state() { echo "cube $(call cube.list 2>/dev/null | jq -c '{mode, turning, front}' 2>&1), state $(call state.get '{}' 2>&1 | head -c 700)"; }
 no_pull_hint() { ctl query id:construct-hint-pull-out | jq -e 'length == 0' >/dev/null; }
-help_shown() { ctl query id:construct-help | python3 -I -c 'import json, sys; n = json.load(sys.stdin); sys.exit(0 if n and n[0].get("opacity") == 1.0 else 1)'; }
 before=$(keys_got 30)
 plain a
 until_ok 'test "$(keys_got 30)" -gt "$before"' 20 || fail "on the front face a plain a does not reach the probe window"
@@ -1095,7 +1063,6 @@ for pid in filter(str.isdigit, os.listdir("/proc")):
     if cmd[0].endswith(b"chora-probe") and b"CHORA_SOCKET=" + sys.argv[1].encode() in env:
         os.kill(int(pid), signal.SIGTERM)
 PY
-center() { ctl query "id:$1" | python3 -I -c 'import json, sys; r = next(iter(json.load(sys.stdin)[0]["rects"].values())); print(round(r[0] + r[2] / 2), round(r[1] + r[3] / 2))'; }
 cube_keys() { local k out=""; for k in 0 1; do out="$out $(prop "construct-hints-cube-keys-$k-text" text | grep -v -e False -e gone)"; done; echo "$out"; }
 had=" $(probe | awk '{print $1}' | tr '\n' ' ') "
 until_ok 'ctl query id:construct-start-row-0 | jq -e ".[0].rects | length > 0" >/dev/null' 40 ||
@@ -1273,7 +1240,6 @@ until_ok 'test "$(virtuals | wc -w)" = 4' || fail "co-81a: Super+C opened no cub
 until_ok 'test "$(call cube.list 2>/dev/null | jq -r .mode)" = navigate' 40 || fail "co-81a: Super+C did not stand back"
 until_ok 'test "$(bars)" = 4' 80 || fail "co-81a: xp shows $(bars) taskbars"
 front0=$(call cube.list | jq -r '.faces[0].output')
-box() { ctl query "id:$1" | python3 -I -c 'import json, sys; n = json.load(sys.stdin); r = n[0]["rects"].get("HEADLESS-1") if n else None; print(" ".join(str(round(v)) for v in r) if r else "")'; }
 until_ok 'test -n "$(box "construct-pane-$term")"' 40 || fail "co-81a: stood back, the pane of $term does not show"
 read -r px py pw ph <<<"$(box "construct-pane-$term")"
 read -r fx fy fw fh <<<"$(box construct-cube-face-0)"
