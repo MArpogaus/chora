@@ -33,7 +33,7 @@ impl Construct {
     /// a face for it, and the walk keeps the keyboard (sh-77b, rpc2-2).
     pub(crate) fn grabbed_key(&mut self, system: &System) -> Result<(), ClientError> {
         if *system == System::Keys {
-            let window = self.pane_window_has_keys();
+            let window = self.a_window_has_keys();
             let pane = (self.flown.as_ref()).map(|f| f.surface.clone());
             self.fly_out()?;
             self.toggle_help_with(window)?;

@@ -312,7 +312,7 @@ impl Construct {
 
     /// Shows or hides the help; a new help starts without a search.
     pub(crate) fn toggle_help(&mut self) -> Result<(), ClientError> {
-        let window = self.pane_window_has_keys();
+        let window = self.a_window_has_keys();
         self.toggle_help_with(window)
     }
 
@@ -339,13 +339,12 @@ impl Construct {
         self.draw_modes()
     }
 
-    /// Whether the window of a pane has the keyboard: the camera is in the
-    /// pane (the key list flies out of it first, and the window gets the
-    /// keyboard back when the list closes) or the core focuses it. The key
-    /// list then names the keys that work there.
-    pub(crate) fn pane_window_has_keys(&self) -> bool {
-        self.keys_with_pane()
-            || (self.core_focus.as_deref()).is_some_and(|window| self.own_window(window))
+    /// Whether a window has the keyboard and not the walk: the window of a
+    /// pane, or one on the face that the person stepped into. The key list
+    /// then names the keys that work there. After a step out the core may
+    /// still name the window of the pane, while the keys walk.
+    pub(crate) fn a_window_has_keys(&self) -> bool {
+        self.keys_with_pane() || self.in_a_face()
     }
 
     /// The help takes the keyboard from a window that has it in a face of

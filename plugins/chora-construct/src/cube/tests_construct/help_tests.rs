@@ -110,3 +110,30 @@ fn a_pane_window_that_still_has_the_keyboard_is_noted_when_the_list_closes() {
         "the covered window is noted for the step back"
     );
 }
+
+/// After a step out of a pane the keys walk, whatever window the core
+/// still names, and in a face they do not: the list says so.
+#[test]
+fn the_key_list_names_the_walk_keys_only_where_they_walk() {
+    let walk_rows = |construct: &Construct| {
+        let window = construct.a_window_has_keys();
+        let groups = (construct.settings.value).help_groups(construct.cube.is_some(), window);
+        let mut rows = groups.iter().flat_map(|group| &group.rows);
+        rows.any(|row| row.what.starts_with("Walk forward"))
+    };
+    let (mut construct, _core) = in_the_pane("help-walk-rows");
+    assert!(
+        !walk_rows(&construct),
+        "in the pane the program has the keys"
+    );
+    let _ = construct.keys_to_the_walk();
+    construct.flown = None;
+    construct.glide = None;
+    if let Some(host) = &mut construct.cube {
+        host.act(Act::StepBack, std::time::Instant::now());
+    }
+    assert!(walk_rows(&construct), "stepped out, the keys walk");
+    let (inside, _core, _lines) =
+        super::close_tests::in_a_face_beside_a_pane("help-face-rows", true);
+    assert!(!walk_rows(&inside), "in a face the program has the keys");
+}
