@@ -266,7 +266,7 @@ impl Wm {
                     }
                 },
             );
-        let walls = control::wallpapers(&wallpaper::dirs(&self.theme));
+        let walls = wallpaper::files(&wallpaper::dirs(&self.theme));
         let art = display::Art {
             picture: self.icons.find_sized("image-x-generic", 16),
             bin: self
@@ -300,7 +300,8 @@ impl Wm {
             Panel::Effects(panel) => {
                 match panel.click(hit) {
                     display::Effects::Redraw => return self.redraw_panel(i),
-                    display::Effects::Take(toggles, dark) => {
+                    display::Effects::Take(mut toggles, dark) => {
+                        toggles.sounds = self.effects.toggles.sounds;
                         let mut commands = self.close_panel(i);
                         commands.extend(self.change(json!({ "effects": toggles })));
                         self.take_dark(dark);

@@ -184,7 +184,6 @@ impl Cascade {
 
     /// A row: highlight, icon or a placeholder, name and, for a group, the
     /// arrow.
-    /// XP's 8 pixel check box, in the middle of the icon column.
     fn picture(&self, theme: &Theme, row: &Row<'_>, lit: bool) -> Picture {
         let w = self.column_width;
         let mut picture = Picture::new(w, ROW);
@@ -193,16 +192,8 @@ impl Cascade {
         }
         if let Some(icon) = row.icon {
             picture = picture.file(icon, [4, (ROW - 16) / 2, 16, 16]);
-        } else if !row.checked {
+        } else {
             picture = picture.svg(placeholder_icon());
-        }
-        if row.checked {
-            let check = if lit {
-                "winxp/check-selected.svg"
-            } else {
-                "winxp/check.svg"
-            };
-            picture = picture.file(&theme.path(check), [8, (ROW - 8) / 2, 8, 8]);
         }
         let color = if lit {
             [255, 255, 255, 255]
@@ -249,8 +240,6 @@ pub struct Row<'a> {
     pub icon: Option<&'a Path>,
     /// A group opens a cascade.
     pub group: bool,
-    /// A check mark instead of the icon.
-    pub checked: bool,
 }
 
 /// The glyph of a row without an icon: a 16 pixel page in the gutter, so
@@ -353,21 +342,14 @@ mod tests {
     fn a_row_without_an_icon_draws_a_placeholder_in_the_gutter() {
         let (theme, cache) = crate::dialog::tests::theme("cascade-placeholder");
         let c = Cascade::new(0, &[60.0; 3], MARGINS, [[6, 674, 179, 24], AREA], None);
-        let plain = |checked| Row {
+        let row = Row {
             title: "Effects",
             icon: None,
             group: false,
-            checked,
         };
-        let svg_layers = |row: &Row<'_>| {
-            c.picture(&theme, row, false)
-                .layers
-                .iter()
-                .filter(|l| matches!(l, chora_draw::theme::Layer::Svg(_)))
-                .count()
-        };
-        assert_eq!(svg_layers(&plain(false)), 1);
-        assert_eq!(svg_layers(&plain(true)), 0, "a check mark takes the slot");
+        let svg = |l: &&chora_draw::theme::Layer| matches!(l, chora_draw::theme::Layer::Svg(_));
+        let layers = c.picture(&theme, &row, false).layers;
+        assert_eq!(layers.iter().filter(svg).count(), 1);
         let _ = std::fs::remove_dir_all(cache);
     }
 

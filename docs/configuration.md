@@ -2065,7 +2065,7 @@ uses them instead of the free files of the theme:
   fonts go before the system fonts, so XP's Tahoma wins over the Tahoma
   of newer Windows.
 - `wallpapers/WindowsXP/*.jpg`: Bliss (`bliss.jpg`) is the wallpaper
-  instead of Bløff, and Control Panel > Desktop lists all of them.
+  instead of Bløff, and Display Properties > Desktop lists all of them.
 - `sounds/WindowsXP/stereo/`: XP's sounds. `login.wav` plays when
   `chora-xp` starts, `logout.wav` on Log Off, `shutdown.wav` on Turn Off
   and nothing for a notification. The first of `pw-play`, `paplay`
@@ -2275,28 +2275,16 @@ and the Menu key open the menu of the selected icon, or of the desktop.
   of the left column except Terminal, which removes the program from the setting
   `programs`. Run as, Pin to Start menu, Send To and Rename are gray.
 
-The Control Panel opens as a menu, as with XP's "Display as a menu". A
-check mark shows the current choice of each entry, and a click on an
-entry applies it and closes the menu. Desktop and Effects change the
-settings, as `settings.set` does:
+The Control Panel opens as a menu, as with XP's "Display as a menu". Each
+row opens its dialog, as described below: **Date and Time**, **Display**,
+with the wallpapers, the effects and the scale, **Sounds and Audio
+Devices** and **Taskbar and Start Menu**.
 
-- **Date and Time**: opens Date and Time Properties;
-- **Desktop**: the wallpaper of every output, from the PNG, JPEG and SVG
-  files in `wallpapers/WindowsXP` of the XDG data directories,
-  `theme/wallpaper/` and `/usr/share/backgrounds`, without their
-  subdirectories and at most 20 of each directory;
-- **Display**: opens Display Properties;
-- **Effects**: wobbly windows, the magic lamp and XP's sounds, on or
-  off (`effects.cube` of an older settings file is read and ignored);
-- **Keyboard Shortcuts**: the keys that every window manager shares and
-  that `chora-xp` holds: `Super+Alt+1` to `Super+Alt+4`, which give the
-  focused window to tiling, xp, mc or construct, and `Super+a`, which
-  opens the chat. A key that another client holds is not on the menu,
-  and its refusal logs one line. A click on an entry does what its key
-  does;
-- **Sounds and Audio Devices**: opens Sounds and Audio Devices
-  Properties;
-- **Taskbar and Start Menu**: opens Taskbar and Start Menu Properties.
+**Keyboard Shortcuts** lists the keys that every window manager shares and
+that `chora-xp` holds: `Super+Alt+1` to `Super+Alt+4`, which give the
+focused window to tiling, xp, mc or construct, and `Super+a`, which opens
+the chat. A key that another client holds is not on the menu, and its
+refusal logs one line. A click on an entry does what its key does.
 
 Properties of the taskbar menu, and Control Panel > Taskbar and Start
 Menu, open XP's Taskbar and Start Menu Properties. `chora-xp` draws this
@@ -2407,7 +2395,9 @@ core. Cancel and the close button close it without a change:
   window and the Recycle Bin. Luna is the only theme, so the list,
   Save As and Delete are gray.
 - **Desktop** shows XP's monitor with the chosen background, and the
-  list Background: (None) and the wallpapers of Control Panel > Desktop,
+  list Background: (None) and the PNG, JPEG and SVG files in `wallpapers/WindowsXP` of
+  the XDG data directories, `theme/wallpaper/` and
+  `/usr/share/backgrounds`, at most 20 of each directory,
   with arrows and a track that scroll it. A click on a row chooses it.
   Position places the picture: Center at its own size in the middle,
   Tile repeated from the top-left corner, Stretch over the screen out of
@@ -2423,9 +2413,8 @@ core. Cancel and the close button close it without a change:
 - **Appearance** shows a sample with an inactive window, an active
   window and a message box on the color of the desktop. The style, the
   color scheme and the font size are gray, as is Advanced. Effects opens
-  a small dialog with check boxes for the wobbly windows, the magic lamp
-  and the sounds, as Control Panel > Effects; OK changes
-  the setting `effects`.
+  a small dialog with check boxes for the wobbly windows and the magic lamp,
+  which are the setting `effects`, and for dark mode.
 - **Settings** shows the monitor with the desktop and a taskbar, and the
   name of the output. The slider of Screen resolution chooses the scale
   of the output, 200 %, 150 %, 125 % or 100 % from Less to More, and
@@ -2575,7 +2564,7 @@ that the file leaves out takes its default:
 | `tasks_per_output` | `false` | each taskbar lists only the windows of its own output; off, every taskbar of a screen lists all windows. The taskbar of a virtual output, such as a face of the cube of the construct, always lists only its own windows |
 | `taskbar` | locked, on top, with the clock, with the pager | `locked`, `auto_hide`, `on_top` and `clock`, as Taskbar and Start Menu Properties; `speaker`, on without it, as Place volume icon in the taskbar of Sounds and Audio Devices; `pager: false` leaves out the buttons of the desktops next to the tray, which XP has not |
 | `start_menu` | large icons, 6 programs, with a pause, no place hidden | `icons`: `large` or `small`; `count`: 0 to 30; `open_on_hover`; `hidden`: a list of `documents`, `pictures`, `music`, `computer`, `control_panel`, `help`, `search` and `run`, as Customize Start Menu |
-| `effects` | all on | `wobbly`, `lamp`, `cube` and `sounds`, as Control Panel > Effects |
+| `effects` | all on | `wobbly` and `lamp`, as Display Properties > Appearance > Effects, and `sounds`, as Sounds and Audio Devices; `cube` of an older file is read and ignored |
 | `bindings` | the keys of xp, see below | a key and its action, as in the other looks: `terminal` is not one for xp, but `launcher`, `keys`, `chat`, `lock`, `power`, `screenshot`, `close`, `{volume: up\|down\|mute}`, `{volume: {set: N}}` and `{cube: left\|right}` are, and so are the actions of xp itself: `files`, `desktop`, `tap`, `start`, `{switch: next\|previous}`, `{carry: left\|right}` and `cube` (with a pointer button). A binding to `terminal`, `run`, `give`, `drag` or `desk` is dropped with a warning, and so is `cube` on a key that is no pointer button, or a pointer button with another action. `settings.set` merges the map and `null` removes a key; `settings.reload` and `settings.set` grab the new keys at once |
 | `test_accept_injected_keys` | `false` | for tests only: the bindings take the keys of `input.inject` as keys of the user (see [Injected keys](#injected-keys)) |
 | `session` | see above | the commands of `turn_off`, `restart`, `stand_by` and `log_off`; `null` for none |

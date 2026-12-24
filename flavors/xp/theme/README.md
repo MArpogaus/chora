@@ -39,5 +39,5 @@ files above when they are not. The repository holds none of them.
 | File in the XDG data directory | Use |
 |--------------------------------|-----|
 | `fonts/WindowsXP/*.ttf` | XP's fonts, before all other fonts: Tahoma and Tahoma Bold for menus and buttons, Trebuchet MS Bold for the titles, Franklin Gothic Medium Italic for the start button |
-| `wallpapers/WindowsXP/*.jpg` | the wallpapers of Control Panel > Desktop; `bliss.jpg` is the default wallpaper |
+| `wallpapers/WindowsXP/*.jpg` | the wallpapers of Display Properties > Desktop; `bliss.jpg` is the default wallpaper |
 | `sounds/WindowsXP/stereo/*.wav` | XP's sounds for the start, Log Off and Turn Off |

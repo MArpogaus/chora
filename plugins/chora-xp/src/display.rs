@@ -19,7 +19,7 @@ use std::{fmt::Write as _, path::PathBuf};
 use crate::{
     config::{self, Wallpaper},
     context::{Act, Entry},
-    control::{self, SCALES, Toggles},
+    control::Toggles,
     decoration::{self, BORDER, TITLE},
     dialog::{
         self, BLACK, BUTTON, Control, Dialog, Hit, Page, SCROLL, Stroke, bar_click, scroll_bar,
@@ -48,6 +48,8 @@ const LIST: Rect = [21, 235, 272, 114];
 const ROW: i32 = 17;
 const POSITION: Rect = [303, 286, 75, 21];
 const COLOR: Rect = [303, 333, 74, 21];
+/// The scales of the outputs, in percent.
+const SCALES: [u32; 4] = [100, 125, 150, 200];
 /// The slider of the screen resolution.
 const SLIDER: Rect = [56, 290, 100, 26];
 #[expect(
@@ -181,7 +183,7 @@ impl DisplayDialog {
         names.extend(
             self.walls
                 .iter()
-                .map(|w| control::name_of(&w.file_stem().unwrap_or_default().to_string_lossy())),
+                .map(|w| wallpaper::name_of(&w.file_stem().unwrap_or_default().to_string_lossy())),
         );
         names
     }
@@ -817,8 +819,7 @@ pub enum Effects {
 }
 
 /// XP's Effects of Appearance, with the effects of chora-xp: wobbly
-/// windows, the magic lamp and the sounds, and dark mode
-/// of the shared parts (the helper, the notices and the apps; Luna stays,
+/// windows and the magic lamp, and dark mode of the shared parts (the helper, the notices and the apps; Luna stays,
 /// XP had no dark theme).
 pub struct EffectsDialog {
     /// The window.
@@ -827,7 +828,7 @@ pub struct EffectsDialog {
     dark: bool,
 }
 
-const EFFECTS_SIZE: [i32; 2] = [345, 192];
+const EFFECTS_SIZE: [i32; 2] = [345, 168];
 
 impl EffectsDialog {
     /// The dialog for the effects of the session and dark mode of the
@@ -860,11 +861,10 @@ impl EffectsDialog {
                     row(1),
                     t.lamp,
                 ),
-                Control::check("sounds", "Play sounds", row(2), t.sounds),
                 Control::check(
                     "dark",
                     "Use dark mode for the helper and the apps",
-                    row(3),
+                    row(2),
                     self.dark,
                 ),
                 Control::push("ok", "OK", [w - 2 * BUTTON[0] - 6 - 11, h - 34]).default(),
@@ -887,7 +887,6 @@ impl EffectsDialog {
         match name.as_str() {
             "wobbly" => t.wobbly = !t.wobbly,
             "lamp" => t.lamp = !t.lamp,
-            "sounds" => t.sounds = !t.sounds,
             "dark" => self.dark = !self.dark,
             "ok" => return Effects::Take(self.toggles, self.dark),
             "cancel" => return Effects::Close,

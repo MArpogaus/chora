@@ -753,13 +753,12 @@ mod output {
 }
 
 mod choices {
-    use std::path::PathBuf;
 
     use super::*;
 
     /// The settings of the Control Panel change what they say: the scale
-    /// goes to the core, an effect flips, and a gift of the window to
-    /// another manager with nothing focused tells the person why.
+    /// goes to the core, and a gift of the window to another manager with
+    /// nothing focused tells the person why.
     #[test]
     fn the_control_panel_settings_change_what_they_say() {
         let (mut wm, methods) = wm_on_fake_core("settings");
@@ -771,14 +770,7 @@ mod choices {
                 .any(|m| m == "output.configure"),
             "the scale goes to the core"
         );
-        let lamp = wm.effects.toggles.lamp;
-        wm.set(&control::Setting::Effect(control::Effect::Lamp), None);
-        assert_ne!(wm.effects.toggles.lamp, lamp, "the lamp flips");
         wm.set(&control::Setting::Give("mc"), None);
-        wm.set(
-            &control::Setting::Wallpaper(PathBuf::from("/nonexistent/wall.png")),
-            None,
-        );
     }
 
     /// The Control Panel opens its dialogs on the taskbar, the date and the

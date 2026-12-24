@@ -568,9 +568,7 @@ impl Menu {
                 self.pending = None;
                 match &self.nodes(level)[index].kind {
                     apps::Kind::Run(command) => (Vec::new(), Some(Action::Run(command.clone()))),
-                    apps::Kind::Pick(setting, _) => {
-                        (Vec::new(), Some(Action::Set(setting.clone())))
-                    }
+                    apps::Kind::Pick(setting) => (Vec::new(), Some(Action::Set(setting.clone()))),
                     apps::Kind::Group(_) => (self.open_row(theme, icons, level, index), None),
                 }
             }
@@ -606,7 +604,7 @@ impl Menu {
                 }
                 _ if key == "Right" => Key::Commands(Vec::new()),
                 apps::Kind::Run(command) => Key::Act(Action::Run(command.clone())),
-                apps::Kind::Pick(setting, _) => Key::Act(Action::Set(setting.clone())),
+                apps::Kind::Pick(setting) => Key::Act(Action::Set(setting.clone())),
             },
             "Left" | "Escape" => {
                 let mut commands = self.close_from(theme, level);
@@ -855,7 +853,6 @@ fn row_of<'a>(node: &'a Node, icon: Option<&'a Path>) -> Row<'a> {
         title: &node.title,
         icon,
         group: matches!(node.kind, apps::Kind::Group(_)),
-        checked: matches!(node.kind, apps::Kind::Pick(_, true)),
     }
 }
 
@@ -981,7 +978,7 @@ fn fill_pool<'a>(config: &Config, apps: &'a [Node], emulators: &[String]) -> Vec
             match &node.kind {
                 apps::Kind::Group(inner) => flatten(inner, out),
                 apps::Kind::Run(_) => out.push(node),
-                apps::Kind::Pick(..) => {}
+                apps::Kind::Pick(_) => {}
             }
         }
     }

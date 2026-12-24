@@ -99,7 +99,8 @@ start_menu:
   count: 6
   open_on_hover: true
   hidden: []
-# The effects and sounds of Control Panel > Effects.
+# The effects of Display Properties > Appearance > Effects, and the sounds
+# of Sounds and Audio Devices.
 effects:
   wobbly: true
   lamp: true

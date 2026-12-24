@@ -10,6 +10,8 @@ use crate::{
 };
 use chora_scene::{Command, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform};
 
+/// The most wallpapers of a directory in the list.
+const MAX_WALLPAPERS: usize = 20;
 /// XP's blue of the desktop, behind a centered picture or without one.
 pub const DESKTOP_BLUE: [u8; 3] = [0x00, 0x4E, 0x98];
 
@@ -170,6 +172,53 @@ pub fn dirs(theme: &Theme) -> Vec<PathBuf> {
     dirs
 }
 
+/// The PNG, JPEG and SVG files of directories, without their subdirectories:
+/// each directory sorted by name, at most 20 of each.
+pub fn files(dirs: &[PathBuf]) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for dir in dirs {
+        let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.is_file()
+                    && (crate::theme::is_jpeg(p)
+                        || p.extension().is_some_and(|e| {
+                            e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("svg")
+                        }))
+            })
+            .collect();
+        files.sort();
+        files.truncate(MAX_WALLPAPERS);
+        out.extend(files);
+    }
+    out
+}
+
+/// The name of a wallpaper file as XP shows it: "blue-hills" is "Blue
+/// hills", and XP's short file names have their long names.
+pub fn name_of(stem: &str) -> String {
+    let long = match stem {
+        "moon" => "Moon flower",
+        "purplef" => "Purple flower",
+        "redmoon" => "Red moon desert",
+        "stoneh" => "Stonehenge",
+        "vortec" => "Vortec space",
+        _ => "",
+    };
+    if !long.is_empty() {
+        return long.into();
+    }
+    let words = stem.replace(['-', '_'], " ");
+    let mut chars = words.chars();
+    chars
+        .next()
+        .map(|c| c.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,5 +252,30 @@ mod tests {
             place(Position::Fill, [1920, 800], screen),
             [-320, 0, 1920, 800]
         );
+    }
+
+    #[test]
+    fn a_wallpaper_has_the_name_of_xp() {
+        assert_eq!(name_of("blue_hills-2"), "Blue hills 2");
+        assert_eq!(name_of("purplef"), "Purple flower");
+    }
+
+    #[test]
+    fn wallpapers_are_the_pictures_of_the_first_level() {
+        let dir = chora_kit::testing::TempDir::unmade("chora-xp-walls");
+        std::fs::create_dir_all(dir.join("sub")).expect("a directory");
+        for name in ["b.PNG", "a.svg", "c.jpg", "d.txt", "sub/e.png"] {
+            std::fs::write(dir.join(name), "").expect("a file");
+        }
+        for i in 0..25 {
+            std::fs::write(dir.join(format!("z{i:02}.png")), "").expect("a file");
+        }
+        let found = files(&[dir.to_path_buf(), dir.join("missing")]);
+        assert_eq!(found.len(), MAX_WALLPAPERS);
+        assert_eq!(
+            found[..3],
+            [dir.join("a.svg"), dir.join("b.PNG"), dir.join("c.jpg")]
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

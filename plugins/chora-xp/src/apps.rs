@@ -26,7 +26,7 @@ pub enum Kind {
     Run(String),
     /// A setting of the Control Panel, with a check mark if it is the
     /// current one.
-    Pick(crate::control::Setting, bool),
+    Pick(crate::control::Setting),
 }
 
 /// The program groups: the freedesktop main categories and their names

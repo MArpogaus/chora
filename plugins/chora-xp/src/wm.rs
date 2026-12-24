@@ -35,7 +35,7 @@ use std::{
 
 use crate::{
     apps,
-    config::{Config, KeyAction, Look, Picture, Wallpaper},
+    config::{Config, KeyAction, Look},
     context::{self, Act},
     control::{self, Setting},
     datetime::{Click, DateDialog},

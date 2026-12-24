@@ -4,8 +4,8 @@ use chora_kit::clock;
 
 use super::{
     Bar, Choice, Command, DESKTOP, Dialog, FADE, Instant, Mode, NAME, OutputConfigure, OutputInfo,
-    Picture, PropsUpdate, Setting, ShaderEffect, Sound, Uniform, Value, Wallpaper, Wm, apps,
-    control, give, json, session, shared, sound, wallpaper, without_reserve,
+    PropsUpdate, Setting, ShaderEffect, Sound, Uniform, Value, Wm, give, json, session, shared,
+    sound, without_reserve,
 };
 
 impl Wm {
@@ -38,20 +38,8 @@ impl Wm {
         }
     }
 
-    /// The Control Panel for an output, with the current choices.
-    pub(super) fn control_panel(&mut self) -> Vec<apps::Node> {
-        let walls = control::wallpapers(&wallpaper::dirs(&self.theme));
-        let current = self.settings.value.wallpaper.file(&self.theme);
-        control::menu(
-            current.as_deref(),
-            &walls,
-            self.effects.toggles,
-            &self.held_shortcuts(),
-        )
-    }
-
-    /// Changes a setting: the scale of the output of the menu through the
-    /// core, the wallpaper of every output, or an effect.
+    /// Does what a row of the Control Panel says, or changes the scale of
+    /// an output through the core.
     pub(super) fn set(&mut self, setting: &Setting, output: Option<&str>) -> Vec<Command> {
         match setting {
             Setting::Scale(percent) => {
@@ -64,18 +52,6 @@ impl Wm {
                     chora_kit::runtime::report(crate::wm::NAME, &err);
                 }
                 Vec::new()
-            }
-            Setting::Wallpaper(file) => {
-                let style = Wallpaper {
-                    picture: Picture::File(file.clone()),
-                    ..self.settings.value.wallpaper.clone()
-                };
-                self.change(json!({ "wallpaper": style }))
-            }
-            Setting::Effect(effect) => {
-                let mut toggles = self.effects.toggles;
-                toggles.flip(*effect);
-                self.change(json!({ "effects": toggles }))
             }
             Setting::Give(to) => {
                 if let Err(err) = give::focused(self, to) {
