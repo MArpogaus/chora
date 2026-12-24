@@ -54,3 +54,32 @@ fn a_burnt_cube_has_no_hints() {
     faces(&mut construct, 1.0, 4000.0);
     assert_eq!(tells(&construct), (true, true), "the cube is back");
 }
+
+/// The review of 12-24: the open chat covered the end of the bar, which
+/// stood in the middle of the screen. It stands in the free width.
+#[test]
+fn the_bar_keeps_clear_of_the_open_chat() {
+    let (mut construct, core, _lines) = with_hint_bar("bar-chat");
+    let mut spans = |rect: serde_json::Value| {
+        let data = serde_json::json!({"open": rect.is_array(), "rect": rect});
+        let event = chora_scene::Event::Emitted {
+            event: "assistant.chat".into(),
+            client: "assistant".into(),
+            data,
+        };
+        chora_kit::runtime::Plugin::event(&mut construct, event).unwrap();
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let bar = model.scene.node(crate::hints::HINTS).unwrap();
+        let x = bar.props.transform.apply(0.0, 0.0).0;
+        let glass = format!("{}-edge", crate::hints::HINTS);
+        [
+            x,
+            x + model.scene.node(&glass).unwrap().props.size.unwrap()[0],
+        ]
+    };
+    let free = spans(serde_json::json!(null));
+    let beside = spans(serde_json::json!([768, 32, 480, 656]));
+    assert!(beside[1] < 768.0 && beside[0] > 0.0, "{beside:?}, {free:?}");
+    assert_eq!(spans(serde_json::json!(null)), free);
+}

@@ -385,21 +385,60 @@ fn single_rim(commands: &mut Vec<Command>) {
     }
 }
 
-/// The hints at the bottom centre of an output of `out`, made anew; the
+/// Where the bar stands: its middle, the bottom that it keeps and the
+/// most width that it takes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Room {
+    pub middle: f64,
+    pub bottom: f64,
+    pub width: f64,
+}
+
+impl Room {
+    /// The room of an output of `out`, of which a chat at the right takes
+    /// what lies right of `chat`.
+    #[must_use]
+    pub fn of(out: [f64; 2], chat: Option<f64>) -> Self {
+        let free = chat.unwrap_or(out[0]);
+        Self {
+            middle: free / 2.0,
+            bottom: out[1] - margin(out[0]),
+            width: free - 2.0 * margin(out[0]),
+        }
+    }
+}
+
+/// The hints that fit in `width`: the last one besides the chips and the
+/// key list goes until they do, as the key list names every key.
+#[must_use]
+pub fn fitting(look: &Look, mut items: Vec<Item>, width: f64) -> Vec<Item> {
+    while capsule_width(look, &items) > width {
+        let spare = |item: &Item| !item.chip && item.hit != KEYS;
+        let Some(at) = items.iter().rposition(spare) else {
+            break;
+        };
+        items.remove(at);
+    }
+    items
+}
+
+/// The hint that opens the key list.
+const KEYS: &str = "construct-hint-keys";
+
+/// The hints at the bottom centre of their `room`, made anew; the
 /// hint under the pointer, `hovered`, has the hover fill. A hint that is a
 /// chip moves its node over the capsule.
 #[must_use]
 pub fn draw(
     look: &Look,
     items: &[Item],
-    out: [f64; 2],
+    room: Room,
     hovered: Option<&str>,
     over_content: bool,
 ) -> Vec<Command> {
     let m = &look.glass.opaque();
     let w = capsule_width(look, items);
-    let x = ((out[0] - w) / 2.0).round();
-    let y = out[1] - margin(out[0]) - CAPSULE;
+    let [x, y] = origin(look, items, room);
     let mut commands = surface(
         look,
         m,
@@ -651,20 +690,19 @@ fn dots(
 
 /// The top-left corner of the capsule of `items` on the screen.
 #[must_use]
-pub fn origin(look: &Look, items: &[Item], out: [f64; 2]) -> [f64; 2] {
+pub fn origin(look: &Look, items: &[Item], room: Room) -> [f64; 2] {
     let w = capsule_width(look, items);
     [
-        ((out[0] - w) / 2.0).round(),
-        out[1] - margin(out[0]) - CAPSULE,
+        (room.middle - w / 2.0).round().max(PAD),
+        room.bottom - CAPSULE,
     ]
 }
 
 /// The place of each hint on the screen: its left edge and top.
 #[must_use]
-pub fn places(look: &Look, items: &[Item], out: [f64; 2]) -> Vec<[f64; 2]> {
-    let w = capsule_width(look, items);
-    let x = ((out[0] - w) / 2.0).round();
-    let y = out[1] - margin(out[0]) - CAPSULE + (CAPSULE - ITEM) / 2.0;
+pub fn places(look: &Look, items: &[Item], room: Room) -> Vec<[f64; 2]> {
+    let [x, y] = origin(look, items, room);
+    let y = y + (CAPSULE - ITEM) / 2.0;
     let mut left = x + PAD;
     items
         .iter()
@@ -736,7 +774,7 @@ mod tests {
             hit: format!("{HINT}step-back"),
             chip: false,
         }];
-        let commands = draw(&look, &items, [1280.0, 720.0], None, false);
+        let commands = draw(&look, &items, Room::of([1280.0, 720.0], None), None, false);
         let created = |part: &str| {
             let name = format!("{HINTS}-step-back-{part}");
             let props = commands.iter().find_map(|c| match c {
@@ -853,7 +891,7 @@ mod tests {
             chip: false,
         }];
         let fill = |look: &Look, over: bool| {
-            draw(look, &items, [1280.0, 800.0], None, over)
+            draw(look, &items, Room::of([1280.0, 800.0], None), None, over)
                 .into_iter()
                 .find_map(|c| match c {
                     Command::Create { id, props, .. } if id == format!("{HINTS}-glass") => {

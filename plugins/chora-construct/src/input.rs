@@ -266,6 +266,11 @@ impl Construct {
                 client,
                 data,
             } if client == VOICE => self.follow(&event, &data),
+            Event::Emitted {
+                event,
+                client,
+                data,
+            } if client == "assistant" && event == "assistant.chat" => self.chat_told(&data),
             Event::ClientConnected { ref name } | Event::ClientDisconnected { ref name }
                 if self.manages(name) =>
             {

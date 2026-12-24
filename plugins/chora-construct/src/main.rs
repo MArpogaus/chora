@@ -734,6 +734,8 @@ struct Construct {
     face_place: Option<(String, Option<[f64; 4]>)>,
     /// A question of the voice agent waits: the hints hide.
     asked: bool,
+    /// The left edge of the open chat of the HUD host.
+    chat: Option<f64>,
     /// The hint under the pointer.
     hint_hover: Option<String>,
     /// A title bar of a face is held on a single screen: the drag cannot
@@ -916,6 +918,7 @@ impl Construct {
             face_card: None,
             face_place: None,
             asked: false,
+            chat: None,
             hint_hover: None,
             label_drawn: false,
             label_glass: None,

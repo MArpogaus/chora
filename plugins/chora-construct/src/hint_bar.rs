@@ -114,8 +114,14 @@ impl Construct {
         })
     }
 
-    /// The hints of a set, with the keys of the settings.
+    /// The hints of a set that have room in the bar.
     fn hint_items(&self, set: crate::hints::Set) -> Vec<crate::hints::Item> {
+        let width = self.hint_room().width;
+        crate::hints::fitting(&self.styled(), self.hints_of(set), width)
+    }
+
+    /// The hints of a set, with the keys of the settings.
+    fn hints_of(&self, set: crate::hints::Set) -> Vec<crate::hints::Item> {
         use crate::{
             glass::chord,
             hints::{HINT, Item, Set},
@@ -507,12 +513,11 @@ impl Construct {
             self.hints.kept = None;
         }
         if let Some(set) = set {
-            let out = [self.lens.w, self.lens.h];
             let (items, named) = self.capsule_items(set, turning);
             let hover = self.hovered_hint();
             commands.extend(self.hint_capsule(set, &items, hover.as_deref())?);
             if set == crate::hints::Set::Cube {
-                let corner = crate::hints::origin(&self.styled(), &items, out);
+                let corner = crate::hints::origin(&self.styled(), &items, self.hint_room());
                 commands.extend(self.face_label(corner, named)?);
                 commands.push(Command::Move {
                     id: crate::modes::MODES.into(),
@@ -630,6 +635,26 @@ impl Construct {
         (items, face)
     }
 
+    /// The room of the bar beside an open chat.
+    fn hint_room(&self) -> crate::hints::Room {
+        crate::hints::Room::of([self.lens.w, self.lens.h], self.chat)
+    }
+
+    /// The chat of the HUD host opened, moved or closed: the bar keeps
+    /// clear of it, and the walk has the keyboard again when it closed.
+    pub(crate) fn chat_told(&mut self, data: &Value) -> Result<(), ClientError> {
+        let left = data["rect"][0].as_f64().filter(|_| data["open"] == true);
+        if left != self.chat {
+            self.chat = left;
+            self.hints.stale = true;
+            self.draw_hints()?;
+        }
+        if data["open"] == false {
+            return self.keyboard_back();
+        }
+        Ok(())
+    }
+
     /// The capsule of the hints of `set`: the glass, the hits and the
     /// words of the chips; over a program or a face the dark glass. The
     /// chip that rests over any face has the lifted tint, so its keycaps
@@ -641,10 +666,10 @@ impl Construct {
         hover: Option<&str>,
     ) -> Result<Vec<Command>, ClientError> {
         let over = matches!(set, crate::hints::Set::Flown | crate::hints::Set::Rest);
-        let out = [
-            self.lens.w,
-            self.lens.h - if over { crate::hints::LIFT } else { 0.0 },
-        ];
+        let mut room = self.hint_room();
+        if over {
+            room.bottom -= crate::hints::LIFT;
+        }
         self.fitted(|s| {
             let base = s.styled();
             let mut look = if over {
@@ -655,8 +680,8 @@ impl Construct {
             if set == crate::hints::Set::Rest {
                 look.glass.strong = look.glass.plain(true);
             }
-            let mut commands = crate::hints::draw(&look, items, out, hover, over);
-            let places = crate::hints::places(&look, items, out);
+            let mut commands = crate::hints::draw(&look, items, room, hover, over);
+            let places = crate::hints::places(&look, items, room);
             for (item, at) in items.iter().zip(places).filter(|(i, _)| i.chip) {
                 commands.push(crate::hints::chip_word(&look, item, at));
             }
