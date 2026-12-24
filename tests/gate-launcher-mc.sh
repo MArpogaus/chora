@@ -20,6 +20,7 @@
 # shellcheck disable=SC2016
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$repo/tests/persona-lib.sh"
 need python3
 need_fuzzel 1.11
 need jq
@@ -27,25 +28,7 @@ need_bins chora choractl chora-mc chora-assistant chora-probe
 
 real_fuzzel=$(command -v fuzzel)
 
-act() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" "$@"; }
-admin() {
-    CHORA_SOCKET=$(sed -n 's/^CHORA_SOCKET=//p' "$dir/session.env") \
-        XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") "$bin/choractl" "$@"
-}
-launcher_up() {
-    XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") session_pids -x fuzzel >/dev/null
-}
 launcher_down() { ! launcher_up; }
-spid=
-dir=
-stop_session() {
-    [ -z "$spid" ] || {
-        "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
-        wait "$spid" 2>/dev/null
-        spid=
-    }
-}
-trap 'status=$?; stop_session; gate_cleanup $status' EXIT
 
 old_fuzzel() {
     mkdir -p "$1"
@@ -105,8 +88,7 @@ shows() {
 cell() {
     local theme=$1 fuzzel=$2 what
     what="mc $theme, $fuzzel fuzzel"
-    dir=$(mktemp -d /tmp/launcher-mc.XXXXXX)
-    tmp_dirs+=("$dir")
+    persona_dir launcher-mc
     mkdir -p "$dir/data/applications" "$dir/config/chora"
     write_dark "$dir/config/chora" "$theme"
     printf 'test_accept_injected_keys: true\n' >"$dir/config/chora/chora-mc.yaml"
@@ -122,8 +104,7 @@ cell() {
         export PATH=$front
         PERSONA_DIR=$dir CHORA_BIN=$bin CHORA_TEST_FLAGS=--test-injected-press-is-real exec "$repo/tests/persona/session.sh" mc >"$dir.out" 2>"$dir.err"
     ) &
-    spid=$!
-    until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 200 || fail "$what: the session did not start: $(cat "$dir.err")"
+    persona_up "$what: the session"
     admin grant choractl screen.capture >/dev/null || fail "$what: grant of the capture"
     until_ok '[ -n "$(programs_door)" ]' 120 || fail "$what: the column shows no Programs door"
     pace 1

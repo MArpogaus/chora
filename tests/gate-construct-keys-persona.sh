@@ -20,6 +20,7 @@
 # shellcheck disable=SC2016 # until_ok evaluates its code later
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$repo/tests/persona-lib.sh"
 need python3
 need foot
 need_fuzzel 1.11
@@ -28,23 +29,9 @@ need setsid
 need_bins chora choractl chora-construct chora-assistant chora-probe
 
 act() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" "$@" >/dev/null || fail "act.py $*"; }
-env_of() { sed -n "s/^$1=//p" "$dir/session.env"; }
-admin() { CHORA_SOCKET=$(env_of CHORA_SOCKET) XDG_RUNTIME_DIR=$(env_of XDG_RUNTIME_DIR) "$bin/choractl" "$@"; }
 shown() { admin query "app_id:$1 kind:surface" | jq length; }
 
-spid=
-probe_pid=
-dir=$(mktemp -d /tmp/keys-persona.XXXXXX)
-tmp_dirs+=("$dir")
-stop_session() {
-    [ -z "$probe_pid" ] || kill "$probe_pid" 2>/dev/null
-    [ -z "$spid" ] || {
-        "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
-        wait "$spid" 2>/dev/null
-        spid=
-    }
-}
-trap 'status=$?; stop_session; gate_cleanup $status' EXIT
+persona_dir keys-persona
 
 mkdir -p "$dir/data/applications"
 printf '[Desktop Entry]\nType=Application\nName=Foot\nExec=foot -a foot sh -c "sleep 600"\n' \
@@ -55,15 +42,14 @@ printf '[Desktop Entry]\nType=Application\nName=Foot\nExec=foot -a foot sh -c "s
     PERSONA_DIR=$dir CHORA_BIN=$bin CHORA_TEST_FLAGS=--test-injected-press-is-real \
         exec "$repo/tests/persona/session.sh" construct 1280x800 >"$dir.out" 2>"$dir.err"
 ) &
-spid=$!
-until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 200 || fail "the construct session did not start: $(cat "$dir.err")"
+persona_up "the construct session"
 admin grant choractl screen.capture >/dev/null || fail "grant of the capture"
 
 socket=$(basename "$(sed -n 's/^WAYLAND_DISPLAY=//p' "$dir/headless.out")")
 report=$dir/probe.report
 WAYLAND_DISPLAY=$socket XDG_RUNTIME_DIR=$(env_of XDG_RUNTIME_DIR) \
     "$bin/chora-probe" window 200 200 200 --report >"$report" 2>"$report.err" </dev/null &
-probe_pid=$!
+pids+=($!)
 until_ok '[ "$(shown chora-probe)" -gt 0 ]' 40 || fail "the probe shows no window: $(cat "$report.err")"
 sleep 2
 cap() { [ -z "${SHOTS:-}" ] || admin capture "$SHOTS/construct-keys-persona-$1.png" >/dev/null || fail "capture $1"; }

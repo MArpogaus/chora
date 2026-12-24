@@ -33,6 +33,7 @@
 # shellcheck disable=SC2016
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$repo/tests/persona-lib.sh"
 need python3
 need foot
 need_fuzzel 1.11
@@ -44,31 +45,12 @@ tmp_dirs+=("$unit_log")
 unit_failed=
 python3 -I "$repo/tests/test_act_pointer.py" >/dev/null 2>"$unit_log" || unit_failed=1
 
-act() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" "$@"; }
-admin() {
-    CHORA_SOCKET=$(sed -n 's/^CHORA_SOCKET=//p' "$dir/session.env") \
-        XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") "$bin/choractl" "$@"
-}
-launcher_up() {
-    XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") session_pids -x fuzzel >/dev/null
-}
 shown() { admin query "app_id:$1 kind:surface" | jq length; }
 
-spid=
-dir=
-stop_session() {
-    [ -z "$spid" ] || {
-        "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
-        wait "$spid" 2>/dev/null
-        spid=
-    }
-}
-trap 'status=$?; stop_session; gate_cleanup $status' EXIT
 
 row() {
     local look=$1 door_x=$2 door_y=$3 row_x=$4 row_y=$5 _
-    dir=$(mktemp -d /tmp/launcher-click.XXXXXX)
-    tmp_dirs+=("$dir")
+    persona_dir launcher-click
     mkdir -p "$dir/data/applications"
     for p in alpha:'Aa Alpha' mid:'Ab Mid' zebra:'Ac Zebra'; do
         printf '[Desktop Entry]\nType=Application\nName=%s\nExec=foot -a %s sh -c "sleep 600"\n' "${p#*:}" "${p%%:*}" \
@@ -79,8 +61,7 @@ row() {
         export XDG_CACHE_HOME=$dir/cache
         PERSONA_DIR=$dir CHORA_BIN=$bin exec "$repo/tests/persona/session.sh" "$look" >"$dir.out" 2>"$dir.err"
     ) &
-    spid=$!
-    until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 200 || fail "the $look session did not start: $(cat "$dir.err")"
+    persona_up "the $look session"
     act look >/dev/null || fail "$look: look"
     local base=$dir/before.png t_click ms n
     admin grant choractl screen.capture >/dev/null || fail "$look: grant of the capture"

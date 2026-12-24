@@ -9,6 +9,7 @@
 # Usage: tests/persona-selftest.sh   BIN: the binaries (default target/debug)
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$repo/tests/persona-lib.sh"
 need jq
 need_bins chora choractl chora-mc chora-tiling chora-assistant chora-xp chora-notify chora-probe
 
@@ -18,31 +19,16 @@ ok "check.py: its contracts and reads on planted snapshots"
 out=$(python3 -I "$repo/tests/persona/test_act_wait.py" 2>&1) || fail "the selftest of the wait of act.py is red: $out"
 ok "act.py: a slow check does not hold the persona, every check runs, an input waits for the checks before it"
 
-dir=$(mktemp -d /tmp/persona-selftest.XXXXXX)
-tmp_dirs+=("$dir")
-spid=
-stop_session() {
-    [ -z "$spid" ] || {
-        "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
-        wait "$spid" 2>/dev/null
-        spid=
-    }
-}
-trap 'status=$?; stop_session; gate_cleanup $status' EXIT
+persona_dir persona-selftest
 
 start() {
     PERSONA_DIR=$dir CHORA_BIN=$bin "$repo/tests/persona/session.sh" "$@" >"$dir.out" 2>"$dir.err" &
-    spid=$!
-    until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 150 || fail "the session $* did not start: $(cat "$dir.err")"
-    env_value() { sed -n "s/^$1=//p" "$dir/session.env"; }
-}
-admin() {
-    CHORA_SOCKET=$(env_value CHORA_SOCKET) XDG_RUNTIME_DIR=$(env_value XDG_RUNTIME_DIR) "$bin/choractl" "$@"
+    persona_up "the session $*"
 }
 
 start mc
-calls=$(env_value PERSONA_CALLS)
-session_path=$(env_value PATH)
+calls=$(env_of PERSONA_CALLS)
+session_path=$(env_of PATH)
 for what in systemctl wpctl grim loginctl notify-send; do
     found=$(PATH=$session_path command -v "$what" || true)
     case $found in
@@ -50,7 +36,7 @@ for what in systemctl wpctl grim loginctl notify-send; do
     *) fail "$what in the PATH of the session is $found, not a stand-in of the session" ;;
     esac
 done
-core_path=$(tr '\0' '\n' <"/proc/$(env_value CHORA_CORE_PID)/environ" | sed -n 's/^PATH=//p')
+core_path=$(tr '\0' '\n' <"/proc/$(env_of CHORA_CORE_PID)/environ" | sed -n 's/^PATH=//p')
 case $core_path in
 "$dir"/fake:*) ;;
 *) fail "the PATH of the core, which starts the programs of a click, is $core_path" ;;
@@ -87,7 +73,7 @@ volume=$(PATH=$session_path wpctl get-volume @DEFAULT_AUDIO_SINK@)
 [ "$volume" = "Volume: 0.75" ] || fail "wpctl get-volume answered '$volume' after set-volume 5%-"
 ok "wpctl answers and logs, keeps the level and the mute, grim writes its file and logs"
 
-mapfile -d '' core_env <"/proc/$(env_value CHORA_CORE_PID)/environ"
+mapfile -d '' core_env <"/proc/$(env_of CHORA_CORE_PID)/environ"
 host_before=$(find "$HOME" -path '*Screenshots/*.png' 2>/dev/null | sort)
 env "${core_env[@]}" sh "$repo/flavors/shared/screenshot.sh" >/dev/null 2>&1
 shot=$(find "$dir" -path '*Screenshots/*.png' | head -n1)
@@ -115,11 +101,11 @@ import sys
 sys.path.insert(0, sys.argv[1] + "/tests/acts")
 from harness import Core
 print(" ".join(sorted(c["name"] for c in Core(sys.argv[2], name="selftest").call("clients.list"))))
-' "$repo" "$(env_value CHORA_SOCKET)"
+' "$repo" "$(env_of CHORA_SOCKET)"
 }
 until_ok "client_names | grep -qw mc && client_names | grep -qw tiling" 80 ||
     fail "mc+tiling: the clients are $(client_names)"
-[ "$(env_value PERSONA_FLAVORS)" = "mc+tiling" ] || fail "PERSONA_FLAVORS is '$(env_value PERSONA_FLAVORS)'"
+[ "$(env_of PERSONA_FLAVORS)" = "mc+tiling" ] || fail "PERSONA_FLAVORS is '$(env_of PERSONA_FLAVORS)'"
 ok "mc+tiling starts both looks"
 stop_session
 
@@ -152,9 +138,9 @@ stop_session
 rm -rf "$dir"
 mkdir "$dir"
 start xp
-calls=$(env_value PERSONA_CALLS)
-session_path=$(env_value PATH)
-mapfile -d '' core_env <"/proc/$(env_value CHORA_CORE_PID)/environ"
+calls=$(env_of PERSONA_CALLS)
+session_path=$(env_of PATH)
+mapfile -d '' core_env <"/proc/$(env_of CHORA_CORE_PID)/environ"
 state() { admin call xp state.get '{}'; }
 wayland=$(sed -n 's/^WAYLAND_DISPLAY=//p' "$dir/headless.out")
 run_in_session() { PATH=$session_path WAYLAND_DISPLAY=$wayland admin run "$@" >/dev/null; }
@@ -246,7 +232,7 @@ ok "check.py wait-app finds the probe window and fails with a message for a miss
 body=$(state | jq -r --arg s "$surface" '.windows[] | select(.surface == $s) | .rect | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"')
 read -r bx by <<<"$body"
 PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" click "$bx" "$by" >/dev/null || fail "act.py click failed"
-report=$(env_value PERSONA_PROBE)
+report=$(env_of PERSONA_PROBE)
 [ -n "$report" ] || fail "session.env has no PERSONA_PROBE, the report of the probe window for T5"
 until_ok "grep -q '^press ' '$report'" 40 ||
     fail "the report of the probe window shows no press after a click in it: $(cat "$report" 2>&1)"
@@ -274,21 +260,20 @@ stop_session
 rm -rf "$dir"
 mkdir "$dir"
 PERSONA_CHECK=1 start construct
-PERSONA_ENV=$(env_value PERSONA_ENV)
+PERSONA_ENV=$(env_of PERSONA_ENV)
 export PERSONA_ENV
-act() { python3 -I "$repo/tests/persona/act.py" "$@" >/dev/null; }
 check() { python3 -I "$repo/tests/persona/check.py" "$@"; }
 sleep 2
-act key Super+c
+act key Super+c >/dev/null
 until_ok "admin state xp >/dev/null 2>&1" 80 || fail "construct: the cube starts no xp"
 sleep 4
-act key Super+t
+act key Super+t >/dev/null
 until_ok "admin query kind:surface | jq -e 'length > 0' >/dev/null" 80 || fail "construct: no terminal came"
 check begin || fail "construct: check.py begin failed"
 admin give xp --surface s1 >/dev/null || fail "construct: the give of s1 to xp failed"
 until_ok "admin state xp | jq -e '.windows | length > 0' >/dev/null" 80 ||
     fail "construct: no window in the face of xp: $(admin state xp | jq -c .windows)"
-act look
+act look >/dev/null
 out=$(check end C2 2>&1 || true)
 echo "$out" | grep -q '^task C2 pass' || fail "construct: C2 is red with a window in the xp face: $out"
 echo "$out" | grep -E '^breach I[13] ' >/dev/null &&

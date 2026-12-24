@@ -27,37 +27,20 @@
 # shellcheck disable=SC2016
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$repo/tests/persona-lib.sh"
 need python3
 need foot
 need_fuzzel 1.11
 need jq
 need_bins chora choractl chora-tiling chora-xp
 
-act() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" "$@"; }
 check() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/check.py" "$@"; }
-admin() {
-    CHORA_SOCKET=$(sed -n 's/^CHORA_SOCKET=//p' "$dir/session.env") \
-        XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") "$bin/choractl" "$@"
-}
-launcher_up() {
-    XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") session_pids -x fuzzel >/dev/null
-}
 owned() { admin query 'kind:surface app_id:foot' | jq -r --arg o "$1" '[.[] | select(.owner == $o) | .id] | join(" ")'; }
 holder() { admin state "$1" | jq -c '.focus'; }
 holders() { echo "tiling $(holder tiling), xp $(holder xp)"; }
 keys_open() { admin state tiling | jq -e '[.open[]? | .id] | index("tiling-keys") != null' >/dev/null; }
 
-spid=
-dir=$(mktemp -d /tmp/looks-move.XXXXXX)
-tmp_dirs+=("$dir")
-stop_session() {
-    [ -z "$spid" ] || {
-        "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
-        wait "$spid" 2>/dev/null
-        spid=
-    }
-}
-trap 'status=$?; stop_session; gate_cleanup $status' EXIT
+persona_dir looks-move
 shot() {
     [ -n "${SHOTS:-}" ] || return 0
     mkdir -p "$SHOTS"
@@ -65,8 +48,7 @@ shot() {
 }
 
 (PERSONA_CHECK=1 PERSONA_DIR=$dir CHORA_BIN=$bin exec "$repo/tests/persona/session.sh" tiling+xp >"$dir.out" 2>"$dir.err") &
-spid=$!
-until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 240 || fail "the tiling+xp session did not start: $(cat "$dir.err")"
+persona_up "the tiling+xp session"
 admin grant choractl screen.capture >/dev/null || fail "grant of the capture"
 check start >/dev/null || fail "check.py start"
 

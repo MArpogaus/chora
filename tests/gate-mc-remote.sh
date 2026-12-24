@@ -62,35 +62,19 @@
 # shellcheck disable=SC2016
 set -u
 . "$(dirname "$0")/gate-lib.sh"
+. "$repo/tests/persona-lib.sh"
 need python3
 need_fuzzel 1.11
 need jq
 need foot
 need_bins chora choractl chora-mc chora-assistant chora-probe
 
-act() { PERSONA_ENV=$dir/session.env python3 -I "$repo/tests/persona/act.py" "$@"; }
-env_of() { sed -n "s/^$1=//p" "$dir/session.env"; }
-admin() {
-    CHORA_SOCKET=$(env_of CHORA_SOCKET) XDG_RUNTIME_DIR=$(env_of XDG_RUNTIME_DIR) "$bin/choractl" "$@"
-}
-launcher_up() { XDG_RUNTIME_DIR=$(env_of XDG_RUNTIME_DIR) session_pids -x fuzzel >/dev/null; }
 launcher_down() { ! launcher_up; }
 current() { admin call mc scene.list '{}' | jq -r '.current'; }
 texts() { admin query "owner:mc kind:text" | jq -r '.[] | select(.visible and (.rects | length) > 0) | .text'; }
-spid=
-dir=
-stop_session() {
-    [ -z "$spid" ] || {
-        "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
-        wait "$spid" 2>/dev/null
-        spid=
-    }
-}
-trap 'status=$?; stop_session; gate_cleanup $status' EXIT
 
 start_session() {
-    dir=$(mktemp -d /tmp/mc-remote.XXXXXX)
-    tmp_dirs+=("$dir")
+    persona_dir mc-remote
     mkdir -p "$dir/data/applications" "$dir/config/chora"
     printf 'theme: dark\ntest_accept_injected_keys: true\n' >"$dir/config/chora/chora-mc.yaml"
 }
@@ -100,8 +84,7 @@ run_session() {
         export XDG_CACHE_HOME=$dir/cache
         PERSONA_DIR=$dir CHORA_BIN=$bin CHORA_TEST_FLAGS=--test-injected-press-is-real exec "$repo/tests/persona/session.sh" mc "$size" >"$dir.out" 2>"$dir.err"
     ) &
-    spid=$!
-    until_ok "grep -q '^PERSONA_ENV=' '$dir.out'" 200 || fail "$what: the session did not start: $(cat "$dir.err")"
+    persona_up "$what: the session"
     admin grant choractl screen.capture >/dev/null || fail "$what: grant of the capture"
     until_ok 'door doors-programs >/dev/null' 120 || fail "$what: the column shows no Programs door"
     pace 1
