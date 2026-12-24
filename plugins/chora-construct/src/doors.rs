@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use crate::{
     BTN_LEFT, ClientError, Construct, NAME,
     glass::{Surface, face, group, rect, surface, text},
-    hud::Look,
+    hud::{self, Look},
 };
 use chora_kit::{actions::System, volume::Change};
 use chora_kit::{
@@ -21,12 +21,15 @@ use chora_kit::{
     volume::{Mixer, Reading},
     words::{Language, Word},
 };
-use chora_scene::{Command, Event, InputMode};
+use chora_scene::{Command, Event, InputMode, PropsUpdate};
 
 /// The group of the doors, and the group of the nodes that take clicks,
 /// which sits at the origin of the output.
 pub const DOORS: &str = "construct-doors";
 pub const HITS: &str = "construct-doors-hit";
+/// How long the capsule fades in, in milliseconds: most of a step back, so
+/// that it stands once the pane has left its corner.
+const COMES: f64 = 480.0;
 /// The prefix of the ids of the doors, and the id of the clock.
 pub const DOOR: &str = "construct-door-";
 pub const CLOCK: &str = "construct-door-clock";
@@ -153,6 +156,11 @@ pub struct State {
     pub hover: Option<Door>,
     pub shown: Option<Shown>,
     pub stale: bool,
+    /// When the capsule that fades out is gone, on the clock of the
+    /// animations.
+    goes: Option<Instant>,
+    /// When it came: made anew on the way, it fades in from where it is.
+    came: Option<Instant>,
 }
 
 impl State {
@@ -167,13 +175,36 @@ impl State {
             hover: None,
             shown: None,
             stale: false,
+            goes: None,
+            came: None,
         }
+    }
+
+    /// The rest of the fade of the capsule that came, none once it is over.
+    fn fade_in(&self, now: Instant) -> Vec<Command> {
+        let Some(came) = self.came else {
+            return Vec::new();
+        };
+        let past = now.saturating_duration_since(came).as_secs_f64() * 1000.0;
+        if past >= COMES {
+            return Vec::new();
+        }
+        let so_far = PropsUpdate {
+            opacity: Some(past / COMES),
+            ..PropsUpdate::default()
+        };
+        vec![
+            crate::update(DOORS, so_far),
+            hud::fade(DOORS, 1.0, COMES - past),
+        ]
     }
 
     /// The next time that the doors need a look.
     #[must_use]
     pub fn deadline(&self) -> Option<Instant> {
-        [self.clock_due, self.reading_due]
+        let left = |goes: Instant| goes.saturating_duration_since(chora_kit::clock::now());
+        let goes = self.goes.map(|goes| Instant::now() + left(goes));
+        [self.clock_due, self.reading_due, goes]
             .into_iter()
             .flatten()
             .min()
@@ -345,15 +376,12 @@ fn words(look: &Look, shown: &Shown, [x, y]: [f64; 2], mut left: f64) -> Vec<Com
     commands
 }
 
-/// The commands that remove the capsule.
-#[must_use]
-pub fn remove() -> Vec<Command> {
-    [DOORS, HITS]
-        .map(|id| Command::Remove {
-            id: id.into(),
-            to: None,
-        })
-        .into()
+/// The command that removes the node `id` of the capsule.
+fn remove(id: &str) -> Command {
+    Command::Remove {
+        id: id.into(),
+        to: None,
+    }
 }
 
 impl Construct {
@@ -368,21 +396,41 @@ impl Construct {
         self.shows_hud() && free && !self.in_pane()
     }
 
-    /// The capsule anew when what it shows changed.
+    /// The capsule anew when what it shows changed. It fades in when the
+    /// person steps back and out when they step into a pane or a face, as
+    /// the pane fills the screen then and has a bar of its own in the same
+    /// corner; its words take no click from the start.
     pub(crate) fn draw_doors(&mut self) -> Result<(), ClientError> {
         self.doors.refresh(Instant::now(), &self.mixer);
         let wanted = self.shows_doors().then(|| self.doors_shown());
-        if wanted == self.doors.shown && !std::mem::take(&mut self.doors.stale) {
-            return Ok(());
+        let now = chora_kit::clock::now();
+        let mut commands = Vec::new();
+        if self.doors.goes.take_if(|goes| now >= *goes).is_some() {
+            commands.push(remove(DOORS));
         }
-        let mut commands = if self.doors.shown.is_some() {
-            remove()
-        } else {
-            Vec::new()
-        };
+        if wanted == self.doors.shown && !std::mem::take(&mut self.doors.stale) {
+            return if commands.is_empty() {
+                Ok(())
+            } else {
+                self.rt.conn.apply(commands)
+            };
+        }
+        let shows = self.doors.shown.is_some();
+        if shows {
+            commands.push(remove(HITS));
+        }
         if let Some(shown) = &wanted {
-            let capsule = self.fitted(|s| draw(&s.styled(), shown))?;
-            commands.extend(capsule);
+            if shows || self.doors.goes.take().is_some() {
+                commands.push(remove(DOORS));
+            }
+            if !shows {
+                self.doors.came = Some(now);
+            }
+            commands.extend(self.fitted(|s| draw(&s.styled(), shown))?);
+            commands.extend(self.doors.fade_in(now));
+        } else if shows {
+            commands.push(hud::fade(DOORS, 0.0, hud::FADE_OUT));
+            self.doors.goes = Some(now + Duration::from_secs_f64(hud::FADE_OUT / 1000.0));
         }
         self.doors.shown = wanted;
         self.rt.conn.apply(commands)

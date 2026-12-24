@@ -831,3 +831,48 @@ fn a_program_started_stood_back_waits_for_a_face_that_starts() {
         assert_eq!(construct.stood_back_at_a_cube(), ahead, "{health:?}");
     }
 }
+
+/// The film of 12-23, 22.2 s and 129.7 s: the capsule stood in one frame over the bar of the pane that
+/// still filled the screen. It fades in from nothing when the person steps back, goes on where it was when
+/// it is made anew on the way, and fades out before it goes.
+#[test]
+fn the_capsule_of_the_doors_fades_with_the_step() {
+    let (mut construct, core, _lines) = on_core("doors-fade", cube_core(json!([])));
+    construct.active = true;
+    core.model().lock().unwrap().scene.add_overlay("test");
+    construct.output = Some(chora_kit::testing::output("test"));
+    construct.metrics.keep_estimates();
+    let group = Command::Create {
+        id: crate::NAME.into(),
+        kind: chora_scene::NodeKind::Group,
+        parent: super::ROOT.into(),
+        props: chora_scene::PropsUpdate::default(),
+    };
+    construct.rt.conn.apply(vec![group]).unwrap();
+    let doors = || {
+        let model = core.model();
+        let scene = &model.lock().unwrap().scene;
+        scene.node(crate::doors::DOORS).map(|n| n.props.opacity)
+    };
+    let sent = |construct: &mut Construct| {
+        construct.doors.stale = true;
+        construct.draw_doors().unwrap();
+        doors()
+    };
+    chora_kit::clock::set(Some(0.0));
+    construct.flown = None;
+    let start = sent(&mut construct).expect("it is made");
+    assert!(start < 0.01, "it pops in at {start:?}");
+    chora_kit::clock::set(Some(240.0));
+    let half = sent(&mut construct).unwrap();
+    assert!((half - 0.5).abs() < 0.01, "made anew on the way at {half}");
+    chora_kit::clock::set(Some(1000.0));
+    assert!(construct.doors.shown.is_some());
+    construct.help = true;
+    construct.draw_doors().unwrap();
+    assert!(doors().is_some(), "it goes in one frame");
+    chora_kit::clock::set(Some(1200.0));
+    construct.draw_doors().unwrap();
+    assert!(doors().is_none(), "it stays after its fade");
+    chora_kit::clock::set(None);
+}
