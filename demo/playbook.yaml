@@ -446,6 +446,7 @@ beats:
     assert:
     - {owner: {window: Notepad, look: construct}}
     - {cylinder: {seats: 8, taken: [tiling, Notepad], front: tiling}}
+    - {pulled: {window: Notepad, once: true, step_px: 150}}
     - {windows: {same_as: before-cylinder}}
     - {greycards: none}
 

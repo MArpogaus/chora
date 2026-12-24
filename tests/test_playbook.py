@@ -820,6 +820,16 @@ class OneTake(unittest.TestCase):
         spaces = [c["space"] for st in self.beats()[3]["stages"] for c in st["assert"] if "space" in c]
         self.assertTrue(any({"mc", "foot"} <= set(sp["panes"]) and sp.get("cube") for sp in spaces), spaces)
 
+    def test_every_pull_is_watched(self):
+        """The take of 12-24 passed while the Notepad was gone from the screen for 0.3 s of its way to the cylinder: only the
+        first pull of the playbook read its samples."""
+        for beat in self.beats().values():
+            for stage in beat["stages"]:
+                for step in stage["steps"]:
+                    if step.get("do") == "pull":
+                        watched = [a["pulled"]["window"] for a in stage["assert"] if "pulled" in a]
+                        self.assertEqual(watched, [step["window"]], stage["name"])
+
     def test_beat_9_looks_round_before_the_walk_back(self):
         """The take of 12-24: straight back from the cylinder the browser never came into the view, so the person walked to the
         edge of the space and the take broke. They drag the empty space first, with no key held, as anyone looks round."""
