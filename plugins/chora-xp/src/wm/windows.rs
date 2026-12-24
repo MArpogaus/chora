@@ -8,6 +8,13 @@ use super::{
 };
 use chora_kit::{clock, wm::focus};
 
+/// The place in the list of the taskbar whose output shows most of a
+/// rectangle; the first where none shows any of it.
+fn most_of(bars: &[Bar], rect: Rect) -> usize {
+    let shown = |i: &usize| bars[*i].shows(rect);
+    (0..bars.len()).rev().max_by_key(shown).unwrap_or(0)
+}
+
 impl Wm {
     pub(super) fn index(&self, surface: &str) -> Option<usize> {
         self.windows.iter().position(|w| w.surface == surface)
@@ -475,14 +482,15 @@ impl Wm {
         Ok(commands)
     }
 
-    /// The taskbar of the output that shows most of a rectangle: the one
-    /// with its center, else the first.
-    pub(super) fn bar_at(&self, [x, y, w, h]: Rect) -> Option<&Bar> {
-        let center = [x + w / 2, y + h / 2];
-        self.bars
-            .iter()
-            .find(|b| b.contains(center))
-            .or(self.bars.first())
+    /// The taskbar of the output that shows most of a rectangle.
+    pub(super) fn bar_at(&self, rect: Rect) -> Option<&Bar> {
+        self.bars.get(most_of(&self.bars, rect))
+    }
+
+    /// The windows of output `bar`: those that it shows most of.
+    pub(super) fn windows_on(&self, bar: usize) -> Vec<usize> {
+        let on = |i: &usize| most_of(&self.bars, self.windows[*i].rect()) == bar;
+        (0..self.windows.len()).filter(on).collect()
     }
 
     /// The task buttons of every taskbar. The taskbar of a virtual output
@@ -508,10 +516,8 @@ impl Wm {
                     minimized: w.minimized,
                     hovered: hovered.as_deref() == Some(surface.as_str()),
                 };
-                let [x, y, width, height] = w.rect();
-                let centre = [x + width / 2, y + height / 2];
-                let bar = self.bars.iter().position(|b| b.contains(centre));
-                (w.shown && w.desktop == self.desktop).then_some((task, bar.unwrap_or(0)))
+                let bar = most_of(&self.bars, w.rect());
+                (w.shown && w.desktop == self.desktop).then_some((task, bar))
             })
             .collect();
         let per_output = self.settings.value.tasks_per_output;

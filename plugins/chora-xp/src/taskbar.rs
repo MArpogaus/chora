@@ -383,6 +383,15 @@ impl Bar {
         (x..x + w).contains(&px) && (y..y + h).contains(&py)
     }
 
+    /// How many pixels of a rectangle lie on the output.
+    pub fn shows(&self, [rx, ry, rw, rh]: Rect) -> i64 {
+        let [x, y, w, h] = self.area;
+        let side = |at: i32, long: i32, to: i32, end: i32| {
+            i64::from(((at + long).min(to + end) - at.max(to)).max(0))
+        };
+        side(x, w, rx, rw) * side(y, h, ry, rh)
+    }
+
     /// The top-left corner of the taskbar in scene coordinates.
     pub fn origin(&self) -> [i32; 2] {
         let [x, y, _, h] = self.area;

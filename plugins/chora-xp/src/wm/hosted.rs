@@ -309,6 +309,7 @@ impl Wm {
         let Some(at) = self.bars.iter().position(|b| b.output == output) else {
             return Vec::new();
         };
+        let mine = self.windows_on(at);
         let bar = self.bars.remove(at);
         let mut commands = vec![
             bar.remove(),
@@ -325,10 +326,7 @@ impl Wm {
             return commands;
         };
         let from = bar.usable();
-        let moved: Vec<usize> = (0..self.windows.len())
-            .filter(|&i| bar.contains(self.windows[i].pos))
-            .collect();
-        for i in moved {
+        for i in mine {
             commands.extend(self.move_window(i, from, target));
             commands.extend(to.map(|(_, d)| self.put_on_desk(i, d)).unwrap_or_default());
         }

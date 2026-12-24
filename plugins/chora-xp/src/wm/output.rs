@@ -13,9 +13,7 @@ impl Wm {
             commands.extend(self.pagers());
             return commands;
         };
-        let mine: Vec<usize> = (0..self.windows.len())
-            .filter(|&w| self.bars[i].contains(self.windows[w].pos))
-            .collect();
+        let mine = self.windows_on(i);
         let mut commands = vec![wallpaper::update(
             &mut self.theme,
             &self.settings.value.wallpaper,
@@ -72,6 +70,7 @@ impl Wm {
             commands.extend(self.menu.close(&mut self.theme));
         }
         if let Some(i) = self.bars.iter().position(|b| b.output == name) {
+            let mine = self.windows_on(i);
             let bar = self.bars.remove(i);
             commands.push(bar.remove());
             commands.push(Command::Remove {
@@ -79,7 +78,7 @@ impl Wm {
                 to: None,
             });
             if let Some(target) = self.bars.first().map(Bar::usable) {
-                commands.extend(self.move_windows(&bar, target));
+                commands.extend(self.move_windows(&mine, bar.usable(), target));
             }
             commands.extend(self.refresh_icons());
             commands.extend(self.claim());
@@ -93,15 +92,10 @@ impl Wm {
 
     /// Moves the windows of a removed output to the area of another one, to
     /// the same place, as far as it fits.
-    pub(super) fn move_windows(&mut self, bar: &Bar, target: Rect) -> Vec<Command> {
-        let from = bar.usable();
-        let mut commands = Vec::new();
-        for i in 0..self.windows.len() {
-            if bar.contains(self.windows[i].pos) {
-                commands.extend(self.move_window(i, from, target));
-            }
-        }
-        commands
+    fn move_windows(&mut self, windows: &[usize], from: Rect, target: Rect) -> Vec<Command> {
+        (windows.iter())
+            .flat_map(|&i| self.move_window(i, from, target))
+            .collect()
     }
 
     /// Moves one window from the area of an output to that of another.

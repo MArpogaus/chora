@@ -287,6 +287,48 @@ mod parts {
         );
     }
 
+    /// The taskbars of a screen and of a screen `Y` right of it.
+    fn two_screens() -> Vec<crate::taskbar::Bar> {
+        let first = crate::wm::tests_moved::fake_output();
+        let mut second = first.clone();
+        second.name = "Y".into();
+        second.position = [1400, 0];
+        second.work_area = [1400, 0, 1280, 800];
+        second.default_work_area = second.work_area;
+        vec![
+            crate::taskbar::Bar::new(&first),
+            crate::taskbar::Bar::new(&second),
+        ]
+    }
+
+    /// tests/gate-xp-faces.sh: a window dropped on the second output with
+    /// its middle past the right edge jumped to the first output. It stays
+    /// where it was dropped, on the output that shows most of it.
+    #[test]
+    fn a_window_dropped_over_the_edge_of_its_output_stays_there() {
+        let (mut wm, _methods) = wm_on_fake_core("pointer-drop-edge");
+        placed(&mut wm, "s1", [100, 100], [700, 300]);
+        wm.bars = two_screens();
+        let title = "xp-title-s1";
+        wm.press_node(title, LEFT_BUTTON, [150.0, 110.0]);
+        wm.dragged([2500.0, 210.0]);
+        wm.released(title, [2500.0, 210.0]);
+        assert_eq!(wm.windows[0].pos, [2450, 200]);
+        let shown = wm.bar_at(wm.windows[0].rect()).map(|b| b.output.clone());
+        assert_eq!(shown.as_deref(), Some("Y"));
+    }
+
+    /// A window that hangs over the left edge of an output is one of its
+    /// windows: it moves to the output that is left when that one goes.
+    #[test]
+    fn a_window_over_the_left_edge_goes_with_its_output() {
+        let (mut wm, _methods) = wm_on_fake_core("pointer-left-edge");
+        placed(&mut wm, "s1", [1350, 100], [700, 300]);
+        wm.bars = two_screens();
+        wm.output_removed("Y");
+        assert!(wm.windows[0].pos[0] < 1280, "{:?}", wm.windows[0].pos);
+    }
+
     /// A drag of the desktop draws its selection, and a drag with nothing
     /// pressed changes nothing.
     #[test]
