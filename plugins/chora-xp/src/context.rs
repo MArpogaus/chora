@@ -77,6 +77,10 @@ pub enum Act {
     Item(Item),
     /// A row of the volume popup of the speaker.
     Volume(Change),
+    /// Sounds and Audio Devices Properties.
+    SoundProperties,
+    /// The sound scheme of a row: with sounds or without.
+    Scheme(bool),
 }
 
 /// What a row of the menu of a desktop icon or of an entry of the start
@@ -306,6 +310,15 @@ pub fn clock(locked: bool) -> Vec<Entry> {
     ];
     entries.extend(taskbar(locked));
     entries
+}
+
+/// The rows of the speaker. The Volume Control window of XP, with a slider
+/// for each source, does not exist here.
+pub fn speaker() -> Vec<Entry> {
+    vec![
+        Entry::gray("Open Volume Control"),
+        Entry::item("Adjust Audio Properties", Act::SoundProperties),
+    ]
 }
 
 /// The rows of the start button. The start menu is no folder here, so

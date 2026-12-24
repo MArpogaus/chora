@@ -4,8 +4,8 @@ use chora_kit::clock;
 
 use super::{
     Bar, Choice, Command, DESKTOP, Dialog, FADE, Instant, Mode, NAME, OutputConfigure, OutputInfo,
-    Picture, PropsUpdate, Reading, Setting, ShaderEffect, Sound, Uniform, Value, Wallpaper, Wm,
-    apps, control, give, json, session, shared, sound, wallpaper, without_reserve,
+    Picture, PropsUpdate, Setting, ShaderEffect, Sound, Uniform, Value, Wallpaper, Wm, apps,
+    control, give, json, session, shared, sound, wallpaper, without_reserve,
 };
 
 impl Wm {
@@ -46,7 +46,6 @@ impl Wm {
             current.as_deref(),
             &walls,
             self.effects.toggles,
-            self.volume.unwrap_or(Reading::Failed),
             &self.held_shortcuts(),
         )
     }
@@ -78,21 +77,20 @@ impl Wm {
                 toggles.flip(*effect);
                 self.change(json!({ "effects": toggles }))
             }
-            Setting::Volume(change) => self.change_volume(*change, false),
             Setting::Give(to) => {
                 if let Err(err) = give::focused(self, to) {
                     self.notice(None, "Keyboard Shortcuts", &err.message, -1);
                 }
                 Vec::new()
             }
-            Setting::Note => Vec::new(),
-            Setting::Taskbar | Setting::DateTime | Setting::Display => {
+            Setting::Taskbar | Setting::DateTime | Setting::Display | Setting::Sounds => {
                 let area = self.bar_on(output).map_or([0, 0, 1280, 770], Bar::usable);
                 match setting {
                     Setting::Taskbar => {
                         self.open_taskbar_dialog(area, crate::taskbar_dialog::TASKBAR)
                     }
                     Setting::DateTime => self.open_date_dialog(area),
+                    Setting::Sounds => self.open_sound_dialog(area),
                     _ => self.open_display_dialog(area),
                 }
             }

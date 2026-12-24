@@ -88,6 +88,7 @@ taskbar:
   # The buttons of the desktops next to the tray; XP has none.
   pager: true
   clock: true
+  speaker: true
 # Customize Start Menu. icons: large or small. count: how many programs the
 # left column lists, 0 to 30. open_on_hover: All Programs and the Control
 # Panel open when the pointer rests on them. hidden: the places that the

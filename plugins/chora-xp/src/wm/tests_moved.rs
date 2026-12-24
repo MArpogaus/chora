@@ -758,9 +758,8 @@ mod choices {
     use super::*;
 
     /// The settings of the Control Panel change what they say: the scale
-    /// goes to the core, an effect flips, the volume and the note change
-    /// nothing else, and a gift of the window to another manager with
-    /// nothing focused tells the person why.
+    /// goes to the core, an effect flips, and a gift of the window to
+    /// another manager with nothing focused tells the person why.
     #[test]
     fn the_control_panel_settings_change_what_they_say() {
         let (mut wm, methods) = wm_on_fake_core("settings");
@@ -775,15 +774,6 @@ mod choices {
         let lamp = wm.effects.toggles.lamp;
         wm.set(&control::Setting::Effect(control::Effect::Lamp), None);
         assert_ne!(wm.effects.toggles.lamp, lamp, "the lamp flips");
-        assert_eq!(wm.set(&control::Setting::Note, None).len(), 0);
-        assert_eq!(
-            wm.set(
-                &control::Setting::Volume(chora_kit::volume::Change::Mute),
-                None
-            )
-            .len(),
-            0
-        );
         wm.set(&control::Setting::Give("mc"), None);
         wm.set(
             &control::Setting::Wallpaper(PathBuf::from("/nonexistent/wall.png")),
@@ -800,7 +790,9 @@ mod choices {
         wm.set(&control::Setting::DateTime, None);
         wm.set(&control::Setting::Display, None);
         let open = wm.panels.len();
-        assert!(open >= 3, "three dialogs: {open}");
+        wm.set(&control::Setting::Sounds, None);
+        let open = open + 1;
+        assert_eq!((open, wm.panels.len()), (4, 4));
         wm.set(&control::Setting::Taskbar, None);
         assert_eq!(
             wm.panels.len(),

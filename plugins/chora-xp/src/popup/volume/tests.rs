@@ -64,7 +64,7 @@ fn mute_turns_at_the_release_on_its_box() {
     let _ = volume.press(&mut theme, mute);
     let done = volume.release(&mut theme, mute);
     assert_eq!(done.act, Some(Act::Volume(Change::Mute)));
-    assert!(volume.level.muted);
+    assert!(volume.level.muted());
     let _ = volume.key(&mut theme, "Tab");
     let done = volume.key(&mut theme, "Up");
     assert_eq!(done.act, Some(Act::Volume(Change::Set(45))), "it unmutes");
@@ -82,7 +82,7 @@ fn the_keys_of_a_slider_and_of_a_check_box_work() {
         ("Down", 0),
     ] {
         let _ = volume.key(&mut theme, key);
-        assert_eq!(volume.level.percent, level, "{key}");
+        assert_eq!(volume.level.percent(), level, "{key}");
     }
     let _ = volume.key(&mut theme, "Tab");
     let done = volume.key(&mut theme, "space");
@@ -103,9 +103,9 @@ fn a_late_answer_does_not_move_the_thumb_back() {
     };
     let _ = volume.set(&mut theme, 80);
     assert_eq!(volume.show(&mut theme, level(60)), Vec::new());
-    assert_eq!(volume.level.percent, 80);
+    assert_eq!(volume.level.percent(), 80);
     assert_eq!(volume.show(&mut theme, level(80)), Vec::new());
     assert_eq!(volume.show(&mut theme, level(30)).len(), 2, "a new one");
-    assert_eq!(volume.level.percent, 30);
+    assert_eq!(volume.level.percent(), 30);
     assert_eq!(volume.show(&mut theme, Reading::Failed), Vec::new());
 }

@@ -8,6 +8,7 @@ use super::{
     LEFT_BUTTON, Menu, Panel, Part, RIGHT_BUTTON, Rect, RpcError, Value, Wm, apps, close, context,
     control, decoration, dialog, dropped_on, launch, shared, speed, startmenu, taskbar, wallpaper,
 };
+use crate::window::pixel;
 
 impl Wm {
     /// Only the left button works the taskbar, the menu and the desktop.
@@ -42,11 +43,7 @@ impl Wm {
             return commands;
         };
         if button == RIGHT_BUTTON && matches!(part, Part::Title(_)) {
-            #[expect(
-                clippy::cast_possible_truncation,
-                reason = "a pointer position in pixels"
-            )]
-            let point = position.map(|p| p.floor() as i32);
+            let point = pixel(position);
             commands.extend(self.open_system(surface, point));
             return commands;
         }
@@ -316,11 +313,7 @@ impl Wm {
         }
         if let Some(drag) = self.drag.take() {
             self.release_wobble(&drag.surface);
-            #[expect(
-                clippy::cast_possible_truncation,
-                reason = "a pointer position in pixels"
-            )]
-            let point = position.map(|p| p.floor() as i32);
+            let point = pixel(position);
             if !self.bars.iter().any(|b| b.contains(point)) {
                 return self.hand_over(&drag.surface, position);
             }
@@ -377,11 +370,8 @@ impl Wm {
     ) -> Option<Vec<Command>> {
         let i = self.index(&drag.surface)?;
         let area = self.bars.iter().find(|b| b.contains(point))?.usable();
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a pointer offset in pixels, floored"
-        )]
-        let grab = [0, 1].map(|axis| drag.start[axis].floor() as i32 - drag.origin[axis]);
+        let start = pixel(drag.start);
+        let grab = [0, 1].map(|axis| start[axis] - drag.origin[axis]);
         self.windows[i].pos = dropped_on(self.windows[i].rect(), area, point, grab)?;
         let mut commands = vec![self.windows[i].place()];
         commands.extend(self.keep_inside(&[i], area));
@@ -392,11 +382,7 @@ impl Wm {
     /// or on the Recycle Bin go back to their places, as XP shows "not
     /// allowed" there; else they go into their cells.
     pub(super) fn release_icons(&mut self, position: [f64; 2]) -> Vec<Command> {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a pointer position in pixels"
-        )]
-        let [x, y] = position.map(|p| p.floor() as i32);
+        let [x, y] = pixel(position);
         let on_window = self
             .windows
             .iter()

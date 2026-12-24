@@ -6,6 +6,7 @@ use super::{
     Panel, Part, Plan, PropsUpdate, RIGHT_BUTTON, Rect, Transform, Wm, close, context,
     desktop_icons, desktop_plan, taskbar, wallpaper, window,
 };
+use crate::window::pixel;
 
 use crate::popup::{Done, Popup};
 
@@ -84,18 +85,16 @@ impl Wm {
     /// The right button opens the menu of the clock, of the taskbar or of
     /// the desktop.
     pub(super) fn press_right(&mut self, node: &str, position: [f64; 2]) -> Vec<Command> {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a pointer position in pixels"
-        )]
-        let point = position.map(|p| p.floor() as i32);
+        let point = pixel(position);
         if let Some(taskbar::Part::Task(surface)) = taskbar::Part::of(node) {
             return self.open_system(&surface, point);
         }
         if let Some(commands) = self.open_item_menu(node, point) {
             return commands;
         }
-        let entries = if node.starts_with("xp-tray-") || node.starts_with("xp-speaker-") {
+        let entries = if node.starts_with("xp-speaker-") {
+            context::speaker()
+        } else if node.starts_with("xp-tray-") {
             context::clock(self.taskbar.locked)
         } else if node.starts_with("xp-start-") {
             context::start()
@@ -430,21 +429,11 @@ impl Wm {
             Act::Give(to) => self.act_give(to),
             Act::Item(item) => self.act_item(item),
             Act::Volume(change) => self.change_volume(change, false),
-            Act::Position(index) => self.with_display(|d| d.set_position(index)),
-            Act::Color(color) => self.with_display(|d| d.set_color(color)),
-            Act::Month(month) => {
-                let Some(i) = self
-                    .panels
-                    .iter()
-                    .position(|p| matches!(p, Panel::Clock(_)))
-                else {
-                    return Vec::new();
-                };
-                if let Panel::Clock(panel) = &mut self.panels[i] {
-                    panel.set_month(month);
-                }
-                self.redraw_panel(i)
-            }
+            Act::SoundProperties => self.open_sound_dialog(area),
+            Act::Scheme(sounds) => self.with_panel(Panel::sound, |d| d.set_scheme(sounds)),
+            Act::Position(index) => self.with_panel(Panel::display, |d| d.set_position(index)),
+            Act::Color(color) => self.with_panel(Panel::display, |d| d.set_color(color)),
+            Act::Month(month) => self.with_panel(Panel::date, |d| d.set_month(month)),
         }
     }
 

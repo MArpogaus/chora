@@ -19,6 +19,7 @@ use std::{
 use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
+    window::pixel,
 };
 use chora_kit::{clock, desktop_entry, icons::Icons};
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
@@ -613,14 +614,10 @@ impl DesktopIcons {
 }
 
 /// The rectangle between two corners, in whole pixels.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "pointer positions in pixels, floored"
-)]
-fn band_rect([ax, ay]: [f64; 2], [bx, by]: [f64; 2]) -> Rect {
-    let [x, y] = [ax.min(bx).floor() as i32, ay.min(by).floor() as i32];
-    let [r, b] = [ax.max(bx).floor() as i32, ay.max(by).floor() as i32];
-    [x, y, r - x, b - y]
+fn band_rect(from: [f64; 2], to: [f64; 2]) -> Rect {
+    let [[ax, ay], [bx, by]] = [pixel(from), pixel(to)];
+    let [x, y] = [ax.min(bx), ay.min(by)];
+    [x, y, ax.max(bx) - x, ay.max(by) - y]
 }
 
 /// Whether a selection rectangle touches the icon of a cell: the icon

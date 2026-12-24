@@ -125,6 +125,13 @@ pub struct Settings {
     pub pager: bool,
     /// The clock in the notification area.
     pub clock: bool,
+    /// The speaker in the notification area.
+    #[serde(default = "speaker_on")]
+    pub speaker: bool,
+}
+
+fn speaker_on() -> bool {
+    true
 }
 
 fn pager_on() -> bool {
@@ -223,6 +230,28 @@ impl Part {
     }
 }
 
+/// Which parts of the notification area show beside the helper.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Tray {
+    clock: bool,
+    speaker: bool,
+}
+
+impl Tray {
+    /// Every part.
+    const FULL: Self = Self {
+        clock: true,
+        speaker: true,
+    };
+
+    /// The width of the notification area.
+    const fn width(self) -> i32 {
+        let speaker = if self.speaker { SPEAKER } else { 0 };
+        let clock = if self.clock { TRAY_WIDTH } else { TRAY_EMPTY };
+        HELPER + speaker + clock
+    }
+}
+
 /// The taskbar of one output.
 pub struct Bar {
     /// The output name.
@@ -235,8 +264,8 @@ pub struct Bar {
     shown: HashMap<String, Command>,
     /// The taskbar hides itself when the pointer leaves it.
     auto_hide: bool,
-    /// The clock shows.
-    clock: bool,
+    /// What the notification area shows.
+    tray: Tray,
     /// The buttons of the desktops show: on a screen, and on the faces of
     /// a cube that another client hosts.
     pager: bool,
@@ -256,7 +285,7 @@ impl Bar {
             tasks: Vec::new(),
             shown: HashMap::new(),
             auto_hide: false,
-            clock: true,
+            tray: Tray::FULL,
             pager: output.is_virtual != Some(true),
             kind: Kind::of(output),
             offset: 0.0,
@@ -267,7 +296,10 @@ impl Bar {
     /// Takes the settings: a taskbar that hides itself leaves the work
     /// area to the windows but for its strip, and slides away.
     pub fn configure(&mut self, settings: Settings) {
-        self.clock = settings.clock;
+        self.tray = Tray {
+            clock: settings.clock,
+            speaker: settings.speaker,
+        };
         self.auto_hide = settings.auto_hide;
         self.hide(settings.auto_hide);
     }
@@ -550,26 +582,24 @@ impl Bar {
 
     /// The width of the notification area.
     fn tray_width(&self) -> i32 {
-        tray_width(self.clock)
+        self.tray.width()
     }
 
     /// The clock in scene coordinates, while it shows: a double click
     /// there opens Date and Time.
     pub fn clock_rect(&self) -> Option<Rect> {
         let [x, y, w, h] = self.area;
-        self.clock
+        self.tray
+            .clock
             .then(|| [x + w - TRAY_WIDTH, y + h - HEIGHT, TRAY_WIDTH, HEIGHT])
     }
 
-    /// The speaker in scene coordinates: a click there mutes or unmutes.
-    pub fn speaker_rect(&self) -> Rect {
+    /// The speaker in scene coordinates, while it shows: a click there opens
+    /// the volume control.
+    pub fn speaker_rect(&self) -> Option<Rect> {
         let [x, y, w, h] = self.area;
-        [
-            x + w - self.tray_width() + HELPER,
-            y + h - HEIGHT,
-            SPEAKER,
-            HEIGHT,
-        ]
+        let left = x + w - self.tray_width() + HELPER;
+        (self.tray.speaker).then_some([left, y + h - HEIGHT, SPEAKER, HEIGHT])
     }
 
     /// The helper in scene coordinates: a click there opens the chat.
@@ -582,8 +612,9 @@ impl Bar {
     /// edge.
     pub fn tray(&self, theme: &mut Theme, clock: &str, icons: Icons) -> Vec<Command> {
         let width = self.tray_width();
-        let clock = self.clock.then_some(clock);
-        let picture = tray(theme, width, clock, icons);
+        let clock = self.tray.clock.then_some(clock);
+        let speaker = self.tray.speaker.then_some(icons.speaker);
+        let picture = tray(theme, width, clock, (speaker, icons.mic_off));
         let blank = Picture::new(SPEAKER, HEIGHT);
         let helper = Picture::new(HELPER, HEIGHT);
         let left = f64::from(self.area[2] - width);
@@ -600,6 +631,7 @@ impl Bar {
                 &self.speaker_id(),
                 PropsUpdate {
                     image: Some(theme.render(&blank)),
+                    visible: Some(self.tray.speaker),
                     ..at(left + f64::from(HELPER), 0.0)
                 },
             ),
@@ -692,23 +724,24 @@ impl Bar {
     }
 }
 
-/// The width of a notification area with or without the clock.
-fn tray_width(clock: bool) -> i32 {
-    HELPER + SPEAKER + if clock { TRAY_WIDTH } else { TRAY_EMPTY }
-}
-
 /// The notification area of a width, with the helper and the speaker at the
 /// left and the clock at the right: 12 pixels at both ends, 8 between the
 /// icons and the clock.
-fn tray(theme: &Theme, width: i32, clock: Option<&str>, icons: Icons) -> Picture {
+fn tray(
+    theme: &Theme,
+    width: i32,
+    clock: Option<&str>,
+    (speaker, mic_off): (Option<Speaker>, bool),
+) -> Picture {
     let mut picture = Picture::new(width, HEIGHT)
         .element(sheets::WINXP, "tray-left", [0, 0, 2, HEIGHT])
         .element(sheets::WINXP, "tray-center", [2, 0, width - 2, HEIGHT]);
-    let speaker = match icons.speaker {
-        Speaker::On(percent) => format!("{SPEAKER_SHAPE}{}", level_bar(percent)),
-        Speaker::Off => format!("{SPEAKER_SHAPE}{NO_BADGE}"),
+    let speaker = match speaker {
+        Some(Speaker::On(percent)) => format!("{SPEAKER_SHAPE}{}", level_bar(percent)),
+        Some(Speaker::Off) => format!("{SPEAKER_SHAPE}{NO_BADGE}"),
+        None => String::new(),
     };
-    let helper = if icons.mic_off {
+    let helper = if mic_off {
         format!("{HELPER_SHAPE}{NO_SIGN}")
     } else {
         HELPER_SHAPE.to_owned()
@@ -836,17 +869,13 @@ pub fn preview(
             }
         }
         Some(clock) => {
-            let width = tray_width(!clock.is_empty());
+            let width = Tray {
+                clock: !clock.is_empty(),
+                speaker: true,
+            }
+            .width();
             let clock = (!clock.is_empty()).then_some(clock);
-            let tray = tray(
-                theme,
-                width,
-                clock,
-                Icons {
-                    speaker: Speaker::On(40),
-                    mic_off: false,
-                },
-            );
+            let tray = tray(theme, width, clock, (Some(Speaker::On(40)), false));
             picture = picture.layers_of(tray, [w - width, bar_y]);
         }
     }
@@ -943,7 +972,7 @@ mod tests {
             tasks: (0..tasks).map(|i| format!("s{i}")).collect(),
             shown: HashMap::new(),
             auto_hide: false,
-            clock: true,
+            tray: Tray::FULL,
             pager: true,
             kind: Kind::Screen,
             offset: 0.0,
@@ -1106,8 +1135,8 @@ mod tests {
         assert!(bar.offset.abs() < 1e-9);
     }
 
-    fn icons(speaker: Speaker, mic_off: bool) -> Icons {
-        Icons { speaker, mic_off }
+    fn icons(speaker: Speaker, mic_off: bool) -> (Option<Speaker>, bool) {
+        (Some(speaker), mic_off)
     }
 
     fn texts(picture: &Picture) -> Vec<String> {
@@ -1124,7 +1153,7 @@ mod tests {
     #[test]
     fn the_tray_has_an_icon_for_the_speaker_and_a_clock() {
         let (theme, cache) = crate::sheets::tests::theme("tray-texts");
-        let width = tray_width(true);
+        let width = Tray::FULL.width();
         assert_eq!(
             texts(&tray(
                 &theme,
@@ -1137,7 +1166,11 @@ mod tests {
         assert_eq!(
             texts(&tray(
                 &theme,
-                tray_width(false),
+                Tray {
+                    clock: false,
+                    speaker: true
+                }
+                .width(),
                 None,
                 icons(Speaker::Off, false)
             ))
@@ -1155,10 +1188,14 @@ mod tests {
         c[0] > 140 && c[1] < 120 && c[2] < 120
     }
 
-    fn tray_runs(clock: &str, icons: Icons, step: i32) -> (Vec<crate::sheets::tests::Ink>, i32) {
+    fn tray_runs(
+        clock: &str,
+        icons: (Option<Speaker>, bool),
+        step: i32,
+    ) -> (Vec<crate::sheets::tests::Ink>, i32) {
         let (mut theme, cache) = crate::sheets::tests::theme(&format!("tray-ink-{step}"));
         theme.set_scale(f64::from(step));
-        let width = tray_width(true);
+        let width = Tray::FULL.width();
         let picture = tray(&theme, width, Some(clock), icons);
         let image = crate::sheets::tests::draw(&mut theme, &picture);
         let found = crate::sheets::tests::runs(&image, 7 * step, |c| light(c) || red(c));
@@ -1234,7 +1271,7 @@ mod tests {
             assert!((icon.top + icon.bottom - HEIGHT).abs() <= slack, "{icon:?}");
         }
         let (mut theme, cache) = crate::sheets::tests::theme("tray-red");
-        let picture = tray(&theme, tray_width(true), None, icons(Speaker::Off, false));
+        let picture = tray(&theme, Tray::FULL.width(), None, icons(Speaker::Off, false));
         let image = crate::sheets::tests::draw(&mut theme, &picture);
         let reds: Vec<[u8; 3]> = (0..i32::try_from(image.width()).expect("w"))
             .flat_map(|x| (0..HEIGHT).map(move |y| [x, y]))
@@ -1256,7 +1293,7 @@ mod tests {
             let (mut theme, cache) = crate::sheets::tests::theme("tray-level");
             let picture = tray(
                 &theme,
-                tray_width(true),
+                Tray::FULL.width(),
                 None,
                 icons(Speaker::On(percent), false),
             );
@@ -1281,7 +1318,7 @@ mod tests {
     fn a_muted_speaker_keeps_its_cone_and_wears_the_no_sign_as_a_badge() {
         let (mut theme, cache) = crate::sheets::tests::theme("tray-cone");
         let mut cone = |speaker| {
-            let picture = tray(&theme, tray_width(true), None, icons(speaker, false));
+            let picture = tray(&theme, Tray::FULL.width(), None, icons(speaker, false));
             let image = crate::sheets::tests::draw(&mut theme, &picture);
             let left = HELPER + (SPEAKER - TRAY_ICON) / 2;
             let top = (HEIGHT - TRAY_ICON) / 2;
@@ -1305,7 +1342,7 @@ mod tests {
     #[test]
     fn the_tray_has_the_same_width_muted_or_not() {
         let (theme, cache) = crate::sheets::tests::theme("tray-width");
-        let width = tray_width(true);
+        let width = Tray::FULL.width();
         let on = tray(
             &theme,
             width,
@@ -1316,7 +1353,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
         assert_eq!(on.size, off.size);
         let bar = bar(0);
-        let [x, y, w, h] = bar.speaker_rect();
+        let [x, y, w, h] = bar.speaker_rect().expect("a speaker");
         assert_eq!([y, h, w], [800 - HEIGHT, HEIGHT, SPEAKER]);
         assert_eq!(x + w, bar.clock_rect().expect("a clock")[0]);
         assert!(w >= 24, "a click target of 24 px");
@@ -1326,7 +1363,7 @@ mod tests {
     fn the_helper_stands_left_of_the_speaker_in_the_tray_with_12_px_of_room() {
         let bar = bar(0);
         let [hx, hy, hw, hh] = bar.helper_rect();
-        let [sx, sy, sw, sh] = bar.speaker_rect();
+        let [sx, sy, sw, sh] = bar.speaker_rect().expect("a speaker");
         assert_eq!([hy, hh, hw], [800 - HEIGHT, HEIGHT, HELPER]);
         assert_eq!(hx + hw, sx);
         assert_eq!([sy, sh, sw], [hy, hh, SPEAKER]);
@@ -1341,7 +1378,7 @@ mod tests {
     #[test]
     fn the_helper_shows_the_red_no_sign_while_the_microphone_is_off_at_the_same_width() {
         let (theme, cache) = crate::sheets::tests::theme("tray-mic");
-        let width = tray_width(true);
+        let width = Tray::FULL.width();
         let on = tray(
             &theme,
             width,

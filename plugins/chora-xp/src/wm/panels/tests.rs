@@ -181,9 +181,10 @@ mod run {
             wm.panels.iter().any(|p| matches!(p, Panel::Help(_))),
             "Help opens the help window"
         );
-        assert_eq!(
-            wm.run(&Action::Set(Setting::Note), None),
-            [] as [chora_scene::Command; 0]
+        wm.run(&Action::Set(Setting::Sounds), None);
+        assert!(
+            wm.panels.iter().any(|p| matches!(p, Panel::Sound(_))),
+            "the Control Panel opens Sounds and Audio Devices"
         );
     }
 
@@ -372,7 +373,10 @@ mod dialogs {
     #[test]
     fn a_change_with_no_display_properties_open_does_nothing() {
         let (mut wm, _methods) = wm_on_fake_core("display-none");
-        assert_eq!(wm.with_display(|_| {}), [] as [chora_scene::Command; 0]);
+        assert_eq!(
+            wm.with_panel(Panel::display, |_| {}),
+            [] as [chora_scene::Command; 0]
+        );
     }
 
     /// A close button closes the dialog, and a release off the control
@@ -492,7 +496,7 @@ mod clock {
     #[test]
     fn a_click_on_the_speaker_opens_the_volume_control() {
         let (mut wm, _methods) = wm_on_fake_core("speaker-popup");
-        let [x, y, w, h] = wm.bars[0].speaker_rect();
+        let [x, y, w, h] = wm.bars[0].speaker_rect().expect("a speaker");
         wm.press_tray([f64::from(x + w / 2), f64::from(y + h / 2)]);
         assert!(wm.context.is_none(), "it waits for the first reading");
         let level = chora_kit::volume::Volume {

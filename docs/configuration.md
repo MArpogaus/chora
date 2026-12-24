@@ -2294,10 +2294,8 @@ settings, as `settings.set` does:
   opens the chat. A key that another client holds is not on the menu,
   and its refusal logs one line. A click on an entry does what its key
   does;
-- **Sound**: Mute and the volumes 25%, 50%, 75% and 100% of the default
-  sound output, through `wpctl`; without a volume, "Sound unavailable"
-  and an entry that says why, "wpctl not found" or "No output device",
-  or "Change failed";
+- **Sounds and Audio Devices**: opens Sounds and Audio Devices
+  Properties;
 - **Taskbar and Start Menu**: opens Taskbar and Start Menu Properties.
 
 Properties of the taskbar menu, and Control Panel > Taskbar and Start
@@ -2348,6 +2346,8 @@ Taskbar and Start Menu Properties has two tabs:
   the check box Mute. The arrows move the thumb by 5 %, Page Up and Page
   Down by 20 %, Home and End to the ends; Tab goes to the check box and
   the space bar checks it. Escape and a click outside close it. The
+  right button on the speaker opens a menu: Adjust Audio Properties opens
+  Sounds and Audio Devices Properties. The
   tooltip of the paperclip names the first helper and its state, as in
   `coder · idle`, says `Voice off` while the microphone is off, and says
   `No helper` while no helper runs. The nodes of the clock and of the
@@ -2379,6 +2379,22 @@ in the same way:
 chora cannot set the clock of the system without privileges, so the
 dialog changes nothing: OK, Cancel and the close button close it, and
 Apply stays gray. Internet Time is left out.
+
+Adjust Audio Properties of the speaker's menu and Control Panel > Sounds
+and Audio Devices open XP's Sounds and Audio Devices Properties, 404 by
+455 pixels, with a button on the taskbar and two tabs:
+
+- **Volume** has a slider and Mute for the default sound output. The sound
+  follows the slider at once; the arrow keys move it by 5 %. Without a
+  sound output both are gray and a line says why. Place volume icon in the
+  taskbar shows or hides the speaker, as `taskbar.speaker`.
+- **Sounds** has the scheme, Windows Default or No Sounds, as
+  `effects.sounds`, and the events with a sound: Exit, Log off and Log
+  on. The button with the arrow plays the sound of the chosen event; it is
+  gray when the sound theme or a player is not installed.
+
+OK and Apply take the scheme and the speaker. The volume of single
+speakers, other schemes and Browse are gray.
 
 Properties of the desktop menu and Control Panel > Display open XP's
 Display Properties, 404 by 455 pixels, drawn in the same way. It opens on
@@ -2557,7 +2573,7 @@ that the file leaves out takes its default:
 | `clock_format` | `%-I:%M %p` | the clock of the taskbar, in the format of strftime, at most 64 characters |
 | `wallpaper` | Bliss if installed, else Bløff | `picture`: `default`, `none` or `{file: PATH}` with an absolute path of a PNG, JPEG or SVG file; `position`: `center`, `tile`, `stretch` or `fill`; `color`: red, green and blue of the desktop |
 | `tasks_per_output` | `false` | each taskbar lists only the windows of its own output; off, every taskbar of a screen lists all windows. The taskbar of a virtual output, such as a face of the cube of the construct, always lists only its own windows |
-| `taskbar` | locked, on top, with the clock, with the pager | `locked`, `auto_hide`, `on_top` and `clock`, as Taskbar and Start Menu Properties; `pager: false` leaves out the buttons of the desktops next to the tray, which XP has not |
+| `taskbar` | locked, on top, with the clock, with the pager | `locked`, `auto_hide`, `on_top` and `clock`, as Taskbar and Start Menu Properties; `speaker`, on without it, as Place volume icon in the taskbar of Sounds and Audio Devices; `pager: false` leaves out the buttons of the desktops next to the tray, which XP has not |
 | `start_menu` | large icons, 6 programs, with a pause, no place hidden | `icons`: `large` or `small`; `count`: 0 to 30; `open_on_hover`; `hidden`: a list of `documents`, `pictures`, `music`, `computer`, `control_panel`, `help`, `search` and `run`, as Customize Start Menu |
 | `effects` | all on | `wobbly`, `lamp`, `cube` and `sounds`, as Control Panel > Effects |
 | `bindings` | the keys of xp, see below | a key and its action, as in the other looks: `terminal` is not one for xp, but `launcher`, `keys`, `chat`, `lock`, `power`, `screenshot`, `close`, `{volume: up\|down\|mute}`, `{volume: {set: N}}` and `{cube: left\|right}` are, and so are the actions of xp itself: `files`, `desktop`, `tap`, `start`, `{switch: next\|previous}`, `{carry: left\|right}` and `cube` (with a pointer button). A binding to `terminal`, `run`, `give`, `drag` or `desk` is dropped with a warning, and so is `cube` on a key that is no pointer button, or a pointer button with another action. `settings.set` merges the map and `null` removes a key; `settings.reload` and `settings.set` grab the new keys at once |

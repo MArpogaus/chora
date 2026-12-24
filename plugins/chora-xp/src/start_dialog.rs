@@ -187,9 +187,9 @@ impl StartDialog {
             Control::radio("small", "Small icons", [222, 70, 90, ROW], !large),
         ]);
         body = dialog::group_box(theme, body, [16, 122, 318, 124], "Programs");
-        body = lines(
+        body = dialog::lines(
             body,
-            [30, 143],
+            [30, 143, 296],
             &[
                 "The Start menu lists some programs for quick access.",
                 "All Programs lists every one, whatever the number is.",
@@ -306,14 +306,6 @@ impl StartDialog {
     fn step(&mut self, by: i32) {
         self.shown.count = self.shown.count.saturating_add_signed(by).min(MOST);
     }
-}
-
-/// Lines of text below each other, 13 pixels apart.
-fn lines(mut body: Picture, [x, y]: [i32; 2], lines: &[&str]) -> Picture {
-    for (line, i) in lines.iter().zip(0..) {
-        body = dialog::label(body, line, [x, y + i * 13, 296, 13], true);
-    }
-    body
 }
 
 #[cfg(test)]

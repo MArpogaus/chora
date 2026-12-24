@@ -11,7 +11,7 @@ from chapters.checks import *
 
 TEXT = "Dear Anna,\nthank you for the lovely visit.\nThe garden looks wonderful.\nLove, Erika"
 ASK = "How do I make the sound louder?"
-ANSWER = "Open Start, then Control Panel, then Sound, and choose 75%."
+ANSWER = "Click the speaker beside the clock and pull the slider up."
 ASK2 = "Please copy my letter to My Documents."
 DONE = "Done. The letter is in My Documents."
 NOSUCH = "nosuchprogram"
@@ -170,22 +170,17 @@ def run(ctx):
         json.dump([{"seq": 1, "role": "user", "text": ASK}, {"seq": 2, "role": "agent", "text": ANSWER}], open(f"{L.dir}/entries.json", "w"))
         L.emit("voice.state", {"name": "Atlas", "state": "done", "task": "Answering", "step": 1, "steps": 1, "seq": 2})
         t.wait(0.4)
-        t.act("look", "She reads the answer", "The helper answers: Start, Control Panel, Sound, 75%", scene="x5", still="01-07-answer", settle=1.2, lead=0.1, contract="T3", cells=["act: the helper answers"], capture="Q+1", expect=Expect(helper="answered", verify=shown("hud-chat-close")))
+        t.act("look", "She reads the answer", "The helper answers: the speaker beside the clock", scene="x5", still="01-07-answer", settle=1.2, lead=0.1, contract="T3", cells=["act: the helper answers"], capture="Q+1", expect=Expect(helper="answered", verify=shown("hud-chat-close")))
         t.done()
         cx, cy = aim("id:hud-chat-close")
         t.act("pointer", "Closes the chat with its X button", "The chat closes; the paperclip stays", scene="x5", still=None, settle=0.2, contract="T3", cells=["act: the chat of the helper shuts"], capture="Q", expect=Expect(verify=gone("hud-chat-close")))
         t.reach(cx, cy); t.click(); t.wait(0.3); t.done()
-        sx, sy = aim(Q)
-        t.act("pointer", "Start, Control Panel, Sound, 75%", "The cascade opens step by step; the tray reads 75% afterwards", scene="x7", still="01-08-sound-menu", settle=0.4, contract="T4:volume", cells=["act: a click on 75 percent sets the level and shuts the popup"], capture="Q", expect=Expect(open=[], verify=volume_is(75, wpctl_state)))
-        t.reach(sx, sy); t.click(); t.wait(0.4)
-        t.flush("start2")
-        print("MENU after Start:", bool(S.query("id:xp-menu-frame")), flush=True)
-        if not S.query("id:xp-menu-frame"):
-            t.click(); t.wait(0.4)
-        t.reach(260, 542); t.wait(0.8); t.click(); t.wait(0.8)
-        t.reach(430, 548, overshoot=False); t.reach(430, 650, overshoot=False); t.wait(0.9)
-        t.reach(600, 650, overshoot=False); t.reach(600, 628, overshoot=False); t.wait(0.4); t.still("01-09-sound-levels"); t.click(); t.wait(0.4); t.done()
         spx, spy = aim("id:xp-speaker-HEADLESS-1")
+        t.act("pointer", "Clicks the speaker and pulls the slider to 75%", "The sound follows the thumb; the control closes with Escape", scene="x7", still="01-08-sound-menu", settle=0.4, contract="T4:volume", cells=["act: Page Up raises the slider and the sound by 20 percent"], capture="Q", expect=Expect(open=[], verify=volume_is(75, wpctl_state)))
+        t.reach(spx, spy); t.click(); t.wait(0.6)
+        tx, ty = aim("id:xp-ctx-0-thumb")
+        t.drag(tx, ty, tx, ty - 19, seconds=0.8); t.still("01-09-sound-levels")
+        t.key("Escape"); t.wait(0.4); t.done()
         t.act("pointer", "The pointer rests on the speaker: the tray says 75%", "The tooltip reads Volume 75%", scene="x7", still="01-10-volume-75", settle=1.4, lead=0.1, contract="T4:volume", cells=["act: the tooltip of the speaker says the level that the popup set"], capture="Q", expect=Expect(verify=tooltip_says("Volume 75%")))
         t.reach(spx, spy); t.wait(1.2); t.done()
         t.act("key", "Murat presses Print Screen (Super+Print)", "A notice says the screenshot is saved, or says why not", scene="x8", still="01-10b-screenshot", settle=1.0, lead=0.1, contract="T4:screenshot", cells=["doors screenshot-key"], capture="Q+0.5", expect=Diff(delta=notice_is_new))

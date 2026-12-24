@@ -1,17 +1,12 @@
 //! Control Panel as a menu, as XP's start menu could show it: Display
 //! opens Display Properties, Desktop lists the wallpapers, and Effects
 //! the effects of the plugin. The current choice of each has a check
-//! mark. Effects also turns XP's sounds on and off. Sound mutes and sets
-//! the volume, and Keyboard Shortcuts lists the keys that every window
+//! mark. Effects also turns XP's sounds on and off, and Keyboard Shortcuts lists the keys that every window
 //! manager shares.
 
 use std::path::{Path, PathBuf};
 
 use crate::apps::{Kind, Node};
-use chora_kit::{
-    volume::{Change, Reading},
-    words::Language,
-};
 
 /// The scales of the outputs that Display Properties offers, in percent.
 pub const SCALES: [u32; 4] = [100, 125, 150, 200];
@@ -33,16 +28,11 @@ pub enum Setting {
     DateTime,
     /// Opens Display Properties.
     Display,
-    /// Changes the volume of the default sound output.
-    Volume(Change),
+    /// Opens Sounds and Audio Devices Properties.
+    Sounds,
     /// Gives the focused window to the window manager of this name (D55).
     Give(&'static str),
-    /// Tells something and changes nothing.
-    Note,
 }
-
-/// The volumes of Sound, in percent.
-const VOLUMES: [u32; 4] = [25, 50, 75, 100];
 
 /// An effect that the menu turns on and off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,7 +127,6 @@ pub fn menu(
     wallpaper: Option<&Path>,
     walls: &[PathBuf],
     toggles: Toggles,
-    reading: Reading,
     held: &[&str],
 ) -> Vec<Node> {
     let pick = |title: String, setting, checked| Node {
@@ -170,26 +159,27 @@ pub fn menu(
         icon: icon.into(),
         kind: Kind::Group(children),
     };
+    let opens = |title: &str, icon: &str, setting| Node {
+        title: title.into(),
+        icon: icon.into(),
+        kind: Kind::Pick(setting, false),
+    };
     let keys = shortcuts(held);
     let mut nodes = vec![
-        Node {
-            title: "Date and Time".into(),
-            icon: "x-office-calendar".into(),
-            kind: Kind::Pick(Setting::DateTime, false),
-        },
+        opens("Date and Time", "x-office-calendar", Setting::DateTime),
         group("Desktop", "preferences-desktop-wallpaper", walls),
-        Node {
-            title: "Display".into(),
-            icon: "preferences-desktop-display".into(),
-            kind: Kind::Pick(Setting::Display, false),
-        },
+        opens("Display", "preferences-desktop-display", Setting::Display),
         group("Effects", "preferences-desktop-effects", effects),
-        group("Sound", "audio-volume-medium", sound(reading)),
-        Node {
-            title: "Taskbar and Start Menu".into(),
-            icon: "preferences-system-windows".into(),
-            kind: Kind::Pick(Setting::Taskbar, false),
-        },
+        opens(
+            "Sounds and Audio Devices",
+            "audio-volume-medium",
+            Setting::Sounds,
+        ),
+        opens(
+            "Taskbar and Start Menu",
+            "preferences-system-windows",
+            Setting::Taskbar,
+        ),
     ];
     if !keys.is_empty() {
         let at = nodes.len() - 2;
@@ -199,39 +189,6 @@ pub fn menu(
         );
     }
     nodes
-}
-
-/// The rows of Sound: Mute and the volumes, the current one checked
-/// when it is one of them; without a volume a row that says so and one
-/// that says why, in the language of the session.
-fn sound(reading: Reading) -> Vec<Node> {
-    let pick = |title: String, setting, checked| Node {
-        title,
-        icon: String::new(),
-        kind: Kind::Pick(setting, checked),
-    };
-    let Reading::Level(volume) = reading else {
-        let language = Language::of_session();
-        let why = reading
-            .why(language)
-            .map(|why| pick(why, Setting::Note, false));
-        let words = pick(reading.words(language), Setting::Note, false);
-        return std::iter::once(words).chain(why).collect();
-    };
-    let current = (!volume.muted).then_some(volume.percent);
-    let mut rows = vec![pick(
-        "Mute".into(),
-        Setting::Volume(Change::Mute),
-        volume.muted,
-    )];
-    rows.extend(VOLUMES.into_iter().map(|v| {
-        pick(
-            format!("{v}%"),
-            Setting::Volume(Change::Set(v)),
-            Some(v) == current,
-        )
-    }));
-    rows
 }
 
 /// The rows of Keyboard Shortcuts: the keys that give the focused window
@@ -286,10 +243,7 @@ pub fn name_of(stem: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use chora_kit::{
-        effects::Kind as Shared,
-        volume::{Change, Reading, Volume},
-    };
+    use chora_kit::effects::Kind as Shared;
 
     use super::*;
 
@@ -321,13 +275,7 @@ mod tests {
         let walls = [PathBuf::from("/w/a.png"), PathBuf::from("/w/b.svg")];
         let mut toggles = crate::config::defaults().effects;
         toggles.flip(Effect::Lamp);
-        let menu = menu(
-            Some(Path::new("/w/b.svg")),
-            &walls,
-            toggles,
-            Reading::NoWpctl,
-            &[],
-        );
+        let menu = menu(Some(Path::new("/w/b.svg")), &walls, toggles, &[]);
         assert_eq!(picks(&menu[1]), [("A", false), ("B", true)]);
         assert_eq!(name_of("blue_hills-2"), "Blue hills 2");
         assert_eq!(name_of("purplef"), "Purple flower");
@@ -355,56 +303,17 @@ mod tests {
     ];
 
     #[test]
-    fn sound_shows_the_volume_and_mutes() {
+    fn the_sounds_open_their_dialog() {
         let toggles = crate::config::defaults().effects;
-        let at = |percent, muted| Reading::Level(Volume { percent, muted });
-        let loud = menu(None, &[], toggles, at(50, false), &ALL_HELD);
-        assert_eq!(
-            picks(group(&loud, "Sound")),
-            [
-                ("Mute", false),
-                ("25%", false),
-                ("50%", true),
-                ("75%", false),
-                ("100%", false)
-            ]
-        );
-        let Kind::Group(rows) = &group(&loud, "Sound").kind else {
-            panic!("a group");
-        };
-        assert_eq!(
-            rows[0].kind,
-            Kind::Pick(Setting::Volume(Change::Mute), false)
-        );
-        assert_eq!(
-            rows[4].kind,
-            Kind::Pick(Setting::Volume(Change::Set(100)), false)
-        );
-        let muted = menu(None, &[], toggles, at(50, true), &ALL_HELD);
-        assert_eq!(
-            picks(group(&muted, "Sound"))[..3],
-            [("Mute", true), ("25%", false), ("50%", false)]
-        );
-        for (reading, words) in [
-            (
-                Reading::NoWpctl,
-                &[("Sound unavailable", false), ("wpctl not found", false)][..],
-            ),
-            (
-                Reading::NoOutput,
-                &[("Sound unavailable", false), ("No output device", false)],
-            ),
-            (Reading::Failed, &[("Change failed", false)]),
-        ] {
-            let menu = menu(None, &[], toggles, reading, &ALL_HELD);
-            assert_eq!(picks(group(&menu, "Sound")), words);
-        }
+        let menu = menu(None, &[], toggles, &ALL_HELD);
+        let sounds = group(&menu, "Sounds and Audio Devices");
+        assert_eq!(sounds.kind, Kind::Pick(Setting::Sounds, false));
     }
 
     #[test]
     fn the_keys_of_every_window_manager_are_on_the_menu() {
         let toggles = crate::config::defaults().effects;
-        let menu = menu(None, &[], toggles, Reading::NoWpctl, &ALL_HELD);
+        let menu = menu(None, &[], toggles, &ALL_HELD);
         let Kind::Group(rows) = &group(&menu, "Keyboard Shortcuts").kind else {
             panic!("a group");
         };
@@ -428,7 +337,7 @@ mod tests {
     #[test]
     fn only_the_held_keys_are_on_the_menu() {
         let toggles = crate::config::defaults().effects;
-        let menu = menu(None, &[], toggles, Reading::NoWpctl, &["Super+Alt+2"]);
+        let menu = menu(None, &[], toggles, &["Super+Alt+2"]);
         let Kind::Group(rows) = &group(&menu, "Keyboard Shortcuts").kind else {
             panic!("a group");
         };

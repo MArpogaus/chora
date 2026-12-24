@@ -47,6 +47,7 @@ use crate::{
     launch::{self, Change, Launches},
     session::{self, Choice, Dialog, Mode},
     sound::{self, Sound},
+    sound_dialog::SoundDialog,
     startmenu::{self, Action, Menu},
     switcher::{self, Switcher},
     taskbar::{self, Bar, DESKTOPS, Task},
@@ -115,6 +116,8 @@ const DISPLAY_TASK: &str = "displaypanel";
 /// The name that the open Date and Time Properties has for the task
 /// buttons, as [`HELP_TASK`] has for Help.
 const DATETIME_TASK: &str = "datetimepanel";
+/// The task button of Sounds and Audio Devices Properties.
+const SOUND_TASK: &str = "soundpanel";
 /// How long a taskbar that hides itself waits after the pointer left it.
 const HIDE_DELAY: Duration = Duration::from_millis(500);
 /// The left mouse button.
@@ -523,6 +526,8 @@ enum Panel {
     Effects(EffectsDialog),
     /// Customize Start Menu of Taskbar and Start Menu Properties.
     Start(crate::start_dialog::StartDialog),
+    /// Sounds and Audio Devices Properties.
+    Sound(SoundDialog),
     /// Help and Support.
     Help(HelpDialog),
 }
@@ -543,6 +548,7 @@ impl Panel {
             Self::Display(panel) => &mut panel.dialog,
             Self::Effects(panel) => &mut panel.dialog,
             Self::Start(panel) => &mut panel.dialog,
+            Self::Sound(panel) => &mut panel.dialog,
             Self::Help(panel) => &mut panel.dialog,
         }
     }
@@ -550,6 +556,27 @@ impl Panel {
     fn taskbar(&mut self) -> Option<&mut TaskbarDialog> {
         match self {
             Self::Taskbar(panel) => Some(panel),
+            _ => None,
+        }
+    }
+
+    fn display(&mut self) -> Option<&mut DisplayDialog> {
+        match self {
+            Self::Display(panel) => Some(panel),
+            _ => None,
+        }
+    }
+
+    fn date(&mut self) -> Option<&mut DateDialog> {
+        match self {
+            Self::Clock(panel) => Some(panel),
+            _ => None,
+        }
+    }
+
+    fn sound(&mut self) -> Option<&mut SoundDialog> {
+        match self {
+            Self::Sound(panel) => Some(panel),
             _ => None,
         }
     }
@@ -562,6 +589,7 @@ impl Panel {
             Self::Display(panel) => panel.page(theme),
             Self::Effects(panel) => panel.page(),
             Self::Start(panel) => panel.page(theme),
+            Self::Sound(panel) => panel.page(theme),
             Self::Help(panel) => panel.page(theme),
         }
     }
@@ -573,6 +601,7 @@ impl Panel {
             Self::Display(panel) => &panel.dialog,
             Self::Effects(panel) => &panel.dialog,
             Self::Start(panel) => &panel.dialog,
+            Self::Sound(panel) => &panel.dialog,
             Self::Help(panel) => &panel.dialog,
         }
     }
@@ -1521,6 +1550,7 @@ mod tests {
             on_top: true,
             pager: true,
             clock: true,
+            speaker: true,
         });
         assert_eq!(screen.reserve(), taskbar::HIDDEN_STRIP);
         let reserved: HashMap<String, i32> = [("DP-1".to_owned(), 30)].into();

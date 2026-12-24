@@ -7,8 +7,11 @@ use super::{
     TaskbarDialog, Value, Wm, apps, context, control, desktop_icons, display, help, json, taskbar,
     volume, wallpaper,
 };
+use crate::window::pixel;
 
 use crate::popup::Volume;
+use crate::sound::{self, Sound};
+use crate::sound_dialog::{self, SoundDialog};
 use crate::start_dialog::{self, StartDialog};
 use crate::startmenu::{self, Menu};
 
@@ -170,6 +173,65 @@ impl Wm {
             })
     }
 
+    /// Sounds and Audio Devices Properties in the middle of a work area, or
+    /// the open one on top.
+    pub(super) fn open_sound_dialog(&mut self, area: Rect) -> Vec<Command> {
+        self.reopen(|p| matches!(p, Panel::Sound(_)))
+            .unwrap_or_else(|| {
+                let choice = sound_dialog::Choice {
+                    sounds: self.effects.toggles.sounds,
+                    speaker: self.taskbar.speaker,
+                };
+                let icon = self.icons.find_sized("audio-volume-medium", 32);
+                let mut playable = Sound::ALL.to_vec();
+                playable.retain(|event| sound::found(*event).is_some());
+                let reading = self.volume.unwrap_or(volume::Reading::Failed);
+                let panel = SoundDialog::new(choice, reading, (icon, playable), area);
+                self.open_panel(Panel::Sound(panel))
+            })
+    }
+
+    /// A click on Sounds and Audio Devices Properties.
+    fn click_sound(&mut self, i: usize, hit: &Hit) -> Vec<Command> {
+        let Some(outcome) = self.panels[i].sound().map(|panel| panel.click(hit)) else {
+            return Vec::new();
+        };
+        match outcome {
+            sound_dialog::Outcome::Redraw => self.redraw_panel(i),
+            sound_dialog::Outcome::Close => self.close_panel(i),
+            sound_dialog::Outcome::Volume(change) => {
+                self.change_volume(change, false);
+                self.redraw_panel(i)
+            }
+            sound_dialog::Outcome::Play(event) => {
+                sound::play(event);
+                Vec::new()
+            }
+            sound_dialog::Outcome::List(rect, entries) => self.open_list(i, rect, entries),
+            sound_dialog::Outcome::Apply(choice, close) => {
+                let mut commands = if close {
+                    self.close_panel(i)
+                } else {
+                    self.with_panel(Panel::sound, SoundDialog::applied)
+                };
+                commands.extend(self.take_sounds(choice));
+                commands
+            }
+        }
+    }
+
+    /// Takes the sound scheme and the speaker of the taskbar.
+    fn take_sounds(&mut self, choice: sound_dialog::Choice) -> Vec<Command> {
+        let mut effects = self.settings.value.effects;
+        let mut taskbar = self.settings.value.taskbar;
+        if (effects.sounds, taskbar.speaker) == (choice.sounds, choice.speaker) {
+            return Vec::new();
+        }
+        effects.sounds = choice.sounds;
+        taskbar.speaker = choice.speaker;
+        self.change(json!({ "effects": effects, "taskbar": taskbar }))
+    }
+
     /// Display Properties for the output of a work area, or the open one
     /// on top.
     pub(super) fn open_display_dialog(&mut self, area: Rect) -> Vec<Command> {
@@ -217,18 +279,18 @@ impl Wm {
         self.open_panel(Panel::Display(panel))
     }
 
-    /// Changes the open Display Properties and shows it again.
-    pub(super) fn with_display(&mut self, change: impl FnOnce(&mut DisplayDialog)) -> Vec<Command> {
-        let Some(i) = self
-            .panels
-            .iter()
-            .position(|p| matches!(p, Panel::Display(_)))
-        else {
+    /// Changes the open dialog of a kind and shows it again; without one
+    /// nothing happens.
+    pub(super) fn with_panel<T>(
+        &mut self,
+        kind: fn(&mut Panel) -> Option<&mut T>,
+        change: impl FnOnce(&mut T),
+    ) -> Vec<Command> {
+        let found = (self.panels.iter_mut().enumerate()).find_map(|(i, p)| Some((i, kind(p)?)));
+        let Some((i, panel)) = found else {
             return Vec::new();
         };
-        if let Panel::Display(panel) = &mut self.panels[i] {
-            change(panel);
-        }
+        change(panel);
         self.redraw_panel(i)
     }
 
@@ -418,18 +480,15 @@ impl Wm {
     /// A click on the speaker of a taskbar opens the volume popup above
     /// it, and a click on the clock opens Date and Time (XP opens it on a double
     /// click; the second click of one raises the open dialog).
-    pub(super) fn press_tray(&mut self, [px, py]: [f64; 2]) -> Vec<Command> {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a pointer position in pixels"
-        )]
-        let [x, y] = [px.floor() as i32, py.floor() as i32];
+    pub(super) fn press_tray(&mut self, position: [f64; 2]) -> Vec<Command> {
+        let [x, y] = pixel(position);
         let on = |[cx, cy, cw, ch]: Rect| (cx..cx + cw).contains(&x) && (cy..cy + ch).contains(&y);
-        if let Some(bar) = self.bars.iter().find(|b| on(b.speaker_rect())) {
-            let [sx, sy, ..] = bar.speaker_rect();
+        let speaker = |b: &Bar| b.speaker_rect().filter(|rect| on(*rect));
+        let found = self.bars.iter().find_map(|b| Some((b, speaker(b)?)));
+        if let Some((bar, [sx, sy, ..])) = found {
             let (area, usable) = (bar.area(), bar.usable());
             let Some(reading) = self.volume else {
-                self.speaker_waits = Some([px, py]);
+                self.speaker_waits = Some(position);
                 return Vec::new();
             };
             if let volume::Reading::Level(level) = reading {
@@ -471,6 +530,9 @@ impl Wm {
         if matches!(self.panels[i], Panel::Display(_) | Panel::Effects(_)) {
             return self.click_display(i, hit);
         }
+        if matches!(self.panels[i], Panel::Sound(_)) {
+            return self.click_sound(i, hit);
+        }
         if let Panel::Help(panel) = &mut self.panels[i] {
             match panel.click(hit) {
                 help::Click::Redraw => commands.extend(self.redraw_panel(i)),
@@ -492,7 +554,8 @@ impl Wm {
                     return commands;
                 }
             },
-            (_, Hit::Close) | (Panel::Display(_) | Panel::Effects(_) | Panel::Help(_), _) => {
+            (_, Hit::Close)
+            | (Panel::Display(_) | Panel::Effects(_) | Panel::Sound(_) | Panel::Help(_), _) => {
                 Outcome::Close
             }
             (Panel::Taskbar(panel), hit) => panel.click(hit),

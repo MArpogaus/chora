@@ -1,18 +1,19 @@
 //! The dialogs with a button on the taskbar, as windows have one: Display Properties, Date and Time and Help.
 
-use super::{Command, DATETIME_TASK, DISPLAY_TASK, HELP_TASK, Panel, Task, Wm, help};
+use super::{Command, DATETIME_TASK, DISPLAY_TASK, HELP_TASK, Panel, SOUND_TASK, Task, Wm, help};
 
 /// A dialog with a button on the taskbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Tasked {
     Display,
     Clock,
+    Sound,
     Help,
 }
 
 impl Tasked {
     /// Every one, in the order of the buttons.
-    const ALL: [Self; 3] = [Self::Display, Self::Clock, Self::Help];
+    const ALL: [Self; 4] = [Self::Display, Self::Clock, Self::Sound, Self::Help];
 
     /// The surface that the button names, its title and its icon.
     const fn task(self) -> (&'static str, &'static str, &'static str) {
@@ -26,6 +27,11 @@ impl Tasked {
                 DATETIME_TASK,
                 crate::datetime::WINDOW_TITLE,
                 "x-office-calendar",
+            ),
+            Self::Sound => (
+                SOUND_TASK,
+                crate::sound_dialog::WINDOW_TITLE,
+                "audio-volume-medium",
             ),
             Self::Help => (HELP_TASK, help::TITLE, "help-browser"),
         }
@@ -42,6 +48,7 @@ impl Tasked {
             (self, panel),
             (Self::Display, Panel::Display(_))
                 | (Self::Clock, Panel::Clock(_))
+                | (Self::Sound, Panel::Sound(_))
                 | (Self::Help, Panel::Help(_))
         )
     }

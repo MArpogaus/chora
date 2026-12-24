@@ -5,15 +5,14 @@
 //! step, Page Up and Page Down by four, Home and End to the ends; Tab goes
 //! to the check box, the space bar checks it.
 
-use std::time::{Duration, Instant};
-
-use chora_kit::volume::{Change, Reading, STEP, Volume as Level, WAIT};
+use chora_kit::volume::{Change, Reading, STEP, Volume as Level};
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 use super::Done;
 use crate::{
     context::{self, Act, FOCUS},
     dialog::{Control, dotted},
+    level::{Shown, percent_at},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
@@ -34,9 +33,6 @@ const REACH: i32 = 14;
 const MUTE: Rect = [9, 116, 62, 15];
 /// The steps of Page Up and Page Down.
 const PAGE: u32 = 4 * STEP;
-/// How long an answer of the mixer may be late: until then an older level
-/// does not move the thumb back.
-const LATE: Duration = WAIT;
 
 /// A part of the control that the pointer and the keyboard work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,9 +76,7 @@ impl Held {
 pub struct Volume {
     /// The top left of the sheet.
     at: [i32; 2],
-    level: Level,
-    /// The level that the person set, until the mixer tells it, and when.
-    asked: Option<Instant>,
+    level: Shown,
     held: Option<Held>,
     hovered: Option<Part>,
     focus: Part,
@@ -97,8 +91,7 @@ impl Volume {
         let corner = [right - SIZE[0], bottom - SIZE[1]];
         Self {
             at: context::place(SIZE, corner, area),
-            level,
-            asked: None,
+            level: Shown::new(level),
             held: None,
             hovered: None,
             focus: Part::Slider,
@@ -142,7 +135,7 @@ impl Volume {
 
     /// The top of the thumb in the sheet.
     fn thumb_top(&self) -> i32 {
-        let quiet = i32::try_from(100 - self.level.percent.min(100)).unwrap_or(0);
+        let quiet = i32::try_from(100 - self.level.percent().min(100)).unwrap_or(0);
         GROOVE[1] + (WAY * quiet + 50) / 100
     }
 
@@ -153,7 +146,7 @@ impl Volume {
         let (picture, frame) = match part {
             Part::Slider => (thumb(hot, down), [3, 2, THUMB[0] - 6, THUMB[1] - 4]),
             Part::Mute => {
-                let check = Control::check("mute", "Mute", MUTE, self.level.muted);
+                let check = Control::check("mute", "Mute", MUTE, self.level.muted());
                 (check.picture(hot, down), [16, 1, 30, MUTE[3] - 2])
             }
         };
@@ -185,15 +178,9 @@ impl Volume {
         let Reading::Level(level) = reading else {
             return Vec::new();
         };
-        let late = (self.asked).is_some_and(|since| since.elapsed() < LATE && level != self.level);
-        if self.dragging() || late {
+        if self.dragging() || !self.level.told(level) {
             return Vec::new();
         }
-        self.asked = None;
-        if level == self.level {
-            return Vec::new();
-        }
-        self.level = level;
         self.redraw(theme)
     }
 
@@ -231,7 +218,7 @@ impl Volume {
         }
         let from_top = y - f64::from(self.thumb_top());
         let percent = if (0.0..f64::from(THUMB[1])).contains(&from_top) {
-            f64::from(self.level.percent)
+            f64::from(self.level.percent())
         } else {
             let way = y - f64::from(THUMB[1]) / 2.0 - f64::from(top);
             100.0 - way * 100.0 / f64::from(WAY)
@@ -246,13 +233,7 @@ impl Volume {
             return Done::default();
         };
         let up = (from - self.local(position)[1]) * 100.0 / f64::from(WAY);
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "0 to 100"
-        )]
-        let percent = (percent + up).round().clamp(0.0, 100.0) as u32;
-        self.set(theme, percent)
+        self.set(theme, percent_at((percent + up) / 100.0))
     }
 
     /// The button went up: the thumb stays, and the check box turns when
@@ -274,7 +255,7 @@ impl Volume {
             };
         }
         self.cues = true;
-        let percent = self.level.percent;
+        let percent = self.level.percent();
         let slides = self.focus == Part::Slider;
         match key {
             "Tab" | "ISO_Left_Tab" => {
@@ -296,27 +277,16 @@ impl Volume {
 
     /// Sets the level, which turns Mute off.
     fn set(&mut self, theme: &mut Theme, percent: u32) -> Done {
-        let level = Level {
-            percent: percent.min(100),
-            muted: false,
-        };
-        let change = (level != self.level).then_some(Change::Set(level.percent));
-        self.ask(theme, level, change)
+        let change = self.level.set(percent);
+        self.changed(theme, change)
     }
 
     fn mute(&mut self, theme: &mut Theme) -> Done {
-        let level = Level {
-            muted: !self.level.muted,
-            ..self.level
-        };
-        self.ask(theme, level, Some(Change::Mute))
+        let change = self.level.mute();
+        self.changed(theme, Some(change))
     }
 
-    fn ask(&mut self, theme: &mut Theme, level: Level, change: Option<Change>) -> Done {
-        if change.is_some() {
-            self.level = level;
-            self.asked = Some(Instant::now());
-        }
+    fn changed(&self, theme: &mut Theme, change: Option<Change>) -> Done {
         Done {
             commands: self.redraw(theme),
             act: change.map(Act::Volume),

@@ -3,8 +3,10 @@
 # a sheet of 81 by 136 pixels on the taskbar. The sound follows the thumb
 # while the button holds it, and the control stays after the drag (xp-54,
 # xp-61). The check box mutes, the arrows move the thumb by a step, and
-# Escape or a click outside closes. A stand-in wpctl keeps the level in a
-# file.
+# Escape or a click outside closes. The right button on the speaker leads to
+# Sounds and Audio Devices, whose slider and Mute work the same sound and
+# whose OK takes the speaker off the taskbar. A stand-in wpctl keeps the
+# level in a file.
 #
 # Usage: tests/gate-xp-volume.sh   BIN: directory with the binaries
 #        SHOTS=DIR keeps the captures in DIR
@@ -89,3 +91,35 @@ open
 click 300 300
 until_ok "! opened" 30 || fail "a click outside does not close the control"
 ok "Escape and a click outside close it"
+
+nodes() { ctl query "$1" | jq -c '[.[] | select(.visible != false)]'; }
+shown() { [ "$(nodes "id:$1")" != "[]" ]; }
+press_node() {
+    until_ok "shown $1" 30 || fail "$1 does not show"
+    read -r nx ny nw nh <<<"$(rect "$1")"
+    click $((nx + nw / 2)) $((ny + nh / 2))
+}
+dialog=xp-dlg-sound-content-c
+echo "[{\"pointer_move\": {\"position\": [$((sx + sw / 2)), $((sy + sh / 2))]}}, {\"click\": {\"button\": 273}}]" | inject
+press_node xp-ctx-0-1
+until_ok "shown $dialog-volume" 30 || fail "the menu of the speaker does not lead to Sounds and Audio Devices"
+ctl capture "$shots/sound-volume.png" >/dev/null
+press_node "$dialog-volume"
+until_ok "level_is 0.50" 30 || fail "the middle of the slider gives $(cat "$shots/level")"
+press_node "$dialog-mute"
+until_ok is_muted 30 || fail "Mute of the dialog does not mute"
+press_node "$dialog-mute"
+until_ok "! is_muted" 30 || fail "Mute of the dialog does not turn back"
+ok "Sounds and Audio Devices works the same sound"
+
+press_node "$dialog-speaker"
+press_node "$dialog-tab-1"
+press_node "$dialog-events"
+ctl capture "$shots/sound-events.png" >/dev/null
+press_node "$dialog-ok"
+until_ok "! shown $dialog-ok" 30 || fail "OK does not close the dialog"
+speaker_gone() { [ "$(nodes kind:image | jq '[.[] | select(.id | startswith("xp-speaker-"))] | length')" = 0 ]; }
+until_ok speaker_gone 30 || fail "the speaker still shows in the taskbar"
+grep -A9 "^taskbar:" "$XDG_CONFIG_HOME/chora/chora-xp.yaml" | grep -q "speaker: false" || fail "the settings file does not keep the speaker"
+ctl capture "$shots/no-speaker.png" >/dev/null
+ok "the speaker leaves the taskbar when the dialog says so"

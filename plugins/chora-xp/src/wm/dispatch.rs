@@ -315,6 +315,15 @@ impl Wm {
         {
             commands.extend(popup.show(&mut self.theme, reading));
         }
+        if let Some(reading) = self.volume {
+            let mut told = false;
+            for panel in self.panels.iter_mut().filter_map(Panel::sound) {
+                told |= panel.told(reading);
+            }
+            if told {
+                commands.extend(self.with_panel(Panel::sound, |_| {}));
+            }
+        }
         if let Some(point) = self.speaker_waits.take() {
             commands.extend(self.press_tray(point));
         }

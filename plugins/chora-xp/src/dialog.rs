@@ -338,6 +338,15 @@ pub fn label(picture: Picture, text: &str, rect: Rect, enabled: bool) -> Picture
     ))
 }
 
+/// Lines of text below each other, 13 pixels apart, from a point and of a
+/// width.
+pub fn lines(mut picture: Picture, [x, y, width]: [i32; 3], lines: &[&str]) -> Picture {
+    for (line, i) in lines.iter().zip(0..) {
+        picture = label(picture, line, [x, y + i * 13, width, 13], true);
+    }
+    picture
+}
+
 /// The height of a text field of Luna.
 pub const FIELD_HEIGHT: i32 = 21;
 /// The distance from the left edge of a field to its text: the border
@@ -1152,13 +1161,10 @@ impl Dialog {
     }
 
     /// A point of the scene in the client area.
-    fn in_client(&self, [px, py]: [f64; 2]) -> [i32; 2] {
+    fn in_client(&self, position: [f64; 2]) -> [i32; 2] {
         let [left, top] = self.client();
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a pointer position in pixels"
-        )]
-        [px.floor() as i32 - left, py.floor() as i32 - top]
+        let [x, y] = crate::window::pixel(position);
+        [x - left, y - top]
     }
 
     /// Where the slider that is down goes for the pointer at a point of the

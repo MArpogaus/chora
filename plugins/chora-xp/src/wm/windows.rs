@@ -631,7 +631,10 @@ impl Wm {
                 format!("Desktop {} of {DESKTOPS}", desktop + 1),
                 bar.pager_rect(desktop),
             ),
-            Some(taskbar::Part::Speaker(_)) => (self.speaker_tip(), bar.speaker_rect()),
+            Some(taskbar::Part::Speaker(_)) => match bar.speaker_rect() {
+                Some(speaker) => (self.speaker_tip(), speaker),
+                None => return Vec::new(),
+            },
             Some(taskbar::Part::Helper(_)) => (self.helper_tip(), bar.helper_rect()),
             _ => return Vec::new(),
         };

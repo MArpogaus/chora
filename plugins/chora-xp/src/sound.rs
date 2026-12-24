@@ -2,7 +2,7 @@
 //! directories. A player of the session plays them in the background;
 //! without the theme or a player, chora-xp stays silent.
 
-use std::process::Command;
+use std::{path::PathBuf, process::Command};
 
 use chora_kit::desktop_entry::on_path;
 
@@ -21,8 +21,20 @@ pub enum Sound {
 }
 
 impl Sound {
+    /// Every event, in the order of the list of XP.
+    pub const ALL: [Self; 3] = [Self::ShutDown, Self::LogOff, Self::Logon];
+
+    /// The event in the list of Sounds and Audio Devices.
+    pub const fn event(self) -> &'static str {
+        match self {
+            Self::Logon => "Log on",
+            Self::LogOff => "Log off",
+            Self::ShutDown => "Exit",
+        }
+    }
+
     /// The file of the sound in the theme.
-    fn file(self) -> &'static str {
+    pub const fn file(self) -> &'static str {
         match self {
             Self::Logon => "login.wav",
             Self::LogOff => "logout.wav",
@@ -31,15 +43,17 @@ impl Sound {
     }
 }
 
-/// Plays a sound, if the theme has it and a player is installed. Returns
-/// at once: the shell starts the player in the background.
+/// The player and the file of a sound, if the theme has it and a player is
+/// installed.
+pub fn found(sound: Sound) -> Option<(&'static str, PathBuf)> {
+    let file = chora_kit::xdg::data_file(&format!("sounds/WindowsXP/stereo/{}", sound.file()));
+    player(on_path).zip(file)
+}
+
+/// Plays a sound, if there is one. Returns at once: the shell starts the
+/// player in the background.
 pub fn play(sound: Sound) {
-    let Some(file) =
-        chora_kit::xdg::data_file(&format!("sounds/WindowsXP/stereo/{}", sound.file()))
-    else {
-        return;
-    };
-    let Some(player) = player(on_path) else {
+    let Some((player, file)) = found(sound) else {
         return;
     };
     let spawned = Command::new("sh")
