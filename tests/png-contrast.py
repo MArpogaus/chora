@@ -12,16 +12,12 @@ is measured as the colour it is drawn in.
 Usage: tests/png-contrast.py FILE X Y W H [--text=RRGGBB]
 """
 
-import importlib.util
 import pathlib
 import sys
 from collections import Counter
 
-spec = importlib.util.spec_from_file_location(
-    "png_pixel", pathlib.Path(__file__).with_name("png-pixel.py")
-)
-png = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(png)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
 
 
 def luminance(rgb):
@@ -32,7 +28,7 @@ def luminance(rgb):
 
 def contrast(path, x, y, w, h, text=None):
     """The contrast ratio of the text in the rect and its colours."""
-    return contrast_rows(list(png.rows(pathlib.Path(path).read_bytes())), x, y, w, h, text)
+    return contrast_rows(pnglib.load(path)[0], x, y, w, h, text)
 
 
 def contrast_rows(lines, x, y, w, h, text=None):

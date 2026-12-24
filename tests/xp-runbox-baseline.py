@@ -10,21 +10,19 @@ the top border (0 84 227), or "none". Ink is a pixel darker than a sum
 of 200 (the text colour is black on the face colour).
 """
 
-import importlib.util
 import pathlib
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
 
 BORDER = (0, 84, 227)
 SELECTION = (49, 106, 197)
 
 
 def main():
-    here = pathlib.Path(__file__).parent
-    spec = importlib.util.spec_from_file_location("png_pixel", here / "png-pixel.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     path, scale = sys.argv[1], int(sys.argv[2])
-    rows = list(module.rows(pathlib.Path(path).read_bytes()))
+    rows = pnglib.load(path)[0]
     px = lambda y, x: tuple(rows[y][x * 4:x * 4 + 3])
     sel = [(y, x) for y, r in enumerate(rows) for x in range(len(r) // 4) if px(y, x) == SELECTION]
     if not sel:

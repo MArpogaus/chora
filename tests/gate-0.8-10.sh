@@ -24,13 +24,10 @@ export CHORA_FONT_DIRS=$fonts
 session_start 800x600
 grant screen.capture
 out=$(REPO=$repo mcp_py <<'PY' 2>&1
-import importlib.util, os, sys, time
+import os, sys, time
+import pnglib
 from gate_mcp import Mcp, free_apply
 
-spec = importlib.util.spec_from_file_location(
-    "pngpixel", os.path.join(os.environ["REPO"], "tests", "png-pixel.py"))
-pngpixel = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pngpixel)
 
 mcp = Mcp()
 create = {"id": "label", "kind": "text", "parent": "screen:HEADLESS-1",
@@ -50,7 +47,7 @@ else:
 mcp.capture_png("capture", {"node": "label"}, "/tmp/gate-0.8-10.png")
 with open("/tmp/gate-0.8-10.png", "rb") as f:
     data = f.read()
-ink = sum(1 for line in pngpixel.rows(data)
+ink = sum(1 for line in pnglib.rows(data)
           for r, g, b in (line[x * 4:x * 4 + 3]
                           for x in range(len(line) // 4))
           if r + g + b > 96)

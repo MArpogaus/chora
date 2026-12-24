@@ -35,13 +35,11 @@ done
 sleep 1
 ctl capture --output HEADLESS-1 "$shot" >/dev/null || fail "the capture"
 
-python3 -I - "$repo/tests/png-pixel.py" "$shot" <<'PY' || fail "the spacing of the bar"
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
-px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
+python3 -I - "$repo/tests/pnglib.py" "$shot" <<'PY' || fail "the spacing of the bar"
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, px = load(sys.argv[2])
 far = lambda a, b: sum(abs(p - q) for p, q in zip(a, b)) > 40
 problems = []
 
@@ -154,13 +152,11 @@ for target in 50 1230; do
     echo "[{\"pointer_move\": {\"position\": [$((target + 2)), 25]}}]" | ctl inject - >/dev/null || fail "the pointer move"
     sleep 2.5
     ctl capture --output HEADLESS-1 "$shot" >/dev/null || fail "the capture"
-    python3 -I - "$repo/tests/png-pixel.py" "$shot" "$target" <<'PY' || fail "a tooltip under the pointer at rest at $target"
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
-px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
+    python3 -I - "$repo/tests/pnglib.py" "$shot" "$target" <<'PY' || fail "a tooltip under the pointer at rest at $target"
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, px = load(sys.argv[2])
 bg = px(640, 300)
 far = lambda a, b: sum(abs(p - q) for p, q in zip(a, b)) > 20
 cols = [x for x in range(0, 1280) if any(far(px(x, y), bg) for y in range(48, 100))]

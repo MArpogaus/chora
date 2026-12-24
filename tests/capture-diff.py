@@ -5,20 +5,18 @@ Usage: tests/capture-diff.py A.png B.png X0 Y0 X1 Y1
 The region is in pixels of the captures; the captures need the same size.
 """
 
-import importlib.util
 import pathlib
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
+
 
 def main():
-    here = pathlib.Path(__file__).parent
-    spec = importlib.util.spec_from_file_location("png_pixel", here / "png-pixel.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     a, b = sys.argv[1:3]
     x0, y0, x1, y1 = (int(v) for v in sys.argv[3:7])
-    rows_a = list(module.rows(pathlib.Path(a).read_bytes()))
-    rows_b = list(module.rows(pathlib.Path(b).read_bytes()))
+    rows_a = pnglib.load(a)[0]
+    rows_b = pnglib.load(b)[0]
     if len(rows_a) != len(rows_b):
         print("size")
         return

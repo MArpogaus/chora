@@ -11,22 +11,20 @@ lowest ink row of the text and of the label counted from the top edge of
 the field ("-" without a label). Ink is a pixel darker than a sum of 600.
 """
 
-import importlib.util
 import pathlib
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
 
 BORDER = (127, 157, 185)
 
 
 def main():
-    here = pathlib.Path(__file__).parent
-    spec = importlib.util.spec_from_file_location("png_pixel", here / "png-pixel.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     path, scale = sys.argv[1], int(sys.argv[2])
     x, y, w, h = (int(v) for v in sys.argv[3:7])
     label = (int(sys.argv[7]), int(sys.argv[8])) if len(sys.argv) > 8 else None
-    rows = list(module.rows(pathlib.Path(path).read_bytes()))
+    rows = pnglib.load(path)[0]
     px = lambda r, c: tuple(rows[r][c * 4:c * 4 + 3])
     col = (x + 3) * scale
     hits = [r for r in range((y - 3) * scale, (y + h + 3) * scale) if px(r, col) == BORDER]

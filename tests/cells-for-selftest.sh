@@ -53,7 +53,8 @@ STEPS
 STUB
 chmod +x tests/merge-gate.sh tests/cells-for.sh
 echo '. "$(dirname "$0")/hud-lib.sh"' >tests/gate-hud.sh
-echo 'chora-voice --x' >tests/gate-chat.sh
+printf 'chora-voice --x\nimport chatlib\n' >tests/gate-chat.sh
+echo 'x = 1' >tests/chatlib.py
 echo 'chora-notify prints' >tests/xp.sh
 echo 'x' >tests/hud-lib.sh
 echo 'a' >tests/ci-a.sh
@@ -93,6 +94,7 @@ case_() {
 case_ "notify picks xp" plugins/chora-notify/a.rs "$fixed,xp"
 case_ "hud script picks hud" tests/gate-hud.sh "$fixed,hud"
 case_ "hud lib picks hud" tests/hud-lib.sh "$fixed,hud"
+case_ "an imported module picks chat" tests/chatlib.py "$fixed,chat"
 case_ "voice picks chat" services/voice/a.rs "$fixed,chat"
 case_ "xp plugin picks nothing extra" plugins/chora-xp/a.rs "$fixed"
 case_ "docs picks the docs step" docs/a.md "$fixed,docs"

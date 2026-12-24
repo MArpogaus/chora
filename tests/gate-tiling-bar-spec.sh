@@ -61,12 +61,11 @@ round() {
     now=$(date +%s)
     clock_bound=$(python3 -I "$repo/tests/clock-width.py" $((now - 60)) "$now") || fail "$tag: the clock bound"
     # shellcheck disable=SC2046
-    python3 -I - "$repo/tests/png-pixel.py" "$shot" "$scale" "$tag" "$clock_bound" $(palette "$theme") <<'PY' || red=1
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = list(mod.rows(open(sys.argv[2], "rb").read()))
+    python3 -I - "$repo/tests/pnglib.py" "$shot" "$scale" "$tag" "$clock_bound" $(palette "$theme") <<'PY' || red=1
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, _ = load(sys.argv[2])
 s, tag = int(sys.argv[3]), sys.argv[4]
 clock_bound = tuple(float(v) for v in sys.argv[5].split())
 surface, line, text = (tuple(int(v) for v in sys.argv[6 + 3 * i:9 + 3 * i]) for i in range(3))

@@ -8,22 +8,19 @@ coordinates of the PNG. Prints "none" when the rect holds no white.
 Usage: tests/png-extent.py FILE X Y W H
 """
 
-import importlib.util
 import pathlib
 import sys
 
-spec = importlib.util.spec_from_file_location(
-    "png_pixel", pathlib.Path(__file__).with_name("png-pixel.py")
-)
-png = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(png)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
+
 
 WHITE = 200
 
 
 def extent(path, x, y, w, h):
     """The first and last column with white ink in the rect, or None."""
-    lines = list(png.rows(pathlib.Path(path).read_bytes()))
+    lines = pnglib.load(path)[0]
     cols = [
         c
         for c in range(x, x + w)

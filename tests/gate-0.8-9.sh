@@ -22,15 +22,12 @@ export CHORA_FONT_DIRS=$fonts
 session_start 800x600
 grant screen.capture
 out=$(REPO=$repo mcp_py <<'PY' 2>&1
-import importlib.util, math, os, sys, time
+import math, os, sys, time
+import pnglib
 from gate_mcp import Mcp, free_apply
 
 FS = 40.0
 WORDS = ["Grüße", "你好", "🙂"]
-spec = importlib.util.spec_from_file_location(
-    "pngpixel", os.path.join(os.environ["REPO"], "tests", "png-pixel.py"))
-pngpixel = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pngpixel)
 
 mcp = Mcp()
 
@@ -64,7 +61,7 @@ parts = [(0.0, widths[0]),
 with open("/tmp/gate-0.8-9.png", "rb") as f:
     data = f.read()
 ink = [0] * 3
-for line in pngpixel.rows(data):
+for line in pnglib.rows(data):
     scale = (len(line) // 4) / total
     for x in range(len(line) // 4):
         r, g, b = line[x * 4:x * 4 + 3]

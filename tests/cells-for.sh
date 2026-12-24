@@ -4,7 +4,7 @@
 #
 # 1. always pre-commit, ci-check, build, test, clippy;
 # 2. each cell whose command, or a tests/ file it names (and the files those
-#    name, so the libs they source), is a changed file;
+#    name, so the libs they source or import), is a changed file;
 # 3. each cell whose command or such a file names the binary of a changed crate
 #    (plugins/chora-X -> chora-X, services/voice -> chora-voice);
 #    a change to tests/merge-gate.sh or tests/gate-lib* also picks gate-lib;
@@ -95,7 +95,10 @@ while IFS= read -r f; do
 done <<<"$changed"
 
 files_of() {
-    grep -Eo '(tests|tools)/[A-Za-z0-9._/-]+|[A-Za-z0-9._-]+\.(sh|py)' <<<"$1" | while read -r t; do
+    {
+        grep -Eo '(tests|tools)/[A-Za-z0-9._/-]+|[A-Za-z0-9._-]+\.(sh|py)' <<<"$1"
+        sed -nE 's/^(import|from) ([a-z_]+).*/\2.py/p' <<<"$1"
+    } | while read -r t; do
         case $t in
         */*) echo "$t" ;;
         *) [ -f "tests/$t" ] && echo "tests/$t" ;;

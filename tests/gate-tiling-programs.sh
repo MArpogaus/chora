@@ -36,13 +36,11 @@ start() {
 start chora-tiling --launch swaybg
 sleep 3
 snap
-python3 -I - "$repo/tests/png-pixel.py" "$shot" <<'PY' || fail "the wallpaper is not Ink"
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
-px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
+python3 -I - "$repo/tests/pnglib.py" "$shot" <<'PY' || fail "the wallpaper is not Ink"
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, px = load(sys.argv[2])
 edge, glow, far = px(0, 400), px(4, 4), px(1275, 795)
 assert all(abs(a - b) <= 4 for a, b in zip(edge, (0x10, 0x11, 0x19))), f"the wallpaper at 0,400 is {edge}, not Ink base"
 assert glow[2] > 0x40 and glow[0] > 0x25, f"no violet glow at the top left: {glow}"
@@ -57,13 +55,11 @@ for _ in $(seq 60); do
     sleep 0.5
 done
 snap
-python3 -I - "$repo/tests/png-pixel.py" "$shot" <<'PY' || fail "the terminal is not in the palette or not padded"
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
-px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
+python3 -I - "$repo/tests/pnglib.py" "$shot" <<'PY' || fail "the terminal is not in the palette or not padded"
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, px = load(sys.argv[2])
 assert px(400, 400) == (0x16, 0x19, 0x22), f"the body is {px(400, 400)}, not 161922"
 body = px(400, 400)
 first = next(x for x in range(14, 400) if any(px(x, y) != body for y in range(30, 120)))
@@ -78,26 +74,22 @@ for _ in $(seq 40); do
     sleep 0.5
 done
 snap
-python3 -I - "$repo/tests/png-pixel.py" "$shot" <<'PY' || fail "the launcher is not opaque or not in the palette"
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
-px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
+python3 -I - "$repo/tests/pnglib.py" "$shot" <<'PY' || fail "the launcher is not opaque or not in the palette"
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, px = load(sys.argv[2])
 want = (0x1a, 0x1d, 0x27)
 hits = sum(px(x, y) == want for x in range(500, 780, 4) for y in range(300, 500, 4))
 assert hits > 100, f"only {hits} of the samples are the surface colour: the panel is not opaque Ink"
 PY
 ok "the launcher is opaque and in the palette"
 
-python3 -I - "$repo/tests/png-pixel.py" "$shot" <<'PY' || fail "the selected row does not stand out from the panel"
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
-px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
+python3 -I - "$repo/tests/pnglib.py" "$shot" <<'PY' || fail "the selected row does not stand out from the panel"
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, px = load(sys.argv[2])
 def lum(c):
     v = [x / 255 for x in c]
     v = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v]

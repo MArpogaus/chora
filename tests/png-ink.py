@@ -9,23 +9,20 @@ descenders is one number.
 Usage: tests/png-ink.py FILE X Y W H
 """
 
-import importlib.util
 import pathlib
 import sys
 from collections import Counter
 
-spec = importlib.util.spec_from_file_location(
-    "png_pixel", pathlib.Path(__file__).with_name("png-pixel.py")
-)
-png = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(png)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
+
 
 FAR = 120
 
 
 def runs(path, x, y, w, h):
     """The heights of the runs of ink rows in the rect."""
-    lines = list(png.rows(pathlib.Path(path).read_bytes()))
+    lines = pnglib.load(path)[0]
     area = [
         [tuple(lines[r][c * 4:c * 4 + 3]) for c in range(x, x + w)]
         for r in range(y, y + h)

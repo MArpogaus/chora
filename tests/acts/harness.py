@@ -25,7 +25,6 @@ an unlisted failure blocks.
 import base64
 import contextlib
 import dataclasses
-import importlib.util
 import json
 import os
 import pathlib
@@ -44,6 +43,9 @@ import tomllib
 import invariants
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tests"))
+import pnglib  # noqa: E402
+
 KNOWN_RED = REPO / "tests" / "acts" / "known-red.toml"
 EVENTS = ["effect.failed", "effects.dropped", "focus.changed", "surface.created", "voice.*"]
 SETTLE = 0.4
@@ -51,14 +53,6 @@ QUIET_GAP = 0.2
 TERM_WAIT = 8
 CAPTURE_SIDE = 320
 SNAPSHOT_TRIES = 5
-
-
-def load_png_rows():
-    """The PNG decoder of tests/png-pixel.py (its name has a dash)."""
-    spec = importlib.util.spec_from_file_location("png_pixel", REPO / "tests" / "png-pixel.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.rows
 
 
 @dataclasses.dataclass
@@ -768,7 +762,7 @@ class Session:
         for o in outputs:
             with contextlib.suppress(RuntimeError, OSError, KeyError):
                 shot, png = self.capture(o["name"], 1280)
-                out[o["name"]] = (shot["width"] / o["size"][0], list(load_png_rows()(png)))
+                out[o["name"]] = (shot["width"] / o["size"][0], list(pnglib.rows(png)))
         return out
 
     def capturing(self):
@@ -821,7 +815,7 @@ class Session:
         x0, y0 = int(x * scale), int(y * scale)
         x1, y1 = int((x + w) * scale), int((y + h) * scale)
         seen = set()
-        for r, row in enumerate(load_png_rows()(png)):
+        for r, row in enumerate(pnglib.rows(png)):
             if y0 <= r < y1:
                 seen.update(bytes(row[i : i + 3]) for i in range(x0 * 4, x1 * 4, 4))
         return len(seen)

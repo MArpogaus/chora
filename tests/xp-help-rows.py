@@ -10,21 +10,19 @@ darker than a sum of 300) in the words column, and the rows from it to the
 bottom of the pane. "none" without a rule.
 """
 
-import importlib.util
 import pathlib
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
 
 RULE = (230, 228, 219)
 
 
 def main():
-    here = pathlib.Path(__file__).parent
-    spec = importlib.util.spec_from_file_location("png_pixel", here / "png-pixel.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     path = sys.argv[1]
     rule_x, text_x, top, height = (int(v) for v in sys.argv[2:6])
-    rows = list(module.rows(pathlib.Path(path).read_bytes()))
+    rows = pnglib.load(path)[0]
     px = lambda y, x: tuple(rows[y][x * 4:x * 4 + 3])
     rules = [y for y in range(top, top + height) if px(y, rule_x) == RULE]
     if not rules:

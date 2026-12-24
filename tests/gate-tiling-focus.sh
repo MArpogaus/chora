@@ -63,15 +63,12 @@ lined 12 400 || fail "after Super+j the old window keeps the accent at 12,400: $
 accented 646 400 || fail "after Super+j the new window has no accent at 646,400: $(px 646 400)"
 ok "after Super+j only the new window carries the accent"
 
-python3 -I - "$repo/tests" "$shot" "$scale" "$rings" <<'PY' || fail "the border is broken"
-import sys, json
-sys.path.insert(0, sys.argv[1])
-import importlib.util
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1] + "/png-pixel.py")
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
+python3 -I - "$repo/tests/pnglib.py" "$shot" "$scale" "$rings" <<'PY' || fail "the border is broken"
+import json, os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
 k = int(sys.argv[3])
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
+rows, _ = load(sys.argv[2])
 def lit(x, y):
     return rows[y * k][x * k * 4:x * k * 4 + 3] != b"\0\0\0"
 broken = []

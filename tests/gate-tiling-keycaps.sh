@@ -19,13 +19,11 @@ ctl capture --output HEADLESS-1 "$shot" >/dev/null || fail "the capture"
 ctl query 'kind:rect' >"$XDG_CONFIG_HOME/rects.json" || fail "the query"
 ctl query 'kind:text' >"$XDG_CONFIG_HOME/texts.json" || fail "the query"
 
-python3 -I - "$repo/tests/png-pixel.py" "$shot" "$XDG_CONFIG_HOME/rects.json" "$XDG_CONFIG_HOME/texts.json" <<'PY' || fail "the key list is drawn badly"
-import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
-px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
+python3 -I - "$repo/tests/pnglib.py" "$shot" "$XDG_CONFIG_HOME/rects.json" "$XDG_CONFIG_HOME/texts.json" <<'PY' || fail "the key list is drawn badly"
+import json, os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, px = load(sys.argv[2])
 rect = lambda n: [round(v) for v in next(iter(n["rects"].values()))]
 nodes = {n["id"]: n for n in json.load(open(sys.argv[3])) if n.get("rects")}
 texts = {n["id"]: n for n in json.load(open(sys.argv[4])) if n.get("rects")}

@@ -16,8 +16,9 @@ import signal
 import subprocess
 import time
 
+import pnglib
 from common import door_acts, helper_acts, keysheet_acts, notice_acts, window_acts
-from harness import LOOKS, Expect, HeldClock, key, load_png_rows, program, wait
+from harness import LOOKS, Expect, HeldClock, key, program, wait
 from invariants import boxes_on
 
 MANAGER = "xp"
@@ -229,9 +230,8 @@ def one_to_one(s):
         def free(x, y):
             return not any(r[0] <= x < r[0] + r[2] and r[1] <= y < r[1] + r[3] for r in hud)
 
-        rows = load_png_rows()
-        a = list(rows(s.capture(screen, 1280)[1]))
-        b = list(rows(s.capture(face, 1280)[1]))
+        a = list(pnglib.rows(s.capture(screen, 1280)[1]))
+        b = list(pnglib.rows(s.capture(face, 1280)[1]))
         if len(a) != len(b):
             return [f"{screen} has {len(a)} rows and {face} {len(b)}"]
         total = sum(len(r) // 4 for r in a)

@@ -49,16 +49,15 @@ sleep 2
 now_ms() { echo $((($(date +%s%N)) / 1000000)); }
 
 changes() {
-    python3 -I - "$repo/tests/png-pixel.py" "$@" <<'PY'
-import hashlib, importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
+    python3 -I - "$repo/tests/pnglib.py" "$@" <<'PY'
+import hashlib, os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
 kind, start = sys.argv[2], int(sys.argv[3])
 frames = []
 for item in sys.argv[4:]:
     path, at = item.rsplit("@", 1)
-    rows = [bytes(r) for r in mod.rows(open(path, "rb").read())]
+    rows, _ = load(path)
     if kind == "pill":
         row = rows[24]
         key = next((x for x in range(100, 300) if tuple(row[x * 4:x * 4 + 3]) == (167, 139, 250)), None)

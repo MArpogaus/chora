@@ -106,12 +106,11 @@ grant screen.capture
 shot=$XDG_CONFIG_HOME/blur.png
 ctl capture --output HEADLESS-1 "$shot" >/dev/null || fail "the capture"
 ctl query 'kind:rect' >"$XDG_CONFIG_HOME/rects.json"
-python3 -I - "$repo/tests/png-pixel.py" "$shot" "$XDG_CONFIG_HOME/rects.json" <<'PY' || fail "no blur behind the key list"
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
+python3 -I - "$repo/tests/pnglib.py" "$shot" "$XDG_CONFIG_HOME/rects.json" <<'PY' || fail "no blur behind the key list"
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, _ = load(sys.argv[2])
 import json
 panel = next(next(iter(n["rects"].values())) for n in json.load(open(sys.argv[3])) if n["id"] == "tiling-keys-panel")
 row = int(panel[1] + panel[3] - 10)

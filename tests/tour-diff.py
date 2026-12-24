@@ -35,12 +35,14 @@ is left out of the flips and listed in the row as `unmeasured` (`cand_red` where
 """
 
 import collections
-import importlib.util
 import json
 import pathlib
 import re
 import sys
 import tomllib
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
 
 NOT_MEASURED = "not measured"
 """The colour of a check that a build could not read (I6 on a build without `scene.boxes`: 733967aa):
@@ -55,9 +57,6 @@ HALF_FRAME = 1280 * 720 // 2
 `wide = "why"` (rtr5r-4); without one the row proves nothing and the act is `open`."""
 TOP_LAYERS = 8
 
-_spec = importlib.util.spec_from_file_location("png_pixel", pathlib.Path(__file__).with_name("png-pixel.py"))
-png = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(png)
 
 
 CLOCK_NODE = re.compile(r"^xp-tray-[A-Z]+-\d+$")
@@ -193,7 +192,7 @@ def blobs_of(points):
 
 def pixel_diff(a, b, masks=()):
     """Compare two PNG files (bytes): same, the fraction of differing unmasked pixels, the big blobs."""
-    ra, rb = list(png.rows(a)), list(png.rows(b))
+    ra, rb = list(pnglib.rows(a)), list(pnglib.rows(b))
     if len(ra) != len(rb) or len(ra[0]) != len(rb[0]):
         return {"same": False, "size": [len(ra[0]) // 4, len(ra), len(rb[0]) // 4, len(rb)], "blobs": [], "fraction": 1.0}
     height, width = len(ra), len(ra[0]) // 4

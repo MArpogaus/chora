@@ -49,13 +49,11 @@ keys() { echo "[{\"shortcut\": {\"keys\": \"$1\"}}]" | ctl inject - >/dev/null |
 click() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null || fail "the click at $1"; }
 menu_open() {
     ctl capture --output HEADLESS-1 "$fake/menu.png" >/dev/null 2>&1 || return 1
-    python3 -I - "$repo/tests/png-pixel.py" "$fake/menu.png" <<'PY'
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
-px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
+    python3 -I - "$repo/tests/pnglib.py" "$fake/menu.png" <<'PY'
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, px = load(sys.argv[2])
 hits = sum(px(x, y) == (0x1a, 0x1d, 0x27) for x in range(580, 700, 4) for y in range(340, 460, 4))
 sys.exit(0 if hits > 200 else 1)
 PY

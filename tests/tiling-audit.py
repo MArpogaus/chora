@@ -58,6 +58,9 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
+
 TOKENS = {
     "ink": {"surface": (26, 29, 39), "surface-2": (36, 40, 54), "line": (46, 51, 68)},
     "paper": {"surface": (255, 255, 255), "surface-2": (242, 243, 247), "line": (213, 216, 225)},
@@ -73,11 +76,7 @@ GAP = 8
 
 
 def load(png):
-    here = pathlib.Path(__file__).with_name("png-pixel.py")
-    spec = importlib.util.spec_from_file_location("png_pixel", here)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return [bytes(r) for r in mod.rows(open(png, "rb").read())]
+    return pnglib.load(png)[0]
 
 
 def near(a, b, tolerance=TOLERANCE):

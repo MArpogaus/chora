@@ -63,13 +63,11 @@ ok "text that finds nothing shows the list again under the row Nothing found"
 shot=$work/run.png
 shown() {
     ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 || return 1
-    python3 -I - "$repo/tests/png-pixel.py" "$shot" <<'PY'
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = [bytes(r) for r in mod.rows(open(sys.argv[2], "rb").read())]
-px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
+    python3 -I - "$repo/tests/pnglib.py" "$shot" <<'PY'
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, px = load(sys.argv[2])
 hits = sum(px(x, y) == (0xec, 0xe9, 0xd8) for x in range(500, 780, 4) for y in range(300, 500, 4))
 sys.exit(0 if hits > 100 else 1)
 PY

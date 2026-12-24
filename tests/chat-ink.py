@@ -15,15 +15,12 @@ text (the sum of the channels at least 600; the hint colour and the send
 key are below it, the focus mark above).
 """
 
-import importlib.util
 import pathlib
 import sys
 
-spec = importlib.util.spec_from_file_location(
-    "png_pixel", pathlib.Path(__file__).with_name("png-pixel.py")
-)
-png = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(png)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
+
 
 BRIGHT = 600
 NEAR = 60
@@ -33,7 +30,7 @@ RUN = 250
 
 def load(path):
     """The rows of the capture as lists of (r, g, b)."""
-    lines = list(png.rows(pathlib.Path(path).read_bytes()))
+    lines = pnglib.load(path)[0]
     return [[tuple(r[c * 4:c * 4 + 3]) for c in range(len(r) // 4)] for r in lines]
 
 

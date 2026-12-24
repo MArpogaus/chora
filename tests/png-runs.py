@@ -8,15 +8,12 @@ than GAP columns are one run (the letters of a word). Prints nothing for no ink.
 Usage: tests/png-runs.py FILE X Y W H GAP
 """
 
-import importlib.util
 import pathlib
 import sys
 
-spec = importlib.util.spec_from_file_location(
-    "png_pixel", pathlib.Path(__file__).with_name("png-pixel.py")
-)
-png = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(png)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
+
 
 FAR = 90
 
@@ -24,7 +21,7 @@ FAR = 90
 def runs(path, x, y, w, h, gap):
     """The runs of ink columns of the band as (first, last) pairs."""
     with open(path, "rb") as f:
-        rows = list(png.rows(f.read()))[y:y + h]
+        rows = list(pnglib.rows(f.read()))[y:y + h]
     ink = []
     for col in range(x, x + w):
         for line in rows:

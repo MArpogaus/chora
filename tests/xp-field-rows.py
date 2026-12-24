@@ -7,21 +7,19 @@ whose pixel is the border colour of an XP edit box (127 157 185) and the
 height from there to the last such row, or "none".
 """
 
-import importlib.util
 import pathlib
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import pnglib  # noqa: E402
 
 BORDER = (127, 157, 185)
 
 
 def main():
-    here = pathlib.Path(__file__).parent
-    spec = importlib.util.spec_from_file_location("png_pixel", here / "png-pixel.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     path, x, scale = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
     hits = []
-    for r, line in enumerate(module.rows(pathlib.Path(path).read_bytes())):
+    for r, line in enumerate(pnglib.rows(pathlib.Path(path).read_bytes())):
         at = x * scale * 4
         if tuple(line[at:at + 3]) == BORDER:
             hits.append(r)

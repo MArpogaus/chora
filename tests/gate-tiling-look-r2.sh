@@ -52,12 +52,11 @@ move() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}]" | ctl inject - >/
 click() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null || fail "the click at $1,$2"; }
 shoot() { ctl capture --output HEADLESS-1 "$1" >/dev/null 2>&1; }
 differing() {
-    python3 -I - "$repo/tests/png-pixel.py" "$@" <<'PY'
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-a, b = (list(mod.rows(open(p, "rb").read())) for p in sys.argv[2:4])
+    python3 -I - "$repo/tests/pnglib.py" "$@" <<'PY'
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+a, b = (load(p)[0] for p in sys.argv[2:4])
 x0, y0, x1, y1 = (int(v) for v in sys.argv[4:8])
 print(sum(a[y][x * 4:x * 4 + 4] != b[y][x * 4:x * 4 + 4] for y in range(y0, y1) for x in range(x0, x1)))
 PY
@@ -160,13 +159,11 @@ cell_power() {
     local theme=$1 shot=$work/power.png
     shoot "$shot" || fail "$theme power: the capture"
     [ -z "${SHOTS:-}" ] || cp "$shot" "$SHOTS/tiling-bar-power-$theme.png"
-    python3 -I - "$repo/tests/png-pixel.py" "$shot" <<'PY' || fail "$theme power: no power icon at the right end of the bar"
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("png_pixel", sys.argv[1])
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-rows = list(mod.rows(open(sys.argv[2], "rb").read()))
-px = lambda x, y: tuple(rows[y][x * 4:x * 4 + 3])
+    python3 -I - "$repo/tests/pnglib.py" "$shot" <<'PY' || fail "$theme power: no power icon at the right end of the bar"
+import os.path, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+from pnglib import load
+rows, px = load(sys.argv[2])
 ground = px(1225, 12)
 lit = sum(px(x, y) != ground for x in range(1230, 1250) for y in range(16, 32))
 sys.exit(0 if lit > 20 else 1)
