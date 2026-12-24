@@ -59,10 +59,16 @@ D. Glitches: the 19 of rec51 are fixed or judged (see Done 12-24). Film 67 gave 
  Notepad gone for 0.3 s at 151.3 s (7dbd85e1f, only in a recording: a recorded press was not held on the screen).
  Judged right: tiling pane pale at 101-103 s, blank dark cards are free seats. Tell the owner: the dark switch cross-fades
  in the space and snaps in mc and tiling; mc scrolls in wheel notches; the Notepad stays demo/notepad.py.
-E. Film 69 (binaries at 06b7e6cea): 9 PASS, no red, frame check clean. The rest of the full gate (12-24) gave 8 reds of 74
-   steps, fixed up to cdc9532cc (see Done). Next: the gates of the area again (/tmp/full5.log), playbook-tiling and
-   known-red-playbook (both red once in beat 3, green in film 69; load is only a guess), `selftests` alone, film 70 (the
-   space behaves differently now), then dev, CI, report. Known red here: `test` (foot of the container knows no colors-light).
+E. Final check on 2cd6f9ea4 (12-24): 20 gates of the area and `selftests` PASS (/tmp/full8.log, full9.log), film 72 records
+   (/tmp/rec72). Then: frame check, dev, CI, report with the film. Film 69 was NOT clean: the terminal of 31.3 s was small for
+   one frame (fixed in 2cd6f9ea4, the pane of a new window fades in). Known red here: `test` (foot knows no colors-light).
+F. Owner 12-24, verbatim: "yes, build the cross-fade after the push to dev. then pick up remaining cleanup and refactroing
+   work. espessially the xp spit and dedup. agree?" Order after dev:
+   1. Tiling: when a tiled window has its picture of the new size, the old picture fades out over it in about 150 ms; not while
+      a person resizes by hand. Seen at 109.5 s of film 70 (the sunset, the terminal). Red test, film.
+   2. Dedup, then the split of xp (docs/xp-split.md, D73: it said after 1.0, the owner asks for it now; D95 stays: one
+      repository until 1.0). First the borders inside chora-xp (desk, panel, stack), then one block out at a time: desk (X3),
+      panel (X4), stack (X5). Each step: no visible change, xp gates and a film green.
 
 ## Closed list (owner 12-14 12:50)
 1. Ending: burn panes and windows; walk back until all are visible first.
