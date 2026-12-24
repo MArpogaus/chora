@@ -393,3 +393,42 @@ fn a_resize_during_the_fade_keeps_the_fade_on_top_of_the_new_snapshot() {
     assert!(created < raised, "the fade stays on top: {again:?}");
     assert!(removed(&step(&mut tiling, 1200), &node), "and it goes");
 }
+
+/// One relayout, the commands that it sent, and the commits of the clients that were asked.
+fn laid(
+    tiling: &mut crate::Tiling,
+    methods: &chora_kit::testing::Log,
+    now: Instant,
+) -> Vec<Command> {
+    let before = since(methods, 0).len();
+    tiling.relayout_at(now).unwrap();
+    let sent = since(methods, before);
+    committed(tiling, &sent);
+    sent
+}
+
+/// Two tiles with their sizes committed, the first with the focus.
+fn two_tiles(tag: &str) -> (crate::Tiling, chora_kit::testing::Log, Instant) {
+    let (mut tiling, methods) = with_one_window(tag);
+    tiling.snapshots = crate::snapshots::Snapshots::default();
+    let start = Instant::now();
+    tiling.wm.focus("s1");
+    for _ in 0..3 {
+        laid(&mut tiling, &methods, start);
+    }
+    (tiling, methods, start)
+}
+
+/// A simulated user, 12-24: a window that went to an empty tag stood there at its old size in a tile of the whole output, the
+/// rest bare, because the wait for its commit counted it as asked and nobody had asked it.
+#[test]
+fn a_window_that_comes_back_in_another_size_is_asked_for_it() {
+    let (mut tiling, methods, start) = two_tiles("asked-on-return");
+    tiling.wm.move_to_tag("s1", 2);
+    laid(&mut tiling, &methods, start);
+    tiling.wm.view_tag(2);
+    let sent = laid(&mut tiling, &methods, start);
+    let want = tiling.wm.arrange().into_iter().find(|p| p.id == "s1");
+    assert!(configures(&sent, "s1"), "{sent:?}");
+    assert_eq!(tiling.wm.committed("s1"), want.and_then(|p| p.size));
+}

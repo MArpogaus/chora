@@ -401,8 +401,11 @@ impl Tiling {
                     Vec::new()
                 } else if held.contains(&p.id) {
                     match self.sent.get(&p.id) {
-                        Some(s) => changes(Some(s), &held_view(s.clone(), p), &dress),
-                        None => vec![configure(&p.id, p.size, p.states)],
+                        Some(s) if s.at.is_some() => {
+                            changes(Some(s), &held_view(s.clone(), p), &dress)
+                        }
+                        Some(s) if (s.size, s.states) == (p.size, p.states) => Vec::new(),
+                        _ => vec![configure(&p.id, p.size, p.states)],
                     }
                 } else {
                     changes(self.sent.get(&p.id), p, &dress)
