@@ -248,7 +248,8 @@ impl Construct {
     /// taskbar of the face, where they cover no title band and no button
     /// of a window, and hides the others; none while the camera is in a
     /// pane. Also after the output changed.
-    /// They stay left of the desktop icons in their row.
+    /// They stay left of the desktop icons in their row. The chips that
+    /// the hint bar holds, or fades out, are its own.
     pub(crate) fn draw_modes(&mut self) -> Result<(), ClientError> {
         self.pane_input()?;
         let flown = self.flown.is_some();
@@ -256,7 +257,7 @@ impl Construct {
             return Ok(());
         };
         let texts = self.chip_texts();
-        let stood_back = shown.contains(&Word::StepIn);
+        let in_hints = shown.contains(&Word::StepIn) || self.hints.holds_chips();
         let (width, bottom) = (self.lens.w, self.bar_top()?);
         let icons = self.face_icons()?;
         let commands = self.fitted(|s| {
@@ -264,7 +265,7 @@ impl Construct {
             let mut right = clear_right(width, look.chip_row(bottom), &icons);
             let mut commands = Vec::new();
             for (word, text) in texts.iter().rev() {
-                if stood_back && *word != Word::StepBack {
+                if in_hints && *word != Word::StepBack {
                     continue;
                 }
                 let show = shown.contains(word);

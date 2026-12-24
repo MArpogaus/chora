@@ -960,6 +960,24 @@ fn a_new_cube_fades_in_once_the_way_is_free() {
     chora_kit::clock::set(None);
 }
 
+/// The film of 12-24, 66.4 s: the words of the hint bar went in one frame while their keys still faded,
+/// as the redraw of the mode hid the chips that the bar holds.
+#[test]
+fn the_words_of_the_hint_bar_fade_with_their_keys() {
+    let (mut construct, core, _lines) = super::with_hint_bar("hints-words");
+    let turn = crate::modes::chip_node(chora_kit::words::Word::TurnLeft);
+    chora_kit::clock::set(Some(0.0));
+    construct.draw_hints().unwrap();
+    let host = construct.cube.as_mut().unwrap();
+    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    construct.draw_modes().unwrap();
+    let model = core.model();
+    let scene = &model.lock().unwrap().scene;
+    let word = scene.node(&format!("{turn}-text")).map(|n| n.props.visible);
+    assert_eq!(word, Some(true), "a word goes before its keys");
+    chora_kit::clock::set(None);
+}
+
 /// The film of 12-24, 66.8 s: the hint bar and the label of the face lay on the taskbar of xp until the
 /// flight into the face was over, and went in one frame. They fade out as the step in begins, take no
 /// click from then on, and stand whole at the next step back.

@@ -97,6 +97,13 @@ pub struct State {
     pub rest_kept: Option<Vec<Item>>,
 }
 
+impl State {
+    /// Whether the bar holds the chips of the cube, also while it fades.
+    pub fn holds_chips(&self) -> bool {
+        self.goes.is_some() || matches!(self.shown, Some((Set::Cube, ..)))
+    }
+}
+
 /// The face label as drawn: its width, the corner of the hints that its
 /// place is relative to, and the place from there.
 #[derive(Clone, Copy, Debug, PartialEq)]
