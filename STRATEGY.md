@@ -207,9 +207,15 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   voice confirm waits as long as the recording holds the scene. Gate: tests/gate-effects-construct-panes.sh.
 - Practice: small headless repro (seconds) per bug; a beat subset can mislead (Super+y toggles);
   the full take is the final gate.
-- 12-24 evening, session branch up to 59d6695d9 (not on dev; round 80 films 7b374c90a): no plugin named in another
+- 12-24 evening, dev 0f2725605 (45 commits; round 81 film 9/9 on 1da4f2f86, round 82: 19 gates PASS on 0f2725605): no plugin named in another
   (3c6bbbfda, bc092c301); question card in the pane that fills the screen (72373e083); task card stays while its
   question waits (0ba4175de); the playbook names a door of mc without its column number (7b374c90a); xp: volume control
   81x136 as the original, live drag, Mute, keys, waits for the first reading (c87aa23c3); button width (831d99738);
   one bar lookup instead of eight (513eb83ec); menu of the start button, Lock gray (59d6695d9).
-  Next: Customize Start Menu, Sounds and Audio Devices, xp split.
+  The question card waits for its place (a4dbb7931); Customize Start Menu (755e7d665); sliders of dialogs follow the
+  pointer (4b3b3cd6e); the spoken words stand on the lines of the page of mc and the word in the header tells its width
+  (6a51d1627); Sounds and Audio Devices with taskbar.speaker (0f2725605).
+- 12-24 night, session branch: each row of the Control Panel opens its dialog (b0682e1b9); the gates find a row by its
+  name and the dark mode paths run again (3c496cc0c). Round 83 runs the gates that the rounds left out.
+- Practice: before a push that changes a menu or a launcher run settings-dark-paths too; it was red unseen for days.
+  Next: xp split block by block, round 1 of simulated users, script for the ZBook.
