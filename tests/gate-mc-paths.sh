@@ -73,6 +73,7 @@
 #          mc-paths-CELL.png
 # shellcheck disable=SC2016 # until_ok evaluates its first argument
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/mc-lib.sh"
 need_bins chora choractl chora-mc chora-assistant chora-chat chora-tiling
 need jq
 need python3
@@ -86,29 +87,13 @@ work=$XDG_CONFIG_HOME
 mkdir -p "$work/chora"
 
 emit() { echo "$1 $2" >&3; }
-shown='select(.visible and (.rects | length) > 0)'
-texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
-has_text() { texts | grep -qxF "$1"; }
 says() { texts | grep -qF "$1"; }
-text_rect() {
-    ctl query "owner:mc kind:text" | jq -c --arg t "$1" \
-        '[.[] | select(.visible and (.rects | length) > 0 and .text == $t)][0].rects | to_entries[0].value'
-}
 text_size() {
     ctl query "owner:mc kind:text" | jq -r --arg t "$1" \
         '[.[] | select(.visible and (.rects | length) > 0 and .text == $t)][0].font_size'
 }
-hit_rect() {
-    ctl query "owner:mc kind:rect" | jq -c --arg s "$1-hit" \
-        '[.[] | select((.id | endswith($s)) and (.rects | length) > 0)][0].rects | to_entries[0].value'
-}
-rect_of() {
-    ctl query "owner:mc kind:rect" | jq -c --arg s "$1" \
-        '[.[] | select((.id | endswith($s)) and (.rects | length) > 0)][0].rects | to_entries[0].value'
-}
 node_exists() { ctl query "id:$1" | jq -e 'length > 0' >/dev/null; }
 node_rect() { ctl query "id:$1" | jq -c '.[0].rects | to_entries[0].value'; }
-move_to() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}]" | ctl inject >/dev/null || fail "inject move"; }
 click_rect() {
     local x y
     x=$(jq -n --argjson r "$1" '$r[0] + ([$r[2] / 2, 40] | min) | floor')
@@ -118,8 +103,6 @@ click_rect() {
     echo '[{"button": {"state": "pressed"}}, {"button": {"state": "released"}}]' |
         ctl inject >/dev/null || fail "inject click"
 }
-bars() { ctl query "owner:mc kind:rect" | jq -r '[.[] | select((.id | endswith("-mark")) and .opacity == 1 and (.rects | length) > 0)] | length'; }
-current() { ctl call mc scene.list '{}' | jq -r '.current'; }
 shot() {
     [ -n "${SHOTS:-}" ] || return 0
     mkdir -p "$SHOTS"

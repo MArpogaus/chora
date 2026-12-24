@@ -27,6 +27,7 @@
 #         the column that it replaced is gone, as a slow read under load does
 # shellcheck disable=SC2329 # doors_run calls the cells by name
 set -u
+. "$(dirname "$0")/../mc-lib.sh"
 . "$(dirname "$0")/lib.sh"
 need jq
 need_bins chora choractl chora-mc chora-voice chora-assistant chora-chat chora-probe
@@ -50,16 +51,7 @@ doors_assistant || fail "the HUD host does not start"
 helper_start || fail "no helper starts"
 doors_window
 
-shown='select(.visible and (.rects | length) > 0)'
-texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
 shows() { texts | grep -qxF -- "$1"; }
-click_text() {
-    local at
-    at=$(ctl query "owner:mc kind:text" | jq -r --arg t "$1" \
-        "[.[] | $shown | select(.text == \$t)][0].rects | to_entries[0].value | \"\\(.[0] + .[2] / 2 | floor) \\(.[1] + .[3] / 2 | floor)\"") || return 1
-    # shellcheck disable=SC2086 # two words, X and Y
-    click $at
-}
 until_ok 'shows "Start a program or run a command"' 80 || fail "no column beside the window: $(texts | tr '\n' '|')"
 
 keys_open() { shows "Show overview"; }

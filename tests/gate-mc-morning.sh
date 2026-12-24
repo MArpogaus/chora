@@ -20,6 +20,7 @@
 #   SHOTS  a directory that keeps a capture of the page as mc-morning.png
 # shellcheck disable=SC2016 # until_ok evaluates its first argument
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/mc-lib.sh"
 need_bins chora choractl chora-mc
 need jq
 need python3
@@ -33,11 +34,8 @@ temp_config
 work=$XDG_CONFIG_HOME
 mkdir -p "$work/chora"
 
-shown='select(.visible and (.rects | length) > 0)'
-texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
 has_text() { texts | grep -qF -- "$1"; }
 has_line() { texts | grep -qxF -- "$1"; }
-current() { ctl call mc scene.list '{}' | jq -r '.current'; }
 
 "$repo/demo/morning/seed.sh" "$work/sources"
 export HOME=$work/home XDG_CACHE_HOME=$work/cache

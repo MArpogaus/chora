@@ -13,6 +13,7 @@
 # Usage: tests/gate-mc-column.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016 # until_ok evaluates its first argument
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/mc-lib.sh"
 need_bins chora choractl chora-mc chora-notify
 need jq
 export PATH=$bin:$PATH
@@ -36,13 +37,6 @@ done
 ctl call notify state.get '{}' >/dev/null || fail "chora-notify does not start: $(tail -n 3 "$XDG_CONFIG_HOME/notify.log")"
 shown_notices() { ctl call notify state.get '{}' | jq -r '.shown[].summary'; }
 
-shown='select(.visible and (.rects | length) > 0)'
-texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
-has_text() { texts | grep -qxF "$1"; }
-text_rect() {
-    ctl query "owner:mc kind:text" | jq -c --arg t "$1" \
-        '[.[] | select(.visible and (.rects | length) > 0 and .text == $t)][0].rects | to_entries[0].value'
-}
 shot() { ctl capture "${SHOTS:-/tmp}/mc-column-$1.png" >/dev/null || fail "capture $1"; }
 
 until_ok 'has_text "AGENDA"' || fail "no first screen: $(texts | tr '\n' '|')"
@@ -63,7 +57,6 @@ until_ok '! has_text "Show overview"' || fail "Super+F1 does not close the full 
 has_text "Start a program or run a command" || fail "the six rows do not come back"
 ok "Super+F1 closes the full list"
 
-move_to() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}]" | ctl inject >/dev/null || fail "inject move"; }
 click_at() {
     move_to "$1" "$2"
     echo '[{"button": {"state": "pressed"}}, {"button": {"state": "released"}}]' |
@@ -79,8 +72,6 @@ hit_center() {
     ctl query "owner:mc kind:rect" | jq -r --arg s "$1-hit" \
         '[.[] | select((.id | endswith($s)) and (.rects | length) > 0)][0].rects | to_entries[0].value | "\(.[0] + 160) \(.[1] + .[3] / 2)"' 2>/dev/null
 }
-bars() { ctl query "owner:mc kind:rect" | jq -r '[.[] | select((.id | endswith("-mark")) and .opacity == 1 and (.rects | length) > 0)] | length'; }
-current() { ctl call mc scene.list '{}' | jq -r '.current'; }
 
 [ "$(bars)" = 0 ] || fail "a focus bar shows without the pointer"
 read -r x y <<<"$(first_line_of "Start a program or run a command")"
@@ -135,10 +126,6 @@ sans=$(ctl query "owner:mc kind:text" | jq -r '[.[] | select(.visible and (.rect
 [ -z "$sans" ] || fail "text in a family of the frame that is not Inter or a serif: $sans"
 ok "the page is set in Inter and a serif, never in a second sans"
 
-rect_of() {
-    ctl query "owner:mc kind:rect" | jq -c --arg s "$1" \
-        '[.[] | select((.id | endswith($s)) and (.rects | length) > 0)][0].rects | to_entries[0].value'
-}
 expect_rect() {
     local got
     got=$(rect_of "$1")

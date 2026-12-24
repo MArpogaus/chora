@@ -33,6 +33,7 @@
 set -u
 LOOK=${1:-mc}
 . "$(dirname "$0")/gate-lib.sh"
+. "$(dirname "$0")/mc-lib.sh"
 . "$(dirname "$0")/doors/lib.sh"
 need jq
 need ffmpeg
@@ -88,16 +89,6 @@ until_ok 'ctl call voice state >/dev/null 2>&1' 80 || fail "voice does not answe
 doors_assistant || fail "the HUD host does not start"
 helper_start || fail "no helper starts"
 
-shown='select(.visible and (.rects | length) > 0)'
-texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
-shows() { texts | grep -qxF -- "$1"; }
-click_text() {
-    local at
-    at=$(ctl query "owner:mc kind:text" | jq -r --arg t "$1" \
-        "[.[] | $shown | select(.text == \$t)][0].rects | to_entries[0].value | \"\\(.[0] + .[2] / 2 | floor) \\(.[1] + .[3] / 2 | floor)\"") || return 1
-    # shellcheck disable=SC2086 # two words, X and Y
-    click $at
-}
 node_exists() { ctl query "id:$1" 2>/dev/null | jq -e 'length > 0' >/dev/null; }
 recording() { ctl call "$LOOK" screencast.state 2>/dev/null | jq -e '.recording == true' >/dev/null; }
 videos() { find "$XDG_VIDEOS_DIR" -name '*.mp4' 2>/dev/null; }
@@ -140,9 +131,9 @@ fi
 ctl call mc region.put '{"content": "screencast", "region": "right", "slot": -3}' >/dev/null ||
     fail "the task card cannot be put into the column"
 
-until_ok 'shows "RECORD A CHORA SCREENCAST" && shows "Start"' 80 ||
+until_ok 'has_text "RECORD A CHORA SCREENCAST" && has_text "Start"' 80 ||
     fail "offer: the card does not offer Start: $(texts | tr '\n' '|')"
-shows "Not recording" || fail "offer: the card does not say Not recording"
+has_text "Not recording" || fail "offer: the card does not say Not recording"
 ok "offer: the card Record a chora screencast offers Start"
 
 click_text "Start" || fail "ask: no click on Start"
@@ -172,7 +163,7 @@ until_ok 'node_exists hud-card' 80 || fail "yes: no question card"
 holds 'node_exists hud-card' 1
 click_node hud-card-yes || fail "yes: no click on Yes"
 until_ok recording 80 || fail "yes: no recording after Yes: $(tail -n 5 "$work/voice.log")"
-until_ok 'shows "Recording the screen" && shows "Stop"' 40 ||
+until_ok 'has_text "Recording the screen" && has_text "Stop"' 40 ||
     fail "yes: the card does not say Recording the screen with Stop: $(texts | tr '\n' '|')"
 until_ok sign 40 || fail "yes: no sign of the recording on the screen: $(notices | tr '\n' '|')"
 until_ok has_video 40 || fail "yes: no file"
@@ -186,7 +177,7 @@ until_ok '! recording' 80 || fail "stop: still recording"
 until_ok '! sign' 40 || fail "stop: the sign stays"
 duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")
 awk -v d="${duration:-0}" 'BEGIN { exit !(d > 0) }' || fail "stop: $file is no video of a length above 0 (duration '${duration:-}')"
-until_ok 'shows "Start" && shows "Not recording"' 40 || fail "stop: the card does not offer Start again"
+until_ok 'has_text "Start" && has_text "Not recording"' 40 || fail "stop: the card does not offer Start again"
 ok "stop: $file is a video of $duration s, and the sign is gone"
 
 click_text "Start" || fail "key: no click on Start"

@@ -1,0 +1,32 @@
+#!/bin/bash
+# The readers of the mc gates, sourced after gate-lib.sh: which texts and
+# marks mc shows, and where.
+# has_text TEXT wants a whole line; text_rect TEXT and rect_of END print the
+# rect [x, y, w, h] of a text or of the rect whose id ends with END; bars
+# counts the focus bars; click_text TEXT needs a `click X Y` of the gate.
+# A gate that needs another form of one defines its own after the source.
+#
+# Usage: . tests/mc-lib.sh
+
+# shellcheck disable=SC2034 # the gates select with it too
+shown='select(.visible and (.rects | length) > 0)'
+texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
+has_text() { texts | grep -qxF -- "$1"; }
+text_rect() {
+    ctl query "owner:mc kind:text" | jq -c --arg t "$1" \
+        '[.[] | select(.visible and (.rects | length) > 0 and .text == $t)][0].rects | to_entries[0].value'
+}
+rect_of() {
+    ctl query "owner:mc kind:rect" | jq -c --arg s "$1" \
+        '[.[] | select((.id | endswith($s)) and (.rects | length) > 0)][0].rects | to_entries[0].value'
+}
+bars() { ctl query "owner:mc kind:rect" | jq -r '[.[] | select((.id | endswith("-mark")) and .opacity == 1 and (.rects | length) > 0)] | length'; }
+current() { ctl call mc scene.list '{}' | jq -r '.current'; }
+move_to() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}]" | ctl inject >/dev/null || fail "inject move"; }
+click_text() {
+    local at
+    at=$(ctl query "owner:mc kind:text" | jq -r --arg t "$1" \
+        "[.[] | $shown | select(.text == \$t)][0].rects | to_entries[0].value | \"\\(.[0] + .[2] / 2 | floor) \\(.[1] + .[3] / 2 | floor)\"") || return 1
+    # shellcheck disable=SC2086 # two words, X and Y
+    click $at
+}
