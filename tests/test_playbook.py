@@ -14,6 +14,7 @@ import pathlib
 import re
 import pty
 import select
+import shlex
 import signal
 import struct
 import subprocess
@@ -1304,6 +1305,18 @@ class Pace(unittest.TestCase):
 
 class Tiling(unittest.TestCase):
     """Dm-23: the tiling output of the take shows its wallpaper and its bar, so chora-tiling starts with its companions."""
+
+    def test_a_fresh_terminal_greets_with_the_readme_and_stays_a_shell(self):
+        """The film of 12-24: the terminal of the space was an empty dark sheet, and the beat in xp types into it."""
+        import services
+
+        with tempfile.TemporaryDirectory() as scene:
+            home = services.Services(types.SimpleNamespace(env={}), scene, "/bin").dir
+            lines = pathlib.Path(home, "foot", "foot.ini").read_text().splitlines()
+            shell = next(line.partition("=")[2] for line in lines if line.startswith("shell="))
+            seen = subprocess.run(shlex.split(shell), input="echo typed\n", capture_output=True, text=True, timeout=20).stdout
+        self.assertIn("chora is a Wayland compositor", seen)
+        self.assertIn("typed", seen.splitlines())
 
     def test_the_tiling_service_starts_the_companions(self):
         import services

@@ -45,6 +45,7 @@ class Services:
         self.home = None
         os.makedirs(os.path.join(self.dir, "chora"), exist_ok=True)
         self.share_settings(session.env.get("XDG_CONFIG_HOME"))
+        self.terminal_profile()
         self.env = dict(
             session.env,
             XDG_CONFIG_HOME=self.dir,
@@ -69,6 +70,17 @@ class Services:
             f.write(f"#!/bin/sh\nexec {shlex.quote(chromium)} {' '.join(shlex.quote(a) for a in flags)}\n")
         os.chmod(path, 0o755)
         return folder
+
+    def terminal_profile(self):
+        """The dotfiles of the person's terminal: a shell that greets with the start of the readme, so a fresh one is no empty
+        dark sheet across the space. It stays a shell, which the beat in xp types into."""
+        folder = os.path.join(self.dir, "foot")
+        os.makedirs(folder, exist_ok=True)
+        rc = os.path.join(folder, "bashrc")
+        with open(rc, "w", encoding="utf-8") as f:
+            f.write(f"PS1='$ '\nhead -n 12 {shlex.quote(os.path.join(REPO, 'README.md'))}\necho\n")
+        with open(os.path.join(folder, "foot.ini"), "w", encoding="utf-8") as f:
+            f.write(f"[main]\nfont=DejaVu Sans Mono:size=13\nshell=bash --noprofile --rcfile {shlex.quote(rc)} -i\n")
 
     def share_settings(self, config):
         """The services keep their own config folder, but the settings of the system are one file for every look
