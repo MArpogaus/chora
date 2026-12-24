@@ -17,6 +17,7 @@ mod bus;
 mod card;
 mod config;
 mod log;
+mod printer;
 
 use std::{
     collections::BTreeMap,
@@ -29,6 +30,7 @@ use crate::{
     bus::{Bus, Ids, Life, Note, Reason, Request, Signal, StartError, next_id},
     card::{Card, Queue, Values},
     config::Config,
+    printer::Printer,
 };
 use chora_draw::{
     assets, icons,
@@ -116,11 +118,19 @@ const fn default_expire() -> i32 {
     -1
 }
 
-/// The parameters of `notify.close`.
+/// The parameters of `notify.close` and `notify.press`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Close {
     id: u32,
+}
+
+/// The parameters of `notify.print`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Print {
+    view: String,
+    on: bool,
 }
 
 /// The asset folders of the looks and the one that shows.
@@ -201,6 +211,8 @@ struct Notify {
     chat: Option<(String, [i32; 4])>,
     /// The asset folders of the looks, which the HUD host picks.
     looks: Looks,
+    /// The view that prints the notices itself.
+    printer: Printer,
 }
 
 impl Plugin for Notify {
@@ -240,7 +252,15 @@ impl Plugin for Notify {
                 event,
                 client,
                 data,
-            } if client == HOST && event == LOOK => self.wear(&data)?,
+            } if client == HOST && event == LOOK => {
+                let mut commands = self.wear(&data)?;
+                commands.extend(self.after(&[])?);
+                commands
+            }
+            Event::ClientDisconnected { name } => {
+                self.printer.gone(&name);
+                self.after(&[])?
+            }
             _ => Vec::new(),
         };
         self.apply(commands)
@@ -271,6 +291,16 @@ impl Plugin for Notify {
                 self.pending.push(Request::Close(call.id));
                 Ok(Value::Null)
             }
+            PRESS => {
+                let call: Close = runtime::params(params)?;
+                self.pending.push(Request::Press(call.id));
+                Ok(Value::Null)
+            }
+            printer::PRINT => {
+                let call: Print = runtime::params(params)?;
+                self.printer.set(&call.view, call.on);
+                Ok(Value::Null)
+            }
             clock::METHOD => {
                 clock::step(params)?;
                 (self.step(clock::now()))
@@ -291,6 +321,10 @@ impl Plugin for Notify {
     fn state(&self) -> Option<Value> {
         let shown = self.card.as_ref().map(|(note, card)| (note, card.rect()));
         let mut state = state_value(shown, &self.queue, &self.theme.texts());
+        if self.printed() {
+            state["shown"] = self.queue.all().map(printed_value).collect();
+            state["waiting"] = json!([]);
+        }
         state["chat"] = json!(self.chat.as_ref().map(|(_, rect)| rect));
         Some(state)
     }
@@ -323,6 +357,12 @@ fn state_value(shown: Option<(&Note, [i32; 4])>, queue: &Queue, texts: &[theme::
         "texts": texts,
         "busy": [],
     })
+}
+
+/// A notice of `state.get` that a view prints: it has no card.
+fn printed_value(note: &Note) -> Value {
+    json!({"id": note.id, "summary": note.summary, "body": note.body,
+        "node": null, "rect": null})
 }
 
 /// Whether the failed start of the client says that another chora-notify
@@ -401,6 +441,7 @@ impl Notify {
             leaving: None,
             chat: None,
             looks: Looks::default(),
+            printer: Printer::default(),
         }
     }
 
@@ -428,6 +469,19 @@ impl Notify {
             "Dismisses the notice with an id.",
             json!({"id": {"type": "integer"}}),
             &["id"],
+        ));
+        methods.push(runtime::method(
+            PRESS,
+            "Does what a click on the notice with an id does: its action, then it goes.",
+            json!({"id": {"type": "integer"}}),
+            &["id"],
+        ));
+        methods.push(runtime::method(
+            printer::PRINT,
+            "Says whether `view` prints the notices itself while its look is on the screen; \
+             it hears them as `notify.changed`.",
+            json!({"view": {"type": "string"}, "on": {"type": "boolean"}}),
+            &["view", "on"],
         ));
         methods
     }
@@ -468,6 +522,7 @@ impl Notify {
             match request {
                 Request::Notify(note) => self.queue.push(note, now),
                 Request::Close(id) => signals.extend(self.queue.close(id, Reason::Closed, now)),
+                Request::Press(id) => signals.extend(self.queue.press(id, now)),
             }
         }
         signals.extend(self.queue.expire(now));
@@ -507,7 +562,12 @@ impl Notify {
                 bus.emit(signal);
             }
         }
-        let current = self.queue.current();
+        if let Some(news) = self.printer.news(self.queue.all()) {
+            let emit = json!({"event": printer::CHANGED, "data": news});
+            self.rt.conn.call::<_, Value>("events.emit", emit)?;
+        }
+        let printed = self.printed();
+        let current = self.queue.current().filter(|_| !printed);
         if self.card.as_ref().map(|(note, _)| note) == current {
             return Ok(Vec::new());
         }
@@ -533,6 +593,11 @@ impl Notify {
             None => {}
         }
         Ok(commands)
+    }
+
+    /// Whether a view prints the notices itself now.
+    fn printed(&self) -> bool {
+        self.printer.prints(&self.looks.shown)
     }
 
     /// The commands that create the card of a notification.
@@ -615,9 +680,13 @@ const EVENTS: &[&str] = &[
     "pointer.left",
     "output.changed",
     "output.removed",
+    "client.disconnected",
     CHAT,
     LOOK,
 ];
+
+/// The method that does what a click on the card does, by id.
+const PRESS: &str = "notify.press";
 
 /// The client name of the HUD host, which draws the chat.
 const HOST: &str = "assistant";
@@ -948,6 +1017,36 @@ mod tests {
             actions: Vec::new(),
             life: Life::UntilClosed,
         }
+    }
+
+    /// mc prints the notices in its margin: no card, every notice in the
+    /// state, and a press by id runs on the one that waits. When mc goes,
+    /// the card is back.
+    #[test]
+    fn a_view_that_prints_the_notices_gets_no_card() {
+        let Some((mut notify, _daemon)) = on_private_bus("printed") else {
+            return;
+        };
+        let now = Instant::now();
+        notify.looks.shown = "mc-dark".into();
+        let on = json!({"view": "mc", "on": true});
+        notify.method(printer::PRINT, on).unwrap();
+        notify.queue.push(note(7, "Battery low"), now);
+        notify.queue.push(note(8, "Update"), now);
+        notify.step(now).unwrap();
+        let ids = |notify: &Notify| -> Vec<u64> {
+            let state = notify.state().unwrap();
+            let shown = state["shown"].as_array().unwrap();
+            shown.iter().filter_map(|n| n["id"].as_u64()).collect()
+        };
+        assert_eq!(ids(&notify), [7, 8]);
+        assert!(notify.card.is_none(), "no card");
+        notify.method(PRESS, json!({"id": 8})).unwrap();
+        notify.step(now).unwrap();
+        assert_eq!(ids(&notify), [7]);
+        let gone = Event::ClientDisconnected { name: "mc".into() };
+        notify.event(gone).unwrap();
+        assert!(!notify.printed(), "the card is back");
     }
 
     /// `state.get` lists the notification on screen with the node of its

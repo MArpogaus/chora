@@ -88,6 +88,8 @@ pub enum Request {
     Notify(Note),
     /// `CloseNotification`.
     Close(u32),
+    /// A click on the notification, which a view printed.
+    Press(u32),
 }
 
 /// Why a notification closed, as the specification numbers it.
@@ -350,7 +352,7 @@ mod tests {
             .try_iter()
             .map(|r| match r {
                 Request::Notify(note) => note.id,
-                Request::Close(_) => 0,
+                Request::Close(_) | Request::Press(_) => 0,
             })
             .collect();
         assert_eq!(ids, [1, 2, 7]);

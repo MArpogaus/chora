@@ -1815,6 +1815,8 @@ there is no session bus) the two methods still serve the plugins.
 |--------|------------|--------|
 | `notify.show` | `summary`, the bold title (required); `body`, the text under it; `app`, the caller; `icon`, a name of the icon theme or a path; `replaces`, the id of an earlier notice to replace in place, or null; `expire_ms`, how long it shows: `-1` (the default) for the shortest time of the settings, another time is kept as it is, and such a notice shows at once, before the one on screen, which comes back after it; `0` until a click; `urgency`, `normal` or `critical` (a critical one stays until a click, whatever `expire_ms` says) | `{id}`, the id of the notice; it shows after the cards before it, but one that ends by itself never waits for one that does not |
 | `notify.close` | `id` | null; the notice goes, from the screen or from the queue |
+| `notify.press` | `id` | null; what a click on the card does: the default action of the notice, then it goes |
+| `notify.print` | `view`, the client name and look of a view, and `on` | null; while `on`, no card shows as long as the look of the view is on the screen, and the view hears `notify.changed` with `view` and `notices`, each with `id`, `summary`, `body` and `stays` (until a click). It ends when the view goes |
 | `clock.step` | `ms`, `hold` | null; privileged: `choractl record` calls it for each frame, and a card goes in the time of the recording |
 
 ```console

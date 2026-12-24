@@ -151,10 +151,11 @@ impl Metrics {
     }
 }
 
-/// The family of a sized text: the font of the values, or the sans of the
-/// host for a name with a character that a family does not have.
+/// The families of a sized text, the first that the host has: the font of
+/// the values, or the sans of the host for a name with a character that a
+/// family does not have.
 fn family_of(font: &str) -> &str {
-    let plain = |c: char| c.is_alphanumeric() || " _-".contains(c);
+    let plain = |c: char| c.is_alphanumeric() || " _-,".contains(c);
     let font = font.trim();
     if !font.is_empty() && font.chars().all(plain) {
         font
@@ -313,16 +314,26 @@ impl Queue {
 
     /// A click on the card invokes its default action and closes it.
     pub fn click(&mut self, now: Instant) -> Vec<Signal> {
-        let Some(note) = self.current() else {
+        let shown = self.current().map(|note| note.id);
+        shown.map_or_else(Vec::new, |id| self.press(id, now))
+    }
+
+    /// A click on the notification with an id, which may wait.
+    pub fn press(&mut self, id: u32, now: Instant) -> Vec<Signal> {
+        let Some(note) = self.all().find(|note| note.id == id) else {
             return Vec::new();
         };
-        let id = note.id;
         let mut signals = Vec::new();
         if note.actions.iter().any(|a| a == "default") {
             signals.push(Signal::Action(id, "default".into()));
         }
         signals.extend(self.close(id, Reason::Dismissed, now));
         signals
+    }
+
+    /// The notification that shows and those that wait, in this order.
+    pub fn all(&self) -> impl Iterator<Item = &Note> {
+        self.current().into_iter().chain(&self.waiting)
     }
 }
 
@@ -906,6 +917,8 @@ mod tests {
     fn a_font_with_a_character_that_a_family_lacks_is_the_sans_of_the_host() {
         assert_eq!(family_of(" Inter "), "Inter");
         assert_eq!(family_of("TeX Gyre Pagella"), "TeX Gyre Pagella");
+        let list = "TeX Gyre Pagella, DejaVu Serif";
+        assert_eq!(family_of(list), list, "a second choice of the look");
         assert_eq!(family_of("a\"b"), chora_draw::text::SANS_SERIF);
         assert_eq!(family_of(""), chora_draw::text::SANS_SERIF);
     }
