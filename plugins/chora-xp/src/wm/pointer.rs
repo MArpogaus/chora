@@ -205,7 +205,7 @@ impl Wm {
             }
             return Vec::new();
         }
-        let [px, py] = self.on_a_screen([px, py]);
+        let [px, py] = self.held_on_a_face([px, py]);
         let Some(drag) = &mut self.drag else {
             return Vec::new();
         };
@@ -232,60 +232,42 @@ impl Wm {
             origin[0] + (px - start[0]).round() as i32,
             origin[1] + (py - start[1]).round() as i32,
         ];
-        let top = self.bars.iter().map(|b| b.usable()[1]).min().unwrap_or(0);
-        self.windows[i].pos = [pos[0], pos[1].max(top)];
-        self.windows[i].pos[1] = self.above_taskbar(self.windows[i].rect());
+        self.windows[i].pos = pos;
+        if self.bar_under([px, py]).is_some() {
+            let top = self.bars.iter().map(|b| b.usable()[1]).min().unwrap_or(0);
+            self.windows[i].pos[1] = pos[1].max(top);
+            self.windows[i].pos[1] = self.above_taskbar(self.windows[i].rect());
+        }
         let mut commands = vec![self.windows[i].place()];
         commands.extend(self.wobble_mesh(&surface));
         commands
     }
 
-    /// The point of a drag held on the outputs of xp, as a pointer stops
-    /// at the edge of the screen in XP: a point on no output goes to the
-    /// nearest point of the work area of the output the drag was last on
-    /// (`last`), else of the nearest output. A pointer that leaves the
-    /// face that shows xp, onto another screen, so leaves the window at
-    /// the edge of that face (0:50 of the take: it vanished from the face
-    /// and came back, then jumped onto the face nearest the pointer).
-    /// A face lies elsewhere in the layout than where its client shows it,
-    /// so a point off it says nothing about a place on it: the window
-    /// stays where the pointer left the face.
-    fn on_a_screen(&self, [px, py]: [f64; 2]) -> [f64; 2] {
+    /// The point of a drag: that of the pointer, but on the face of a cube
+    /// the last one there (`last`) once the pointer left it. A face lies
+    /// elsewhere in the layout than where its client shows it, so a point
+    /// off it says nothing about a place on it: the window stays where the
+    /// pointer left the face (0:50 of the take: it vanished from the face
+    /// and came back). From a screen the window goes along, also onto the
+    /// screen of another window manager, which gets it with the drop.
+    fn held_on_a_face(&self, point: [f64; 2]) -> [f64; 2] {
+        let last = self.drag.as_ref().map(|d| d.last);
+        let on_a_face = |at: [f64; 2]| self.bar_under(at).is_some_and(Bar::is_virtual);
+        match last {
+            Some(last) if self.bar_under(point).is_none() && on_a_face(last) => last,
+            _ => point,
+        }
+    }
+
+    /// The taskbar of the output that a point lies on.
+    fn bar_under(&self, [px, py]: [f64; 2]) -> Option<&Bar> {
         let inside = |[x, y, w, h]: Rect| {
             px >= f64::from(x)
                 && px < f64::from(x + w)
                 && py >= f64::from(y)
                 && py < f64::from(y + h)
         };
-        if self.bars.is_empty() || self.bars.iter().any(|b| inside(b.area())) {
-            return [px, py];
-        }
-        let nearest = |[x, y, w, h]: Rect| {
-            [
-                px.clamp(f64::from(x), f64::from(x + w - 1)),
-                py.clamp(f64::from(y), f64::from(y + h - 1)),
-            ]
-        };
-        let last = self.drag.as_ref().map(|d| d.last);
-        let held = |[x, y, w, h]: Rect| {
-            last.is_some_and(|[lx, ly]| {
-                lx >= f64::from(x)
-                    && lx < f64::from(x + w)
-                    && ly >= f64::from(y)
-                    && ly < f64::from(y + h)
-            })
-        };
-        if let Some(bar) = self.bars.iter().find(|b| held(b.area())) {
-            return match last {
-                Some(last) if bar.is_virtual() => last,
-                _ => nearest(bar.usable()),
-            };
-        }
-        let away = |[qx, qy]: [f64; 2]| (qx - px).hypot(qy - py);
-        (self.bars.iter())
-            .map(|b| nearest(b.usable()))
-            .min_by(|a, b| away(*a).total_cmp(&away(*b)))
-            .unwrap_or([px, py])
+        self.bars.iter().find(|b| inside(b.area()))
     }
 
     /// The top of a window at a place, held so that its title bar stays

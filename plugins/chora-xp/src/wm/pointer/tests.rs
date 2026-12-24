@@ -318,6 +318,21 @@ mod parts {
         assert_eq!(shown.as_deref(), Some("Y"));
     }
 
+    /// tests/gate-mc-handover.sh: the title bar pulled onto the screen of
+    /// another manager. The window follows the pointer there, right of the
+    /// screen of xp as well as under and over it, for a drop that gives it
+    /// away.
+    #[test]
+    fn a_title_drag_goes_onto_the_screen_of_another_manager() {
+        let (mut wm, _methods) = wm_on_fake_core("pointer-drag-screen");
+        placed(&mut wm, "s1", [100, 100], [300, 200]);
+        wm.press_node("xp-title-s1", LEFT_BUTTON, [150.0, 110.0]);
+        for [x, y] in [[1900, 400], [600, 1200], [600, -400]] {
+            wm.dragged([f64::from(x), f64::from(y)]);
+            assert_eq!(wm.windows[0].pos, [x - 50, y - 10], "at {x}, {y}");
+        }
+    }
+
     /// A window that hangs over the left edge of an output is one of its
     /// windows: it moves to the output that is left when that one goes.
     #[test]
