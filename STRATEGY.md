@@ -90,6 +90,9 @@ G. Last mile before the live system (owner 12-24, verbatim): "for quality measur
    - Performance: measured alone, never beside other work: idle draws nothing, passes per frame, processor time, input to
      picture, leaks over a long run. This container renders without a GPU, so frame times count only on the real machine:
      one script for the owner to run there.
+     The live machine is the HP ZBook Ultra G1a (owner 12-24 "as before"; D11, AMD Radeon 8060S). Targets from the interview
+     of 12-08 (answers.md): 60 fps at p99 in motion, idle under 5 % processor per look; then 10 working days of daily use
+     without a crash or an unplanned reset. tests/battle/frame-p99.sh and tests/3d-bench.sh stay for this.
 
 ## Closed list (owner 12-14 12:50)
 1. Ending: burn panes and windows; walk back until all are visible first.
