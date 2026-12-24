@@ -15,6 +15,7 @@ import re
 import pty
 import select
 import shlex
+import shutil
 import signal
 import struct
 import subprocess
@@ -673,6 +674,28 @@ class Asserts(unittest.TestCase):
         self.assertEqual(shows("2026-12-05_10-00-00.mp4"), [])
         self.assertTrue(any("no path" in m for m in shows("/tmp/claude-0/tour/x/Screencasts/a.mp4")))
         self.assertTrue(shows(""))
+
+    def film_of(self, boxes):
+        """Six seconds of a white 1280x720 picture with black boxes, each as (x, y, w, h, when it shows)."""
+        out = os.path.join(self.enterContext(tempfile.TemporaryDirectory()), "film.mkv")
+        draw = ",".join(f"drawbox=x={x}:y={y}:w={w}:h={h}:color=black:t=fill:enable='{when}'" for x, y, w, h, when in boxes)
+        source = "color=c=white:s=1280x720:r=30:d=6"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"{source},{draw}", "-c:v", "ffv1", out], check=True)
+        return out
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg draws the films")
+    def test_a_few_letters_and_the_pointer_on_its_way_are_no_frozen_picture(self):
+        """Film 72, 91.6 s: the end of a line is typed and the pointer goes to the tray; the check saw 4 s with no change."""
+        letters = [(100 + 7 * i, 60, 3, 9, f"gte(t,{i / 10})") for i in range(7)]
+        pointer = [(100 + 40 * i, 500, 10, 12, f"between(t,{2.3 + i / 30},{2.3 + (i + 1) / 30})") for i in range(28)]
+        rests = [(1220, 500, 10, 12, "gte(t,3.23)")]
+        start = [(100, 500, 10, 12, "lt(t,2.3)")]
+        self.assertEqual(playbook.frozen_stretches(self.film_of(letters + start + pointer + rests)), [])
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg draws the films")
+    def test_a_picture_with_only_a_blinking_cursor_is_frozen(self):
+        cursor = [(100, 60, 8, 16, "lt(mod(t,1),0.5)")]
+        self.assertEqual(len(playbook.frozen_stretches(self.film_of(cursor))), 1)
 
     def test_a_frozen_stretch_with_no_caption_is_red(self):
         log = "freeze_start: 6.0\nfreeze_end: 19.3\nfreeze_start: 100.0\n"

@@ -280,7 +280,7 @@ beats:
     - {capture: {name: notepad, differs_from: control-panel}}
   - name: Rest on the speaker in the tray
     steps:
-    - {do: hover, node: 'xp-speaker-{face}', seconds: 1.5}
+    - {do: hover, node: 'xp-speaker-{face}', seconds: 2.0}
     assert:
     - {tooltip: Volume 40%}
   - name: Fly out of xp, the person stands in the space

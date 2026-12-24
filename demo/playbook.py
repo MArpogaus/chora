@@ -2020,11 +2020,14 @@ def flat_red(shares, spans, beats=(5,), share=FLAT_SHARE, quiet=FLAT_QUIET, fram
 
 
 STATIC_SECONDS = 4.0
+STILL = 0.0002
 
 
 def frozen_stretches(path, minimum=STATIC_SECONDS):
-    """The stretches of a video in which nothing moves for at least `minimum` seconds, as (start, end) pairs (ffmpeg freezedetect)."""
-    done = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vf", f"freezedetect=n=0.0004:d={minimum}", "-map", "0:v", "-f", "null", "-"], capture_output=True, text=True, check=True)
+    """The stretches of a video in which nothing moves for at least `minimum` seconds, as (start, end) pairs (ffmpeg freezedetect).
+    `STILL` is the mean difference to the first picture of the stretch below which it counts as the same: a blinking text cursor is
+    below it, a few letters and the pointer on its way are above."""
+    done = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vf", f"freezedetect=n={STILL}:d={minimum}", "-map", "0:v", "-f", "null", "-"], capture_output=True, text=True, check=True)
     return parse_frozen(done.stderr, video_seconds(path))
 
 
