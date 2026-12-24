@@ -284,22 +284,20 @@ impl Wm {
                 }
                 commands
             }
-            display::Click::List(rect, entries) => self.open_display_list(i, rect, entries),
+            display::Click::List(rect, entries) => self.open_list(i, rect, entries),
             display::Click::Effects => self.open_effects(),
         }
     }
 
-    /// A drop-down list of Display Properties below a rectangle of it.
-    pub(super) fn open_display_list(
+    /// A drop-down list of a dialog below a rectangle of its client area.
+    pub(super) fn open_list(
         &mut self,
         i: usize,
-        rect: Rect,
+        [x, y, width, height]: Rect,
         entries: Vec<context::Entry>,
     ) -> Vec<Command> {
-        let Panel::Display(panel) = &self.panels[i] else {
-            return Vec::new();
-        };
-        let (point, width) = panel.list_at(rect);
+        let [left, top] = self.panels[i].window_ref().client();
+        let point = [left + x, top + y + height];
         let area = self
             .bars
             .iter()
@@ -470,15 +468,7 @@ impl Wm {
                 Click::Redraw => Outcome::Redraw,
                 Click::Close => Outcome::Close,
                 Click::Months(rect, entries) => {
-                    let (point, width) = panel.list_at(rect);
-                    let area = self
-                        .bars
-                        .iter()
-                        .find(|b| b.contains(point))
-                        .or(self.bars.first());
-                    let area = area.map_or([0, 0, 1280, 800], Bar::area);
-                    let menu = context::Menu::list(&self.theme, entries, point, area, width);
-                    commands.extend(self.show_context(menu, area));
+                    commands.extend(self.open_list(i, rect, entries));
                     return commands;
                 }
             },

@@ -599,13 +599,6 @@ impl DisplayDialog {
         self.shown.color = color;
     }
 
-    /// The point of the client area where a list opens, in the scene,
-    /// and its width.
-    pub fn list_at(&self, [x, y, w, h]: Rect) -> ([i32; 2], i32) {
-        let [cx, cy] = self.dialog.client();
-        ([cx + x, cy + y + h], w)
-    }
-
     /// The output of the dialog.
     pub fn output(&self) -> &str {
         &self.screen.output

@@ -314,13 +314,6 @@ impl DateDialog {
     fn clamp_day(&mut self) {
         self.day = self.day.min(days_in_month(self.year, self.month));
     }
-
-    /// The point of the client area where the month list opens, in the
-    /// scene, and its width.
-    pub fn list_at(&self, [x, y, w, h]: Rect) -> ([i32; 2], i32) {
-        let [cx, cy] = self.dialog.client();
-        ([cx + x, cy + y + h], w)
-    }
 }
 
 /// The cell of a column and a row of the calendar in a width; `top`
