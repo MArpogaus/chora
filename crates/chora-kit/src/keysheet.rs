@@ -92,7 +92,7 @@ pub fn words(system: &System, language: Language) -> Option<String> {
         System::Screencast => pick("Record the screen", "Bildschirm aufnehmen"),
         System::Volume(Change::Up) => pick("Volume up", "Lauter"),
         System::Volume(Change::Down) => pick("Volume down", "Leiser"),
-        System::Volume(Change::Mute) => pick("Mute", "Stumm"),
+        System::Volume(Change::Mute) => pick("Mute sound", "Ton stumm"),
         System::Volume(Change::Set(percent)) => pick(
             &format!("Set the volume to {percent}%"),
             &format!("Lautstärke auf {percent} %"),

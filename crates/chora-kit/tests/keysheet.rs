@@ -182,7 +182,7 @@ fn rows_of_the_system_come_first_in_the_order_of_the_actions_then_those_of_the_l
     let words: Vec<&str> = rows.iter().map(|r| r.words.as_str()).collect();
     assert_eq!(
         words,
-        ["All keys", "Power menu", "Mute", "Page 1", "Page 2"]
+        ["All keys", "Power menu", "Mute sound", "Page 1", "Page 2"]
     );
 }
 

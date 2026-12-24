@@ -298,7 +298,7 @@ const ORDER: [&str; 46] = [
     "Screenshot of an area",
     "Volume up",
     "Volume down",
-    "Mute",
+    "Mute sound",
     "Edit settings",
     "Read the settings again",
     "All keys",
@@ -1310,7 +1310,7 @@ mod tests {
         let rows: Vec<(String, String)> = groups().into_iter().flat_map(|(_, rows)| rows).collect();
         let row = (
             "Vol+ / Vol- / Mute".to_owned(),
-            "Volume up / Volume down / Mute".to_owned(),
+            "Volume up / Volume down / Mute sound".to_owned(),
         );
         assert!(rows.contains(&row), "{row:?} is no row of {rows:?}");
     }

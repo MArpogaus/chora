@@ -1,5 +1,5 @@
 //! The word for the microphone on the state line of the margin column:
-//! `Mute` while the voice agent listens; while it is muted the badge of
+//! `Mute microphone` while the voice agent listens; while it is muted the badge of
 //! the HUD host says so and turns it on. A press of the person on the
 //! word calls `mute` of the agent.
 
@@ -44,7 +44,7 @@ impl Mic {
     fn word(self) -> Option<(&'static str, bool)> {
         match self {
             Self::Unknown | Self::Off => None,
-            Self::On => Some(("Mute", true)),
+            Self::On => Some(("Mute microphone", true)),
             Self::Failed => Some(("The microphone did not switch", false)),
             Self::Refused => Some(("Use your own mouse", false)),
         }
@@ -133,7 +133,7 @@ mod tests {
         assert!(word(&mc).is_none(), "a word before any state");
         state(&mut mc, false);
         let item = word(&mc).expect("the word");
-        assert_eq!(item.props.text.as_deref(), Some("Mute"));
+        assert_eq!(item.props.text.as_deref(), Some("Mute microphone"));
         assert_eq!(item.hit.as_deref(), Some("mic:mute"));
         assert_eq!(item.put, Put::Stack);
         assert!(item.props.font_size.unwrap() >= 14.0);

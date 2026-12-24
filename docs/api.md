@@ -566,7 +566,7 @@ an action of `System` are in `keysheet::words`, one wording per action in Englis
 and German (`keys` is "All keys", `lock` "Lock the screen", `power` "Power menu",
 `screenshot` "Take a screenshot", `chat` "Chat with a helper", `launcher` and `run: fuzzel`
 "Start a program or run a command", `close` "Close window", `volume` "Volume up",
-"Volume down" and "Mute", `give: NAME` "Give window to NAME"). A key is spelled
+"Volume down" and "Mute sound", `give: NAME` "Give window to NAME"). A key is spelled
 as its cap, `keysheet::caps` and `keysheet::chord`: `Esc`, `Return`, `Space`, `/`, `.`,
 `←`, `→`, `Vol+`, `Vol-`, `Mute`, `drag`, a letter in capital, and a thin space
 between the plus and an arrow. A look names its own actions and may give one binding

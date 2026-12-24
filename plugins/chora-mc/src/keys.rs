@@ -290,7 +290,7 @@ mod tests {
             "Take a screenshot",
             "Volume up",
             "Volume down",
-            "Mute",
+            "Mute sound",
             "Back one step",
         ];
         assert_eq!(words, want);

@@ -161,8 +161,8 @@ change it there, not here.
     the row names `Super` with the arrows. With `--output`, beside
     other window managers, a page takes no keyboard: the node with the
     keyboard would draw their new windows to mc.
-17. **The word Mute.** Once the voice agent told its state, the first
-    line of the column holds the word `Mute` in the style `margin`: at
+17. **The word for the microphone.** Once the voice agent told its state, the first
+    line of the column holds the words `Mute microphone` in the style `margin`: at
     the left edge beside the state word of the HUD host, right after a
     state word of `hud.set`. A click of the person mutes the microphone.
     While it is muted the badge of the host turns it on. When the agent
