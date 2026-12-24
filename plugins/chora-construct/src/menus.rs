@@ -31,6 +31,7 @@ fn style(theme: Theme) -> Style {
         selection: [over(glass.select, glass.strong), glass.text],
         border: over(glass.edge_out, glass.strong),
         radius: RADIUS,
+        words_at: None,
     }
 }
 

@@ -15,6 +15,9 @@ use crate::words::Language;
 /// The name of the config file in the runtime directory of a look.
 const FILE: &str = "fuzzel.ini";
 
+/// The pixels between the hairline of the box and the words of a row.
+const PAD: u32 = 20;
+
 /// The style of the menus of a look; a color is RGBA, each from 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Style {
@@ -32,6 +35,9 @@ pub struct Style {
     pub border: [f64; 4],
     /// The radius of the box.
     pub radius: u32,
+    /// Where the words of the rows begin, in pixels from the left edge of
+    /// the screen; the box stands in the middle of the screen without it.
+    pub words_at: Option<u32>,
 }
 
 /// The byte of a channel from 0 to 1, rounded.
@@ -62,6 +68,9 @@ impl Style {
         ]
         .map(hex);
         let [selection, chosen] = self.selection.map(hex);
+        let place = self.words_at.map_or_else(String::new, |x| {
+            format!("anchor=left\nx-margin={}\n", x.saturating_sub(PAD + 1))
+        });
         format!(
             "# {writer}\n\
              [main]\n\
@@ -69,11 +78,12 @@ impl Style {
              prompt=\"{}  \"\n\
              width=36\n\
              lines=9\n\
-             horizontal-pad=20\n\
+             horizontal-pad={PAD}\n\
              vertical-pad=16\n\
              inner-pad=8\n\
              line-height=21\n\
              icons-enabled=no\n\
+             {place}\
              \n\
              [colors]\n\
              background={background}\n\
@@ -173,6 +183,7 @@ mod tests {
         selection: [[0.0, 0.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]],
         border: [0.0, 0.0, 0.0, 0.5],
         radius: 16,
+        words_at: None,
     };
 
     /// The menus of every look have the type of the interface, a row of 28
@@ -191,6 +202,19 @@ mod tests {
         ] {
             assert!(text.lines().any(|l| l == line), "{line} is not in {text}");
         }
+    }
+
+    /// A box with a place for its words stands so far left of it as its
+    /// hairline and its pad are wide.
+    #[test]
+    fn the_words_of_the_box_stand_where_the_look_says() {
+        assert!(!STYLE.config("a test").contains("anchor"), "in the middle");
+        let placed = Style {
+            words_at: Some(160),
+            ..STYLE
+        };
+        let text = placed.config("a test");
+        assert!(text.contains("\nanchor=left\nx-margin=139\n"), "{text}");
     }
 
     /// The launcher and the power script get the fuzzel of the look,

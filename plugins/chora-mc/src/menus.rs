@@ -22,14 +22,26 @@ fn style(colors: &std::collections::BTreeMap<String, [f64; 4]>) -> Option<Style>
         selection: [color("faint")?, text],
         border: color("faint")?,
         radius: 2,
+        words_at: None,
     })
 }
 
 impl Mc {
     /// The command in the look of mc, with the config of the theme that
-    /// shows now ([`menu::themed`]).
+    /// shows now ([`menu::themed`]). The words of the box stand on the left
+    /// edge of the text of the page, clear of the column.
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a place on the screen, not under 0"
+    )]
     pub(crate) fn themed(&self, command: &str) -> String {
-        let file = style(self.settings.value.colors()).and_then(|s| s.write(PROGRAM));
+        let page = self.current.as_deref().and_then(|name| self.geometry(name));
+        let style = style(self.settings.value.colors()).map(|style| Style {
+            words_at: page.map(|page| page.text[0].round().max(0.0) as u32),
+            ..style
+        });
+        let file = style.and_then(|s| s.write(PROGRAM));
         menu::themed(PROGRAM, file.as_deref(), command)
     }
 }
