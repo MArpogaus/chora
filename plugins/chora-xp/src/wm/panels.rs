@@ -1,5 +1,6 @@
 //! Menus, dialogs and panels: opening, drawing, clicking and closing them, and the taskbar and icons.
 
+use super::dialogs::Tasked;
 use super::{
     Action, BARS, Bar, Change, Click, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
     HIDE_DELAY, HelpDialog, Hit, Instant, Mode, NAME, Outcome, Panel, Path, Rect, Setting, Store,
@@ -93,7 +94,7 @@ impl Wm {
     }
 
     /// Raises an open dialog of a kind; `None` if none is open.
-    pub(super) fn raise_panel(&mut self, kind: fn(&Panel) -> bool) -> Option<Vec<Command>> {
+    pub(super) fn raise_panel(&mut self, kind: impl Fn(&Panel) -> bool) -> Option<Vec<Command>> {
         let i = self.panels.iter().position(kind)?;
         let panel = self.take_panel(i);
         let id = panel.window_ref().group();
@@ -142,13 +143,7 @@ impl Wm {
             commands.extend(panel.dialog.create(&mut self.theme, DIALOGS, page));
             self.push_panel(Panel::Help(panel));
         }
-        commands.extend(self.focus(None));
-        if let Some(Panel::Help(panel)) = self.panels.last() {
-            commands.push(Command::FocusNode {
-                node: Some(panel.dialog.group()),
-            });
-        }
-        commands.extend(self.sync_tasks());
+        commands.extend(self.keys_to_dialog(Tasked::Help));
         commands
     }
 
@@ -164,13 +159,7 @@ impl Wm {
             self.push_panel(Panel::Clock(panel));
         }
         let mut commands = commands.unwrap_or_default();
-        commands.extend(self.focus(None));
-        if let Some(panel) = self.panels.last() {
-            commands.push(Command::FocusNode {
-                node: Some(panel.window_ref().group()),
-            });
-        }
-        commands.extend(self.sync_tasks());
+        commands.extend(self.keys_to_dialog(Tasked::Clock));
         commands
     }
 

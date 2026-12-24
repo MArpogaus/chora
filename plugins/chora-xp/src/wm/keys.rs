@@ -2,6 +2,7 @@
 
 use std::convert::Infallible;
 
+use super::dialogs::Tasked;
 use super::{
     Binding, ClientError, Command, Event, Grab, HELP_TASK, KeyAction, Look, MENU_KEY, MENUS, Mode,
     NodeKind, PressState, PropsUpdate, RpcError, SWITCHER, Switcher, Transform, Value, Window, Wm,
@@ -100,7 +101,7 @@ impl Host for Acting<'_> {
     }
 
     fn close(&mut self) -> Result<(), Infallible> {
-        if self.wm.help_active() || self.wm.clock_active() {
+        if self.wm.dialog_active(Tasked::Help) || self.wm.dialog_active(Tasked::Clock) {
             let last = self.wm.panels.len() - 1;
             let closing = self.wm.close_panel(last);
             self.commands.extend(closing);
@@ -266,13 +267,13 @@ impl Wm {
                         .program_sized(w.app_id.as_deref().unwrap_or_default(), 32),
                 })
                 .collect::<Vec<_>>();
-            if self.has_help() {
+            if self.has_dialog(Tasked::Help) {
                 let help = switcher::Entry {
                     surface: HELP_TASK.into(),
                     title: help::TITLE.into(),
                     icon: self.icons.program_sized("help-browser", 32),
                 };
-                add_help(&mut entries, help, self.help_active());
+                add_help(&mut entries, help, self.dialog_active(Tasked::Help));
             }
             let Some(switcher) = Switcher::new(entries, step) else {
                 return commands;

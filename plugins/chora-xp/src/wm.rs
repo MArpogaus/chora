@@ -5,6 +5,7 @@
 
 mod choices;
 mod desktops;
+mod dialogs;
 mod dispatch;
 mod effects;
 mod float;

@@ -1,0 +1,107 @@
+//! The dialogs with a button on the taskbar, as windows have one: Display Properties, Date and Time and Help.
+
+use super::{Command, DATETIME_TASK, DISPLAY_TASK, HELP_TASK, Panel, Task, Wm, help};
+
+/// A dialog with a button on the taskbar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Tasked {
+    Display,
+    Clock,
+    Help,
+}
+
+impl Tasked {
+    /// Every one, in the order of the buttons.
+    const ALL: [Self; 3] = [Self::Display, Self::Clock, Self::Help];
+
+    /// The surface that the button names, its title and its icon.
+    const fn task(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            Self::Display => (
+                DISPLAY_TASK,
+                crate::display::WINDOW_TITLE,
+                "preferences-desktop-display",
+            ),
+            Self::Clock => (
+                DATETIME_TASK,
+                crate::datetime::WINDOW_TITLE,
+                "x-office-calendar",
+            ),
+            Self::Help => (HELP_TASK, help::TITLE, "help-browser"),
+        }
+    }
+
+    /// The dialog of the surface of a task button.
+    pub(super) fn of(surface: &str) -> Option<Self> {
+        (Self::ALL.into_iter()).find(|kind| kind.task().0 == surface)
+    }
+
+    /// Whether a panel is this dialog.
+    pub(super) const fn is(self, panel: &Panel) -> bool {
+        matches!(
+            (self, panel),
+            (Self::Display, Panel::Display(_))
+                | (Self::Clock, Panel::Clock(_))
+                | (Self::Help, Panel::Help(_))
+        )
+    }
+
+    /// Whether a panel is this dialog or stands over it, as Effects over Display Properties.
+    const fn covers(self, panel: &Panel) -> bool {
+        self.is(panel) || matches!((self, panel), (Self::Display, Panel::Effects(_)))
+    }
+}
+
+impl Wm {
+    /// The task buttons of the open dialogs that have one.
+    pub(super) fn panel_tasks(&mut self, hovered: Option<&str>) -> Vec<Task<'static>> {
+        let open = Tasked::ALL
+            .into_iter()
+            .filter(|kind| self.has_dialog(*kind));
+        let open: Vec<Tasked> = open.collect();
+        open.into_iter()
+            .map(|kind| {
+                let (surface, title, icon) = kind.task();
+                Task {
+                    surface,
+                    title,
+                    icon: self.icons.find(icon),
+                    active: self.dialog_active(kind),
+                    minimized: false,
+                    hovered: hovered == Some(surface),
+                }
+            })
+            .collect()
+    }
+
+    /// Whether a dialog is open.
+    pub(super) fn has_dialog(&self, kind: Tasked) -> bool {
+        self.panels.iter().any(|p| kind.is(p))
+    }
+
+    /// Whether a dialog has the focus: it is the topmost panel and no window has the focus.
+    pub(super) fn dialog_active(&self, kind: Tasked) -> bool {
+        self.focused.is_none() && self.panels.last().is_some_and(|p| kind.covers(p))
+    }
+
+    /// Takes a dialog to the top with the keyboard, Display Properties with its Effects above it.
+    pub(super) fn focus_dialog(&mut self, kind: Tasked) -> Vec<Command> {
+        let mut commands = self.raise_panel(|p| kind.is(p)).unwrap_or_default();
+        let over = self.raise_panel(|p| kind.covers(p) && !kind.is(p));
+        commands.extend(over.unwrap_or_default());
+        commands.extend(self.keys_to_dialog(kind));
+        commands
+    }
+
+    /// Gives the keyboard to a dialog that is on top.
+    pub(super) fn keys_to_dialog(&mut self, kind: Tasked) -> Vec<Command> {
+        let mut commands = self.focus(None);
+        if let Some(panel) = self.panels.last().filter(|p| kind.covers(p)) {
+            commands.push(Command::FocusNode {
+                node: Some(panel.window_ref().group()),
+            });
+        }
+        commands.extend(self.sync_tasks());
+        commands
+    }
+}

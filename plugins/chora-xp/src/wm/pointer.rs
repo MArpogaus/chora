@@ -4,10 +4,9 @@ use chora_kit::clock;
 use chora_scene::{Easing, PropsUpdate};
 
 use super::{
-    Bar, Button, Command, DATETIME_TASK, DISPLAY_TASK, DOUBLE_CLICK, DesktopIcons, Drag, HELP_TASK,
-    Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Menu, Panel, Part, RIGHT_BUTTON, Rect, RpcError,
-    Value, Wm, apps, close, context, control, decoration, dialog, dropped_on, launch, shared,
-    speed, startmenu, taskbar, wallpaper,
+    Bar, Button, Command, DOUBLE_CLICK, DesktopIcons, Drag, Instant, LEAVE_MS, LEAVE_SAFETY,
+    LEFT_BUTTON, Menu, Panel, Part, RIGHT_BUTTON, Rect, RpcError, Value, Wm, apps, close, context,
+    control, decoration, dialog, dropped_on, launch, shared, speed, startmenu, taskbar, wallpaper,
 };
 
 impl Wm {
@@ -161,9 +160,6 @@ impl Wm {
                 self.start_program(control::CHAT);
                 Vec::new()
             }
-            taskbar::Part::Task(surface) if surface == HELP_TASK => self.focus_help(),
-            taskbar::Part::Task(surface) if surface == DISPLAY_TASK => self.focus_display(),
-            taskbar::Part::Task(surface) if surface == DATETIME_TASK => self.focus_clock(),
             taskbar::Part::Task(surface) => {
                 let minimized = self
                     .index(&surface)
