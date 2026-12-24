@@ -296,6 +296,7 @@ for f in "${flavors[@]}"; do
     mc | construct) companions+=("$f chora-assistant") ;;
     esac
 done
+[[ " ${flavors[*]} " == *" xp "* ]] || companions+=("$flavor chora-notify")
 
 if ((${#companions[@]})); then
     for tool in jq setsid dbus-daemon dbus-run-session; do
