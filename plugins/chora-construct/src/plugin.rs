@@ -286,10 +286,11 @@ impl Construct {
         Ok(node.and_then(|n| n.owner).filter(|o| o != crate::NAME))
     }
 
-    /// The window `gone` of another manager closed. If the keyboard was
-    /// with that manager, nobody has it now and no window is left that the
-    /// manager could give it to, the walk gets it: the person stands in the
-    /// space and could not walk any more (the burn of everything, 12-23).
+    /// The window `gone` of another manager closed, or came back as a pane
+    /// that the camera did not fly into. If the keyboard was with that
+    /// manager, nobody has it now and no window is left that the manager
+    /// could give it to, the walk gets it: the person stands in the space
+    /// and could not walk any more (the burn of everything, 12-23).
     pub(crate) fn walk_gets_keys_after(&mut self, gone: &str) -> Result<(), ClientError> {
         let nobody = (self.core_focus.as_deref()).is_none_or(|s| s == gone)
             && !self.focus.taken_by_other(crate::NAME);

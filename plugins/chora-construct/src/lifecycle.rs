@@ -57,7 +57,8 @@ impl Construct {
     /// book and comes back as a proposal, as the core says that it is
     /// free again or reserved for the construct, which attaches it anew.
     pub(crate) fn window_detached(&mut self, surface: &str) -> Result<(), ClientError> {
-        self.take_free(surface, true)
+        self.take_free(surface, true)?;
+        self.walk_gets_keys_after(surface)
     }
 
     /// The window of a surface that is free again, or comes with a drag

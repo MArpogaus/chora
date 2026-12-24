@@ -170,12 +170,12 @@ fn super_x_on_the_way_into_a_pane_closes_that_pane() {
 /// from it, which then took the next key of the walk.
 #[test]
 fn a_window_of_a_closed_cube_comes_back_while_the_camera_stays() {
-    let (mut construct, core, lines) = in_a_face_beside_a_pane("close-returns", true);
+    let (mut construct, core, log) = in_a_face_beside_a_pane("close-returns", true);
     construct.cube.as_mut().unwrap().program = "xp".into();
     core.model().lock().unwrap().selects = true;
     construct.close_cube().unwrap();
     let floor = |line: &&String| line.contains("\"s1\":[");
-    let lines = lines.lock().unwrap().clone();
+    let lines = log.lock().unwrap().clone();
     let last = lines.iter().rfind(floor).expect("a new floor");
     let no_shadow = "\"s1\":[0.0,0.0,0.0,0.0]";
     assert!(last.contains(no_shadow), "only the pane has one: {last}");
@@ -199,4 +199,7 @@ fn a_window_of_a_closed_cube_comes_back_while_the_camera_stays() {
     assert!(construct.panes.iter().any(pane), "it is a pane");
     assert!(!construct.flying_into() && !construct.in_pane());
     assert!(construct.returning.is_empty());
+    let walk = format!(r#""focus_node":{{"node":"{}"}}"#, crate::LOOK);
+    let told = log.lock().unwrap().join("\n");
+    assert!(told.contains(&walk), "no window has the keyboard: {told}");
 }
