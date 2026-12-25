@@ -261,6 +261,13 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Each key of the key list has one meaning (3ddd34139); a key opens its window in the look that has the keyboard (4209c6071);
   the door cells share their keys (4c902566c).
 - XP split, step 1 (libraries that chora-xp links, docs/xp-split.md): desktop = chora-desk (d2c1088d7), shared helpers to kit
-  and draw (9d44a6ed0), panel = chora-panel (eba701619). Left: the stacking window manager (window, decoration, switcher,
-  resize, restart); it is entangled with wm.rs, so look at what it needs before moving.
-- Running: round 88 (film and gates) on eba701619; then gate-lib and selftests alone, dev, Kim with RELEASE programs, round 2.
+  and draw (9d44a6ed0), panel = chora-panel (eba701619). The windows followed as chora-stack
+  (plugins/chora-xp/stack, 5f91c500d). Step 1 is complete; step 2 (own programs) waits for the live system and the owner's word.
+- Round 88 on eba701619: film 9/9, 83 gates PASS, 2 red: the old foot, and construct-extra, a real fault under load (a quick
+  step back hid the window that the cube had turned away from), fixed in e00956ce2. gate-lib and selftests green alone.
+  dev = eba701619 (pushed 12-25).
+- Shared settings (design/shared-settings.md), on the session branch: one mechanism for all looks (52086edb0, 174f0af4d);
+  `clock.hours` for every clock (35ea41469). In work: `effects.motion`, then the list of rows in the kit (rows.rs), then one
+  drawing per look: tiling, mc, construct. The terminal row waits for the owner (tiling and mc start foot with own colours);
+  the microphone row stays out: only the person's own pointer may switch it, by the badge.
+- Running: round 89 (film and gates) on e00956ce2; then gate-lib and selftests alone, dev, Kim with RELEASE programs, round 2.
