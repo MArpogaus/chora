@@ -872,6 +872,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="First a library, then a program">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#who-does-what-in-step-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who does what in step 2
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1363,6 +1380,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="First a library, then a program">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#who-does-what-in-step-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who does what in step 2
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1504,9 +1538,9 @@
 <h1 id="split-of-chora-xp">Split of chora-xp<a class="headerlink" href="#split-of-chora-xp" title="Permanent link">&para;</a></h1>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>The target design. The blocks <code>chora-notify</code> and
-<code>chora-assistant</code> are programs of their own. The others leave
-<code>chora-xp</code> in two steps (<a href="#first-a-library-then-a-program">First a library</a>).</p>
+<p>The target design. The blocks <code>chora-notify</code>, <code>chora-assistant</code>,
+<code>chora-desk</code> and <code>chora-panel</code> are programs of their own. The others
+leave <code>chora-xp</code> in two steps (<a href="#first-a-library-then-a-program">First a library</a>).</p>
 </div>
 <p>The design of the XP split (D73). <code>chora-xp</code> is one process of 18,258
 lines in 33 files. It splits into neutral blocks and the XP
@@ -1541,9 +1575,36 @@ block leaves <code>chora-xp</code> in two steps:</p>
    session does not change: one program, one client <code>xp</code>, the same settings
    and node ids. The compiler keeps the border: a block cannot name the
    window manager, a dialog or another block.</li>
-<li>The library gets a client name, settings, an asset folder and a <code>main</code>,
-   as the tables below say. This comes after the live system.</li>
+<li>The library gets a client name and a <code>main</code>. <code>chora-xp</code> starts the
+   program, starts it again when it ends, and ends it (<code>chora_kit::part</code>),
+   so a pane or a cube still starts one program and no flavor needs a unit
+   more.</li>
 </ol>
+<h3 id="who-does-what-in-step-2">Who does what in step 2<a class="headerlink" href="#who-does-what-in-step-2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>chora-xp</code> is the one program that takes the keyboard. It keeps the
+  settings, the menus, the dialogs and the programs that start. So no key
+  passes from one block to another, and a click outside a menu closes it
+  wherever it lands.</li>
+<li>A block draws its area and tells <code>chora-xp</code> what the person does there.
+  It calls a method of <code>chora-xp</code> and waits for the answer. <code>chora-xp</code> only
+  sends events to a block and waits for none, so the two never wait for
+  each other.</li>
+<li>A block holds no state that <code>chora-xp</code> cannot send again: <code>chora-xp</code>
+  sends its whole state for the block when it changes, and a block that
+  starts asks for it.</li>
+<li>A block hears everything in its order: what the core refuses, because it
+  takes only so many events of a client in a second, waits and comes later.</li>
+<li>A block that ends starts again. Until the panel asks for its state, no
+  start menu opens and takes the keyboard.</li>
+<li>The desktop: the method <code>desk</code> of the window manager and its event
+  <code>desk</code> (<code>desk/src/talk.rs</code>). It is not part of the API for other clients.</li>
+<li>The panel: the method and the event <code>panel</code> (<code>panel/src/talk.rs</code>), in the
+  same way. <code>chora-xp</code> hears the presses on the taskbars, as they give,
+  minimize and turn windows and desktops. Both know where a button lies
+  from the geometry of a taskbar (<code>Bar</code>), which holds no picture. The panel
+  hears the pointer in the start menu, and <code>chora-xp</code> tells it the keys.</li>
+</ul>
 <table>
 <thead>
 <tr>
@@ -1556,12 +1617,12 @@ block leaves <code>chora-xp</code> in two steps:</p>
 <tr>
 <td>Desktop</td>
 <td>done: <code>plugins/chora-xp/desk</code></td>
-<td>open</td>
+<td>done: <code>chora-desk</code>, started by <code>chora-xp</code></td>
 </tr>
 <tr>
 <td>Panel</td>
 <td>done: <code>plugins/chora-xp/panel</code></td>
-<td>open</td>
+<td>done: <code>chora-panel</code>, started by <code>chora-xp</code></td>
 </tr>
 <tr>
 <td>Stacking window manager</td>
@@ -1973,7 +2034,7 @@ do today. It is not a setting (D62 keeps <code>--theme</code> as a flag).</p>
 <td><code>assets/desk</code></td>
 </tr>
 <tr>
-<td><code>winxp/dialog*.svg</code>, <code>winxp/log-off.svg</code>, <code>winxp/turn-off.svg</code>, <code>winxp/switch-user.svg</code>, <code>winxp/stand-by.svg</code>, <code>winxp/restart.svg</code>, <code>winxp/check*.svg</code></td>
+<td><code>winxp/dialog*.svg</code>, <code>winxp/log-off.svg</code>, <code>winxp/turn-off.svg</code>, <code>winxp/stand-by.svg</code>, <code>winxp/restart.svg</code>, <code>winxp/check*.svg</code></td>
 <td>the folder of the gimmick</td>
 </tr>
 <tr>
@@ -2090,11 +2151,9 @@ requests of one client for the windows of another, unchanged.</p>
   <code>chora-tiling</code> exports no such methods, so a panel on tiling shows its
   windows but cannot minimize them.</li>
 <li>The construct starts a window manager for each pane and each cube as one
-  program, <code>chora-xp --output NAME</code> (<code>cube_manager</code>, <code>managers</code>). With the
-  desktop and the panel in programs of their own, each pane needs three
-  programs, an order of their layers on that output and one end for all of
-  them. Until step 2 the blocks are libraries that <code>chora-xp</code> links. Step 2
-  decides who starts the programs for an output.</li>
+  program, <code>chora-xp --output NAME</code> (<code>cube_manager</code>, <code>managers</code>). <code>chora-xp</code>
+  starts the desktop itself, for all of its outputs, and ends it with
+  itself; the panel follows the same way.</li>
 <li><code>chora-xp</code> as the library host of <code>chora-stack</code> makes one plugin depend on
   another in the same repository. X5 decides the surface of the library.</li>
 <li>The fonts of the XP folders are 290 KB. The RPM carries a copy for each

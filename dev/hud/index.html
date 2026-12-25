@@ -1900,6 +1900,10 @@ the key, for example <code>hud.yaml: chat.size: 11 is not from 14 to 48</code>.<
 <td>The colour inside the box of a sentence or of a row, and of its hairline. Left out, a sentence has the light card of the host, or with a <code>bubble</code> chat the fill, hairline and text of the chat, and a row the fill of the chat. The text needs 4.5:1 against the fill, the hairline 1.5:1.</td>
 </tr>
 <tr>
+<td><code>quiet</code></td>
+<td><code>true</code> on a panel with <code>source: voice</code>: the figure shows only with a sentence, a question or the muted mic, see below. Left out: it always shows.</td>
+</tr>
+<tr>
 <td><code>tail</code></td>
 <td><code>left</code> or <code>right</code>: the bubble of a sentence gets a tail that points at the figure, near that end; the bubble grows to the other side. Left out: no tail.</td>
 </tr>
@@ -1941,7 +1945,14 @@ host in its cache: it pulses while the agent listens or a question
 waits, and an arc turns while it thinks (1.2 s a turn) or works (2.4 s
 a turn). In every other state the picture of the folder stands still,
 so a still screen draws nothing.
-While the camera of the construct is in a pane, which it tells with its
+With <code>quiet: true</code> the voice panel shows only with what stands beside it:
+a sentence, a question or the badge of the muted mic. At rest nothing
+floats over a window, and the look says the state at its helper door, as
+the bar of tiling and the capsule of the construct do. The word of that
+door (<code>chora-chat --door</code>, the event <code>assistant.door</code>) then says the state
+of the voice agent while the helper rests, <code>atlas · listening</code>, and
+without a helper <code>No helper</code> at rest and else the state alone.</p>
+<p>While the camera of the construct is in a pane, which it tells with its
 event <code>construct.view {pane: true}</code>, the island has the strong tint of the
 glass, since the window below may have any colour.
 The event also names the window manager whose face or pane fills the
@@ -2141,7 +2152,7 @@ values only. A folder without the block gets the neutral chat.</p>
 </tr>
 <tr>
 <td><code>glow</code></td>
-<td>The colour of the glow around a <code>glass</code> chat, which falls to nothing within 16 pixels. Left out: no glow.</td>
+<td>The colour of the glow around a <code>glass</code> chat, which falls to nothing within 16 pixels. Left out: no glow. With <code>card: chat</code> it is the colour of the edge of a question card, which waits for an answer.</td>
 </tr>
 <tr>
 <td><code>radius</code></td>
@@ -2336,7 +2347,8 @@ that names its helper (<code>name</code>) has the title "Question from NAME".</p
 <p>A panel with <code>source: voice</code> and <code>action: mute</code> mutes the mic on a
 click and never unmutes it. While the mic is muted, the host draws a
 badge, "Microphone off. Click to turn it on.", beside the figure, above
-the card; a click on it that a person made turns the mic on. An injected
+the card and in the colours of the card (on the page of a look with a
+<code>slot</code> the words stand without a box); a click on it that a person made turns the mic on. An injected
 click on the badge or the figure does not; it shows the line "Please use your own mouse or
 keyboard.". A folder whose voice panel has no <code>mute</code>
 action has a figure that takes no click, and the badge is still there.</p>

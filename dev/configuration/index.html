@@ -2041,6 +2041,11 @@ Its settings:</p>
 <td><code>true</code>, <code>false</code>, <code>null</code> (default)</td>
 <td><code>false</code>: no window wobbles, pours into its button, glides to its place or fades, and no text of mc writes itself; <code>true</code> and <code>null</code> leave each look its own <code>effects</code></td>
 </tr>
+<tr>
+<td><code>programs.terminal</code></td>
+<td>a command, <code>null</code> (default)</td>
+<td>the terminal that every look starts, such as <code>kitty</code>; <code>null</code> leaves each look its own (foot with the colours and the margins of the look), which also stays when the command is only its program. The command goes before the <code>-e</code> (or what the terminal takes instead) of a program that needs a terminal</td>
+</tr>
 </tbody>
 </table>
 <div class="highlight"><pre><span></span><code><span class="c1"># ~/.config/chora/settings.yaml</span>
@@ -2105,17 +2110,20 @@ setting is the check box "Use dark mode for the helper and the apps" under
 Start, Control Panel, Display, Appearance, Effects.</p>
 <h3 id="the-settings-on-the-screen">The settings on the screen<a class="headerlink" href="#the-settings-on-the-screen" title="Permanent link">&para;</a></h3>
 <p><code>Super+comma</code> shows the settings of every look in tiling, in mc and in the
-construct: the look (light or dark), the sound, the clock (24 or 12 hours)
-and the motion of the windows. The rows are the same (<code>chora_kit::rows</code>), each
+construct: the look (light or dark), the sound, the clock (24 or 12 hours),
+the motion of the windows and the terminal, one of the installed programs that
+chora knows (<code>chora_kit::terminal</code>). The rows are the same (<code>chora_kit::rows</code>), each
 look draws them in its own style: tiling on a card, the construct on a glass
 card, mc in its margin column. <code>Up</code> and <code>Down</code> choose a row, <code>Left</code> and
-<code>Right</code> change it, <code>Return</code> takes the other word or mutes, <code>Esc</code> or the same
+<code>Right</code> change it, <code>Return</code> takes the other word or the next program or
+mutes, <code>Esc</code> or the same
 key closes them; the pointer takes a word or a place on the track of the
 volume. A change is saved in <code>settings.yaml</code> and every look follows at once.</p>
 <p>xp keeps the dialogs of XP: there <code>Super+comma</code> opens the Control Panel of
 the Start menu, and closes it. Display, Appearance, Effects has the check
 boxes for the motion of the windows and for dark mode, Sounds and Audio
-Devices has the volume. XP has no choice of 12 or 24 hours in Date and
+Devices has the volume, and Set Program Access and Defaults the terminal. XP
+has no choice of 12 or 24 hours in Date and
 Time, so xp has none yet; its clock follows <code>clock.hours</code>.</p>
 <h2 id="views">Views<a class="headerlink" href="#views" title="Permanent link">&para;</a></h2>
 <p>A view is a part of the scene and the plugins that drive it (D35):</p>
@@ -2396,7 +2404,8 @@ default map:</p>
 <p>The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
 A window can be on several tags, and an output can show several tags. A
-floating, maximized or fullscreen window leaves the tiles. A click or a
+floating, maximized or fullscreen window leaves the tiles. A floating
+window stays above the tiles, also when one of them has the focus. A click or a
 binding raises the window that it focuses; the focus that follows the
 pointer raises nothing. The binding
 <code>MOD+Ctrl+r</code> reads the file again. <code>give: NAME</code> gives the focused window
@@ -2480,16 +2489,16 @@ tile and let go, and the two swap their places. A drag in the window itself
 is the client's (a terminal selects text). The grip is the
 clear <code>txg-ID</code>, 24 px high, over the pill <code>txp-ID</code> with the
 bars <code>txh-ID</code> and <code>txi-ID</code>; <code>tests/gate-tiling-drag.sh</code> checks it.</p>
-<p>With <code>look.animations</code> (on by default) a new window opens in 300 ms from
-60 %, opaque so that it is never see-through over a neighbour, about its
-centre; a window that a layout change, a swap or a change of the master
-width moves slides to its tile in 300 ms; a window that gets a new size
+<p>With <code>look.animations</code> (on by default) every motion of a window and every change
+of its colours takes 220 ms.
+A new window grows out of the centre of its tile, opaque so that it is never
+see-through over a neighbour; a window that a layout change, a swap or a change
+of the master width moves slides to its tile; a window that gets a new size
 keeps its old picture while its box takes the new size, and that picture
 fades out in 150 ms once the box rests; a change of the gaps, of the border width or of the corners
-moves and sizes the frame, the borders and the shadows over 600 ms; the
+moves and sizes the frame, the borders and the shadows with the window; the
 windows that a tag switch brings in slide in from the side, by one output
-width, in the direction of the tag, in 300 ms; the focus mark cross-fades in
-120 ms; the key list and the layout chip fade in in 140 ms. All ease in
+width, in the direction of the tag. The focus mark cross-fades in 120 ms; the key list and the layout chip fade in in 140 ms. All ease in
 and out, nothing
 bounces and nothing moves while the scene is still, so an idle scene draws
 no frame. <code>animations: false</code> makes every change at once; <code>shadows: false</code>
@@ -2921,7 +2930,8 @@ with <code>settings.reload</code>:</p>
   doors and the key list. A window gets every key that it needs in normal
   typing, so mc takes no plain key from it: after <code>Super+Right</code>,
   <code>Super+Left</code> or a start of the program the window has the keyboard, and
-  only the bindings with Super act. A page that you reach with a plain key
+  only the bindings with Super act. A program that a remote starts at the
+  Programs door, with arrows and Return, leaves it to its page. A page that you reach with a plain key
   of a remote (Right, Left, Escape, Home) keeps the keyboard, so Right,
   Left and Escape still turn it and go back; Return gives the window the
   keyboard, and a click on the window does too. The key list beside the
@@ -3353,13 +3363,13 @@ closes. The pane goes when the window closes.
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+c</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
+<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
 <td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>volume: up</code>, <code>volume: down</code>, or <code>volume: mute</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>keys</code> (of the whole setting), <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
 </tr>
 <tr>
 <td><code>terminal</code></td>
 <td><code>foot</code></td>
-<td>the shell command of the key <code>terminal</code>; its window becomes a pane</td>
+<td>the shell command of the key <code>terminal</code>; its window becomes a pane. <code>programs.terminal</code> of the system wins over it</td>
 </tr>
 <tr>
 <td><code>launcher</code></td>
@@ -3612,7 +3622,7 @@ windows of the other flavor.</p>
 </tr>
 <tr>
 <td><code>geometry.spawn</code></td>
-<td><code>shape</code>: <code>cylinder</code>, and <code>slots</code>, 3 to 12, 8 by default: puts a new cylinder of that many seats two steps ahead of the person (D76), or at the nearest free place around them, and the camera turns to it. Each seat is a card, <code>construct-cylinder-NAME-N</code>; a click on it turns the seat to the front. The person steps out of a pane or back from a face first. Refused when there is no room. Answers <code>name</code> and <code>slots</code>. <code>construct.list</code> lists the <code>cylinders</code> with <code>name</code>, <code>at</code>, <code>seats</code> (the name of the pane on each, or null), the <code>front</code> seat and whether it is <code>turning</code></td>
+<td><code>shape</code>: <code>cylinder</code>, and <code>slots</code>, 3 to 12, 8 by default: puts a new cylinder of that many seats two steps ahead of the person (D76), or at the nearest free place around them, and the camera turns to it. Each seat is a card, <code>construct-cylinder-NAME-N</code>, which says <code>Drop a window here</code> while it is free; a click on it turns the seat to the front. The person steps out of a pane or back from a face first. Refused when there is no room. Answers <code>name</code> and <code>slots</code>. <code>construct.list</code> lists the <code>cylinders</code> with <code>name</code>, <code>at</code>, <code>seats</code> (the name of the pane on each, or null), the <code>front</code> seat and whether it is <code>turning</code></td>
 </tr>
 <tr>
 <td><code>geometry.seat</code></td>
@@ -3745,7 +3755,7 @@ keys reach it during the fly-in too. <code>Alt+Escape</code> steps back at any t
 of the fly-in. <code>Super+t</code> in a pane steps back, opens a second terminal
 right of the first at the same distance and flies into it over 380 ms;
 the keys that start a terminal and the keys of every look, below, are
-grabbed while the camera is in a pane. A terminal that <code>Super+t</code> starts from the walk
+always grabbed. A terminal that <code>Super+t</code> starts from the walk
 while a pane stands opens beside the panes at the same distance from the
 camera, not far off in the fog.</p>
 <h3 id="notices">Notices<a class="headerlink" href="#notices" title="Permanent link">&para;</a></h3>
@@ -3773,23 +3783,30 @@ with the words "Volume up", "Volume down" and "Mute sound", mc the first two in
 one row. <code>F1</code> is no binding: it reaches the program of a pane.
 The power menu, the lock and the screenshot are the scripts of
 <code>flavors/shared</code>, and the launcher lists the entries of that folder,
-among them Chat with a helper. These keys work in the walk and while the
-camera is in a pane, where each is a grab. The key list is the one
-exception: from a pane its key first steps out, since the list takes the
-keyboard. A script or program that does not start gives a notice.</p>
+among them Chat with a helper. These keys are grabs, so they work
+whatever has the keyboard: the walk, a pane, the launcher or the chat. The
+key list and the settings are the one exception: from a pane their key
+first steps out, since they take the keyboard. One overlay shows at a
+time in every look: the launcher, the power menu, the key list, the
+settings and the window list each close the one that shows, and the key
+of the launcher closes an open launcher. The chat closes them as it
+opens, and the launcher and the power menu show beside an open chat and
+beside the column of mc. A script or program that does not start gives a notice.</p>
 <p>Each key has a door that a click works. One glass capsule in the top
 left corner, 32 from the edges, shows the clock (<code>HH:MM</code>, local time,
-drawn again each minute) and the words <code>Programs</code>, <code>Helper</code>, <code>Keys</code>,
-<code>Lock</code>, <code>Power</code>, <code>Screenshot</code> and <code>Volume 50%</code>, in German <code>Programme</code>,
-<code>Helfer</code>, <code>Tasten</code>, <code>Sperren</code>, <code>Ausschalten</code>, <code>Bildschirmfoto</code> and
-<code>Lautstärke 50%</code>. The words are plain text without button chrome; the pointer over a
+drawn again each minute) and the words <code>Programs</code>, <code>Keys</code>,
+<code>Lock</code>, <code>Power</code>, <code>Screenshot</code>, <code>Volume 50%</code> and <code>Helper</code>, in German
+<code>Programme</code>, <code>Tasten</code>, <code>Sperren</code>, <code>Ausschalten</code>, <code>Bildschirmfoto</code>,
+<code>Lautstärke 50%</code> and <code>Helfer</code>. The words are plain text without button chrome; the pointer over a
 word shows the hover fill. A click does what the key does, and a click
 on the volume word mutes. The capsule shows in the walk. It hides in a
 pane, whose window gets every click, and while the key list or the
 window list shows; the keys work there too. The word <code>Helper</code> opens
-the chat, as <code>Super+a</code> does. The island of the HUD host at the top
-right shows the state word of the helper, and a click on it opens the
-chat too.</p>
+the chat, as <code>Super+a</code> does. While the HUD host runs, that word is the
+one of the helper with its state, <code>atlas · idle</code>, or <code>atlas · listening</code>
+while the microphone is open, or <code>No helper</code>. The island of the HUD host
+at the top right shows only with a sentence, a question or the muted mic,
+and a click on it opens the chat too.</p>
 <h3 id="the-pane-label">The pane label<a class="headerlink" href="#the-pane-label" title="Permanent link">&para;</a></h3>
 <p>The pane label is the title of the window of the pane. While the title
 is empty or only names the program, as <code>foot</code> does, the terminal that
@@ -4011,8 +4028,7 @@ start with an error that names it. The folder holds:</p>
 tail. <code>flavors/xp/assets/notify</code> is the balloon of XP.</p>
 <p>A view that has a place for the notices in its own page prints them there:
 it calls <code>notify.print</code> and hears them as <code>notify.changed</code>, and no card shows
-while its look is on the screen. <code>chora-mc</code> does so with its margin column.
-<code>plugins/chora-mc/notify</code> is an older slot of mc, a card at the bottom left.</p>
+while its look is on the screen. <code>chora-mc</code> does so with its margin column.</p>
 <h2 id="chora-effects">chora-effects<a class="headerlink" href="#chora-effects" title="Permanent link">&para;</a></h2>
 <p><code>chora-effects</code> runs effects on the windows of the scene. It connects with
 the client name <code>effects</code> and is off by default: no flavor starts it, and
@@ -4482,7 +4498,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   does too, as the default bindings of <code>chora-tiling</code> say. The bindings
   start the programs of the flavor with <code>chora-tiling --launch PROGRAM</code>, which
   adds the config file of the palette: <code>foot.ini</code> for foot, <code>fuzzel.ini</code> for
-  fuzzel (opaque, Inter 14 px, radius 12, prompt "Apps", the selected row
+  fuzzel (opaque, Inter 14 px, radius 12, prompt "Start a program" as in every look, the selected row
   in the accent) and <code>swaylock.conf</code> for swaylock.
   It looks in <code>chora/tiling/</code> of the config directory first (a file of
   yours wins), then in <code>chora-tiling/theme/</code> of the runtime directory,
@@ -4618,6 +4634,10 @@ reads the insets of a slice in pixels of the file. The pictures:</p>
 <li>the icons of the desktop, between the wallpaper and the windows;</li>
 <li>the wallpaper below everything: Bliss when it is installed, else Bløff.</li>
 </ul>
+<p>The wallpaper and the icons are the program <code>chora-desk</code>; the taskbar,
+the start menu and their tooltips are the program <code>chora-panel</code>.
+<code>chora-xp</code> starts and ends both; when one ends by itself, it starts
+again. They have no settings of their own.</p>
 <p>The start menu, the Run list, the desktop icons and <code>Super+e</code> start a
 program with <code>choractl run</code> (D42) and follow it until its first window
 shows, which the activation token of the start tells. <code>chora-xp</code> shows
@@ -4802,7 +4822,9 @@ Properties and the other dialogs that XP lets move; the Log Off and
 Turn Off dialogs stay fixed in the middle. The close button and Cancel close it without a
 change, OK takes the changes and closes it, and Apply takes them and
 keeps it open. OK and Apply change the setting <code>taskbar</code>, as
-<code>settings.set</code> does. The dialog stays above the windows.</p>
+<code>settings.set</code> does. The dialog stays on its desktop and goes behind a
+window that comes to the front, as a window does; opened again, it comes
+to the front of the desktop that shows.</p>
 <p>This dialog and the others take the keyboard when they open and on a
 click, so that no window behind them hears what a person types. Tab and
 Shift+Tab go from control to control, and a dotted frame shows where the
@@ -4927,9 +4949,9 @@ core. Cancel and the close button close it without a change:</p>
 </ul>
 <p>Log Off and Turn Off Computer open XP's dialogs in the middle of the
 output, and the desktop behind them fades to gray in 1.5 seconds. Super+Shift+e
-opens the Turn Off dialog too. It has the buttons Lock, Log Off, Stand By,
-Turn Off and Restart; the Log Off dialog has Switch User and Log Off. Lock
-in the footer of the start menu locks the screen at once. The dialogs are
+opens the Turn Off dialog too. It has the buttons Stand By, Turn Off and
+Restart of XP; the Log Off dialog has Lock, in the place of Switch User since
+chora has no second session to switch to, and Log Off. The dialogs are
 modal: the start menu, the switcher and the system menu wait until
 they close, and the method <code>start_menu</code> fails meanwhile. As on XP,
 they have no default button and take no keys: Return does nothing, a
@@ -4970,8 +4992,7 @@ notice says so when the script is not installed:</p>
 </table>
 <p>Stand By is also disabled when the first word of its command is not on
 the <code>PATH</code>. A command such as <code>loginctl terminate-session
-$XDG_SESSION_ID</code> ends a login session. Switch User is always disabled,
-because chora has no second session to switch to. Cancel or a click
+$XDG_SESSION_ID</code> ends a login session. Cancel or a click
 outside the dialog closes it, as does Escape. The buttons light up under
 the pointer. Tab and the arrows light them up too, and Enter presses the
 lit one; until then none is lit, so that Enter alone ends no session.</p>
@@ -5063,7 +5084,7 @@ of another client changes nothing.</p>
 </tr>
 <tr>
 <td>Super+Shift+e</td>
-<td>open the Turn Off dialog with Lock, Log Off, Stand By, Turn Off and Restart</td>
+<td>open the Turn Off dialog with Stand By, Turn Off and Restart</td>
 </tr>
 <tr>
 <td>Super+Print</td>
@@ -5145,7 +5166,7 @@ caller on a client socket needs <code>methods.privileged</code> besides
 <tr>
 <td><code>clock.step</code></td>
 <td><code>ms</code>, and optionally <code>hold</code></td>
-<td>privileged; <code>choractl record</code> calls it for each frame: the menus, the tooltips and the effects take the time of the recording (see <a href="../api/#recording">Recording</a>)</td>
+<td>privileged; <code>choractl record</code> calls it for each frame: the menus, the tooltips and the effects take the time of the recording; the answer names the <code>parts</code> whose clocks go after it (see <a href="../api/#recording">Recording</a>)</td>
 </tr>
 <tr>
 <td><code>window.move</code></td>
@@ -5219,7 +5240,7 @@ that the file leaves out takes its default:</p>
 <tr>
 <td><code>terminal</code></td>
 <td><code>foot</code></td>
-<td>the terminal of Terminal at the top of the start menu; <code>CMD -e</code> runs the programs with <code>Terminal=true</code></td>
+<td>the terminal of Terminal at the top of the start menu, unless <code>programs.terminal</code> of the system names another; <code>CMD -e</code> runs the programs with <code>Terminal=true</code></td>
 </tr>
 <tr>
 <td><code>launcher</code></td>

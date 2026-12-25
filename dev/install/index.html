@@ -1404,7 +1404,16 @@ XDG data directory. chora does not ship them. Without them, the look
 falls back to its own art. <a href="../configuration/#flavors">Configuration</a>
 lists the folders.</p>
 <h2 id="build-from-source">Build from source<a class="headerlink" href="#build-from-source" title="Permanent link">&para;</a></h2>
-<p>You need the Rust toolchain of <code>rust-toolchain.toml</code>.</p>
+<p>You need the Rust toolchain of <code>rust-toolchain.toml</code> and the headers of
+the system libraries, on Fedora the packages of
+<code>dist/fedora-build-requires.txt</code>:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span><span class="k">$(</span>grep<span class="w"> </span>-vxE<span class="w"> </span><span class="s1">'cargo|clippy|rust'</span><span class="w"> </span>dist/fedora-build-requires.txt<span class="k">)</span>
+</code></pre></div>
+<p>On an image-based system, run this and the build in a toolbox of the same
+Fedora release (<code>toolbox create</code>, <code>toolbox enter</code>). The binaries run on the
+host, which then needs the libraries themselves:
+<code>ldd target/debug/chora | grep "not found"</code> prints nothing when all are
+there.</p>
 <div class="highlight"><pre><span></span><code>cargo<span class="w"> </span>build<span class="w"> </span>--workspace
 <span class="nv">PATH</span><span class="o">=</span><span class="nv">$PWD</span>/target/debug:<span class="nv">$PATH</span><span class="w"> </span>chora<span class="w"> </span>--<span class="w"> </span>chora-tiling
 </code></pre></div>

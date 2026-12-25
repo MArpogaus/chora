@@ -1684,8 +1684,9 @@ fails below a threshold.</p>
 <ol>
 <li><strong>The focused pane.</strong> The focused pane has full opacity and an accent
     hairline with a soft glow. It is the pane flown into, else the pane
-    under the pointer or ahead, as the pane label picks it. The other
-    panes fade into the fog with their distance. While a cube is open
+    under the pointer or ahead, as the pane label picks it; none is
+    ahead while the keys and the bar go to a cube, and a cube that a
+    cylinder hides has neither. The other panes fade into the fog with their distance. While a cube is open
     the fog starts behind the panes beside it, so that they are as clear
     as its faces.</li>
 <li><strong>A pane bends as one thing.</strong> With the effect <code>wobbly</code>, a dragged
@@ -1735,12 +1736,14 @@ mockups rendered over real captures.</p>
     draws this ring; it shows the hover fill. A chosen row in a list
     has an accent fill at 0.16 in the light theme and 0.30 in the dark.</li>
 <li><strong>Three families of places.</strong> Ambient capsules sit at the edges
-    and on the pane: the voice island at the top right,
+    and on the pane: the voice island at the top right, which shows only
+    with a sentence, a question or the muted mic (owner 12-25),
     the hints at the bottom centre; the notices are cards of <code>chora-notify</code>
     in the same glass, under the voice island.
     One more capsule in the top left corner holds the clock and the
     doors, plain words on glass that a click works: <code>Programs</code>, <code>Keys</code>,
-    <code>Lock</code>, <code>Power</code>, <code>Screenshot</code> and the volume word. It hides in a
+    <code>Lock</code>, <code>Power</code>, <code>Screenshot</code>, the volume word and the word of the
+    helper with its state, <code>atlas · listening</code>. It hides in a
     face of a cube, whose look has its own doors, and shows again stood
     back from the cube, as in the walk. It hides
     in a pane too: the window there has the whole screen.
@@ -1761,7 +1764,7 @@ mockups rendered over real captures.</p>
     silent alias, opens the bindings overlay. <code>F1</code> opens it too, in the walk and while a cube stands
     back; in a pane or a face the construct grabs F1 only with the grant
     <code>input.grab-any</code>, else F1 reaches the program there and <code>Super+F1</code> or the
-    hint <code>All keys</code> opens the list (the hint names the key that works; in a face or a pane it stays after its 3 s as the resting chip, <code>Step back</code> and <code>All keys</code> (no dimming: the contrast guide wants 7:1), so a click always reaches the list and the way out, co-42, co-76). It lists the
+    hint <code>All keys</code> opens the list (the hint names the key that works; in a pane the bar shows <code>Step back</code> alone for 3 s after the arrival, owner 12-25). It lists the
     keys that the focused look holds now and the keys shared by every
     look, grouped and searchable. Each window manager declares its keys
     with words through <code>chora-kit</code>, so the overlay never lists a key

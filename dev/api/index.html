@@ -3553,7 +3553,10 @@ of a take follow each other with no scene time between them.</p>
 <p><code>choractl record --fps 30 --frames N --out DIR</code> writes
 <code>DIR/frame-00001.png</code> and on. A first step stops all clocks. Then, for
 each frame, it calls <code>record.step</code>, then <code>clock.step</code> of every plugin
-that exports it, then <code>record.frame</code>.
+that exports it, then <code>record.frame</code>. A plugin whose parts are programs
+of their own, as those of <code>chora-xp</code>, names them in its answer
+(<code>{"parts": ["desk", "panel"]}</code>): they are stepped once more after it, so
+that the frame shows what it told them.
 At the end, also after a failure, it lets all clocks run again. With
 <code>--pointer arrow</code> or <code>--pointer none</code>, the frames show an arrow or
 nothing in place of the mark of injected input. With <code>--script FILE</code>,
