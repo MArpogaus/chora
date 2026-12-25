@@ -378,7 +378,8 @@ view unload work >/dev/null || fail "the unload failed"
 ctl query owner:view-work | jq -e 'length == 0' >/dev/null || fail "the unload left nodes"
 # Only the plugin of this core: other sessions may run on the host.
 pkill -P "$chora_pid" -x chora-tiling
-wait_for count_is 0 '.owner == "tiling"'
+tiling_is_gone() { ! ctl call tiling get_layout; }
+wait_for tiling_is_gone
 view load work >"$out/view-start.json" || fail "the view did not start its plugin"
 jq -e '.started == ["tiling"]' "$out/view-start.json" >/dev/null ||
     fail "start: $(cat "$out/view-start.json")"
