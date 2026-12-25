@@ -173,12 +173,12 @@ impl Construct {
     }
 
     /// Where the person stands: the pose to go back to while the camera
-    /// is in a pane or on its way into one, else the pose. A new pane is
-    /// placed from there, so that it stands beside the others and not
-    /// out in the space from the pose inside a pane (co-86).
+    /// is in a pane or on its way into one, else the end of its way. A new
+    /// pane is placed from there, so that it stands beside the others and
+    /// not out in the space from the pose inside a pane (co-86).
     pub(crate) fn stand(&self) -> Pose {
         let gliding_in = self.glide.as_ref().and_then(|g| g.into.as_ref());
-        (self.flown.as_ref().or(gliding_in)).map_or(self.pose, |f| f.back)
+        (self.flown.as_ref().or(gliding_in)).map_or_else(|| self.target(), |f| f.back)
     }
 
     /// Whether the keyboard is with the window of a pane: the camera is

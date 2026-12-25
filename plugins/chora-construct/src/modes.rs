@@ -360,8 +360,8 @@ impl Construct {
             return Ok(());
         }
         if act == Act::StepBack {
-            self.make_way()?;
             self.go_to_the_overlook();
+            self.make_way()?;
         }
         if act == Act::StepIn {
             if by == By::Person {

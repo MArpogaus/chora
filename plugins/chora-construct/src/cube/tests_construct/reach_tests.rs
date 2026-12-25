@@ -868,6 +868,34 @@ fn a_step_back_while_the_camera_glides_into_a_pane_leaves_the_pane() {
     );
 }
 
+/// Round 88 (gate-construct-drop): a window pulled out of the face stands
+/// behind the cube, and Alt+Escape comes while the camera still glides to
+/// it, so that it looks past the cube at that moment. The person steps back
+/// from the cube all the same: the pane comes out beside it.
+#[test]
+fn a_step_back_on_the_way_to_a_pane_behind_the_cube_brings_the_pane_beside_it() {
+    let (mut construct, core, _lines) = super::with_hint_bar("step-back-behind");
+    the_pane_window(&mut construct, &core);
+    let host = construct.cube.as_mut().unwrap();
+    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    host.step = None;
+    let (centre, home) = (host.centre(), host.home());
+    construct.pose = home;
+    let [fx, fz] = home.forward();
+    construct.panes[0].at = [centre[0] + fx * 900.0, centre[1] + fz * 900.0];
+    construct.fly_in(0).unwrap();
+    construct.pose.yaw += 1.4;
+    construct
+        .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
+        .unwrap();
+    construct.pose = construct.glide.take().expect("the step back").to;
+    assert!(
+        construct.pane_beside(),
+        "the pane stands at {:?}, the cube at {centre:?}",
+        construct.panes[0].at
+    );
+}
+
 /// co-80c (r10), co-79: stood back by Alt+Escape or the hint `Step back`
 /// out of the pane of a window pulled out of face 0, and turned to face
 /// 1: the window of the pane is on no face, so the bar still names
