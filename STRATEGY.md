@@ -254,4 +254,13 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   error, 112 lines less (769a51573); slanted edges of a plane fade over one pixel (54cc67db2); the two Notepad gates share
   their session (03d28030f).
 - Two findings of the round ("late" dialogs) were only the debug build: users get RELEASE programs from Kim on.
-- Running: round 87 (film and gates) on 5fa3d3872; then gate-lib and selftests alone, dev, Kim, round 2.
+- Round 87 on 5fa3d3872: film 9/9, 80 gates PASS, 5 red, all explained: the old foot; matrix (a real fault in the core, fixed
+  in 4209c6071, and Super+x in the test); three mc gates that looked at the old place of the Programs box, or at the hidden copy
+  of the column that a cross-fade leaves (a4db86ad7).
+- Practice: after a move of a menu or box run mc-sofa, mc-remote and settings-dark-paths; they click by place.
+- Each key of the key list has one meaning (3ddd34139); a key opens its window in the look that has the keyboard (4209c6071);
+  the door cells share their keys (4c902566c).
+- XP split, step 1 (libraries that chora-xp links, docs/xp-split.md): desktop = chora-desk (d2c1088d7), shared helpers to kit
+  and draw (9d44a6ed0), panel = chora-panel (eba701619). Left: the stacking window manager (window, decoration, switcher,
+  resize, restart); it is entangled with wm.rs, so look at what it needs before moving.
+- Running: round 88 (film and gates) on eba701619; then gate-lib and selftests alone, dev, Kim with RELEASE programs, round 2.
