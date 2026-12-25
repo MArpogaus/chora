@@ -227,9 +227,9 @@ core_diag() {
     echo "core pids: $(XDG_RUNTIME_DIR=$session_runtime session_pids -x chora | tr '\n' ' '); socket dir: $(find "$dir" -maxdepth 1 2>&1 | tr '\n' ' '); log: $(tail -n 6 "$session_runtime/chora.log" 2>&1 | cut -c1-200 | tr '\n' '|')"
 }
 settled() {
-    until_ok "a=\$($1); sleep 0.3; [ -n \"\$a\" ] && [ \"\$a\" = \"\$($1)\" ]" "${2:-30}" || true
+    until_ok "a=\$($1); sleep ${3:-0.3}; [ -n \"\$a\" ] && [ \"\$a\" = \"\$($1)\" ]" "${2:-30}" || true
 }
-settle() { settled "ctl render-stats | jq -c '.outputs | map_values(.damaged_frames)'"; }
+settle() { settled "ctl render-stats | jq -c '.outputs | map_values(.damaged_frames)'" 30 1; }
 pace() { sleep "$1"; }
 until_ok() {
     local rounds=${2:-40}

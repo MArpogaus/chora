@@ -13,10 +13,11 @@
 #    HEADLESS-1; xp holds none, though it got a window.
 # 2. The second move takes the last window of tiling: tiling holds the
 #    keyboard with its desktop, xp still none.
-# 2b. The Looks door opens again on the empty desktop and Escape closes
-#    its picker (tiling-focus r4, ricer run 2 of p2-r12): the picker
+# 2b. On the empty desktop the Looks door opens no picker, as no window can
+#    move, and tiling keeps the keyboard. The Apps door opens the launcher
+#    and Escape closes it (tiling-focus r4, ricer run 2 of p2-r12): it
 #    takes the keyboard as an exclusive layer and gives it back to the
-#    desktop of tiling, which holds it under the picker and after (I3).
+#    desktop of tiling, which holds it under the launcher and after (I3).
 # 3. L3 after it (Super+2, Super+1) holds with tiling after each key:
 #    the contract of tests/persona/check.py.
 # 4. Super+F1 opens the key list of tiling, Escape closes it, and the
@@ -102,14 +103,17 @@ ok "the second move: the last window went to xp, tiling holds the keyboard with 
 
 act look >/dev/null || fail "look"
 act click 82 15 >/dev/null || fail "click on the Looks door on the empty desktop"
-until_ok launcher_up 80 || fail "the picker of the Looks door did not start on the empty desktop"
-echo "holders with the picker open: $(holders)"
-act key Escape >/dev/null || fail "Escape on the picker"
-until_ok '! launcher_up' 40 || fail "Escape did not close the picker"
+holds '! launcher_up' 3 || fail "the Looks door opened a picker without a window to move"
+[ "$(holder tiling)" = '{"holder":"tiling"}' ] || fail "the Looks door took the keyboard from the empty desktop: $(holders)"
+act click 30 15 >/dev/null || fail "click on the Apps door on the empty desktop"
+until_ok launcher_up 80 || fail "the launcher of the Apps door did not start on the empty desktop"
+echo "holders with the launcher open: $(holders)"
+act key Escape >/dev/null || fail "Escape on the launcher"
+until_ok '! launcher_up' 40 || fail "Escape did not close the launcher"
 until_ok "[ \"\$(holder tiling)\" = '{\"holder\":\"tiling\"}' ]" 20 ||
-    fail "the picker closed on the empty desktop: tiling does not hold the keyboard: $(holders)"
-[ "$(holder xp)" = '{"holder":null}' ] || fail "the picker closed on the empty desktop: xp took the keyboard: $(holders)"
-ok "the picker on the empty desktop closed with Escape, tiling holds the keyboard with its desktop ($(holders))"
+    fail "the launcher closed on the empty desktop: tiling does not hold the keyboard: $(holders)"
+[ "$(holder xp)" = '{"holder":null}' ] || fail "the launcher closed on the empty desktop: xp took the keyboard: $(holders)"
+ok "the launcher on the empty desktop closed with Escape, tiling holds the keyboard with its desktop ($(holders))"
 
 check begin >/dev/null || fail "check.py begin"
 shown_tag() { admin state tiling | jq -e --argjson t "$1" '.desks[0].shown == [$t]' >/dev/null; }

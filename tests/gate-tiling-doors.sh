@@ -67,7 +67,7 @@ after=$(jq -r .layout <<<"$info")
 [ "$before" != "$after" ] || fail "a click on the layout word kept $before"
 ok "a click on the layout word goes from $before to $after"
 
-click $((pill - 40))
+click 55
 marked fuzzel || fail "Apps did not run the launcher"
 ok "Apps runs the launcher"
 

@@ -21,7 +21,7 @@ export XDG_CONFIG_HOME=$config XDG_STATE_HOME=$config/state
 shots=${EFFECTS_CAPTURES:-$config/shots}
 mkdir -p "$shots"
 export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-100000}
-session_start 1920x1080 -- "$bin/chora-tiling"
+session_start 1920x1080 -- "$bin/chora-tiling" --no-companions
 grant screen.capture
 "$bin/choractl" grant choractl methods.call >/dev/null || fail "the grant"
 
