@@ -5,68 +5,13 @@
 # editor is installed; with a fake editor with a window on PATH its window
 # opens. A terminal editor serves only when the setting `editor` names it.
 #
-# Usage: tests/gate-xp-notepad-fallback.sh   BIN: directory with the binaries
-#   SHOTS  a directory that keeps the capture xp-notepad-fallback.png
+# Usage: tests/gate-xp-notepad-gui-only.sh   BIN: directory with the binaries
+#   SHOTS  a directory that keeps the capture xp-notepad-no-gui-editor.png
 set -u
-. "$(dirname "$0")/gate-lib.sh"
-need foot
-need jq
-need dbus-daemon
-need_bins chora choractl chora-xp
-temp_config
-work=$XDG_CONFIG_HOME
-export HOME=$work/home
-export XDG_DATA_HOME=$work/data
-export XDG_DATA_DIRS=$work/none
-mkdir -p "$HOME" "$XDG_DATA_HOME" "$work/chora" "$work/path" "$work/fakes"
-for tool in /usr/bin/*; do
-    case ${tool##*/} in
-    lowriter | mousepad | gedit | gnome-text-editor | kwrite | kate | xed | pluma | featherpad | leafpad | l3afpad | geany | vim | vi | vim.* | vi.*) ;;
-    *) ln -sf "$tool" "$work/path/${tool##*/}" ;;
-    esac
-done
-case_file=$work/case
-echo none >"$case_file"
-sed "s|^editor:.*|editor:|" "$repo/plugins/chora-xp/xp.yaml" >"$work/chora/chora-xp.yaml"
+. "$(dirname "$0")/xp-notepad-lib.sh"
 export EDITOR=nano
-export PATH=$bin:$work/fakes:$work/path
-export CHORA_LOG=$work/chora.log
-session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
-bus="unix:path=$XDG_RUNTIME_DIR/bus"
-dbus-daemon --session --nofork --address="$bus" >"$work/dbus.log" 2>&1 &
-pids+=($!)
-for _ in $(seq 50); do
-    [ -S "$XDG_RUNTIME_DIR/bus" ] && break
-    sleep 0.2
-done
-grant screen.capture input.inject methods.call
-start_notify "$work/notify.log"
-menu_visible() { ctl query id:xp-menu | jq -e '.[0].visible == true' >/dev/null; }
-notice() {
-    ctl call notify state.get 2>/dev/null |
-        jq -e --arg s "$1" --arg b "$2" '.shown[]? | select(.summary == $s and (.body | contains($b)))' >/dev/null
-}
-wait_notice() {
-    for _ in $(seq 60); do
-        notice "$1" "$2" && return 0
-        sleep 0.5
-    done
-    fail "no notice $1 / $2: $(ctl call notify state.get 2>&1)"
-}
-click_notepad() {
-    click_xy 50 785
-    for _ in $(seq 40); do
-        menu_visible && break
-        sleep 0.25
-    done
-    menu_visible || fail "the start button opens no start menu"
-    sleep 1
-    item=$(ctl query kind:image | jq -c '[.[] | select(.meta.text == "Notepad" and (.id | startswith("xp-item-")))] | .[0]')
-    [ "$item" != null ] || fail "the start menu has no entry Notepad"
-    read -r x y w h < <(jq -r '.rects | to_entries[0].value | map(floor) | join(" ")' <<<"$item")
-    click_xy $((x + w / 2)) $((y + h / 2))
-}
-set_editor() { ctl call xp settings.set "{\"editor\": \"$1\"}" >/dev/null || fail "settings.set editor $1"; }
+notepad_path nano
+notepad_session
 
 surfaces() { ctl query kind:surface | jq -c '[.[].app_id] | sort'; }
 
@@ -79,18 +24,14 @@ sleep 5
 ok "nano is the only editor: a notice says no text editor is installed and no window opens"
 
 echo gui >"$case_file"
-cat >"$work/fakes/mousepad" <<FAKE
-#!/bin/sh
-exec foot -a "notepad-\$(cat $case_file)" sh -c 'sleep 600'
-FAKE
-chmod +x "$work/fakes/mousepad"
+fake_window mousepad
 set_editor chora-no-such-editor
 click_notepad
-ctl wait --timeout 15 'app_id:notepad-gui kind:surface' >/dev/null || fail "with a fake mousepad on PATH no window opened"
+opens notepad-gui "with a fake mousepad on PATH no window opened"
 ok "a fake editor with a window on PATH opens its window"
 
 rm "$work/fakes/mousepad"
 set_editor "foot -a notepad-terminal nano"
 click_notepad
-ctl wait --timeout 15 'app_id:notepad-terminal kind:surface' >/dev/null || fail "with a terminal editor in the settings no window opened: $(surfaces)"
+opens notepad-terminal "with a terminal editor in the settings no window opened"
 ok "a terminal editor named in the settings opens from the start menu"
