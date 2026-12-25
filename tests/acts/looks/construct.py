@@ -12,6 +12,7 @@ Without construct the pager of xp switches its desks itself.
 """
 
 import os
+import re
 import signal
 import subprocess
 import time
@@ -758,7 +759,7 @@ def cylinders(n):
     card, and the cube has its four faces beside them."""
 
     def verify(after):
-        cards = [i for i in after.by_id() if i.startswith("construct-cylinder-") and not i.endswith("-mirror")]
+        cards = [i for i in after.by_id() if re.fullmatch(r"construct-cylinder-.*-\d+", i)]
         return [] if len(cards) == 8 * n else [f"{len(cards)} cards for {n} cylinders of 8 seats"]
 
     return verify

@@ -630,6 +630,13 @@ def a_faded(take, arg):
 
 
 PANES = ("construct-cube-face-", "construct-cube-float-", "construct-cylinder-", "construct-note-", "construct-pane-", "construct-manager-", "construct-plugin-")
+PARTS = ("-mirror", "-source", "-fill", "-word")
+
+
+def is_pane(node):
+    """Whether a node is a pane of the space: not its mirror image, and not what a card is made of."""
+    name = str(node.get("id", ""))
+    return name.startswith(PANES) and not name.endswith(PARTS)
 
 
 def a_panes(take, arg):
@@ -639,7 +646,7 @@ def a_panes(take, arg):
     so the recording shows the burn to its end."""
 
     def check(after):
-        panes = [n for n in after.nodes if str(n.get("id", "")).startswith(PANES) and not str(n.get("id", "")).endswith(("-mirror", "-source"))]
+        panes = [n for n in after.nodes if is_pane(n)]
         if "off_screen" in arg:
             off = take.panes_off_screen()
             return [] if len(off) == arg["off_screen"] else [f"{len(off)} panes do not show whole on the screen: {off}"]
@@ -1379,7 +1386,7 @@ class Take:
         off = []
         for n in self.S.query("*"):
             nid = str(n.get("id", ""))
-            if not nid.startswith(PANES) or nid.endswith("-mirror") or n.get("opacity", 1.0) <= 0 or n.get("visible") is False:
+            if not is_pane(n) or n.get("opacity", 1.0) <= 0 or n.get("visible") is False:
                 continue
             rect = (n.get("rects") or {}).get(self.screen)
             inside = rect and rect[0] >= 0 and rect[1] >= 0 and rect[0] + rect[2] <= width and rect[1] + rect[3] <= height
