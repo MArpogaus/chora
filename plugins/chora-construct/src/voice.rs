@@ -61,7 +61,7 @@ impl Construct {
             .unwrap_or_default();
         crate::names::pane_label(
             (info.title.as_deref(), info.app_id.as_deref()),
-            (command, &self.settings.value.terminal),
+            (command, &self.settings.value.terminal()),
             chora_kit::words::Language::of_session(),
         )
     }

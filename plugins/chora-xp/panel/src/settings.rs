@@ -101,14 +101,14 @@ pub struct Settings {
 }
 
 /// What the start menu takes from the settings of its look.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Start<'a> {
     /// The programs of the left column.
     pub programs: &'a [Program],
     /// The settings of Customize Start Menu.
     pub settings: &'a Settings,
     /// The shell command of the terminal.
-    pub terminal: &'a str,
+    pub terminal: String,
     /// The shell command of Run.
     pub launcher: &'a str,
     /// The shell command of the file manager, which opens the places.

@@ -347,6 +347,13 @@ pub fn command(command: &str, colors: &BTreeMap<String, [f64; 4]>, section: &str
     })
 }
 
+/// The command of a content of kind app, with the colors of the theme; the
+/// terminal that the person chose takes the place of a terminal.
+pub fn app_command(config: &crate::config::Config, content: &Content) -> String {
+    let own = command(&content.command, config.colors(), config.section());
+    config.common.system.programs.shell(&own)
+}
+
 /// The milliseconds to the next full minute, and a little more, never
 /// above the longest duration of the core.
 pub fn to_next_minute() -> f64 {
@@ -1309,11 +1316,7 @@ impl Mc {
             return;
         }
         let config = &self.settings.value;
-        let command = command(
-            &config.contents[app].command,
-            config.colors(),
-            config.section(),
-        );
+        let command = app_command(config, &config.contents[app]);
         let mint = self.rt.conn.activation_token();
         if let Some((token, _)) = crate::launch::start(&command, mint.as_deref()) {
             self.starting.insert(token, crate::Target::Dock(app.into()));
@@ -1868,6 +1871,19 @@ mod tests {
             ),
             "foot -o colors-dark.bg=ff8000 {x}"
         );
+    }
+
+    /// The terminal that the person chose starts in the drawer and in the
+    /// scene of the terminal; an app that is no terminal stays.
+    #[test]
+    fn the_chosen_terminal_takes_the_place_of_foot() {
+        let (mut mc, _model) = crate::testing::mc("chosen-terminal", [1280, 720]);
+        let config = &mut mc.settings.value;
+        config.common.system.programs.terminal = Some("kitty".into());
+        assert_eq!(app_command(config, &config.contents["shell"]), "kitty");
+        let mut news = config.contents["shell"].clone();
+        news.command = "news --all".into();
+        assert_eq!(app_command(config, &news), "news --all");
     }
 }
 

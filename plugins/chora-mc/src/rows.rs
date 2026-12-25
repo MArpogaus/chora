@@ -1,12 +1,14 @@
 //! The settings of every look in mc: the rows of [`chora_kit::rows`] in the
 //! margin column, in the place and the style of the key list. A choice is
 //! its two words, the one that holds in the color of the text; the volume
-//! is the track of the Volume door. A click on a word takes it, a drag on
+//! is the track of the Volume door, the terminal its name and its place
+//! among the installed ones. A click on a word takes it, one on the name
+//! the next program, a drag on
 //! the track sets the level; the arrows do the same while the page holds
 //! the keyboard, which it takes from a window and gives back.
 
 use chora_kit::{
-    rows::{Act, Change, List, Now, Row, places::sounding},
+    rows::{Act, Change, Control, List, Now, Row, places::sounding},
     words::Language,
 };
 use chora_scene::ipc::ClientError;
@@ -53,7 +55,7 @@ impl Mc {
     fn rows_now(&self) -> Now {
         let config = &self.settings.value;
         let dark = config.theme() == config::Theme::Dark;
-        Now::of(&config.common.system, dark, false, self.volume_reading)
+        Now::of(&config.common.system, dark, self.volume_reading, "foot")
     }
 
     /// The hit token of the row that the keys act on.
@@ -117,9 +119,16 @@ impl Mc {
             hit: Some(format!("row:{name}")),
             ..line(format!("{name}-name"), row.name(language), marked)
         }];
-        let Some(words) = row.words(language) else {
-            items.extend(self.sound_items(line));
-            return items;
+        let words = match row.control(language) {
+            Control::Choice(words) => words,
+            Control::Level => {
+                items.extend(self.sound_items(line));
+                return items;
+            }
+            Control::Steps => {
+                items.extend(self.terminal_items(line));
+                return items;
+            }
         };
         let chosen = self.rows_now().chosen(row);
         let places = [FULL_LIST_WORDS, FULL_LIST_WORDS + SECOND];
@@ -131,6 +140,34 @@ impl Mc {
                 ..line(format!("{name}-{i}"), word, i == chosen)
             }),
         );
+        items
+    }
+
+    /// The name of the terminal, and which of the installed ones it is when
+    /// there is another.
+    fn terminal_items(&self, line: &Line) -> Vec<Item> {
+        let terminal = self.rows_now().terminal;
+        let hit = Some("row:terminal:next".to_owned());
+        let mut items = vec![Item {
+            put: Put::FootRow,
+            x: FULL_LIST_WORDS,
+            hit: hit.clone(),
+            ..line("terminal-program".into(), terminal.name(), true)
+        }];
+        let count = terminal.installed.len();
+        let of = match Language::of_session() {
+            Language::En => "of",
+            Language::De => "von",
+        };
+        if let Some(at) = terminal.place().filter(|_| count > 1) {
+            let place = format!("{} {of} {count}", at + 1);
+            items.push(Item {
+                put: Put::FootRow,
+                x: FULL_LIST_WORDS + TRACK + 16.0,
+                hit,
+                ..line("terminal-place".into(), &place, false)
+            });
+        }
         items
     }
 
@@ -259,7 +296,11 @@ impl Mc {
             _ => None,
         };
         open.list.point(row);
-        let change = share.and_then(|share| open.list.press(row, share, &now));
+        let change = match share {
+            Some(share) => open.list.press(row, share, &now),
+            None if part == "next" => open.list.key("Return", &now),
+            None => None,
+        };
         let act = change.or(Some(Act::Moved));
         self.rows_act(act);
         true
@@ -291,6 +332,15 @@ impl Mc {
         if let Err(err) = done {
             crate::log::log_warn!("settings: {err}");
         }
+    }
+
+    /// Draws the open rows again after a change of the settings that alters
+    /// no page.
+    pub(crate) fn rows_follow(&mut self) -> Result<(), ClientError> {
+        if self.rows.is_some() {
+            return self.rows_marks();
+        }
+        Ok(())
     }
 
     /// Draws the rows again, with the mark at the row of the keys.

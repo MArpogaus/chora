@@ -744,6 +744,28 @@ mod effects {
         assert_eq!(saved(&wm).appearance.dark, Some(true));
     }
 
+    /// The terminal is a setting of every look: OK saves another one, and
+    /// the start menu and the desktop start it.
+    #[test]
+    fn the_defaults_change_the_terminal_of_every_look() {
+        let (mut wm, _methods) = wm_on_fake_core("defaults-shared");
+        let saved = |wm: &Wm| chora_kit::system::load_beside(wm.settings.file());
+        let area = [0, 0, 1280, 770];
+        let own = wm.settings.value.terminal();
+        let _ = wm.open_defaults(area);
+        let i = index_of(&wm, |p| matches!(p, Panel::Defaults(_)));
+        click(&mut wm, i, "ok");
+        assert_eq!(saved(&wm).programs.terminal, None, "nothing chosen");
+        let _ = wm.open_defaults(area);
+        let _ = wm.take_defaults(i, "kitty");
+        assert_eq!(saved(&wm).programs.terminal.as_deref(), Some("kitty"));
+        assert_ne!(own, "kitty");
+        let file = wm.settings.file().to_owned();
+        chora_kit::testing::set_system(&mut wm, &file, "programs.terminal", "kitty");
+        assert_eq!(wm.settings.value.terminal(), "kitty");
+        assert_eq!(wm.desk.terminal, "kitty");
+    }
+
     /// A hit on an Effects control that is not a box or a button keeps the
     /// dialog open, and the close button closes it.
     #[test]

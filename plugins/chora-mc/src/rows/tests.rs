@@ -161,7 +161,7 @@ fn only_the_row_of_the_keys_is_bold() {
         .filter(|i| i.id.ends_with("-name"))
         .map(|i| i.props.weight)
         .collect();
-    assert_eq!(names, [400, 400, 500, 400].map(Some));
+    assert_eq!(names, [400, 400, 500, 400, 400].map(Some));
 }
 
 /// A build made the page anew and nobody had the keyboard after it, so
@@ -185,4 +185,21 @@ fn a_page_built_anew_keeps_the_keyboard() {
     mc.windows.insert("agenda".into(), "s1".into());
     mc.rebuild_pages().unwrap();
     assert_eq!(focused(), page, "a page over its window");
+}
+
+/// A new terminal changes no page, so mc drew nothing and the open
+/// settings kept the name of the last one.
+#[test]
+fn the_open_settings_show_another_terminal_at_once() {
+    let (mut mc, model) = crate::testing::mc("rows-terminal", [1280, 720]);
+    mc.show("agenda", true).unwrap();
+    mc.rows_toggle().unwrap();
+    let name = |mc: &Mc| {
+        let region = mc.region_id(Region::Right);
+        chora_kit::testing::text(&model, &format!("{region}-settings-terminal-program"))
+    };
+    assert_eq!(name(&mc).as_deref(), Some("Foot"));
+    let file = mc.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut mc, &file, "programs.terminal", "kitty");
+    assert_eq!(name(&mc).as_deref(), Some("Kitty"));
 }

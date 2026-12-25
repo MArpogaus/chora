@@ -43,6 +43,7 @@ Its settings:
 | `appearance.dark` | `true`, `false`, `null` (default) | dark mode: `true` shows the dark variant of every look and `false` the light one, at once; `null` leaves each look to its default: construct light, mc dark, tiling the colour scheme of the desktop, else Ink |
 | `clock.hours` | `12`, `24`, `null` (default) | the clocks of every look read `3:05 PM` or `15:05`, at once; `null` leaves each look to its own format: xp 12 hours, the others 24 |
 | `effects.motion` | `true`, `false`, `null` (default) | `false`: no window wobbles, pours into its button, glides to its place or fades, and no text of mc writes itself; `true` and `null` leave each look its own `effects` |
+| `programs.terminal` | a command, `null` (default) | the terminal that every look starts, such as `kitty`; `null` leaves each look its own (foot with the colours and the margins of the look), which also stays when the command is only its program. The command goes before the `-e` (or what the terminal takes instead) of a program that needs a terminal |
 
 ```yaml
 # ~/.config/chora/settings.yaml
@@ -88,18 +89,21 @@ Start, Control Panel, Display, Appearance, Effects.
 ### The settings on the screen
 
 `Super+comma` shows the settings of every look in tiling, in mc and in the
-construct: the look (light or dark), the sound, the clock (24 or 12 hours)
-and the motion of the windows. The rows are the same (`chora_kit::rows`), each
+construct: the look (light or dark), the sound, the clock (24 or 12 hours),
+the motion of the windows and the terminal, one of the installed programs that
+chora knows (`chora_kit::terminal`). The rows are the same (`chora_kit::rows`), each
 look draws them in its own style: tiling on a card, the construct on a glass
 card, mc in its margin column. `Up` and `Down` choose a row, `Left` and
-`Right` change it, `Return` takes the other word or mutes, `Esc` or the same
+`Right` change it, `Return` takes the other word or the next program or
+mutes, `Esc` or the same
 key closes them; the pointer takes a word or a place on the track of the
 volume. A change is saved in `settings.yaml` and every look follows at once.
 
 xp keeps the dialogs of XP: there `Super+comma` opens the Control Panel of
 the Start menu, and closes it. Display, Appearance, Effects has the check
 boxes for the motion of the windows and for dark mode, Sounds and Audio
-Devices has the volume. XP has no choice of 12 or 24 hours in Date and
+Devices has the volume, and Set Program Access and Defaults the terminal. XP
+has no choice of 12 or 24 hours in Date and
 Time, so xp has none yet; its clock follows `clock.hours`.
 
 ## Views
@@ -1108,7 +1112,7 @@ The settings file is `~/.config/chora/chora-construct.yaml` (D62);
 | `radius` | `6000` | the leash radius R around the start point, in logical pixels, for a construct without its own |
 | `pane_distance` | `2000` | how far ahead a new pane appears, in logical pixels |
 | `bindings` | `w a s d`, arrows, `q e`, `r f`, `h`, `Return`, `Super+t`, `Super+Return`, `Super+space`, `Super+x`, `Tab`, `Super+F1`, `F1`, `Super+slash`, `Super+comma`, `Super+c`, `Super+Shift+y`, `Super+Shift+n`, `Super+a`, `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print`, `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute` | keysym name to `forward`, `back`, `left`, `right`, `turn_left`, `turn_right`, `look_up`, `look_down`, `home`, `fly_in`, `windows`, `cube` (opens the cube of `cube_manager`), `cylinder` (puts a new cylinder two steps ahead, see [cube modes](cube-modes.md#cylinders)), `labels` (hides the names of the panes, or shows them again) or one of the actions that every look has: `terminal`, `launcher`, `close`, `keys` (the key list), `chat` (runs `chora-chat`), `lock`, `power` (the power menu), `screenshot`, `volume: up`, `volume: down`, or `volume: mute`, spelled as in mc; the construct does not act on `run`, `give`, `desk`, `cube` as a turn, or `drag`: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names `keys` (of the whole setting), `help`, `volume_up`, `volume_down` and `mute` of earlier versions still load for one release. `F1` is bound to `keys` too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant `input.grab-any`, else F1 reaches the program there, and `Super+F1` or the hint `All keys` (which names the key that works) opens the list by a click. The walk keys `forward`, `back`, `left` and `right` walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in `Super+t`; with Shift, `Super+Shift+e` is tried first and then the key as the keymap shifts it, as in `Super+E`. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning |
-| `terminal` | `foot` | the shell command of the key `terminal`; its window becomes a pane |
+| `terminal` | `foot` | the shell command of the key `terminal`; its window becomes a pane. `programs.terminal` of the system wins over it |
 | `launcher` | `fuzzel` | the shell command of the key `launcher`; the first window that it starts becomes a pane. `fuzzel` alone is the Apps list in the glass of the theme, and the power menu is drawn the same; another command runs as it is |
 | `fly_out` | `Alt+Escape` | the binding that flies out of a pane |
 | `modifier` | `Super` | `Ctrl`, `Alt`, `Shift` or `Super`: with a drag it moves a pane, with the wheel it resizes one |
@@ -2598,7 +2602,7 @@ that the file leaves out takes its default:
 
 | Option | Default | Meaning |
 |--------|---------|---------|
-| `terminal` | `foot` | the terminal of Terminal at the top of the start menu; `CMD -e` runs the programs with `Terminal=true` |
+| `terminal` | `foot` | the terminal of Terminal at the top of the start menu, unless `programs.terminal` of the system names another; `CMD -e` runs the programs with `Terminal=true` |
 | `launcher` | `fuzzel` | Run in the start menu, and All Programs when no desktop file lists a program. With `fuzzel` alone, Run is a box in the look of XP that lists the installed programs, sorted by name; text that matches no row finds programs by their keywords or runs as a command when its program is installed, and after any other text the list shows again under the row `Nothing found for "TEXT"`. Another command runs as it is |
 | `file_manager` | `thunar` | the file manager of the places of the start menu and of the folder icons; `chora-xp` adds the folder to the command |
 | `editor` | none | the shell command of the plain text editor: **Notepad**, the first program below the two pinned rows of the start menu and an entry of All Programs > Accessories. Notepad tries this command, then lowriter, mousepad, gedit, gnome-text-editor, kwrite, kate, xed, pluma, featherpad, leafpad, l3afpad and geany, and skips what is not installed. A terminal editor (nano, vim, `VISUAL`, `EDITOR`) never serves unless you set it here, for example `foot -e nano`; Notepad opens only a window of an editor with a window. When an editor is not installed, or ends with an error before it shows a window, the next one starts, and once its window shows a notice names the editor that serves and why the one before did not. An editor that ends without an error may hand its work to a running instance, so it has 30 seconds after its end to show a window; an editor that runs without a window is waited for. When none opens, a notice says Notepad cannot open. Without an editor with a window, Notepad stays in the menu and a click says "Cannot open Notepad: no text editor installed (for example mousepad)" and opens no window; the packages recommend mousepad. The left column of the start menu is filled with Notepad and programs that do not run in a terminal and have no raw suffix in parentheses in their title. All Programs lists only desktop files whose program is installed |

@@ -154,12 +154,19 @@ pub struct Config {
 }
 
 impl Config {
+    /// The command of the terminal: the one that the person chose for every
+    /// look, else that of xp.
+    #[must_use]
+    pub fn terminal(&self) -> String {
+        self.common.system.programs.terminal(&self.terminal)
+    }
+
     /// What the start menu shows.
     pub fn start(&self) -> start::Start<'_> {
         start::Start {
             programs: &self.programs,
             settings: &self.start_menu,
-            terminal: &self.terminal,
+            terminal: self.terminal(),
             launcher: &self.launcher,
             file_manager: &self.file_manager,
         }

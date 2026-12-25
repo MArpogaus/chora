@@ -327,7 +327,7 @@ impl Construct {
     /// or where a new pane goes.
     pub(crate) fn start_terminal_at(&mut self, spot: Option<([f64; 2], f64)>) {
         self.waiting.retain(|w| !w.stale());
-        let command = self.settings.value.terminal.clone();
+        let command = self.settings.value.terminal();
         let mint = self.rt.conn.activation_token();
         let token = chora_kit::launch::start(&command, mint.as_deref()).map(|(t, _)| t);
         let pane = PaneFile {
@@ -348,7 +348,7 @@ impl Construct {
     /// faces when it comes (`hand_to_the_faces`) and no pane is made
     /// (rcr1-1).
     pub(crate) fn start_terminal_in_face(&mut self) {
-        let command = self.settings.value.terminal.clone();
+        let command = self.settings.value.terminal();
         let mint = self.rt.conn.activation_token();
         if let Some((token, _)) = chora_kit::launch::start(&command, mint.as_deref()) {
             self.face_tokens.push(token);

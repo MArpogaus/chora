@@ -737,6 +737,24 @@ pub fn launch_line(
     Ok(line)
 }
 
+/// The command line of the terminal that the person chose instead of foot,
+/// with the arguments `rest` of the caller, where `-e` stands before a
+/// command to run.
+#[must_use]
+pub fn chosen_terminal(system: &chora_kit::system::System, rest: &[String]) -> Option<Vec<String>> {
+    let command = system.programs.terminal("foot");
+    if command == "foot" {
+        return None;
+    }
+    let mut rest = rest.to_vec();
+    if let Some(run) = rest.iter_mut().find(|word| *word == "-e") {
+        chora_kit::terminal::run_word(&command).clone_into(run);
+    }
+    let start = format!("exec {command} \"$@\"");
+    let shell = ["sh".to_owned(), "-c".to_owned(), start, "sh".to_owned()];
+    Some(shell.into_iter().chain(rest).collect())
+}
+
 /// The file name of the wallpaper of a scheme.
 fn scheme_wallpaper(scheme: Scheme) -> &'static str {
     match scheme {
@@ -927,6 +945,20 @@ mod tests {
             .find_map(|l| l.strip_prefix(&format!("{key}=")))
             .unwrap_or_default();
         line.to_owned()
+    }
+
+    /// The terminal that the person chose takes the arguments of foot, with
+    /// its own word before the command that it runs.
+    #[test]
+    fn the_chosen_terminal_starts_in_the_place_of_foot() {
+        let mut system = chora_kit::system::System::default();
+        let rest = ["-e", "sh", "-c", "echo -e"].map(str::to_owned);
+        assert_eq!(chosen_terminal(&system, &rest), None);
+        system.programs.terminal = Some("ptyxis --new-window".into());
+        let line = chosen_terminal(&system, &rest).expect("another terminal");
+        let start = "exec ptyxis --new-window \"$@\"";
+        assert_eq!(line[..3], ["sh", "-c", start]);
+        assert_eq!(line[4..], ["--", "sh", "-c", "echo -e"]);
     }
 
     #[test]

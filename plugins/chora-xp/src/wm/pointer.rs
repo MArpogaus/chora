@@ -550,7 +550,7 @@ impl Wm {
             command,
             &self.theme.path("fuzzel.ini"),
             &exe.to_string_lossy(),
-            &self.settings.value.terminal,
+            &self.settings.value.terminal(),
         );
         let themed = shared::launcher(&themed);
         if command == apps::NO_EDITOR

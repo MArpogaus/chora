@@ -1,14 +1,14 @@
 //! The settings of every look on a glass card: the rows of
 //! [`chora_kit::rows`], drawn as the start card is. A choice is two words
 //! in a well with the glass of a keycap behind the word that holds, the
-//! volume a line with a knob. The card is the key sheet with other content:
+//! volume a line with a knob, the terminal its name between two arrows. The card is the key sheet with other content:
 //! it takes and gives the keyboard as that one does. The nodes are made
 //! once per theme; [`paint`] sets what a change moves.
 
 use chora_kit::{
     glass::{INNER_RADIUS, PANEL_RADIUS, Type, UNIT, WELL_RADIUS},
     rows::{
-        Act, List, Now, Row,
+        Act, Control, List, Now, Row,
         places::{Places, share, sounding},
     },
     words::Language,
@@ -86,18 +86,22 @@ fn control(look: &Look, row: Row, language: Language) -> Vec<Command> {
     let m = &look.glass;
     let y = line_top(row);
     let track = part(row, "track");
-    let Some(words) = row.words(language) else {
-        let line = PLACES.line(1.0);
-        let round =
-            |name, place: [f64; 4], c| rect(&part(row, name), CARD, place, place[3] / 2.0, c);
-        let level = part(row, "level");
-        return vec![
-            round("line", line, m.separator),
-            round("fill", line, m.accent),
-            round("knob", PLACES.knob(None), m.accent),
-            grip(&track, PLACES.track(row), 0.0, [0.0; 4]),
-            text(look, &level, CARD, (TEXT, ""), [PLACES.left, y], m.text),
-        ];
+    let words = match row.control(language) {
+        Control::Choice(words) => words,
+        Control::Steps => return stepper(look, row),
+        Control::Level => {
+            let line = PLACES.line(1.0);
+            let round =
+                |name, place: [f64; 4], c| rect(&part(row, name), CARD, place, place[3] / 2.0, c);
+            let level = part(row, "level");
+            return vec![
+                round("line", line, m.separator),
+                round("fill", line, m.accent),
+                round("knob", PLACES.knob(None), m.accent),
+                grip(&track, PLACES.track(row), 0.0, [0.0; 4]),
+                text(look, &level, CARD, (TEXT, ""), [PLACES.left, y], m.text),
+            ];
+        }
     };
     let mut thumb = rect(
         &part(row, "thumb"),
@@ -119,6 +123,46 @@ fn control(look: &Look, row: Row, language: Language) -> Vec<Command> {
         text(look, &id, CARD, (TEXT, word), [x, y], m.muted)
     }));
     nodes
+}
+
+/// The nodes of a name between two arrows in a well.
+fn stepper(look: &Look, row: Row) -> Vec<Command> {
+    let m = &look.glass;
+    let y = line_top(row);
+    let mut nodes = vec![grip(
+        &part(row, "track"),
+        PLACES.track(row),
+        WELL_RADIUS,
+        m.well,
+    )];
+    nodes.extend(["‹", "›"].into_iter().enumerate().map(|(i, arrow)| {
+        let x = PLACES.arrow(row, i, look.size(TEXT, arrow, None)[0]);
+        let id = part(row, &i.to_string());
+        text(look, &id, CARD, (TEXT, arrow), [x, y], m.text)
+    }));
+    let id = part(row, "program");
+    nodes.push(text(look, &id, CARD, (TEXT, ""), [PLACES.left, y], m.text));
+    nodes
+}
+
+/// The updates of the terminal: its name, and the arrows of the steps that
+/// there are.
+fn steps(look: &Look, shown: &Shown) -> Vec<Command> {
+    let row = Row::Terminal;
+    let terminal = &shown.now.terminal;
+    let name = terminal.name();
+    let x = PLACES.name(row, look.size(TEXT, name, None)[0]);
+    let named = PropsUpdate {
+        text: Some(name.to_owned()),
+        ..PropsUpdate::at([x, line_top(row)])
+    };
+    let arrow = |right| PropsUpdate {
+        visible: Some(terminal.step(right).is_some()),
+        ..PropsUpdate::default()
+    };
+    [("program", named), ("0", arrow(false)), ("1", arrow(true))]
+        .map(|(name, props)| update(&part(row, name), props))
+        .into()
 }
 
 /// The keys of the card and what they do, on one line under the rows.
@@ -236,7 +280,8 @@ fn paint(look: &Look, shown: &Shown, glide: Option<f64>) -> Vec<Command> {
     };
     let mark = PLACES.mark(shown.marked, FILL[0], FILL[1]);
     let mut updates = vec![goes(node("mark"), mark)];
-    for row in Row::ALL.into_iter().filter(|row| *row != Row::Sound) {
+    let choices = |row: &Row| matches!(row.control(shown.language), Control::Choice(_));
+    for row in Row::ALL.into_iter().filter(choices) {
         let chosen = shown.now.chosen(row);
         updates.push(goes(part(row, "thumb"), PLACES.thumb(row, chosen)));
         updates.extend([0, 1].map(|word| {
@@ -245,6 +290,7 @@ fn paint(look: &Look, shown: &Shown, glide: Option<f64>) -> Vec<Command> {
         }));
     }
     updates.extend(slider(look, shown));
+    updates.extend(steps(look, shown));
     updates
 }
 
@@ -300,8 +346,9 @@ impl Construct {
     fn shown_rows(&self, list: List) -> Shown {
         let dark = self.settings.value.theme() == Theme::Dark;
         let system = &self.settings.value.common.system;
+        let terminal = &self.settings.value.terminal;
         Shown {
-            now: Now::of(system, dark, false, self.doors.reading()),
+            now: Now::of(system, dark, self.doors.reading(), terminal),
             marked: list.marked(),
             language: Language::of_session(),
         }

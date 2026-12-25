@@ -142,6 +142,13 @@ impl Config {
         self.common.system.effects.kinds(&self.effects)
     }
 
+    /// The command of the terminal: the one that the person chose for every
+    /// look, else that of the construct.
+    #[must_use]
+    pub fn terminal(&self) -> String {
+        self.common.system.programs.terminal(&self.terminal)
+    }
+
     /// The theme that the look shows: dark when the one setting of the
     /// system, `appearance.dark`, says so, else light.
     #[must_use]

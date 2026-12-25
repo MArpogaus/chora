@@ -889,7 +889,7 @@ impl Plugin for Mc {
             .and_then(|()| self.rt.end_grabs())
             .and_then(|()| {
                 if no_look {
-                    return Ok(());
+                    return self.rows_follow();
                 }
                 if theme_only && self.recolor()? {
                     self.themed = Some(self.theme_of());

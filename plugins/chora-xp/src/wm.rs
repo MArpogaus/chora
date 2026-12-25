@@ -40,6 +40,7 @@ use crate::{
     control::{self, Setting},
     datetime::DateDialog,
     decoration::{self, Button, Part},
+    defaults::DefaultsDialog,
     desktop_icons::{self, DesktopIcons},
     dialog::{self, Hit},
     display::{self, Choices, DisplayDialog, EffectsDialog},
@@ -523,6 +524,8 @@ enum Panel {
     Start(crate::start_dialog::StartDialog),
     /// Sounds and Audio Devices Properties.
     Sound(SoundDialog),
+    /// Set Program Access and Defaults.
+    Defaults(DefaultsDialog),
     /// Help and Support.
     Help(HelpDialog),
 }
@@ -544,6 +547,7 @@ impl Panel {
             Self::Effects(panel) => &mut panel.dialog,
             Self::Start(panel) => &mut panel.dialog,
             Self::Sound(panel) => &mut panel.dialog,
+            Self::Defaults(panel) => &mut panel.dialog,
             Self::Help(panel) => &mut panel.dialog,
         }
     }
@@ -585,6 +589,7 @@ impl Panel {
             Self::Effects(panel) => panel.page(),
             Self::Start(panel) => panel.page(theme),
             Self::Sound(panel) => panel.page(theme),
+            Self::Defaults(panel) => panel.page(theme),
             Self::Help(panel) => panel.page(theme),
         }
     }
@@ -597,6 +602,7 @@ impl Panel {
             Self::Effects(panel) => &panel.dialog,
             Self::Start(panel) => &panel.dialog,
             Self::Sound(panel) => &panel.dialog,
+            Self::Defaults(panel) => &panel.dialog,
             Self::Help(panel) => &panel.dialog,
         }
     }

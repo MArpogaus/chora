@@ -212,7 +212,7 @@ pub fn installed(command: &str, on_path: impl Fn(&str) -> bool) -> bool {
 #[must_use]
 pub fn command(exec: String, in_terminal: bool, terminal: &str) -> String {
     if in_terminal {
-        format!("{terminal} -e {exec}")
+        crate::terminal::running(terminal, &exec)
     } else {
         exec
     }

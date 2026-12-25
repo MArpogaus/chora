@@ -14,6 +14,8 @@ pub enum Setting {
     DateTime,
     /// Opens Display Properties.
     Display,
+    /// Opens Set Program Access and Defaults.
+    Defaults,
     /// Opens Sounds and Audio Devices Properties.
     Sounds,
     /// Opens Help and Support on the table of the keys.
@@ -34,6 +36,11 @@ pub fn menu() -> Vec<Node> {
             "Keyboard Shortcuts",
             "preferences-desktop-keyboard",
             Setting::Keys,
+        ),
+        (
+            "Set Program Access and Defaults",
+            "preferences-system",
+            Setting::Defaults,
         ),
         (
             "Sounds and Audio Devices",
@@ -72,6 +79,7 @@ mod tests {
             Setting::DateTime,
             Setting::Display,
             Setting::Keys,
+            Setting::Defaults,
             Setting::Sounds,
             Setting::Taskbar,
         ]

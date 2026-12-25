@@ -34,11 +34,10 @@ pub const EVENT: &str = "setting.changed";
 pub const NAME: &str = "settings";
 
 /// The default file: every setting unset.
-const DEFAULT: &str =
-    "appearance:\n  dark: null\nclock:\n  hours: null\neffects:\n  motion: null\n";
+const DEFAULT: &str = "appearance:\n  dark: null\nclock:\n  hours: null\neffects:\n  motion: null\nprograms:\n  terminal: null\n";
 
 /// Every setting: its key, and what it is with the values that it takes.
-pub const KEYS: [(&str, &str); 3] = [
+pub const KEYS: [(&str, &str); 4] = [
     (
         "appearance.dark",
         "dark mode: true for dark, false for light, null for the theme of each look",
@@ -50,6 +49,10 @@ pub const KEYS: [(&str, &str); 3] = [
     (
         "effects.motion",
         "the motion of windows: false for none, true or null for the effects of each look",
+    ),
+    (
+        "programs.terminal",
+        "the command of the terminal program, such as kitty; null for the terminal of each look",
     ),
 ];
 
@@ -66,6 +69,44 @@ pub struct System {
     /// How the windows move.
     #[serde(default)]
     pub effects: Effects,
+    /// Which programs the looks start.
+    #[serde(default)]
+    pub programs: Programs,
+}
+
+/// Which programs the looks start.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Programs {
+    /// The command of the terminal program; unset (`null`), each look
+    /// starts the terminal of its own settings.
+    #[serde(default)]
+    pub terminal: Option<String>,
+}
+
+impl Programs {
+    /// The command of the terminal in a look whose own is `own`: the one
+    /// that the person chose. `own` stays where it starts the same program,
+    /// since a look gives its terminal its colours and its margins.
+    #[must_use]
+    pub fn terminal(&self, own: &str) -> String {
+        let chosen = self.terminal.as_deref().filter(|chosen| {
+            crate::terminal::program(chosen) != crate::terminal::program(own)
+                || chosen.split_whitespace().nth(1).is_some()
+        });
+        chosen.unwrap_or(own).to_owned()
+    }
+
+    /// The command line `own` of a look, or the terminal that the person
+    /// chose in its place where it starts a terminal and nothing in it.
+    #[must_use]
+    pub fn shell(&self, own: &str) -> String {
+        let run = crate::terminal::run_word(own);
+        if crate::terminal::of(own).is_none() || own.split_whitespace().any(|word| word == run) {
+            return own.to_owned();
+        }
+        self.terminal(own)
+    }
 }
 
 /// How the looks look.
@@ -158,9 +199,14 @@ impl Effects {
 
 impl Settings for System {
     fn check(&self) -> Result<(), String> {
-        match self.clock.hours {
-            None | Some(12 | 24) => Ok(()),
-            Some(hours) => Err(format!("clock.hours: {hours} is not 12 or 24")),
+        if let Some(hours) = self.clock.hours.filter(|hours| ![12, 24].contains(hours)) {
+            return Err(format!("clock.hours: {hours} is not 12 or 24"));
+        }
+        match &self.programs.terminal {
+            Some(command) if command.trim().is_empty() => {
+                Err("programs.terminal: the command is empty".into())
+            }
+            _ => Ok(()),
         }
     }
 }
@@ -317,13 +363,51 @@ mod tests {
         assert_eq!(system.appearance.dark, Some(true));
         assert_eq!(
             get_at(&system, None).unwrap(),
-            json!({"appearance": {"dark": true}, "clock": {"hours": null}, "effects": {"motion": null}})
+            json!({"appearance": {"dark": true}, "clock": {"hours": null}, "effects": {"motion": null}, "programs": {"terminal": null}})
         );
         assert_eq!(
             set_at(path.clone(), "appearance.dark", Value::Null).unwrap(),
             Value::Null
         );
         assert_eq!(load_at(path).appearance.dark, None);
+    }
+
+    #[test]
+    fn the_terminal_of_the_person_takes_the_place_of_that_of_a_look() {
+        let own = "foot -o pad=12x12";
+        for (chosen, command) in [
+            (None, own),
+            (Some("foot"), own),
+            (Some("/usr/bin/foot"), own),
+            (Some("foot --maximized"), "foot --maximized"),
+            (Some("kitty"), "kitty"),
+        ] {
+            let terminal = chosen.map(str::to_owned);
+            assert_eq!(Programs { terminal }.terminal(own), command);
+        }
+    }
+
+    #[test]
+    fn a_terminal_that_runs_a_program_stays() {
+        let programs = Programs {
+            terminal: Some("kitty".into()),
+        };
+        for (own, command) in [
+            ("foot -o pad=0x0", "kitty"),
+            ("foot -e htop", "foot -e htop"),
+            ("htop", "htop"),
+        ] {
+            assert_eq!(programs.shell(own), command);
+        }
+    }
+
+    #[test]
+    fn an_empty_terminal_is_refused() {
+        let (_dir, path) = file("system-terminal");
+        let err = set_at(path.clone(), "programs.terminal", json!(" ")).unwrap_err();
+        assert!(err.contains("empty"), "{err}");
+        let set = set_at(path, "programs.terminal", json!("kitty"));
+        assert_eq!(set, Ok(json!("kitty")));
     }
 
     #[test]

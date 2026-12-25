@@ -7,6 +7,7 @@ use super::{
     TaskbarDialog, Value, Wm, apps, context, desktop_icons, display, help, json, taskbar, volume,
     wallpaper,
 };
+use crate::defaults::DefaultsDialog;
 use crate::dialog::Click;
 use crate::taskbar_dialog;
 use crate::theme::pixel;
@@ -21,6 +22,7 @@ use chora_kit::{
     clock,
     launcher::HELPER_PROGRAM,
     notice::{self, Notice, Urgency},
+    rows::Terminals,
 };
 
 /// How far the right edge of the volume popup reaches past the left edge
@@ -330,10 +332,10 @@ impl Wm {
         commands.extend(self.change(json!({ "effects": choices.toggles })));
         let held = self.effect_choices();
         if choices.motion != held.motion {
-            self.take_shared("effects.motion", choices.motion);
+            self.take_shared("effects.motion", json!(choices.motion));
         }
         if choices.dark != held.dark {
-            self.take_shared("appearance.dark", choices.dark);
+            self.take_shared("appearance.dark", json!(choices.dark));
         }
         commands
     }
@@ -349,11 +351,11 @@ impl Wm {
     }
 
     /// Changes a setting that every look follows, xp as well.
-    fn take_shared(&mut self, key: &'static str, on: bool) {
+    fn take_shared(&mut self, key: &'static str, value: Value) {
         let file = self.settings.file().to_owned();
-        let change = chora_kit::rows::Change::Setting(key, json!(on));
+        let change = chora_kit::rows::Change::Setting(key, value);
         if let Err(err) = change.apply(&file, &mut self.rt.conn, &self.mixer) {
-            self.notice(None, "Effects", &err, -1);
+            self.notice(None, "Control Panel", &err, -1);
         }
     }
 
@@ -391,6 +393,24 @@ impl Wm {
                 let panel = EffectsDialog::new(self.effect_choices(), self.work_area());
                 self.open_panel(Panel::Effects(panel))
             })
+    }
+
+    /// Set Program Access and Defaults, or the open one on top.
+    pub(super) fn open_defaults(&mut self, area: Rect) -> Vec<Command> {
+        self.reopen(|p| matches!(p, Panel::Defaults(_)))
+            .unwrap_or_else(|| {
+                let terminals = Terminals::of(&self.settings.value.terminal());
+                self.open_panel(Panel::Defaults(DefaultsDialog::new(terminals, area)))
+            })
+    }
+
+    /// Takes the chosen terminal for every look, if it is another one, and
+    /// closes the dialog.
+    fn take_defaults(&mut self, i: usize, program: &str) -> Vec<Command> {
+        if Terminals::of(&self.settings.value.terminal()).program != program {
+            self.take_shared("programs.terminal", json!(program));
+        }
+        self.close_panel(i)
     }
 
     /// Customize Start Menu, or the open one on top.
@@ -449,7 +469,7 @@ impl Wm {
             .collect();
         commands.extend(self.set_taskbar(config.taskbar));
         (self.effects).set_toggles(config.effects, config.common.system.effects);
-        self.desk.terminal.clone_from(&config.terminal);
+        self.desk.terminal = config.terminal();
         self.notepad = apps::system_editors(config.editor.as_deref());
         for panel in &mut self.panels {
             if let Panel::Clock(dialog) = panel {
@@ -465,8 +485,8 @@ impl Wm {
     /// taskbar of a work area.
     fn build_menu(&mut self, area: Rect) -> Vec<Command> {
         let config = self.settings.value.clone();
-        let apps = apps::load(&config.terminal, config.editor.as_deref());
-        let menu = Menu::new(config.start(), apps, &self.theme, &mut self.icons, area[3]);
+        let apps = apps::load(&config.terminal(), config.editor.as_deref());
+        let menu = Menu::new(&config.start(), apps, &self.theme, &mut self.icons, area[3]);
         self.menu.replace(menu, &mut self.theme)
     }
 
@@ -557,6 +577,10 @@ impl Wm {
             Panel::Sound(panel) => {
                 let click = panel.click(hit);
                 self.clicked(i, click, |wm, ask| wm.sound_asks(i, ask))
+            }
+            Panel::Defaults(panel) => {
+                let click = panel.click(hit);
+                self.clicked(i, click, |wm, program| wm.take_defaults(i, &program))
             }
             Panel::Help(panel) => {
                 let click = panel.click(hit);

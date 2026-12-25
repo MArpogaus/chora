@@ -20,6 +20,14 @@ fn saved(tiling: &Tiling) -> chora_kit::system::System {
     chora_kit::system::load_beside(tiling.settings.file())
 }
 
+/// The terminals of a system with foot and kitty, where `program` starts.
+fn terminals(program: &str) -> chora_kit::rows::Terminals {
+    chora_kit::rows::Terminals {
+        installed: chora_kit::terminal::installed(|p| ["foot", "kitty"].contains(&p)),
+        program: program.into(),
+    }
+}
+
 /// The keys change what the row says and the file has it; Escape closes.
 #[test]
 fn the_keys_of_the_card_change_the_settings_of_the_system() {
@@ -79,6 +87,7 @@ fn a_change_of_the_theme_recolours_every_node() {
                 percent: 40,
                 muted: false,
             })),
+            terminal: terminals("foot"),
         },
         marked: Row::Look,
         colors: &Colors::of(Scheme::Paper),
@@ -114,9 +123,9 @@ fn a_change_of_the_theme_recolours_every_node() {
 fn the_thumbs_and_the_knob_stand_where_the_state_is() {
     let sound = |percent, muted| Some(Reading::Level(Volume { percent, muted }));
     let colors = Colors::of(Scheme::Paper);
-    let x = |now: Now, id: String| {
+    let x = |now: &Now, id: String| {
         let shown = Shown {
-            now,
+            now: now.clone(),
             marked: Row::Look,
             colors: &colors,
             language: Language::En,
@@ -134,23 +143,59 @@ fn the_thumbs_and_the_knob_stand_where_the_state_is() {
         twelve: true,
         motion: true,
         sound: sound(100, false),
+        terminal: terminals("foot"),
     };
     assert_eq!(
-        x(now, part(Row::Look, "thumb")),
+        x(&now, part(Row::Look, "thumb")),
         Some(PLACES.thumb(Row::Look, 0)[0])
     );
     assert_eq!(
-        x(now, part(Row::Clock, "thumb")),
+        x(&now, part(Row::Clock, "thumb")),
         Some(PLACES.thumb(Row::Clock, 1)[0])
     );
     assert_eq!(
-        x(now, part(Row::Sound, "knob")),
+        x(&now, part(Row::Sound, "knob")),
         Some(PLACES.left + PLACES.line[0] - PLACES.knob)
     );
     let silent = Now {
         sound: Some(Reading::NoOutput),
         ..now
     };
-    assert_eq!(x(silent, part(Row::Sound, "knob")), None, "no slider");
-    assert_eq!(x(silent, part(Row::Sound, "level")), Some(PLACES.left));
+    assert_eq!(x(&silent, part(Row::Sound, "knob")), None, "no slider");
+    assert_eq!(x(&silent, part(Row::Sound, "level")), Some(PLACES.left));
+}
+
+/// The row of the terminal names the one that starts, and an arrow shows
+/// only where there is a step.
+#[test]
+fn the_terminal_row_shows_its_name_and_the_steps_that_there_are() {
+    let colors = Colors::of(Scheme::Ink);
+    let of = |program: &str| {
+        let shown = Shown {
+            now: Now {
+                dark: true,
+                twelve: false,
+                motion: true,
+                sound: None,
+                terminal: terminals(program),
+            },
+            marked: Row::Terminal,
+            colors: &colors,
+            language: Language::En,
+        };
+        let updates = steps(&shown);
+        let props = |name: &str| {
+            let id = part(Row::Terminal, name);
+            let found = updates.iter().find_map(|command| match command {
+                Command::Update { id: i, props } if *i == id => Some(props.clone()),
+                _ => None,
+            });
+            found.expect("an update of the node")
+        };
+        let arrows = ["0", "1"].map(|arrow| props(arrow).visible);
+        (props(PROGRAM).text, arrows)
+    };
+    let named = |name: &str| Some(name.to_owned());
+    assert_eq!(of("foot"), (named("Foot"), [false, true].map(Some)));
+    assert_eq!(of("kitty"), (named("Kitty"), [true, false].map(Some)));
 }

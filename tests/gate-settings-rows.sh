@@ -6,11 +6,13 @@
 # 2. Left and Right switch between light and dark, live.
 # 3. A click takes the word 12 hours, one on the track of the volume sets
 #    the level, and a change of the volume by its key shows.
-# 4. Escape closes them.
+# 4. The last row steps to the next installed terminal, and names it.
+# 5. Escape closes them, and the key of the terminal starts that one.
 #
 # xp keeps the dialogs of XP: Super+comma opens the Control Panel of the
 # start menu and closes it, the arrows and Return open Display Properties,
 # and Effects switches the motion of the windows and dark mode of every look.
+# Set Program Access and Defaults chooses the terminal.
 #
 # The nodes that take the pointer are named LOOK-settings-ROW-track, the
 # words of the volume LOOK-settings-sound-level. In mc, whose column has two
@@ -50,6 +52,10 @@ SH
     echo 0.40 >"$XDG_CONFIG_HOME/level"
     export PATH=$XDG_CONFIG_HOME/fakes:$PATH
 }
+fake_kitty() {
+    printf '#!/bin/sh\necho kitty >>%s\n' "$XDG_CONFIG_HOME/started" >"$XDG_CONFIG_HOME/fakes/kitty"
+    chmod +x "$XDG_CONFIG_HOME/fakes/kitty"
+}
 start() {
     mkdir -p "$XDG_CONFIG_HOME/chora"
     echo 'test_accept_injected_keys: true' >"$XDG_CONFIG_HOME/chora/chora-$1.yaml"
@@ -84,6 +90,7 @@ part() {
 }
 opened() { part "$1" sound-level | jq -e 'length > 0' >/dev/null; }
 closed() { ctl call "$1" state.get '{}' | jq -e '.open | length == 0' >/dev/null; }
+terminal_is() { part "$1" terminal-program | jq -e --arg t "$2" '.[0].text == $t' >/dev/null; }
 sound_says() { part "$1" sound-level | jq -e --arg t "$2" '.[0].text == $t' >/dev/null; }
 system_has() { [ "$(ctl get "$1")" = "$2" ]; }
 click_share() {
@@ -128,11 +135,22 @@ xp_look() {
     until_ok "system_has appearance.dark true" 60 || fail "xp: Effects left appearance.dark at $(ctl get appearance.dark)"
     until_ok "gone xp-dlg-effects-content-c-motion" 60 || fail "xp: OK leaves Effects open"
     ok "xp: Effects switches the motion of the windows and dark mode of every look"
+    key Super+comma
+    until_ok "row 'Set Program Access and Defaults'" 60 || fail "xp: the Control Panel has no defaults"
+    shot xp control-panel
+    for _ in 1 2 3; do key Down; done
+    key Return
+    click_id xp-dlg-defaults-content-c-kitty
+    shot xp defaults
+    click_id xp-dlg-defaults-content-c-ok
+    until_ok "system_has programs.terminal '\"kitty\"'" 60 || fail "xp: the defaults left programs.terminal at $(ctl get programs.terminal)"
+    ok "xp: Set Program Access and Defaults chooses the terminal of every look"
 }
 
 for look in "${looks[@]}"; do
     temp_config
     fake_sound
+    fake_kitty
     start "$look"
     if [ "$look" = xp ]; then
         xp_look
@@ -164,8 +182,20 @@ for look in "${looks[@]}"; do
     shot "$look" dark
     ok "$look: the pointer takes a word and a level, and a volume key shows"
 
+    until_ok "terminal_is $look Foot" 60 || fail "$look: the settings do not name foot"
+    terminal=(terminal-track 0.9)
+    [ "$look" != mc ] || terminal=(terminal-program-hit 0.5)
+    click_share "$look" "${terminal[@]}"
+    until_ok "system_has programs.terminal '\"kitty\"'" 60 || fail "$look: the step to the next terminal: $(ctl get programs.terminal)"
+    until_ok "terminal_is $look Kitty" 60 || fail "$look: the settings do not name kitty"
+    shot "$look" terminal
+    ok "$look: the pointer steps to the next terminal"
+
     key Escape
     until_ok "closed $look" 60 || fail "$look: Escape leaves the settings open"
     ok "$look: Escape closes the settings"
+    key Super+Return
+    until_ok "grep -qs kitty '$XDG_CONFIG_HOME/started'" 60 || fail "$look: Super+Return does not start kitty"
+    ok "$look: Super+Return starts the chosen terminal"
     stop
 done

@@ -1,7 +1,7 @@
 //! The card of the shared settings: the rows of [`chora_kit::rows`] on the
 //! glass of the key list, in the middle of the current output. A choice is
 //! two words on a track with a thumb behind the word that holds, the volume
-//! a slider with its words. The nodes are made once; [`paint`] sets every
+//! a slider with its words, the terminal its name between two arrows. The nodes are made once; [`paint`] sets every
 //! colour, word and place that a change moves.
 
 use std::{collections::HashMap, time::Instant};
@@ -14,7 +14,7 @@ use crate::{
 use chora_kit::{
     actions::perform::Host,
     rows::{
-        Act, List, Now, Row,
+        Act, Control, List, Now, Row,
         places::{Places, share, sounding},
     },
     volume::Reading,
@@ -40,6 +40,8 @@ const PLACES: Places = Places {
 const BOTTOM: f64 = 60.0;
 /// The mark around a row: its space to the sides, and its height.
 const MARK: [f64; 2] = [12.0, 44.0];
+/// The word of the name of the terminal in the ids of the nodes.
+const PROGRAM: &str = "program";
 /// The space between the line of the volume and its words.
 const AIR: f64 = 16.0;
 /// The height of a line of 14 px text.
@@ -53,6 +55,8 @@ pub struct Card {
     sound: Option<Reading>,
     /// When it asks for the volume again.
     pub check: Instant,
+    /// The name of the terminal that stands in the middle of its track.
+    terminal: String,
 }
 
 /// What the card shows, and how.
@@ -107,26 +111,50 @@ fn control(row: Row, body: &str, shown: &Shown) -> Vec<Command> {
     let ink = channels(&shown.colors.text);
     let face = |x: f64| Face::new([x, line_top(row)], 14.0, 400, ink);
     let track = part(row, "track");
-    let Some(words) = row.words(shown.language) else {
-        let line = PLACES.line(1.0);
-        let round = |name, place: [f64; 4]| rect(&part(row, name), body, place, place[3] / 2.0);
-        return vec![
-            round("line", line),
-            round("fill", line),
-            round("knob", PLACES.knob(None)),
-            grip(&track, body, PLACES.track(row), 0.0),
-            text(&part(row, "level"), body, "", &face(PLACES.left)),
-        ];
-    };
-    let mut nodes = vec![
-        grip(&track, body, PLACES.track(row), 8.0),
-        rect(&part(row, "thumb"), body, PLACES.thumb(row, 0), 6.0),
-    ];
-    nodes.extend(words.iter().enumerate().map(|(i, word)| {
-        let x = PLACES.word(row, i, 0.0);
+    let word = |(i, word): (usize, &str)| {
+        let x = place(row, &i.to_string(), 0.0);
         text(&part(row, &i.to_string()), body, word, &face(x))
-    }));
-    nodes
+    };
+    match row.control(shown.language) {
+        Control::Level => {
+            let line = PLACES.line(1.0);
+            let round = |name, place: [f64; 4]| rect(&part(row, name), body, place, place[3] / 2.0);
+            vec![
+                round("line", line),
+                round("fill", line),
+                round("knob", PLACES.knob(None)),
+                grip(&track, body, PLACES.track(row), 0.0),
+                text(&part(row, "level"), body, "", &face(PLACES.left)),
+            ]
+        }
+        Control::Choice(words) => {
+            let mut nodes = vec![
+                grip(&track, body, PLACES.track(row), 8.0),
+                rect(&part(row, "thumb"), body, PLACES.thumb(row, 0), 6.0),
+            ];
+            nodes.extend(words.into_iter().enumerate().map(word));
+            nodes
+        }
+        Control::Steps => {
+            let mut nodes = vec![grip(&track, body, PLACES.track(row), 8.0)];
+            nodes.extend(["‹", "›"].into_iter().enumerate().map(word));
+            let name = shown.now.terminal.name();
+            let x = place(row, PROGRAM, 0.0);
+            nodes.push(text(&part(row, PROGRAM), body, name, &face(x)));
+            nodes
+        }
+    }
+}
+
+/// The x of a word on the track of a row that is `width` wide: a word of a
+/// choice, an arrow, or the name between two arrows.
+fn place(row: Row, name: &str, width: f64) -> f64 {
+    let i = usize::from(name == "1");
+    match row {
+        Row::Terminal if name == PROGRAM => PLACES.name(row, width),
+        Row::Terminal => PLACES.arrow(row, i, width),
+        _ => PLACES.word(row, i, width),
+    }
 }
 
 /// The nodes of the card, invisible, under the screen root `parent`.
@@ -214,14 +242,17 @@ fn file_door(body: &str, shown: &Shown) -> Vec<Command> {
     ]
 }
 
-/// Puts each word of a choice in the middle of its half, by the `widths`
+/// Puts each word on a track in the middle of its part, by the `widths`
 /// that the renderer reports for the text nodes.
 fn centre(widths: &HashMap<String, f64>) -> Vec<Command> {
-    let words = Row::ALL.into_iter().flat_map(|row| [(row, 0), (row, 1)]);
+    let words = Row::ALL
+        .into_iter()
+        .flat_map(|row| [(row, "0"), (row, "1")]);
     words
-        .filter_map(|(row, i)| {
-            let id = part(row, &i.to_string());
-            let x = PLACES.word(row, i, *widths.get(&id)?);
+        .chain([(Row::Terminal, PROGRAM)])
+        .filter_map(|(row, name)| {
+            let id = part(row, name);
+            let x = place(row, name, *widths.get(&id)?);
             let props = PropsUpdate::at([x, line_top(row)]);
             Some(Command::Update { id, props })
         })
@@ -283,6 +314,35 @@ fn slider(shown: &Shown) -> Vec<Command> {
     .into()
 }
 
+/// The updates of the terminal: its name, and the arrows of the steps that
+/// there are.
+fn steps(shown: &Shown) -> Vec<Command> {
+    let c = shown.colors;
+    let terminal = &shown.now.terminal;
+    let name = PropsUpdate {
+        text: Some(terminal.name().to_owned()),
+        ..inked(&c.text)
+    };
+    let arrow = |right| {
+        let there = terminal.step(right).is_some();
+        PropsUpdate {
+            visible: Some(there),
+            ..inked(&c.text)
+        }
+    };
+    [
+        ("track", inked(&c.surface_2)),
+        (PROGRAM, name),
+        ("0", arrow(false)),
+        ("1", arrow(true)),
+    ]
+    .map(|(name, props)| Command::Update {
+        id: part(Row::Terminal, name),
+        props,
+    })
+    .into()
+}
+
 /// The updates of the colours that only the theme changes.
 fn tones(c: &Colors) -> Vec<Command> {
     let scrim = PropsUpdate {
@@ -320,7 +380,9 @@ fn paint(shown: &Shown, glide: Option<f64>) -> Vec<Command> {
     };
     updates.push(dress::change(node("mark"), ring, glide));
     updates.extend(slider(shown));
-    for row in Row::ALL.into_iter().filter(|row| *row != Row::Sound) {
+    updates.extend(steps(shown));
+    let choices = |row: &Row| matches!(row.control(shown.language), Control::Choice(_));
+    for row in Row::ALL.into_iter().filter(choices) {
         let chosen = shown.now.chosen(row);
         updates.push(Command::Update {
             id: part(row, "track"),
@@ -351,7 +413,7 @@ impl Tiling {
     fn now(&self) -> Now {
         let system = &self.settings.value.common.system;
         let sound = self.card.as_ref().and_then(|card| card.sound);
-        Now::of(system, self.scheme == Scheme::Ink, false, sound)
+        Now::of(system, self.scheme == Scheme::Ink, sound, "foot")
     }
 
     /// What the card shows, if it is open.
@@ -384,17 +446,28 @@ impl Tiling {
             list: List::default(),
             sound: None,
             check: Instant::now(),
+            terminal: String::new(),
         });
         let nodes = self.shown().map(|shown| {
             let mut nodes = draw(&format!("screen:{output}"), size, &shown);
             nodes.extend(paint(&shown, None));
             nodes
         });
-        if self.apply_report(nodes.unwrap_or_default())? {
+        self.lay_out(nodes.unwrap_or_default())?;
+        self.raise_sheet(CARD)
+    }
+
+    /// Applies the commands and puts the words in the middle of their parts.
+    fn lay_out(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
+        if self.apply_report(commands)? {
             let moves = centre(&self.text_widths());
             self.apply(moves)?;
         }
-        self.raise_sheet(CARD)
+        let name = self.now().terminal.name().to_owned();
+        if let Some(card) = self.card.as_mut() {
+            card.terminal = name;
+        }
+        Ok(())
     }
 
     /// The width that the renderer gave each text node, by its id.
@@ -410,10 +483,15 @@ impl Tiling {
     /// Shows the state on the open card; does nothing without one.
     pub(super) fn paint_card(&mut self) -> Result<(), ClientError> {
         let glide = self.wm.config.animates().then_some(dress::FADE);
-        let Some(updates) = self.shown().map(|shown| paint(&shown, glide)) else {
+        let Some(shown) = self.shown() else {
             return Ok(());
         };
-        self.apply(updates)
+        let updates = paint(&shown, glide);
+        let named = (self.card.as_ref()).is_some_and(|c| c.terminal == shown.now.terminal.name());
+        if named {
+            return self.apply(updates);
+        }
+        self.lay_out(updates)
     }
 
     /// Asks for the volume while the card is open and shows a new level.

@@ -153,7 +153,7 @@ impl Menu {
     /// Without desktop files, All Programs runs the launcher.
     /// Above a taskbar, the menu is at most `height` pixels high.
     pub fn new(
-        start: Start<'_>,
+        start: &Start<'_>,
         apps: Vec<Node>,
         theme: &Theme,
         icons: &mut Icons,
@@ -934,14 +934,14 @@ fn ink_of(path: &Path) -> Option<(f64, f64)> {
 
 /// The programs of the left column, below each other: the terminal of
 /// the settings first.
-fn programs(start: Start<'_>, icons: &mut Icons, extra: &[&Node], count: usize) -> Vec<Entry> {
+fn programs(start: &Start<'_>, icons: &mut Icons, extra: &[&Node], count: usize) -> Vec<Entry> {
     let top = HEADER + 1 + 5;
     let rows = rows_of(start.settings.icons);
     let pinned = [
         (
             "Terminal",
             "Type commands",
-            start.terminal.to_owned(),
+            start.terminal.clone(),
             icons.program("utilities-terminal"),
         ),
         (
@@ -1001,7 +1001,7 @@ fn programs(start: Start<'_>, icons: &mut Icons, extra: &[&Node], count: usize) 
 /// settings list too few for it to reach the height of the right one:
 /// Notepad, the plain text editor, then the first programs of All
 /// Programs, none that the settings list.
-fn fill_pool<'a>(start: Start<'_>, apps: &'a [Node], emulators: &[String]) -> Vec<&'a Node> {
+fn fill_pool<'a>(start: &Start<'_>, apps: &'a [Node], emulators: &[String]) -> Vec<&'a Node> {
     fn flatten<'a>(nodes: &'a [Node], out: &mut Vec<&'a Node>) {
         for node in nodes {
             match &node.kind {
@@ -1016,18 +1016,18 @@ fn fill_pool<'a>(start: Start<'_>, apps: &'a [Node], emulators: &[String]) -> Ve
     pool.retain(|n| {
         !start.programs.iter().any(|p| p.title == n.title)
             && !emulators.contains(&n.title)
-            && (n.title == apps::NOTEPAD || pinnable(n, start.terminal))
+            && (n.title == apps::NOTEPAD || pinnable(n, &start.terminal))
     });
     pool.sort_by_key(|n| n.title != apps::NOTEPAD);
     pool
 }
 
 /// Whether a program of the desktop files fits the left column: it does
-/// not run in the terminal (its command is `terminal -e ...`) and its
+/// not run in the terminal (its command begins with that of the terminal) and its
 /// title has no raw suffix, a setting such as "(color depth=q16)"; a
 /// title with a plain bracket, "Calculator (GNOME)", fits.
 fn pinnable(node: &Node, terminal: &str) -> bool {
-    let in_terminal = format!("{terminal} -e ");
+    let in_terminal = chora_kit::terminal::running(terminal, "");
     let runs_in_terminal = matches!(&node.kind, apps::Kind::Run(c) if c.starts_with(&in_terminal));
     let raw = node
         .title
@@ -1064,7 +1064,7 @@ fn full_name(passwd: &str, login: &str) -> Option<String> {
 /// directory.
 ///
 /// A cascade, as with XP's "Display as a menu".
-fn places(start: Start<'_>, icons: &mut Icons) -> Vec<Entry> {
+fn places(start: &Start<'_>, icons: &mut Icons) -> Vec<Entry> {
     let open = |dir: &Path| Action::Run(chora_kit::shared::open_with(start.file_manager, dir));
     let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
     let folder = |var: &str, name: &str| {
@@ -1388,7 +1388,7 @@ mod tests {
             Start {
                 programs: &self.programs,
                 settings: &self.start_menu,
-                terminal: "kitty",
+                terminal: "kitty".into(),
                 launcher: "fuzzel",
                 file_manager: "thunar",
             }
@@ -1411,9 +1411,9 @@ mod tests {
     #[test]
     fn the_columns_have_the_height_of_xp() {
         let mut icons = sheets::tests::icons();
-        let programs = programs(config().start(), &mut icons, &[], 6);
+        let programs = programs(&config().start(), &mut icons, &[], 6);
         assert_eq!(programs[0].action, Action::Run("kitty".into()));
-        let places = places(config().start(), &mut icons);
+        let places = places(&config().start(), &mut icons);
         assert!(body_height(&programs, &places) < 330);
         assert_eq!(place_separators(&places, HEADER + 1).len(), 2);
         let cascades: Vec<&str> = places
@@ -1497,7 +1497,7 @@ mod tests {
     fn the_pinned_rows_have_plain_subtitles_and_the_recent_rows_none() {
         let mut icons = sheets::tests::icons();
         let config = with_programs(3);
-        let programs = programs(config.start(), &mut icons, &[], 6);
+        let programs = programs(&config.start(), &mut icons, &[], 6);
         assert_eq!(programs[0].title, "Terminal");
         assert_eq!(programs[1].title, "Chat with a helper");
         assert_eq!(programs[1].action, Action::Run(HELPER_PROGRAM.into()));
@@ -1526,8 +1526,8 @@ mod tests {
     fn the_menu_has_no_filler_when_the_left_column_is_the_taller() {
         let mut icons = sheets::tests::icons();
         let config = with_programs(4);
-        let programs = programs(config.start(), &mut icons, &[], 6);
-        let places = places(config.start(), &mut icons);
+        let programs = programs(&config.start(), &mut icons, &[], 6);
+        let places = places(&config.start(), &mut icons);
         let top = HEADER + 1;
         let body = body_height(&programs, &places);
         let last = programs
@@ -1559,7 +1559,7 @@ mod tests {
             },
             app("Loose"),
         ];
-        let menu = Menu::new(config().start(), apps, &theme, &mut icons, 770);
+        let menu = Menu::new(&config().start(), apps, &theme, &mut icons, 770);
         assert_eq!(menu.entries[2].title, "Notepad");
         assert_eq!(menu.entries[2].kind, Kind::Program);
         assert_eq!(menu.entries[2].action, Action::Run("run-Notepad".into()));
@@ -1583,7 +1583,7 @@ mod tests {
             run("Vim", "kitty -e vim"),
             run("ImageMagick (color depth=q16)", "display-im6.q16"),
         ];
-        let titles: Vec<&str> = fill_pool(config().start(), &apps, &[])
+        let titles: Vec<&str> = fill_pool(&config().start(), &apps, &[])
             .iter()
             .map(|n| n.title.as_str())
             .collect();
@@ -1602,7 +1602,7 @@ mod tests {
             },
             app("ImageMagick (color depth=q16)"),
         ];
-        let titles: Vec<&str> = fill_pool(config().start(), &apps, &[])
+        let titles: Vec<&str> = fill_pool(&config().start(), &apps, &[])
             .iter()
             .map(|n| n.title.as_str())
             .collect();
@@ -1615,7 +1615,7 @@ mod tests {
     fn the_fill_does_not_pin_another_terminal_emulator_under_the_terminal() {
         let apps: Vec<Node> = vec![app("Foot"), app("Foot Client"), app("Calc")];
         let emulators = vec!["Foot".to_owned(), "Foot Client".to_owned()];
-        let titles: Vec<&str> = fill_pool(config().start(), &apps, &emulators)
+        let titles: Vec<&str> = fill_pool(&config().start(), &apps, &emulators)
             .iter()
             .map(|n| n.title.as_str())
             .collect();
@@ -1634,7 +1634,7 @@ mod tests {
             },
             app("Loose"),
         ];
-        let menu = Menu::new(config().start(), apps, &theme, &mut icons, 770);
+        let menu = Menu::new(&config().start(), apps, &theme, &mut icons, 770);
         let programs: Vec<&Entry> = menu
             .entries
             .iter()
@@ -1665,7 +1665,7 @@ mod tests {
         let (theme, cache) = crate::sheets::tests::theme("startmenu-gap");
         let mut icons = sheets::tests::icons();
         let menu = Menu::new(
-            with_programs(3).start(),
+            &with_programs(3).start(),
             Vec::new(),
             &theme,
             &mut icons,
@@ -1693,7 +1693,7 @@ mod tests {
         let (theme, cache) = crate::sheets::tests::theme("startmenu-audit");
         let mut icons = sheets::tests::icons();
         let menu = Menu::new(
-            with_programs(6).start(),
+            &with_programs(6).start(),
             Vec::new(),
             &theme,
             &mut icons,
@@ -1723,7 +1723,7 @@ mod tests {
         let mut icons = sheets::tests::icons();
         let mut config = with_programs(3);
         config.programs[0].title = "ImageMagick (color depth and other settings)".into();
-        let menu = Menu::new(config.start(), Vec::new(), &theme, &mut icons, 770);
+        let menu = Menu::new(&config.start(), Vec::new(), &theme, &mut icons, 770);
         let entry = menu
             .entries
             .iter()
@@ -1748,7 +1748,7 @@ mod tests {
         let mut icons = sheets::tests::icons();
         let mut config = with_programs(3);
         config.programs[0].title = "ImageMagick (color depth=q16) and other settings".into();
-        let menu = Menu::new(config.start(), Vec::new(), &theme, &mut icons, 770);
+        let menu = Menu::new(&config.start(), Vec::new(), &theme, &mut icons, 770);
         let node = |prefix: &str| {
             let i = menu
                 .entries
@@ -1804,7 +1804,7 @@ mod tests {
     #[test]
     fn every_place_has_an_icon_that_the_look_draws() {
         let mut icons = sheets::tests::icons();
-        for place in places(config().start(), &mut icons) {
+        for place in places(&config().start(), &mut icons) {
             assert!(place.icon.is_some_and(|i| i.is_file()), "{}", place.title);
         }
         for name in ["user-trash", "user-trash-full", "application-x-executable"] {
@@ -1817,7 +1817,7 @@ mod tests {
     #[test]
     fn the_right_column_lists_the_entries_of_xp_in_its_order() {
         let mut icons = sheets::tests::icons();
-        let titles: Vec<String> = places(config().start(), &mut icons)
+        let titles: Vec<String> = places(&config().start(), &mut icons)
             .into_iter()
             .map(|e| e.title)
             .collect();
@@ -1839,7 +1839,7 @@ mod tests {
     #[test]
     fn the_right_column_has_help_and_support_above_run() {
         let mut icons = sheets::tests::icons();
-        let places = places(config().start(), &mut icons);
+        let places = places(&config().start(), &mut icons);
         let titles: Vec<&str> = places.iter().map(|e| e.title.as_str()).collect();
         let help = titles
             .iter()
@@ -1861,7 +1861,7 @@ mod tests {
     fn resting_on_the_label_of_the_control_panel_opens_its_cascade_after_400_ms() {
         let (mut theme, cache) = crate::sheets::tests::theme("rest");
         let mut icons = sheets::tests::icons();
-        let mut menu = Menu::new(config().start(), Vec::new(), &theme, &mut icons, 770);
+        let mut menu = Menu::new(&config().start(), Vec::new(), &theme, &mut icons, 770);
         menu.control = vec![Node {
             title: "Display".into(),
             icon: String::new(),
@@ -1915,7 +1915,7 @@ mod tests {
             icon: String::new(),
             kind: apps::Kind::Group(vec![run("calc")]),
         }];
-        let mut menu = Menu::new(config().start(), apps, &theme, &mut icons, 770);
+        let mut menu = Menu::new(&config().start(), apps, &theme, &mut icons, 770);
         let mut key = |menu: &mut Menu, k: &str| menu.key(&mut theme, &mut icons, k);
         key(&mut menu, "Down");
         assert_eq!(menu.entries[menu.hovered.unwrap()].title, "Terminal");
@@ -1951,7 +1951,7 @@ mod tests {
             icon: String::new(),
             kind: apps::Kind::Group(vec![run("calc")]),
         }];
-        let mut menu = Menu::new(config().start(), apps, &theme, &mut icons, 770);
+        let mut menu = Menu::new(&config().start(), apps, &theme, &mut icons, 770);
         menu.key(&mut theme, &mut icons, "Down");
         down_to_all_programs(&mut menu, &mut theme, &mut icons);
         menu.key(&mut theme, &mut icons, "Right");
@@ -1975,7 +1975,7 @@ mod tests {
             icon: String::new(),
             kind: apps::Kind::Run("calc".into()),
         };
-        let mut menu = Menu::new(config().start(), vec![program], &theme, &mut icons, 770);
+        let mut menu = Menu::new(&config().start(), vec![program], &theme, &mut icons, 770);
         menu.open("VIRTUAL-5", [0, 740], [0, 0, 1280, 740], Vec::new());
         let all = (menu.entries.iter())
             .position(|e| e.kind == Kind::AllPrograms)
@@ -1995,7 +1995,7 @@ mod tests {
     fn the_keys_leave_out_log_off_and_turn_off() {
         let (mut theme, cache) = crate::sheets::tests::theme("startfooter");
         let mut icons = sheets::tests::icons();
-        let mut menu = Menu::new(config().start(), Vec::new(), &theme, &mut icons, 770);
+        let mut menu = Menu::new(&config().start(), Vec::new(), &theme, &mut icons, 770);
         for key in [
             "Down", "Down", "Down", "Right", "Down", "Down", "Left", "Up",
         ] {
@@ -2067,7 +2067,7 @@ mod tests {
             Place::Run,
         ]
         .into();
-        let menu = Menu::new(config.start(), Vec::new(), &theme, &mut icons, 770);
+        let menu = Menu::new(&config.start(), Vec::new(), &theme, &mut icons, 770);
         let of = |kind| menu.entries.iter().filter(move |e| e.kind == kind);
         assert_eq!(of(Kind::Program).count(), 2 + 4);
         assert!(of(Kind::Program).all(|e| e.side == 16 && e.rect[3] <= 30));
@@ -2089,7 +2089,7 @@ mod tests {
                 let mut config = with_programs(30);
                 config.start_menu.icons = size;
                 config.start_menu.count = 30;
-                let menu = Menu::new(config.start(), Vec::new(), &theme, &mut icons, height);
+                let menu = Menu::new(&config.start(), Vec::new(), &theme, &mut icons, height);
                 assert!(menu.height <= height, "{} in {height}", menu.height);
                 assert!(menu.height + rows_of(size).program > height || menu.count == 30);
             }
@@ -2105,7 +2105,7 @@ mod tests {
         let mut config = config();
         for on in [true, false] {
             config.start_menu.open_on_hover = on;
-            let mut menu = Menu::new(config.start(), Vec::new(), &theme, &mut icons, 770);
+            let mut menu = Menu::new(&config.start(), Vec::new(), &theme, &mut icons, 770);
             menu.hover(&mut theme, "xp-item-0", true);
             assert_eq!(menu.due().is_some(), on);
         }

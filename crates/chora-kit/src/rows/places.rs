@@ -94,6 +94,21 @@ impl Places {
         (half.mul_add(count(i), self.left) + (half - width) / 2.0).round()
     }
 
+    /// The x of a name `width` wide in the middle of the track of a row
+    /// with steps.
+    #[must_use]
+    pub fn name(&self, row: Row, width: f64) -> f64 {
+        (self.track(row)[2] - width).mul_add(0.5, self.left).round()
+    }
+
+    /// The x of the arrow of the step to the left (0) or to the right (1),
+    /// `width` wide: in the middle of a square at that end of the track.
+    #[must_use]
+    pub fn arrow(&self, row: Row, i: usize, width: f64) -> f64 {
+        let end = (self.track(row)[2] - self.control).mul_add(count(i), self.left);
+        (self.control - width).mul_add(0.5, end).round()
+    }
+
     /// The line of the volume up to `share` of its length.
     #[must_use]
     pub fn line(&self, share: f64) -> [f64; 4] {
@@ -154,6 +169,14 @@ mod tests {
         assert_eq!(first[0], x + CARD.inset);
         assert_eq!(first[0] + first[2], x + width / 2.0);
         assert_eq!(second[0] + second[2], x + width - CARD.inset);
+    }
+
+    #[test]
+    fn the_steps_stand_at_the_ends_of_the_track_and_the_name_between() {
+        let [x, _, width, height] = CARD.track(Row::Terminal);
+        let arrows = [0, 1].map(|i| CARD.arrow(Row::Terminal, i, 8.0));
+        assert_eq!(arrows, [x + 12.0, x + width - height + 12.0]);
+        assert_eq!(CARD.name(Row::Terminal, 40.0), x + (width - 40.0) / 2.0);
     }
 
     #[test]

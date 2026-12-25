@@ -45,8 +45,8 @@ impl Wm {
         let mut icons = crate::sheets::icons(&theme);
         let notepad = apps::system_editors(config.editor.as_deref());
         let menu = Menu::new(
-            config.start(),
-            apps::load(&config.terminal, config.editor.as_deref()),
+            &config.start(),
+            apps::load(&config.terminal(), config.editor.as_deref()),
             &theme,
             &mut icons,
             i32::MAX,
@@ -54,7 +54,7 @@ impl Wm {
         let mut wm = Self {
             rt,
             clock: String::new(),
-            desk: DesktopIcons::new(&config.terminal),
+            desk: DesktopIcons::new(&config.terminal()),
             effects: Effects::new(config.effects, config.common.system.effects),
             taskbar: config.taskbar,
             reserved: HashMap::new(),

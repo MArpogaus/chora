@@ -13,6 +13,7 @@
 mod config;
 mod context;
 mod datetime;
+mod defaults;
 mod dialog;
 mod display;
 mod help;

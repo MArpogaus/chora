@@ -54,7 +54,11 @@ impl Wm {
                 Vec::new()
             }
             Setting::Keys => self.open_help(crate::help::KEYBOARD),
-            Setting::Taskbar | Setting::DateTime | Setting::Display | Setting::Sounds => {
+            Setting::Taskbar
+            | Setting::DateTime
+            | Setting::Display
+            | Setting::Sounds
+            | Setting::Defaults => {
                 let area = taskbar::usable(self.bar_on(output));
                 match setting {
                     Setting::Taskbar => {
@@ -62,6 +66,7 @@ impl Wm {
                     }
                     Setting::DateTime => self.open_date_dialog(area),
                     Setting::Sounds => self.open_sound_dialog(area),
+                    Setting::Defaults => self.open_defaults(area),
                     _ => self.open_display_dialog(area),
                 }
             }
