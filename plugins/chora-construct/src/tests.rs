@@ -994,24 +994,16 @@ fn a_fade_does_not_end_when_the_clock_of_a_recording_goes_away() {
 /// it is between the two, after the fade it is dark.
 #[test]
 fn dark_mode_cross_fades_the_sky_over_half_a_second() {
-    use chora_kit::{runtime::Plugin as _, settings, testing::FakeCore};
+    use chora_kit::{settings, testing::FakeCore};
     let core = FakeCore::start();
     let rt = core.runtime(NAME);
     let dir = chora_kit::testing::TempDir::unmade("chora-construct-theme-fade").keep();
     std::fs::create_dir_all(&dir).unwrap();
-    let system = |dark: bool| {
-        std::fs::write(
-            dir.join("settings.yaml"),
-            format!("appearance:\n  dark: {dark}\n"),
-        )
-        .unwrap();
-    };
-    system(false);
     let file = dir.join("chora-construct.yaml");
-    let loaded = settings::File::load(file, config::DEFAULT).unwrap();
+    chora_kit::testing::write_dark(&file, false);
+    let loaded = settings::File::load(file.clone(), config::DEFAULT).unwrap();
     let shaders = |name: &str, _: &str| Ok(name.to_owned());
     let mut c = Construct::new(rt, loaded, false, &shaders).unwrap();
-    c.settings.follow_system();
     let sky = |c: &Construct| {
         c.space_frame(&[])
             .into_iter()
@@ -1023,8 +1015,7 @@ fn dark_mode_cross_fades_the_sky_over_half_a_second() {
     };
     let light = sky(&c);
     assert!(light > 0.9, "the light sky is {light}");
-    system(true);
-    c.settings_changed().unwrap();
+    chora_kit::testing::set_dark(&mut c, &file, true);
     let at_once = sky(&c);
     assert!(
         at_once > 0.8 * light,
@@ -1046,31 +1037,22 @@ fn dark_mode_cross_fades_the_sky_over_half_a_second() {
 /// dark one after the fade, and every frame of the fade draws them again.
 #[test]
 fn dark_mode_cross_fades_the_glass_of_the_hud_with_the_space() {
-    use chora_kit::{glass::Material, runtime::Plugin as _, settings, testing::FakeCore};
+    use chora_kit::{glass::Material, settings, testing::FakeCore};
     let core = FakeCore::start();
     let rt = core.runtime(NAME);
     let dir = chora_kit::testing::TempDir::unmade("chora-construct-glass-fade").keep();
     std::fs::create_dir_all(&dir).unwrap();
-    let system = |dark: bool| {
-        std::fs::write(
-            dir.join("settings.yaml"),
-            format!("appearance:\n  dark: {dark}\n"),
-        )
-        .unwrap();
-    };
-    system(false);
     let file = dir.join("chora-construct.yaml");
-    let loaded = settings::File::load(file, config::DEFAULT).unwrap();
+    chora_kit::testing::write_dark(&file, false);
+    let loaded = settings::File::load(file.clone(), config::DEFAULT).unwrap();
     let shaders = |name: &str, _: &str| Ok(name.to_owned());
     let mut c = Construct::new(rt, loaded, false, &shaders).unwrap();
-    c.settings.follow_system();
     let (light, dark) = (Material::of(false).tint[0], Material::of(true).tint[0]);
     assert!(
         (c.styled().glass.tint[0] - light).abs() < 1e-9,
         "light glass"
     );
-    system(true);
-    c.settings_changed().unwrap();
+    chora_kit::testing::set_dark(&mut c, &file, true);
     let at_once = c.styled().glass.tint[0];
     assert!(
         (at_once - light).abs() < 0.1 * (light - dark),

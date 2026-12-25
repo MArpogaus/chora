@@ -167,24 +167,23 @@ impl Config {
 }
 
 impl Settings for Config {
+    fn system_mut(&mut self) -> Option<&mut chora_kit::system::System> {
+        Some(&mut self.common.system)
+    }
+
     fn refuse(&mut self) -> Vec<String> {
-        let mut warnings = Vec::new();
-        self.common.bindings.retain(|key, action| {
-            let unfit = matches!(action, KeyAction::System(s) if !acts_in_xp(s));
-            let odd = is_button(key) != matches!(action, KeyAction::Look(Look::Cube));
-            if unfit {
-                warnings.push(format!(
-                    "chora-xp: the binding {key} is dropped: xp has no action for {action:?}"
-                ));
-            } else if odd {
-                warnings.push(format!(
-                    "chora-xp: the binding {key} is dropped: only a pointer button turns \
-                     the cube, and a pointer button does nothing else ({action:?})"
-                ));
+        self.common.drop_unfit("chora-xp", |key, action| {
+            if matches!(action, KeyAction::System(s) if !acts_in_xp(s)) {
+                return Some(format!("xp has no action for {action:?}"));
             }
-            !unfit && !odd
-        });
-        warnings
+            let cube = matches!(action, KeyAction::Look(Look::Cube));
+            (is_button(key) != cube).then(|| {
+                format!(
+                    "only a pointer button turns the cube, and a pointer button \
+                     does nothing else ({action:?})"
+                )
+            })
+        })
     }
 
     /// Two spellings of one key would lose one grab at runtime, so they

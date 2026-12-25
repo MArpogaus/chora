@@ -146,6 +146,17 @@ pub trait Plugin {
         Ok(())
     }
 
+    /// Applies the settings of the system after one of them changed
+    /// ([`crate::settings::Common::system`]): as a change of the own
+    /// settings.
+    ///
+    /// # Errors
+    ///
+    /// The change cannot be applied; the runtime logs the error.
+    fn system_changed(&mut self) -> Result<(), RpcError> {
+        self.settings_changed()
+    }
+
     /// Called before `state.get` answers, so that a plugin brings up to
     /// date what only the core knows, such as which node has the keyboard
     /// (the core tells a look that listens to `focus.node` which node of
@@ -686,8 +697,24 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientErr
             if crate::swallow::is_said(&event) {
                 return Ok(());
             }
+            if crate::system::changed(&event) {
+                follow_system(plugin);
+            }
             plugin.event(event)
         }
+    }
+}
+
+/// Hands a change of the settings of the system to a plugin that keeps
+/// them.
+fn follow_system<P: Plugin>(plugin: &mut P) {
+    if plugin.settings().is_some_and(Store::follow_system)
+        && let Err(err) = plugin.system_changed()
+    {
+        eprintln!(
+            "chora-{}: the settings of the system: {err}",
+            plugin.runtime().name
+        );
     }
 }
 

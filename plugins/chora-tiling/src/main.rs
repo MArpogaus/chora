@@ -523,8 +523,7 @@ fn apply_theme(args: &Args) -> ExitCode {
     let result = settings::File::<Config>::path(args.config.clone(), "chora-tiling")
         .and_then(|path| settings::File::<Config>::load(path, config::DEFAULT))
         .map_err(|e| e.clone())
-        .and_then(|mut settings| {
-            settings.follow_system();
+        .and_then(|settings| {
             let look = &settings.value.look;
             let dark = settings.value.common.system.appearance.dark;
             let scheme = theme::scheme(dark, dark.is_none().then(theme::desktop_scheme).flatten());
@@ -606,10 +605,9 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 impl Tiling {
-    /// Follow the system when the settings leave dark mode unset, and ask it
-    /// for its colour scheme once.
+    /// Asks the desktop once for its colour scheme when the settings leave
+    /// dark mode unset.
     fn adopt_system(&mut self) {
-        self.settings.follow_system();
         self.system = self
             .settings
             .value
@@ -732,10 +730,6 @@ impl Plugin for Tiling {
         if matches!(&event, Event::EffectsDropped { client } if client == NAME) {
             return self.effects_dropped();
         }
-        if chora_kit::system::changed(&event) {
-            self.system_changed(std::time::Instant::now());
-            return Ok(());
-        }
         self.handle(event)
     }
 
@@ -765,6 +759,15 @@ impl Plugin for Tiling {
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
         self.reconfigure().map_err(RpcError::rejected)
+    }
+
+    /// Dark mode applies at once, or the desktop is asked again while it
+    /// is unset; a question on the way may have started before the change,
+    /// so its answer is dropped.
+    fn system_changed(&mut self) -> Result<(), RpcError> {
+        self.theme_query = None;
+        self.theme_check = Some(std::time::Instant::now());
+        Ok(())
     }
 }
 
@@ -945,7 +948,6 @@ impl Tiling {
 
     /// Applies the settings and grabs their bindings.
     fn reconfigure(&mut self) -> Result<(), ClientError> {
-        self.settings.follow_system();
         self.check_shaders()?;
         self.restore_shaders()?;
         self.rt.start_grabs();

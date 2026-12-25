@@ -62,11 +62,11 @@ fn one_change_of_the_setting_reaches_every_look() -> Result {
             .iter()
             .all(|f| f.value.common.system.appearance.dark.is_none())
     );
-    assert!(!files.iter_mut().any(File::follow_system), "nothing set");
+    assert!(!files.iter_mut().any(Store::follow_system), "nothing set");
 
     dark(dir.path(), "true")?;
     assert!(
-        files.iter_mut().all(File::follow_system),
+        files.iter_mut().all(Store::follow_system),
         "each look sees it"
     );
     assert!(
@@ -74,10 +74,10 @@ fn one_change_of_the_setting_reaches_every_look() -> Result {
             .iter()
             .all(|f| f.value.common.system.appearance.dark == Some(true))
     );
-    assert!(!files.iter_mut().any(File::follow_system), "once");
+    assert!(!files.iter_mut().any(Store::follow_system), "once");
 
     dark(dir.path(), "false")?;
-    assert!(files.iter_mut().all(File::follow_system));
+    assert!(files.iter_mut().all(Store::follow_system));
     assert!(
         files
             .iter()

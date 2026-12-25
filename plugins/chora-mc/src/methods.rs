@@ -432,13 +432,9 @@ impl Mc {
 
     /// Hears what every event brings before its own arm: the helper, the
     /// windows and the focus. Whether nothing is left to do for the event:
-    /// a pointer that mc does not hear, a change of the system, the focus.
+    /// a pointer that mc does not hear, or the focus.
     pub(crate) fn taken(&mut self, event: &chora_scene::Event) -> Result<bool, ClientError> {
         if !chora_kit::runtime::hears_pointer(event, self.rt.accepts_injected()) {
-            return Ok(true);
-        }
-        if chora_kit::system::changed(event) {
-            self.system_changed();
             return Ok(true);
         }
         self.helper.hear_asking(event, &mut self.rt.conn);
@@ -450,19 +446,6 @@ impl Mc {
         };
         self.core_focus = surface.map(String::from);
         self.sync_keys().map(|()| true)
-    }
-
-    /// Applies a change of the settings of the system (backlog N2) at
-    /// once, by the path of a change of the own settings: the colors fade
-    /// to the other theme.
-    pub(crate) fn system_changed(&mut self) {
-        use chora_kit::runtime::Plugin as _;
-        if !self.settings.follow_system() {
-            return;
-        }
-        if let Err(err) = self.settings_changed() {
-            crate::log::log_warn!("dark mode of the system: {}", err.message);
-        }
     }
 
     /// Names the theme of mc to the HUD host, which colours its look by it.

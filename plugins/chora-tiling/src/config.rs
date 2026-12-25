@@ -339,18 +339,11 @@ impl Settings for Config {
     }
 
     fn refuse(&mut self) -> Vec<String> {
-        let mut warnings = Vec::new();
         self.drop_alt_tab_under_alt();
-        self.common.bindings.retain(|key, action| {
-            let unfit = matches!(action, Action::System(s) if !acts_in_tiling(s));
-            if unfit {
-                warnings.push(format!(
-                    "chora-tiling: the binding {key} is dropped: tiling has no action for {action:?}"
-                ));
-            }
-            !unfit
-        });
-        warnings
+        self.common.drop_unfit("chora-tiling", |_, action| {
+            matches!(action, Action::System(s) if !acts_in_tiling(s))
+                .then(|| format!("tiling has no action for {action:?}"))
+        })
     }
 
     /// Checked here, so that settings.set refuses it, and not at every

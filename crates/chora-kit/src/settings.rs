@@ -49,10 +49,30 @@ pub struct Common<L> {
     pub bindings: std::collections::BTreeMap<String, crate::actions::Action<L>>,
     /// The settings of the system ([`crate::system`]), such as dark mode:
     /// one value for every look. Not in the file of the look:
-    /// [`File::follow_system`] reads them, so that a change of one of them
+    /// [`Store::follow_system`] reads them, so that a change of one of them
     /// reaches every look.
     #[serde(skip)]
     pub system: crate::system::System,
+}
+
+impl<L: std::fmt::Debug> Common<L> {
+    /// Drops each binding that `unfit` gives a reason against, for
+    /// [`Settings::refuse`] of the plugin `name`; answers one warning each.
+    pub fn drop_unfit(
+        &mut self,
+        name: &str,
+        unfit: impl Fn(&str, &crate::actions::Action<L>) -> Option<String>,
+    ) -> Vec<String> {
+        let mut warnings = Vec::new();
+        self.bindings.retain(|key, action| {
+            let reason = unfit(key, action);
+            warnings.extend(
+                (reason.iter()).map(|r| format!("{name}: the binding {key} is dropped: {r}")),
+            );
+            reason.is_none()
+        });
+        warnings
+    }
 }
 
 /// The settings type of a plugin.
@@ -73,7 +93,7 @@ pub trait Settings: Serialize + DeserializeOwned + schemars::JsonSchema {
     }
 
     /// Where the settings keep those of the system: `Some` for a look that
-    /// has [`Common`], which [`File::follow_system`] then fills.
+    /// has [`Common`], which [`Store::follow_system`] then fills.
     fn system_mut(&mut self) -> Option<&mut crate::system::System> {
         None
     }
@@ -130,6 +150,11 @@ pub trait Store {
     /// Takes back the last `set` or `reload`, after the plugin failed to
     /// apply it.
     fn undo(&mut self);
+
+    /// Reads the settings of the system again, the file `settings.yaml` in
+    /// the folder of this file, into [`Common::system`]; answers whether
+    /// one changed. The runtime calls it on [`crate::system::EVENT`].
+    fn follow_system(&mut self) -> bool;
 }
 
 impl<S: Settings> File<S> {
@@ -149,27 +174,23 @@ impl<S: Settings> File<S> {
                 (parse(default)?, Some(err))
             }
         };
-        Ok(Self {
+        let mut file = Self {
             value,
             path,
             default,
             previous: None,
             broken,
-        })
+        };
+        file.follow_system();
+        Ok(file)
     }
 
-    /// Takes the settings of the system, the file `settings.yaml` in the
-    /// folder of this file, into [`Common::system`]; answers whether one
-    /// changed. A look calls it at its start and at
-    /// each change of the settings, and on [`crate::system::EVENT`].
-    pub fn follow_system(&mut self) -> bool {
-        let Some(slot) = self.value.system_mut() else {
-            return false;
-        };
-        let system = crate::system::load_beside(&self.path);
-        let changed = *slot != system;
-        *slot = system;
-        changed
+    /// Takes new settings; those of the system stay.
+    fn take(&mut self, mut value: S) {
+        if let (Some(new), Some(kept)) = (value.system_mut(), self.value.system_mut()) {
+            new.clone_from(kept);
+        }
+        self.previous = Some(std::mem::replace(&mut self.value, value));
     }
 
     /// Refuses a change while the file is broken, so that no save writes
@@ -290,7 +311,7 @@ impl<S: Settings> Store for File<S> {
         let schema = schema::<S>();
         merge(&mut merged, Value::Object(changes), &schema, &schema);
         let value = complete(merged, self.default).map_err(invalid)?;
-        self.previous = Some(std::mem::replace(&mut self.value, value));
+        self.take(value);
         Ok(self.get())
     }
 
@@ -305,7 +326,7 @@ impl<S: Settings> Store for File<S> {
             RpcError::invalid_params(e)
         })?;
         self.broken = None;
-        self.previous = Some(std::mem::replace(&mut self.value, value));
+        self.take(value);
         Ok(self.get())
     }
 
@@ -313,6 +334,16 @@ impl<S: Settings> Store for File<S> {
         if let Some(previous) = self.previous.take() {
             self.value = previous;
         }
+    }
+
+    fn follow_system(&mut self) -> bool {
+        let Some(slot) = self.value.system_mut() else {
+            return false;
+        };
+        let system = crate::system::load_beside(&self.path);
+        let changed = *slot != system;
+        *slot = system;
+        changed
     }
 }
 

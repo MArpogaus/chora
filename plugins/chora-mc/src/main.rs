@@ -470,8 +470,7 @@ fn main() -> ExitCode {
 /// One file for all starts, written when it differs.
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-mc")?;
-    let mut settings = settings::File::<Config>::load(path, config::DEFAULT)?;
-    settings.follow_system();
+    let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
     let dir = args
         .scenes
         .clone()
@@ -861,7 +860,6 @@ impl Plugin for Mc {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
-        self.settings.follow_system();
         let plain = std::mem::replace(&mut self.shaders, Shaders::On) == Shaders::Dropped;
         self.keep_texts();
         let contents = &self.settings.value.contents;
@@ -2005,13 +2003,9 @@ mod tests {
     #[test]
     fn mc_names_its_theme_to_the_hud_host() {
         let (mut mc, model) = crate::testing::mc("theme", [1920, 1080]);
-        let file = mc.settings.file().with_file_name("settings.yaml");
-        let dark = |value: &str| {
-            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-            std::fs::write(&file, format!("appearance:\n  dark: {value}\n")).unwrap();
-        };
-        dark("false");
-        mc.settings.follow_system();
+        let file = mc.settings.file().to_owned();
+        chora_kit::testing::write_dark(&file, false);
+        chora_kit::settings::Store::follow_system(&mut mc.settings);
         let ready = |client: &str| chora_scene::Event::Emitted {
             event: "assistant.ready".into(),
             client: client.into(),
@@ -2025,8 +2019,7 @@ mod tests {
         assert_eq!(last(), None, "only the host");
         chora_kit::runtime::Plugin::event(&mut mc, ready("assistant")).unwrap();
         assert_eq!(last(), Some(chora_kit::hud::look_theme_event(false)));
-        dark("true");
-        chora_kit::runtime::Plugin::settings_changed(&mut mc).unwrap();
+        chora_kit::testing::set_dark(&mut mc, &file, true);
         assert_eq!(last(), Some(chora_kit::hud::look_theme_event(true)));
     }
 
@@ -2037,31 +2030,26 @@ mod tests {
     fn the_dark_mode_of_the_system_builds_nothing_anew() {
         use chora_kit::runtime::Plugin as _;
         let (mut mc, _model) = crate::testing::mc("dark-fades", [1920, 1080]);
-        let file = mc.settings.file().with_file_name("settings.yaml");
-        let dark = |value: &str| {
-            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-            std::fs::write(&file, format!("appearance:\n  dark: {value}\n")).unwrap();
-        };
-        dark("false");
-        chora_kit::runtime::Plugin::settings_changed(&mut mc).unwrap();
-        let switched = |mc: &mut super::Mc, to: &str| {
+        let file = mc.settings.file().to_owned();
+        chora_kit::testing::set_dark(&mut mc, &file, false);
+        let switched = |mc: &mut super::Mc, to: bool| {
             let (shape, themed) = (mc.shape_of(), mc.themed.clone());
-            dark(to);
-            mc.settings.follow_system();
+            chora_kit::testing::write_dark(&file, to);
+            chora_kit::settings::Store::follow_system(&mut mc.settings);
             assert_eq!(mc.shape_of(), shape, "{to}: dark mode is no other shape");
             assert_ne!(Some(mc.theme_of()), themed, "{to}: another theme");
             assert!(mc.recolor().unwrap(), "{to}: the core takes the recolor");
             mc.themed = Some(mc.theme_of());
         };
-        switched(&mut mc, "true");
+        switched(&mut mc, true);
         mc.show("morning", true).unwrap();
-        switched(&mut mc, "false");
+        switched(&mut mc, false);
         end_fades(&mut mc);
         mc.show("agenda", true).unwrap();
-        switched(&mut mc, "true");
+        switched(&mut mc, true);
         let note = json!({"scene": "agenda", "panel": "today", "lines": ["09:00\tStand-up"]});
         mc.method("panel.set", note).unwrap();
-        switched(&mut mc, "false");
+        switched(&mut mc, false);
     }
 
     use serde_json::{Value, json};

@@ -187,6 +187,24 @@ fn the_system_is_asked_only_when_the_check_is_due() {
     assert_eq!(tiling.theme_check, Some(now + crate::ANSWER_CHECK));
 }
 
+/// A change of dark mode takes effect at the next turn of the loop, and
+/// drops the answer of a question that is still on its way.
+#[test]
+fn dark_mode_of_the_system_is_taken_at_the_next_turn() {
+    let (mut tiling, _) = on_fake_core("overlay-dark");
+    tiling.theme_check = Some(Instant::now());
+    tiling.follow_system(Instant::now()).unwrap();
+    let file = tiling.settings.file().to_owned();
+    let [night, day] = [true, false].map(|dark| {
+        chora_kit::testing::set_dark(&mut tiling, &file, dark);
+        assert!(tiling.theme_query.is_none(), "the old question is dropped");
+        tiling.follow_system(Instant::now()).unwrap();
+        assert!(tiling.theme_check.is_none(), "no more questions");
+        tiling.colors.clone()
+    });
+    assert_ne!(night, day, "each has its colours");
+}
+
 /// A tiling on a fake core that answers each scene query with what
 /// `answer` gives for its selector; the other requests get null.
 fn on_scene(tag: &str, answer: fn(&str) -> Value) -> Tiling {

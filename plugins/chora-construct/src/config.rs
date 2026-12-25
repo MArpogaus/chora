@@ -332,17 +332,10 @@ impl Settings for Config {
     }
 
     fn refuse(&mut self) -> Vec<String> {
-        let mut warnings = Vec::new();
-        self.common.bindings.retain(|key, action| {
-            let unfit = matches!(action, Action::System(s) if !acts_in_construct(s));
-            if unfit {
-                warnings.push(format!(
-                    "chora-construct: the binding {key} is dropped: the construct has no action for {action:?}"
-                ));
-            }
-            !unfit
-        });
-        warnings
+        self.common.drop_unfit("chora-construct", |_, action| {
+            matches!(action, Action::System(s) if !acts_in_construct(s))
+                .then(|| format!("the construct has no action for {action:?}"))
+        })
     }
 
     fn check(&self) -> Result<(), String> {
