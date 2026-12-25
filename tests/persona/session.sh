@@ -217,7 +217,7 @@ case " \$* " in
     first=\$(head -n 1 "\$here/rows.\$\$" | tr '\\0' '\\n' | head -n 1)
     printf 'fuzzel-first-row %s\\n' "\$first" >>"\$here/calls.log"
     exec <"\$here/rows.\$\$"
-    rm -f "\$here/rows.\$\$"
+    mv "\$here/rows.\$\$" "\$here/rows"
     exec "$real_fuzzel" "\$@"
     ;;
 *) exec "$real_fuzzel" "\$@" ;;

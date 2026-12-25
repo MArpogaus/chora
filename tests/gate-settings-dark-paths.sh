@@ -191,7 +191,7 @@ launcher_cell() {
     launcher_up() {
         XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$dir/session.env") session_pids -x fuzzel >/dev/null
     }
-    launcher_rows() { sed 's/\x00.*//' "$dir"/fake/rows.* 2>/dev/null; }
+    launcher_rows() { sed 's/\x00.*//' "$dir/fake/rows" 2>/dev/null; }
     row_probe() {
         local at top height mid shot first
         row_why="the launcher shows no selected row in the capture"
