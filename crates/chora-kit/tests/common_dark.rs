@@ -113,7 +113,8 @@ fn a_reload_reads_the_settings_of_the_system_too() -> Result {
     let mut files = looks(dir.path())?;
     dark(dir.path(), "true")?;
     files[0].reload()?;
-    let system = &files[0].value.common.system;
-    assert_eq!(system.appearance.dark, Some(true));
-    Ok(())
+    match files[0].value.common.system.appearance.dark {
+        Some(true) => Ok(()),
+        kept => Err(format!("the look keeps {kept:?}").into()),
+    }
 }
