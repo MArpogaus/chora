@@ -530,7 +530,9 @@ impl Construct {
             self.unsnap(left.attached.then_some(&left.surface), false)?;
         }
         let pane = &self.panes[i];
-        let to = space::fly_in(&self.lens, pane.at, pane.yaw);
+        let seat = self.seat_at_rest(&pane.name);
+        let (at, yaw) = seat.unwrap_or((pane.at, pane.yaw));
+        let to = space::fly_in(&self.lens, at, yaw);
         let back = left.map_or_else(|| self.target(), |f| f.back);
         let into = match &pane.content {
             Content::Window { .. } => Some(Flown {
@@ -902,10 +904,15 @@ impl Construct {
     /// in a face, the terminal starts for the
     /// face (rcr1-1); else steps back, then starts the terminal
     /// to open right of the pane that the camera stood in, at the same
-    /// distance from where the fly-in began, and fly into it.
+    /// distance from where the fly-in began, and fly into it. From a seat
+    /// of a cylinder nobody steps back: the next free seat takes it.
     pub(crate) fn terminal_beside(&mut self) -> Result<(), ClientError> {
         if self.in_a_face() {
             self.start_terminal_in_face();
+            return Ok(());
+        }
+        if self.in_a_seat() && self.seat_ahead().is_some() {
+            self.start_terminal();
             return Ok(());
         }
         let back = self.in_pane().then(|| self.stand());

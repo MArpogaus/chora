@@ -987,7 +987,7 @@ mod tests {
                 head: "Walk".into(),
                 shared: false,
                 rows: vec![
-                    row("Fly into the pane ahead", &["Return"]),
+                    row("Fly into the marked pane", &["Return"]),
                     row("Back to the start", &["H"]),
                 ],
             },

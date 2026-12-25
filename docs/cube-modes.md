@@ -250,8 +250,9 @@ nearest free place around them, and the camera turns to it.
   nearest the front. A window fills its seat; it gets its size back when a
   drag puts it down somewhere else.
 - **A new window takes a seat.** A program that starts while the person
-  looks at a cylinder opens on its next free seat, and the person stays
-  where they are.
+  looks at a cylinder opens on its next free seat. When the person started
+  it, by its key or from the launcher, they fly into it as anywhere else,
+  so that their keys reach it; else they stay where they are.
 - **A fact is a pane too.** `pane.note` adds a pane with a title and a
   text, with `onto` on the next free seat of a cylinder.
 - **It turns.** `Ctrl+Alt+Left` and `Ctrl+Alt+Right` turn the shape that

@@ -1134,7 +1134,7 @@ until_ok 'no_hint_bar' 40 || fail "dm-1: rpc2-1: in the pane of the program a hi
 key Super+F1
 until_ok help_shown 12 || fail "rpc2-1: the key list key (Super+F1) in a pane shows no key list"
 until_ok 'sheet_words | grep -q "Step back out of a pane"' 20 || fail "rpc2-1: the key list in a pane does not list the way out: $(sheet_words)"
-for typed in "Fly into the pane ahead" "Walk forward, back, sideways" "Step into the face" "Close the cube, stood back" "Back out one step"; do
+for typed in "Fly into the marked pane" "Walk forward, back, sideways" "Step into the face" "Close the cube, stood back" "Back out one step"; do
     if sheet_words | grep -q "$typed"; then
         fail "rpc2-1: the key list in a pane lists \"$typed\", which types into the window: $(sheet_words)"
     fi

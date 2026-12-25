@@ -712,7 +712,7 @@ mod tests {
             head: "Walk".into(),
             shared: true,
             rows: vec![crate::command::KeyRow {
-                what: "Fly into the pane ahead".into(),
+                what: "Fly into the marked pane".into(),
                 keys: vec!["Return".into()],
                 alt: Vec::new(),
                 gesture: None,

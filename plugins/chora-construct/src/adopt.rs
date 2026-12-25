@@ -209,7 +209,7 @@ impl Construct {
                 if self.stood_back_at_a_cube() {
                     return self.launch_onto_the_face(surface);
                 }
-                return self.enter_new(surface);
+                return self.fly_into_window(surface);
             }
             if free && !self.overlay {
                 return self.show_launcher(surface);
@@ -238,23 +238,13 @@ impl Construct {
                 return self.launch_onto_the_face(surface);
             }
             if by_key || launched {
-                return self.enter_new(surface);
+                return self.fly_into_window(surface);
             }
             if self.flown.is_some() || self.in_a_face() {
                 self.opened_aside = Some((surface.to_owned(), Instant::now()));
             }
         }
         Ok(())
-    }
-
-    /// The person flies into the window that they started, but stays when it
-    /// opened on a seat of the cylinder ahead, where they see it.
-    fn enter_new(&mut self, surface: &str) -> Result<(), ClientError> {
-        let pane = self.panes.iter().find(|p| p.window() == Some(surface));
-        if pane.is_some_and(|p| self.seated(&p.name)) {
-            return Ok(());
-        }
-        self.fly_into_window(surface)
     }
 
     /// Whether the person looks at a cube that stands back: a program

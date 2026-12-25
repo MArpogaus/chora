@@ -485,6 +485,7 @@ impl Construct {
         let language = Language::of_session();
         let groups = self.settings.value.help_groups(&crate::config::Now {
             cube: self.cube.is_some(),
+            cylinder: self.cylinder_ahead().is_some(),
             ..self.help_now.clone()
         });
         let query = self.help_query.clone();

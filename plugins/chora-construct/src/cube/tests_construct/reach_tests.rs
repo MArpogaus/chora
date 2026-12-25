@@ -511,7 +511,7 @@ fn sheet_in_a_pane(tag: &str, open: impl FnOnce(&mut crate::Construct)) -> Strin
 /// What the sheet of a pane does not list: it types into the window.
 fn assert_only_the_keys_that_work_in_a_window(sheet: &str) {
     for typed in [
-        "Fly into the pane ahead",
+        "Fly into the marked pane",
         "Walk forward, back, sideways",
         "Step into the face",
         "Close the cube, stood back",

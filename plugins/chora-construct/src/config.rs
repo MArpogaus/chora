@@ -53,7 +53,7 @@ impl Own {
             Self::LookUp => "Look up",
             Self::LookDown => "Look down",
             Self::Home => "Back to the start",
-            Self::FlyIn => "Fly into the pane ahead",
+            Self::FlyIn => "Fly into the marked pane",
             Self::Windows => "Show the windows",
             Self::Cube => "Open the cube",
             Self::Cylinder => "Add a cylinder",
@@ -114,6 +114,8 @@ pub struct Palette {
 pub struct Now {
     /// A cube is open.
     pub cube: bool,
+    /// The person looks at a cylinder: the keys of a cube wait.
+    pub cylinder: bool,
     /// A window of a pane has the keyboard.
     pub window: bool,
     /// The window managers that do not run, by their client names: no
@@ -461,14 +463,20 @@ impl Config {
     /// names its own actions, groups them and adds the keys that no
     /// binding holds. With `Now::window`, a window of a pane has the keyboard,
     /// and only the keys that work there are listed (`works_in_window`).
-    /// With a cube, `Return` and `Escape` are keys of the cube alone.
+    /// With a cube, `Return` and `Escape` are keys of the cube alone. Before
+    /// a cylinder its keys stand in the place of those of the cube.
     #[must_use]
     #[allow(clippy::too_many_lines, reason = "one row per key")]
     pub fn help_groups(&self, now: &Now) -> Vec<crate::command::KeyGroup> {
         use crate::command::{KeyGroup, KeyRow, chord};
         use chora_kit::keysheet;
         let settings = self;
-        let Now { cube, window, .. } = *now;
+        let Now {
+            cube,
+            cylinder,
+            window,
+            ..
+        } = *now;
         let mut held: Vec<(String, &Action)> = (settings.common.bindings.iter())
             .filter(|(key, _)| !window || works_in_window(key))
             .map(|(key, action)| (key.clone(), action))
@@ -549,7 +557,7 @@ impl Config {
                 row(Own::Home.words(), one(Action::Look(Own::Home)), Vec::new()),
                 row(
                     Own::FlyIn.words(),
-                    if cube {
+                    if cube && !cylinder {
                         Vec::new()
                     } else {
                         one(Action::Look(Own::FlyIn))
@@ -578,11 +586,21 @@ impl Config {
             ],
         };
         let system = |action: System| row(&say(&action), one(Action::System(action)), Vec::new());
+        let on_a_seat = cylinder && !window;
+        let terminal = one(Action::System(System::Terminal));
         let panes = KeyGroup {
             head: "Panes".into(),
             shared: false,
             rows: vec![
-                system(System::Terminal),
+                row(
+                    &say(&System::Terminal),
+                    if on_a_seat {
+                        Vec::new()
+                    } else {
+                        terminal.clone()
+                    },
+                    Vec::new(),
+                ),
                 system(System::Close),
                 KeyRow {
                     what: "Move or resize a pane".into(),
@@ -611,16 +629,22 @@ impl Config {
             ],
         };
         let mut groups = vec![walk, panes];
-        if cube && !window {
+        let turn = |what: &str| row(what, chord("Ctrl+Alt+Left"), chord("Ctrl+Alt+Right"));
+        if on_a_seat {
+            groups.push(KeyGroup {
+                head: "Cylinder".into(),
+                shared: false,
+                rows: vec![
+                    turn("Turn the cylinder"),
+                    row("Open a terminal on it", terminal, Vec::new()),
+                ],
+            });
+        } else if cube && !window {
             groups.push(KeyGroup {
                 head: "Cube".into(),
                 shared: false,
                 rows: vec![
-                    row(
-                        "Turn the cube",
-                        chord("Ctrl+Alt+Left"),
-                        chord("Ctrl+Alt+Right"),
-                    ),
+                    turn("Turn the cube"),
                     row("Step into the face", chord("Return"), Vec::new()),
                     row("Close the cube, stood back", chord("Escape"), Vec::new()),
                     row("Show these keys, stood back", chord("F1"), Vec::new()),
@@ -1088,16 +1112,42 @@ mod tests {
         assert_eq!(keys(&config, "Back to the start"), None);
     }
 
+    /// A simulated user on 12-25 stood before a cylinder and found only the
+    /// keys of the cube, and none that puts a program on it.
+    #[test]
+    fn the_help_before_a_cylinder_has_the_keys_of_the_cylinder() {
+        let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
+        let rows = |cube| -> Vec<(String, String)> {
+            let now = Now {
+                cube,
+                cylinder: true,
+                ..Now::default()
+            };
+            let groups = config.help_groups(&now).into_iter();
+            (groups.flat_map(|g| g.rows.into_iter().map(move |r| (g.head.clone(), r.what))))
+                .collect()
+        };
+        for cube in [false, true] {
+            let rows = rows(cube);
+            let has = |head: &str, what: &str| rows.contains(&(head.into(), what.into()));
+            assert!(has("Cylinder", "Turn the cylinder"));
+            assert!(has("Cylinder", "Open a terminal on it"));
+            assert!(has("Walk", Own::FlyIn.words()));
+            assert!(!rows.iter().any(|(head, _)| head == "Cube"), "{rows:?}");
+        }
+    }
+
     /// With a cube, `Return` said both `Step into the face` and `Fly into
     /// the pane ahead`, and `Esc` had two rows too: no key has two (12-24).
     #[test]
     fn no_key_of_the_help_has_two_meanings() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
-        for (cube, window) in [(false, false), (true, false), (false, true), (true, true)] {
+        for n in 0..8 {
             let rows: Vec<_> = (config
                 .help_groups(&Now {
-                    cube,
-                    window,
+                    cube: n & 1 > 0,
+                    window: n & 2 > 0,
+                    cylinder: n & 4 > 0,
                     ..Now::default()
                 })
                 .into_iter())

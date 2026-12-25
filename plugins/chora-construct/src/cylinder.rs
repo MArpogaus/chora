@@ -176,7 +176,16 @@ impl Cylinder {
 
     /// The centre and the yaw of a pane on seat `i` now, `behind` it.
     fn place(&self, i: usize, behind: f64) -> ([f64; 2], f64) {
-        let [x, z] = self.out(i, self.angle);
+        self.place_turned(i, self.angle, behind)
+    }
+
+    /// The same once a turn ended.
+    fn place_at_rest(&self, i: usize) -> ([f64; 2], f64) {
+        self.place_turned(i, self.aim, 0.0)
+    }
+
+    fn place_turned(&self, i: usize, angle: f64, behind: f64) -> ([f64; 2], f64) {
+        let [x, z] = self.out(i, angle);
         let reach = Self::reach(self.size, self.seats.len()).0 - behind;
         let at = [self.at[0] + x * reach, self.at[1] + z * reach];
         (at, space::facing([at[0] + x, at[1] + z], at))
@@ -187,6 +196,12 @@ impl Cylinder {
     fn aside(&self, i: usize, eye: [f64; 2]) -> f64 {
         let to_eye = (eye[0] - self.at[0]).atan2(eye[1] - self.at[1]);
         turned(self.aim + count(i) * self.step() - to_eye)
+    }
+
+    /// The seat of the pane `name`.
+    fn seat_with(&self, name: &str) -> Option<usize> {
+        let mut seats = self.seats.iter();
+        seats.position(|s| s.as_ref().is_some_and(|s| s.pane == name))
     }
 
     /// The free seat nearest the front for an eye at `eye`; of two alike
@@ -714,6 +729,15 @@ impl Construct {
         self.rt.conn.apply(commands)
     }
 
+    /// Whether the camera is in a pane that sits on a cylinder.
+    pub(crate) fn in_a_seat(&self) -> bool {
+        let sits = |f: &crate::Flown| {
+            let mut panes = self.panes.iter();
+            panes.any(|p| p.source == f.surface && self.seated(&p.name))
+        };
+        self.flown.as_ref().is_some_and(sits)
+    }
+
     /// Whether the pane `name` has a seat.
     pub(crate) fn seated(&self, name: &str) -> bool {
         let holds = |seat: &Option<Sitter>| seat.as_ref().is_some_and(|s| s.pane == name);
@@ -880,11 +904,14 @@ impl Construct {
 
     /// The centre and the yaw of the seat of the pane `name` now.
     pub(crate) fn seat_of(&self, name: &str) -> Option<([f64; 2], f64)> {
-        let of = |c: &Cylinder| {
-            let mut seats = c.seats.iter();
-            let i = seats.position(|s| s.as_ref().is_some_and(|s| s.pane == name))?;
-            Some(c.place(i, 0.0))
-        };
+        let of = |c: &Cylinder| Some(c.place(c.seat_with(name)?, 0.0));
+        self.cylinders.iter().find_map(of)
+    }
+
+    /// The same once the turn of its cylinder ended: where a flight into
+    /// the pane goes.
+    pub(crate) fn seat_at_rest(&self, name: &str) -> Option<([f64; 2], f64)> {
+        let of = |c: &Cylinder| Some(c.place_at_rest(c.seat_with(name)?));
         self.cylinders.iter().find_map(of)
     }
 
@@ -929,6 +956,7 @@ impl Construct {
 
     /// `seat` turns to the person.
     pub(crate) fn show_seat(&mut self, (k, i): Seat) {
+        self.stepped_out = None;
         let stands = self.target();
         self.cylinders[k].show(i, [stands.x, stands.z]);
     }
@@ -941,8 +969,10 @@ impl Construct {
     }
 
     /// Turns the cylinder `k` on by `by` seats, to the right for more than
-    /// none, as a turn of the cube goes.
+    /// none, as a turn of the cube goes. The pane at the front is then the
+    /// one ahead, not the one that the person stepped out of.
     pub(crate) fn turn_cylinder(&mut self, k: usize, by: i32) {
+        self.stepped_out = None;
         let cylinder = &mut self.cylinders[k];
         let most = i32::try_from(cylinder.seats.len() / 2).unwrap_or(1);
         let by = f64::from(by.clamp(-most, most));

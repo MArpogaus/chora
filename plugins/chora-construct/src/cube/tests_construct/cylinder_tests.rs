@@ -519,6 +519,58 @@ fn a_window_that_opens_takes_a_seat_of_the_cylinder_ahead() {
     assert!(seats.fold(f64::MAX, f64::min) < 1e-6);
 }
 
+/// The terminal of its key comes as the window `surface`.
+fn terminal_comes(construct: &mut Construct, core: &FakeCore, surface: &str) {
+    (core.model().lock().unwrap().scene).add_surface(surface, chora_scene::SurfaceInfo::default());
+    construct.waiting.last_mut().unwrap().token = Some(surface.into());
+    let window = chora_kit::wm::Created {
+        token: Some(surface.into()),
+        ..super::free_window(surface, surface)
+    };
+    construct.created(&window, true).unwrap();
+}
+
+/// A simulated user on 12-25: a terminal that they started before a
+/// cylinder opened on it, and what they typed walked them away from it.
+/// The person flies into it as anywhere else, to where the seat comes to
+/// rest, and a terminal started there takes the next seat.
+#[test]
+fn a_terminal_started_before_a_cylinder_has_the_keys_on_its_seat() {
+    let (mut construct, core, _lines) = with_a_window("cylinder-keys");
+    construct.settings.value.terminal = "true".into();
+    let _ = spawned(&mut construct);
+    let mut now = 5000.0;
+    for (n, name) in ["s2", "s3", "s4"].into_iter().enumerate() {
+        construct.terminal_beside().unwrap();
+        terminal_comes(&mut construct, &core, name);
+        now += 5000.0;
+        rest(&mut construct, now);
+        rest(&mut construct, now + 100.0);
+        let flown = construct.flown.as_ref().map(|f| f.surface.as_str());
+        assert_eq!(flown, Some(name));
+        let focus = core.model().lock().unwrap().focuses.last().cloned();
+        assert_eq!(focus, Some(Some(name.into())));
+        let ring = listed(&mut construct, 0);
+        let front = usize::try_from(ring["front"].as_u64().unwrap()).unwrap();
+        assert_eq!(ring["seats"][front], name, "{ring}");
+        let pane = &construct.panes[n + 1];
+        let before = crate::space::fly_in(&construct.lens, pane.at, pane.yaw);
+        let off = (construct.pose.x - before.x).hypot(construct.pose.z - before.z);
+        assert!(off < 1e-6, "{name}: {off} px off");
+    }
+    construct.fly_out().unwrap();
+    rest(&mut construct, now + 5000.0);
+    assert_eq!(construct.pane_ahead(), Some(3), "the one stepped out of");
+    construct.turn_ahead(-1);
+    rest(&mut construct, now + 10_000.0);
+    let ring = listed(&mut construct, 0);
+    let front = usize::try_from(ring["front"].as_u64().unwrap()).unwrap();
+    let ahead = construct
+        .pane_ahead()
+        .map(|i| construct.panes[i].source.clone());
+    assert_eq!(json!(ahead), ring["seats"][front], "the front one: {ring}");
+}
+
 /// The take of 12-23: the labels of the panes behind the cylinder hung
 /// over its cards and over the cube.
 #[test]
