@@ -32,11 +32,11 @@ impl Construct {
     /// noted when the list closes, for the step back to name the way into
     /// a face for it, and the walk keeps the keyboard (sh-77b, rpc2-2).
     pub(crate) fn grabbed_key(&mut self, system: &System) -> Result<(), ClientError> {
-        if *system == System::Keys {
+        if matches!(system, System::Keys | System::Settings) {
             let window = self.a_window_has_keys();
             let pane = (self.flown.as_ref()).map(|f| f.surface.clone());
             self.fly_out()?;
-            self.toggle_help_with(window)?;
+            self.toggle_sheet(*system == System::Settings, window)?;
             if self.help && self.cube.is_some() {
                 self.help_left = pane.filter(|surface| self.own_window(surface));
             }
@@ -70,11 +70,15 @@ impl Host for Construct {
     fn volume(&mut self, change: Change) -> Result<(), ClientError> {
         self.mixer.change(change, true);
         self.doors.changed(&self.mixer, Instant::now());
-        Ok(())
+        self.paint_card()
     }
 
     fn keys(&mut self) -> Result<(), ClientError> {
         self.toggle_help()
+    }
+
+    fn shared_settings(&mut self) -> Result<(), ClientError> {
+        self.toggle_card()
     }
 
     fn failed(&mut self, failure: Failure) -> Result<(), ClientError> {

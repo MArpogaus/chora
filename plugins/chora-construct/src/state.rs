@@ -85,7 +85,7 @@ impl Construct {
                 Kind::Launcher,
                 false,
             ),
-            (self.help, hud::HELP, Kind::Sheet, true),
+            (self.help, self.sheet_id(), Kind::Sheet, true),
             (self.list.is_some(), hud::LIST, Kind::Popup, true),
         ];
         let mut open = Open::default();

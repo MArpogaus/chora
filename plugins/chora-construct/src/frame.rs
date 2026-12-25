@@ -87,6 +87,7 @@ impl Construct {
         self.doors.stale = true;
         self.hints.stale = true;
         self.start_card.stale = true;
+        self.draw_card(false)?;
         self.draw_hints()
     }
 

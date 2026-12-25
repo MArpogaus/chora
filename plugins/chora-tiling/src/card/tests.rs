@@ -42,9 +42,9 @@ fn the_keys_of_the_card_change_the_settings_of_the_system() {
 fn the_pointer_takes_the_word_that_it_presses() {
     let (mut tiling, _) = open_card("card-pointer");
     let clock = part(Row::Clock, "track");
-    tiling.card_pressed(&clock, CHOICE - 9.0, true).unwrap();
+    tiling.card_pressed(&clock, 210.0, true).unwrap();
     assert_eq!(saved(&tiling).clock.hours, None, "a drag");
-    tiling.card_pressed(&clock, CHOICE - 9.0, false).unwrap();
+    tiling.card_pressed(&clock, 210.0, false).unwrap();
     assert_eq!(saved(&tiling).clock.hours, Some(12));
     tiling.card_pressed(&node("panel"), 3.0, false).unwrap();
     assert!(tiling.card_open(), "the panel itself does nothing");
@@ -135,13 +135,22 @@ fn the_thumbs_and_the_knob_stand_where_the_state_is() {
         motion: true,
         sound: sound(100, false),
     };
-    assert_eq!(x(now, part(Row::Look, "thumb")), Some(LEFT + INSET));
-    assert_eq!(x(now, part(Row::Clock, "thumb")), Some(LEFT + CHOICE / 2.0));
-    assert_eq!(x(now, part(Row::Sound, "knob")), Some(LEFT + TRACK - KNOB));
+    assert_eq!(
+        x(now, part(Row::Look, "thumb")),
+        Some(PLACES.thumb(Row::Look, 0)[0])
+    );
+    assert_eq!(
+        x(now, part(Row::Clock, "thumb")),
+        Some(PLACES.thumb(Row::Clock, 1)[0])
+    );
+    assert_eq!(
+        x(now, part(Row::Sound, "knob")),
+        Some(PLACES.left + PLACES.line[0] - PLACES.knob)
+    );
     let silent = Now {
         sound: Some(Reading::NoOutput),
         ..now
     };
     assert_eq!(x(silent, part(Row::Sound, "knob")), None, "no slider");
-    assert_eq!(x(silent, part(Row::Sound, "level")), Some(LEFT));
+    assert_eq!(x(silent, part(Row::Sound, "level")), Some(PLACES.left));
 }

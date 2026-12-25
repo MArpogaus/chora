@@ -285,7 +285,7 @@ impl Construct {
         if self.list.is_some() {
             self.draw_list(true)?;
         }
-        self.draw_help(false)
+        self.draw_sheet(false)
     }
 
     /// Shows or hides the help; a new help starts without a search.
@@ -298,18 +298,39 @@ impl Construct {
     /// pane has the keyboard as it opens: the key of the list flies out of
     /// the pane first, and the window had the keyboard before that.
     pub(crate) fn toggle_help_with(&mut self, window: bool) -> Result<(), ClientError> {
+        self.toggle_sheet(false, window)
+    }
+
+    /// The group of the sheet that shows: the key list or the settings.
+    pub(crate) fn sheet_id(&self) -> &'static str {
+        if self.rows.is_some() {
+            crate::card::CARD
+        } else {
+            hud::HELP
+        }
+    }
+
+    /// Shows or hides the key list, or the settings with `rows`; the one
+    /// takes the place of the other.
+    pub(crate) fn toggle_sheet(&mut self, rows: bool, window: bool) -> Result<(), ClientError> {
+        let shown = self.sheet_id();
+        let other = self.help && self.rows.is_some() != rows;
+        if other {
+            self.toggle_sheet(!rows, window)?;
+        }
         self.help = !self.help;
+        self.rows = (self.help && rows).then(chora_kit::rows::List::default);
         self.help_query.clear();
         self.help_sel = 0;
         if self.help {
             self.help_window = window;
             self.help_takes_keyboard()?;
-            self.draw_help(true)?;
+            self.draw_sheet(true)?;
         } else {
             self.help_gives_keyboard()?;
             self.rt
                 .conn
-                .try_apply(vec![hud::fade(hud::HELP, 0.0, hud::FADE_OUT)])?;
+                .try_apply(vec![hud::fade(shown, 0.0, hud::FADE_OUT)])?;
         }
         self.regrab()?;
         let label = self.label_commands();
@@ -392,6 +413,14 @@ impl Construct {
             .apply(vec![chora_kit::wm::focus::give(surface)])
     }
 
+    /// The sheet that shows made anew.
+    fn draw_sheet(&mut self, fresh: bool) -> Result<(), ClientError> {
+        if self.rows.is_some() {
+            return self.draw_card(fresh);
+        }
+        self.draw_help(fresh)
+    }
+
     /// The help anew, with the keys that work now, while it shows.
     #[allow(
         clippy::too_many_lines,
@@ -399,7 +428,7 @@ impl Construct {
     )]
     pub(crate) fn draw_help(&mut self, fresh: bool) -> Result<(), ClientError> {
         use chora_kit::words::{Language, Word, say};
-        if !self.help || !self.active {
+        if !self.help || !self.active || self.rows.is_some() {
             return Ok(());
         }
         let language = Language::of_session();

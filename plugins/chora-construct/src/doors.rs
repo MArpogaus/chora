@@ -214,6 +214,11 @@ impl State {
             .min()
     }
 
+    /// What the mixer said last.
+    pub const fn reading(&self) -> Option<Reading> {
+        self.volume
+    }
+
     /// The mixer changes the volume: the word says the new level at once,
     /// and what the mixer reads after it.
     pub fn changed(&mut self, mixer: &Mixer, now: Instant) {
@@ -401,7 +406,11 @@ impl Construct {
     /// corner; its words take no click from the start.
     pub(crate) fn draw_doors(&mut self) -> Result<(), ClientError> {
         let clock = &self.settings.value.common.system.clock;
+        let before = self.doors.volume;
         self.doors.refresh(Instant::now(), &self.mixer, clock);
+        if before != self.doors.volume {
+            self.paint_card()?;
+        }
         let wanted = self.shows_doors().then(|| self.doors_shown());
         let now = chora_kit::clock::now();
         let mut commands = Vec::new();

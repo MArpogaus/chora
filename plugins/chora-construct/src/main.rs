@@ -33,6 +33,7 @@
 
 mod adopt;
 mod camera;
+mod card;
 mod command;
 mod config;
 mod cube;
@@ -707,8 +708,10 @@ struct Construct {
     focus_before: Option<String>,
     /// The sizes of the texts over the space, as the core measures them.
     metrics: Metrics,
-    /// Whether the help panel shows.
+    /// Whether the key sheet shows, or the settings in its place.
     help: bool,
+    /// The list of the settings, while they are what shows.
+    rows: Option<chora_kit::rows::List>,
     /// The search of the help and its chosen row.
     help_query: String,
     help_sel: usize,
@@ -902,6 +905,7 @@ impl Construct {
             focus_before: None,
             metrics: Metrics::default(),
             help: false,
+            rows: None,
             help_query: String::new(),
             help_sel: 0,
             help_back: None,

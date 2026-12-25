@@ -5,6 +5,8 @@
 //! the mixer of the look; the list here holds no colour, no size and no
 //! node.
 
+pub mod places;
+
 use std::path::Path;
 
 use crate::{
@@ -100,6 +102,18 @@ pub struct Now {
 }
 
 impl Now {
+    /// What holds by the settings of the `system` in a look that shows
+    /// `dark` and whose clock reads 12 hours if nobody chose (`twelve`).
+    #[must_use]
+    pub fn of(system: &system::System, dark: bool, twelve: bool, sound: Option<Reading>) -> Self {
+        Self {
+            dark,
+            twelve: system.clock.hours.map_or(twelve, |hours| hours == 12),
+            motion: system.effects.moves(),
+            sound,
+        }
+    }
+
     /// The word of a choice that holds: 0 or 1.
     #[must_use]
     pub const fn chosen(&self, row: Row) -> usize {

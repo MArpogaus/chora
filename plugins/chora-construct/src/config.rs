@@ -623,6 +623,7 @@ impl Config {
                     ),
                     system(System::Launcher),
                     row(&say(&System::Keys), shared_help, Vec::new()),
+                    system(System::Settings),
                     system(System::Lock),
                     system(System::Power),
                     system(System::Screenshot),

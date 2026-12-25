@@ -1,13 +1,11 @@
 #!/bin/bash
-# The settings of every view in tiling: Super+S and Super+comma open the
-# card, its keys and the pointer change the settings of the system, and the
-# look follows at once. Its last line, and the entry Edit settings of the
-# launcher, open chora-tiling.yaml in the terminal editor (persona round 5,
-# L2): $EDITOR, else vi, in foot. The key list shows the card above
-# MOD+Ctrl+r, which reads the file again.
+# The door to the file of tiling: the last line of the settings (Super+S;
+# tests/gate-settings-rows.sh has the rows above it), and the entry Edit
+# settings of the launcher, open chora-tiling.yaml in the terminal editor
+# (persona round 5, L2): $EDITOR, else vi, in foot. The key list shows the
+# settings above MOD+Ctrl+r, which reads the file again.
 #
 # Usage: tests/gate-tiling-settings.sh   BIN: directory with the binaries
-# SHOTS: folder for the pictures of the card, light and dark
 set -u
 . "$(dirname "$0")/gate-lib.sh"
 need foot
@@ -31,59 +29,14 @@ exec sleep 600
 SH
     chmod +x "$fakes/$editor"
 done
-cat >"$fakes/wpctl" <<SH
-#!/bin/sh
-level=$XDG_CONFIG_HOME/level
-case \$1 in
-get-volume) echo "Volume: \$(cat "\$level")" ;;
-set-volume) for share; do :; done; awk -v p="\${share%\%}" 'BEGIN { printf "%.2f\n", p / 100 }' >"\$level" ;;
-esac
-SH
-chmod +x "$fakes/wpctl"
-echo 0.40 >"$XDG_CONFIG_HOME/level"
 export PATH=$fakes:$PATH
 file=$XDG_CONFIG_HOME/chora/chora-tiling.yaml
 mkdir -p "${file%/*}"
 echo 'test_accept_injected_keys: true' >"$file"
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
-grant input.inject screen.capture
+grant input.inject
 edited() { cat "$XDG_CONFIG_HOME/edited" 2>/dev/null; }
 card() { ctl query id:tiling-settings | grep -q '"id"'; }
-system_has() { [ "$(ctl get "$1")" = "$2" ]; }
-point_at_share() {
-    ctl query "id:$1" | python3 -I -c '
-import json, sys
-x, y, w, h = next(iter(json.load(sys.stdin)[0]["rects"].values()))
-print(round(x + w * float(sys.argv[1])), round(y + h / 2))' "${2:-0.5}"
-}
-shot() { [ -z "${SHOTS:-}" ] || ctl capture "$SHOTS/tiling-settings-$1.png" >/dev/null; }
-
-key Super+comma
-until_ok card 60 || fail "Super+comma opens no card"
-until_ok "ctl query id:tiling-settings-sound-level | grep -q '40%'" 60 || fail "the card does not say 40%"
-key Left
-until_ok "system_has appearance.dark false" 60 || fail "the arrow did not make the look light: $(ctl get appearance.dark)"
-key Right
-until_ok "system_has appearance.dark true" 60 || fail "the arrow did not make the look dark: $(ctl get appearance.dark)"
-settle
-shot dark
-key space
-until_ok "system_has appearance.dark false" 60 || fail "the space bar did not make the look light"
-ok "Super+comma opens the card, and its arrows switch between light and dark"
-
-read -r x y < <(point_at_share tiling-settings-clock-track 0.75)
-click_xy "$x" "$y"
-until_ok "system_has clock.hours 12" 60 || fail "a click on 12 hours: $(ctl get clock.hours)"
-read -r x y < <(point_at_share tiling-settings-sound-track 0.7)
-click_xy "$x" "$y"
-until_ok "ctl query id:tiling-settings-sound-level | grep -q '70%'" 60 || fail "a click on the track gave no 70%"
-until_ok "grep -qx 0.70 '$XDG_CONFIG_HOME/level'" 60 || fail "the sound server has $(cat "$XDG_CONFIG_HOME/level")"
-settle
-shot light
-ok "a click takes the word 12 hours, and one on the track the volume"
-
-key Escape
-until_ok "! card" 60 || fail "Escape leaves the card open"
 key Super+s
 until_ok card 60 || fail "Super+s opens no card"
 key e

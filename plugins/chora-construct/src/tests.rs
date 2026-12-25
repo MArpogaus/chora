@@ -596,7 +596,7 @@ fn an_injected_pointer_does_not_drive_the_look() {
 
 /// A construct on a fake core that answers every request with null, and
 /// the methods that it saw.
-fn on_fake_core(tag: &str) -> (Construct, chora_kit::testing::Log) {
+pub(crate) fn on_fake_core(tag: &str) -> (Construct, chora_kit::testing::Log) {
     let dir = chora_kit::testing::TempDir::new(&format!("chora-construct-{tag}")).keep();
     std::fs::create_dir_all(&dir).unwrap();
     let core = chora_kit::testing::FakeCore::start();

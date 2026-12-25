@@ -353,6 +353,8 @@ impl Construct {
         if self.start_input(&event)?
             || self.door_input(&event)?
             || self.hint_input(&event)?
+            || self.sheet_volume(&event)?
+            || self.card_input(&event)?
             || self.help_input(&event)?
             || self.list_input(&event)?
             || self.cylinder_input(&event)
@@ -885,12 +887,29 @@ impl Construct {
         self.draw_list(false)
     }
 
+    /// The volume keys while the key list or the settings have the
+    /// keyboard: they work as in the walk (the sheets swallowed them).
+    pub(crate) fn sheet_volume(&mut self, event: &Event) -> Result<bool, ClientError> {
+        let Some((key, modifiers, _)) =
+            walk_key(event, self.rt.accepts_injected()).filter(|_| self.help)
+        else {
+            return Ok(false);
+        };
+        match self.settings.value.action(key, modifiers) {
+            Some(Action::System(System::Volume(change))) => {
+                let change = *change;
+                chora_kit::actions::perform::Host::volume(self, change).map(|()| true)
+            }
+            _ => Ok(false),
+        }
+    }
+
     /// The keys of the open help; whether it took the event. It takes
     /// every key: typed letters search, Backspace takes one back, the
     /// arrows move, Esc clears the search and then closes the help, and
     /// its own key closes it, as a press on its Close or outside it.
     pub(crate) fn help_input(&mut self, event: &Event) -> Result<bool, ClientError> {
-        if !self.help {
+        if !self.help || self.rows.is_some() {
             return Ok(false);
         }
         if let Event::PointerPressed {

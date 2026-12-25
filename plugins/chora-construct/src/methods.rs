@@ -283,6 +283,13 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             &[],
         ),
         runtime::method(
+            "settings.toggle",
+            "Shows or hides the settings of every look (light or dark, sound, clock, \
+             motion); answers whether they show.",
+            json!({}),
+            &[],
+        ),
+        runtime::method(
             "labels.toggle",
             "Hides the names under the panes, or shows them again, and saves the \
              choice; answers whether they show.",

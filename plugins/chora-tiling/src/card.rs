@@ -13,7 +13,10 @@ use crate::{
 };
 use chora_kit::{
     actions::perform::Host,
-    rows::{Act, List, Now, Row},
+    rows::{
+        Act, List, Now, Row,
+        places::{Places, share, sounding},
+    },
     volume::Reading,
     words::Language,
 };
@@ -21,26 +24,24 @@ use chora_scene::{Border, Command, InputMode, NodeKind, PropsUpdate, ipc::Client
 
 /// The group of the card.
 pub const CARD: &str = "tiling-settings";
-/// The width of the panel and the space at its sides.
-const WIDTH: f64 = 480.0;
-const SIDE: f64 = 24.0;
-/// The top of the first row and the distance of the rows.
-const TOP: f64 = 68.0;
-const PITCH: f64 = 48.0;
+/// Where the rows and their controls stand.
+const PLACES: Places = Places {
+    width: 480.0,
+    side: 24.0,
+    top: 68.0,
+    pitch: 48.0,
+    left: 216.0,
+    control: 32.0,
+    inset: 2.0,
+    line: [164.0, 6.0],
+    knob: 16.0,
+};
 /// The space below the last row, with the line that opens the file.
 const BOTTOM: f64 = 60.0;
-/// The height of a control, and of the mark around a row.
-const CONTROL: f64 = 32.0;
-const MARK: f64 = 44.0;
-/// Where the controls stand and how wide a choice is.
-const LEFT: f64 = 216.0;
-const CHOICE: f64 = WIDTH - SIDE - LEFT;
-/// The length and the height of the track of the volume, and its knob.
-const TRACK: f64 = 164.0;
-const LINE: f64 = 6.0;
-const KNOB: f64 = 16.0;
-/// The inset of the thumb in its track.
-const INSET: f64 = 2.0;
+/// The mark around a row: its space to the sides, and its height.
+const MARK: [f64; 2] = [12.0, 44.0];
+/// The space between the line of the volume and its words.
+const AIR: f64 = 16.0;
 /// The height of a line of 14 px text.
 const TEXT: f64 = 17.0;
 /// How often the open card asks for the volume.
@@ -70,17 +71,13 @@ fn part(row: Row, name: &str) -> String {
     format!("{CARD}-{}-{name}", row.id())
 }
 
-fn count(n: usize) -> f64 {
-    f64::from(u32::try_from(n).unwrap_or(u32::MAX))
-}
-
-/// The middle of a row in the panel.
-fn middle(i: usize) -> f64 {
-    PITCH.mul_add(count(i), TOP + PITCH / 2.0)
+/// The y of a line of text in the middle of a row.
+fn line_top(row: Row) -> f64 {
+    PLACES.middle(row) - TEXT / 2.0
 }
 
 fn size() -> [f64; 2] {
-    [WIDTH, PITCH.mul_add(count(Row::ALL.len()), TOP + BOTTOM)]
+    [PLACES.width, PLACES.bottom() + BOTTOM]
 }
 
 /// A rect at a place and of a size, which lets the pointer through;
@@ -105,36 +102,28 @@ fn grip(id: &str, body: &str, place: [f64; 4], radius: f64) -> Command {
     command
 }
 
-/// The nodes of the control of a row whose middle is `y`.
-fn control(row: Row, body: &str, y: f64, shown: &Shown) -> Vec<Command> {
-    let face = |x: f64| Face::new([x, y - TEXT / 2.0], 14.0, 400, channels(&shown.colors.text));
-    let top = y - CONTROL / 2.0;
+/// The nodes of the control of a row.
+fn control(row: Row, body: &str, shown: &Shown) -> Vec<Command> {
+    let ink = channels(&shown.colors.text);
+    let face = |x: f64| Face::new([x, line_top(row)], 14.0, 400, ink);
+    let track = part(row, "track");
     let Some(words) = row.words(shown.language) else {
-        let line = |name, width, height| {
-            let place = [LEFT, y - height / 2.0, width, height];
-            rect(&part(row, name), body, place, height / 2.0)
-        };
-        let track = grip(&part(row, "track"), body, [LEFT, top, TRACK, CONTROL], 0.0);
+        let line = PLACES.line(1.0);
+        let round = |name, place: [f64; 4]| rect(&part(row, name), body, place, place[3] / 2.0);
         return vec![
-            line("line", TRACK, LINE),
-            line("fill", TRACK, LINE),
-            line("knob", KNOB, KNOB),
-            track,
-            text(&part(row, "level"), body, "", &face(LEFT + TRACK + 16.0)),
+            round("line", line),
+            round("fill", line),
+            round("knob", PLACES.knob(None)),
+            grip(&track, body, PLACES.track(row), 0.0),
+            text(&part(row, "level"), body, "", &face(PLACES.left)),
         ];
     };
-    let half = [CHOICE / 2.0 - INSET, 2.0f64.mul_add(-INSET, CONTROL)];
     let mut nodes = vec![
-        grip(&part(row, "track"), body, [LEFT, top, CHOICE, CONTROL], 8.0),
-        rect(
-            &part(row, "thumb"),
-            body,
-            [LEFT + INSET, top + INSET, half[0], half[1]],
-            6.0,
-        ),
+        grip(&track, body, PLACES.track(row), 8.0),
+        rect(&part(row, "thumb"), body, PLACES.thumb(row, 0), 6.0),
     ];
     nodes.extend(words.iter().enumerate().map(|(i, word)| {
-        let x = (CHOICE / 2.0).mul_add(count(i), LEFT + SIDE);
+        let x = PLACES.word(row, i, 0.0);
         text(&part(row, &i.to_string()), body, word, &face(x))
     }));
     nodes
@@ -167,31 +156,30 @@ fn draw(parent: &str, output: [f64; 2], shown: &Shown) -> Vec<Command> {
             &node("title"),
             &body,
             title,
-            &Face::new([SIDE, 20.0], 20.0, 600, ink),
+            &Face::new([PLACES.side, 20.0], 20.0, 600, ink),
         ),
         text(
             &node("hint"),
             &body,
             hint,
-            &Face::new([LEFT, 26.0], 14.0, 400, ink),
+            &Face::new([PLACES.left, 26.0], 14.0, 400, ink),
         ),
         rect(
             &node("mark"),
             &body,
-            [SIDE / 2.0, TOP, WIDTH - SIDE, MARK],
+            PLACES.mark(Row::Look, MARK[0], MARK[1]),
             10.0,
         ),
     ];
-    for (i, row) in Row::ALL.into_iter().enumerate() {
-        let y = middle(i);
-        let face = Face::new([SIDE, y - TEXT / 2.0], 14.0, 400, ink);
+    for row in Row::ALL {
+        let face = Face::new([PLACES.side, line_top(row)], 14.0, 400, ink);
         nodes.push(text(
             &part(row, "name"),
             &body,
             row.name(shown.language),
             &face,
         ));
-        nodes.extend(control(row, &body, y, shown));
+        nodes.extend(control(row, &body, shown));
     }
     nodes.extend(file_door(&body, shown));
     nodes
@@ -206,42 +194,46 @@ fn file_door(body: &str, shown: &Shown) -> Vec<Command> {
     };
     let ink = channels(&shown.colors.text);
     let face = |x: f64| Face::new([x, y - TEXT / 2.0], 14.0, 400, ink);
-    let cap = [SIDE, y - KNOB / 2.0 - 2.0];
+    let [air, height] = MARK;
+    let side = PLACES.side;
     vec![
         grip(
             &node("file"),
             body,
-            [SIDE / 2.0, y - MARK / 2.0, WIDTH - SIDE, MARK],
+            [
+                air,
+                y - height / 2.0,
+                2.0f64.mul_add(-air, PLACES.width),
+                height,
+            ],
             10.0,
         ),
-        rect(
-            &node("file-cap"),
-            body,
-            [cap[0], cap[1], KNOB + 6.0, KNOB + 4.0],
-            6.0,
-        ),
-        text(&node("file-key"), body, "E", &face(SIDE + 6.0)),
-        text(&node("file-words"), body, words, &face(SIDE + 36.0)),
+        rect(&node("file-cap"), body, [side, y - 10.0, 22.0, 20.0], 6.0),
+        text(&node("file-key"), body, "E", &face(side + 6.0)),
+        text(&node("file-words"), body, words, &face(side + 36.0)),
     ]
 }
 
 /// Puts each word of a choice in the middle of its half, by the `widths`
 /// that the renderer reports for the text nodes.
 fn centre(widths: &HashMap<String, f64>) -> Vec<Command> {
-    let mut moves = Vec::new();
-    for (n, row) in Row::ALL.into_iter().enumerate() {
-        for i in 0..2 {
+    let words = Row::ALL.into_iter().flat_map(|row| [(row, 0), (row, 1)]);
+    words
+        .filter_map(|(row, i)| {
             let id = part(row, &i.to_string());
-            let Some(width) = widths.get(&id) else {
-                continue;
-            };
-            let half = CHOICE / 2.0;
-            let x = half.mul_add(count(i), LEFT) + (half - width) / 2.0;
-            let props = PropsUpdate::at([x.round(), middle(n) - TEXT / 2.0]);
-            moves.push(Command::Update { id, props });
-        }
+            let x = PLACES.word(row, i, *widths.get(&id)?);
+            let props = PropsUpdate::at([x, line_top(row)]);
+            Some(Command::Update { id, props })
+        })
+        .collect()
+}
+
+/// The update `props` with the top left of a box.
+fn placed([x, y, ..]: [f64; 4], props: PropsUpdate) -> PropsUpdate {
+    PropsUpdate {
+        transform: PropsUpdate::at([x, y]).transform,
+        ..props
     }
-    moves
 }
 
 fn inked(rgb: &str) -> PropsUpdate {
@@ -256,45 +248,32 @@ fn inked(rgb: &str) -> PropsUpdate {
 /// show.
 fn slider(shown: &Shown) -> Vec<Command> {
     let row = Row::Sound;
-    let level = match shown.now.sound {
-        Some(Reading::Level(volume)) => Some(volume),
-        _ => None,
-    };
-    let share = level.map_or(0.0, |v| f64::from(v.percent.min(100)) / 100.0);
+    let volume = sounding(&shown.now);
     let words = (shown.now.sound).map_or_else(String::new, |r| r.words(shown.language));
     let c = shown.colors;
-    let ink = if level.is_some_and(|v| v.muted) {
+    let ink = if volume.is_some_and(|v| v.muted) {
         &c.muted
     } else {
         &c.accent
     };
-    let y = Row::ALL.iter().position(|r| *r == row).map_or(0.0, middle);
     let while_level = |props: PropsUpdate| PropsUpdate {
-        visible: Some(level.is_some()),
+        visible: Some(volume.is_some()),
         ..props
     };
+    let [_, _, length, thick] = PLACES.line(share(volume));
     let bar = PropsUpdate {
-        size: Some([(TRACK * share).max(LINE), LINE]),
+        size: Some([length, thick]),
         ..inked(ink)
-    };
-    let knob = PropsUpdate {
-        transform: PropsUpdate::at([(TRACK - KNOB).mul_add(share, LEFT), y - KNOB / 2.0]).transform,
-        ..inked(ink)
-    };
-    let x = if level.is_some() {
-        LEFT + TRACK + 16.0
-    } else {
-        LEFT
     };
     let words = PropsUpdate {
         text: Some(words),
-        transform: PropsUpdate::at([x, y - TEXT / 2.0]).transform,
+        transform: PropsUpdate::at([PLACES.level(volume, AIR), line_top(row)]).transform,
         ..inked(&c.text)
     };
     [
         ("line", while_level(inked(&c.line))),
         ("fill", while_level(bar)),
-        ("knob", while_level(knob)),
+        ("knob", while_level(placed(PLACES.knob(volume), inked(ink)))),
         ("level", words),
     ]
     .map(|(name, props)| Command::Update {
@@ -329,33 +308,25 @@ fn tones(c: &Colors) -> Vec<Command> {
 fn paint(shown: &Shown, glide: Option<f64>) -> Vec<Command> {
     let c = shown.colors;
     let mut updates = tones(c);
-    for (i, row) in Row::ALL.into_iter().enumerate() {
-        let y = middle(i);
-        if row == shown.marked {
-            let ring = PropsUpdate {
-                transform: PropsUpdate::at([SIDE / 2.0, y - MARK / 2.0]).transform,
-                border: Some(Some(Border {
-                    width: 2.0,
-                    color: color(channels(&c.accent), 1.0),
-                })),
-                ..PropsUpdate::default()
-            };
-            updates.push(dress::change(node("mark"), ring, glide));
-        }
-        if row == Row::Sound {
-            updates.extend(slider(shown));
-            continue;
-        }
+    let ring = PropsUpdate {
+        border: Some(Some(Border {
+            width: 2.0,
+            color: color(channels(&c.accent), 1.0),
+        })),
+        ..placed(
+            PLACES.mark(shown.marked, MARK[0], MARK[1]),
+            PropsUpdate::default(),
+        )
+    };
+    updates.push(dress::change(node("mark"), ring, glide));
+    updates.extend(slider(shown));
+    for row in Row::ALL.into_iter().filter(|row| *row != Row::Sound) {
         let chosen = shown.now.chosen(row);
-        let x = (CHOICE / 2.0 - INSET).mul_add(count(chosen), LEFT + INSET);
-        let thumb = PropsUpdate {
-            transform: PropsUpdate::at([x, y - CONTROL / 2.0 + INSET]).transform,
-            ..inked(&c.accent)
-        };
         updates.push(Command::Update {
             id: part(row, "track"),
             props: inked(&c.surface_2),
         });
+        let thumb = placed(PLACES.thumb(row, chosen), inked(&c.accent));
         updates.push(dress::change(part(row, "thumb"), thumb, glide));
         updates.extend([0, 1].map(|word| Command::Update {
             id: part(row, &word.to_string()),
@@ -372,20 +343,15 @@ fn paint(shown: &Shown, glide: Option<f64>) -> Vec<Command> {
 /// The row whose control the pointer pressed, and the share of its width.
 fn hit(id: &str, x: f64) -> Option<(Row, f64)> {
     let row = Row::ALL.into_iter().find(|r| part(*r, "track") == id)?;
-    let width = if row == Row::Sound { TRACK } else { CHOICE };
-    Some((row, x / width))
+    Some((row, PLACES.share(row, x)))
 }
 
 impl Tiling {
     /// What holds now, for the rows.
     fn now(&self) -> Now {
         let system = &self.settings.value.common.system;
-        Now {
-            dark: self.scheme == Scheme::Ink,
-            twelve: system.clock.hours == Some(12),
-            motion: system.effects.moves(),
-            sound: self.card.as_ref().and_then(|card| card.sound),
-        }
+        let sound = self.card.as_ref().and_then(|card| card.sound);
+        Now::of(system, self.scheme == Scheme::Ink, false, sound)
     }
 
     /// What the card shows, if it is open.

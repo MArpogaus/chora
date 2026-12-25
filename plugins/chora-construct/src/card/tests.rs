@@ -1,0 +1,108 @@
+//! Unit tests of the card of the settings, on the fake core of the tests
+//! of the construct.
+
+use super::*;
+use crate::tests::on_fake_core;
+use chora_kit::system::{System, load_beside};
+use chora_scene::ipc::PressState;
+
+/// A construct with the open card.
+fn open_card(name: &str) -> Construct {
+    let (mut construct, _) = on_fake_core(name);
+    construct.toggle_card().unwrap();
+    assert!(construct.help && construct.rows.is_some());
+    construct
+}
+
+fn saved(construct: &Construct) -> System {
+    load_beside(construct.settings.file())
+}
+
+fn key(construct: &mut Construct, key: &str) {
+    let event = Event::NodeKey {
+        node: crate::LOOK.into(),
+        key: key.into(),
+        code: 0,
+        state: PressState::Pressed,
+        modifiers: Vec::new(),
+        text: None,
+        injected: false,
+    };
+    assert!(
+        construct.card_input(&event).unwrap(),
+        "the card takes {key}"
+    );
+}
+
+fn press(construct: &mut Construct, node: &str, x: f64) {
+    let event = Event::PointerPressed {
+        node: node.into(),
+        button: BTN_LEFT,
+        position: [0.0; 2],
+        local: [x, 4.0],
+        modifiers: Vec::new(),
+        injected: false,
+    };
+    construct.card_input(&event).unwrap();
+}
+
+/// The keys change what the row says and the file has it; a letter of the
+/// walk does nothing; Escape closes.
+#[test]
+fn the_keys_of_the_card_change_the_settings_of_the_system() {
+    let mut construct = open_card("card-keys");
+    for name in ["Right", "w", "Down", "Down", "Right", "Down", "Right"] {
+        key(&mut construct, name);
+    }
+    let saved = saved(&construct);
+    assert_eq!(saved.appearance.dark, Some(true));
+    assert_eq!(saved.clock.hours, Some(12));
+    assert_eq!(saved.effects.motion, Some(false));
+    key(&mut construct, "Escape");
+    assert!(!construct.help && construct.rows.is_none());
+}
+
+/// The keys of the volume work while a sheet has the keyboard.
+#[test]
+fn the_volume_keys_work_in_a_sheet() {
+    let mut construct = open_card("card-volume");
+    let louder = Event::NodeKey {
+        node: crate::LOOK.into(),
+        key: "XF86AudioRaiseVolume".into(),
+        code: 0,
+        state: PressState::Pressed,
+        modifiers: Vec::new(),
+        text: None,
+        injected: false,
+    };
+    assert!(construct.sheet_volume(&louder).unwrap());
+    construct.toggle_help().unwrap();
+    assert!(construct.sheet_volume(&louder).unwrap(), "the key list");
+    construct.toggle_help().unwrap();
+    assert!(!construct.sheet_volume(&louder).unwrap(), "the walk has it");
+}
+
+/// A press on a word takes it; one on the glass does nothing, and one on
+/// the space closes the card.
+#[test]
+fn the_pointer_takes_the_word_that_it_presses() {
+    let mut construct = open_card("card-pointer");
+    press(&mut construct, &part(Row::Clock, "track"), 200.0);
+    assert_eq!(saved(&construct).clock.hours, Some(12));
+    press(&mut construct, &node("glass"), 3.0);
+    assert!(construct.help);
+    press(&mut construct, crate::LOOK, 3.0);
+    assert!(!construct.help);
+}
+
+/// The key list and the settings take turns: one sheet shows.
+#[test]
+fn the_card_and_the_key_list_take_turns() {
+    let mut construct = open_card("card-turns");
+    construct.toggle_help().unwrap();
+    assert!(construct.help && construct.rows.is_none(), "the key list");
+    construct.toggle_card().unwrap();
+    assert!(construct.help && construct.rows.is_some(), "the settings");
+    construct.toggle_card().unwrap();
+    assert!(!construct.help);
+}

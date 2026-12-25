@@ -74,13 +74,14 @@ pub enum System {
 impl System {
     /// Whether the action is one of the keys that every look has: it works
     /// in the walk and as a grab in a pane, the launcher, the key list, the
-    /// chat, lock, power, the screenshot and the volume.
+    /// settings, the chat, lock, power, the screenshot and the volume.
     #[must_use]
     pub const fn in_every_look(&self) -> bool {
         matches!(
             self,
             Self::Launcher
                 | Self::Keys
+                | Self::Settings
                 | Self::Chat
                 | Self::Lock
                 | Self::Power

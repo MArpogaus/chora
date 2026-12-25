@@ -179,6 +179,10 @@ impl Plugin for Construct {
                 self.toggle_help().map_err(RpcError::rejected)?;
                 Ok(json!({"shown": self.help}))
             }
+            "settings.toggle" => {
+                self.toggle_card().map_err(RpcError::rejected)?;
+                Ok(json!({"shown": self.rows.is_some()}))
+            }
             "labels.toggle" => self.toggle_labels(),
             "camera.glide" => {
                 let GlideTo {

@@ -1,0 +1,411 @@
+//! The settings of every look on a glass card: the rows of
+//! [`chora_kit::rows`], drawn as the start card is. A choice is two words
+//! in a well with the glass of a keycap behind the word that holds, the
+//! volume a line with a knob. The card is the key sheet with other content:
+//! it takes and gives the keyboard as that one does. The nodes are made
+//! once per theme; [`paint`] sets what a change moves.
+
+use chora_kit::{
+    glass::{INNER_RADIUS, PANEL_RADIUS, Type, UNIT, WELL_RADIUS},
+    rows::{
+        Act, List, Now, Row,
+        places::{Places, share, sounding},
+    },
+    words::Language,
+};
+use chora_scene::{Border, Command, Easing, Event, InputMode, PropsUpdate, ipc::ClientError};
+
+use crate::{
+    Construct, NAME,
+    config::Theme,
+    glass::{Surface, face, keycaps, rect, surface, text},
+    hud::{self, Look, Role},
+    panes::update,
+};
+
+/// The group of the card.
+pub const CARD: &str = "construct-settings";
+const BTN_LEFT: u32 = 272;
+/// Where the rows and their controls stand.
+const PLACES: Places = Places {
+    width: 480.0,
+    side: 32.0,
+    top: 88.0,
+    pitch: 52.0,
+    left: 216.0,
+    control: 36.0,
+    inset: 4.0,
+    line: [156.0, 4.0],
+    knob: 16.0,
+};
+/// The space from the card to its words, and to the fill of a row.
+const PAD: f64 = 24.0;
+const FILL: [f64; 2] = [PAD - UNIT, 48.0];
+/// The height of the footer.
+const FOOTER: f64 = 64.0;
+/// The space between the line of the volume and its words.
+const AIR: f64 = 16.0;
+const TEXT: Role = face(Type::Text, 400);
+const SMALL: Role = face(Type::Small, 400);
+
+fn node(name: &str) -> String {
+    format!("{CARD}-{name}")
+}
+
+fn part(row: Row, name: &str) -> String {
+    format!("{CARD}-{}-{name}", row.id())
+}
+
+/// What the card shows.
+struct Shown {
+    now: Now,
+    marked: Row,
+    language: Language,
+}
+
+fn height() -> f64 {
+    PLACES.bottom() + FOOTER
+}
+
+/// The top of a line of text in the middle of a row.
+fn line_top(row: Row) -> f64 {
+    PLACES.middle(row) - Type::Text.face().line / 2.0
+}
+
+/// A rect that takes the pointer.
+fn grip(id: &str, place: [f64; 4], radius: f64, color: [f64; 4]) -> Command {
+    let mut command = rect(id, CARD, place, radius, color);
+    if let Command::Create { props, .. } = &mut command {
+        props.input = Some(InputMode::Accept);
+    }
+    command
+}
+
+/// The nodes of the control of a row.
+fn control(look: &Look, row: Row, language: Language) -> Vec<Command> {
+    let m = &look.glass;
+    let y = line_top(row);
+    let track = part(row, "track");
+    let Some(words) = row.words(language) else {
+        let line = PLACES.line(1.0);
+        let round =
+            |name, place: [f64; 4], c| rect(&part(row, name), CARD, place, place[3] / 2.0, c);
+        let level = part(row, "level");
+        return vec![
+            round("line", line, m.separator),
+            round("fill", line, m.accent),
+            round("knob", PLACES.knob(None), m.accent),
+            grip(&track, PLACES.track(row), 0.0, [0.0; 4]),
+            text(look, &level, CARD, (TEXT, ""), [PLACES.left, y], m.text),
+        ];
+    };
+    let mut thumb = rect(
+        &part(row, "thumb"),
+        CARD,
+        PLACES.thumb(row, 0),
+        WELL_RADIUS - PLACES.inset,
+        m.cap,
+    );
+    if let Command::Create { props, .. } = &mut thumb {
+        props.border = Some(Some(Border {
+            width: 1.0,
+            color: m.cap_edge,
+        }));
+    }
+    let mut nodes = vec![grip(&track, PLACES.track(row), WELL_RADIUS, m.well), thumb];
+    nodes.extend(words.into_iter().enumerate().map(|(i, word)| {
+        let x = PLACES.word(row, i, look.size(TEXT, word, None)[0]);
+        let id = part(row, &i.to_string());
+        text(look, &id, CARD, (TEXT, word), [x, y], m.muted)
+    }));
+    nodes
+}
+
+/// The keys of the card and what they do, on one line under the rows.
+fn footer(look: &Look, language: Language) -> Vec<Command> {
+    let m = &look.glass;
+    let words = match language {
+        Language::En => ["Choose", "Change", "Close"],
+        Language::De => ["Wählen", "Ändern", "Schließen"],
+    };
+    let keys: [&[&str]; 3] = [&["↑", "↓"], &["←", "→"], &["Esc"]];
+    let top = PLACES.bottom() + UNIT;
+    let divider = [PAD, top, 2.0f64.mul_add(-PAD, PLACES.width), 1.0];
+    let mut nodes = vec![rect(&node("divider"), CARD, divider, 0.0, m.separator)];
+    let mut x = PLACES.side;
+    for (word, keys) in words.into_iter().zip(keys) {
+        let id = node(&format!("foot-{word}"));
+        let keys: Vec<String> = keys.iter().map(|k| (*k).to_owned()).collect();
+        let (caps, width) = keycaps(look, m, (&id, CARD), &keys, [x, top + 16.0]);
+        nodes.extend(caps);
+        x += width + UNIT;
+        let id = format!("{id}-word");
+        nodes.push(text(
+            look,
+            &id,
+            CARD,
+            (SMALL, word),
+            [x, top + 18.0],
+            m.muted,
+        ));
+        x += look.size(SMALL, word, None)[0].ceil() + PAD;
+    }
+    nodes
+}
+
+/// The card, made anew, centred in an output of `out`.
+fn draw(look: &Look, shown: &Shown, out: [f64; 2]) -> Vec<Command> {
+    let m = &look.glass;
+    let size = [PLACES.width, height()];
+    let [x, y] = [0, 1].map(|i| ((out[i] - size[i]) / 2.0).round());
+    let mut nodes = surface(
+        look,
+        m,
+        &Surface {
+            id: CARD,
+            parent: NAME,
+            rect: [x, y, size[0], size[1]],
+            radius: PANEL_RADIUS,
+            strong: true,
+            name: "settings-card",
+            input: InputMode::Accept,
+        },
+    );
+    let (head, lead) = match shown.language {
+        Language::En => ("Settings", "The same in every look."),
+        Language::De => ("Einstellungen", "In jedem Look gleich."),
+    };
+    let title = face(Type::Text, 500);
+    nodes.push(text(
+        look,
+        &node("head"),
+        CARD,
+        (title, head),
+        [PAD, PAD],
+        m.text,
+    ));
+    let lead_at = [PAD, PAD + 28.0];
+    nodes.push(text(
+        look,
+        &node("lead"),
+        CARD,
+        (SMALL, lead),
+        lead_at,
+        m.muted,
+    ));
+    let mark = PLACES.mark(Row::Look, FILL[0], FILL[1]);
+    nodes.push(rect(&node("mark"), CARD, mark, INNER_RADIUS, m.hover));
+    for row in Row::ALL {
+        let name = row.name(shown.language);
+        let at = [PLACES.side, line_top(row)];
+        nodes.push(text(
+            look,
+            &part(row, "name"),
+            CARD,
+            (TEXT, name),
+            at,
+            m.text,
+        ));
+        nodes.extend(control(look, row, shown.language));
+    }
+    nodes.extend(footer(look, shown.language));
+    nodes.extend(paint(look, shown, None));
+    nodes
+}
+
+/// The updates that show the state: the fill of the row of the keys, the
+/// thumbs behind the words that hold and the volume. What moves takes
+/// `glide` milliseconds, if any.
+fn paint(look: &Look, shown: &Shown, glide: Option<f64>) -> Vec<Command> {
+    let m = &look.glass;
+    let goes = |id: String, [x, y, ..]: [f64; 4]| {
+        let props = PropsUpdate::at([x, y]);
+        match glide {
+            Some(duration) => Command::Animate {
+                id,
+                props,
+                duration,
+                easing: Easing::EaseOut,
+            },
+            None => Command::Update { id, props },
+        }
+    };
+    let inked = |color| PropsUpdate {
+        color: Some(color),
+        ..PropsUpdate::default()
+    };
+    let mark = PLACES.mark(shown.marked, FILL[0], FILL[1]);
+    let mut updates = vec![goes(node("mark"), mark)];
+    for row in Row::ALL.into_iter().filter(|row| *row != Row::Sound) {
+        let chosen = shown.now.chosen(row);
+        updates.push(goes(part(row, "thumb"), PLACES.thumb(row, chosen)));
+        updates.extend([0, 1].map(|word| {
+            let ink = if word == chosen { m.text } else { m.muted };
+            update(&part(row, &word.to_string()), inked(ink))
+        }));
+    }
+    updates.extend(slider(look, shown));
+    updates
+}
+
+/// The updates of the volume: its line up to the knob, grey while muted,
+/// and its words, alone while there is no sound.
+fn slider(look: &Look, shown: &Shown) -> Vec<Command> {
+    let m = &look.glass;
+    let volume = sounding(&shown.now);
+    let ink = if volume.is_some_and(|v| v.muted) {
+        m.muted
+    } else {
+        m.accent
+    };
+    let words = (shown.now.sound).map_or_else(String::new, |r| r.words(shown.language));
+    let seen = PropsUpdate {
+        visible: Some(volume.is_some()),
+        ..PropsUpdate::default()
+    };
+    let [_, _, length, thick] = PLACES.line(share(volume));
+    let [x, y, ..] = PLACES.knob(volume);
+    let fill = PropsUpdate {
+        size: Some([length, thick]),
+        color: Some(ink),
+        ..seen.clone()
+    };
+    let knob = PropsUpdate {
+        color: Some(ink),
+        visible: seen.visible,
+        ..PropsUpdate::at([x, y])
+    };
+    let level = PropsUpdate {
+        text: Some(words),
+        ..PropsUpdate::at([PLACES.level(volume, AIR), line_top(Row::Sound)])
+    };
+    [
+        ("line", seen),
+        ("fill", fill),
+        ("knob", knob),
+        ("level", level),
+    ]
+    .map(|(name, props)| update(&part(Row::Sound, name), props))
+    .into()
+}
+
+impl Construct {
+    /// Shows the settings, or hides them when they show; the key list
+    /// gives way to them.
+    pub(crate) fn toggle_card(&mut self) -> Result<(), ClientError> {
+        let window = self.a_window_has_keys();
+        self.toggle_sheet(true, window)
+    }
+
+    fn shown_rows(&self, list: List) -> Shown {
+        let dark = self.settings.value.theme() == Theme::Dark;
+        let system = &self.settings.value.common.system;
+        Shown {
+            now: Now::of(system, dark, false, self.doors.reading()),
+            marked: list.marked(),
+            language: Language::of_session(),
+        }
+    }
+
+    /// The open card made anew: `fresh` fades it in, else it stands as it
+    /// did, in the glass of now.
+    pub(crate) fn draw_card(&mut self, fresh: bool) -> Result<(), ClientError> {
+        let Some(list) = self.rows.filter(|_| self.help && self.active) else {
+            return Ok(());
+        };
+        let out = [self.lens.w, self.lens.h];
+        let mut commands = Vec::new();
+        if !self.rt.conn.query(&format!("id:{CARD}"))?.is_empty() {
+            commands.push(Command::Remove {
+                id: CARD.into(),
+                to: None,
+            });
+        }
+        commands.extend(self.fitted(|s| draw(&s.styled(), &s.shown_rows(list), out))?);
+        if fresh {
+            let hidden = PropsUpdate {
+                opacity: Some(0.0),
+                ..PropsUpdate::default()
+            };
+            commands.push(update(CARD, hidden));
+            commands.push(hud::fade(CARD, 1.0, hud::FADE_IN));
+        }
+        self.rt.conn.apply(commands)
+    }
+
+    /// Shows the state on the open card.
+    pub(crate) fn paint_card(&mut self) -> Result<(), ClientError> {
+        let Some(list) = self.rows.filter(|_| self.help && self.active) else {
+            return Ok(());
+        };
+        let moves = self.settings.value.common.system.effects.moves();
+        let glide = moves.then_some(hud::FADE_OUT);
+        let updates = paint(&self.styled(), &self.shown_rows(list), glide);
+        self.rt.conn.try_apply(updates).map(drop)
+    }
+
+    /// The keys and the pointer on the open card, which takes every key;
+    /// whether it took the event.
+    pub(crate) fn card_input(&mut self, event: &Event) -> Result<bool, ClientError> {
+        let Some(mut list) = self.rows.filter(|_| self.help) else {
+            return Ok(false);
+        };
+        let accepts = self.rt.accepts_injected();
+        let now = self.shown_rows(list).now;
+        let act = match event {
+            Event::PointerPressed {
+                button: BTN_LEFT,
+                node,
+                local,
+                .. // injected: look_pointer in the guard drops an injected press
+            } if crate::input::look_pointer(event, accepts) => {
+                match Row::ALL.into_iter().find(|r| part(*r, "track") == *node) {
+                    Some(row) => {
+                        (list.press(row, PLACES.share(row, local[0]), &now)).or(Some(Act::Moved))
+                    }
+                    None if node.starts_with(CARD) => None,
+                    None => Some(Act::Close),
+                }
+            }
+            Event::PointerMoved { node, local, .. } // injected: as above
+                if *node == part(Row::Sound, "track")
+                    && crate::input::look_pointer(event, accepts) =>
+            {
+                list.press(Row::Sound, PLACES.share(Row::Sound, local[0]), &now)
+            }
+            _ => match crate::input::walk_key(event, accepts) {
+                Some((key, modifiers, _)) if self.closes_card(key, modifiers) => Some(Act::Close),
+                Some((key, ..)) => list.key(key, &now),
+                None => return Ok(false),
+            },
+        };
+        self.rows = Some(list);
+        self.card_acts(act).map(|()| true)
+    }
+
+    /// Whether a key is the one that opens the settings.
+    fn closes_card(&self, key: &str, modifiers: &[String]) -> bool {
+        let own = crate::config::Action::System(chora_kit::actions::System::Settings);
+        self.settings.value.action(key, modifiers) == Some(&own)
+    }
+
+    /// Does what a key or a press asked for and shows it.
+    fn card_acts(&mut self, act: Option<Act>) -> Result<(), ClientError> {
+        match act {
+            None => Ok(()),
+            Some(Act::Close) => self.toggle_card(),
+            Some(Act::Moved) => self.paint_card(),
+            Some(Act::Change(change)) => {
+                let file = self.settings.file().to_owned();
+                if let Err(why) = change.apply(&file, &mut self.rt.conn, &self.mixer) {
+                    crate::log::log_warn!("chora-construct: the setting: {why}");
+                }
+                self.doors.changed(&self.mixer, std::time::Instant::now());
+                self.paint_card()
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

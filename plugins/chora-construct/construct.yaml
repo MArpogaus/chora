@@ -60,6 +60,7 @@ bindings:
   Super+F1: keys
   F1: keys
   Super+slash: keys
+  Super+comma: settings
   Super+c: cube
   Super+Shift+c: cylinder
   Super+Shift+n: labels
