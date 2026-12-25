@@ -172,8 +172,8 @@ fn draw(look: &Look, shown: &Shown, out: [f64; 2]) -> Vec<Command> {
         },
     );
     let (head, lead) = match shown.language {
-        Language::En => ("Settings", "The same in every look."),
-        Language::De => ("Einstellungen", "In jedem Look gleich."),
+        Language::En => ("Settings", "For every view"),
+        Language::De => ("Einstellungen", "Für alle Ansichten"),
     };
     let title = face(Type::Text, 500);
     nodes.push(text(
