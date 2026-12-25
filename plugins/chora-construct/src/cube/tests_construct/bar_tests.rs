@@ -125,6 +125,7 @@ fn the_start_card_keeps_clear_of_the_open_chat() {
     let (mut construct, core, _lines) = with_hint_bar("start-chat");
     construct.cube = None;
     construct.panes.clear();
+    construct.draw_hints().unwrap();
     let mut left = |rect: serde_json::Value| {
         let event = chora_scene::Event::Emitted {
             event: "assistant.chat".into(),

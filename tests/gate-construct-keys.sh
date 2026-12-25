@@ -132,7 +132,7 @@ grabs_free=$(mcp_py <<'PYEND'
 import sys
 from gate_mcp import Mcp
 mcp = Mcp(stderr=sys.stderr)
-result = mcp.call("subscribe_events", {"keys": ["Alt+Escape", "Super+t"]})
+result = mcp.call("subscribe_events", {"keys": ["Alt+Escape", "Super+q"]})
 print("free" if not result.get("isError") else "held: " + str(result["content"]))
 PYEND
 )
