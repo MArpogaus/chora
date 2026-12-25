@@ -554,6 +554,21 @@ mod clock {
         assert_eq!(open(&wm), 1, "the double click opens no second dialog");
     }
 
+    /// Without motion no window of xp wobbles, and the dialog Effects keeps
+    /// the switches of the person.
+    #[test]
+    fn no_window_of_xp_wobbles_without_motion() {
+        use chora_kit::testing::{set_system, wobbles};
+        let (mut wm, _methods) = wm_on_fake_core("motion");
+        let file = wm.settings.file().to_owned();
+        wm.settings.value.effects.wobbly = true;
+        for motion in [true, false, true] {
+            set_system(&mut wm, &file, "effects.motion", motion);
+            assert_eq!(wobbles(&mut wm.effects.driver), motion);
+            assert!(wm.effects.toggles.wobbly, "the switch stays");
+        }
+    }
+
     /// The clock of the taskbar and the open dialog read the hours that the
     /// person wants, at once after the change of the system settings.
     #[test]

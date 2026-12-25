@@ -42,6 +42,7 @@ Its settings:
 |---------|--------|--------|
 | `appearance.dark` | `true`, `false`, `null` (default) | dark mode: `true` shows the dark variant of every look and `false` the light one, at once; `null` leaves each look to its default: construct light, mc dark, tiling the colour scheme of the desktop, else Ink |
 | `clock.hours` | `12`, `24`, `null` (default) | the clocks of every look read `3:05 PM` or `15:05`, at once; `null` leaves each look to its own format: xp 12 hours, the others 24 |
+| `effects.motion` | `true`, `false`, `null` (default) | `false`: no window wobbles, pours into its button, glides to its place or fades, and no text of mc writes itself; `true` and `null` leave each look its own `effects` |
 
 ```yaml
 # ~/.config/chora/settings.yaml

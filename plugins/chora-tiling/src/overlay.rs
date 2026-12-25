@@ -289,7 +289,7 @@ impl Tiling {
         if self.apply_report(commands)? {
             let guess = keys::guess(word);
             let measured = self.measured(&format!("{}-word", keys::CHIP));
-            let animate = self.wm.config.look.animations;
+            let animate = self.wm.config.animates();
             self.apply(keys::chip_fit(size, measured.unwrap_or(guess), animate))?;
         }
         Ok(())
@@ -335,7 +335,7 @@ impl Tiling {
                 self.apply(fit)?;
             }
         }
-        let fade = self.wm.config.look.animations.then_some(dress::FADE);
+        let fade = self.wm.config.animates().then_some(dress::FADE);
         let mut commands = vec![dress::change(
             keys::KEYS.into(),
             PropsUpdate {

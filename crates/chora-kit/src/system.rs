@@ -34,10 +34,11 @@ pub const EVENT: &str = "setting.changed";
 pub const NAME: &str = "settings";
 
 /// The default file: every setting unset.
-const DEFAULT: &str = "appearance:\n  dark: null\nclock:\n  hours: null\n";
+const DEFAULT: &str =
+    "appearance:\n  dark: null\nclock:\n  hours: null\neffects:\n  motion: null\n";
 
 /// Every setting: its key, and what it is with the values that it takes.
-pub const KEYS: [(&str, &str); 2] = [
+pub const KEYS: [(&str, &str); 3] = [
     (
         "appearance.dark",
         "dark mode: true for dark, false for light, null for the theme of each look",
@@ -45,6 +46,10 @@ pub const KEYS: [(&str, &str); 2] = [
     (
         "clock.hours",
         "the hours of every clock: 12, 24, null for the format of each look",
+    ),
+    (
+        "effects.motion",
+        "the motion of windows: false for none, true or null for the effects of each look",
     ),
 ];
 
@@ -58,6 +63,9 @@ pub struct System {
     /// How the clocks of the looks read.
     #[serde(default)]
     pub clock: Clock,
+    /// How the windows move.
+    #[serde(default)]
+    pub effects: Effects,
 }
 
 /// How the looks look.
@@ -119,6 +127,33 @@ fn twenty_four(part: &str) -> String {
     [" %p", "%p", " %P", "%P"]
         .iter()
         .fold(time, |s, half| s.replace(half, ""))
+}
+
+/// How the windows move.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct Effects {
+    /// `false`: no window wobbles, pours into its button or glides
+    /// to its place, and no text writes itself. Set or unset, each look
+    /// has the effects of its own settings.
+    #[serde(default)]
+    pub motion: Option<bool>,
+}
+
+impl Effects {
+    /// Whether anything moves.
+    #[must_use]
+    pub fn moves(self) -> bool {
+        self.motion != Some(false)
+    }
+
+    /// The effects `own` of a look, or none.
+    #[must_use]
+    pub fn kinds(self, own: &[crate::effects::Kind]) -> &[crate::effects::Kind] {
+        if self.moves() { own } else { &[] }
+    }
 }
 
 impl Settings for System {
@@ -282,7 +317,7 @@ mod tests {
         assert_eq!(system.appearance.dark, Some(true));
         assert_eq!(
             get_at(&system, None).unwrap(),
-            json!({"appearance": {"dark": true}, "clock": {"hours": null}})
+            json!({"appearance": {"dark": true}, "clock": {"hours": null}, "effects": {"motion": null}})
         );
         assert_eq!(
             set_at(path.clone(), "appearance.dark", Value::Null).unwrap(),

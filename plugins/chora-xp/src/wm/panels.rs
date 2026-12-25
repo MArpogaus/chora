@@ -447,7 +447,7 @@ impl Wm {
             .map(|o| wallpaper::update(&mut self.theme, &config.wallpaper, o))
             .collect();
         commands.extend(self.set_taskbar(config.taskbar));
-        self.effects.set_toggles(config.effects);
+        (self.effects).set_toggles(config.effects, config.common.system.effects);
         self.desk.terminal.clone_from(&config.terminal);
         self.notepad = apps::system_editors(config.editor.as_deref());
         for panel in &mut self.panels {

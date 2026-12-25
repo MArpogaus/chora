@@ -407,6 +407,19 @@ impl Settings for Config {
 }
 
 impl Config {
+    /// The effects of a window that show: none without motion.
+    #[must_use]
+    pub fn kinds(&self) -> &[chora_kit::effects::Kind] {
+        self.common.system.effects.kinds(&self.effects)
+    }
+
+    /// Whether changes move over time: `look.animations`, unless the
+    /// person wants no motion.
+    #[must_use]
+    pub fn animates(&self) -> bool {
+        self.look.animations && self.common.system.effects.moves()
+    }
+
     /// The gaps in use: the one to the edge and the one between tiles.
     #[must_use]
     pub fn gaps(&self) -> (i32, i32) {

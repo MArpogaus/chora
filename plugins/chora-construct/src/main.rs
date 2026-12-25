@@ -950,7 +950,7 @@ impl Construct {
             helper: chora_kit::helper::Helper::default(),
             book: chora_kit::wm::Book::new(NAME, false),
         };
-        construct.effects.set(&construct.settings.value.effects);
+        construct.effects.set(construct.settings.value.kinds());
         Ok(construct)
     }
 }

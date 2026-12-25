@@ -48,7 +48,8 @@ impl Mc {
     /// plugin does not know the layout of the core.
     pub(crate) fn write_changed(&self, name: &str, panel: &Panel, kept: Kept) -> Vec<Command> {
         let config = &self.settings.value;
-        let off = !config.write.enabled || self.shaders == Shaders::Dropped;
+        let moves = config.common.system.effects.moves();
+        let off = !(config.write.enabled && moves) || self.shaders == Shaders::Dropped;
         if off || kept.all(panel) {
             return Vec::new();
         }

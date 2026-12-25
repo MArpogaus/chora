@@ -205,6 +205,22 @@ fn dark_mode_of_the_system_is_taken_at_the_next_turn() {
     assert_ne!(night, day, "each has its colours");
 }
 
+/// Without motion no window wobbles, glides or fades, at once after the
+/// change of the system settings, and with it they do again.
+#[test]
+fn no_window_moves_without_motion() {
+    use chora_kit::testing::{set_system, wobbles};
+    let (mut tiling, _) = on_fake_core("overlay-motion");
+    let file = tiling.settings.file().to_owned();
+    tiling.settings.value.effects = vec![chora_kit::effects::Kind::Wobbly];
+    tiling.wm.config.look.animations = true;
+    for motion in [true, false, true] {
+        set_system(&mut tiling, &file, "effects.motion", motion);
+        assert_eq!(wobbles(&mut tiling.effects), motion);
+        assert_eq!(tiling.wm.config.animates(), motion);
+    }
+}
+
 /// A tiling on a fake core that answers each scene query with what
 /// `answer` gives for its selector; the other requests get null.
 fn on_scene(tag: &str, answer: fn(&str) -> Value) -> Tiling {

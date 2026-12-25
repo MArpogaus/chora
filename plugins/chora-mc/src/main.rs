@@ -2738,6 +2738,17 @@ mod tests {
         assert_eq!(panel_effects(&mc, &model, "agenda"), 0);
     }
 
+    /// Without motion no text of mc writes itself.
+    #[test]
+    fn no_text_writes_itself_without_motion() {
+        let (mut mc, model) = crate::testing::mc("write-motion", [1920, 1080]);
+        mc.shader = "/write.frag".into();
+        let file = mc.settings.file().to_owned();
+        chora_kit::testing::set_system(&mut mc, &file, "effects.motion", false);
+        mc.show("agenda", true).unwrap();
+        assert_eq!(panel_effects(&mc, &model, "agenda"), 0);
+    }
+
     /// A scroll changes the panels, which ends their animation in the
     /// middle and without an event: a page that a person scrolled while
     /// it wrote kept its lines half drawn (12-24).

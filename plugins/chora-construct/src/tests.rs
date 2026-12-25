@@ -942,6 +942,20 @@ fn the_construct_hears_input_ungrabbed() {
     );
 }
 
+/// Without motion no pane wobbles, at once after the change of the system
+/// settings, and with it they do again.
+#[test]
+fn no_pane_wobbles_without_motion() {
+    use chora_kit::testing::{set_system, wobbles};
+    let (mut c, _) = on_fake_core("motion");
+    let file = c.settings.file().to_owned();
+    c.settings.value.effects = vec![chora_kit::effects::Kind::Wobbly];
+    for motion in [true, false, true] {
+        set_system(&mut c, &file, "effects.motion", motion);
+        assert_eq!(wobbles(&mut c.effects), motion);
+    }
+}
+
 /// The clock of the doors reads the hours that the person wants, at once
 /// after the change of the system settings.
 #[test]

@@ -437,6 +437,20 @@ pub fn write_system(look: &std::path::Path, key: &str, value: impl Into<Value>) 
     crate::system::set_beside(look, key, value.into()).unwrap();
 }
 
+/// Whether a window that is grabbed now wobbles.
+pub fn wobbles(driver: &mut crate::effects::Driver) -> bool {
+    let target = crate::effects::Target {
+        node: "w".into(),
+        origin: [0.0; 2],
+        size: [400.0, 300.0],
+        set_size: false,
+    };
+    driver.grab("w", &target, [20.0, 10.0]);
+    let wobbles = driver.animating();
+    driver.cancel("w");
+    wobbles
+}
+
 /// Changes a setting of the system next to the settings file `look` and
 /// hands the plugin its event, on the way of a real one.
 ///

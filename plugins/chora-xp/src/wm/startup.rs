@@ -55,7 +55,7 @@ impl Wm {
             rt,
             clock: String::new(),
             desk: DesktopIcons::new(&config.terminal),
-            effects: Effects::new(config.effects),
+            effects: Effects::new(config.effects, config.common.system.effects),
             taskbar: config.taskbar,
             reserved: HashMap::new(),
             theme,

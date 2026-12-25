@@ -181,7 +181,7 @@ impl Tiling {
     /// The snapshots of the tiles that are about to be asked for a new size: a tile that shows, has not committed what it is asked
     /// for and is not held already (dj2-4). The old picture covers the surface before the client is asked.
     fn cover(&mut self, placements: &[Placement], now: std::time::Instant) -> Vec<Command> {
-        if !self.wm.config.look.animations || self.still {
+        if !self.wm.config.animates() || self.still {
             return Vec::new();
         }
         let mut commands = Vec::new();
@@ -226,8 +226,7 @@ impl Tiling {
     /// it (dj1-4), else it goes at once. The surface is gone and the glow and the shadow would fill the frame with grey, so they go
     /// at once with the clip, and the ring of the border fades.
     fn leave(&mut self, now: std::time::Instant) -> Vec<Command> {
-        let look = &self.wm.config.look;
-        let fade = look.animations && !self.still;
+        let fade = self.wm.config.animates() && !self.still;
         let mut commands = Vec::new();
         for id in self.stale.drain(..) {
             if fade {
@@ -387,10 +386,10 @@ impl Tiling {
         let tag = self.wm.current_tag_index();
         let dress = Dress {
             colors: self.border.is_some().then_some(&colors),
-            fade_from: before.as_ref().filter(|_| look.animations),
+            fade_from: before.as_ref().filter(|_| self.wm.config.animates()),
             button: Some(&button),
             shadows: look.shadows,
-            animate: look.animations && !self.still,
+            animate: self.wm.config.animates() && !self.still,
             slide: match tag.cmp(&self.last_tag) {
                 std::cmp::Ordering::Greater => width,
                 std::cmp::Ordering::Less => -width,

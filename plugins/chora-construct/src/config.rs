@@ -110,6 +110,12 @@ pub struct Palette {
 }
 
 impl Config {
+    /// The effects of a window that show: none without motion.
+    #[must_use]
+    pub fn kinds(&self) -> &[chora_kit::effects::Kind] {
+        self.common.system.effects.kinds(&self.effects)
+    }
+
     /// The theme that the look shows: dark when the one setting of the
     /// system, `appearance.dark`, says so, else light.
     #[must_use]

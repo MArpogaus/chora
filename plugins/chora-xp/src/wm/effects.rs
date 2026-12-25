@@ -10,6 +10,7 @@ use crate::{config::Toggles, decoration};
 use chora_kit::{
     clock,
     effects::{Driver, Pour, Target},
+    system::Effects as System,
 };
 use chora_scene::Command;
 
@@ -29,17 +30,17 @@ pub struct Effects {
 
 impl Effects {
     /// No effect runs yet; the toggles say which may.
-    pub fn new(toggles: Toggles) -> Self {
+    pub fn new(toggles: Toggles, system: System) -> Self {
         Self {
-            driver: Driver::new(&toggles.kinds()),
+            driver: Driver::new(system.kinds(&toggles.kinds())),
             toggles,
             last: clock::now(),
         }
     }
 
-    /// Takes the toggles of the settings.
-    pub fn set_toggles(&mut self, toggles: Toggles) {
-        self.driver.set(&toggles.kinds());
+    /// Takes the toggles of the settings, and the motion of the system.
+    pub fn set_toggles(&mut self, toggles: Toggles, system: System) {
+        self.driver.set(system.kinds(&toggles.kinds()));
         self.toggles = toggles;
     }
 }

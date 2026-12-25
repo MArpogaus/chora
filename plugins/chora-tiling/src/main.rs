@@ -553,7 +553,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let mut tiling = Tiling {
         rt,
         wm: Wm::new(settings.value.clone()),
-        effects: Driver::new(&settings.value.effects),
+        effects: Driver::new(settings.value.kinds()),
         book,
         settings,
         ignore: args.ignore.clone(),
@@ -763,12 +763,14 @@ impl Plugin for Tiling {
         self.reconfigure().map_err(RpcError::rejected)
     }
 
-    /// Dark mode applies at once, or the desktop is asked again while it
+    /// The motion of the windows and dark mode apply at once, or the desktop is asked again while it
     /// is unset; a question on the way may have started before the change,
     /// so its answer is dropped.
     fn system_changed(&mut self) -> Result<(), RpcError> {
         self.theme_query = None;
         self.theme_check = Some(std::time::Instant::now());
+        self.wm.config.common.system = self.settings.value.common.system.clone();
+        self.effects.set(self.settings.value.kinds());
         Ok(())
     }
 }
@@ -960,7 +962,7 @@ impl Tiling {
             self.theme_check = Some(std::time::Instant::now());
         }
         self.wm.reconfigure(self.settings.value.clone());
-        self.effects.set(&self.settings.value.effects);
+        self.effects.set(self.settings.value.kinds());
         self.grab_all()?;
         self.rt.end_grabs()?;
         if self.keys_open() {
