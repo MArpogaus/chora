@@ -655,6 +655,24 @@ pub fn serve<P: Plugin>(plugin: &mut P) -> Result<(), ClientError> {
     }
 }
 
+/// Moves of the pointer that queued up, as during a slow redraw of a drag,
+/// count as the last one: the event to handle, and the one after the
+/// moves.
+///
+/// # Errors
+///
+/// The socket fails.
+pub fn last_move(conn: &mut Conn, mut event: Event) -> Result<(Event, Option<Event>), ClientError> {
+    while matches!(event, Event::PointerMoved { .. }) {
+        // injected: only coalesces moves; the plugin drops injected ones
+        match conn.next_event_timeout(Duration::from_micros(1))? {
+            Some(next @ Event::PointerMoved { .. }) => event = next, // injected: only coalesces moves; the plugin drops injected ones
+            next => return Ok((event, next)),
+        }
+    }
+    Ok((event, None))
+}
+
 /// Answers a method call, drops the events of outputs of others and hands
 /// the rest to the plugin. The call may have ended before the answer, for
 /// example when its caller left; that is no reason to exit. A plugin with
@@ -932,12 +950,12 @@ pub fn run(
 /// How long a served session must last to start a new episode of errors.
 const SERVED: Duration = Duration::from_millis(500);
 /// How long one episode of failures may last before the plugin gives up.
-const COME_BACK: Duration = Duration::from_secs(30);
+pub(crate) const COME_BACK: Duration = Duration::from_secs(30);
 /// The wait between two attempts.
-const TRY_AGAIN: Duration = Duration::from_millis(500);
+pub(crate) const TRY_AGAIN: Duration = Duration::from_millis(500);
 
 /// The failures of the current episode after a session of `served`.
-fn next_failing(served: Duration, failing: Duration) -> Duration {
+pub(crate) fn next_failing(served: Duration, failing: Duration) -> Duration {
     if served >= SERVED {
         TRY_AGAIN
     } else {

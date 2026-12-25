@@ -8,11 +8,7 @@
 //! its output with it; the windows on the output follow the rules of the
 //! core for an output that goes.
 
-use std::{
-    os::unix::process::CommandExt,
-    process::{Child, Stdio},
-    time::Instant,
-};
+use std::{process::Child, time::Instant};
 
 use super::{ClientError, Construct, Content, Pane, PaneFile, RpcError, cube};
 use chora_scene::Event;
@@ -33,21 +29,10 @@ pub(crate) struct Managed {
     connect_by: Option<Instant>,
 }
 
-/// `sh -c command` as a child that gets `SIGTERM` when the construct
-/// ends, also when it ends without a word.
+/// `sh -c command` as a child that ends with the construct.
 pub(crate) fn child_command(command: &str) -> std::process::Command {
-    let mut child = std::process::Command::new("sh");
-    child.args(["-c", command]).stdin(Stdio::null());
-    // SAFETY: the closure only calls prctl, which is async-signal-safe.
-    #[allow(unsafe_code, reason = "prctl between fork and exec")]
-    unsafe {
-        child.pre_exec(|| {
-            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) == -1 {
-                return Err(std::io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
+    let mut child = chora_kit::part::bound(std::path::Path::new("sh"));
+    child.args(["-c", command]);
     child
 }
 
