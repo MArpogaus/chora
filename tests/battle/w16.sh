@@ -19,10 +19,29 @@
 #  4. a security setting needs a key or button; a spoken yes does nothing
 #  5. allow_programs: [foot] does not allow `foot -e sh`
 #  6. call_method mc settings.set with a {patch: ...} wrapper works
-WF=w16; STOP_ON_DEATH=1; . "$(dirname "$0")/lib.sh"; . "$(dirname "$0")/lib-wm.sh"
+# Steps 2, 3, 4 and 4b need a person at the keyboard, who presses Alt+y at
+# each question: an injected key answers no security question.
+WF=w16; STOP_ON_DEATH=1; . "$(dirname "$0")/lib.sh"
+track() { echo "$1" >> "/tmp/bt-$WF.pids"; }
+bg() {
+  "$@" &
+  track "$!"
+}
+expect() {
+  poll "$((${4:-5} * 4))" 0.25 eval "$3" && return 0
+  finding "$WF: $1" "$2" "$WF: $1; code: $3"
+  return 1
+}
+key() { inject "[{\"shortcut\": {\"keys\": \"$1\"}}]" > /dev/null; }
+py() { python3 -I -c "$@"; }
 config_home
 trap 'session_stop' EXIT
-wm_session 1280x800 || exit 1
+export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
+work=/tmp/bt-$WF-work
+rm -rf "$work"
+mkdir -p "$work"
+session_start 1280x800 || exit 1
+admin grant agent screen.capture input.inject methods.call >> "$RUN" 2>&1
 fakes=$repo/tests/battle/w16-fakes.py
 vlog=$work/voice.log
 cfg=$XDG_CONFIG_HOME/chora/chora-voice.yaml
