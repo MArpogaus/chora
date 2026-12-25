@@ -2346,7 +2346,9 @@ Properties and the other dialogs that XP lets move; the Log Off and
 Turn Off dialogs stay fixed in the middle. The close button and Cancel close it without a
 change, OK takes the changes and closes it, and Apply takes them and
 keeps it open. OK and Apply change the setting `taskbar`, as
-`settings.set` does. The dialog stays above the windows.
+`settings.set` does. The dialog stays on its desktop and goes behind a
+window that comes to the front, as a window does; opened again, it comes
+to the front of the desktop that shows.
 
 This dialog and the others take the keyboard when they open and on a
 click, so that no window behind them hears what a person types. Tab and

@@ -1,0 +1,126 @@
+//! The settings dialogs belong to the desktop where they opened, as the
+//! windows do: they stay behind when another one shows, among its windows.
+
+use super::{Command, Panel, Wm, desktops::desk_id};
+
+/// A dialog on a desktop that does not show.
+pub(super) struct Away {
+    desktop: usize,
+    /// It had the keyboard when the desktop went, and gets it again.
+    active: bool,
+    panel: Panel,
+}
+
+impl Wm {
+    /// The dialogs of the desktop that goes stay on it, and those of the one
+    /// that comes are there again. Whether one of them had the keyboard.
+    pub(super) fn swap_panels(&mut self, target: usize) -> (bool, Vec<Command>) {
+        let keyboard = self.panel_active();
+        while !self.panels.is_empty() {
+            let panel = self.take_panel(0);
+            self.away.push(Away {
+                desktop: self.desktop,
+                active: keyboard && self.panels.is_empty(),
+                panel,
+            });
+        }
+        let (here, away) = (self.away.drain(..)).partition(|a| a.desktop == target);
+        self.away = away;
+        self.set_down(here)
+    }
+
+    /// An open dialog of a kind on another desktop comes to this one, still
+    /// under its old group; whoever asks for it raises it.
+    pub(super) fn fetch_panel(&mut self, kind: impl Fn(&Panel) -> bool) -> Vec<Command> {
+        let (here, away) = (self.away.drain(..)).partition(|a| kind(&a.panel));
+        self.away = away;
+        self.set_down(here).1
+    }
+
+    /// Puts dialogs on the desktop that shows, as they are now: the time, the
+    /// volume and the settings went on without them.
+    fn set_down(&mut self, dialogs: Vec<Away>) -> (bool, Vec<Command>) {
+        let (mut keyboard, mut commands) = (false, Vec::new());
+        for Away {
+            active, mut panel, ..
+        } in dialogs
+        {
+            match &mut panel {
+                Panel::Taskbar(dialog) => dialog.changed(self.taskbar),
+                Panel::Clock(dialog) => {
+                    (dialog.hours).clone_from(&self.settings.value.common.system.clock);
+                }
+                Panel::Sound(dialog) => {
+                    self.volume.map(|reading| dialog.told(reading));
+                }
+                _ => {}
+            }
+            keyboard = active;
+            self.push_panel(panel);
+            commands.extend(self.redraw_panel(self.panels.len() - 1));
+        }
+        (keyboard, commands)
+    }
+
+    /// The group in which the dialogs and the windows of the desktop that
+    /// shows lie, the topmost last.
+    pub(super) fn here(&self) -> String {
+        desk_id(self.desktop)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::HELP_TASK;
+    use super::super::tests::wm_on_kit_core;
+    use super::*;
+
+    /// The round of simulated users of 12-25: Taskbar Properties followed to
+    /// another desktop and lay over the window that opened there, with no
+    /// button to put it away.
+    #[test]
+    fn a_dialog_stays_on_its_desktop_among_the_windows() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        core.outputs(
+            serde_json::json!([{"name": "X", "position": [0, 0], "size": [1280, 800],
+            "scale": 1.0, "camera": chora_scene::Transform::default(),
+            "work_area": [0, 0, 1280, 800], "default_work_area": [0, 0, 1280, 800]}]),
+        );
+        let mut wm = wm_on_kit_core(&core, "away");
+        let area = [0, 0, 1280, 770];
+        let apply = |wm: &mut Wm, commands| wm.apply(commands).unwrap();
+        let commands = wm.open_taskbar_dialog(area, 0);
+        apply(&mut wm, commands);
+        let group = wm.panels[0].window_ref().group();
+        let parent = || {
+            let model = core.model();
+            let model = model.lock().unwrap();
+            let node = model.scene.node(&group).expect("the dialog");
+            node.parent.clone()
+        };
+        assert_eq!(parent().as_deref(), Some("xp-desk-0"));
+        assert!(wm.panel_active());
+        let commands = wm.turn_to(1);
+        apply(&mut wm, commands);
+        assert!(wm.panels.is_empty() && !wm.panel_active());
+        assert!(wm.escape_target().is_none(), "Escape does not reach it");
+        let commands = wm.open_help(0);
+        apply(&mut wm, commands);
+        let tasks = |wm: &mut Wm| wm.bars()[0].tasks.len();
+        assert_eq!(tasks(&mut wm), 1, "{HELP_TASK} is here");
+        let commands = wm.turn_to(0);
+        apply(&mut wm, commands);
+        assert_eq!(tasks(&mut wm), 0, "and not there");
+        assert!(wm.panel_active(), "the dialog has the keyboard again");
+        let commands = wm.turn_to(2);
+        apply(&mut wm, commands);
+        let commands = wm.open_taskbar_dialog(area, 1);
+        apply(&mut wm, commands);
+        assert_eq!(
+            parent().as_deref(),
+            Some("xp-desk-2"),
+            "it comes when asked"
+        );
+        assert_eq!(wm.panels.len(), 1);
+    }
+}

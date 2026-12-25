@@ -56,7 +56,7 @@ fn the_panel_hears_each_change_of_its_state_once() {
 }
 
 /// The taskbar lists the windows of the desktop that shows in the order in
-/// which they opened, and the open dialogs after them.
+/// which they opened, and its open dialogs after them.
 #[test]
 fn the_taskbar_lists_the_windows_and_the_dialogs() {
     let (mut wm, _methods) = wm_on_fake_core("panel-tasks");
@@ -68,7 +68,7 @@ fn the_taskbar_lists_the_windows_and_the_dialogs() {
     let help = super::super::HELP_TASK;
     assert_eq!(tasks(&mut wm), ["s2", "s1", help]);
     let _ = wm.turn_to(1);
-    assert_eq!(tasks(&mut wm), ["s3", help]);
+    assert_eq!(tasks(&mut wm), ["s3"]);
 }
 
 /// The start menu shuts before its entry acts, and its key goes to the

@@ -3,6 +3,7 @@
 //! The effects live in [`effects`], the desktops of the cube in
 //! [`desktops`].
 
+mod away;
 mod choices;
 mod desk;
 mod desktops;
@@ -90,8 +91,6 @@ pub const NAME: &str = "xp";
 /// The node that takes the keyboard while no window has the focus.
 const KEYS: &str = "xp-keys";
 const WINDOWS: &str = "xp-windows";
-/// The settings dialogs, above the windows.
-const DIALOGS: &str = "xp-dialogs";
 const MENUS: &str = "xp-menus";
 /// The start of the id of the group of an output that holds its context
 /// menus under the screen root, where they draw above the helper bubble
@@ -380,8 +379,10 @@ pub struct Wm {
     /// The height that each taskbar reserves at the bottom of its screen,
     /// by output, so that other clients keep clear of it.
     reserved: HashMap<String, i32>,
-    /// The settings dialogs, bottom first.
+    /// The settings dialogs of the desktop that shows, bottom first.
     panels: Vec<Panel>,
+    /// Those of the other desktops.
+    away: Vec<away::Away>,
     /// When a taskbar that hides itself slides away.
     hide_at: Option<Instant>,
     /// The tab of Display Properties when it last closed, as XP keeps it.

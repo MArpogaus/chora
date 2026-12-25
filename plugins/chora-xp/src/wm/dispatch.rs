@@ -192,8 +192,11 @@ impl Wm {
         self.check_launches();
         self.watch_desktop();
         let mut commands = self.watch_panel();
+        let clock = self.now();
+        let minute = std::mem::replace(&mut self.clock, clock.clone()) != clock;
         for i in 0..self.panels.len() {
-            if matches!(self.panels[i], Panel::Clock(_)) {
+            let clock = matches!(self.panels[i], Panel::Clock(_));
+            if clock || (minute && matches!(self.panels[i], Panel::Taskbar(_))) {
                 commands.extend(self.redraw_panel(i));
             }
         }
@@ -204,7 +207,6 @@ impl Wm {
             self.volume_read = Instant::now();
             self.mixer.refresh();
         }
-        self.clock = self.now();
         let commands = self.read_mixer();
         if commands.is_empty() {
             return Ok(());

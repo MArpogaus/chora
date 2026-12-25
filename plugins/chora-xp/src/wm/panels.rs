@@ -2,9 +2,9 @@
 
 use super::dialogs::Tasked;
 use super::{
-    Action, Bar, Change, Choices, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
-    HelpDialog, Hit, Mode, NAME, Panel, Rect, Setting, Store, TaskbarDialog, Value, Wm, apps,
-    context, display, help, json, screen, taskbar, volume, wallpaper,
+    Action, Bar, Change, Choices, Command, DateDialog, DisplayDialog, EffectsDialog, HelpDialog,
+    Hit, Mode, NAME, Panel, Rect, Setting, Store, TaskbarDialog, Value, Wm, apps, context, display,
+    help, json, screen, taskbar, volume, wallpaper,
 };
 use crate::defaults::DefaultsDialog;
 use crate::dialog::Click;
@@ -98,17 +98,20 @@ impl Wm {
         }
     }
 
-    /// Raises an open dialog of a kind; `None` if none is open.
+    /// Raises an open dialog of a kind on the desktop that shows; `None` if
+    /// none is open.
     pub(super) fn raise_panel(&mut self, kind: impl Fn(&Panel) -> bool) -> Option<Vec<Command>> {
+        let mut commands = self.fetch_panel(&kind);
         let i = self.panels.iter().position(kind)?;
         let panel = self.take_panel(i);
         let id = panel.window_ref().group();
         self.push_panel(panel);
-        Some(vec![Command::Move {
+        commands.push(Command::Move {
             id,
-            parent: None,
+            parent: Some(self.here()),
             index: None,
-        }])
+        });
+        Some(commands)
     }
 
     /// The open dialog of a kind on top, as it is now and with the keyboard;
@@ -124,7 +127,8 @@ impl Wm {
     /// it.
     fn open_panel(&mut self, mut panel: Panel) -> Vec<Command> {
         let page = panel.page(&mut self.theme, &self.clock);
-        let mut commands = panel.window().create(&mut self.theme, DIALOGS, page);
+        let desk = self.here();
+        let mut commands = panel.window().create(&mut self.theme, &desk, page);
         self.push_panel(panel);
         commands.extend(self.keys_to_panel());
         commands
@@ -147,33 +151,35 @@ impl Wm {
     /// Taskbar and Start Menu Properties in the middle of a work area, or
     /// the open one on top.
     pub(super) fn open_taskbar_dialog(&mut self, area: Rect, tab: usize) -> Vec<Command> {
+        let is_open = |p: &Panel| matches!(p, Panel::Taskbar(_));
+        self.fetch_panel(is_open);
         for panel in self.panels.iter_mut().filter_map(Panel::taskbar) {
             panel.show_tab(tab);
         }
-        self.reopen(|p| matches!(p, Panel::Taskbar(_)))
-            .unwrap_or_else(|| {
-                let desktop = self.desktop_with_menu([area[2], area[3]]);
-                let panel = TaskbarDialog::new(self.taskbar, tab, area, desktop);
-                self.open_panel(Panel::Taskbar(panel))
-            })
+        self.reopen(is_open).unwrap_or_else(|| {
+            let desktop = self.desktop_with_menu([area[2], area[3]]);
+            let panel = TaskbarDialog::new(self.taskbar, tab, area, desktop);
+            self.open_panel(Panel::Taskbar(panel))
+        })
     }
 
     /// Help and Support on a topic, in the middle of the work area, or the
     /// open one on top, showing that topic.
     pub(super) fn open_help(&mut self, topic: usize) -> Vec<Command> {
+        let is_open = |p: &Panel| matches!(p, Panel::Help(_));
+        self.fetch_panel(is_open);
         for panel in &mut self.panels {
             if let Panel::Help(panel) = panel {
                 panel.show_topic(topic);
             }
         }
-        self.reopen(|p| matches!(p, Panel::Help(_)))
-            .unwrap_or_else(|| {
-                let rows = help::rows(&self.settings.value.common.bindings, |binding| {
-                    self.rt.holds(binding)
-                });
-                let panel = HelpDialog::new(topic, rows, self.work_area());
-                self.open_panel(Panel::Help(panel))
-            })
+        self.reopen(is_open).unwrap_or_else(|| {
+            let rows = help::rows(&self.settings.value.common.bindings, |binding| {
+                self.rt.holds(binding)
+            });
+            let panel = HelpDialog::new(topic, rows, self.work_area());
+            self.open_panel(Panel::Help(panel))
+        })
     }
 
     /// Date and Time Properties in the middle of a work area, or the open

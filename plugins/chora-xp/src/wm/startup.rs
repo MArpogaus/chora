@@ -4,11 +4,11 @@ use chora_kit::{part::Host, wm::Created};
 
 use super::windows::cube_off_of;
 use super::{
-    ClientError, Command, Config, DESKTOPS, DIALOGS, EVENTS, Effects, ExportMethod, HashMap,
-    Instant, KEYS, KeyAction, Launches, METHODS, Mixer, NAME, NodeKind, OutputInfo, PropsUpdate,
-    ROOT, RpcError, Runtime, Screen, Screens, Sound, Theme, WINDOWS, Wm, apps, decoration, desk,
-    desk::Desktop, desk_id, float, give, grab_keys, grab_keys_of, hosted::CubeKeys, max_scale,
-    move_method, panel, panel::Panel, settings, taskbar, window, without_reserve,
+    ClientError, Command, Config, DESKTOPS, EVENTS, Effects, ExportMethod, HashMap, Instant, KEYS,
+    KeyAction, Launches, METHODS, Mixer, NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, RpcError,
+    Runtime, Screen, Screens, Sound, Theme, WINDOWS, Wm, apps, decoration, desk, desk::Desktop,
+    desk_id, float, give, grab_keys, grab_keys_of, hosted::CubeKeys, max_scale, move_method, panel,
+    panel::Panel, settings, taskbar, window, without_reserve,
 };
 use chora_draw::fade::Fade;
 
@@ -117,6 +117,7 @@ impl Wm {
             looks_failed: false,
             last_icon: None,
             panels: Vec::new(),
+            away: Vec::new(),
             hide_at: None,
             display_tab: 0,
             item: None,
@@ -271,7 +272,7 @@ impl Wm {
             props: PropsUpdate::default(),
         };
         let mut commands = vec![group(NAME, ROOT)];
-        commands.extend([KEYS, WINDOWS, DIALOGS].map(|id| group(id, NAME)));
+        commands.extend([KEYS, WINDOWS].map(|id| group(id, NAME)));
         commands.push(panel::menus());
         commands
     }
