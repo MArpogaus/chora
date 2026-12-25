@@ -721,9 +721,9 @@ struct Construct {
     /// The window of the pane that the key list stepped out of, which the
     /// close of the list notes for the step back (sh-77b).
     help_left: Option<String>,
-    /// Whether a window of a pane had the keyboard when the help opened:
-    /// the help lists the keys that work there.
-    help_window: bool,
+    /// What the help lists: whether a window of a pane had the keyboard
+    /// when it opened, and the window managers that did not run then.
+    help_now: config::Now,
     /// The context hints at the bottom centre.
     hints: hints::State,
     /// The corner capsule with the clock and the doors.
@@ -910,7 +910,7 @@ impl Construct {
             help_sel: 0,
             help_back: None,
             help_left: None,
-            help_window: false,
+            help_now: config::Now::default(),
             pull_hint: false,
             hints: hints::State::default(),
             doors: doors::State::new(),

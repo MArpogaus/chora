@@ -109,6 +109,32 @@ pub struct Palette {
     pub marble: [f64; 4],
 }
 
+/// What the key list depends on beside the settings.
+#[derive(Clone, Debug, Default)]
+pub struct Now {
+    /// A cube is open.
+    pub cube: bool,
+    /// A window of a pane has the keyboard.
+    pub window: bool,
+    /// The window managers that do not run, by their client names: no
+    /// window can go to them.
+    pub gone: Vec<&'static str>,
+}
+
+impl Now {
+    /// The window managers of the give keys that are not in `clients`, and
+    /// the construct too when no other one runs.
+    #[must_use]
+    pub fn gone(clients: &std::collections::BTreeSet<String>) -> Vec<&'static str> {
+        let managers = chora_kit::give::KEYS.map(|(_, to)| to);
+        let runs = |to: &str| clients.contains(to);
+        let alone = !(managers.iter()).any(|to| *to != crate::NAME && runs(to));
+        (managers.into_iter())
+            .filter(|to| alone || !runs(to))
+            .collect()
+    }
+}
+
 impl Config {
     /// The effects of a window that show: none without motion.
     #[must_use]
@@ -426,15 +452,16 @@ impl Config {
     /// now from its settings, then the keys that every look shares. The
     /// rows are those of `kit::keysheet` for the bindings; the construct
     /// names its own actions, groups them and adds the keys that no
-    /// binding holds. With `window`, a window of a pane has the keyboard,
+    /// binding holds. With `Now::window`, a window of a pane has the keyboard,
     /// and only the keys that work there are listed (`works_in_window`).
-    /// With `cube`, `Return` and `Escape` are keys of the cube alone.
+    /// With a cube, `Return` and `Escape` are keys of the cube alone.
     #[must_use]
     #[allow(clippy::too_many_lines, reason = "one row per key")]
-    pub fn help_groups(&self, cube: bool, window: bool) -> Vec<crate::command::KeyGroup> {
+    pub fn help_groups(&self, now: &Now) -> Vec<crate::command::KeyGroup> {
         use crate::command::{KeyGroup, KeyRow, chord};
         use chora_kit::keysheet;
         let settings = self;
+        let Now { cube, window, .. } = *now;
         let mut held: Vec<(String, &Action)> = (settings.common.bindings.iter())
             .filter(|(key, _)| !window || works_in_window(key))
             .map(|(key, action)| (key.clone(), action))
@@ -606,7 +633,10 @@ impl Config {
             KeyGroup {
                 head: "Give a window".into(),
                 shared: true,
-                rows: gives.into_iter().map(|(_, give)| system(give)).collect(),
+                rows: (gives.into_iter().zip(chora_kit::give::KEYS))
+                    .filter(|(_, (_, to))| !now.gone.contains(to))
+                    .map(|((_, give), _)| system(give))
+                    .collect(),
             },
             KeyGroup {
                 head: "Everywhere".into(),
@@ -994,7 +1024,7 @@ mod tests {
             config.common.bindings.get("Super+Shift+c"),
             Some(&Action::Look(Own::Cylinder))
         );
-        let shows = (config.help_groups(false, false).into_iter())
+        let shows = (config.help_groups(&Now::default()).into_iter())
             .flat_map(|g| g.rows)
             .find(|r| r.what == "Add a cylinder")
             .map(|r| r.keys);
@@ -1009,7 +1039,7 @@ mod tests {
             config.common.bindings.get("Super+c"),
             Some(&Action::Look(Own::Cube))
         );
-        let opens = (config.help_groups(false, false).into_iter())
+        let opens = (config.help_groups(&Now::default()).into_iter())
             .flat_map(|g| g.rows)
             .find(|r| r.what == "Open the cube")
             .map(|r| r.keys);
@@ -1023,7 +1053,10 @@ mod tests {
         let mut config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
         let heads = |cube| -> Vec<String> {
             config
-                .help_groups(cube, false)
+                .help_groups(&Now {
+                    cube,
+                    ..Now::default()
+                })
                 .into_iter()
                 .map(|g| g.head)
                 .collect()
@@ -1031,7 +1064,7 @@ mod tests {
         assert!(!heads(false).contains(&"Cube".to_owned()));
         assert!(heads(true).contains(&"Cube".to_owned()));
         let keys = |config: &Config, what: &str| {
-            (config.help_groups(false, false).into_iter())
+            (config.help_groups(&Now::default()).into_iter())
                 .flat_map(|g| g.rows)
                 .find(|r| r.what == what)
                 .map(|r| r.keys)
@@ -1054,10 +1087,16 @@ mod tests {
     fn no_key_of_the_help_has_two_meanings() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
         for (cube, window) in [(false, false), (true, false), (false, true), (true, true)] {
-            let rows: Vec<_> = (config.help_groups(cube, window).into_iter())
-                .flat_map(|g| g.rows)
-                .filter(|r| r.gesture.is_none())
-                .collect();
+            let rows: Vec<_> = (config
+                .help_groups(&Now {
+                    cube,
+                    window,
+                    ..Now::default()
+                })
+                .into_iter())
+            .flat_map(|g| g.rows)
+            .filter(|r| r.gesture.is_none())
+            .collect();
             for (i, row) in rows.iter().enumerate() {
                 let twin = rows[..i].iter().find(|r| r.keys == row.keys);
                 let twin = twin.map(|r| &r.what);
@@ -1084,7 +1123,7 @@ mod tests {
             config.common.bindings.get("F1"),
             Some(&Action::System(System::Keys))
         );
-        let groups = config.help_groups(false, false);
+        let groups = config.help_groups(&Now::default());
         let keys_of = |head: &str| -> Vec<Vec<String>> {
             (groups.iter().filter(|g| g.head == head))
                 .flat_map(|g| g.rows.iter().map(|r| r.keys.clone()))
@@ -1131,7 +1170,7 @@ mod tests {
             config.action("XF86AudioMute", &[]),
             Some(&Action::System(System::Volume(Change::Mute)))
         );
-        let groups = config.help_groups(false, false);
+        let groups = config.help_groups(&Now::default());
         let shared: Vec<String> = (groups.iter().filter(|g| g.shared))
             .flat_map(|g| g.rows.iter().map(|r| r.keys.join("+")))
             .collect();
@@ -1161,7 +1200,7 @@ mod tests {
             "Super+v".into(),
             Action::System(System::Volume(Change::Set(30))),
         );
-        let rows: Vec<_> = (config.help_groups(false, false).into_iter())
+        let rows: Vec<_> = (config.help_groups(&Now::default()).into_iter())
             .flat_map(|g| g.rows)
             .collect();
         for (binding, action) in &config.common.bindings {
@@ -1186,7 +1225,7 @@ mod tests {
     #[test]
     fn the_help_gives_a_window_to_managers_by_their_display_names() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
-        let gives: Vec<String> = (config.help_groups(false, false).into_iter())
+        let gives: Vec<String> = (config.help_groups(&Now::default()).into_iter())
             .filter(|g| g.head == "Give a window")
             .flat_map(|g| g.rows.into_iter().map(|r| r.what))
             .collect();
@@ -1199,5 +1238,28 @@ mod tests {
                 "Give window to Construct"
             ]
         );
+    }
+
+    /// Kim, 12-25: the list said that only the keys that work now are
+    /// listed, and `Give window to Tiling` had no tiling to give to.
+    #[test]
+    fn the_help_gives_only_to_window_managers_that_run() {
+        let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
+        let gives = |clients: &[&str]| -> Vec<String> {
+            let clients = clients.iter().map(ToString::to_string).collect();
+            let now = Now {
+                gone: Now::gone(&clients),
+                ..Now::default()
+            };
+            (config.help_groups(&now).into_iter())
+                .filter(|g| g.head == "Give a window")
+                .flat_map(|g| g.rows.into_iter().map(|r| r.what))
+                .collect()
+        };
+        assert_eq!(
+            gives(&["construct", "xp", "assistant"]),
+            ["Give window to XP", "Give window to Construct"]
+        );
+        assert_eq!(gives(&["construct", "assistant"]), [""; 0]);
     }
 }

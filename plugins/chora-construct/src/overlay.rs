@@ -323,7 +323,11 @@ impl Construct {
         self.help_query.clear();
         self.help_sel = 0;
         if self.help {
-            self.help_window = window;
+            self.help_now = crate::config::Now {
+                window,
+                gone: crate::config::Now::gone(&self.connected_clients()?),
+                ..crate::config::Now::default()
+            };
             self.help_takes_keyboard()?;
             self.draw_sheet(true)?;
         } else {
@@ -432,10 +436,10 @@ impl Construct {
             return Ok(());
         }
         let language = Language::of_session();
-        let groups = self
-            .settings
-            .value
-            .help_groups(self.cube.is_some(), self.help_window);
+        let groups = self.settings.value.help_groups(&crate::config::Now {
+            cube: self.cube.is_some(),
+            ..self.help_now.clone()
+        });
         let query = self.help_query.clone();
         let found: usize = crate::command::found(&groups, &query)
             .iter()

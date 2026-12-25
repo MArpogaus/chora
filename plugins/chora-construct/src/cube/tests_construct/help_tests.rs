@@ -117,7 +117,11 @@ fn a_pane_window_that_still_has_the_keyboard_is_noted_when_the_list_closes() {
 fn the_key_list_names_the_walk_keys_only_where_they_walk() {
     let walk_rows = |construct: &Construct| {
         let window = construct.a_window_has_keys();
-        let groups = (construct.settings.value).help_groups(construct.cube.is_some(), window);
+        let groups = (construct.settings.value).help_groups(&crate::config::Now {
+            cube: construct.cube.is_some(),
+            window,
+            ..crate::config::Now::default()
+        });
         let mut rows = groups.iter().flat_map(|group| &group.rows);
         rows.any(|row| row.what.starts_with("Walk forward"))
     };
@@ -143,7 +147,7 @@ fn the_key_list_names_the_walk_keys_only_where_they_walk() {
 #[test]
 fn the_hints_and_the_key_list_name_the_same_key() {
     let (construct, _core) = in_the_pane("help-same-key");
-    let groups = (construct.settings.value).help_groups(false, false);
+    let groups = (construct.settings.value).help_groups(&crate::config::Now::default());
     let rows: Vec<_> = groups.iter().flat_map(|group| &group.rows).collect();
     for action in [System::Terminal, System::Close, System::Launcher] {
         let shown = construct.keys_of(action.clone());

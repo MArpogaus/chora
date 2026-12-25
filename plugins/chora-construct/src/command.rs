@@ -1095,7 +1095,10 @@ mod tests {
             glass: chora_kit::glass::Material::of(false),
             metrics: &metrics,
         };
-        let groups = settings.help_groups(true, false);
+        let groups = settings.help_groups(&crate::config::Now {
+            cube: true,
+            ..crate::config::Now::default()
+        });
         let model = HelpModel {
             groups: &groups,
             query: "",

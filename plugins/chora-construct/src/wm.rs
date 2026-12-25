@@ -137,9 +137,7 @@ impl Construct {
         if self.has_manager(manager) || (self.cube.is_some() && manager == self.face_manager()) {
             return Ok(true);
         }
-        let clients: Value = self.rt.conn.call("clients.list", Value::Null)?;
-        let list = clients.as_array().cloned().unwrap_or_default();
-        Ok(list.iter().any(|c| c["name"].as_str() == Some(manager)))
+        Ok(self.connected_clients()?.contains(manager))
     }
 
     /// Whether a pane has the window manager of that client name.
