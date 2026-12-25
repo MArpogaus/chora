@@ -1871,18 +1871,18 @@ group deeper in the tree has no effect.</p>
 </tr>
 <tr>
 <td><code>color</code></td>
-<td>rect, text</td>
+<td>rect, shader, text</td>
 <td>RGBA, each from 0 to 1, with straight alpha: <code>[1, 1, 1, 0.5]</code> is white at half opacity</td>
 </tr>
 <tr>
 <td><code>radius</code></td>
-<td>rect</td>
+<td>rect, shader</td>
 <td>the radius of the corners in logical pixels; the rect becomes a layer</td>
 </tr>
 <tr>
 <td><code>border</code></td>
-<td>rect</td>
-<td><code>{"width": w, "color": [r, g, b, a]}</code>: a line of <code>w</code> logical pixels along the inner edge; the rect becomes a layer; <code>null</code> removes it</td>
+<td>rect, shader</td>
+<td><code>{"width": w, "color": [r, g, b, a]}</code>: a line of <code>w</code> logical pixels along the inner edge; the rect becomes a layer; <code>null</code> removes it. A shader node keeps its <code>color</code>, <code>radius</code> and <code>border</code> as its plain form: they show once the watchdog took its shader (<code>effects.dropped</code>)</td>
 </tr>
 <tr>
 <td><code>backdrop</code></td>
@@ -2323,8 +2323,10 @@ a window manager grabbed chooses that one in the same way when its
 claim holds the pointer or the keyboard focus, unless it has the
 keyboard focus anyway: the window that its key starts, such as the
 terminal of <code>Super+Return</code>, opens where the person is, also while a
-window of a face of a cube or a pane has the keyboard. Elsewhere the
-key changes nothing. The grabs of the manager that owns the keyboard
+window of a face of a cube or a pane has the keyboard. Where the look
+with the keyboard claims the same point, as two looks on one screen do,
+and elsewhere the key changes nothing: the window opens in the look that
+has the keyboard. The grabs of the manager that owns the keyboard
 focus never wait for the choice, so a chord of the screen's manager
 takes no key from the program on a face: the next chord of the face
 reaches it, and ends a choice that a key made. The choice ends with
@@ -2396,7 +2398,7 @@ an action of <code>System</code> are in <code>keysheet::words</code>, one wordin
 and German (<code>keys</code> is "All keys", <code>lock</code> "Lock the screen", <code>power</code> "Power menu",
 <code>screenshot</code> "Take a screenshot", <code>chat</code> "Chat with a helper", <code>launcher</code> and <code>run: fuzzel</code>
 "Start a program or run a command", <code>close</code> "Close window", <code>volume</code> "Volume up",
-"Volume down" and "Mute", <code>give: NAME</code> "Give window to NAME"). A key is spelled
+"Volume down" and "Mute sound", <code>give: NAME</code> "Give window to NAME"). A key is spelled
 as its cap, <code>keysheet::caps</code> and <code>keysheet::chord</code>: <code>Esc</code>, <code>Return</code>, <code>Space</code>, <code>/</code>, <code>.</code>,
 <code>←</code>, <code>→</code>, <code>Vol+</code>, <code>Vol-</code>, <code>Mute</code>, <code>drag</code>, a letter in capital, and a thin space
 between the plus and an arrow. A look names its own actions and may give one binding
@@ -2969,7 +2971,7 @@ answers every request.</p>
 </tr>
 <tr>
 <td><code>output.add(spec)</code>, <code>output.remove(output)</code></td>
-<td>for tests on the headless backend only: add a virtual output <code>WxH[@SCALE][+X+Y]</code>, which returns the output, or remove one, as a monitor plugs in or out; the mode side has 1 to 16384 pixels and <code>WxH</code> divided by <code>SCALE</code> must stay within 16384 a side and at most 16 outputs are live; other backends and confined connections refuse, and the last output stays; <code>choractl add-output</code> and <code>choractl remove-output</code> call them. With <code>virtual: true</code>, <code>output.add(spec, virtual)</code> works on every backend and adds a virtual output <code>WxH[@SCALE]</code> that no screen shows: the core names it <code>VIRTUAL-n</code> and places it left of and above the screens, <code>output.list</code> shows it with <code>virtual: true</code> and its <code>owner</code>, and it has a <code>wl_output</code>, a camera, a work area, an overlay root and layer surfaces, but no pointer, no lock surface that shows and no screen copy; a side has 1 to 4096 pixels, all virtual outputs together at most 2^26 pixels, and at most 16 are live, else code 6; only a free client of the main socket adds one, a client socket or a confined connection gets code 9; only its owner or the admin socket removes it, and it goes when its owner ends, after the grace time of a <code>resume</code>; a window whose centre lies in the scene area of the removed output, as its default camera showed it, stays with its window manager for 5 s; if its centre still lies there then, and neither a new virtual output nor a screen shows the window, the core sends its window manager <code>surface.detached</code>, removes the window in its name and hands it to the client that gave it to that window manager, else to another window manager, else shows it on the first screen; where the camera of the output looked does not count, and a hidden window in that area stays with its window manager</td>
+<td>for tests on the headless backend only: add a virtual output <code>WxH[@SCALE][+X+Y]</code>, which returns the output, or remove one, as a monitor plugs in or out; the mode side has 1 to 16384 pixels and <code>WxH</code> divided by <code>SCALE</code> must stay within 16384 a side and at most 16 outputs are live; other backends and confined connections refuse, and the last output stays; <code>choractl add-output</code> and <code>choractl remove-output</code> call them. With <code>virtual: true</code>, <code>output.add(spec, virtual)</code> works on every backend and adds a virtual output <code>WxH[@SCALE]</code> that no screen shows: the core names it <code>VIRTUAL-n</code> and places it left of and above the screens, <code>output.list</code> shows it with <code>virtual: true</code> and its <code>owner</code>, and it has a <code>wl_output</code>, a camera, a work area, an overlay root and layer surfaces, but no pointer, no lock surface that shows and no screen copy; a side has 1 to 4096 pixels, all virtual outputs together at most 2^26 pixels, and at most 16 are live, else code 6; only a free client of the main socket adds one, a client socket or a confined connection gets code 9; only its owner or the admin socket removes it, and it goes when its owner ends, after the grace time of a <code>resume</code>; a window whose centre lies in the scene area of the removed output, as its default camera showed it, stays with its window manager for 5 s, or until that one has no connection; if its centre still lies there then, and neither a new virtual output nor a screen shows the window, the core sends its window manager <code>surface.detached</code>, removes the window in its name and hands it to the client that gave it to that window manager, else to another window manager, else shows it on the first screen; where the camera of the output looked does not count, and a hidden window in that area stays with its window manager</td>
 </tr>
 <tr>
 <td><code>clients.list</code></td>
@@ -3866,7 +3868,7 @@ there is no session bus) the two methods still serve the plugins.</p>
 <tbody>
 <tr>
 <td><code>notify.show</code></td>
-<td><code>summary</code>, the bold title (required); <code>body</code>, the text under it; <code>app</code>, the caller; <code>icon</code>, a name of the icon theme or a path; <code>replaces</code>, the id of an earlier notice to replace in place, or null; <code>expire_ms</code>, how long it shows: <code>-1</code> (the default) for the shortest time of the settings, another time is kept as it is, and such a notice shows at once, before the one on screen, which comes back after it; <code>0</code> until a click; <code>urgency</code>, <code>normal</code> or <code>critical</code> (a critical one stays until a click, whatever <code>expire_ms</code> says)</td>
+<td><code>summary</code>, the bold title (required); <code>body</code>, the text under it; <code>app</code>, the caller; <code>icon</code>, a name of the icon theme or a path; <code>replaces</code>, the id of an earlier notice to replace in place, or null (a notice with the same words that still shows or waits is replaced all the same); <code>expire_ms</code>, how long it shows: <code>-1</code> (the default) for the shortest time of the settings, another time is kept as it is, and such a notice shows at once, before the one on screen, which comes back after it; <code>0</code> until a click; <code>urgency</code>, <code>normal</code> or <code>critical</code> (a critical one stays until a click, whatever <code>expire_ms</code> says)</td>
 <td><code>{id}</code>, the id of the notice; it shows after the cards before it, but one that ends by itself never waits for one that does not</td>
 </tr>
 <tr>

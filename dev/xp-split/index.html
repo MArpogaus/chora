@@ -864,6 +864,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#first-a-library-then-a-program" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        First a library, then a program
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#blocks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1344,6 +1355,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#first-a-library-then-a-program" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        First a library, then a program
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#blocks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1482,8 +1504,9 @@
 <h1 id="split-of-chora-xp">Split of chora-xp<a class="headerlink" href="#split-of-chora-xp" title="Permanent link">&para;</a></h1>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>The target design. Only the blocks <code>chora-notify</code> and
-<code>chora-assistant</code> exist; the others come after 1.0.</p>
+<p>The target design. The blocks <code>chora-notify</code> and
+<code>chora-assistant</code> are programs of their own. The others leave
+<code>chora-xp</code> in two steps (<a href="#first-a-library-then-a-program">First a library</a>).</p>
 </div>
 <p>The design of the XP split (D73). <code>chora-xp</code> is one process of 18,258
 lines in 33 files. It splits into neutral blocks and the XP
@@ -1508,6 +1531,45 @@ only and keeps <code>tests/xp.sh</code> green.</p>
 <li>The blocks live beside <code>chora-xp</code> and go where it goes (<a href="../project-structure/#the-cut">The
   cut</a>, D95).</li>
 </ul>
+<h2 id="first-a-library-then-a-program">First a library, then a program<a class="headerlink" href="#first-a-library-then-a-program" title="Permanent link">&para;</a></h2>
+<p>A pane or a cube of the construct starts <code>chora-xp --output NAME</code> as one
+program. With the desktop and the panel as programs of their own it would
+need three, an order of their layers and one end for all of them. So each
+block leaves <code>chora-xp</code> in two steps:</p>
+<ol>
+<li>The block is a library in the folder of <code>chora-xp</code>, which links it. The
+   session does not change: one program, one client <code>xp</code>, the same settings
+   and node ids. The compiler keeps the border: a block cannot name the
+   window manager, a dialog or another block.</li>
+<li>The library gets a client name, settings, an asset folder and a <code>main</code>,
+   as the tables below say. This comes after the live system.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Step 1</th>
+<th>Step 2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Desktop</td>
+<td>done: <code>plugins/chora-xp/desk</code></td>
+<td>open</td>
+</tr>
+<tr>
+<td>Panel</td>
+<td>done: <code>plugins/chora-xp/panel</code></td>
+<td>open</td>
+</tr>
+<tr>
+<td>Stacking window manager</td>
+<td>open</td>
+<td>open</td>
+</tr>
+</tbody>
+</table>
 <h2 id="blocks">Blocks<a class="headerlink" href="#blocks" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1623,12 +1685,12 @@ holds the parts of every block. Each step takes its functions out of it.</p>
 <tr>
 <td><code>wallpaper.rs</code></td>
 <td>204</td>
-<td>desktop</td>
+<td>desktop: done, <code>desk/src/wallpaper.rs</code></td>
 </tr>
 <tr>
 <td><code>desktop_icons.rs</code></td>
 <td>1149</td>
-<td>desktop</td>
+<td>desktop: done, <code>desk/src/icons.rs</code></td>
 </tr>
 <tr>
 <td><code>wm/items.rs</code></td>
@@ -1638,22 +1700,22 @@ holds the parts of every block. Each step takes its functions out of it.</p>
 <tr>
 <td><code>taskbar.rs</code></td>
 <td>710</td>
-<td>panel</td>
+<td>panel: done, <code>panel/src/taskbar.rs</code></td>
 </tr>
 <tr>
 <td><code>startmenu.rs</code></td>
 <td>1166</td>
-<td>panel</td>
+<td>panel: done, <code>panel/src/startmenu.rs</code></td>
 </tr>
 <tr>
 <td><code>cascade.rs</code></td>
 <td>378</td>
-<td>panel</td>
+<td>panel: done, <code>panel/src/cascade.rs</code></td>
 </tr>
 <tr>
 <td><code>apps.rs</code></td>
 <td>148</td>
-<td>panel</td>
+<td>panel: done, <code>panel/src/apps.rs</code></td>
 </tr>
 <tr>
 <td><code>window.rs</code></td>
@@ -1748,7 +1810,7 @@ holds the parts of every block. Each step takes its functions out of it.</p>
 <tr>
 <td><code>control.rs</code></td>
 <td>243</td>
-<td>gimmick: the Control Panel menu</td>
+<td>panel: done, <code>panel/src/control.rs</code></td>
 </tr>
 <tr>
 <td><code>sound.rs</code></td>
@@ -2027,6 +2089,12 @@ requests of one client for the windows of another, unchanged.</p>
   The setting <code>window_manager</code> solves it for stacking window managers.
   <code>chora-tiling</code> exports no such methods, so a panel on tiling shows its
   windows but cannot minimize them.</li>
+<li>The construct starts a window manager for each pane and each cube as one
+  program, <code>chora-xp --output NAME</code> (<code>cube_manager</code>, <code>managers</code>). With the
+  desktop and the panel in programs of their own, each pane needs three
+  programs, an order of their layers on that output and one end for all of
+  them. Until step 2 the blocks are libraries that <code>chora-xp</code> links. Step 2
+  decides who starts the programs for an output.</li>
 <li><code>chora-xp</code> as the library host of <code>chora-stack</code> makes one plugin depend on
   another in the same repository. X5 decides the surface of the library.</li>
 <li>The fonts of the XP folders are 290 KB. The RPM carries a copy for each

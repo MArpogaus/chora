@@ -2960,7 +2960,7 @@ row of a page makes mc emit <code>mc.row.chosen {scene, panel, index}</code>.</p
 <tbody>
 <tr>
 <td><code>head</code></td>
-<td>the running head of the scene: <code>chapter.running_head</code>, else its number and title; the name of an app</td>
+<td>the running head of the scene: its number, and <code>chapter.running_head</code> or its title; the name of an app</td>
 </tr>
 <tr>
 <td><code>clock</code></td>
@@ -2988,7 +2988,7 @@ row of a page makes mc emit <code>mc.row.chosen {scene, panel, index}</code>.</p
 </tr>
 <tr>
 <td><code>keys</code></td>
-<td>the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding <code>keys</code> (<code>Super+F1</code>) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, the chat, the column, the header and the footer, the rest, the give keys <code>Super+Alt+1-4</code> in one row, the lock, the power menu, the screenshot, the volume keys and <code>Esc</code>, in the words of the six rows. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of <code>keys</code> after the first has no row. A thin space follows the plus before an arrow</td>
+<td>the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding <code>keys</code> (<code>Super+F1</code>) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, on a page with a window the key that closes it, the chat, the column, the header and the footer, the rest, the give keys <code>Super+Alt+1-4</code> in one row, the lock, the power menu, the screenshot, the volume keys and <code>Esc</code>, in the words of the six rows. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of <code>keys</code> after the first has no row. A thin space follows the plus before an arrow</td>
 </tr>
 <tr>
 <td><code>doors</code></td>
@@ -3020,7 +3020,8 @@ back to the scene. When the app ends, its region hides. A drawer that a
 preset or a scene shows starts its app when the settings load.</p>
 <p>The default bindings are <code>Super+a</code> for the chat (<code>chat</code> asks the HUD host
 to open it), <code>Super+Home</code> for the agenda, <code>Super+Return</code> for the terminal
-scene, <code>Super+n</code> for the right side, <code>Super+Up</code> and <code>Super+Down</code> for the
+scene, <code>Super+x</code> to close the window of the page, as <code>Close window</code> in the
+footer does, <code>Super+n</code> for the right side, <code>Super+Up</code> and <code>Super+Down</code> for the
 header and the footer, and <code>Super+F1</code> for all keys, with <code>Super+slash</code> as a
 silent alias that has no row of its own. <code>Super+Space</code> starts the launcher,
 and its list has the entry Chat with a helper. <code>Super+Right</code> and <code>Super+Left</code>
@@ -3038,7 +3039,7 @@ down) and <code>Super+Print</code> takes a screenshot; these three run the scrip
 every look shares. <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code> and
 <code>XF86AudioMute</code> change the volume of the default sound output by 5 percent
 and show it in a notice; the key list calls them <code>Vol+</code>, <code>Vol-</code> and <code>Mute</code>, with
-the words "Volume up", "Volume down" and "Mute". <code>F1</code> is no binding: it reaches the program. A binding
+the words "Volume up", "Volume down" and "Mute sound". <code>F1</code> is no binding: it reaches the program. A binding
 of one key without Ctrl, Alt or Super needs the grant <code>input.grab-any</code>, so the
 key list is on <code>Super+F1</code>.</p>
 <p>The default <code>desk</code> setup: the header shows the running head left, and
@@ -3047,11 +3048,11 @@ the words of the agent left and the next entry of the agenda right (the collecto
 content <code>next</code>; with no entry left it names the next page, <code>→ 2  The Morning</code>, and a click on it turns the page; the content <code>prev</code> at the left names the previous page, <code>← 1  Agenda</code>, and a click on it turns back; a click on the head of a page opens the page list, the overview); the right side shows the notes, which an agent fills
 with <code>content.add</code>, and
 the key list and the doors at its foot. The state of the voice agent and the helpers
-stand at the top of that column, in the header only over an app. The first line of the column stays free for the state word of the host, and the helper rows are mc's own. Over an app the header ends where the column begins, also while the column is hidden, so that no word of the header lies under the column or the state word. The drawer holds nothing in <code>desk</code>; the
+stand at the top of that column, beside an app too. The first line of the column stays free for the state word of the host, and the helper rows are mc's own. Over an app the header ends where the column begins, also while the column is hidden, so that no word of the header lies under the column or the state word. The drawer holds nothing in <code>desk</code>; the
 terminal is the scene <code>terminal</code>, <code>foot</code> in the colors of the theme, and
 the preset <code>studio</code> keeps it in the drawer.
 Over an app, the words of the agent move into the middle of the header.
-On a narrow page the header has no room for many agents and the long
+On a narrow page the header has no room for a long word and the long
 clock: the end of the line is cut. Set the rule of <code>time</code> instead of
 <code>clock</code> there.</p>
 <p><code>preset</code> picks an arrangement of <code>presets</code>. A preset sets which regions
@@ -3121,8 +3122,8 @@ show the JSON without chora:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>morning.py [ORG_FILE...]</code></td>
-<td>the scene <code>morning</code>: the lead (the first task due today, else the next entry), the weather, the day, the mail, overnight and the reading list</td>
+<td><code>morning.py [--agenda] [ORG_FILE...]</code></td>
+<td>the scene <code>morning</code>, and with <code>--agenda</code> the scene <code>agenda</code> as well, also without Emacs: the lead (the first task due today, else the next entry), the weather, the day, the mail, overnight and the reading list</td>
 <td><code>agenda.sh</code>, and without emacs a plain reader of the org files (see below); <a href="https://wttr.in">wttr.in</a> for the place <code>MC_WEATHER</code> (by IP without it; <code>off</code> asks nobody), cached for an hour in <code>$XDG_CACHE_HOME/chora-mc</code>, nothing when offline; <code>notmuch</code> (unread mail in the inbox), or the Maildir or mbox file of <code>MC_MAIL</code> instead of it (without notmuch <code>~/Maildir</code>), a hint without any of them; the agents of <code>agent.list</code> that are <code>done</code>, nothing without them; the reading list <code>MC_READING</code> (default <code>~/Notes/reading.md</code>): items of markdown or org, the done ones left out</td>
 </tr>
 <tr>
@@ -3148,8 +3149,13 @@ mbox file: the panel shows the mails that are not read, the newest first,
 by the flags of the mailbox (<code>S</code> in a Maildir, <code>R</code> in an mbox file). The
 folder <code>demo/morning</code> holds such files for a demo, and <code>demo/morning/seed.sh DIR</code>
 copies them with the date of today.</p>
-<p>Run <code>morning.py</code> from a timer in the morning, and <code>system.py</code> while the
-session runs, for example as a user unit. The agents scene needs no
+<p>The session "chora (mc)" of the login screen runs them: <code>system.py</code> as
+<code>chora-mc-system.service</code>, and <code>morning.py --agenda</code> at the start and
+every 15 minutes by <code>chora-mc-morning.timer</code>. The file
+<code>~/.config/chora/mc.env</code> gives them their variables, one <code>NAME=value</code> per
+line. The session asks for no weather until <code>MC_WEATHER</code> names a place
+there. The directory <code>flavors/mc/</code> holds these units, the notices, the
+assistant and X11 programs. The agents scene needs no
 collector: <code>agent.set</code> and the event <code>voice.state</code> fill the panel
 <code>agent-N</code> with the N-th agent (its
 title in the color of its state, the sign and the state, its task and
@@ -3169,7 +3175,7 @@ are open. The packages install it, but its settings and files change without not
 <p><code>chora-construct</code> connects with the client name <code>construct</code>. It is a
 flavor: <code>chora -- chora-construct</code> starts into it, and the directory
 <code>flavors/construct/</code> holds its target and its services: <code>chora-construct</code>,
-<code>chora-notify</code>, which shows the notices of the construct (a refusal, a
+<code>xwayland-satellite</code> for X11 programs, <code>chora-notify</code>, which shows the notices of the construct (a refusal, a
 dead key, no room) as a card of the look, and <code>chora-assistant</code>, the voice
 HUD and the chat in the construct folder, in the theme that
 <code>look.theme</code> names. The first output shows
@@ -3244,8 +3250,8 @@ in the middle of the output. The first other window after the launcher
 becomes a pane, also beside another flavor. <code>Super+x</code> asks the window
 that the person sees focused to close, as a close button does, so a
 program can ask about unsaved work first: the pane with the focus ring
-(the pane flown into, else the one under the pointer or nearest the
-middle of the view), and in a face of the cube the window of the face
+(the pane flown into, else the one whose window has the keyboard, else
+the one under the pointer or nearest the middle of the view), and in a face of the cube the window of the face
 with the keyboard. A window out of view never closes: in a face a pane
 waiting beside the cube stays, and with no window focused nothing
 closes. The pane goes when the window closes.
@@ -3281,8 +3287,8 @@ closes. The pane goes when the window closes.
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+c</code>, <code>Super+Shift+c</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
-<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>volume: up</code>, <code>volume: down</code>, or <code>volume: mute</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>keys</code> (of the whole setting), <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
+<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+c</code>, <code>Super+Shift+c</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
+<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>volume: up</code>, <code>volume: down</code>, or <code>volume: mute</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>keys</code> (of the whole setting), <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
 </tr>
 <tr>
 <td><code>terminal</code></td>
@@ -3318,6 +3324,11 @@ closes. The pane goes when the window closes.
 <td><code>effects</code></td>
 <td><code>[]</code></td>
 <td><code>[wobbly]</code>: a pane of an own window bends in 3D while the modifier drags it, and shakes until it settles, within about a second; the pane bows in depth where it trails the pointer, and its hairline, its glow, its mirror image and its shadow bend and move with it; the pane label hides while a pane moves</td>
+</tr>
+<tr>
+<td><code>labels</code></td>
+<td><code>true</code></td>
+<td>the names under the panes and the cube (<a href="#the-pane-label">the pane label</a>). <code>false</code> hides them: a name shows only under the resting pointer and while a question is open. The key <code>Super+Shift+n</code>, its row in the key list and <code>labels.toggle</code> change it and save it</td>
 </tr>
 <tr>
 <td><code>test_accept_injected_keys</code></td>
@@ -3502,6 +3513,10 @@ windows of the other flavor.</p>
 <td><code>name</code>; the window of the pane gets a close request, through its owner</td>
 </tr>
 <tr>
+<td><code>labels.toggle</code></td>
+<td>hides the names under the panes, or shows them again, and saves the choice in <code>labels</code>; answers <code>shown</code></td>
+</tr>
+<tr>
 <td><code>pane.fly</code></td>
 <td><code>name</code>: flies into the pane; <code>ms</code> (optional): the time of the flight in milliseconds</td>
 </tr>
@@ -3639,13 +3654,17 @@ after the start and after a fly-out, <code>W A S D Walk</code>, <code>Return Fly
 while a pane is ahead, <code>Tab Windows</code> from two windows, <code>Super C Cube</code>
 while the window of a pane has the keyboard and no cube is open (the way
 to a face, as after <code>Alt+Escape</code> out of a pane; docs/cube-modes.md),
-<code>Super T Terminal</code> and <code>Super F1 All keys</code>; in a
+<code>Super T Terminal</code> and <code>Super F1 All keys</code>; while a window that a click
+gave the keyboard has it where its pane stands, as long as it has it,
+<code>Alt Esc Walk</code>, <code>Fly in</code>, <code>Super X Close</code>, <code>Super Alt 2 Into face</code> and
+<code>Super F1 All keys</code>; in a
 pane or a face of the cube, <code>Alt Esc Step back</code> and <code>Super F1 All keys</code>,
 for 3 seconds from the start of the fly-in, then as the resting chip
 in the lifted glass, so a click always finds the way out and the key
 list (co-42, co-76);
 stood back from a cube, <code>Ctrl Alt ← Turn left</code>, <code>Return Step in</code> and
-<code>Turn right Ctrl Alt →</code>, whose hints are the chips of the cube. The
+<code>Turn right Ctrl Alt →</code>, whose hints are the chips of the cube, and
+<code>Esc Close</code>. The
 keys of the hints are those of the settings. A click on a hint
 does its act: the capsule lets a click through, and the node of each
 hint takes it. The hints hide while the window list or the help shows, a
@@ -3679,7 +3698,7 @@ Restart, Shut down, Screenshot), <code>Super+Print</code> takes a screenshot and
 <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code> and <code>XF86AudioMute</code>
 change the volume. The key list of every look shows these three keys as
 the caps <code>Vol+</code>, <code>Vol-</code> and <code>Mute</code> (the rule of <code>chora_kit::glass::cap</code>)
-with the words "Volume up", "Volume down" and "Mute". <code>F1</code> is no binding: it reaches the program of a pane.
+with the words "Volume up", "Volume down" and "Mute sound". <code>F1</code> is no binding: it reaches the program of a pane.
 The power menu, the lock and the screenshot are the scripts of
 <code>flavors/shared</code>, and the launcher lists the entries of that folder,
 among them Chat with a helper. These keys work in the walk and while the
@@ -3705,8 +3724,15 @@ is empty or only names the program, as <code>foot</code> does, the terminal that
 the construct started is <code>Terminal</code>, and any other program is its app id
 as a name, such as <code>Gedit</code> for <code>org.gnome.gedit</code>; the app id itself is
 never the label. The label changes when the title does, fades out over
-120 ms with its pane or when another pane takes it, and does not show
-in use mode.</p>
+120 ms with its pane, and does not show in use mode.</p>
+<p>Each pane that shows has its name under it, one line of bare text at most
+320 wide. The name of the pane ahead, or of the pane where the pointer last
+pressed or let go, is the strongest. A name that has no room beside a
+nearer pane, the cube, a cylinder or another name hides. <code>Super+Shift+n</code>
+hides all names, or shows them again, and so does a click on that row of
+the key list; the choice is saved (<code>labels</code>). While they are hidden, the
+name of a pane shows once the pointer rests on it for 400 ms, and all of
+them show while a question is open.</p>
 <p>A pane whose window has no first buffer yet is clear: it has its place
 and takes the keyboard, and it fades in over 160 ms from the first buffer, so that the
 pane never shows a grey slab.</p>
@@ -3774,11 +3800,9 @@ keeps a live name for its program, so no script connects as
 <code>construct</code> while the construct runs; a name of the list whose HUD is
 not running is free to any process of the user. A HUD on a client
 socket is confined and never answers.</p>
-<p>Under the pane ahead, or under the pane where the pointer last pressed or
-let go, a pill names the pane. The core tells the pointer only from a
-press to its release, so the label does not follow a hover. That pane,
-or the pane flown into, is the focused pane: it shows clear, without the
-fog of its distance, with an accent hairline and a soft glow under it.</p>
+<p>The focused pane is the one that the camera flew into, else the one
+where the pointer last pressed or let go, else the pane ahead. It shows
+clear, without the fog of its distance, with an accent hairline and a soft glow under it.</p>
 <p>The glow of the panels is one shader, <code>glass.frag</code>. When the watchdog
 takes the shaders (<code>effects.dropped</code>), the panels and their labels stay,
 plain, until the settings change. <code>tests/gate-construct-hud.sh</code> checks
@@ -4175,11 +4199,11 @@ its variables would reach the units of the host session.</p>
 </thead>
 <tbody>
 <tr>
-<td>chora (uwsm), chora (Windows XP, uwsm), chora (construct, uwsm)</td>
+<td>chora (uwsm), chora (Windows XP, uwsm), chora (construct, uwsm), chora (mc, uwsm)</td>
 <td><code>uwsm start -e -D chora -N chora -- chora -- chora-flavor &lt;name&gt;</code> (D50)</td>
 </tr>
 <tr>
-<td>chora, chora (Windows XP), chora (construct)</td>
+<td>chora, chora (Windows XP), chora (construct), chora (mc)</td>
 <td><code>chora-session &lt;name&gt;</code>, without uwsm</td>
 </tr>
 </tbody>
@@ -4319,9 +4343,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   and one row for each other look that runs (a client of the core: xp, mc or
   construct), in the words of the key list: <code>Move window to the xp desktop</code>.
   A row hands the focused window over with <code>give.sh</code>, as <code>Super+Alt+2</code> to <code>4</code>
-  do. While no other look runs the menu has the one row <code>No other look is
-  running</code> under the prompt <code>Looks</code>, not <code>Move this window to</code>, and Enter or
-  Escape closes it. The menu also closes by itself on a click outside it and on
+  do. While no other look runs no menu opens, and a notice says <code>No other look
+  is running</code>. Escape closes the menu, and so does a click outside it and
   a switch to another workspace (<code>chora-tiling --launch looks</code>).
   Digits are tabular, so a number sits in the middle of its pill.
   <code>waybar.sh</code> copies the style, the colours and the icons into the runtime
@@ -4695,11 +4718,8 @@ and the Menu key open the menu of the selected icon, or of the desktop.</p>
 row opens its dialog, as described below: <strong>Date and Time</strong>, <strong>Display</strong>,
 with the wallpapers, the effects and the scale, <strong>Sounds and Audio
 Devices</strong> and <strong>Taskbar and Start Menu</strong>.</p>
-<p><strong>Keyboard Shortcuts</strong> lists the keys that every window manager shares and
-that <code>chora-xp</code> holds: <code>Super+Alt+1</code> to <code>Super+Alt+4</code>, which give the
-focused window to tiling, xp, mc or construct, and <code>Super+a</code>, which opens
-the chat. A key that another client holds is not on the menu, and its
-refusal logs one line. A click on an entry does what its key does.</p>
+<p><strong>Keyboard Shortcuts</strong> opens Help and Support on the table of all keys, as
+<code>Super+F1</code> does. A key that another client holds is not in it.</p>
 <p>Properties of the taskbar menu, and Control Panel &gt; Taskbar and Start
 Menu, open XP's Taskbar and Start Menu Properties. <code>chora-xp</code> draws this
 dialog itself, in XP's Luna style: the frame of the theme with the
@@ -4957,7 +4977,7 @@ of another client changes nothing.</p>
 </tr>
 <tr>
 <td>Super+e</td>
-<td>open the home folder in the file manager; when <code>file_manager</code> is not installed, a balloon says so and names the setting. It no longer starts the terminal</td>
+<td>open the home folder in the file manager; when <code>file_manager</code> is not installed, a balloon says so and names one to install</td>
 </tr>
 <tr>
 <td>Super+F1, Super+/</td>
