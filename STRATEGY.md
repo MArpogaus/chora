@@ -393,4 +393,14 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Gates of a round are /tmp/xr/steps88 now: my list had left out `e2e-1`, `e2e-2` and `pre-commit`, so only CI ran them.
   Known red only here: `test` (foot 1.16.2) and `e2e-2` (gate-0.9-session-units trips over Debian's foot-server.socket).
   Copy all binaries into wt/gate/target/debug, not some: mixed builds break the JSON that the gates read.
-- Next: CI of 712f2a01e; Vera, a fresh user with the keyboard only, in the construct.
+- CI of 712f2a01e: every job green (first time since the split).
+- Vera (keyboard only, 712f2a01e; report in the scratchpad, evidence /tmp/persona-round/keep/vera) found two ways to lose
+  what one types, both reproduced and fixed with red tests: 9bb45f847 a sheet that closes gave the keyboard to a program
+  one had stepped out of beside a cube, also under a chat that had just opened; f9d8a9466 a terminal started at a cylinder
+  glowed but the keys walked, the next one opened elsewhere, Return went to a side seat after a turn, and the key list had
+  no keys of the cylinder. 3e537a905: the window list says `on the cube`.
+- Vera, left: identical rows `Terminal` in the list (known); no mark on the cube that it has the keys (the bar says it);
+  Settings shows `24 hours` for every view while nothing is set and XP keeps its own 12 h clock; Terminal/foot (known);
+  no step-back hint in a cube desktop; the bar leaves out Tab with a cube; `Into face` with no cube open. The yellow square
+  is the mark of injected input.
+- Next: round 98 (film and all gates of 3e537a905), look, dev, CI, then one more fresh user in the construct.
