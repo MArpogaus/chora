@@ -379,5 +379,13 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Speed: the film ran at about half the speed of round 94. The programs of round 94 itself now need 57 s for a scene that took
   40 s in the afternoon, so most of it is the machine. The code costs 5-9 % more in a full room (three terminals, cube,
   cylinder; software renderer), an empty room the same. Not bisected; the smooth edges are the likely part.
-- Round 97 (a3842b272): film 9 of 9, looked through by eye. 85 gates run. Then gate-lib and selftests alone, dev, CI. As the
-  check round still found a bug that blocks (dead keys), one more fresh user in the construct follows.
+- Round 97 (a3842b272): film 9 of 9, looked through by eye. 76 of 85 gates at first. Seven red ones pass alone (load of the
+  machine), `test` is red only here (foot 1.16.2 knows no colors-light), `pull` still wanted a glow that 02310948b removed on
+  purpose (gate corrected, fbbdfd281). gate-lib and selftests green alone. dev = 7ec3afb3d, then df9433a48.
+- CI of 7ec3afb3d was red twice, both in tests: `pre-commit`, as the clean-up 6595803cd took tests/battle/lib-wm.sh from
+  w16.sh (the session branch was red for it since the morning and nobody looked: look at the runs of the session branch too,
+  and run `pre-commit run --all-files` before dev); `e2e`, as tests/agent.sh waited 10 s for a 10 s grace of the core
+  (e873add89). W16's steps with Alt+y need a person: an injected key answers no security question, by design.
+- Polish list, new: stood back from a cube, a pane has no glow under the pointer (rule 16 of construct-style.md): the panes
+  pass the pointer on and the core tells moves only with a button down. Needs an input area per pane; clicks and drags work.
+- Next: CI of df9433a48, then one more fresh user in the construct (the check round found dead keys, a bug that blocks).
