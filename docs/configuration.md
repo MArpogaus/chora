@@ -1475,8 +1475,8 @@ In the construct, every window is a pane. `Tab`, the key `windows`,
 opens the window list over a scrim: a glass panel at the top centre, 560
 wide, with a search line and the count of the windows. A row shows a
 window by its title, with a thumbnail while its pane shows, else its
-first letter, and where it is: ahead, left, right, behind you or not in
-view (a pane beyond the leash radius, out of the view, covered by the
+first letter, and where it is: ahead, left, right, behind you, on the
+cube or not in view (a pane beyond the leash radius, out of the view, covered by the
 front face of a cube in use mode, or a window without a pane). Typing
 filters the rows by title and name. `Up` and `Down` move the selection,
 and `Return` or a click chooses. A choice flies to the pane. A window of

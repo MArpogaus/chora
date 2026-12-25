@@ -144,9 +144,13 @@ impl Construct {
             .map(|p| p.size)
     }
 
-    /// Where a window is from the camera: ahead, left, right, behind,
-    /// or not in view.
-    fn bearing(&self, entry: &crate::Entry) -> String {
+    /// Where a window is from the camera: ahead, left, right, behind, on
+    /// the cube or not in view.
+    pub(crate) fn bearing(&self, entry: &crate::Entry) -> String {
+        let faces = self.cube.as_ref().map(|_| self.face_manager());
+        if entry.pane == "none" && faces.is_some() && entry.owner == faces {
+            return "on the cube".into();
+        }
         if entry.pane != "shown" {
             return if entry.pane == "none" || entry.pane == "covered" {
                 "not in view".into()

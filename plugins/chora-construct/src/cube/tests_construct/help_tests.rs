@@ -251,3 +251,20 @@ fn a_chat_over_the_settings_keeps_the_keyboard() {
     assert!(!construct.help, "the settings went");
     assert!(!gave_keys(&core));
 }
+
+/// The same user read `not in view` in the window list for a program that
+/// they saw on the cube before them.
+#[test]
+fn the_window_list_says_which_windows_are_on_the_cube() {
+    let (construct, _core, _lines) = in_a_face_beside_a_pane("list-cube", false);
+    let entry = |owner: &str| crate::Entry {
+        name: "foot-2".into(),
+        surface: "s2".into(),
+        owner: Some(owner.into()),
+        pane: "none",
+        size: None,
+    };
+    let faces = construct.face_manager();
+    assert_eq!(construct.bearing(&entry(&faces)), "on the cube");
+    assert_eq!(construct.bearing(&entry("mc")), "not in view");
+}
