@@ -1217,6 +1217,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
     }
 
+    /// The film of 12-24 at 172 s: the second half of a wrapped command
+    /// was dim, as if it were another thing.
+    #[test]
+    fn a_wrapped_line_of_the_detail_of_a_glass_card_keeps_its_colour() {
+        let cache = cache("glass-detail");
+        let theme = theme(&cache, "sans-serif").unwrap();
+        let mut question = notes();
+        question["detail"] = json!(
+            "tar --create --file /tmp/backup-of-the-notes.tar notes older-notes last-words\nin ~/projects"
+        );
+        let mut card = shown(&question, Instant::now());
+        card.glass = Some(false);
+        let laid = layout(&theme, &card, Language::En, [1280, 720]);
+        let Some(Layer::Svg(body)) = laid.picture.layers.first() else {
+            panic!("a glass card is one drawing");
+        };
+        let fill = |word: &str| {
+            let line = (body.split("<text").find(|text| text.contains(word))).expect("the line");
+            let fill = line.split("fill=").nth(1).expect("a colour");
+            fill.split('>').next().unwrap_or_default().to_owned()
+        };
+        assert_eq!(fill("tar --create"), fill("last-words"));
+        assert_ne!(fill("tar --create"), fill("in ~/projects"));
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
     #[test]
     fn the_padding_of_the_card_is_even_with_and_without_the_notice() {
         let cache = cache("padding");

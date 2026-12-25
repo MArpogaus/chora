@@ -46,17 +46,23 @@ impl Sheet<'_> {
         }
     }
 
+    /// The detail in its well: its first line, wrapped or not, in the
+    /// colour of the text, what follows muted.
     fn detail(&mut self, text: &str) {
         let measure = |line: &str| Line::new(line, Type::Data, self.m.text).width(self.theme);
-        let lines = wrap(text, self.inner - 24.0, measure);
+        let wrapped = |line| wrap(line, self.inner - 24.0, measure);
+        let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
+        let lines: Vec<(String, [f64; 4])> = (wrapped(first).into_iter())
+            .map(|line| (line, self.m.text))
+            .chain(wrapped(rest).into_iter().map(|line| (line, self.m.muted)))
+            .collect();
         #[allow(clippy::cast_precision_loss, reason = "lines of a card")]
         let h = 16.0 + 20.0 * lines.len() as f64;
         self.body += &rect([PAD, self.y, self.inner, h], WELL_RADIUS, self.m.well);
-        for (k, line) in lines.iter().enumerate() {
-            let colour = if k == 0 { self.m.text } else { self.m.muted };
-            #[allow(clippy::cast_precision_loss, reason = "lines of a card")]
-            let top = self.y + 8.0 + 20.0 * k as f64;
-            self.body += &Line::new(line, Type::Data, colour).at([PAD + 12.0, top], false);
+        let mut top = self.y + 8.0;
+        for (line, colour) in &lines {
+            self.body += &Line::new(line, Type::Data, *colour).at([PAD + 12.0, top], false);
+            top += 20.0;
         }
         self.y += h;
     }
