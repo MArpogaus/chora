@@ -12,7 +12,13 @@
 - chora_kit::part: starts the program beside the own one, PR_SET_PDEATHSIG, back-off, ends it. No `parts` setting.
 - chora-desk first: `desk/src/talk.rs` (messages), `desk.rs` (client `desk`), `wm/desk.rs` (side of xp). Keyboard node of xp:
   `xp-keys`, no longer `xp-icons`. Node ids of the desktop stay. Fade: `chora_draw::fade`, each program on its own roots.
-- chora-panel next, by the same rules: it draws taskbar, tray, start menu and tooltip; reports what was pressed; opens nothing.
+- chora-panel: draws taskbar, tray, start menu and their tooltips. The geometry of a taskbar (`Bar`) is plain arithmetic both
+  programs know, so xp hears the presses on the taskbars itself and no rects travel. The panel hears the pointer in the
+  start menu and says what to run (`Act`, with the token of the click); xp tells it the keys. Messages: `panel/src/talk.rs`.
+- Roots of the panel: `xp-bars` (Overlay, or Normal when not on top; lowest of its layer) and `xp-front` (menu, tooltip).
+  Menus of xp on virtual outputs: `xp-menus`, raised when one opens. The taskbar now lies above dialogs, as in XP.
+- Shared by both parts: `chora_kit::part::{Host, Link}` and `chora_draw::block` (the loop of a part).
+- Tested: tests/xp.sh step 18 kills each part; it comes back and the windows stay.
 
 ## The plan before (checked by an adviser)
 

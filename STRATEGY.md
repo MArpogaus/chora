@@ -337,3 +337,10 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   93b3bce44: when green push that sha to dev. Desktop as own program: written, on the session branch until its gates are green;
   how it is built: design/xp-split-step2.md.
 - Found while packaging: the RPM lacked chora-chat (Super+a) and chora-effects; fixed 39b621ccf, the gate compares both packages.
+- Round 93 passed; pushed to dev as 775ad030c (CI green). Split step 2, desktop: chora-desk is a program (80241f428).
+- Round 94 on 80241f428: 84 of 85 gates; the red one (red-first) cannot count a shell gate as the test of a commit
+  (39b621ccf). Film red only from two stale checks: text size of the parts of xp (0cb0ae08c), and the fade of a reload,
+  read once instead of frame by frame (73b559d4f).
+- Split step 2, taskbar and start menu: chora-panel is a program (d1ac9fcf4), design/xp-split-step2.md "As built". xp tests,
+  about 30 gates and 77 acts of xp green. Round 95 (film and all gates) runs on it; then dev, then round 2 of simulated users.
+- Left of answer 8: the window manager as a program of its own. xp today = window manager + dialogs + keyboard.
