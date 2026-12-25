@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use crate::{
-    decoration::{self, BORDER, Button, Look, SHADOW},
+    decoration::{self, Button, Frame, Look, SHADOW},
     theme::{Rect, Theme, pixel},
 };
 use chora_scene::{Command, Mesh, PropsUpdate, ToplevelState, Transform};
@@ -15,7 +15,7 @@ pub const GRIP: i32 = 6;
 /// How far a corner reaches along its two edges, as on XP.
 const CORNER: i32 = 16;
 /// The smallest frame: XP keeps the buttons and a bit of the title.
-const MIN_FRAME: [i32; 2] = [112, decoration::TITLE + BORDER + 1];
+const MIN_FRAME: [i32; 2] = [112, Frame::Window.outer([0, 1])[1]];
 
 /// The edges that a drag of the border of a frame moves.
 #[allow(clippy::struct_excessive_bools, reason = "four edges")]
@@ -147,12 +147,18 @@ impl Window {
         self.restore.is_some()
     }
 
+    /// The kind of its frame.
+    #[must_use]
+    pub fn frame(&self) -> Frame {
+        Frame::of(self.maximized())
+    }
+
     /// The width and height of the frame.
     #[must_use]
     pub fn outer(&self) -> [i32; 2] {
         let size = self.size.unwrap_or([1, 1]);
         if self.framed {
-            decoration::outer(size, self.maximized())
+            self.frame().outer(size)
         } else {
             size
         }
@@ -285,7 +291,7 @@ impl Window {
         let [x, y, w, h] = area;
         self.pos = [x, y];
         self.size = Some(if self.framed {
-            decoration::inner([w, h], true)
+            Frame::Maximized.inner([w, h])
         } else {
             [w, h]
         });
@@ -315,7 +321,7 @@ impl Window {
         self.restore = None;
         self.pos = [x, y];
         let size = if self.framed {
-            decoration::inner([w, h], false)
+            Frame::Window.inner([w, h])
         } else {
             [w, h]
         };
@@ -336,7 +342,7 @@ impl Window {
     /// bar.
     #[must_use]
     pub fn on_icon(&self, [px, py]: [f64; 2]) -> bool {
-        let [ix, iy, iw, ih] = decoration::ICON;
+        let [ix, iy, iw, ih] = self.frame().icon();
         let (x, y) = (f64::from(self.pos[0] + ix), f64::from(self.pos[1] + iy));
         self.framed
             && self.icon.is_some()
@@ -347,7 +353,7 @@ impl Window {
     /// Whether a point in scene coordinates is on a button.
     #[must_use]
     pub fn on_button(&self, button: Button, [px, py]: [f64; 2]) -> bool {
-        let [bx, by, bw, bh] = decoration::button_rect(self.outer()[0], button);
+        let [bx, by, bw, bh] = self.frame().button(self.outer()[0], button);
         let (x, y) = (f64::from(self.pos[0] + bx), f64::from(self.pos[1] + by));
         (x..x + f64::from(bw)).contains(&px) && (y..y + f64::from(bh)).contains(&py)
     }
@@ -362,7 +368,11 @@ impl Window {
         if self.maximized() || !self.shown || self.minimized {
             return None;
         }
-        let inside = if self.framed { BORDER } else { 0 };
+        let inside = if self.framed {
+            Frame::Window.border()
+        } else {
+            0
+        };
         edges_at(self.rect(), inside, point)
     }
 
@@ -380,7 +390,7 @@ impl Window {
     #[must_use]
     pub fn resize_to(&self, [_, _, w, h]: Rect, active: bool) -> Command {
         let size = if self.framed {
-            decoration::inner([w, h], false)
+            Frame::Window.inner([w, h])
         } else {
             [w, h]
         };
@@ -532,7 +542,11 @@ mod tests {
             (503.0, 403.0, "rb"),
         ];
         for (x, y, want) in cases {
-            assert_eq!(named(edges_at(frame, BORDER, [x, y])), want, "{x} {y}");
+            assert_eq!(
+                named(edges_at(frame, Frame::Window.border(), [x, y])),
+                want,
+                "{x} {y}"
+            );
         }
         assert_eq!(named(edges_at(frame, 0, [100.0, 250.0])), "-");
         assert_eq!(named(edges_at(frame, 0, [97.0, 250.0])), "l");
@@ -542,7 +556,7 @@ mod tests {
     #[test]
     fn a_resize_keeps_the_opposite_edges_and_a_smallest_size() {
         let frame = [100, 100, 400, 300];
-        let min = [112, 30];
+        let min = [112, 35];
         let left_top = Edges {
             left: true,
             top: true,
@@ -554,7 +568,7 @@ mod tests {
         );
         assert_eq!(
             resized(frame, left_top, [1000, 1000], min),
-            [388, 370, 112, 30]
+            [388, 365, 112, 35]
         );
         let right = Edges {
             right: true,
@@ -573,7 +587,7 @@ mod tests {
         assert!(w.edges([12.0, 100.0]).is_some());
         w.maximize([0, 0, 1280, 770]);
         assert_eq!(w.edges([1.0, 100.0]), None);
-        assert_eq!(w.min_frame(), [112, 30]);
+        assert_eq!(w.min_frame(), [112, 35]);
     }
 
     #[test]
@@ -649,7 +663,7 @@ mod tests {
         w.size = Some([600, 400]);
         w.pos = [50, 60];
         w.maximize([0, 0, 1280, 770]);
-        assert_eq!((w.pos, w.size), ([0, 0], Some([1280, 745])));
+        assert_eq!((w.pos, w.size), ([0, 0], Some([1280, 744])));
         assert!(w.unmaximize(true).is_some());
         assert_eq!(
             (w.pos, w.size, w.title.as_str()),

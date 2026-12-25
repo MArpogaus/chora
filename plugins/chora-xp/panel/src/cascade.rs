@@ -13,7 +13,7 @@ use crate::{
 use chora_scene::{Command, NodeKind, PropsUpdate};
 
 /// The height of a row.
-pub const ROW: i32 = 22;
+pub const ROW: i32 = 23;
 /// A cascade overlaps the menu it comes from.
 const OVERLAP: i32 = 2;
 /// The text starts 23 pixels into a row, after a 16 pixel icon.
@@ -359,7 +359,7 @@ mod tests {
     fn all_programs_grows_up_from_its_button() {
         let button = [6, 674, 179, 24];
         let c = Cascade::new(0, &[60.0; 10], MARGINS, [button, AREA], None);
-        assert_eq!(c.rect, [185, 477, 141, 226]);
+        assert_eq!(c.rect, [185, 467, 141, 236]);
         assert_eq!(c.row(9)[1] + ROW, 698);
         let c = Cascade::new(0, &[60.0; 10], MARGINS, [[900, 674, 179, 24], AREA], None);
         assert_eq!(c.rect[0], 900 - 141);
@@ -392,8 +392,8 @@ mod tests {
     fn long_menus_wrap_into_columns() {
         let c = Cascade::new(0, &[10.0; 70], MARGINS, [[6, 674, 179, 24], AREA], None);
         assert_eq!(c.rect[2], 3 * 130 + 11);
-        assert_eq!(c.rect[3], 33 * ROW + 6);
-        assert_eq!(c.row(33)[..2], [c.rect[0] + 6 + 130, c.rect[1] + 1]);
+        assert_eq!(c.rect[3], 31 * ROW + 6);
+        assert_eq!(c.row(31)[..2], [c.rect[0] + 6 + 130, c.rect[1] + 1]);
         let c = Cascade::new(
             0,
             &[10.0; 7],

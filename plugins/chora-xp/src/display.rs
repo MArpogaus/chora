@@ -19,7 +19,7 @@ use std::{fmt::Write as _, path::PathBuf};
 use crate::{
     config::Toggles,
     context::{Act, Entry},
-    decoration::{self, BORDER, Button, TITLE},
+    decoration::{self, Button, Frame},
     dialog::{
         self, BLACK, BLUE, Click, Control, Dialog, Hit, Page, SCROLL, Stroke, WHITE, bar_click,
         scroll_bar, thumb,
@@ -59,7 +59,7 @@ const SLIDER: Rect = [56, 290, 100, 26];
 const TICKS: i32 = SCALES.len() as i32;
 /// The sample of Themes and Appearance.
 const SAMPLE: Rect = [21, 145, 356, 224];
-const APPEARANCE: Rect = [21, 40, 356, 150];
+const APPEARANCE: Rect = [24, 40, 351, 189];
 /// The colors of the drop-down palette: XP's blue of the desktop, and
 /// the colors of XP's basic palette.
 const COLORS: [(&str, [u8; 3]); 12] = [
@@ -228,7 +228,7 @@ impl DisplayDialog {
             _ => body = self.settings_tab(theme, body, &mut controls),
         }
         let changed = self.shown != self.applied || self.scale != self.screen.scale;
-        controls.extend(dialog::footer([SIZE[0] - 5, SIZE[1] - 31], Some(changed)));
+        controls.extend(dialog::footer([SIZE[0] - 6, SIZE[1] - 30], Some(changed)));
         Page {
             body: Some(body),
             controls,
@@ -383,50 +383,47 @@ impl DisplayDialog {
             r#"<rect width="{iw}" height="{ih}" fill="rgb({r},{g},{b})"/>"#
         ));
         sample = sample
-            .layers_of(window_sample("Inactive Window", [230, 80], false), [12, 10])
-            .layers_of(window_sample("Active Window", [240, 100], true), [26, 36]);
-        let message = decoration::sample("Message Box", [160, 76], true, &[Button::Close])
+            .layers_of(window_sample("Inactive Window", [314, 137], false), [8, 8])
+            .layers_of(window_sample("Active Window", [320, 135], true), [18, 30]);
+        let frame = Frame::Dialog;
+        let ([left, top], [cw, ch]) = (frame.client(), frame.inner([150, 100]));
+        let buttons: &[Button] = &[Button::Close];
+        let message = decoration::sample("Message Box", frame, [150, 100], (true, buttons))
             .svg(format!(
-                r#"<rect x="{BORDER}" y="{TITLE}" width="{}" height="{}" fill="{}"/>"#,
-                160 - 2 * BORDER,
-                76 - TITLE - BORDER,
+                r#"<rect x="{left}" y="{top}" width="{cw}" height="{ch}" fill="{}"/>"#,
                 dialog::FACE
             ))
-            .text(Text::new(
-                "Message Text",
-                Font::Ui,
-                BLACK,
-                [12, TITLE + 4, 120, 13],
-            ))
             .layers_of(
-                Picture::new(52, 19)
-                    .svg(dialog::push_face(52, 19, true))
-                    .text(Text::new("OK", Font::Ui, BLACK, [0, 0, 52, 19]).centered()),
-                [54, TITLE + 21],
+                Picture::new(78, 28)
+                    .svg(dialog::default_face(78, 28))
+                    .text(Text::new("OK", Font::Ui, BLACK, [0, 0, 78, 28]).centered()),
+                [36, 49],
             );
-        sample = sample.layers_of(message, [178, 64]);
+        sample = sample.layers_of(message, [98, 58]);
         let file = PathBuf::from(theme.render(&sample));
         let mut body = body
             .svg(dialog::sunken(APPEARANCE))
             .file(&file, [x + 2, y + 2, iw, ih]);
-        for (label, value, y) in [
-            ("Windows and buttons:", "Luna style", 204),
-            ("Color scheme:", "Default (blue)", 250),
-            ("Font size:", "Normal", 296),
+        for (label, value, y, top) in [
+            ("Windows and buttons:", "Luna style", 243, 258),
+            ("Color scheme:", "Default (blue)", 288, 304),
+            ("Font size:", "Normal", 336, 351),
         ] {
             body = dialog::label(body, label, [21, y, 200, 13], true);
             controls.push(
                 Control::area(
                     label,
-                    [21, y + 16, 224, 21],
-                    dialog::combo([224, 21], value, false),
+                    [21, top, 197, 21],
+                    dialog::combo([197, 21], value, false),
                 )
                 .enabled(false),
             );
         }
         controls.extend([
-            Control::push("effects", "Effects...", [292, 266]),
-            Control::push("advanced", "Advanced", [292, 312]).enabled(false),
+            Control::push("effects", "Effects...", [295, 322]).wide(83),
+            Control::push("advanced", "Advanced", [295, 351])
+                .wide(83)
+                .enabled(false),
         ]);
         body
     }
@@ -716,19 +713,20 @@ fn monitor(theme: &mut Theme, body: Picture, screen: &Picture) -> Picture {
 /// A window of the theme as XP's samples show it: the frame with its
 /// title and buttons, the white client with Window Text and a scroll bar.
 fn window_sample(title: &str, [w, h]: [i32; 2], active: bool) -> Picture {
-    let [cw, ch] = [w - 2 * BORDER, h - TITLE - BORDER];
-    let mut picture = decoration::sample(title, [w, h], active, &Button::ALL).svg(format!(
-        r##"<rect x="{BORDER}" y="{TITLE}" width="{cw}" height="{ch}" fill="#fff"/>"##
-    ));
+    let frame = Frame::Window;
+    let ([left, top], [cw, ch]) = (frame.client(), frame.inner([w, h]));
+    let mut picture = decoration::sample(title, frame, [w, h], (active, &Button::ALL)).svg(
+        format!(r##"<rect x="{left}" y="{top}" width="{cw}" height="{ch}" fill="#fff"/>"##),
+    );
     if active {
         picture = picture.text(Text::new(
             "Window Text",
             Font::Ui,
             BLACK,
-            [BORDER + 2, TITLE + 1, cw - SCROLL - 4, 13],
+            [left + 2, top + 1, cw - SCROLL - 4, 13],
         ));
         for (rect, part) in scroll_bar([SCROLL, ch], (0, (ch - 2 * SCROLL) / 4)) {
-            picture = picture.layers_of(part, [w - BORDER - SCROLL + rect[0], TITLE + rect[1]]);
+            picture = picture.layers_of(part, [left + cw - SCROLL + rect[0], top + rect[1]]);
         }
     }
     picture

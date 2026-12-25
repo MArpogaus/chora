@@ -31,6 +31,8 @@ const LUNA_ROWS: [&str; 30] = [
     "235bd9", "1e50c4", "1941a5",
 ];
 const TASK_HEIGHT: i32 = 24;
+/// The width of a task button in the previews of the dialog.
+const PREVIEW_TASK: i32 = 104;
 const TASK_GAP: i32 = 2;
 const TASK_WIDTH: i32 = 160;
 const TRAY_WIDTH: i32 = 72;
@@ -850,7 +852,7 @@ fn start_button(theme: &Theme, look: &str) -> Picture {
 }
 
 /// The previews of Taskbar and Start Menu Properties, as on XP: a piece
-/// of the desktop with the taskbar below it, drawn from the same parts.
+/// of a `desktop` with the taskbar over its end, drawn from the same parts.
 /// `windows` lists the titles of task buttons, the first one active; the
 /// taskbar shows only its strip when `hidden`, and a window covers part
 /// of it when it is not `on_top`.
@@ -858,17 +860,14 @@ fn start_button(theme: &Theme, look: &str) -> Picture {
 /// A window with XP's blue frame over the taskbar.
 pub fn preview(
     theme: &Theme,
-    [w, h]: [i32; 2],
+    desktop: Picture,
     windows: &[&str],
     [hidden, on_top]: [bool; 2],
     clock: Option<&str>,
 ) -> Picture {
+    let [w, h] = desktop.size;
     let bar_y = if hidden { h - HIDDEN_STRIP } else { h - HEIGHT };
-    let mut picture = Picture::new(w, h)
-        .svg(format!(
-            r##"<rect width="{w}" height="{h}" fill="#5A7EDC"/>"##
-        ))
-        .svg(rows(w, bar_y));
+    let mut picture = desktop.svg(rows(w, bar_y));
     if hidden {
         return picture;
     }
@@ -882,16 +881,16 @@ pub fn preview(
                     title,
                     Font::Ui,
                     WHITE,
-                    [x + 8, bar_y + TASK_TOP, TASK_WIDTH - 14, TASK_HEIGHT],
+                    [x + 8, bar_y + TASK_TOP, PREVIEW_TASK - 14, TASK_HEIGHT],
                 );
                 picture = picture
                     .frame(
                         sheets::TASKS,
                         look,
-                        [x, bar_y + TASK_TOP, TASK_WIDTH, TASK_HEIGHT],
+                        [x, bar_y + TASK_TOP, PREVIEW_TASK, TASK_HEIGHT],
                     )
                     .text(label);
-                x += TASK_WIDTH + TASK_GAP;
+                x += PREVIEW_TASK + TASK_GAP;
             }
         }
         Some(clock) => {

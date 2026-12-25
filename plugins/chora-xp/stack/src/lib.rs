@@ -4,6 +4,7 @@
 //! window manager decides what happens.
 
 pub mod decoration;
+mod frame;
 pub mod sheets;
 pub mod switcher;
 pub mod window;

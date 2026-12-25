@@ -142,7 +142,7 @@ impl SoundDialog {
             self.sounds(theme, body, &mut controls)
         };
         controls.extend(dialog::footer(
-            [SIZE[0] - 5, SIZE[1] - 31],
+            [SIZE[0] - 6, SIZE[1] - 30],
             Some(self.shown != self.applied),
         ));
         Page {

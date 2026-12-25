@@ -97,8 +97,8 @@ impl Wm {
             return Vec::new();
         };
         let w = &self.windows[i];
-        let border = if w.maximized() { 0 } else { decoration::BORDER };
-        let point = [w.pos[0] + border, w.pos[1] + decoration::TITLE];
+        let [x, y] = w.frame().client();
+        let point = [w.pos[0] + x, w.pos[1] + y];
         self.open_system(surface, point)
     }
 
@@ -285,7 +285,7 @@ impl Wm {
     fn above_taskbar(&self, frame: Rect) -> i32 {
         self.bar_at(frame).map_or(frame[1], |bar| {
             let [_, top, _, height] = bar.usable();
-            frame[1].min(top + height - decoration::TITLE)
+            frame[1].min(top + height - decoration::Frame::Window.title())
         })
     }
 

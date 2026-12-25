@@ -19,7 +19,10 @@ pub const SIZE: [i32; 2] = [314, 200];
 const BUTTON: [i32; 2] = [76, 54];
 const ICON: i32 = 33;
 const ICON_Y: i32 = 81;
-const CANCEL: Rect = [222, 164, 80, 28];
+/// The place of Cancel, larger than its face so that it is easy to hit.
+const CANCEL: Rect = [234, 164, 72, 28];
+/// The face of Cancel in its place, in the size of XP.
+const CANCEL_FACE: Rect = [10, 5, 58, 18];
 const GROUP: &str = "xp-session";
 const SHIELD: &str = "xp-session-shield";
 const DIALOG: &str = "xp-session-dialog";
@@ -354,10 +357,12 @@ impl Dialog {
                     (false, true) => "winxp/dialog-button-hover.svg",
                     (false, false) => "winxp/dialog-button.svg",
                 };
-                Picture::new(w, h).file(&file(face), [0, 0, w, h]).text(
-                    Text::new(button.title, Font::Ui, [0, 0, 0, 255], [shift, shift, w, h])
-                        .centered(),
-                )
+                let mut line = CANCEL_FACE;
+                line[0] += shift;
+                line[1] += shift;
+                Picture::new(w, h)
+                    .file(&file(face), CANCEL_FACE)
+                    .text(Text::new(button.title, Font::Ui, [0, 0, 0, 255], line).centered())
             }
             Some(icon) => {
                 let rect = [(w - ICON) / 2 + shift, shift, ICON, ICON];
@@ -427,8 +432,9 @@ mod tests {
     }
 
     #[test]
-    fn cancel_is_a_push_button_of_80_by_28_inside_the_dialog() {
-        assert_eq!([CANCEL[2], CANCEL[3]], [80, 28]);
+    fn cancel_has_the_face_of_xp_in_a_larger_place() {
+        let [x, y, w, h] = CANCEL_FACE;
+        assert_eq!([CANCEL[0] + x, CANCEL[1] + y, w, h], [244, 169, 58, 18]);
         assert!(CANCEL[0] + CANCEL[2] <= SIZE[0] - 8 && CANCEL[1] + CANCEL[3] <= SIZE[1] - 8);
     }
 
@@ -437,7 +443,7 @@ mod tests {
     fn the_buttons_sit_where_xp_has_them() {
         let turn_off = buttons(Mode::TurnOff, true);
         let lefts: Vec<i32> = turn_off.iter().map(|b| b.rect[0]).collect();
-        assert_eq!(lefts, [55 - 21, 141 - 21, 226 - 21, 222]);
+        assert_eq!(lefts, [55 - 21, 141 - 21, 226 - 21, 234]);
         let titles = |mode| {
             buttons(mode, true)
                 .iter()

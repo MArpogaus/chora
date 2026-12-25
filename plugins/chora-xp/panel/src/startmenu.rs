@@ -1,8 +1,8 @@
 //! The start menu: XP's header with the user name, programs on the left,
 //! places on the right, and Log Off and Turn Off Computer in the footer.
-//! The geometry follows the measurements of the reference start menu
-//! (`XpTheme.qml`) at XP Normal size: 380 pixels wide, a 66 pixel
-//! header, a 38 pixel footer, rows of 34 and 42 pixels.
+//! The geometry follows pictures of XP at 96 DPI: 380 pixels wide, a 66
+//! pixel header, a 38 pixel footer, rows of 40 pixels on the left and 30
+//! on the right.
 
 use std::{
     path::{Path, PathBuf},
@@ -31,7 +31,7 @@ const LEFT: i32 = 190;
 const TILE: i32 = 48;
 const TILE_X: i32 = 7;
 const TILE_Y: i32 = (HEADER - TILE) / 2;
-const PLACE_ROW: i32 = 26;
+const PLACE_ROW: i32 = 30;
 const SEPARATOR: i32 = 8;
 const ALL_PROGRAMS: i32 = 26;
 /// XP opens and closes cascades after the pointer rests this long: 400
@@ -301,6 +301,14 @@ impl Menu {
             picture = picture.svg(separator(i, *rect));
         }
         picture
+    }
+
+    /// The whole menu as one picture, as it opens.
+    #[must_use]
+    pub fn picture(&self, theme: &Theme) -> Picture {
+        (self.entries.iter()).fold(self.chrome(theme), |menu, entry| {
+            menu.layers_of(picture(theme, entry, false), [entry.rect[0], entry.rect[1]])
+        })
     }
 
     /// Whether the menu shows.
@@ -1280,8 +1288,8 @@ struct Rows {
 const fn rows_of(icons: settings::Icons) -> Rows {
     match icons {
         settings::Icons::Large => Rows {
-            program: 34,
-            pinned: 42,
+            program: 40,
+            pinned: 40,
             side: 32,
         },
         settings::Icons::Small => Rows {
@@ -1511,7 +1519,7 @@ mod tests {
         for entry in &programs {
             if let Some(sub) = &entry.subtitle {
                 assert!(!commands.contains(sub), "{sub} is a command");
-                assert_eq!(entry.rect[3], 42);
+                assert_eq!(entry.rect[3], 40);
             }
         }
         assert!(
@@ -1519,7 +1527,7 @@ mod tests {
                 .iter()
                 .all(|e| e.subtitle.is_none() && !e.bold)
         );
-        assert!(programs[2..].iter().all(|e| e.rect[3] == 34));
+        assert!(programs[2..].iter().all(|e| e.rect[3] == 40));
     }
 
     #[test]

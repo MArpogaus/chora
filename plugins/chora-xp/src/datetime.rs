@@ -170,7 +170,7 @@ impl DateDialog {
                 .enabled(false),
             );
         }
-        controls.extend(dialog::footer([SIZE[0] - 5, SIZE[1] - 31], Some(false)));
+        controls.extend(dialog::footer([SIZE[0] - 6, SIZE[1] - 30], Some(false)));
         Page {
             body: Some(body),
             controls,

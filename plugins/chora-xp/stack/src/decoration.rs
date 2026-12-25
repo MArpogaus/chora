@@ -1,14 +1,17 @@
-//! Window decorations: the frame of Exposé around a window, with its title
+//! Window decorations: the frame of Luna around a window, with its title
 //! and its buttons, as image nodes in the group of the window.
 //!
 //! The group sits at the top-left corner of the shadow of the frame, which
 //! reaches [`SHADOW`] pixels beyond the frame. So a layer of the size of
-//! the group, for the effects, holds the whole window. The layout follows
-//! `exposerc`: 4 pixel borders, a 30 pixel title bar, 22 pixel buttons.
+//! the group, for the effects, holds the whole window. [`Frame`] has the
+//! measures.
+
+pub use crate::frame::Frame;
 
 use std::path::Path;
 
 use crate::{
+    frame::BUTTON,
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Sheet, Theme},
@@ -16,26 +19,8 @@ use crate::{
 };
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
 
-/// The width of the left, right and bottom borders.
-pub const BORDER: i32 = 4;
-/// The height of the title bar.
-pub const TITLE: i32 = 25;
 /// The shadow around the frame in the frame elements.
 pub const SHADOW: i32 = 10;
-/// The size of a button.
-const BUTTON: i32 = 21;
-/// The space above the buttons.
-const BUTTON_TOP: i32 = 2;
-/// The space between the buttons and the right edge of the frame.
-const BUTTON_EDGE: i32 = 4;
-/// The space between two buttons.
-const BUTTON_GAP: i32 = 2;
-/// The space between the left edge of the frame and the title.
-const EDGE: i32 = 6;
-/// The icon of the application in the title bar, from the corner of the
-/// frame; a click on it opens the system menu.
-pub const ICON: Rect = [EDGE, 4, 16, 16];
-
 /// The shadow of the title text, active or not, one pixel to the bottom
 /// right: the inactive title, light on light blue, is 2.2:1 without it.
 pub const TITLE_SHADOW: [u8; 4] = [0x04, 0x10, 0x38, 255];
@@ -70,16 +55,6 @@ impl Button {
             Self::Maximize => sheets::MAXIMIZE,
             Self::Minimize => sheets::MINIMIZE,
         }
-    }
-
-    /// The left edge of the button in a frame of a width.
-    fn x(self, width: i32) -> i32 {
-        let index = match self {
-            Self::Close => 1,
-            Self::Maximize => 2,
-            Self::Minimize => 3,
-        };
-        width - BUTTON_EDGE - index * BUTTON - (index - 1) * BUTTON_GAP
     }
 }
 
@@ -169,43 +144,18 @@ pub struct Look<'a> {
 }
 
 impl Look<'_> {
+    fn frame(&self) -> Frame {
+        Frame::of(self.maximized)
+    }
+
     /// The width and height of the frame.
     #[must_use]
     pub fn outer(&self) -> [i32; 2] {
         if self.framed {
-            outer(self.size, self.maximized)
+            self.frame().outer(self.size)
         } else {
             self.size
         }
-    }
-}
-
-/// The width and height of the frame around a client.
-#[must_use]
-pub fn outer([w, h]: [i32; 2], maximized: bool) -> [i32; 2] {
-    let border = if maximized { 0 } else { BORDER };
-    [w + 2 * border, h + TITLE + border]
-}
-
-/// The client size in a frame of a size.
-#[must_use]
-pub fn inner([w, h]: [i32; 2], maximized: bool) -> [i32; 2] {
-    let border = if maximized { 0 } else { BORDER };
-    [(w - 2 * border).max(1), (h - TITLE - border).max(1)]
-}
-
-/// The rectangle of a button in the group of a frame of a width.
-#[must_use]
-pub fn button_rect(width: i32, button: Button) -> Rect {
-    [button.x(width), BUTTON_TOP, BUTTON, BUTTON]
-}
-
-/// The position of the client in the group.
-fn client_offset(maximized: bool) -> [f64; 2] {
-    if maximized {
-        [0.0, f64::from(TITLE)]
-    } else {
-        [f64::from(BORDER), f64::from(TITLE)]
     }
 }
 
@@ -274,7 +224,7 @@ pub fn update(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Vec<Command>
         title(theme, surface, look),
         Command::Update {
             id: surface.into(),
-            props: at(client_offset(look.maximized)),
+            props: at(look.frame().client().map(f64::from)),
         },
     ];
     for button in Button::ALL {
@@ -332,26 +282,23 @@ fn unframed(surface: &str, look: &Look<'_>) -> Vec<Command> {
     commands
 }
 
-/// A title bar without borders, stretched over the width.
+/// The frame with its shadow, or the title bar of a maximized window,
+/// stretched over the width.
 fn frame(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Command {
-    let [w, h] = look.outer();
-    let inactive = if look.active { "" } else { "-inactive" };
     let props = if look.maximized {
-        let id = format!("decoration-maximized{inactive}-center");
-        let [nw, nh] = theme.size(sheets::DECORATION, &id).unwrap_or([1, TITLE]);
-        let picture = Picture::new(nw, nh).element(sheets::DECORATION, &id, [0, 0, nw, nh]);
+        let title = f64::from(look.frame().title());
         PropsUpdate {
-            image: Some(theme.render(&picture)),
-            size: Some([f64::from(w), f64::from(TITLE)]),
+            image: Some(theme.render(&Frame::column(look.active))),
+            size: Some([f64::from(look.outer()[0]), title]),
             slice: Some([0.0; 4]),
             ..at([0.0, 0.0])
         }
     } else {
-        let frame = theme.frame(sheets::DECORATION, &format!("decoration{inactive}"));
+        let frame = look.frame().sliced(theme, look.active);
         let shadow = f64::from(SHADOW);
         PropsUpdate {
             image: Some(frame.image),
-            size: Some([f64::from(w) + 2.0 * shadow, f64::from(h) + 2.0 * shadow]),
+            size: Some(area(look.outer())),
             slice: Some(frame.slice),
             ..at([-shadow, -shadow])
         }
@@ -374,28 +321,28 @@ fn title_color(active: bool) -> [u8; 4] {
     }
 }
 
-/// The title of a frame, `left` pixels into a picture of a width: one look
-/// for windows, dialogs and the samples of Display Properties, in XP's
+/// The title of a window in the line `rect` of its caption: one look for
+/// windows, dialogs and the samples of Display Properties, in XP's
 /// Trebuchet when it is installed.
 #[must_use]
-pub fn title_text(title: &str, left: i32, width: i32, active: bool) -> Text {
-    let rect = [left, 0, width - left, TITLE];
+pub fn title_text(title: &str, rect: Rect, active: bool) -> Text {
     Text::new(title, Font::Title, title_color(active), rect).shadow(TITLE_SHADOW)
 }
 
-/// The title bar left of the buttons: the text, and the handle to drag
-/// the window.
+/// The title bar left of the buttons, from the margin of the caption: the
+/// text, and the handle to drag the window.
 fn title_picture(look: &Look<'_>) -> Picture {
-    let [w, _] = look.outer();
-    let width = (Button::Minimize.x(w) - 2 * EDGE).max(1);
-    let mut picture = Picture::new(width, TITLE);
-    let mut left = 2;
+    let frame = look.frame();
+    let [buttons, ..] = frame.button(look.outer()[0], Button::Minimize);
+    let width = (buttons - 2 * frame.margin()).max(1);
+    let mut picture = Picture::new(width, frame.title());
+    let mut left = 0;
     if let Some(icon) = look.icon {
-        let [_, y, w, h] = ICON;
+        let [_, y, w, h] = frame.icon();
         picture = picture.file(icon, [0, y, w, h]);
-        left = 21;
+        left = w + 3;
     }
-    picture.text(title_text(look.title, left, width, look.active))
+    picture.text(title_text(look.title, frame.line(left, width), look.active))
 }
 
 fn title(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Command {
@@ -405,13 +352,13 @@ fn title(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Command {
         props: PropsUpdate {
             image: Some(theme.render(&picture)),
             visible: Some(true),
-            ..at([f64::from(EDGE), 0.0])
+            ..at([f64::from(look.frame().margin()), 0.0])
         },
     }
 }
 
 fn button(theme: &mut Theme, surface: &str, look: &Look<'_>, button: Button) -> Command {
-    let [w, _] = look.outer();
+    let [x, y, ..] = look.frame().button(look.outer()[0], button);
     let state = if look.pressed == Some(button) {
         "pressed"
     } else if look.hovered == Some(button) {
@@ -431,7 +378,7 @@ fn button(theme: &mut Theme, surface: &str, look: &Look<'_>, button: Button) -> 
             image: Some(theme.render(&picture)),
             input: Some(InputMode::Accept),
             visible: Some(true),
-            ..at([f64::from(button.x(w)), f64::from(BUTTON_TOP)])
+            ..at([x, y].map(f64::from))
         },
     }
 }
@@ -440,19 +387,14 @@ fn button(theme: &mut Theme, surface: &str, look: &Look<'_>, button: Button) -> 
 /// picture, for the samples of Display Properties: the shadow reaches
 /// beyond the picture, so it shows where the sample lies on another one.
 #[must_use]
-pub fn sample(title: &str, [w, h]: [i32; 2], active: bool, buttons: &[Button]) -> Picture {
-    let inactive = if active { "" } else { "-inactive" };
-    let mut picture = Picture::new(w, h).frame(
-        sheets::DECORATION,
-        &format!("decoration{inactive}"),
-        [-SHADOW, -SHADOW, w + 2 * SHADOW, h + 2 * SHADOW],
-    );
-    let first = buttons.iter().map(|b| b.x(w)).min().unwrap_or(w);
-    let room = first - EDGE;
-    picture = picture.text(title_text(title, EDGE + 2, room, active));
+pub fn sample(title: &str, frame: Frame, size: [i32; 2], look: (bool, &[Button])) -> Picture {
+    let (active, buttons) = look;
+    let places = buttons.iter().map(|b| (b, frame.button(size[0], *b)));
+    let first = (places.clone().map(|(_, rect)| rect[0]).min()).unwrap_or(size[0]);
+    let line = frame.line(frame.margin(), first);
+    let mut picture = (frame.picture(size, active)).text(title_text(title, line, active));
     let state = if active { "active" } else { "inactive" };
-    for button in buttons {
-        let rect = [button.x(w), BUTTON_TOP, BUTTON, BUTTON];
+    for (button, rect) in places {
         picture = picture.frame(button.sheet(false), state, button_art(rect, state));
     }
     picture
@@ -503,23 +445,54 @@ mod tests {
         assert_eq!(Part::of("s3"), None);
     }
 
+    /// The measures of XP, from its pictures: a window has 4 pixels of
+    /// edge and a title bar of 30, a dialog 3 and 29, a maximized window
+    /// only the caption of 26.
     #[test]
-    fn the_frame_wraps_the_client() {
-        assert_eq!(outer([640, 480], false), [648, 509]);
-        assert_eq!(inner(outer([640, 480], false), false), [640, 480]);
-        assert_eq!(outer([1280, 740], true), [1280, 765]);
+    fn the_frame_has_the_measures_of_xp() {
+        assert_eq!(Frame::Window.outer([640, 480]), [648, 514]);
+        assert_eq!(Frame::Dialog.outer([640, 480]), [646, 512]);
+        assert_eq!(Frame::Maximized.outer([1280, 740]), [1280, 766]);
+        for frame in [Frame::Window, Frame::Dialog, Frame::Maximized] {
+            assert_eq!(frame.inner(frame.outer([640, 480])), [640, 480]);
+        }
     }
 
+    /// The buttons of the pictures of XP, and the icon beside the title.
     #[test]
-    fn the_caption_buttons_are_21_by_21_two_apart_and_4_from_the_edge() {
-        let rects = Button::ALL.map(|b| button_rect(200, b));
-        for [_, _, w, h] in rects {
-            assert_eq!([w, h], [21, 21]);
+    fn the_caption_buttons_stand_where_xp_has_them() {
+        assert_eq!(Frame::Window.button(684, Button::Close), [657, 6, 21, 21]);
+        assert_eq!(
+            Frame::Window.button(684, Button::Maximize),
+            [634, 6, 21, 21]
+        );
+        assert_eq!(
+            Frame::Window.button(684, Button::Minimize),
+            [611, 6, 21, 21]
+        );
+        assert_eq!(Frame::Dialog.button(404, Button::Close), [378, 5, 21, 21]);
+        assert_eq!(Frame::Window.icon(), [6, 7, 16, 16]);
+    }
+
+    /// The frame as the core draws it, without what lies in it.
+    #[test]
+    fn a_title_bar_ends_in_the_dark_line_of_xp_and_has_its_round_corners() {
+        let (mut theme, cache) = crate::sheets::tests::theme("luna-frame");
+        for (frame, last) in [(Frame::Window, 29), (Frame::Dialog, 28)] {
+            let image = crate::sheets::tests::draw(&mut theme, &frame.picture([200, 80], true));
+            let row = |y| crate::sheets::tests::rgb(&image, 100, y);
+            assert_eq!(row(0), [0x00, 0x58, 0xee], "{frame:?}");
+            assert_eq!(row(1), [0x3f, 0x97, 0xff], "{frame:?}");
+            assert_eq!(row(last), [0x00, 0x43, 0xcf], "{frame:?}");
+            for (y, cut) in [5, 3, 2, 1, 1, 0].into_iter().enumerate() {
+                let y = u32::try_from(y).expect("a row");
+                let full = |x: u32| image.pixel(x, y).is_some_and(|p| p.alpha() == 255);
+                let first = (0..200).find(|x| full(*x));
+                assert_eq!(first, Some(cut), "row {y} of {frame:?}");
+                assert_eq!((0..200).rfind(|x| full(*x)), Some(199 - cut), "row {y}");
+            }
         }
-        assert_eq!(rects[0][0] + rects[0][2], 200 - 4);
-        assert_eq!(rects[1][0] + rects[1][2] + 2, rects[0][0]);
-        assert_eq!(rects[2][0] + rects[2][2] + 2, rects[1][0]);
-        assert_eq!(rects[0][1] * 2 + rects[0][3], TITLE);
+        let _ = std::fs::remove_dir_all(cache);
     }
 
     /// The look of a window with a title and no icon.
@@ -547,7 +520,15 @@ mod tests {
         };
         for active in [true, false] {
             let shown = line(title_picture(&look("Mail", active)));
-            assert_eq!(shown, line(sample("Mail", [200, 80], active, &Button::ALL)));
+            assert_eq!(
+                shown,
+                line(sample(
+                    "Mail",
+                    Frame::Window,
+                    [200, 80],
+                    (active, &Button::ALL)
+                ))
+            );
             assert_eq!((shown.0, shown.2), (Font::Title, Some(TITLE_SHADOW)));
         }
     }
@@ -642,15 +623,10 @@ mod tests {
         for title in ["Notepad", "chart", "Help and Support"] {
             let look = look(title, false);
             let [w, _] = look.outer();
-            let bar = Picture::new(w, TITLE)
-                .frame(
-                    sheets::DECORATION,
-                    "decoration-inactive",
-                    [-SHADOW, -SHADOW, w + 2 * SHADOW, 60 + 2 * SHADOW],
-                )
-                .layers_of(title_picture(&look), [EDGE, 0]);
+            let bar = (Frame::Window.picture([w, 60], false))
+                .layers_of(title_picture(&look), [Frame::Window.margin(), 0]);
             let image = crate::sheets::tests::draw(&mut theme, &bar);
-            let ratio = contrast(&image, [EDGE + 2, 4, 60, 20]);
+            let ratio = contrast(&image, [6, 8, 60, 18]);
             assert!(
                 ratio >= 4.5 * 1.1,
                 "the inactive title {title:?} has {ratio:.2}:1, I6 wants 4.5:1 and a margin"

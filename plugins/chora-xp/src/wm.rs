@@ -826,7 +826,10 @@ fn dropped_on(frame: Rect, area: Rect, point: [i32; 2], grab: [i32; 2]) -> Optio
 pub(crate) fn dropped_at(area: Rect, width: i32, [px, py]: [i32; 2], icons: i32) -> [i32; 2] {
     let [ax, ay, ..] = area;
     let [x, y] = reachable(
-        [ax + px - width / 2, ay + py - decoration::TITLE / 2],
+        [
+            ax + px - width / 2,
+            ay + py - decoration::Frame::Window.title() / 2,
+        ],
         width,
         area,
     );
@@ -841,7 +844,8 @@ pub(crate) fn reachable([x, y]: [i32; 2], width: i32, [ax, ay, aw, ah]: Rect) ->
     let keep = 64;
     [
         x.max(ax + keep - width).min(ax + (aw - keep).max(0)),
-        y.max(ay).min(ay + (ah - decoration::TITLE).max(0)),
+        y.max(ay)
+            .min(ay + (ah - decoration::Frame::Window.title()).max(0)),
     ]
 }
 
@@ -1407,7 +1411,7 @@ mod tests {
     #[test]
     fn a_dropped_window_has_its_title_bar_under_the_drop_point() {
         let area = [-262_144, -262_144, 1280, 770];
-        let title = decoration::TITLE;
+        let title = decoration::Frame::Window.title();
         let at = dropped_at(area, 228, [700, 400], 0);
         assert_eq!(at, [-262_144 + 586, -262_144 + 400 - title / 2]);
         let corner = dropped_at(area, 228, [-500, -500], 0);
@@ -1423,7 +1427,7 @@ mod tests {
     #[test]
     fn a_title_bar_out_of_reach_comes_back_above_the_taskbar() {
         let area = [0, 0, 1280, 770];
-        let title = decoration::TITLE;
+        let title = decoration::Frame::Window.title();
         assert_eq!(reachable([100, 773], 228, area), [100, 770 - title]);
         assert_eq!(reachable([100, 5000], 228, area), [100, 770 - title]);
         assert_eq!(reachable([100, -40], 228, area), [100, 0]);

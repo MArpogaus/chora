@@ -965,7 +965,7 @@ mod press {
     fn a_title_bar_dropped_on_the_taskbar_stays_above_it() {
         let (mut wm, _methods) = wm_on_fake_core("drop-taskbar");
         placed(&mut wm, "s1", [100, 100], [300, 200]);
-        let above = wm.work_area()[3] - decoration::TITLE;
+        let above = wm.work_area()[3] - decoration::Frame::Window.title();
         wm.press_node("xp-title-s1", LEFT_BUTTON, [150.0, 110.0]);
         wm.dragged([150.0, 790.0]);
         assert_eq!(wm.windows[0].pos[1], above, "held on the taskbar");
@@ -1102,7 +1102,9 @@ mod press {
         let (mut wm, _methods) = wm_on_fake_core("buttons");
         placed(&mut wm, "s1", [100, 100], [300, 200]);
         let at = |wm: &Wm, button: Button| {
-            let [bx, by, bw, bh] = decoration::button_rect(wm.windows[0].outer()[0], button);
+            let [bx, by, bw, bh] = wm.windows[0]
+                .frame()
+                .button(wm.windows[0].outer()[0], button);
             [f64::from(100 + bx + bw / 2), f64::from(100 + by + bh / 2)]
         };
         let minimize = at(&wm, Button::Minimize);

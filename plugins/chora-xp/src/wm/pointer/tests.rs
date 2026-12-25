@@ -5,7 +5,7 @@
 
 use super::super::tests::{wm_on_fake_core, wm_on_kit_core};
 use super::super::*;
-use crate::decoration::{self, Button};
+use crate::decoration::{Button, Frame};
 
 /// A window of xp on the desktop that shows, as a client that mapped it.
 fn own_window(wm: &mut Wm, surface: &str) {
@@ -27,7 +27,7 @@ fn placed(wm: &mut Wm, surface: &str, pos: [i32; 2], size: [i32; 2]) {
 /// The point of the scene in the middle of a button of the window `surface`.
 fn button_at(wm: &Wm, surface: &str, button: Button) -> [f64; 2] {
     let win = wm.windows.iter().find(|w| w.surface == surface).unwrap();
-    let [bx, by, bw, bh] = decoration::button_rect(win.outer()[0], button);
+    let [bx, by, bw, bh] = win.frame().button(win.outer()[0], button);
     [
         f64::from(win.pos[0] + bx + bw / 2),
         f64::from(win.pos[1] + by + bh / 2),
@@ -76,7 +76,7 @@ mod parts {
         let (mut wm, _methods) = wm_on_fake_core("pointer-icon");
         placed(&mut wm, "s1", [100, 100], [300, 200]);
         wm.windows[0].icon = Some("icon.png".into());
-        let [ix, iy, iw, ih] = decoration::ICON;
+        let [ix, iy, iw, ih] = Frame::Window.icon();
         let at = [f64::from(100 + ix + iw / 2), f64::from(100 + iy + ih / 2)];
         wm.press_decoration(&Part::Title("s1".into()), LEFT_BUTTON, at);
         assert!(wm.context.is_some(), "the icon opens the system menu");

@@ -137,6 +137,17 @@ impl Wm {
         commands
     }
 
+    /// The desktop of a screen with the start menu open, as a small one of
+    /// 900 by 540 pixels.
+    fn desktop_with_menu(&self, screen: [i32; 2]) -> crate::theme::Picture {
+        let size = [900, 540];
+        let menu = self.menu.picture(&self.theme);
+        let top = size[1] - taskbar::HEIGHT - menu.size[1];
+        let style = &self.settings.value.wallpaper;
+        let desktop = wallpaper::picture(&self.theme, style, screen, size);
+        taskbar::preview(&self.theme, desktop, &[], [false, true], None).layers_of(menu, [0, top])
+    }
+
     /// Taskbar and Start Menu Properties in the middle of a work area, or
     /// the open one on top.
     pub(super) fn open_taskbar_dialog(&mut self, area: Rect, tab: usize) -> Vec<Command> {
@@ -145,7 +156,8 @@ impl Wm {
         }
         self.reopen(|p| matches!(p, Panel::Taskbar(_)))
             .unwrap_or_else(|| {
-                let panel = TaskbarDialog::new(self.taskbar, tab, area);
+                let desktop = self.desktop_with_menu([area[2], area[3]]);
+                let panel = TaskbarDialog::new(self.taskbar, tab, area, desktop);
                 self.open_panel(Panel::Taskbar(panel))
             })
     }

@@ -20,7 +20,7 @@ use std::fmt::Write as _;
 
 use crate::{
     context::Entry,
-    decoration::{self, BORDER, Button, SHADOW, TITLE},
+    decoration::{self, Button, Frame, SHADOW},
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
@@ -40,7 +40,7 @@ pub const BLUE: &str = "#316AC5";
 pub const GRAY: [u8; 4] = [161, 161, 146, 255];
 /// The caption of a group box.
 const CAPTION: [u8; 4] = [0, 70, 213, 255];
-/// The size of OK, Cancel and Apply.
+/// The size of OK, Cancel and Apply; their face lies a pixel inside it.
 pub const BUTTON: [i32; 2] = [75, 23];
 /// The height of a tab; the selected one is 2 pixels higher.
 const TAB_HEIGHT: i32 = 18;
@@ -161,7 +161,7 @@ impl Control {
     fn focus_frame(&self, label: i32) -> Rect {
         let [_, _, w, h] = self.rect;
         match self.kind {
-            Kind::Push { .. } => [3, 3, w - 6, h - 6],
+            Kind::Push { .. } => [4, 4, w - 8, h - 8],
             Kind::Check(_) | Kind::Radio(_) => [BOX + 3, 1, (label + 4).min(w - BOX - 3), h - 2],
             Kind::Tab(_) => [3, 4, w - 6, TAB_HEIGHT - 5],
             Kind::Area(_) | Kind::Slider { .. } => [1, 1, w - 2, h - 2],
@@ -185,7 +185,10 @@ impl Control {
                     (true, false, false, false) => Look::Normal,
                 };
                 picture
-                    .svg(button_svg(w, h, look))
+                    .layers_of(
+                        Picture::new(w - 2, h - 2).svg(button_svg(w - 2, h - 2, look)),
+                        [1, 1],
+                    )
                     .text(Text::new(&self.label, Font::Ui, color, [0, 0, w, h]).centered())
             }
             Kind::Check(on) | Kind::Radio(on) => {
@@ -250,7 +253,7 @@ pub struct Page {
 }
 
 /// A row of tabs from the left edge of a page at `x`, `y` the top of the
-/// page: each as wide as its label and 10 pixels, 1 pixel apart, the
+/// page: each as wide as its label and 12 pixels, 1 pixel apart, the
 /// selected one 2 pixels larger on each side and on top.
 ///
 /// The selected tab lies above its neighbors.
@@ -258,7 +261,7 @@ pub fn tabs(theme: &Theme, [x, y]: [i32; 2], labels: &[&str], selected: usize) -
     let mut left = x + 2;
     let mut out = Vec::new();
     for (i, label) in labels.iter().enumerate() {
-        let w = theme.text_pixels(label, Font::Ui) + 10;
+        let w = theme.text_pixels(label, Font::Ui) + 12;
         let rect = if i == selected {
             [left - 2, y - TAB_HEIGHT - 2, w + 4, TAB_HEIGHT + 3]
         } else {
@@ -446,6 +449,11 @@ pub fn push_face(w: i32, h: i32, enabled: bool) -> String {
             Look::Disabled
         },
     )
+}
+
+/// The face of a default button of a size, without its label.
+pub fn default_face(w: i32, h: i32) -> String {
+    button_svg(w, h, Look::Default)
 }
 
 /// A drop-down list of a size with its text, gray when disabled.
@@ -1052,7 +1060,7 @@ impl Dialog {
             content: Content::new(
                 &format!("{prefix}-content"),
                 &prefix,
-                [BORDER + SHADOW, TITLE + SHADOW],
+                FRAME.client().map(|side| side + SHADOW),
             ),
             prefix,
             title: title.into(),
@@ -1081,7 +1089,8 @@ impl Dialog {
 
     /// The top-left corner of the client area in the scene.
     pub fn client(&self) -> [i32; 2] {
-        [self.origin[0] + BORDER, self.origin[1] + TITLE]
+        let [x, y] = FRAME.client();
+        [self.origin[0] + x, self.origin[1] + y]
     }
 
     /// The group of the dialog: raise it with a move to the end.
@@ -1118,7 +1127,7 @@ impl Dialog {
                 "title",
                 PropsUpdate {
                     input: Some(InputMode::Accept),
-                    ..PropsUpdate::at(shadowed([EDGE, 0], 1))
+                    ..PropsUpdate::at(shadowed([FRAME.margin(), 0], 1))
                 },
             ),
             image("close", PropsUpdate::default()),
@@ -1151,11 +1160,10 @@ impl Dialog {
     /// The frame, the title and the close button as they look now.
     fn frame_look(&self, theme: &mut Theme) -> [Command; 3] {
         let [ow, oh] = outer(self.size);
-        let inactive = if self.active { "" } else { "-inactive" };
-        let frame = theme.frame(sheets::DECORATION, &format!("decoration{inactive}"));
-        let width = ow - 2 * EDGE - 30;
-        let title = decoration::title_text(&self.title, 2, width, self.active);
-        let title = Picture::new(width, TITLE).text(title);
+        let frame = FRAME.sliced(theme, self.active);
+        let width = FRAME.button(ow, Button::Close)[0] - 2 * FRAME.margin();
+        let title = decoration::title_text(&self.title, FRAME.line(0, width), self.active);
+        let title = Picture::new(width, FRAME.title()).text(title);
         [
             Command::Update {
                 id: self.id("frame"),
@@ -1178,7 +1186,7 @@ impl Dialog {
             (_, _, true) => "active",
             _ => "inactive",
         };
-        let [x, y, ..] = decoration::button_rect(outer(self.size)[0], Button::Close);
+        let [x, y, ..] = FRAME.button(outer(self.size)[0], Button::Close);
         let picture = decoration::button_picture(sheets::CLOSE, state);
         Command::Update {
             id: self.id("close"),
@@ -1268,10 +1276,11 @@ impl Dialog {
         position: [f64; 2],
     ) -> (Vec<Command>, Option<Hit>) {
         let point = self.in_client(position);
-        let [x, y] = [point[0] + BORDER, point[1] + TITLE];
+        let [border, title] = FRAME.client();
+        let [x, y] = [point[0] + border, point[1] + title];
         match self.down.take() {
             Some(Down::Close) => {
-                let [bx, by, bw, bh] = decoration::button_rect(outer(self.size)[0], Button::Close);
+                let [bx, by, bw, bh] = FRAME.button(outer(self.size)[0], Button::Close);
                 let inside = (bx..bx + bw).contains(&x) && (by..by + bh).contains(&y);
                 (vec![self.close_look(theme)], inside.then_some(Hit::Close))
             }
@@ -1289,12 +1298,12 @@ impl Dialog {
     }
 }
 
-/// The space between the left edge of the frame and the title.
-const EDGE: i32 = 6;
+/// The frame of a dialog.
+const FRAME: Frame = Frame::Dialog;
 
 /// The frame around a client area of a size.
-pub fn outer([w, h]: [i32; 2]) -> [i32; 2] {
-    decoration::outer([w, h], false)
+pub fn outer(size: [i32; 2]) -> [i32; 2] {
+    FRAME.outer(size)
 }
 
 /// The `text` of the body node: the lines of the picture, so that a
@@ -1359,19 +1368,11 @@ pub mod tests {
             .svg(format!(
                 r##"<rect width="{ow}" height="{oh}" fill="#3A6EA5"/>"##
             ))
-            .frame(
-                sheets::DECORATION,
-                "decoration",
-                [-SHADOW, -SHADOW, ow + 2 * SHADOW, oh + 2 * SHADOW],
+            .layers_of(
+                decoration::sample(&dialog.title, FRAME, [ow, oh], (true, &[Button::Close])),
+                [0, 0],
             );
-        picture = picture.text(decoration::title_text(
-            &dialog.title,
-            EDGE + 2,
-            ow - 30,
-            true,
-        ));
-        let close = decoration::button_rect(ow, Button::Close);
-        picture = picture.frame(sheets::CLOSE, "active", close);
+        let [left, top] = FRAME.client();
         let mut layers = Vec::new();
         let page = dialog.content.page();
         if let Some(body) = &page.body {
@@ -1383,7 +1384,7 @@ pub mod tests {
             layers.push((theme.render(&p), [c.rect[0], c.rect[1]], p.size));
         }
         for (file, [x, y], [w, h]) in layers {
-            picture = picture.file(Path::new(&file), [x + BORDER, y + TITLE, w, h]);
+            picture = picture.file(Path::new(&file), [x + left, y + top, w, h]);
         }
         let out = theme.render(&picture);
         let target = PathBuf::from(dir).join(format!("{name}.png"));
@@ -1433,7 +1434,8 @@ pub mod tests {
         dialog.create(&mut theme, "root", page);
         let [ox, oy] = dialog.origin;
         let click = |d: &mut Dialog, theme: &mut Theme, node: &str, [x, y]: [i32; 2]| {
-            let at = [f64::from(ox + BORDER + x), f64::from(oy + TITLE + y)];
+            let [left, top] = FRAME.client();
+            let at = [f64::from(ox + left + x), f64::from(oy + top + y)];
             d.press(theme, node, at);
             d.release(theme, at).1
         };
@@ -1481,7 +1483,7 @@ pub mod tests {
         dialog.drag([350.0, -900.0], [0, 0, 800, 570]);
         assert_eq!(dialog.origin[1], 0);
         dialog.drag([350.0, 5000.0], [0, 0, 800, 570]);
-        assert_eq!(dialog.origin[1], 570 - decoration::TITLE);
+        assert_eq!(dialog.origin[1], 570 - Frame::Window.title());
         let _ = std::fs::remove_dir_all(cache);
     }
 

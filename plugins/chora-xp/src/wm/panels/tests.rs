@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use super::super::tests::{wm_on_fake_core, wm_on_kit_core};
 use super::super::*;
 use super::*;
-use crate::decoration::{self, Button};
+use crate::decoration::{self, Button, Frame};
 use chora_kit::{launch::Why, notice};
 
 /// A window of xp on the desktop that shows, as a client that mapped it.
@@ -68,8 +68,8 @@ fn close_point(wm: &Wm, i: usize) -> [f64; 2] {
     let dialog = wm.panels[i].window_ref();
     let [cx, cy] = dialog.client();
     let outer_width = dialog.layer().1[0] as i32 - 2 * decoration::SHADOW;
-    let [bx, by, bw, bh] = decoration::button_rect(outer_width, Button::Close);
-    let [ox, oy] = [cx - decoration::BORDER, cy - decoration::TITLE];
+    let [bx, by, bw, bh] = Frame::Dialog.button(outer_width, Button::Close);
+    let [ox, oy] = [cx - Frame::Dialog.border(), cy - Frame::Dialog.title()];
     [f64::from(ox + bx + bw / 2), f64::from(oy + by + bh / 2)]
 }
 

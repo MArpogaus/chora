@@ -5,11 +5,8 @@
 //! buttons, Quick Launch, hiding inactive icons, the classic start menu
 //! and the other Customize buttons.
 
-use std::fmt::Write as _;
-
 use crate::{
     dialog::{self, Click, Control, Dialog, Hit, Page},
-    sheets,
     taskbar::{self, Settings},
     theme::{Picture, Rect, Theme},
 };
@@ -24,7 +21,7 @@ pub const TASKBAR: usize = 0;
 pub const START_MENU: usize = 1;
 const TABS: [&str; 2] = ["Taskbar", "Start Menu"];
 /// The previews, 337 pixels wide as on XP.
-const PREVIEW_WIDTH: i32 = 337;
+const PREVIEW: [i32; 2] = [336, 35];
 const CHECK: i32 = 17;
 
 /// What a click asks the window manager to do.
@@ -44,17 +41,20 @@ pub struct TaskbarDialog {
     tab: usize,
     applied: Settings,
     shown: Settings,
+    /// The desktop with the start menu open, for the picture of its tab.
+    desktop: Picture,
 }
 
 impl TaskbarDialog {
     /// The dialog for the settings of the session on a tab, in the middle
     /// of a work area.
-    pub fn new(settings: Settings, tab: usize, area: Rect) -> Self {
+    pub fn new(settings: Settings, tab: usize, area: Rect, desktop: Picture) -> Self {
         Self {
             dialog: Dialog::new("taskbar", "Taskbar and Start Menu Properties", SIZE, area),
             tab,
             applied: settings,
             shown: settings,
+            desktop,
         }
     }
 
@@ -70,10 +70,10 @@ impl TaskbarDialog {
         if self.tab == 0 {
             self.taskbar_tab(theme, clock, &mut body, &mut controls);
         } else {
-            start_menu_tab(theme, &mut body, &mut controls);
+            start_menu_tab(theme, &self.desktop, &mut body, &mut controls);
         }
         controls.extend(dialog::footer(
-            [SIZE[0] - 5, SIZE[1] - 31],
+            [SIZE[0] - 6, SIZE[1] - 30],
             Some(self.shown != self.applied),
         ));
         Page {
@@ -91,16 +91,16 @@ impl TaskbarDialog {
     ) {
         let s = self.shown;
         let mut picture = std::mem::replace(body, Picture::new(1, 1));
-        picture = dialog::group_box(theme, picture, [13, 37, 370, 172], "Taskbar appearance");
+        picture = dialog::group_box(theme, picture, [19, 40, 360, 168], "Taskbar appearance");
         let bar = taskbar::preview(
             theme,
-            [PREVIEW_WIDTH, 46],
+            strip(),
             &["Untitled - Notepad", "My Documents"],
             [s.auto_hide, s.on_top],
             None,
         );
-        picture = framed(theme, picture, &bar, [25, 56]);
-        let row = |i: i32| [25, 108 + i * 19, 340, CHECK];
+        picture = framed(theme, picture, &bar, [31, 59, PREVIEW[0], PREVIEW[1]]);
+        let row = |i: i32| [30, 102 + i * 21 + i / 3, 340, CHECK];
         controls.extend([
             Control::check("locked", "Lock the taskbar", row(0), s.locked).enabled(false),
             Control::check("auto_hide", "Auto-hide the taskbar", row(1), s.auto_hide),
@@ -113,26 +113,28 @@ impl TaskbarDialog {
             Control::check("group", "Group similar taskbar buttons", row(3), false).enabled(false),
             Control::check("quick", "Show Quick Launch", row(4), false).enabled(false),
         ]);
-        picture = dialog::group_box(theme, picture, [13, 217, 370, 127], "Notification area");
+        picture = dialog::group_box(theme, picture, [19, 215, 360, 158], "Notification area");
         let shown_clock = if s.clock { clock } else { "" };
-        let tray = taskbar::preview(
-            theme,
-            [PREVIEW_WIDTH, 46],
-            &[],
-            [false, true],
-            Some(shown_clock),
+        let tray = taskbar::preview(theme, strip(), &[], [false, true], Some(shown_clock));
+        picture = framed(theme, picture, &tray, [31, 235, PREVIEW[0], PREVIEW[1]]);
+        picture = dialog::lines(
+            picture,
+            [30, 305, 340],
+            &[
+                "You can keep the notification area uncluttered by hiding icons that you",
+                "have not clicked recently.",
+            ],
         );
-        picture = framed(theme, picture, &tray, [25, 236]);
         controls.extend([
-            Control::check("clock", "Show the clock", [25, 288, 200, CHECK], s.clock),
+            Control::check("clock", "Show the clock", [30, 278, 200, CHECK], s.clock),
             Control::check(
                 "inactive",
                 "Hide inactive icons",
-                [25, 307, 200, CHECK],
+                [30, 339, 200, CHECK],
                 true,
             )
             .enabled(false),
-            Control::push("customize", "Customize...", [284, 312]).enabled(false),
+            Control::push("customize", "Customize...", [292, 339]).enabled(false),
         ]);
         *body = picture;
     }
@@ -178,81 +180,62 @@ impl TaskbarDialog {
 
 /// The tab Start Menu: a preview of XP's start menu, and the two styles,
 /// of which chora-xp has only the first.
-fn start_menu_tab(theme: &mut Theme, body: &mut Picture, controls: &mut Vec<Control>) {
+fn start_menu_tab(
+    theme: &mut Theme,
+    desktop: &Picture,
+    body: &mut Picture,
+    controls: &mut Vec<Control>,
+) {
     let mut picture = std::mem::replace(body, Picture::new(1, 1));
-    picture = framed(theme, picture, &start_menu_preview(theme), [25, 40]);
-    let text = |p: Picture, line: &str, y: i32| dialog::label(p, line, [43, y, 245, 13], true);
-    let gray = |p: Picture, line: &str, y: i32| dialog::label(p, line, [43, y, 245, 13], false);
+    picture = framed(theme, picture, desktop, [22, 41, 300, 180]);
+    let text = |p: Picture, line: &str, y: i32| dialog::label(p, line, [40, y, 245, 13], true);
+    let gray = |p: Picture, line: &str, y: i32| dialog::label(p, line, [40, y, 245, 13], false);
     picture = text(
         picture,
         "Select this menu style for easy access to the",
-        246,
+        265,
     );
     picture = text(
         picture,
         "Internet, e-mail, and your favorite programs.",
-        259,
+        278,
     );
     picture = gray(
         picture,
         "Select this option to use the menu style from",
-        300,
+        330,
     );
-    picture = gray(picture, "earlier versions.", 313);
+    picture = gray(picture, "earlier versions.", 343);
     controls.extend([
-        Control::radio("xp", "Start menu", [25, 226, 200, CHECK], true),
-        Control::push("customize-start", "Customize...", [292, 226]),
+        Control::radio("xp", "Start menu", [21, 247, 200, CHECK], true),
+        Control::push("customize-start", "Customize...", [298, 244]).wide(80),
         Control::radio(
             "classic",
             "Classic Start menu",
-            [25, 280, 200, CHECK],
+            [21, 312, 200, CHECK],
             false,
         )
         .enabled(false),
-        Control::push("customize-classic", "Customize...", [292, 280]).enabled(false),
+        Control::push("customize-classic", "Customize...", [298, 309])
+            .wide(80)
+            .enabled(false),
     ]);
     *body = picture;
 }
 
-/// XP's start menu in small, above the start button: the blue header,
-/// the white and the blue column and the footer of the theme.
-///
-/// Lines for the entries of the two columns.
-fn start_menu_preview(theme: &Theme) -> Picture {
-    let [w, h] = [PREVIEW_WIDTH, 176];
-    let bar = taskbar::preview(theme, [w, h], &[], [false, true], None);
-    let [mx, mw] = [8, 170];
-    let mut picture = bar
-        .element(sheets::WINXP, "startmenu-header", [mx, 6, mw, 22])
-        .element(sheets::WINXP, "startmenu-body", [mx, 28, mw, 98])
-        .element(sheets::WINXP, "startmenu-footer", [mx, 126, mw, 16]);
-    let mut svg = String::new();
-    for i in 0..6 {
-        let y = 36 + i * 14;
-        let _ = write!(
-            svg,
-            r##"<rect x="{}" y="{y}" width="10" height="10" fill="#7A96DF"/><rect x="{}" y="{}" width="44" height="3" fill="#8A8A8A"/>"##,
-            mx + 6,
-            mx + 20,
-            y + 4
-        );
-        let _ = write!(
-            svg,
-            r##"<rect x="{}" y="{y}" width="10" height="10" fill="#F2C14F"/><rect x="{}" y="{}" width="44" height="3" fill="#1E3287"/>"##,
-            mx + mw / 2 + 6,
-            mx + mw / 2 + 20,
-            y + 4
-        );
-    }
-    picture = picture.svg(svg);
-    picture
+/// The gray piece of a desktop above the taskbar of a preview.
+fn strip() -> Picture {
+    let [w, h] = PREVIEW;
+    Picture::new(w, h).svg(format!(
+        r##"<rect width="{w}" height="{h}" fill="#7B7B7B"/>"##
+    ))
 }
 
-/// A preview with XP's thin frame, at a point of a picture.
-fn framed(theme: &mut Theme, picture: Picture, preview: &Picture, [x, y]: [i32; 2]) -> Picture {
-    let [w, h] = preview.size;
+/// A preview with XP's thin frame, in a rectangle of a picture.
+fn framed(theme: &mut Theme, picture: Picture, preview: &Picture, rect: Rect) -> Picture {
+    let [x, y, w, h] = rect;
     let file = std::path::PathBuf::from(theme.render(preview));
-    picture.file(&file, [x, y, w, h]).svg(format!(
+    picture.file(&file, rect).svg(format!(
         r##"<rect x="{}" y="{}" width="{}" height="{}" fill="none" stroke="#919B9C"/>"##,
         f64::from(x) - 0.5,
         f64::from(y) - 0.5,
@@ -272,6 +255,7 @@ mod tests {
             crate::config::defaults().taskbar,
             TASKBAR,
             [0, 0, 1280, 770],
+            Picture::new(1, 1),
         );
         let click = |p: &mut TaskbarDialog, name: &str| p.click(&Hit::Control(name.into(), [1, 1]));
         assert_eq!(click(&mut panel, "auto_hide"), Click::Redraw);
@@ -299,6 +283,7 @@ mod tests {
             crate::config::defaults().taskbar,
             TASKBAR,
             [0, 0, 1280, 770],
+            Picture::new(1, 1),
         );
         for (tab, name) in [(0, "taskbar"), (1, "startmenu")] {
             panel.tab = tab;
