@@ -22,6 +22,7 @@ trap 'rm -rf "$units"' EXIT
 cp "$repo/dist/session/chora@.service" "$units/chora@tiling.service"
 cp "$repo"/dist/session/*.target "$repo"/flavors/*/*.service "$repo"/flavors/*/*.target "$units/"
 sed -i -e "s|/usr/bin/chora|$bin/chora|g" \
+    -e "s|/usr/share/chora/mc/collectors|$repo/plugins/chora-mc/collectors|" \
     -e "s|/usr/libexec/chora/chora-xwayland|$repo/dist/session/chora-xwayland|" "$units"/*
 # The flavor units find each other in the copy; the trailing colon keeps
 # the units of systemd and of the other packages. verify only warns about
