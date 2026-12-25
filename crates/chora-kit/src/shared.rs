@@ -73,6 +73,18 @@ pub fn quote(word: &str) -> String {
     format!("'{}'", word.replace('\'', "'\\''"))
 }
 
+/// The shell command that opens a file with the program of its type.
+#[must_use]
+pub fn xdg_open(path: &std::path::Path) -> String {
+    open_with("xdg-open", path)
+}
+
+/// The shell command that runs a command on a path.
+#[must_use]
+pub fn open_with(command: &str, path: &std::path::Path) -> String {
+    format!("{command} {}", quote(&path.to_string_lossy()))
+}
+
 /// The shell command that runs a launcher with the shared entries in its
 /// list, for [`crate::launch`]: `fuzzel`, the launcher of every look,
 /// gets `XDG_DATA_DIRS` with the shared folder in front, as one quoted
@@ -207,5 +219,13 @@ mod tests {
     #[test]
     fn a_quote_in_a_path_stays_one_word() {
         assert_eq!(quote("a'b c"), "'a'\\''b c'");
+    }
+
+    #[test]
+    fn paths_are_quoted_for_the_shell() {
+        assert_eq!(
+            xdg_open(std::path::Path::new("/tmp/it's here")),
+            r"xdg-open '/tmp/it'\''s here'"
+        );
     }
 }

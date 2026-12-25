@@ -11,6 +11,9 @@ zune-jpeg = "0.5"
 chora-kit = { workspace = true, features = ["testing"] }
 serde_json.workspace = true
 
+[features]
+testing = []
+
 [lints]
 workspace = true
 

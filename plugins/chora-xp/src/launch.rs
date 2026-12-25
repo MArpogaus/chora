@@ -42,28 +42,10 @@ pub fn run_box(args: &[String]) {
     chora_kit::launcher::run(&fuzzel, terminal, None);
 }
 
-/// The name of the program of a shell command: its first word without
-/// quotes and directory.
-#[must_use]
-pub fn program_name(command: &str) -> String {
-    let word = command.split_whitespace().next().unwrap_or_default();
-    let word = word.trim_matches(['\'', '"']);
-    word.rsplit('/').next().unwrap_or(word).to_owned()
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     const FUZZEL_INI: &str = include_str!("../../../flavors/xp/theme/fuzzel.ini");
-
-    #[test]
-    fn the_name_is_the_program_without_directory_and_quotes() {
-        assert_eq!(program_name("libreoffice --writer"), "libreoffice");
-        assert_eq!(program_name("/usr/bin/thunar '/'"), "thunar");
-        assert_eq!(program_name("'my app' x"), "my");
-        assert_eq!(program_name(""), "");
-    }
 
     #[test]
     fn fuzzel_takes_the_look_of_xp() {

@@ -36,6 +36,29 @@ pub fn data_file(file: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+/// A user directory of `user-dirs.dirs`, such as `DESKTOP`: from the
+/// environment variable `XDG_DESKTOP_DIR` first, then from the file.
+#[must_use]
+pub fn user_dir(name: &str) -> Option<PathBuf> {
+    let var = format!("XDG_{name}_DIR");
+    if let Some(dir) = std::env::var_os(&var) {
+        return Some(dir.into());
+    }
+    let home = chora_scene::paths::home()?;
+    let file = chora_scene::paths::config_home()?.join("user-dirs.dirs");
+    let text = crate::read_text(&file, crate::MAX_TEXT).ok()?;
+    parse_user_dir(&text, &var, &home.to_string_lossy())
+}
+
+/// The value of a line `XDG_DESKTOP_DIR="$HOME/Desktop"`.
+fn parse_user_dir(text: &str, var: &str, home: &str) -> Option<PathBuf> {
+    text.lines()
+        .filter_map(|l| l.trim().strip_prefix(var)?.strip_prefix('='))
+        .map(|v| v.trim().trim_matches('"').replace("$HOME", home))
+        .next_back()
+        .map(PathBuf::from)
+}
+
 fn dirs_of(value: Option<OsString>) -> Vec<PathBuf> {
     let dirs: Vec<PathBuf> = value
         .map(|v| {
@@ -72,5 +95,15 @@ mod tests {
         assert_eq!(assets_of(some("a")), None);
         assert_eq!(assets_of(some("")), None);
         assert_eq!(assets_of(None), None);
+    }
+
+    #[test]
+    fn user_dirs_come_from_their_file() {
+        let text =
+            "# comment\nXDG_DESKTOP_DIR=\"$HOME/Schreibtisch\"\nXDG_DOCUMENTS_DIR=\"/data/docs\"\n";
+        let dir = |var| parse_user_dir(text, var, "/home/u");
+        assert_eq!(dir("XDG_DESKTOP_DIR"), Some("/home/u/Schreibtisch".into()));
+        assert_eq!(dir("XDG_DOCUMENTS_DIR"), Some("/data/docs".into()));
+        assert_eq!(dir("XDG_MUSIC_DIR"), None);
     }
 }

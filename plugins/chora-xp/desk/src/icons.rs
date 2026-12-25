@@ -778,7 +778,7 @@ fn is_double(last: Option<(String, Instant)>, key: &str, now: Instant) -> bool {
 /// Places is left out: without a network browser it opens nothing.
 fn items(terminal: &str, icons: &mut Icons) -> Vec<Item> {
     let home = chora_scene::paths::home().unwrap_or_else(|| PathBuf::from("/"));
-    let documents = user_dir("DOCUMENTS").unwrap_or_else(|| home.clone());
+    let documents = chora_kit::xdg::user_dir("DOCUMENTS").unwrap_or_else(|| home.clone());
     let mut items = vec![
         Item {
             key: documents.to_string_lossy().into_owned(),
@@ -793,7 +793,7 @@ fn items(terminal: &str, icons: &mut Icons) -> Vec<Item> {
             open: Open::Computer,
         },
     ];
-    let desktop = user_dir("DESKTOP").unwrap_or_else(|| home.join("Desktop"));
+    let desktop = chora_kit::xdg::user_dir("DESKTOP").unwrap_or_else(|| home.join("Desktop"));
     if desktop != home {
         items.extend(scan(&desktop, terminal, icons));
     }
@@ -913,29 +913,6 @@ fn found(file: Option<PathBuf>) -> String {
         .unwrap_or_default()
 }
 
-/// A user directory of `user-dirs.dirs`, such as `DESKTOP`: from the
-/// environment variable `XDG_DESKTOP_DIR` first, then from the file.
-#[must_use]
-pub fn user_dir(name: &str) -> Option<PathBuf> {
-    let var = format!("XDG_{name}_DIR");
-    if let Some(dir) = std::env::var_os(&var) {
-        return Some(dir.into());
-    }
-    let home = chora_scene::paths::home()?;
-    let file = chora_scene::paths::config_home()?.join("user-dirs.dirs");
-    let text = chora_kit::read_text(&file, chora_kit::MAX_TEXT).ok()?;
-    parse_user_dir(&text, &var, &home.to_string_lossy())
-}
-
-/// The value of a line `XDG_DESKTOP_DIR="$HOME/Desktop"`.
-fn parse_user_dir(text: &str, var: &str, home: &str) -> Option<PathBuf> {
-    text.lines()
-        .filter_map(|l| l.trim().strip_prefix(var)?.strip_prefix('='))
-        .map(|v| v.trim().trim_matches('"').replace("$HOME", home))
-        .next_back()
-        .map(PathBuf::from)
-}
-
 /// The files of the trash: `Trash/files` of `$XDG_DATA_HOME`; none
 /// without a data home.
 fn trash_dir() -> Option<PathBuf> {
@@ -953,21 +930,6 @@ pub fn trash_to_open() -> PathBuf {
 
 fn trash_full(dir: &Path) -> bool {
     fs::read_dir(dir).is_ok_and(|mut d| d.next().is_some())
-}
-
-/// The shell command that opens a file with the program of its type.
-#[must_use]
-pub fn xdg_open(path: &Path) -> String {
-    open_with("xdg-open", path)
-}
-
-/// The shell command that runs a command on a path.
-#[must_use]
-pub fn open_with(command: &str, path: &Path) -> String {
-    format!(
-        "{command} {}",
-        chora_kit::shared::quote(&path.to_string_lossy())
-    )
 }
 
 #[cfg(test)]
@@ -1160,24 +1122,6 @@ mod tests {
         assert!(trash_full(&dir));
         assert!(!trash_full(&dir.join("missing")));
         fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn user_dirs_come_from_their_file() {
-        let text =
-            "# comment\nXDG_DESKTOP_DIR=\"$HOME/Schreibtisch\"\nXDG_DOCUMENTS_DIR=\"/data/docs\"\n";
-        let dir = |var| parse_user_dir(text, var, "/home/u");
-        assert_eq!(dir("XDG_DESKTOP_DIR"), Some("/home/u/Schreibtisch".into()));
-        assert_eq!(dir("XDG_DOCUMENTS_DIR"), Some("/data/docs".into()));
-        assert_eq!(dir("XDG_MUSIC_DIR"), None);
-    }
-
-    #[test]
-    fn paths_are_quoted_for_the_shell() {
-        assert_eq!(
-            xdg_open(Path::new("/tmp/it's here")),
-            r"xdg-open '/tmp/it'\''s here'"
-        );
     }
 
     /// b goes to the trash: c stays where it is.

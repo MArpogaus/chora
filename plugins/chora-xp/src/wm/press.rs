@@ -7,6 +7,7 @@ use super::{
     desktop_plan, taskbar, wallpaper, window,
 };
 use crate::theme::pixel;
+use chora_draw::menu::Key;
 
 use crate::popup::{Done, Popup};
 
@@ -270,9 +271,9 @@ impl Wm {
             };
         }
         match self.menu.key(&mut self.theme, &mut self.icons, key) {
-            context::Key::Commands(commands) => commands,
-            context::Key::Act(action) => self.close_and_run(&action),
-            context::Key::Close => self.close_menu(),
+            Key::Commands(commands) => commands,
+            Key::Act(action) => self.close_and_run(&action),
+            Key::Close => self.close_menu(),
         }
     }
 
@@ -390,7 +391,7 @@ impl Wm {
             .is_some_and(chora_kit::desktop_entry::on_path);
         if installed {
             let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
-            self.start_program(&desktop_icons::open_with(&manager, &home));
+            self.start_program(&chora_kit::shared::open_with(&manager, &home));
         } else {
             self.no_file_manager_notice();
         }

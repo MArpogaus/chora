@@ -6,10 +6,11 @@ mod volume;
 
 pub use volume::Volume;
 
+use chora_draw::menu::Key;
 use chora_scene::Command;
 
 use crate::{
-    context::{Act, Key, Menu},
+    context::{Act, Menu},
     theme::Theme,
 };
 

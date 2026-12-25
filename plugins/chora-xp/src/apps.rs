@@ -129,9 +129,9 @@ pub fn editors(configured: Option<&str>, on_path: impl Fn(&str) -> bool) -> Edit
     };
     match configured {
         Some(command) if installed(command) => {
-            push(crate::launch::program_name(command), command.to_owned());
+            push(chora_kit::launch::program_name(command), command.to_owned());
         }
-        Some(command) => out.skipped = Some(crate::launch::program_name(command)),
+        Some(command) => out.skipped = Some(chora_kit::launch::program_name(command)),
         None => {}
     }
     for program in EDITORS.iter().filter(|p| on_path(p)) {

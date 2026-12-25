@@ -13,13 +13,13 @@ use crate::{
     apps::{self, Node},
     cascade::{self, Cascade, Margins, Row},
     config::Config,
-    context::{Key, wrap},
     control::Setting,
-    desktop_icons, sheets,
+    sheets,
     start_dialog::{self, Place},
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+use chora_draw::menu::{Key, wrap};
 use chora_kit::{clock, icons::Icons, launcher::HELPER_PROGRAM};
 use chora_scene::{Command, NodeKind, PropsUpdate};
 
@@ -1036,10 +1036,10 @@ fn full_name(passwd: &str, login: &str) -> Option<String> {
 ///
 /// A cascade, as with XP's "Display as a menu".
 fn places(config: &Config, icons: &mut Icons) -> Vec<Entry> {
-    let open = |dir: &Path| Action::Run(desktop_icons::open_with(&config.file_manager, dir));
+    let open = |dir: &Path| Action::Run(chora_kit::shared::open_with(&config.file_manager, dir));
     let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
     let folder = |var: &str, name: &str| {
-        open(&desktop_icons::user_dir(var).unwrap_or_else(|| home.join(name)))
+        open(&chora_kit::xdg::user_dir(var).unwrap_or_else(|| home.join(name)))
     };
     let run = |command: &str| Action::Run(command.into());
     let list = [

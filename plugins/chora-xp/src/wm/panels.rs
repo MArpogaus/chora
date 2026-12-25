@@ -747,15 +747,15 @@ impl Wm {
         let fm = &self.settings.value.file_manager;
         let mut name = None;
         let command = match open {
-            desktop_icons::Open::Folder(path) => desktop_icons::open_with(fm, &path),
-            desktop_icons::Open::Computer => desktop_icons::open_with(fm, Path::new("/")),
+            desktop_icons::Open::Folder(path) => chora_kit::shared::open_with(fm, &path),
+            desktop_icons::Open::Computer => chora_kit::shared::open_with(fm, Path::new("/")),
             desktop_icons::Open::Trash => {
-                desktop_icons::open_with(fm, &desktop_icons::trash_to_open())
+                chora_kit::shared::open_with(fm, &desktop_icons::trash_to_open())
             }
             desktop_icons::Open::Run(command) => command,
             desktop_icons::Open::File(path) => {
                 name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-                desktop_icons::xdg_open(&path)
+                chora_kit::shared::xdg_open(&path)
             }
         };
         if super::press::opens_missing_manager(&command, &self.settings.value.file_manager) {

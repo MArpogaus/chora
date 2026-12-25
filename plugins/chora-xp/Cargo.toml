@@ -11,6 +11,7 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+chora-draw = { workspace = true, features = ["testing"] }
 chora-kit = { workspace = true, features = ["testing"] }
 serde-saphyr.workspace = true
 

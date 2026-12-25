@@ -12,6 +12,7 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+use chora_draw::menu::{Key, wrap};
 use chora_kit::{
     volume::{Change, Reading},
     words::Language,
@@ -569,27 +570,6 @@ const ACCESS: &[(&str, usize)] = &[
     ("Toolbars", 0),
     ("Type", 0),
 ];
-
-/// What a key does in a menu, a context menu or the start menu.
-#[derive(Debug, PartialEq)]
-pub enum Key<A> {
-    /// The menu changes its look.
-    Commands(Vec<Command>),
-    /// A row acts; the menu closes.
-    Act(A),
-    /// The menu closes.
-    Close,
-}
-
-/// The place one step down or, with `forward` false, up from a place in
-/// a list of `n`, around the ends.
-pub fn wrap(at: usize, forward: bool, n: usize) -> usize {
-    if forward {
-        (at + 1) % n
-    } else {
-        (at + n - 1) % n
-    }
-}
 
 /// The open menu, with its submenu.
 pub struct Menu {

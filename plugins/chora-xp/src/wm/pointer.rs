@@ -570,7 +570,7 @@ impl Wm {
             }
             return;
         }
-        self.start_named(&themed, launch::program_name(command));
+        self.start_named(&themed, chora_kit::launch::program_name(command));
     }
 
     /// Starts a program that the user knows by another name than its

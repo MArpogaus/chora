@@ -693,10 +693,7 @@ mod tests {
     #[test]
     fn missing_faces_are_faked() {
         let mut db = Database::new();
-        db.load_fonts_dir(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../flavors/xp/theme/fonts"
-        ));
+        db.load_fonts_dir(theme_fonts());
         let bold = Spec::new(&db, "Tahoma", 11, true, false);
         assert!(bold.faux_bold && bold.slant == Slant::Upright);
         let start = Spec::new(&db, "Libre Franklin", 17, true, true);
@@ -710,10 +707,7 @@ mod tests {
     #[test]
     fn a_title_renders_without_a_bold_face() {
         let mut db = Database::new();
-        db.load_fonts_dir(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../flavors/xp/theme/fonts"
-        ));
+        db.load_fonts_dir(theme_fonts());
         let fonts = Fonts::with(db, "Tahoma");
         assert!(fonts.spec(Font::Title).faux_bold);
         let mut pixmap = resvg::tiny_skia::Pixmap::new(120, 20).expect("a pixmap");
@@ -731,10 +725,7 @@ mod tests {
 
     fn tahoma() -> Fonts {
         let mut db = Database::new();
-        db.load_fonts_dir(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../flavors/xp/theme/fonts"
-        ));
+        db.load_fonts_dir(theme_fonts());
         Fonts::with(db, "Tahoma")
     }
 
@@ -817,7 +808,7 @@ mod tests {
     }
 
     fn theme_fonts() -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/theme/fonts")
+        crate::testing::xp_theme().join("fonts")
     }
 
     fn renamed_font(file: &str, from: &str, to: &str, target: &Path) {

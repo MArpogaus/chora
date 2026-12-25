@@ -12,5 +12,8 @@ pub mod assets;
 pub mod bubble;
 pub mod glass;
 pub mod icons;
+pub mod menu;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 pub mod text;
 pub mod theme;
