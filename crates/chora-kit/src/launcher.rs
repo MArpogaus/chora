@@ -406,18 +406,14 @@ pub fn choose_reporting(
     None
 }
 
-/// Shows `why` as a notice of the look, on a short connection of its
-/// own (the launcher is a process that the look started); the log has it
-/// too, so a look without a notice server loses nothing.
-fn tell(why: &str) {
+/// Shows `why` as a notice of the look, on the connection of the
+/// launcher; the log has it too, so a look without a notice server loses
+/// nothing.
+fn tell(conn: Option<&mut crate::conn::Conn>, why: &str) {
     eprintln!("{why}");
-    let Ok(mut conn) = crate::conn::Conn::connect("launcher")
-        .inspect_err(|err| eprintln!("launcher: the notice cannot connect: {err}"))
-    else {
-        return;
-    };
+    let Some(conn) = conn else { return };
     let _ = crate::notice::show_or_log(
-        &mut conn,
+        conn,
         None,
         &crate::notice::Notice {
             app: "launcher",
@@ -463,7 +459,9 @@ pub struct Tiling<'a> {
 
 /// Like [`run`], and with `tiling` the list is in the order of
 /// [`tiling_order`], its chat row names the helper and its rows that move
-/// a window are there only with a window.
+/// a window are there only with a window. The connection opens before the
+/// list, so that the core counts the choice as an act for the launcher and
+/// what starts may take the keyboard, as the chat field does.
 pub fn run_ordered(
     fuzzel: &[String],
     terminal: &str,
@@ -487,8 +485,13 @@ pub fn run_ordered(
             apps.push(no_window_row(tiling.language));
         }
     }
-    if let Some(command) = choose_reporting(fuzzel, &apps, &mut tell) {
-        crate::launch::run(&command, None);
+    let mut conn = crate::conn::Conn::visit("launcher")
+        .inspect_err(|err| eprintln!("launcher: cannot connect: {err}"))
+        .ok();
+    let chosen = choose_reporting(fuzzel, &apps, &mut |why| tell(conn.as_mut(), why));
+    if let Some(command) = chosen {
+        let token = conn.and_then(|mut conn| conn.activation_token());
+        crate::launch::run(&command, token.as_deref());
     }
 }
 

@@ -1098,7 +1098,7 @@ impl State {
     /// the connections `conns` may carry, unless the session is locked.
     /// Called only for a press that a client took as a command: a key or
     /// button it grabbed, a key to its node, a press on its node, or a real
-    /// press on a layer surface at its claim.
+    /// press on a layer surface at its claim or of a program it started.
     pub fn note_act(&mut self, conns: Vec<u64>) {
         let Some(serial) = self.last_real_press.filter(|_| self.lock.is_none()) else {
             return;
@@ -1115,6 +1115,21 @@ impl State {
                 used: false,
             });
         }
+    }
+
+    /// The connections of the process that started the client of a layer
+    /// surface, for [`Self::note_act`]: a launcher shows its list with a
+    /// program such as fuzzel, and what the person chooses there is for the
+    /// launcher. A window gives nothing: a key typed into it is no command.
+    pub fn starter_conns(&self, surface: &WlSurface) -> Vec<u64> {
+        if !self.is_layer_surface(surface) {
+            return Vec::new();
+        }
+        let client = smithay::reexports::wayland_server::Resource::client(surface);
+        client
+            .and_then(|c| c.get_credentials(&self.display_handle).ok())
+            .and_then(|c| crate::process::parent_of(c.pid))
+            .map_or_else(Vec::new, |pid| self.ipc.conns_of_process(pid))
     }
 
     /// The connections of the owner of a node, for [`Self::note_act`].
@@ -1826,6 +1841,54 @@ mod tests {
         wayland.activate_layer(&mut core, &field, &token);
         field_has_no_keyboard(&core, &first, "a key typed into a window");
         assert!(core.state.last_act.is_none());
+    }
+
+    /// A launcher that started the program with the list, here the test
+    /// itself, and the client of that list, which has the keyboard.
+    fn launcher(core: &mut Core, interactivity: KeyboardInteractivity) -> (Client, Wayland) {
+        let asker = core.named("launcher");
+        let conn = core.state.ipc.conns_of("launcher")[0];
+        let starter = std::os::unix::process::parent_id();
+        let starter = i32::try_from(starter).expect("a pid");
+        core.state.ipc.set_process(conn, starter);
+        let mut list = Wayland::connect(core);
+        list.layer(core, Layer::Overlay, interactivity);
+        (asker, list)
+    }
+
+    /// Kim, 12-25: "Chat with a helper" of Programs opened the chat, and
+    /// what they typed walked through the room.
+    #[test]
+    fn a_choice_in_a_launcher_gives_the_field_the_keyboard() {
+        let (mut core, mut wayland, _wm, _first, field) = field_core();
+        let (mut asker, list) = launcher(&mut core, KeyboardInteractivity::Exclusive);
+        tap(&mut core, TYPED, false);
+        drop(list);
+        let token = mint(&mut core, &mut asker);
+        assert_eq!(stamped_tokens(&core), 1, "the choice is an act");
+        wayland.activate_layer(&mut core, &field, &token);
+        assert!(core.state.layer_focus.is_some(), "the field has the keys");
+    }
+
+    #[test]
+    fn an_injected_choice_in_a_launcher_is_no_act() {
+        let (mut core, mut wayland, _wm, first, field) = field_core();
+        let (mut asker, list) = launcher(&mut core, KeyboardInteractivity::Exclusive);
+        tap(&mut core, TYPED, true);
+        drop(list);
+        let token = mint(&mut core, &mut asker);
+        assert_eq!(stamped_tokens(&core), 0);
+        wayland.activate_layer(&mut core, &field, &token);
+        field_has_no_keyboard(&core, &first, "an injected choice");
+    }
+
+    #[test]
+    fn a_key_typed_into_a_window_is_no_act_of_who_started_it() {
+        let (mut core, _wayland, _wm, _first, _field) = field_core();
+        let (mut asker, _list) = launcher(&mut core, KeyboardInteractivity::None);
+        tap(&mut core, TYPED, false);
+        mint(&mut core, &mut asker);
+        assert_eq!(stamped_tokens(&core), 0, "a window is no launcher");
     }
 
     #[test]

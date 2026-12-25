@@ -413,6 +413,20 @@ impl Ipc {
             .collect()
     }
 
+    /// The live connections of a process.
+    pub fn conns_of_process(&self, pid: i32) -> Vec<u64> {
+        (self.conns.iter())
+            .filter(|(_, c)| c.pid.is_some_and(|p| p.as_raw_nonzero().get() == pid))
+            .map(|(conn, _)| *conn)
+            .collect()
+    }
+
+    /// Says that a connection comes from another process than the test.
+    #[cfg(test)]
+    pub fn set_process(&mut self, conn: u64, pid: i32) {
+        self.conns.get_mut(&conn).expect("a connection").pid = Pid::from_raw(pid);
+    }
+
     /// Drops the registrations of a connection for bindings without Ctrl,
     /// Alt or Super, as happens when `input.grab-any` is revoked. Returns
     /// the bindings of the dropped grabs, except `move`.

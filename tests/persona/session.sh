@@ -216,10 +216,9 @@ case " \$* " in
     } >"\$here/rows.\$\$"
     first=\$(head -n 1 "\$here/rows.\$\$" | tr '\\0' '\\n' | head -n 1)
     printf 'fuzzel-first-row %s\\n' "\$first" >>"\$here/calls.log"
-    "$real_fuzzel" "\$@" <"\$here/rows.\$\$"
-    rc=\$?
+    exec <"\$here/rows.\$\$"
     rm -f "\$here/rows.\$\$"
-    exit "\$rc"
+    exec "$real_fuzzel" "\$@"
     ;;
 *) exec "$real_fuzzel" "\$@" ;;
 esac

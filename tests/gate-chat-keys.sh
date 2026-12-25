@@ -14,7 +14,8 @@
 # number still picks: a question of some helper does not hold the Enter
 # of the list (F28). While the chat is open, the card of a notice of
 # chora-notify stands beside the chat panel, not over it (rw-3 of kit5),
-# and beside the card of a question.
+# and beside the card of a question. The chat row of the Apps list, chosen
+# with Return in the real fuzzel, gives the field the keyboard as well.
 #
 # Usage: tests/gate-chat-keys.sh   BIN: directory with the binaries
 set -u
@@ -104,10 +105,30 @@ until_ok 'window_has "^key 50$" 1' 20 ||
     fail "the window got more than the one key: $(tr '\n' ' ' <"$work/window")"
 ok "the first key after the hand-over reaches the window"
 
+chat_from_the_apps_list() {
+    key Super+space
+    until_ok 'window_has leave 2' 80 || fail "Super+space did not open the Apps list"
+    type_text chat
+    key Return
+    until_ok 'window_has leave 3' 80 || fail "the chat of the Apps list did not take the keyboard"
+    type_text servus
+    key Return
+    until_ok 'ctl query id:hud-chat | jq -r .[0].meta.text | grep -q servus' 40 || fail "the chat does not show the text typed after the Apps list"
+    ok "the chat row of the Apps list gives the chat field the keyboard"
+    key Escape
+    until_ok 'window_has enter 4' 40 || fail "Esc did not give the window the keyboard back"
+}
+if command -v fuzzel >/dev/null; then
+    chat_from_the_apps_list
+else
+    echo "note: no fuzzel here, the chat row of the Apps list is not checked"
+fi
+leaves=$(grep -c leave "$work/window")
+
 ctl call voice agent '{"tool": "agent_start", "project": "demo", "name": "second"}' >/dev/null ||
     fail "agent_start of a second helper"
 key Super+a
-until_ok 'window_has leave 2' 40 || fail "Super+a did not give the list the keyboard"
+until_ok "window_has leave $((leaves + 1))" 40 || fail "Super+a did not give the list the keyboard"
 type_text moin
 key Return
 sleep 1
@@ -124,4 +145,4 @@ until_ok 'helper_got second moin' 40 || fail "the text typed before the pick did
 helper_got coder moin && fail "the text reached the other helper too"
 ok "with two helpers, a text and then a number send the text to that helper"
 key Escape
-until_ok 'window_has enter 3' 40 || fail "Esc did not give the window the keyboard back"
+until_ok "window_has enter $((leaves + 2))" 40 || fail "Esc did not give the window the keyboard back"

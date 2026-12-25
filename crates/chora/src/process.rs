@@ -52,6 +52,14 @@ fn wait(mut child: Child, argv: &[String]) -> std::io::Result<ExitStatus> {
     status
 }
 
+/// The process that started `pid`, from `/proc/PID/stat`: the fourth field,
+/// counted behind the name of the program, which can hold any character.
+pub fn parent_of(pid: i32) -> Option<i32> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let (_, rest) = stat.rsplit_once(')')?;
+    rest.split_whitespace().nth(1)?.parse().ok()
+}
+
 /// Whether the core quits after its startup command ended: it failed, no
 /// client said hello since the core started and no window is open. A
 /// window manager that does not start, for example on an unknown flag,

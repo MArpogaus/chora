@@ -180,12 +180,15 @@ pub fn key(state: &mut State, code: Keycode, key_state: KeyState, time: InputTim
             state.ipc.send_to_client(&owner, &event);
         }
         Some(KeyAction::Swallow) => {}
-        None => note_input(
-            state,
-            keyboard.current_focus(),
-            serial,
-            key_state == KeyState::Pressed,
-        ),
+        None => {
+            let focus = keyboard.current_focus();
+            if key_state == KeyState::Pressed
+                && let Some(surface) = &focus
+            {
+                state.note_act(state.starter_conns(surface));
+            }
+            note_input(state, focus, serial, key_state == KeyState::Pressed);
+        }
     }
     if key_state == KeyState::Released {
         release_grabs(state, &keyboard.modifier_state());
@@ -1048,7 +1051,8 @@ fn hover(state: &mut State, spot: &Spot, moved: bool) {
 /// bar lies outside every claim, the managers whose claim lies on the
 /// output of the bar get the act, else every live manager: the keyboard
 /// goes to the panel which the click opens, as it does for a key that the
-/// manager grabbed (ti-52). Only a real press counts (see
+/// manager grabbed (ti-52). It is one to the program that started the
+/// client of the surface too, as a launcher does. Only a real press counts (see
 /// [`State::note_act`]).
 fn press_layer(state: &mut State) {
     let Some(spot) = state.spot(state.pointer_layout) else {
@@ -1071,6 +1075,7 @@ fn press_layer(state: &mut State) {
     );
     let conns = (managers.iter())
         .flat_map(|owner| state.owner_conns(Some(owner)))
+        .chain(state.starter_conns(&under.surface))
         .collect();
     state.note_act(conns);
 }
