@@ -1218,7 +1218,7 @@ impl Dialog {
     /// A point of the scene in the client area.
     fn in_client(&self, position: [f64; 2]) -> [i32; 2] {
         let [left, top] = self.client();
-        let [x, y] = crate::window::pixel(position);
+        let [x, y] = crate::theme::pixel(position);
         [x - left, y - top]
     }
 

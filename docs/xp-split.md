@@ -2,8 +2,9 @@
 
 !!! note
 
-    The target design. Only the blocks `chora-notify` and
-    `chora-assistant` exist; the others come after 1.0.
+    The target design. The blocks `chora-notify` and
+    `chora-assistant` are programs of their own. The others leave
+    `chora-xp` in two steps ([First a library](#first-a-library-then-a-program)).
 
 The design of the XP split (D73). `chora-xp` is one process of 18,258
 lines in 33 files. It splits into neutral blocks and the XP
@@ -28,6 +29,26 @@ only and keeps `tests/xp.sh` green.
   first code into it.
 - The blocks live beside `chora-xp` and go where it goes ([The
   cut](project-structure.md#the-cut), D95).
+
+## First a library, then a program
+
+A pane or a cube of the construct starts `chora-xp --output NAME` as one
+program. With the desktop and the panel as programs of their own it would
+need three, an order of their layers and one end for all of them. So each
+block leaves `chora-xp` in two steps:
+
+1. The block is a library in the folder of `chora-xp`, which links it. The
+   session does not change: one program, one client `xp`, the same settings
+   and node ids. The compiler keeps the border: a block cannot name the
+   window manager, a dialog or another block.
+2. The library gets a client name, settings, an asset folder and a `main`,
+   as the tables below say. This comes after the live system.
+
+| Block | Step 1 | Step 2 |
+|-------|--------|--------|
+| Desktop | done: `plugins/chora-xp/desk` | open |
+| Panel | open | open |
+| Stacking window manager | open | open |
 
 ## Blocks
 
@@ -79,8 +100,8 @@ holds the parts of every block. Each step takes its functions out of it.
 | `balloon.rs` | 506 | notifications: queue, wrapping, layout and placement. The tail and the colors become assets |
 | `assistant.rs` | 664 | assistant: poses and the speech balloon. The paperclip drawing goes to the XP asset folder in X7 |
 | `wm/voice.rs` | 260 | assistant |
-| `wallpaper.rs` | 204 | desktop |
-| `desktop_icons.rs` | 1149 | desktop |
+| `wallpaper.rs` | 204 | desktop: done, `desk/src/wallpaper.rs` |
+| `desktop_icons.rs` | 1149 | desktop: done, `desk/src/icons.rs` |
 | `wm/items.rs` | 86 | desktop for the icons, panel for the start menu entries |
 | `taskbar.rs` | 710 | panel |
 | `startmenu.rs` | 1166 | panel |
@@ -302,9 +323,8 @@ requests of one client for the windows of another, unchanged.
   program, `chora-xp --output NAME` (`cube_manager`, `managers`). With the
   desktop and the panel in programs of their own, each pane needs three
   programs, an order of their layers on that output and one end for all of
-  them. X3 decides this before any code moves: either `chora-xp` starts the
-  blocks for its outputs, or the blocks are libraries that it links, as
-  `chora-stack` is.
+  them. Until step 2 the blocks are libraries that `chora-xp` links. Step 2
+  decides who starts the programs for an output.
 - `chora-xp` as the library host of `chora-stack` makes one plugin depend on
   another in the same repository. X5 decides the surface of the library.
 - The fonts of the XP folders are 290 KB. The RPM carries a copy for each

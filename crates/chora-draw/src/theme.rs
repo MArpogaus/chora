@@ -34,6 +34,16 @@ use zune_jpeg::{
 /// A rectangle: x, y, width and height in logical pixels.
 pub type Rect = [i32; 4];
 
+/// The pixel under a position of the pointer.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a pointer position in pixels"
+)]
+#[must_use]
+pub fn pixel(position: [f64; 2]) -> [i32; 2] {
+    position.map(|p| p.floor() as i32)
+}
+
 /// An SVG file of the asset folder, by its path in the folder. The
 /// elements of the file have ids that pictures name.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]

@@ -17,7 +17,6 @@ mod context;
 mod control;
 mod datetime;
 mod decoration;
-mod desktop_icons;
 mod dialog;
 mod display;
 mod help;
@@ -35,7 +34,6 @@ mod switcher;
 mod taskbar;
 mod taskbar_dialog;
 mod tooltip;
-mod wallpaper;
 mod window;
 mod wm;
 
@@ -46,6 +44,7 @@ use std::{
 };
 
 use crate::{config::Config, theme::Theme, wm::Wm};
+use chora_desk::{icons as desktop_icons, wallpaper};
 use chora_draw::{assets, icons, text, theme};
 use chora_kit::{clock, runtime, settings};
 use chora_scene::{Event, ipc::ClientError};

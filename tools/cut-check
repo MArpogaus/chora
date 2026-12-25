@@ -9,7 +9,8 @@ Usage: tools/cut-check [--root DIR] [--base REF]
 Checks, each over the crates under plugins/ and services/. A crate must be
 packageable and movable to another repository alone:
   deps       BLOCKS. No workspace dependency from one of these crates on
-             another of them (cargo metadata; normal, dev and build).
+             another of them (cargo metadata; normal, dev and build). A
+             crate inside the folder of the other moves with it and is free.
   packaging  BLOCKS. A workspace dependency other than chora-kit,
              chora-scene and chora-draw.
   assets     BLOCKS. An include_str!/include_bytes! path that leaves the
@@ -91,8 +92,10 @@ def own_files(root, crates, name):
 
 def check_deps(crates):
     blocks = []
-    for name, (_, pkg) in sorted(crates.items()):
+    for name, (own, pkg) in sorted(crates.items()):
         for dep in pkg["dependencies"]:
+            if dep["name"] in crates and crates[dep["name"]][0].startswith(f"{own}/"):
+                continue
             if dep["name"] in crates and dep["name"] != name:
                 blocks.append(f"deps: {name} depends on {dep['name']}")
             elif dep.get("path") and dep["name"] not in SHARED and dep["name"] not in crates:

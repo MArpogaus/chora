@@ -4,11 +4,11 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::{
-    config::Wallpaper,
-    theme::{Fit, Picture, Rect, Theme},
-};
+use chora_draw::theme::{self, Fit, Picture, Rect, Theme};
 use chora_scene::{Command, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform};
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 /// The most wallpapers of a directory in the list.
 const MAX_WALLPAPERS: usize = 20;
@@ -18,17 +18,7 @@ pub const DESKTOP_BLUE: [u8; 3] = [0x00, 0x4E, 0x98];
 /// How the picture fills the screen: XP's Center, Tile and Stretch, and
 /// Fill of later Windows, which covers the screen without distortion and
 /// cuts the overflow.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    PartialEq,
-    Eq,
-    serde::Deserialize,
-    serde::Serialize,
-    schemars::JsonSchema,
-)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Position {
     /// At its own size in the middle, on the color of the desktop.
@@ -47,6 +37,7 @@ impl Position {
     pub const ALL: [Self; 4] = [Self::Center, Self::Tile, Self::Stretch, Self::Fill];
 
     /// The name in the list.
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Self::Center => "Center",
@@ -57,10 +48,83 @@ impl Position {
     }
 }
 
+/// The picture of the desktop.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Source {
+    /// XP's Bliss when it is installed, else Bløff of the theme.
+    Default,
+    /// The color only.
+    None,
+    /// A PNG, JPEG or SVG file, by its absolute path.
+    File(PathBuf),
+}
+
+/// The background of the desktop.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Wallpaper {
+    /// Which picture.
+    pub picture: Source,
+    /// How it fills the screen.
+    pub position: Position,
+    /// Red, green and blue around a centered picture and without one.
+    pub color: [u8; 3],
+}
+
+impl Wallpaper {
+    /// Checks the picture. A missing file may come back, for example with
+    /// a disk; a device or a FIFO never is a picture.
+    ///
+    /// # Errors
+    ///
+    /// The path is not absolute, or the file is no plain file.
+    pub fn check(&self) -> Result<(), String> {
+        if let Source::File(file) = &self.picture
+            && !file.is_absolute()
+        {
+            return Err(format!(
+                "wallpaper.picture: {} is no absolute path",
+                file.display()
+            ));
+        }
+        if let Source::File(file) = &self.picture
+            && file.exists()
+        {
+            chora_kit::check_file(file).map_err(|e| format!("wallpaper.picture: {e}"))?;
+        }
+        Ok(())
+    }
+
+    /// The file of the picture, with XP's Bliss when it is installed, else
+    /// Bløff of the theme, as the default.
+    pub fn file(&self, theme: &Theme) -> Option<PathBuf> {
+        match &self.picture {
+            Source::Default => Some(
+                chora_kit::xdg::data_file("wallpapers/WindowsXP/bliss.jpg")
+                    .unwrap_or_else(|| theme.path("wallpaper/bloff.png")),
+            ),
+            Source::None => None,
+            Source::File(file) => Some(file.clone()),
+        }
+    }
+
+    /// The wallpaper with the file of the default, as Display Properties
+    /// lists it.
+    #[must_use]
+    pub fn resolved(&self, theme: &Theme) -> Self {
+        Self {
+            picture: self.file(theme).map_or(Source::None, Source::File),
+            ..self.clone()
+        }
+    }
+}
+
 /// Where a picture of a size goes on a screen of a size: the rectangle of
 /// the picture, or of the first tile.
 ///
 /// The larger of the two scales, so that no edge stays empty.
+#[must_use]
 pub fn place(position: Position, [iw, ih]: [i32; 2], [w, h]: [i32; 2]) -> Rect {
     match position {
         Position::Center => [(w - iw) / 2, (h - ih) / 2, iw, ih],
@@ -113,11 +177,13 @@ pub fn picture(theme: &Theme, style: &Wallpaper, screen: [i32; 2], [w, h]: [i32;
 }
 
 /// The id of the wallpaper of an output.
+#[must_use]
 pub fn id(output: &str) -> String {
     format!("xp-wall-{output}")
 }
 
 /// Whether a node is a wallpaper.
+#[must_use]
 pub fn owns(node: &str) -> bool {
     node.starts_with("xp-wall-")
 }
@@ -174,6 +240,7 @@ pub fn dirs(theme: &Theme) -> Vec<PathBuf> {
 
 /// The PNG, JPEG and SVG files of directories, without their subdirectories:
 /// each directory sorted by name, at most 20 of each.
+#[must_use]
 pub fn files(dirs: &[PathBuf]) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for dir in dirs {
@@ -184,7 +251,7 @@ pub fn files(dirs: &[PathBuf]) -> Vec<PathBuf> {
             .map(|e| e.path())
             .filter(|p| {
                 p.is_file()
-                    && (crate::theme::is_jpeg(p)
+                    && (theme::is_jpeg(p)
                         || p.extension().is_some_and(|e| {
                             e.eq_ignore_ascii_case("png") || e.eq_ignore_ascii_case("svg")
                         }))
@@ -199,6 +266,7 @@ pub fn files(dirs: &[PathBuf]) -> Vec<PathBuf> {
 
 /// The name of a wallpaper file as XP shows it: "blue-hills" is "Blue
 /// hills", and XP's short file names have their long names.
+#[must_use]
 pub fn name_of(stem: &str) -> String {
     let long = match stem {
         "moon" => "Moon flower",
@@ -262,7 +330,7 @@ mod tests {
 
     #[test]
     fn wallpapers_are_the_pictures_of_the_first_level() {
-        let dir = chora_kit::testing::TempDir::unmade("chora-xp-walls");
+        let dir = chora_kit::testing::TempDir::unmade("chora-desk-walls");
         std::fs::create_dir_all(dir.join("sub")).expect("a directory");
         for name in ["b.PNG", "a.svg", "c.jpg", "d.txt", "sub/e.png"] {
             std::fs::write(dir.join(name), "").expect("a file");

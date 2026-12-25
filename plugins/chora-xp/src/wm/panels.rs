@@ -10,7 +10,7 @@ use super::{
 use crate::control::Toggles;
 use crate::dialog::Click;
 use crate::taskbar_dialog;
-use crate::window::pixel;
+use crate::theme::pixel;
 
 use crate::popup::Volume;
 use crate::sound::{self, Sound};

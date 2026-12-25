@@ -6,7 +6,7 @@ use super::{
     Panel, Part, Plan, PropsUpdate, RIGHT_BUTTON, Rect, Wm, close, context, desktop_icons,
     desktop_plan, taskbar, wallpaper, window,
 };
-use crate::window::pixel;
+use crate::theme::pixel;
 
 use crate::popup::{Done, Popup};
 

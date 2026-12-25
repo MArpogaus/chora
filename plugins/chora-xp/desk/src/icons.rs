@@ -16,10 +16,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{
-    text::{Font, Text},
-    theme::{Picture, Rect, Theme},
-    window::pixel,
+use chora_draw::{
+    text::{self, Font, Text},
+    theme::{Picture, Rect, Theme, pixel},
 };
 use chora_kit::{clock, desktop_entry, icons::Icons};
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
@@ -142,6 +141,7 @@ pub struct DesktopIcons {
 impl DesktopIcons {
     /// The icons of the desktop; `terminal` runs desktop files that need
     /// one.
+    #[must_use]
     pub fn new(terminal: &str) -> Self {
         Self {
             terminal: terminal.into(),
@@ -161,6 +161,7 @@ impl DesktopIcons {
     /// How far the icons reach from the left edge of a work area: the
     /// right edge of the last column of cells, 0 on any other area than
     /// the one that shows the icons. New windows start right of it.
+    #[must_use]
     pub fn strip(&self, area: Rect) -> i32 {
         if area != self.area {
             return 0;
@@ -174,6 +175,7 @@ impl DesktopIcons {
     }
 
     /// Whether a node is a desktop icon.
+    #[must_use]
     pub fn owns(node: &str) -> bool {
         node.starts_with(PREFIX)
     }
@@ -309,8 +311,8 @@ impl DesktopIcons {
         }
     }
 
-    /// Where the icons lie, for the tests.
-    #[cfg(test)]
+    /// The place of each icon.
+    #[must_use]
     pub fn places(&self) -> &[[i32; 2]] {
         &self.places
     }
@@ -377,6 +379,7 @@ impl DesktopIcons {
 
     /// Whether a point of the scene is on the Recycle Bin, as the target
     /// of a drop.
+    #[must_use]
     pub fn on_trash(&self, [px, py]: [i32; 2]) -> bool {
         self.items.iter().zip(&self.places).any(|(item, [x, y])| {
             item.open == Open::Trash
@@ -387,6 +390,7 @@ impl DesktopIcons {
 
     /// The node of the first selected icon and the middle of its picture
     /// in the scene, for a menu that the keyboard opens.
+    #[must_use]
     pub fn selected_node(&self) -> Option<(String, [i32; 2])> {
         let i = self.find(self.selected.first()?)?;
         let [x, y] = self.places[i];
@@ -394,6 +398,7 @@ impl DesktopIcons {
     }
 
     /// The icon that a node shows.
+    #[must_use]
     pub fn item(&self, node: &str) -> Option<Item> {
         self.items.get(Self::index(node)?).cloned()
     }
@@ -465,6 +470,7 @@ impl DesktopIcons {
     }
 
     /// Whether the left button is down on an icon or the empty desktop.
+    #[must_use]
     pub fn pressed(&self) -> bool {
         self.press.is_some() || self.band.is_some()
     }
@@ -708,7 +714,7 @@ fn label_box([w, h]: [i32; 2], focused: bool) -> String {
 /// The lines of a label, wrapped at XP's width: at most `max`, and the
 /// last one takes the rest of the text, to end with an ellipsis.
 fn label(title: &str, max: usize, width: impl Fn(&str) -> f64) -> Vec<String> {
-    let mut lines = crate::text::wrap(title, LABEL_WIDTH, width);
+    let mut lines = text::wrap(title, LABEL_WIDTH, width);
     if lines.len() > max {
         let rest = lines.split_off(max - 1).join(" ");
         lines.push(rest);
@@ -909,6 +915,7 @@ fn found(file: Option<PathBuf>) -> String {
 
 /// A user directory of `user-dirs.dirs`, such as `DESKTOP`: from the
 /// environment variable `XDG_DESKTOP_DIR` first, then from the file.
+#[must_use]
 pub fn user_dir(name: &str) -> Option<PathBuf> {
     let var = format!("XDG_{name}_DIR");
     if let Some(dir) = std::env::var_os(&var) {
@@ -949,11 +956,13 @@ fn trash_full(dir: &Path) -> bool {
 }
 
 /// The shell command that opens a file with the program of its type.
+#[must_use]
 pub fn xdg_open(path: &Path) -> String {
     open_with("xdg-open", path)
 }
 
 /// The shell command that runs a command on a path.
+#[must_use]
 pub fn open_with(command: &str, path: &Path) -> String {
     format!(
         "{command} {}",
@@ -991,6 +1000,10 @@ mod tests {
                 "docs", "computer", "/d/c", "/d/b.png", "/d/d.png", "/d/a.txt", "trash"
             ]
         );
+    }
+
+    fn no_icons() -> Icons {
+        Icons::new(Vec::<String>::new())
     }
 
     fn mono(s: &str) -> f64 {
@@ -1045,8 +1058,10 @@ mod tests {
     /// A click on the empty desktop clears the selection.
     #[test]
     fn a_band_selects_and_a_drag_moves_the_selected_icons_together() {
-        let (mut theme, cache) = crate::dialog::tests::theme("band");
-        let mut icons = crate::sheets::tests::icons();
+        let dir = chora_kit::testing::TempDir::new("chora-desk-band");
+        let theme = Theme::load(&dir, &dir.join("cache"), &[], "sans-serif");
+        let mut theme = theme.expect("a theme without files");
+        let mut icons = no_icons();
         let mut desk = DesktopIcons::new("foot");
         let item = |key: &str| Item {
             key: key.into(),
@@ -1072,7 +1087,6 @@ mod tests {
         desk.press_empty(&mut theme, &mut icons, [600.0, 10.0]);
         desk.release(&mut theme, &mut icons, [600.0, 10.0]);
         assert_eq!(desk.selected, Vec::<String>::new());
-        let _ = std::fs::remove_dir_all(cache);
     }
 
     #[test]
@@ -1121,7 +1135,7 @@ mod tests {
 
     #[test]
     fn the_desktop_folder_lists_folders_first_and_runs_desktop_files() {
-        let dir = chora_kit::testing::TempDir::unmade("chora-xp-desk");
+        let dir = chora_kit::testing::TempDir::unmade("chora-desk");
         fs::create_dir_all(dir.join("zeta")).unwrap();
         fs::write(dir.join("Alpha.txt"), "").unwrap();
         fs::write(dir.join(".hidden"), "").unwrap();
@@ -1136,7 +1150,7 @@ mod tests {
             "[Desktop Entry]\nType=Application\nName=NoEditor\nExec=nope\n",
         )
         .unwrap();
-        let items = scan(&dir, "foot", &mut crate::sheets::tests::icons());
+        let items = scan(&dir, "foot", &mut no_icons());
         let titles: Vec<&str> = items.iter().map(|i| i.title.as_str()).collect();
         assert_eq!(titles, ["zeta", "Alpha.txt", "Editor", "noexec.desktop"]);
         assert_eq!(items[0].open, Open::Folder(dir.join("zeta")));
@@ -1188,11 +1202,10 @@ mod tests {
         assert_eq!(desk.place(&kept), [[8, 8], [8, 96], [8, 184]]);
     }
 
-    /// The windows of the desktop land right of the icons: neither the
-    /// first one that opens nor one dropped onto a label may cover an
-    /// icon label, as invariant I5 of the demo checks.
+    /// A window that keeps right of the strip covers no icon label, as
+    /// invariant I5 of the demo checks.
     #[test]
-    fn no_window_lands_over_a_desktop_icon_label() {
+    fn the_strip_covers_every_label() {
         let area = [0, 0, 800, 570];
         let item = |key: &str, open| Item {
             key: key.into(),
@@ -1208,35 +1221,14 @@ mod tests {
         ];
         desk.area = area;
         desk.places = desk.place(&HashMap::new());
-        let icons = desk.strip(area);
-        assert_eq!(icons, 88);
-
-        let mut places = crate::window::Places::default();
-        let turn = places.turn();
-        let opened = places.place(turn, [568, 383], area, icons);
-        assert_eq!(opened, [112, 24]);
-        let [lx, ly] = desk.places[0];
-        let at = [lx + CELL_W / 2, ly + LABEL_TOP + 1 + LINE / 2];
-        let dropped = crate::wm::dropped_at(area, 568, at, icons);
-        assert_eq!(dropped, [88, 43]);
-
-        let hits = |a: Rect, b: Rect| {
-            a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
-        };
-        for pos in [opened, dropped] {
-            for [x, y] in &desk.places {
-                let label = [
-                    x + (CELL_W - LABEL_PX) / 2,
-                    y + LABEL_TOP + 1,
-                    LABEL_PX,
-                    LINE,
-                ];
-                let title = [pos[0], pos[1], 568, crate::decoration::TITLE];
-                assert!(
-                    !hits(title, label),
-                    "the title bar at {title:?} covers the label at {label:?}"
-                );
-            }
+        let strip = desk.strip(area);
+        assert_eq!(strip, 88);
+        for [x, _] in &desk.places[..2] {
+            let right = x + i32::midpoint(CELL_W, LABEL_PX);
+            assert!(
+                right <= strip,
+                "a label ends at {right}, the strip at {strip}"
+            );
         }
     }
 }

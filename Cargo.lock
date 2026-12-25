@@ -583,6 +583,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "chora-desk"
+version = "0.9.0-rc.4"
+dependencies = [
+ "chora-draw",
+ "chora-kit",
+ "chora-scene",
+ "schemars",
+ "serde",
+]
+
+[[package]]
 name = "chora-draw"
 version = "0.9.0-rc.4"
 dependencies = [
@@ -719,6 +730,7 @@ dependencies = [
 name = "chora-xp"
 version = "0.9.0-rc.4"
 dependencies = [
+ "chora-desk",
  "chora-draw",
  "chora-kit",
  "chora-scene",

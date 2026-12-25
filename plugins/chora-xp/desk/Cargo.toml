@@ -1,0 +1,22 @@
+[dependencies]
+chora-draw.workspace = true
+chora-kit.workspace = true
+chora-scene.workspace = true
+schemars.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+chora-kit = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true
+
+[package]
+description = "The desktop of a stacking window manager for chora: its wallpaper and its icons"
+edition.workspace = true
+license.workspace = true
+name = "chora-desk"
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true

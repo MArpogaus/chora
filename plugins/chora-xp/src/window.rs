@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use crate::{
     decoration::{self, BORDER, Button, Look, SHADOW},
-    theme::{Rect, Theme},
+    theme::{Rect, Theme, pixel},
 };
 use chora_scene::{Command, Mesh, PropsUpdate, ToplevelState, Transform};
 
@@ -29,15 +29,6 @@ pub struct Edges {
     pub top: bool,
     /// The bottom edge.
     pub bottom: bool,
-}
-
-/// The pixel under a position of the pointer.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a pointer position in pixels"
-)]
-pub fn pixel(position: [f64; 2]) -> [i32; 2] {
-    position.map(|p| p.floor() as i32)
 }
 
 /// The edges under a point of the scene: within `inside` pixels inside a

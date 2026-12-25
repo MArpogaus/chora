@@ -438,7 +438,8 @@ with debt. Both only fall, as the size list does.
 
 `tools/cut-check` asks whether a plugin could be packaged and moved to
 another repository alone. These block: a dependency of one crate under
-`plugins/` or `services/` on another (a dev or build dependency too), a
+`plugins/` or `services/` on another (a dev or build dependency too; a
+crate inside the folder of the other moves with it and is free), a
 workspace dependency beyond chora-kit, chora-scene and chora-draw, an
 `include_str!` or `include_bytes!` path or a link that leaves the crate,
 an entry of a `huds` folder other than `neutral` (a look ships its own

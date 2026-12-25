@@ -17,7 +17,6 @@
 use std::{fmt::Write as _, path::PathBuf};
 
 use crate::{
-    config::{self, Wallpaper},
     context::{Act, Entry},
     control::Toggles,
     decoration::{self, BORDER, TITLE},
@@ -27,7 +26,7 @@ use crate::{
     },
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
-    wallpaper::{self, Position},
+    wallpaper::{self, Position, Source, Wallpaper},
 };
 
 /// The client area: XP's dialog is 404 by 455 pixels with its frame.
@@ -142,7 +141,7 @@ pub struct DisplayDialog {
 /// The file of a resolved wallpaper.
 fn file(wallpaper: &Wallpaper) -> Option<&PathBuf> {
     match &wallpaper.picture {
-        config::Picture::File(file) => Some(file),
+        Source::File(file) => Some(file),
         _ => None,
     }
 }
@@ -572,9 +571,7 @@ impl DisplayDialog {
     /// Chooses the background some rows below the one that shows, and scrolls it into view.
     fn step_list(&mut self, step: i64) {
         let row = match &self.shown.picture {
-            config::Picture::File(file) => {
-                (self.walls.iter().position(|w| w == file)).map_or(0, |i| i + 1)
-            }
+            Source::File(file) => (self.walls.iter().position(|w| w == file)).map_or(0, |i| i + 1),
             _ => 0,
         };
         let last = i64::try_from(self.walls.len()).unwrap_or(0);
@@ -582,7 +579,7 @@ impl DisplayDialog {
         let row = usize::try_from(row.clamp(0, last)).unwrap_or(0);
         self.shown.picture = (row.checked_sub(1))
             .and_then(|i| self.walls.get(i))
-            .map_or(config::Picture::None, |w| config::Picture::File(w.clone()));
+            .map_or(Source::None, |w| Source::File(w.clone()));
         self.top = self
             .top
             .clamp((row + 1).saturating_sub(Self::visible()), row);
@@ -610,9 +607,9 @@ impl DisplayDialog {
         }
         let row = self.top + usize::try_from((y - 1).max(0) / ROW).unwrap_or(0);
         if row == 0 {
-            self.shown.picture = config::Picture::None;
+            self.shown.picture = Source::None;
         } else if let Some(wall) = self.walls.get(row - 1) {
-            self.shown.picture = config::Picture::File(wall.clone());
+            self.shown.picture = Source::File(wall.clone());
         }
     }
 
@@ -884,7 +881,7 @@ mod tests {
             physical: [1600, 1000],
             scale: 125,
         };
-        let style = Wallpaper::new("/w/wall3.png".into());
+        let style = filling("/w/wall3.png".into());
         let art = Art {
             walls,
             ..Art::default()
@@ -894,6 +891,15 @@ mod tests {
 
     fn click(p: &mut DisplayDialog, name: &str, at: [i32; 2]) -> Click<Ask> {
         p.click(&Hit::Control(name.into(), at))
+    }
+
+    /// A picture filling the screen, on XP's blue.
+    fn filling(file: PathBuf) -> Wallpaper {
+        Wallpaper {
+            picture: Source::File(file),
+            position: Position::default(),
+            color: wallpaper::DESKTOP_BLUE,
+        }
     }
 
     /// Content of twice the view: the thumb is half the track.
@@ -990,7 +996,7 @@ mod tests {
             physical: [800, 600],
             scale: 100,
         };
-        let mut style = Wallpaper::new(bliss);
+        let mut style = filling(bliss);
         style.position = Position::Stretch;
         let art = Art {
             walls,

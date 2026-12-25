@@ -8,7 +8,7 @@ use super::{
     LEFT_BUTTON, Menu, Panel, Part, RIGHT_BUTTON, Rect, RpcError, Value, Wm, apps, close, context,
     control, decoration, dialog, dropped_on, launch, shared, speed, startmenu, taskbar, wallpaper,
 };
-use crate::window::pixel;
+use crate::theme::pixel;
 
 impl Wm {
     /// Only the left button works the taskbar, the menu and the desktop.

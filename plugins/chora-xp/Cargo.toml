@@ -1,4 +1,5 @@
 [dependencies]
+chora-desk.workspace = true
 chora-draw.workspace = true
 chora-kit.workspace = true
 chora-scene.workspace = true

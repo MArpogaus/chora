@@ -1,9 +1,7 @@
 //! The settings of the plugin (D62), a YAML file that lists every option.
 //! The file `xp.yaml` next to the crate is the default and the reference.
 
-use std::path::PathBuf;
-
-use crate::{control::Toggles, start_dialog, taskbar, theme::Theme, wallpaper};
+use crate::{control::Toggles, start_dialog, taskbar, wallpaper::Wallpaper};
 use chora_kit::actions::{Step, System, Turn};
 use chora_kit::settings::{Common, Settings};
 
@@ -22,81 +20,6 @@ pub struct Program {
     pub command: String,
     /// The name of the icon in the icon theme.
     pub icon: String,
-}
-
-/// The picture of the desktop.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum Picture {
-    /// XP's Bliss when it is installed, else Bløff of the theme.
-    Default,
-    /// The color only.
-    None,
-    /// A PNG, JPEG or SVG file, by its absolute path.
-    File(PathBuf),
-}
-
-/// The background of the desktop.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Wallpaper {
-    pub picture: Picture,
-    pub position: wallpaper::Position,
-    /// Red, green and blue around a centered picture and without one.
-    pub color: [u8; 3],
-}
-
-impl Wallpaper {
-    /// A missing file may come back, for example with a disk; a device
-    /// or a FIFO never is a picture.
-    fn check(&self) -> Result<(), String> {
-        if let Picture::File(file) = &self.picture
-            && !file.is_absolute()
-        {
-            return Err(format!(
-                "wallpaper.picture: {} is no absolute path",
-                file.display()
-            ));
-        }
-        if let Picture::File(file) = &self.picture
-            && file.exists()
-        {
-            chora_kit::check_file(file).map_err(|e| format!("wallpaper.picture: {e}"))?;
-        }
-        Ok(())
-    }
-
-    /// The file of the picture, with XP's Bliss when it is installed, else
-    /// Bløff of the theme, as the default.
-    pub fn file(&self, theme: &Theme) -> Option<PathBuf> {
-        match &self.picture {
-            Picture::Default => Some(
-                chora_kit::xdg::data_file("wallpapers/WindowsXP/bliss.jpg")
-                    .unwrap_or_else(|| theme.path("wallpaper/bloff.png")),
-            ),
-            Picture::None => None,
-            Picture::File(file) => Some(file.clone()),
-        }
-    }
-
-    /// The wallpaper with the file of the default, as Display Properties
-    /// lists it.
-    pub fn resolved(&self, theme: &Theme) -> Self {
-        Self {
-            picture: self.file(theme).map_or(Picture::None, Picture::File),
-            ..self.clone()
-        }
-    }
-
-    /// A picture filling the screen, on XP's blue.
-    #[cfg(test)]
-    pub fn new(file: PathBuf) -> Self {
-        Self {
-            picture: Picture::File(file),
-            position: wallpaper::Position::default(),
-            color: wallpaper::DESKTOP_BLUE,
-        }
-    }
 }
 
 /// The shell commands of the buttons of Turn Off and Log Off.
@@ -310,13 +233,14 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::wallpaper::{DESKTOP_BLUE, Position, Source};
 
     #[test]
     fn the_default_lists_the_defaults_of_xp() {
         let config: Config = parse(DEFAULT).unwrap();
         assert_eq!(config.file_manager, "thunar");
-        assert_eq!(config.wallpaper.picture, Picture::Default);
-        assert_eq!(config.wallpaper.color, wallpaper::DESKTOP_BLUE);
+        assert_eq!(config.wallpaper.picture, Source::Default);
+        assert_eq!(config.wallpaper.color, DESKTOP_BLUE);
         let session = config.session;
         assert_eq!(session.turn_off, None);
         assert_eq!(session.restart, None);
@@ -388,9 +312,9 @@ mod tests {
         let saved = File::<Config>::load(path, DEFAULT).unwrap();
         assert_eq!(
             saved.value.wallpaper.picture,
-            Picture::File("/tmp/red.jpg".into())
+            Source::File("/tmp/red.jpg".into())
         );
-        assert_eq!(saved.value.wallpaper.position, wallpaper::Position::Center);
+        assert_eq!(saved.value.wallpaper.position, Position::Center);
         assert_eq!(saved.value.terminal, "foot", "the other keys stay");
         std::fs::remove_dir_all(dir).unwrap();
     }
