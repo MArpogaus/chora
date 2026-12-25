@@ -5,7 +5,7 @@
 # CHORA_GATE_STEP; any other text still ends the cell with FAIL. The merge gate
 # fails a step that ends without the KNOWN-RED line of an entry for it ("remove
 # the entry"), also --keep-going. tests/known-red.txt itself is empty at
-# the start and holds at most 3 entries (tools/land.sh refuses more).
+# the start and holds at most 3 entries .
 #
 # Usage: tests/known-red-selftest.sh
 # shellcheck disable=SC2016 # the inner shell expands its own arguments

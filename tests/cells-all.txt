@@ -56,7 +56,6 @@ rm -rf "$out"
 tests/2d-guard.sh 8742dee
 tests/agent-sandbox.sh
 tests/agent.sh "./target/debug" "$out"
-tests/cells-for-selftest.sh
 tests/ci-local.sh machete
 tests/clippy-ratchet-selftest.sh
 tests/cut-check-selftest.sh
@@ -197,12 +196,11 @@ tests/gate-xp-volume.sh
 tests/grab-gap-check-selftest.sh
 tests/grab-gap-check.py
 tests/known-red-selftest.sh
-tests/land-selftest.sh
 tests/last-words.sh
 tests/leak-verdict-selftest.sh
 tests/lint-ratchet-selftest.sh
 tests/matrix-cap-selftest.sh
-tests/merge-gate-tier-selftest.sh
+tests/merge-gate-keep-going-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
 tests/merge-gate.sh --identity-check --base "origin/TRUNK"
 tests/merge-gate.sh --red-first-check --red-first-run --base "origin/TRUNK"
 tests/nested-diag-selftest.sh
@@ -218,8 +216,6 @@ tests/size-ratchet-selftest.sh
 tests/sleep-ratchet-selftest.sh
 tests/style-ratchet-selftest.sh
 tests/tiling-scripts-selftest.sh
-tests/trunk-selftest.sh
-tests/trunk-watch-selftest.sh; } & a=$!; [ x${MERGE_GATE_NESTED:-} != x ] || tests/merge-gate-selftest.sh; b=$?; wait $a
 tests/under-load-selftest.sh
 tests/voice-acp.sh
 tests/voice-events.sh

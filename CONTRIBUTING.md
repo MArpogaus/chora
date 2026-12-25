@@ -323,10 +323,7 @@ the flavors with `systemd-analyze --user verify`, and the session entries
 with `desktop-file-validate`. It needs systemd, desktop-file-utils, waybar,
 swaybg, swayidle and kanshi.
 
-A lane passes the output of `tests/cells-for.sh` to the `only` option of `tests/merge-gate.sh`: it prints the cells that the diff against the base touches (the cells that run a changed test script or a lib it sources, the cells that name the binary of a changed crate, every cell for a change to the core, the kit or the scene) and always holds `ci-check`, `pre-commit`, `build`, `test` and `clippy`. `tests/cells-for-selftest.sh` proves it from the `gate-lib` step. The pick is advisory: a plugin that a cell starts only through the session config is not picked, so the train runs the full gate. The `ratchets` step (`tools/sleep-ratchet`, `tools/size-ratchet`, `tools/lint-ratchet`) runs in every lane gate (`--worker`), so a breach is refused before the PM sees it.
-
-`tests/merge-gate.sh` decides whether a merge into the session branch may
-be pushed. It runs `red-first`, `identity` (every commit of the range,
+`tests/merge-gate.sh` decides whether a change may be pushed to dev. It runs `red-first`, `identity` (every commit of the range,
 merges included, has the author and the committer in `expected_identity`
 at the top of the script; each failure names the sha and the identity
 found; `--list` prints the step names), build, test, clippy, the 2D guard, `tests/xp.sh`, the
@@ -355,42 +352,13 @@ and a second gate prints `waits for` and waits. The scripts that the
 gate runs share its lock.
 
 ```bash
-tests/merge-gate.sh --push claude/session
+tests/merge-gate.sh --push dev
 ```
-
-A lane lands itself with `tools/land.sh` (design/merge-strategy.md), the
-one way to push a lane, trunk or the session log. A landing is one merge
-commit: in a detached work tree at `origin/<trunk>` (the branch in
-`tests/trunk`) it runs `git merge --no-ff` of the lane head with the owner
-identity, gates that commit and pushes `HEAD` to trunk, never forced. The
-gate is `tests/merge-gate.sh --tier fast --areas <trunk head>`: the fast
-tier, about 20 minutes, plus the cells that `tests/cells-for.sh` picks for
-the lane, the one map of area cells (a core path picks every cell). When
-trunk moved meanwhile the merge is made again on the new head and the gate
-runs the fast tier plus the cells that the lane diff and the trunk delta
-both pick, at most three tries. A cell that ends in SKIP, a raised number
-in `tools/*-ratchet.list`, fewer `fail "` lines in `tests/gate-*.sh` without
-a findings id in a commit message, and a `tests/known-red.txt` over three
-entries or with one older than 48 hours are refused. Each run is one line in
-`reports/gate-runs.tsv` of the session log. The output is one line per
-step, on red the last 30 lines of the first red log; `tools/land.sh --status`
-is one line on the run that goes. `--dry-run` pushes nothing;
-`--push-only` merges and pushes the branch without a gate (the session
-log); `--revert MERGE_SHA` reverts one landing (`git revert -m 1`, the fast
-tier plus the cells of the reverted diff) and prints the steps to land the
-lane again.
 
 A cell lists a known red in `tests/known-red.txt` (`step|FAIL text|finding
 id|date`): `fail` prints `KNOWN-RED: text` and returns, and the gate fails
 the step when a listed text did not fire. `--keep-going` runs every selected
 step and lists every red at the end.
-
-The full
-gate then runs once per trunk head: `tools/trunk-watch.sh` starts
-`tests/merge-gate.sh --keep-going` on the newest head that has not run
-(detached, one log per head) and `tools/trunk-watch.sh --report` prints the
-new red cells against the last green head, the flakes (green when run
-alone) and the landings in between. It pushes and reverts nothing.
 
 The gate checks the tools of its steps at the start: a fuzzel of at least
 1.11 in `CHORA_TOOLS_BIN` (default `$HOME/.local/bin`, where `setup.sh`

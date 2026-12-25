@@ -26,8 +26,7 @@
 # The merge gate also runs red_first_run (below): see tests/merge-gate.sh.
 #
 # Usage: tests/red-first.sh MSG_FILE
-#   RED_FIRST_BASE  the base of the branch (default
-#                   origin/ and the branch in tests/trunk)
+#   RED_FIRST_BASE  the base of the branch (default origin/dev)
 # Exit status: 0 the commit may go in, 1 RED-FIRST MISSING.
 
 test_files='(^|/)tests/.*\.rs$|^tests/gate-[^/]*\.sh$|^tests/[^/]*-selftest\.sh$|^tests/test_[^/]*\.py$'
@@ -85,7 +84,7 @@ on_base_branch() {
 }
 
 provable_base() {
-    rf_base=${RED_FIRST_BASE:-origin/$(head -n 1 "$(dirname "${BASH_SOURCE[0]}")/trunk")}
+    rf_base=${RED_FIRST_BASE:-origin/dev}
     if ! git rev-parse -q --verify "$rf_base^{commit}" >/dev/null || ! git rev-parse -q --verify HEAD >/dev/null; then
         echo "red-first: no base ref $rf_base or no commit yet, so nothing to prove; the merge gate checks the range"
         return 1

@@ -611,7 +611,7 @@ git -C "$nb" push -q origin HEAD:work 2>/dev/null
 nb_commit "docs(y): note" y.md >/dev/null
 check "single-branch clone: a fix after a pushed test and a docs commit passes" "$(nb_commit "fix(y): green" y.rs)" 0
 check "single-branch clone: that pass names the merge gate" "$(grep -c '^red-first: .*merge gate' "$work/nb.out")" 1
-session=$(head -n 1 "$repo/tests/trunk")
+session=dev
 git -C "$work/nb" push -q "$bare" "main:$session" 2>/dev/null
 nb=$work/session
 git clone -q --branch "$session" "file://$bare" "$nb"
@@ -789,8 +789,6 @@ FAKE_GIT_ORIGIN=bbbbbbbb22222222 run_gate
 check "drift: no local session branch prints no warning" "$(grep -c 'WARNING' "$work/out")" 0
 check "gate-lib: the step runs merge-gate-selftest.sh" \
     "$(grep '^gate-lib|' "$gate" | grep -c 'tests/merge-gate-selftest.sh')" 1
-check "gate-lib: the step runs cells-for-selftest.sh" \
-    "$(grep '^gate-lib|' "$gate" | grep -c 'tests/cells-for-selftest.sh')" 1
 check "gate-lib: the step runs matrix-cap-selftest.sh" \
     "$(grep '^gate-lib|' "$gate" | grep -c 'tests/matrix-cap-selftest.sh')" 1
 
