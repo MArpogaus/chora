@@ -2,9 +2,13 @@
 
 use crate::{
     ANSWER_CHECK, Action, CHIP_TIME, HINT_AGAIN, HINT_TIME, PANEL_UNIT, THEME_CHECK, Tiling,
-    WALLPAPER_UNIT, dress, keys, theme,
+    WALLPAPER_UNIT, card::CARD, dress, keys, theme,
 };
-use chora_kit::{actions::System, keysheet};
+use chora_kit::{
+    actions::System,
+    keysheet,
+    wm::open::{Kind, Surface},
+};
 use chora_scene::{Command, PropsUpdate, ipc::ClientError};
 
 use serde_json::Value;
@@ -23,10 +27,19 @@ impl Tiling {
             .min()
             .map(chora_kit::clock::real);
         let room = self.bar_room.wake().filter(|_| !self.wm.fullscreen_shown());
-        [frame, self.chip_until, self.theme_check, bar, room, held]
-            .into_iter()
-            .flatten()
-            .min()
+        let card = self.card.as_ref().map(|card| card.check);
+        [
+            frame,
+            self.chip_until,
+            self.theme_check,
+            bar,
+            room,
+            held,
+            card,
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     /// Takes the colours of the theme and writes the files of the flavor
@@ -131,10 +144,7 @@ impl Tiling {
             self.still = false;
             self.recolor_from = None;
             done?;
-            if self.keys_open() {
-                self.hide_keys()?;
-                self.toggle_keys()?;
-            }
+            self.redraw_sheets()?;
         }
         Ok(())
     }
@@ -236,7 +246,7 @@ impl Tiling {
         let due = self
             .hinted
             .is_none_or(|at| now.duration_since(at) >= HINT_AGAIN);
-        if self.keys_open() || !due {
+        if self.sheet_open() || !due {
             return Ok(());
         }
         self.hinted = Some(now);
@@ -321,8 +331,9 @@ impl Tiling {
     /// Shows the key list when it is hidden, and hides it when it shows.
     pub(super) fn toggle_keys(&mut self) -> Result<(), ClientError> {
         if self.keys_open() {
-            return self.hide_keys();
+            return self.hide_sheets();
         }
+        self.hide_sheets()?;
         let Some((output, size)) = self.wm.current_output() else {
             return Ok(());
         };
@@ -335,23 +346,34 @@ impl Tiling {
                 self.apply(fit)?;
             }
         }
+        self.raise_sheet(keys::KEYS)
+    }
+
+    /// Shows the sheet that was drawn, with a fade, and gives it the
+    /// keyboard.
+    pub(super) fn raise_sheet(&mut self, id: &str) -> Result<(), ClientError> {
         let fade = self.wm.config.animates().then_some(dress::FADE);
-        let mut commands = vec![dress::change(
-            keys::KEYS.into(),
-            PropsUpdate {
-                opacity: Some(1.0),
-                ..PropsUpdate::default()
+        let shown = PropsUpdate {
+            opacity: Some(1.0),
+            ..PropsUpdate::default()
+        };
+        self.apply(vec![
+            dress::change(id.into(), shown, fade),
+            Command::FocusNode {
+                node: Some(id.into()),
             },
-            fade,
-        )];
-        commands.push(Command::FocusNode {
-            node: Some(keys::KEYS.into()),
-        });
-        self.apply(commands)?;
-        self.open.open(
-            chora_kit::wm::open::Surface::new(keys::KEYS, chora_kit::wm::open::Kind::Sheet).modal(),
-        );
+        ])?;
+        self.open.open(Surface::new(id, Kind::Sheet).modal());
         Ok(())
+    }
+
+    /// Draws the open sheet again in the colours and the words of now.
+    pub(super) fn redraw_sheets(&mut self) -> Result<(), ClientError> {
+        if self.keys_open() {
+            self.toggle_keys()?;
+            self.toggle_keys()?;
+        }
+        self.paint_card()
     }
 
     /// The updates that make the panel of the key list as wide as the
@@ -391,29 +413,33 @@ impl Tiling {
         self.open.contains(keys::KEYS)
     }
 
-    /// Hides the key list when it shows, and does nothing when it does not.
-    pub(super) fn hide_keys_if_open(&mut self) -> Result<(), ClientError> {
-        if self.keys_open() {
-            self.hide_keys()?;
-        }
-        Ok(())
+    /// Whether the key list or the shared settings show, and hold the
+    /// keyboard.
+    pub(super) fn sheet_open(&self) -> bool {
+        self.keys_open() || self.card_open()
     }
 
-    /// Hides the key list and gives the keyboard back: to the focused
-    /// window, or to the desktop of tiling when it held the keyboard
-    /// before (D119).
-    pub(super) fn hide_keys(&mut self) -> Result<(), ClientError> {
-        self.open.shut(keys::KEYS);
-        let back = (self.focus.node())
-            .filter(|n| *n == crate::NAME)
-            .map(String::from);
-        self.apply(vec![
-            Command::FocusNode { node: back },
-            Command::Remove {
-                id: keys::KEYS.into(),
-                to: None,
-            },
-        ])
+    /// Hides the key list and the shared settings and gives the keyboard
+    /// back: to the focused window, or to the desktop of tiling when it
+    /// held the keyboard before (D119). Does nothing when none shows.
+    pub(super) fn hide_sheets(&mut self) -> Result<(), ClientError> {
+        self.card = None;
+        for id in [keys::KEYS, CARD] {
+            if self.open.shut(id).is_none() {
+                continue;
+            }
+            let back = (self.focus.node())
+                .filter(|n| *n == crate::NAME)
+                .map(String::from);
+            self.apply(vec![
+                Command::FocusNode { node: back },
+                Command::Remove {
+                    id: id.into(),
+                    to: None,
+                },
+            ])?;
+        }
+        Ok(())
     }
 }
 

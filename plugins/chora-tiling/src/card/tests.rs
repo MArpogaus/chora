@@ -1,0 +1,147 @@
+//! Unit tests of the card of the shared settings, on the fake core of the
+//! tests of tiling.
+
+use super::*;
+use crate::tests::on_fake_core;
+use chora_kit::volume::Volume;
+
+/// A tiling with an output of 1280x720 and the open card.
+fn open_card(name: &str) -> (Tiling, chora_kit::testing::Log) {
+    let (mut tiling, log) = on_fake_core(name);
+    let area = [0, 0, 1280, 720];
+    tiling.wm.set_output("X", area, area);
+    tiling.toggle_card().unwrap();
+    assert!(tiling.card_open());
+    (tiling, log)
+}
+
+/// The value of a key in the file of the system settings of the tiling.
+fn saved(tiling: &Tiling) -> chora_kit::system::System {
+    chora_kit::system::load_beside(tiling.settings.file())
+}
+
+/// The keys change what the row says and the file has it; Escape closes.
+#[test]
+fn the_keys_of_the_card_change_the_settings_of_the_system() {
+    let (mut tiling, _) = open_card("card-keys");
+    tiling.scheme = Scheme::Ink;
+    tiling.card_key("Left").unwrap();
+    assert_eq!(saved(&tiling).appearance.dark, Some(false));
+    for key in ["Down", "Down", "Right", "Down", "Right"] {
+        tiling.card_key(key).unwrap();
+    }
+    assert_eq!(saved(&tiling).clock.hours, Some(12));
+    assert_eq!(saved(&tiling).effects.motion, Some(false));
+    tiling.card_key("Escape").unwrap();
+    assert!(!tiling.card_open() && tiling.card.is_none());
+}
+
+/// A press on a half of a track takes its word, a drag changes no choice,
+/// and a press beside the panel closes the card.
+#[test]
+fn the_pointer_takes_the_word_that_it_presses() {
+    let (mut tiling, _) = open_card("card-pointer");
+    let clock = part(Row::Clock, "track");
+    tiling.card_pressed(&clock, CHOICE - 9.0, true).unwrap();
+    assert_eq!(saved(&tiling).clock.hours, None, "a drag");
+    tiling.card_pressed(&clock, CHOICE - 9.0, false).unwrap();
+    assert_eq!(saved(&tiling).clock.hours, Some(12));
+    tiling.card_pressed(&node("panel"), 3.0, false).unwrap();
+    assert!(tiling.card_open(), "the panel itself does nothing");
+    tiling.card_pressed(&node("scrim"), 3.0, false).unwrap();
+    assert!(!tiling.card_open());
+}
+
+/// One sheet shows at a time: the key list takes the place of the card,
+/// the card that of the key list, and `hide_keys` hides both.
+#[test]
+fn the_card_and_the_key_list_take_turns() {
+    let (mut tiling, _) = open_card("card-turns");
+    tiling.toggle_keys().unwrap();
+    assert!(tiling.keys_open() && !tiling.card_open());
+    tiling.toggle_card().unwrap();
+    assert!(tiling.card_open() && !tiling.keys_open());
+    tiling.tune("hide_keys", serde_json::json!({})).unwrap();
+    assert!(!tiling.sheet_open());
+}
+
+/// A change of the theme reaches every node that shows a colour: the
+/// panel, the words and the controls (the panel stayed dark in the light
+/// theme).
+#[test]
+fn a_change_of_the_theme_recolours_every_node() {
+    let shown = Shown {
+        now: Now {
+            dark: false,
+            twelve: false,
+            motion: true,
+            sound: Some(Reading::Level(Volume {
+                percent: 40,
+                muted: false,
+            })),
+        },
+        marked: Row::Look,
+        colors: &Colors::of(Scheme::Paper),
+        language: Language::En,
+    };
+    let painted: Vec<String> = paint(&shown, None)
+        .into_iter()
+        .filter_map(|command| match command {
+            Command::Update { id, props }
+                if props
+                    .color
+                    .or(props.border.flatten().map(|b| b.color))
+                    .is_some() =>
+            {
+                Some(id)
+            }
+            _ => None,
+        })
+        .collect();
+    let takes = |id: &str| id.ends_with("sound-track") || id == node("file");
+    for command in draw("screen:X", [1280.0, 720.0], &shown) {
+        if let Command::Create { id, kind, .. } = command
+            && kind != NodeKind::Group
+            && !takes(&id)
+        {
+            assert!(painted.contains(&id), "{id} keeps its colour");
+        }
+    }
+}
+
+/// The thumb stands behind the word that holds, and the knob at the level.
+#[test]
+fn the_thumbs_and_the_knob_stand_where_the_state_is() {
+    let sound = |percent, muted| Some(Reading::Level(Volume { percent, muted }));
+    let colors = Colors::of(Scheme::Paper);
+    let x = |now: Now, id: String| {
+        let shown = Shown {
+            now,
+            marked: Row::Look,
+            colors: &colors,
+            language: Language::En,
+        };
+        let updates = paint(&shown, None);
+        updates.iter().find_map(|command| match command {
+            Command::Update { id: i, props } if *i == id && props.visible != Some(false) => {
+                props.transform.map(|t| t.translation_2d().0)
+            }
+            _ => None,
+        })
+    };
+    let now = Now {
+        dark: false,
+        twelve: true,
+        motion: true,
+        sound: sound(100, false),
+    };
+    assert_eq!(x(now, part(Row::Look, "thumb")), Some(LEFT + INSET));
+    assert_eq!(x(now, part(Row::Clock, "thumb")), Some(LEFT + CHOICE / 2.0));
+    assert_eq!(x(now, part(Row::Sound, "knob")), Some(LEFT + TRACK - KNOB));
+    let silent = Now {
+        sound: Some(Reading::NoOutput),
+        ..now
+    };
+    assert_eq!(x(silent, part(Row::Sound, "knob")), None, "no slider");
+    assert_eq!(x(silent, part(Row::Sound, "level")), Some(LEFT));
+}

@@ -176,6 +176,7 @@ pub fn all(config: &Config, plain: bool) -> Vec<Row> {
             Action::Look(Look::PreviousScene | Look::Back | Look::Swallow)
             | Action::System(
                 System::Keys
+                | System::Settings
                 | System::Terminal
                 | System::Launcher
                 | System::Screencast

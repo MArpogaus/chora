@@ -299,7 +299,7 @@ const ORDER: [&str; 46] = [
     "Volume up",
     "Volume down",
     "Mute sound",
-    "Edit settings",
+    "Settings",
     "Read the settings again",
     "All keys",
 ];
@@ -406,7 +406,7 @@ pub fn rows(config: &Config, lang: Language) -> Vec<(&'static str, Vec<(String, 
         .collect()
 }
 
-fn color(rgb: [f64; 3], alpha: f64) -> [f64; 4] {
+pub(crate) fn color(rgb: [f64; 3], alpha: f64) -> [f64; 4] {
     [rgb[0], rgb[1], rgb[2], alpha]
 }
 
@@ -415,7 +415,7 @@ fn px(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-fn create(id: &str, kind: NodeKind, parent: &str, props: PropsUpdate) -> Command {
+pub(crate) fn create(id: &str, kind: NodeKind, parent: &str, props: PropsUpdate) -> Command {
     Command::Create {
         id: id.into(),
         kind,
@@ -425,7 +425,7 @@ fn create(id: &str, kind: NodeKind, parent: &str, props: PropsUpdate) -> Command
 }
 
 /// How a text looks: its place, size, weight, face and colour.
-struct Face {
+pub(crate) struct Face {
     at: [f64; 2],
     size: f64,
     weight: u16,
@@ -434,7 +434,7 @@ struct Face {
 }
 
 impl Face {
-    fn new(at: [f64; 2], size: f64, weight: u16, rgb: [f64; 3]) -> Self {
+    pub(crate) fn new(at: [f64; 2], size: f64, weight: u16, rgb: [f64; 3]) -> Self {
         Self {
             at,
             size,
@@ -445,7 +445,7 @@ impl Face {
     }
 }
 
-fn text(id: &str, parent: &str, words: &str, face: &Face) -> Command {
+pub(crate) fn text(id: &str, parent: &str, words: &str, face: &Face) -> Command {
     create(
         id,
         NodeKind::Text,
@@ -464,7 +464,13 @@ fn text(id: &str, parent: &str, words: &str, face: &Face) -> Command {
 
 /// A glass rect: the surface colour, a hairline in the line colour and a
 /// backdrop blur, at a place.
-fn glass(id: &str, parent: &str, at: [f64; 2], size: [f64; 2], colors: &Colors) -> Command {
+pub(crate) fn glass(
+    id: &str,
+    parent: &str,
+    at: [f64; 2],
+    size: [f64; 2],
+    colors: &Colors,
+) -> Command {
     create(
         id,
         NodeKind::Rect,
@@ -472,19 +478,26 @@ fn glass(id: &str, parent: &str, at: [f64; 2], size: [f64; 2], colors: &Colors) 
         PropsUpdate {
             transform: Some(Transform::translate(at[0], at[1], 0.0)),
             size: Some(size),
-            color: Some(color(channels(&colors.surface), 0.97)),
             radius: Some(14.0),
-            border: Some(Some(Border {
-                width: 1.0,
-                color: color(channels(&colors.line), 1.0),
-            })),
             backdrop: Some(Some(Backdrop {
                 blur: 24.0,
                 saturation: 1.2,
             })),
-            ..PropsUpdate::default()
+            ..tint(colors)
         },
     )
+}
+
+/// The colours of a glass rect.
+pub(crate) fn tint(colors: &Colors) -> PropsUpdate {
+    PropsUpdate {
+        color: Some(color(channels(&colors.surface), 0.97)),
+        border: Some(Some(Border {
+            width: 1.0,
+            color: color(channels(&colors.line), 1.0),
+        })),
+        ..PropsUpdate::default()
+    }
 }
 
 /// What a row of the key list draws, in the coordinates of the panel.
@@ -627,9 +640,18 @@ fn room(output: [f64; 2]) -> f64 {
 
 /// Where a panel of a size stands: in the middle of the output, or right
 /// under the gap of the bar when it is too high for the middle.
-fn origin(output: [f64; 2], size: [f64; 2]) -> [f64; 2] {
+pub(crate) fn origin(output: [f64; 2], size: [f64; 2]) -> [f64; 2] {
     let [x, y] = [0, 1].map(|axis| ((output[axis] - size[axis]) / 2.0).floor());
     [x, y.max(BAR_CLEARANCE)]
+}
+
+/// The scrim over an output, under a panel.
+pub(crate) fn scrim(output: [f64; 2], colors: &Colors) -> PropsUpdate {
+    PropsUpdate {
+        size: Some(output),
+        color: Some(color(channels(&colors.base), SCRIM)),
+        ..PropsUpdate::default()
+    }
 }
 
 /// The commands that draw the key list centred on an output of the given
@@ -644,11 +666,6 @@ pub fn key_list(
 ) -> Vec<Command> {
     let plan = plan(groups, room(output));
     let origin = origin(output, plan.size);
-    let scrim = PropsUpdate {
-        size: Some(output),
-        color: Some(color(channels(&colors.base), SCRIM)),
-        ..PropsUpdate::default()
-    };
     let body = format!("{KEYS}-body");
     let mut commands = vec![
         create(
@@ -660,7 +677,12 @@ pub fn key_list(
                 ..PropsUpdate::default()
             },
         ),
-        create(&format!("{KEYS}-scrim"), NodeKind::Rect, KEYS, scrim),
+        create(
+            &format!("{KEYS}-scrim"),
+            NodeKind::Rect,
+            KEYS,
+            scrim(output, colors),
+        ),
         glass(&format!("{KEYS}-panel"), KEYS, origin, plan.size, colors),
         create(&body, NodeKind::Group, KEYS, PropsUpdate::at(origin)),
     ];
@@ -1162,14 +1184,14 @@ mod tests {
     }
 
     #[test]
-    fn edit_settings_stands_beside_the_reload_key() {
+    fn the_settings_stand_beside_the_reload_key() {
         let groups = groups();
         let system = &groups[groups.len() - 1].1;
         let at = system
             .iter()
-            .position(|(_, words)| words == "Edit settings")
-            .expect("a row Edit settings in the system group");
-        assert_eq!(system[at].0, "Super+S");
+            .position(|(_, words)| words == "Settings")
+            .expect("a row Settings in the system group");
+        assert_eq!(system[at].0, "Super+, / Super+S");
         assert_eq!(
             system[at + 1],
             (

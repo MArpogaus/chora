@@ -6,7 +6,7 @@
 //! wheel over the door or the rows and the keys of the door keep their steps.
 
 use chora_kit::{
-    volume::{Change, Reading, STEP, Volume},
+    volume::{Change, Reading, Volume},
     words::{Language, Word},
 };
 use chora_scene::{Command, NodeKind, PropsUpdate, ipc::ClientError};
@@ -395,9 +395,7 @@ impl Mc {
         let Some(Level { track, .. }) = self.level else {
             return;
         };
-        let scaled = (x / track[2]).clamp(0.0, 1.0) * 100.0 / f64::from(STEP);
-        let steps = (0..=100 / STEP).find(|n| f64::from(*n) + 0.5 > scaled);
-        let percent = steps.unwrap_or(100 / STEP) * STEP;
+        let percent = chora_kit::rows::level(x / track[2]);
         let level = Volume {
             percent,
             muted: false,

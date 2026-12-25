@@ -43,6 +43,8 @@ pub enum System {
     /// construct and `show_keys` that of tiling, read for one release.
     #[serde(alias = "help", alias = "show_keys")]
     Keys,
+    /// Shows the shared settings ([`crate::rows`]), or hides them.
+    Settings,
     /// Asks the HUD host to open the chat with a helper.
     Chat,
     /// Locks the screen.
@@ -114,12 +116,13 @@ pub enum Action<L> {
 
 /// The actions of the system that a binding spells as a plain name; `help`
 /// and `show_keys` are old spellings of `keys`.
-const NAMES: [&str; 12] = [
+const NAMES: [&str; 13] = [
     "terminal",
     "launcher",
     "keys",
     "help",
     "show_keys",
+    "settings",
     "chat",
     "lock",
     "power",

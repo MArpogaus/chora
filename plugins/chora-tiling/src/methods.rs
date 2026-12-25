@@ -46,6 +46,12 @@ pub(super) fn layout_methods() -> Vec<ExportMethod> {
             json!({}),
             &[],
         ),
+        runtime::method(
+            "show_settings",
+            "Shows the settings of every view (light or dark, sound, clock, motion), or hides them, as the binding does.",
+            json!({}),
+            &[],
+        ),
         runtime::privileged(
             ["Shall I open the chat?", "Soll ich den Chat öffnen?"],
             runtime::method(

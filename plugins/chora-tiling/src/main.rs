@@ -10,6 +10,7 @@
 )]
 
 mod bar_room;
+mod card;
 mod closer;
 mod commands;
 mod config;
@@ -230,6 +231,8 @@ struct Tiling {
     helper: chora_kit::helper::Helper,
     /// When the layout chip leaves.
     chip_until: Option<std::time::Instant>,
+    /// The open card of the shared settings.
+    card: Option<card::Card>,
     /// When the hint of an unbound chord showed last.
     hinted: Option<std::time::Instant>,
     /// The notice of the last failed reload, which the next one dismisses.
@@ -546,8 +549,7 @@ fn apply_theme(args: &Args) -> ExitCode {
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-tiling")?;
     let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
-    let mut methods = exported_methods();
-    methods.extend(settings::File::<Config>::methods());
+    let methods = [exported_methods(), settings::File::<Config>::methods()].concat();
     let rt = Runtime::start(NAME, args.outputs.clone(), &EVENTS, methods)?;
     let book = lifecycle::book(rt.filters());
     let mut tiling = Tiling {
@@ -585,6 +587,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         open: chora_kit::wm::open::Open::default(),
         helper: chora_kit::helper::Helper::default(),
         chip_until: None,
+        card: None,
         hinted: None,
         reload_notice: None,
         colors: theme::Colors::of(theme::Scheme::Ink),
@@ -676,6 +679,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
         }
         tiling.release(chora_kit::clock::now())?;
         tiling.end_chip(now)?;
+        tiling.follow_card(now)?;
         tiling.follow_system(now)?;
         tiling.check_bar(now);
         tiling.end_bar_room(now)?;
@@ -683,7 +687,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
 }
 
 /// The events that tiling handles.
-const EVENTS: [&str; 25] = [
+const EVENTS: [&str; 26] = [
     chora_kit::system::EVENT,
     "voice.state",
     "voice.say",
@@ -703,6 +707,7 @@ const EVENTS: [&str; 25] = [
     "output.removed",
     "pointer.entered",
     "pointer.pressed",
+    "pointer.moved",
     "pointer.released",
     "focus.changed",
     "focus.node",
@@ -750,7 +755,7 @@ impl Plugin for Tiling {
     /// holds the keyboard over the desktop and gives it back when it
     /// hides, so the desktop stays while it shows.
     fn refresh(&mut self) {
-        if !self.keys_open() {
+        if !self.sheet_open() {
             self.focus.refresh_node(&mut self.rt.conn, NAME);
         }
     }
@@ -771,7 +776,7 @@ impl Plugin for Tiling {
         self.theme_check = Some(std::time::Instant::now());
         self.wm.config.common.system = self.settings.value.common.system.clone();
         self.effects.set(self.settings.value.kinds());
-        Ok(())
+        self.paint_card().map_err(RpcError::rejected)
     }
 }
 
@@ -812,6 +817,10 @@ impl Host for Tiling {
 
     fn keys(&mut self) -> Result<(), ClientError> {
         self.toggle_keys()
+    }
+
+    fn shared_settings(&mut self) -> Result<(), ClientError> {
+        self.toggle_card()
     }
 
     fn run(&mut self, command: &str) -> Result<(), ClientError> {
@@ -965,10 +974,7 @@ impl Tiling {
         self.effects.set(self.settings.value.kinds());
         self.grab_all()?;
         self.rt.end_grabs()?;
-        if self.keys_open() {
-            self.hide_keys()?;
-            self.toggle_keys()?;
-        }
+        self.redraw_sheets()?;
         let done = self.relayout();
         self.recolor_from = None;
         done
@@ -1016,8 +1022,8 @@ impl Tiling {
             .ok()
             .filter(|_| data["open"] == true);
         let output = data["output"].as_str().unwrap_or_default();
-        if rect.is_some() && self.keys_open() {
-            self.hide_keys()?;
+        if rect.is_some() {
+            self.hide_sheets()?;
         }
         if self.wm.set_panel(output, rect) {
             self.relayout()?;
@@ -1213,8 +1219,12 @@ impl Tiling {
                 self.toggle_keys().map_err(RpcError::rejected)?;
                 false
             }
+            "show_settings" => {
+                self.toggle_card().map_err(RpcError::rejected)?;
+                false
+            }
             "hide_keys" => {
-                self.hide_keys_if_open().map_err(RpcError::rejected)?;
+                self.hide_sheets().map_err(RpcError::rejected)?;
                 false
             }
             "set_layout" | "next_layout" => {
@@ -1280,14 +1290,28 @@ impl Tiling {
                 text: _,
                 injected: _, // injected: hears drops an injected key unless tiling accepts them
             } => {
-                let escape = self.keys_open() && key == "Escape" && *state == PressState::Pressed;
-                Some(if escape { self.hide_keys() } else { Ok(()) })
+                let pressed = *state == PressState::Pressed;
+                Some(match key.as_str() {
+                    _ if pressed && self.card_open() => self.card_key(key),
+                    "Escape" if pressed => self.hide_sheets(),
+                    _ => Ok(()),
+                })
+            }
+            Event::PointerPressed { node, local, .. } // injected: as below
+                if self.card_open() && node.starts_with(card::CARD) =>
+            {
+                Some(self.card_pressed(node, local[0], false))
+            }
+            Event::PointerMoved { node, local, .. } // injected: as below
+                if self.card_open() && node.starts_with(card::CARD) =>
+            {
+                Some(self.card_pressed(node, local[0], true))
             }
             Event::PointerPressed { node, .. } // injected: hears drops an injected press unless tiling accepts them
                 if self.keys_open() && node.starts_with(keys::KEYS) =>
             {
                 Some(if node.ends_with("scrim") {
-                    self.hide_keys()
+                    self.hide_sheets()
                 } else {
                     Ok(())
                 })
@@ -1560,6 +1584,7 @@ mod tests {
             open: chora_kit::wm::open::Open::default(),
             helper: chora_kit::helper::Helper::default(),
             chip_until: None,
+            card: None,
             hinted: None,
             reload_notice: None,
             colors: theme::Colors::of(theme::Scheme::Ink),
@@ -2290,7 +2315,7 @@ mod tests {
         assert_eq!(open.as_deref(), Some(NAME), "the key list holds it");
         desk.store(true, Ordering::SeqCst);
         let from = methods.lock().unwrap().len();
-        tiling.hide_keys().unwrap();
+        tiling.hide_sheets().unwrap();
         let back = commands_from(&methods, from);
         assert!(
             back.iter().any(|c| c["focus_node"]["node"] == NAME),

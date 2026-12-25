@@ -110,6 +110,7 @@ const fn place(action: &KeyAction) -> (&'static str, u8) {
         KeyAction::Look(Look::Desktop) => (GROUPS[0], 1),
         KeyAction::System(System::Launcher) => (GROUPS[0], 2),
         KeyAction::System(System::Keys) => (GROUPS[0], 3),
+        KeyAction::System(System::Settings) => (GROUPS[0], 4),
         KeyAction::Look(Look::Switch(_)) => (GROUPS[0], 9),
         KeyAction::Look(Look::Files) => (GROUPS[0], 10),
         KeyAction::System(System::Run(_) | System::Terminal) => (GROUPS[0], 20),

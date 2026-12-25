@@ -118,7 +118,7 @@ impl From<Own> for Action {
 }
 
 /// Whether tiling does the system action: a command, a close, a give, a
-/// drag, the volume and the key list. The terminal, the launcher, the
+/// drag, the volume, the key list and the shared settings. The terminal, the launcher, the
 /// chat, the locker, the power menu and the screenshot are commands of
 /// its bindings (`run`), a step through the desks and a turn of the cube
 /// have no meaning here.
@@ -132,6 +132,7 @@ pub const fn acts_in_tiling(system: &System) -> bool {
             | System::Drag
             | System::Volume(_)
             | System::Keys
+            | System::Settings
             | System::Screencast
     )
 }
@@ -540,13 +541,14 @@ mod tests {
     }
 
     #[test]
-    fn super_s_opens_the_settings_in_an_editor() {
+    fn two_keys_open_the_settings() {
         let config = parse::<Config>(DEFAULT).unwrap();
-        assert_eq!(
-            config.common.bindings["MOD+s"],
-            Action::System(System::Run("chora-tiling --launch settings".into()))
-        );
-        assert_eq!(config.labels["MOD+s"], "Edit settings");
+        for key in ["MOD+s", "MOD+comma"] {
+            assert_eq!(
+                config.common.bindings[key],
+                Action::System(System::Settings)
+            );
+        }
     }
 
     #[test]

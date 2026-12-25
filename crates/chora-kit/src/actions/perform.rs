@@ -44,6 +44,15 @@ pub trait Host: Windows {
     /// The look's own.
     fn keys(&mut self) -> Result<(), Self::Error>;
 
+    /// Shows or hides the shared settings.
+    ///
+    /// # Errors
+    ///
+    /// The look's own.
+    fn shared_settings(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
     /// Opens the chat with a helper.
     ///
     /// # Errors
@@ -193,6 +202,7 @@ pub fn perform<H: Host>(host: &mut H, system: &System) -> Result<(), H::Error> {
         System::Run(command) => host.run(command),
         System::Volume(change) => host.volume(*change),
         System::Keys => host.keys(),
+        System::Settings => host.shared_settings(),
         System::Chat => host.chat(),
         System::Give(to) => host.give(to),
         System::Terminal => host.terminal(),
