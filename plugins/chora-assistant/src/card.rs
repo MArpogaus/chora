@@ -174,6 +174,16 @@ impl Ink {
         }
     }
 
+    /// The box of the badge: on the page of a look its words stand alone,
+    /// without a rule around them.
+    fn label(self) -> Style {
+        let plain = self.page.is_some() && !self.xp;
+        Style {
+            border: if plain { self.fill } else { self.border },
+            ..self.style()
+        }
+    }
+
     fn style(self) -> Style {
         Style {
             fill: self.fill,
@@ -189,10 +199,6 @@ impl Ink {
         let [r, g, b] = self.text;
         [r, g, b, 255]
     }
-}
-
-fn style() -> Style {
-    Ink::HOST.style()
 }
 
 /// The theme of the card and the badge: the fonts of the host only.
@@ -1080,10 +1086,10 @@ fn badge_place(
     clamp(at[0], y)
 }
 
-/// The badge of a muted mic: a click on it turns the mic on. It keeps clear
-/// of the card, if there is one.
+/// The badge of a muted mic, drawn in `ink` as the card is: a click on it
+/// turns the mic on. It keeps clear of the card, if there is one.
 pub fn badge(
-    theme: &mut Theme,
+    (theme, ink): (&mut Theme, Ink),
     language: Language,
     (figure, area): ([i32; 4], [i32; 4]),
     avoid: Option<[i32; 4]>,
@@ -1091,11 +1097,11 @@ pub fn badge(
     let text = Word::Muted.text(language);
     let [w, h] = badge_size(theme, language, area);
     let picture = Picture::new(w, h)
-        .svg(style().shape([w, h], 0))
+        .svg(ink.label().shape([w, h], 0))
         .text(Text::new(
             text,
             Font::Body,
-            [TEXT[0], TEXT[1], TEXT[2], 255],
+            ink.ink(),
             [PAD, 6, w - 2 * PAD, LINE],
         ));
     let at = badge_place([w, h], figure, area, avoid);
@@ -1820,12 +1826,25 @@ mod tests {
         assert_eq!(width([500, 400], None), 436);
     }
 
+    /// Two simulated users (12-25) took the badge on the page of mc for a
+    /// box over the state line: there it is words on the page.
+    #[test]
+    fn the_badge_on_a_page_is_words_without_a_box() {
+        let page = Ink::page([28, 28, 28], [217, 212, 201], [173, 171, 163]);
+        assert_eq!(
+            (page.label().fill, page.label().border),
+            (page.fill, page.fill)
+        );
+        assert_eq!(Ink::HOST.label().border, BORDER);
+        assert_eq!(Ink::XP.label().border, Ink::XP.border);
+    }
+
     #[test]
     fn the_badge_names_the_way_back_and_takes_clicks() {
         let cache = cache("badge");
         let mut theme = theme(&cache, "sans-serif").unwrap();
         let place = ([1240, 760, 24, 24], [0, 0, 1280, 800]);
-        let commands = badge(&mut theme, Language::En, place, None);
+        let commands = badge((&mut theme, Ink::HOST), Language::En, place, None);
         let [Command::Create { id, props, .. }] = commands.as_slice() else {
             panic!("{commands:?}")
         };

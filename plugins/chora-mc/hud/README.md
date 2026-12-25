@@ -36,5 +36,5 @@ wide.
 | `state-dark.svg` | the same marks in the colours of the dark page; the panels `state` and `state-dark` of `hud.yaml` take each its theme by `when: {theme: ...}` | drawn for chora | GPL-3.0-or-later, as chora |
 
 The fonts are those of the system, as for mc itself. The question card and
-the badge of a muted mic are the host's; the card takes the page of this
+the badge of a muted mic are the host's; both take the page of this
 folder. The format is in `docs/hud.md`.

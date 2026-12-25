@@ -188,8 +188,8 @@ def weather():
     current = data["current_condition"][0]
     today = data["weather"][0]
     lines = [
-        f"{current['weatherDesc'][0]['value'].strip()}, {current['temp_C']} °C, "
-        f"from {today['mintempC']} to {today['maxtempC']} °C today."
+        f"{current['weatherDesc'][0]['value'].strip()}, {current['temp_C']}\u00a0°C, "
+        f"from {today['mintempC']} to {today['maxtempC']}\u00a0°C today."
     ]
     hour = now().tm_hour * 100
     rain = [

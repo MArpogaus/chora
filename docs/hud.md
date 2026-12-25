@@ -580,7 +580,8 @@ that names its helper (`name`) has the title "Question from NAME".
 A panel with `source: voice` and `action: mute` mutes the mic on a
 click and never unmutes it. While the mic is muted, the host draws a
 badge, "Microphone off. Click to turn it on.", beside the figure, above
-the card; a click on it that a person made turns the mic on. An injected
+the card and in the colours of the card (on the page of a look with a
+`slot` the words stand without a box); a click on it that a person made turns the mic on. An injected
 click on the badge or the figure does not; it shows the line "Please use your own mouse or
 keyboard.". A folder whose voice panel has no `mute`
 action has a figure that takes no click, and the badge is still there.

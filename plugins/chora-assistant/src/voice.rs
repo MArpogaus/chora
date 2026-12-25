@@ -877,13 +877,14 @@ impl Agent {
         };
         self.card_theme.set_scale(scale);
         let mut commands = self.ensure_top(&output.name);
+        let ink = self.card_ink().0;
         let (theme, language) = (&self.card_theme, self.language);
         let avoid = self
             .card
             .as_ref()
             .map(|shown| card::rect(theme, shown, language, output.size));
         commands.extend(card::badge(
-            &mut self.card_theme,
+            (&mut self.card_theme, ink),
             language,
             (figure, assistant::work_area(&output)),
             avoid,
