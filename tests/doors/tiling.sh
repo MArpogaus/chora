@@ -153,9 +153,10 @@ cell_helper_door() {
     doors_voice || return 1
     (sleep 3 && helper_start) &
     pids+=($!)
-    until_ok 'helper_says "coder · idle"' 40 || why "the helper word is $(module_text helper)" || return 1
+    until_ok 'helper_says "coder · listening"' 40 || why "the helper word is $(module_text helper)" || return 1
     ink_at "$helper_x" || why "no word in the bar at $helper_x" || return 1
-    readers_agree "coder · idle" || why "of 12 readers at once some said: $(sort -u "$work/readers")" || return 1
+    ! ctl query id:hud | jq -e '.[0].visible' >/dev/null || why "the figure floats over the tiles at rest" || return 1
+    readers_agree "coder · listening" || why "of 12 readers at once some said: $(sort -u "$work/readers")" || return 1
     chat_close
     click "$helper_x" "$bar_y"
     until_ok chat_open || why "the click opened no chat: $(tail -n 4 "$work/assistant.log" "$GATE_ENV")" || return 1

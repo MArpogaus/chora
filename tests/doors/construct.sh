@@ -2,18 +2,18 @@
 # The cells of the doors gate (tests/gate-doors.sh) for construct: the keys
 # are the bindings of construct.yaml and must work in the walk and flown
 # into a pane; the doors are the words of the corner strip at the top left
-# (Programs, Helper, Keys, Lock, Power, Screenshot, the volume word and
-# the clock), which shows in the walk only and comes back after a step out of a pane,
-# and the island of the HUD host, clicked at its node: it says the state
-# word of the voice agent, and the chat that it opens with the one helper
-# names it with its state; the key list is
+# (the clock, Programs, Keys, Lock, Power, Screenshot, the volume word and
+# the word of the helper with its state), which shows in the walk only and comes
+# back after a step out of a pane. A click on the word of the helper opens the
+# chat, which names the helper with its state, and no island of the HUD host
+# floats over the space at rest; the key list is
 # the panel construct-help, read cap by cap. The pane is the window of
 # chora-probe. The check pane-corner flies into the pane and clicks where
 # the door Lock stood: the window gets the press, nothing locks, and the
 # strip is gone until the step out. The check helper-exit stops the helper
-# while voice stays connected: the island says No helper, and Listening
-# again when the helper is back. The check layout-SIZE is the layout
-# audit of tests/hud-audit.py with the strip and the island on the screen.
+# while voice stays connected: the strip says No helper, and coder with
+# the state again when the helper is back. The check layout-SIZE is the layout
+# audit of tests/hud-audit.py with the strip on the screen.
 # The check cube-doors opens a cube of xp: in a face the strip is gone,
 # stood back from the cube it shows the clock and its door Lock locks,
 # and after the step in it is gone again.
@@ -80,8 +80,7 @@ chords() {
         | sort_by(.cap | tonumber) | map(.text) | join("+")'
 }
 node_text() { ctl query "id:$1" 2>/dev/null | jq -r '.[0].text // empty'; }
-island_word() { ctl query id:hud-state 2>/dev/null | jq -r '.[0].meta.text // empty'; }
-island_says() { [ "$(island_word)" = "$1" ]; }
+island_floats() { ctl query id:hud | jq -e '.[0].visible' >/dev/null; }
 click_door() { until_ok "center $1 >/dev/null" 20 && click_node "$1"; }
 chat_says() {
     local line
@@ -163,8 +162,9 @@ cell_launcher_chat() {
 }
 cell_helper_key() { walking_and_flown check_helper_key; }
 cell_helper_door() {
-    island_says Listening || return 1
-    click_node hud-figure
+    until_ok 'door_says construct-door-helper-text "coder · listening"' 20 || return 1
+    ! island_floats || return 1
+    click_door construct-door-helper
     until_ok chat_open 20 || return 1
     until_ok 'chat_says coder Idle' 20
     local status=$?
@@ -174,7 +174,7 @@ cell_helper_door() {
 cell_helper_none() {
     voice_stop
     doors_voice none || return 1
-    until_ok 'island_says "No helper"' 20 || return 1
+    until_ok 'door_says construct-door-helper-text "No helper"' 20 || return 1
     key Super+a
     until_ok says_no_helper 20 || return 1
     chat_close
@@ -232,24 +232,13 @@ check_pane_corner() {
     return "$status"
 }
 
-check_helper_button() {
-    chat_open && return 1
-    until_ok 'center construct-door-helper >/dev/null' 20 || return 1
-    click_door construct-door-helper
-    until_ok chat_open 20 || return 1
-    until_ok 'chat_says coder Idle' 20
-    local status=$?
-    chat_close
-    return "$status"
-}
-
 check_helper_exit() {
-    until_ok 'island_says Listening' 20 || return 1
+    until_ok 'door_says construct-door-helper-text "coder · listening"' 20 || return 1
     ctl call voice agent '{"tool": "agent_stop", "name": "coder"}' >/dev/null || return 1
-    until_ok 'island_says "No helper"' 20
+    until_ok 'door_says construct-door-helper-text "No helper"' 20
     local status=$?
     helper_start || return 1
-    until_ok 'island_says Listening' 20 || status=1
+    until_ok 'door_says construct-door-helper-text "coder · listening"' 20 || status=1
     return "$status"
 }
 
@@ -269,12 +258,6 @@ check_cube_doors() {
 }
 
 status=0
-if check_helper_button; then
-    echo "check construct helper-button pass"
-else
-    echo "check construct helper-button fail"
-    status=1
-fi
 if check_helper_exit; then
     echo "check construct helper-exit pass"
 else

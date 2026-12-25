@@ -187,6 +187,10 @@ pub struct Values {
     /// The figure, its state word, the task and the sentence stand on one
     /// glass capsule: the voice panel has `style: island`.
     pub island: bool,
+    /// The figure shows only with a sentence, a question or the muted mic
+    /// beside it, and the helper door says the state: the voice panel is
+    /// `quiet`.
+    pub quiet: bool,
     /// The folder names the client whose margin holds the chat, `chat.slot`:
     /// that client draws the doors and the helpers there, so the host draws
     /// no "Chat ..." row and no row of a helper, and gives its question card
@@ -440,6 +444,7 @@ impl Values {
             hud: Some(folder.clone()),
             dark: context.dark(),
             island,
+            quiet: voice.is_some_and(|panel| panel.quiet),
             slot: hud.chat.slot.is_some(),
             word_ink: voice.and_then(|panel| panel.colours.accent),
         }
@@ -489,6 +494,7 @@ impl Values {
             hud: None,
             dark: false,
             island: false,
+            quiet: false,
             slot: false,
             word_ink: None,
         }
@@ -520,6 +526,7 @@ impl Values {
             hud: None,
             dark: false,
             island: false,
+            quiet: false,
             slot: false,
             word_ink: None,
         }

@@ -974,12 +974,13 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// The events of the plugin.
-const EVENTS: [&str; 28] = [
+const EVENTS: [&str; 29] = [
     chora_kit::system::EVENT,
     "voice.*",
     "assistant.ready",
     "assistant.chat",
     "assistant.chat.keyboard",
+    doors::HOST_DOOR,
     modes::SWITCHER,
     modes::FLOATING,
     "client.connected",

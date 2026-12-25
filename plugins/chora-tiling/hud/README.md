@@ -5,7 +5,8 @@ of `chora-tiling`. It is the neutral folder without the "Chat ..." row and
 the rows of the helpers: the bar of tiling has the word of the helper
 (`No helper`, or the name and the state of a helper), and a click on it
 opens the chat, so no row floats over the tiles. The dot at the bottom right
-changes its colour with the state of the voice agent, and a click on it
+is `quiet`: it shows only with a sentence, a question or the muted mic, and
+at rest the bar alone says the state. A click on it
 opens the chat, which shows as a plain panel of 400 pixels at the right edge.
 The text uses the `sans-serif` family of the system; the folder has no font
 file.

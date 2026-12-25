@@ -351,6 +351,7 @@ impl Construct {
             return Ok(());
         }
         self.helper.hear_asking(&event, &mut self.rt.conn);
+        self.hear_helper_word(&event)?;
         let Some(event) = self.pulled(event)? else {
             return Ok(());
         };

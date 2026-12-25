@@ -963,9 +963,38 @@ impl Agent {
         }
         let door = match self.chat.shown_state() {
             Some((name, state)) => chora_kit::words::row(self.language, &name, state, ""),
-            None => self.machine.door(self.language, false),
+            None => self.door(),
         };
         json!({"helper": self.machine.word(), "door": door, "shown": shown})
+    }
+
+    /// The words of the helper door. Beside a `quiet` figure, which shows no
+    /// state of its own, they say the state of the voice agent while the
+    /// helper rests: `atlas · listening` as long as the microphone is open.
+    fn door(&self) -> String {
+        use chora_kit::helper::State;
+        let said = self.machine.door(self.language, false);
+        let quiet = self.values.quiet && !self.muted;
+        let voice = self.voice.as_ref().map(|(_, state)| *state);
+        let Some(state) = voice.filter(|s| quiet && !matches!(*s, "asleep" | "idle")) else {
+            return said;
+        };
+        match self.machine.named() {
+            Some((name, raw, _)) if State::of(raw) == State::Idle => {
+                chora_kit::words::row(self.language, name, state, "")
+            }
+            Some(_) => said,
+            None => self.state_label(state),
+        }
+    }
+
+    /// Shows the figure or hides it, as an open chat, a card, the badge of
+    /// the muted mic and the sentence want it.
+    pub fn shown_figure(&mut self) -> Option<Command> {
+        let glass = self.values.chat().style == chora_kit::hud::ChatStyle::Glass;
+        let glass_chat = glass && self.chat.is_open();
+        let beside = self.card.is_some() || self.badge;
+        self.assistant.as_mut()?.show(beside, glass_chat)
     }
 
     /// Shows, moves into its state or removes the figure, as the agent,

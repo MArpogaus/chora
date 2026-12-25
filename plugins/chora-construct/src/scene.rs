@@ -35,6 +35,7 @@ impl Construct {
             return self.reopen_left_cube();
         }
         self.name_theme()?;
+        self.ask_helper_word();
         self.active = true;
         self.regrab_with(false)?;
         self.build()?;

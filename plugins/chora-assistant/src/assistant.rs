@@ -314,16 +314,16 @@ pub struct Assistant {
     /// The box of a plain sentence with a place, from the client of the
     /// slot: the words stand at its foot, as wide as the box.
     line_box: Option<[i32; 4]>,
-    /// The balloon exists.
-    speech: bool,
-    /// The leaning tail of the balloon exists.
-    leans: bool,
+    /// The nodes of the balloon that exist: the balloon, its leaning tail.
+    balloon: Vec<&'static str>,
     /// When the balloon fades out.
     fades_at: Option<Instant>,
     /// The size of the state word, none without one.
     word: [i32; 2],
     /// What the island shows, for a folder with `style: island`.
     island: Option<Content>,
+    /// Whether the figure shows, as the host told the core.
+    shown: bool,
     /// The size of the island.
     island_size: [i32; 2],
     /// The file of `ring.frag`, none where it cannot be written: the ring
@@ -448,6 +448,7 @@ impl Assistant {
             .flatten()
             .map(|path| path.to_string_lossy().into_owned());
         let assistant = Self {
+            shown: !values.quiet,
             values,
             origin,
             home: origin,
@@ -459,8 +460,7 @@ impl Assistant {
             step: 0,
             blinks: 0,
             line_box: None,
-            speech: false,
-            leans: false,
+            balloon: Vec::new(),
             fades_at: None,
             word: [0, 0],
             island_size,
@@ -501,11 +501,16 @@ impl Assistant {
             .chain(self.island_backdrop(true))
             .collect();
         vec![
-            group(
-                GROUP,
-                format!("screen:{output}"),
-                Transform::translate(x, y, 0.0),
-            ),
+            Command::Create {
+                id: GROUP.into(),
+                kind: NodeKind::Group,
+                parent: format!("screen:{output}"),
+                props: PropsUpdate {
+                    transform: Some(Transform::translate(x, y, 0.0)),
+                    visible: Some(self.shown),
+                    ..PropsUpdate::default()
+                },
+            },
             Command::Create {
                 id: STATE.into(),
                 kind: NodeKind::Group,
@@ -749,10 +754,17 @@ impl Assistant {
         })
     }
 
-    /// Shows or hides the island: an open glass chat is its expanded form
-    /// and takes its place (one surface, U3). None for a figure.
-    pub fn island_shown(&self, shown: bool) -> Option<Command> {
-        self.island.as_ref()?;
+    /// Shows or hides the figure. An open glass chat is the expanded form of
+    /// the island and takes its place (one surface, U3); a `quiet` figure
+    /// shows with a sentence of its own or with what the host puts `beside`
+    /// it. None when nothing changes.
+    pub fn show(&mut self, beside: bool, glass_chat: bool) -> Option<Command> {
+        let says = self.fades_at.is_some();
+        let covered = glass_chat && self.island.is_some();
+        let shown = !covered && (!self.values.quiet || beside || says);
+        if std::mem::replace(&mut self.shown, shown) == shown {
+            return None;
+        }
         Some(Command::Update {
             id: GROUP.into(),
             props: PropsUpdate {
@@ -1026,14 +1038,9 @@ impl Assistant {
     /// open balloon of the figure.
     pub fn hush(&mut self) -> Vec<Command> {
         self.fades_at = None;
-        if !self.speech {
-            return Vec::new();
-        }
-        [SPEECH, SPEECH_TAIL]
-            .into_iter()
-            .filter(|id| self.leans || *id == SPEECH)
+        (self.balloon.iter())
             .map(|id| Command::Update {
-                id: id.into(),
+                id: (*id).into(),
                 props: PropsUpdate {
                     visible: Some(false),
                     ..PropsUpdate::default()
@@ -1201,20 +1208,8 @@ impl Assistant {
                 input: Some(InputMode::Pass),
                 ..PropsUpdate::default()
             };
-            leaning.push(if std::mem::replace(&mut self.leans, true) {
-                Command::Update {
-                    id: SPEECH_TAIL.into(),
-                    props,
-                }
-            } else {
-                Command::Create {
-                    id: SPEECH_TAIL.into(),
-                    kind: NodeKind::Image,
-                    parent: GROUP.into(),
-                    props,
-                }
-            });
-        } else if self.leans {
+            leaning.push(self.balloon_node(SPEECH_TAIL, props));
+        } else if self.balloon.contains(&SPEECH_TAIL) {
             leaning.push(Command::Update {
                 id: SPEECH_TAIL.into(),
                 props: PropsUpdate {
@@ -1236,20 +1231,23 @@ impl Assistant {
             }),
             ..PropsUpdate::default()
         };
-        let balloon = if std::mem::replace(&mut self.speech, true) {
-            Command::Update {
-                id: SPEECH.into(),
-                props,
-            }
-        } else {
-            Command::Create {
-                id: SPEECH.into(),
-                kind: NodeKind::Image,
-                parent: GROUP.into(),
-                props,
-            }
-        };
+        let balloon = self.balloon_node(SPEECH, props);
         [vec![balloon], leaning].concat()
+    }
+
+    /// A node of the balloon, made or changed.
+    fn balloon_node(&mut self, id: &'static str, props: PropsUpdate) -> Command {
+        if self.balloon.contains(&id) {
+            let id = id.into();
+            return Command::Update { id, props };
+        }
+        self.balloon.push(id);
+        Command::Create {
+            id: id.into(),
+            kind: NodeKind::Image,
+            parent: GROUP.into(),
+            props,
+        }
     }
 
     /// When the next move, blink or fade is due.
@@ -1300,21 +1298,16 @@ impl Assistant {
         }
         if self.fades_at.is_some_and(|at| at <= now) {
             self.fades_at = None;
-            commands.extend(
-                [SPEECH, SPEECH_TAIL]
-                    .into_iter()
-                    .filter(|id| self.leans || *id == SPEECH)
-                    .map(|id| Command::Animate {
-                        id: id.into(),
-                        props: PropsUpdate {
-                            opacity: Some(0.0),
-                            visible: Some(false),
-                            ..PropsUpdate::default()
-                        },
-                        duration: FADE,
-                        easing: Easing::EaseIn,
-                    }),
-            );
+            commands.extend(self.balloon.iter().map(|id| Command::Animate {
+                id: (*id).into(),
+                props: PropsUpdate {
+                    opacity: Some(0.0),
+                    visible: Some(false),
+                    ..PropsUpdate::default()
+                },
+                duration: FADE,
+                easing: Easing::EaseIn,
+            }));
         }
         commands
     }
@@ -1413,6 +1406,7 @@ mod tests {
             home: [800, 500],
             area: [0, 0, 1024, 768],
             state,
+            shown: true,
             label: chora_kit::words::state(state)
                 .map(|word| word.text(chora_kit::words::Language::En).to_owned())
                 .unwrap_or_default(),
@@ -1423,8 +1417,7 @@ mod tests {
             moves_at: None,
             blinks_at: now,
             line_box: None,
-            speech: false,
-            leans: false,
+            balloon: Vec::new(),
             fades_at: None,
             word: [0, 0],
             island: None,
@@ -1598,6 +1591,7 @@ mod tests {
         let (mut theme, values, _) = crate::tests::loaded("fade");
         let now = Instant::now();
         let mut a = assistant(&values, "idle", now);
+        a.balloon = vec![SPEECH];
         a.fades_at = Some(now);
         let commands = a.step(&mut theme, now);
         let fade = commands.iter().find_map(|c| match c {

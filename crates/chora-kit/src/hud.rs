@@ -257,6 +257,11 @@ pub struct Panel {
     pub border: Option<[u8; 3]>,
     /// The tail of the bubble of a sentence, which points at the figure.
     pub tail: Option<Tail>,
+    /// The figure (`source: voice`) shows only with what stands beside it: a
+    /// sentence, a question or the muted mic. The look says the state at its
+    /// helper door.
+    #[serde(default)]
+    pub quiet: bool,
 }
 
 /// The end of a bubble that carries its tail; the bubble grows to the

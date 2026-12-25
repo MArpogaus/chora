@@ -331,6 +331,8 @@ impl Plugin for Agent {
             }
             _ => Vec::new(),
         };
+        let mut commands = commands;
+        commands.extend(self.shown_figure());
         let applied = self.apply(commands);
         self.announce_word()?;
         self.announce_door()?;
@@ -1853,6 +1855,87 @@ mod tests {
         agent.chat_voice("voice.state", &idle);
         agent.chat_step(Instant::now()).unwrap();
         assert_eq!(told(&core), ["atlas \u{b7} working", "atlas \u{b7} idle"]);
+    }
+
+    /// What the voice agent tells of itself, with its microphone.
+    fn own(state: &str, muted: bool) -> serde_json::Value {
+        serde_json::json!({"state": state, "muted": {"mic": muted}})
+    }
+
+    /// What it tells of the helper atlas.
+    fn atlas(state: &str) -> serde_json::Value {
+        serde_json::json!({"name": "atlas", "state": state})
+    }
+
+    /// An agent of a folder whose figure is `quiet`, with voice.
+    fn quiet(
+        tag: &str,
+    ) -> (
+        Agent,
+        [chora_kit::testing::TempDir; 2],
+        chora_kit::testing::FakeCore,
+    ) {
+        let (mut agent, dirs, core) = on_core(tag, true);
+        agent.values.quiet = true;
+        agent.voice_connected("voice");
+        (agent, dirs, core)
+    }
+
+    /// The agent hears `event` of voice: the word of its door after it.
+    fn hears(agent: &mut Agent, event: &str, data: serde_json::Value) -> String {
+        let event = Event::Emitted {
+            event: event.into(),
+            client: "voice".into(),
+            data,
+        };
+        agent.event(event).unwrap();
+        agent.presented()["door"].as_str().unwrap().to_owned()
+    }
+
+    /// Owner 12-25: no badge floats over a window at rest. A quiet figure
+    /// shows with a sentence and with the badge of the muted mic.
+    #[test]
+    fn a_quiet_figure_shows_only_with_what_stands_beside_it() {
+        let (mut agent, _dirs, core) = quiet("quiet");
+        let model = core.model();
+        let shows = || {
+            let model = model.lock().unwrap();
+            model.scene.node("hud").is_some_and(|hud| hud.props.visible)
+        };
+        hears(&mut agent, "voice.state", own("listening", false));
+        assert!(agent.assistant.is_some() && !shows(), "at rest");
+        let line = serde_json::json!({"text": "Done.", "duration_ms": 1});
+        hears(&mut agent, "voice.say", line);
+        assert!(shows(), "with its sentence");
+        let later = Instant::now() + Duration::from_secs(60);
+        let figure = agent.assistant.as_mut().unwrap();
+        let _ = figure.step(&mut agent.theme, later);
+        agent.chat_step(Instant::now()).unwrap();
+        assert!(!shows(), "gone with its sentence");
+        hears(&mut agent, "voice.state", own("listening", true));
+        assert!(shows(), "with the badge of the muted mic");
+        hears(&mut agent, "voice.state", own("listening", false));
+        assert!(!shows(), "gone with the badge");
+    }
+
+    /// The door beside a quiet figure says the state that the figure said:
+    /// that the microphone is open, before all. A busy helper comes first.
+    #[test]
+    fn the_door_beside_a_quiet_figure_says_the_state_of_voice() {
+        let (mut agent, _dirs, _core) = quiet("quiet-door");
+        let steps = [
+            (own("listening", false), "No helper"),
+            (own("thinking", false), "Thinking"),
+            (atlas("idle"), "atlas \u{b7} thinking"),
+            (own("listening", false), "atlas \u{b7} listening"),
+            (atlas("working"), "atlas \u{b7} working"),
+            (atlas("idle"), "atlas \u{b7} listening"),
+            (own("listening", true), "atlas \u{b7} idle"),
+            (own("sleeping", false), "atlas \u{b7} idle"),
+        ];
+        for (told, door) in steps {
+            assert_eq!(hears(&mut agent, "voice.state", told), door);
+        }
     }
 
     /// The clock of mc lay under the word of the figure for up to a second,

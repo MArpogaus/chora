@@ -410,6 +410,29 @@ pub(crate) mod tests {
         assert_eq!(c.state().unwrap()["open"], open);
     }
 
+    /// Owner 12-25: the state of the helper stands in the capsule at the
+    /// top and no badge floats over a window; without the HUD host the word
+    /// is the plain door.
+    #[test]
+    fn the_capsule_says_the_helper_word_of_the_host() {
+        let (mut x, _core) = construct("helper-word", false);
+        let said = |x: &super::Construct| x.doors_shown().words.last().cloned().unwrap();
+        assert_eq!(said(&x), "Helper");
+        for door in ["atlas \u{b7} listening", "No helper"] {
+            let told = chora_scene::Event::Emitted {
+                event: crate::doors::HOST_DOOR.into(),
+                client: "assistant".into(),
+                data: serde_json::json!({"door": door}),
+            };
+            x.event(told).unwrap();
+            assert_eq!(said(&x), door);
+        }
+        let name = "assistant".to_owned();
+        x.event(chora_scene::Event::ClientDisconnected { name })
+            .unwrap();
+        assert_eq!(said(&x), "Helper");
+    }
+
     #[test]
     fn the_helper_follows_voice() {
         let (mut x, _core) = construct("state-helper", false);

@@ -4,7 +4,9 @@ The HUD folder of `chora-construct` for the HUD host `chora-assistant`,
 after the glass of `docs/construct-style.md` (rules 18 to 25): the voice
 island at the top right, 32 from the edges of the work area, with the
 state ring, the state word and the task of the busy helper (`style:
-island`); it holds the sentence while the agent speaks. A click on the
+island`); it holds the sentence while the agent speaks. It is `quiet`: it
+shows only with a sentence, a question or the muted mic, and at rest the
+capsule at the top left alone says the state. A click on the
 island opens the chat. The chat is the glass column at the right, with
 the tint, the text and the muted colour of the glass tokens as `fill`,
 `text` and `name`, in both themes.

@@ -24,6 +24,9 @@ without network. It replaces the old conda environments `chora`,
 - The build works offline because `vendor/` holds every crate and
   `.cargo/config.toml` replaces crates-io with it. Both paths are not
   in git. A worktree needs a copy of `vendor/` and `.cargo/config.toml`.
+- After a pull that changes `Cargo.lock`, refresh the folder with the
+  network once: `cargo vendor --locked vendor`. A stale folder stops the
+  build with "failed to select a version for the requirement".
 
 ## Build and test commands
 

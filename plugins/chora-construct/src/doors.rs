@@ -1,6 +1,7 @@
 //! The doors of the construct: one glass capsule in the top left corner
-//! with the clock and the plain words Programs, Helper, Keys, Lock, Power,
-//! Screenshot and the volume word. It shows in the walk and stood back
+//! with the clock and the plain words Programs, Keys, Lock, Power,
+//! Screenshot, the volume word and the word of the helper with its state,
+//! last, as it is the one that changes while a helper works. It shows in the walk and stood back
 //! from a cube, and hides in a pane and in a face of a cube, whose
 //! window or look has the whole screen. A click on a word does what its key does (the keys of every
 //! look, `System::in_every_look`); the clock stands still and is re-drawn each
@@ -22,6 +23,11 @@ use chora_kit::{
     words::{Language, Word},
 };
 use chora_scene::{Command, Event, InputMode, PropsUpdate};
+use serde_json::{Value, json};
+
+/// The HUD host, and its event with the word of the helper door.
+const HOST: &str = "assistant";
+pub const HOST_DOOR: &str = "assistant.door";
 
 /// The group of the doors, and the group of the nodes that take clicks,
 /// which sits at the origin of the output.
@@ -41,27 +47,31 @@ const SEPARATOR: f64 = 9.0;
 /// How often the answer of the mixer is asked for, and how many times.
 const READING: Duration = Duration::from_millis(100);
 const READINGS: u8 = 50;
+/// The most characters of the helper word.
+const HELPER_CHARS: usize = 32;
+/// How long the start waits for the helper word of the HUD host.
+const HOST_WAIT: Duration = Duration::from_millis(500);
 
 /// A word of the capsule that takes a click.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Door {
     Programs,
-    Helper,
     Keys,
     Lock,
     Power,
     Screenshot,
     Volume,
+    Helper,
 }
 
 const ALL: [Door; 7] = [
     Door::Programs,
-    Door::Helper,
     Door::Keys,
     Door::Lock,
     Door::Power,
     Door::Screenshot,
     Door::Volume,
+    Door::Helper,
 ];
 
 impl Door {
@@ -134,6 +144,12 @@ pub fn volume_word(language: Language, volume: Option<Reading>) -> String {
     }
 }
 
+/// The helper word in what the host tells or answers.
+fn helper_word(told: &Value) -> Option<String> {
+    let door = told["door"].as_str().filter(|door| !door.is_empty())?;
+    Some(chora_kit::words::cut(door, HELPER_CHARS))
+}
+
 /// What the capsule shows and how: the draw is repeated when it changes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shown {
@@ -149,6 +165,9 @@ pub struct Shown {
 /// drawn.
 pub struct State {
     volume: Option<Reading>,
+    /// What the HUD host says of the helper, `atlas · idle` or `No helper`;
+    /// none while no host runs.
+    helper: Option<String>,
     pub clock: String,
     clock_due: Option<Instant>,
     reading_due: Option<Instant>,
@@ -168,6 +187,7 @@ impl State {
     pub fn new() -> Self {
         Self {
             volume: None,
+            helper: None,
             clock: String::new(),
             clock_due: None,
             reading_due: None,
@@ -400,6 +420,28 @@ impl Construct {
         self.shows_hud() && free && !self.in_pane()
     }
 
+    /// Asks the HUD host for its helper word, for a construct that starts
+    /// after it; the host tells every later one.
+    pub(crate) fn ask_helper_word(&mut self) {
+        let call = json!({"client": HOST, "method": "state.get", "params": {}});
+        let answer: Result<Value, _> = (self.rt.conn).call_within("methods.call", call, HOST_WAIT);
+        self.doors.helper = answer.ok().and_then(|now| helper_word(&now));
+    }
+
+    /// The helper word of the host changed, or the host went.
+    pub(crate) fn hear_helper_word(&mut self, event: &Event) -> Result<(), ClientError> {
+        match event {
+            Event::Emitted {
+                event,
+                client,
+                data,
+            } if client == HOST && event == HOST_DOOR => self.doors.helper = helper_word(data),
+            Event::ClientDisconnected { name } if name == HOST => self.doors.helper = None,
+            _ => return Ok(()),
+        }
+        self.draw_doors()
+    }
+
     /// The capsule anew when what it shows changed. It fades in when the
     /// person steps back and out when they step into a pane or a face, as
     /// the pane fills the screen then and has a bar of its own in the same
@@ -445,7 +487,7 @@ impl Construct {
         self.rt.conn.apply(commands)
     }
 
-    fn doors_shown(&self) -> Shown {
+    pub(crate) fn doors_shown(&self) -> Shown {
         let language = Language::of_session();
         Shown {
             out: [self.lens.w, self.lens.h],
@@ -453,7 +495,10 @@ impl Construct {
             plain: self.glass.plain,
             clock: self.doors.clock.clone(),
             words: (ALL.into_iter())
-                .map(|d| d.word(language, self.doors.volume))
+                .map(|d| match (d, &self.doors.helper) {
+                    (Door::Helper, Some(said)) => said.clone(),
+                    _ => d.word(language, self.doors.volume),
+                })
                 .collect(),
             hover: self.doors.hover,
         }

@@ -148,18 +148,12 @@ pub fn tiling_order(mut apps: Vec<App>) -> Vec<App> {
 }
 
 /// The name of the helper in the words of a door (`atlas · idle`, from
-/// `chora-chat --door`); none for the door without a helper (`No helper`)
-/// and for an empty one.
+/// `chora-chat --door`); none for a door that names no helper (`No helper`,
+/// or `Thinking` of the voice agent alone).
 #[must_use]
 pub fn helper_of_door(door: &str) -> Option<String> {
-    let door = door.trim();
-    let none = [Language::En, Language::De].map(|l| Word::NoHelperDoor.text(l));
-    if door.is_empty() || none.contains(&door) {
-        return None;
-    }
-    door.split(" · ")
-        .next()
-        .map(str::trim)
+    door.split_once(" · ")
+        .map(|(name, _)| name.trim())
         .filter(|name| !name.is_empty())
         .map(str::to_owned)
 }

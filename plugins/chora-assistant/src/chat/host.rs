@@ -356,10 +356,7 @@ impl Agent {
             .chat
             .commands(&mut self.theme, &frame, (self.language, top));
         let open = self.chat.is_open();
-        commands.extend(
-            (self.assistant.as_ref())
-                .and_then(|a| a.island_shown(!(open && frame.look.style == ChatStyle::Glass))),
-        );
+        commands.extend(self.shown_figure());
         let (anchor, _) = frame.look.place();
         let at_edge = matches!(anchor, Anchor::Left | Anchor::Right)
             && frame.look.style == ChatStyle::Plain
@@ -667,6 +664,8 @@ impl Agent {
 
     /// Takes what the field told and keeps the chat alive.
     pub fn chat_step(&mut self, now: Instant) -> Result<(), ClientError> {
+        let figure = self.shown_figure();
+        self.apply(figure.into_iter().collect())?;
         self.announce_word()?;
         self.announce_door()?;
         self.announce_card()?;
