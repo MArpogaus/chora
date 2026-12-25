@@ -133,6 +133,7 @@ tests/gate-screencast.sh xp
 tests/gate-settings-dark-paths-selftest.sh
 tests/gate-settings-dark-paths.sh
 tests/gate-settings-dark.sh
+tests/gate-settings-rows.sh
 tests/gate-start-tap.sh
 tests/gate-swallow-chords.sh
 tests/gate-tiling-audit.sh
