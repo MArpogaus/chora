@@ -487,8 +487,10 @@ a window manager grabbed chooses that one in the same way when its
 claim holds the pointer or the keyboard focus, unless it has the
 keyboard focus anyway: the window that its key starts, such as the
 terminal of `Super+Return`, opens where the person is, also while a
-window of a face of a cube or a pane has the keyboard. Elsewhere the
-key changes nothing. The grabs of the manager that owns the keyboard
+window of a face of a cube or a pane has the keyboard. Where the look
+with the keyboard claims the same point, as two looks on one screen do,
+and elsewhere the key changes nothing: the window opens in the look that
+has the keyboard. The grabs of the manager that owns the keyboard
 focus never wait for the choice, so a chord of the screen's manager
 takes no key from the program on a face: the next chord of the face
 reaches it, and ends a choice that a key made. The choice ends with

@@ -10,17 +10,17 @@
 #   xp-first      xp starts, tiling joins: the keyboard stays with xp, and
 #                 the window of Super+Return opens in xp
 #   xp-window     xp starts and a foot that keeps what it is typed is its
-#                 window; tiling joins: Super+x, k, m and q type nothing
+#                 window; tiling joins: Super+y, k, m and q type nothing
 #                 into the foot (xp-46), and once xp gave the foot to
 #                 tiling, Super+Return, Super+h and Shift+Super+1 of
 #                 tiling act (rss-2:
 #                 the swallow of xp does not take the keys of tiling)
 #   mc-first      mc --manage-windows on the first output, tiling joins on
 #                 the second, then such a foot is a window page of mc:
-#                 Super+x, k, m and q type nothing into the foot (mc-60),
+#                 Super+y, k, m and q type nothing into the foot (mc-60),
 #                 and Super+1 to Super+8 of tiling act (rss-1)
 #   tiling-overlay tiling starts and such a foot is its tile; the construct
-#                 joins with --overlay, which swallows nothing: Super+x, k,
+#                 joins with --overlay, which swallows nothing: Super+y, k,
 #                 m and q still type nothing into the foot, and Super+m,
 #                 Super+Return and Super+h of tiling act (rss-7: only a joiner that
 #                 swallows takes the swallow, D118)
@@ -142,12 +142,12 @@ typed_text() { echo "[{\"text\": {\"text\": \"$1\"}}]" | ctl inject >/dev/null |
 no_stray() {
     local typed
     typed_text start:
-    for chord in Super+x Super+k Super+m Super+q; do key "$chord"; done
+    for chord in Super+y Super+k Super+m Super+q; do key "$chord"; done
     typed_text :end
     until_ok '[ "$(tr -d "\r" <"$stray" 2>/dev/null)" = "start::end" ]' 40
     typed=$(tr -d '\r' <"$stray" 2>/dev/null)
     [ "$typed" = "start::end" ] || fail "$1: the window of $2 typed '$typed' and not start::end"
-    ok "$1: Super+x, Super+k, Super+m and Super+q type nothing into the window of $2"
+    ok "$1: Super+y, Super+k, Super+m and Super+q type nothing into the window of $2"
 }
 refusals() { grep -c 'grabbed already' "$shots/$1-tiling.log"; }
 tiling_rects() { ctl state tiling | jq -c '[.windows[] | .rect]'; }

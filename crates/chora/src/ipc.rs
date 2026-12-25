@@ -2492,6 +2492,39 @@ mod tests {
         assert_eq!(three.as_deref(), Some("a"), "the pointer is in a");
     }
 
+    /// Two looks on one screen: the person works in `b`, which holds the
+    /// keyboard, and a key that only `a` binds starts a terminal. It opens
+    /// in `b`, wherever the pointer rests; it went to `a` when the pointer
+    /// lay in the claim of `a`, which is most of the screen (12-25).
+    #[test]
+    fn a_grabbed_key_keeps_the_next_window_with_the_look_on_the_same_screen() {
+        use crate::input::tests::{RETURN, SUPER};
+        use smithay::backend::input::{InputTime, KeyState};
+        let mut core = Core::new();
+        core.add_output("A", (800, 600));
+        let mut a = claimer(&mut core, "a", [0.0, 30.0, 800.0, 570.0]);
+        let mut b = claimer(&mut core, "b", [0.0, 0.0, 800.0, 600.0]);
+        a.ok(&mut core, "input.grab", json!({"binding": "Super+Return"}));
+        let focus = json!({"commands": [{"focus_node": {"node": "b"}}]});
+        b.ok(&mut core, "scene.apply", focus);
+        let mut wayland = Wayland::connect(&mut core);
+        for (surface, pointer) in [("s1", (0.0, 0.0)), ("s2", (400.0, 300.0))] {
+            core.state.pointer_layout = pointer.into();
+            for (code, state) in [
+                (SUPER, KeyState::Pressed),
+                (RETURN, KeyState::Pressed),
+                (RETURN, KeyState::Released),
+                (SUPER, KeyState::Released),
+            ] {
+                let keycode = (code + 8).into();
+                crate::input::key(&mut core.state, keycode, state, InputTime::now(), false);
+            }
+            wayland.toplevel(&mut core, surface);
+            let got = reserved_for(&core, surface);
+            assert_eq!(got.as_deref(), Some("b"), "the pointer at {pointer:?}");
+        }
+    }
+
     /// The same key where a window of a manager of a face has the
     /// keyboard and the pointer rests on the claim of the screen's
     /// manager: its chord still chooses it for the next new window (M4),

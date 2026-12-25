@@ -1736,6 +1736,7 @@ pub(crate) mod tests {
 
     pub(crate) const E: u32 = 18;
     pub(crate) const F1: u32 = 59;
+    pub(crate) const RETURN: u32 = 28;
 
     /// The `input.key` events of a client, as `BINDING STATE`.
     fn key_stream(client: &mut Client, core: &mut Core) -> Vec<String> {

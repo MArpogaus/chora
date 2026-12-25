@@ -1017,7 +1017,9 @@ impl State {
     /// does (D55), when its claim holds the pointer or the keyboard focus:
     /// the window that the key starts opens where the person is. A
     /// manager that has the keyboard focus anyway is chosen by the focus,
-    /// so the key changes nothing then, nor anywhere else, except that it
+    /// so the key changes nothing then, nor where the manager with the
+    /// keyboard claims the same point, as two looks on one screen do, nor
+    /// anywhere else, except that it
     /// ends a choice that a key made: a chord of the manager that has the
     /// keyboard takes the place back, as Super+e of the Start menu of a
     /// face does after a chord of the screen's manager. The grabs of the
@@ -1050,15 +1052,18 @@ impl State {
             let (x, y) = placed.transform.apply(0.0, 0.0);
             Some([x, y])
         });
-        let claims = |[px, py]: [f64; 2]| {
-            scene.nodes().any(|n| {
-                n.owner.as_deref() == Some(name.as_str())
-                    && n.props.claim.is_some_and(|[x, y, w, h]| {
-                        (x..x + w).contains(&px) && (y..y + h).contains(&py)
-                    })
-            })
+        let claims = |owner: Option<&str>, [px, py]: [f64; 2]| {
+            owner.is_some()
+                && scene.nodes().any(|n| {
+                    n.owner.as_deref() == owner
+                        && n.props.claim.is_some_and(|[x, y, w, h]| {
+                            (x..x + w).contains(&px) && (y..y + h).contains(&py)
+                        })
+                })
         };
-        if pointer.into_iter().chain(focus).any(claims) {
+        let chosen = (pointer.into_iter().chain(focus))
+            .any(|at| claims(Some(&name), at) && !claims(focus_owner, at));
+        if chosen {
             self.chosen_manager = Some((name, self.focus_now(), true));
         }
     }
