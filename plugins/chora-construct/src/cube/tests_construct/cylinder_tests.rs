@@ -465,6 +465,32 @@ fn the_face_label_goes_while_a_cylinder_is_ahead() {
     assert!(super::has(&model, crate::hints::FACE_LABEL));
 }
 
+/// The round of simulated users of 12-25: from the side the bar spoke of
+/// the cube, which the cylinder hid, while the glow marked a window on a
+/// seat in front of it. The glow marks what the keys act on.
+#[test]
+fn a_cube_behind_a_cylinder_is_not_what_the_person_looks_at() {
+    let (mut construct, _core, _lines) = with_a_window("cylinder-hides");
+    spawned(&mut construct);
+    rest(&mut construct, 10_000.0);
+    construct.pose.yaw += 0.05;
+    let pose = construct.target();
+    let [fx, fz] = pose.forward();
+    let mut host = host_of(4);
+    host.stand = 1.0;
+    host.at = [pose.x + fx * 9000.0, pose.z + fz * 9000.0];
+    construct.cube = Some(host);
+    assert_eq!(construct.cylinder_ahead(), Some(0));
+    construct.cylinders.clear();
+    construct.panes[0].at = [pose.x + fx * 1500.0, pose.z + fz * 1500.0];
+    construct.panes[0].yaw = pose.yaw;
+    (construct.pointer, construct.hovered) = (None, None);
+    assert!(construct.pane_ahead().is_some());
+    assert_eq!(construct.focus(), None, "the keys go to the cube");
+    construct.cube = None;
+    assert!(construct.focus().is_some());
+}
+
 /// The take of 12-23: a terminal started before a cylinder opened far
 /// behind the space, as the view had no free place, and the camera flew
 /// after it. A window opens on the next free seat, which turns to the

@@ -371,7 +371,8 @@ impl Construct {
 
     /// The pane in focus: the pane flown into, from the start of the
     /// flight, else the one that a person types into, else the pane under
-    /// the pointer or ahead, as the label picks it.
+    /// the pointer or ahead, as the label picks it. None is ahead while the
+    /// keys and the bar go to the cube.
     pub(crate) fn focus(&self) -> Option<usize> {
         let entered = crate::camera::window_flown_into(self.flown.as_ref(), self.glide.as_ref());
         if let Some(surface) = entered {
@@ -381,7 +382,7 @@ impl Construct {
             .and_then(|s| self.panes.iter().position(|p| p.window() == Some(s)));
         (self.typed_into().or(hovered))
             .or_else(|| self.pointer.and_then(|p| self.pane_at(p)))
-            .or_else(|| self.pane_ahead())
+            .or_else(|| self.pane_ahead().filter(|_| self.cube_ahead().is_none()))
             .filter(|&i| {
                 let far = self.radius();
                 space::sight(&self.lens, &self.pose, self.panes[i].spot(), far) == "shown"

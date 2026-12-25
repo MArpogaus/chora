@@ -975,7 +975,8 @@ impl Construct {
     }
 
     /// The cylinder that the person looks at: the one whose middle lies
-    /// nearest the line of sight, unless the cube lies nearer to it.
+    /// nearest the line of sight, unless the cube lies nearer to it and
+    /// does not stand behind the cylinder.
     pub(crate) fn cylinder_ahead(&self) -> Option<usize> {
         let pose = self.target();
         let aside = |at: [f64; 2]| turned(space::facing([pose.x, pose.z], at) - pose.yaw).abs();
@@ -983,8 +984,26 @@ impl Construct {
             .filter(|(_, c)| c.goes.is_none())
             .map(|(k, c)| (k, aside(c.at)))
             .min_by(|a, b| a.1.total_cmp(&b.1))?;
-        let cube = self.cube.as_ref().map(|c| aside(c.round().0));
-        (off < AIMED && cube.is_none_or(|cube| off < cube)).then_some(k)
+        let nearer = |cube: &crate::cube::Host| {
+            let (at, _) = cube.round();
+            aside(at) <= off && !self.stands_behind(at, &self.cylinders[k])
+        };
+        (off < AIMED && !self.cube.as_ref().is_some_and(nearer)).then_some(k)
+    }
+
+    /// Whether the seats of a cylinder stand between the person and `at`.
+    fn stands_behind(&self, at: [f64; 2], cylinder: &Cylinder) -> bool {
+        let pose = self.target();
+        let along = |p: [f64; 2]| {
+            let off = turned(space::facing([pose.x, pose.z], p) - pose.yaw);
+            (off, space::depth(&pose, p))
+        };
+        let seats = (0..cylinder.seats.len()).map(|i| along(cylinder.place(i, 0.0).0));
+        let (left, right) = seats.fold((f64::MAX, f64::MIN), |(l, r), (off, _)| {
+            (l.min(off), r.max(off))
+        });
+        let (off, depth) = along(at);
+        (left..=right).contains(&off) && depth > along(cylinder.at).1
     }
 
     /// What a pane in the hand passes before, for each cylinder that shows:

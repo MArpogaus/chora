@@ -740,7 +740,7 @@ impl Construct {
     }
 
     /// The cube, unless the person looks at a cylinder.
-    fn cube_ahead(&self) -> Option<&crate::cube::Host> {
+    pub(crate) fn cube_ahead(&self) -> Option<&crate::cube::Host> {
         (self.cube.as_ref()).filter(|_| self.cylinder_ahead().is_none())
     }
 
