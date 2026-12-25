@@ -2647,7 +2647,7 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 </tr>
 <tr>
 <td><code>surface.changed</code></td>
-<td>surface id, <code>app_id</code>, title, size and <code>decoration</code>, after any of them changed</td>
+<td>surface id, <code>app_id</code>, title, size and <code>decoration</code>, after any of them changed; never before the <code>surface.created</code> of the surface, which holds what it is by then</td>
 </tr>
 <tr>
 <td><code>surface.destroyed</code>, <code>surface.detached</code></td>

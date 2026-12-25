@@ -732,6 +732,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="System settings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-settings-on-the-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The settings on the screen
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1590,6 +1607,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="System settings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-settings-on-the-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The settings on the screen
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1982,7 +2016,7 @@ every directory listed in <code>CHORA_FONT_DIRS</code>, separated by <code>:</co
 font in <code>~/.local/share/fonts</code> needs no setting at all.</p>
 <h2 id="system-settings">System settings<a class="headerlink" href="#system-settings" title="Permanent link">&para;</a></h2>
 <p><code>chora/settings.yaml</code> holds what is the same in every look (backlog N2).
-Today it has one setting:</p>
+Its settings:</p>
 <table>
 <thead>
 <tr>
@@ -1997,19 +2031,31 @@ Today it has one setting:</p>
 <td><code>true</code>, <code>false</code>, <code>null</code> (default)</td>
 <td>dark mode: <code>true</code> shows the dark variant of every look and <code>false</code> the light one, at once; <code>null</code> leaves each look to its default: construct light, mc dark, tiling the colour scheme of the desktop, else Ink</td>
 </tr>
+<tr>
+<td><code>clock.hours</code></td>
+<td><code>12</code>, <code>24</code>, <code>null</code> (default)</td>
+<td>the clocks of every look read <code>3:05 PM</code> or <code>15:05</code>, at once; <code>null</code> leaves each look to its own format: xp 12 hours, the others 24</td>
+</tr>
+<tr>
+<td><code>effects.motion</code></td>
+<td><code>true</code>, <code>false</code>, <code>null</code> (default)</td>
+<td><code>false</code>: no window wobbles, pours into its button, glides to its place or fades, and no text of mc writes itself; <code>true</code> and <code>null</code> leave each look its own <code>effects</code></td>
+</tr>
 </tbody>
 </table>
 <div class="highlight"><pre><span></span><code><span class="c1"># ~/.config/chora/settings.yaml</span>
 <span class="nt">appearance</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">dark</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">clock</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">hours</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">24</span>
 </code></pre></div>
 <p><code>choractl set appearance.dark true</code> is the one door of a change: it
 checks the value by the schema, saves the file and emits
 <code>setting.changed</code> (<a href="../api/#events">API</a>). Each look then reads the file
 again and switches, and it reads the file at its start, so the value
-survives a restart. The value is the field <code>dark</code> of the settings that
-every look has (<code>Common</code> of the kit, spelled the same in each look), which
-a look fills from the <code>settings.yaml</code> in the folder of its own file; no
+survives a restart. The values are in the settings that every look has
+(<code>Common</code> of the kit), which a look fills from the <code>settings.yaml</code> in the
+folder of its own file; no
 look has a <code>theme</code> key of its own, and the file of a look that names
 <code>theme</code> is refused. The voice agent
 changes it with the MCP tool <code>set_setting</code> after the person confirmed
@@ -2057,6 +2103,20 @@ and windows do not change. Only the shared helper (the balloon of the
 assistant and its question card) takes a flat dark palette. In xp the
 setting is the check box "Use dark mode for the helper and the apps" under
 Start, Control Panel, Display, Appearance, Effects.</p>
+<h3 id="the-settings-on-the-screen">The settings on the screen<a class="headerlink" href="#the-settings-on-the-screen" title="Permanent link">&para;</a></h3>
+<p><code>Super+comma</code> shows the settings of every look in tiling, in mc and in the
+construct: the look (light or dark), the sound, the clock (24 or 12 hours)
+and the motion of the windows. The rows are the same (<code>chora_kit::rows</code>), each
+look draws them in its own style: tiling on a card, the construct on a glass
+card, mc in its margin column. <code>Up</code> and <code>Down</code> choose a row, <code>Left</code> and
+<code>Right</code> change it, <code>Return</code> takes the other word or mutes, <code>Esc</code> or the same
+key closes them; the pointer takes a word or a place on the track of the
+volume. A change is saved in <code>settings.yaml</code> and every look follows at once.</p>
+<p>xp keeps the dialogs of XP: there <code>Super+comma</code> opens the Control Panel of
+the Start menu, and closes it. Display, Appearance, Effects has the check
+boxes for the motion of the windows and for dark mode, Sounds and Audio
+Devices has the volume. XP has no choice of 12 or 24 hours in Date and
+Time, so xp has none yet; its clock follows <code>clock.hours</code>.</p>
 <h2 id="views">Views<a class="headerlink" href="#views" title="Permanent link">&para;</a></h2>
 <p>A view is a part of the scene and the plugins that drive it (D35):</p>
 <!-- parses: view -->
@@ -2329,7 +2389,7 @@ default map:</p>
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td>a binding with <code>MOD</code>, and its action; the default file uses every action of tiling at least once; the actions that every look has are spelled as in mc: <code>run: CMD</code> starts a shell command with <code>choractl run</code>, <code>close</code>, <code>give: NAME</code>, <code>drag</code> and <code>keys</code> (the key list; <code>show_keys</code> of earlier versions still loads for one release) and <code>screencast</code> (<code>MOD+Shift+Print</code>: stops the screencast while one records, else asks a helper to record, which asks you first; <code>screencast.start</code> (privileged), <code>screencast.stop</code> and <code>screencast.state</code> are exported by tiling, xp, the construct and mc alike); tiling does not act on <code>terminal</code>, <code>launcher</code>, <code>chat</code>, <code>lock</code>, <code>power</code>, <code>screenshot</code>, <code>desk</code> or <code>cube</code> as a turn: such a binding is dropped with one warning that names its key, and the rest of the file loads, so that a command is a <code>run</code>; the same <code>bindings</code> and <code>test_accept_injected_keys</code> are the settings of every look; <code>volume: up</code>, <code>down</code>, <code>mute</code> or <code>{set: PERCENT}</code> changes the volume of the default sound output through <code>wpctl</code>, on a thread of its own and at most 2 seconds a call, and shows the volume, or why there is none, for 1.5 seconds as a notification that the next press replaces; the media keys <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code> and <code>XF86AudioMute</code> need no <code>MOD</code></td>
+<td>a binding with <code>MOD</code>, and its action; the default file uses every action of tiling at least once; the actions that every look has are spelled as in mc: <code>run: CMD</code> starts a shell command with <code>choractl run</code>, <code>close</code>, <code>give: NAME</code>, <code>drag</code>, <code>settings</code> (the settings of every view: light or dark, sound, clock, window motion; the arrows, Return and the pointer change them) and <code>keys</code> (the key list; <code>show_keys</code> of earlier versions still loads for one release) and <code>screencast</code> (<code>MOD+Shift+Print</code>: stops the screencast while one records, else asks a helper to record, which asks you first; <code>screencast.start</code> (privileged), <code>screencast.stop</code> and <code>screencast.state</code> are exported by tiling, xp, the construct and mc alike); tiling does not act on <code>terminal</code>, <code>launcher</code>, <code>chat</code>, <code>lock</code>, <code>power</code>, <code>screenshot</code>, <code>desk</code> or <code>cube</code> as a turn: such a binding is dropped with one warning that names its key, and the rest of the file loads, so that a command is a <code>run</code>; the same <code>bindings</code> and <code>test_accept_injected_keys</code> are the settings of every look; <code>volume: up</code>, <code>down</code>, <code>mute</code> or <code>{set: PERCENT}</code> changes the volume of the default sound output through <code>wpctl</code>, on a thread of its own and at most 2 seconds a call, and shows the volume, or why there is none, for 1.5 seconds as a notification that the next press replaces; the media keys <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code> and <code>XF86AudioMute</code> need no <code>MOD</code></td>
 </tr>
 </tbody>
 </table>
@@ -2478,6 +2538,11 @@ later <code>settings.set</code> or <code>settings.reload</code> leaves it as it 
 <td><code>MOD+F1</code> and <code>MOD+slash</code>: shows the key list, or hides it</td>
 </tr>
 <tr>
+<td><code>show_settings</code></td>
+<td>none</td>
+<td><code>MOD+s</code> and <code>MOD+comma</code>: shows the settings of every view, or hides them</td>
+</tr>
+<tr>
 <td><code>show_helper</code></td>
 <td>none</td>
 <td>as <code>MOD+a</code> (<code>run: chora-chat</code>) does: opens the chat with the helper and gives its field the keyboard; the helper word of the bar calls it, and the click that did so counts as the act of the person</td>
@@ -2485,7 +2550,7 @@ later <code>settings.set</code> or <code>settings.reload</code> leaves it as it 
 <tr>
 <td><code>hide_keys</code></td>
 <td>none</td>
-<td>hides the key list when it shows, else nothing; the Apps list (<code>chora-tiling --launch fuzzel</code>) and the power menu call it before they open, so one overlay shows at a time</td>
+<td>hides the key list or the settings when they show, else nothing; the Apps list (<code>chora-tiling --launch fuzzel</code>) and the power menu call it before they open, so one overlay shows at a time</td>
 </tr>
 <tr>
 <td><code>get_tags</code></td>
@@ -2988,11 +3053,11 @@ row of a page makes mc emit <code>mc.row.chosen {scene, panel, index}</code>.</p
 </tr>
 <tr>
 <td><code>keys</code></td>
-<td>the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding <code>keys</code> (<code>Super+F1</code>) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, on a page with a window the key that closes it, the chat, the column, the header and the footer, the rest, the give keys <code>Super+Alt+1-4</code> in one row, the lock, the power menu, the screenshot, the volume keys and <code>Esc</code>, in the words of the six rows. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of <code>keys</code> after the first has no row. A thin space follows the plus before an arrow</td>
+<td>the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding <code>keys</code> (<code>Super+F1</code>) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, on a page with a window the key that closes it, the chat, the column, the header and the footer, the rest, the give keys <code>Super+Alt+1-4</code> in one row, the lock, the power menu, the screenshot, the settings, the two volume keys in one row, the mute key and <code>Esc</code>, in the words of the six rows. The binding <code>settings</code> (<code>Super+comma</code>) puts the <a href="#the-settings-on-the-screen">settings of every look</a> in the place of the list. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of <code>keys</code> after the first has no row. A thin space follows the plus before an arrow</td>
 </tr>
 <tr>
 <td><code>doors</code></td>
-<td>the doors of the actions that have a key, in two lines at the foot of a side under the key list: <code>Programs</code> (the launcher), <code>Lock</code>, <code>Power</code> (the power menu), <code>Screenshot</code> and the volume (<code>Volume 40%</code>, or <code>Muted</code> or the words of a failure). A click acts as the key; a click on the volume mutes or unmutes. The volume is read every 5 s and after each change</td>
+<td>the doors of the actions that have a key, in two lines at the foot of a side under the key list: <code>Programs</code> (the launcher), <code>Lock</code>, <code>Power</code> (the power menu), <code>Screenshot</code>, <code>Settings</code> and the volume (<code>Volume 40%</code>, or <code>Muted</code> or the words of a failure). A click acts as the key; a click on the volume mutes or unmutes. The volume is read every 5 s and after each change</td>
 </tr>
 <tr>
 <td><code>notices</code></td>
@@ -3023,7 +3088,8 @@ to open it), <code>Super+Home</code> for the agenda, <code>Super+Return</code> f
 scene, <code>Super+x</code> to close the window of the page, as <code>Close window</code> in the
 footer does, <code>Super+n</code> for the right side, <code>Super+Up</code> and <code>Super+Down</code> for the
 header and the footer, and <code>Super+F1</code> for all keys, with <code>Super+slash</code> as a
-silent alias that has no row of its own. <code>Super+Space</code> starts the launcher,
+silent alias that has no row of its own. <code>Super+comma</code> shows the settings of
+every look in the column. <code>Super+Space</code> starts the launcher,
 and its list has the entry Chat with a helper. <code>Super+Right</code> and <code>Super+Left</code>
 turn to the next and the previous page, <code>Super+o</code> opens the overview and
 <code>Super+F12</code> shows the test sheet in the drawer. On a page, which has no
@@ -3038,8 +3104,8 @@ screen, <code>Super+Shift+e</code> opens the power menu (Lock, Log out, Restart,
 down) and <code>Super+Print</code> takes a screenshot; these three run the scripts that
 every look shares. <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code> and
 <code>XF86AudioMute</code> change the volume of the default sound output by 5 percent
-and show it in a notice; the key list calls them <code>Vol+</code>, <code>Vol-</code> and <code>Mute</code>, with
-the words "Volume up", "Volume down" and "Mute sound". <code>F1</code> is no binding: it reaches the program. A binding
+and show it in a notice; the key list calls them <code>Vol+ Vol-</code>, with the words
+"Volume up or down", and <code>Mute</code>, "Mute sound". <code>F1</code> is no binding: it reaches the program. A binding
 of one key without Ctrl, Alt or Super needs the grant <code>input.grab-any</code>, so the
 key list is on <code>Super+F1</code>.</p>
 <p>The default <code>desk</code> setup: the header shows the running head left, and
@@ -3287,7 +3353,7 @@ closes. The pane goes when the window closes.
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+c</code>, <code>Super+Shift+c</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
+<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+c</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
 <td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>volume: up</code>, <code>volume: down</code>, or <code>volume: mute</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>keys</code> (of the whole setting), <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
 </tr>
 <tr>
@@ -3573,6 +3639,10 @@ windows of the other flavor.</p>
 <td><code>x</code>, <code>z</code>, <code>yaw</code>, and optionally <code>pitch</code> and <code>ms</code>: flies the camera to that pose in <code>ms</code> milliseconds, slow at its start and at its end; the place stays inside the leash; refused while the camera is in a pane</td>
 </tr>
 <tr>
+<td><code>settings.toggle</code></td>
+<td>none; shows or hides the settings of every look on a glass card, as the key <code>settings</code> does, and answers <code>shown</code></td>
+</tr>
+<tr>
 <td><code>help.toggle</code></td>
 <td>none; shows or hides the help panel, as the key <code>help</code> does, and answers <code>shown</code></td>
 </tr>
@@ -3693,12 +3763,14 @@ Fenster nicht genommen: es läuft nicht.</code>.</p>
 <p>Every look has the same keys: <code>Super+F1</code> shows the key list (<code>Super+/</code>
 is a silent alias), <code>Super+Space</code> starts the launcher, <code>Super+a</code> opens
 the chat with a helper (it runs <code>chora-chat</code>), <code>Super+Shift+Escape</code>
-locks the screen, <code>Super+Shift+e</code> opens the power menu (Lock, Log out,
-Restart, Shut down, Screenshot), <code>Super+Print</code> takes a screenshot and
+locks the screen, <code>Super+comma</code> shows the
+<a href="#the-settings-on-the-screen">settings</a>, <code>Super+Shift+e</code> opens the power menu
+(Lock, Log out, Restart, Shut down, Screenshot), <code>Super+Print</code> takes a screenshot and
 <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code> and <code>XF86AudioMute</code>
 change the volume. The key list of every look shows these three keys as
 the caps <code>Vol+</code>, <code>Vol-</code> and <code>Mute</code> (the rule of <code>chora_kit::glass::cap</code>)
-with the words "Volume up", "Volume down" and "Mute sound". <code>F1</code> is no binding: it reaches the program of a pane.
+with the words "Volume up", "Volume down" and "Mute sound", mc the first two in
+one row. <code>F1</code> is no binding: it reaches the program of a pane.
 The power menu, the lock and the screenshot are the scripts of
 <code>flavors/shared</code>, and the launcher lists the entries of that folder,
 among them Chat with a helper. These keys work in the walk and while the
@@ -4843,8 +4915,10 @@ core. Cancel and the close button close it without a change:</p>
 <li><strong>Appearance</strong> shows a sample with an inactive window, an active
   window and a message box on the color of the desktop. The style, the
   color scheme and the font size are gray, as is Advanced. Effects opens
-  a small dialog with check boxes for the wobbly windows and the magic lamp,
-  which are the setting <code>effects</code>, and for dark mode.</li>
+  a small dialog with check boxes. "Animate windows" is <code>effects.motion</code>,
+  the motion of the windows in every look; without it the two boxes under
+  it are gray, the wobbly windows and the magic lamp, which are the
+  setting <code>effects</code> of xp. The last one is dark mode.</li>
 <li><strong>Settings</strong> shows the monitor with the desktop and a taskbar, and the
   name of the output. The slider of Screen resolution chooses the scale
   of the output, 200 %, 150 %, 125 % or 100 % from Less to More, and
@@ -5250,6 +5324,10 @@ existed:</p>
 <tr>
 <td><code>Super+F1</code>, <code>Super+slash</code></td>
 <td><code>keys</code>: Help and Support on the keyboard shortcuts</td>
+</tr>
+<tr>
+<td><code>Super+comma</code></td>
+<td><code>settings</code>: the Control Panel of the Start menu</td>
 </tr>
 <tr>
 <td><code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code></td>
