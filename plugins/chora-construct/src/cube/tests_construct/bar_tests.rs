@@ -55,6 +55,40 @@ fn a_burnt_cube_has_no_hints() {
     assert_eq!(tells(&construct), (true, true), "the cube is back");
 }
 
+/// Kim, 12-25: while the keys went to the chat, the bar still said
+/// `Return: Step in`. It names only the keys that work then.
+#[test]
+fn the_bar_drops_the_keys_that_type_into_the_chat() {
+    let (mut construct, core, _lines) = with_hint_bar("bar-chat-keys");
+    let told = |construct: &mut crate::Construct, on: bool| {
+        let event = chora_scene::Event::Emitted {
+            event: "assistant.chat.keyboard".into(),
+            client: "assistant".into(),
+            data: serde_json::json!({"on": on}),
+        };
+        chora_kit::runtime::Plugin::event(construct, event).unwrap();
+        let shown = construct.hints.kept.as_ref().expect("the bar of the cube");
+        let items = shown.iter().filter(|item| !item.keys.is_empty());
+        items
+            .map(|item| item.keys.join("+"))
+            .collect::<Vec<String>>()
+    };
+    let walking = told(&mut construct, false);
+    assert!(walking.contains(&"Return".to_owned()), "{walking:?}");
+    let typing = told(&mut construct, true);
+    assert_eq!(typing, ["Ctrl+Alt+←", "Ctrl+Alt+→", "Click"]);
+    let words = |core: &chora_kit::testing::FakeCore| {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let word = crate::modes::chip_node(chora_kit::words::Word::StepIn);
+        let node = model.scene.node(&format!("{word}-text")).unwrap();
+        node.props.visible
+    };
+    assert!(!words(&core), "its word went with the hint");
+    assert_eq!(told(&mut construct, false), walking);
+    assert!(words(&core), "and came back with it");
+}
+
 /// The review of 12-24: the open chat covered the end of the bar, which
 /// stood in the middle of the screen. It stands in the free width.
 #[test]

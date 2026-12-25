@@ -272,6 +272,15 @@ impl Construct {
                 client,
                 data,
             } if client == "assistant" && event == "assistant.chat" => self.chat_told(&data),
+            Event::Emitted {
+                event,
+                client,
+                data,
+            } if client == "assistant" && event == "assistant.chat.keyboard" => {
+                self.chat_types = data["on"] == true;
+                self.hints.stale = true;
+                self.draw_hints()
+            }
             Event::ClientConnected { ref name } | Event::ClientDisconnected { ref name }
                 if self.manages(name) =>
             {

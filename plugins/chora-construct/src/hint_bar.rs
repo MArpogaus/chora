@@ -121,10 +121,13 @@ impl Construct {
         })
     }
 
-    /// The hints of a set that have room in the bar.
+    /// The hints of a set that have room in the bar; while the person
+    /// types into the chat, only those of the keys that still work.
     fn hint_items(&self, set: crate::hints::Set) -> Vec<crate::hints::Item> {
         let width = self.hint_room().width;
-        crate::hints::fitting(&self.styled(), self.hints_of(set), width)
+        let mut hints = self.hints_of(set);
+        hints.retain(|item| !self.chat_types || crate::hints::works_beside_text(&item.keys));
+        crate::hints::fitting(&self.styled(), hints, width)
     }
 
     /// The hints of a set, with the keys of the settings.
@@ -686,6 +689,7 @@ impl Construct {
             self.draw_hints()?;
         }
         if data["open"] == false {
+            self.chat_types = false;
             return self.keyboard_back();
         }
         Ok(())
@@ -703,6 +707,7 @@ impl Construct {
     ) -> Result<Vec<Command>, ClientError> {
         let over = matches!(set, crate::hints::Set::Flown | crate::hints::Set::Rest);
         let mut room = self.hint_room();
+        let gone = self.chips_without(set, items);
         if over {
             room.bottom -= crate::hints::LIFT;
         }
@@ -716,13 +721,25 @@ impl Construct {
             if set == crate::hints::Set::Rest {
                 look.glass.strong = look.glass.plain(true);
             }
-            let mut commands = crate::hints::draw(&look, items, room, hover, over);
+            let mut commands = gone.clone();
+            commands.extend(crate::hints::draw(&look, items, room, hover, over));
             let places = crate::hints::places(&look, items, room);
             for (item, at) in items.iter().zip(places).filter(|(i, _)| i.chip) {
                 commands.push(crate::hints::chip_word(&look, item, at));
             }
             commands
         })
+    }
+
+    /// The commands that hide the chips of the cube that its bar has no
+    /// room or no use for: their words are nodes of the cube, not of the bar.
+    fn chips_without(&self, set: crate::hints::Set, items: &[crate::hints::Item]) -> Vec<Command> {
+        if set != crate::hints::Set::Cube || self.cube.is_none() {
+            return Vec::new();
+        }
+        let mut chips = self.cube_hints(chora_kit::words::Language::of_session());
+        chips.retain(|chip| items.iter().all(|item| item.hit != chip.hit));
+        crate::hints::hide_chips(&chips)
     }
 
     /// The hint with the hover fill: the one under the pointer, or Step

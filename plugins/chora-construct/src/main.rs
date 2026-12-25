@@ -740,6 +740,8 @@ struct Construct {
     asked: bool,
     /// The left edge of the open chat of the HUD host.
     chat: Option<f64>,
+    /// Whether the field of that chat has the keyboard.
+    chat_types: bool,
     /// The hint under the pointer.
     hint_hover: Option<String>,
     /// A title bar of a face is held on a single screen: the drag cannot
@@ -920,6 +922,7 @@ impl Construct {
             face_place: None,
             asked: false,
             chat: None,
+            chat_types: false,
             hint_hover: None,
             labels: BTreeMap::new(),
             label_ink: None,
@@ -971,11 +974,12 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// The events of the plugin.
-const EVENTS: [&str; 27] = [
+const EVENTS: [&str; 28] = [
     chora_kit::system::EVENT,
     "voice.*",
     "assistant.ready",
     "assistant.chat",
+    "assistant.chat.keyboard",
     modes::SWITCHER,
     modes::FLOATING,
     "client.connected",

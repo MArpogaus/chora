@@ -258,6 +258,14 @@ pub fn give_key_of(to: &str) -> Option<&'static str> {
         .map(|(key, _)| *key)
 }
 
+/// Whether the keycaps of a hint work while the person types text: a
+/// chord with a modifier, a click, or no key at all. A bare key types.
+#[must_use]
+pub fn works_beside_text(keys: &[String]) -> bool {
+    keys.first()
+        .is_none_or(|key| ["Super", "Ctrl", "Alt", "Shift", "Click"].contains(&key.as_str()))
+}
+
 /// The word of the hint of the give key that puts the window of a pane
 /// into the face at the front.
 #[must_use]
