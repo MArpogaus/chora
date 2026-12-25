@@ -168,7 +168,7 @@ cell_xp_window() {
     until_ok "ctl query 'app_id:stray kind:surface' | jq -e '.[0].owner == \"tiling\"' >/dev/null" 40 || fail "$name: Super+Alt+1 gave the foot not to tiling"
     until_ok stray_focused 40 || fail "$name: the given foot does not hold the keyboard"
     key Super+Return
-    until_ok "ctl state tiling | jq -e '[.windows[] | select(.shown)] | length == 2' >/dev/null" 80 || fail "$name: Super+Return of tiling opened no second tile beside xp: $(ctl state tiling | jq -c .windows)"
+    until_ok "ctl state tiling | jq -e '[.windows[] | select(.shown)] | length == 2' >/dev/null" 80 || fail "$name: Super+Return of tiling opened no second tile beside xp: $(ctl state tiling | jq -c .windows), holders $(holders), the foot got $(od -An -c "$shots/$name.typed" | tail -n 2)"
     before=$(tiling_rects)
     key Super+h
     until_ok '[ "$(tiling_rects)" != "$before" ]' 40 || fail "$name: Super+h of tiling does nothing beside xp: the rects stay $before"
