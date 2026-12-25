@@ -309,8 +309,9 @@ pub struct Pane {
 }
 
 /// The panes among the nodes of a `scene.query`: the nodes of `PANES`, not their mirror images
-/// or the shader nodes that show their source,
-/// with a size, a transform and a parent. A pane that shows on no screen
+/// or the shader nodes that show their source, with a size, a transform and
+/// a parent. What a pane is made of, such as the surface and the word of a
+/// free seat, burns with it. A pane that shows on no screen
 /// (a face turned away) burns no fire, but it hides with the others.
 #[must_use]
 pub fn panes(nodes: &[Value]) -> Vec<Pane> {
@@ -318,7 +319,9 @@ pub fn panes(nodes: &[Value]) -> Vec<Pane> {
         .iter()
         .filter_map(|node| {
             let id = node["id"].as_str()?;
-            if !PANES.iter().any(|p| id.starts_with(p))
+            let names_a_pane = |id: &str| PANES.iter().any(|p| id.starts_with(p));
+            if !names_a_pane(id)
+                || node["parent"].as_str().is_some_and(names_a_pane)
                 || id.ends_with("-mirror")
                 || id.ends_with("-source")
             {
@@ -706,6 +709,24 @@ mod tests {
         ];
         let ids: Vec<_> = panes(&nodes).into_iter().map(|p| p.id).collect();
         assert_eq!(ids, ["construct-pane-s3"], "the mirror is no window");
+    }
+
+    /// A free seat of a cylinder is a card with a surface and a word in it:
+    /// one fire, not three.
+    #[test]
+    fn a_part_of_a_pane_burns_with_it() {
+        let card = "construct-cylinder-cylinder-0";
+        let node = |id: String, parent: &str| {
+            json!({"id": id, "parent": parent, "size": [640, 400],
+                   "rects": {"HEADLESS-1": [100, 100, 640, 400]}})
+        };
+        let nodes = [
+            node(card.into(), "construct-panes"),
+            node(format!("{card}-fill"), card),
+            node(format!("{card}-word"), card),
+        ];
+        let ids: Vec<_> = panes(&nodes).into_iter().map(|p| p.id).collect();
+        assert_eq!(ids, [card]);
     }
 
     #[test]
