@@ -366,8 +366,7 @@ fn frame(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Command {
 }
 
 /// The color of the title of a window, by whether it has the keyboard.
-#[must_use]
-pub fn title_color(active: bool) -> [u8; 4] {
+fn title_color(active: bool) -> [u8; 4] {
     if active {
         [255, 255, 255, 255]
     } else {
@@ -375,12 +374,20 @@ pub fn title_color(active: bool) -> [u8; 4] {
     }
 }
 
+/// The title of a frame, `left` pixels into a picture of a width: one look
+/// for windows, dialogs and the samples of Display Properties, in XP's
+/// Trebuchet when it is installed.
+#[must_use]
+pub fn title_text(title: &str, left: i32, width: i32, active: bool) -> Text {
+    let rect = [left, 0, width - left, TITLE];
+    Text::new(title, Font::Title, title_color(active), rect).shadow(TITLE_SHADOW)
+}
+
 /// The title bar left of the buttons: the text, and the handle to drag
 /// the window.
 fn title_picture(look: &Look<'_>) -> Picture {
     let [w, _] = look.outer();
     let width = (Button::Minimize.x(w) - 2 * EDGE).max(1);
-    let color = title_color(look.active);
     let mut picture = Picture::new(width, TITLE);
     let mut left = 2;
     if let Some(icon) = look.icon {
@@ -388,14 +395,7 @@ fn title_picture(look: &Look<'_>) -> Picture {
         picture = picture.file(icon, [0, y, w, h]);
         left = 21;
     }
-    let text = Text::new(
-        look.title,
-        Font::BodyBold,
-        color,
-        [left, 0, width - left, TITLE],
-    )
-    .shadow(TITLE_SHADOW);
-    picture.text(text)
+    picture.text(title_text(look.title, left, width, look.active))
 }
 
 fn title(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Command {
@@ -436,22 +436,22 @@ fn button(theme: &mut Theme, surface: &str, look: &Look<'_>, button: Button) -> 
     }
 }
 
-/// A whole frame of an outer size with its title and buttons as one
+/// A whole frame of an outer size with its title and `buttons` as one
 /// picture, for the samples of Display Properties: the shadow reaches
 /// beyond the picture, so it shows where the sample lies on another one.
 #[must_use]
-pub fn sample(title: &str, [w, h]: [i32; 2], active: bool) -> Picture {
+pub fn sample(title: &str, [w, h]: [i32; 2], active: bool, buttons: &[Button]) -> Picture {
     let inactive = if active { "" } else { "-inactive" };
     let mut picture = Picture::new(w, h).frame(
         sheets::DECORATION,
         &format!("decoration{inactive}"),
         [-SHADOW, -SHADOW, w + 2 * SHADOW, h + 2 * SHADOW],
     );
-    let color = title_color(active);
-    let text = Text::new(title, Font::Title, color, [EDGE + 2, 0, w, TITLE]).shadow(TITLE_SHADOW);
-    picture = picture.text(text);
+    let first = buttons.iter().map(|b| b.x(w)).min().unwrap_or(w);
+    let room = first - EDGE;
+    picture = picture.text(title_text(title, EDGE + 2, room, active));
     let state = if active { "active" } else { "inactive" };
-    for button in Button::ALL {
+    for button in buttons {
         let rect = [button.x(w), BUTTON_TOP, BUTTON, BUTTON];
         picture = picture.frame(button.sheet(false), state, button_art(rect, state));
     }
@@ -522,10 +522,34 @@ mod tests {
         assert_eq!(rects[0][1] * 2 + rects[0][3], TITLE);
     }
 
+    /// The look of a window with a title and no icon.
+    fn look(title: &str, active: bool) -> Look<'_> {
+        Look {
+            title,
+            icon: None,
+            size: [300, 200],
+            active,
+            maximized: false,
+            pressed: None,
+            hovered: None,
+            framed: true,
+        }
+    }
+
     #[test]
-    fn the_title_is_14_pixel_bold_with_the_dark_blue_shadow() {
-        assert_eq!(TITLE_SHADOW, [0x04, 0x10, 0x38, 255]);
-        assert_eq!(chora_draw::text::BODY_SIZE, 14);
+    fn a_window_and_its_sample_have_the_same_title() {
+        let line = |picture: Picture| {
+            let found = picture.layers.into_iter().find_map(|layer| match layer {
+                chora_draw::theme::Layer::Text(text) => Some((text.font, text.color, text.shadow)),
+                _ => None,
+            });
+            found.unwrap()
+        };
+        for active in [true, false] {
+            let shown = line(title_picture(&look("Mail", active)));
+            assert_eq!(shown, line(sample("Mail", [200, 80], active, &Button::ALL)));
+            assert_eq!((shown.0, shown.2), (Font::Title, Some(TITLE_SHADOW)));
+        }
     }
 
     fn visible(image: &chora_draw::testing::Pixmap) -> [u32; 4] {
@@ -616,16 +640,7 @@ mod tests {
     fn an_inactive_title_reads_at_4_5_to_1_on_its_bar() {
         let (mut theme, cache) = crate::sheets::tests::theme("title-contrast");
         for title in ["Notepad", "chart", "Help and Support"] {
-            let look = Look {
-                title,
-                icon: None,
-                size: [300, 200],
-                active: false,
-                maximized: false,
-                pressed: None,
-                hovered: None,
-                framed: true,
-            };
+            let look = look(title, false);
             let [w, _] = look.outer();
             let bar = Picture::new(w, TITLE)
                 .frame(

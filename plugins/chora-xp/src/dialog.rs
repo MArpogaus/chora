@@ -1153,10 +1153,9 @@ impl Dialog {
         let [ow, oh] = outer(self.size);
         let inactive = if self.active { "" } else { "-inactive" };
         let frame = theme.frame(sheets::DECORATION, &format!("decoration{inactive}"));
-        let color = decoration::title_color(self.active);
-        let title = Text::new(&self.title, Font::BodyBold, color, [2, 0, ow, TITLE])
-            .shadow(decoration::TITLE_SHADOW);
-        let title = Picture::new(ow - 2 * EDGE - 30, TITLE).text(title);
+        let width = ow - 2 * EDGE - 30;
+        let title = decoration::title_text(&self.title, 2, width, self.active);
+        let title = Picture::new(width, TITLE).text(title);
         [
             Command::Update {
                 id: self.id("frame"),
@@ -1365,15 +1364,12 @@ pub mod tests {
                 "decoration",
                 [-SHADOW, -SHADOW, ow + 2 * SHADOW, oh + 2 * SHADOW],
             );
-        picture = picture.text(
-            Text::new(
-                &dialog.title,
-                Font::BodyBold,
-                [255, 255, 255, 255],
-                [EDGE + 2, 0, ow, TITLE],
-            )
-            .shadow(decoration::TITLE_SHADOW),
-        );
+        picture = picture.text(decoration::title_text(
+            &dialog.title,
+            EDGE + 2,
+            ow - 30,
+            true,
+        ));
         let close = decoration::button_rect(ow, Button::Close);
         picture = picture.frame(sheets::CLOSE, "active", close);
         let mut layers = Vec::new();

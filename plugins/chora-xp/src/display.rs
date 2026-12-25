@@ -19,7 +19,7 @@ use std::{fmt::Write as _, path::PathBuf};
 use crate::{
     config::Toggles,
     context::{Act, Entry},
-    decoration::{self, BORDER, TITLE},
+    decoration::{self, BORDER, Button, TITLE},
     dialog::{
         self, BLACK, BLUE, Click, Control, Dialog, Hit, Page, SCROLL, Stroke, WHITE, bar_click,
         scroll_bar, thumb,
@@ -273,10 +273,7 @@ impl DisplayDialog {
             self.logical(self.screen.scale),
             [iw, ih],
         );
-        sample = sample.layers_of(
-            window_sample(theme, "Active Window", [216, 123], true),
-            [35, 35],
-        );
+        sample = sample.layers_of(window_sample("Active Window", [216, 123], true), [35, 35]);
         if let Some(bin) = &self.art.bin {
             sample = sample.file(bin, [iw - 52, ih - 44, 32, 32]);
         }
@@ -386,15 +383,9 @@ impl DisplayDialog {
             r#"<rect width="{iw}" height="{ih}" fill="rgb({r},{g},{b})"/>"#
         ));
         sample = sample
-            .layers_of(
-                window_sample(theme, "Inactive Window", [230, 80], false),
-                [12, 10],
-            )
-            .layers_of(
-                window_sample(theme, "Active Window", [240, 100], true),
-                [26, 36],
-            );
-        let message = window_sample(theme, "Message Box", [160, 76], true)
+            .layers_of(window_sample("Inactive Window", [230, 80], false), [12, 10])
+            .layers_of(window_sample("Active Window", [240, 100], true), [26, 36]);
+        let message = decoration::sample("Message Box", [160, 76], true, &[Button::Close])
             .svg(format!(
                 r#"<rect x="{BORDER}" y="{TITLE}" width="{}" height="{}" fill="{}"/>"#,
                 160 - 2 * BORDER,
@@ -724,9 +715,9 @@ fn monitor(theme: &mut Theme, body: Picture, screen: &Picture) -> Picture {
 
 /// A window of the theme as XP's samples show it: the frame with its
 /// title and buttons, the white client with Window Text and a scroll bar.
-fn window_sample(_theme: &Theme, title: &str, [w, h]: [i32; 2], active: bool) -> Picture {
+fn window_sample(title: &str, [w, h]: [i32; 2], active: bool) -> Picture {
     let [cw, ch] = [w - 2 * BORDER, h - TITLE - BORDER];
-    let mut picture = decoration::sample(title, [w, h], active).svg(format!(
+    let mut picture = decoration::sample(title, [w, h], active, &Button::ALL).svg(format!(
         r##"<rect x="{BORDER}" y="{TITLE}" width="{cw}" height="{ch}" fill="#fff"/>"##
     ));
     if active {

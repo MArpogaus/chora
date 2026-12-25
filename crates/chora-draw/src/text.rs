@@ -449,9 +449,7 @@ impl Fonts {
     }
 
     /// The `<text>` element of a line, at `x` and moved down by `dy`. A
-    /// window title draws without smoothing and with a thin stroke for its
-    /// weight, as XP does; a family without a bold face takes a thicker
-    /// stroke. A family without an italic face is sheared.
+    /// family without a bold face takes a stroke for its weight. A family without an italic face is sheared.
     fn element(&self, line: &str, text: &Text, [x, dy]: [f64; 2], color: [u8; 4]) -> String {
         let spec = self.spec(text.font);
         let [_, y, _, h] = text.rect;
@@ -478,19 +476,10 @@ impl Fonts {
                 "normal"
             },
         );
-        let title = text.font == Font::Title;
-        if title {
-            out += r#" text-rendering="optimizeSpeed""#;
-        }
-        let stroke = match (spec.faux_bold, title) {
-            (true, _) => Some(0.6),
-            (false, true) => Some(0.3),
-            (false, false) => None,
-        };
-        if let Some(width) = stroke {
+        if spec.faux_bold {
             let _ = write!(
                 out,
-                r#" stroke="{fill}" stroke-opacity="{alpha:.3}" stroke-width="{width}" stroke-linejoin="round""#
+                r#" stroke="{fill}" stroke-opacity="{alpha:.3}" stroke-width="0.6" stroke-linejoin="round""#
             );
         }
         let _ = write!(out, ">{}</text>", escape(line));
