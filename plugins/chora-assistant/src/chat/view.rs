@@ -1026,7 +1026,8 @@ fn xp_close(theme: &mut Theme, dark: bool) -> String {
 }
 
 /// The buttons of the XP form: Stop, greyed while no prompt runs, and the
-/// close box in the header, Send right of the field.
+/// close box in the header, Send right of the field, greyed while a
+/// question waits or no helper answers.
 fn xp_extras(theme: &mut Theme, parts: &Parts, xp: &XpParts, language: Language) -> Vec<Command> {
     let [_, _, w, h] = parts.rect;
     let mut commands = Vec::new();
@@ -1052,21 +1053,20 @@ fn xp_extras(theme: &mut Theme, parts: &Parts, xp: &XpParts, language: Language)
         Word::Close,
         true,
     );
-    if parts.buttons.iter().any(|(id, _)| *id == STOP) && (parts.running || parts.grey_stop) {
+    let answers = parts.buttons.iter().any(|(id, _)| *id == STOP);
+    if answers && (parts.running || parts.grey_stop) {
         let live = parts.running;
         let at = [close_at[0] - XP_GAP - XP_STOP[0], parts.top_row];
         let path = xp_push(theme, Word::Stop.text(language), XP_STOP, (live, xp.dark));
         add(STOP, path, at, XP_STOP, Word::Stop, live);
     }
-    if parts.buttons.iter().any(|(id, _)| *id == STOP) {
-        let live = !xp.waits;
-        let at = [
-            w - PAD - XP_SEND[0],
-            h - PAD - xp.field + (xp.field - XP_SEND[1]) / 2,
-        ];
-        let path = xp_push(theme, Word::Send.text(language), XP_SEND, (live, xp.dark));
-        add(SEND, path, at, XP_SEND, Word::Send, live);
-    }
+    let live = answers && !xp.waits;
+    let at = [
+        w - PAD - XP_SEND[0],
+        h - PAD - xp.field + (xp.field - XP_SEND[1]) / 2,
+    ];
+    let path = xp_push(theme, Word::Send.text(language), XP_SEND, (live, xp.dark));
+    add(SEND, path, at, XP_SEND, Word::Send, live);
     commands
 }
 
@@ -1598,10 +1598,14 @@ mod tests {
     }
 
     fn xp_commands(test: &str, waits: bool, running: bool) -> (Parts, Vec<Command>) {
+        xp_drawn(test, Mode::Chat("atlas".into()), waits, running)
+    }
+
+    fn xp_drawn(test: &str, mode: Mode, waits: bool, running: bool) -> (Parts, Vec<Command>) {
         let (mut theme, _, cache) = crate::tests::loaded(test);
         let frame = xp_frame(36);
         let mut session = Session::new();
-        session.mode = Mode::Chat("atlas".into());
+        session.mode = mode;
         if waits {
             session.question_asked();
         }
@@ -1665,6 +1669,17 @@ mod tests {
         assert_eq!(at(send)[0] + XP_SEND[0] + PAD, w);
         assert!(at(send)[1] + XP_SEND[1] <= h - PAD);
         assert_eq!(send.input, Some(InputMode::Accept));
+    }
+
+    /// The field keeps the room of Send in every mode, so Send stands there
+    /// too, or the field ends short of the edge of the balloon.
+    #[test]
+    fn in_the_xp_form_send_is_grey_while_no_helper_answers() {
+        let (parts, commands) = xp_drawn("xp-none", Mode::List(Vec::new(), None), false, false);
+        assert!(created(&commands, STOP).is_none());
+        let send = created(&commands, SEND).expect("Send");
+        assert_eq!(at(send)[0] + XP_SEND[0] + PAD, parts.rect[2]);
+        assert_eq!(send.input, Some(InputMode::Pass));
     }
 
     #[test]
