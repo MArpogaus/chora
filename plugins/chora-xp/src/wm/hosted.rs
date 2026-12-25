@@ -295,9 +295,8 @@ impl Wm {
         }]
     }
 
-    /// Takes the taskbar of an output away and moves its windows to the
-    /// first other taskbar, or to the taskbar of the output `to` onto its
-    /// desktop when it is given.
+    /// Forgets an output and moves its windows to the first other one, or to
+    /// the output `to` onto its desktop when it is given.
     fn leave_output(&mut self, output: &str, to: Option<(&str, usize)>) -> Vec<Command> {
         let mine = self.windows_on(output);
         let Some(left) = self.screens.remove(output) else {

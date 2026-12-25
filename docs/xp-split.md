@@ -59,6 +59,10 @@ block leaves `chora-xp` in two steps:
 - A block holds no state that `chora-xp` cannot send again: `chora-xp`
   sends its whole state for the block when it changes, and a block that
   starts asks for it.
+- A block hears everything in its order: what the core refuses, because it
+  takes only so many events of a client in a second, waits and comes later.
+- A block that ends starts again. Until the panel asks for its state, no
+  start menu opens and takes the keyboard.
 - The desktop: the method `desk` of the window manager and its event
   `desk` (`desk/src/talk.rs`). It is not part of the API for other clients.
 - The panel: the method and the event `panel` (`panel/src/talk.rs`), in the

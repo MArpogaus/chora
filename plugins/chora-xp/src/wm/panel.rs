@@ -22,11 +22,20 @@ use super::{
 };
 use crate::theme::pixel;
 
+/// The root groups that turn gray behind a dialog: the windows, and the
+/// menus and the switcher.
+const GRAY: [&str; 2] = [NAME, MENUS];
+/// The most characters of a title that a task button gets: more than fit
+/// on the widest one.
+const TITLE: usize = 120;
+
 /// The panel as xp knows it.
 pub(super) struct Panel {
     host: Host<State>,
     /// The start menu, while it is open.
     pub(super) menu: Option<Open>,
+    /// How many start menus opened so far.
+    opened: u64,
     /// The outputs whose taskbar the pointer brought back, while the
     /// taskbars hide themselves.
     pub(super) back: HashSet<String>,
@@ -37,13 +46,14 @@ impl Panel {
         Self {
             host,
             menu: None,
+            opened: 0,
             back: HashSet::new(),
         }
     }
 }
 
 /// The root group of the menus on virtual outputs and of the switcher,
-/// above the taskbars and the start menu.
+/// above the windows.
 pub(super) fn menus() -> Command {
     Command::Create {
         id: MENUS.into(),
@@ -57,9 +67,13 @@ pub(super) fn menus() -> Command {
 }
 
 impl Wm {
-    /// Starts the panel, at first and when it ended.
-    pub(super) fn watch_panel(&mut self) {
-        self.panel.host.watch();
+    /// Starts the panel, at first and when it ended: the start menu went
+    /// with it, and the keyboard goes back to the window.
+    pub(super) fn watch_panel(&mut self) -> Vec<Command> {
+        if self.panel.host.watch() {
+            return self.close_menu();
+        }
+        Vec::new()
     }
 
     /// Ends the panel. With `leave` its nodes go too; else they stay for
@@ -145,7 +159,7 @@ impl Wm {
         for window in shown {
             let task = Task {
                 surface: window.surface.clone(),
-                title: window.title.clone(),
+                title: window.title.chars().take(TITLE).collect(),
                 icon: window.icon.clone(),
                 active: self.is_active(&window.surface),
                 minimized: window.minimized,
@@ -171,6 +185,7 @@ impl Wm {
                 let state = self.panel_state();
                 return self.panel.host.asked(state);
             }
+            Say::Act { .. } | Say::Item { .. } if self.dialog.is_some() => Vec::new(),
             Say::Act { action, token } => {
                 let token = token.or_else(|| self.rt.conn.activation_token());
                 self.close_and_run(&action, token)
@@ -193,14 +208,18 @@ impl Wm {
 
     /// Opens the start menu above the taskbar of an output, or shuts the
     /// open one. The keyboard goes to xp, which tells the panel the keys.
+    /// Nothing opens while the panel is gone: no one would draw the menu or
+    /// hear the keys.
     pub(super) fn press_start(&mut self, output: &str) -> Vec<Command> {
         if self.panel.menu.is_some() {
             return self.close_menu();
         }
-        if self.screens.named(output).is_none() {
+        if self.panel.host.is_lost() || self.screens.named(output).is_none() {
             return Vec::new();
         }
+        self.panel.opened += 1;
         self.panel.menu = Some(Open {
+            number: self.panel.opened,
             output: output.into(),
             held: None,
         });
@@ -349,11 +368,16 @@ impl Wm {
         self.reserve_bars();
     }
 
-    /// The gray of the windows and the menus behind a dialog, which the
-    /// desktop and the panel show on their own nodes at the same time.
+    /// The gray behind a dialog, which the desktop and the panel show on
+    /// their own nodes at the same time.
     pub(crate) fn fade_frame(&self, now: Instant) -> Vec<Command> {
         let areas: Vec<Rect> = self.screens.iter().map(Screen::area).collect();
-        self.fade.frame(&[NAME], &areas, now)
+        self.fade.frame(&GRAY, &areas, now)
+    }
+
+    /// The colors come back.
+    pub(super) fn end_fade(&mut self) -> Vec<Command> {
+        self.fade.end(&GRAY)
     }
 
     /// Whether the windows still fade.

@@ -67,6 +67,9 @@ pub struct Tips {
 /// The open start menu.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Open {
+    /// Counts the menus: a state that was under way when an entry of the
+    /// menu acted still names it, and does not open it again.
+    pub number: u64,
     /// The output whose start button opened it.
     pub output: String,
     /// The node of the entry whose context menu is open: it stays lit.

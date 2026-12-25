@@ -39,8 +39,6 @@ const ALL_PROGRAMS: i32 = 26;
 /// milliseconds, on the label of a row as well as on its arrow.
 const HOVER_DELAY: Duration = Duration::from_millis(400);
 const GROUP: &str = "xp-menu";
-/// The node that takes the keyboard while the menu is open.
-pub const FOCUS: &str = GROUP;
 const FRAME_ID: &str = "xp-menu-frame";
 /// The side of the icons of the places and of the footer.
 const LARGE_PLACE: i32 = 24;
@@ -388,12 +386,6 @@ impl Menu {
             },
         });
         commands
-    }
-
-    /// The output of the open menu.
-    #[must_use]
-    pub fn output(&self) -> Option<&str> {
-        self.open.as_deref()
     }
 
     /// Whether a node belongs to the menu or its cascades.

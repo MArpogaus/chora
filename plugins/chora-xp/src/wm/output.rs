@@ -59,8 +59,7 @@ impl Wm {
     pub(super) fn output_removed(&mut self, name: &str) -> Vec<Command> {
         let mut commands = Vec::new();
         if self.menu_output() == Some(name) {
-            self.open.shut(super::surfaces::MENU);
-            self.panel.menu = None;
+            commands.extend(self.close_menu());
         }
         let mine = self.windows_on(name);
         if let Some(screen) = self.screens.remove(name) {

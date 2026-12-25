@@ -191,8 +191,7 @@ impl Wm {
     pub fn tick(&mut self) -> Result<(), ClientError> {
         self.check_launches();
         self.watch_desktop();
-        self.watch_panel();
-        let mut commands = Vec::new();
+        let mut commands = self.watch_panel();
         for i in 0..self.panels.len() {
             if matches!(self.panels[i], Panel::Clock(_)) {
                 commands.extend(self.redraw_panel(i));

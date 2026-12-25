@@ -43,6 +43,17 @@ pub fn wall(format: &str) -> String {
 /// The name of the method that steps the clock.
 pub const METHOD: &str = "clock.step";
 
+/// The field of the answer to a step with the parts of the plugin.
+pub const PARTS: &str = "parts";
+
+/// The answer of a plugin whose `parts`, clients too, draw what it tells
+/// them: the recording steps their clocks after it, so that they have heard
+/// it when the frame is taken.
+#[must_use]
+pub fn stepped(parts: &[&str]) -> Value {
+    json!({ PARTS: parts })
+}
+
 /// The longest recording: a day.
 const MAX_MS: f64 = 86_400_000.0;
 

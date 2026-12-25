@@ -73,6 +73,7 @@ fn state() -> State {
 fn open(output: &str) -> State {
     State {
         menu: Some(Open {
+            number: 1,
             output: output.into(),
             held: None,
         }),
@@ -265,8 +266,28 @@ fn a_click_on_an_entry_of_the_start_menu_acts() {
     assert_eq!(action, Action::Run("fuzzel".into()));
     assert!(token.is_some(), "the token of the click");
     assert!(!shows(&core, "xp-menu"), "it shuts before the entry acts");
+    show(&mut panel, open("X"));
+    assert!(!shows(&core, "xp-menu"), "an old state does not open it");
     show(&mut panel, state());
-    assert!(!shows(&core, "xp-menu"));
+    let mut next = open("X");
+    next.menu.as_mut().unwrap().number = 2;
+    show(&mut panel, next);
+    assert!(shows(&core, "xp-menu"), "the next one opens");
+}
+
+/// A program that was installed while the menu was shut is in it when it
+/// opens.
+#[test]
+fn the_start_menu_looks_for_new_programs_when_it_opens() {
+    let (core, _said) = core();
+    let mut panel = panel(&core, "installed");
+    let now = desktop_entry::installed_at();
+    assert_eq!(panel.installed, now);
+    panel.installed = vec![None, None];
+    show(&mut panel, state());
+    assert_ne!(panel.installed, now, "a shut menu waits");
+    show(&mut panel, open("X"));
+    assert_eq!(panel.installed, now);
 }
 
 /// The right button names the entry, which stays lit while its context menu
@@ -324,7 +345,9 @@ fn the_keys_work_the_start_menu() {
     };
     assert_eq!(last, Some(act));
     show(&mut panel, state());
-    show(&mut panel, open("X"));
+    let mut next = open("X");
+    next.menu.as_mut().unwrap().number = 2;
+    show(&mut panel, next);
     told(&mut panel, &Told::Control);
     told(&mut panel, &Told::Key("Escape".into()));
     assert_eq!(shut(), 0, "the cascade goes first");
@@ -420,6 +443,26 @@ fn behind_a_dialog_the_panel_is_gray_and_takes_no_press() {
     assert_eq!((effects(BARS), effects(FRONT)), (1, 1));
     show(&mut panel, state());
     assert_eq!((effects(BARS), effects(FRONT)), (0, 0));
+}
+
+/// The power key opens Turn Off while the button is down on an entry: the
+/// release behind the dialog does nothing.
+#[test]
+fn an_entry_behind_a_dialog_does_not_act() {
+    let (core, said) = core();
+    let mut panel = panel(&core, "behind");
+    show(&mut panel, open("X"));
+    let (node, at) = entry(&core, "Run...", &panel);
+    enter(&mut panel, &node);
+    press(&mut panel, &node, LEFT_BUTTON);
+    let behind = State {
+        behind: Behind::Dialog,
+        ..open("X")
+    };
+    show(&mut panel, behind);
+    release(&mut panel, &node, at);
+    let said = said.lock().unwrap();
+    assert!(!said.iter().any(|s| matches!(s, Say::Act { .. })));
 }
 
 /// A taskbar that hides itself slides away and back.

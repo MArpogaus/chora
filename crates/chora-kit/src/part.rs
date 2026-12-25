@@ -9,13 +9,17 @@
 //! for each other.
 
 use std::{
+    collections::VecDeque,
     os::unix::process::CommandExt as _,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
 
-use chora_scene::{Event, ipc::RpcError};
+use chora_scene::{
+    Event,
+    ipc::{ClientError, RpcError},
+};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
@@ -167,8 +171,18 @@ pub struct Host<S> {
     /// The program; none in a test of the plugin alone.
     part: Option<Part>,
     told: Option<S>,
-    /// The core refused the last change: it takes so many events a second.
-    behind: bool,
+    /// What the part has not heard yet, the oldest first: the core takes so
+    /// many events of a client in a second.
+    waiting: VecDeque<Told>,
+    /// The part ended and has not asked for the state again.
+    lost: bool,
+}
+
+/// Something that a part shall hear.
+struct Told {
+    data: Value,
+    /// It is a whole state, which a later one makes needless.
+    state: bool,
 }
 
 impl<S: Clone + PartialEq + Serialize> Host<S> {
@@ -180,7 +194,8 @@ impl<S: Clone + PartialEq + Serialize> Host<S> {
             topic,
             part: None,
             told: None,
-            behind: false,
+            waiting: VecDeque::new(),
+            lost: false,
         }
     }
 
@@ -209,7 +224,21 @@ impl<S: Clone + PartialEq + Serialize> Host<S> {
             Some(Found::Again(why)) => report(self.plugin, &format!("{why}; it starts again")),
             Some(Found::Lost(why)) => report(self.plugin, &format!("{why}; it stays away")),
         }
+        self.lost();
         true
+    }
+
+    /// The part ended: it hears nothing until it asks again.
+    pub fn lost(&mut self) {
+        self.told = None;
+        self.waiting.clear();
+        self.lost = true;
+    }
+
+    /// Whether the part ended and has not asked for the state again.
+    #[must_use]
+    pub fn is_lost(&self) -> bool {
+        self.lost
     }
 
     /// The part asked for the state: it knows this one from now on.
@@ -218,41 +247,62 @@ impl<S: Clone + PartialEq + Serialize> Host<S> {
     ///
     /// The state has no JSON form.
     pub fn asked(&mut self, state: S) -> Result<Value, RpcError> {
-        self.behind = false;
+        self.waiting.clear();
+        self.lost = false;
         let answer = serde_json::to_value(&state).map_err(RpcError::rejected);
         self.told = Some(state);
         answer
     }
 
-    /// Tells the part its state when it changed. One that has not asked yet
-    /// hears nothing.
+    /// Tells the part its state when it changed, and what it has not heard
+    /// yet. One that has not asked yet hears nothing.
     pub fn tell<O: Serialize>(&mut self, conn: &mut Conn, state: S, order: impl Fn(S) -> O) {
-        if self.told.as_ref().is_none_or(|told| *told == state) {
-            self.behind = false;
-            return;
-        }
-        self.behind = !self.order(conn, &order(state.clone()));
-        if !self.behind {
+        if self.told.as_ref().is_some_and(|told| *told != state) {
+            if self.waiting.back().is_some_and(|last| last.state) {
+                self.waiting.pop_back();
+            }
+            self.wait(&order(state.clone()), true);
             self.told = Some(state);
         }
+        self.send(conn);
     }
 
-    /// Whether the part waits for a change that the core refused.
+    /// Whether the part waits for something that the core refused.
     #[must_use]
     pub fn behind(&self) -> bool {
-        self.behind
+        !self.waiting.is_empty()
     }
 
-    /// Tells the part something; whether the core took it.
-    pub fn order(&self, conn: &mut Conn, order: &impl Serialize) -> bool {
-        let event = event(self.plugin, self.topic);
-        match conn.call::<_, Value>("events.emit", json!({"event": event, "data": order})) {
-            Ok(_) => true,
-            Err(err) => {
-                report(self.plugin, &format!("{event}: {err}"));
-                false
-            }
+    /// Tells the part something, after all that it has not heard yet.
+    pub fn order(&mut self, conn: &mut Conn, order: &impl Serialize) {
+        self.wait(order, false);
+        self.send(conn);
+    }
+
+    fn wait(&mut self, order: &impl Serialize, state: bool) {
+        match serde_json::to_value(order) {
+            Ok(data) => self.waiting.push_back(Told { data, state }),
+            Err(err) => report(self.plugin, &format!("{}: {err}", self.topic)),
         }
+    }
+
+    /// Sends what waits, in its order, until the core takes no more events
+    /// in this second.
+    fn send(&mut self, conn: &mut Conn) {
+        while let Some(told) = self.waiting.front() {
+            match self.emit(conn, &told.data) {
+                Err(ClientError::Rpc(err)) if err.code == RpcError::LIMIT_REACHED => return,
+                Err(err) => report(self.plugin, &format!("{}: {err}", self.topic)),
+                Ok(()) => {}
+            }
+            self.waiting.pop_front();
+        }
+    }
+
+    fn emit(&self, conn: &mut Conn, data: &impl Serialize) -> Result<(), ClientError> {
+        let event = event(self.plugin, self.topic);
+        conn.call::<_, Value>("events.emit", json!({"event": event, "data": data}))
+            .map(|_| ())
     }
 
     /// Ends the part. With a last order it takes its nodes away; else they
@@ -261,7 +311,7 @@ impl<S: Clone + PartialEq + Serialize> Host<S> {
         let Some(mut part) = self.part.take() else {
             return;
         };
-        let told = last.is_some_and(|order| self.order(conn, order));
+        let told = last.is_some_and(|order| self.emit(conn, order).is_ok());
         part.end(if told { GOODBYE } else { Duration::ZERO });
     }
 
@@ -385,6 +435,49 @@ mod tests {
         }
         assert_eq!(part.watch(now + COME_BACK), Found::Fine);
         assert!(part.child.is_none(), "it stays away");
+    }
+
+    /// What the core refuses because the plugin emits too much waits and
+    /// comes later in its order; of the states only the last one counts, and
+    /// what the core never takes is dropped.
+    #[test]
+    fn a_part_hears_all_in_its_order_when_the_core_is_busy() {
+        let core = crate::testing::FakeCore::start();
+        let heard = core
+            .record(|method, params| (method == "events.emit").then(|| params["data"].to_string()));
+        let mut conn = core.connect("look");
+        let mut host = Host::alone("look", "desk");
+        assert_eq!(host.asked(1).unwrap(), json!(1));
+        core.limit_next("events.emit");
+        host.tell(&mut conn, 2, |state| state);
+        assert!(host.behind());
+        core.limit_next("events.emit");
+        host.tell(&mut conn, 3, |state| state);
+        core.limit_next("events.emit");
+        host.order(&mut conn, &"key");
+        assert!(host.behind());
+        heard.lock().unwrap().clear();
+        host.tell(&mut conn, 3, |state| state);
+        assert!(!host.behind());
+        assert_eq!(*heard.lock().unwrap(), ["3", "\"key\""]);
+        core.refuse_next("events.emit");
+        host.order(&mut conn, &"never");
+        assert!(!host.behind());
+    }
+
+    /// A part that ended hears nothing until it asks again.
+    #[test]
+    fn a_part_that_ended_is_lost_until_it_asks() {
+        let core = crate::testing::FakeCore::start();
+        let mut conn = core.connect("look");
+        let mut host = Host::of("look", "desk", "no-such-program", &[]);
+        assert!(!host.is_lost(), "it starts");
+        assert!(host.watch());
+        assert!(host.is_lost());
+        core.limit_next("events.emit");
+        host.order(&mut conn, &"key");
+        host.asked(1).unwrap();
+        assert!(!host.is_lost() && !host.behind(), "it knows all");
     }
 
     #[test]

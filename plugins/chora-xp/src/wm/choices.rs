@@ -3,8 +3,8 @@
 use chora_kit::clock;
 
 use super::{
-    Choice, Command, Dialog, Mode, NAME, OutputConfigure, OutputInfo, Setting, Sound, Value, Wm,
-    screen, session, shared, sound, without_reserve,
+    Choice, Command, Dialog, Mode, OutputConfigure, OutputInfo, Setting, Sound, Value, Wm, screen,
+    session, shared, sound, without_reserve,
 };
 
 impl Wm {
@@ -100,7 +100,7 @@ impl Wm {
         }
         self.open.shut(super::surfaces::SESSION);
         let mut commands = vec![Dialog::remove(), self.desktop_keys()];
-        commands.extend(self.fade.end(&[NAME]));
+        commands.extend(self.end_fade());
         commands
     }
 

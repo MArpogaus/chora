@@ -40,6 +40,16 @@ pub fn applications() -> Vec<Entry> {
     applications_in(&xdg::data_dirs())
 }
 
+/// When something was last installed or removed: the times of the folders
+/// that [`applications`] reads.
+#[must_use]
+pub fn installed_at() -> Vec<Option<std::time::SystemTime>> {
+    let changed = |dir: PathBuf| std::fs::metadata(dir.join("applications"))?.modified();
+    (xdg::data_dirs().into_iter())
+        .map(|dir| changed(dir).ok())
+        .collect()
+}
+
 /// As [`applications`], for the desktop files below `applications` of
 /// these data directories.
 #[must_use]

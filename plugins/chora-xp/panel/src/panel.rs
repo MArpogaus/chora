@@ -1,7 +1,7 @@
 //! The panel as a client of the core: it draws what its window manager
 //! says and tells it what the person does there.
 
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use chora_draw::{
     block::{self, Block},
@@ -10,7 +10,7 @@ use chora_draw::{
     theme::{Rect, Theme},
 };
 use chora_kit::{
-    clock,
+    clock, desktop_entry,
     icons::Icons,
     part::Link,
     runtime::{self, Plugin, Runtime},
@@ -57,6 +57,10 @@ pub struct Panel {
     /// What shows, and the start menu that it lists; none until the window
     /// manager says it.
     shown: Option<(State, Menu)>,
+    /// When the programs that the start menu lists were installed.
+    installed: Vec<Option<SystemTime>>,
+    /// The start menu whose entry acted last: it is shut for good.
+    acted: Option<u64>,
     /// The node under the pointer.
     hover: Option<String>,
     /// When the taskbars slid last.
@@ -164,6 +168,8 @@ impl Panel {
             tip: Tooltip::default(),
             fade: Fade::default(),
             shown: None,
+            installed: Vec::new(),
+            acted: None,
             hover: None,
             slid: clock::now(),
             done: false,
@@ -212,6 +218,7 @@ impl Panel {
             behind: Behind::Nothing,
             ..state.clone()
         };
+        self.installed = desktop_entry::installed_at();
         let mut menu = menu(&state, &self.theme, &mut self.images);
         commands.extend(menu.create(&mut self.theme, FRONT));
         self.shown = Some((shut, menu));
@@ -220,7 +227,8 @@ impl Panel {
     }
 
     /// The commands from the state that shows to another one.
-    fn follow(&mut self, state: State) -> Vec<Command> {
+    fn follow(&mut self, mut state: State) -> Vec<Command> {
+        state.menu = (state.menu).filter(|menu| self.acted != Some(menu.number));
         let Some((old, mut menu)) = self.shown.take() else {
             return Vec::new();
         };
@@ -275,7 +283,7 @@ impl Panel {
     }
 
     /// The start menu opens, shuts and holds an entry as the state says, and
-    /// lists other programs.
+    /// lists other programs: also those that came since it was open last.
     fn follow_menu(
         &mut self,
         menu: &mut Menu,
@@ -283,10 +291,14 @@ impl Panel {
         state: &State,
         rescaled: bool,
     ) -> Vec<Command> {
+        let installed = (state.menu.is_some() && !menu.is_open())
+            .then(desktop_entry::installed_at)
+            .filter(|now| *now != self.installed);
         let theme = &mut self.theme;
         let mut commands = Vec::new();
         let output = |state: &State| state.menu.as_ref().map(|menu| menu.output.clone());
-        let replace = rescaled || stale(menu, old, state);
+        let replace = rescaled || installed.is_some() || stale(menu, old, state);
+        self.installed = installed.unwrap_or_else(|| std::mem::take(&mut self.installed));
         if replace || output(old) != output(state) {
             commands.extend(menu.close(theme));
         }
@@ -294,7 +306,7 @@ impl Panel {
             let new = self::menu(state, theme, &mut self.images);
             commands.extend(menu.replace(new, theme));
         }
-        let Some(Open { output, held }) = &state.menu else {
+        let Some(Open { output, held, .. }) = &state.menu else {
             return commands;
         };
         if let Some(bar) = menu_bar(state).filter(|_| !menu.is_open()) {
@@ -325,7 +337,9 @@ impl Panel {
     fn control(&mut self) -> Vec<Command> {
         let (theme, images) = (&mut self.theme, &mut self.images);
         let opened = match &mut self.shown {
-            Some((_, menu)) if !menu.shows_control() => menu.open_control(theme, images),
+            Some((_, menu)) if menu.is_open() && !menu.shows_control() => {
+                menu.open_control(theme, images)
+            }
             _ => None,
         };
         opened.unwrap_or_else(|| {
@@ -365,7 +379,9 @@ impl Panel {
     /// The person clicked an entry: its program gets the token of the
     /// click, which the core gave to the client of the clicked node.
     fn released(&mut self, at: [f64; 2]) -> Result<(), ClientError> {
-        let Some((_, menu)) = &mut self.shown else {
+        let Some((_, menu)) =
+            (self.shown.as_mut()).filter(|(state, _)| state.behind == Behind::Nothing)
+        else {
             return Ok(());
         };
         let (commands, action) = menu.release(&mut self.theme, &mut self.images, at);
@@ -384,11 +400,11 @@ impl Panel {
     /// window manager, so that no dialog opens beside it. When the window
     /// manager does not answer, the panel asks it again what shows.
     fn act(&mut self, action: Action, token: Option<String>) -> Result<(), ClientError> {
-        let shut = self.shown.as_ref().map(|(state, _)| State {
-            menu: None,
-            ..state.clone()
+        let state = self.shown.as_ref().map(|(state, _)| state.clone());
+        let commands = state.map_or_else(Vec::new, |state| {
+            self.acted = state.menu.as_ref().map(|menu| menu.number);
+            self.follow(state)
         });
-        let commands = shut.map_or_else(Vec::new, |state| self.follow(state));
         self.apply(commands)?;
         let act = Say::Act { action, token };
         if self.link.say::<Value>(&mut self.rt.conn, &act).is_none() {
@@ -579,6 +595,7 @@ impl Block for Panel {
 
     fn forget(&mut self) {
         self.shown = None;
+        self.acted = None;
     }
 
     fn done(&self) -> bool {

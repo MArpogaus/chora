@@ -63,7 +63,7 @@ pub struct Core {
     /// The events that the plugin emitted through `events.emit`.
     pub emits: Vec<Value>,
     /// The methods whose next call fails, in the order that they were planted.
-    pub refusals: Vec<String>,
+    pub refusals: Vec<(String, i64)>,
     /// The bindings that the plugin let go with `input.ungrab`.
     pub ungrabs: Vec<Value>,
     /// What `methods.call` answers for a method, by its name: looked up
@@ -141,7 +141,15 @@ impl FakeCore {
     /// `REJECTED`, as when the client of a method is gone. The call after
     /// it passes again.
     pub fn refuse_next(&self, method: &str) {
-        self.model.lock().unwrap().refusals.push(method.to_owned());
+        let refusal = (method.to_owned(), RpcError::REJECTED);
+        self.model.lock().unwrap().refusals.push(refusal);
+    }
+
+    /// As [`Self::refuse_next`] with `LIMIT_REACHED`, as when a client emits
+    /// more events than the core takes in a second.
+    pub fn limit_next(&self, method: &str) {
+        let refusal = (method.to_owned(), RpcError::LIMIT_REACHED);
+        self.model.lock().unwrap().refusals.push(refusal);
     }
 
     /// Plants the answer that every call of `method` through
@@ -292,9 +300,9 @@ fn admit(
             log.lock().unwrap().push(line);
         }
     }
-    if let Some(at) = core.refusals.iter().position(|m| m == method) {
-        core.refusals.remove(at);
-        return Err((RpcError::REJECTED, format!("{method} is refused")));
+    if let Some(at) = core.refusals.iter().position(|(m, _)| m == method) {
+        let (_, answer) = core.refusals.remove(at);
+        return Err((answer, format!("{method} is refused")));
     }
     if method == "input.grab" {
         let binding = params["binding"].as_str().unwrap_or_default();

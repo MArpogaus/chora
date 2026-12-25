@@ -455,9 +455,12 @@ impl Plugin for Wm {
         if method == clock::METHOD {
             clock::step(params)?;
             self.clock_step().map_err(RpcError::rejected)?;
-            return Ok(Value::Null);
+            self.tell_parts();
+            return Ok(clock::stepped(&[desk::PROGRAM.0, panel::PROGRAM.0]));
         }
-        parse_call(method, params).and_then(|call| self.call(call))
+        let answer = parse_call(method, params).and_then(|call| self.call(call));
+        self.tell_parts();
+        answer
     }
 
     fn settings(&mut self) -> Option<&mut dyn Store> {

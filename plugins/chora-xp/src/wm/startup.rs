@@ -276,8 +276,7 @@ impl Wm {
         commands
     }
 
-    /// Builds the scene: the groups, the taskbars and the hidden menu, in
-    /// one transaction. It fails if another instance runs. The root group that a restart kept goes in the
+    /// Builds the scene: the groups and the screens, in one transaction. It fails if another instance runs. The root group that a restart kept goes in the
     /// same transaction, so that the plugin holds a claim throughout and
     /// the surfaces reserved for it stay so (D55).
     pub(super) fn create_scene(&mut self, old_root: bool) -> Result<(), ClientError> {

@@ -102,23 +102,40 @@ fn clocks(client: &mut Client) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// Steps the clocks of the plugins, and then once more those of the parts
+/// that a plugin named in its answer: they draw what it told them in its
+/// step.
 fn step_clocks(
     client: &mut Client,
     clocks: &[String],
     ms: Option<f64>,
     hold: bool,
 ) -> Result<(), String> {
-    for name in clocks {
+    let mut step = |name: &str| {
         let call = MethodCall {
-            client: name.clone(),
+            client: name.into(),
             method: CLOCK.into(),
             params: json!({"ms": ms, "hold": hold}),
         };
         client
             .call::<_, Value>("methods.call", call)
-            .map_err(|e| format!("{name} {CLOCK}: {e}"))?;
+            .map_err(|e| format!("{name} {CLOCK}: {e}"))
+    };
+    let mut told = Vec::new();
+    for name in clocks {
+        told.extend(parts(&step(name)?, clocks));
     }
-    Ok(())
+    told.iter().try_for_each(|part| step(part).map(|_| ()))
+}
+
+/// The clocks among the parts that the answer to a step names.
+fn parts(answer: &Value, clocks: &[String]) -> Vec<String> {
+    let named = answer["parts"].as_array().into_iter().flatten();
+    named
+        .filter_map(Value::as_str)
+        .filter(|part| clocks.iter().any(|clock| clock == part))
+        .map(String::from)
+        .collect()
 }
 
 /// One step of the scene time of the core and of the plugins.
@@ -219,6 +236,16 @@ mod tests {
         assert!(held.recording.hold);
         let free = Wrapper::try_parse_from(["r", "--frames", "3", "--out", "d"]).unwrap();
         assert!(!free.recording.hold);
+    }
+
+    /// The window manager xp tells its panel in its own step what shows: the
+    /// panel is stepped after it, whatever the order of their names.
+    #[test]
+    fn the_parts_of_a_plugin_are_stepped_after_it() {
+        let clocks = ["desk", "panel", "xp"].map(String::from);
+        let answer = json!({"parts": ["panel", "gone"]});
+        assert_eq!(parts(&answer, &clocks), ["panel"]);
+        assert_eq!(parts(&Value::Null, &clocks), [""; 0]);
     }
 
     /// dj1-2 (take): with `--hold` the stretches of one take follow each other with no time in

@@ -48,8 +48,13 @@ def record(main_socket, fps, count, outputs, out_dirs, cues, pointer="arrow"):
         clocks = [m["client"] for m in methods if m.get("name") == "clock.step"]
 
         def step_clocks(ms):
-            for name in clocks:
-                admin.call("methods.call", {"client": name, "method": "clock.step", "params": {"ms": ms}})
+            def step_clock(name):
+                call = {"client": name, "method": "clock.step", "params": {"ms": ms}}
+                return admin.call("methods.call", call) or {}
+
+            parts = [part for name in clocks for part in step_clock(name).get("parts", [])]
+            for part in set(parts) & set(clocks):
+                step_clock(part)
 
         def step():
             s = admin.call("record.step", {"fps": fps})

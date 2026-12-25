@@ -90,6 +90,12 @@ fn an_entry_of_the_start_menu_acts_and_shuts_the_menu() {
     assert!(wm.panel.menu.is_none());
     assert!(wm.dialog.is_some(), "Turn Off is open");
     assert_ne!(wm.panel_state().behind, Behind::Nothing);
+    let help = Say::Act {
+        action: Action::Set(Setting::DateTime),
+        token: None,
+    };
+    says(&mut wm, &help).unwrap();
+    assert!(wm.panels.is_empty(), "nothing acts behind the dialog");
     let _ = wm.close_dialog();
     assert_eq!(wm.panel_state().behind, Behind::Nothing);
     let _ = wm.press_start("X");
@@ -122,11 +128,42 @@ fn an_entry_stays_lit_while_its_menu_is_open() {
     assert_eq!(held(&mut wm), None);
 }
 
-/// Behind the dialog of Turn Off the panel is as gray as the windows.
+/// While the panel is gone no start menu takes the keyboard, and the open
+/// one shuts: nobody would draw it or hear its keys.
+#[test]
+fn without_the_panel_the_start_menu_takes_no_keys() {
+    let (mut wm, _methods) = wm_on_fake_core("panel-gone");
+    let _ = wm.press_start("X");
+    assert!(wm.panel.menu.is_some());
+    wm.panel.host = Host::of(NAME, TOPIC, "no-such-program", &[]);
+    assert!(!wm.watch_panel().is_empty(), "the keyboard goes back");
+    assert!(wm.panel.menu.is_none());
+    assert_eq!(wm.press_start("X"), []);
+    assert!(wm.panel.menu.is_none());
+    says(&mut wm, &Say::Ready).unwrap();
+    assert!(!wm.press_start("X").is_empty(), "the panel is back");
+}
+
+/// Whoever calls xp or steps its clock knows that the panel has heard what
+/// changed when the answer comes, and which clocks to step after it.
+#[test]
+fn the_panel_has_heard_the_change_when_xp_answers() {
+    let (mut wm, sent) = wm_on_fake_core_logging("panel-order", told);
+    says(&mut wm, &Say::Ready).unwrap();
+    wm.rt.caller = "someone".into();
+    wm.method("start_menu", json!({"open": true})).unwrap();
+    assert_eq!(sent.lock().unwrap().len(), 1, "the menu is open");
+    let step = wm.method(clock::METHOD, json!({"ms": null})).unwrap();
+    assert_eq!(step, json!({"parts": ["desk", TOPIC]}));
+}
+
+/// Behind the dialog of Turn Off the panel is as gray as the windows, the
+/// menus and the switcher.
 #[test]
 fn the_panel_is_gray_behind_a_dialog() {
     let (mut wm, _methods) = wm_on_fake_core("panel-gray");
-    let _ = wm.open_dialog(Mode::TurnOff, Some("X"));
+    let gray = format!("{:?}", wm.open_dialog(Mode::TurnOff, Some("X")));
+    assert!(gray.contains(MENUS), "{gray}");
     assert_eq!(wm.panel_state().behind, Behind::Gray);
     assert!(!Dialog::owns("xp-panel-X"));
     let _ = wm.close_dialog();
