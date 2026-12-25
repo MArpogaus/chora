@@ -13,6 +13,7 @@ pub mod bubble;
 pub mod glass;
 pub mod icons;
 pub mod menu;
+pub mod pixels;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod text;

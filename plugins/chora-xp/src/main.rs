@@ -114,7 +114,8 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     );
     let cache = theme::cache_dir("chora-xp")?;
     let theme = Theme::load(&dir, &cache, &sheets::ALL, sheets::FAMILY)
-        .map_err(|e| format!("theme: {e}"))?;
+        .map_err(|e| format!("theme: {e}"))?
+        .hard_text();
     let mut wm = Wm::start(args.outputs.clone(), theme, settings, args.slow_motion)?;
     event_loop(&mut wm)?;
     if wm.restart {

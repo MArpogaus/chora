@@ -7,7 +7,10 @@
 
 use std::{fmt::Write as _, path::Path, sync::Arc};
 
-use crate::theme::Rect;
+use crate::{
+    pixels::{Line, Strike},
+    theme::Rect,
+};
 use chora_kit::xdg::data_dirs;
 
 use resvg::{
@@ -119,9 +122,6 @@ pub enum Font {
 /// smallest size of text that a person must read.
 pub const BODY_SIZE: u32 = 14;
 
-/// The size of the label of the start button in pixels.
-pub const START_SIZE: u32 = 21;
-
 /// Where a line of text sits in its rectangle.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Align {
@@ -227,6 +227,24 @@ impl Spec {
             slant,
         }
     }
+
+    /// The pixel pictures of the font. A face that is changed on the way
+    /// to the screen, bold by a stroke or slanted, has none.
+    fn strike(&self, db: &Database) -> Option<Strike> {
+        if self.faux_bold || self.slant != Slant::Upright {
+            return None;
+        }
+        let face = db.query(&Query {
+            families: &[family(&self.family)],
+            weight: if self.bold {
+                Weight::BOLD
+            } else {
+                Weight::NORMAL
+            },
+            ..Query::default()
+        })?;
+        Strike::find(db, face, self.size, self.bold)
+    }
 }
 
 /// The font database and the look of each font.
@@ -234,6 +252,11 @@ pub struct Fonts {
     options: usvg::Options<'static>,
     specs: [Spec; 8],
     host_only: bool,
+    /// The pixel pictures of each font of [`Self::specs`], for a look
+    /// with hard text.
+    strikes: Vec<Option<Strike>>,
+    /// Whether text is drawn now from [`Self::strikes`].
+    hard: bool,
 }
 
 impl Fonts {
@@ -311,17 +334,34 @@ impl Fonts {
             options,
             specs,
             host_only: true,
+            strikes: Vec::new(),
+            hard: false,
         }
     }
 
-    /// Sets the chrome fonts to XP's Large Fonts: the menu and button
-    /// fonts and the title at [`BODY_SIZE`] pixels, the label of the start
-    /// button at [`START_SIZE`].
-    pub fn large_chrome(&mut self) {
-        for font in [Font::Ui, Font::UiBold, Font::Title] {
-            self.specs[font as usize].size = BODY_SIZE;
-        }
-        self.specs[Font::Start as usize].size = START_SIZE;
+    /// Finds the pixel pictures of the fonts, for a look whose text is
+    /// hard at scale 1, as in XP, and smooth above it. A font without
+    /// pictures stays smooth.
+    pub(crate) fn find_strikes(&mut self) {
+        let db = &self.options.fontdb;
+        self.strikes = self.specs.iter().map(|spec| spec.strike(db)).collect();
+        self.set_scale(1.0);
+    }
+
+    /// Takes the scale that text is drawn at.
+    pub(crate) fn set_scale(&mut self, scale: f64) {
+        self.hard = (scale - 1.0).abs() < 1e-9 && !self.strikes.is_empty();
+    }
+
+    /// The pixels of a line in a font with pictures for each character.
+    fn pixel_line(&self, line: &str, font: Font) -> Option<Line> {
+        let strike = self.strikes.get(font as usize)?.as_ref()?;
+        strike.line(&self.options.fontdb, line)
+    }
+
+    /// The pixels of a line, while text is hard.
+    fn hard_line(&self, line: &str, font: Font) -> Option<Line> {
+        self.hard.then(|| self.pixel_line(line, font)).flatten()
     }
 
     /// Whether the fonts are those of the host only, with no font file of
@@ -360,6 +400,16 @@ impl Fonts {
         pixmap: &mut PixmapMut<'_>,
     ) -> Result<(), String> {
         let (line, x) = self.placed(text);
+        if let Some(pixels) = self.hard_line(&line, text.font)
+            && base.is_identity()
+        {
+            let [x, y] = self.hard_start(text, x);
+            if let Some(shadow) = text.shadow {
+                pixels.draw([x + 1, y + 1], shadow, pixmap);
+            }
+            pixels.draw([x, y], text.color, pixmap);
+            return Ok(());
+        }
         let mut body = String::new();
         if let Some(shadow) = text.shadow {
             body += &self.element(&line, text, [x + 1.0, 1.0], shadow);
@@ -378,11 +428,37 @@ impl Fonts {
         let x = match text.align {
             Align::Left => f64::from(x),
             Align::Center => {
-                let width = self.width(&line, text.font).unwrap_or(0.0);
+                let width = self.drawn_width(&line, text.font).unwrap_or(0.0);
                 f64::from(x) + (f64::from(w) - width).max(0.0) / 2.0
             }
         };
         (line, x)
+    }
+
+    /// The whole pixel where hard text starts, on the base line of smooth
+    /// text.
+    fn hard_start(&self, text: &Text, x: f64) -> [i32; 2] {
+        crate::theme::pixel([x, self.baseline(text) + 0.5])
+    }
+
+    /// The base line of a text, so that its capitals stand in the middle
+    /// of the rectangle.
+    fn baseline(&self, text: &Text) -> f64 {
+        let [_, y, _, h] = text.rect;
+        f64::from(y) + f64::from(h) / 2.0 + f64::from(self.size(text.font)) * 0.36
+    }
+
+    /// The box of the ink of a line that starts at `x`.
+    fn ink(&self, line: &str, text: &Text, x: f64) -> Option<[f64; 4]> {
+        if let Some(pixels) = self.hard_line(line, text.font) {
+            let start = self.hard_start(text, x);
+            let [left, top, w, h] = pixels.ink()?;
+            return Some([start[0] + left, start[1] + top, w, h].map(f64::from));
+        }
+        let body = self.element(line, text, [x, 0.0], text.color);
+        let tree = self.parse(&body, 4096, 4096).ok()?;
+        let ink = tree.root().abs_bounding_box();
+        (ink.width() > 0.0).then(|| [ink.x(), ink.y(), ink.width(), ink.height()].map(f64::from))
     }
 
     /// The run that [`Self::draw`] paints for a text: the line as drawn,
@@ -391,12 +467,9 @@ impl Fonts {
     #[must_use]
     pub fn run(&self, text: &Text) -> Option<Run> {
         let (line, x) = self.placed(text);
-        let body = self.element(&line, text, [x, 0.0], text.color);
-        let tree = self.parse(&body, 4096, 4096).ok()?;
-        let ink = tree.root().abs_bounding_box();
-        (ink.width() > 0.0).then(|| Run {
+        self.ink(&line, text, x).map(|rect| Run {
             text: line,
-            rect: [ink.x(), ink.y(), ink.width(), ink.height()].map(f64::from),
+            rect,
             px: self.size(text.font),
             fg: text.color,
         })
@@ -405,7 +478,10 @@ impl Fonts {
     /// The text, shortened with an ellipsis to fit a width.
     fn fit(&self, text: &str, font: Font, width: i32) -> String {
         let clean: String = text.chars().filter(|c| !c.is_control()).collect();
-        let fits = |s: &str| self.width(s, font).is_none_or(|w| w <= f64::from(width));
+        let fits = |s: &str| {
+            self.drawn_width(s, font)
+                .is_none_or(|w| w <= f64::from(width))
+        };
         if fits(&clean) {
             return clean;
         }
@@ -424,9 +500,25 @@ impl Fonts {
         format!("{}…", prefix.trim_end())
     }
 
-    /// The width of a line from its start to the right edge of its ink.
+    /// The room that a line needs from its start to the right edge of its
+    /// ink: hard and smooth, so that a place measured at one scale holds
+    /// the line at each.
     #[must_use]
     pub fn width(&self, line: &str, font: Font) -> Option<f64> {
+        let smooth = self.smooth_width(line, font);
+        let hard = (self.pixel_line(line, font)).and_then(|pixels| right_edge(&pixels));
+        smooth.into_iter().chain(hard).reduce(f64::max)
+    }
+
+    /// The width of a line as it is drawn now.
+    fn drawn_width(&self, line: &str, font: Font) -> Option<f64> {
+        match self.hard_line(line, font) {
+            Some(pixels) => right_edge(&pixels),
+            None => self.smooth_width(line, font),
+        }
+    }
+
+    fn smooth_width(&self, line: &str, font: Font) -> Option<f64> {
         let probe = Text::new(line, font, [0, 0, 0, 255], [0, 0, 4096, 64]);
         let tree = self
             .parse(
@@ -452,9 +544,8 @@ impl Fonts {
     /// family without a bold face takes a stroke for its weight. A family without an italic face is sheared.
     fn element(&self, line: &str, text: &Text, [x, dy]: [f64; 2], color: [u8; 4]) -> String {
         let spec = self.spec(text.font);
-        let [_, y, _, h] = text.rect;
         let size = f64::from(spec.size);
-        let baseline = f64::from(y) + f64::from(h) / 2.0 + size * 0.36 + dy;
+        let baseline = self.baseline(text) + dy;
         let fill = format!("rgb({},{},{})", color[0], color[1], color[2]);
         let alpha = f64::from(color[3]) / 255.0;
         let mut out = String::new();
@@ -495,6 +586,13 @@ impl Fonts {
         );
         usvg::Tree::from_str(&svg, &self.options).map_err(|e| format!("text: {e}"))
     }
+}
+
+/// The right edge of the ink of hard text, from the start of its line.
+fn right_edge(pixels: &Line) -> Option<f64> {
+    pixels
+        .ink()
+        .map(|[left, _, width, _]| f64::from(left + width))
 }
 
 /// Breaks text into lines no wider than `max`, at spaces where it can, and
@@ -681,8 +779,7 @@ mod tests {
 
     #[test]
     fn missing_faces_are_faked() {
-        let mut db = Database::new();
-        db.load_fonts_dir(theme_fonts());
+        let db = plain_tahoma();
         let bold = Spec::new(&db, "Tahoma", 11, true, false);
         assert!(bold.faux_bold && bold.slant == Slant::Upright);
         let start = Spec::new(&db, "Libre Franklin", 17, true, true);
@@ -693,10 +790,18 @@ mod tests {
         );
     }
 
+    /// Tahoma without its bold face, and Libre Franklin.
+    fn plain_tahoma() -> Database {
+        let mut db = Database::new();
+        for file in ["tahoma.ttf", "LibreFranklin-Bold.ttf"] {
+            db.load_font_file(theme_fonts().join(file)).expect(file);
+        }
+        db
+    }
+
     #[test]
     fn a_title_renders_without_a_bold_face() {
-        let mut db = Database::new();
-        db.load_fonts_dir(theme_fonts());
+        let db = plain_tahoma();
         let fonts = Fonts::with(db, "Tahoma");
         assert!(fonts.spec(Font::Title).faux_bold);
         let mut pixmap = resvg::tiny_skia::Pixmap::new(120, 20).expect("a pixmap");
@@ -716,6 +821,99 @@ mod tests {
         let mut db = Database::new();
         db.load_fonts_dir(theme_fonts());
         Fonts::with(db, "Tahoma")
+    }
+
+    fn hard_tahoma() -> Fonts {
+        let mut fonts = tahoma();
+        fonts.find_strikes();
+        fonts
+    }
+
+    /// The rows of a line of text drawn in black, `#` for ink, `.` for
+    /// none and `~` for a smoothed pixel.
+    fn rows(fonts: &Fonts, line: &str, font: Font, size: [u32; 2]) -> Vec<String> {
+        let mut pixmap = resvg::tiny_skia::Pixmap::new(size[0], size[1]).expect("a pixmap");
+        let rect = [0, 0, size[0].cast_signed(), size[1].cast_signed()];
+        let text = Text::new(line, font, [0, 0, 0, 255], rect);
+        (fonts.draw(&text, Transform::identity(), &mut pixmap.as_mut())).expect("drawn");
+        let ink = |alpha| match alpha {
+            0 => '.',
+            255 => '#',
+            _ => '~',
+        };
+        (pixmap.pixels().chunks(size[0] as usize))
+            .map(|row| row.iter().map(|pixel| ink(pixel.alpha())).collect())
+            .collect()
+    }
+
+    /// "File" in the menu font, pixel by pixel.
+    #[test]
+    fn hard_text_has_the_pixels_of_xp() {
+        assert_eq!(
+            rows(&hard_tahoma(), "File", Font::Ui, [18, 12]),
+            [
+                "..................",
+                "........#.........",
+                "#####.#.#.........",
+                "#.......#.........",
+                "#.....#.#..###....",
+                "#####.#.#.#...#...",
+                "#.....#.#.#####...",
+                "#.....#.#.#.......",
+                "#.....#.#.#...#...",
+                "#.....#.#..###....",
+                "..................",
+                "..................",
+            ]
+        );
+    }
+
+    #[test]
+    fn hard_text_is_never_smoothed_and_its_bold_has_strokes_of_two_pixels() {
+        let fonts = hard_tahoma();
+        for font in [Font::Ui, Font::UiBold, Font::Title] {
+            let rows = rows(&fonts, "Illinois (C:)", font, [120, 24]);
+            assert!(rows.iter().all(|row| !row.contains('~')), "{rows:#?}");
+            let bold = rows.iter().any(|row| row.contains("##.##"));
+            assert_eq!(bold, font != Font::Ui, "{rows:#?}");
+        }
+    }
+
+    #[test]
+    fn text_is_smooth_above_scale_1_and_where_a_character_has_no_picture() {
+        let mut fonts = hard_tahoma();
+        let smooth = |rows: Vec<String>| rows.iter().any(|row| row.contains('~'));
+        assert!(!smooth(rows(&fonts, "Start", Font::Ui, [60, 20])));
+        assert!(smooth(rows(&fonts, "Start", Font::Start, [60, 20])));
+        fonts.set_scale(1.25);
+        assert!(smooth(rows(&fonts, "Start", Font::Ui, [60, 20])));
+    }
+
+    /// A place that is measured before a change of the scale holds the
+    /// line after it, without an ellipsis.
+    #[test]
+    fn a_measured_place_holds_the_line_at_each_scale() {
+        let mut fonts = hard_tahoma();
+        let lines = [
+            "My Documents",
+            "Illinois",
+            "WWW",
+            "Turn Off Computer",
+            "9:41 AM",
+        ];
+        for (line, font) in lines
+            .iter()
+            .flat_map(|l| [(l, Font::Ui), (l, Font::UiBold)])
+        {
+            let room = fonts.width(line, font).expect("a width").ceil();
+            let [room, height] = crate::theme::pixel([room, 20.0]);
+            let text = Text::new(line, font, [0, 0, 0, 255], [0, 0, room, height]);
+            for scale in [1.0, 2.0] {
+                fonts.set_scale(scale);
+                let run = fonts.run(&text).expect("ink");
+                assert_eq!(run.text, **line, "{font:?} at {scale}");
+            }
+        }
     }
 
     /// A font check: the run of a line of body text has the body size,
@@ -850,24 +1048,6 @@ mod tests {
         assert!(!has_family(db, "Zqwvxkjh"), "{:?}", families(db));
         let _ = std::fs::remove_dir_all(dir);
         let _ = std::fs::remove_dir_all(outside);
-    }
-
-    #[test]
-    fn large_chrome_makes_all_chrome_text_14_px_but_the_start_label_and_the_names() {
-        let mut host = Fonts::host(SANS_SERIF);
-        assert_eq!(host.size(Font::Ui), 11);
-        host.large_chrome();
-        for font in [
-            Font::Ui,
-            Font::UiBold,
-            Font::Title,
-            Font::Body,
-            Font::BodyBold,
-        ] {
-            assert_eq!(host.size(font), 14, "{font:?}");
-        }
-        assert_eq!(host.size(Font::Start), 21);
-        assert!(host.size(Font::Name) >= 14 && host.size(Font::Dialog) >= 14);
     }
 
     #[test]

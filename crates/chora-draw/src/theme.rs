@@ -16,7 +16,10 @@ use std::{
     rc::Rc,
 };
 
-use crate::text::{Font, Fonts, Run, Text};
+use crate::{
+    pixels::whole,
+    text::{Font, Fonts, Run, Text},
+};
 use chora_scene::Command;
 
 use resvg::{
@@ -321,11 +324,11 @@ const PICTURES: usize = 8192;
 const MAX_SCALE: f64 = 4.0;
 
 impl Theme {
-    /// The theme with XP's Large Fonts, see [`Fonts::large_chrome`]: for
-    /// the chrome of XP, before anything is drawn.
+    /// The theme with the hard text of XP at scale 1: each glyph on whole
+    /// pixels and without smoothing. Before anything is drawn.
     #[must_use]
-    pub fn large_chrome(mut self) -> Self {
-        self.fonts.large_chrome();
+    pub fn hard_text(mut self) -> Self {
+        self.fonts.find_strikes();
         self
     }
 
@@ -524,11 +527,7 @@ impl Theme {
     /// or its `viewBox` say, rounded to pixels.
     pub fn sheet_size(&self, sheet: Sheet) -> Option<[i32; 2]> {
         let size = self.sheets.get(&sheet)?.size();
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a rounded image size in pixels"
-        )]
-        let size = [size.width().round() as i32, size.height().round() as i32];
+        let size = [size.width(), size.height()].map(whole);
         (size[0] > 0 && size[1] > 0).then_some(size)
     }
 
@@ -536,11 +535,7 @@ impl Theme {
     pub fn size(&self, sheet: Sheet, id: &str) -> Option<[i32; 2]> {
         let node = self.sheets.get(&sheet)?.node_by_id(id)?;
         let bbox = node.abs_bounding_box();
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a rounded bounding-box size in pixels"
-        )]
-        let size = [bbox.width().round() as i32, bbox.height().round() as i32];
+        let size = [bbox.width(), bbox.height()].map(whole);
         (size[0] > 0 && size[1] > 0).then_some(size)
     }
 
@@ -634,6 +629,7 @@ impl Theme {
             return false;
         }
         self.scale = scale;
+        self.fonts.set_scale(scale);
         true
     }
 
@@ -963,13 +959,9 @@ impl Theme {
     /// The width and height of an SVG, PNG or JPEG file in pixels, from
     /// its header.
     pub fn image_size(&self, path: &Path) -> Option<[i32; 2]> {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a rounded svg size in pixels"
-        )]
         let size = if is_svg(path) {
             let tree = self.tree(path).ok()?;
-            [tree.size().width(), tree.size().height()].map(|n| n.round() as i32)
+            [tree.size().width(), tree.size().height()].map(whole)
         } else if self.confined {
             let data = read_bytes(self.source(), path).ok()?;
             let [w, h] = crate::assets::raster_size(&data)?;

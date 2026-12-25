@@ -1140,7 +1140,8 @@ mod tests {
             &crate::sheets::ALL,
             crate::sheets::FAMILY,
         )
-        .expect("the theme loads");
+        .expect("the theme loads")
+        .hard_text();
         let file = dir.join("chora-xp.yaml");
         let settings = settings::File::<Config>::load(file, crate::config::DEFAULT).unwrap();
         Wm::start_on(rt, theme, settings, 1.0).expect("xp starts on the fake core")

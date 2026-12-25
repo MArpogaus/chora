@@ -5,6 +5,7 @@ resvg = { version = "0.48", default-features = false, features = ["memmap-fonts"
 schemars.workspace = true
 serde.workspace = true
 serde-saphyr.workspace = true
+skrifa = "0.44"
 zune-jpeg = "0.5"
 
 [dev-dependencies]

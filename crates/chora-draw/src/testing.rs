@@ -26,7 +26,7 @@ pub fn xp_theme() -> PathBuf {
 pub fn theme(test: &str, sheets: &[Sheet]) -> (Theme, PathBuf) {
     let cache = chora_kit::testing::TempDir::unmade(&format!("chora-xp-{test}")).keep();
     let theme = Theme::load(&xp_theme(), &cache, sheets, "Tahoma");
-    (theme.expect("the theme loads"), cache)
+    (theme.expect("the theme loads").hard_text(), cache)
 }
 
 /// The sides of the icon slots of the look.

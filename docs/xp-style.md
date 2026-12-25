@@ -14,18 +14,26 @@ honest state words.
 
 ## Sizes: XP Normal at 96 DPI
 
-1. **One reading size, 11 px (8 pt Tahoma).** All text of the chrome (Start
-   menu rows, taskbar, tray, menus, tooltips) is 11 px; titles are Trebuchet
-   Bold 13 px and the label of the Start button 17 px. It is all Tahoma: the
-   copy of the theme, or XP's own when it is installed. Bold is for titles,
-   names and the pinned rows only. Text that a person must read at length
-   (the helper's balloon, Help pages) stays at 14 px. XP's "Large size"
-   (120 DPI) is not the default: it is the scale 125 % of Display Properties.
-2. **Grid unit 2 px.** Taskbar 30, Start button 99 by 30, task button 160 by
-   24 with 2 between, title bar 25, frame 4, caption buttons 21 by 21 with 2
-   between, menu rows 22 (Start menu: pinned 42, programs 34, places 26),
-   push buttons 73 by 21, desktop-button pager 22 by 22, Start menu 380 wide
-   with a left column of 190, balloon 340 wide with radius 8.
+1. **One reading size, 11 px (8 pt Tahoma), in hard pixels.** All text of
+   the chrome (Start menu rows, taskbar, tray, menus, tooltips) is 11 px;
+   titles are Trebuchet Bold 13 px and the label of the Start button 17 px.
+   It is all Tahoma: the copy of the theme, or XP's own when it is
+   installed. Bold is for titles, names and the pinned rows only. At scale 1
+   each glyph stands in whole pixels without smoothing: the picture that the
+   font file carries for the size, or, in XP's own fonts, the outline as the
+   program of the font fits it; above scale 1 text is smooth, and so is a
+   font with neither. Text that a person must read at
+   length (the helper's balloon, Help pages) stays at 14 px. XP's "Large
+   size" (120 DPI) is not the default: it is the scale 125 % of Display
+   Properties.
+2. **The sizes of XP, measured on its pictures.** Taskbar 30, Start button
+   99 by 30, task button 160 by 24 with 2 between. A frame has an edge of 4
+   in a window, 3 in a dialog and 0 in a maximized window, and a caption of
+   26 inside it, so the title bar is 30, 29 or 26 high and ends in a dark
+   line. Caption buttons 21 by 21 with 2 between. Start menu 380 wide with a
+   left column of 190; its rows are 40 on the left and 30 on the right, the
+   rows of All Programs 23, other menu rows 22. Push buttons 73 by 21,
+   desktop-button pager 22 by 22, balloon 340 wide with radius 8.
 
 ## Colors
 
@@ -51,10 +59,10 @@ honest state words.
 
 ## The Start menu
 
-6. **Two pinned rows, then recent programs.** The pinned rows are 42 px
-   high with a bold name and a grey line of plain words: Terminal "Type
+6. **Two pinned rows, then recent programs.** All rows are 40 px high; the
+   pinned ones have a bold name and a grey line of plain words: Terminal "Type
    commands", Chat with a helper "Ask in your words". The
-   rows below a rule are 34 px high, in regular weight, with no subtitle:
+   rows below a rule are in regular weight, with no subtitle:
    a raw command is never a subtitle. The right column has Help and
    Support above Run. Below the pinned rows stand
    the programs of the settings, then the first programs of All Programs,
@@ -75,11 +83,10 @@ honest state words.
 
 ## Title bars
 
-9. **Caption buttons are 21 by 21 with 2 px between**, 4 px from the right
-   edge of the frame and 2 px below its top, so that a finger or a pointer
-   hits them (principle P7). The title is Trebuchet Bold 13 px in white with a
-   1 px shadow `#041038` one pixel to the bottom right; an inactive window
-   has the title `#D8E4F8`.
+9. **Caption buttons are 21 by 21 with 2 px between**, 2 px inside the edge
+   of the frame: 6 px from the top and the right of a window. The title is
+   Trebuchet Bold 13 px in white with a 1 px shadow `#041038` one pixel to
+   the bottom right; an inactive window has the title `#D8E4F8`.
 
 ## Taskbar and tray
 
