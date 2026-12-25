@@ -118,6 +118,7 @@ impl Mc {
             self.rooms = rooms;
         }
         self.level = None;
+        let held = self.held_page();
         let mut commands = if self.built {
             self.unbuild()
         } else {
@@ -165,7 +166,26 @@ impl Mc {
         let names: Vec<String> = self.scenes.keys().cloned().collect();
         names.iter().try_for_each(|name| self.align(name))?;
         self.autostart();
-        self.render()
+        self.render()?;
+        self.hold_page(held)
+    }
+
+    /// The page of mc that has the keyboard, which goes with its node when
+    /// a build makes the page anew.
+    pub(crate) fn held_page(&self) -> Option<String> {
+        match self.focus.holder(NAME, |_| false) {
+            chora_kit::wm::focus::Holder::Node(page) => Some(page),
+            _ => None,
+        }
+    }
+
+    /// Gives the keyboard back to the page that had it before the build.
+    pub(crate) fn hold_page(&mut self, held: Option<String>) -> Result<(), ClientError> {
+        let Some(page) = held else {
+            return Ok(());
+        };
+        let focus = self.focus.to_node(Some(page));
+        self.apply(vec![focus])
     }
 
     /// The group of the regions, and the docked apps hidden in it, not on

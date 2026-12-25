@@ -30,6 +30,7 @@ mod minor;
 mod notices;
 mod region;
 mod rooms;
+mod rows;
 mod scene;
 mod screencast;
 mod show;
@@ -436,6 +437,8 @@ struct Mc {
     solo: Option<Solo>,
     /// How much of the key list shows.
     keys: keys::List,
+    /// The settings of every look, while they stand in its place.
+    rows: Option<rows::Rows>,
     /// Whether the key list drew the plain keys of a page the last time:
     /// it follows who holds the keyboard on the page of a window.
     keys_plain: std::cell::Cell<bool>,
@@ -598,6 +601,7 @@ impl Mc {
             agent_focus: None,
             solo: None,
             keys: keys::List::default(),
+            rows: None,
             keys_plain: std::cell::Cell::new(false),
             chat: Chat::Closed,
             slot: None,
@@ -789,6 +793,9 @@ impl Plugin for Mc {
                 ..
             } if self.by_person(injected) => {
                 self.level_moved(&node, local);
+                if self.rows_drags(&node) {
+                    self.rows_press(&node, local[0]);
+                }
                 Ok(())
             }
             Event::PointerEntered { node, .. } => self.mark(&node, true), // injected: Plugin::event drops an injected pointer event first
@@ -1595,7 +1602,7 @@ mod tests {
         }
         assert_eq!(mc.door_hit().as_deref(), Some("door:volume"), "the last");
         press_key(&mut mc, "Up", &[]);
-        assert_eq!(mc.door_hit().as_deref(), Some("door:screenshot"));
+        assert_eq!(mc.door_hit().as_deref(), Some("door:settings"));
         press_key(&mut mc, "Escape", &[]);
         assert_eq!(mc.door_hit(), None);
         assert_eq!(mc.current.as_deref(), Some("overview"), "no page back");
@@ -1788,6 +1795,7 @@ mod tests {
                 "door:lock",
                 "door:power",
                 "door:screenshot",
+                "door:settings",
                 "door:volume"
             ]
         );

@@ -133,8 +133,16 @@ change it there, not here.
     shows, the column holds only the state line above it, so that the
     list fits a screen of 1024x768. The left side and the drawer keep
     their content.
+    `Super+,` and the door `Settings` put the settings of every look in
+    the place of the list: the row of the keys in weight 500 with the
+    mark before it, the word that holds in `text` with weight 500, the
+    other in `muted`, and the volume as the track of the level control.
+    `Esc`, a click elsewhere and a turn of the page close them. They
+    bring a hidden column back and take it away again, and they take the
+    keyboard from the window of the page and give it back.
     Two lines of doors stand under the key list: `Programs`, `Lock`,
-    `Power`, `Screenshot` and the volume, each in `text` and clickable.
+    `Power`, `Screenshot`, `Settings` and the volume, each in `text` and
+    clickable.
     They stay while the chat is open. A wheel over the volume door
     raises or lowers the level by one step per notch; a touchpad swipe
     adds up to one step per 40 pixels. A click on the volume door opens

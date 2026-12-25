@@ -23,7 +23,7 @@
 #
 #   doors-keys      from the overview, with arrows, Return and Escape only, Down
 #                   reaches the Programs door (its mark shows), Return opens the
-#                   launcher, Down four more times reaches Volume, Right and
+#                   launcher, Down five more times reaches Volume, Right and
 #                   Left raise and lower it, Up goes back up the doors and
 #                   Escape leaves them (mc-68)
 #
@@ -227,7 +227,7 @@ cell_doors_keys() {
     until_ok launcher_down 40 || fail "$what: the launcher stays open after Escape"
     pace 1
     mark_on programs || fail "$what: the Programs door lost its mark with the launcher"
-    for door in lock power screenshot volume; do
+    for door in lock power screenshot settings volume; do
         act key Down >/dev/null || fail "$what: Down to $door"
         until_ok "mark_on $door" 40 || fail "$what: Down does not reach the $door door (mc-68)"
     done
@@ -238,7 +238,7 @@ cell_doors_keys() {
     until_ok "[ \"\$(volume_calls '%-')\" -ge 1 ]" 40 || fail "$what: Left on the Volume door does not lower the volume (mc-68)"
     [ "$(current)" = overview ] || fail "$what: Left and Right on the Volume door turned the page: $(current)"
     act key Up >/dev/null || fail "$what: Up"
-    until_ok 'mark_on screenshot' 40 || fail "$what: Up does not go back up the doors (mc-68)"
+    until_ok 'mark_on settings' 40 || fail "$what: Up does not go back up the doors (mc-68)"
     act key Escape >/dev/null || fail "$what: Escape"
     until_ok no_mark 40 || fail "$what: Escape does not leave the doors (mc-68)"
     [ "$(current)" = overview ] || fail "$what: the Escape that left the doors went back a page: $(current)"

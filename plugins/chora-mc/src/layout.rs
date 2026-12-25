@@ -27,6 +27,7 @@ impl Mc {
     pub(crate) fn rebuild_pages(&mut self) -> Result<(), ClientError> {
         let names: Vec<String> = self.scenes.keys().cloned().collect();
         let before = self.text_rects()?;
+        let held = self.held_page();
         let mut commands = Vec::new();
         for name in &names {
             let most = self.scroll_most(name);
@@ -44,6 +45,7 @@ impl Mc {
         if let Some(name) = self.current.clone() {
             self.align(&name)?;
         }
+        self.hold_page(held)?;
         self.take_free_keyboard()
     }
 

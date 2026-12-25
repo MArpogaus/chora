@@ -165,7 +165,7 @@ impl Mc {
 
     /// A key without a modifier on a page that holds the keyboard, for the
     /// doors of the column, so that a remote with arrows, Return and Escape
-    /// reaches Programs, Lock, Power, Screenshot and Volume (mc-68): Down
+    /// reaches Programs, Lock, Power, Screenshot, Settings and Volume (mc-68): Down
     /// goes to the first door when the page has no more to scroll and on to
     /// the next, Up back, Return acts like a click, Left and Right set the
     /// volume on its door, Escape leaves. True when the key was for a door.
@@ -326,9 +326,19 @@ impl Host for Mc {
     }
 
     fn keys(&mut self) -> Result<(), Infallible> {
+        if let Err(err) = self.rows_close() {
+            crate::log::log_warn!("settings: {err}");
+        }
         self.keys = self.keys.flip();
         if let Err(err) = self.render() {
             crate::log::log_warn!("keys: {err}");
+        }
+        Ok(())
+    }
+
+    fn shared_settings(&mut self) -> Result<(), Infallible> {
+        if let Err(err) = self.rows_toggle() {
+            crate::log::log_warn!("settings: {err}");
         }
         Ok(())
     }

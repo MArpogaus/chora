@@ -26,6 +26,7 @@ fn item(mark: bool, put: Put, x: f64) -> Item {
         hit: None,
         mark,
         shed: false,
+        bar: None,
     }
 }
 

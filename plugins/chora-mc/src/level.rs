@@ -73,31 +73,62 @@ impl Frame {
     }
 }
 
-/// What the control shows of a reading.
-struct Look {
-    /// The level in words, or why there is none.
-    words: String,
-    /// The level in percent that the fill shows.
-    percent: u32,
-    muted: bool,
+/// The track of a level: a line, its part up to the level, and a knob.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bar {
+    /// The level in percent.
+    pub percent: u32,
+    pub muted: bool,
+}
+
+/// The three nodes of a bar, which [`bar_place`] sizes, puts and colors.
+pub(crate) fn bar_nodes(base: &str, parent: &str, line: [f64; 4]) -> [Command; 3] {
+    ["track", "fill", "knob"].map(|part| {
+        rect(
+            &format!("{base}-{part}"),
+            parent,
+            [0.0, 0.0, 1.0, BAR],
+            line,
+        )
+    })
+}
+
+/// Puts a bar at `x`, `width` wide, with its middle at `y`, filled to a
+/// share in a color.
+pub(crate) fn bar_place(
+    base: &str,
+    [x, y, width]: [f64; 3],
+    (share, ink): (f64, [f64; 4]),
+) -> Vec<Command> {
+    let filled = (width * share).max(1.0);
+    let part = |name: &str, [x, y, w, h]: [f64; 4], color: Option<[f64; 4]>| Command::Update {
+        id: format!("{base}-{name}"),
+        props: PropsUpdate {
+            transform: Some(crate::translate(x, y)),
+            size: Some([w, h]),
+            color,
+            ..PropsUpdate::default()
+        },
+    };
+    let top = y - BAR / 2.0;
+    let knob = [x + filled - BAR / 2.0, y - KNOB / 2.0, BAR, KNOB];
+    vec![
+        part("track", [x, top, width, BAR], None),
+        part("fill", [x, top, filled, BAR], Some(ink)),
+        part("knob", knob, Some(ink)),
+    ]
 }
 
 impl Mc {
-    /// The words and the fill of the control: the reading of the mixer.
-    fn level_look(&self) -> Look {
-        let language = Language::of_session();
-        let (words, muted, percent) = match self.volume_reading {
-            Some(reading @ Reading::Level(volume)) => {
-                (reading.words(language), volume.muted, volume.percent)
-            }
-            Some(other) => (other.words(language), false, 0),
-            None => (String::new(), false, 0),
+    /// The words of the control and its bar: the reading of the mixer.
+    fn level_look(&self) -> (String, Bar) {
+        let words = |r: Reading| r.words(Language::of_session());
+        let (percent, muted) = match self.volume_reading {
+            Some(Reading::Level(volume)) => (volume.percent, volume.muted),
+            _ => (0, false),
         };
-        Look {
-            words,
-            percent,
-            muted,
-        }
+        let words = self.volume_reading.map_or_else(String::new, words);
+        (words, Bar { percent, muted })
     }
 
     /// The word of the Mute control for the state: `Mute`, or `Unmute`
@@ -105,11 +136,6 @@ impl Mc {
     fn mute_word(muted: bool, language: Language) -> &'static str {
         let word = if muted { Word::Unmute } else { Word::Mute };
         word.text(language)
-    }
-
-    /// The width of the fill of a track for a level.
-    fn fill_width(track: [f64; 4], percent: u32) -> f64 {
-        (track[2] * f64::from(percent) / 100.0).max(1.0)
     }
 
     /// A click on the Volume door: opens the control, or closes it.
@@ -159,7 +185,7 @@ impl Mc {
         let margin = self.ty("margin", None);
         let props = PropsUpdate {
             transform: Some(crate::translate(words[0], words[1])),
-            ..margin.props(&self.level_look().words)
+            ..margin.props(&self.level_look().0)
         };
         vec![
             create(
@@ -191,44 +217,33 @@ impl Mc {
     /// the pointer.
     fn level_bar(&self, frame: &Frame) -> Vec<Command> {
         let config = &self.settings.value;
-        let colors = config.colors();
-        let color = |name: &str| colors.get(name).copied().unwrap_or(config.background());
-        let look = self.level_look();
-        let fill_color = if look.muted {
-            color("muted")
-        } else {
-            color("text")
-        };
+        let faint = config.colors().get("faint").copied();
         let [left, top, width, height] = frame.track;
-        let line = frame.local([left, top + (height - BAR) / 2.0]);
-        let fill_width = Self::fill_width(frame.track, look.percent);
-        let hit = frame.local([left, top]);
-        vec![
-            rect(
-                &format!("{LEVEL}-track"),
-                LEVEL,
-                [line[0], line[1], width, BAR],
-                color("faint"),
-            ),
-            rect(
-                &format!("{LEVEL}-fill"),
-                LEVEL,
-                [line[0], line[1], fill_width, BAR],
-                fill_color,
-            ),
-            rect(
-                &format!("{LEVEL}-knob"),
-                LEVEL,
-                [
-                    line[0] + fill_width - BAR / 2.0,
-                    line[1] + (BAR - KNOB) / 2.0,
-                    BAR,
-                    KNOB,
-                ],
-                fill_color,
-            ),
-            rect(TRACK_HIT, LEVEL, [hit[0], hit[1], width, height], [0.0; 4]),
-        ]
+        let [x, y] = frame.local([left, top]);
+        let mut commands = Vec::from(bar_nodes(
+            LEVEL,
+            LEVEL,
+            faint.unwrap_or(config.background()),
+        ));
+        commands.extend(bar_place(
+            LEVEL,
+            [x, y + height / 2.0, width],
+            self.bar_look(self.level_look().1),
+        ));
+        commands.push(rect(TRACK_HIT, LEVEL, [x, y, width, height], [0.0; 4]));
+        commands
+    }
+
+    /// The share of its line that a bar fills, and its color: grey while
+    /// muted.
+    pub(crate) fn bar_look(&self, bar: Bar) -> (f64, [f64; 4]) {
+        let config = &self.settings.value;
+        let name = if bar.muted { "muted" } else { "text" };
+        let color = config.colors().get(name).copied();
+        (
+            f64::from(bar.percent) / 100.0,
+            color.unwrap_or(config.background()),
+        )
     }
 
     /// The word Mute at the right of the first line, and its hit.
@@ -243,7 +258,7 @@ impl Mc {
         let props = PropsUpdate {
             transform: Some(crate::translate(at[0], at[1])),
             ..margin.props(Self::mute_word(
-                self.level_look().muted,
+                self.level_look().1.muted,
                 Language::of_session(),
             ))
         };
@@ -318,54 +333,19 @@ impl Mc {
         let Some(Level { track, origin }) = self.level else {
             return Ok(());
         };
-        let config = &self.settings.value;
-        let colors = config.colors();
-        let color = |name: &str| colors.get(name).copied().unwrap_or(config.background());
-        let look = self.level_look();
+        let (words, bar) = self.level_look();
         let margin = self.ty("margin", None);
-        let fill_width = Self::fill_width(track, look.percent);
-        let fill_color = if look.muted {
-            color("muted")
-        } else {
-            color("text")
-        };
-        let size = |id: &str, width: f64, height: f64| Command::Update {
-            id: id.into(),
+        let text = |name: &str, words: &str| Command::Update {
+            id: format!("{LEVEL}-{name}"),
             props: PropsUpdate {
-                size: Some([width, height]),
-                color: Some(fill_color),
+                text: margin.props(words).text,
                 ..PropsUpdate::default()
             },
         };
-        let line = [
-            track[0] - origin[0],
-            track[1] - origin[1] + (track[3] - BAR) / 2.0,
-        ];
-        let commands = vec![
-            Command::Update {
-                id: format!("{LEVEL}-words"),
-                props: PropsUpdate {
-                    text: margin.props(&look.words).text,
-                    ..PropsUpdate::default()
-                },
-            },
-            Command::Update {
-                id: format!("{LEVEL}-mute"),
-                props: PropsUpdate {
-                    text: margin
-                        .props(Self::mute_word(look.muted, Language::of_session()))
-                        .text,
-                    ..PropsUpdate::default()
-                },
-            },
-            size(&format!("{LEVEL}-fill"), fill_width, BAR),
-            size(&format!("{LEVEL}-knob"), BAR, KNOB),
-            move_to(
-                format!("{LEVEL}-knob"),
-                line[0] + fill_width - BAR / 2.0,
-                line[1] + (BAR - KNOB) / 2.0,
-            ),
-        ];
+        let mute = Self::mute_word(bar.muted, Language::of_session());
+        let mut commands = vec![text("words", &words), text("mute", mute)];
+        let [x, y] = [track[0] - origin[0], track[1] - origin[1] + track[3] / 2.0];
+        commands.extend(bar_place(LEVEL, [x, y, track[2]], self.bar_look(bar)));
         self.apply(commands)?;
         self.level_flush()
     }
@@ -410,14 +390,21 @@ impl Mc {
 mod tests {
     use super::*;
 
+    /// The width of the fill of a bar at a share of its line.
+    fn filled(share: f64) -> Option<f64> {
+        let place = bar_place("bar", [100.0, 50.0, 200.0], (share, [1.0; 4]));
+        place.iter().find_map(|c| match c {
+            Command::Update { id, props } if id == "bar-fill" => props.size.map(|s| s[0]),
+            _ => None,
+        })
+    }
+
     /// The fill of a track is its share of the level, never nothing at
     /// all, and the word of Mute turns with the state.
     #[test]
     fn the_fill_follows_the_level_and_mute_turns_its_word() {
-        let track = [100.0, 50.0, 200.0, 28.0];
-        assert_eq!(Mc::fill_width(track, 50), 100.0);
-        assert_eq!(Mc::fill_width(track, 100), 200.0);
-        assert_eq!(Mc::fill_width(track, 0), 1.0);
+        let widths = [0.5, 1.0, 0.0].map(filled);
+        assert_eq!(widths, [Some(100.0), Some(200.0), Some(1.0)]);
         assert_eq!(Mc::mute_word(false, Language::En), "Mute");
         assert_eq!(Mc::mute_word(true, Language::En), "Unmute");
     }

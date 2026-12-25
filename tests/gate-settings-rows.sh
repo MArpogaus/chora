@@ -8,20 +8,21 @@
 #    the level, and a change of the volume by its key shows.
 # 4. Escape closes them.
 #
-# The nodes that take the pointer are named GROUP-ROW-track, the words of
-# the volume GROUP-sound-level.
+# The nodes that take the pointer are named LOOK-settings-ROW-track, the
+# words of the volume LOOK-settings-sound-level. In mc, whose column has two
+# sets of nodes for its fades, each word takes the pointer by itself.
 #
 # Usage: tests/gate-settings-rows.sh [LOOK...]   BIN: directory with the binaries
-#   LOOK   tiling or construct (default: all)
+#   LOOK   tiling, construct or mc (default: all)
 #   SHOTS  a directory that keeps the captures as settings-rows-LOOK-CASE.png
 set -u
 . "$(dirname "$0")/gate-lib.sh"
-need_bins chora choractl chora-construct chora-tiling
+need_bins chora choractl chora-construct chora-tiling chora-mc
 need python3
 export PATH=$bin:$PATH
 unset DBUS_SESSION_BUS_ADDRESS
 looks=("$@")
-[ ${#looks[@]} -gt 0 ] || looks=(tiling construct)
+[ ${#looks[@]} -gt 0 ] || looks=(tiling construct mc)
 
 fake_sound() {
     mkdir -p "$XDG_CONFIG_HOME/fakes"
@@ -51,6 +52,7 @@ start() {
     case $1 in
         construct) session_start 1280x800 -- "$bin/chora-construct" ;;
         tiling) session_start 1280x800 -- "$bin/chora-tiling" --no-companions ;;
+        mc) MC_WEATHER=off session_start 1280x800 -- "$bin/chora-mc" --manage-windows ;;
     esac
     grant input.inject screen.capture
     wait_exported "$1" || fail "$1 exports no methods"
@@ -66,13 +68,22 @@ shot() {
     settle
     ctl capture --output HEADLESS-1 "$SHOTS/settings-rows-$1-$2.png" >/dev/null || fail "$1: the capture $2"
 }
-opened() { ctl query "id:$1-settings-sound-level" | jq -e 'length > 0' >/dev/null; }
+part() {
+    local set
+    [ "$1" = mc ] || {
+        ctl query "id:$1-settings-$2"
+        return
+    }
+    for set in 0 1; do ctl query "id:mc-r$set-right-settings-$2"; done |
+        jq -s 'add | map(select((.rects | length) > 0 and .opacity > 0))'
+}
+opened() { part "$1" sound-level | jq -e 'length > 0' >/dev/null; }
 closed() { ctl call "$1" state.get '{}' | jq -e '.open | length == 0' >/dev/null; }
-sound_says() { ctl query "id:$1-settings-sound-level" | jq -e --arg t "$2" '.[0].text == $t' >/dev/null; }
+sound_says() { part "$1" sound-level | jq -e --arg t "$2" '.[0].text == $t' >/dev/null; }
 system_has() { [ "$(ctl get "$1")" = "$2" ]; }
 click_share() {
     local x y
-    read -r x y < <(ctl query "id:$1" | jq -r --argjson s "$2" '.[0].rects | to_entries[0].value | "\(.[0] + .[2] * $s | round) \(.[1] + .[3] / 2 | round)"')
+    read -r x y < <(part "$1" "$2" | jq -r --argjson s "$3" '.[0].rects | to_entries[0].value | "\(.[0] + .[2] * $s | round) \(.[1] + .[3] / 2 | round)"')
     click_xy "$x" "$y"
 }
 
@@ -93,9 +104,11 @@ for look in "${looks[@]}"; do
     until_ok "system_has appearance.dark true" 60 || fail "$look: Right did not make it dark: $(ctl get appearance.dark)"
     ok "$look: the arrows switch between light and dark"
 
-    click_share "$look-settings-clock-track" 0.75
+    clock=(clock-track 0.75) sound=sound-track
+    [ "$look" != mc ] || clock=(clock-1-hit 0.5) sound=sound-bar-hit
+    click_share "$look" "${clock[@]}"
     until_ok "system_has clock.hours 12" 60 || fail "$look: a click on 12 hours: $(ctl get clock.hours)"
-    click_share "$look-settings-sound-track" 0.7
+    click_share "$look" "$sound" 0.7
     until_ok "sound_says $look 70%" 60 || fail "$look: a click on the track gave no 70%"
     until_ok "grep -qx 0.70 '$XDG_CONFIG_HOME/level'" 60 || fail "$look: the sound server has $(cat "$XDG_CONFIG_HOME/level")"
     key XF86AudioRaiseVolume

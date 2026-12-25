@@ -7,11 +7,18 @@ use super::{
 
 /// Where the words of a row of the full key list begin, so that
 /// `Super+Shift+Escape` fits before them.
-const FULL_LIST_WORDS: f64 = 152.0;
-/// How many doors stand in a line.
+pub(crate) const FULL_LIST_WORDS: f64 = 152.0;
 /// The doors of the column in the order of their keys: Up and Down move along
 /// them (mc-68).
-pub const DOORS: [&str; 5] = ["programs", "lock", "power", "screenshot", "volume"];
+pub const DOORS: [&str; 6] = [
+    "programs",
+    "lock",
+    "power",
+    "screenshot",
+    "settings",
+    "volume",
+];
+/// How many doors stand in a line.
 const DOORS_PER_LINE: usize = 3;
 /// The space from one door of a line to the next, in pixels.
 const DOOR_STEP: f64 = 100.0;
@@ -48,6 +55,8 @@ pub struct Item {
     pub mark: bool,
     /// The item gives way when its side is too full, the last first.
     pub shed: bool,
+    /// A track stands in the line of the item, with no text of its own.
+    pub bar: Option<crate::level::Bar>,
 }
 
 /// Where an item of a side stands.
@@ -112,6 +121,7 @@ impl Item {
             hit: None,
             mark: false,
             shed: false,
+            bar: None,
         }
     }
 }
@@ -370,7 +380,7 @@ impl Mc {
     /// The token of the hit `node`, as its item names it. A hit of the
     /// set before the current one, which fades out and takes the pointer
     /// until it is gone, has the token of its item in the current set.
-    pub(super) fn hit_token(&self, node: &str) -> Option<String> {
+    pub(crate) fn hit_token(&self, node: &str) -> Option<String> {
         let base = node.strip_suffix("-hit")?;
         let before = format!("mc-r{}-", self.set ^ 1);
         let base = base.strip_prefix(&before).map_or_else(
@@ -576,6 +586,9 @@ impl Mc {
         if self.chat == crate::Chat::Open {
             return Vec::new();
         }
+        if let Some(open) = self.rows {
+            return self.rows_items(slot, content, region, open);
+        }
         let config = &self.settings.value;
         let full = self.keys == crate::keys::List::All;
         let plain = self.page_keys_work();
@@ -643,12 +656,17 @@ impl Mc {
             .copied()
             .unwrap_or(ty.color);
         let volume = self.volume_words();
+        let settings = match chora_kit::words::Language::of_session() {
+            chora_kit::words::Language::En => "Settings",
+            chora_kit::words::Language::De => "Einstellungen",
+        };
         let words = DOORS.map(|door| {
             let text = match door {
                 "programs" => "Programs",
                 "lock" => "Lock",
                 "power" => "Power",
                 "screenshot" => "Screenshot",
+                "settings" => settings,
                 _ => volume.as_str(),
             };
             (door, text)

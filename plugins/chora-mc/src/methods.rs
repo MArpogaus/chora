@@ -121,6 +121,9 @@ impl Mc {
         if asked.is_none() && self.asked.as_ref().map(|a| &a.id) != ended.as_ref() {
             return Ok(());
         }
+        if asked.is_some() {
+            self.rows = None;
+        }
         self.asked = asked.map(|id| crate::Asked { id, told: false });
         self.render()
     }
@@ -193,6 +196,12 @@ impl Mc {
         if person && self.level.is_some() && !node.ends_with("-doors-volume-hit") {
             self.level_close();
         }
+        if person && self.rows.is_some() {
+            if self.rows_press(node, local[0]) {
+                return Ok(());
+            }
+            self.rows_close()?;
+        }
         if person && let Err(err) = self.keys_to_page_over_chat(node) {
             crate::log::log_warn!("keys to the page: {err}");
         }
@@ -221,6 +230,9 @@ impl Mc {
             return Ok(());
         }
         self.chat = if open { Chat::Open } else { Chat::Closed };
+        if open {
+            self.rows = None;
+        }
         if !open {
             self.learn_rooms()?;
         }
@@ -293,7 +305,7 @@ impl Mc {
         let look = match key {
             _ if !modifiers.is_empty() || !self.by_person(injected) => return,
             "Escape" if self.level.is_some() => return self.level_close(),
-            _ if self.door_key(key) => return,
+            _ if self.rows_key(key) || self.door_key(key) => return,
             "Home" | "XF86HomePage" => Look::Scene(self.settings.value.default_scene.clone()),
             "Right" => Look::NextScene,
             "Left" => Look::PreviousScene,
@@ -357,7 +369,7 @@ impl Mc {
     /// Return on a page that stands over a window gives the window the
     /// keyboard: the keys of the person then belong to the program, and
     /// only the bindings with Super turn the page (mc-42).
-    fn enter_window(&mut self) {
+    pub(crate) fn enter_window(&mut self) {
         let window = self
             .current
             .as_ref()

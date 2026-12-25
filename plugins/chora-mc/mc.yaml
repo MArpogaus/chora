@@ -181,6 +181,7 @@ bindings:
   Super+Down: {toggle: footer}
   Super+F1: keys
   Super+slash: keys
+  Super+comma: settings
   Super+Shift+Escape: lock
   Super+Shift+e: power
   Super+Print: screenshot

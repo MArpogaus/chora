@@ -34,6 +34,7 @@ use fit::{clock_gives_way, fit, park, props_ink, shed_updates, shorten, trailing
 pub use fit::{column_width, place, rect};
 use hits::{close_nodes, close_place, lead, left_of};
 pub use hits::{hit_nodes, hit_place, mark_shown};
+pub(crate) use items::FULL_LIST_WORDS;
 pub use items::{DOORS, Item, Plan, Put};
 
 /// The group of all regions, over the scenes. It holds the parked apps and
@@ -968,18 +969,17 @@ impl Mc {
             };
             commands.push(create(&item.id, NodeKind::Text, &id, props));
             commands.extend(close_nodes(item, &id, faint));
+            if item.bar.is_some() {
+                commands.extend(crate::level::bar_nodes(&item.id, &id, faint));
+            }
             if item.hit.is_some() {
                 let ink = colors.get("text").copied().unwrap_or(faint);
-                let marked = item.hit == self.door_hit();
+                let marked = [self.door_hit(), self.rows_hit()].contains(&item.hit);
                 commands.extend(hit_nodes(&item.id, &id, ink, marked));
             }
             if item.put == Put::FootRule {
-                commands.push(rect(
-                    &format!("{}-rule", item.id),
-                    &id,
-                    [0.0, 0.0, width, 1.0],
-                    faint,
-                ));
+                let rule = [0.0, 0.0, width, 1.0];
+                commands.push(rect(&format!("{}-rule", item.id), &id, rule, faint));
             }
         }
         commands
@@ -1094,7 +1094,10 @@ impl Mc {
         commands.extend(close_place(item, [lefts[idx], centre]));
         if item.hit.is_some() {
             let [x, w] = if item.put.own_width() {
-                [lefts[idx], widths[idx]]
+                [
+                    lefts[idx],
+                    item.bar.map_or(widths[idx], |_| crate::rows::TRACK),
+                ]
             } else {
                 [0.0, width]
             };
@@ -1110,6 +1113,10 @@ impl Mc {
                 .map(|(_, h)| *h)
                 .fold(heights[idx], f64::max);
             commands.extend(hit_place(&item.id, [x, y, w, beside], at, ink));
+        }
+        if let Some(bar) = item.bar {
+            let place = [lefts[idx], y + heights[idx] / 2.0, crate::rows::TRACK];
+            commands.extend(crate::level::bar_place(&item.id, place, self.bar_look(bar)));
         }
         if item.put == Put::FootRule {
             let y = y - (baseline / 2.0).round();
@@ -1133,6 +1140,7 @@ impl Mc {
             "power" => System::Power.into(),
             "screenshot" => System::Screenshot.into(),
             "volume" => return self.level_toggle(),
+            "settings" => System::Settings.into(),
             _ => return,
         };
         self.perform(action);

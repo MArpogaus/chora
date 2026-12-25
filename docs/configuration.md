@@ -85,6 +85,17 @@ assistant and its question card) takes a flat dark palette. In xp the
 setting is the check box "Use dark mode for the helper and the apps" under
 Start, Control Panel, Display, Appearance, Effects.
 
+### The settings on the screen
+
+`Super+comma` shows the settings of every look in tiling, in mc and in the
+construct: the look (light or dark), the sound, the clock (24 or 12 hours)
+and the motion of the windows. The rows are the same (`chora_kit::rows`), each
+look draws them in its own style: tiling on a card, the construct on a glass
+card, mc in its margin column. `Up` and `Down` choose a row, `Left` and
+`Right` change it, `Return` takes the other word or mutes, `Esc` or the same
+key closes them; the pointer takes a word or a place on the track of the
+volume. A change is saved in `settings.yaml` and every look follows at once.
+
 ## Views
 
 A view is a part of the scene and the plugins that drive it (D35):
@@ -841,8 +852,8 @@ The `contents` are named. Their `kind` is one of:
 | `agents` | each agent of `agent.set` and each helper that `voice.state` names: in a line the sign and the name in the color of its state, in a side one row each, the sign in the color of its state, the name in `text` and the state and the task in `muted`, at most four, then `+N more`; the host never draws these rows beside the column of mc |
 | `text` | a `title` and `lines` that `content.set` and `content.add` change; with `empty: true` it shows `Nothing new.` (`Nichts Neues.` in a German session) in `muted` under its title while it has no lines,; with `folds: true`, a line that starts with `HH:MM` and two spaces is a note: the time in the style `margin`, its words in the reading face at a hanging indent, one line for each note, and while the chat is open only the head with the count, `NOTIFICATIONS  0` too |
 | `chat` | the chat of the HUD host in a side: a door while it is closed, the head `Chat` with the state word of the first helper (`No helper` without one), `Esc  Close` and the box of the chat while it is open, and the place of the question card while a helper asks; the header of the host says `No helper is set up.` when there is none. When the host does not answer, a red notice says so. The helpers of voice go when voice ends |
-| `keys` | the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding `keys` (`Super+F1`) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, on a page with a window the key that closes it, the chat, the column, the header and the footer, the rest, the give keys `Super+Alt+1-4` in one row, the lock, the power menu, the screenshot, the volume keys and `Esc`, in the words of the six rows. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of `keys` after the first has no row. A thin space follows the plus before an arrow |
-| `doors` | the doors of the actions that have a key, in two lines at the foot of a side under the key list: `Programs` (the launcher), `Lock`, `Power` (the power menu), `Screenshot` and the volume (`Volume 40%`, or `Muted` or the words of a failure). A click acts as the key; a click on the volume mutes or unmutes. The volume is read every 5 s and after each change |
+| `keys` | the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding `keys` (`Super+F1`) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, on a page with a window the key that closes it, the chat, the column, the header and the footer, the rest, the give keys `Super+Alt+1-4` in one row, the lock, the power menu, the screenshot, the settings, the two volume keys in one row, the mute key and `Esc`, in the words of the six rows. The binding `settings` (`Super+comma`) puts the [settings of every look](#the-settings-on-the-screen) in the place of the list. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of `keys` after the first has no row. A thin space follows the plus before an arrow |
+| `doors` | the doors of the actions that have a key, in two lines at the foot of a side under the key list: `Programs` (the launcher), `Lock`, `Power` (the power menu), `Screenshot`, `Settings` and the volume (`Volume 40%`, or `Muted` or the words of a failure). A click acts as the key; a click on the volume mutes or unmutes. The volume is read every 5 s and after each change |
 | `notices` | the notices of `chora-notify` in a side: a head with their count and `Clear`, then the title, the time and at most two lines of text of each. Nothing shows while there are none |
 | `screencast` | the task card Record a chora screencast in a side: its title, the state (`Not recording` or `Recording the screen`) and the door `Start` or `Stop`. No rule puts it on the screen; add one such as `{content: screencast, region: right, slot: -3}` or call `region.put`. `Start` asks the first helper to record; the helper asks you first, through the question card of the HUD host, and starts the recording with `screencast.start` of mc (privileged, as every call that records the screen). `Stop`, the key `Super+Shift+Print` and `screencast.stop` (by voice too) end it at once. The shared script `screencast.sh` records the whole output into `Screencasts` in the videos folder with wf-recorder (a package that a look needs for it) and keeps a critical notice "Recording the screen" on the screen, in every look, until the stop; without chora-notify or notify-send, and without wf-recorder, nothing records. The key has no row in the key list, which holds 21 rows at 720 pixels |
 | `app` | a docked `command`; `{NAME}` in it is the color NAME of the theme as RRGGBB |
@@ -864,7 +875,8 @@ to open it), `Super+Home` for the agenda, `Super+Return` for the terminal
 scene, `Super+x` to close the window of the page, as `Close window` in the
 footer does, `Super+n` for the right side, `Super+Up` and `Super+Down` for the
 header and the footer, and `Super+F1` for all keys, with `Super+slash` as a
-silent alias that has no row of its own. `Super+Space` starts the launcher,
+silent alias that has no row of its own. `Super+comma` shows the settings of
+every look in the column. `Super+Space` starts the launcher,
 and its list has the entry Chat with a helper. `Super+Right` and `Super+Left`
 turn to the next and the previous page, `Super+o` opens the overview and
 `Super+F12` shows the test sheet in the drawer. On a page, which has no
@@ -879,8 +891,8 @@ screen, `Super+Shift+e` opens the power menu (Lock, Log out, Restart, Shut
 down) and `Super+Print` takes a screenshot; these three run the scripts that
 every look shares. `XF86AudioRaiseVolume`, `XF86AudioLowerVolume` and
 `XF86AudioMute` change the volume of the default sound output by 5 percent
-and show it in a notice; the key list calls them `Vol+`, `Vol-` and `Mute`, with
-the words "Volume up", "Volume down" and "Mute sound". `F1` is no binding: it reaches the program. A binding
+and show it in a notice; the key list calls them `Vol+ Vol-`, with the words
+"Volume up or down", and `Mute`, "Mute sound". `F1` is no binding: it reaches the program. A binding
 of one key without Ctrl, Alt or Super needs the grant `input.grab-any`, so the
 key list is on `Super+F1`.
 
@@ -1387,12 +1399,14 @@ Fenster nicht genommen: es läuft nicht.`.
 Every look has the same keys: `Super+F1` shows the key list (`Super+/`
 is a silent alias), `Super+Space` starts the launcher, `Super+a` opens
 the chat with a helper (it runs `chora-chat`), `Super+Shift+Escape`
-locks the screen, `Super+Shift+e` opens the power menu (Lock, Log out,
-Restart, Shut down, Screenshot), `Super+Print` takes a screenshot and
+locks the screen, `Super+comma` shows the
+[settings](#the-settings-on-the-screen), `Super+Shift+e` opens the power menu
+(Lock, Log out, Restart, Shut down, Screenshot), `Super+Print` takes a screenshot and
 `XF86AudioRaiseVolume`, `XF86AudioLowerVolume` and `XF86AudioMute`
 change the volume. The key list of every look shows these three keys as
 the caps `Vol+`, `Vol-` and `Mute` (the rule of `chora_kit::glass::cap`)
-with the words "Volume up", "Volume down" and "Mute sound". `F1` is no binding: it reaches the program of a pane.
+with the words "Volume up", "Volume down" and "Mute sound", mc the first two in
+one row. `F1` is no binding: it reaches the program of a pane.
 The power menu, the lock and the screenshot are the scripts of
 `flavors/shared`, and the launcher lists the entries of that folder,
 among them Chat with a helper. These keys work in the walk and while the

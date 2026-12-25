@@ -212,11 +212,16 @@ impl List {
         }
     }
 
+    /// Marks a row, as a press on its name does.
+    pub fn point(&mut self, row: Row) {
+        self.marked = Row::ALL.iter().position(|r| *r == row).unwrap_or(0);
+    }
+
     /// Acts on a press at `share` of the width of the control of a row:
     /// the left or the right word of a choice, or a place on the track of
     /// the volume. None when nothing changes but the mark.
     pub fn press(&mut self, row: Row, share: f64, now: &Now) -> Option<Act> {
-        self.marked = Row::ALL.iter().position(|r| *r == row)?;
+        self.point(row);
         if row != Row::Sound {
             return step(row, share >= 0.5, now);
         }

@@ -10,6 +10,8 @@ use serde_json::{Value, json};
 
 /// The node of the key list.
 const KEYS: &str = "mc-keys";
+/// The name of the open settings.
+const SETTINGS: &str = "mc-settings";
 
 impl Mc {
     /// The windows of the scenes and the docks, the focus and what still
@@ -62,6 +64,11 @@ impl Mc {
         let mut open = chora_kit::wm::open::Open::default();
         if self.keys == crate::keys::List::All {
             let sheet = chora_kit::wm::open::Surface::new(KEYS, chora_kit::wm::open::Kind::Sheet);
+            open.open(sheet.modal());
+        }
+        if self.rows.is_some() {
+            let sheet =
+                chora_kit::wm::open::Surface::new(SETTINGS, chora_kit::wm::open::Kind::Sheet);
             open.open(sheet.modal());
         }
         open

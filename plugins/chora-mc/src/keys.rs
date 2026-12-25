@@ -4,6 +4,7 @@
 
 use chora_kit::actions::{Action as Bound, System};
 use chora_kit::keysheet;
+use chora_kit::volume::Change;
 use chora_kit::words::Language;
 
 use crate::config::{Action, Config, Look};
@@ -117,6 +118,16 @@ fn page_row(config: &Config, next: &keysheet::Row<Look>, plain: bool) -> Option<
     Some(Row::new(&keys, "Turn the page", Some(&next.binding)))
 }
 
+/// The two volume keys as one row; the Volume door has the pointer.
+fn volume_row(config: &Config, louder: &keysheet::Row<Look>) -> Row {
+    let softer = Action::System(System::Volume(Change::Down));
+    let softer = (config.common.bindings.iter()).find(|(_, a)| **a == softer);
+    match softer {
+        Some((key, _)) => Row::new(&pair(&louder.binding, key), "Volume up or down", None),
+        None => row_of(louder),
+    }
+}
+
 /// A row of kit as a row of the column: its first key, as a click on the
 /// row acts like it.
 fn row_of(row: &keysheet::Row<Look>) -> Row {
@@ -172,14 +183,15 @@ pub fn all(config: &Config, plain: bool) -> Vec<Row> {
             Action::System(System::Lock) => (9, 0),
             Action::System(System::Power) => (9, 1),
             Action::System(System::Screenshot) => (9, 2),
-            Action::System(System::Volume(_)) => (9, 3 + place),
+            Action::System(System::Settings) => (9, 3),
+            Action::System(System::Volume(Change::Up | Change::Mute)) => (9, 4 + place),
             Action::Look(Look::PreviousScene | Look::Back | Look::Swallow)
             | Action::System(
                 System::Keys
-                | System::Settings
                 | System::Terminal
                 | System::Launcher
                 | System::Screencast
+                | System::Volume(Change::Down | Change::Set(_))
                 | System::Close
                 | System::Desk(_)
                 | System::Cube(_),
@@ -187,6 +199,7 @@ pub fn all(config: &Config, plain: bool) -> Vec<Row> {
         };
         let shown = match &row.action {
             Action::Look(Look::NextScene) => page_row(config, &row, plain),
+            Action::System(System::Volume(Change::Up)) => Some(volume_row(config, &row)),
             _ => Some(row_of(&row)),
         };
         found.extend(shown.map(|shown| (rank, at, shown)));
@@ -252,7 +265,7 @@ mod tests {
      {
         let config = config();
         let rows = all(&config, false);
-        assert_eq!(rows.len(), config.common.bindings.len() - 4, "{rows:?}");
+        assert_eq!(rows.len(), config.common.bindings.len() - 5, "{rows:?}");
     }
 
     #[test]
@@ -289,8 +302,8 @@ mod tests {
             "Lock the screen",
             "Power menu",
             "Take a screenshot",
-            "Volume up",
-            "Volume down",
+            "Settings",
+            "Volume up or down",
             "Mute sound",
             "Back one step",
         ];
