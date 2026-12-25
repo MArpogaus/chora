@@ -344,3 +344,16 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Split step 2, taskbar and start menu: chora-panel is a program (d1ac9fcf4), design/xp-split-step2.md "As built". xp tests,
   about 30 gates and 77 acts of xp green. Round 95 (film and all gates) runs on it; then dev, then round 2 of simulated users.
 - Left of answer 8: the window manager as a program of its own. xp today = window manager + dialogs + keyboard.
+- An independent review of d1ac9fcf4 found nine real defects (cube side blank up to 10 s, start menu holding the keys without
+  a panel, lost keys at the event limit, new programs missing in All Programs, ...): fixed in d95f23cd8 and 10d05ed9d. I
+  stopped round 95 for them; round 96 (film and all gates) runs on the last commit of round 2 of the simulated users.
+- Answer 8, my conclusion: with desk and panel out, chora-xp IS the window manager. Moving its dialogs out too is not worth it
+  before live. The owner is told and can object.
+- Round 2 of simulated users, order: Walter (xp), Leni (construct), Nadia (tiling) done; Paul (mc) and Tom (construct) next.
+  Fixed: a theme change ended every program started from the bar without systemd, the clock of the bar ignored 12 hours,
+  tiles covered floating windows (a3879b11c); dialogs of xp followed to every desktop (42d292ede); glow and key bar of the
+  construct named different things (02310948b); the edge of a waiting question and the orb check (5a0972b2c).
+  Looked at and by design or of the test machine: windows float in front of a turned cube; "hide names" keeps the name under a
+  resting pointer; LibreOffice and ImageMagick need X, missing here; yellow square = mark of injected input.
+  Wishes for the owner: resize with the mouse in tiling (documented as missing), a hint on the empty tiling screen, "tags"
+  against "workspaces", layout names ("Tile left" has the main window at the right), XP's "keep these settings?".
