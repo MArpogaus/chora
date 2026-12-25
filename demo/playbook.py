@@ -1805,7 +1805,7 @@ class Take:
                 accents[name] = hex_of(uniforms(n)["from"])
         return {"sizes": sizes, "rings": rings, "accents": accents}
 
-    def watch_reshape(self, before, seconds=0.3):
+    def watch_reshape(self, before, seconds=0.1):
         """dm-24: whether the gaps and the inactive borders are still on their way `seconds` after the reload, in the time of the scene (it runs only while
         a chunk records): the reload is recorded in chunks of 0.1 s until the gaps or the colours start to move (the layout waits for the clients to commit their new sizes, and the scene
         stands still in between), `seconds` more, the state is read, one second more, and read again (`faded`). Returns `seconds` when both were between the old and the new
