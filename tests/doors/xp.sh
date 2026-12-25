@@ -45,7 +45,6 @@ help_close() {
     key Escape
     until_ok '! help_open'
 }
-chat_open() { ctl query id:hud-chat 2>/dev/null | jq -e 'length > 0' >/dev/null; }
 escapes() { grep -c '^key 1$' "$work/window"; }
 chat_close() {
     local before
@@ -104,7 +103,6 @@ tip_of() {
     until_ok tip_shows
     node_text xp-tooltip
 }
-shots() { ls "$XDG_PICTURES_DIR"/Screenshots/*.png >/dev/null 2>&1; }
 settle() {
     away
     ! dialog_open || dialog_cancel

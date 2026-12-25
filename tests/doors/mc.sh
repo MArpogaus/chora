@@ -69,7 +69,6 @@ door_state() {
     ctl query '*' | jq -c '[.[] | select((.id | test("doors-(screenshot|volume)")) and (.owner == "mc") and (.rects | length > 0)) | {id, visible, text, r: (.rects | to_entries[0].value)}]' >&2
     ctl query kind:surface | jq -c '[.[] | {id, owner, rects}]' >&2
 }
-shots() { ls "$XDG_PICTURES_DIR"/Screenshots/*.png >/dev/null 2>&1; }
 header_words() {
     ctl query '*' | jq -c '
         [.[] | select(.visible and (.rects | length) > 0)
@@ -162,11 +161,7 @@ cell_f1_free() {
     key F1
     got_key 59 && ! keys_open
 }
-cell_launcher_key() {
-    unmark
-    key Super+space
-    marked '^fuzzel'
-}
+cell_launcher_key() { check_launcher_key; }
 cell_launcher_door() {
     unmark
     click_text "Programs"
@@ -204,11 +199,7 @@ cell_lock_door() {
     click_text "Lock"
     marked '^swaylock'
 }
-cell_power_key() {
-    unmark
-    key Super+Shift+e
-    marked '^row Shut down' && grep -qx 'row Lock' "$marks" && grep -qx 'row Log out' "$marks" && grep -qx 'row Restart' "$marks"
-}
+cell_power_key() { check_power_key; }
 cell_power_door() {
     unmark
     click_text "Power"

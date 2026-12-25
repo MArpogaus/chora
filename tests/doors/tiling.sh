@@ -65,7 +65,6 @@ keys_close() {
     key Escape
     until_ok '! keys_open'
 }
-chat_open() { ctl query id:hud-chat 2>/dev/null | jq -e 'length > 0' >/dev/null; }
 chat_close() {
     chat_open || return 0
     wait_for_field || return 1
@@ -78,7 +77,6 @@ ink_at() {
     colours=$(for x in $(seq $(($1 - 30)) 2 $(($1 + 30))); do pixel "$shot" "$x" "$bar_y"; done | sort -u | wc -l)
     [ "$colours" -ge 3 ]
 }
-shots() { ls "$XDG_PICTURES_DIR"/Screenshots/*.png >/dev/null 2>&1; }
 why() {
     echo "tiling: $*"
     return 1
@@ -124,11 +122,7 @@ cell_f1_free() {
     key F1
     got_key 59 && ! keys_open
 }
-cell_launcher_key() {
-    unmark
-    key Super+space
-    marked '^fuzzel'
-}
+cell_launcher_key() { check_launcher_key; }
 cell_launcher_door() {
     unmark
     click "$apps_x" "$bar_y"
@@ -199,11 +193,7 @@ cell_lock_door() {
     rm -f "$fakes/choice"
     return "$status"
 }
-cell_power_key() {
-    unmark
-    key Super+Shift+e
-    marked '^row Shut down' && grep -qx 'row Lock' "$marks" && grep -qx 'row Log out' "$marks" && grep -qx 'row Restart' "$marks"
-}
+cell_power_key() { check_power_key; }
 cell_power_door() {
     unmark
     click "$power_x" "$bar_y"

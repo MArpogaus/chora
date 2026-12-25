@@ -48,7 +48,6 @@ keys_close() {
     key Escape
     until_ok '! keys_open' 20
 }
-chat_open() { ctl query id:hud-chat 2>/dev/null | jq -e 'length > 0' >/dev/null; }
 chat_close() {
     wait_for_field || return 1
     key Escape
@@ -91,7 +90,6 @@ chat_says() {
     done
 }
 door_says() { [ "$(node_text "$1")" = "$2" ]; }
-shots() { ls "$XDG_PICTURES_DIR"/Screenshots/*.png >/dev/null 2>&1; }
 
 check_keys() {
     key "$1"
@@ -101,20 +99,10 @@ check_helper_key() {
     key Super+a
     until_ok chat_open 20 && chat_close
 }
-check_launcher_key() {
-    unmark
-    key Super+space
-    marked '^fuzzel'
-}
 check_lock_key() {
     unmark
     key Super+Shift+Escape
     marked '^(swaylock|loginctl lock-session)'
-}
-check_power_key() {
-    unmark
-    key Super+Shift+e
-    marked '^row Shut down' && grep -qx 'row Lock' "$marks" && grep -qx 'row Log out' "$marks" && grep -qx 'row Restart' "$marks"
 }
 check_screenshot_key() {
     rm -rf "$XDG_PICTURES_DIR/Screenshots"

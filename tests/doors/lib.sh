@@ -81,6 +81,10 @@
 #   fuzzel_stand_in a fuzzel in $fakes that writes `fuzzel ARGS`, a line
 #                   `data XDG_DATA_DIRS` and its rows as `row TEXT` to
 #                   $marks, and answers the content of $fakes/choice
+#   chat_open       the chat of the HUD host shows (mc has its own words)
+#   shots           a screenshot lies in the folder of the pictures
+#   check_launcher_key, check_power_key  the cells launcher-key and
+#                   power-key, for the looks where a plain press does them
 #   doors_run LOOK  runs the cells, prints `cell LOOK ID pass|missing` for
 #                   each and returns 1 when one is missing
 #
@@ -205,6 +209,19 @@ case " \$* " in
 esac
 SH
     chmod +x "$fakes/fuzzel"
+}
+
+shots() { ls "$XDG_PICTURES_DIR"/Screenshots/*.png >/dev/null 2>&1; }
+chat_open() { ctl query id:hud-chat 2>/dev/null | jq -e 'length > 0' >/dev/null; }
+check_launcher_key() {
+    unmark
+    key Super+space
+    marked '^fuzzel'
+}
+check_power_key() {
+    unmark
+    key Super+Shift+e
+    marked '^row Shut down' && grep -qx 'row Lock' "$marks" && grep -qx 'row Log out' "$marks" && grep -qx 'row Restart' "$marks"
 }
 
 doors_none=3
