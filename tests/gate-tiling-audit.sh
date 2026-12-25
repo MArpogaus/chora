@@ -68,13 +68,6 @@ notify() {
 }
 emit() { echo "$1 $2" >&3; }
 shows() { ctl query "id:$1" | jq -e '.[0].rects | length > 0' >/dev/null 2>&1; }
-until_shows() {
-    for _ in $(seq 40); do
-        shows "$1" && return 0
-        sleep 0.25
-    done
-    return 1
-}
 
 fullscreen_state() {
     local outputs
@@ -163,14 +156,14 @@ round() {
     sleep 2
     emit voice.state '{"state": "question", "task": "Write file", "said": ""}'
     emit voice.confirm '{"id": "51", "name": "Atlas", "prompt": "Atlas wants to write the file notes.txt.", "detail": "~/notes/notes.txt", "physical": true, "keys": {"yes": "Alt+y", "no": "Alt+n"}, "buttons": true, "timeout_s": 42}'
-    until_shows hud-card || echo "FAIL: $tag: no question card"
+    until_ok 'shows hud-card' 40 || { echo "FAIL: $tag: no question card"; failed=1; }
     audit question "$tag" "$theme" "$scale"
     ctl call assistant chat.show '{"name": "atlas"}' >/dev/null 2>&1
-    until_shows hud-chat || echo "FAIL: $tag: no chat"
+    until_ok 'shows hud-chat' 40 || { echo "FAIL: $tag: no chat"; failed=1; }
     audit chatq "$tag" "$theme" "$scale"
     emit voice.confirm '{"id": "51", "done": true}'
     emit voice.state '{"state": "listening", "task": "", "said": ""}'
-    sleep 0.5
+    until_ok '! shows hud-card' 40 || { echo "FAIL: $tag: the question card stays"; failed=1; }
     audit chat "$tag" "$theme" "$scale"
     ctl call assistant chat.hide >/dev/null 2>&1
     sleep 1
