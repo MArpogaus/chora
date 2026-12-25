@@ -248,4 +248,10 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Practice: `settle` of gate-lib compared the count of draw attempts, which never rests, so each call waited 15 s; it
   compares drawn frames now (bc60d6d0e).
 - The yellow square of the round is no bug: it is the mark that the core draws for an injected pointer.
-- Running: round 86 (gates only) on bc60d6d0e; then the gates that the later commits touch, dev, Kim, round 2.
+- Round 86 on bc60d6d0e: 68 gates PASS, 5 red: the old foot, one under load, three gates that asked for old behaviour
+  (repaired in 5fa3d3872; `settle` now waits for one quiet second).
+- After round 86: only the dialog with the keyboard has the bright title in xp (a073cba35); one constructor per kind of RPC
+  error, 112 lines less (769a51573); slanted edges of a plane fade over one pixel (54cc67db2); the two Notepad gates share
+  their session (03d28030f).
+- Two findings of the round ("late" dialogs) were only the debug build: users get RELEASE programs from Kim on.
+- Running: round 87 (film and gates) on 5fa3d3872; then gate-lib and selftests alone, dev, Kim, round 2.
