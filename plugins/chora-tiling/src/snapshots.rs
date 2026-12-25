@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{commands::clip_of, dress::RESHAPE, wm::Placement};
+use crate::{commands::clip_of, dress::MOVE, wm::Placement};
 use chora_scene::{Command, Easing, InputMode, NodeKind, NodeTexture, PropsUpdate, Uniform};
 
 /// The text of the shader of the snapshots.
@@ -165,7 +165,7 @@ impl Snapshots {
     /// the box has its new size, and then fades out (`rest`).
     pub fn release(&mut self, placement: &Placement, now: Instant) -> Vec<Command> {
         if let Some(snap) = self.windows.remove(&placement.id) {
-            (self.standing).insert(placement.id.clone(), (snap.node, now + after(RESHAPE)));
+            (self.standing).insert(placement.id.clone(), (snap.node, now + after(MOVE)));
         }
         Vec::new()
     }

@@ -222,7 +222,7 @@ fn reshaping(sent: Option<&Placement>, placement: &Placement, dress: &Dress) -> 
         })
 }
 
-/// The updates of the clip of a window: its size (over `dress::RESHAPE` when `reshaping`) and its corners.
+/// The updates of the clip of a window: its size (over `dress::MOVE` when `reshaping`) and its corners.
 fn clip_updates(sent: Option<&Placement>, placement: &Placement, reshaping: bool) -> Vec<Command> {
     let id = &placement.id;
     let reshaped = sent.is_none_or(|s| s.frame != placement.frame);
@@ -245,7 +245,7 @@ fn clip_updates(sent: Option<&Placement>, placement: &Placement, reshaping: bool
         commands.push(update(clip_of(id), props));
     }
     if reshaped && reshaping {
-        commands.push(dress::change(clip_of(id), size, Some(dress::RESHAPE)));
+        commands.push(dress::change(clip_of(id), size, Some(dress::MOVE)));
     }
     commands
 }
@@ -272,7 +272,7 @@ fn surface_fit(sent: Option<&Placement>, placement: &Placement, reshaping: bool)
         dress::change(
             fit_of(&placement.id),
             to(Transform::IDENTITY),
-            Some(dress::RESHAPE),
+            Some(dress::MOVE),
         ),
     ]
 }
@@ -313,7 +313,7 @@ fn border_commands(
 }
 
 /// The animations that take the borders of a window, which show the old
-/// colours, to `colors` in `dress::RECOLOR` ms: the updates of the ring,
+/// colours, to `colors` in `dress::MOVE` ms: the updates of the ring,
 /// the gradient of the focus and the glow, each as an animation (an
 /// animation ends with the whole set of its uniforms). A border that shows
 /// is visible from the first frame of it, since an animation sets `visible`
@@ -338,7 +338,7 @@ fn recolor(placement: &Placement, colors: &[[f64; 3]; 4], shadows: bool) -> Vec<
                 let fade = Command::Animate {
                     id,
                     props,
-                    duration: dress::RECOLOR,
+                    duration: dress::MOVE,
                     easing: Easing::EaseInOut,
                 };
                 show.into_iter().chain([fade]).collect()

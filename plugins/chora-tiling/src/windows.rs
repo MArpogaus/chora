@@ -19,9 +19,6 @@ use chora_scene::{Command, Event, NodeKind, PropsUpdate, ipc::ClientError};
 /// the layout moves on without it.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
 
-/// How long the group of a window that left stays to fade out: as long as the tiles take to grow into its place, `dress::RESHAPE` (dj1-4).
-const LEAVE: std::time::Duration = std::time::Duration::from_millis(600);
-
 /// A window that waits for its commit: where it was, with the size and the
 /// states it was asked for, and the mark it has now, so that the accent
 /// follows the focus at once while the box waits (dm-23).
@@ -222,8 +219,8 @@ impl Tiling {
         commands
     }
 
-    /// The commands for the groups of windows that left: with animations a group fades out over `LEAVE` and goes after
-    /// it (dj1-4), else it goes at once. The surface is gone and the glow and the shadow would fill the frame with grey, so they go
+    /// The commands for the groups of windows that left: with animations a group fades out while the tiles take its place
+    /// (`dress::MOVE`) and goes after it (dj1-4), else it goes at once. The surface is gone and the glow and the shadow would fill the frame with grey, so they go
     /// at once with the clip, and the ring of the border fades.
     fn leave(&mut self, now: std::time::Instant) -> Vec<Command> {
         let fade = self.wm.config.animates() && !self.still;
@@ -250,10 +247,13 @@ impl Tiling {
                         opacity: Some(0.0),
                         ..PropsUpdate::default()
                     },
-                    duration: LEAVE.as_secs_f64() * 1000.0,
+                    duration: dress::MOVE,
                     easing: chora_scene::Easing::EaseIn,
                 });
-                self.leaving.insert(id, now + LEAVE);
+                self.leaving.insert(
+                    id,
+                    now + std::time::Duration::from_secs_f64(dress::MOVE / 1000.0),
+                );
             } else {
                 commands.push(Command::Remove {
                     id: group_of(&id),

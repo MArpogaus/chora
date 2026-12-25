@@ -16,21 +16,19 @@ use chora_scene::{Command, Easing, NodeKind, PropsUpdate, Transform, Uniform};
 /// The text of the shader of the shadows.
 pub const SHADOW_SHADER: &str = include_str!("../shadow.frag");
 
-/// How long a window takes to open, to move and to change its mark, and a
-/// panel to fade in, in milliseconds.
-pub const OPEN: f64 = 300.0;
-pub const MOVE: f64 = 300.0;
+/// How long a window takes to open, to go to its place and to take a new
+/// size, and its borders and shadows to follow it or to take new colours, in
+/// milliseconds (owner, 12-25: 200 to 240). One time for all, else a ring
+/// stands beside its box while both move.
+pub const MOVE: f64 = 220.0;
+/// How long the mark of the focus takes to change, and a panel to fade in,
+/// in milliseconds.
 pub const FOCUS: f64 = 120.0;
 pub const FADE: f64 = 140.0;
-/// How long the colours of the borders take to change when the config or
-/// the theme gives them new ones, in milliseconds.
-pub const RECOLOR: f64 = 600.0;
-/// How long the frame, the borders and the shadows of a window take to reach new gaps, a new border width or new corners, and
-/// the window to slide with them, in milliseconds.
-pub const RESHAPE: f64 = RECOLOR;
 
-/// The scale from which a window opens, about its centre, from no opacity at all (dj3a-6).
-const OPEN_SCALE: f64 = 0.6;
+/// The scale from which a window opens, about its centre: next to nothing, since an opaque window that starts at 60 % pops up in
+/// one frame (dj3a-6).
+const OPEN_SCALE: f64 = 0.1;
 
 /// Blur, offset down and opacity of the shadow of a window without the
 /// focus and of the glow of the one with it; the glow has the accent colour
@@ -47,7 +45,7 @@ pub struct Dress<'a> {
     /// hidden.
     pub button: Option<&'a closer::Look>,
     /// The colours the borders show now, when new `colors` come and the
-    /// borders change over `RECOLOR` instead of at once; none sets them at
+    /// borders change over `MOVE` instead of at once; none sets them at
     /// once.
     pub fade_from: Option<&'a [[f64; 3]; 4]>,
     /// Whether the windows have shadows (`look.shadows`).
@@ -134,13 +132,13 @@ pub fn shadow_updates(placement: &Placement, on: bool, accent: [f64; 3]) -> Vec<
     .collect()
 }
 
-/// The change that opens a window: over `duration`, quick at first and settling, so that a tile grows and fades in and does not pop.
+/// The change that opens a window: quick at first and settling, so that a tile grows and does not pop.
 #[must_use]
-pub fn open(id: String, props: PropsUpdate, duration: f64) -> Command {
+pub fn open(id: String, props: PropsUpdate) -> Command {
     Command::Animate {
         id,
         props,
-        duration,
+        duration: MOVE,
         easing: Easing::EaseOut,
     }
 }
@@ -241,9 +239,9 @@ pub fn place(
         None => vec![
             Command::Update {
                 id: group.clone(),
-                props: shown(scaled(target, frame, OPEN_SCALE), Some(0.0)),
+                props: shown(scaled(target, frame, OPEN_SCALE), Some(1.0)),
             },
-            open(group, to(end, Some(1.0)), OPEN),
+            open(group, to(end, Some(1.0))),
         ],
         Some(s) if s.at.is_none() && dress.slide != 0.0 => vec![
             Command::Update {
@@ -259,14 +257,7 @@ pub fn place(
             id: group,
             props: shown(end, Some(1.0)),
         }],
-        Some(s) => {
-            let span = if s.frame == placement.frame && s.border == placement.border {
-                MOVE
-            } else {
-                RESHAPE
-            };
-            vec![change(group, to(end, Some(1.0)), Some(span))]
-        }
+        Some(_) => vec![change(group, to(end, Some(1.0)), Some(MOVE))],
     }
 }
 
@@ -334,65 +325,6 @@ mod tests {
             .rposition(|c| matches!(c, Command::Update { id, .. } if *id == node))
             .expect("the ring is updated");
         assert!(update < fade, "{commands:?}");
-    }
-
-    #[test]
-    fn a_new_window_opens_over_the_open_time_from_its_open_scale() {
-        let new = placed(Some([20, 20]), Mark::Focus);
-        let commands = place(None, &new, [20, 20], &ON);
-        assert_eq!(animated(&commands), [("tw-s1", OPEN)]);
-        let Command::Update { props, .. } = &commands[0] else {
-            panic!("{commands:?}")
-        };
-        assert_eq!(props.opacity, Some(0.0), "dj3a-6: it opens from nothing");
-        assert_eq!(props.visible, Some(true));
-    }
-
-    /// dj1-5: a new tile grows in, it does not pop in at 94 % of its size.
-    #[test]
-    fn a_new_window_grows_in_from_well_below_its_tile() {
-        let new = placed(Some([20, 20]), Mark::Focus);
-        let commands = place(None, &new, [20, 20], &ON);
-        let Command::Update { props, .. } = &commands[0] else {
-            panic!("{commands:?}")
-        };
-        let (sx, sy) = props
-            .transform
-            .as_ref()
-            .and_then(Transform::scale_2d)
-            .unwrap();
-        assert!(sx <= 0.75 && sy <= 0.75, "opens at {sx} x {sy} of its tile");
-    }
-
-    /// dj3a-6 (dm-23, dj2-15, dj1-6): a new tile grows and fades in, eased out, from its start rect: it did appear opaque at 60 % of its
-    /// size in one frame (f2101), a pop.
-    #[test]
-    fn a_new_window_grows_and_fades_in_eased_out_from_nothing() {
-        let new = placed(Some([20, 20]), Mark::Focus);
-        let commands = place(None, &new, [20, 20], &ON);
-        let Command::Update { props, .. } = &commands[0] else {
-            panic!("{commands:?}")
-        };
-        assert!(
-            props.opacity.is_some_and(|o| o <= 0.1),
-            "the tile starts at an opacity of {:?}, not nothing: a pop",
-            props.opacity
-        );
-        let Some(Command::Animate {
-            props,
-            easing,
-            duration,
-            ..
-        }) = commands.get(1)
-        else {
-            panic!("{commands:?}")
-        };
-        assert_eq!(props.opacity, Some(1.0));
-        assert!(*duration >= OPEN, "{duration}");
-        assert!(
-            matches!(easing, Easing::EaseOut),
-            "a tile that opens starts fast and settles, {easing:?}"
-        );
     }
 
     #[test]
@@ -487,7 +419,7 @@ mod tests {
     }
 
     #[test]
-    fn new_colours_fade_in_over_300_ms_from_the_old_ones() {
+    fn new_colours_fade_in_from_the_old_ones() {
         let (old, new) = ([[0.1; 3]; 4], [[0.9; 3]; 4]);
         let window = placed(Some([20, 20]), Mark::Focus);
         let dress = Dress {
@@ -508,7 +440,7 @@ mod tests {
             })
             .collect();
         assert!(fades.len() >= 3, "{fades:?}");
-        assert!(fades.iter().all(|d| *d >= 300.0), "{fades:?}");
+        assert!(fades.iter().all(|d| (*d - MOVE).abs() < 1e-9), "{fades:?}");
         let at_once = Dress {
             fade_from: None,
             ..dress
@@ -518,46 +450,50 @@ mod tests {
         assert_eq!(from_of(&commands, "tg-s1", true), Vec::<[f64; 3]>::new());
     }
 
-    /// Demo-fix-b dm-23: a tile-in is a motion that a viewer reads: at least 250 ms and eased. dj3a-6: it fades in from nothing (the
-    /// tile is held until the ones that make room for it have, so it is not see-through over a neighbour); a move stays opaque.
+    /// A window opens and moves in 200 to 240 ms, eased, and is opaque all the while: one that faded in showed its neighbour through
+    /// its text (owner, 12-25). It grows from next to nothing, so that it does not pop up (dj3a-6).
     #[test]
-    fn a_tile_in_lasts_250_ms_or_more_is_eased_and_a_move_stays_opaque() {
+    fn a_window_opens_and_moves_in_220_ms_and_is_never_see_through() {
         let new = placed(Some([20, 20]), Mark::Focus);
         let opened = place(None, &new, [20, 20], &ON);
         let before = placed(Some([20, 20]), Mark::Line);
-        let after = placed(Some([300, 20]), Mark::Line);
+        let mut after = placed(Some([300, 20]), Mark::Line);
         let moved = place(Some(&before), &after, [300, 20], &ON);
-        for (commands, eased) in [(&opened, Easing::EaseOut), (&moved, Easing::EaseInOut)] {
-            let [
-                ..,
-                Command::Animate {
-                    duration,
-                    easing,
-                    props,
-                    ..
-                },
-            ] = &commands[..]
+        after.frame = [200, 80];
+        let resized = place(Some(&before), &after, [300, 20], &ON);
+        for (commands, eased) in [
+            (&opened, Easing::EaseOut),
+            (&moved, Easing::EaseInOut),
+            (&resized, Easing::EaseInOut),
+        ] {
+            let Some(Command::Animate {
+                duration, easing, ..
+            }) = commands.last()
             else {
                 panic!("{commands:?}")
             };
-            assert!(*duration >= 250.0, "{duration} ms");
+            assert!((200.0..=240.0).contains(duration), "{duration} ms");
             assert_eq!(*easing, eased);
-            assert_eq!(props.opacity, Some(1.0));
+            for command in commands {
+                let (Command::Update { props, .. } | Command::Animate { props, .. }) = command
+                else {
+                    panic!("{command:?}")
+                };
+                assert_eq!(props.opacity, Some(1.0));
+            }
         }
         let Command::Update { props, .. } = &opened[0] else {
             panic!("{opened:?}")
         };
-        assert_eq!(
-            props.opacity,
-            Some(0.0),
-            "dj3a-6: a window opens from nothing"
-        );
+        assert_eq!(props.visible, Some(true));
+        let start = props.transform.expect("a place").matrix()[0];
+        assert!((start - OPEN_SCALE).abs() < 1e-9, "it grows from {start}");
     }
 
     /// Demo-fix-b dm-24: a change of the gaps, of the border width or of the corners is a fade of the frame, the borders and the
-    /// shadows over at least 300 ms, never a jump; the window slides with them.
+    /// shadows with the window, never a jump; the window slides with them.
     #[test]
-    fn a_reshape_fades_the_frame_the_borders_and_the_shadows_over_300_ms_or_more() {
+    fn a_reshape_fades_the_frame_the_borders_and_the_shadows_with_the_window() {
         let old = placed(Some([20, 20]), Mark::Focus);
         let new = Placement {
             frame: [140, 100],
@@ -573,7 +509,10 @@ mod tests {
         let moves: Vec<(&str, f64)> = animated(&commands);
         for node in ["tw-s1", "tc-s1", "tb-s1", "tg-s1", "ts-s1", "tf-s1"] {
             let got = moves.iter().find(|(id, _)| *id == node);
-            assert!(got.is_some_and(|(_, d)| *d >= 300.0), "{node}: {moves:?}");
+            assert!(
+                got.is_some_and(|(_, d)| (*d - MOVE).abs() < 1e-9),
+                "{node}: {moves:?}"
+            );
         }
         let at_once_sizes = commands.iter().filter(|c| matches!(c, Command::Update { id, props } if id != "s1" && props.size.is_some() && props.visible.is_none() && !id.starts_with("ts-") ));
         assert_eq!(at_once_sizes.count(), 0, "{commands:?}");
@@ -619,7 +558,7 @@ mod tests {
             "starts at the old frame over the new: {commands:?}"
         );
         assert!(
-            matches!(on_surface.last(), Some(Command::Animate { duration, .. }) if *duration >= 300.0),
+            matches!(on_surface.last(), Some(Command::Animate { duration, .. }) if *duration >= MOVE),
             "{commands:?}"
         );
         assert_eq!(on_surface.last().and_then(scale), Some((1.0, 1.0)));

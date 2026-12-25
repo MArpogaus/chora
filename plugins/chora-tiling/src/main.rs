@@ -240,7 +240,7 @@ struct Tiling {
     /// The colours of the look, and the scheme they come from.
     colors: theme::Colors,
     /// The colours the borders show while the next placement gives them
-    /// new ones: they fade over `dress::RECOLOR`, not at once.
+    /// new ones: they fade over `dress::MOVE`, not at once.
     recolor_from: Option<theme::Colors>,
     scheme: theme::Scheme,
     /// The hours of the clock of the panel (`clock.hours` of the system).

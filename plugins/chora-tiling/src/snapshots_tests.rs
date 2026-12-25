@@ -190,7 +190,7 @@ fn a_window_that_leaves_stays_until_the_tiles_have_grown_into_its_place() {
         _ => None,
     });
     assert!(
-        fade.is_some_and(|ms| ms >= crate::dress::RESHAPE),
+        fade.is_some_and(|ms| ms >= crate::dress::MOVE),
         "the group of s2 fades out over the time its neighbours take to grow: {fade:?} in {asked:?}"
     );
 }
@@ -289,7 +289,7 @@ fn the_old_picture_stands_until_the_box_has_its_new_size_and_then_fades_out() {
     let before = since(&methods, 0).len();
     tiling.relayout_at(at).unwrap();
     let released = since(&methods, before);
-    let mid = at + Duration::from_secs_f64(crate::dress::RESHAPE / 2000.0);
+    let mid = at + Duration::from_secs_f64(crate::dress::MOVE / 2000.0);
     let before = since(&methods, 0).len();
     tiling.release(mid).unwrap();
     let during = since(&methods, before);
@@ -304,7 +304,7 @@ fn the_old_picture_stands_until_the_box_has_its_new_size_and_then_fades_out() {
             .any(|c| matches!(c, Command::Animate { id, .. } if *id == node)),
         "the old picture does not fade while the box moves, a double image: {all:?}"
     );
-    let end = at + Duration::from_secs_f64(crate::dress::RESHAPE / 1000.0 + 0.06);
+    let end = at + Duration::from_secs_f64(crate::dress::MOVE / 1000.0 + 0.06);
     let step = |tiling: &mut crate::Tiling, at: Instant| {
         let before = since(&methods, 0).len();
         tiling.release(at).unwrap();
@@ -355,12 +355,12 @@ fn a_second_resize_while_the_old_picture_stands_takes_no_other() {
     );
     step(&mut tiling, ms(300));
     assert_eq!(
-        faded(&step(&mut tiling, ms(800)), &node),
+        faded(&step(&mut tiling, ms(400)), &node),
         None,
         "faded with the first change"
     );
     assert!(
-        faded(&step(&mut tiling, ms(1200)), &node).is_some(),
+        faded(&step(&mut tiling, ms(600)), &node).is_some(),
         "fades after the second"
     );
 }

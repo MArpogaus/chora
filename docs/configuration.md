@@ -423,16 +423,16 @@ is the client's (a terminal selects text). The grip is the
 clear `txg-ID`, 24 px high, over the pill `txp-ID` with the
 bars `txh-ID` and `txi-ID`; `tests/gate-tiling-drag.sh` checks it.
 
-With `look.animations` (on by default) a new window opens in 300 ms from
-60 %, opaque so that it is never see-through over a neighbour, about its
-centre; a window that a layout change, a swap or a change of the master
-width moves slides to its tile in 300 ms; a window that gets a new size
+With `look.animations` (on by default) every motion of a window and every change
+of its colours takes 220 ms.
+A new window grows out of the centre of its tile, opaque so that it is never
+see-through over a neighbour; a window that a layout change, a swap or a change
+of the master width moves slides to its tile; a window that gets a new size
 keeps its old picture while its box takes the new size, and that picture
 fades out in 150 ms once the box rests; a change of the gaps, of the border width or of the corners
-moves and sizes the frame, the borders and the shadows over 600 ms; the
+moves and sizes the frame, the borders and the shadows with the window; the
 windows that a tag switch brings in slide in from the side, by one output
-width, in the direction of the tag, in 300 ms; the focus mark cross-fades in
-120 ms; the key list and the layout chip fade in in 140 ms. All ease in
+width, in the direction of the tag. The focus mark cross-fades in 120 ms; the key list and the layout chip fade in in 140 ms. All ease in
 and out, nothing
 bounces and nothing moves while the scene is still, so an idle scene draws
 no frame. `animations: false` makes every change at once; `shadows: false`

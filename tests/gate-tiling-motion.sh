@@ -1,6 +1,6 @@
 #!/bin/bash
 # Shadows and motion of tiling (tiling-v2, items 8 and 9): a window has a
-# shadow on the wallpaper; a layout change slides the windows in 200 ms
+# shadow on the wallpaper; a layout change slides the windows in 220 ms
 # and a tag switch brings them in from the side, each ending at its place
 # with the opacity 1; look.animations false makes both instant; an idle
 # scene draws no frame; a window alone on tag 2 under Tile left stands inside
@@ -75,7 +75,7 @@ for n in $(seq 2 12); do
     got=$(pixel "$slide/$(printf 'frame-%05d.png' "$n")" "$gap" 400)
     [ "$got" != "$(pixel "$XDG_CONFIG_HOME/settled.png" "$gap" 400)" ] && [ "$got" != "$(pixel "$shot" "$gap" 400)" ] && between=$((between + 1))
 done
-[ "$between" -gt 0 ] || fail "the slide is not between the places: no frame of the 200 ms shows a window in the gap at $gap,400"
+[ "$between" -gt 0 ] || fail "the slide is not between the places: no frame of the 220 ms shows a window in the gap at $gap,400"
 ok "a layout change slides the windows and they end at their places"
 
 ctl call tiling view_tag '{"tag": 2}' >/dev/null || fail "view_tag 2"
