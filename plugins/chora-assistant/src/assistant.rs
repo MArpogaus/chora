@@ -899,6 +899,12 @@ impl Assistant {
         [self.origin[0], self.origin[1], w, h]
     }
 
+    /// The state that the figure shows.
+    #[cfg(test)]
+    pub fn state(&self) -> &str {
+        self.state
+    }
+
     /// The state in words, beside the figure.
     pub fn label(&self) -> &str {
         &self.label

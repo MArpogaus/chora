@@ -1918,6 +1918,26 @@ mod tests {
         assert!(!shows(), "gone with the badge");
     }
 
+    /// The figure said "Listening" beside "Microphone off" (round 2 of the
+    /// simulated users, 12-25): it sleeps without a word while the mic is
+    /// muted, and still shows a helper that works or speaks.
+    #[test]
+    fn a_figure_with_a_muted_mic_does_not_listen() {
+        let (mut agent, _dirs, _core) = quiet("muted-figure");
+        hears(&mut agent, "voice.state", atlas("idle"));
+        let steps = [
+            (own("listening", false), ("listening", "Listening")),
+            (own("listening", true), ("asleep", "")),
+            (own("speaking", true), ("speaking", "Speaking")),
+            (own("listening", false), ("listening", "Listening")),
+        ];
+        for (told, (state, word)) in steps {
+            hears(&mut agent, "voice.state", told);
+            let figure = agent.assistant.as_ref().unwrap();
+            assert_eq!((figure.state(), figure.label()), (state, word));
+        }
+    }
+
     /// The door beside a quiet figure says the state that the figure said:
     /// that the microphone is open, before all. A busy helper comes first.
     #[test]

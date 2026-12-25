@@ -992,16 +992,20 @@ impl Agent {
     }
 
     /// Shows, moves into its state or removes the figure, as the agent,
-    /// the settings and the outputs want it. Without the figure there is no
-    /// card and no badge.
+    /// the settings and the outputs want it. With a muted mic it does not
+    /// listen: it sleeps without a word, and the badge says why. Without the
+    /// figure there is no card and no badge.
     pub fn sync_assistant(&mut self, now: Instant) -> Result<Vec<Command>, ClientError> {
         let enabled = self.settings.value.enabled;
         let heard = self.voice.as_ref().map(|(_, s)| *s);
         self.switcher
             .set_state(heard.filter(|_| enabled).unwrap_or("asleep"), now);
         let door = self.values.chat().form == ChatForm::Xp;
+        let deaf = self.muted && heard == Some("listening");
+        let heard = if deaf { Some("asleep") } else { heard };
         let want = enabled.then(|| heard.or(door.then_some("idle"))).flatten();
         let label = want
+            .filter(|_| !deaf)
             .map(|state| self.state_label(state))
             .unwrap_or_default();
         match (want, self.assistant.as_mut()) {
