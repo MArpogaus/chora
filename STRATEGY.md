@@ -35,6 +35,23 @@ The full gate runs once a day on dev; a red there is fixed first.
 - Flames: paper burning from the edges, last. Done: a clean take and two fresh reviews, no date.
 - 0:59: record full-res frames here.
 
+## Owner answers 12-25 (interview, all binding)
+1. Dead files: ARCHIVE on this branch first, then delete from dev: the 0.7 and 0.8 plans, the unused test scripts with their
+   review notes, the demo leftovers, plugins/chora-mc/notify, and the landing tools (land.sh, trunk-watch.sh, tests/trunk,
+   cells-for.sh, ratchet-raise.sh and their self-tests).
+2. XP: the measured original sizes AND hard text pixels at scale 1 (smooth at a higher scale).
+3. Construct: "Alt+Esc Step back" shows for 3 s on each entry into a window.
+4. The helper's state only in the bar (tiling) and in the top capsule (construct); no floating "Listening" badge over windows.
+5. The cylinder gets a new free key (for example Super+Shift+Y); Super+Shift+C keeps closing in tiling.
+6. In every view: the launcher says "Start a program"; the shared settings get a row for the terminal program. NOT chosen, so
+   as today: Super+drag in every view, a slider on a volume click.
+7. XP Turn Off: three buttons (Stand By, Turn Off, Restart), Lock moves to Log Off.
+8. XP split: into own programs NOW, before the live system; the live date moves back (replaces "after live").
+9. ZBook check by the owner now, before the split: cargo build --release && tests/live-check.py, once in each view.
+10. Tiling: motion 200 to 240 ms, new windows open opaque.
+Order: Kim's fixes, push dev (for the ZBook check) -> the small ones (3, 4, 5, 6, 7, 10) -> dead files -> XP sizes and text
+-> the split -> round 2 of simulated users on the final state.
+
 ## Open (owner 12-23 evening): cleanup and dedup BEFORE any fix, prepare the split, then pixel perfect
 Owner: "xp start menu looks off, not like original. some glitches. panes in construct seam to move relative to camera
 movement. try to spot all glitches and make this pixel perfect. use fable as advisor if helpfull. focuse on clenaup and
@@ -289,3 +306,10 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   shows one since 1139f5652 (test fixed 36ed44920). gate-lib and selftests pass with the list of cells brought up to date
   (5422cb00e). dev pushed: 5422cb00e, 12-25.
 - Next: CI on 5422cb00e; release build of it; Kim with it; then round 2.
+- CI on 1aafba0c9 (unused dependency of the construct dropped, cargo machete in ci-check): all green.
+- Kim (mixed views, release programs) found one thing that loses work: the chat opened from Programs had no keyboard, in every
+  view. Fixed 93c8dae44: a press on a layer surface is an act of the process that started its client too, and the launcher
+  mints the token (red with the old core in tests/gate-chat-keys.sh). My replayer lacked --test-injected-press-is-real.
+  Give to a missing manager does say why (Kim's picture came before the notice), but the key list offered it: it lists only
+  managers that run now. The rest of Kim: clock row against the XP clock, words on empty cylinder seats, paperclip while the
+  sheets are open.
