@@ -133,14 +133,11 @@ def split(lines):
 
 
 def day_lines(lines):
-    """Set the day as the paper does: each start before its entry, then the tasks.
-
-    A page without a margin has no room for a tab.
-    """
+    """Set the day as the agenda does: each start in the margin of its entry, then the tasks."""
     if lines is None:
         return ["mc reads the org file ~/Notes/agenda/gtd.org."]
     timed, due = split(lines)
-    out = [f"{t}  {x}" for t, x in timed]
+    out = [f"{t}\t{x}" for t, x in timed]
     if due:
         out += ["", "Due today: " + "; ".join(due) + "."]
     return out

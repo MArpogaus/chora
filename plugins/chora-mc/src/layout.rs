@@ -482,8 +482,8 @@ impl Mc {
     /// Creates one panel: a group with a clip, its title and its lines,
     /// and the notes in the margin left of it.
     /// One node per row, so that a row wraps and its note stays on
-    /// its first line; `align` stacks the rows as the core lays
-    /// them out, and moves the notes flush right to the margin.
+    /// its first line, flush right to the margin; `align` corrects both
+    /// by what the core lays out.
     pub(crate) fn panel(&self, name: &str, panel: &Panel) -> Vec<Command> {
         let (Some([x, y, w, h]), Some(geo)) = (self.place(name, panel), self.geometry(name)) else {
             return Vec::new();
@@ -550,8 +550,10 @@ impl Mc {
         let mut commands = Vec::new();
         let note = self.ty("margin", panel.note_style.as_ref());
         let shown = lines_shown(at.h - top, body.line);
+        let (mut above, margin) = (0, self.geometry(at.name).map_or(0.0, |geo| geo.note));
         for (i, (time, line)) in rows.iter().take(shown).enumerate() {
-            let row = row_top(top, i, body.line);
+            let row = row_top(top, above, body.line);
+            above += body.lines_at(line, at.w);
             let y = self.lift(at.y, row, body);
             let hit = ([at.indent, y + at.pad, at.w, body.line], body.ink());
             commands.extend(self.row_hit(at.name, &at.id, i, hit));
@@ -559,7 +561,8 @@ impl Mc {
             commands.push(at.add(&format!("line-{i}"), words));
             if !time.is_empty() {
                 let y = self.lift(at.y, row, &note);
-                let props = at.text_at(&note, time, [0.0, y], false);
+                let x = (margin - note.width(time)).max(0.0);
+                let props = at.text_at(&note, time, [x, y], false);
                 commands.push(at.add(&format!("note-{i}"), props));
             }
         }
@@ -719,7 +722,8 @@ impl Mc {
     }
 
     /// Scrolls the page of the current scene by `dy`, from its top to its
-    /// last panel at the bottom of the text block.
+    /// last panel at the bottom of the text block, and aligns the texts
+    /// that came up: the core lays out no text below the edge.
     pub(crate) fn scroll_page(&mut self, node: &str, dy: f64) -> Result<(), ClientError> {
         let over =
             |n: &String| wheel_id(n) == node || node.starts_with(&format!("{}-", panels_id(n)));
@@ -738,7 +742,7 @@ impl Mc {
         let mut commands = vec![move_to(panels_id(&name), 0.0, -2.0 * b - new)];
         commands.extend(self.clip_panels(&name));
         self.apply(commands)?;
-        self.update_more(&name)
+        self.align(&name)
     }
 
     /// Scrolls the page that shows by `dy`, as the keys of a remote and of
@@ -823,13 +827,6 @@ impl Mc {
                 ..PropsUpdate::default()
             },
         })
-    }
-
-    /// Reads the texts of the page and shows or hides its mark.
-    pub(crate) fn update_more(&mut self, name: &str) -> Result<(), ClientError> {
-        let rects = self.text_rects()?;
-        let command = self.more_update(name, &rects);
-        self.apply(command.into_iter().collect())
     }
 
     /// The rect that the core lays out a node at: x, y, width, height.
@@ -971,6 +968,38 @@ mod tests {
         let panels = &mc.scenes[scene].panels;
         let made = panels.iter().flat_map(|p| mc.panel(scene, p));
         made.filter_map(texts).collect()
+    }
+
+    /// The rows stand below each other and the notes flush right to the
+    /// margin before the core lays them out: it lays out no text below the
+    /// edge of a page, where they lay on each other and at the left.
+    #[test]
+    fn the_rows_of_a_panel_have_their_places_from_the_start() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        core.answer_with("state.get", json!({"shown": []}));
+        let mut mc = crate::testing::mc_on(&core, "rows-from-the-start", [1280, 720]);
+        let lines = ["9:30\tOne\nTwo\nThree", "14:00\tFour"];
+        let day = json!({"scene": "morning", "panel": "day", "lines": lines});
+        mc.method("panel.set", day).unwrap();
+        let place = |part: &str| {
+            let id = format!("{}-{part}", crate::panel_id("morning", "day"));
+            let panel = mc.scenes["morning"].panels.iter().find(|p| p.id == "day");
+            let made = mc.panel("morning", panel.unwrap());
+            let matrix = made.into_iter().find_map(|command| match command {
+                Command::Create {
+                    id: made, props, ..
+                } if made == id => props.transform,
+                _ => None,
+            });
+            let m = *matrix.unwrap().matrix();
+            [m[12], m[13]]
+        };
+        let line = mc.ty("body", None).line;
+        assert_eq!(place("line-1")[1] - place("line-0")[1], 3.0 * line);
+        let note = mc.ty("margin", None);
+        let ends =
+            [("note-0", "9:30"), ("note-1", "14:00")].map(|(n, t)| place(n)[0] + note.width(t));
+        assert!((ends[0] - ends[1]).abs() < 0.01, "{ends:?}");
     }
 
     /// The heading of a panel is never cut by the clip of its panel (dj1-12):

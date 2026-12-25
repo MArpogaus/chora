@@ -240,6 +240,16 @@ impl Type {
             .unwrap_or_else(|| text.split('\n').count())
     }
 
+    /// How wide a line of this type is, before the core lays it out;
+    /// nothing when the machine lacks the face.
+    pub fn width(&self, line: &str) -> f64 {
+        let style = &self.style;
+        let family = style.family.as_deref();
+        let em = family.and_then(|f| crate::fonts::advance(f, style.weight, line));
+        let letters = line.chars().map(|_| style.letter_spacing.unwrap_or(0.0));
+        em.map_or(0.0, |em| (em + letters.sum::<f64>()) * self.size)
+    }
+
     /// The capitals of this type, from the top of its text box.
     pub fn ink(&self) -> crate::fonts::Ink {
         let style = &self.style;

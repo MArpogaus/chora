@@ -213,9 +213,8 @@ pub fn ink_of(em: Em, size: f64, line: f64) -> Ink {
     }
 }
 
-/// The advance of a text in em, without kerning: what the label columns
-/// are measured with.
-#[cfg(test)]
+/// The advance of a text in em, without kerning. None when the machine
+/// lacks the face or it lacks a letter.
 #[must_use]
 pub fn advance(family: &str, weight: Option<u16>, text: &str) -> Option<f64> {
     let name = pick(family);
