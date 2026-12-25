@@ -662,13 +662,7 @@ impl Agent {
         }
         if !self.values.slot {
             if look.card == chora_kit::hud::CardLook::Chat {
-                let (fill, text, ..) = chat::page_ink(&look);
-                let border = chat::border_ink(&look);
-                let radius = look.radius.map_or(card::Ink::HOST.radius, |r| {
-                    i32::try_from(r).unwrap_or(card::Ink::HOST.radius)
-                });
-                let button = look.well.unwrap_or(fill);
-                return (card::Ink::themed(fill, border, text, button, radius), None);
+                return (chat_ink(&look), None);
             }
             return (card::Ink::HOST, None);
         }
@@ -1303,6 +1297,19 @@ fn helper_of<'a>(kind: Option<&str>, data: &'a Value, client: &str) -> Option<&'
         .filter(|name| *name != client)
 }
 
+/// What a card in the colours of the chat is drawn in: its edge has the
+/// colour of the glow while the question waits.
+fn chat_ink(look: &chora_kit::hud::Chat) -> card::Ink {
+    let (fill, text, ..) = chat::page_ink(look);
+    let border = chat::border_ink(look);
+    let radius =
+        (look.radius.and_then(|r| i32::try_from(r).ok())).unwrap_or(card::Ink::HOST.radius);
+    card::Ink {
+        edge: look.glow.unwrap_or(border),
+        ..card::Ink::themed(fill, border, text, look.well.unwrap_or(fill), radius)
+    }
+}
+
 fn anchor_of(corner: chora_draw::bubble::Corner) -> chora_kit::hud::Anchor {
     use chora_draw::bubble::Corner;
     use chora_kit::hud::Anchor;
@@ -1350,5 +1357,19 @@ mod tests {
     fn the_setting_position_names_a_corner_anchor() {
         assert_eq!(anchor_of(Corner::TopLeft), Anchor::TopLeft);
         assert_eq!(anchor_of(Corner::BottomRight), Anchor::BottomRight);
+    }
+
+    /// A question is a box among boxes of the same fill: its edge has the
+    /// accent of the look, its buttons keep the hairline.
+    #[test]
+    fn the_card_of_a_chat_with_a_glow_has_its_edge_in_that_colour() {
+        let look = |glow: &str| {
+            let text = format!("hud: 1\nchat: {{card: chat, border: [9, 9, 9]{glow}}}\n");
+            chat_ink(&chora_kit::hud::parse(&text).unwrap().chat)
+        };
+        let plain = look("");
+        assert_eq!((plain.edge, plain.border), ([9; 3], [9; 3]));
+        let lit = look(", glow: [1, 2, 3]");
+        assert_eq!((lit.edge, lit.border), ([1, 2, 3], [9; 3]));
     }
 }

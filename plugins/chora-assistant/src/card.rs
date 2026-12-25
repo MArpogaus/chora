@@ -67,6 +67,8 @@ const PAD_BOTTOM: i32 = PAD + (LINE - 12) / 2;
 pub struct Ink {
     pub fill: [u8; 3],
     pub border: [u8; 3],
+    /// The rule around the card itself, while its question waits.
+    pub edge: [u8; 3],
     pub text: [u8; 3],
     pub button: [u8; 3],
     pub radius: i32,
@@ -85,6 +87,7 @@ impl Ink {
     pub const HOST: Self = Self {
         fill: FILL,
         border: BORDER,
+        edge: BORDER,
         text: TEXT,
         button: BUTTON_FILL,
         radius: 8,
@@ -98,6 +101,7 @@ impl Ink {
     pub const XP: Self = Self {
         fill: [255, 255, 255],
         border: [172, 168, 153],
+        edge: [172, 168, 153],
         text: [0, 0, 0],
         button: [255, 255, 255],
         radius: 3,
@@ -112,6 +116,7 @@ impl Ink {
     pub const XP_DARK: Self = Self {
         fill: [43, 43, 47],
         border: [120, 120, 130],
+        edge: [120, 120, 130],
         text: [235, 235, 240],
         button: [60, 60, 66],
         radius: 3,
@@ -128,6 +133,7 @@ impl Ink {
         Self {
             fill,
             border: text,
+            edge: text,
             text,
             button: fill,
             radius: 0,
@@ -150,12 +156,21 @@ impl Ink {
         Self {
             fill,
             border,
+            edge: border,
             text,
             button,
             radius,
             page: None,
             xp: false,
             dark: false,
+        }
+    }
+
+    /// The box of the card.
+    fn card(self) -> Style {
+        Style {
+            border: self.edge,
+            ..self.style()
         }
     }
 
@@ -276,7 +291,7 @@ fn layout(theme: &Theme, shown: &Shown, language: Language, screen: [i32; 2]) ->
     let lines = i32::try_from(rows.len()).unwrap_or(0);
     let height = 2 * PAD + lines * LINE + below;
     let ink = shown.ink.ink();
-    let mut picture = Picture::new(width, height).svg(shown.ink.style().shape([width, height], 0));
+    let mut picture = Picture::new(width, height).svg(shown.ink.card().shape([width, height], 0));
     let line_at = |n: i32| [PAD, PAD + n * LINE, width - 2 * PAD, LINE];
     for (n, (font, line)) in (0..).zip(&rows) {
         picture = picture.text(Text::new(line, *font, ink, line_at(n)));
@@ -563,7 +578,7 @@ fn page_layout(
         (width, pad, top + button[1]),
     );
     let picture = Picture::new(width, height)
-        .svg(shown.ink.style().shape([width, height], 0))
+        .svg(shown.ink.card().shape([width, height], 0))
         .svg(body);
     let mut text = card_text(&rows, &hints, noted.then_some(injected));
     text.truncate(floor_boundary(&text, MAX_TEXT_META));

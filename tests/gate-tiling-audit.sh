@@ -164,6 +164,7 @@ round() {
     emit voice.confirm '{"id": "51", "done": true}'
     emit voice.state '{"state": "listening", "task": "", "said": ""}'
     until_ok '! shows hud-card' 40 || { echo "FAIL: $tag: the question card stays"; failed=1; }
+    until_ok '! shows hud-figure' 40 || { echo "FAIL: $tag: the orb stays after the question"; failed=1; }
     audit chat "$tag" "$theme" "$scale"
     ctl call assistant chat.hide >/dev/null 2>&1
     sleep 1

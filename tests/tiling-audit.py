@@ -13,8 +13,9 @@ Usage: tests/tiling-audit.py CAPTURE.png NODES.json THEME SCALE CELL [BAR] [WALL
 Prints one `FAIL:` line per finding; exit status 1 on a finding.
 
   tokens      the flat fill of each helper surface is a token of the theme
-              (`surface` or `surface-2`), its hairline is `line`, and an
-              unfocused tile border is `line`
+              (`surface` or `surface-2`), its hairline is `line`, that
+              of a waiting question `accent`, and an unfocused tile border is
+              `line`
   radius      the corners of each helper surface and of a tile are rounded in
               the radius family of 10 to 14
   overlap     a helper surface stays clear of the bar and of the tile borders
@@ -31,8 +32,8 @@ Prints one `FAIL:` line per finding; exit status 1 on a finding.
   chip        the state word of the helper stands on a token fill, is high
               enough for text of 14 px, and its orb is one of the colours of
               the palette
-  chat        the state word and the orb of the helper stay clear of the
-              panel, the Close button stands at the right edge of the chat panel,
+  chat        the orb of the helper left with the question, as the bar says
+              its state, the Close button stands at the right edge of the chat panel,
               inside its padding, and the corners of the input field are
               round
   launcher    fuzzel stands opaque in the `surface` fill
@@ -65,6 +66,7 @@ TOKENS = {
     "ink": {"surface": (26, 29, 39), "surface-2": (36, 40, 54), "line": (46, 51, 68)},
     "paper": {"surface": (255, 255, 255), "surface-2": (242, 243, 247), "line": (213, 216, 225)},
 }
+ACCENT = {"ink": (167, 139, 250), "paper": (109, 74, 255)}
 ORBS = [(167, 139, 250), (94, 234, 212), (248, 113, 113), (154, 161, 180), (36, 40, 54)]
 CHIP_HEIGHT = 26
 TEXT = {"ink": (230, 232, 239), "paper": (27, 30, 39)}
@@ -220,11 +222,11 @@ def main():
                 counts[px(xx, yy)] = counts.get(px(xx, yy), 0) + 1
         return max(counts, key=counts.get) if counts else (0, 0, 0)
 
-    def corner(rect):
+    def corner(rect, rule):
         """The row from which the hairline of a corner stands at the edge; 0 for a square corner."""
         x, y, _, _ = rect
         for dy in range(3, 20):
-            first = next((dx for dx in range(20) if near(px(x + dx, y + dy), palette["line"], 30)), None)
+            first = next((dx for dx in range(20) if near(px(x + dx, y + dy), rule, 30 if rule == palette["line"] else 110)), None)
             if first is not None and first <= 2:
                 return dy if dy > 3 or first == 2 else 0
         return 20
@@ -243,12 +245,14 @@ def main():
         if not any(near(colour, token, 12) for token in ORBS):
             problems.append(f"chip: the orb {colour} is no colour of the palette")
     panel, close = named.get("hud-chat"), named.get("hud-chat-close")
-    if cell in ("chat", "chatq") and panel:
+    if cell == "chatq" and panel:
         for part, rect in (("state word", named.get("hud-word")), ("orb", named.get("hud-figure"))):
             if not rect:
-                problems.append(f"chat: the {part} is not on the screen")
+                problems.append(f"chatq: the {part} is not on the screen")
             elif rect[0] + rect[2] > panel[0] and rect[0] < panel[0] + panel[2] and rect[1] + rect[3] > panel[1] and rect[1] < panel[1] + panel[3]:
-                problems.append(f"chat: the panel covers the {part} {rect}")
+                problems.append(f"chatq: the panel covers the {part} {rect}")
+    if cell == "chat" and named.get("hud-figure"):
+        problems.append("chat: the orb stands beside the chat although no question waits")
     if cell == "chat" and panel and close:
         right = panel[0] + panel[2] - PAD
         if abs(close[0] + close[2] - right) > 2:
@@ -339,10 +343,11 @@ def main():
             fill = dominant(rect)
             if not any(near(fill, token) for key, token in palette.items() if key != "line"):
                 problems.append(f"tokens {name}: fill {fill} is no token of {theme}")
+            kind, rule = ("accent", ACCENT[theme]) if name == "hud-card" else ("line", palette["line"])
             edge = px(rect[0] + rect[2] / 2, rect[1])
-            if not any(near(edge, token, 18) for token in (palette["line"], fill)):
-                problems.append(f"tokens {name}: hairline {edge} is no `line` {palette['line']}")
-            steps = corner(rect)
+            if not any(near(edge, token, 18) for token in (rule, fill)):
+                problems.append(f"tokens {name}: hairline {edge} is no `{kind}` {rule}")
+            steps = corner(rect, rule)
             if not 3 <= steps <= 8:
                 problems.append(f"radius {name}: the corner turns in {steps} px, not the radius family of 10 to 14")
         borders = tiles(nodes)

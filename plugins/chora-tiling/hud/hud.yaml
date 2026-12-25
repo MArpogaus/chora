@@ -27,6 +27,7 @@ chat:
   margin: 12
   radius: 10
   card: chat
+  glow: [109, 74, 255]
   fill: [255, 255, 255]
   text: [27, 30, 39]
   name: [91, 98, 116]
@@ -39,6 +40,7 @@ dark:
     name: [154, 161, 180]
     border: [46, 51, 68]
     well: [36, 40, 54]
+    glow: [167, 139, 250]
   panels:
     line:
       fill: [26, 29, 39]
