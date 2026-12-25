@@ -37,7 +37,7 @@ impl Tiling {
     /// reloaded or restarted; without a user manager there is nothing
     /// to do.
     pub(super) fn apply_theme(&mut self, reload: bool) {
-        let dark = self.settings.value.common.dark;
+        let dark = self.settings.value.common.system.appearance.dark;
         let scheme = theme::scheme(dark, self.system);
         let colors = self.settings.value.look.palette.over(scheme);
         let changed = colors != self.colors;
@@ -94,7 +94,7 @@ impl Tiling {
     /// colours of the theme when the answer changed them.
     pub(super) fn follow_system(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
         use std::sync::mpsc::TryRecvError;
-        if self.settings.value.common.dark.is_some() {
+        if self.settings.value.common.system.appearance.dark.is_some() {
             if self.theme_check.is_none_or(|at| now < at) {
                 return Ok(());
             }

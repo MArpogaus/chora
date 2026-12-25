@@ -334,8 +334,8 @@ impl Config {
 }
 
 impl Settings for Config {
-    fn dark_mut(&mut self) -> Option<&mut Option<bool>> {
-        Some(&mut self.common.dark)
+    fn system_mut(&mut self) -> Option<&mut chora_kit::system::System> {
+        Some(&mut self.common.system)
     }
 
     fn refuse(&mut self) -> Vec<String> {

@@ -224,7 +224,7 @@ pub fn run_within(program: &str, args: &[&str], limit: std::time::Duration) -> O
 }
 
 /// The scheme of the look: dark mode of the settings of chora
-/// (`appearance.dark`, [`chora_kit::settings::Common::dark`]) when it is
+/// (`appearance.dark`, [`chora_kit::settings::Common::system`]) when it is
 /// set, else what the desktop asks for, else Ink.
 #[must_use]
 pub fn scheme(dark: Option<bool>, desktop: Option<Scheme>) -> Scheme {

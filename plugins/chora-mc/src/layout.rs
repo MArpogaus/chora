@@ -990,7 +990,7 @@ mod tests {
                 core.answer_with("state.get", json!({"shown": []}));
                 let dir = format!("clip-top-{i}-{}x{}", size[0], size[1]);
                 let mut mc = crate::testing::mc_on(&core, &dir, size);
-                mc.settings.value.common.dark = Some(dark);
+                mc.settings.value.common.system.appearance.dark = Some(dark);
                 mc.method("panel.set", overnight()).unwrap();
                 let cut: Vec<_> = tops(&mc, "morning")
                     .into_iter()

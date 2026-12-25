@@ -34,7 +34,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 
 /// The settings that every look has (C10): the bindings, in the spelling
-/// of [`crate::actions`], the switch of the tests and dark mode of the
+/// of [`crate::actions`], the switch of the tests and the settings of the
 /// system. A look puts it in its own settings with `#[serde(flatten)]` and
 /// keeps its other keys.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, Serialize, schemars::JsonSchema)]
@@ -47,13 +47,12 @@ pub struct Common<L> {
     pub test_accept_injected_keys: bool,
     /// A binding and its action.
     pub bindings: std::collections::BTreeMap<String, crate::actions::Action<L>>,
-    /// Dark mode of the system (`appearance.dark` of [`crate::system`]):
-    /// the one theme setting of every look, `None` while the system
-    /// leaves it unset. Not in the file of the look: [`File::follow_system`]
-    /// reads it from the settings of the system, so that a change of that
-    /// one setting reaches every look.
+    /// The settings of the system ([`crate::system`]), such as dark mode:
+    /// one value for every look. Not in the file of the look:
+    /// [`File::follow_system`] reads them, so that a change of one of them
+    /// reaches every look.
     #[serde(skip)]
-    pub dark: Option<bool>,
+    pub system: crate::system::System,
 }
 
 /// The settings type of a plugin.
@@ -73,9 +72,9 @@ pub trait Settings: Serialize + DeserializeOwned + schemars::JsonSchema {
         &[]
     }
 
-    /// Where the settings keep dark mode of the system: `Some` for a look
-    /// that has [`Common`], which [`File::follow_system`] then fills.
-    fn dark_mut(&mut self) -> Option<&mut Option<bool>> {
+    /// Where the settings keep those of the system: `Some` for a look that
+    /// has [`Common`], which [`File::follow_system`] then fills.
+    fn system_mut(&mut self) -> Option<&mut crate::system::System> {
         None
     }
 
@@ -159,17 +158,17 @@ impl<S: Settings> File<S> {
         })
     }
 
-    /// Takes dark mode from the settings of the system, the file
-    /// `settings.yaml` in the folder of this file, into [`Common::dark`];
-    /// answers whether it changed. A look calls it at its start and at
+    /// Takes the settings of the system, the file `settings.yaml` in the
+    /// folder of this file, into [`Common::system`]; answers whether one
+    /// changed. A look calls it at its start and at
     /// each change of the settings, and on [`crate::system::EVENT`].
     pub fn follow_system(&mut self) -> bool {
-        let dark = crate::system::load_beside(&self.path).appearance.dark;
-        let Some(slot) = self.value.dark_mut() else {
+        let Some(slot) = self.value.system_mut() else {
             return false;
         };
-        let changed = *slot != dark;
-        *slot = dark;
+        let system = crate::system::load_beside(&self.path);
+        let changed = *slot != system;
+        *slot = system;
         changed
     }
 

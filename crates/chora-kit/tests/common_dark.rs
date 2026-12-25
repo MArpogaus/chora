@@ -31,8 +31,8 @@ impl Settings for Look {
         Ok(())
     }
 
-    fn dark_mut(&mut self) -> Option<&mut Option<bool>> {
-        Some(&mut self.common.dark)
+    fn system_mut(&mut self) -> Option<&mut chora_kit::system::System> {
+        Some(&mut self.common.system)
     }
 }
 
@@ -57,7 +57,11 @@ fn looks(dir: &Path) -> Result<Vec<File<Look>>> {
 fn one_change_of_the_setting_reaches_every_look() -> Result {
     let dir = TempDir::new("chora-kit-common-dark");
     let mut files = looks(dir.path())?;
-    assert!(files.iter().all(|f| f.value.common.dark.is_none()));
+    assert!(
+        files
+            .iter()
+            .all(|f| f.value.common.system.appearance.dark.is_none())
+    );
     assert!(!files.iter_mut().any(File::follow_system), "nothing set");
 
     dark(dir.path(), "true")?;
@@ -65,12 +69,20 @@ fn one_change_of_the_setting_reaches_every_look() -> Result {
         files.iter_mut().all(File::follow_system),
         "each look sees it"
     );
-    assert!(files.iter().all(|f| f.value.common.dark == Some(true)));
+    assert!(
+        files
+            .iter()
+            .all(|f| f.value.common.system.appearance.dark == Some(true))
+    );
     assert!(!files.iter_mut().any(File::follow_system), "once");
 
     dark(dir.path(), "false")?;
     assert!(files.iter_mut().all(File::follow_system));
-    assert!(files.iter().all(|f| f.value.common.dark == Some(false)));
+    assert!(
+        files
+            .iter()
+            .all(|f| f.value.common.system.appearance.dark == Some(false))
+    );
     Ok(())
 }
 

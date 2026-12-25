@@ -526,7 +526,7 @@ fn apply_theme(args: &Args) -> ExitCode {
         .and_then(|mut settings| {
             settings.follow_system();
             let look = &settings.value.look;
-            let dark = settings.value.common.dark;
+            let dark = settings.value.common.system.appearance.dark;
             let scheme = theme::scheme(dark, dark.is_none().then(theme::desktop_scheme).flatten());
             let dir = args.theme_dir.clone().or_else(theme::default_dir);
             let dir = dir.ok_or("no directory: give --theme-dir")?;
@@ -614,6 +614,8 @@ impl Tiling {
             .settings
             .value
             .common
+            .system
+            .appearance
             .dark
             .is_none()
             .then(theme::desktop_scheme)

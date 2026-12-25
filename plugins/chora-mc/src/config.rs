@@ -398,7 +398,7 @@ impl Config {
     /// `appearance.dark`; dark while the system leaves it unset.
     #[must_use]
     pub const fn theme(&self) -> Theme {
-        match self.common.dark {
+        match self.common.system.appearance.dark {
             Some(false) => Theme::Light,
             _ => Theme::Dark,
         }
@@ -513,8 +513,8 @@ impl Config {
 }
 
 impl Settings for Config {
-    fn dark_mut(&mut self) -> Option<&mut Option<bool>> {
-        Some(&mut self.common.dark)
+    fn system_mut(&mut self) -> Option<&mut chora_kit::system::System> {
+        Some(&mut self.common.system)
     }
 
     /// Both themes, so that a switch of the theme cannot fail.
@@ -536,7 +536,7 @@ impl Settings for Config {
         }
         for dark in [false, true] {
             let mut config = self.clone();
-            config.common.dark = Some(dark);
+            config.common.system.appearance.dark = Some(dark);
             for name in self.styles.keys() {
                 config.resolve(name, None)?;
             }
@@ -591,10 +591,10 @@ mod tests {
     #[test]
     fn dark_mode_of_the_system_gives_the_colors_and_stays_out_of_the_file() {
         let mut config = parse::<Config>(DEFAULT).unwrap();
-        config.common.dark = Some(false);
+        config.common.system.appearance.dark = Some(false);
         assert_eq!(config.theme(), Theme::Light);
         assert_eq!(config.background(), config.themes.light["background"]);
-        config.common.dark = None;
+        config.common.system.appearance.dark = None;
         assert_eq!(config.background(), config.themes.dark["background"]);
         let saved = serde_json::to_value(&config).unwrap();
         assert!(saved.get("dark").is_none(), "{saved}");

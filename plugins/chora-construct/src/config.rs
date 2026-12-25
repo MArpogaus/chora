@@ -114,7 +114,7 @@ impl Config {
     /// system, `appearance.dark`, says so, else light.
     #[must_use]
     pub const fn theme(&self) -> Theme {
-        match self.common.dark {
+        match self.common.system.appearance.dark {
             Some(true) => Theme::Dark,
             _ => Theme::Light,
         }
@@ -327,8 +327,8 @@ fn managers() -> std::collections::BTreeMap<String, String> {
 }
 
 impl Settings for Config {
-    fn dark_mut(&mut self) -> Option<&mut Option<bool>> {
-        Some(&mut self.common.dark)
+    fn system_mut(&mut self) -> Option<&mut chora_kit::system::System> {
+        Some(&mut self.common.system)
     }
 
     fn refuse(&mut self) -> Vec<String> {
@@ -710,9 +710,9 @@ mod tests {
     fn the_theme_is_dark_mode_of_the_system_and_stays_out_of_the_file() {
         let mut config = chora_kit::settings::parse::<Config>(DEFAULT).unwrap();
         assert_eq!(config.theme(), Theme::Light);
-        config.common.dark = Some(true);
+        config.common.system.appearance.dark = Some(true);
         assert_eq!(config.theme(), Theme::Dark);
-        config.common.dark = Some(false);
+        config.common.system.appearance.dark = Some(false);
         assert_eq!(config.theme(), Theme::Light);
         let saved = serde_json::to_value(&config).unwrap();
         assert!(saved.get("dark").is_none(), "{saved}");
