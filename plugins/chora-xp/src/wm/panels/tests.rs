@@ -787,7 +787,7 @@ mod taskbar_settings {
         click(&mut wm, i, "ok");
         assert_eq!(wm.panels.len(), 1, "OK closes it");
         let hidden = &wm.settings.value.start_menu.hidden;
-        assert!(hidden.contains(&crate::start_dialog::Place::Search));
+        assert!(hidden.contains(&chora_panel::settings::Place::Search));
     }
 
     /// A start button on a low output opens a menu that fits there.

@@ -12,7 +12,7 @@ chora-kit = { workspace = true, features = ["testing"] }
 serde_json.workspace = true
 
 [features]
-testing = []
+testing = ["chora-kit/testing"]
 
 [lints]
 workspace = true

@@ -17,8 +17,8 @@
 use std::{fmt::Write as _, path::PathBuf};
 
 use crate::{
+    config::Toggles,
     context::{Act, Entry},
-    control::Toggles,
     decoration::{self, BORDER, TITLE},
     dialog::{
         self, BLACK, BLUE, Click, Control, Dialog, Hit, Page, SCROLL, Stroke, WHITE, bar_click,

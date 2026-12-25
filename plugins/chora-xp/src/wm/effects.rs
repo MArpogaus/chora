@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use super::{Panel, Wm};
 use crate::window::Window;
-use crate::{control::Toggles, decoration};
+use crate::{config::Toggles, decoration};
 use chora_kit::{
     clock,
     effects::{Driver, Pour, Target},

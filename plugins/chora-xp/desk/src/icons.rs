@@ -48,9 +48,6 @@ const LABEL_WIDTH: f64 = LABEL_PX as f64;
 /// to the left of that column (`margin` of the chat of the xp folder, and
 /// of its notices), so none of them covers the bin.
 const BIN_FROM_RIGHT: i32 = MARGIN + CELL_W;
-/// The column of the paperclip at the right edge, 80 pixels wide and 8
-/// from the edge.
-pub const HELPER_COLUMN: i32 = MARGIN + 80;
 const BIN_FROM_BOTTOM: i32 = MARGIN + PAPERCLIP + 2 * MARGIN + CELL_H;
 const PAPERCLIP: i32 = 104;
 /// A press moves this far before it drags the icon.

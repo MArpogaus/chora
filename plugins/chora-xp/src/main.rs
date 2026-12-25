@@ -10,11 +10,8 @@
     reason = "a plugin logs to stderr, which the session keeps"
 )]
 
-mod apps;
-mod cascade;
 mod config;
 mod context;
-mod control;
 mod datetime;
 mod decoration;
 mod dialog;
@@ -29,11 +26,8 @@ mod sheets;
 mod sound;
 mod sound_dialog;
 mod start_dialog;
-mod startmenu;
 mod switcher;
-mod taskbar;
 mod taskbar_dialog;
-mod tooltip;
 mod window;
 mod wm;
 
@@ -47,6 +41,7 @@ use crate::{config::Config, theme::Theme, wm::Wm};
 use chora_desk::{icons as desktop_icons, wallpaper};
 use chora_draw::{assets, icons, text, theme};
 use chora_kit::{clock, runtime, settings};
+use chora_panel::{apps, control, startmenu, taskbar, tooltip};
 use chora_scene::{Event, ipc::ClientError};
 
 use clap::Parser;

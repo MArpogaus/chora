@@ -5,7 +5,6 @@
 use std::time::{Duration, Instant};
 
 use crate::{
-    desktop_icons::HELPER_COLUMN,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
@@ -21,6 +20,9 @@ const BLACK: [u8; 4] = [0, 0, 0, 255];
 const PAD_X: i32 = 4;
 const HEIGHT: i32 = 21;
 const GAP: i32 = 4;
+/// The column of the paperclip at the right edge, 80 pixels wide and 8
+/// from the edge.
+const HELPER_COLUMN: i32 = 88;
 
 /// What waits to show, and what shows.
 #[derive(Default)]
@@ -64,6 +66,7 @@ impl Tooltip {
     }
 
     /// The node whose tooltip waits or shows.
+    #[must_use]
     pub fn node(&self) -> Option<&str> {
         self.pending.as_ref().map(|p| p.node.as_str())
     }
@@ -85,6 +88,7 @@ impl Tooltip {
     }
 
     /// When the tooltip shows.
+    #[must_use]
     pub fn due(&self) -> Option<Instant> {
         self.pending.as_ref().filter(|_| !self.shown).map(|p| p.due)
     }
@@ -149,6 +153,7 @@ pub fn picture(theme: &Theme, text: &str) -> (Picture, [i32; 2]) {
 /// The top-left corner of a tooltip of a size over a target, centered above
 /// it with a gap, inside an area; below the target when there is no room
 /// above, and left of the paperclip, which stands over the taskbar.
+#[must_use]
 pub fn place(target: Rect, [w, h]: [i32; 2], area: Rect) -> [i32; 2] {
     let [tx, ty, tw, th] = target;
     let [ax, ay, aw, ah] = area;

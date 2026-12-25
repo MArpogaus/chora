@@ -1,0 +1,24 @@
+[dependencies]
+chora-draw.workspace = true
+chora-kit.workspace = true
+chora-scene.workspace = true
+resvg = { version = "0.48", default-features = false, features = ["memmap-fonts", "system-fonts", "text"] }
+schemars.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+chora-draw = { workspace = true, features = ["testing"] }
+chora-kit = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true
+
+[package]
+description = "The panel of a stacking window manager for chora: the taskbar and the start menu"
+edition.workspace = true
+license.workspace = true
+name = "chora-panel"
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true

@@ -2,6 +2,7 @@
 chora-desk.workspace = true
 chora-draw.workspace = true
 chora-kit.workspace = true
+chora-panel.workspace = true
 chora-scene.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { workspace = true, features = ["env"] }

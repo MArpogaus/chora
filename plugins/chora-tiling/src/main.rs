@@ -3598,7 +3598,7 @@ mod panel {
     /// A directory with the tools, jq when `jq`, and the stand-ins
     /// `(name, shell code)`.
     fn bin(name: &str, jq: bool, fakes: &[(&str, &str)]) -> chora_kit::testing::TempDir {
-        let dir = chora_kit::testing::TempDir::new(&format!("chora-panel-{name}"));
+        let dir = chora_kit::testing::TempDir::new(&format!("chora-tiling-bar-{name}"));
         std::fs::create_dir_all(&dir).expect("a directory");
         let tools = TOOLS.iter().copied().chain(jq.then_some("jq"));
         for tool in tools {

@@ -55,7 +55,7 @@ pub const NOTEPAD: &str = "Notepad";
 
 /// The command of the Notepad entry when no editor is installed: a
 /// start of it says so instead of opening a window.
-pub const NO_EDITOR: &str = "chora-xp-no-text-editor";
+pub const NO_EDITOR: &str = "chora-no-text-editor";
 
 /// The group of the plain text editor, as on XP.
 const ACCESSORIES: &str = "Accessories";
@@ -81,6 +81,7 @@ const EDITORS: [&str; 12] = [
 /// whose programs are installed, in groups, and Notepad, the plain text
 /// editor, among the accessories. `terminal` runs the programs that need
 /// one, `editor` is the setting of that name.
+#[must_use]
 pub fn load(terminal: &str, editor: Option<&str>) -> Vec<Node> {
     let on_path = desktop_entry::on_path;
     let installed = desktop_entry::applications()
@@ -93,6 +94,7 @@ pub fn load(terminal: &str, editor: Option<&str>) -> Vec<Node> {
 }
 
 /// The titles of the terminal emulators among the desktop files.
+#[must_use]
 pub fn terminal_emulators() -> Vec<String> {
     emulator_titles(&desktop_entry::applications())
 }

@@ -14,3 +14,14 @@ pub const THEMES: [&str; 7] = [
     "Humanity",
     "hicolor",
 ];
+
+/// The icons of a look that draws some of its own: those of an installed
+/// icon theme of XP first, then the ones of the folder `drawn`, then any
+/// other installed.
+#[must_use]
+pub fn with_drawn(drawn: &std::path::Path) -> chora_kit::icons::Icons {
+    let drawn = std::path::absolute(drawn).unwrap_or_else(|_| drawn.into());
+    let mut order = THEMES.map(String::from).to_vec();
+    order.insert(2, drawn.display().to_string());
+    chora_kit::icons::Icons::new(order)
+}

@@ -43,6 +43,7 @@ impl Margins {
     }
 
     /// The width of the shadow at the right and the bottom.
+    #[must_use]
     pub fn shadow(self) -> i32 {
         self.0[3] - self.0[1]
     }
@@ -110,6 +111,7 @@ impl Cascade {
     }
 
     /// A row in scene coordinates; columns fill top to bottom.
+    #[must_use]
     pub fn row(&self, index: usize) -> Rect {
         let i = i32::try_from(index).unwrap_or(0);
         let [x, y, ..] = self.rect;
@@ -123,6 +125,7 @@ impl Cascade {
 
     /// Whether a row shows highlighted: under the pointer, or with its
     /// cascade open while the pointer is on no other row.
+    #[must_use]
     pub fn lit(&self, index: usize) -> bool {
         lit(self.hovered, self.open, index)
     }
@@ -176,6 +179,7 @@ impl Cascade {
     }
 
     /// Removes the cascade.
+    #[must_use]
     pub fn remove(&self) -> Command {
         Command::Remove {
             id: group_id(self.level),
@@ -229,6 +233,7 @@ pub fn arrow(theme: &Theme, picture: Picture, lit: bool) -> Picture {
 
 /// Whether a row shows highlighted, for the row under the pointer and the
 /// row whose cascade is open.
+#[must_use]
 pub fn lit(hovered: Option<usize>, open: Option<usize>, index: usize) -> bool {
     hovered == Some(index) || (open == Some(index) && hovered.is_none())
 }
@@ -313,6 +318,7 @@ fn row_id(level: usize, index: usize) -> String {
 }
 
 /// The level and the index of a row node.
+#[must_use]
 pub fn row_of(node: &str) -> Option<(usize, usize)> {
     let (level, index) = node.strip_prefix("xp-menu-row-")?.split_once('-')?;
     Some((level.parse().ok()?, index.parse().ok()?))
@@ -334,7 +340,7 @@ mod tests {
 
     #[test]
     fn a_row_without_an_icon_draws_a_placeholder_in_the_gutter() {
-        let (theme, cache) = crate::dialog::tests::theme("cascade-placeholder");
+        let (theme, cache) = crate::sheets::tests::theme("cascade-placeholder");
         let c = Cascade::new(0, &[60.0; 3], MARGINS, [[6, 674, 179, 24], AREA], None);
         let row = Row {
             title: "Effects",

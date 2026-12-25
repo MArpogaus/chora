@@ -5,104 +5,14 @@
 //! a mail program at the top, the marks of new programs and the recent
 //! documents.
 
-use std::{collections::BTreeSet, path::PathBuf};
+use std::path::PathBuf;
+
+use chora_panel::settings::{Icons, MOST, Place, Settings};
 
 use crate::{
     dialog::{self, Click, Control, Dialog, Hit, Page, Stroke},
     theme::{Picture, Rect, Theme},
 };
-
-/// The most programs of the left column, as on XP.
-pub const MOST: u32 = 30;
-
-/// A place of the right column.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    serde::Deserialize,
-    serde::Serialize,
-    schemars::JsonSchema,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum Place {
-    ControlPanel,
-    Help,
-    Computer,
-    Documents,
-    Music,
-    Pictures,
-    Run,
-    Search,
-}
-
-impl Place {
-    /// Every place in the order of the list of XP, by its name.
-    const ALL: [Self; 8] = [
-        Self::ControlPanel,
-        Self::Help,
-        Self::Computer,
-        Self::Documents,
-        Self::Music,
-        Self::Pictures,
-        Self::Run,
-        Self::Search,
-    ];
-
-    /// The name in the start menu.
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::ControlPanel => "Control Panel",
-            Self::Help => "Help and Support",
-            Self::Computer => "My Computer",
-            Self::Documents => "My Documents",
-            Self::Music => "My Music",
-            Self::Pictures => "My Pictures",
-            Self::Run => "Run...",
-            Self::Search => "Search",
-        }
-    }
-
-    /// The name in the list of the dialog.
-    const fn label(self) -> &'static str {
-        match self {
-            Self::Run => "Run command",
-            _ => self.title(),
-        }
-    }
-}
-
-/// How large the icons of the programs are.
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize, schemars::JsonSchema,
-)]
-#[serde(rename_all = "lowercase")]
-pub enum Icons {
-    Large,
-    Small,
-}
-
-/// The settings of the start menu.
-#[derive(
-    Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize, schemars::JsonSchema,
-)]
-#[serde(deny_unknown_fields)]
-pub struct Settings {
-    /// The icons of the programs: 32 or 16 pixels.
-    pub icons: Icons,
-    /// How many programs the left column lists below the terminal and the
-    /// chat, at most 30, and no more than the screen has room for.
-    pub count: u32,
-    /// All Programs and the Control Panel open when the pointer rests on
-    /// them; off, on a click.
-    pub open_on_hover: bool,
-    /// The places that the right column does not show.
-    pub hidden: BTreeSet<Place>,
-}
 
 /// The client area.
 const SIZE: [i32; 2] = [352, 392];
@@ -115,6 +25,14 @@ const COUNT_SPIN: Rect = [307, 185, 16, 19];
 /// The list of the places and the height of a row.
 const LIST: Rect = [30, 130, 290, 144];
 const ROW: i32 = 17;
+
+/// The name of a place in the list of the dialog.
+const fn label(place: Place) -> &'static str {
+    match place {
+        Place::Run => "Run command",
+        _ => place.title(),
+    }
+}
 
 /// The open dialog.
 pub struct StartDialog {
@@ -229,7 +147,7 @@ impl StartDialog {
         for (place, row) in Place::ALL.into_iter().zip(0..) {
             let rect = [LIST[0] + 6, LIST[1] + 4 + row * ROW, LIST[2] - 12, ROW];
             let shown = !self.shown.hidden.contains(&place);
-            controls.push(Control::check(place.title(), place.label(), rect, shown));
+            controls.push(Control::check(place.title(), label(place), rect, shown));
         }
         body = dialog::group_box(theme, body, [16, 284, 318, 60], "Recent documents");
         controls.extend([

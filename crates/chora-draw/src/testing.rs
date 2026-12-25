@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::theme::{Layer, Picture, Theme};
+use crate::theme::{Layer, Picture, Sheet, Theme};
 
 use resvg::tiny_skia::Pixmap;
 
@@ -17,6 +17,16 @@ use resvg::tiny_skia::Pixmap;
 #[must_use]
 pub fn xp_theme() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/xp/theme")
+}
+
+/// The theme of XP with some of its sheets, with a cache of its own for
+/// each call, so that tests in parallel never share one, whatever `test`
+/// they pass.
+#[must_use]
+pub fn theme(test: &str, sheets: &[Sheet]) -> (Theme, PathBuf) {
+    let cache = chora_kit::testing::TempDir::unmade(&format!("chora-xp-{test}")).keep();
+    let theme = Theme::load(&xp_theme(), &cache, sheets, "Tahoma");
+    (theme.expect("the theme loads"), cache)
 }
 
 /// The sides of the icon slots of the look.

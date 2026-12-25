@@ -1,26 +1,16 @@
 //! The settings of the plugin (D62), a YAML file that lists every option.
 //! The file `xp.yaml` next to the crate is the default and the reference.
 
-use crate::{control::Toggles, start_dialog, taskbar, wallpaper::Wallpaper};
+use crate::{taskbar, wallpaper::Wallpaper};
 use chora_kit::actions::{Step, System, Turn};
 use chora_kit::settings::{Common, Settings};
+use chora_panel::settings::{self as start, Program};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// The default settings.
 pub const DEFAULT: &str = include_str!("../xp.yaml");
-
-/// A program of the start menu.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Program {
-    pub title: String,
-    /// A shell command.
-    pub command: String,
-    /// The name of the icon in the icon theme.
-    pub icon: String,
-}
 
 /// The shell commands of the buttons of Turn Off and Log Off.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -34,6 +24,35 @@ pub struct Session {
     pub stand_by: Option<String>,
     /// Without it, Log Off runs the shared power script.
     pub log_off: Option<String>,
+}
+
+/// Which effects are on.
+#[allow(clippy::struct_excessive_bools, reason = "independent switches")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Toggles {
+    /// Wobbly windows.
+    pub wobbly: bool,
+    /// The magic lamp.
+    pub lamp: bool,
+    /// Read and kept for settings files of before DB12: xp draws no cube
+    /// of its own, the one cube is the construct's.
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub cube: bool,
+    /// XP's sounds.
+    pub sounds: bool,
+}
+
+impl Toggles {
+    /// The effects of the shared driver that are on.
+    pub fn kinds(self) -> Vec<chora_kit::effects::Kind> {
+        use chora_kit::effects::Kind::{Lamp, Wobbly};
+        [(self.wobbly, Wobbly), (self.lamp, Lamp)]
+            .into_iter()
+            .filter_map(|(on, kind)| on.then_some(kind))
+            .collect()
+    }
 }
 
 /// What a binding of xp does besides the actions of every look.
@@ -129,9 +148,22 @@ pub struct Config {
     pub clock_format: String,
     pub wallpaper: Wallpaper,
     pub taskbar: taskbar::Settings,
-    pub start_menu: start_dialog::Settings,
+    pub start_menu: start::Settings,
     pub effects: Toggles,
     pub session: Session,
+}
+
+impl Config {
+    /// What the start menu shows.
+    pub fn start(&self) -> start::Start<'_> {
+        start::Start {
+            programs: &self.programs,
+            settings: &self.start_menu,
+            terminal: &self.terminal,
+            launcher: &self.launcher,
+            file_manager: &self.file_manager,
+        }
+    }
 }
 
 impl Settings for Config {
@@ -193,8 +225,8 @@ impl Settings for Config {
         {
             return Err("programs: a program without a title or a command".into());
         }
-        if self.start_menu.count > start_dialog::MOST {
-            return Err(format!("start_menu.count: at most {}", start_dialog::MOST));
+        if self.start_menu.count > start::MOST {
+            return Err(format!("start_menu.count: at most {}", start::MOST));
         }
         if self.clock_format.chars().count() > 64 {
             return Err("clock_format: at most 64 characters".into());
@@ -510,5 +542,21 @@ mod tests {
             }
             assert!(changed.check().is_err(), "{key} passed");
         }
+    }
+
+    #[test]
+    fn xp_keeps_its_wobble_and_lamp() {
+        let mut toggles = defaults().effects;
+        assert_eq!(
+            toggles.kinds(),
+            [
+                chora_kit::effects::Kind::Wobbly,
+                chora_kit::effects::Kind::Lamp
+            ]
+        );
+        toggles.wobbly = false;
+        assert_eq!(toggles.kinds(), [chora_kit::effects::Kind::Lamp]);
+        toggles.lamp = false;
+        assert_eq!(toggles.kinds(), Vec::new());
     }
 }

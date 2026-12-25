@@ -3,6 +3,8 @@
 use chora_draw::theme::{Sheet, Theme};
 use chora_kit::icons::Icons;
 
+pub use chora_panel::sheets::{TASKS, WINXP};
+
 /// The window frame of Exposé.
 pub const DECORATION: Sheet = Sheet("expose/decoration.svg");
 /// The close button.
@@ -13,10 +15,6 @@ pub const MAXIMIZE: Sheet = Sheet("expose/maximize.svg");
 pub const MINIMIZE: Sheet = Sheet("expose/minimize.svg");
 /// The restore button of a maximized window.
 pub const RESTORE: Sheet = Sheet("expose/restore.svg");
-/// The XP artwork: start button, start menu, notification area.
-pub const WINXP: Sheet = Sheet("winxp/winxp.svg");
-/// The task buttons.
-pub const TASKS: Sheet = Sheet("winxp/tasks.svg");
 
 /// All of them, for [`chora_draw::theme::Theme::load`].
 pub const ALL: [Sheet; 7] = [DECORATION, CLOSE, MAXIMIZE, MINIMIZE, RESTORE, WINXP, TASKS];
@@ -27,42 +25,28 @@ pub const FAMILY: &str = "Tahoma";
 /// The icons of the look: those of an installed icon theme of XP first,
 /// then the ones that the `theme` draws, then any other installed.
 pub fn icons(theme: &Theme) -> Icons {
-    icons_in(&theme.path("icons"))
-}
-
-fn icons_in(drawn: &std::path::Path) -> Icons {
-    let drawn = std::path::absolute(drawn).unwrap_or_else(|_| drawn.into());
-    let mut order = crate::icons::THEMES.map(String::from).to_vec();
-    order.insert(2, drawn.display().to_string());
-    Icons::new(order)
+    crate::icons::with_drawn(&theme.path("icons"))
 }
 
 #[cfg(test)]
 pub mod tests {
     use std::path::{Path, PathBuf};
 
-    pub use chora_draw::testing::{
-        ICON_SIZES, Ink, clipped_text_findings, draw, icon_size_findings, rgb, runs,
-        xp_theme as theme_dir,
-    };
+    pub use chora_draw::testing::{clipped_text_findings, draw, rgb, xp_theme as theme_dir};
     use chora_draw::theme::Picture;
     use resvg::tiny_skia::Pixmap;
 
     use super::*;
 
-    /// The theme of the source tree, with a cache of its own for each
-    /// call, so that tests in parallel never share one, whatever `test`
-    /// they pass.
+    /// The theme of the source tree with every sheet.
     pub fn theme(test: &str) -> (Theme, PathBuf) {
-        let cache = chora_kit::testing::TempDir::unmade(&format!("chora-xp-{test}")).keep();
-        let theme = Theme::load(&theme_dir(), &cache, &ALL, FAMILY);
-        (theme.expect("the theme loads"), cache)
+        chora_draw::testing::theme(test, &ALL)
     }
 
     /// The icons of the look, with those that the theme of the source tree
     /// draws.
     pub fn icons() -> Icons {
-        icons_in(&theme_dir().join("icons"))
+        crate::icons::with_drawn(&theme_dir().join("icons"))
     }
 
     #[test]

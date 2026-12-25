@@ -36,7 +36,7 @@ max = 1
 [[known]]
 check = "reads"
 crate = "chora-draw"
-max = 6
+max = 3
 
 [[known]]
 check = "reads"
@@ -56,18 +56,12 @@ max = 11
 [[known]]
 check = "reads"
 crate = "chora-xp"
-max = 2
+max = 1
 
 [[known]]
 check = "names"
 crate = "chora-assistant"
 max = 6
-other = "chora-chat"
-
-[[known]]
-check = "names"
-crate = "chora-construct"
-max = 2
 other = "chora-chat"
 
 [[known]]
@@ -117,9 +111,3 @@ check = "names"
 crate = "chora-xp"
 max = 3
 other = "chora-assistant"
-
-[[known]]
-check = "names"
-crate = "chora-xp"
-max = 4
-other = "chora-chat"

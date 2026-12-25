@@ -45,7 +45,7 @@ impl Wm {
         let mut icons = crate::sheets::icons(&theme);
         let notepad = apps::system_editors(config.editor.as_deref());
         let menu = Menu::new(
-            config,
+            config.start(),
             apps::load(&config.terminal, config.editor.as_deref()),
             &theme,
             &mut icons,

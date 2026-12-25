@@ -7,7 +7,7 @@ use super::{
     TaskbarDialog, Value, Wm, apps, context, desktop_icons, display, help, json, taskbar, volume,
     wallpaper,
 };
-use crate::control::Toggles;
+use crate::config::Toggles;
 use crate::dialog::Click;
 use crate::taskbar_dialog;
 use crate::theme::pixel;
@@ -458,7 +458,7 @@ impl Wm {
     fn build_menu(&mut self, area: Rect) -> Vec<Command> {
         let config = self.settings.value.clone();
         let apps = apps::load(&config.terminal, config.editor.as_deref());
-        let menu = Menu::new(&config, apps, &self.theme, &mut self.icons, area[3]);
+        let menu = Menu::new(config.start(), apps, &self.theme, &mut self.icons, area[3]);
         self.menu.replace(menu, &mut self.theme)
     }
 

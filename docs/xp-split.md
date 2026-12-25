@@ -47,7 +47,7 @@ block leaves `chora-xp` in two steps:
 | Block | Step 1 | Step 2 |
 |-------|--------|--------|
 | Desktop | done: `plugins/chora-xp/desk` | open |
-| Panel | open | open |
+| Panel | done: `plugins/chora-xp/panel` | open |
 | Stacking window manager | open | open |
 
 ## Blocks
@@ -103,10 +103,10 @@ holds the parts of every block. Each step takes its functions out of it.
 | `wallpaper.rs` | 204 | desktop: done, `desk/src/wallpaper.rs` |
 | `desktop_icons.rs` | 1149 | desktop: done, `desk/src/icons.rs` |
 | `wm/items.rs` | 86 | desktop for the icons, panel for the start menu entries |
-| `taskbar.rs` | 710 | panel |
-| `startmenu.rs` | 1166 | panel |
-| `cascade.rs` | 378 | panel |
-| `apps.rs` | 148 | panel |
+| `taskbar.rs` | 710 | panel: done, `panel/src/taskbar.rs` |
+| `startmenu.rs` | 1166 | panel: done, `panel/src/startmenu.rs` |
+| `cascade.rs` | 378 | panel: done, `panel/src/cascade.rs` |
+| `apps.rs` | 148 | panel: done, `panel/src/apps.rs` |
 | `window.rs` | 587 | stack |
 | `decoration.rs` | 489 | stack: the frame from the asset folder |
 | `switcher.rs` | 176 | stack |
@@ -125,7 +125,7 @@ holds the parts of every block. Each step takes its functions out of it.
 | `display.rs` | 1093 | gimmick: Display Properties |
 | `datetime.rs` | 506 | gimmick: Date and Time Properties |
 | `taskbar_dialog.rs` | 286 | gimmick: Taskbar and Start Menu Properties |
-| `control.rs` | 243 | gimmick: the Control Panel menu |
+| `control.rs` | 243 | panel: done, `panel/src/control.rs` |
 | `sound.rs` | 80 | gimmick |
 | `config.rs`, `main.rs` | 277, 248 | each block gets its own settings and `main`; the gimmick keeps what is left |
 

@@ -20,42 +20,12 @@ pub enum Setting {
     Keys,
 }
 
-/// Which effects are on.
-#[allow(clippy::struct_excessive_bools, reason = "independent switches")]
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize, schemars::JsonSchema,
-)]
-#[serde(deny_unknown_fields)]
-pub struct Toggles {
-    /// Wobbly windows.
-    pub wobbly: bool,
-    /// The magic lamp.
-    pub lamp: bool,
-    /// Read and kept for settings files of before DB12: xp draws no cube
-    /// of its own, the one cube is the construct's.
-    #[serde(default, skip_serializing)]
-    #[schemars(skip)]
-    pub cube: bool,
-    /// XP's sounds.
-    pub sounds: bool,
-}
-
-impl Toggles {
-    /// The effects of the shared driver that are on.
-    pub fn kinds(self) -> Vec<chora_kit::effects::Kind> {
-        use chora_kit::effects::Kind::{Lamp, Wobbly};
-        [(self.wobbly, Wobbly), (self.lamp, Lamp)]
-            .into_iter()
-            .filter_map(|(on, kind)| on.then_some(kind))
-            .collect()
-    }
-}
-
 /// The cascade of the Control Panel: each row opens its dialog, and
 /// Keyboard Shortcuts the table of all keys in Help and Support.
 ///
 /// XP draws a calendar; the `WindowsXP` theme has no
 /// `preferences-system-time`.
+#[must_use]
 pub fn menu() -> Vec<Node> {
     [
         ("Date and Time", "x-office-calendar", Setting::DateTime),
@@ -87,19 +57,7 @@ pub fn menu() -> Vec<Node> {
 
 #[cfg(test)]
 mod tests {
-    use chora_kit::effects::Kind as Shared;
-
     use super::*;
-
-    #[test]
-    fn xp_keeps_its_wobble_and_lamp() {
-        let mut toggles = crate::config::defaults().effects;
-        assert_eq!(toggles.kinds(), [Shared::Wobbly, Shared::Lamp]);
-        toggles.wobbly = false;
-        assert_eq!(toggles.kinds(), [Shared::Lamp]);
-        toggles.lamp = false;
-        assert_eq!(toggles.kinds(), Vec::<Shared>::new());
-    }
 
     /// The rows are in the order of their names, as on XP, and each one
     /// opens a window (Keyboard Shortcuts listed five keys of its own, two

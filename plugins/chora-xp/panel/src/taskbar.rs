@@ -113,8 +113,8 @@ const PAGER_LIGHT: &str = "#3AA9F0";
 )]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
-    /// Lock the taskbar: only a check mark, since chora-xp neither moves
-    /// nor sizes the taskbar.
+    /// Lock the taskbar: only a check mark, since nothing moves
+    /// or sizes the taskbar.
     pub locked: bool,
     /// The taskbar slides away until the pointer touches the bottom edge.
     pub auto_hide: bool,
@@ -289,6 +289,7 @@ pub fn usable(bar: Option<&Bar>) -> Rect {
 
 impl Bar {
     /// The taskbar of an output.
+    #[must_use]
     pub fn new(output: &OutputInfo) -> Self {
         Self {
             output: output.name.clone(),
@@ -325,6 +326,7 @@ impl Bar {
     }
 
     /// Whether the taskbar slides.
+    #[must_use]
     pub fn sliding(&self) -> bool {
         (self.offset - self.target).abs() > f64::EPSILON
     }
@@ -349,6 +351,7 @@ impl Bar {
     }
 
     /// Whether a node belongs to the taskbar.
+    #[must_use]
     pub fn owns(&self, node: &str) -> bool {
         [
             "xp-panel-",
@@ -369,18 +372,21 @@ impl Bar {
     }
 
     /// The work area of the output, with the taskbar.
+    #[must_use]
     pub fn area(&self) -> Rect {
         self.area
     }
 
     /// Whether the output has another area than the taskbar knows, for
     /// example after a change that came before the events were wanted.
+    #[must_use]
     pub fn is_stale(&self, output: &OutputInfo) -> bool {
         self.output == output.name && self.area != output.layout_area()
     }
 
     /// The part of the work area above the taskbar, or above its strip
     /// when it hides itself.
+    #[must_use]
     pub fn usable(&self) -> Rect {
         let [x, y, w, h] = self.area;
         let bar = if self.auto_hide { HIDDEN_STRIP } else { HEIGHT };
@@ -389,6 +395,7 @@ impl Bar {
 
     /// The height that the taskbar reserves at the bottom of its output:
     /// its own, its strip while it is hidden, none on a virtual output.
+    #[must_use]
     pub fn reserve(&self) -> i32 {
         match (self.is_virtual(), self.target > 0.0) {
             (true, _) => 0,
@@ -408,11 +415,13 @@ impl Bar {
     }
 
     /// Whether the output is a virtual one, which a client shows.
+    #[must_use]
     pub fn is_virtual(&self) -> bool {
         matches!(self.kind, Kind::Virtual { .. })
     }
 
     /// The client that added the virtual output.
+    #[must_use]
     pub fn owner(&self) -> Option<&str> {
         match &self.kind {
             Kind::Virtual { owner } => owner.as_deref(),
@@ -421,12 +430,14 @@ impl Bar {
     }
 
     /// Whether a point lies in the work area of the output.
+    #[must_use]
     pub fn contains(&self, [px, py]: [i32; 2]) -> bool {
         let [x, y, w, h] = self.area;
         (x..x + w).contains(&px) && (y..y + h).contains(&py)
     }
 
     /// How many pixels of a rectangle lie on the output.
+    #[must_use]
     pub fn shows(&self, [rx, ry, rw, rh]: Rect) -> i64 {
         let [x, y, w, h] = self.area;
         let side = |at: i32, long: i32, to: i32, end: i32| {
@@ -436,6 +447,7 @@ impl Bar {
     }
 
     /// The top-left corner of the taskbar in scene coordinates.
+    #[must_use]
     pub fn origin(&self) -> [i32; 2] {
         let [x, y, _, h] = self.area;
         [x, y + h - HEIGHT]
@@ -530,6 +542,7 @@ impl Bar {
     }
 
     /// The button of a desktop in scene coordinates.
+    #[must_use]
     pub fn pager_rect(&self, desktop: usize) -> Rect {
         let [left, top, width, height] = self.area;
         let first = left + width - self.tray_width() - PAGER_WIDTH;
@@ -596,6 +609,7 @@ impl Bar {
 
     /// The clock in scene coordinates, while it shows: a double click
     /// there opens Date and Time.
+    #[must_use]
     pub fn clock_rect(&self) -> Option<Rect> {
         let [x, y, w, h] = self.area;
         self.tray
@@ -605,6 +619,7 @@ impl Bar {
 
     /// The speaker in scene coordinates, while it shows: a click there opens
     /// the volume control.
+    #[must_use]
     pub fn speaker_rect(&self) -> Option<Rect> {
         let [x, y, w, h] = self.area;
         let left = x + w - self.tray_width() + HELPER;
@@ -612,6 +627,7 @@ impl Bar {
     }
 
     /// The helper in scene coordinates: a click there opens the chat.
+    #[must_use]
     pub fn helper_rect(&self) -> Rect {
         let [x, y, w, h] = self.area;
         [x + w - self.tray_width(), y + h - HEIGHT, HELPER, HEIGHT]
@@ -725,6 +741,7 @@ impl Bar {
     }
 
     /// Removes the taskbar.
+    #[must_use]
     pub fn remove(&self) -> Command {
         Command::Remove {
             id: self.group(),
@@ -1123,7 +1140,7 @@ mod tests {
         assert_eq!(bar.usable(), [0, 0, 1280, 770]);
         bar.configure(Settings {
             auto_hide: true,
-            ..crate::config::defaults().taskbar
+            ..SHOWN
         });
         assert_eq!(bar.usable(), [0, 0, 1280, 798]);
         assert!(bar.sliding());
@@ -1136,6 +1153,16 @@ mod tests {
         bar.slide(0.2);
         assert!(bar.offset.abs() < 1e-9);
     }
+
+    /// The settings of XP: every part shows.
+    const SHOWN: Settings = Settings {
+        locked: true,
+        auto_hide: false,
+        on_top: true,
+        pager: true,
+        clock: true,
+        speaker: true,
+    };
 
     fn icons(speaker: Speaker, mic_off: bool) -> (Option<Speaker>, bool) {
         (Some(speaker), mic_off)
@@ -1448,7 +1475,7 @@ mod tests {
 
     #[test]
     fn a_minimized_window_never_has_the_pressed_look_of_the_active_one() {
-        let (mut theme, cache) = crate::dialog::tests::theme("taskbar-minimized");
+        let (mut theme, cache) = crate::sheets::tests::theme("taskbar-minimized");
         let bar = bar(1);
         let task = |active, minimized| Task {
             surface: "s0",
@@ -1504,7 +1531,7 @@ mod tests {
         assert!(bar.clock_rect().is_some());
         bar.configure(Settings {
             clock: false,
-            ..crate::config::defaults().taskbar
+            ..SHOWN
         });
         assert_eq!(bar.tray_width(), TRAY_EMPTY + SPEAKER + HELPER);
         assert_eq!(bar.clock_rect(), None);
