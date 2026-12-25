@@ -5,7 +5,6 @@
 use crate::{
     Mc, NAME,
     config::{Color, Style},
-    invalid,
     region::{self, Content, Item, Put, Region},
     scene::{Panel, check_name},
 };
@@ -177,12 +176,14 @@ fn chat_who(name: Option<&str>) -> String {
 impl Mc {
     /// Adds an agent or changes it.
     pub fn set_agent(&mut self, set: SetAgent) -> Result<(), RpcError> {
-        check_name(&set.name).map_err(|e| invalid(format!("name: {e}")))?;
+        check_name(&set.name).map_err(|e| RpcError::invalid_params(format!("name: {e}")))?;
         if let Some(state) = &set.state
             && !self.settings.value.states.contains_key(state)
         {
             let known: Vec<&String> = self.settings.value.states.keys().collect();
-            return Err(invalid(format!("no state {state}; one of {known:?}")));
+            return Err(RpcError::invalid_params(format!(
+                "no state {state}; one of {known:?}"
+            )));
         }
         let at = self.agents.iter().position(|a| a.name == set.name);
         let at = at.unwrap_or_else(|| {
@@ -224,7 +225,10 @@ impl Mc {
         let before = self.agents.len();
         self.agents.retain(|a| a.name != remove.name);
         if self.agents.len() == before {
-            return Err(invalid(format!("no agent {}", remove.name)));
+            return Err(RpcError::invalid_params(format!(
+                "no agent {}",
+                remove.name
+            )));
         }
         if self.agent_focus.as_ref() == Some(&remove.name) {
             self.agent_focus = None;
@@ -261,7 +265,7 @@ impl Mc {
     /// The status line and the agents scene anew.
     fn show_agents(&mut self) -> Result<(), RpcError> {
         self.fill_agents()?;
-        self.render().map_err(crate::rejected)
+        self.render().map_err(RpcError::rejected)
     }
 
     /// The sign and the name of each agent, as the status line has them.
@@ -435,13 +439,13 @@ impl Mc {
         } else if self.agents.iter().any(|a| a.name == focus.name) {
             self.agent_focus = Some(focus.name.clone());
         } else {
-            return Err(invalid(format!("no agent {}", focus.name)));
+            return Err(RpcError::invalid_params(format!("no agent {}", focus.name)));
         }
         self.fill_agents()?;
         if self.scenes.contains_key(SCENE) {
             self.show(SCENE, false)?;
         }
-        self.render().map_err(crate::rejected)
+        self.render().map_err(RpcError::rejected)
     }
 
     /// Fills the agents scene: the panel `agent-N` with the N-th agent,
@@ -587,7 +591,8 @@ impl Mc {
     pub fn push(&mut self, push: &Push) -> Result<(), RpcError> {
         let title = urgent_title(&push.title, push.urgency);
         let notice = Self::notice_of(&title, &push.body, push.urgency);
-        let id = notice::show(&mut self.rt.conn, None, &notice).map_err(|err| gone(&err))?;
+        let id = notice::show(&mut self.rt.conn, None, &notice)
+            .map_err(|err| RpcError::rejected(&err))?;
         (self.notices).remember(id, push.urgency == Urgency::Critical);
         Ok(())
     }
@@ -613,7 +618,7 @@ impl Mc {
         let conn = &mut self.rt.conn;
         (self.notices)
             .clear(|id| notice::dismiss(conn, id))
-            .map_err(|err| gone(&err))
+            .map_err(|err| RpcError::rejected(&err))
     }
 }
 
@@ -630,10 +635,6 @@ fn urgent_title(summary: &str, urgency: Urgency) -> String {
     } else {
         summary.to_owned()
     }
-}
-
-fn gone(err: &notice::Gone) -> RpcError {
-    RpcError::new(RpcError::REJECTED, err.to_string())
 }
 
 impl Agent {

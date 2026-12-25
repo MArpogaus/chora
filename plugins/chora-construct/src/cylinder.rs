@@ -285,8 +285,8 @@ fn turned(angle: f64) -> f64 {
     (angle + PI).rem_euclid(TAU) - PI
 }
 
-fn refuse(message: impl Into<String>) -> ClientError {
-    ClientError::Rpc(RpcError::new(RpcError::REJECTED, message))
+fn refuse(message: impl std::fmt::Display) -> ClientError {
+    ClientError::Rpc(RpcError::rejected(message))
 }
 
 /// The id of the mirror image of the card `node`.

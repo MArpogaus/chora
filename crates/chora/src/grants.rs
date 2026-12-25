@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::{ipc::rejected, state::State};
+use crate::state::State;
 use chora_scene::ipc::{Capability, GrantChange, RpcError};
 
 use serde_json::Value;
@@ -46,7 +46,7 @@ impl Grants {
 
     fn set(&mut self, change: GrantChange) -> Result<(), RpcError> {
         if change.capabilities.is_empty() {
-            return Err(rejected("name at least one capability"));
+            return Err(RpcError::rejected("name at least one capability"));
         }
         self.0
             .entry(change.client)
@@ -125,7 +125,7 @@ impl State {
         let name = self
             .ipc
             .name(conn)
-            .ok_or_else(|| rejected("send hello first"))?;
+            .ok_or_else(|| RpcError::rejected("send hello first"))?;
         if self.grants.allows(name, capability) {
             Ok(())
         } else {

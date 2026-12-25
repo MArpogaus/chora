@@ -30,12 +30,11 @@ impl Tiling {
     /// `to` is on another output ([`Self::keep_keys`]); when the receiver
     /// refuses, the window takes the keyboard back.
     pub(super) fn hand_kept(&mut self, surface: &str, to: &str) -> Result<Value, RpcError> {
-        let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
-        let kept = self.keep_keys(surface, to).map_err(rejected)?;
+        let kept = self.keep_keys(surface, to).map_err(RpcError::rejected)?;
         let given = self.hand_dragged(surface, to, None);
         if given.is_err() && kept {
             let back = self.focus.to(Some(surface.into()));
-            self.apply(vec![back]).map_err(rejected)?;
+            self.apply(vec![back]).map_err(RpcError::rejected)?;
         }
         given
     }
@@ -79,8 +78,7 @@ impl Tiling {
             grab.wobble = grab.wobble.take().or(springs);
         }
         if let Some(flat) = self.effects.unbend(surface, surface) {
-            self.apply(vec![flat])
-                .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+            self.apply(vec![flat]).map_err(RpcError::rejected)?;
         }
         let dragged = grab.is_some();
         let (answer, given) = (self.book).hand(&mut self.rt.conn, surface, to, grab)?;
@@ -88,10 +86,9 @@ impl Tiling {
             self.dragged.take_if(|(id, _)| id == surface);
         }
         self.focus.gave(surface);
-        let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
-        self.settle(given).map_err(rejected)?;
+        self.settle(given).map_err(RpcError::rejected)?;
         self.forget_window(surface, &Why::Given(to.into()));
-        self.relayout().map_err(rejected)?;
+        self.relayout().map_err(RpcError::rejected)?;
         Ok(answer)
     }
 
@@ -163,7 +160,7 @@ impl Tiling {
         }
         let given = match self.rt.conn.claimant_at(point) {
             Ok(Some(to)) => self.hand(&surface, &to).map(drop),
-            Ok(None) => Err(RpcError::new(RpcError::REJECTED, "no claim there")),
+            Ok(None) => Err(RpcError::rejected("no claim there")),
             Err(err) => Err(err),
         };
         if let Err(err) = given {

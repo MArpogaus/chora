@@ -762,8 +762,7 @@ impl Plugin for Tiling {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
-        self.reconfigure()
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))
+        self.reconfigure().map_err(RpcError::rejected)
     }
 }
 
@@ -1152,15 +1151,14 @@ impl Tiling {
         if method == chora_kit::clock::METHOD {
             chora_kit::clock::step(params)?;
             self.release(chora_kit::clock::now())
-                .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+                .map_err(RpcError::rejected)?;
             return Ok(Value::Null);
         }
         if method == "get_tags" {
             return Ok(json!({"outputs": self.wm.tags(), "keys": self.keys_open()}));
         }
         if method == "show_helper" {
-            Host::run(self, chora_kit::launcher::HELPER_PROGRAM)
-                .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+            Host::run(self, chora_kit::launcher::HELPER_PROGRAM).map_err(RpcError::rejected)?;
             return Ok(Value::Null);
         }
         if method != "get_layout" {
@@ -1176,12 +1174,12 @@ impl Tiling {
                     Ok(())
                 }
             });
-            shown.map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+            shown.map_err(RpcError::rejected)?;
         }
         let (layout, params) = self
             .wm
             .current()
-            .ok_or_else(|| RpcError::new(RpcError::REJECTED, "no output"))?;
+            .ok_or_else(|| RpcError::rejected("no output"))?;
         let (gap_outer, gap_inner) = self.wm.config.gaps();
         let info = LayoutInfo {
             layout,
@@ -1204,13 +1202,11 @@ impl Tiling {
     fn tune(&mut self, method: &str, params: Value) -> Result<bool, RpcError> {
         Ok(match method {
             "show_keys" => {
-                self.toggle_keys()
-                    .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+                self.toggle_keys().map_err(RpcError::rejected)?;
                 false
             }
             "hide_keys" => {
-                self.hide_keys_if_open()
-                    .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+                self.hide_keys_if_open().map_err(RpcError::rejected)?;
                 false
             }
             "set_layout" | "next_layout" => {
@@ -1255,10 +1251,9 @@ impl Tiling {
                 false
             }
             other => {
-                return Err(RpcError::new(
-                    RpcError::METHOD_NOT_FOUND,
-                    format!("tiling has no method {other}"),
-                ));
+                return Err(RpcError::method_not_found(format!(
+                    "tiling has no method {other}"
+                )));
             }
         })
     }
@@ -1314,10 +1309,7 @@ impl Tiling {
         if (1..=self.wm.config.tags).contains(&tag) {
             return Ok(());
         }
-        Err(RpcError::new(
-            RpcError::INVALID_PARAMS,
-            format!("no tag {tag}"),
-        ))
+        Err(RpcError::invalid_params(format!("no tag {tag}")))
     }
 
     /// The watchdog of the core removed the meshes: the effects end.
@@ -1442,8 +1434,7 @@ fn inside([x, y, w, h]: [f64; 4], [px, py]: [f64; 2]) -> bool {
 
 /// Fails the method unless the model accepted it.
 fn only(ok: bool, err: impl FnOnce() -> String) -> Result<(), RpcError> {
-    ok.then_some(())
-        .ok_or_else(|| RpcError::new(RpcError::REJECTED, err()))
+    ok.then_some(()).ok_or_else(|| RpcError::rejected(err()))
 }
 
 #[cfg(test)]

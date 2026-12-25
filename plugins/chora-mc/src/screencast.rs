@@ -20,8 +20,7 @@ impl Mc {
         let state = screencast::call(method)?;
         let answer = serde_json::to_value(&state).unwrap_or(Value::Null);
         self.recording = state;
-        self.render()
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+        self.render().map_err(RpcError::rejected)?;
         Ok(answer)
     }
 

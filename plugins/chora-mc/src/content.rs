@@ -1,7 +1,7 @@
 use super::{
     ClientError, Command, Easing, Kind, MAX_DURATION, Mc, Panel, PropsUpdate, Put, RpcError, Rule,
-    Say, SetHud, SetPanel, TICK, Typing, agent, in_place, invalid, page_id, panel_id, push_word,
-    region, rejected, scene,
+    Say, SetHud, SetPanel, TICK, Typing, agent, in_place, page_id, panel_id, push_word, region,
+    scene,
 };
 
 impl Mc {
@@ -31,14 +31,15 @@ impl Mc {
         change: impl FnOnce(Vec<String>) -> Vec<String>,
     ) -> Result<(), RpcError> {
         let (old_title, lines) = (self.texts.get(content).cloned())
-            .ok_or_else(|| invalid(format!("no text content {content}")))?;
+            .ok_or_else(|| RpcError::invalid_params(format!("no text content {content}")))?;
         let new = (title.unwrap_or(old_title), change(lines));
         if new.0.len() + new.1.join("\n").len() > scene::MAX_TEXT {
-            return Err(invalid(format!("{content}: more than 4 KiB of text")));
+            return Err(RpcError::invalid_params(format!(
+                "{content}: more than 4 KiB of text"
+            )));
         }
         self.texts.insert(content.into(), new);
-        self.render()
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))
+        self.render().map_err(RpcError::rejected)
     }
 
     /// Puts a content into a region over the rules, or back to them.
@@ -49,9 +50,9 @@ impl Mc {
             slot,
         } = put;
         let found = (self.settings.value.contents.get(&content))
-            .ok_or_else(|| invalid(format!("no content {content}")))?;
+            .ok_or_else(|| RpcError::invalid_params(format!("no content {content}")))?;
         if let Some(region) = region {
-            region::put_check(found, region).map_err(invalid)?;
+            region::put_check(found, region).map_err(RpcError::invalid_params)?;
         }
         self.put.retain(|r| r.content.as_ref() != Some(&content));
         if let Some(region) = region {
@@ -75,13 +76,15 @@ impl Mc {
             lines,
         } = set;
         if agent::OWN_SCENES.contains(&scene.as_str()) {
-            return Err(invalid(format!(
+            return Err(RpcError::invalid_params(format!(
                 "the panels of {scene} are written by mc alone"
             )));
         }
         let found = (self.scenes.get(&scene))
             .and_then(|v| v.panels.iter().find(|p| p.id == panel))
-            .ok_or_else(|| invalid(format!("no panel {panel} in scene {scene}")))?;
+            .ok_or_else(|| {
+                RpcError::invalid_params(format!("no panel {panel} in scene {scene}"))
+            })?;
         let new = Panel {
             title: title.unwrap_or_else(|| found.title.clone()),
             lines,
@@ -98,10 +101,12 @@ impl Mc {
     /// A panel that moves, fills or empties moves the panels after it
     /// on a narrow page: the page builds anew.
     pub fn replace_panel(&mut self, scene: &str, new: &Panel, write: bool) -> Result<(), RpcError> {
-        new.check_text().map_err(invalid)?;
+        new.check_text().map_err(RpcError::invalid_params)?;
         let found = (self.scenes.get_mut(scene))
             .and_then(|v| v.panels.iter_mut().find(|p| p.id == new.id))
-            .ok_or_else(|| invalid(format!("no panel {} in scene {scene}", new.id)))?;
+            .ok_or_else(|| {
+                RpcError::invalid_params(format!("no panel {} in scene {scene}", new.id))
+            })?;
         if found == new {
             return Ok(());
         }
@@ -110,7 +115,7 @@ impl Mc {
         let scene = scene.to_owned();
         let shown = self.current.as_deref() == Some(&scene);
         let written = if write && shown {
-            let kept = self.kept(&scene, &old, new).map_err(rejected)?;
+            let kept = self.kept(&scene, &old, new).map_err(RpcError::rejected)?;
             self.write_changed(&scene, new, kept)
         } else {
             Vec::new()
@@ -153,7 +158,7 @@ impl Mc {
                     Ok(())
                 }
             })
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))
+            .map_err(RpcError::rejected)
     }
 
     /// Shows the rest of `hud.say` at once: the next build has a new tick

@@ -1,7 +1,7 @@
 use super::{
     Chat, ClientError, Command, Easing, FADE, Kind, Mc, Panel, PropsUpdate, RpcError, Scene,
-    ShaderEffect, Shaders, TRAIL, Target, Uniform, invalid, keys, launch, name_of, page_id,
-    pane_tag_update, panel_id, region, regions_on_top, rejected, scene_id, wait,
+    ShaderEffect, Shaders, TRAIL, Target, Uniform, keys, launch, name_of, page_id, pane_tag_update,
+    panel_id, region, regions_on_top, scene_id, wait,
 };
 
 /// What of a panel stays as it is while the rest of it writes itself.
@@ -161,7 +161,7 @@ impl Mc {
             self.fill_agents()?;
         }
         let Some(scene) = self.scenes.get(name) else {
-            return Err(invalid(format!("no scene {name}")));
+            return Err(RpcError::invalid_params(format!("no scene {name}")));
         };
         let app = scene.app.clone();
         self.plain_start = None;
@@ -204,17 +204,16 @@ impl Mc {
         }
         self.step_to(name);
         commands.push(pane_tag_update(name));
-        let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
-        commands.extend(self.regions().map_err(rejected)?);
-        self.apply(commands).map_err(rejected)?;
-        (self.align(name).and_then(|()| self.send_line())).map_err(rejected)?;
+        commands.extend(self.regions().map_err(RpcError::rejected)?);
+        self.apply(commands).map_err(RpcError::rejected)?;
+        (self.align(name).and_then(|()| self.send_line())).map_err(RpcError::rejected)?;
         let waiting = (self.starting.values()).any(|t| *t == Target::Scene(name.into()));
         if user && self.plain_turn && app.is_some() && window.is_none() {
             self.plain_start = Some(name.to_owned());
         }
         if let (Some(command), None, false) = (app, window, waiting) {
             self.launch_scene(name, &command)
-                .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+                .map_err(RpcError::rejected)?;
         }
         Ok(())
     }
@@ -342,7 +341,7 @@ impl Mc {
         let word = command
             .split_whitespace()
             .next()
-            .ok_or_else(|| invalid("an empty command".into()))?;
+            .ok_or_else(|| RpcError::invalid_params("an empty command"))?;
         let base = name_of(word);
         let mut name = base.clone();
         for n in 2.. {
@@ -356,8 +355,8 @@ impl Mc {
         self.transient.insert(name.clone());
         let mut commands = self.scene_commands(&name);
         commands.push(regions_on_top());
-        self.apply(commands).map_err(rejected)?;
-        self.renumber().map_err(rejected)?;
+        self.apply(commands).map_err(RpcError::rejected)?;
+        self.renumber().map_err(RpcError::rejected)?;
         Ok(name)
     }
 }

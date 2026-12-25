@@ -2,7 +2,7 @@
 //! of the faces, a turn by quarters or to a face, and the event that
 //! tells each change of the front face or the turning once.
 
-use super::{ClientError, Construct, Health, Host, RpcError};
+use super::{Construct, Health, Host, RpcError};
 use chora_kit::cube;
 
 use serde_json::{Value, json};
@@ -76,14 +76,14 @@ impl Construct {
 
     /// `cube.turn` of the cube role: by quarter turns or to a face.
     pub(crate) fn turn_method(&mut self, turn: cube::Turn) -> Result<bool, RpcError> {
-        let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
         let Some(host) = &self.cube else {
-            return Err(rejected(crate::modes::no_cube()));
+            return Err(RpcError::rejected(crate::modes::no_cube()));
         };
         let (front, faces) = host.front_face();
-        let by = (turn.quarters(front, faces))
-            .map_err(|e| RpcError::new(RpcError::INVALID_PARAMS, e))?;
-        let taken = self.turn_cube(by, turn.ms, false).map_err(rejected)?;
+        let by = (turn.quarters(front, faces)).map_err(RpcError::invalid_params)?;
+        let taken = self
+            .turn_cube(by, turn.ms, false)
+            .map_err(RpcError::rejected)?;
         self.tell_cube();
         Ok(taken)
     }

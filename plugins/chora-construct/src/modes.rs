@@ -143,10 +143,7 @@ fn clear_right(width: f64, [top, bottom]: [f64; 2], icons: &[[f64; 4]]) -> f64 {
 
 /// The refusal of a method of the cube while none is open.
 pub(crate) fn no_cube() -> ClientError {
-    ClientError::Rpc(RpcError::new(
-        RpcError::REJECTED,
-        "no cube is open; cube.open first",
-    ))
+    ClientError::Rpc(RpcError::rejected("no cube is open; cube.open first"))
 }
 
 impl Construct {
@@ -404,7 +401,7 @@ impl Construct {
     pub(crate) fn mode_method(&mut self, act: Act) -> Result<Value, RpcError> {
         let failed = |err| match err {
             ClientError::Rpc(err) => err,
-            err => RpcError::new(RpcError::REJECTED, err.to_string()),
+            err => RpcError::rejected(err.to_string()),
         };
         self.mode_act(act, By::Method).map_err(failed)?;
         Ok(json!({"mode": self.cube.as_ref().map(|c| mode_name(c.view().mode()))}))

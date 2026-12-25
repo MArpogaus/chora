@@ -157,24 +157,18 @@ fn chat_call(
     };
     args["caller"] = caller.into();
     let (reply, rx) = mpsc::channel();
-    let gone = || RpcError::new(RpcError::REJECTED, "the agent does not answer");
+    let gone = || RpcError::rejected("the agent does not answer");
     (tx.send(Input::AgentCall(method.to_owned(), args, reply))).map_err(|_| gone())?;
     let answer = rx.recv_timeout(ANSWER).map_err(|_| gone())?;
     match answer["error"].as_str() {
-        Some(error) => Err(RpcError::new(
-            RpcError::REJECTED,
-            format!("{method}: {error}"),
-        )),
+        Some(error) => Err(RpcError::rejected(format!("{method}: {error}"))),
         None => Ok(answer),
     }
 }
 
 /// The refusal of `method` for a confined caller.
 fn confined_refusal(method: &str) -> RpcError {
-    RpcError::new(
-        RpcError::REJECTED,
-        format!("{method}: not for a confined connection"),
-    )
+    RpcError::rejected(format!("{method}: not for a confined connection"))
 }
 
 /// Whether `caller` may claim the indicator and answer (review A1): an
@@ -245,13 +239,10 @@ enum Waiting {
 
 /// The refusal of `indicator.claim` and `confirm.answer`.
 fn not_allowed(method: &str) -> RpcError {
-    RpcError::new(
-        RpcError::REJECTED,
-        format!(
-            "{method}: only an unconfined client of indicator_clients that claimed the \
+    RpcError::rejected(format!(
+        "{method}: only an unconfined client of indicator_clients that claimed the \
              indicator"
-        ),
-    )
+    ))
 }
 
 /// `indicator.claim` of `caller`: only a client that [`may_answer`]
@@ -282,16 +273,15 @@ fn confirm_answer(
         return Err(not_allowed(chora_kit::ask::ANSWER_METHOD));
     }
     let ButtonParams { id, yes } = runtime::params(params)?;
-    let id = (id.parse()).map_err(|_| RpcError::new(RpcError::INVALID_PARAMS, "id: a number"))?;
+    let id = (id.parse()).map_err(|_| RpcError::invalid_params("id: a number"))?;
     let (open, rx) = mpsc::channel();
-    let gone = || RpcError::new(RpcError::REJECTED, "the core does not answer");
+    let gone = || RpcError::rejected("the core does not answer");
     (tx.send(Input::ConfirmButton { id, yes, open })).map_err(|_| gone())?;
     match rx.recv_timeout(ANSWER) {
         Ok(true) => Ok(json!({})),
-        Ok(false) => Err(RpcError::new(
-            RpcError::REJECTED,
-            format!("confirm.answer: no open question {id}, or it showed too briefly"),
-        )),
+        Ok(false) => Err(RpcError::rejected(format!(
+            "confirm.answer: no open question {id}, or it showed too briefly"
+        ))),
         Err(_) => Err(gone()),
     }
 }
@@ -784,18 +774,17 @@ impl Client {
     /// Sends a call to the core and waits for the state record.
     fn ask(&self, call: Call) -> Result<Value, RpcError> {
         let (tx, rx) = mpsc::channel();
-        let gone = || RpcError::new(RpcError::REJECTED, "the core does not answer");
+        let gone = || RpcError::rejected("the core does not answer");
         self.tx.send(Input::Call(call, tx)).map_err(|_| gone())?;
         rx.recv_timeout(ANSWER).map_err(|_| gone())
     }
 
     /// Hands the settings to the core and grabs the key again.
     fn apply(&mut self) -> Result<(), RpcError> {
-        let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
-        self.regrab().map_err(rejected)?;
+        self.regrab().map_err(RpcError::rejected)?;
         let config = Box::new(self.settings.value.clone());
         let hidden = self.claims.keep(&self.settings.value.indicator_clients);
-        let gone = |_| RpcError::new(RpcError::REJECTED, "the core does not answer");
+        let gone = |_| RpcError::rejected("the core does not answer");
         self.tx.send(Input::Claimed(hidden)).map_err(gone)?;
         self.tx.send(Input::Settings(config)).map_err(gone)
     }
@@ -831,7 +820,7 @@ impl Client {
             Ok(answer) => answer,
             Err(refusal) => {
                 crate::log::info(&format!("{method}: a security setting refused: {refusal}"));
-                let refused = RpcError::new(RpcError::REJECTED, format!("{method}: {refusal}"));
+                let refused = RpcError::rejected(format!("{method}: {refusal}"));
                 self.rt.conn.answer(*call, Err(refused))?;
                 return Ok(None);
             }
@@ -849,7 +838,7 @@ impl Client {
         self.waiting = Some((change, answer));
         self.rt
             .conn
-            .answer(*call, Err(RpcError::new(RpcError::REJECTED, message)))?;
+            .answer(*call, Err(RpcError::rejected(message)))?;
         Ok(None)
     }
 
@@ -880,10 +869,7 @@ impl Client {
                 if now == Some(patch) {
                     runtime::reload_settings(self).map(drop)
                 } else {
-                    Err(RpcError::new(
-                        RpcError::REJECTED,
-                        "the file changed since the question",
-                    ))
+                    Err(RpcError::rejected("the file changed since the question"))
                 }
             }
         };
@@ -950,13 +936,10 @@ impl Plugin for Client {
                 let tool = params["tool"].as_str().unwrap_or_default().to_owned();
                 if !crate::agents::TOOLS.contains(&tool.as_str()) {
                     let tools = crate::agents::TOOLS.join(", ");
-                    return Err(RpcError::new(
-                        RpcError::INVALID_PARAMS,
-                        format!("tool: one of {tools}"),
-                    ));
+                    return Err(RpcError::invalid_params(format!("tool: one of {tools}")));
                 }
                 let (tx, rx) = mpsc::channel();
-                let gone = || RpcError::new(RpcError::REJECTED, "the agent does not answer");
+                let gone = || RpcError::rejected("the agent does not answer");
                 (self.tx.send(Input::AgentCall(tool, params, tx))).map_err(|_| gone())?;
                 return rx.recv_timeout(ANSWER).map_err(|_| gone());
             }
@@ -968,7 +951,7 @@ impl Plugin for Client {
                 let confirm: chora_kit::ask::ConfirmCall = runtime::params(params)?;
                 let yes = confirm
                     .yes()
-                    .ok_or_else(|| RpcError::new(RpcError::INVALID_PARAMS, "answer: yes or no"))?;
+                    .ok_or_else(|| RpcError::invalid_params("answer: yes or no"))?;
                 Call::Confirm(yes)
             }
             "talk" => {
@@ -979,7 +962,7 @@ impl Plugin for Client {
                 let Mute { mic, speaker } = runtime::params(params)?;
                 Call::Mute { mic, speaker }
             }
-            _ => return Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method)),
+            _ => return Err(RpcError::method_not_found(method)),
         };
         self.ask(call)
     }
@@ -1423,7 +1406,7 @@ mod tests {
         let mut sent: Vec<(String, Value)> = Vec::new();
         held.emit(new.into_iter(), now, |event, data| {
             if refuse {
-                let e = RpcError::new(RpcError::LIMIT_REACHED, "too many");
+                let e = RpcError::limit_reached("too many");
                 return Err(ClientError::Rpc(e));
             }
             sent.push((event.to_owned(), data.clone()));

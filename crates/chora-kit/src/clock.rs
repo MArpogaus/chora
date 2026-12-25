@@ -174,7 +174,7 @@ pub fn method() -> ExportMethod {
 pub fn step(params: Value) -> Result<Value, RpcError> {
     let Step { ms, hold } = runtime::params(params)?;
     if ms.is_some_and(|ms| !ms.is_finite()) {
-        return Err(RpcError::new(RpcError::INVALID_PARAMS, "ms is a number"));
+        return Err(RpcError::invalid_params("ms is a number"));
     }
     stand(ms, stale(hold));
     Ok(Value::Null)

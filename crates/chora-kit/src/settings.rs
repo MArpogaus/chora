@@ -180,14 +180,11 @@ impl<S: Settings> File<S> {
         let Some(err) = &self.broken else {
             return Ok(());
         };
-        Err(RpcError::new(
-            RpcError::REJECTED,
-            format!(
-                "the settings file {} is broken and stays: fix it and call \
+        Err(RpcError::rejected(format!(
+            "the settings file {} is broken and stays: fix it and call \
                  settings.reload; {err}",
-                self.path.display()
-            ),
-        ))
+            self.path.display()
+        )))
     }
 
     /// The error of the settings file while it is broken: the plugin
@@ -280,7 +277,7 @@ impl<S: Settings> Store for File<S> {
     }
 
     fn set(&mut self, changes: Value) -> Result<Value, RpcError> {
-        let invalid = |e: String| RpcError::new(RpcError::INVALID_PARAMS, e);
+        let invalid = RpcError::invalid_params;
         let Value::Object(mut changes) = changes else {
             return Err(invalid("settings.set takes an object".into()));
         };
@@ -300,14 +297,13 @@ impl<S: Settings> Store for File<S> {
 
     fn save(&self) -> Result<(), RpcError> {
         self.unbroken()?;
-        self.write()
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e))
+        self.write().map_err(RpcError::rejected)
     }
 
     fn reload(&mut self) -> Result<Value, RpcError> {
         let value = read(&self.path, self.default).map_err(|e| {
             self.broken = Some(e.clone());
-            RpcError::new(RpcError::INVALID_PARAMS, e)
+            RpcError::invalid_params(e)
         })?;
         self.broken = None;
         self.previous = Some(std::mem::replace(&mut self.value, value));

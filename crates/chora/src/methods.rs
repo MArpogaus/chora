@@ -13,10 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{
-    ipc::{params_of, rejected},
-    state::State,
-};
+use crate::{ipc::params_of, state::State};
 pub(crate) use chora_scene::ipc::valid_name;
 use chora_scene::{
     Event,
@@ -95,7 +92,7 @@ impl State {
         params: Value,
     ) -> Option<Result<Value, RpcError>> {
         if self.ipc.name(conn).is_none() {
-            return Some(Err(rejected("send hello first")));
+            return Some(Err(RpcError::rejected("send hello first")));
         }
         Some(match method {
             "methods.export" => params_of(params).and_then(|e| self.export(conn, e)),
@@ -125,7 +122,7 @@ impl State {
 
     fn export(&mut self, conn: u64, export: Export) -> Result<Value, RpcError> {
         if let Some(bad) = export.names.iter().find(|m| !valid_name(m.name())) {
-            return Err(rejected(format!(
+            return Err(RpcError::rejected(format!(
                 "invalid method name {:?}: use a-z, 0-9, _, - and .",
                 bad.name()
             )));
@@ -134,13 +131,10 @@ impl State {
             serde_json::to_vec(m).map_or(true, |text| text.len() > MAX_EXPORT_BYTES)
         };
         if let Some(big) = export.names.iter().find(huge) {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!(
-                    "the description and the schema of {} take over {MAX_EXPORT_BYTES} bytes",
-                    big.name()
-                ),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "the description and the schema of {} take over {MAX_EXPORT_BYTES} bytes",
+                big.name()
+            )));
         }
         let name = self.ipc.name(conn).unwrap_or_default().to_owned();
         let taken = export.names.iter().find(|m| {
@@ -151,7 +145,7 @@ impl State {
             })
         });
         if let Some(taken) = taken {
-            return Err(rejected(format!(
+            return Err(RpcError::rejected(format!(
                 "{name}.{} is exported by another connection",
                 taken.name()
             )));
@@ -163,10 +157,9 @@ impl State {
             .filter(|m| !known.contains_key(m.name()))
             .count();
         if known.len() + new > MAX_EXPORTS {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("a connection exports at most {MAX_EXPORTS} methods"),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "a connection exports at most {MAX_EXPORTS} methods"
+            )));
         }
         known.extend(export.names.into_iter().map(|m| (m.name().to_owned(), m)));
         Ok(Value::Null)
@@ -186,13 +179,15 @@ impl State {
     /// Sends the call to the exporter. The answer follows later.
     fn call_method(&mut self, conn: u64, id: Value, call: MethodCall) -> Result<(), RpcError> {
         let Some(callee) = self.exporter(&call.client, &call.method) else {
-            return Err(rejected(format!(
+            return Err(RpcError::rejected(format!(
                 "{}.{} is no exported method",
                 call.client, call.method
             )));
         };
         if callee == conn {
-            return Err(rejected("a connection cannot call its own methods"));
+            return Err(RpcError::rejected(
+                "a connection cannot call its own methods",
+            ));
         }
         let waiting = self
             .methods
@@ -201,15 +196,12 @@ impl State {
             .filter(|p| p.caller == conn)
             .count();
         if waiting >= MAX_PENDING {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                "too many waiting calls",
-            ));
+            return Err(RpcError::limit_reached("too many waiting calls"));
         }
         let number = self.methods.next;
         self.methods.next += 1;
         let deadline = self.time.now() + TIMEOUT;
-        self.expire_at(deadline).map_err(rejected)?;
+        self.expire_at(deadline).map_err(RpcError::rejected)?;
         let from = self.ipc.name(conn).unwrap_or_default().to_owned();
         let confined = self.ipc.confined(conn);
         self.methods.pending.insert(
@@ -234,8 +226,7 @@ impl State {
             return Ok(());
         }
         self.methods.pending.remove(&number);
-        Err(RpcError::new(
-            RpcError::LIMIT_REACHED,
+        Err(RpcError::limit_reached(
             "the client of the method reads too slowly, call again later",
         ))
     }
@@ -247,7 +238,7 @@ impl State {
             .get(&answer.call)
             .is_some_and(|p| p.callee == conn);
         if !mine {
-            return Err(rejected(format!(
+            return Err(RpcError::rejected(format!(
                 "no call {} waits for this connection",
                 answer.call
             )));
@@ -331,7 +322,7 @@ impl State {
         for number in ended {
             self.end_call(
                 number,
-                Err(rejected("the client of the method disconnected")),
+                Err(RpcError::rejected("the client of the method disconnected")),
             );
         }
     }

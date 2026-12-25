@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use crate::{
     backend::headless::{Spec, parse_specs},
-    ipc::{params_of, rejected, window_client},
+    ipc::{params_of, window_client},
     output::{Spot, frame_duration, output_area, to_scene},
     render,
     state::{RESERVATION, State},
@@ -145,10 +145,6 @@ struct OutputRemove {
     output: String,
 }
 
-fn limit(message: String) -> RpcError {
-    RpcError::new(RpcError::LIMIT_REACHED, message)
-}
-
 impl State {
     /// The screens and, after them, the virtual outputs: for what a
     /// window manager sees of an output. A screen is in `outputs` only.
@@ -182,7 +178,7 @@ impl State {
     /// first free slot, and answers with the output.
     fn add_virtual(&mut self, conn: u64, add: &VirtualAdd) -> Result<Value, RpcError> {
         let Some(owner) = self.ipc.name(conn).map(str::to_owned) else {
-            return Err(rejected("send hello first"));
+            return Err(RpcError::rejected("send hello first"));
         };
         if self.ipc.confined(conn) {
             return Err(RpcError::new(
@@ -190,8 +186,8 @@ impl State {
                 "a client socket or a confined connection adds no virtual output",
             ));
         }
-        let [spec] = <[Spec; 1]>::try_from(parse_specs(&add.spec).map_err(rejected)?)
-            .map_err(|_| rejected("output.add takes one output"))?;
+        let [spec] = <[Spec; 1]>::try_from(parse_specs(&add.spec).map_err(RpcError::rejected)?)
+            .map_err(|_| RpcError::rejected("output.add takes one output"))?;
         let slot = self.free_slot(&spec)?;
         let name = format!("VIRTUAL-{}", slot + 1);
         let output = Output::new(
@@ -236,20 +232,24 @@ impl State {
     fn free_slot(&self, spec: &Spec) -> Result<usize, RpcError> {
         let (w, h) = spec.size;
         if w > MAX_SIDE || h > MAX_SIDE {
-            return Err(rejected(format!(
+            return Err(RpcError::rejected(format!(
                 "a side of a virtual output has at most {MAX_SIDE} pixels"
             )));
         }
         if spec.position.is_some() {
-            return Err(rejected("the core picks the position of a virtual output"));
+            return Err(RpcError::rejected(
+                "the core picks the position of a virtual output",
+            ));
         }
         let virtuals = &self.assets.virtuals;
         let slot = (0..MAX_VIRTUALS)
             .find(|slot| virtuals.iter().all(|v| v.slot != *slot))
-            .ok_or_else(|| limit(format!("at most {MAX_VIRTUALS} virtual outputs live")))?;
+            .ok_or_else(|| {
+                RpcError::limit_reached(format!("at most {MAX_VIRTUALS} virtual outputs live"))
+            })?;
         let pixels: i64 = virtuals.iter().map(Virtual::pixels).sum();
         if pixels + i64::from(w) * i64::from(h) > MAX_PIXELS {
-            return Err(limit(format!(
+            return Err(RpcError::limit_reached(format!(
                 "all virtual outputs together hold at most {MAX_PIXELS} pixels"
             )));
         }
@@ -269,10 +269,12 @@ impl State {
         let index = virtuals
             .iter()
             .position(|v| v.output().name() == name)
-            .ok_or_else(|| rejected(format!("no virtual output {name:?}")))?;
+            .ok_or_else(|| RpcError::rejected(format!("no virtual output {name:?}")))?;
         let owner = virtuals[index].owner();
         if !self.ipc.admin(conn) && self.ipc.name(conn) != Some(owner) {
-            return Err(rejected(format!("only its owner {owner:?} removes {name}")));
+            return Err(RpcError::rejected(format!(
+                "only its owner {owner:?} removes {name}"
+            )));
         }
         self.drop_virtual(index);
         Ok(Value::Null)
@@ -461,7 +463,7 @@ impl State {
     /// other clients draw.
     pub fn ipc_render_stats(&self, conn: u64) -> Result<Value, RpcError> {
         if self.ipc.name(conn).is_none() {
-            return Err(rejected("send hello first"));
+            return Err(RpcError::rejected("send hello first"));
         }
         if self.ipc.confined(conn) {
             return Err(RpcError::new(

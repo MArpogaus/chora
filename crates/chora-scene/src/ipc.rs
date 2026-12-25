@@ -163,6 +163,30 @@ impl RpcError {
         }
     }
 
+    /// The request breaks a rule: [`Self::REJECTED`].
+    #[must_use]
+    pub fn rejected(message: impl std::fmt::Display) -> Self {
+        Self::new(Self::REJECTED, message.to_string())
+    }
+
+    /// The parameters are wrong: [`Self::INVALID_PARAMS`].
+    #[must_use]
+    pub fn invalid_params(message: impl std::fmt::Display) -> Self {
+        Self::new(Self::INVALID_PARAMS, message.to_string())
+    }
+
+    /// No such method: [`Self::METHOD_NOT_FOUND`].
+    #[must_use]
+    pub fn method_not_found(message: impl std::fmt::Display) -> Self {
+        Self::new(Self::METHOD_NOT_FOUND, message.to_string())
+    }
+
+    /// Too much of something: [`Self::LIMIT_REACHED`].
+    #[must_use]
+    pub fn limit_reached(message: impl std::fmt::Display) -> Self {
+        Self::new(Self::LIMIT_REACHED, message.to_string())
+    }
+
     /// Adds the machine readable part.
     #[must_use]
     pub fn with_data(mut self, data: Value) -> Self {

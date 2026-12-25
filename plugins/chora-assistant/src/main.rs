@@ -339,26 +339,25 @@ impl Plugin for Agent {
     }
 
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
-        let rejected = |e: String| RpcError::new(RpcError::REJECTED, e);
         match method {
             "chat.show" => {
                 let confined = self.chat_guard(method)?;
                 let ShowParams { name, token } = runtime::params(params)?;
                 let token = chat::token_of(token, confined);
                 self.chat_show(name.as_deref(), token.as_deref())
-                    .map_err(rejected)?;
+                    .map_err(RpcError::rejected)?;
                 Ok(Value::Object(serde_json::Map::new()))
             }
             "chat.hide" => {
                 self.chat_guard(method)?;
-                self.chat_hide().map_err(|e| rejected(e.to_string()))?;
+                self.chat_hide()
+                    .map_err(|e| RpcError::rejected(e.to_string()))?;
                 Ok(Value::Object(serde_json::Map::new()))
             }
             clock::METHOD => self.clock_step(params),
-            _ => Err(RpcError::new(
-                RpcError::METHOD_NOT_FOUND,
-                format!("{NAME} has no method {method}"),
-            )),
+            _ => Err(RpcError::method_not_found(format!(
+                "{NAME} has no method {method}"
+            ))),
         }
     }
 
@@ -372,16 +371,19 @@ impl Plugin for Agent {
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
         self.claim_indicator(false);
-        let rejected = |e: String| RpcError::new(RpcError::REJECTED, e);
         let context = self.switcher.applied().clone();
         let folder = self.settings.value.folder(&context).to_owned();
-        let (theme, values, cache) = self.source.load(&folder, &context).map_err(rejected)?;
+        let (theme, values, cache) = self
+            .source
+            .load(&folder, &context)
+            .map_err(RpcError::rejected)?;
         self.theme = theme;
         self.values = values;
         self.folder = folder;
         self.look_context = context;
         self.failed = None;
-        self.watch_slot().map_err(|e| rejected(e.to_string()))?;
+        self.watch_slot()
+            .map_err(|e| RpcError::rejected(e.to_string()))?;
         let old = std::mem::replace(&mut self.look_cache, cache);
         if self.card.is_some() {
             self.deferred.push("settings");
@@ -391,7 +393,7 @@ impl Plugin for Agent {
         let result = self
             .replace_assistant()
             .and_then(|commands| self.apply(commands))
-            .map_err(|e| rejected(e.to_string()));
+            .map_err(|e| RpcError::rejected(e.to_string()));
         let _ = std::fs::remove_dir_all(old);
         result.inspect(|&()| self.greet_on_entry(clock::now()))
     }
@@ -435,7 +437,7 @@ impl Agent {
     fn clock_step(&mut self, params: Value) -> Result<Value, RpcError> {
         clock::step(params)?;
         self.assistant_step(clock::now())
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+            .map_err(RpcError::rejected)?;
         Ok(Value::Null)
     }
 

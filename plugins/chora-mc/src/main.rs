@@ -519,7 +519,7 @@ fn spoofs_voice(event: &Event) -> Option<(u64, RpcError)> {
     let agent = matches!(method.as_str(), "agent.set" | "agent.remove");
     (agent && params["name"] == VOICE && caller != VOICE).then(|| {
         let err = format!("only the voice agent sets the agent {VOICE}");
-        (*call, RpcError::new(RpcError::REJECTED, err))
+        (*call, RpcError::rejected(err))
     })
 }
 
@@ -799,7 +799,6 @@ impl Plugin for Mc {
     }
 
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
-        let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
         match method {
             "scene.show" => {
                 let Show { name } = runtime::params(params)?;
@@ -812,9 +811,9 @@ impl Plugin for Mc {
             })),
             "scene.save" => {
                 let Save { name, scene } = runtime::params(params)?;
-                scene::save(&self.dir, &name, &scene).map_err(invalid)?;
+                scene::save(&self.dir, &name, &scene).map_err(RpcError::invalid_params)?;
                 self.add_scene(&name, scene);
-                self.build().map_err(rejected)?;
+                self.build().map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
             "scene.rename" => {
@@ -835,12 +834,12 @@ impl Plugin for Mc {
                 let text = hud_tail(&text).into();
                 self.hud = SetHud { state, text };
                 self.typing = None;
-                self.render().map_err(rejected)?;
+                self.render().map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
             "hud.say" => {
                 let say: Say = runtime::params(params)?;
-                self.say(say).map_err(rejected)?;
+                self.say(say).map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
             "app.open" => {
@@ -876,8 +875,7 @@ impl Plugin for Mc {
                 "idle".clone_into(&mut agent.state);
             }
         }
-        self.name_theme()
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+        self.name_theme().map_err(RpcError::rejected)?;
         let same_shape = self.built && !plain && self.shape.as_ref() == Some(&self.shape_of());
         let theme_only = same_shape && self.themed != Some(self.theme_of());
         let no_look = same_shape && !theme_only;
@@ -894,17 +892,8 @@ impl Plugin for Mc {
                 }
                 self.build()
             })
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))
+            .map_err(RpcError::rejected)
     }
-}
-
-fn invalid(message: String) -> RpcError {
-    RpcError::new(RpcError::INVALID_PARAMS, message)
-}
-
-#[allow(clippy::needless_pass_by_value, reason = "for map_err")]
-fn rejected(err: ClientError) -> RpcError {
-    RpcError::new(RpcError::REJECTED, err.to_string())
 }
 
 /// The id of the group of a scene.

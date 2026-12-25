@@ -1519,19 +1519,18 @@ mod tests {
     /// every other error keeps the message of the core.
     #[test]
     fn a_taken_client_name_names_its_socket() {
-        let taken = RpcError::new(RpcError::REJECTED, "\"agent\" has a client socket already")
-            .with_data(json!({
-                "reason": "socket_exists",
-                "path": "/run/chora/clients/agent/ipc.sock",
-            }));
+        let taken = RpcError::rejected("\"agent\" has a client socket already").with_data(json!({
+            "reason": "socket_exists",
+            "path": "/run/chora/clients/agent/ipc.sock",
+        }));
         assert_eq!(
             taken_socket("agent", &taken).as_deref(),
             Some("agent has a client socket already: /run/chora/clients/agent/ipc.sock"),
         );
-        let connected = RpcError::new(RpcError::REJECTED, "\"agent\" is connected")
-            .with_data(json!({"reason": "connected"}));
+        let connected =
+            RpcError::rejected("\"agent\" is connected").with_data(json!({"reason": "connected"}));
         assert!(taken_socket("agent", &connected).is_none());
-        let no_data = RpcError::new(RpcError::REJECTED, "no socket directory");
+        let no_data = RpcError::rejected("no socket directory");
         assert!(taken_socket("agent", &no_data).is_none());
     }
 

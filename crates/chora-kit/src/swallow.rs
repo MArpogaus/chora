@@ -195,12 +195,9 @@ impl<A: Clone> Runtime<A> {
             Vec::new()
         };
         for chord in chords(modifier) {
-            let binding: Binding = chord.parse().map_err(|e| {
-                ClientError::Rpc(RpcError::new(
-                    RpcError::INVALID_PARAMS,
-                    format!("{chord}: {e}"),
-                ))
-            })?;
+            let binding: Binding = chord
+                .parse()
+                .map_err(|e| ClientError::Rpc(RpcError::invalid_params(format!("{chord}: {e}"))))?;
             let text = binding.to_string();
             if gives.contains(&text) {
                 continue;
@@ -407,7 +404,7 @@ mod tests {
         }
 
         fn method(&mut self, method: &str, _: Value) -> Result<Value, RpcError> {
-            Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method))
+            Err(RpcError::method_not_found(method))
         }
     }
 

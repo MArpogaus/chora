@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 
-use crate::{backend::Backend, ipc::rejected, state::State};
+use crate::{backend::Backend, state::State};
 use chora_scene::{
     Event, OutputInfo, Transform,
     ipc::{Capability, Edges, OutputConfigure, OutputTransform, Reserve, RpcError},
@@ -294,7 +294,7 @@ impl State {
         configure: &OutputConfigure,
     ) -> Result<Value, RpcError> {
         if self.ipc.name(conn).is_none() {
-            return Err(rejected("send hello first"));
+            return Err(RpcError::rejected("send hello first"));
         }
         self.check_socket_grant(conn, Capability::MethodsPrivileged)?;
         let output = match &configure.output {
@@ -302,14 +302,14 @@ impl State {
             None => self.outputs.first(),
         }
         .cloned()
-        .ok_or_else(|| rejected(format!("no output {:?}", configure.output)))?;
+        .ok_or_else(|| RpcError::rejected(format!("no output {:?}", configure.output)))?;
         let changes = OutputChanges {
             scale: configure.scale,
             transform: configure.transform.map(smithay_transform),
             ..OutputChanges::default()
         };
         self.configure_outputs(vec![(output.clone(), OutputConfig::Enabled(changes))], true)
-            .map_err(rejected)?;
+            .map_err(RpcError::rejected)?;
         self.outputs_configured();
         let info = self
             .output_info()
@@ -324,7 +324,7 @@ impl State {
     /// with the output.
     pub fn ipc_reserve(&mut self, conn: u64, reserve: &Reserve) -> Result<Value, RpcError> {
         if self.ipc.name(conn).is_none() {
-            return Err(rejected("send hello first"));
+            return Err(RpcError::rejected("send hello first"));
         }
         self.check_socket_grant(conn, Capability::MethodsPrivileged)?;
         let all = self.all_outputs();
@@ -333,7 +333,7 @@ impl State {
             None => all.first(),
         }
         .map(Output::name)
-        .ok_or_else(|| rejected(format!("no output {:?}", reserve.output)))?;
+        .ok_or_else(|| RpcError::rejected(format!("no output {:?}", reserve.output)))?;
         self.ipc.set_reserve(conn, output.clone(), reserve.edges);
         self.output_changed();
         let info = self.output_info().into_iter().find(|i| i.name == output);

@@ -243,10 +243,7 @@ impl Construct {
     /// The index of the pane with the label `name`.
     pub(crate) fn pane_named(&self, name: &str) -> Result<usize, RpcError> {
         (self.panes.iter().position(|p| p.name == name)).ok_or_else(|| {
-            RpcError::new(
-                RpcError::INVALID_PARAMS,
-                format!("no pane {name:?}; construct.list names them"),
-            )
+            RpcError::invalid_params(format!("no pane {name:?}; construct.list names them"))
         })
     }
 

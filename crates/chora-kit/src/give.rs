@@ -125,7 +125,7 @@ fn plan(
     to: &str,
     windows: &impl Windows,
 ) -> Result<Step, RpcError> {
-    let refuse = |m: String| Err(RpcError::new(RpcError::REJECTED, m));
+    let refuse = |m: String| Err(RpcError::rejected(m));
     let Some(node) = focused else {
         return refuse("no window has the focus".into());
     };
@@ -269,7 +269,7 @@ fn given(
                 .call_within("methods.call", call, wait)
                 .map_err(|e| match e {
                     ClientError::Rpc(err) => err,
-                    other => rejected(other),
+                    other => RpcError::rejected(other),
                 })?
         }
     };
@@ -291,11 +291,13 @@ impl Conn {
                 ..Filter::default()
             }),
         };
-        let nodes: Vec<Value> = self.call("scene.query", query).map_err(rejected)?;
+        let nodes: Vec<Value> = self
+            .call("scene.query", query)
+            .map_err(RpcError::rejected)?;
         nodes
             .into_iter()
             .next()
-            .map(|v| serde_json::from_value(v).map_err(rejected))
+            .map(|v| serde_json::from_value(v).map_err(RpcError::rejected))
             .transpose()
     }
 
@@ -308,7 +310,7 @@ impl Conn {
     ///
     /// The query fails.
     pub fn claimant_at(&mut self, point: [f64; 2]) -> Result<Option<String>, RpcError> {
-        let nodes = self.query("*").map_err(rejected)?;
+        let nodes = self.query("*").map_err(RpcError::rejected)?;
         let me = self.name();
         Ok(claimant_at(&nodes, point, |o| o != me).map(String::from))
     }
@@ -320,7 +322,7 @@ impl Conn {
     ///
     /// The query fails.
     pub fn claims_over(&mut self, to: &str, area: [f64; 4]) -> Result<bool, RpcError> {
-        let nodes = self.query("*").map_err(rejected)?;
+        let nodes = self.query("*").map_err(RpcError::rejected)?;
         Ok(crate::wm::give::claims_over(&nodes, to, area))
     }
 
@@ -350,10 +352,9 @@ impl Conn {
         grab: Option<GivenGrab>,
     ) -> Result<Value, RpcError> {
         if to == self.name() {
-            return Err(RpcError::new(
-                RpcError::INVALID_PARAMS,
-                format!("{surface} is with {to} already"),
-            ));
+            return Err(RpcError::invalid_params(format!(
+                "{surface} is with {to} already"
+            )));
         }
         let mut commands = vec![Command::Remove {
             id: surface.into(),
@@ -366,15 +367,11 @@ impl Conn {
             velocity: grab.velocity,
             wobble: grab.wobble,
         }));
-        match self.try_apply(commands).map_err(rejected)? {
+        match self.try_apply(commands).map_err(RpcError::rejected)? {
             Some(err) => Err(err),
             None => Ok(Value::String(surface.into())),
         }
     }
-}
-
-fn rejected(err: impl std::fmt::Display) -> RpcError {
-    RpcError::new(RpcError::REJECTED, err.to_string())
 }
 
 #[cfg(test)]

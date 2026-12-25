@@ -500,13 +500,10 @@ mod keys {
     #[test]
     fn only_a_refusal_by_a_holder_is_expected() {
         use chora_scene::ipc::{ClientError, RpcError};
-        let held = ClientError::Rpc(RpcError::new(
-            RpcError::REJECTED,
-            "Alt+Escape is grabbed already",
-        ));
+        let held = ClientError::Rpc(RpcError::rejected("Alt+Escape is grabbed already"));
         assert!(super::super::keys::held_by_a_client(&held));
         assert!(!super::super::keys::held_by_a_client(&ClientError::Closed));
-        let limit = ClientError::Rpc(RpcError::new(RpcError::LIMIT_REACHED, "too many"));
+        let limit = ClientError::Rpc(RpcError::limit_reached("too many"));
         assert!(!super::super::keys::held_by_a_client(&limit));
     }
 

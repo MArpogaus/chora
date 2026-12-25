@@ -16,8 +16,7 @@ impl give::Windows for Construct {
     }
 
     fn hand(&mut self, surface: &str, to: &str) -> Result<Value, RpcError> {
-        self.give(surface, to)
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))
+        self.give(surface, to).map_err(RpcError::rejected)
     }
 }
 
@@ -96,7 +95,7 @@ impl Construct {
     /// stays; it goes back to the manager when the pane or the construct
     /// goes.
     pub(crate) fn pull(&mut self, surface: &str) -> Result<String, ClientError> {
-        let refuse = |m: String| ClientError::Rpc(RpcError::new(RpcError::REJECTED, m));
+        let refuse = |m: String| ClientError::Rpc(RpcError::rejected(m));
         let manager = (self.cube.as_ref())
             .map(|host| host.client().to_owned())
             .ok_or_else(crate::modes::no_cube)?;
@@ -131,10 +130,10 @@ impl Construct {
         (self.panes.iter())
             .position(|p| p.window() == Some(&entry.surface))
             .ok_or_else(|| {
-                ClientError::Rpc(RpcError::new(
-                    RpcError::REJECTED,
-                    format!("the window {} did not become a pane", entry.name),
-                ))
+                ClientError::Rpc(RpcError::rejected(format!(
+                    "the window {} did not become a pane",
+                    entry.name
+                )))
             })
     }
 
@@ -261,7 +260,7 @@ impl Construct {
         to: &str,
         grab: Option<chora_scene::GivenGrab>,
     ) -> Result<Value, ClientError> {
-        let refuse = |m: String| Err(ClientError::Rpc(RpcError::new(RpcError::REJECTED, m)));
+        let refuse = |m: String| Err(ClientError::Rpc(RpcError::rejected(m)));
         let Some(pane) = self.panes.iter().find(|p| p.window() == Some(surface)) else {
             return refuse(format!("{surface} is no pane"));
         };

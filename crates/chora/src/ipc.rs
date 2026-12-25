@@ -159,10 +159,10 @@ fn trigger(binding: &Binding) -> Result<Trigger, RpcError> {
     }
     let sym = keysym(&binding.key, xkb::KEYSYM_CASE_INSENSITIVE);
     if sym.raw() == 0 {
-        return Err(RpcError::new(
-            RpcError::INVALID_PARAMS,
-            format!("unknown key {:?}", binding.key),
-        ));
+        return Err(RpcError::invalid_params(format!(
+            "unknown key {:?}",
+            binding.key
+        )));
     }
     Ok(Trigger::Key(sym))
 }
@@ -393,14 +393,11 @@ impl Ipc {
         }
         let mut bytes = line(message);
         if message.result.is_some() && c.output.len() + bytes.len() > MAX_OUTPUT {
-            let error = RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!(
-                    "the answer has {} bytes and does not fit in the output of the connection, \
+            let error = RpcError::limit_reached(format!(
+                "the answer has {} bytes and does not fit in the output of the connection, \
                      {MAX_OUTPUT} bytes; ask for less, for example with a narrower selector",
-                    bytes.len()
-                ),
-            );
+                bytes.len()
+            ));
             let id = message.id.clone().unwrap_or(Value::Null);
             bytes = line(&Message::error(id, error));
         }
@@ -844,7 +841,7 @@ impl State {
         stream.set_nonblocking(true).map_err(failed)?;
         let pid = socket_peercred(&stream).ok().map(|c| c.pid);
         if let Some(reason) = self.ipc.refusal(pid, socket.name()) {
-            let error = RpcError::new(RpcError::LIMIT_REACHED, reason.clone());
+            let error = RpcError::limit_reached(reason.clone());
             let _ = (&stream).write_all(&line(&Message::error(Value::Null, error)));
             drain(&stream);
             return Err(format!("refusing a connection: {reason}"));
@@ -918,13 +915,10 @@ impl State {
         conn.input = Vec::new();
         conn.reader = None;
         if conn.too_long {
-            let error = RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!(
-                    "the request is longer than {MAX_LINE} bytes, the limit of a line; \
+            let error = RpcError::limit_reached(format!(
+                "the request is longer than {MAX_LINE} bytes, the limit of a line; \
                      the core closes the connection"
-                ),
-            );
+            ));
             self.ipc.respond(id, &Message::error(Value::Null, error));
         }
         PostAction::Remove
@@ -967,7 +961,7 @@ impl State {
                     Err(e) => return Some(Err(e)),
                 };
                 let Some(owner) = self.ipc.name(conn).map(str::to_owned) else {
-                    return Some(Err(rejected("send hello first")));
+                    return Some(Err(RpcError::rejected("send hello first")));
                 };
                 let drag = match self.check_grab_gives(conn, &apply.commands) {
                     Ok(drag) => drag,
@@ -1073,7 +1067,7 @@ impl State {
         let name = self
             .ipc
             .name(conn)
-            .ok_or_else(|| rejected("send hello first"))?;
+            .ok_or_else(|| RpcError::rejected("send hello first"))?;
         self.check_socket_grant(conn, Capability::SessionQuit)?;
         let reason = format!("session.quit of {name}");
         self.quit(&reason);
@@ -1087,8 +1081,7 @@ pub fn params_of<T: DeserializeOwned>(params: Value) -> Result<T, RpcError> {
     } else {
         params
     };
-    serde_json::from_value(params)
-        .map_err(|e| RpcError::new(RpcError::INVALID_PARAMS, e.to_string()))
+    serde_json::from_value(params).map_err(RpcError::invalid_params)
 }
 
 /// Refuses a client whose protocol is newer than the core's (D29); a
@@ -1104,10 +1097,6 @@ pub fn check_protocol(protocol: Option<u64>) -> Result<(), RpcError> {
         ));
     }
     Ok(())
-}
-
-pub fn rejected(message: impl Into<String>) -> RpcError {
-    RpcError::new(RpcError::REJECTED, message)
 }
 
 fn name_taken(message: impl Into<String>) -> RpcError {

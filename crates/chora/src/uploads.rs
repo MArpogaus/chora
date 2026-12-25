@@ -15,10 +15,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::{
-    ipc::{params_of, rejected},
-    state::State,
-};
+use crate::{ipc::params_of, state::State};
 use chora_scene::ipc::{Asset, AssetPut, AssetRemove, RpcError};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -68,40 +65,39 @@ impl Uploads {
     /// A limit of the assets answers with the limit code.
     /// In hex, the name of the directory must stay within a path part.
     pub fn put(&mut self, client: &str, name: &str, data: &[u8]) -> Result<PathBuf, RpcError> {
-        check_name(name).map_err(rejected)?;
+        check_name(name).map_err(RpcError::rejected)?;
         if client.len() > MAX_CLIENT_NAME {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("a client name of more than {MAX_CLIENT_NAME} bytes stores no assets"),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "a client name of more than {MAX_CLIENT_NAME} bytes stores no assets"
+            )));
         }
         if data.len() > MAX_FILE {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("{name} has more than {} KiB", MAX_FILE >> 10),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "{name} has more than {} KiB",
+                MAX_FILE >> 10
+            )));
         }
         let root = self
             .dir
             .as_ref()
-            .ok_or_else(|| rejected("chora has no asset directory"))?;
+            .ok_or_else(|| RpcError::rejected("chora has no asset directory"))?;
         let old = self.files.get(client).and_then(|f| f.get(name)).copied();
         let count = self.files.get(client).map_or(0, HashMap::len);
         if old.is_none() && count >= MAX_FILES {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("a client has at most {MAX_FILES} assets"),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "a client has at most {MAX_FILES} assets"
+            )));
         }
         let total: usize = self.files.values().flat_map(HashMap::values).sum();
         if total - old.unwrap_or(0) + data.len() > MAX_TOTAL {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("all assets together have at most {} MiB", MAX_TOTAL >> 20),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "all assets together have at most {} MiB",
+                MAX_TOTAL >> 20
+            )));
         }
         let dir = root.join(hex(client));
-        let path = write(&dir, name, data).map_err(|e| rejected(format!("{name}: {e}")))?;
+        let path =
+            write(&dir, name, data).map_err(|e| RpcError::rejected(format!("{name}: {e}")))?;
         self.files
             .entry(client.to_string())
             .or_default()
@@ -195,24 +191,24 @@ impl State {
         params: Value,
     ) -> Result<Value, RpcError> {
         let Some(client) = self.ipc.name(conn).map(str::to_owned) else {
-            return Err(rejected("send hello first"));
+            return Err(RpcError::rejected("send hello first"));
         };
         if method == "assets.remove" {
             let remove: AssetRemove = params_of(params)?;
             self.ipc
                 .uploads
                 .remove(&client, &remove.name)
-                .map_err(rejected)?;
+                .map_err(RpcError::rejected)?;
             return Ok(Value::Null);
         }
         let put: AssetPut = params_of(params)?;
-        let data = STANDARD.decode(&put.data).map_err(|e| {
-            RpcError::new(RpcError::INVALID_PARAMS, format!("data is no base64: {e}"))
-        })?;
+        let data = STANDARD
+            .decode(&put.data)
+            .map_err(|e| RpcError::invalid_params(format!("data is no base64: {e}")))?;
         let path = self.ipc.uploads.put(&client, &put.name, &data)?;
         let path = path
             .to_str()
-            .ok_or_else(|| rejected("the asset directory is no UTF-8 path"))?;
+            .ok_or_else(|| RpcError::rejected("the asset directory is no UTF-8 path"))?;
         self.assets.images.reload(path);
         Ok(serde_json::json!(Asset { path: path.into() }))
     }

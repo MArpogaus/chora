@@ -14,7 +14,7 @@ impl State {
         let selector: Selector = query
             .selector
             .parse()
-            .map_err(|e| RpcError::new(RpcError::INVALID_PARAMS, format!("{e}")))?;
+            .map_err(|e| RpcError::invalid_params(format!("{e}")))?;
         let fixed = self.ipc.fixed(conn);
         let mut nodes = self.scene.query(&selector);
         nodes.retain(|n| fixed.is_none_or(|f| clients::own_node(n, f)));

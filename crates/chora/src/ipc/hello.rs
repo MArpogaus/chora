@@ -1,8 +1,7 @@
 //! The admin calls, the checks of peers and the hello of a connection.
 
 use super::{
-    Event, Hello, RpcError, State, Value, check_protocol, name_taken, params_of, rejected,
-    socket_rule,
+    Event, Hello, RpcError, State, Value, check_protocol, name_taken, params_of, socket_rule,
 };
 
 impl State {
@@ -27,13 +26,15 @@ impl State {
             let output = params
                 .get("output")
                 .and_then(Value::as_str)
-                .ok_or_else(|| rejected("camera.release wants {\"output\": NAME}"))?;
+                .ok_or_else(|| RpcError::rejected("camera.release wants {\"output\": NAME}"))?;
             return match self.scene.release_camera(output) {
                 Some(owner) => {
                     tracing::warn!(output, %owner, "the admin released the camera");
                     Ok(serde_json::json!({"output": output, "was": owner}))
                 }
-                None => Err(rejected(format!("no client owns the camera of {output:?}"))),
+                None => Err(RpcError::rejected(format!(
+                    "no client owns the camera of {output:?}"
+                ))),
             };
         }
         self.ipc_grants(method, params)
@@ -95,10 +96,10 @@ impl State {
     pub(super) fn ipc_hello(&mut self, conn: u64, hello: Hello) -> Result<Value, RpcError> {
         check_protocol(hello.protocol)?;
         if self.ipc.name(conn).is_some() {
-            return Err(rejected("hello was sent already"));
+            return Err(RpcError::rejected("hello was sent already"));
         }
         if !crate::methods::valid_name(&hello.name) {
-            return Err(rejected(
+            return Err(RpcError::rejected(
                 "a client name has lowercase letters, digits, _, - and ., from a letter",
             ));
         }

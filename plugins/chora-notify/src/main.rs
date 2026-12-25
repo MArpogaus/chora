@@ -309,14 +309,12 @@ impl Plugin for Notify {
             }
             clock::METHOD => {
                 clock::step(params)?;
-                (self.step(clock::now()))
-                    .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+                (self.step(clock::now())).map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
-            _ => Err(RpcError::new(
-                RpcError::METHOD_NOT_FOUND,
-                format!("{NAME} has no method {method}"),
-            )),
+            _ => Err(RpcError::method_not_found(format!(
+                "{NAME} has no method {method}"
+            ))),
         }
     }
 
@@ -339,7 +337,7 @@ impl Plugin for Notify {
         self.queue.set_times(self.settings.value);
         self.redraw()
             .and_then(|commands| self.apply(commands))
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))
+            .map_err(RpcError::rejected)
     }
 }
 

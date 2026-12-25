@@ -87,10 +87,11 @@ impl Wm {
     /// The method `windows.float`: the windows of a virtual output float
     /// from now on, or no more. Answers the floating windows.
     pub(super) fn float(&mut self, Float { output, on }: Float) -> Result<Value, RpcError> {
-        let rejected = |message: String| RpcError::new(RpcError::REJECTED, message);
         let faces = |b: &&Bar| b.output == output && b.is_virtual();
         let Some(bar) = self.bars.iter().find(faces) else {
-            return Err(rejected(format!("xp has no virtual output {output}")));
+            return Err(RpcError::rejected(format!(
+                "xp has no virtual output {output}"
+            )));
         };
         if on {
             let owner = bar.owner().map(str::to_owned);
@@ -98,10 +99,9 @@ impl Wm {
         } else {
             self.floats.outputs.remove(&output);
         }
-        self.apply(Vec::new())
-            .map_err(|e| rejected(e.to_string()))?;
+        self.apply(Vec::new()).map_err(RpcError::rejected)?;
         let windows = self.floats.sent.get(&output).cloned().unwrap_or_default();
-        serde_json::to_value(Floated { output, windows }).map_err(|e| rejected(e.to_string()))
+        serde_json::to_value(Floated { output, windows }).map_err(RpcError::rejected)
     }
 
     /// The windows that float now, by output, the lowest first: those

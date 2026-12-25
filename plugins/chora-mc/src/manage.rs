@@ -2,7 +2,7 @@
 //! first, then the other scenes in the order they appeared. The number of
 //! a scene is its place in that order.
 
-use crate::{Mc, chapter_id, config::Layout, invalid, rejected, scene, title_of, wheel_id};
+use crate::{Mc, chapter_id, config::Layout, scene, title_of, wheel_id};
 use chora_kit::give::Give;
 use chora_kit::settings::Store as _;
 use chora_scene::{
@@ -178,11 +178,11 @@ impl Mc {
     /// ([`Self::keep_keys`]); when the give fails, the window takes the
     /// keyboard back.
     pub(crate) fn hand_kept(&mut self, surface: &str, to: &str) -> Result<Value, RpcError> {
-        let kept = self.keep_keys(surface, to).map_err(rejected)?;
+        let kept = self.keep_keys(surface, to).map_err(RpcError::rejected)?;
         let given = self.hand_dragged(surface, to, None);
         if given.is_err() && kept {
             let back = self.focus.to(Some(surface.into()));
-            self.apply(vec![back]).map_err(rejected)?;
+            self.apply(vec![back]).map_err(RpcError::rejected)?;
         }
         given
     }
@@ -222,13 +222,11 @@ impl Mc {
         let name = (self.windows.iter())
             .find(|(_, s)| **s == surface)
             .map(|(n, _)| n.clone())
-            .ok_or_else(|| {
-                RpcError::new(RpcError::REJECTED, format!("mc has no window {surface}"))
-            })?;
+            .ok_or_else(|| RpcError::rejected(format!("mc has no window {surface}")))?;
         let (answer, given) = (self.book).hand(&mut self.rt.conn, surface, to, grab)?;
         self.settle(given, &crate::windows::Named::Ask)
-            .map_err(rejected)?;
-        self.gave(&name, surface).map_err(rejected)?;
+            .map_err(RpcError::rejected)?;
+        self.gave(&name, surface).map_err(RpcError::rejected)?;
         Ok(answer)
     }
 
@@ -325,20 +323,20 @@ impl Mc {
     pub fn move_scene(&mut self, Move { name, to }: Move) -> Result<(), RpcError> {
         let mut order = self.order();
         let at = (order.iter().position(|n| *n == name))
-            .ok_or_else(|| invalid(format!("no scene {name}")))?;
+            .ok_or_else(|| RpcError::invalid_params(format!("no scene {name}")))?;
         if self.transient.contains(&name) {
-            return Err(invalid(format!(
+            return Err(RpcError::invalid_params(format!(
                 "{name} ends with its app; it stays at the end"
             )));
         }
         if to == 0 {
-            return Err(invalid("to: a number from 1".into()));
+            return Err(RpcError::invalid_params("to: a number from 1"));
         }
         order.remove(at);
         order.insert((to - 1).min(order.len()), name);
         order.retain(|n| !self.transient.contains(n));
         self.save_order(order)?;
-        self.renumber().map_err(rejected)
+        self.renumber().map_err(RpcError::rejected)
     }
 
     /// Takes a new order into the settings and their file.
@@ -353,27 +351,29 @@ impl Mc {
     /// A built-in scene without a file has nothing to rename.
     /// A file that did not parse is no scene, but it is a file.
     pub fn rename_scene(&mut self, Rename { name, to }: Rename) -> Result<(), RpcError> {
-        scene::check_name(&to).map_err(|e| invalid(format!("to: {e}")))?;
+        scene::check_name(&to).map_err(|e| RpcError::invalid_params(format!("to: {e}")))?;
         if !self.scenes.contains_key(&name) {
-            return Err(invalid(format!("no scene {name}")));
+            return Err(RpcError::invalid_params(format!("no scene {name}")));
         }
         if self.scenes.contains_key(&to) {
-            return Err(invalid(format!("a scene {to} exists")));
+            return Err(RpcError::invalid_params(format!("a scene {to} exists")));
         }
         let path = self.dir.join(format!("{to}.yaml"));
         if path.exists() {
-            return Err(invalid(format!("{} exists", path.display())));
+            return Err(RpcError::invalid_params(format!(
+                "{} exists",
+                path.display()
+            )));
         }
         if !self.transient.contains(&name) {
             let from = self.dir.join(format!("{name}.yaml"));
             if !from.exists() {
-                return Err(invalid(format!(
+                return Err(RpcError::invalid_params(format!(
                     "{name} is built in and has no file; scene.save it first"
                 )));
             }
-            std::fs::rename(&from, &path).map_err(|e| {
-                RpcError::new(RpcError::REJECTED, format!("{}: {e}", path.display()))
-            })?;
+            std::fs::rename(&from, &path)
+                .map_err(|e| RpcError::rejected(format!("{}: {e}", path.display())))?;
         }
         if self.settings.value.order.contains(&name) {
             let order = (self.settings.value.order.iter())
@@ -382,7 +382,7 @@ impl Mc {
             self.save_order(order)?;
         }
         self.rename_in_memory(&name, &to);
-        self.build().map_err(rejected)
+        self.build().map_err(RpcError::rejected)
     }
 
     /// Moves everything that the plugin keeps by the name of a scene to

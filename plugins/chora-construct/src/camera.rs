@@ -252,18 +252,14 @@ impl Construct {
     /// slow at its start and at its end; the place stays on the leash.
     pub(crate) fn glide_smoothly(&mut self, to: Pose, ms: f64) -> Result<(), RpcError> {
         if self.flown.is_some() {
-            return Err(RpcError::new(
-                RpcError::REJECTED,
-                "the camera is in a pane; fly out first",
-            ));
+            return Err(RpcError::rejected("the camera is in a pane; fly out first"));
         }
         self.stride = None;
         let finite = [to.x, to.z, to.yaw, to.pitch, ms]
             .iter()
             .all(|v| v.is_finite());
         if !finite || !(0.0..=60_000.0).contains(&ms) {
-            return Err(RpcError::new(
-                RpcError::INVALID_PARAMS,
+            return Err(RpcError::invalid_params(
                 "x, z, yaw and pitch are numbers, and ms is 0 to 60000",
             ));
         }
@@ -697,9 +693,8 @@ impl Construct {
     /// first node exists (sh-44).
     pub(crate) fn regrab_with(&mut self, claimed: bool) -> Result<(), ClientError> {
         let parse = |b: String| {
-            b.parse().map_err(|e| {
-                ClientError::Rpc(RpcError::new(RpcError::INVALID_PARAMS, format!("{b}: {e}")))
-            })
+            b.parse()
+                .map_err(|e| ClientError::Rpc(RpcError::invalid_params(format!("{b}: {e}"))))
         };
         let serves = self.active && !self.overlay;
         self.rt
@@ -788,12 +783,9 @@ impl Construct {
     /// Swallows the tap of the modifier alone.
     fn swallow_taps(&mut self) -> Result<(), ClientError> {
         for tap in lone_taps(&self.settings.value.modifier) {
-            let binding = tap.parse().map_err(|e| {
-                ClientError::Rpc(RpcError::new(
-                    RpcError::INVALID_PARAMS,
-                    format!("{tap}: {e}"),
-                ))
-            })?;
+            let binding = tap
+                .parse()
+                .map_err(|e| ClientError::Rpc(RpcError::invalid_params(format!("{tap}: {e}"))))?;
             if let Err(err) = self.rt.grab(binding, Grab::Swallow) {
                 crate::log::log_warn!("chora-construct: the tap of the modifier: {err}");
             }

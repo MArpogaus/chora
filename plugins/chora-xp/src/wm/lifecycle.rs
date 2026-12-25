@@ -140,7 +140,7 @@ impl Wm {
         let given = self.give(surface, to);
         if given.is_err() && kept {
             let back = self.focus(Some(surface));
-            self.apply(back).map_err(|e| rejected(&e))?;
+            self.apply(back).map_err(|e| RpcError::rejected(&e))?;
         }
         given
     }
@@ -172,7 +172,7 @@ impl Wm {
                 node: Some(NAME.into()),
             });
         }
-        self.apply(commands).map_err(|e| rejected(&e))?;
+        self.apply(commands).map_err(|e| RpcError::rejected(&e))?;
         Ok(true)
     }
 
@@ -187,10 +187,6 @@ impl Wm {
             crate::log::log_warn!("xp.window: {err}");
         }
     }
-}
-
-fn rejected(err: &ClientError) -> RpcError {
-    RpcError::new(RpcError::REJECTED, err.to_string())
 }
 
 #[cfg(test)]

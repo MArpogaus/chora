@@ -14,7 +14,7 @@ use std::{
     },
 };
 
-use super::{RpcError, Socket, private_dir, rejected, socket_rule};
+use super::{RpcError, Socket, private_dir, socket_rule};
 use crate::state::{ClientState, Slot, State};
 use chora_scene::Command;
 use chora_scene::ipc::Capability;
@@ -63,18 +63,18 @@ impl State {
         let name = &create.name;
         let base = (self.ipc.path.as_ref())
             .and_then(|p| p.parent())
-            .ok_or_else(|| rejected("the core has no socket directory"))?;
+            .ok_or_else(|| RpcError::rejected("the core has no socket directory"))?;
         let dir = base.join("clients").join(name);
         let wanted: Option<BTreeSet<Capability>> =
             (create.capabilities.as_ref()).map(|caps| caps.iter().copied().collect());
         let wanted = self.settle_socket(name, &dir, wanted)?;
         if dir.join(WAYLAND).as_os_str().len() > MAX_SOCKET_PATH {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("{name:?}: the socket path is too long"),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "{name:?}: the socket path is too long"
+            )));
         }
-        let (ipc, wayland) = open(&dir).map_err(|e| rejected(format!("{name:?}: {e}")))?;
+        let (ipc, wayland) =
+            open(&dir).map_err(|e| RpcError::rejected(format!("{name:?}: {e}")))?;
         let fixed = Socket::Client(name.clone());
         let path = dir.join(IPC);
         let ipc = self.loop_handle.insert_source(
@@ -101,7 +101,7 @@ impl State {
             },
         );
         let (Ok(ipc), Ok(wayland)) = (ipc, wayland) else {
-            return Err(rejected("no event source for a client socket"));
+            return Err(RpcError::rejected("no event source for a client socket"));
         };
         self.ipc.clients.insert(
             name.clone(),
@@ -215,7 +215,7 @@ impl State {
     /// A live connection of the name would share the nodes and grants.
     fn check_new_socket(&self, name: &str) -> Result<(), RpcError> {
         if !crate::methods::valid_name(name) {
-            return Err(rejected(format!(
+            return Err(RpcError::rejected(format!(
                 "{name:?}: a client name for a socket has lowercase letters, digits, _, - and ., from a letter"
             )));
         }
@@ -227,10 +227,9 @@ impl State {
             .with_data(serde_json::json!({"reason": "connected"})));
         }
         if self.ipc.clients.len() >= MAX_SOCKETS {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("the core holds {MAX_SOCKETS} client sockets"),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "the core holds {MAX_SOCKETS} client sockets"
+            )));
         }
         Ok(())
     }

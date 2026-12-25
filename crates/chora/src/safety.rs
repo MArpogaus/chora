@@ -446,8 +446,7 @@ impl State {
             .into_iter()
             .filter(|c| self.ipc.name(*c) == Some(client))
             .collect();
-        let error = RpcError::new(
-            RpcError::LIMIT_REACHED,
+        let error = RpcError::limit_reached(
             "frames stay slow; the watchdog disconnects this client and removes its nodes",
         );
         for conn in conns {

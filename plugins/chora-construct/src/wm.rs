@@ -52,7 +52,7 @@ pub(crate) fn child_command(command: &str) -> std::process::Command {
 }
 
 fn refused(message: String) -> ClientError {
-    ClientError::Rpc(RpcError::new(RpcError::REJECTED, message))
+    ClientError::Rpc(RpcError::rejected(message))
 }
 
 /// Why a manager pane cannot run `manager`: it is no key of the setting

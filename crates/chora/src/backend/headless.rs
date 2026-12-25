@@ -11,7 +11,7 @@ use std::{sync::Mutex, time::Duration};
 
 use super::Backend;
 use crate::{
-    ipc::{params_of, rejected},
+    ipc::params_of,
     offscreen::{OutputTexture, render_and_present},
     render,
     state::State,
@@ -235,7 +235,7 @@ impl State {
         params: Value,
     ) -> Result<Value, RpcError> {
         if self.ipc.name(conn).is_none() {
-            return Err(rejected("send hello first"));
+            return Err(RpcError::rejected("send hello first"));
         }
         if self.ipc.confined(conn) {
             return Err(RpcError::new(
@@ -244,19 +244,19 @@ impl State {
             ));
         }
         if !matches!(self.backend, Some(Backend::Headless(_))) {
-            return Err(rejected(ONLY_HEADLESS));
+            return Err(RpcError::rejected(ONLY_HEADLESS));
         }
         if method == "output.add" {
             let OutputAdd { spec } = params_of(params)?;
             if matches!(&self.backend, Some(Backend::Headless(h)) if h.outputs.len() >= MAX_OUTPUTS)
             {
-                return Err(rejected(format!(
+                return Err(RpcError::rejected(format!(
                     "at most {MAX_OUTPUTS} virtual outputs live"
                 )));
             }
-            let [spec] = <[Spec; 1]>::try_from(parse_specs(&spec).map_err(rejected)?)
-                .map_err(|_| rejected("output.add takes one output"))?;
-            let output = add(self, &spec).map_err(rejected)?;
+            let [spec] = <[Spec; 1]>::try_from(parse_specs(&spec).map_err(RpcError::rejected)?)
+                .map_err(|_| RpcError::rejected("output.add takes one output"))?;
+            let output = add(self, &spec).map_err(RpcError::rejected)?;
             let info = self
                 .output_info()
                 .into_iter()
@@ -265,15 +265,15 @@ impl State {
         }
         let OutputRemove { output: name } = params_of(params)?;
         let Some(Backend::Headless(headless)) = &mut self.backend else {
-            return Err(rejected(ONLY_HEADLESS));
+            return Err(RpcError::rejected(ONLY_HEADLESS));
         };
         let index = headless
             .outputs
             .iter()
             .position(|v| v.texture.output().name() == name)
-            .ok_or_else(|| rejected(format!("no virtual output {name:?}")))?;
+            .ok_or_else(|| RpcError::rejected(format!("no virtual output {name:?}")))?;
         if headless.outputs.len() == 1 {
-            return Err(rejected("the last output stays"));
+            return Err(RpcError::rejected("the last output stays"));
         }
         let gone = headless.outputs.remove(index);
         super::tty::retire_global(&self.display_handle, &self.loop_handle, gone.global);

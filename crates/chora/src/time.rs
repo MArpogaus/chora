@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use crate::ipc::rejected;
+use chora_scene::ipc::RpcError;
 
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 
@@ -52,7 +52,10 @@ impl crate::state::State {
             self.unmark_injection();
         }
         for call in self.methods.due(now) {
-            self.end_call(call, Err(rejected("the method gave no answer in time")));
+            self.end_call(
+                call,
+                Err(RpcError::rejected("the method gave no answer in time")),
+            );
         }
         self.complete_transactions();
         self.expire_stranded(now);

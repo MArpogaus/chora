@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use super::{State, rejected};
+use super::State;
 use chora_scene::{
     Event,
     ipc::{Emit, Query, RpcError, Subscribe},
@@ -56,7 +56,9 @@ fn stamped(mut data: Value, event: &str, field: &str, client: &str) -> Result<Va
         data = Value::Object(serde_json::Map::new());
     }
     let Some(fields) = data.as_object_mut() else {
-        return Err(rejected(format!("the data of {event} is an object")));
+        return Err(RpcError::rejected(format!(
+            "the data of {event} is an object"
+        )));
     };
     fields.insert(field.into(), Value::from(client));
     Ok(data)
@@ -73,7 +75,7 @@ impl State {
         subscription: Subscribe,
     ) -> Result<Value, RpcError> {
         if let Some(unknown) = subscription.events.iter().find(|n| !subscribable(n)) {
-            return Err(rejected(format!("there is no event {unknown:?}")));
+            return Err(RpcError::rejected(format!("there is no event {unknown:?}")));
         }
         if let Some(c) = self.ipc.conns.get_mut(&conn) {
             c.events = Some(subscription.events);
@@ -91,10 +93,10 @@ impl State {
         let client = self
             .ipc
             .name(conn)
-            .ok_or_else(|| rejected("send hello first"))?
+            .ok_or_else(|| RpcError::rejected("send hello first"))?
             .to_owned();
         if core_namespace(&client) {
-            return Err(rejected(format!(
+            return Err(RpcError::rejected(format!(
                 "the events of {client:?} would look like core events; \
                  emit as a client whose name starts otherwise"
             )));
@@ -105,7 +107,7 @@ impl State {
                 .and_then(|rest| rest.strip_prefix('.'))
                 .is_some_and(chora_scene::ipc::valid_name);
         if !own {
-            return Err(rejected(format!(
+            return Err(RpcError::rejected(format!(
                 "an event of {client:?} is named {client}.NAME, with NAME in lowercase \
                  letters, digits, _, - and ., from a letter, not {:?}",
                 emit.event
@@ -118,23 +120,19 @@ impl State {
         };
         let size = serde_json::to_vec(&data).map_or(usize::MAX, |d| d.len());
         if size > MAX_EMIT {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("the data has {size} bytes, more than {MAX_EMIT}"),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "the data has {size} bytes, more than {MAX_EMIT}"
+            )));
         }
         let now = self.time.now();
         let emits = &mut self.ipc.emits;
         emits.retain(|_, (start, _)| now.duration_since(*start) < EMIT_WINDOW);
         let (_, count) = emits.entry(client.clone()).or_insert((now, 0));
         if *count >= MAX_EMITS {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!(
-                    "{client:?} emitted {MAX_EMITS} events in this second; the core drops \
+            return Err(RpcError::limit_reached(format!(
+                "{client:?} emitted {MAX_EMITS} events in this second; the core drops \
                      this one, so send only the last state of a burst"
-                ),
-            ));
+            )));
         }
         *count += 1;
         let event = Event::Emitted {

@@ -41,15 +41,14 @@ impl Plugin for Construct {
     #[allow(clippy::too_many_lines, reason = "one arm per method")]
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
         self.waiting.retain(|w| !w.stale());
-        let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
-        let invalid = |e: String| RpcError::new(RpcError::INVALID_PARAMS, e);
+        let invalid = RpcError::invalid_params;
         match method {
             "construct.load" => {
                 let Named { name } = runtime::params(params)?;
                 let file = file::dir()
                     .and_then(|d| file::load(&d, &name))
                     .map_err(invalid)?;
-                self.load(&name, file).map_err(rejected)?;
+                self.load(&name, file).map_err(RpcError::rejected)?;
                 Ok(self.list())
             }
             "construct.save" => {
@@ -63,12 +62,12 @@ impl Plugin for Construct {
             m if m.starts_with("screencast.") => chora_kit::screencast::answer(m),
             chora_kit::clock::METHOD => {
                 chora_kit::clock::step(params)?;
-                self.moving_frame().map_err(rejected)?;
+                self.moving_frame().map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
             "cube.open" => {
                 let OpenCube { faces, back } = runtime::params(params)?;
-                self.open_cube(faces, back).map_err(rejected)
+                self.open_cube(faces, back).map_err(RpcError::rejected)
             }
             cube::LIST => Ok(json!(self.cube_listing())),
             cube::TURN => {
@@ -77,43 +76,42 @@ impl Plugin for Construct {
             }
             cube::PULL => {
                 let cube::Pull { surface } = runtime::params(params)?;
-                let pane = self.pull(&surface).map_err(rejected)?;
+                let pane = self.pull(&surface).map_err(RpcError::rejected)?;
                 Ok(json!({"pane": pane}))
             }
             "view.step_back" => self.mode_method(chora_kit::modes::Act::StepBack),
             "view.step_in" => self.mode_method(chora_kit::modes::Act::StepIn),
             "geometry.spawn" => {
                 let spawn = runtime::params(params)?;
-                self.spawn_method(&spawn).map_err(rejected)
+                self.spawn_method(&spawn).map_err(RpcError::rejected)
             }
             "geometry.seat" => {
                 let seat = runtime::params(params)?;
-                self.seat_method(&seat).map_err(rejected)
+                self.seat_method(&seat).map_err(RpcError::rejected)
             }
             "geometry.turn" => {
                 let turn = runtime::params(params)?;
-                self.turn_method_of(&turn).map_err(rejected)
+                self.turn_method_of(&turn).map_err(RpcError::rejected)
             }
             "geometry.despawn" => {
                 let which = runtime::params(params)?;
-                self.despawn_method(&which).map_err(rejected)
+                self.despawn_method(&which).map_err(RpcError::rejected)
             }
             "pane.note" => {
                 let note = runtime::params(params)?;
-                self.note_method(note).map_err(rejected)
+                self.note_method(note).map_err(RpcError::rejected)
             }
             "cube.close" => {
-                self.close_cube().map_err(rejected)?;
+                self.close_cube().map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
             "construct.leave" => {
                 if !self.overlay {
-                    return Err(RpcError::new(
-                        RpcError::REJECTED,
+                    return Err(RpcError::rejected(
                         "the construct is the flavor; load another construct instead",
                     ));
                 }
-                self.leave().map_err(rejected)?;
+                self.leave().map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
             "pane.move" => {
@@ -122,11 +120,11 @@ impl Plugin for Construct {
                 let to = moved(self.panes[i].at, self.pose.forward(), right, ahead);
                 let glide = Some(self.shows_at(i));
                 self.leash_pane(i, to, [self.pose.x, self.pose.z]);
-                if !self.make_room(i, glide).map_err(rejected)? {
+                if !self.make_room(i, glide).map_err(RpcError::rejected)? {
                     let placed = self.placed(&self.panes[i]);
-                    self.rt.conn.apply(placed).map_err(rejected)?;
+                    self.rt.conn.apply(placed).map_err(RpcError::rejected)?;
                 }
-                self.frame().map_err(rejected)?;
+                self.frame().map_err(RpcError::rejected)?;
                 Ok(json!({"at": self.panes[i].at}))
             }
             "pane.resize" => {
@@ -135,54 +133,54 @@ impl Plugin for Construct {
                     return Err(invalid(format!("scale: {scale} is not above 0")));
                 }
                 let i = self.pane_named(&name)?;
-                self.resize_pane(i, scale).map_err(rejected)?;
+                self.resize_pane(i, scale).map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
             "pane.manager" => {
                 let ManagerPane { manager, size } = runtime::params(params)?;
-                self.open_manager(&manager, size, None).map_err(rejected)
+                self.open_manager(&manager, size, None)
+                    .map_err(RpcError::rejected)
             }
             "pane.remove" => {
                 let Named { name } = runtime::params(params)?;
                 let i = self.pane_named(&name)?;
-                self.remove_pane(i).map_err(rejected)?;
+                self.remove_pane(i).map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
             "window.list" => {
-                let windows = self.windows().map_err(rejected)?;
+                let windows = self.windows().map_err(RpcError::rejected)?;
                 Ok(json!({"windows": windows.iter().map(Entry::json).collect::<Vec<_>>()}))
             }
             "window.show" => {
                 let Named { name } = runtime::params(params)?;
                 if !self.active {
-                    return Err(RpcError::new(
-                        RpcError::REJECTED,
+                    return Err(RpcError::rejected(
                         "no construct shows; construct.load first",
                     ));
                 }
-                let windows = self.windows().map_err(rejected)?;
+                let windows = self.windows().map_err(RpcError::rejected)?;
                 let entry = (windows.into_iter())
                     .find(|e| e.name == name || e.surface == name)
                     .ok_or_else(|| {
                         invalid(format!("no window {name:?}; window.list names them"))
                     })?;
-                let pane = self.show(&entry).map_err(rejected)?;
+                let pane = self.show(&entry).map_err(RpcError::rejected)?;
                 Ok(json!({"pane": pane}))
             }
             give::METHOD => {
                 let Give {
                     surface, to, grab, ..
                 } = runtime::params(params)?;
-                self.give_dragged(&surface, &to, grab).map_err(rejected)
+                self.give_dragged(&surface, &to, grab)
+                    .map_err(RpcError::rejected)
             }
             "help.toggle" => {
                 if !self.active {
-                    return Err(RpcError::new(
-                        RpcError::REJECTED,
+                    return Err(RpcError::rejected(
                         "no construct shows; construct.load first",
                     ));
                 }
-                self.toggle_help().map_err(rejected)?;
+                self.toggle_help().map_err(RpcError::rejected)?;
                 Ok(json!({"shown": self.help}))
             }
             "labels.toggle" => self.toggle_labels(),
@@ -201,12 +199,13 @@ impl Plugin for Construct {
                 let Fly { name, ms } = runtime::params(params)?;
                 let i = self.pane_named(&name)?;
                 if self.flown.is_some() {
-                    self.fly_out().map_err(rejected)?;
+                    self.fly_out().map_err(RpcError::rejected)?;
                 }
-                self.fly_in_for(i, ms.unwrap_or(FLY_MS)).map_err(rejected)?;
+                self.fly_in_for(i, ms.unwrap_or(FLY_MS))
+                    .map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
-            _ => Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method)),
+            _ => Err(RpcError::method_not_found(method)),
         }
     }
 
@@ -215,16 +214,15 @@ impl Plugin for Construct {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
-        let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
         self.settings.follow_system();
         self.glass.plain = false;
         crate::config::log_warnings(&self.settings.value);
         self.effects.set(&self.settings.value.effects);
-        self.regrab().map_err(rejected)?;
+        self.regrab().map_err(RpcError::rejected)?;
         self.start_theme_fade();
-        self.restyle().map_err(rejected)?;
-        self.name_theme().map_err(rejected)?;
-        self.frame().map_err(rejected)
+        self.restyle().map_err(RpcError::rejected)?;
+        self.name_theme().map_err(RpcError::rejected)?;
+        self.frame().map_err(RpcError::rejected)
     }
 }
 

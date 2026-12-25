@@ -405,7 +405,7 @@ impl Wm {
     pub(super) fn hand_over(&mut self, surface: &str, point: [f64; 2]) -> Vec<Command> {
         let given = match self.rt.conn.claimant_at(point) {
             Ok(Some(to)) => self.give(surface, &to),
-            Ok(None) => Err(RpcError::new(RpcError::REJECTED, "no claim there")),
+            Ok(None) => Err(RpcError::rejected("no claim there")),
             Err(err) => Err(err),
         };
         let err = match given {

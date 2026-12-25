@@ -3,7 +3,7 @@
 //! core reads no file; a view or a tool calls the method.
 
 use crate::{
-    ipc::{params_of, rejected},
+    ipc::params_of,
     state::{REPEAT_DELAY, REPEAT_RATE, State},
 };
 use chora_scene::ipc::{AccelProfile, Capability, InputSettings, RpcError};
@@ -99,12 +99,7 @@ fn take_resets(params: &mut Value) -> Vec<(String, String)> {
 /// Resets a setting: the key repeat to the core's default, a libinput
 /// setting to none, so that each device keeps its own default.
 fn reset(settings: &mut InputSettings, class: &str, key: &str) -> Result<(), RpcError> {
-    let unknown = || {
-        RpcError::new(
-            RpcError::INVALID_PARAMS,
-            format!("unknown setting {class}.{key}"),
-        )
-    };
+    let unknown = || RpcError::invalid_params(format!("unknown setting {class}.{key}"));
     let default = defaults().keyboard;
     let p = match (class, key) {
         ("keyboard", "repeat_rate") => {
@@ -227,13 +222,12 @@ impl State {
     /// Empty params read the settings; `null` resets a setting.
     pub fn ipc_input_configure(&mut self, conn: u64, mut params: Value) -> Result<Value, RpcError> {
         if self.ipc.name(conn).is_none() {
-            return Err(rejected("send hello first"));
+            return Err(RpcError::rejected("send hello first"));
         }
         self.check_socket_grant(conn, Capability::MethodsPrivileged)?;
         let resets = take_resets(&mut params);
         let new: InputSettings = params_of(params)?;
-        new.check()
-            .map_err(|e| RpcError::new(RpcError::INVALID_PARAMS, e))?;
+        new.check().map_err(RpcError::invalid_params)?;
         let mut settings = self.input_settings.clone();
         for (class, key) in &resets {
             reset(&mut settings, class, key)?;

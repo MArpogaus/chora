@@ -20,12 +20,7 @@
 //! one stretch started (a burn) goes on in the next where it stopped, and
 //! the time that the checks between the stretches take is no scene time.
 
-use crate::{
-    backend::Backend,
-    capture::Pixels,
-    ipc::{params_of, rejected},
-    state::State,
-};
+use crate::{backend::Backend, capture::Pixels, ipc::params_of, state::State};
 use chora_scene::ipc::{Capture, RpcError};
 
 use serde::Deserialize;
@@ -161,10 +156,7 @@ impl State {
         params: Value,
     ) -> Result<Value, RpcError> {
         if !["record.step", "record.frame", "record.stop", "record.hold"].contains(&method) {
-            return Err(RpcError::new(
-                RpcError::METHOD_NOT_FOUND,
-                format!("no method {method:?}"),
-            ));
+            return Err(RpcError::method_not_found(format!("no method {method:?}")));
         }
         if !self.ipc.admin(conn) {
             return Err(RpcError::new(
@@ -173,7 +165,7 @@ impl State {
             ));
         }
         if !matches!(self.backend, Some(Backend::Headless(_))) {
-            return Err(rejected(format!(
+            return Err(RpcError::rejected(format!(
                 "{method} works only on the headless backend"
             )));
         }
@@ -182,13 +174,13 @@ impl State {
             return Ok(Value::Null);
         }
         if self.recording.as_ref().is_some_and(|r| r.conn != conn) {
-            return Err(rejected("another connection records"));
+            return Err(RpcError::rejected("another connection records"));
         }
         match method {
             "record.step" => self.record_step(conn, &params_of(params)?),
             "record.frame" => {
                 if self.lock.is_some() {
-                    return Err(rejected("the session is locked"));
+                    return Err(RpcError::rejected("the session is locked"));
                 }
                 self.record_frame(params_of(params)?)
             }
@@ -234,7 +226,7 @@ impl State {
     /// motion is lost between two recordings of a held clock.
     fn record_step(&mut self, conn: u64, step: &Step) -> Result<Value, RpcError> {
         if !(1..=MAX_FPS).contains(&step.fps) {
-            return Err(rejected(format!("fps is 1 to {MAX_FPS}")));
+            return Err(RpcError::rejected(format!("fps is 1 to {MAX_FPS}")));
         }
         let frame_time = 1.0 / f64::from(step.fps);
         let held = (self.assets.layers.clock)
@@ -247,7 +239,7 @@ impl State {
             base: held,
         });
         if recording.fps != step.fps {
-            return Err(rejected(format!(
+            return Err(RpcError::rejected(format!(
                 "this recording runs at {} fps; record.stop ends it",
                 recording.fps
             )));

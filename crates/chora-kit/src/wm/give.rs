@@ -40,11 +40,11 @@ impl Book {
     ) -> Result<(Value, Vec<Change>), RpcError> {
         if to == self.name {
             let known = format!("{id} is with {to} already");
-            return Err(RpcError::new(RpcError::INVALID_PARAMS, known));
+            return Err(RpcError::invalid_params(known));
         }
         if !self.give(id, to) {
             let unknown = format!("{} has no window {id}", self.name);
-            return Err(RpcError::new(RpcError::REJECTED, unknown));
+            return Err(RpcError::rejected(unknown));
         }
         match conn.give_dragged(id, to, grab) {
             Ok(answer) => Ok((answer, self.confirm(id))),

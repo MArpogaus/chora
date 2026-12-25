@@ -174,7 +174,7 @@ impl Construct {
     /// window comes, or with `onto` on the next seat of that cylinder,
     /// which turns it to the person.
     pub(crate) fn note_method(&mut self, note: AddNote) -> Result<Value, ClientError> {
-        let refuse = |why: String| ClientError::Rpc(RpcError::new(RpcError::INVALID_PARAMS, why));
+        let refuse = |why: String| ClientError::Rpc(RpcError::invalid_params(why));
         if !self.active {
             return Err(refuse("no construct shows; construct.load first".into()));
         }

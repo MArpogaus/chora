@@ -51,7 +51,7 @@ impl Construct {
     /// which give way: no face comes before the eye, as the person did not
     /// fly into one.
     pub(crate) fn open_cube(&mut self, faces: usize, back: bool) -> Result<Value, ClientError> {
-        let refuse = |m: String| Err(ClientError::Rpc(RpcError::new(RpcError::REJECTED, m)));
+        let refuse = |m: String| Err(ClientError::Rpc(RpcError::rejected(m)));
         if let Some(why) = self.no_cube_now(faces)? {
             return refuse(why);
         }

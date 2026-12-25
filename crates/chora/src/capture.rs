@@ -8,7 +8,7 @@
 //! transparent background.
 
 use crate::{
-    ipc::{params_of, rejected},
+    ipc::params_of,
     render::{self, Parts, View},
     state::State,
 };
@@ -86,7 +86,7 @@ impl State {
     pub fn ipc_capture(&mut self, conn: u64, params: Value) -> Result<Value, RpcError> {
         self.check_grant(conn, Capability::ScreenCapture)?;
         if self.lock.is_some() {
-            return Err(rejected("the session is locked"));
+            return Err(RpcError::rejected("the session is locked"));
         }
         self.picture(&params_of(params)?)
     }
@@ -104,17 +104,14 @@ impl State {
         draw: impl FnOnce(&mut Pixels, f64),
     ) -> Result<Value, RpcError> {
         let shot = self.plan(capture)?;
-        let mut pixels = self.render_shot(&shot).map_err(rejected)?;
+        let mut pixels = self.render_shot(&shot).map_err(RpcError::rejected)?;
         draw(&mut pixels, shot.view.scale);
-        let png = encode(&pixels).map_err(rejected)?;
+        let png = encode(&pixels).map_err(RpcError::rejected)?;
         if png.len() > MAX_PNG {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!(
-                    "the picture has {} KiB; ask for a smaller max_side",
-                    png.len() >> 10
-                ),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "the picture has {} KiB; ask for a smaller max_side",
+                png.len() >> 10
+            )));
         }
         let picture = Picture {
             width: pixels.width,
@@ -189,7 +186,7 @@ impl State {
     /// The sharpest output decides the pixels of a logical pixel.
     fn plan(&self, capture: &Capture) -> Result<Shot, RpcError> {
         if capture.max_side == Some(0) {
-            return Err(rejected("max_side must be at least 1"));
+            return Err(RpcError::rejected("max_side must be at least 1"));
         }
         let shrink = |w: f64, h: f64| {
             let side = capture.max_side.map_or(MAX_SIDE, f64::from).min(MAX_SIDE);
@@ -199,11 +196,11 @@ impl State {
         };
         if let Some(id) = &capture.node {
             if capture.output.is_some() {
-                return Err(rejected("name an output or a node, not both"));
+                return Err(RpcError::rejected("name an output or a node, not both"));
             }
-            let [x, y, w, h] = self
-                .bounds(id)
-                .ok_or_else(|| rejected(format!("{id} is no visible node with a size")))?;
+            let [x, y, w, h] = self.bounds(id).ok_or_else(|| {
+                RpcError::rejected(format!("{id} is no visible node with a size"))
+            })?;
             let sharpest = self
                 .outputs
                 .iter()
@@ -228,7 +225,7 @@ impl State {
             Some(name) => all.iter().find(|o| o.name() == *name),
             None => self.outputs.first(),
         }
-        .ok_or_else(|| rejected("no such output"))?
+        .ok_or_else(|| RpcError::rejected("no such output"))?
         .clone();
         let mut view = View::of(self, &output);
         let factor = shrink(f64::from(view.size.w), f64::from(view.size.h));

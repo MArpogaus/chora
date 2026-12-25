@@ -471,7 +471,7 @@ impl Wm {
         output: &str,
         at: Option<[i32; 2]>,
     ) -> Result<Vec<Command>, RpcError> {
-        let unknown = |what: &str| RpcError::new(RpcError::REJECTED, format!("xp has no {what}"));
+        let unknown = |what: &str| RpcError::rejected(format!("xp has no {what}"));
         let i = self.index(surface).ok_or_else(|| unknown(surface))?;
         let target = self.bars.iter().find(|b| b.output == output);
         let target = target.map(Bar::usable).ok_or_else(|| unknown(output))?;

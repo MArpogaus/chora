@@ -460,8 +460,7 @@ impl Plugin for Wm {
         }
         if method == clock::METHOD {
             clock::step(params)?;
-            self.clock_step()
-                .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+            self.clock_step().map_err(RpcError::rejected)?;
             return Ok(Value::Null);
         }
         parse_call(method, params).and_then(|call| self.call(call))
@@ -481,10 +480,9 @@ impl Plugin for Wm {
         self.rt.start_grabs();
         self.grab()
             .and_then(|()| self.rt.end_grabs())
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+            .map_err(RpcError::rejected)?;
         let commands = self.configure();
-        self.apply(commands)
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))
+        self.apply(commands).map_err(RpcError::rejected)
     }
 }
 
@@ -499,15 +497,13 @@ impl give::Windows for Wm {
 
     fn hand(&mut self, surface: &str, to: &str) -> Result<Value, RpcError> {
         let (answer, commands) = self.give(surface, to)?;
-        self.apply(commands)
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+        self.apply(commands).map_err(RpcError::rejected)?;
         Ok(answer)
     }
 
     fn hand_kept(&mut self, surface: &str, to: &str) -> Result<Value, RpcError> {
         let (answer, commands) = self.give_kept(surface, to)?;
-        self.apply(commands)
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+        self.apply(commands).map_err(RpcError::rejected)?;
         Ok(answer)
     }
 }
@@ -761,33 +757,28 @@ fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
         "turn_to" => {
             let TurnTo { desktop } = parse(params)?;
             if desktop >= DESKTOPS {
-                return Err(RpcError::new(
-                    RpcError::INVALID_PARAMS,
-                    format!("no desktop {desktop}"),
-                ));
+                return Err(RpcError::invalid_params(format!("no desktop {desktop}")));
             }
             Call::TurnTo { desktop }
         }
         other => {
-            return Err(RpcError::new(
-                RpcError::METHOD_NOT_FOUND,
-                format!("xp has no method {other}"),
-            ));
+            return Err(RpcError::method_not_found(format!(
+                "xp has no method {other}"
+            )));
         }
     })
 }
 
 /// Parses the parameters of an exported method.
 fn parse<T: serde::de::DeserializeOwned>(params: Value) -> Result<T, RpcError> {
-    serde_json::from_value(params)
-        .map_err(|e| RpcError::new(RpcError::INVALID_PARAMS, e.to_string()))
+    serde_json::from_value(params).map_err(RpcError::invalid_params)
 }
 
 /// Fails the method unless `chora-xp` manages the window.
 fn known(found: bool, surface: &str) -> Result<(), RpcError> {
     found
         .then_some(())
-        .ok_or_else(|| RpcError::new(RpcError::REJECTED, format!("xp has no window {surface}")))
+        .ok_or_else(|| RpcError::rejected(format!("xp has no window {surface}")))
 }
 
 fn close(surface: &str) -> Vec<Command> {

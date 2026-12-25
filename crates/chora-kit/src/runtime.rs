@@ -512,7 +512,7 @@ impl<A> Runtime<A> {
         }
         let binding = text
             .parse()
-            .map_err(|err| RpcError::new(RpcError::INVALID_PARAMS, format!("{text}: {err}")))?;
+            .map_err(|err| RpcError::invalid_params(format!("{text}: {err}")))?;
         self.release(binding)?;
         self.grabs.retain(|(b, _)| b != text);
         self.old_grabs.retain(|b| b != text);
@@ -572,9 +572,9 @@ impl<A> Runtime<A> {
         }
         for normal in std::mem::take(&mut self.old_grabs) {
             self.swallowed.remove(&normal);
-            let binding = normal.parse().map_err(|err| {
-                RpcError::new(RpcError::INVALID_PARAMS, format!("{normal}: {err}"))
-            })?;
+            let binding = normal
+                .parse()
+                .map_err(|err| RpcError::invalid_params(format!("{normal}: {err}")))?;
             self.anywhere.remove(&normal);
             self.release(binding)?;
         }
@@ -702,7 +702,7 @@ fn answer_call<P: Plugin>(plugin: &mut P, method: &str, params: Value) -> Result
         "settings.reload" => reload_settings(plugin),
         "state.get" => {
             plugin.refresh();
-            (plugin.state()).ok_or_else(|| RpcError::new(RpcError::METHOD_NOT_FOUND, "state.get"))
+            (plugin.state()).ok_or_else(|| RpcError::method_not_found("state.get"))
         }
         _ => plugin.method(method, params),
     }
@@ -760,7 +760,7 @@ fn capped(mut err: RpcError) -> RpcError {
 
 /// The error of a settings method of a plugin without settings.
 fn no_settings(method: &str) -> RpcError {
-    RpcError::new(RpcError::METHOD_NOT_FOUND, method)
+    RpcError::method_not_found(method)
 }
 
 /// `settings.reload`: reads the settings file again, after an edit by
@@ -844,10 +844,7 @@ pub fn privileged([en, de]: [&str; 2], method: ExportMethod) -> ExportMethod {
 ///
 /// The parameters do not fit `T`.
 pub fn params<T: DeserializeOwned>(params: Value) -> Result<T, RpcError> {
-    let read = |params| {
-        serde_json::from_value(params)
-            .map_err(|e| RpcError::new(RpcError::INVALID_PARAMS, e.to_string()))
-    };
+    let read = |params| serde_json::from_value(params).map_err(RpcError::invalid_params);
     if params.is_null()
         && let Ok(none) = serde_json::from_value(Value::Null)
     {
@@ -1004,7 +1001,7 @@ mod tests {
         }
 
         fn method(&mut self, method: &str, _: Value) -> Result<Value, RpcError> {
-            Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method))
+            Err(RpcError::method_not_found(method))
         }
 
         fn state(&self) -> Option<Value> {
@@ -1051,7 +1048,7 @@ mod tests {
         }
 
         fn method(&mut self, method: &str, _: Value) -> Result<Value, RpcError> {
-            Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method))
+            Err(RpcError::method_not_found(method))
         }
 
         fn settings(&mut self) -> Option<&mut dyn Store> {
@@ -1069,7 +1066,7 @@ mod tests {
         fn settings_changed(&mut self) -> Result<(), RpcError> {
             self.applied = self.settings.value.gap;
             if self.fail == Some(self.applied) {
-                return Err(RpcError::new(RpcError::REJECTED, "cannot apply"));
+                return Err(RpcError::rejected("cannot apply"));
             }
             Ok(())
         }
@@ -1168,7 +1165,7 @@ mod tests {
     /// of the core (W9).
     #[test]
     fn a_long_error_is_cut() {
-        let long = RpcError::new(RpcError::INVALID_PARAMS, "ä".repeat(1 << 19));
+        let long = RpcError::invalid_params("ä".repeat(1 << 19));
         let message = capped(long).message;
         assert!(
             message.len() <= MAX_MESSAGE + '…'.len_utf8(),
@@ -1287,7 +1284,7 @@ mod tests {
         }
 
         fn method(&mut self, method: &str, _: Value) -> Result<Value, RpcError> {
-            Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method))
+            Err(RpcError::method_not_found(method))
         }
     }
 
@@ -1431,7 +1428,7 @@ mod tests {
         }
 
         fn method(&mut self, method: &str, _: Value) -> Result<Value, RpcError> {
-            Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method))
+            Err(RpcError::method_not_found(method))
         }
 
         fn settings(&mut self) -> Option<&mut dyn Store> {

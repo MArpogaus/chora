@@ -136,16 +136,12 @@ impl Wm {
             Call::StartMenu { open } => {
                 let bar = self.front_bar().map(|bar| bar.output.clone());
                 if open && self.dialog.is_some() {
-                    return Err(RpcError::new(
-                        RpcError::REJECTED,
-                        "the Log Off or Turn Off dialog is open",
-                    ));
+                    return Err(RpcError::rejected("the Log Off or Turn Off dialog is open"));
                 }
                 if open == self.menu.is_open() {
                     Vec::new()
                 } else if open {
-                    let output =
-                        bar.ok_or_else(|| RpcError::new(RpcError::REJECTED, "no output"))?;
+                    let output = bar.ok_or_else(|| RpcError::rejected("no output"))?;
                     self.press_taskbar(taskbar::Part::Start(output))
                 } else {
                     self.close_menu()
@@ -162,7 +158,7 @@ impl Wm {
             Call::Restart => {
                 self.floats.land_all();
                 self.apply(self.keep_for_restart())
-                    .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+                    .map_err(RpcError::rejected)?;
                 self.done = true;
                 self.restart = true;
                 return Ok(Value::Null);
@@ -177,13 +173,11 @@ impl Wm {
             Call::Give(give) => {
                 known(self.index(&give.surface).is_some(), &give.surface)?;
                 let (answer, commands) = self.give_call(give)?;
-                self.apply(commands)
-                    .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+                self.apply(commands).map_err(RpcError::rejected)?;
                 return Ok(answer);
             }
         };
-        self.apply(commands)
-            .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+        self.apply(commands).map_err(RpcError::rejected)?;
         Ok(Value::Null)
     }
 

@@ -104,14 +104,11 @@ pub fn call(method: &str) -> Result<State, RpcError> {
         STOP => "stop",
         STATE => "state",
         _ => {
-            return Err(RpcError::new(
-                RpcError::METHOD_NOT_FOUND,
-                format!("no method {method}"),
-            ));
+            return Err(RpcError::method_not_found(format!("no method {method}")));
         }
     };
     let command = shared::command("screencast", &[action])
-        .ok_or_else(|| rejected("the shared script screencast.sh is not installed"))?;
+        .ok_or_else(|| RpcError::rejected("the shared script screencast.sh is not installed"))?;
     run(&command, action)
 }
 
@@ -130,7 +127,7 @@ fn run(command: &str, action: &str) -> Result<State, RpcError> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| rejected(&format!("screencast.sh: {e}")))?;
+        .map_err(|e| RpcError::rejected(format!("screencast.sh: {e}")))?;
     let until = Instant::now() + WAIT;
     let status = loop {
         match child.try_wait() {
@@ -141,11 +138,11 @@ fn run(command: &str, action: &str) -> Result<State, RpcError> {
                 if action == STOP_ACTION {
                     return Ok(State::default());
                 }
-                return Err(rejected(&format!(
+                return Err(RpcError::rejected(format!(
                     "screencast.sh {action} is still working; ask for the state again"
                 )));
             }
-            Err(e) => return Err(rejected(&format!("screencast.sh: {e}"))),
+            Err(e) => return Err(RpcError::rejected(format!("screencast.sh: {e}"))),
         }
     };
     let (mut out, mut err) = (String::new(), String::new());
@@ -156,7 +153,7 @@ fn run(command: &str, action: &str) -> Result<State, RpcError> {
         let _ = pipe.read_to_string(&mut err);
     }
     if !status.success() && action != "state" {
-        return Err(rejected(err.trim()));
+        return Err(RpcError::rejected(err.trim()));
     }
     Ok(State::of_line(out.lines().last().unwrap_or_default()))
 }
@@ -234,10 +231,6 @@ pub fn say(conn: &mut Conn, body: &str) {
         urgency: Urgency::Critical,
     };
     notice::show_or_log(conn, None, &notice);
-}
-
-fn rejected(reason: &str) -> RpcError {
-    RpcError::new(RpcError::REJECTED, reason)
 }
 
 #[cfg(test)]

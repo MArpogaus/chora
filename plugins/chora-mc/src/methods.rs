@@ -4,7 +4,7 @@
 use crate::notices::SERVER;
 use crate::{
     ASSISTANT, AddLine, Chat, Holder, Look, Mc, NAME, Put, Query, SetContent, Show, SoloParams,
-    Toggle, VOICE, agent, config, invalid, keys, mic, page_id, region, region::MAX_LINES,
+    Toggle, VOICE, agent, config, keys, mic, page_id, region, region::MAX_LINES,
 };
 use chora_kit::runtime;
 use chora_scene::ipc::{ClientError, RpcError};
@@ -16,30 +16,29 @@ impl Mc {
     /// A scene that is not shown takes no keyboard (review
     /// rc3 round 4, 2.7).
     pub(crate) fn region_method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
-        let rejected = |e: ClientError| RpcError::new(RpcError::REJECTED, e.to_string());
         match method {
             "pane.focus" => {
                 let Show { name } = runtime::params(params)?;
                 if self.current.as_deref() != Some(name.as_str()) {
-                    return Err(RpcError::new(
-                        RpcError::REJECTED,
-                        format!("the scene {name} is not the current one"),
-                    ));
+                    return Err(RpcError::rejected(format!(
+                        "the scene {name} is not the current one"
+                    )));
                 }
-                self.focus_scene(&name)
-                    .map_err(|e| RpcError::new(RpcError::REJECTED, e.to_string()))?;
+                self.focus_scene(&name).map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
             "region.list" => Ok(self.list()),
             "region.toggle" => {
                 let Toggle { region, shown } = runtime::params(params)?;
-                let shown = self.toggle(region, shown, false).map_err(rejected)?;
+                let shown = self
+                    .toggle(region, shown, false)
+                    .map_err(RpcError::rejected)?;
                 Ok(json!({"shown": shown}))
             }
             "region.put" => {
                 let put: Put = runtime::params(params)?;
                 self.put_content(put)?;
-                self.render().map_err(rejected)?;
+                self.render().map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
             "content.set" => {
@@ -67,9 +66,10 @@ impl Mc {
                     shown,
                 } = runtime::params(params)?;
                 let found = (self.settings.value.contents.get(&content))
-                    .ok_or_else(|| invalid(format!("no content {content}")))?;
-                region::put_check(found, region).map_err(invalid)?;
-                let shown = (self.solo(&content, region, shown, false)).map_err(rejected)?;
+                    .ok_or_else(|| RpcError::invalid_params(format!("no content {content}")))?;
+                region::put_check(found, region).map_err(RpcError::invalid_params)?;
+                let shown =
+                    (self.solo(&content, region, shown, false)).map_err(RpcError::rejected)?;
                 Ok(json!({"shown": shown}))
             }
             _ => self.agent_method(method, params),
@@ -490,7 +490,7 @@ impl Mc {
                 cleared
             }
             m if m.starts_with("screencast.") => return self.screencast_method(m),
-            _ => Err(RpcError::new(RpcError::METHOD_NOT_FOUND, method)),
+            _ => Err(RpcError::method_not_found(method)),
         }
         .map(|()| Value::Null)
     }

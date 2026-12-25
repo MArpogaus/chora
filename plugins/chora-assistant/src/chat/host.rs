@@ -112,10 +112,9 @@ pub fn exported() -> Vec<chora_scene::ipc::ExportMethod> {
 /// The caller is confined and not the tools of `voice`.
 pub fn guard(method: &str, (confined, caller): (bool, &str), voice: &str) -> Result<(), RpcError> {
     if confined && caller != format!("{voice}-mcp") {
-        return Err(RpcError::new(
-            RpcError::REJECTED,
-            format!("{method}: not for a confined connection"),
-        ));
+        return Err(RpcError::rejected(format!(
+            "{method}: not for a confined connection"
+        )));
     }
     Ok(())
 }

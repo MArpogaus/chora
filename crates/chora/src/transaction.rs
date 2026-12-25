@@ -25,7 +25,6 @@ use std::{
 
 use crate::{
     images::{self, Decoded},
-    ipc::rejected,
     state::State,
 };
 use chora_scene::{
@@ -199,7 +198,7 @@ impl State {
     ) {
         let waiting = self.transactions.all().filter(|p| p.conn == conn).count();
         if waiting >= MAX_PENDING {
-            let error = RpcError::new(RpcError::LIMIT_REACHED, "too many waiting transactions");
+            let error = RpcError::limit_reached("too many waiting transactions");
             self.ipc.respond(conn, &Message::error(id, error));
             return;
         }
@@ -301,12 +300,13 @@ impl State {
             .map_err(|e| transaction_error(&e))?;
         if let Some(error) = head.failed.take() {
             return Err(if error.limit {
-                RpcError::new(RpcError::LIMIT_REACHED, error.message)
+                RpcError::limit_reached(error.message)
             } else {
-                rejected(error.message)
+                RpcError::rejected(error.message)
             });
         }
-        self.check_effects(&head.commands).map_err(rejected)?;
+        self.check_effects(&head.commands)
+            .map_err(RpcError::rejected)?;
         self.check_requests(&head.commands, &effects)?;
         for effect in &effects {
             if let Effect::Configure {
@@ -440,7 +440,7 @@ impl State {
         self.sync_default_cameras();
         let applied = self
             .check_targets(&head.commands)
-            .map_err(rejected)
+            .map_err(RpcError::rejected)
             .and_then(|()| self.check_grab_still_gives(&head.owner, &head.commands, head.drag))
             .and_then(|()| {
                 self.scene

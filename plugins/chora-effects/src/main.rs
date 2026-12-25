@@ -126,13 +126,12 @@ impl Plugin for Effects {
             "restore" => self.restore(),
             clock::METHOD => {
                 clock::step(params)?;
-                self.step().map_err(|e| rejected(&e))?;
+                self.step().map_err(|e| RpcError::rejected(&e))?;
                 Ok(Value::Null)
             }
-            _ => Err(RpcError::new(
-                RpcError::METHOD_NOT_FOUND,
-                format!("{NAME} has no method {method}"),
-            )),
+            _ => Err(RpcError::method_not_found(format!(
+                "{NAME} has no method {method}"
+            ))),
         }
     }
 
@@ -170,10 +169,6 @@ fn session_key() -> String {
     format!("{socket}:{made}")
 }
 
-fn rejected(err: &ClientError) -> RpcError {
-    RpcError::new(RpcError::REJECTED, err.to_string())
-}
-
 impl Effects {
     fn methods() -> Vec<chora_scene::ipc::ExportMethod> {
         let mut methods = settings::File::<Config>::methods();
@@ -201,21 +196,19 @@ impl Effects {
 
     fn burn(&mut self, call: &Burn) -> Result<Value, RpcError> {
         if !self.settings.value.enabled {
-            return Err(RpcError::new(
-                RpcError::REJECTED,
+            return Err(RpcError::rejected(
                 "the effects are off: choractl call effects settings.set '{\"enabled\": true}'",
             ));
         }
         if !call.all && call.windows.is_empty() {
-            return Err(RpcError::new(
-                RpcError::INVALID_PARAMS,
+            return Err(RpcError::invalid_params(
                 "name the windows to burn, or pass all",
             ));
         }
         let duration_ms = call.duration_ms.unwrap_or(self.settings.value.duration_ms);
         let nodes: Vec<Value> = (self.rt.conn)
             .call("scene.query", json!({"selector": "*"}))
-            .map_err(|e| rejected(&e))?;
+            .map_err(|e| RpcError::rejected(&e))?;
         let panes = if call.all {
             burn::panes(&nodes)
         } else {
@@ -235,11 +228,14 @@ impl Effects {
         if windows.is_empty() {
             return Ok(json!({"burned": ids, "after": call.after, "duration_ms": duration_ms}));
         }
-        self.rt.conn.apply(commands).map_err(|e| rejected(&e))?;
+        self.rt
+            .conn
+            .apply(commands)
+            .map_err(|e| RpcError::rejected(&e))?;
         self.rt
             .conn
             .apply(burn::opacity(&windows, true))
-            .map_err(|e| rejected(&e))?;
+            .map_err(|e| RpcError::rejected(&e))?;
         self.playing.push(Playing {
             nodes,
             windows,
@@ -271,7 +267,10 @@ impl Effects {
         commands.extend(flames);
         let mut windows: Vec<Window> = panes.iter().map(burn::Pane::window).collect();
         windows.extend(standing.iter().cloned());
-        self.rt.conn.apply(commands).map_err(|e| rejected(&e))?;
+        self.rt
+            .conn
+            .apply(commands)
+            .map_err(|e| RpcError::rejected(&e))?;
         let seen: Vec<&str> = (panes.iter().filter(|p| p.seen))
             .map(|p| p.id.as_str())
             .collect();
@@ -282,7 +281,7 @@ impl Effects {
         self.rt
             .conn
             .apply(burn::opacity(&windows, true))
-            .map_err(|e| rejected(&e))?;
+            .map_err(|e| RpcError::rejected(&e))?;
         let ids: Vec<String> = windows.iter().map(|w| w.id.clone()).collect();
         self.playing.push(Playing {
             nodes: fires,
@@ -329,13 +328,13 @@ impl Effects {
             Ok(windows) => windows,
             Err(err) => {
                 self.hidden = hidden;
-                return Err(rejected(&err));
+                return Err(RpcError::rejected(&err));
             }
         };
         let ids: Vec<String> = windows.iter().map(|w| w.id.clone()).collect();
         if let Err(err) = self.rt.conn.apply(burn::opacity(&windows, false)) {
             self.hidden = windows;
-            return Err(rejected(&err));
+            return Err(RpcError::rejected(&err));
         }
         self.keep();
         Ok(json!({"restored": ids}))

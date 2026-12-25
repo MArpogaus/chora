@@ -111,7 +111,6 @@ impl State {
         conn: u64,
         commands: &[Command],
     ) -> Result<Option<Press>, RpcError> {
-        let refuse = |why: String| RpcError::new(RpcError::REJECTED, why);
         let name = self.ipc.name(conn).unwrap_or_default();
         let mut press = None;
         for command in commands {
@@ -126,19 +125,19 @@ impl State {
                 continue;
             };
             if !point.iter().chain(velocity).all(|v| v.is_finite()) {
-                return Err(refuse(
-                    "the point and the velocity of a drag are finite".into(),
+                return Err(RpcError::rejected(
+                    "the point and the velocity of a drag are finite",
                 ));
             }
             let size = wobble.as_ref().map_or(0, |w| w.to_string().len());
             if size > MAX_WOBBLE {
-                return Err(refuse(format!(
+                return Err(RpcError::rejected(format!(
                     "the wobble of a drag has at most {MAX_WOBBLE} bytes"
                 )));
             }
             let (_, seen) = self
                 .grab_give_refusal(&[conn], name, (surface, to))
-                .map_err(refuse)?;
+                .map_err(RpcError::rejected)?;
             press = Some(seen);
         }
         Ok(press)
@@ -154,16 +153,15 @@ impl State {
         commands: &[Command],
         checked: Option<Press>,
     ) -> Result<(), RpcError> {
-        let refuse = |why: String| RpcError::new(RpcError::REJECTED, why);
         let conns = self.ipc.conns_of(owner);
         for command in commands {
             if let Command::GiveGrab { surface, to, .. } = command {
                 let (_, press) = self
                     .grab_give_refusal(&conns, owner, (surface, to))
-                    .map_err(refuse)?;
+                    .map_err(RpcError::rejected)?;
                 if checked != Some(press) {
-                    return Err(refuse(
-                        "the press of the drag ended while the transaction waited".into(),
+                    return Err(RpcError::rejected(
+                        "the press of the drag ended while the transaction waited",
                     ));
                 }
             }

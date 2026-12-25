@@ -4,7 +4,7 @@ use chora_scene::Event;
 
 use super::{
     Binding, Capability, MAX_GRABS, RpcError, State, Trigger, Value, is_safety_key, media_key,
-    rejected, trigger,
+    trigger,
 };
 
 impl State {
@@ -32,7 +32,7 @@ impl State {
         swallow: bool,
     ) -> Result<Value, RpcError> {
         let Some(name) = self.ipc.name(conn).map(str::to_owned) else {
-            return Err(rejected("send hello first"));
+            return Err(RpcError::rejected("send hello first"));
         };
         let m = binding.mods;
         let trigger = trigger(&binding)?;
@@ -47,7 +47,9 @@ impl State {
             ));
         }
         if m.ctrl && m.alt && matches!(trigger, Trigger::Key(sym) if is_safety_key(sym)) {
-            return Err(rejected(format!("{binding} belongs to the safety layer")));
+            return Err(RpcError::rejected(format!(
+                "{binding} belongs to the safety layer"
+            )));
         }
         let claims = |c: u64| {
             !self.ipc.confined(c) && (self.ipc.name(c)).is_some_and(|n| self.scene.holds_claim(n))
@@ -68,13 +70,12 @@ impl State {
         }
         let shared_holds_it = shared && held.iter().all(|(c, claim)| *c != conn && *claim);
         if !held.is_empty() && !shared_holds_it {
-            return Err(rejected(format!("{binding} is grabbed already")));
+            return Err(RpcError::rejected(format!("{binding} is grabbed already")));
         }
         if self.ipc.grabs.iter().filter(|(_, _, c)| *c == conn).count() >= MAX_GRABS {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("a connection holds at most {MAX_GRABS} grabs"),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "a connection holds at most {MAX_GRABS} grabs"
+            )));
         }
         if anywhere {
             self.ipc.anywhere.push((conn, binding.clone()));
@@ -100,7 +101,9 @@ impl State {
             .retain(|(c, b)| !(*c == conn && b == binding));
         self.ipc.swallow_holds.remove(&binding.to_string());
         if self.ipc.grabs.len() == before {
-            return Err(rejected(format!("{binding} is no grab of this connection")));
+            return Err(RpcError::rejected(format!(
+                "{binding} is no grab of this connection"
+            )));
         }
         self.tell_ungrabbed([binding.clone()]);
         Ok(Value::Null)

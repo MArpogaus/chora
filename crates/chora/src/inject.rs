@@ -17,7 +17,7 @@ use std::{collections::HashMap, time::Duration};
 
 use crate::{
     input,
-    ipc::{keysym, params_of, rejected},
+    ipc::{keysym, params_of},
     output::output_area,
     render::{node_size, node_under, project_point},
     state::State,
@@ -66,14 +66,13 @@ impl State {
     pub fn ipc_inject(&mut self, conn: u64, params: Value) -> Result<Value, RpcError> {
         self.check_grant(conn, Capability::InputInject)?;
         if self.lock.is_some() {
-            return Err(rejected("the session is locked"));
+            return Err(RpcError::rejected("the session is locked"));
         }
         let inject: Inject = params_of(params)?;
         if inject.events.len() > MAX_EVENTS {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("a request has at most {MAX_EVENTS} events"),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "a request has at most {MAX_EVENTS} events"
+            )));
         }
         let needs_keys = inject.events.iter().any(|e| {
             matches!(
@@ -86,7 +85,7 @@ impl State {
             )
         });
         let keys = if needs_keys {
-            Some(Keys::of(self).map_err(rejected)?)
+            Some(Keys::of(self).map_err(RpcError::rejected)?)
         } else {
             None
         };
@@ -99,20 +98,21 @@ impl State {
             })
             .sum();
         if text > MAX_TEXT {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("a request types at most {MAX_TEXT} characters"),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "a request types at most {MAX_TEXT} characters"
+            )));
         }
         let mut steps = Vec::new();
         for event in &inject.events {
-            steps.extend(self.steps(event, keys.as_ref()).map_err(rejected)?);
+            steps.extend(
+                self.steps(event, keys.as_ref())
+                    .map_err(RpcError::rejected)?,
+            );
         }
         if steps.len() > MAX_STEPS {
-            return Err(RpcError::new(
-                RpcError::LIMIT_REACHED,
-                format!("a request has at most {MAX_STEPS} steps"),
-            ));
+            return Err(RpcError::limit_reached(format!(
+                "a request has at most {MAX_STEPS} steps"
+            )));
         }
         if inject.dry_run {
             return Ok(Value::Null);
