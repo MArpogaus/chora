@@ -391,11 +391,14 @@ impl Construct {
     /// search reach the help and not the program (an XP Start menu took
     /// Escape); the window is noted for the close, which gives a window of
     /// a pane the keyboard back, so that the bar names the way into a face
-    /// for it as before the help (rpc2-2).
+    /// for it as before the help (rpc2-2). Beside a cube the core still
+    /// names the window of a pane that the person stepped out of: the walk
+    /// had the keys then, and has them again.
     fn help_takes_keyboard(&mut self) -> Result<(), ClientError> {
         if self.cube.is_none() && !self.keys_with_pane() {
             return Ok(());
         }
+        let typed = self.keys_with_pane();
         let window = self.focused_surface()?;
         match window.as_deref() {
             Some(surface) if !self.own_window(surface) => {
@@ -403,7 +406,8 @@ impl Construct {
                     host.note_focus(window);
                 }
             }
-            _ => self.help_back = window,
+            _ if typed => self.help_back = window,
+            _ => self.help_left = window,
         }
         self.walk_keys = true;
         self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
@@ -424,10 +428,19 @@ impl Construct {
     /// The help closed: the window that had the keyboard gets it back. The
     /// window of a pane that the key list stepped out of is only noted,
     /// for the step back to name the way into a face for it (sh-77b,
-    /// rpc2-2); the keyboard stays with the walk.
+    /// rpc2-2); the keyboard stays with the walk. Under a chat that opened
+    /// every window is only noted: the chat has the keyboard until it
+    /// closes.
     fn help_gives_keyboard(&mut self) -> Result<(), ClientError> {
         let left = self.help_left.take();
-        let Some(surface) = self.help_back.take() else {
+        let back = self.help_back.take();
+        if self.chat.is_some() {
+            if let (Some(host), Some(window)) = (&mut self.cube, left.or(back)) {
+                host.note_focus(Some(window));
+            }
+            return Ok(());
+        }
+        let Some(surface) = back else {
             if let (Some(host), Some(window)) = (&mut self.cube, left) {
                 host.note_focus(Some(window));
                 return Ok(());

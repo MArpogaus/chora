@@ -198,3 +198,56 @@ fn the_window_list_names_a_window_as_its_label_does() {
     let of_the_pane = rows.iter().find(|row| row.target == "s1").unwrap();
     assert_eq!(of_the_pane.label, "Terminal");
 }
+
+/// A window that the core still names, the pane of it in sight beside the
+/// cube, as after a step out of the pane.
+fn stepped_out_beside_the_cube(tag: &str) -> (Construct, FakeCore) {
+    let (mut construct, core, _lines) = in_a_face_beside_a_pane(tag, false);
+    super::stepped_back(&mut construct);
+    core.respond(|method, params| {
+        let asked = method == "scene.query" && params["filter"]["focused"].as_bool() == Some(true);
+        asked.then(|| json!([{"id": "s1"}]))
+    });
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s1"))).unwrap();
+    assert!(construct.in_sight(&construct.panes[0]));
+    (construct, core)
+}
+
+/// Whether the construct gave the keyboard to the window of the pane.
+fn gave_keys(core: &FakeCore) -> bool {
+    let model = core.model();
+    let model = model.lock().unwrap();
+    model.focuses.contains(&Some("s1".into()))
+}
+
+/// A simulated user on 12-25 typed into a terminal beside the cube without
+/// a sign of it: the keys walked, the settings opened and closed, and the
+/// window that they had stepped out of had the keyboard.
+#[test]
+fn a_sheet_that_closes_leaves_the_keys_with_the_walk_beside_a_cube() {
+    for settings in [false, true] {
+        let (mut construct, core) = stepped_out_beside_the_cube("help-walk-cube");
+        construct.walk_keys = true;
+        construct.toggle_sheet(settings, false).unwrap();
+        construct.toggle_sheet(settings, false).unwrap();
+        assert!(!gave_keys(&core), "settings {settings}");
+        assert!(construct.walk_keys);
+        let noted = construct.cube.as_ref().and_then(|c| c.noted_window());
+        assert_eq!(noted, Some("s1"), "the way into a face names it");
+    }
+}
+
+/// The same user wrote a question to the helper that never arrived: the
+/// chat closed the settings, and those gave the keyboard of the chat to
+/// the window that had it before them.
+#[test]
+fn a_chat_over_the_settings_keeps_the_keyboard() {
+    let (mut construct, core) = stepped_out_beside_the_cube("help-chat");
+    construct.walk_keys = false;
+    assert!(construct.keys_with_pane(), "pressed in the walk");
+    construct.toggle_sheet(true, false).unwrap();
+    let opened = json!({"open": true, "rect": [900, 0, 380, 800]});
+    construct.chat_told(&opened).unwrap();
+    assert!(!construct.help, "the settings went");
+    assert!(!gave_keys(&core));
+}
