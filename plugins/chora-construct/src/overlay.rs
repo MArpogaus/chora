@@ -310,8 +310,38 @@ impl Construct {
         }
     }
 
+    /// Hides the key list, the settings and the window list, for the
+    /// launcher or the chat that opens: one of them shows at a time.
+    pub(crate) fn close_overlays(&mut self) -> Result<(), ClientError> {
+        if self.list.is_some() {
+            self.close_list()?;
+        }
+        self.close_sheet()
+    }
+
+    /// Hides the key list or the settings.
+    pub(crate) fn close_sheet(&mut self) -> Result<(), ClientError> {
+        if self.help {
+            self.toggle_sheet(self.rows.is_some(), false)?;
+        }
+        Ok(())
+    }
+
+    /// Asks the HUD host to close the chat that shows, which would take the
+    /// keyboard of the sheet with it as it closes.
+    fn close_chat(&mut self) {
+        if self.chat.is_none() {
+            return;
+        }
+        let conn = &mut self.rt.conn;
+        if let Err(err) = conn.call_method::<Value>("assistant", "chat.hide", serde_json::json!({}))
+        {
+            crate::log::log_warn!("chora-construct: chat.hide: {err}");
+        }
+    }
+
     /// Shows or hides the key list, or the settings with `rows`; the one
-    /// takes the place of the other.
+    /// takes the place of the other, and of an open chat.
     pub(crate) fn toggle_sheet(&mut self, rows: bool, window: bool) -> Result<(), ClientError> {
         let shown = self.sheet_id();
         let other = self.help && self.rows.is_some() != rows;
@@ -323,6 +353,10 @@ impl Construct {
         self.help_query.clear();
         self.help_sel = 0;
         if self.help {
+            self.close_chat();
+            if self.list.is_some() {
+                self.close_list()?;
+            }
             self.help_now = crate::config::Now {
                 window,
                 gone: crate::config::Now::gone(&self.connected_clients()?),

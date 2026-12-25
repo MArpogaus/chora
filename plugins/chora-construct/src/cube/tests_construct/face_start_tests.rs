@@ -76,6 +76,37 @@ fn the_launcher_over_the_key_sheet_in_a_face_keeps_the_keyboard() {
     );
 }
 
+/// Round 2 of the simulated users (12-25): the program list opened behind
+/// the key list, the chat opened beside the settings, and the settings
+/// stayed over the desktop that a window went to. One of them shows at a
+/// time.
+#[test]
+fn the_launcher_the_chat_and_a_give_close_the_open_sheet() {
+    use chora_kit::actions::{System, perform::perform};
+    let (mut construct, _core, _lines) = in_a_face_beside_a_pane("one-sheet", false);
+    construct.settings.value.launcher = "true".into();
+    let chat = |construct: &mut crate::Construct, rect: serde_json::Value| {
+        let event = chora_scene::Event::Emitted {
+            event: "assistant.chat".into(),
+            client: "assistant".into(),
+            data: serde_json::json!({"open": rect.is_array(), "rect": rect}),
+        };
+        chora_kit::runtime::Plugin::event(construct, event).unwrap();
+    };
+    for settings in [false, true] {
+        construct.toggle_sheet(settings, false).unwrap();
+        perform(&mut construct, &System::Launcher).unwrap();
+        assert!(!construct.help, "the launcher closes it: {settings}");
+        construct.toggle_sheet(settings, false).unwrap();
+        chat(&mut construct, serde_json::json!([900, 0, 380, 800]));
+        assert!(!construct.help, "the chat closes it: {settings}");
+        chat(&mut construct, serde_json::Value::Null);
+        construct.toggle_sheet(settings, false).unwrap();
+        perform(&mut construct, &System::Give("tiling".into())).unwrap();
+        assert!(!construct.help, "a give closes it: {settings}");
+    }
+}
+
 /// The demo at 0:31 (12-23): the helper puts a window on a face while the
 /// person stands before the cube. It took the keyboard of the walk, so the
 /// keys went into a terminal on a face that nobody stepped into, and the

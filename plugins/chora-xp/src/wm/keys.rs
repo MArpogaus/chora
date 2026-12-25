@@ -9,7 +9,7 @@ use super::{
     add_help, close, give, help, switcher,
 };
 use chora_kit::actions::perform::{Failure, Host, perform};
-use chora_kit::actions::{Step, Turn};
+use chora_kit::actions::{Step, System, Turn};
 use chora_kit::launcher::HELPER_PROGRAM;
 
 /// The key that cancels the switch, in the normal form of `input.key`.
@@ -204,10 +204,12 @@ impl Wm {
         }
         match action {
             Some(KeyAction::System(system)) => {
-                let mut acting = Acting {
-                    wm: self,
-                    commands: Vec::new(),
-                };
+                let mut commands = Vec::new();
+                if system == System::Launcher || system.shows() && system != System::Settings {
+                    commands = self.close_context();
+                    commands.extend(self.close_menu());
+                }
+                let mut acting = Acting { wm: self, commands };
                 let Ok(()) = perform(&mut acting, &system);
                 acting.commands
             }

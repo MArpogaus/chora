@@ -141,6 +141,8 @@ impl Construct {
         if self.list.is_some() {
             return self.close_list();
         }
+        let _ = chora_kit::menu::dismiss();
+        self.close_sheet()?;
         self.list = Some(ListState {
             sel: 0,
             give: None,

@@ -489,17 +489,18 @@ mod tests {
         );
     }
 
-    /// FLK-DOORS-CO: a regrab lets go of the chords of the construct when
-    /// the keyboard goes back to the walk, and the core may have a press
-    /// of one on its way: the event comes for a binding that the plugin
-    /// holds no more. In the walk the key is the key of the walk, so
-    /// Super+space still starts the launcher (gate doors, cell
-    /// launcher-key after a step out of a pane).
+    /// The construct holds its own chords in the walk too: they did nothing
+    /// while the launcher had the keyboard (round 2 of the simulated users,
+    /// 12-25), and a press on its way while they were let go was lost
+    /// (FLK-DOORS-CO).
     #[test]
-    fn a_chord_that_a_regrab_let_go_acts_as_a_key_of_the_walk() {
+    fn a_chord_of_the_construct_works_whatever_has_the_keyboard() {
         let core = FakeCore::start();
-        let mut construct = flavor(&core, "chord-let-go");
-        assert!(!construct.rt.holds("Super+space"));
+        let mut construct = flavor(&core, "chord-held");
+        construct.regrab().unwrap();
+        for chord in ["Super+space", "Super+F1", "Super+comma", "Super+a"] {
+            assert!(construct.rt.holds(chord), "{chord} is not held");
+        }
         assert!(construct.launched.is_none());
         construct
             .event(Event::InputKey {
@@ -508,10 +509,7 @@ mod tests {
                 injected: false,
             })
             .unwrap();
-        assert!(
-            construct.launched.is_some(),
-            "the chord of the launcher did nothing in the walk"
-        );
+        assert!(construct.launched.is_some(), "the launcher starts");
     }
 
     /// co-hud-load r1: under load the scene animation lags the wall time.

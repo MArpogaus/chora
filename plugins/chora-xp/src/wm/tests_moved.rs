@@ -358,6 +358,20 @@ mod keys {
         assert!(wm.panel.menu.is_none(), "no tap after a combination");
     }
 
+    /// Round 2 of the simulated users (12-25): Super+Space opened Run over
+    /// the open Start menu, and both stayed.
+    #[test]
+    fn a_key_that_opens_something_else_closes_the_start_menu() {
+        for key in ["Super+space", "Super+F1", "Super+a"] {
+            let (mut wm, _methods) = wm_on_fake_core("keys-one-menu");
+            wm.settings.value.launcher = "true".into();
+            wm.toggle_start();
+            assert!(wm.panel.menu.is_some(), "{key}: the menu is open");
+            wm.key(key);
+            assert!(wm.panel.menu.is_none(), "{key} closes the menu");
+        }
+    }
+
     /// CO-P2-FIX r1: on a face of a cube, xp swallows the Super chords it
     /// binds nothing for, and the swallowed chord is a combination: the
     /// release of Super after it opens no Start menu.

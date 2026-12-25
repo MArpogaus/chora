@@ -1389,7 +1389,7 @@ keys reach it during the fly-in too. `Alt+Escape` steps back at any time
 of the fly-in. `Super+t` in a pane steps back, opens a second terminal
 right of the first at the same distance and flies into it over 380 ms;
 the keys that start a terminal and the keys of every look, below, are
-grabbed while the camera is in a pane. A terminal that `Super+t` starts from the walk
+always grabbed. A terminal that `Super+t` starts from the walk
 while a pane stands opens beside the panes at the same distance from the
 camera, not far off in the fog.
 
@@ -1421,10 +1421,15 @@ with the words "Volume up", "Volume down" and "Mute sound", mc the first two in
 one row. `F1` is no binding: it reaches the program of a pane.
 The power menu, the lock and the screenshot are the scripts of
 `flavors/shared`, and the launcher lists the entries of that folder,
-among them Chat with a helper. These keys work in the walk and while the
-camera is in a pane, where each is a grab. The key list is the one
-exception: from a pane its key first steps out, since the list takes the
-keyboard. A script or program that does not start gives a notice.
+among them Chat with a helper. These keys are grabs, so they work
+whatever has the keyboard: the walk, a pane, the launcher or the chat. The
+key list and the settings are the one exception: from a pane their key
+first steps out, since they take the keyboard. One overlay shows at a
+time in every look: the launcher, the power menu, the key list, the
+settings and the window list each close the one that shows, and the key
+of the launcher closes an open launcher. The chat closes them as it
+opens, and the launcher and the power menu show beside an open chat and
+beside the column of mc. A script or program that does not start gives a notice.
 
 Each key has a door that a click works. One glass capsule in the top
 left corner, 32 from the edges, shows the clock (`HH:MM`, local time,

@@ -170,6 +170,67 @@ fn is_the_list(words: &[String]) -> bool {
     }
 }
 
+/// The program that shows the menus.
+const MENU: &str = "fuzzel";
+
+/// How long a menu that was asked to close may take to go, in milliseconds.
+const GOING: i64 = 500;
+
+/// Closes the launcher and the power menu that show in this session, so
+/// that what opens next is not behind them, and waits until they are gone:
+/// a fuzzel holds the keyboard as long as it shows, and a second one does
+/// not start. True when one showed.
+#[must_use = "true says that a menu closed, for a key that toggles it"]
+pub fn dismiss() -> bool {
+    let session = ["CHORA_SOCKET", "XDG_RUNTIME_DIR"]
+        .map(|name| (name, std::env::var(name).unwrap_or_default()));
+    dismiss_in(&session)
+}
+
+/// [`dismiss`] for the menus whose environment has the values of `session`.
+fn dismiss_in(session: &[(&str, String)]) -> bool {
+    let menus: Vec<i32> = (std::fs::read_dir("/proc").into_iter().flatten().flatten())
+        .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
+        .filter(|pid| is_menu(*pid, session))
+        .collect();
+    menus.iter().filter(|pid| ends(**pid)).count() > 0
+}
+
+/// Whether a process is a menu of the session.
+fn is_menu(pid: i32, session: &[(&str, String)]) -> bool {
+    let read = |file: &str| std::fs::read(format!("/proc/{pid}/{file}")).unwrap_or_default();
+    if read("comm").trim_ascii_end() != MENU.as_bytes() {
+        return false;
+    }
+    let environ = read("environ");
+    session.iter().all(|(name, value)| {
+        let has = (environ.split(|byte| *byte == 0))
+            .find_map(|var| var.strip_prefix(name.as_bytes())?.strip_prefix(b"="));
+        has.unwrap_or_default() == value.as_bytes()
+    })
+}
+
+/// Asks a process to end and waits for its end, held with a pidfd so that
+/// the signal meets no other process.
+fn ends(pid: i32) -> bool {
+    use rustix::{
+        event::{PollFd, PollFlags, Timespec, poll},
+        process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal},
+    };
+    let Some(Ok(held)) = Pid::from_raw(pid).map(|pid| pidfd_open(pid, PidfdFlags::empty())) else {
+        return false;
+    };
+    if pidfd_send_signal(&held, Signal::TERM).is_err() {
+        return false;
+    }
+    let most = Timespec {
+        tv_sec: 0,
+        tv_nsec: GOING * 1_000_000,
+    };
+    let _ = poll(&mut [PollFd::new(&held, PollFlags::IN)], Some(&most));
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -200,6 +261,43 @@ mod tests {
             "radius=16",
         ] {
             assert!(text.lines().any(|l| l == line), "{line} is not in {text}");
+        }
+    }
+
+    /// The launcher stayed over the settings and the chat that opened after
+    /// it (round 2 of the simulated users, 12-25). The menus of another
+    /// session and other programs stay.
+    #[test]
+    fn the_menus_of_this_session_close_and_no_other_program() {
+        let dir = chora_scene::testing::TempDir::new("chora-menu");
+        let sleeper = ["/usr/bin/sleep", "/bin/sleep"];
+        let sleeper = sleeper.iter().find(|p| Path::new(p).exists()).unwrap();
+        let start = |program: &str, session: &str| {
+            let at = dir.join(program);
+            if !at.exists() {
+                std::fs::copy(sleeper, &at).unwrap();
+            }
+            let child = (std::process::Command::new(at).arg("60"))
+                .env("CHORA_SOCKET", session)
+                .spawn()
+                .unwrap();
+            let comm = format!("/proc/{}/comm", child.id());
+            while std::fs::read_to_string(&comm).unwrap().trim() != program {
+                std::thread::yield_now();
+            }
+            child
+        };
+        let here = dir.join("here").to_string_lossy().into_owned();
+        let session = [("CHORA_SOCKET", here.clone())];
+        let mut menu = start(MENU, &here);
+        let mut others = [start(MENU, "elsewhere"), start("editor", &here)];
+        assert!(dismiss_in(&session), "one showed");
+        assert!(!menu.wait().unwrap().success(), "and it was closed");
+        assert!(!dismiss_in(&session), "none shows");
+        for other in &mut others {
+            assert_eq!(other.try_wait().unwrap(), None, "this one stays");
+            other.kill().unwrap();
+            other.wait().unwrap();
         }
     }
 

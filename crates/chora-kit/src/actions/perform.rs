@@ -183,12 +183,17 @@ fn start<H: Host>(host: &mut H, command: Option<String>, name: &str) -> Result<(
 }
 
 /// Does a system action in the look: the shared scripts, a command and a
-/// give here, the rest through the hooks of the look.
+/// give here, the rest through the hooks of the look. What shows something
+/// of its own closes the launcher and the power menu first; the launcher
+/// itself closes the one that shows.
 ///
 /// # Errors
 ///
 /// A hook of the look fails.
 pub fn perform<H: Host>(host: &mut H, system: &System) -> Result<(), H::Error> {
+    if system.shows() {
+        let _ = crate::menu::dismiss();
+    }
     if matches!(system, System::Power) && host.power()? {
         return Ok(());
     }

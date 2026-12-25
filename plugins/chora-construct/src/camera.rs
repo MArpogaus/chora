@@ -675,10 +675,11 @@ impl Construct {
     /// drag, which another client may hold or the core refuses for Shift
     /// (D45), a press with the modifier on the empty space or on a pane
     /// that shows a node texture still moves a pane, and one on a window
-    /// of the construct reaches the window. While the window of a pane
-    /// has the keyboard (`keys_with_pane`), the bindings with a modifier
-    /// are grabbed and, without a cube, the chords that no binding uses
-    /// are swallowed. A cube in use mode leaves the tap of the modifier to
+    /// of the construct reaches the window. The bindings with a modifier
+    /// are always grabbed, so that they work while the launcher, the chat
+    /// or a window has the keyboard. While it is the window of a pane
+    /// (`keys_with_pane`), and without a cube, the chords that no binding
+    /// uses are swallowed. A cube in use mode leaves the tap of the modifier to
     /// the program of the face: the core ends that tap without its release
     /// when a chord of the construct comes between. A binding that stays
     /// is not let go in between, so its key never reaches a window.
@@ -715,7 +716,7 @@ impl Construct {
         if !drag_errors.is_empty() {
             crate::log::log_warn!("chora-construct: {}", drag_errors.join("; "));
         }
-        if self.keys_with_pane() || self.cube.is_some() {
+        if serves || self.keys_with_pane() || self.cube.is_some() {
             self.grab_pane_keys(claimed);
         }
         self.grab_cube_keys();
@@ -849,8 +850,8 @@ impl Construct {
     }
 
     /// The chords that the construct binds with a modifier, the media
-    /// keys and F1: the keys that a window never gets while the keyboard may
-    /// be with it, so that they work from use mode. F1 has no modifier, so
+    /// keys and F1: the keys that a window never gets, so that they work
+    /// whatever has the keyboard. F1 has no modifier, so
     /// the core grabs it only with the grant `input.grab-any`.
     pub(crate) fn grab_keys(&self) -> Vec<(String, Grab)> {
         (self.settings.value.common.bindings.iter())
@@ -897,7 +898,8 @@ impl Construct {
         (self.cube.as_ref()).is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use)
     }
 
-    /// A terminal from use mode: in a face, the terminal starts for the
+    /// A terminal by its key: in the walk, beside the panes; from use mode,
+    /// in a face, the terminal starts for the
     /// face (rcr1-1); else steps back, then starts the terminal
     /// to open right of the pane that the camera stood in, at the same
     /// distance from where the fly-in began, and fly into it.
@@ -908,8 +910,10 @@ impl Construct {
         }
         let back = self.in_pane().then(|| self.stand());
         self.fly_out()?;
-        let spot = back.map(|back| self.beside_spot(back));
-        self.start_terminal_at(spot);
+        match back.map(|back| self.beside_spot(back)) {
+            Some(spot) => self.start_terminal_at(Some(spot)),
+            None => self.start_terminal(),
+        }
         Ok(())
     }
 }

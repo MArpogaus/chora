@@ -445,7 +445,9 @@ fn entry_dirs(first: Option<PathBuf>, shared: &[PathBuf], xdg: Vec<PathBuf>) -> 
 }
 
 /// The launcher: the person chooses one of the installed applications,
-/// which starts as an app with `choractl run`. `first` is a data
+/// which starts as an app with `choractl run`. While a list or the power
+/// menu shows it closes that and shows none, as the key of the Start menu
+/// does. `first` is a data
 /// directory in front of the folder that every look shares and the XDG
 /// ones, for the entries of a flavor.
 pub fn run(fuzzel: &[String], terminal: &str, first: Option<PathBuf>) {
@@ -476,6 +478,9 @@ pub fn run_ordered(
     first: Option<PathBuf>,
     tiling: Option<Tiling<'_>>,
 ) {
+    if crate::menu::dismiss() {
+        return;
+    }
     let dirs = entry_dirs(first, &crate::shared::dirs(), crate::xdg::data_dirs());
     let entries = desktop_entry::applications_in(&dirs);
     let mut apps = apps(entries, terminal, desktop_entry::on_path);

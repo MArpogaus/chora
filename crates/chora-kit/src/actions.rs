@@ -72,6 +72,17 @@ pub enum System {
 }
 
 impl System {
+    /// Whether the action shows something of its own over the windows that
+    /// the launcher would cover: the key list, the settings, the chat, the
+    /// power menu or the lock.
+    #[must_use]
+    pub const fn shows(&self) -> bool {
+        matches!(
+            self,
+            Self::Keys | Self::Settings | Self::Chat | Self::Power | Self::Lock
+        )
+    }
+
     /// Whether the action is one of the keys that every look has: it works
     /// in the walk and as a grab in a pane, the launcher, the key list, the
     /// settings, the chat, lock, power, the screenshot and the volume.

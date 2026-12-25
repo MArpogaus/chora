@@ -673,7 +673,11 @@ impl Construct {
     pub(crate) fn chat_told(&mut self, data: &Value) -> Result<(), ClientError> {
         let left = data["rect"][0].as_f64().filter(|_| data["open"] == true);
         if left != self.chat {
+            let opens = self.chat.is_none();
             self.chat = left;
+            if opens {
+                self.close_overlays()?;
+            }
             self.hints.stale = true;
             self.draw_hints()?;
         }

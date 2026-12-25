@@ -33,6 +33,7 @@ impl Construct {
     /// a face for it, and the walk keeps the keyboard (sh-77b, rpc2-2).
     pub(crate) fn grabbed_key(&mut self, system: &System) -> Result<(), ClientError> {
         if matches!(system, System::Keys | System::Settings) {
+            let _ = chora_kit::menu::dismiss();
             let window = self.a_window_has_keys();
             let pane = (self.flown.as_ref()).map(|f| f.surface.clone());
             self.fly_out()?;
@@ -92,6 +93,7 @@ impl Host for Construct {
     }
 
     fn launcher(&mut self) -> Result<(), ClientError> {
+        self.close_overlays()?;
         self.start_launcher();
         Ok(())
     }
@@ -101,6 +103,7 @@ impl Host for Construct {
         let Some(command) = chora_kit::shared::command("power", &[]) else {
             return Ok(false);
         };
+        self.close_overlays()?;
         let mint = self.rt.conn.activation_token();
         let command = self.themed_menu(&command);
         Ok(chora_kit::launch::start(&command, mint.as_deref()).is_some())

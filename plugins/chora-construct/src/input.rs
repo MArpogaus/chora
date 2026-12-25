@@ -120,22 +120,6 @@ impl Construct {
         Ok(())
     }
 
-    /// The grab of a chord that the core still sent although a regrab let
-    /// it go (the keyboard went back to the walk while the press was on
-    /// its way): in the walk it is the key of the walk, so it acts as the
-    /// grab would have.
-    fn let_go_grab(&self, binding: &str) -> Option<Grab> {
-        if self.in_pane() || self.cube.is_some() {
-            return None;
-        }
-        (self.grab_keys().into_iter())
-            .find(|(key, _)| {
-                key.parse::<chora_scene::Binding>()
-                    .is_ok_and(|b| b.to_string() == binding)
-            })
-            .map(|(_, grab)| grab)
-    }
-
     /// A typed key did nothing: the HUD says that the keys walk and which
     /// key shows them, at most once in [`KEYS_WALK_AGAIN`].
     pub(crate) fn keys_walk(&mut self) {
@@ -176,6 +160,7 @@ impl Construct {
     /// it to that manager while it runs beside with no cube
     /// (`pane_to_manager`, r8). A refusal is a notice.
     pub(crate) fn give_key(&mut self, to: &str) -> Result<(), ClientError> {
+        self.close_sheet()?;
         if let Some(sel) = (self.list.as_ref())
             .filter(|l| l.give.is_none())
             .map(|l| l.sel)
@@ -379,9 +364,7 @@ impl Construct {
                 state: PressState::Pressed,
                 .. // injected: the runtime drops an injected binding key unless it accepts them
             } => {
-                let grab =
-                    (self.rt.action(&binding).cloned()).or_else(|| self.let_go_grab(&binding));
-                return match grab {
+                return match self.rt.action(&binding).cloned() {
                     Some(Grab::Give(to)) => self.give_key(to),
                     Some(Grab::Swallow) => Ok(()),
                     Some(Grab::Own(Own::Windows)) => self.open_list(),
@@ -723,7 +706,7 @@ impl Construct {
                 }
                 match row_of(node).and_then(act) {
                     Some(Act::Terminal) => self.start_terminal(),
-                    Some(Act::Programs) => self.start_launcher(),
+                    Some(Act::Programs) => perform(self, &System::Launcher)?,
                     Some(Act::Cube) => self.cube_key(),
                     None => {}
                 }

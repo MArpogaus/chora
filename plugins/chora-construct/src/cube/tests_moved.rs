@@ -180,7 +180,8 @@ fn a_cube_in_use_mode_leaves_the_super_tap_to_the_program() {
 /// pane stands; the camera is in no pane. The construct then swallows the
 /// unbound Super chords and the tap of Super for that window, and keeps
 /// its own chords, as in a pane that the camera flew into (co-25, persona
-/// Max of p2-r2); the walk that takes the keyboard back lets them go.
+/// Max of p2-r2); the walk that takes the keyboard back lets the unbound
+/// ones go.
 #[test]
 fn a_pane_window_with_the_keyboard_from_a_press_holds_the_super_chords() {
     use chora_kit::runtime::Plugin as _;
@@ -223,7 +224,7 @@ fn a_pane_window_with_the_keyboard_from_a_press_holds_the_super_chords() {
     construct.event(focus(Some("s1"))).unwrap();
     assert!(construct.rt.action("Super+q").is_some(), "s1 has it again");
     construct.event(focus(None)).unwrap();
-    for chord in ["Super+q", "Super+Super_L", "Super+F1"] {
+    for chord in ["Super+q", "Super+Super_L"] {
         assert!(
             construct.rt.action(chord).is_none(),
             "{chord} stays held after the walk took the keyboard"
