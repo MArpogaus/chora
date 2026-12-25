@@ -366,3 +366,11 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   60 degrees 14 -> 24 ms CPU a frame.
 - Open wishes from round 2: no word for the way to a tiling desktop in the room, an empty box when the launcher finds nothing,
   a new cylinder stands in front of windows, no sign while a program starts, mc's Morning page speaks to engineers.
+- 12-25 check round with two fresh users: Otto (mc) and Ines (construct). The ring goes with the keys (74c1d9468). Fixed:
+  a program from the list that ends without a window now says so in every look, a slow one that it starts (5e07a1dce);
+  the muted mic is a line on the page of mc and no white box (2cff50626); with a cube in the room every walk key was dead
+  after the chat closed (91d824157); the cube was a blank block until its desktop had drawn (fc539ccde).
+  By design: the walk hints go after 6 s; a window comes back from the cube at the size it had there (two users wish its old
+  size). Of the test machine: dropped effects under load.
+- Round 96 (film, 85 gates) runs on fc539ccde. Then gate-lib and selftests alone, dev, CI. As this check round still found
+  a bug that blocks (dead keys), one more fresh user in the construct follows.
