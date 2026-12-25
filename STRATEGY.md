@@ -279,7 +279,11 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   eba701619, all other jobs green); every title bar of xp has XP's title font (5239235aa); the XP chat keeps a gray Send
   without a helper (9e8e73fc0); rows of mc below the fold have their places from the start, the times of the morning page
   stand in the margin (d64e74f86).
-- Round 90 on da9343201: film 9/9; gates running, so far only the old foot is red.
-- Next: gate-lib and selftests alone, push dev, Kim with RELEASE programs (built from d64e74f86), round 2. The commits after
-  da9343201 need their own round. Then X-gimmick-1 and the wording of the two settings cards ("The same in every look",
-  "For every view").
+- Round 90 on da9343201: film 9/9. Reds: the old foot; pull = a real glitch, a new xp window in the cube stood without its
+  frame for up to 0.2 s (12 of 48 starts under load), because the core sent surface.changed before surface.created; fixed
+  4c42af70f, 0 of 48 since; tiling-audit = the test measured while the card faded, fixed c683c9b18. X-gimmick-1 was done
+  already (wm/dialogs.rs). Both settings cards say "For every view".
+- Looked at and left: the question card moves when the tiling chat opens (it would cover the chat field); Close has its own
+  row in the chat because the header keeps two lines, so that the buttons stand still.
+- Next: gate-lib and selftests alone, a round on the newest commit (it holds the fix of the glitch), push dev, Kim with
+  RELEASE programs, round 2.
