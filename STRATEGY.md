@@ -275,4 +275,11 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   after a change of the clock (1139f5652).
 - Round 89 on e00956ce2: film 9/9; reds: the old foot, and tiling-system and tiling-theme, a real fault of the new mechanism:
   `settings.reload` kept the old shared settings. Fixed in 1ccf6438e with a test that was red first. dev was not pushed.
-- Running: round 90 (film and gates) on da9343201; then gate-lib and selftests alone, dev, Kim with RELEASE programs, round 2.
+- After da9343201, on the session branch: the unit check of CI finds the collectors of mc (2aa4fbb67; the e2e job was red on
+  eba701619, all other jobs green); every title bar of xp has XP's title font (5239235aa); the XP chat keeps a gray Send
+  without a helper (9e8e73fc0); rows of mc below the fold have their places from the start, the times of the morning page
+  stand in the margin (d64e74f86).
+- Round 90 on da9343201: film 9/9; gates running, so far only the old foot is red.
+- Next: gate-lib and selftests alone, push dev, Kim with RELEASE programs (built from d64e74f86), round 2. The commits after
+  da9343201 need their own round. Then X-gimmick-1 and the wording of the two settings cards ("The same in every look",
+  "For every view").
