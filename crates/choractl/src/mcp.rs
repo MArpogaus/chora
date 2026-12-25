@@ -469,7 +469,7 @@ fn setting_tools() -> Vec<Tool> {
     vec![
         tool(
             "get_settings",
-            "Answer the settings of the system, which hold for every look: appearance.dark is dark mode, true for dark, false for light, null for the theme of each look.",
+            "Answer the settings of the system, which hold for every look; set_setting names them.",
             &json!({}),
             &[],
         ),
@@ -477,7 +477,7 @@ fn setting_tools() -> Vec<Tool> {
             "set_setting",
             "Change a setting of the system, for example dark mode: key appearance.dark, value true. It is saved, and every look applies it at once. The user confirms each change. Returns the key and its new value.",
             &json!({
-                "key": {"type": "string", "description": "the setting, a path of names with dots, for example appearance.dark"},
+                "key": {"type": "string", "description": format!("the setting: {}", chora_kit::system::known())},
                 "value": {"description": "the new value; null unsets the setting"},
             }),
             &["key", "value"],

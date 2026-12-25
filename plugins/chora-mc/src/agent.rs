@@ -5,7 +5,7 @@
 use crate::{
     Mc, NAME,
     config::{Color, Style},
-    region::{self, Content, Item, Put, Region},
+    region::{Content, Item, Put, Region},
     scene::{Panel, check_name},
 };
 use chora_kit::{
@@ -196,7 +196,7 @@ impl Mc {
                 plan: Vec::new(),
                 question: String::new(),
                 log: Vec::new(),
-                since: region::date("%H:%M"),
+                since: self.time(),
             });
             self.agents.len() - 1
         });

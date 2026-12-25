@@ -553,6 +553,25 @@ mod clock {
         wm.press_tray(at);
         assert_eq!(open(&wm), 1, "the double click opens no second dialog");
     }
+
+    /// The clock of the taskbar and the open dialog read the hours that the
+    /// person wants, at once after the change of the system settings.
+    #[test]
+    fn the_clocks_of_xp_have_the_hours_of_the_system() {
+        let (mut wm, _methods) = wm_on_fake_core("clock-hours");
+        assert!(wm.now().ends_with('M'), "XP starts with 12 hours");
+        let commands = wm.open_date_dialog([0, 0, 1280, 770]);
+        wm.apply(commands).unwrap();
+        let file = wm.settings.file().to_owned();
+        chora_kit::testing::set_system(&mut wm, &file, "clock.hours", 24);
+        let clock = wm.now();
+        assert!(clock.len() == 5 && !clock.ends_with('M'), "{clock}");
+        let hours = (wm.panels.iter()).find_map(|p| match p {
+            Panel::Clock(dialog) => dialog.hours.hours,
+            _ => None,
+        });
+        assert_eq!(hours, Some(24), "the open dialog follows");
+    }
 }
 
 mod display {

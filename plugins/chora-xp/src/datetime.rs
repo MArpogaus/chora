@@ -14,6 +14,7 @@ use crate::{
     theme::{Picture, Rect, Theme},
 };
 
+use chora_kit::system::Clock;
 use chrono::{Datelike, NaiveDate, NaiveDateTime, Timelike};
 
 /// The title of the dialog, which its task button shows.
@@ -112,6 +113,8 @@ pub struct DateDialog {
     year: i32,
     month: u32,
     day: u32,
+    /// The hours of the digital time.
+    pub hours: Clock,
 }
 
 impl DateDialog {
@@ -123,6 +126,7 @@ impl DateDialog {
             year: now.year(),
             month: now.month(),
             day: now.day(),
+            hours: Clock::default(),
         }
     }
 
@@ -150,7 +154,7 @@ impl DateDialog {
                 Control::area("year", YEAR_SPIN, dialog::spin(YEAR_SPIN)),
                 Control::area("calendar", CALENDAR, self.calendar()),
                 Control::area("clock", CLOCK, clock_face(now)).enabled(false),
-                Control::area("time", TIME, time_box(now)).enabled(false),
+                Control::area("time", TIME, time_box(now, &self.hours)).enabled(false),
             ]);
         } else {
             let offset = self::now().format("%:z").to_string();
@@ -331,14 +335,14 @@ fn cell(col: usize, row: usize, width: i32, top: i32) -> Rect {
 }
 
 /// The digital time in its field, with the spin box at the right.
-fn time_box(now: NaiveDateTime) -> Picture {
+fn time_box(now: NaiveDateTime, hours: &Clock) -> Picture {
     let [_, _, w, h] = TIME;
     let field = w - 18;
     Picture::new(w, h)
         .svg(dialog::field([0, 0, field, h]))
         .svg(dialog::arrow_button([field + 1, 0, 17, h], true))
         .text(dialog::field_text(
-            &now.format("%-I:%M:%S %p").to_string(),
+            &now.format(&hours.format("%-I:%M:%S %p")).to_string(),
             dialog::BLACK,
             [0, 0, field, h],
             2,

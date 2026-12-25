@@ -195,6 +195,8 @@ impl Mc {
         if let Some(map) = shape.as_object_mut() {
             map.remove("theme");
             map.remove("write");
+            let hours = self.settings.value.common.system.clock.hours;
+            map.insert("clock".into(), hours.into());
         }
         shape
     }

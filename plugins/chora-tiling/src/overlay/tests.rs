@@ -196,7 +196,7 @@ fn dark_mode_of_the_system_is_taken_at_the_next_turn() {
     tiling.follow_system(Instant::now()).unwrap();
     let file = tiling.settings.file().to_owned();
     let [night, day] = [true, false].map(|dark| {
-        chora_kit::testing::set_dark(&mut tiling, &file, dark);
+        chora_kit::testing::set_system(&mut tiling, &file, "appearance.dark", dark);
         assert!(tiling.theme_query.is_none(), "the old question is dropped");
         tiling.follow_system(Instant::now()).unwrap();
         assert!(tiling.theme_check.is_none(), "no more questions");

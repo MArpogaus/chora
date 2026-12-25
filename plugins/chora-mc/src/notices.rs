@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::{
     Chat, ClientError, Mc, NAME,
-    region::{self, Content, Item, Kind, Put, Region},
+    region::{Content, Item, Kind, Put, Region},
 };
 
 /// The client name of the notification server.
@@ -95,7 +95,7 @@ impl Mc {
             crate::log::log_warn!("notices: {data}");
             return Ok(());
         };
-        let now = region::date("%H:%M");
+        let now = self.time();
         for notice in &mut new {
             let old = self.printed.notices.iter().find(|n| n.id == notice.id);
             notice.at = old.map_or_else(|| now.clone(), |old| old.at.clone());

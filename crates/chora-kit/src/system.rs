@@ -14,8 +14,8 @@
 //! until it is fixed, as for the settings of a plugin
 //! ([`crate::settings`]).
 //!
-//! Today the schema has one setting, `appearance.dark`; sound, display
-//! and wallpaper join it as structs of their own.
+//! The settings are in [`KEYS`]; sound, display and wallpaper join them
+//! as structs of their own.
 
 use std::path::PathBuf;
 
@@ -34,7 +34,19 @@ pub const EVENT: &str = "setting.changed";
 pub const NAME: &str = "settings";
 
 /// The default file: every setting unset.
-const DEFAULT: &str = "appearance:\n  dark: null\n";
+const DEFAULT: &str = "appearance:\n  dark: null\nclock:\n  hours: null\n";
+
+/// Every setting: its key, and what it is with the values that it takes.
+pub const KEYS: [(&str, &str); 2] = [
+    (
+        "appearance.dark",
+        "dark mode: true for dark, false for light, null for the theme of each look",
+    ),
+    (
+        "clock.hours",
+        "the hours of every clock: 12, 24, null for the format of each look",
+    ),
+];
 
 /// The settings of the system.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
@@ -43,6 +55,9 @@ pub struct System {
     /// How the looks look.
     #[serde(default)]
     pub appearance: Appearance,
+    /// How the clocks of the looks read.
+    #[serde(default)]
+    pub clock: Clock,
 }
 
 /// How the looks look.
@@ -56,9 +71,62 @@ pub struct Appearance {
     pub dark: Option<bool>,
 }
 
+/// How the clocks of the looks read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Clock {
+    /// `12` or `24` hours; unset (`null`), each look keeps the format of
+    /// its own settings.
+    #[serde(default)]
+    pub hours: Option<u8>,
+}
+
+impl Clock {
+    /// The format `own` of a look, as in strftime, with the hours that the
+    /// person wants: `%-I:%M %p` for 12 hours, `%H:%M` for 24.
+    #[must_use]
+    pub fn format(&self, own: &str) -> String {
+        let read = match self.hours {
+            Some(12) => twelve,
+            Some(_) => twenty_four,
+            None => return own.to_owned(),
+        };
+        own.split("%%").map(read).collect::<Vec<_>>().join("%%")
+    }
+}
+
+/// A part of a format with the hours of a day of two halves. The half
+/// follows the last number of the time.
+fn twelve(part: &str) -> String {
+    let long = part.replace("%T", "%H:%M:%S").replace("%R", "%H:%M");
+    let time = ["%-H", "%k", "%H"]
+        .iter()
+        .fold(long.clone(), |s, hour| s.replace(hour, "%-I"));
+    match time.rfind("%S").or_else(|| time.rfind("%M")) {
+        Some(at) if time != long && !time.contains("%p") => {
+            format!("{} %p{}", &time[..at + 2], &time[at + 2..])
+        }
+        _ => time,
+    }
+}
+
+/// A part of a format with the hours of a whole day.
+fn twenty_four(part: &str) -> String {
+    let long = part.replace("%r", "%T");
+    let time = ["%-I", "%l", "%I"]
+        .iter()
+        .fold(long, |s, hour| s.replace(hour, "%H"));
+    [" %p", "%p", " %P", "%P"]
+        .iter()
+        .fold(time, |s, half| s.replace(half, ""))
+}
+
 impl Settings for System {
     fn check(&self) -> Result<(), String> {
-        Ok(())
+        match self.clock.hours {
+            None | Some(12 | 24) => Ok(()),
+            Some(hours) => Err(format!("clock.hours: {hours} is not 12 or 24")),
+        }
     }
 }
 
@@ -106,7 +174,20 @@ pub fn set(key: &str, value: Value) -> Result<Value, String> {
 /// no file of the person.
 #[must_use]
 pub fn load_beside(file: &std::path::Path) -> System {
-    load_at(file.with_file_name(format!("{NAME}.yaml")))
+    load_at(beside(file))
+}
+
+/// [`set`] in the folder of `file`, as [`load_beside`] reads it.
+///
+/// # Errors
+///
+/// As for [`set`].
+pub fn set_beside(file: &std::path::Path, key: &str, value: Value) -> Result<Value, String> {
+    set_at(beside(file), key, value)
+}
+
+fn beside(file: &std::path::Path) -> PathBuf {
+    file.with_file_name(format!("{NAME}.yaml"))
 }
 
 fn load_at(path: PathBuf) -> System {
@@ -155,8 +236,15 @@ pub fn changed(event: &Event) -> bool {
     matches!(event, Event::Emitted { event, .. } if event == EVENT)
 }
 
+/// Every setting with its meaning in one line, for the help of a tool.
+#[must_use]
+pub fn known() -> String {
+    KEYS.map(|(key, meaning)| format!("{key} ({meaning})"))
+        .join("; ")
+}
+
 fn unknown(key: &str) -> String {
-    let known = "appearance.dark";
+    let known = KEYS.map(|(key, _)| key).join(", ");
     format!("there is no setting {key:?}; the settings are: {known}")
 }
 
@@ -194,7 +282,7 @@ mod tests {
         assert_eq!(system.appearance.dark, Some(true));
         assert_eq!(
             get_at(&system, None).unwrap(),
-            json!({"appearance": {"dark": true}})
+            json!({"appearance": {"dark": true}, "clock": {"hours": null}})
         );
         assert_eq!(
             set_at(path.clone(), "appearance.dark", Value::Null).unwrap(),
@@ -214,6 +302,44 @@ mod tests {
         assert!(set_at(path.clone(), "", json!(true)).is_err());
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(text, "appearance:\n  dark: false\n");
+    }
+
+    #[test]
+    fn every_key_is_a_setting_and_an_error_names_them() {
+        let (_dir, path) = file("system-keys");
+        for (key, _) in KEYS {
+            assert_eq!(get_at(&System::default(), Some(key)), Ok(Value::Null));
+            let err = get_at(&System::default(), Some("sound")).unwrap_err();
+            assert!(err.contains(key), "{err}");
+        }
+        for hours in [12, 24] {
+            let kept = set_at(path.clone(), "clock.hours", json!(hours));
+            assert_eq!(kept, Ok(json!(hours)));
+        }
+        let err = set_at(path.clone(), "clock.hours", json!(13)).unwrap_err();
+        assert!(err.contains("12 or 24"), "{err}");
+        assert_eq!(load_at(path).clock.hours, Some(24), "the file stays");
+    }
+
+    #[test]
+    fn a_format_takes_the_hours_of_the_person() {
+        let read = |hours, own: &str| Clock { hours }.format(own);
+        for (own, half, whole) in [
+            ("%H:%M", "%-I:%M %p", "%H:%M"),
+            ("%-I:%M %p", "%-I:%M %p", "%H:%M"),
+            (
+                "%A %-d %B  %H:%M",
+                "%A %-d %B  %-I:%M %p",
+                "%A %-d %B  %H:%M",
+            ),
+            ("%T Uhr", "%-I:%M:%S %p Uhr", "%T Uhr"),
+            ("%-I:%M:%S %p", "%-I:%M:%S %p", "%H:%M:%S"),
+            ("%%H %d", "%%H %d", "%%H %d"),
+        ] {
+            assert_eq!(read(Some(12), own), half, "{own}");
+            assert_eq!(read(Some(24), own), whole, "{own}");
+            assert_eq!(read(None, own), own);
+        }
     }
 
     #[test]

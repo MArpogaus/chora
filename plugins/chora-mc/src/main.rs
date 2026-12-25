@@ -2004,7 +2004,7 @@ mod tests {
     fn mc_names_its_theme_to_the_hud_host() {
         let (mut mc, model) = crate::testing::mc("theme", [1920, 1080]);
         let file = mc.settings.file().to_owned();
-        chora_kit::testing::write_dark(&file, false);
+        chora_kit::testing::write_system(&file, "appearance.dark", false);
         chora_kit::settings::Store::follow_system(&mut mc.settings);
         let ready = |client: &str| chora_scene::Event::Emitted {
             event: "assistant.ready".into(),
@@ -2019,8 +2019,24 @@ mod tests {
         assert_eq!(last(), None, "only the host");
         chora_kit::runtime::Plugin::event(&mut mc, ready("assistant")).unwrap();
         assert_eq!(last(), Some(chora_kit::hud::look_theme_event(false)));
-        chora_kit::testing::set_dark(&mut mc, &file, true);
+        chora_kit::testing::set_system(&mut mc, &file, "appearance.dark", true);
         assert_eq!(last(), Some(chora_kit::hud::look_theme_event(true)));
+    }
+
+    /// The clocks of the page read the hours that the person wants, at
+    /// once after the change of the system settings.
+    #[test]
+    fn the_clocks_of_mc_have_the_hours_of_the_system() {
+        let (mut mc, _model) = crate::testing::mc("clock-hours", [1920, 1080]);
+        let file = mc.settings.file().to_owned();
+        for (hours, half) in [(12, true), (24, false)] {
+            chora_kit::testing::set_system(&mut mc, &file, "clock.hours", hours);
+            let timed: Vec<&String> = mc.clocks.values().filter(|c| c.contains(':')).collect();
+            assert!(!timed.is_empty(), "the page has a clock");
+            for clock in timed.into_iter().chain([&mc.time()]) {
+                assert_eq!(clock.ends_with('M'), half, "{hours} hours: {clock}");
+            }
+        }
     }
 
     /// Owner 12-23 (134 s of rec51): mc went dark in one frame, its right
@@ -2031,10 +2047,10 @@ mod tests {
         use chora_kit::runtime::Plugin as _;
         let (mut mc, _model) = crate::testing::mc("dark-fades", [1920, 1080]);
         let file = mc.settings.file().to_owned();
-        chora_kit::testing::set_dark(&mut mc, &file, false);
+        chora_kit::testing::set_system(&mut mc, &file, "appearance.dark", false);
         let switched = |mc: &mut super::Mc, to: bool| {
             let (shape, themed) = (mc.shape_of(), mc.themed.clone());
-            chora_kit::testing::write_dark(&file, to);
+            chora_kit::testing::write_system(&file, "appearance.dark", to);
             chora_kit::settings::Store::follow_system(&mut mc.settings);
             assert_eq!(mc.shape_of(), shape, "{to}: dark mode is no other shape");
             assert_ne!(Some(mc.theme_of()), themed, "{to}: another theme");

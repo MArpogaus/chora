@@ -19,6 +19,27 @@ use chora_scene::ipc::{ExportMethod, RpcError};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+/// The time of day as `date` formats it in the language of the person;
+/// empty when `date` fails. AM and PM are written in every language: many
+/// have no word for them, and a time of 12 hours is unclear without one.
+#[must_use]
+pub fn wall(format: &str) -> String {
+    let said = std::process::Command::new("date")
+        .arg(format!("+{}", format.replace("%p", "\u{1}%H\u{1}")))
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        .unwrap_or_default();
+    let mut parts = said.split('\u{1}');
+    let mut text = parts.next().unwrap_or_default().to_owned();
+    while let (Some(hour), Some(rest)) = (parts.next(), parts.next()) {
+        text += if hour < "12" { "AM" } else { "PM" };
+        text += rest;
+    }
+    text
+}
+
 /// The name of the method that steps the clock.
 pub const METHOD: &str = "clock.step";
 

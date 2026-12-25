@@ -36,25 +36,28 @@ font in `~/.local/share/fonts` needs no setting at all.
 ## System settings
 
 `chora/settings.yaml` holds what is the same in every look (backlog N2).
-Today it has one setting:
+Its settings:
 
 | Setting | Values | Effect |
 |---------|--------|--------|
 | `appearance.dark` | `true`, `false`, `null` (default) | dark mode: `true` shows the dark variant of every look and `false` the light one, at once; `null` leaves each look to its default: construct light, mc dark, tiling the colour scheme of the desktop, else Ink |
+| `clock.hours` | `12`, `24`, `null` (default) | the clocks of every look read `3:05 PM` or `15:05`, at once; `null` leaves each look to its own format: xp 12 hours, the others 24 |
 
 ```yaml
 # ~/.config/chora/settings.yaml
 appearance:
   dark: true
+clock:
+  hours: 24
 ```
 
 `choractl set appearance.dark true` is the one door of a change: it
 checks the value by the schema, saves the file and emits
 `setting.changed` ([API](api.md#events)). Each look then reads the file
 again and switches, and it reads the file at its start, so the value
-survives a restart. The value is the field `dark` of the settings that
-every look has (`Common` of the kit, spelled the same in each look), which
-a look fills from the `settings.yaml` in the folder of its own file; no
+survives a restart. The values are in the settings that every look has
+(`Common` of the kit), which a look fills from the `settings.yaml` in the
+folder of its own file; no
 look has a `theme` key of its own, and the file of a look that names
 `theme` is refused. The voice agent
 changes it with the MCP tool `set_setting` after the person confirmed

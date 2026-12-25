@@ -31,7 +31,8 @@ impl Tiling {
 
     /// Takes the colours of the theme and writes the files of the flavor
     /// that carry them; `reload` asks the panel to read its style again,
-    /// which it must when the colours changed under it, and the wallpaper
+    /// which it must when the colours or the hours of the clock changed
+    /// under it, and the wallpaper
     /// to start again when the scheme changed. A panel or wallpaper that
     /// `waybar.sh` or `wallpaper.sh` runs gets `SIGUSR2`, else the unit is
     /// reloaded or restarted; without a user manager there is nothing
@@ -40,7 +41,9 @@ impl Tiling {
         let dark = self.settings.value.common.system.appearance.dark;
         let scheme = theme::scheme(dark, self.system);
         let colors = self.settings.value.look.palette.over(scheme);
-        let changed = colors != self.colors;
+        let hours = self.settings.value.common.system.clock.hours;
+        let changed = colors != self.colors || hours != self.hours;
+        self.hours = hours;
         let new_scheme = scheme != self.scheme;
         self.theme_check = dark
             .is_none()

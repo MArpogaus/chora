@@ -14,10 +14,11 @@ use crate::{
     glass::{Surface, face, group, rect, surface, text},
     hud::{self, Look},
 };
-use chora_kit::{actions::System, volume::Change};
 use chora_kit::{
+    actions::System,
     glass::{CAPSULE, Material, Type, margin},
-    volume::{Mixer, Reading},
+    system::Clock,
+    volume::{Change, Mixer, Reading},
     words::{Language, Word},
 };
 use chora_scene::{Command, Event, InputMode, PropsUpdate};
@@ -148,7 +149,7 @@ pub struct Shown {
 /// drawn.
 pub struct State {
     volume: Option<Reading>,
-    clock: String,
+    pub clock: String,
     clock_due: Option<Instant>,
     reading_due: Option<Instant>,
     readings: u8,
@@ -198,6 +199,11 @@ impl State {
         ]
     }
 
+    /// The clock is read again at the next look, as its format changed.
+    pub(crate) fn reads_the_clock(&mut self) {
+        self.clock_due = None;
+    }
+
     /// The next time that the doors need a look.
     #[must_use]
     pub fn deadline(&self) -> Option<Instant> {
@@ -221,9 +227,9 @@ impl State {
     }
 
     /// The clock of the minute and the newest reading of the mixer.
-    fn refresh(&mut self, now: Instant, mixer: &Mixer) {
+    fn refresh(&mut self, now: Instant, mixer: &Mixer, clock: &Clock) {
         if self.clock_due.is_none_or(|due| due <= now) {
-            self.clock = local_time();
+            self.clock = chora_kit::clock::wall(&clock.format("%H:%M"));
             self.clock_due = Some(now + to_next_minute());
             mixer.refresh();
             self.ask_for_reading(now);
@@ -246,18 +252,6 @@ impl Default for State {
     }
 }
 
-/// The time now as `HH:MM`; `--:--` when `date` fails.
-fn local_time() -> String {
-    std::process::Command::new("date")
-        .arg("+%H:%M")
-        .output()
-        .ok()
-        .filter(|out| out.status.success())
-        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
-        .filter(|time| !time.is_empty())
-        .unwrap_or_else(|| "--:--".into())
-}
-
 /// The time to the next full minute, and a little more.
 fn to_next_minute() -> Duration {
     let now = std::time::SystemTime::now()
@@ -273,8 +267,9 @@ fn to_next_minute() -> Duration {
 /// in width.
 fn clock_width(look: &Look, clock: &str) -> f64 {
     let wide = |text: &str| look.size(face(Type::Small, 500), text, None)[0].ceil();
+    let half = clock.split_once(' ').map_or("", |(_, half)| half);
     (0..10)
-        .map(|digit| wide(&format!("{digit}{digit}:{digit}{digit}")))
+        .map(|digit| wide(format!("{digit}{digit}:{digit}{digit} {half}").trim_end()))
         .fold(wide(clock), f64::max)
 }
 
@@ -405,7 +400,8 @@ impl Construct {
     /// the pane fills the screen then and has a bar of its own in the same
     /// corner; its words take no click from the start.
     pub(crate) fn draw_doors(&mut self) -> Result<(), ClientError> {
-        self.doors.refresh(Instant::now(), &self.mixer);
+        let clock = &self.settings.value.common.system.clock;
+        self.doors.refresh(Instant::now(), &self.mixer, clock);
         let wanted = self.shows_doors().then(|| self.doors_shown());
         let now = chora_kit::clock::now();
         let mut commands = Vec::new();

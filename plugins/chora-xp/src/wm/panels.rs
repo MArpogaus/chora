@@ -173,7 +173,9 @@ impl Wm {
         self.reopen(|p| matches!(p, Panel::Clock(_)))
             .unwrap_or_else(|| {
                 let now = crate::datetime::now().naive_local();
-                self.open_panel(Panel::Clock(DateDialog::new(now, area)))
+                let mut dialog = DateDialog::new(now, area);
+                dialog.hours = self.settings.value.common.system.clock.clone();
+                self.open_panel(Panel::Clock(dialog))
             })
     }
 
@@ -448,6 +450,11 @@ impl Wm {
         self.effects.set_toggles(config.effects);
         self.desk.terminal.clone_from(&config.terminal);
         self.notepad = apps::system_editors(config.editor.as_deref());
+        for panel in &mut self.panels {
+            if let Panel::Clock(dialog) = panel {
+                dialog.hours.clone_from(&config.common.system.clock);
+            }
+        }
         commands.extend(self.close_menu());
         commands.extend(self.build_menu(self.work_area()));
         commands

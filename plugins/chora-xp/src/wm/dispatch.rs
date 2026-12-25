@@ -346,8 +346,8 @@ impl Wm {
     }
 
     pub(super) fn now(&self) -> String {
-        crate::datetime::now()
-            .format(&self.settings.value.clock_format)
-            .to_string()
+        let settings = &self.settings.value;
+        let format = settings.common.system.clock.format(&settings.clock_format);
+        crate::datetime::now().format(&format).to_string()
     }
 }

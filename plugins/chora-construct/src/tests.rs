@@ -942,6 +942,20 @@ fn the_construct_hears_input_ungrabbed() {
     );
 }
 
+/// The clock of the doors reads the hours that the person wants, at once
+/// after the change of the system settings.
+#[test]
+fn the_clock_of_the_doors_has_the_hours_of_the_system() {
+    let (mut c, _) = on_fake_core("clock-hours");
+    let file = c.settings.file().to_owned();
+    for (hours, half) in [(12, true), (24, false)] {
+        chora_kit::testing::set_system(&mut c, &file, "clock.hours", hours);
+        c.draw_doors().unwrap();
+        let clock = &c.doors.clock;
+        assert_eq!(clock.ends_with('M'), half, "{hours} hours: {clock}");
+    }
+}
+
 /// dm-12 (take, beat 6): a recording that starts after the setting changed (its process starts
 /// some 0.5 s later) shows the whole fade from its first frame: the sky is still light there, not
 /// half-way to dark because the fade began on the clock that ran before the recording.
@@ -1000,7 +1014,7 @@ fn dark_mode_cross_fades_the_sky_over_half_a_second() {
     let dir = chora_kit::testing::TempDir::unmade("chora-construct-theme-fade").keep();
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("chora-construct.yaml");
-    chora_kit::testing::write_dark(&file, false);
+    chora_kit::testing::write_system(&file, "appearance.dark", false);
     let loaded = settings::File::load(file.clone(), config::DEFAULT).unwrap();
     let shaders = |name: &str, _: &str| Ok(name.to_owned());
     let mut c = Construct::new(rt, loaded, false, &shaders).unwrap();
@@ -1015,7 +1029,7 @@ fn dark_mode_cross_fades_the_sky_over_half_a_second() {
     };
     let light = sky(&c);
     assert!(light > 0.9, "the light sky is {light}");
-    chora_kit::testing::set_dark(&mut c, &file, true);
+    chora_kit::testing::set_system(&mut c, &file, "appearance.dark", true);
     let at_once = sky(&c);
     assert!(
         at_once > 0.8 * light,
@@ -1043,7 +1057,7 @@ fn dark_mode_cross_fades_the_glass_of_the_hud_with_the_space() {
     let dir = chora_kit::testing::TempDir::unmade("chora-construct-glass-fade").keep();
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("chora-construct.yaml");
-    chora_kit::testing::write_dark(&file, false);
+    chora_kit::testing::write_system(&file, "appearance.dark", false);
     let loaded = settings::File::load(file.clone(), config::DEFAULT).unwrap();
     let shaders = |name: &str, _: &str| Ok(name.to_owned());
     let mut c = Construct::new(rt, loaded, false, &shaders).unwrap();
@@ -1052,7 +1066,7 @@ fn dark_mode_cross_fades_the_glass_of_the_hud_with_the_space() {
         (c.styled().glass.tint[0] - light).abs() < 1e-9,
         "light glass"
     );
-    chora_kit::testing::set_dark(&mut c, &file, true);
+    chora_kit::testing::set_system(&mut c, &file, "appearance.dark", true);
     let at_once = c.styled().glass.tint[0];
     assert!(
         (at_once - light).abs() < 0.1 * (light - dark),

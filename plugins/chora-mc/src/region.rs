@@ -17,7 +17,7 @@ use crate::{
     scene::{MAX_TEXT, Scene, check_name},
     title_of,
 };
-use chora_kit::actions::System;
+use chora_kit::{actions::System, clock::wall};
 use chora_scene::{
     Command, Easing, NodeKind, PropsUpdate, ToplevelState, Transform, ipc::ClientError,
 };
@@ -344,17 +344,6 @@ pub fn command(command: &str, colors: &BTreeMap<String, [f64; 4]>, section: &str
     colors.iter().fold(command, |text, (name, rgba)| {
         text.replace(&format!("{{{name}}}"), &chora_kit::menu::hex(*rgba)[..6])
     })
-}
-
-/// The time now as `date` formats it; empty when `date` fails.
-pub fn date(format: &str) -> String {
-    std::process::Command::new("date")
-        .arg(format!("+{format}"))
-        .output()
-        .ok()
-        .filter(|out| out.status.success())
-        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
-        .unwrap_or_default()
 }
 
 /// The milliseconds to the next full minute, and a little more, never
@@ -1329,12 +1318,18 @@ impl Mc {
         self.apply(vec![focus])
     }
 
+    /// The time of day for a line that says when something came.
+    pub(crate) fn time(&self) -> String {
+        wall(&self.settings.value.common.system.clock.format("%H:%M"))
+    }
+
     /// The clocks anew, and a tick at the next minute.
     pub fn tick_clocks(&mut self) -> Vec<Command> {
         let contents = &self.settings.value.contents;
+        let clock = &self.settings.value.common.system.clock;
         self.clocks = (contents.iter())
             .filter(|(_, c)| c.kind == Kind::Clock)
-            .map(|(name, c)| (name.clone(), date(&c.format)))
+            .map(|(name, c)| (name.clone(), wall(&clock.format(&c.format))))
             .collect();
         vec![Command::Animate {
             id: crate::CLOCK.into(),

@@ -213,6 +213,7 @@ impl Plugin for Construct {
         self.glass.plain = false;
         crate::config::log_warnings(&self.settings.value);
         self.effects.set(&self.settings.value.effects);
+        self.doors.reads_the_clock();
         self.regrab().map_err(RpcError::rejected)?;
         self.start_theme_fade();
         self.restyle().map_err(RpcError::rejected)?;

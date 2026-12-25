@@ -240,6 +240,8 @@ struct Tiling {
     /// new ones: they fade over `dress::RECOLOR`, not at once.
     recolor_from: Option<theme::Colors>,
     scheme: theme::Scheme,
+    /// The hours of the clock of the panel (`clock.hours` of the system).
+    hours: Option<u8>,
     /// When the system is asked for its colour scheme again.
     theme_check: Option<std::time::Instant>,
     /// What the system asked for at the last answer.
@@ -548,10 +550,10 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     methods.extend(settings::File::<Config>::methods());
     let rt = Runtime::start(NAME, args.outputs.clone(), &EVENTS, methods)?;
     let book = lifecycle::book(rt.filters());
-    let settings_effects = settings.value.effects.clone();
     let mut tiling = Tiling {
         rt,
         wm: Wm::new(settings.value.clone()),
+        effects: Driver::new(&settings.value.effects),
         book,
         settings,
         ignore: args.ignore.clone(),
@@ -564,7 +566,6 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         dragged: None,
         gripped: None,
         springs: None,
-        effects: Driver::new(&settings_effects),
         bent: HashMap::new(),
         meshes: Vec::new(),
         volume: chora_kit::volume::Mixer::new(NAME),
@@ -589,6 +590,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         colors: theme::Colors::of(theme::Scheme::Ink),
         recolor_from: None,
         scheme: theme::Scheme::Ink,
+        hours: None,
         theme_check: None,
         system: None,
         theme_query: None,
@@ -1561,6 +1563,7 @@ mod tests {
             colors: theme::Colors::of(theme::Scheme::Ink),
             recolor_from: None,
             scheme: theme::Scheme::Ink,
+            hours: None,
             theme_check: None,
             system: None,
             theme_query: None,
@@ -3791,6 +3794,33 @@ esac"#;
         assert_eq!(config["output"], serde_json::json!(["!HEADLESS-2", "*"]));
         let include = dir.join("config.jsonc");
         assert_eq!(config["include"], serde_json::json!([include.to_str()]));
+    }
+
+    /// The clock of the panel has the hours of the system settings, unless
+    /// the person's own waybar.json has a format for it.
+    #[test]
+    fn the_clock_of_the_panel_has_the_hours_of_the_system() {
+        if !has_jq() {
+            return;
+        }
+        let waybar = r#"while [ $# -gt 0 ]; do [ "$1" = --config ] && cat "$2"; shift; done"#;
+        let format = |hours: &str| {
+            let choractl = CHORACTL.replace(
+                "*) exit 1 ;;",
+                &format!("\"get clock.hours \") echo {hours} ;;\n*) exit 1 ;;"),
+            );
+            let tools = [("choractl", choractl.as_str()), ("waybar", waybar)];
+            let bin = bin("hours", true, &tools);
+            outputs(&bin, &["A"], &["A"]);
+            let dir = waybar_dir();
+            let out = run(&bin, "waybar.sh", &[dir.to_str().expect("a path")], "C");
+            let config = printed(&out);
+            let config: serde_json::Value = serde_json::from_str(&config).expect(&config);
+            config["clock"]["format"].clone()
+        };
+        assert_eq!(format("12"), "{:%a %d %b %I:%M %p}");
+        assert!(format("24").is_null(), "the format of the flavor has 24");
+        assert!(format("null").is_null());
     }
 
     /// When the outputs change, waybar starts again with the outputs of

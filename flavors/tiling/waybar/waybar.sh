@@ -25,6 +25,7 @@
 # for as long as it and its waybar run, and a second start (the panel unit
 # beside the panel that chora-tiling started, or the other way round) says so
 # on stderr and ends with 0, so that a session never draws two bars.
+# The clock reads 12 hours when clock.hours of the system settings says so.
 # The file waybar.json in chora/tiling of the config directory, when it holds a
 # JSON object, is merged over the config of the flavor, `include` and `output`
 # excepted.
@@ -51,7 +52,18 @@ else
     echo "waybar.sh: flock (util-linux) is not installed; this start cannot tell whether the panel already runs" >&2
 fi
 
+clock_config() {
+    [ "$(choractl get clock.hours 2>/dev/null)" = 12 ] || {
+        echo '{}'
+        return
+    }
+    echo '{"clock": {"format": "{:%a %d %b %I:%M %p}"}}'
+}
+
 prepare() {
+    jq -n --arg include "$dir/config.jsonc" --argjson outputs "${outputs:-[\"*\"]}" \
+        --argjson clock "$(clock_config)" --argjson own "$(own_config)" \
+        '$clock + $own + {include: [$include], output: $outputs}' >"$config"
     # shellcheck disable=SC2174
     mkdir -p -m 700 "$style" "$style/icons"
     cp "$dir/style.css" "$style/style.css"
@@ -100,8 +112,6 @@ while :; do
     else
         outputs='["*"]'
     fi
-    jq -n --arg include "$dir/config.jsonc" --argjson outputs "${outputs:-[\"*\"]}" --argjson own "$(own_config)" \
-        '$own + {include: [$include], output: $outputs}' >"$config"
     prepare
     trap '' USR1 USR2 RTMIN+1 RTMIN+2
     waybar --config "$config" --style "$style/style.css" 9>&- &

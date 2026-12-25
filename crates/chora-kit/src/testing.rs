@@ -428,29 +428,33 @@ pub fn focus_changed(surface: Option<&str>) -> chora_scene::Event {
     }
 }
 
-/// Writes dark mode of the system next to the settings file `look`.
+/// Writes a setting of the system next to the settings file `look`.
 ///
 /// # Panics
 ///
-/// The file cannot be written.
-pub fn write_dark(look: &std::path::Path, dark: bool) {
-    let file = look.with_file_name("settings.yaml");
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    std::fs::write(file, format!("appearance:\n  dark: {dark}\n")).unwrap();
+/// The file cannot be written, or there is no such setting.
+pub fn write_system(look: &std::path::Path, key: &str, value: impl Into<Value>) {
+    crate::system::set_beside(look, key, value.into()).unwrap();
 }
 
-/// Sets dark mode of the system next to the settings file `look` and hands
-/// the plugin its event, on the way of a real one.
+/// Changes a setting of the system next to the settings file `look` and
+/// hands the plugin its event, on the way of a real one.
 ///
 /// # Panics
 ///
 /// The file cannot be written, or the plugin fails.
-pub fn set_dark<P: crate::runtime::Plugin>(plugin: &mut P, look: &std::path::Path, dark: bool) {
-    write_dark(look, dark);
+pub fn set_system<P: crate::runtime::Plugin>(
+    plugin: &mut P,
+    look: &std::path::Path,
+    key: &str,
+    value: impl Into<Value>,
+) {
+    let value = value.into();
+    write_system(look, key, value.clone());
     let event = chora_scene::Event::Emitted {
         event: crate::system::EVENT.into(),
         client: "choractl".into(),
-        data: json!({"key": "appearance.dark", "value": dark}),
+        data: json!({"key": key, "value": value}),
     };
     crate::runtime::dispatch(plugin, event).unwrap();
 }
