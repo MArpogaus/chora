@@ -1,5 +1,10 @@
 # Shared settings, drawn by each view (draft 12-25)
 
+**Built 12-25, with these changes to the draft below:** four rows (Look, Sound, Clock, Window motion). Super+comma opens
+them in every view. In mc they stand in the margin column with a door "Settings", not on a page of their own. In tiling the
+last line of the card opens the file. In xp the key opens the Control Panel of the Start menu, and Effects has the boxes for
+motion and dark mode; the clock has no control there, as XP had none in Date and Time. Open: the terminal row (owner).
+
 Owner 12-24: "have the share settings with "control pandel" like dialogues for all views after" and "yes, each view draws
 the shared settings in its own style". Rules that hold: D62 (one door per file), D73 (no theme system), D93 (one schema of
 the shared sections in chora-kit).

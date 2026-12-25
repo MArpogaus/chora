@@ -266,8 +266,13 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Round 88 on eba701619: film 9/9, 83 gates PASS, 2 red: the old foot, and construct-extra, a real fault under load (a quick
   step back hid the window that the cube had turned away from), fixed in e00956ce2. gate-lib and selftests green alone.
   dev = eba701619 (pushed 12-25).
-- Shared settings (design/shared-settings.md), on the session branch: one mechanism for all looks (52086edb0, 174f0af4d);
-  `clock.hours` for every clock (35ea41469). In work: `effects.motion`, then the list of rows in the kit (rows.rs), then one
-  drawing per look: tiling, mc, construct. The terminal row waits for the owner (tiling and mc start foot with own colours);
-  the microphone row stays out: only the person's own pointer may switch it, by the badge.
-- Running: round 89 (film and gates) on e00956ce2; then gate-lib and selftests alone, dev, Kim with RELEASE programs, round 2.
+- Shared settings (design/shared-settings.md), on the session branch, all four looks have them: one mechanism (52086edb0,
+  174f0af4d); `clock.hours` (35ea41469); `effects.motion` (90adaae2c); the rows in the kit and the card of tiling (1fb255b6c);
+  a glass card in the construct (658a23a6c); the margin column of mc with a door "Settings" (1139f5652); the dialogs of XP
+  (d970e8438). Super+comma opens them everywhere, in xp the Control Panel. Four rows: Look, Sound, Clock, Window motion.
+  The terminal row waits for the owner; the microphone row stays out. Gate: tests/gate-settings-rows.sh, all four looks.
+  Found on the way: volume keys did nothing while the key list of the construct was open (658a23a6c); mc lost the keyboard
+  after a change of the clock (1139f5652).
+- Round 89 on e00956ce2: film 9/9; reds: the old foot, and tiling-system and tiling-theme, a real fault of the new mechanism:
+  `settings.reload` kept the old shared settings. Fixed in 1ccf6438e with a test that was red first. dev was not pushed.
+- Running: round 90 (film and gates) on da9343201; then gate-lib and selftests alone, dev, Kim with RELEASE programs, round 2.
