@@ -21,8 +21,9 @@
 #    mesh of the pane has a depth; after a drop beside the cube it is
 #    still its pane, with a name, in front of the face at least at
 #    1:1. Then the pane rests when the pointer
-#    moves, and the camera is in no window; with the focus glow on the
-#    pane, a still desktop draws nothing (P1). A key typed during the
+#    moves, and the camera is in no window. While the keys go to the
+#    cube no pane has the focus glow; with the cube closed the pane ahead
+#    has it. Both ways a still desktop draws nothing (P1). A key typed during the
 #    fly-in into the pane reaches the window. The window exists at
 #    every step.
 #    The task button of the window leaves the taskbar of its face.
@@ -399,7 +400,7 @@ settle
 ok "after the release the pane rests and the camera is in no window"
 drawn() { ctl render-stats | python3 -I -c 'import json, sys; print(sorted((k, v["damaged_frames"], v["passes"]) for k, v in json.load(sys.stdin)["outputs"].items()))'; }
 focused_pane() { ctl query id:construct-focus | python3 -I -c 'import json, sys; n = json.load(sys.stdin); print(bool(n and n[0].get("visible")))'; }
-[ "$(focused_pane)" = True ] || fail "no pane shows the focus glow: $(focused_pane)"
+[ "$(focused_pane)" = False ] || fail "a pane shows the focus glow while the keys go to the cube"
 still() {
     local before
     for _ in 1 2 3; do
@@ -409,8 +410,8 @@ still() {
     done
     return 1
 }
-still || fail "a still desktop with a focused pane draws: $(drawn), 2 s later $(sleep 2; drawn)"
-ok "a still desktop with a focused pane draws nothing, by render.stats"
+still || fail "a still desktop with a pane beside the cube draws: $(drawn), 2 s later $(sleep 2; drawn)"
+ok "a still desktop with a pane beside the cube draws nothing, by render.stats, and no pane has the focus glow while the keys go to the cube"
 call pane.fly "{\"name\": \"$(pane_name "$surface")\"}" >/dev/null || fail "pane.fly"
 inject '[{"key": {"key": "x", "state": "pressed"}}, {"key": {"key": "x", "state": "released"}}]'
 [ "$(node "$surface" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0])')" = "construct-pane-$surface" ] ||
@@ -418,6 +419,12 @@ inject '[{"key": {"key": "x", "state": "pressed"}}, {"key": {"key": "x", "state"
 until_ok 'grep -q "^key 45$" "$work/given-probe.log"' 20 ||
     fail "a key typed during the fly-in did not reach the window: $(tail -n 3 "$work/given-probe.log")"
 ok "a key typed during the fly-in reaches the window"
+call cube.close '{}' >/dev/null || fail "cube.close"
+inject '[{"shortcut": {"keys": "Alt+Escape"}}]'
+until_ok '[ "$(focused_pane)" = True ]' 40 || fail "without a cube the pane ahead has no focus glow"
+settle
+still || fail "a still desktop with a focused pane draws: $(drawn), 2 s later $(sleep 2; drawn)"
+ok "with the cube closed the pane ahead has the focus glow, and the still desktop draws nothing"
 end_session
 
 keys_in() { grep -c "^key $2\$" "$1"; }
