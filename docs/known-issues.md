@@ -81,7 +81,7 @@ MINOR
 - sh-12: the question card shows no time left; xp and mc add no transcript line after an answer.
 - sh-14: the mute state has no word in tiling and xp (a dot or red sign only).
 - sh-15: Esc differs between looks; the keys sheet is blocked while the chat is open.
-- sh-16: launcher wording differs ("Open:", "Apps", ">"; "Run a program" vs "Start a program"). Reported fixed earlier (review raa-3); the ledger lists it again.
+- sh-16: fixed 12-25: the launcher says "Start a program" in every look; the Run box of xp keeps the "Open:" of the original.
 - The spoken prompt of a sub-agent's tool title may still keep bidi or hidden characters (the shown text is cleaned).
 - sh-28: documentation is stale on mc telling an injected click, and on the icon fallback to the temp directory.
 - sh-13, sh-17 (unverified: no check in the ledger since rc 3): state word spelled three ways and helper surface counted twice; HUD colours per theme.

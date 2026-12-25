@@ -10,7 +10,7 @@ use std::{
     process::ExitCode,
 };
 
-use crate::words::Language;
+use crate::words::{Language, Word};
 
 /// The name of the config file in the runtime directory of a look.
 const FILE: &str = "fuzzel.ini";
@@ -76,7 +76,7 @@ impl Style {
             "# {writer}\n\
              [main]\n\
              font=Inter:pixelsize=14\n\
-             prompt=\"{}  \"\n\
+             prompt=\"{START}  \"\n\
              width=36\n\
              lines=9\n\
              horizontal-pad={PAD}\n\
@@ -102,11 +102,8 @@ impl Style {
              [border]\n\
              width=1\n\
              radius={}\n",
-            match Language::of_session() {
-                Language::En => "Programs",
-                Language::De => "Programme",
-            },
-            self.radius
+            self.radius,
+            START = Word::StartAProgram.text(Language::of_session()),
         )
     }
 

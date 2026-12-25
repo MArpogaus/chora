@@ -128,6 +128,8 @@ pub enum Word {
     NoHelper,
     /// The state word of a helper door while no helper runs.
     NoHelperDoor,
+    /// The prompt of the launcher, the same in every look.
+    StartAProgram,
     /// Messages of the transcript are missing.
     Dropped,
     /// Typed text waits and was changed after Enter.
@@ -252,7 +254,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 99] = [
+pub const ALL: [Word; 100] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -294,6 +296,7 @@ pub const ALL: [Word; 99] = [
     Word::GreetingNoHelper,
     Word::NoHelper,
     Word::NoHelperDoor,
+    Word::StartAProgram,
     Word::Dropped,
     Word::NotSent,
     Word::Lines,
@@ -412,6 +415,7 @@ impl Word {
             Self::CloseNote => "{name} goes on working.",
             Self::NoHelper => "No helper is set up. Ask the person who set up this computer.",
             Self::NoHelperDoor => "No helper",
+            Self::StartAProgram => "Start a program",
             Self::Dropped => "Earlier messages were dropped.",
             Self::NotSent => "Not sent. Press Enter to send.",
             Self::Lines => "{n} lines",
@@ -527,6 +531,7 @@ impl Word {
             Self::CloseNote => "{name} arbeitet weiter.",
             Self::NoHelper => "Kein Helfer eingerichtet. Fragen Sie, wer den Computer betreut.",
             Self::NoHelperDoor => "Kein Helfer",
+            Self::StartAProgram => "Programm starten",
             Self::Dropped => "Frühere Nachrichten wurden verworfen.",
             Self::NotSent => "Nicht gesendet. Zum Senden Enter drücken.",
             Self::Lines => "{n} Zeilen",

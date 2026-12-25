@@ -43,7 +43,7 @@ pub fn apps(
 ) -> Vec<App> {
     let mut apps: Vec<App> = entries
         .into_iter()
-        .filter(|e| !e.hidden && !e.exec.is_empty() && e.installed(&on_path))
+        .filter(|e| !e.hidden && !is_a_part(&e.exec) && e.installed(&on_path))
         .map(|e| {
             let program = e.exec.split_whitespace().next().unwrap_or_default();
             let program = program.rsplit('/').next().unwrap_or(program);
@@ -61,6 +61,20 @@ pub fn apps(
     apps.sort_by_cached_key(|a| a.name.to_lowercase());
     apps.dedup_by(|b, a| a.name == b.name);
     apps
+}
+
+/// Whether a command starts nothing that a person can use alone: none, the
+/// server of foot, its client, which fails without the server, and the
+/// viewer of `ImageMagick`, which shows an empty box without a picture.
+fn is_a_part(exec: &str) -> bool {
+    let mut words = exec.split_whitespace();
+    let program = words.next().unwrap_or_default();
+    let program = program.rsplit('/').next().unwrap_or(program);
+    match program {
+        "" | "footclient" => true,
+        "foot" => words.any(|word| word == "--server" || word == "-s"),
+        _ => program == "display" || program.starts_with("display-im"),
+    }
 }
 
 impl App {
@@ -525,7 +539,7 @@ mod tests {
     #[test]
     fn the_helper_row_names_the_helper_that_the_door_names() {
         assert_eq!(helper_of_door("atlas · idle").as_deref(), Some("atlas"));
-        assert_eq!(helper_of_door("coder").as_deref(), Some("coder"));
+        assert_eq!(helper_of_door("Thinking"), None, "the state of voice alone");
         assert_eq!(helper_of_door("No helper"), None);
         assert_eq!(helper_of_door("Kein Helfer"), None);
         assert_eq!(helper_of_door("  "), None);
@@ -645,6 +659,26 @@ mod tests {
             "foot",
             on_path,
         )
+    }
+
+    /// The review of 12-24: the list offered the server and the client of
+    /// foot and the picture viewer of `ImageMagick`, which open nothing.
+    #[test]
+    fn the_list_offers_no_program_that_opens_nothing_alone() {
+        let entries = [
+            entry("Foot", "foot"),
+            entry("Foot Server", "foot --server"),
+            entry("Foot Client", "footclient"),
+            entry(
+                "ImageMagick (color depth=q16)",
+                "/usr/bin/display-im6.q16 -nostdin",
+            ),
+            entry("Displays", "displays"),
+        ];
+        let names: Vec<String> = (apps(entries, "foot", |_| true).into_iter())
+            .map(|app| app.name)
+            .collect();
+        assert_eq!(names, ["Displays", "Foot"]);
     }
 
     #[test]

@@ -316,45 +316,23 @@ fn icon(color: &str, shapes: &str, size: u32) -> String {
 }
 
 fn fuzzel(c: &Colors) -> String {
-    let [surface, text, muted, accent, on_accent, line] = [
-        &c.surface,
-        &c.text,
-        &c.muted,
-        &c.accent,
-        &c.on_accent,
-        &c.line,
-    ]
-    .map(|x| format!("{}ff", bare(x)));
-    format!(
-        "# The launcher of the tiling flavor, themed and opaque. Written by\n\
-         # chora-tiling --apply-theme from the palette of chora-tiling.yaml.\n\
-         [main]\n\
-         font=Inter:pixelsize=14\n\
-         prompt=\"Apps  \"\n\
-         width=36\n\
-         lines=9\n\
-         horizontal-pad=20\n\
-         vertical-pad=16\n\
-         inner-pad=8\n\
-         line-height=28\n\
-         icons-enabled=no\n\
-         \n\
-         [colors]\n\
-         background={surface}\n\
-         text={text}\n\
-         prompt={muted}\n\
-         placeholder={muted}\n\
-         input={text}\n\
-         counter={muted}\n\
-         match={accent}\n\
-         selection={accent}\n\
-         selection-text={on_accent}\n\
-         selection-match={on_accent}\n\
-         border={line}\n\
-         \n\
-         [border]\n\
-         width=1\n\
-         radius=12\n"
+    let opaque = |color: &str| {
+        let [r, g, b] = channels(color);
+        [r, g, b, 1.0]
+    };
+    let style = chora_kit::menu::Style {
+        background: opaque(&c.surface),
+        text: opaque(&c.text),
+        muted: opaque(&c.muted),
+        accent: opaque(&c.accent),
+        selection: [opaque(&c.accent), opaque(&c.on_accent)],
+        border: opaque(&c.line),
+        radius: 12,
+        words_at: None,
+    };
+    style.config(
+        "The launcher of the tiling flavor, themed and opaque. Written by\n\
+         # chora-tiling --apply-theme from the palette of chora-tiling.yaml.",
     )
 }
 

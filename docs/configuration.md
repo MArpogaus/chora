@@ -1999,7 +1999,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   does too, as the default bindings of `chora-tiling` say. The bindings
   start the programs of the flavor with `chora-tiling --launch PROGRAM`, which
   adds the config file of the palette: `foot.ini` for foot, `fuzzel.ini` for
-  fuzzel (opaque, Inter 14 px, radius 12, prompt "Apps", the selected row
+  fuzzel (opaque, Inter 14 px, radius 12, prompt "Start a program" as in every look, the selected row
   in the accent) and `swaylock.conf` for swaylock.
   It looks in `chora/tiling/` of the config directory first (a file of
   yours wins), then in `chora-tiling/theme/` of the runtime directory,
