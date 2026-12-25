@@ -353,7 +353,7 @@ beats:
     - {do: wait, seconds: 0.4}
     assert:
     - {windows: {same_as: take}}
-    - {tiling: {windows: 3, outer: 32, inner: 24, border: 6, accent: '#f59e0b', fade: 0.1}}
+    - {tiling: {windows: 3, outer: 32, inner: 24, border: 6, accent: '#f59e0b', fade: true}}
     - {capture: {name: rice-after, colours: 40, differs_from: rice-before, output: tiling}}
   - name: Fly out, the tiling view stays whole in the space
     mark: tiling.out

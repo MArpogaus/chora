@@ -1603,9 +1603,12 @@ class Editing(unittest.TestCase):
         before = {"sizes": {"tc-a": (100, 80)}, "rings": {"tb-a": "#334155"}}
         late = {"sizes": {"tc-a": (140, 100)}, "rings": {"tb-a": "#64748b"}}
         mid = {"sizes": {"tc-a": (118, 90)}, "rings": {"tb-a": "#4a5a6e"}}
-        self.assertTrue(playbook.faded(before, mid, late))
-        self.assertFalse(playbook.faded(before, late, late), "at once: the gaps are there already")
-        self.assertFalse(playbook.faded(before, {**mid, "rings": before["rings"]}, late), "the ring did not change")
+        self.assertTrue(playbook.faded(before, [before, mid, late], late))
+        self.assertFalse(playbook.faded(before, [before, late], late), "at once: the gaps are there already")
+        half = {**mid, "rings": before["rings"]}
+        self.assertFalse(playbook.faded(before, [half, late], late), "the ring changed at once")
+        after = {**late, "rings": mid["rings"]}
+        self.assertTrue(playbook.faded(before, [half, after, late], late), "the ring came after the gaps")
 
     def test_beat_4_types_the_config_before_the_reload(self):
         beat = next(b for b in playbook.load()["beats"] if b["id"] == 5)

@@ -537,17 +537,22 @@ def edit_plan(text, settings):
     return plan
 
 
-def faded(before, early, late):
-    """dm-24: a reshape and a recolour are fades: the size of a clip (the gaps) and the colour of an inactive ring were neither at the old value nor at
-    the new one when `early` was read, in the states `before` the reload, `early` and `late` (`sizes` and `rings`, by node)."""
-    return all(any(before[kind][n] != late[kind][n] and early[kind].get(n) not in (before[kind][n], late[kind][n]) for n in before[kind]) for kind in ("sizes", "rings"))
+def faded(before, seen, late):
+    """dm-24: a reshape and a recolour are fades: the size of a clip (the gaps) and the colour of an inactive ring were each neither at the old value nor
+    at the new one in one of the states `seen` between the state `before` the reload and the `late` one (`sizes` and `rings`, by node)."""
+
+    def on_its_way(kind):
+        old, new = before[kind], late[kind]
+        return any(old[n] != new[n] and state[kind].get(n) not in (old[n], new[n]) for state in seen for n in old)
+
+    return on_its_way("sizes") and on_its_way("rings")
 
 
 def a_tiling(take, arg):
     """`tiling: {windows, outer, inner, border, accent, fade, filled}` (dm-10): what the tiling desktop looks like, read from the scene: the
     surfaces of tiling on its output (`windows`), the gap from the edge of the work area to the border of a window (`outer`),
-    the gap between two borders (`inner`), the width of the border, the accent of the focus border (`#rrggbb`) and the border still on its way to its new
-    colours `fade` seconds after the last reload of the config (a fade, not a change at once); with `filled` the surface of each tile covers the box of its clip."""
+    the gap between two borders (`inner`), the width of the border, the accent of the focus border (`#rrggbb`) and with `fade` the gaps and the
+    borders seen on their way at the last reload of the config (a fade, not a change at once); with `filled` the surface of each tile covers the box of its clip."""
 
     def uniforms(node):
         return node.get("uniforms") or (node.get("props") or {}).get("uniforms") or node.get("props") or {}
@@ -585,12 +590,12 @@ def a_tiling(take, arg):
             got = sorted(set(getattr(take, "accents", None) or [hex_of(b["from"]) for b in borders if b.get("from")]))
             if got != [arg["accent"]]:
                 red.append(f"the focus border starts in {', '.join(got) or 'none'}, expected {arg['accent']}")
-        if "fade" in arg:
-            took = getattr(take, "border_fade", None)
-            if took is None:
+        if arg.get("fade"):
+            fades = getattr(take, "border_fade", None)
+            if fades is None:
                 red.append("the gaps and the borders were not watched after the reload")
-            elif took < arg["fade"]:
-                red.append(f"the gaps and the borders had changed at once, expected them to be on their way still {arg['fade']} s after the reload")
+            elif not fades:
+                red.append("the gaps or the borders changed at once after the reload, expected them to fade")
         return red
 
     return check
@@ -1805,28 +1810,29 @@ class Take:
                 accents[name] = hex_of(uniforms(n)["from"])
         return {"sizes": sizes, "rings": rings, "accents": accents}
 
-    def watch_reshape(self, before, seconds=0.1):
-        """dm-24: whether the gaps and the inactive borders are still on their way `seconds` after the reload, in the time of the scene (it runs only while
-        a chunk records): the reload is recorded in chunks of 0.1 s until the gaps or the colours start to move (the layout waits for the clients to commit their new sizes, and the scene
-        stands still in between), `seconds` more, the state is read, one second more, and read again (`faded`). Returns `seconds` when both were between the old and the new
-        value, else 0: a change at once, or none. The accent of the focus border at the end is kept in `accents`."""
+    def watch_reshape(self, before):
+        """dm-24: whether the gaps and the inactive borders change on their way at a reload, and not at once. The scene runs only while a chunk records, so
+        the reload is recorded in chunks of one frame until the gaps and the colours stand still again, and the state is read after each (`faded`). The
+        layout waits for the clients to commit their new sizes, so the first ones may show no change. The accents of the focus border at the end are kept
+        in `accents`."""
         t = self.t
-        for _ in range(60):
-            t.wait(0.1)
+        seen = [before]
+        still = 0
+        for _ in range(200):
+            t.wait(1 / FPS)
             t.flush("reload")
-            now = self.reshape_state()
-            if now["sizes"] != before["sizes"] or now["rings"] != before["rings"]:
+            seen.append(self.reshape_state())
+            moved = any(seen[-1][kind] != before[kind] for kind in ("sizes", "rings"))
+            still = still + 1 if moved and seen[-1] == seen[-2] else 0
+            if still == 5:
                 break
-        t.wait(seconds)
-        t.flush("early")
-        early = self.reshape_state()
         t.wait(1.0)
         t.flush("late")
         late = self.reshape_state()
         self.accents = list(late["accents"].values())
         if os.environ.get("WATCH_DEBUG"):
-            print(f"watch before {before} early {early} late {late}", file=sys.stderr)
-        return seconds if faded(before, early, late) else 0.0
+            print(f"watch seen {seen} late {late}", file=sys.stderr)
+        return faded(before, seen, late)
 
     def said_now(self, text):
         """A sentence that the person says from this frame on: the recording shows it as a line of its own."""
