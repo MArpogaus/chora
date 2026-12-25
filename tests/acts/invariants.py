@@ -245,6 +245,7 @@ XP_PX = 11
 XP_PARTS = {"xp", "desk", "panel"}
 STATE_WORD = re.compile(r"-state$")
 KEY_LINE = re.compile(r"(?:^|[-_])(?:keys?|keycap|button|btn)(?:[-_]|$)|-k$|^construct-mode-")
+LETTER = 3.0
 READ = 4.5
 READ_KEY = 7.0
 LEADING = 0.25
@@ -571,6 +572,13 @@ def least_px(owner, looks):
     return XP_PX if owner in XP_PARTS or (owner == "notify" and looks == {"xp"}) else LEAST_PX
 
 
+def turned_away(snap, nodes, output, box, words, rect):
+    """Whether a text on a plane in the space is squeezed below LETTER pixels a letter, as on a
+    seat of a cylinder seen from its edge: nobody reads it there, and its strokes, thinner than a
+    pixel, mix with their ground whatever their colour is."""
+    return rect[2] / len(words) < LETTER and placement(snap, nodes, output, box) is None
+
+
 def guide_breaches(snap):
     """Text that is too small, and text of too little contrast on the capture."""
     out = []
@@ -598,7 +606,7 @@ def guide_breaches(snap):
                 out.append(f"on {output} {words!r} ({label}) has no font size, its size cannot be checked")
             elif px < least and not STATE_WORD.search(label):
                 out.append(f"on {output} {words!r} ({label}) is {px:g} px, the guide wants {least} px")
-            if rows is None or hidden:
+            if rows is None or hidden or turned_away(snap, nodes, output, boxes[output][index], words, rect):
                 continue
             x, y = max(int(rect[0] * scale), 0), max(int(rect[1] * scale), 0)
             w = min(int((rect[0] + rect[2]) * scale), len(rows[0]) // 4) - x

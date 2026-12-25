@@ -1480,6 +1480,18 @@ class GuideContrast(unittest.TestCase):
         after = snap(nodes=nodes, shots=shot())
         self.assertTrue(any("cannot be measured" in b for b in breaches("I6", snap(), after)))
 
+    def test_a_word_on_a_plane_seen_from_its_edge_has_no_contrast_to_measure(self):
+        """The film of 12-25: the word of a free seat of the cylinder, ten pixels wide for its 17 letters."""
+        turned = [1.0 if i % 5 == 0 else 0.0 for i in range(16)]
+        turned[2] = 0.5
+        for width, matrix, red in ((20, turned, False), (20, None, True), (80, turned, True)):
+            node = text_node("mc-line", "Next step", (100, 100, width, 20)) | {"font_size": 16}
+            if matrix:
+                node["transform"] = {"matrix": matrix}
+            shots = shot(ink=(200, 200, 200), at=(100, 104, width, 10))
+            found = breaches("I6", snap(), snap(nodes=[*snap().nodes, node], shots=shots))
+            self.assertEqual(any("contrast" in b for b in found), red, (width, bool(matrix), found))
+
     def test_ink_of_the_colour_of_the_back_fails(self):
         found = breaches("I6", snap(), self.after((255, 255, 255)))
         self.assertTrue(any("1.00:1" in b for b in found), found)
