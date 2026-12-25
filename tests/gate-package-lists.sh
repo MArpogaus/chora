@@ -1,8 +1,9 @@
 #!/bin/bash
 # Fails when a path that dist/build-arch.sh expects in the Arch package has
 # no install rule in dist/arch/PKGBUILD, or when a path under
-# /usr/share/chora/ has no asset in crates/chora/Cargo.toml. It builds
-# nothing, so a missing install rule shows before the package job.
+# /usr/share/chora/ has no asset in crates/chora/Cargo.toml, or when one
+# package has a program that the other lacks. It builds nothing, so a
+# missing install rule shows before the package job.
 #
 # Usage: tests/gate-package-lists.sh
 # Exit status: 0 every path has its rules, 1 a rule is missing.
@@ -26,7 +27,19 @@ has_install_rule() {
     return 1
 }
 
+arch_programs() {
+    sed -n 's/^  for bin in \(.*\); do$/\1/p' dist/arch/PKGBUILD | tr ' ' '\n' | sort
+}
+
+rpm_programs() {
+    sed -n 's|.*source = "target/release/\([^"]*\)", dest = "/usr/bin/.*|\1|p' crates/chora/Cargo.toml | sort
+}
+
 failed=0
+while read -r program; do
+    echo "FAIL $program is in one package only"
+    failed=1
+done < <(comm -3 <(arch_programs) <(rpm_programs) | tr -d '\t' | grep .)
 while read -r path; do
     directory=$(dirname "$path")
     if ! has_install_rule "$path"; then

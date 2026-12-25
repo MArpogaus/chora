@@ -44,6 +44,8 @@ assets = [
   { source = "target/release/chora-xp", dest = "/usr/bin/chora-xp", mode = "755" },
   { source = "target/release/chora-notify", dest = "/usr/bin/chora-notify", mode = "755" },
   { source = "target/release/chora-assistant", dest = "/usr/bin/chora-assistant", mode = "755" },
+  { source = "target/release/chora-chat", dest = "/usr/bin/chora-chat", mode = "755" },
+  { source = "target/release/chora-effects", dest = "/usr/bin/chora-effects", mode = "755" },
   # The neutral asset folder of each block (D73).
   { source = "../../plugins/chora-notify/assets/*", dest = "/usr/share/chora/notify/assets/", mode = "644" },
   { source = "../../plugins/chora-notify/looks/construct/*", dest = "/usr/share/chora/notify/looks/construct/", mode = "644" },
