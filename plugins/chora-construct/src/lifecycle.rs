@@ -489,6 +489,32 @@ mod tests {
         );
     }
 
+    /// Round 2 of the simulated users (12-25): with one pane typed into, a
+    /// click on another gave it the keys, but the ring stayed on the first
+    /// until the next click, so the person typed into a window without it.
+    #[test]
+    fn the_ring_goes_with_the_keys_from_pane_to_pane() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "ring-goes");
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        construct.comes.clear();
+        construct.unfilled.clear();
+        for id in ["s1", "s2", "s1"] {
+            let focus = chora_kit::testing::focus_changed(Some(id));
+            construct.event(focus).unwrap();
+            let named = construct.panes.iter().find(|p| p.window() == Some(id));
+            let ring = construct.sent.as_ref().and_then(|look| look.focus.clone());
+            assert_eq!(
+                ring,
+                named.map(|p| p.name.clone()),
+                "the keys are with {id}"
+            );
+        }
+    }
+
     /// The construct holds its own chords in the walk too: they did nothing
     /// while the launcher had the keyboard (round 2 of the simulated users,
     /// 12-25), and a press on its way while they were let go was lost

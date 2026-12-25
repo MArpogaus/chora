@@ -16,15 +16,19 @@ impl Plugin for Construct {
         &mut self.rt
     }
 
-    /// An event, and a regrab and a frame, for the ring and the names, when
-    /// it changed whether the window of a pane has the keyboard
-    /// (`keys_with_pane`): a press on a pane in the walk, a
-    /// `focus.changed`, or the walk that takes the keyboard back.
+    /// An event, and a regrab when it changed whether the window of a pane
+    /// has the keyboard (`keys_with_pane`): a press on a pane in the walk, a
+    /// `focus.changed`, or the walk that takes the keyboard back. A frame
+    /// then, and when the keyboard went from one pane to another, for the
+    /// ring and the names.
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
-        let held = self.keys_with_pane();
+        let (held, typed) = (self.keys_with_pane(), self.typed_into());
         self.on_event(event)?;
-        if held != self.keys_with_pane() {
+        let turned = held != self.keys_with_pane();
+        if turned {
             self.regrab()?;
+        }
+        if turned || typed != self.typed_into() {
             self.frame()?;
         }
         Ok(())
