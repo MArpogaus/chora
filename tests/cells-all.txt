@@ -57,6 +57,7 @@ tests/2d-guard.sh 8742dee
 tests/agent-sandbox.sh
 tests/agent.sh "./target/debug" "$out"
 tests/cells-for-selftest.sh
+tests/ci-local.sh machete
 tests/clippy-ratchet-selftest.sh
 tests/cut-check-selftest.sh
 tests/flavor-units.py
