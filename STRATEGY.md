@@ -372,5 +372,12 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   after the chat closed (91d824157); the cube was a blank block until its desktop had drawn (fc539ccde).
   By design: the walk hints go after 6 s; a window comes back from the cube at the size it had there (two users wish its old
   size). Of the test machine: dropped effects under load.
-- Round 96 (film, 85 gates) runs on fc539ccde. Then gate-lib and selftests alone, dev, CI. As this check round still found
-  a bug that blocks (dead keys), one more fresh user in the construct follows.
+- Round 96 (fc539ccde): film 8 of 9, gates not run (disk full). Beat 9 red: the contrast of a word on a seat seen from its
+  edge (I6 now skips a word on a slanted plane below 3 px a letter, a3842b272; a change of the check, not of the product), and
+  the construct missed the 10 s of one `clock.step` as the burn began. Cause NOT found; it did not come back in round 97, where
+  183 stack samples of the construct all show it waiting for events and never blocked in a call.
+- Speed: the film ran at about half the speed of round 94. The programs of round 94 itself now need 57 s for a scene that took
+  40 s in the afternoon, so most of it is the machine. The code costs 5-9 % more in a full room (three terminals, cube,
+  cylinder; software renderer), an empty room the same. Not bisected; the smooth edges are the likely part.
+- Round 97 (a3842b272): film 9 of 9, looked through by eye. 85 gates run. Then gate-lib and selftests alone, dev, CI. As the
+  check round still found a bug that blocks (dead keys), one more fresh user in the construct follows.
