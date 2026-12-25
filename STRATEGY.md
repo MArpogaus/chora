@@ -388,4 +388,9 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   (e873add89). W16's steps with Alt+y need a person: an injected key answers no security question, by design.
 - Polish list, new: stood back from a cube, a pane has no glow under the pointer (rule 16 of construct-style.md): the panes
   pass the pointer on and the core tells moves only with a button down. Needs an input area per pane; clicks and drags work.
-- Next: CI of df9433a48, then one more fresh user in the construct (the check round found dead keys, a bug that blocks).
+- CI of df9433a48: e2e red once more, this time a real bug of the XP split: xp started again before its desktop, so its
+  windows came to lie 88 px to the left, over the icons (W2). Fixed in 712f2a01e (`icon_strip`), on dev.
+- Gates of a round are /tmp/xr/steps88 now: my list had left out `e2e-1`, `e2e-2` and `pre-commit`, so only CI ran them.
+  Known red only here: `test` (foot 1.16.2) and `e2e-2` (gate-0.9-session-units trips over Debian's foot-server.socket).
+  Copy all binaries into wt/gate/target/debug, not some: mixed builds break the JSON that the gates read.
+- Next: CI of 712f2a01e; Vera, a fresh user with the keyboard only, in the construct.
