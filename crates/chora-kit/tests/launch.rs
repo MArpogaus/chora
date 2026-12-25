@@ -12,7 +12,7 @@ use std::{
 
 use chora_kit::{
     conn::Conn,
-    launch::{Answer, Candidate, Change, Launches, Starter, Why},
+    launch::{self, Answer, Candidate, Change, Launches, Starter, Why},
     testing::FakeCore,
 };
 
@@ -208,4 +208,29 @@ fn a_program_that_exits_after_its_window_is_no_failure() {
     std::thread::sleep(Duration::from_millis(500));
     assert_eq!(look.launches.collect(), []);
     assert_eq!(look.launches.check(look.began), []);
+}
+
+/// Round 2 of the simulated users (12-25): a program from the list that
+/// did not open said nothing, and a slow one looked the same. The list
+/// follows what it starts: a failure is a notice that stays, a slow start
+/// one that goes, and a command that needs no window says nothing.
+#[test]
+fn the_list_says_that_a_program_is_slow_or_did_not_open() {
+    let said = |command: &str| {
+        let core = FakeCore::start();
+        core.answer_with(chora_kit::notice::SHOW, serde_json::json!({"id": 7}));
+        let mut look = Look::new(&core);
+        let start = ("Writer".to_owned(), None);
+        launch::follow(&mut look.conn, &mut look.launches, command, start).unwrap();
+        let model = core.model();
+        let calls = model.lock().unwrap().called.clone();
+        let line = |call: &serde_json::Value| {
+            let summary = call["params"]["summary"].as_str().unwrap_or("closed");
+            summary.to_owned()
+        };
+        calls.iter().map(line).collect::<Vec<_>>()
+    };
+    assert_eq!(said("exit 3"), ["Cannot open Writer"]);
+    assert_eq!(said("true"), [""; 0]);
+    assert_eq!(said("sleep 2.3"), ["Starting Writer", "closed"]);
 }

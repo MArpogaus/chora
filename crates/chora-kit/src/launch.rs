@@ -24,6 +24,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod follow;
+pub use follow::follow;
+
 /// How long a program starts unnoticed before a message says so.
 pub const SHOW_AFTER: Duration = Duration::from_secs(2);
 
@@ -275,6 +278,8 @@ struct Started {
 /// The programs that started and wait for their first window.
 pub struct Launches {
     entries: Vec<Entry>,
+    /// How many starts have no answer yet.
+    asked: usize,
     windows: u64,
     /// How many of the windows carried no token: only those can be the
     /// window of a start that loads, so only they end its message.
@@ -307,6 +312,7 @@ impl Launches {
         let (sender, heard) = channel();
         Self {
             entries: Vec::new(),
+            asked: 0,
             windows: 0,
             bare: 0,
             opened: Vec::new(),
@@ -399,6 +405,7 @@ impl Launches {
         let windows_before = self.windows;
         let bare_before = self.bare;
         let name = name.to_owned();
+        self.asked += 1;
         std::thread::spawn(move || {
             let answer = starter(&command, next.activation.as_deref());
             let _ = sender.send(Heard::Started(Started {
@@ -457,6 +464,9 @@ impl Launches {
 
     fn drain(&mut self) {
         while let Ok(heard) = self.heard.try_recv() {
+            if matches!(heard, Heard::Started(_)) {
+                self.asked = self.asked.saturating_sub(1);
+            }
             match heard {
                 Heard::Started(started) if started.answer.is_some() => self.add(started),
                 Heard::Started(started) => {
@@ -527,6 +537,15 @@ impl Launches {
         let entry = self.entries.remove(i);
         self.served(entry.name, entry.next);
         entry.note
+    }
+
+    /// Whether a start is still open: its answer is on the way, its
+    /// program runs without a window so far, or it failed and
+    /// [`Self::check`] has not said so yet.
+    #[must_use]
+    pub fn waits(&self) -> bool {
+        let crashed = |e: &Entry| e.next.status.as_ref().is_some_and(|file| file.failed());
+        self.asked > 0 || self.entries.iter().any(|e| !e.gone || crashed(e))
     }
 
     /// Keeps the id of the message that says a program starts.

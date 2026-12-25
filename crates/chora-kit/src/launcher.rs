@@ -12,7 +12,9 @@ use std::{
 };
 
 use crate::{
+    conn::Conn,
     desktop_entry::{self, Entry},
+    launch::{self, Launches},
     words::{Language, Word},
 };
 
@@ -471,7 +473,8 @@ pub struct Tiling<'a> {
 /// [`tiling_order`], its chat row names the helper and its rows that move
 /// a window are there only with a window. The connection opens before the
 /// list, so that the core counts the choice as an act for the launcher and
-/// what starts may take the keyboard, as the chat field does.
+/// what starts may take the keyboard, as the chat field does. It follows
+/// the program until its window shows ([`launch::follow`]).
 pub fn run_ordered(
     fuzzel: &[String],
     terminal: &str,
@@ -498,14 +501,35 @@ pub fn run_ordered(
             apps.push(no_window_row(tiling.language));
         }
     }
-    let mut conn = crate::conn::Conn::visit("launcher")
+    let mut conn = Conn::visit("launcher")
         .inspect_err(|err| eprintln!("launcher: cannot connect: {err}"))
         .ok();
     let chosen = choose_reporting(fuzzel, &apps, &mut |why| tell(conn.as_mut(), why));
-    if let Some(command) = chosen {
-        let token = conn.and_then(|mut conn| conn.activation_token());
-        crate::launch::run(&command, token.as_deref());
+    let Some(command) = chosen else { return };
+    let token = conn.as_mut().and_then(Conn::activation_token);
+    match conn.filter(|_| !own_row(&command)) {
+        Some(mut conn) => {
+            let start = (name_of(&apps, &command), token);
+            let mut launches = Launches::new();
+            if let Err(err) = launch::follow(&mut conn, &mut launches, &command, start) {
+                eprintln!("launcher: cannot follow {command:?}: {err}");
+            }
+        }
+        None => launch::run(&command, token.as_deref()),
     }
+}
+
+/// Whether the command is one of chora itself, as the chat, a theme or a
+/// screenshot: it opens no window of its own and says itself what it did.
+fn own_row(command: &str) -> bool {
+    launch::program_name(command).starts_with("chora-")
+}
+
+/// The name of the row that `command` came from, else the program that the
+/// person typed.
+fn name_of(apps: &[App], command: &str) -> String {
+    (apps.iter().find(|app| app.command == command))
+        .map_or_else(|| launch::program_name(command), |app| app.name.clone())
 }
 
 #[cfg(test)]
