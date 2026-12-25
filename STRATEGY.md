@@ -313,3 +313,14 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   Give to a missing manager does say why (Kim's picture came before the notice), but the key list offered it: it lists only
   managers that run now. The rest of Kim: clock row against the XP clock, words on empty cylinder seats, paperclip while the
   sheets are open.
+- dev pushed 775ad030c, 12-25, CI green in every job. The owner builds it on the ZBook for the live check.
+- On the session branch since (answers of 12-25): way out of a pane, Super+Shift+Y (474f1f79e); no badge at rest
+  (3a6331a2b); packages for a build (302a5a9fe); "Start a program" (f63117ed1); terminal row (344287705); XP Turn Off with
+  three buttons, Lock in Log Off (aec9fa2f0); tiling moves in 220 ms and opens opaque, ring and box in one time (762444a63).
+- The rest of Kim: a free seat says "Drop a window here", one key for the key list everywhere (541f61142). Left on purpose:
+  the clock row shows 24 hours while XP keeps its own 12 until a person chooses (documented); the paperclip gives way to
+  the figure of the space while a card of the space has the keyboard, and comes back.
+- Dead files (answer 1): archived in archive/dev-12-25 of this branch, then removed: plans and scripts (6595803cd), notice slot
+  of mc (3dba286bb), landing tools with --tier, --areas, --cells of the merge gate (a464bfd2c). Two items of my list were
+  wrong and stay: examples/loader/donut.py and walk.py (loader.py imports them) and tests/ratchet-raise.sh (a commit hook
+  in use). The owner is told.
