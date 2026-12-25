@@ -142,10 +142,10 @@ impl Mc {
     /// Takes a new window into the scene that started it, or into a new
     /// scene of its own, and shows it. True when it is mc's now.
     /// The start adopts the free surfaces that events then announce too.
-    /// A new window of a program that the Programs door started (a click or
-    /// the keys of a remote) leaves the keyboard on its page, as a plain turn
-    /// does: the arrows and Escape of a remote act on the page and never reach
-    /// the program, and Return gives the keyboard to the window (mc-65). Any
+    /// A new window of a program that the keys of a remote started at the
+    /// Programs door leaves the keyboard on its page, as a plain turn does:
+    /// the arrows and Escape act on the page and never reach the program,
+    /// and Return gives the keyboard to the window (mc-65). Any
     /// other new window takes the keyboard, except one of app.open, or one
     /// without `keys`.
     /// Another window manager took it first; the new scene goes.
@@ -229,7 +229,7 @@ impl Mc {
         self.apply(vec![meta])
     }
 
-    /// Whether the window that comes is the start of the Programs door
+    /// Whether the window that comes is the start of a remote
     /// (`fresh`: a new window that the person shows): the start counts once
     /// and only where plain keys turn the page (mc-65).
     fn door_started(&mut self, fresh: bool) -> bool {

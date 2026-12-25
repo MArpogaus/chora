@@ -10,8 +10,9 @@
 #                   swarm-7), opens the launcher: a fuzzel on the screen
 #                   (mc-66)
 #
-#   foot-keys       a program that the Programs door started has a page that holds
-#                   the keyboard as the page of a plain turn does: Up and Down
+#   foot-keys       a program that the keys of a remote started at the Programs
+#                   door has a page that holds the keyboard as the page of a
+#                   plain turn does: Up and Down
 #                   never reach the program as raw escapes, Left and Escape go
 #                   back, the key list names the plain arrows, and Return
 #                   gives the keyboard to the program (mc-65)
@@ -27,8 +28,9 @@
 #                   Left raise and lower it, Up goes back up the doors and
 #                   Escape leaves them (mc-68)
 #
-#   foot-typing     a program that Super+Space started has the keyboard at once:
-#                   text typed right after the start reaches it (mc-65, r2)
+#   foot-typing     a program that Super+Space or a click on Programs started has
+#                   the keyboard at once: text typed right after the start
+#                   reaches it (mc-65, r2; the click: 12-25)
 #
 #   volume-mouse    the Volume door of the column has a mouse path to a level
 #                   (mc-72): the wheel over it steps the level by 5; a click
@@ -146,7 +148,12 @@ cell_foot_keys() {
     keycat
     keys=$dir/keys.out
     run_session 1280x800 "$what"
-    click_door doors-programs || fail "$what: click on Programs"
+    act key Left >/dev/null || fail "$what: Left"
+    until_ok '[ "$(current)" = overview ]' 40 || fail "$what: no overview by Left from the agenda: $(current)"
+    pace 1
+    act key Down >/dev/null || fail "$what: Down"
+    until_ok 'mark_on programs' 40 || fail "$what: Down does not reach the Programs door"
+    act key Return >/dev/null || fail "$what: Return on the Programs door"
     until_ok launcher_up 80 || fail "$what: no launcher"
     pace 1
     act type Keycat >/dev/null || fail "$what: type"
@@ -249,23 +256,30 @@ cell_doors_keys() {
 }
 
 cell_foot_typing() {
-    local what=foot-typing keys
-    start_session
-    keycat
-    keys=$dir/keys.out
-    run_session 1280x800 "$what"
-    act key Super+space >/dev/null || fail "$what: Super+space"
-    until_ok launcher_up 80 || fail "$what: no launcher"
-    pace 1
-    act type Keycat >/dev/null || fail "$what: type"
-    pace 1
-    act key Return >/dev/null || fail "$what: Return"
-    until_ok '[ "$(current)" = keycat ] && window_of keycat' 120 || fail "$what: the program of the launcher has no page: $(current)"
-    pace 2
-    act type "echo ok" >/dev/null || fail "$what: type into the program"
-    until_ok 'grep -q "echo ok" "$keys"' 40 || fail "$what: the text typed after a Super+Space start does not reach the program (mc-65): $(od -An -c "$keys" | tr -s ' ' | tr '\n' ' ')"
-    ok "$what: a keyboard start gives the program the keyboard at once"
-    stop_session
+    local what start keys
+    for start in key click; do
+        what="foot-typing by $start"
+        start_session
+        keycat
+        keys=$dir/keys.out
+        run_session 1280x800 "$what"
+        if [ "$start" = key ]; then
+            act key Super+space >/dev/null || fail "$what: Super+space"
+        else
+            click_door doors-programs || fail "$what: click on Programs"
+        fi
+        until_ok launcher_up 80 || fail "$what: no launcher"
+        pace 1
+        act type Keycat >/dev/null || fail "$what: type"
+        pace 1
+        act key Return >/dev/null || fail "$what: Return"
+        until_ok '[ "$(current)" = keycat ] && window_of keycat' 120 || fail "$what: the program of the launcher has no page: $(current)"
+        pace 2
+        act type "echo ok" >/dev/null || fail "$what: type into the program"
+        until_ok 'grep -q "echo ok" "$keys"' 40 || fail "$what: the text typed right after the start does not reach the program (mc-65): $(od -An -c "$keys" | tr -s ' ' | tr '\n' ' ')"
+        ok "$what: the program has the keyboard at once"
+        stop_session
+    done
 }
 
 level_words() { texts | grep -E '^(Volume [0-9]+%|Muted)$' | head -1; }

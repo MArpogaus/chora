@@ -313,9 +313,10 @@ struct Mc {
     /// [`region::DOORS`]: Return acts on it, and Left and Right set the
     /// volume on the volume door (mc-68).
     door_focus: Option<usize>,
-    /// When the Programs door started the launcher: the window that comes
-    /// within a minute leaves the keyboard on its page, as a plain turn does
-    /// (mc-65); a start by key gives the window the keyboard at once.
+    /// When the keys of a remote started the launcher at the Programs door:
+    /// the window that comes within a minute leaves the keyboard on its
+    /// page, as a plain turn does (mc-65); a start by click or by
+    /// `Super+Space` gives the window the keyboard at once.
     door_start: Option<std::time::Instant>,
     settings: settings::File<Config>,
     /// The directory of the scene files.
@@ -1528,7 +1529,7 @@ mod tests {
         );
     }
 
-    /// mc-65: the window that the Programs door started leaves the keyboard on
+    /// mc-65: the window that a remote started leaves the keyboard on
     /// its page, as a plain turn does, so that the arrows and Escape of a
     /// remote act on the page and never reach the program; Return gives the
     /// window the keyboard. A window of a start by key has it at once.

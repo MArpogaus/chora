@@ -168,7 +168,9 @@ impl Mc {
     /// reaches Programs, Lock, Power, Screenshot, Settings and Volume (mc-68): Down
     /// goes to the first door when the page has no more to scroll and on to
     /// the next, Up back, Return acts like a click, Left and Right set the
-    /// volume on its door, Escape leaves. True when the key was for a door.
+    /// volume on its door, Escape leaves. A program that Return starts
+    /// leaves the keyboard on its page (mc-65); a click on Programs gives it
+    /// to the program. True when the key was for a door.
     pub(crate) fn door_key(&mut self, key: &str) -> bool {
         let last = DOORS.len() - 1;
         let at = self.door_focus;
@@ -180,6 +182,7 @@ impl Mc {
             ("Up", Some(i)) => Some(i - 1),
             ("Return", Some(i)) => {
                 self.door(DOORS[i]);
+                self.door_start = (DOORS[i] == "programs").then(std::time::Instant::now);
                 return true;
             }
             ("Left" | "Right", Some(i)) if i == last => {

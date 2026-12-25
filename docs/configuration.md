@@ -754,7 +754,8 @@ with `settings.reload`:
   doors and the key list. A window gets every key that it needs in normal
   typing, so mc takes no plain key from it: after `Super+Right`,
   `Super+Left` or a start of the program the window has the keyboard, and
-  only the bindings with Super act. A page that you reach with a plain key
+  only the bindings with Super act. A program that a remote starts at the
+  Programs door, with arrows and Return, leaves it to its page. A page that you reach with a plain key
   of a remote (Right, Left, Escape, Home) keeps the keyboard, so Right,
   Left and Escape still turn it and go back; Return gives the window the
   keyboard, and a click on the window does too. The key list beside the

@@ -1151,7 +1151,6 @@ impl Mc {
             _ => return,
         };
         self.perform(action);
-        self.door_start = (what == "programs").then(std::time::Instant::now);
     }
 
     /// Places the items of a line: the end keeps its place, the start ends
