@@ -49,8 +49,7 @@ the W5 stress finding did not appear at all on this branch.
 
 # 0.8 agent read model (2026-10-24)
 
-Plan `plans/0.8.md` on `dev`, nine tasks done, three open (see
-`plans/0.8-report.md`). Battle suite after the last task: two clean
+The plan of 0.8 on `dev`, nine tasks done, three open. Battle suite after the last task: two clean
 passes with zero new finding titles, THE END at 14:53 UTC. The open
 0.7 findings (silent core death, snake stress) appeared nowhere; the
 owner budget of D57 (`2e4934a`) is the likely reason. Ten more W5

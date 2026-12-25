@@ -39,8 +39,6 @@ wit = "wit"
 
 [files]
 extend-exclude = [
-  # The German logs of one overnight run, kept as a record.
-  "tests/battle/reviews/",
   # The theme of the XP flavor stays as upstream.
   "flavors/xp/theme/"
 ]

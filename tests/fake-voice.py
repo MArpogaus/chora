@@ -186,9 +186,8 @@ def serve():
     os._exit(0)
 
 
-# FAKE_VOICE_NAME: another client name, for example `voice.evil` (W15);
 # FAKE_VOICE_PRIVILEGED=1: both methods are privileged, as in the agent.
-send("hello", {"name": os.environ.get("FAKE_VOICE_NAME", "voice")})
+send("hello", {"name": "voice"})
 privileged = os.environ.get("FAKE_VOICE_PRIVILEGED") == "1"
 send(
     "methods.export",

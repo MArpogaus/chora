@@ -16,8 +16,7 @@ Living document. Every point: what blocked, whether it needs an API/design chang
 ## Review process (phase 1)
 
 Harness-side only (`--no-session` gives no evidence, CLEAN detection,
-empty-diff rounds). All of it moved to the `local-pi-session` skill;
-the concrete runs are in `tests/battle/reviews/`.
+empty-diff rounds). All of it moved to the `local-pi-session` skill.
 
 ## choractl / API — candidates for change
 
@@ -184,7 +183,7 @@ the concrete runs are in `tests/battle/reviews/`.
 - Blocked here, not in the product (sandbox has no network): rmcp and
   cosmic-text are not in the cargo cache, so `choractl mcp` on rmcp
   (T6) and the text node (T9) stay open; checks 3, 6, 9 and 10 of the
-  0.8 gate skip. Run `plans/0.8.md` T6 and T9 where crates.io answers,
+  0.8 gate skip. Run T6 and T9 of the 0.8 plan where crates.io answers,
   after seeding CJK and emoji fonts.
 
 ## Core dead: ten clean W5 iterations after the rebuild (T13 of the rest-plan)
