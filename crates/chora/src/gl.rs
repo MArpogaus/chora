@@ -98,15 +98,41 @@ void main() {
 }
 ";
 
-/// The fragment shader of a plain mesh.
+/// The fragment shader of a plain mesh. Where a pixel covers clearly more
+/// than one pixel of the texture, as on a slanted plane, it shows the mean
+/// of four places in it. `beyond` is the part of a step of one pixel that
+/// the linear filter leaves out. All other pixels take one sample, which
+/// keeps them sharp and cheap on a software renderer.
 const PLAIN: &str = "
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform sampler2D tex;
 uniform float alpha;
+uniform vec2 size;
 varying vec2 v_uv;
 varying float v_fade;
+vec2 beyond(vec2 step, float texels) {
+    return step * (1.0 - 1.0 / max(texels, 1.0));
+}
 void main() {
-    gl_FragColor = texture2D(tex, v_uv) * alpha * (1.0 - v_fade);
+    vec2 across = dFdx(v_uv);
+    vec2 down = dFdy(v_uv);
+    vec2 texels = vec2(length(across * size), length(down * size));
+    vec4 color;
+    if (max(texels.x, texels.y) < 1.2) {
+        color = texture2D(tex, v_uv);
+    } else {
+        across = beyond(across, texels.x);
+        down = beyond(down, texels.y);
+        color = 0.25 * (texture2D(tex, v_uv + 0.125 * across + 0.375 * down)
+            + texture2D(tex, v_uv - 0.375 * across + 0.125 * down)
+            + texture2D(tex, v_uv + 0.375 * across - 0.125 * down)
+            + texture2D(tex, v_uv - 0.125 * across - 0.375 * down));
+    }
+    gl_FragColor = color * alpha * (1.0 - v_fade);
 }
 ";
 
@@ -331,7 +357,7 @@ pub fn plain_program(frame: &mut GlesFrame<'_, '_>) -> Result<Program, GlesError
         return Ok(*program);
     }
     let program = frame
-        .with_context(|gl| unsafe { compile(gl, PLAIN) })?
+        .with_context(|gl| unsafe { compile(gl, &with_derivatives(PLAIN.to_owned())) })?
         .map_err(|_| GlesError::ShaderCompileError)?;
     frame
         .egl_context()

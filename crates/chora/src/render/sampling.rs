@@ -242,3 +242,33 @@ fn no_seam_shows_between_two_planes_that_share_an_edge() {
         assert!(least > 0.99, "{least} shows at column {x}");
     }
 }
+
+/// Text on a slanted pane fell apart (round 2 of the simulated users,
+/// 12-25): a plane that shows several pixels of its picture in one pixel
+/// of the screen shows their mean, not one of them.
+#[test]
+fn a_picture_squeezed_by_the_slant_of_its_plane_shows_the_mean() {
+    let (mut core, mut wm) = world(1.0);
+    let (_dir, path) = checkerboard("slant", 300);
+    let (sin, cos) = 72_f64.to_radians().sin_cos();
+    let matrix = [
+        cos, 0.02, -sin, 0.0, 0.0, 1.0, 0.0, 0.0, sin, 0.0, cos, 0.0, 50.0, 50.0, 0.0, 1.0,
+    ];
+    let props = json!({"image": path, "size": [300, 300], "transform": {"matrix": matrix}});
+    show_with(&mut core, &mut wm, &props);
+    let (mean, deviation) = region(&mut core, &mut wm, [60, 70], 70);
+    assert!((mean - 127.5).abs() < 6.0, "mean {mean}");
+    assert!(deviation < 26.0, "standard deviation {deviation}");
+}
+
+/// A plane that shows its picture pixel by pixel stays as sharp as it was.
+#[test]
+fn a_picture_shown_pixel_by_pixel_on_a_plane_stays_sharp() {
+    let (mut core, mut wm) = world(1.0);
+    let (_dir, path) = checkerboard("still", 300);
+    let props = json!({"image": path, "size": [300, 300],
+        "transform": {"matrix": turned(180.0, [350.0, 350.0])}});
+    show_with(&mut core, &mut wm, &props);
+    let (_, deviation) = region(&mut core, &mut wm, [100, 100], 200);
+    assert!(deviation > 120.0, "standard deviation {deviation}");
+}
