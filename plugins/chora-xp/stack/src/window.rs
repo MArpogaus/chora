@@ -34,6 +34,7 @@ pub struct Edges {
 /// The edges under a point of the scene: within `inside` pixels inside a
 /// frame or [`GRIP`] pixels outside it. Near a corner both of its edges
 /// move. `None` when the point is not on the border.
+#[must_use]
 pub fn edges_at([x, y, w, h]: Rect, inside: i32, point: [f64; 2]) -> Option<Edges> {
     let [px, py] = pixel(point);
     let near = |p: i32, from: i32, to: i32| (from - GRIP..to + GRIP).contains(&p);
@@ -59,6 +60,7 @@ pub fn edges_at([x, y, w, h]: Rect, inside: i32, point: [f64; 2]) -> Option<Edge
 
 /// A frame after a drag of its edges by a distance: the opposite edges
 /// stay, and the frame keeps a smallest size.
+#[must_use]
 pub fn resized([x, y, w, h]: Rect, edges: Edges, [dx, dy]: [i32; 2], [mw, mh]: [i32; 2]) -> Rect {
     let (x, w) = edge([x, w], dx, [edges.left, edges.right], mw);
     let (y, h) = edge([y, h], dy, [edges.top, edges.bottom], mh);
@@ -118,6 +120,7 @@ pub struct Window {
 
 impl Window {
     /// A new window, hidden until it has a size.
+    #[must_use]
     pub fn new(surface: &str, app_id: Option<String>, title: Option<&str>) -> Self {
         Self {
             surface: surface.into(),
@@ -139,11 +142,13 @@ impl Window {
     }
 
     /// Whether the window is maximized.
+    #[must_use]
     pub fn maximized(&self) -> bool {
         self.restore.is_some()
     }
 
     /// The width and height of the frame.
+    #[must_use]
     pub fn outer(&self) -> [i32; 2] {
         let size = self.size.unwrap_or([1, 1]);
         if self.framed {
@@ -154,12 +159,14 @@ impl Window {
     }
 
     /// The frame in scene coordinates.
+    #[must_use]
     pub fn rect(&self) -> Rect {
         let [w, h] = self.outer();
         [self.pos[0], self.pos[1], w, h]
     }
 
     /// The look of the decoration.
+    #[must_use]
     pub fn look(&self, active: bool) -> Look<'_> {
         Look {
             title: &self.title,
@@ -175,6 +182,7 @@ impl Window {
 
     /// The configure command: the focus and the maximized state, and the
     /// size of a maximized window. Other windows choose their size.
+    #[must_use]
     pub fn configure(&self, active: bool) -> Command {
         let mut states = Vec::new();
         if active {
@@ -207,6 +215,7 @@ impl Window {
     }
 
     /// Moves the group flat to the position of the window.
+    #[must_use]
     pub fn place(&self) -> Command {
         Command::Update {
             id: decoration::group_id(&self.surface),
@@ -220,6 +229,7 @@ impl Window {
     }
 
     /// Removes the mesh of the group, at the end of an effect.
+    #[must_use]
     pub fn unmesh(&self) -> Command {
         Command::Update {
             id: decoration::group_id(&self.surface),
@@ -236,6 +246,7 @@ impl Window {
     }
 
     /// The top-left corner of the group: the corner of the shadow.
+    #[must_use]
     pub fn origin(&self) -> [f64; 2] {
         [
             f64::from(self.pos[0] - SHADOW),
@@ -244,17 +255,20 @@ impl Window {
     }
 
     /// The size of the group, the frame with its shadow.
+    #[must_use]
     pub fn area(&self) -> [f64; 2] {
         decoration::area(self.outer())
     }
 
     /// The group in scene coordinates: x, y, width and height.
+    #[must_use]
     pub fn bounds(&self) -> [f64; 4] {
         let ([x, y], [w, h]) = (self.origin(), self.area());
         [x, y, w, h]
     }
 
     /// The flat transform of the group.
+    #[must_use]
     pub fn transform(&self) -> Transform {
         let [x, y] = self.origin();
         Transform::translate(x, y, 0.0)
@@ -320,6 +334,7 @@ impl Window {
 
     /// Whether a point in scene coordinates is on the icon of the title
     /// bar.
+    #[must_use]
     pub fn on_icon(&self, [px, py]: [f64; 2]) -> bool {
         let [ix, iy, iw, ih] = decoration::ICON;
         let (x, y) = (f64::from(self.pos[0] + ix), f64::from(self.pos[1] + iy));
@@ -330,6 +345,7 @@ impl Window {
     }
 
     /// Whether a point in scene coordinates is on a button.
+    #[must_use]
     pub fn on_button(&self, button: Button, [px, py]: [f64; 2]) -> bool {
         let [bx, by, bw, bh] = decoration::button_rect(self.outer()[0], button);
         let (x, y) = (f64::from(self.pos[0] + bx), f64::from(self.pos[1] + by));
@@ -341,6 +357,7 @@ impl Window {
     /// The edges of the border under a point, for a resize; never for a
     /// maximized window. A window that draws its own frame has only the
     /// grip outside it.
+    #[must_use]
     pub fn edges(&self, point: [f64; 2]) -> Option<Edges> {
         if self.maximized() || !self.shown || self.minimized {
             return None;
@@ -350,6 +367,7 @@ impl Window {
     }
 
     /// The smallest frame, for a resize.
+    #[must_use]
     pub fn min_frame(&self) -> [i32; 2] {
         if !self.framed {
             return [1, 1];
@@ -359,6 +377,7 @@ impl Window {
 
     /// Asks for a new frame during a resize: the client gets a configure
     /// and its frame follows its commit.
+    #[must_use]
     pub fn resize_to(&self, [_, _, w, h]: Rect, active: bool) -> Command {
         let size = if self.framed {
             decoration::inner([w, h], false)
@@ -379,12 +398,14 @@ impl Window {
 }
 
 /// A frame moved into an area, and shrunk to it where it does not fit.
+#[must_use]
 pub fn inside([x, y, w, h]: Rect, [ax, ay, aw, ah]: Rect) -> Rect {
     let [w, h] = [w.min(aw), h.min(ah)];
     [x.clamp(ax, ax + aw - w), y.clamp(ay, ay + ah - h), w, h]
 }
 
 /// The title of a window: its title, else its application id.
+#[must_use]
 pub fn title_of(title: Option<&str>, app_id: Option<&str>) -> String {
     title
         .filter(|t| !t.trim().is_empty())
@@ -439,6 +460,7 @@ impl Places {
 /// that the division leaves.
 /// ponytail: strips only; XP tiles four and more windows in a grid.
 #[allow(clippy::many_single_char_names, reason = "coordinates")]
+#[must_use]
 pub fn tile(count: usize, [x, y, w, h]: Rect, columns: bool) -> Vec<Rect> {
     let n = i32::try_from(count.max(1)).unwrap_or(i32::MAX);
     (0..n)

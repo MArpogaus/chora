@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use crate::theme::{Layer, Picture, Sheet, Theme};
 
-use resvg::tiny_skia::Pixmap;
+pub use resvg::tiny_skia::Pixmap;
 
 /// The folder of the theme of XP in the source tree.
 #[must_use]
@@ -157,4 +157,23 @@ pub fn runs(image: &Pixmap, gap: i32, is_ink: impl Fn([u8; 3]) -> bool) -> Vec<I
         empty = 0;
     }
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WINXP: Sheet = Sheet("winxp/winxp.svg");
+
+    #[test]
+    fn a_second_theme_of_one_test_name_keeps_the_files_of_the_first() {
+        let (mut first, first_cache) = theme("one-name", &[WINXP]);
+        let picture = Picture::new(100, 30).element(WINXP, "startbutton-normal", [0, 0, 100, 30]);
+        let file = first.render(&picture);
+        let (_second, second_cache) = theme("one-name", &[WINXP]);
+        let _ = std::fs::remove_dir_all(second_cache);
+        let kept = Path::new(&file).exists();
+        let _ = std::fs::remove_dir_all(first_cache);
+        assert!(kept, "{file} went with the cache of the second theme");
+    }
 }

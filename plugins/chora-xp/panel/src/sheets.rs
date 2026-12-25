@@ -27,4 +27,18 @@ pub(crate) mod tests {
     pub fn icons() -> Icons {
         chora_draw::icons::with_drawn(&theme_dir().join("icons"))
     }
+
+    #[test]
+    fn the_start_button_is_green() {
+        let (mut theme, cache) = theme("start");
+        let picture = chora_draw::theme::Picture::new(100, 30).element(
+            super::WINXP,
+            "startbutton-normal",
+            [0, 0, 100, 30],
+        );
+        let image = draw(&mut theme, &picture);
+        let pixel = image.pixel(50, 15).expect("inside");
+        assert!(pixel.green() > pixel.red() && pixel.green() > pixel.blue());
+        let _ = std::fs::remove_dir_all(cache);
+    }
 }

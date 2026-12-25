@@ -13,7 +13,6 @@
 mod config;
 mod context;
 mod datetime;
-mod decoration;
 mod dialog;
 mod display;
 mod help;
@@ -26,9 +25,7 @@ mod sheets;
 mod sound;
 mod sound_dialog;
 mod start_dialog;
-mod switcher;
 mod taskbar_dialog;
-mod window;
 mod wm;
 
 use std::{
@@ -43,6 +40,7 @@ use chora_draw::{assets, icons, text, theme};
 use chora_kit::{clock, runtime, settings};
 use chora_panel::{apps, control, startmenu, taskbar, tooltip};
 use chora_scene::{Event, ipc::ClientError};
+use chora_stack::{decoration, switcher, window};
 
 use clap::Parser;
 

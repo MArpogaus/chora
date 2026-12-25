@@ -48,7 +48,7 @@ block leaves `chora-xp` in two steps:
 |-------|--------|--------|
 | Desktop | done: `plugins/chora-xp/desk` | open |
 | Panel | done: `plugins/chora-xp/panel` | open |
-| Stacking window manager | open | open |
+| Stacking window manager | the windows, their frames and Alt+Tab: done, `plugins/chora-xp/stack`; the rules of `wm.rs` stay in `chora-xp` until step 2 | open |
 
 ## Blocks
 
@@ -107,9 +107,9 @@ holds the parts of every block. Each step takes its functions out of it.
 | `startmenu.rs` | 1166 | panel: done, `panel/src/startmenu.rs` |
 | `cascade.rs` | 378 | panel: done, `panel/src/cascade.rs` |
 | `apps.rs` | 148 | panel: done, `panel/src/apps.rs` |
-| `window.rs` | 587 | stack |
-| `decoration.rs` | 489 | stack: the frame from the asset folder |
-| `switcher.rs` | 176 | stack |
+| `window.rs` | 587 | stack: done, `stack/src/window.rs` |
+| `decoration.rs` | 489 | stack: done, `stack/src/decoration.rs`: the frame from the asset folder |
+| `switcher.rs` | 176 | stack: done, `stack/src/switcher.rs` |
 | `wm/resize.rs` | 121 | stack |
 | `wm/restart.rs` | 175 | stack |
 | `wm/effects.rs` | 307 | done: the driver is `chora_kit::effects`; the file keeps the cube turn and the frame of `chora-xp` |

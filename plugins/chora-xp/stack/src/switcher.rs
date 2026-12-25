@@ -6,12 +6,12 @@
 use std::path::PathBuf;
 
 use crate::{
-    dialog::BLACK,
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
 
+const BLACK: [u8; 4] = [0, 0, 0, 255];
 /// A cell of an icon.
 const CELL: i32 = 43;
 /// Icons a row.
@@ -36,6 +36,7 @@ pub struct Entry {
 /// one.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Switcher {
+    /// The windows to choose from.
     pub entries: Vec<Entry>,
     chosen: usize,
 }
@@ -43,6 +44,7 @@ pub struct Switcher {
 impl Switcher {
     /// A switcher over windows, the most recent first; the first step goes
     /// to the next window, or back to the last one.
+    #[must_use]
     pub fn new(entries: Vec<Entry>, step: i32) -> Option<Self> {
         if entries.is_empty() {
             return None;
@@ -75,6 +77,7 @@ impl Switcher {
     }
 
     /// The chosen window.
+    #[must_use]
     pub fn chosen(&self) -> &str {
         &self.entries[self.chosen].surface
     }
@@ -152,7 +155,7 @@ mod tests {
     /// `CHORA_XP_PREVIEW=dir` cargo test writes the box there.
     #[test]
     fn the_box_holds_seven_icons_a_row() {
-        let (mut theme, cache) = crate::dialog::tests::theme("alttab");
+        let (mut theme, cache) = crate::sheets::tests::theme("alttab");
         let mut list = entries(9);
         let mut icons = crate::sheets::tests::icons();
         for entry in &mut list {

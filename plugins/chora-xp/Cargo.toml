@@ -4,9 +4,9 @@ chora-draw.workspace = true
 chora-kit.workspace = true
 chora-panel.workspace = true
 chora-scene.workspace = true
+chora-stack.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { workspace = true, features = ["env"] }
-resvg = { version = "0.48", default-features = false, features = ["memmap-fonts", "system-fonts", "text"] }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

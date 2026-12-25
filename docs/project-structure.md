@@ -17,7 +17,8 @@ chora/
 │   ├── chora-tiling/  # reference plugin: the tags, layouts and bindings of awesome
 │   ├── chora-xp/      # stacking window manager in the style of Windows XP; splits into the blocks below (D73)
 │   │   ├── desk/      # library of chora-xp: the wallpaper and the icons of the desktop
-│   │   └── panel/     # library of chora-xp: the taskbar, the start menu and the tooltip
+│   │   ├── panel/     # library of chora-xp: the taskbar, the start menu and the tooltip
+│   │   └── stack/     # library of chora-xp: the windows with their frames, and Alt+Tab
 │   ├── chora-notify/  # block: notification server, with a neutral asset folder
 │   ├── chora-effects/ # effects on the windows, off by default: the burn, on the snapshot flag of shader nodes
 │   ├── chora-assistant/ # block: the host of the HUD folders: figure, speech, question card; with the neutral and tiling folders

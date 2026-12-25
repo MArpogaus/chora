@@ -704,6 +704,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chora-stack"
+version = "0.9.0-rc.4"
+dependencies = [
+ "chora-draw",
+ "chora-kit",
+ "chora-scene",
+]
+
+[[package]]
 name = "chora-tiling"
 version = "0.9.0-rc.4"
 dependencies = [
@@ -747,9 +756,9 @@ dependencies = [
  "chora-kit",
  "chora-panel",
  "chora-scene",
+ "chora-stack",
  "chrono",
  "clap",
- "resvg",
  "schemars",
  "serde",
  "serde-saphyr",

@@ -87,11 +87,13 @@ impl Button {
 pub const GROUP: &str = "xp-win-";
 
 /// The id of the group of a window.
+#[must_use]
 pub fn group_id(surface: &str) -> String {
     format!("{GROUP}{surface}")
 }
 
 /// The surface of a group of [`group_id`].
+#[must_use]
 pub fn surface_of(group: &str) -> Option<&str> {
     group.strip_prefix(GROUP)
 }
@@ -129,6 +131,7 @@ pub enum Part {
 
 impl Part {
     /// The part that a node id names.
+    #[must_use]
     pub fn of(node: &str) -> Option<Self> {
         let rest = node.strip_prefix("xp-")?;
         let (kind, surface) = rest.split_once('-')?;
@@ -167,6 +170,7 @@ pub struct Look<'a> {
 
 impl Look<'_> {
     /// The width and height of the frame.
+    #[must_use]
     pub fn outer(&self) -> [i32; 2] {
         if self.framed {
             outer(self.size, self.maximized)
@@ -177,18 +181,21 @@ impl Look<'_> {
 }
 
 /// The width and height of the frame around a client.
+#[must_use]
 pub fn outer([w, h]: [i32; 2], maximized: bool) -> [i32; 2] {
     let border = if maximized { 0 } else { BORDER };
     [w + 2 * border, h + TITLE + border]
 }
 
 /// The client size in a frame of a size.
+#[must_use]
 pub fn inner([w, h]: [i32; 2], maximized: bool) -> [i32; 2] {
     let border = if maximized { 0 } else { BORDER };
     [(w - 2 * border).max(1), (h - TITLE - border).max(1)]
 }
 
 /// The rectangle of a button in the group of a frame of a width.
+#[must_use]
 pub fn button_rect(width: i32, button: Button) -> Rect {
     [button.x(width), BUTTON_TOP, BUTTON, BUTTON]
 }
@@ -207,6 +214,7 @@ fn client_offset(maximized: bool) -> [f64; 2] {
 /// the plugin, `own`, a group of that id takes its place.
 ///
 /// Above the surface, so that they win over the shadow of a client.
+#[must_use]
 pub fn create(surface: &str, parent: &str, own: bool) -> Vec<Command> {
     let group = Command::Create {
         id: group_id(surface),
@@ -358,6 +366,7 @@ fn frame(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Command {
 }
 
 /// The color of the title of a window, by whether it has the keyboard.
+#[must_use]
 pub fn title_color(active: bool) -> [u8; 4] {
     if active {
         [255, 255, 255, 255]
@@ -430,6 +439,7 @@ fn button(theme: &mut Theme, surface: &str, look: &Look<'_>, button: Button) -> 
 /// A whole frame of an outer size with its title and buttons as one
 /// picture, for the samples of Display Properties: the shadow reaches
 /// beyond the picture, so it shows where the sample lies on another one.
+#[must_use]
 pub fn sample(title: &str, [w, h]: [i32; 2], active: bool) -> Picture {
     let inactive = if active { "" } else { "-inactive" };
     let mut picture = Picture::new(w, h).frame(
@@ -449,6 +459,7 @@ pub fn sample(title: &str, [w, h]: [i32; 2], active: bool) -> Picture {
 }
 
 /// The picture of a caption button of a state.
+#[must_use]
 pub fn button_picture(sheet: Sheet, state: &str) -> Picture {
     Picture::new(BUTTON, BUTTON).frame(sheet, state, button_art([0, 0, BUTTON, BUTTON], state))
 }
@@ -471,6 +482,7 @@ fn at([x, y]: [f64; 2]) -> PropsUpdate {
 }
 
 /// The size of the group of a frame of a size: the frame with its shadow.
+#[must_use]
 pub fn area([w, h]: [i32; 2]) -> [f64; 2] {
     [f64::from(w + 2 * SHADOW), f64::from(h + 2 * SHADOW)]
 }
@@ -516,7 +528,7 @@ mod tests {
         assert_eq!(chora_draw::text::BODY_SIZE, 14);
     }
 
-    fn visible(image: &resvg::tiny_skia::Pixmap) -> [u32; 4] {
+    fn visible(image: &chora_draw::testing::Pixmap) -> [u32; 4] {
         let mut found = [u32::MAX, u32::MAX, 0, 0];
         let seen = (0..image.height())
             .flat_map(|y| (0..image.width()).map(move |x| [x, y]))
@@ -576,7 +588,7 @@ mod tests {
     /// The contrast the act checks measure (tests/png-contrast.py): the
     /// commonest colour of the box is the back, the colour farthest from it
     /// the text.
-    fn contrast(image: &resvg::tiny_skia::Pixmap, [left, top, width, height]: [i32; 4]) -> f64 {
+    fn contrast(image: &chora_draw::testing::Pixmap, [left, top, width, height]: [i32; 4]) -> f64 {
         let pixels: Vec<[u8; 3]> = (top..top + height)
             .flat_map(|y| (left..left + width).map(move |x| (x, y)))
             .map(|(x, y)| crate::sheets::tests::rgb(image, x, y))
