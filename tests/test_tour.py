@@ -997,10 +997,9 @@ class ChaptersB(unittest.TestCase):
         self.assertEqual(construct.window_back_on_face(pane), [])
 
     def test_mc_starts_chora_notify_as_the_mc_session_does(self):
-        """tests/gate-mc-sofa.sh: `chora-notify --assets plugins/chora-mc/notify` (card text 19 px, bottom left); the plain default drew the card at 11 px and the tour read it as a breach of the mc."""
+        """mc prints the notices in its margin, so chora-notify needs no folder of its own there."""
         text = (ROOT / "demo" / "tour" / "chapters" / "mc.py").read_text()
-        self.assertIn('f"{BIN}/chora-notify", "--assets", f"{REPO}/plugins/chora-mc/notify"', text)
-        self.assertIn('notify_config(position="bottom_left")', text)
+        self.assertIn('[f"{BIN}/chora-notify"]', text)
 
 class TilingArgv(unittest.TestCase):
     """RV9-2/3: chora-tiling starts its own bar and wallpaper (ccf7ebab) unless it gets `--no-companions`,

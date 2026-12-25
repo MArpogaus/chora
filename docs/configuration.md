@@ -1629,7 +1629,6 @@ tail. `flavors/xp/assets/notify` is the balloon of XP.
 A view that has a place for the notices in its own page prints them there:
 it calls `notify.print` and hears them as `notify.changed`, and no card shows
 while its look is on the screen. `chora-mc` does so with its margin column.
-`plugins/chora-mc/notify` is an older slot of mc, a card at the bottom left.
 
 ## chora-effects
 

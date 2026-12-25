@@ -106,7 +106,6 @@ package() {
   install -d "$pkgdir/usr/share/chora/notify/"
   cp -r --no-preserve=mode,ownership plugins/chora-notify/looks \
     "$pkgdir/usr/share/chora/notify/looks"
-  install -Dm644 plugins/chora-mc/notify/* -t "$pkgdir/usr/share/chora/mc/notify/"
   install -Dm644 plugins/chora-assistant/huds/neutral/* -t "$pkgdir/usr/share/chora/huds/neutral/"
   # The HUD folders of the looks. A HUD folder holds no link that leaves
   # it, so the XP folder gets its own copy of the font.
