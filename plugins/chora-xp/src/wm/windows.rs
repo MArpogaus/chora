@@ -2,18 +2,11 @@
 
 use super::dialogs::Tasked;
 use super::{
-    Bar, ClientError, Command, DESKTOPS, Decoration, Dialog, MENUS, Menu, NAME, Part, PropsUpdate,
-    Rect, RpcError, SurfaceRequest, Task, Value, Window, Wm, change_keys, close, context,
-    decoration, desk_id, dropped_at, home_bar, reachable, restart, taskbar, window, window_icon,
+    ClientError, Command, DESKTOPS, Decoration, Dialog, MENUS, Menu, NAME, Part, PropsUpdate, Rect,
+    RpcError, Screen, SurfaceRequest, Task, Value, Window, Wm, change_keys, close, context,
+    decoration, desk_id, dropped_at, reachable, restart, screen, taskbar, window, window_icon,
 };
 use chora_kit::{clock, wm::focus};
-
-/// The place in the list of the taskbar whose output shows most of a
-/// rectangle; the first where none shows any of it.
-fn most_of(bars: &[Bar], rect: Rect) -> usize {
-    let shown = |i: &usize| bars[*i].shows(rect);
-    (0..bars.len()).rev().max_by_key(shown).unwrap_or(0)
-}
 
 impl Wm {
     pub(super) fn index(&self, surface: &str) -> Option<usize> {
@@ -210,7 +203,7 @@ impl Wm {
             return Vec::new();
         };
         let [x, y, width, _] = self.windows[i].rect();
-        let Some(bar) = self.bar_at(self.windows[i].rect()) else {
+        let Some(bar) = self.screens.at(self.windows[i].rect()) else {
             return Vec::new();
         };
         let at = reachable([x, y], width, bar.usable());
@@ -241,8 +234,9 @@ impl Wm {
     /// The task button of a window in scene coordinates.
     pub(super) fn task_button(&self, surface: &str) -> [f64; 4] {
         self.index(surface)
-            .and_then(|i| self.bar_at(self.windows[i].rect()))
-            .and_then(|b| b.task_target(surface))
+            .and_then(|i| self.screens.at(self.windows[i].rect()))
+            .and_then(|screen| self.bar_of(&screen.output))
+            .and_then(|bar| bar.task_target(surface))
             .unwrap_or([0.0, 0.0, 160.0, 25.0])
     }
 
@@ -272,7 +266,7 @@ impl Wm {
         if self.windows[i].maximized() {
             commands.extend(self.windows[i].unmaximize(active));
         } else {
-            let area = taskbar::usable(self.bar_at(self.windows[i].rect()));
+            let area = screen::usable(self.screens.at(self.windows[i].rect()));
             self.windows[i].maximize(area);
             commands.push(self.windows[i].configure(active));
         }
@@ -421,7 +415,7 @@ impl Wm {
     /// Whether the plugin has no desktops of its own: all its outputs are
     /// virtual ones, which a construct shows on its cube.
     pub(crate) fn cube_off(&self) -> bool {
-        cube_off_of(self.bars.iter().map(Bar::is_virtual))
+        cube_off_of(self.screens.iter().map(Screen::is_virtual))
     }
 
     /// Grabs or lets go the bindings of the cube after the outputs
@@ -444,20 +438,19 @@ impl Wm {
     /// The output of a node of an output, as its wallpaper or its taskbar,
     /// or of a window.
     pub(super) fn output_of(&self, node: &str) -> Option<String> {
-        let named = |b: &&Bar| node.ends_with(&format!("-{}", b.output));
+        let named = |s: &&Screen| node.ends_with(&format!("-{}", s.output));
         let window = || {
             self.index(node)
-                .and_then(|i| self.bar_at(self.windows[i].rect()))
+                .and_then(|i| self.screens.at(self.windows[i].rect()))
         };
-        let bar = self.bars.iter().find(named).or_else(window)?;
-        Some(bar.output.clone())
+        let screen = self.screens.iter().find(named).or_else(window)?;
+        Some(screen.output.clone())
     }
 
     /// The work area for a new window: on the output that the pointer
     /// entered last, else on the first one.
     pub(super) fn home(&self) -> Rect {
-        let bar = home_bar(&self.bars, self.pointer_output.as_deref());
-        taskbar::usable(bar)
+        screen::usable(self.screens.home(self.pointer_output.as_deref()))
     }
 
     /// Moves a window to another output of the plugin, to the same place
@@ -473,11 +466,12 @@ impl Wm {
     ) -> Result<Vec<Command>, RpcError> {
         let unknown = |what: &str| RpcError::rejected(format!("xp has no {what}"));
         let i = self.index(surface).ok_or_else(|| unknown(surface))?;
-        let target = self.bars.iter().find(|b| b.output == output);
-        let target = target.map(Bar::usable).ok_or_else(|| unknown(output))?;
+        let target = self.screens.named(output);
+        let target = target.map(Screen::usable).ok_or_else(|| unknown(output))?;
         let from = self
-            .bar_at(self.windows[i].rect())
-            .map_or(target, Bar::usable);
+            .screens
+            .at(self.windows[i].rect())
+            .map_or(target, Screen::usable);
         let mut commands = self.move_window(i, from, target);
         if let Some(at) = at.filter(|_| !self.windows[i].maximized()) {
             let [.., w, _] = self.windows[i].rect();
@@ -489,14 +483,10 @@ impl Wm {
         Ok(commands)
     }
 
-    /// The taskbar of the output that shows most of a rectangle.
-    pub(super) fn bar_at(&self, rect: Rect) -> Option<&Bar> {
-        self.bars.get(most_of(&self.bars, rect))
-    }
-
-    /// The windows of output `bar`: those that it shows most of.
-    pub(super) fn windows_on(&self, bar: usize) -> Vec<usize> {
-        let on = |i: &usize| most_of(&self.bars, self.windows[*i].rect()) == bar;
+    /// The windows of an output: those that it shows most of.
+    pub(super) fn windows_on(&self, output: &str) -> Vec<usize> {
+        let screen = self.screens.index(output);
+        let on = |i: &usize| Some(self.screens.most_of(self.windows[*i].rect())) == screen;
         (0..self.windows.len()).filter(on).collect()
     }
 
@@ -523,14 +513,14 @@ impl Wm {
                     minimized: w.minimized,
                     hovered: hovered.as_deref() == Some(surface.as_str()),
                 };
-                let bar = most_of(&self.bars, w.rect());
-                (w.shown && w.desktop == self.desktop).then_some((task, bar))
+                let screen = self.screens.most_of(w.rect());
+                (w.shown && w.desktop == self.desktop).then_some((task, screen))
             })
             .collect();
         let per_output = self.settings.value.tasks_per_output;
-        let lists: Vec<Vec<Task<'_>>> = (self.bars.iter().enumerate())
-            .map(|(i, bar)| {
-                let own = per_output || bar.is_virtual();
+        let lists: Vec<Vec<Task<'_>>> = (self.screens.iter().enumerate())
+            .map(|(i, screen)| {
+                let own = per_output || screen.is_virtual();
                 let listed = tasks.iter().filter(|(_, at)| !own || *at == i);
                 listed.map(|(task, _)| task.clone()).collect()
             })
@@ -555,7 +545,7 @@ impl Wm {
             _ => None,
         };
         let hosted = self.host.is_some();
-        let desks: Vec<usize> = self.bars.iter().map(|b| self.desk_of(b)).collect();
+        let desks: Vec<usize> = self.screens.iter().map(|s| self.desk_of(s)).collect();
         let mut commands = Vec::new();
         let mut changed = false;
         for (bar, desk) in self.bars.iter_mut().zip(desks) {
@@ -679,15 +669,11 @@ impl Wm {
     /// The claim of the plugin on its root group: the box around the work
     /// areas of its outputs, where new windows come to it (D55).
     pub(super) fn claim(&self) -> Option<Command> {
-        let areas = self.bars.iter().map(Bar::area);
-        let x0 = areas.clone().map(|a| a[0]).min()?;
-        let y0 = areas.clone().map(|a| a[1]).min()?;
-        let x1 = areas.clone().map(|a| a[0] + a[2]).max()?;
-        let y1 = areas.map(|a| a[1] + a[3]).max()?;
+        let bounds = self.screens.bounds()?;
         Some(Command::Update {
             id: NAME.into(),
             props: PropsUpdate {
-                claim: Some(Some([x0, y0, x1 - x0, y1 - y0].map(f64::from))),
+                claim: Some(Some(bounds.map(f64::from))),
                 ..PropsUpdate::default()
             },
         })

@@ -4,8 +4,8 @@ use chora_kit::clock;
 
 use super::{
     Choice, Command, DESKTOP, Dialog, FADE, Instant, Mode, NAME, OutputConfigure, OutputInfo,
-    PropsUpdate, Setting, ShaderEffect, Sound, Uniform, Value, Wm, json, session, shared, sound,
-    taskbar, without_reserve,
+    PropsUpdate, Setting, ShaderEffect, Sound, Uniform, Value, Wm, json, screen, session, shared,
+    sound, without_reserve,
 };
 
 impl Wm {
@@ -59,7 +59,7 @@ impl Wm {
             | Setting::Display
             | Setting::Sounds
             | Setting::Defaults => {
-                let area = taskbar::usable(self.bar_on(output));
+                let area = screen::usable(self.screens.on(output));
                 match setting {
                     Setting::Taskbar => {
                         self.open_taskbar_dialog(area, crate::taskbar_dialog::TASKBAR)
@@ -76,7 +76,7 @@ impl Wm {
     /// Shows a dialog in the middle of the output of the start menu, and
     /// lets the desktop behind it fade to gray.
     pub(super) fn open_dialog(&mut self, mode: Mode, output: Option<&str>) -> Vec<Command> {
-        let bar = self.bar_on(output);
+        let bar = self.screens.on(output);
         let Some(bar) = bar else {
             return Vec::new();
         };
@@ -112,7 +112,7 @@ impl Wm {
         let Some(shader) = self.fade_shader.clone() else {
             return Vec::new();
         };
-        let size = self.bars.iter().fold([1.0_f64, 1.0_f64], |[w, h], bar| {
+        let size = self.screens.iter().fold([1.0_f64, 1.0_f64], |[w, h], bar| {
             let [x, y, bw, bh] = bar.area();
             [w.max(f64::from(x + bw)), h.max(f64::from(y + bh))]
         });

@@ -7,7 +7,7 @@ use chora_kit::{
 
 use super::{
     Call, ClientError, Command, Duration, Event, Instant, Language, MENUS, Panel, Reading,
-    RpcError, SurfaceRequest, VOLUME_AGAIN, Value, Wm, is_own, known, taskbar, volume,
+    RpcError, SurfaceRequest, VOLUME_AGAIN, Value, Wm, is_own, known, screen, taskbar, volume,
     without_reserve,
 };
 
@@ -134,7 +134,7 @@ impl Wm {
     pub(super) fn call(&mut self, call: Call) -> Result<Value, RpcError> {
         let commands = match call {
             Call::StartMenu { open } => {
-                let bar = self.front_bar().map(|bar| bar.output.clone());
+                let bar = self.front_screen().map(|bar| bar.output.clone());
                 if open && self.dialog.is_some() {
                     return Err(RpcError::rejected("the Log Off or Turn Off dialog is open"));
                 }
@@ -194,7 +194,7 @@ impl Wm {
     /// tooltip of a part of the taskbar that it rests on.
     pub fn menu_rest(&mut self, now: Instant) -> Result<(), ClientError> {
         let mut commands = self.menu.rest(&mut self.theme, &mut self.icons, now);
-        let area = taskbar::area(self.front_bar());
+        let area = screen::area(self.front_screen());
         commands.extend(self.tip.show(&mut self.theme, MENUS, area, now));
         if commands.is_empty() {
             return Ok(());

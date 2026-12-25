@@ -3,12 +3,11 @@
 
 use chora_scene::Command;
 
-use super::{Target, Wm};
+use super::{Target, Wm, screen};
 use crate::{
     context::{self, Item},
     desktop_icons::{DesktopIcons, Open},
     startmenu::Menu,
-    taskbar,
 };
 
 impl Wm {
@@ -38,7 +37,7 @@ impl Wm {
         } else {
             return None;
         };
-        let area = taskbar::area(self.bar_near(point));
+        let area = screen::area(self.screens.near(point));
         let menu = context::Menu::new(&self.theme, context::item(kind), point, area, 0);
         commands.extend(self.show_context(menu, area));
         self.item = Some(target);

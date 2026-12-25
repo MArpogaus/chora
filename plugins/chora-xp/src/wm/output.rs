@@ -1,23 +1,16 @@
 //! Outputs coming, changing and going, and the windows that follow them.
 
-use super::{Bar, Command, OutputInfo, Rect, Wm, moved, taskbar, wallpaper, window};
+use super::{Bar, Command, OutputInfo, Rect, Screen, Wm, moved, screen, wallpaper, window};
 
 impl Wm {
-    /// The taskbar of the output at a point, else the first.
-    pub(super) fn bar_near(&self, point: [i32; 2]) -> Option<&Bar> {
-        let at = |bar: &&Bar| bar.contains(point);
-        self.bars.iter().find(at).or(self.bars.first())
-    }
-
-    /// The taskbar of an output, else the first.
-    pub(super) fn bar_on(&self, output: Option<&str>) -> Option<&Bar> {
-        let on = |bar: &&Bar| Some(bar.output.as_str()) == output;
-        self.bars.iter().find(on).or(self.bars.first())
+    /// The taskbar of an output.
+    pub(super) fn bar_of(&self, output: &str) -> Option<&Bar> {
+        self.bars.iter().find(|bar| bar.output == output)
     }
 
     /// The work area of the first output.
     pub(super) fn work_area(&self) -> Rect {
-        taskbar::usable(self.bars.first())
+        screen::usable(self.screens.first())
     }
 
     pub(super) fn output_changed(&mut self, output: &OutputInfo) -> Vec<Command> {
@@ -30,7 +23,7 @@ impl Wm {
             commands.extend(self.pagers());
             return commands;
         };
-        let mine = self.windows_on(i);
+        let mine = self.windows_on(&output.name);
         let mut commands = vec![wallpaper::update(
             &mut self.theme,
             &self.settings.value.wallpaper,
@@ -38,8 +31,11 @@ impl Wm {
         )];
         let tray = (self.clock.as_str(), self.icons());
         commands.extend(self.bars[i].resize(&mut self.theme, output, tray));
+        if let Some(screen) = self.screens.named_mut(&output.name) {
+            screen.resize(output);
+        }
         commands.extend(self.pagers());
-        let area = self.bars[i].usable();
+        let area = screen::usable(self.screens.named(&output.name));
         commands.extend(self.keep_inside(&mine, area));
         commands.extend(self.sync_tasks());
         commands.extend(self.refresh_icons());
@@ -86,25 +82,30 @@ impl Wm {
             self.open.shut(super::surfaces::MENU);
             commands.extend(self.menu.close(&mut self.theme));
         }
-        if let Some(i) = self.bars.iter().position(|b| b.output == name) {
-            let mine = self.windows_on(i);
-            let bar = self.bars.remove(i);
-            commands.push(bar.remove());
+        let mine = self.windows_on(name);
+        if let Some(screen) = self.screens.remove(name) {
+            commands.extend(self.take_bar(name));
             commands.push(Command::Remove {
                 id: wallpaper::id(name),
                 to: None,
             });
-            if let Some(target) = self.bars.first().map(Bar::usable) {
-                commands.extend(self.move_windows(&mine, bar.usable(), target));
+            if let Some(target) = self.screens.first().map(Screen::usable) {
+                commands.extend(self.move_windows(&mine, screen.usable(), target));
             }
             commands.extend(self.refresh_icons());
             commands.extend(self.claim());
-            if self.bars.is_empty() && self.host.is_some() {
+            if self.screens.is_empty() && self.host.is_some() {
                 self.done = true;
             }
             self.sync_cube_keys();
         }
         commands
+    }
+
+    /// Takes the taskbar of an output that went.
+    pub(super) fn take_bar(&mut self, output: &str) -> Option<Command> {
+        let at = self.bars.iter().position(|b| b.output == output)?;
+        Some(self.bars.remove(at).remove())
     }
 
     /// Moves the windows of a removed output to the area of another one, to

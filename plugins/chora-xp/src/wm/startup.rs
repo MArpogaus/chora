@@ -6,9 +6,9 @@ use super::windows::cube_off_of;
 use super::{
     BARS, Bar, ClientError, Command, Config, DESKTOP, DESKTOPS, DIALOGS, DesktopIcons, EVENTS,
     Effects, ExportMethod, HashMap, Instant, KeyAction, Launches, MENUS, METHODS, Menu, Mixer,
-    NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, RpcError, Runtime, Sound, Theme, Tooltip,
-    WALLPAPERS, WINDOWS, Wm, apps, decoration, desk_id, desktop_icons, float, give, grab_keys,
-    grab_keys_of, hosted::CubeKeys, max_scale, move_method, settings, wallpaper, window,
+    NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, RpcError, Runtime, Screen, Screens, Sound,
+    Theme, Tooltip, WALLPAPERS, WINDOWS, Wm, apps, decoration, desk_id, desktop_icons, float, give,
+    grab_keys, grab_keys_of, hosted::CubeKeys, max_scale, move_method, settings, wallpaper, window,
     without_reserve,
 };
 use chora_scene::Order;
@@ -71,6 +71,7 @@ impl Wm {
             key_node: None,
             focus: chora_kit::wm::focus::Focus::default(),
             arrival: super::Arrival::Settled,
+            screens: Screens::default(),
             bars: Vec::new(),
             menu,
             drag: None,
@@ -140,7 +141,7 @@ impl Wm {
     /// sent no event for it.
     pub(super) fn catch_up_outputs(&mut self) -> Result<(), ClientError> {
         let stale: Vec<OutputInfo> = (self.outputs().into_iter())
-            .filter(|o| self.bars.iter().any(|b| b.is_stale(o)))
+            .filter(|o| self.screens.iter().any(|s| s.is_stale(o)))
             .collect();
         for output in &stale {
             let commands = self.output_changed(output);
@@ -336,6 +337,7 @@ impl Wm {
         bar.configure(self.taskbar);
         let tray = (self.clock.as_str(), self.icons());
         commands.extend(bar.create(&mut self.theme, BARS, tray, self.desktop));
+        self.screens.push(Screen::new(output, bar.edge()));
         self.bars.push(bar);
         commands
     }
@@ -349,7 +351,7 @@ impl Wm {
     /// follow the outputs, as they do once the bars stand (`wanted_keys`).
     pub(super) fn grab_without_claim(&mut self) -> Result<(), ClientError> {
         let outputs = self.rt.outputs()?;
-        let off = cube_off_of(outputs.iter().map(|o| Bar::new(o).is_virtual()));
+        let off = cube_off_of(outputs.iter().map(|o| o.is_virtual == Some(true)));
         let cube = if off { CubeKeys::Flat } else { CubeKeys::Own };
         self.cube_keys = cube;
         self.rt.give_keys(Some(|to| {

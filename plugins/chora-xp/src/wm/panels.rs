@@ -3,9 +3,9 @@
 use super::dialogs::Tasked;
 use super::{
     Action, BARS, Bar, Change, Choices, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
-    HIDE_DELAY, HelpDialog, Hit, Instant, Mode, NAME, Panel, Path, Rect, Setting, Store,
-    TaskbarDialog, Value, Wm, apps, context, desktop_icons, display, help, json, taskbar, volume,
-    wallpaper,
+    HIDE_DELAY, HelpDialog, Hit, Instant, Mode, NAME, Panel, Path, Rect, Screen, Setting, Store,
+    TaskbarDialog, Value, Wm, apps, context, desktop_icons, display, help, json, screen, taskbar,
+    volume, wallpaper,
 };
 use crate::defaults::DefaultsDialog;
 use crate::dialog::Click;
@@ -253,7 +253,8 @@ impl Wm {
         }
         let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
         let name = self
-            .bar_near(center)
+            .screens
+            .near(center)
             .map(|b| b.output.clone())
             .unwrap_or_default();
         let screen = self
@@ -393,7 +394,7 @@ impl Wm {
     ) -> Vec<Command> {
         let [left, top] = self.panels[i].window_ref().client();
         let point = [left + x, top + y + height];
-        let area = taskbar::area(self.bar_near(point));
+        let area = screen::area(self.screens.near(point));
         let menu = context::Menu::list(&self.theme, entries, point, area, width);
         self.show_context(menu, area)
     }
@@ -521,7 +522,8 @@ impl Wm {
         let speaker = |b: &Bar| b.speaker_rect().filter(|rect| on(*rect));
         let found = self.bars.iter().find_map(|b| Some((b, speaker(b)?)));
         if let Some((bar, [sx, sy, ..])) = found {
-            let (area, usable) = (bar.area(), bar.usable());
+            let screen = self.screens.named(&bar.output);
+            let (area, usable) = (screen::area(screen), screen::usable(screen));
             let Some(reading) = self.volume else {
                 self.speaker_waits = Some(position);
                 return Vec::new();
@@ -537,7 +539,7 @@ impl Wm {
         let Some(bar) = self.bars.iter().find(|b| b.clock_rect().is_some_and(on)) else {
             return Vec::new();
         };
-        let area = bar.usable();
+        let area = screen::usable(self.screens.named(&bar.output));
         self.open_date_dialog(area)
     }
 
@@ -644,6 +646,18 @@ impl Wm {
         self.panels[i].window().show(&mut self.theme, page)
     }
 
+    /// The windows of the output of a taskbar go where it leaves room.
+    fn take_edge(&mut self, bar: usize) -> Vec<Command> {
+        let (output, edge) = (self.bars[bar].output.clone(), self.bars[bar].edge());
+        let Some(screen) = self.screens.named_mut(&output) else {
+            return Vec::new();
+        };
+        let before = screen.usable();
+        screen.set_bottom(edge);
+        let after = screen.usable();
+        self.refit(before, after)
+    }
+
     /// Takes the settings of the taskbar: every taskbar shows or hides
     /// its clock and hides itself or not, the maximized windows fill the
     /// new work area, and the taskbars stay above the windows or not.
@@ -651,11 +665,10 @@ impl Wm {
         let old = std::mem::replace(&mut self.taskbar, settings);
         let mut commands = Vec::new();
         for i in 0..self.bars.len() {
-            let before = self.bars[i].usable();
             self.bars[i].configure(settings);
             let icons = self.icons();
             commands.extend(self.bars[i].tray(&mut self.theme, &self.clock, icons));
-            commands.extend(self.refit(before, self.bars[i].usable()));
+            commands.extend(self.take_edge(i));
         }
         if old.on_top != settings.on_top {
             let index = if settings.on_top { 3 } else { 2 };
@@ -745,7 +758,7 @@ impl Wm {
     /// the work area of the face at the front of a hosted cube, else of
     /// the first output.
     pub(super) fn refresh_icons(&mut self) -> Vec<Command> {
-        let Some(area) = self.front_bar().map(Bar::usable) else {
+        let Some(area) = self.front_screen().map(Screen::usable) else {
             return Vec::new();
         };
         self.desk.refresh(&mut self.theme, &mut self.icons, area)

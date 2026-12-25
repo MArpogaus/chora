@@ -4,9 +4,10 @@ use chora_kit::{clock, launcher::HELPER_PROGRAM};
 use chora_scene::{Easing, PropsUpdate};
 
 use super::{
-    Bar, Button, Command, DOUBLE_CLICK, DesktopIcons, Drag, Instant, LEAVE_MS, LEAVE_SAFETY,
-    LEFT_BUTTON, Menu, Panel, Part, RIGHT_BUTTON, Rect, RpcError, Value, Wm, apps, close, context,
-    control, decoration, dialog, dropped_on, launch, shared, speed, startmenu, taskbar, wallpaper,
+    Button, Command, DOUBLE_CLICK, DesktopIcons, Drag, Instant, LEAVE_MS, LEAVE_SAFETY,
+    LEFT_BUTTON, Menu, Panel, Part, RIGHT_BUTTON, Rect, RpcError, Screen, Value, Wm, apps, close,
+    context, control, decoration, dialog, dropped_on, launch, screen, shared, speed, startmenu,
+    taskbar, wallpaper,
 };
 use crate::theme::pixel;
 
@@ -141,7 +142,8 @@ impl Wm {
                 let Some(bar) = self.bars.iter().find(|b| b.output == output) else {
                     return Vec::new();
                 };
-                let (origin, area) = (bar.origin(), bar.usable());
+                let origin = bar.origin();
+                let area = screen::usable(self.screens.named(&output));
                 let control = control::menu();
                 let mut commands = self.fit_menu(area);
                 commands.extend(self.menu.open(&output, origin, area, control));
@@ -174,7 +176,7 @@ impl Wm {
     /// The pointer moved with the title bar of a dialog down: the dialog
     /// follows inside the work area of the output that shows most of it.
     fn drag_panel(&mut self, panel: usize, [px, py]: [f64; 2]) -> Vec<Command> {
-        let area = taskbar::usable(self.bar_at(self.panels[panel].window_ref().frame()));
+        let area = screen::usable(self.screens.at(self.panels[panel].window_ref().frame()));
         let panel = &mut self.panels[panel];
         let group = panel.window_ref().group();
         let mut commands = panel.window().drag([px, py], area);
@@ -243,8 +245,8 @@ impl Wm {
             origin[1] + (py - start[1]).round() as i32,
         ];
         self.windows[i].pos = pos;
-        if self.bar_under([px, py]).is_some() {
-            let top = self.bars.iter().map(|b| b.usable()[1]).min().unwrap_or(0);
+        if self.screens.under([px, py]).is_some() {
+            let top = self.screens.bounds().map_or(0, |[_, y, ..]| y);
             self.windows[i].pos[1] = pos[1].max(top);
             self.windows[i].pos[1] = self.above_taskbar(self.windows[i].rect());
         }
@@ -262,28 +264,17 @@ impl Wm {
     /// screen of another window manager, which gets it with the drop.
     fn held_on_a_face(&self, point: [f64; 2]) -> [f64; 2] {
         let last = self.drag.as_ref().map(|d| d.last);
-        let on_a_face = |at: [f64; 2]| self.bar_under(at).is_some_and(Bar::is_virtual);
+        let on_a_face = |at: [f64; 2]| self.screens.under(at).is_some_and(Screen::is_virtual);
         match last {
-            Some(last) if self.bar_under(point).is_none() && on_a_face(last) => last,
+            Some(last) if self.screens.under(point).is_none() && on_a_face(last) => last,
             _ => point,
         }
-    }
-
-    /// The taskbar of the output that a point lies on.
-    fn bar_under(&self, [px, py]: [f64; 2]) -> Option<&Bar> {
-        let inside = |[x, y, w, h]: Rect| {
-            px >= f64::from(x)
-                && px < f64::from(x + w)
-                && py >= f64::from(y)
-                && py < f64::from(y + h)
-        };
-        self.bars.iter().find(|b| inside(b.area()))
     }
 
     /// The top of a window at a place, held so that its title bar stays
     /// above the taskbar of the output that shows most of it, as in XP.
     fn above_taskbar(&self, frame: Rect) -> i32 {
-        self.bar_at(frame).map_or(frame[1], |bar| {
+        self.screens.at(frame).map_or(frame[1], |bar| {
             let [_, top, _, height] = bar.usable();
             frame[1].min(top + height - decoration::Frame::Window.title())
         })
@@ -312,7 +303,7 @@ impl Wm {
         if let Some(drag) = self.drag.take() {
             self.release_wobble(&drag.surface);
             let point = pixel(position);
-            if !self.bars.iter().any(|b| b.contains(point)) {
+            if !self.screens.iter().any(|s| s.contains(point)) {
                 return self.hand_over(&drag.surface, position);
             }
             if let Some(commands) = self.drop_on_far_output(&drag, point) {
@@ -367,7 +358,7 @@ impl Wm {
         point: [i32; 2],
     ) -> Option<Vec<Command>> {
         let i = self.index(&drag.surface)?;
-        let area = self.bars.iter().find(|b| b.contains(point))?.usable();
+        let area = self.screens.iter().find(|s| s.contains(point))?.usable();
         let start = pixel(drag.start);
         let grab = [0, 1].map(|axis| start[axis] - drag.origin[axis]);
         self.windows[i].pos = dropped_on(self.windows[i].rect(), area, point, grab)?;

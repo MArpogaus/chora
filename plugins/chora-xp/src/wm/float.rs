@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use super::{Bar, NAME, Wm, decoration};
+use super::{NAME, Screen, Wm, decoration};
 use chora_kit::float::{self, Float, Floated, Floating};
 use chora_scene::{Command, PropsUpdate, ipc::RpcError};
 
@@ -87,14 +87,14 @@ impl Wm {
     /// The method `windows.float`: the windows of a virtual output float
     /// from now on, or no more. Answers the floating windows.
     pub(super) fn float(&mut self, Float { output, on }: Float) -> Result<Value, RpcError> {
-        let faces = |b: &&Bar| b.output == output && b.is_virtual();
-        let Some(bar) = self.bars.iter().find(faces) else {
+        let face = self.screens.named(&output).filter(|s| s.is_virtual());
+        let Some(face) = face else {
             return Err(RpcError::rejected(format!(
                 "xp has no virtual output {output}"
             )));
         };
         if on {
-            let owner = bar.owner().map(str::to_owned);
+            let owner = face.owner().map(str::to_owned);
             self.floats.outputs.insert(output.clone(), owner);
         } else {
             self.floats.outputs.remove(&output);
@@ -109,12 +109,15 @@ impl Wm {
     fn floating(&self) -> BTreeMap<String, Vec<Floating>> {
         let mut now = BTreeMap::new();
         for output in self.floats.outputs.keys() {
-            let Some(bar) = self.bars.iter().find(|b| b.output == *output) else {
+            let Some(face) = self.screens.named(output) else {
                 continue;
             };
-            let [left, top, ..] = bar.area();
+            let [left, top, ..] = face.area();
             let on_it = self.windows.iter().filter(|w| {
-                let here = self.bar_at(w.rect()).is_some_and(|b| b.output == *output);
+                let here = self
+                    .screens
+                    .at(w.rect())
+                    .is_some_and(|b| b.output == *output);
                 here && w.shown && !w.minimized && w.desktop == self.desktop
             });
             let windows = on_it.map(|w| {
@@ -137,8 +140,8 @@ impl Wm {
         if self.floats.outputs.is_empty() && self.floats.sent.is_empty() {
             return Vec::new();
         }
-        let bars = &self.bars;
-        (self.floats.outputs).retain(|o, _| bars.iter().any(|b| b.output == *o && b.is_virtual()));
+        let screens = &self.screens;
+        (self.floats.outputs).retain(|o, _| screens.named(o).is_some_and(Screen::is_virtual));
         let now = self.floating();
         if now == self.floats.sent {
             return Vec::new();

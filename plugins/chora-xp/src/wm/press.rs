@@ -106,7 +106,7 @@ impl Wm {
         } else {
             return Vec::new();
         };
-        let Some(bar) = self.bar_near(point) else {
+        let Some(bar) = self.screens.near(point) else {
             return Vec::new();
         };
         let (area, usable) = (bar.area(), bar.usable());
@@ -125,7 +125,7 @@ impl Wm {
             self.refresh_looks();
         }
         let entries = context::system(maximized, minimized, &self.looks);
-        let Some(bar) = self.bar_near(point) else {
+        let Some(bar) = self.screens.near(point) else {
             return Vec::new();
         };
         let (area, usable) = (bar.area(), bar.usable());
@@ -206,7 +206,7 @@ impl Wm {
     /// (xp-52); the menus on the face of a cube stay in the menu group.
     pub(super) fn popups_of(&self, area: Rect) -> String {
         let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
-        let bar = self.bar_near(center);
+        let bar = self.screens.near(center);
         match bar {
             Some(bar) if !bar.is_virtual() => format!("{POPUPS}{}", bar.output),
             _ => MENUS.into(),
@@ -283,7 +283,7 @@ impl Wm {
         let (node, point) = if let Some(selected) = self.desk.selected_node() {
             selected
         } else {
-            let Some(bar) = self.bars.first() else {
+            let Some(bar) = self.screens.first() else {
                 return Vec::new();
             };
             let [x, y, w, h] = bar.usable();
@@ -439,8 +439,8 @@ impl Wm {
     /// bottom one, or tiles them in rows or columns.
     pub(super) fn arrange_windows(&mut self, area: Rect, columns: Option<bool>) -> Vec<Command> {
         let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
-        let bar = self.bars.iter().position(|bar| bar.contains(center));
-        let mut chosen = self.windows_on(bar.unwrap_or(0));
+        let output = self.screens.near(center).map(|s| s.output.clone());
+        let mut chosen = self.windows_on(&output.unwrap_or_default());
         chosen.retain(|&i| {
             let w = &self.windows[i];
             w.shown && !w.minimized && w.desktop == self.desktop

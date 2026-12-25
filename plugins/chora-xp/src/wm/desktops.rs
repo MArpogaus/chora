@@ -6,11 +6,8 @@
 
 use chora_scene::{Command, PropsUpdate};
 
-use super::Wm;
-use crate::{
-    decoration, desktop_icons,
-    taskbar::{Bar, DESKTOPS},
-};
+use super::{Wm, screen};
+use crate::{decoration, desktop_icons, taskbar::DESKTOPS};
 
 /// The group of a desktop.
 pub fn desk_id(desktop: usize) -> String {
@@ -99,10 +96,7 @@ impl Wm {
         let Some((start, at)) = self.cube_grab.take() else {
             return Vec::new();
         };
-        let width = self
-            .bars
-            .first()
-            .map_or(0.0, |b| f64::from(Bar::area(b)[2]));
+        let width = f64::from(screen::area(self.screens.first())[2]);
         self.turn(drag_steps(at - start, width))
     }
 

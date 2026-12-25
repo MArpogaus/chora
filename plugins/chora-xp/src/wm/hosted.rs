@@ -9,7 +9,7 @@
 use chora_kit::cube;
 use chora_scene::{Command, OutputInfo};
 
-use super::{Bar, EVENTS, Wm, desk_id};
+use super::{EVENTS, Screen, Wm, desk_id};
 use crate::decoration;
 
 /// The client that hosts the faces, and the virtual outputs of its faces
@@ -64,7 +64,7 @@ impl Wm {
     /// last one went. The face at the front is the listing's, also when
     /// xp starts again on a cube that turned before (rcf-4).
     pub(super) fn find_host(&mut self) {
-        let outputs: Vec<String> = self.bars.iter().map(|b| b.output.clone()).collect();
+        let outputs = self.screens.names();
         let outputs: Vec<&str> = outputs.iter().map(String::as_str).collect();
         let found = if self.cube_off() {
             self.listing()
@@ -97,9 +97,9 @@ impl Wm {
 
     /// The desktop that the pager of a taskbar lights: the face of its
     /// output on a hosted cube, else the desktop that shows.
-    pub(super) fn desk_of(&self, bar: &Bar) -> usize {
+    pub(super) fn desk_of(&self, screen: &Screen) -> usize {
         (self.host.as_ref())
-            .and_then(|h| h.face(&bar.output))
+            .and_then(|h| h.face(&screen.output))
             .unwrap_or(self.desktop)
     }
 
@@ -135,10 +135,10 @@ impl Wm {
             .map(String::as_str)
     }
 
-    /// The taskbar of the face at the front of the cube of the host; the
+    /// The screen of the face at the front of the cube of the host; the
     /// first one without a host.
-    pub(super) fn front_bar(&self) -> Option<&Bar> {
-        self.bar_on(self.front_face())
+    pub(super) fn front_screen(&self) -> Option<&Screen> {
+        self.screens.on(self.front_face())
     }
 
     /// Whether the window `surface` lies on the face at the front of the
@@ -189,7 +189,7 @@ impl Wm {
             commands.extend(self.close_menu());
         }
         let context = (self.context.as_ref())
-            .and_then(|(_, area)| self.bar_at(*area))
+            .and_then(|(_, area)| self.screens.at(*area))
             .map(|b| b.output.clone());
         if context.is_some_and(|o| o != front) {
             commands.extend(self.close_context());
@@ -254,7 +254,7 @@ impl Wm {
         if face_infos.len() != left.faces.len() {
             return Vec::new();
         }
-        let screens: Vec<String> = self.bars.iter().map(|b| b.output.clone()).collect();
+        let screens = self.screens.names();
         self.rt.set_outputs(left.faces.clone());
         let mut commands = Vec::new();
         for face in &face_infos {
@@ -276,12 +276,8 @@ impl Wm {
 
     /// Moves window `i` to the work area of `output`, on desktop 0.
     fn carry_to(&mut self, i: usize, output: &str) -> Vec<Command> {
-        let from = self.bar_at(self.windows[i].rect()).map(Bar::usable);
-        let to = self
-            .bars
-            .iter()
-            .find(|b| b.output == output)
-            .map(Bar::usable);
+        let from = self.screens.at(self.windows[i].rect()).map(Screen::usable);
+        let to = self.screens.named(output).map(Screen::usable);
         let mut commands = Vec::new();
         if let (Some(from), Some(to)) = (from, to) {
             commands.extend(self.move_window(i, from, to));
@@ -304,26 +300,23 @@ impl Wm {
     /// first other taskbar, or to the taskbar of the output `to` onto its
     /// desktop when it is given.
     fn leave_output(&mut self, output: &str, to: Option<(&str, usize)>) -> Vec<Command> {
-        let Some(at) = self.bars.iter().position(|b| b.output == output) else {
+        let mine = self.windows_on(output);
+        let Some(left) = self.screens.remove(output) else {
             return Vec::new();
         };
-        let mine = self.windows_on(at);
-        let bar = self.bars.remove(at);
-        let mut commands = vec![
-            bar.remove(),
-            Command::Remove {
-                id: super::wallpaper::id(output),
-                to: None,
-            },
-        ];
+        let mut commands = Vec::from_iter(self.take_bar(output));
+        commands.push(Command::Remove {
+            id: super::wallpaper::id(output),
+            to: None,
+        });
         let target = match to {
-            Some((to, _)) => self.bars.iter().find(|b| b.output == to),
-            None => self.bars.first(),
+            Some((to, _)) => self.screens.named(to),
+            None => self.screens.first(),
         };
-        let Some(target) = target.map(Bar::usable) else {
+        let Some(target) = target.map(Screen::usable) else {
             return commands;
         };
-        let from = bar.usable();
+        let from = left.usable();
         for i in mine {
             commands.extend(self.move_window(i, from, target));
             commands.extend(to.map(|(_, d)| self.put_on_desk(i, d)).unwrap_or_default());
@@ -376,7 +369,7 @@ mod tests {
         }
         let _ = wm.leave_output("X", None);
         for (i, face) in faces.iter().enumerate() {
-            let usable = wm.bars.iter().find(|b| &b.output == face).unwrap().usable();
+            let usable = wm.screens.named(face).unwrap().usable();
             let mut w = Window::new(&format!("s{i}"), None, None);
             w.size = Some([200, 100]);
             w.shown = true;
@@ -392,7 +385,7 @@ mod tests {
         let desks: Vec<usize> = wm.windows.iter().map(|w| w.desktop).collect();
         assert_eq!(desks, [0, 1, 2, 3]);
         assert_eq!(wm.desktop, 0, "the desktop of the focused window shows");
-        let on_screen = |w: &Window| wm.bars[0].contains(w.pos);
+        let on_screen = |w: &Window| wm.screens.first().unwrap().contains(w.pos);
         assert!(wm.windows.iter().all(on_screen));
     }
 
@@ -450,7 +443,7 @@ mod tests {
         }
         let _ = wm.leave_output("X", None);
         for (i, face) in [(0, &faces[0]), (2, &faces[2])] {
-            let usable = wm.bars.iter().find(|b| &b.output == face).unwrap().usable();
+            let usable = wm.screens.named(face).unwrap().usable();
             let mut w = Window::new(&format!("s{i}"), None, None);
             w.size = Some([200, 100]);
             w.shown = true;
@@ -560,7 +553,7 @@ mod tests {
                 .then_some(text)
         });
         wm.front = 1;
-        let bar = wm.front_bar().unwrap().area();
+        let bar = wm.front_screen().unwrap().area();
         let target = [bar[0] + 10, bar[1] + bar[3] - 30, 30, 30];
         wm.tip.rest(
             "xp-start",
@@ -646,12 +639,7 @@ mod tests {
     #[test]
     fn the_icons_follow_the_front_face_of_a_hosted_cube() {
         let inside = |wm: &Wm, output: &str| {
-            let [x, y, w, h] = wm
-                .bars
-                .iter()
-                .find(|b| b.output == output)
-                .unwrap()
-                .usable();
+            let [x, y, w, h] = wm.screens.named(output).unwrap().usable();
             let places = wm.desk.places();
             assert!(!places.is_empty(), "no icons");
             places
@@ -696,7 +684,7 @@ mod tests {
     fn the_keys_stay_on_the_front_face_when_its_focused_window_closes() {
         let mut wm = hosted("host-close-keys");
         let _ = wm.host_turned(turned(1));
-        let usable = wm.bars.iter().find(|b| b.output == "V-2").unwrap().usable();
+        let usable = wm.screens.named("V-2").unwrap().usable();
         let mut lock = Window::new("s9", None, None);
         lock.size = Some([200, 100]);
         lock.shown = true;
@@ -801,12 +789,7 @@ mod tests {
 
     /// A window `surface` on the work area of `output`.
     fn window_on(wm: &mut Wm, surface: &str, output: &str, desktop: usize) {
-        let usable = wm
-            .bars
-            .iter()
-            .find(|b| b.output == output)
-            .unwrap()
-            .usable();
+        let usable = wm.screens.named(output).unwrap().usable();
         let mut w = Window::new(surface, None, None);
         w.size = Some([200, 100]);
         w.shown = true;

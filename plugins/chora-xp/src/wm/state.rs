@@ -43,10 +43,10 @@ impl Wm {
                 z: Some(z),
             })
             .collect();
-        let desks = (self.bars.iter())
-            .map(|b| Desks {
-                output: b.output.clone(),
-                shown: vec![self.desk_of(b) + 1],
+        let desks = (self.screens.iter())
+            .map(|screen| Desks {
+                output: screen.output.clone(),
+                shown: vec![self.desk_of(screen) + 1],
             })
             .collect();
         let focus = match (self.focused.as_deref())

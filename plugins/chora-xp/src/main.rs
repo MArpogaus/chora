@@ -41,7 +41,7 @@ use chora_draw::{assets, icons, text, theme};
 use chora_kit::{clock, runtime, settings};
 use chora_panel::{apps, control, startmenu, taskbar, tooltip};
 use chora_scene::{Event, ipc::ClientError};
-use chora_stack::{decoration, switcher, window};
+use chora_stack::{decoration, screen, switcher, window};
 
 use clap::Parser;
 

@@ -5,6 +5,7 @@
 
 pub mod decoration;
 mod frame;
+pub mod screen;
 pub mod sheets;
 pub mod switcher;
 pub mod window;

@@ -140,25 +140,6 @@ fn pager_on() -> bool {
     true
 }
 
-/// What shows an output: a screen, or the client that added a virtual
-/// output.
-enum Kind {
-    Screen,
-    Virtual { owner: Option<String> },
-}
-
-impl Kind {
-    fn of(output: &OutputInfo) -> Self {
-        if output.is_virtual == Some(true) {
-            Self::Virtual {
-                owner: output.owner.clone(),
-            }
-        } else {
-            Self::Screen
-        }
-    }
-}
-
 /// A window as its task button shows it.
 #[derive(Clone)]
 pub struct Task<'a> {
@@ -271,22 +252,11 @@ pub struct Bar {
     /// The buttons of the desktops show: on a screen, and on the faces of
     /// a cube that another client hosts.
     pager: bool,
-    /// What shows the output.
-    kind: Kind,
+    /// A client shows the output, as the face of a cube.
+    is_virtual: bool,
     /// How far the taskbar slid down, and how far it goes.
     offset: f64,
     target: f64,
-}
-
-/// The work area of the output of a taskbar, with the taskbar; a screen of
-/// 1280 by 800 before the first output is known.
-pub fn area(bar: Option<&Bar>) -> Rect {
-    bar.map_or([0, 0, 1280, 800], Bar::area)
-}
-
-/// The part of [`area`] that the taskbar leaves to the windows.
-pub fn usable(bar: Option<&Bar>) -> Rect {
-    bar.map_or([0, 0, 1280, 800 - HEIGHT], Bar::usable)
 }
 
 impl Bar {
@@ -301,7 +271,7 @@ impl Bar {
             auto_hide: false,
             tray: Tray::FULL,
             pager: output.is_virtual != Some(true),
-            kind: Kind::of(output),
+            is_virtual: output.is_virtual == Some(true),
             offset: 0.0,
             target: 0.0,
         }
@@ -379,27 +349,18 @@ impl Bar {
         self.area
     }
 
-    /// Whether the output has another area than the taskbar knows, for
-    /// example after a change that came before the events were wanted.
+    /// The height that the taskbar takes from the windows: its own, or that
+    /// of its strip when it hides itself.
     #[must_use]
-    pub fn is_stale(&self, output: &OutputInfo) -> bool {
-        self.output == output.name && self.area != output.layout_area()
-    }
-
-    /// The part of the work area above the taskbar, or above its strip
-    /// when it hides itself.
-    #[must_use]
-    pub fn usable(&self) -> Rect {
-        let [x, y, w, h] = self.area;
-        let bar = if self.auto_hide { HIDDEN_STRIP } else { HEIGHT };
-        [x, y, w, (h - bar).max(1)]
+    pub fn edge(&self) -> i32 {
+        if self.auto_hide { HIDDEN_STRIP } else { HEIGHT }
     }
 
     /// The height that the taskbar reserves at the bottom of its output:
     /// its own, its strip while it is hidden, none on a virtual output.
     #[must_use]
     pub fn reserve(&self) -> i32 {
-        match (self.is_virtual(), self.target > 0.0) {
+        match (self.is_virtual, self.target > 0.0) {
             (true, _) => 0,
             (false, true) => HIDDEN_STRIP,
             (false, false) => HEIGHT,
@@ -412,40 +373,8 @@ impl Bar {
     /// has them when the setting is off.
     pub fn show_pager(&mut self, hosted: bool, wanted: bool) -> bool {
         let was = self.pager;
-        self.pager = wanted && (hosted || !self.is_virtual());
+        self.pager = wanted && (hosted || !self.is_virtual);
         was != self.pager
-    }
-
-    /// Whether the output is a virtual one, which a client shows.
-    #[must_use]
-    pub fn is_virtual(&self) -> bool {
-        matches!(self.kind, Kind::Virtual { .. })
-    }
-
-    /// The client that added the virtual output.
-    #[must_use]
-    pub fn owner(&self) -> Option<&str> {
-        match &self.kind {
-            Kind::Virtual { owner } => owner.as_deref(),
-            Kind::Screen => None,
-        }
-    }
-
-    /// Whether a point lies in the work area of the output.
-    #[must_use]
-    pub fn contains(&self, [px, py]: [i32; 2]) -> bool {
-        let [x, y, w, h] = self.area;
-        (x..x + w).contains(&px) && (y..y + h).contains(&py)
-    }
-
-    /// How many pixels of a rectangle lie on the output.
-    #[must_use]
-    pub fn shows(&self, [rx, ry, rw, rh]: Rect) -> i64 {
-        let [x, y, w, h] = self.area;
-        let side = |at: i32, long: i32, to: i32, end: i32| {
-            i64::from(((at + long).min(to + end) - at.max(to)).max(0))
-        };
-        side(x, w, rx, rw) * side(y, h, ry, rh)
     }
 
     /// The top-left corner of the taskbar in scene coordinates.
@@ -992,34 +921,10 @@ mod tests {
             auto_hide: false,
             tray: Tray::FULL,
             pager: true,
-            kind: Kind::Screen,
+            is_virtual: false,
             offset: 0.0,
             target: 0.0,
         }
-    }
-
-    #[test]
-    fn a_bar_is_stale_when_its_output_has_another_area() {
-        let mut output = OutputInfo {
-            name: "DP-1".into(),
-            position: [0, 0],
-            size: [2560, 1600],
-            scale: 1.0,
-            camera: chora_scene::Transform::default(),
-            work_area: [0, 0, 2560, 1600],
-            default_work_area: [0, 0, 2560, 1600],
-            is_virtual: None,
-            owner: None,
-        };
-        let bar = bar(0);
-        assert!(bar.is_stale(&output));
-        output.work_area = [0, 0, 1280, 800];
-        output.default_work_area = [0, 0, 1280, 800];
-        assert!(!bar.is_stale(&output));
-        output.name = "DP-2".into();
-        output.work_area = [0, 0, 1, 1];
-        output.default_work_area = [0, 0, 1, 1];
-        assert!(!bar.is_stale(&output));
     }
 
     #[test]
@@ -1136,12 +1041,12 @@ mod tests {
     #[test]
     fn a_taskbar_that_hides_itself_leaves_the_work_area_to_the_windows() {
         let mut bar = bar(0);
-        assert_eq!(bar.usable(), [0, 0, 1280, 770]);
+        assert_eq!(bar.edge(), HEIGHT);
         bar.configure(Settings {
             auto_hide: true,
             ..SHOWN
         });
-        assert_eq!(bar.usable(), [0, 0, 1280, 798]);
+        assert_eq!(bar.edge(), HIDDEN_STRIP);
         assert!(bar.sliding());
         bar.slide(0.1);
         assert!(bar.sliding());

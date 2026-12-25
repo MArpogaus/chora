@@ -6,7 +6,6 @@
 //! the taskbar) stays in `windows.rs`.
 
 use super::{NAME, Wm};
-use crate::taskbar::Bar;
 use chora_kit::{
     give::Give,
     wm::{Change, Created, Origin, Phase, Why},
@@ -153,8 +152,8 @@ impl Wm {
     fn keep_keys(&mut self, surface: &str, to: &str) -> Result<bool, RpcError> {
         let held = self.is_active(surface) && !self.focus_away() && !self.node_away();
         let output = self.output_of(surface).filter(|_| held);
-        let bar = output.and_then(|o| self.bars.iter().find(|b| b.output == o));
-        let Some(area) = bar.map(Bar::area) else {
+        let screen = output.and_then(|o| self.screens.named(&o));
+        let Some(area) = screen.map(super::Screen::area) else {
             return Ok(false);
         };
         if self

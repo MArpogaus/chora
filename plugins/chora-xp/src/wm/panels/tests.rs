@@ -80,7 +80,7 @@ fn index_of(wm: &Wm, kind: fn(&Panel) -> bool) -> usize {
 
 /// The area of the work area of the first output, as the dialogs take it.
 fn area_of(wm: &Wm) -> Rect {
-    wm.bars[0].usable()
+    screen::usable(wm.screens.first())
 }
 
 mod notices {

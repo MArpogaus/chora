@@ -46,6 +46,7 @@ use crate::{
     display::{self, Choices, DisplayDialog, EffectsDialog},
     help::{self, HelpDialog},
     launch::{self, Change, Launches},
+    screen::{self, Screen, Screens},
     session::{self, Choice, Dialog, Mode},
     sound::{self, Sound},
     sound_dialog::SoundDialog,
@@ -334,6 +335,8 @@ pub struct Wm {
     front: usize,
     /// Whether xp joined beside another look and has had no keys since.
     arrival: Arrival,
+    /// The outputs as the windows see them, in the order of the taskbars.
+    screens: Screens,
     bars: Vec<Bar>,
     menu: Menu,
     drag: Option<Drag>,
@@ -797,14 +800,6 @@ fn close(surface: &str) -> Vec<Command> {
 /// The largest scale of some outputs, at least 1.
 fn max_scale(outputs: &[OutputInfo]) -> f64 {
     outputs.iter().map(|o| o.scale).fold(1.0, f64::max)
-}
-
-/// The taskbar of the output for a new window: the virtual output that
-/// the pointer entered last, else the first output. Screens keep the
-/// first one, as before virtual outputs.
-fn home_bar<'a>(bars: &'a [Bar], entered: Option<&str>) -> Option<&'a Bar> {
-    let under_the_pointer = |b: &&Bar| b.is_virtual() && Some(b.output.as_str()) == entered;
-    bars.iter().find(under_the_pointer).or(bars.first())
 }
 
 /// The place of a frame whose title bar was dropped at a point of an
@@ -1631,15 +1626,5 @@ mod tests {
         add_help(&mut active, entry(HELP_TASK), true);
         assert_eq!(surfaces(&active), [HELP_TASK, "s1", "s2"]);
         assert_eq!(help::TITLE, "Help and Support");
-    }
-
-    #[test]
-    fn a_new_window_opens_under_the_pointer_only_on_virtual_outputs() {
-        let home = |bars: &[Bar], entered| home_bar(bars, Some(entered)).map(|b| b.output.clone());
-        let faces = [bar("VIRTUAL-1", true), bar("VIRTUAL-2", true)];
-        assert_eq!(home(&faces, "VIRTUAL-2").as_deref(), Some("VIRTUAL-2"));
-        let screens = [bar("DP-1", false), bar("DP-2", false)];
-        assert_eq!(home(&screens, "DP-2").as_deref(), Some("DP-1"), "as before");
-        assert_eq!(home(&faces, "gone").as_deref(), Some("VIRTUAL-1"));
     }
 }

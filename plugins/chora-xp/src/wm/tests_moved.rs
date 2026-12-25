@@ -1062,7 +1062,7 @@ mod press {
         let (mut wm, _methods) = wm_on_fake_core("tile-edge");
         placed(&mut wm, "s1", [100, 100], [300, 200]);
         placed(&mut wm, "s2", [1200, 200], [300, 200]);
-        let area = wm.bars[0].area();
+        let area = screen::area(wm.screens.first());
         wm.act(Act::TileColumns, area);
         let (left, right) = (wm.windows[0].rect(), wm.windows[1].rect());
         assert_eq!([left[0], right[0]], [area[0], area[0] + area[2] / 2]);
@@ -1076,7 +1076,7 @@ mod press {
         let (mut wm, _methods) = wm_on_fake_core("rows");
         placed(&mut wm, "s1", [100, 100], [300, 200]);
         placed(&mut wm, "s2", [200, 200], [300, 200]);
-        let area = wm.bars[0].area();
+        let area = screen::area(wm.screens.first());
         assert!(!wm.act(Act::Cascade, area).is_empty(), "cascade");
         assert!(!wm.act(Act::TileRows, area).is_empty(), "tile rows");
         assert!(!wm.act(Act::TileColumns, area).is_empty(), "tile columns");
@@ -1318,7 +1318,7 @@ mod press {
             wire(json!({"event": "input.moved", "binding": "Super+BTN_LEFT",
                 "position": [x, 100.0], "output": "X", "local": [x, 100.0]}))
         };
-        let width = f64::from(wm.bars[0].area()[2]);
+        let width = f64::from(screen::area(wm.screens.first())[2]);
         wm.event(button("pressed", width * 0.9)).unwrap();
         wm.event(moved(width * 0.5)).unwrap();
         wm.event(button("released", width * 0.5)).unwrap();

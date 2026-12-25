@@ -179,7 +179,7 @@ mod parts {
     #[test]
     fn a_dialog_dragged_by_its_title_moves_and_its_release_ends_it() {
         let (mut wm, _methods) = wm_on_fake_core("pointer-dialog-drag");
-        let area = wm.bars[0].usable();
+        let area = screen::usable(wm.screens.first());
         wm.open_date_dialog(area);
         let i = wm
             .panels
@@ -229,11 +229,11 @@ mod parts {
         let mut face = crate::wm::tests_moved::fake_output();
         face.is_virtual = Some(true);
         face.owner = Some("construct".into());
-        wm.bars = vec![crate::taskbar::Bar::new(&face)];
+        wm.screens = vec![Screen::new(&face, taskbar::HEIGHT)].into();
         wm.press_node("xp-title-s1", LEFT_BUTTON, [150.0, 110.0]);
         assert!(wm.drag.is_some(), "the drag began");
         let before = methods.lock().unwrap().len();
-        let [x, _, w, _] = wm.bars[0].usable();
+        let [x, _, w, _] = screen::usable(wm.screens.first());
         wm.dragged([f64::from(x + w - 1), 110.0]);
         wm.dragged([1500.0, 110.0]);
         assert!(wm.index("s1").is_some(), "s1 is still a window of xp");
@@ -270,15 +270,14 @@ mod parts {
         other.position = [1400, 0];
         other.work_area = [1400, 0, 1280, 800];
         other.default_work_area = other.work_area;
-        wm.bars = vec![
-            crate::taskbar::Bar::new(&face),
-            crate::taskbar::Bar::new(&other),
-        ];
-        assert_eq!(wm.bars[1].area()[0], 1400, "the other face lies beside it");
+        wm.screens = [&face, &other]
+            .map(|o| Screen::new(o, taskbar::HEIGHT))
+            .to_vec()
+            .into();
         wm.press_node("xp-title-s1", LEFT_BUTTON, [150.0, 110.0]);
         wm.dragged([600.0, 300.0]);
         wm.dragged([1350.0, 110.0]);
-        let [x, y, w, h] = wm.bars[0].area();
+        let [x, y, w, h] = screen::area(wm.screens.first());
         let [wx, wy] = wm.windows[0].pos;
         assert!(
             wx >= x && wx < x + w && wy >= y && wy < y + h,
@@ -287,18 +286,18 @@ mod parts {
         );
     }
 
-    /// The taskbars of a screen and of a screen `Y` right of it.
-    fn two_screens() -> Vec<crate::taskbar::Bar> {
+    /// A screen and a screen `Y` right of it.
+    fn two_screens() -> crate::screen::Screens {
         let first = crate::wm::tests_moved::fake_output();
         let mut second = first.clone();
         second.name = "Y".into();
         second.position = [1400, 0];
         second.work_area = [1400, 0, 1280, 800];
         second.default_work_area = second.work_area;
-        vec![
-            crate::taskbar::Bar::new(&first),
-            crate::taskbar::Bar::new(&second),
-        ]
+        [&first, &second]
+            .map(|o| Screen::new(o, taskbar::HEIGHT))
+            .to_vec()
+            .into()
     }
 
     /// tests/gate-xp-faces.sh: a window dropped on the second output with
@@ -308,13 +307,16 @@ mod parts {
     fn a_window_dropped_over_the_edge_of_its_output_stays_there() {
         let (mut wm, _methods) = wm_on_fake_core("pointer-drop-edge");
         placed(&mut wm, "s1", [100, 100], [700, 300]);
-        wm.bars = two_screens();
+        wm.screens = two_screens();
         let title = "xp-title-s1";
         wm.press_node(title, LEFT_BUTTON, [150.0, 110.0]);
         wm.dragged([2500.0, 210.0]);
         wm.released(title, [2500.0, 210.0]);
         assert_eq!(wm.windows[0].pos, [2450, 200]);
-        let shown = wm.bar_at(wm.windows[0].rect()).map(|b| b.output.clone());
+        let shown = wm
+            .screens
+            .at(wm.windows[0].rect())
+            .map(|b| b.output.clone());
         assert_eq!(shown.as_deref(), Some("Y"));
     }
 
@@ -339,7 +341,7 @@ mod parts {
     fn a_window_over_the_left_edge_goes_with_its_output() {
         let (mut wm, _methods) = wm_on_fake_core("pointer-left-edge");
         placed(&mut wm, "s1", [1350, 100], [700, 300]);
-        wm.bars = two_screens();
+        wm.screens = two_screens();
         wm.output_removed("Y");
         assert!(wm.windows[0].pos[0] < 1280, "{:?}", wm.windows[0].pos);
     }
