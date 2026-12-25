@@ -286,17 +286,22 @@ impl Construct {
     }
 
     /// The fill of the faces that work fades from now on, once a node of
-    /// their window manager shows on the face at the front, or when the
-    /// manager had the time of a start for it.
+    /// another client shows on the face at the front, that of their window
+    /// manager or of a program that draws for it, or when the manager had the
+    /// time of a start for it.
     fn check_fill(&mut self) -> Result<(), ClientError> {
         let Some(host) = (self.cube.as_ref()).filter(|h| h.fill == Fill::Stays && h.works()) else {
             return Ok(());
         };
         let late = host.since.elapsed() >= crate::faces::LIMIT;
-        let query = Query::new(format!("owner:{}", host.client()));
         let output = host.front_output();
-        let nodes: Vec<Value> = self.rt.conn.call("scene.query", query)?;
-        let shows = nodes.iter().any(|n| n["rects"].get(&output).is_some());
+        let nodes: Vec<Value> = self.rt.conn.call("scene.query", Query::new("*"))?;
+        let foreign = |node: &Value| {
+            node["owner"]
+                .as_str()
+                .is_some_and(|owner| owner != crate::NAME)
+        };
+        let shows = (nodes.iter()).any(|n| foreign(n) && n["rects"].get(&output).is_some());
         if let Some(host) = self.cube.as_mut().filter(|_| shows || late) {
             host.fill = Fill::Fades(chora_kit::clock::now());
         }

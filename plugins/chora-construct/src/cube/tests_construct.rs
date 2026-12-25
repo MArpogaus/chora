@@ -418,18 +418,22 @@ fn a_connected_manager_brings_the_faces_up() {
     construct.close_cube().unwrap();
 }
 
-/// A cube of two faces that just opened, whose manager shows a node on the
-/// front face once `drawn` says so.
+/// A cube of two faces that just opened, on whose front face a program that
+/// draws for the manager shows a node once `drawn` says so.
 fn open_undrawn(name: &str, drawn: &Arc<AtomicBool>) -> Construct {
     let (shows, core) = (drawn.clone(), cube_core(json!([])));
     let (mut construct, _core, _lines) = on_core(name, move |method, params| {
-        if method == "scene.query" && params["selector"] == "owner:sh" {
+        if method == "scene.query" && params["selector"] == "*" {
+            let face = json!({"VIRTUAL-1": [0.0, 0.0, 1280.0, 800.0]});
             let rects = if shows.load(Ordering::SeqCst) {
-                json!({"VIRTUAL-1": [0.0, 0.0, 1280.0, 800.0]})
+                face.clone()
             } else {
                 json!({})
             };
-            return Some(json!([{"id": "wall", "kind": "image", "rects": rects}]));
+            return Some(json!([
+                {"id": "own", "kind": "image", "owner": NAME, "rects": face},
+                {"id": "wall", "kind": "image", "owner": "desk", "rects": rects},
+            ]));
         }
         core(method, params)
     });
