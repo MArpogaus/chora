@@ -145,13 +145,21 @@ fn out_of_a_pane_and_in_one_the_bar_names_the_key_into_a_face() {
     construct.fly_in(0).unwrap();
     construct.flown = crate::camera::take_flight(&mut construct.glide);
     construct.core_focus = Some("s1".into());
-    construct.hints.until = Some(std::time::Instant::now() + crate::hints::FLOWN);
     construct.draw_hints().unwrap();
     assert!(
-        !has(&core.model(), "construct-hint-step-back")
-            && !has(&core.model(), "construct-hint-put-in"),
-        "no hint bar over the pane (dm-1)"
+        has(&core.model(), "construct-hint-step-back"),
+        "the pane fills the screen: the bar says the way out"
     );
+    assert!(
+        !has(&core.model(), "construct-hint-put-in") && !has(&core.model(), "construct-hint-keys"),
+        "and nothing else"
+    );
+    let deadline = construct.hint_deadline().expect("for its time");
+    let left = deadline.saturating_duration_since(std::time::Instant::now());
+    assert!(left <= crate::hints::FLOWN && !left.is_zero(), "{left:?}");
+    construct.hints.until = None;
+    construct.draw_hints().unwrap();
+    assert_eq!(construct.hints.shown, None, "then the program has it all");
 }
 
 /// co-79 r7: the key into a face waits for a face manager that cannot

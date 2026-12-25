@@ -415,7 +415,7 @@ beats:
     - {windows: {remember: before-cylinder}}
   - name: A key puts a cylinder into the space, two steps ahead
     steps:
-    - {do: key, keys: Super+Shift+c}
+    - {do: key, keys: Super+Shift+y}
     - {do: wait, until: still, seconds: 6.0}
     assert:
     - {cube: {faces: 4, mode: navigate, turning: false}}

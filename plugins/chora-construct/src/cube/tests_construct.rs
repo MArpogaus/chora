@@ -1708,10 +1708,10 @@ fn the_end_of_the_hints_wakes_no_construct_whose_cube_is_held() {
 }
 
 /// Flown into a pane from the cube stood back, as a program started from
-/// Programs or the click on a pane does, no hint bar shows over the
-/// window of the pane (dm-1; it named the way out, co-65).
+/// Programs or the click on a pane does, the bar names the way out until
+/// its time ends, and that time starts at the arrival (owner 12-25).
 #[test]
-fn a_pane_flown_into_from_the_cube_shows_no_hint_bar() {
+fn a_pane_flown_into_from_the_cube_names_the_way_out_for_its_time() {
     let (mut construct, core, _lines) = with_hint_bar("pane-way-out");
     chora_kit::clock::set(Some(0.0));
     construct.draw_hints().unwrap();
@@ -1719,20 +1719,26 @@ fn a_pane_flown_into_from_the_cube_shows_no_hint_bar() {
     assert!(construct.in_pane(), "the camera flies into the pane");
     construct.draw_hints().unwrap();
     chora_kit::clock::set(Some(200.0));
-    for until in [true, false] {
-        construct.draw_hints().unwrap();
-        if !until {
+    construct.hints.until = None;
+    construct.draw_hints().unwrap();
+    assert!(
+        construct.hints.until.is_some(),
+        "on the way in it starts anew"
+    );
+    construct.flown = crate::camera::take_flight(&mut construct.glide);
+    for shows in [true, false] {
+        if !shows {
             construct.hints.until = None;
-            construct.draw_hints().unwrap();
         }
-        let model = core.model();
+        construct.draw_hints().unwrap();
+        let shown = construct.hints.shown.as_ref().map(|(set, ..)| *set);
+        assert_eq!(shown, shows.then_some(crate::hints::Set::Flown));
         assert!(
-            !has(&model, "construct-hint-step-back"),
-            "no hint bar over the pane (timed {until})"
-        );
-        assert!(
-            !has(&model, "construct-hints-construct-mode-step-in-keys-0"),
-            "no hint of the cube shows in the pane (timed {until})"
+            !has(
+                &core.model(),
+                "construct-hints-construct-mode-step-in-keys-0"
+            ),
+            "no hint of the cube shows in the pane (shows {shows})"
         );
     }
     chora_kit::clock::set(None);

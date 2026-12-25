@@ -82,7 +82,7 @@ fn sent(lines: &Log) -> Vec<Value> {
 fn the_key_adds_a_cylinder_two_steps_ahead() {
     let (mut construct, _core, _lines) = with_a_window("cylinder-key");
     let key = Event::InputKey {
-        binding: "Shift+Super+c".into(),
+        binding: "Shift+Super+y".into(),
         state: crate::PressState::Pressed,
         injected: false,
     };

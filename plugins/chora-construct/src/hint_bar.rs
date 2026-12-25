@@ -49,7 +49,9 @@ impl Construct {
     /// The set of hints that applies now, and the hint of the pointer,
     /// none while a command surface, a question or a moving pane hides
     /// them. A change of the camera into or out of a pane starts the time
-    /// of its hints. While the cube turns the time stands still: a held
+    /// of its hints, which runs from the arrival in the pane: a program that
+    /// fills the screen shows no way out of its own (owner 12-25). A face
+    /// of the cube has the bar of its look and shows none (dm-1). While the cube turns the time stands still: a held
     /// act reads the same pose twice and a screen-fixed capsule that
     /// rests between the two reads moves (I2).
     fn hint_set(&mut self) -> Option<crate::hints::Set> {
@@ -59,7 +61,8 @@ impl Construct {
         let in_face = self.cube_in_use();
         let engaged = flown || in_face;
         self.hints.announce |= !self.hints.started;
-        if !self.hints.started || engaged != self.hints.engaged {
+        let entering = flown && self.glide.is_some();
+        if !self.hints.started || engaged != self.hints.engaged || entering {
             self.hints.started = true;
             self.hints.until = Some(now + if engaged { FLOWN } else { WALK });
         }
@@ -89,17 +92,13 @@ impl Construct {
             return Some(Set::Cube);
         }
         if engaged {
-            return None;
+            return (flown && self.hints.until.is_some()).then_some(Set::Flown);
         }
         if self.typed_into().is_some() {
             return Some(Set::Window);
         }
-        crate::hints::resting_set(crate::hints::Resting {
-            engaged,
-            has_cube: self.cube_shown().is_some(),
-            timed: self.hints.until.is_some(),
-            low: self.hints.low,
-        })
+        let shows = self.hints.until.is_some() || self.hints.low;
+        (shows && self.cube_shown().is_none()).then_some(Set::Walk)
     }
 
     /// The caps of the key of an action: a one-letter key if it has one,
@@ -148,19 +147,9 @@ impl Construct {
         match set {
             Set::Walk => self.walk_items(language),
             Set::Window => self.window_items(language),
-            Set::Flown | Set::Rest => {
-                let mut hints = vec![item(
-                    chord(&self.settings.value.fly_out),
-                    Word::StepBack,
-                    "step-back",
-                )];
-                hints.extend(
-                    self.put_in_hint(language)
-                        .or_else(|| self.give_hint(language)),
-                );
-                hints.extend(self.pull_out_hint(language));
-                hints.push(item(self.hint_keys_chord(), Word::AllKeys, "keys"));
-                hints
+            Set::Flown => {
+                let out = chord(&self.settings.value.fly_out);
+                vec![item(out, Word::StepBack, "step-back")]
             }
             Set::Cube => {
                 let mut hints = self.cube_hints(language);
@@ -705,7 +694,7 @@ impl Construct {
         items: &[crate::hints::Item],
         hover: Option<&str>,
     ) -> Result<Vec<Command>, ClientError> {
-        let over = matches!(set, crate::hints::Set::Flown | crate::hints::Set::Rest);
+        let over = set == crate::hints::Set::Flown;
         let mut room = self.hint_room();
         let gone = self.chips_without(set, items);
         if over {
@@ -713,14 +702,11 @@ impl Construct {
         }
         self.fitted(|s| {
             let base = s.styled();
-            let mut look = if over {
+            let look = if over {
                 crate::hints::over_content(&base)
             } else {
                 base
             };
-            if set == crate::hints::Set::Rest {
-                look.glass.strong = look.glass.plain(true);
-            }
             let mut commands = gone.clone();
             commands.extend(crate::hints::draw(&look, items, room, hover, over));
             let places = crate::hints::places(&look, items, room);

@@ -62,7 +62,7 @@ bindings:
   Super+slash: keys
   Super+comma: settings
   Super+c: cube
-  Super+Shift+c: cylinder
+  Super+Shift+y: cylinder
   Super+Shift+n: labels
   Super+a: chat
   Super+Shift+Escape: lock

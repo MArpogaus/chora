@@ -4,7 +4,7 @@
 #
 # One session: the construct opens a cube of four xp faces, a probe window
 # stands in the space, then
-#   key      Super+Shift+C puts a cylinder of 8 seats two steps ahead of the
+#   key      Super+Shift+Y puts a cylinder of 8 seats two steps ahead of the
 #            person; the cube, its faces and the window stay.
 #   drag     a drag with the modifier puts the window on a card: it glides
 #            there and has the size of the seat; a drag off the cylinder puts
@@ -99,14 +99,14 @@ until_ok '[ "$(cube | jq -r .mode)" = navigate ]' 40 || fail "no step back from 
 settle
 was=$(size "$name")
 
-key Super+Shift+c
+key Super+Shift+y
 until_ok '[ "$(cylinder)" != null ] && rests' 60 || fail "key: no cylinder came: $(spaces)"
 [ "$(cylinder | jq -c '[.name, (.seats | length)]')" = '["cylinder",8]' ] || fail "key: $(cylinder)"
 [ "$(cube | jq -c '[(.faces | length), .mode]')" = '[4,"navigate"]' ] || fail "key: the cube changed: $(cube)"
 [ -n "$(pane "$name")" ] || fail "key: the window lost its pane"
 [ -n "$(box "construct-cylinder-cylinder-$(front)")" ] || fail "key: the front card does not show"
 shot key
-ok "key: Super+Shift+C puts a cylinder of 8 seats into the space, the cube and the window stay"
+ok "key: Super+Shift+Y puts a cylinder of 8 seats into the space, the cube and the window stay"
 
 answer=$(call geometry.seat "{\"pane\": \"$name\"}") || fail "geometry.seat: $answer"
 until_ok "rests && sits $name $node" 60 || fail "seat: $name does not lie on its card: $(box "$node") $(cylinder)"

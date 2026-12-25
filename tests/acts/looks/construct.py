@@ -777,7 +777,7 @@ def cube_acts(s):
     )
     s.act(
         "the cylinder key steps back and adds a cylinder beside the cube",
-        [key("Super+Shift+c")],
+        [key("Super+Shift+y")],
         expect=Expect(cube={"faces": 4, "turning": False, "mode": "navigate"}, verify=cylinders(1)),
     )
     s.act(

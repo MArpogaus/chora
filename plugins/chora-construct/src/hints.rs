@@ -4,9 +4,9 @@
 //! keycaps of its key and a word, apart by thin
 //! separators. They show only where they apply and fade: walking for 6 s after entering and while
 //! the pointer rests at the bottom, and stood back from the cube while it
-//! stands. Flown into a pane or stepped into a face they never show: the
-//! HUD of construct draws on the cube view only, never over a flat look
-//! (owner 12-05, dm-1; it was the resting chip of co-42 and co-76). A hint takes a
+//! stands. In a pane, whose program fills the screen, the way out alone shows
+//! for 3 s after the arrival (owner 12-25). Stepped into a face they never
+//! show: the HUD draws nothing over another look (owner 12-05, dm-1). A hint takes a
 //! click and does its act (P3); the pointer over it shows the hover fill.
 #![allow(clippy::many_single_char_names, reason = "x, y, w of shapes")]
 
@@ -44,10 +44,8 @@ pub const LIFT: f64 = 24.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Set {
     Walk,
+    /// The way out of a pane, over the program that fills the screen.
     Flown,
-    /// The chip that a face or a pane keeps after its hints went: `Step
-    /// back` and `All keys` (co-42, co-61, co-76).
-    Rest,
     /// The window of a pane has the keyboard where it stands: the way
     /// back to the walk, into the pane, and the close.
     Window,
@@ -177,37 +175,6 @@ pub fn walking(panes: usize, ahead: bool, cube: bool) -> Vec<Walking> {
     }
     hints.extend([Walking::Terminal, Walking::Keys]);
     hints
-}
-
-/// The set that applies while the hints are not hidden and the cube is
-/// not stood back: in a pane or stepped into a face (`engaged`) the hint
-/// `Step back` for its time or while the pointer rests at the bottom, and
-/// after it the resting chip, so that a way out and to the key list always
-/// shows (co-42, co-76); walking without a cube the hints of the walk.
-#[must_use]
-pub fn resting_set(at: Resting) -> Option<Set> {
-    let shows = at.timed || at.low;
-    match (at.engaged, at.has_cube) {
-        (true, _) if shows => Some(Set::Flown),
-        (true, _) => Some(Set::Rest),
-        (false, false) if shows => Some(Set::Walk),
-        _ => None,
-    }
-}
-
-/// What decides the set of a camera that rests: whether it is in a pane or
-/// stepped into a face, whether a cube is open, whether the time of the
-/// hints runs, and whether the pointer rests at the bottom.
-#[derive(Clone, Copy, Debug)]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent states of the hints"
-)]
-pub struct Resting {
-    pub engaged: bool,
-    pub has_cube: bool,
-    pub timed: bool,
-    pub low: bool,
 }
 
 /// The look of the hints that hang over the content of a program or a
@@ -868,24 +835,6 @@ mod tests {
         for panes in 0..8 {
             assert!(walking(panes, true, true).len() <= 6);
         }
-    }
-
-    #[test]
-    fn stepped_into_a_face_the_hint_step_back_shows_for_its_time_and_on_dwell() {
-        let at = |engaged, has_cube, timed, low| {
-            resting_set(Resting {
-                engaged,
-                has_cube,
-                timed,
-                low,
-            })
-        };
-        assert_eq!(at(true, true, true, false), Some(Set::Flown));
-        assert_eq!(at(true, true, false, true), Some(Set::Flown));
-        assert_eq!(at(true, true, false, false), Some(Set::Rest));
-        assert_eq!(at(true, false, false, false), Some(Set::Rest), "co-76");
-        assert_eq!(at(false, false, true, false), Some(Set::Walk));
-        assert_eq!(at(false, true, true, false), None);
     }
 
     #[test]

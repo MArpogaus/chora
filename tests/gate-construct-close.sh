@@ -2,7 +2,8 @@
 # Gate of the way out of a pane (co-76, rpc1-2 of rc1-pass r1) and of
 # Super+x in a face of the cube (co-75, rpc1-1): the close acts only on the
 # window that the person sees focused.
-# 0. Flown into a pane in the walk, no hint bar shows over it (dm-1), the
+# 0. Flown into a pane in the walk, the bar says the way out for 3 s, then
+#    no hint bar shows over the pane; the
 #    key list names the way out, and Alt+Escape steps out (co-76).
 # 1. That window is a pane in the walk, moved far to the right; the cube opens (Super+c, it stands back) and
 #    Return steps into face 0, so the pane waits at home, out of view.
@@ -46,10 +47,8 @@ until_ok quiet 80 || fail "the construct is still busy after the pane"
 read -r pane < <(pane_sources)
 until_ok 'core_focus | grep -qx "$pane"' 8 || key Return
 until_ok 'core_focus | grep -qx "$pane"' 40 || fail "the camera is in no pane: $(dump)"
-# shellcheck disable=SC2034 # until_ok reads it
-held=$SECONDS
-until_ok '[ $((SECONDS - held)) -ge 4 ]' 80 || true
-no_hint_bar || fail "dm-1: after the 3 s of the hints a hint bar shows over the pane: $(dump)"
+until_ok 'ctl query id:construct-hint-step-back | grep -q rects' 40 || fail "in the pane no hint names the way out: $(dump)"
+until_ok no_hint_bar 40 || fail "the way out does not go after its 3 s: $(dump)"
 key Super+F1
 until_ok help_shown 40 || fail "co-76: Super+F1 in the pane shows no key list: $(dump)"
 until_ok 'help_words | grep -q "Step back out of a pane"' 40 || fail "co-76: the key list in the pane does not name the way out: $(help_words)"
@@ -57,7 +56,7 @@ key Super+F1
 until_ok '! help_shown' 40 || fail "co-76: Super+F1 does not close the key list in the pane: $(dump)"
 key Alt+Escape
 until_ok 'ctl query id:construct-look | jq -e ".[0].focused == true" >/dev/null' 40 || fail "co-76: Alt+Escape did not step out of the pane: $(dump)"
-ok "flown into a pane, no hint bar shows (dm-1), the key list names the way out, and Alt+Escape steps out (co-76)"
+ok "flown into a pane, the bar says the way out for 3 s, the key list names the way out, and Alt+Escape steps out (co-76)"
 until_ok quiet 40 || true
 pane_name=$(ctl call construct construct.list | jq -r '.panes[0].name')
 ctl call construct pane.move "{\"name\": \"$pane_name\", \"right\": 3000}" >/dev/null || fail "pane.move $pane_name"

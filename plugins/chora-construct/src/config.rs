@@ -1016,19 +1016,19 @@ mod tests {
         assert!(cube.check().unwrap_err().contains("cube_manager"));
     }
 
-    /// Super+Shift+C adds a cylinder: a key of the list.
+    /// Super+Shift+Y adds a cylinder: a key of the list.
     #[test]
-    fn super_shift_c_adds_a_cylinder() {
+    fn super_shift_y_adds_a_cylinder() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
         assert_eq!(
-            config.common.bindings.get("Super+Shift+c"),
+            config.common.bindings.get("Super+Shift+y"),
             Some(&Action::Look(Own::Cylinder))
         );
         let shows = (config.help_groups(&Now::default()).into_iter())
             .flat_map(|g| g.rows)
             .find(|r| r.what == "Add a cylinder")
             .map(|r| r.keys);
-        assert_eq!(shows.unwrap(), ["Super", "Shift", "C"]);
+        assert_eq!(shows.unwrap(), ["Super", "Shift", "Y"]);
     }
 
     /// Super+C opens the cube: a key, not a button.

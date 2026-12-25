@@ -98,20 +98,14 @@ window, so a click on the close button of a maximized window never
 steps back. In use mode they stay left of the desktop icons of the face
 in their row, so that they cover no label. In use mode one chip shows,
 `STEP BACK  Alt+Esc`, with its key. It is calm: it must not compete
-with the work on the face. The hint bar at the bottom centre names the
-way out as well: stepped into a face it shows `Alt Esc Step back` beside
-`Super F1 All keys`, also after the first 3 s, so the person who stepped
-in always sees how to step out. Between them it shows
-`Super Alt 4 Pull out` while the keyboard is in a window of the face,
-by the same rule as stood back: the hint is told wherever the key acts
+with the work on the face, and no hint bar stands over the face (dm-1).
+Stood back the bar shows `Super Alt 4 Pull out` wherever that key acts
 (`pull_acts`, co-79). A pane's window is the construct's own, so with
 the keyboard in a pane in front of the face the key is not told (co-68);
-the step out of the pane leads on, below. The same holds in a pane that the
-camera flew into from the cube stood back, or that a window pulled out
-of a face by `Super Alt 4` takes the camera into: the hint bar shows
-`Alt Esc Step back`, `Super Alt 2 Into face` (`Put back` for the window
-just pulled, co-80b) and `All keys`, never the hints of the cube, whose
-keys do not hold there. The
+the step out of the pane leads on, below. In a pane that the camera flew
+into, which fills the screen, the bar shows `Alt Esc Step back` for 3 s
+after the arrival and nothing else (owner 12-25), never the hints of the
+cube, whose keys do not hold there. The
 turn chips carry an arrow, `← TURN LEFT` and `TURN RIGHT →`. In
 navigate mode three chips show, and each face of the cube is a control
 of its own: the pointer over a face lights its edge, and a click steps
@@ -245,7 +239,7 @@ face that looks away has no mirror image, and none shows in use mode.
 
 A cylinder is a geometry of its own (D76): a ring of 3 to 12 seats, 8 by
 default, that stands anywhere in the space, beside the cube, the panes and
-other cylinders. The key `Super+Shift+c`, the words "add a cylinder" to
+other cylinders. The key `Super+Shift+y`, the words "add a cylinder" to
 the voice agent and the method `geometry.spawn` each put a new one two
 steps ahead of the person. When something stands there, it takes the
 nearest free place around them, and the camera turns to it.
