@@ -211,7 +211,7 @@ bent() {
 }
 flat() { query "id:xp-win-$1" | jq -e '.[0].mesh == null' >/dev/null; }
 
-step "3b. the caption buttons are 21 by 21 with 2 pixels between and 4 from the frame edge"
+step "3b. the caption buttons are 21 by 21 with 2 pixels between and 6 from the edge of a window"
 button_rect() { query "id:xp-$1-${ids[1]}" | jq -c '.[0].rects | to_entries[0].value | map(floor)'; }
 read -r cx cy cw ch < <(button_rect close | jq -r 'join(" ")')
 read -r mx _ mw _ < <(button_rect max | jq -r 'join(" ")')
@@ -219,8 +219,8 @@ read -r nx _ nw _ < <(button_rect min | jq -r 'join(" ")')
 test "$cw $ch $mw $nw" = "21 21 21 21" || fail "button sizes: $cw $ch $mw $nw"
 test $((mx + mw + 2)) = "$cx" && test $((nx + nw + 2)) = "$mx" || fail "button gaps: $nx $mx $cx"
 read -r fx fy <<<"$(frame "${ids[1]}")"
-test $((fx + $(frame_width "${ids[1]}") - 4)) = $((cx + cw)) || fail "the close button is not 4 pixels from the edge"
-test $((cy - fy)) = 2 || fail "the buttons are not 2 pixels below the frame top"
+test $((fx + $(frame_width "${ids[1]}") - 6)) = $((cx + cw)) || fail "the close button is not 6 pixels from the edge"
+test $((cy - fy)) = 6 || fail "the buttons are not 6 pixels below the frame top"
 
 step "4. the close button and the start button light up under the pointer"
 image_of() { query "id:$1" | jq -r '.[0].image'; }
@@ -324,7 +324,7 @@ read -r x y <<<"$(frame "$top")"
 w=$(frame_width "$top")
 title_button 1 "$x" "$y" "$w"
 size_is() { test "$(query "id:$top" | jq -c '.[0].surface.size')" = "$1"; }
-wait_for size_is "[1280,745]"
+wait_for size_is "[1280,744]"
 test "$(frame "$top")" = "0 0" || fail "maximized at $(frame "$top")"
 grim "$out/maximized.png"
 

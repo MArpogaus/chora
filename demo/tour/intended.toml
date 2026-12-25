@@ -3321,9 +3321,10 @@ nodes = ["hud-line"]
 
 [[change]]
 act = "x11"
-cause = "Turn off computer has the three buttons of XP at their places, Lock is in Log Off (owner, 12-25)"
+cause = "aec9fa2f0 Turn off computer has the three buttons of XP at their places, Lock is in Log Off; open: no take of the tour shows it yet"
 kind = "rect"
 nodes = ["xp-session-button-0", "xp-session-button-1", "xp-session-button-2", "xp-session-button-3"]
+open = true
 
 [[change]]
 act = "x11"

@@ -13,7 +13,8 @@
 #                   Super+Shift+Esc, Super+Shift+e, Super+Print, the give
 #                   keys Super+Alt+1 to 4 and the volume keys as Vol+,
 #                   Vol- and Mute, with the words Volume up, Volume down
-#                   and Mute
+#                   and Mute; construct names a give key only while
+#                   its view runs, so here none
 #   keys-door       a visible door opens the key list by a click
 #   f1-free         F1 is no binding of the look: it reaches the client
 #                   (construct: F1 opens the key list in the walk, and
