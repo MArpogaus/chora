@@ -410,7 +410,8 @@ still() {
     done
     return 1
 }
-still || fail "a still desktop with a pane beside the cube draws: $(drawn), 2 s later $(sleep 2; drawn)"
+draws_nothing() { still || fail "a still desktop with $1 draws: $(drawn), 2 s later $(sleep 2; drawn)"; }
+draws_nothing "a pane beside the cube"
 ok "a still desktop with a pane beside the cube draws nothing, by render.stats, and no pane has the focus glow while the keys go to the cube"
 call pane.fly "{\"name\": \"$(pane_name "$surface")\"}" >/dev/null || fail "pane.fly"
 inject '[{"key": {"key": "x", "state": "pressed"}}, {"key": {"key": "x", "state": "released"}}]'
@@ -423,7 +424,7 @@ call cube.close '{}' >/dev/null || fail "cube.close"
 inject '[{"shortcut": {"keys": "Alt+Escape"}}]'
 until_ok '[ "$(focused_pane)" = True ]' 40 || fail "without a cube the pane ahead has no focus glow"
 settle
-still || fail "a still desktop with a focused pane draws: $(drawn), 2 s later $(sleep 2; drawn)"
+draws_nothing "a focused pane"
 ok "with the cube closed the pane ahead has the focus glow, and the still desktop draws nothing"
 end_session
 
