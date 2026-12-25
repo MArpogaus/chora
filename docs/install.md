@@ -68,7 +68,19 @@ lists the folders.
 
 ## Build from source
 
-You need the Rust toolchain of `rust-toolchain.toml`.
+You need the Rust toolchain of `rust-toolchain.toml` and the headers of
+the system libraries, on Fedora the packages of
+`dist/fedora-build-requires.txt`:
+
+```bash
+sudo dnf install $(grep -vxE 'cargo|clippy|rust' dist/fedora-build-requires.txt)
+```
+
+On an image-based system, run this and the build in a toolbox of the same
+Fedora release (`toolbox create`, `toolbox enter`). The binaries run on the
+host, which then needs the libraries themselves:
+`ldd target/debug/chora | grep "not found"` prints nothing when all are
+there.
 
 ```bash
 cargo build --workspace
