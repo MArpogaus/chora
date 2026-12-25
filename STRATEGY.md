@@ -49,7 +49,7 @@ The full gate runs once a day on dev; a red there is fixed first.
 8. XP split: into own programs NOW, before the live system; the live date moves back (replaces "after live").
 9. ZBook check by the owner now, before the split: cargo build --release && tests/live-check.py, once in each view.
 10. Tiling: motion 200 to 240 ms, new windows open opaque.
-Order: Kim's fixes, push dev (for the ZBook check) -> the small ones (3, 4, 5, 6, 7, 10) -> dead files -> XP sizes and text
+Order: Kim's fixes (done), dev pushed 775ad030c for the ZBook check -> the small ones (3, 4, 5, 6, 7, 10) -> dead files -> XP sizes and text
 -> the split -> round 2 of simulated users on the final state.
 
 ## Open (owner 12-23 evening): cleanup and dedup BEFORE any fix, prepare the split, then pixel perfect
