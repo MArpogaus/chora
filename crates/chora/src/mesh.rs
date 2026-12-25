@@ -39,6 +39,7 @@ use smithay::{
 };
 
 mod passes;
+mod rim;
 
 pub(crate) use passes::run_pass;
 pub use passes::{Source, apply_passes, passes};
@@ -695,6 +696,8 @@ pub struct MeshElement {
     commit: CommitCounter,
     texture: GlesTexture,
     vertices: Vec<Vertex>,
+    /// The first vertex of the rim, which fades out.
+    rim: usize,
     /// Three vertex indices per triangle.
     indices: Vec<u16>,
     geometry: Rectangle<i32, Physical>,
@@ -746,15 +749,18 @@ impl MeshElement {
         layers: &mut Layers,
         (node, piece): (&Node, usize),
         (texture, version): (GlesTexture, u64),
-        shape: Shape,
+        mut shape: Shape,
         alpha: f32,
     ) -> Self {
         let seen = (&shape, alpha, texture.tex_id(), version);
         let (id, commit) = layers.next((&node.id, piece), seen);
+        let rim = shape.vertices.len();
+        rim::add(&mut shape);
         Self {
             id,
             commit,
             texture,
+            rim,
             vertices: shape.vertices,
             indices: shape.indices,
             geometry: shape.bounds,
@@ -1117,7 +1123,10 @@ impl<R: MeshRenderer> RenderElement<R> for MeshElement {
             windows.extend(gl::backdrop::window_rect(frame, at).map_err(R::from_gles)?);
         }
         let program = gl::plain_program(frame).map_err(R::from_gles)?;
-        let (clip, uv) = clip_space(&self.vertices, frame.projection());
+        let (mut clip, uv) = clip_space(&self.vertices, frame.projection());
+        for vertex in clip.chunks_mut(4).skip(self.rim) {
+            vertex[2] = 1.0;
+        }
         let call = gl::Draw {
             clip: &clip,
             uv: &uv,

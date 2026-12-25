@@ -178,3 +178,67 @@ fn a_moved_image_and_one_that_switches_step_damage_the_output() {
         "{mean} {deviation}"
     );
 }
+
+/// Shows white rects of 300x100 on the black output, each with the matrix
+/// of its plane, and answers how much of a pixel shows, from 0 to 1.
+fn planes(matrices: &[[f64; 16]]) -> impl Fn(usize, usize) -> f64 + use<> {
+    let (mut core, mut wm) = world(1.0);
+    let commands: Vec<serde_json::Value> = (matrices.iter().enumerate())
+        .map(|(i, matrix)| {
+            json!({"create": {"id": format!("plane-{i}"), "kind": "rect", "parent": "root",
+                "props": {"size": [300, 100], "color": [1, 1, 1, 1],
+                    "transform": {"matrix": matrix}}}})
+        })
+        .collect();
+    wm.ok(&mut core, "scene.apply", json!({"commands": commands}));
+    let (width, rgba) = picture(&mut core, &mut wm);
+    move |x, y| f64::from(rgba[(y * width + x) * 4]) / 255.0
+}
+
+/// A plane turned in the screen, with its top left corner at a point.
+fn turned(degrees: f64, [x, y]: [f64; 2]) -> [f64; 16] {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    [
+        cos, sin, 0.0, 0.0, -sin, cos, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, 0.0, 1.0,
+    ]
+}
+
+/// The slanted edges of the cube and of the panes stood like stairs
+/// (round 1 of the simulated users, 12-24): the edge moves on by a part of
+/// a pixel from column to column.
+#[test]
+fn a_slanted_edge_has_no_steps() {
+    let shows = planes(&[turned(5.0, [150.0, 100.0])]);
+    let edge = |x: usize| (60..160).map(|y| shows(x, y)).sum::<f64>();
+    for x in 180..400 {
+        let step = (edge(x) - edge(x + 1)).abs();
+        assert!(step < 0.4, "a step of {step} at column {x}");
+    }
+}
+
+/// An edge along the pixels stays sharp: no soft line beside a window.
+#[test]
+fn a_straight_edge_stays_sharp() {
+    let shows = planes(&[turned(180.0, [400.0, 200.0])]);
+    for (x, y) in (90..410).flat_map(|x| (90..210).map(move |y| (x, y))) {
+        let inside = (100..400).contains(&x) && (100..200).contains(&y);
+        assert!(
+            (shows(x, y) - f64::from(u8::from(inside))).abs() < 0.01,
+            "{} at {x}, {y}",
+            shows(x, y)
+        );
+    }
+}
+
+/// Two planes that share an edge, as the faces of the cube do, show nothing
+/// of the ground between them.
+#[test]
+fn no_seam_shows_between_two_planes_that_share_an_edge() {
+    let (sin, cos) = 5_f64.to_radians().sin_cos();
+    let below = [150.0 - 100.0 * sin, 100.0 + 100.0 * cos];
+    let shows = planes(&[turned(5.0, [150.0, 100.0]), turned(5.0, below)]);
+    for x in 160..420 {
+        let least = (150..200).map(|y| shows(x, y)).fold(1.0, f64::min);
+        assert!(least > 0.99, "{least} shows at column {x}");
+    }
+}

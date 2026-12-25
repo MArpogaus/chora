@@ -84,13 +84,17 @@ impl Program {
     }
 }
 
+/// The vertex shader of all programs. The z of a position is no depth: it
+/// says how far the vertex is faded, from 0 to 1.
 const VERTEX: &str = "
 attribute vec4 position;
 attribute vec2 uv;
 varying vec2 v_uv;
+varying float v_fade;
 void main() {
-    gl_Position = position;
+    gl_Position = vec4(position.xy, 0.0, position.w);
     v_uv = uv;
+    v_fade = position.z;
 }
 ";
 
@@ -100,8 +104,9 @@ precision mediump float;
 uniform sampler2D tex;
 uniform float alpha;
 varying vec2 v_uv;
+varying float v_fade;
 void main() {
-    gl_FragColor = texture2D(tex, v_uv) * alpha;
+    gl_FragColor = texture2D(tex, v_uv) * alpha * (1.0 - v_fade);
 }
 ";
 
@@ -141,7 +146,7 @@ void main() {
 /// What a draw call draws: triangles with clip positions and texture
 /// coordinates, a texture, and the inputs of the program.
 pub struct Draw<'a> {
-    /// Four numbers per vertex.
+    /// Four numbers per vertex: x, y, the fade and w.
     pub clip: &'a [f32],
     /// Two numbers per vertex.
     pub uv: &'a [f32],

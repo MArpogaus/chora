@@ -456,6 +456,9 @@ fn assert_parts_draw_where_they_hit(core: &Core) {
     }
 }
 
+/// The soft rim of a plane covers a part of the pixel beside it, so a pixel
+/// shows the plane that a click there hits, or a mix with the planes that a
+/// click one pixel beside it hits.
 #[test]
 fn two_hundred_crossing_planes_stay_fast_and_draw_where_they_hit() {
     let mut core = Core::with_renderer();
@@ -481,16 +484,27 @@ fn two_hundred_crossing_planes_stay_fast_and_draw_where_they_hit() {
     let (_, pieces, _) = pieces_of(&core);
     assert!(pieces.len() <= 4 * 200, "{} pieces", pieces.len());
     let pixel = capture(&mut core, &mut wm);
+    let number = |x: f64, y: f64| -> Option<u8> {
+        let spot = core.state.spot((x + 0.5, y + 0.5).into()).expect("a spot");
+        let hit = crate::render::node_under(&core.state, &spot)?;
+        Some(hit[1..].parse().expect("a number"))
+    };
     let mut wrong = Vec::new();
     for x in (170..470).step_by(7) {
         for y in [180, 240, 300] {
             let (x, y) = (f64::from(x), f64::from(y));
-            let spot = core.state.spot((x + 0.5, y + 0.5).into()).expect("a spot");
-            let hit = crate::render::node_under(&core.state, &spot);
+            let near = [-1.0, 0.0, 1.0].map(|by| number(x + by, y));
             let [r, g, ..] = pixel(x, y);
-            let drawn = (g == 255).then(|| format!("p{r}"));
-            if hit != drawn {
-                wrong.push((x, y, hit, drawn));
+            let mut hits = near.iter().flatten();
+            let first = *hits.next().unwrap_or(&0);
+            let (least, most) = hits.fold((first, first), |(a, b), n| (a.min(*n), b.max(*n)));
+            let same = if g == 255 {
+                near != [None; 3] && (least..=most).contains(&r)
+            } else {
+                near.contains(&None)
+            };
+            if !same {
+                wrong.push((x, y, near, r, g));
             }
         }
     }
