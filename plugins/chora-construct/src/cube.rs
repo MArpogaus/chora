@@ -875,6 +875,17 @@ impl Host {
         self.health.get(face).cloned().unwrap_or(Health::Up)
     }
 
+    /// The health that the card of face `i` tells: a manager that connected
+    /// and has drawn nothing yet still starts, for the person who sees its
+    /// blank face.
+    pub(crate) fn card_health(&self, face: usize) -> Health {
+        let blank = self.fill == Fill::Stays;
+        let up = |h: &Health| *h != Health::Up || !blank;
+        Some(self.health_of(face))
+            .filter(up)
+            .unwrap_or(Health::Starting)
+    }
+
     /// Whether every face works.
     pub(crate) fn works(&self) -> bool {
         self.health.iter().all(|h| *h == Health::Up)

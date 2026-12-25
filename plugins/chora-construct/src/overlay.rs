@@ -680,7 +680,7 @@ impl Construct {
     }
 
     /// The face whose card shows now: the face ahead while the cube
-    /// rests and its window manager is not up, with its health, the name
+    /// rests and its window manager has not drawn on it, with its health, the name
     /// of its manager and whether another face works.
     fn card_wanted(&self) -> Option<(usize, crate::faces::Health, String)> {
         let hidden = !self.active
@@ -691,7 +691,7 @@ impl Construct {
             || self.output.is_none();
         let host = (self.cube.as_ref()).filter(|c| !hidden && c.rests())?;
         let front = host.front_face().0;
-        let health = host.health_of(front);
+        let health = host.card_health(front);
         (health != crate::faces::Health::Up)
             .then(|| (front, health, host.manager_name().to_owned()))
     }

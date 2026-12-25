@@ -462,10 +462,13 @@ fn the_fill_stays_until_the_manager_has_drawn() {
     construct.cube_client(&focus_changed(None)).unwrap();
     assert!(construct.cube_turns(), "the construct looks again soon");
     assert_eq!(fill(&mut construct), (Some(true), Some(1.0)));
+    let card = |construct: &Construct| construct.cube.as_ref().unwrap().card_health(0);
+    assert_eq!(card(&construct), Health::Starting, "no blank face alone");
     drawn.store(true, Ordering::SeqCst);
     let (visible, opacity) = fill(&mut construct);
     assert_eq!(visible, Some(true), "it does not go in one frame");
     assert!(opacity.is_some_and(|o| o > 0.5), "{opacity:?}");
+    assert_eq!(card(&construct), Health::Up);
     std::thread::sleep(Duration::from_secs_f64(super::construct::OPEN_MS / 1000.0));
     assert_eq!(fill(&mut construct).0, Some(false), "then it is gone");
     construct.close_cube().unwrap();

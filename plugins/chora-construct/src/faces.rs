@@ -1,5 +1,5 @@
 //! The starting and failed states of a face of the cube (construct look
-//! v2, section 4): a face whose window manager is starting shows its
+//! v2, section 4): a face whose window manager has not drawn yet shows its
 //! plain fill with a flat glass card, the working ring and `Starting
 //! Media center`. A manager that is not up within 10 s, or that exits,
 //! turns the card into what failed, the reason in a data well and the
