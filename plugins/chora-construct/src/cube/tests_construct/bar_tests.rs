@@ -117,3 +117,31 @@ fn the_bar_keeps_clear_of_the_open_chat() {
     assert!(beside[1] < 768.0 && beside[0] > 0.0, "{beside:?}, {free:?}");
     assert_eq!(spans(serde_json::json!(null)), free);
 }
+
+/// Round 2 of the simulated users (12-25): the open chat covered the end
+/// of the start card. The card stands in the middle of the free width.
+#[test]
+fn the_start_card_keeps_clear_of_the_open_chat() {
+    let (mut construct, core, _lines) = with_hint_bar("start-chat");
+    construct.cube = None;
+    construct.panes.clear();
+    let mut left = |rect: serde_json::Value| {
+        let event = chora_scene::Event::Emitted {
+            event: "assistant.chat".into(),
+            client: "assistant".into(),
+            data: serde_json::json!({"open": rect.is_array(), "rect": rect}),
+        };
+        chora_kit::runtime::Plugin::event(&mut construct, event).unwrap();
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let card = model.scene.node(crate::start::START).unwrap();
+        card.props.transform.apply(0.0, 0.0).0
+    };
+    let free = left(serde_json::json!(null));
+    let beside = left(serde_json::json!([768, 32, 480, 656]));
+    assert!(
+        beside >= 0.0 && beside + crate::start::WIDTH <= 768.0,
+        "{beside}"
+    );
+    assert!((left(serde_json::json!(null)) - free).abs() < 0.5);
+}

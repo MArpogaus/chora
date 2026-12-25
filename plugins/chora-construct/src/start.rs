@@ -82,7 +82,7 @@ pub struct Model<'a> {
 pub struct State {
     /// The card is drawn and not fading out.
     pub up: bool,
-    /// The output it was drawn for.
+    /// The room it was drawn for: the output without an open chat.
     pub out: [f64; 2],
     /// The row under the pointer.
     pub hover: Option<usize>,

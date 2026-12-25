@@ -600,13 +600,14 @@ impl Construct {
     }
 
     /// The start card made anew when it appears or its output changes,
-    /// faded out when it stops showing.
+    /// faded out when it stops showing. It stands in the middle of what an
+    /// open chat leaves.
     pub(crate) fn draw_start(&mut self) -> Result<(), ClientError> {
         use crate::{config::Own, start};
         use chora_kit::actions::System;
         use chora_kit::words::Language;
         let wanted = self.shows_start();
-        let out = [self.lens.w, self.lens.h];
+        let out = [self.chat.unwrap_or(self.lens.w), self.lens.h];
         if !wanted {
             self.start_card.hover = None;
             if std::mem::take(&mut self.start_card.up) {

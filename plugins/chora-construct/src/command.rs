@@ -865,7 +865,7 @@ fn key_row(
             &format!("{body}-{act}-hit"),
             body,
             ([x, y, w, row_height(look, row, &model.or, w)], 12.0),
-            m.well,
+            [0.0; 4],
         ));
     }
     let what = face(Type::Text, 400);
