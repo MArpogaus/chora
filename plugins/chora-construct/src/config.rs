@@ -429,6 +429,7 @@ impl Config {
     /// names its own actions, groups them and adds the keys that no
     /// binding holds. With `window`, a window of a pane has the keyboard,
     /// and only the keys that work there are listed (`works_in_window`).
+    /// With `cube`, `Return` and `Escape` are keys of the cube alone.
     #[must_use]
     #[allow(clippy::too_many_lines, reason = "one row per key")]
     pub fn help_groups(&self, cube: bool, window: bool) -> Vec<crate::command::KeyGroup> {
@@ -439,7 +440,7 @@ impl Config {
             .filter(|(key, _)| !window || works_in_window(key))
             .map(|(key, action)| (key.clone(), action))
             .collect();
-        held.sort_by_key(|(key, _)| (key.chars().count() != 1, key.clone()));
+        held.sort_by_key(|(key, _)| (key.chars().count(), key.clone()));
         let gives = chora_kit::give::KEYS
             .map(|(key, to)| (key, System::Give(crate::names::manager_name(to))));
         let give_actions = gives.clone().map(|(key, give)| (key, Action::System(give)));
@@ -515,7 +516,11 @@ impl Config {
                 row(Own::Home.words(), one(Action::Look(Own::Home)), Vec::new()),
                 row(
                     Own::FlyIn.words(),
-                    one(Action::Look(Own::FlyIn)),
+                    if cube {
+                        Vec::new()
+                    } else {
+                        one(Action::Look(Own::FlyIn))
+                    },
                     Vec::new(),
                 ),
                 row(
@@ -610,7 +615,11 @@ impl Config {
                 rows: vec![
                     row(
                         "Back out one step",
-                        if window { Vec::new() } else { chord("Escape") },
+                        if window || cube {
+                            Vec::new()
+                        } else {
+                            chord("Escape")
+                        },
                         Vec::new(),
                     ),
                     system(System::Launcher),
@@ -1037,6 +1046,24 @@ mod tests {
         config.common.bindings.remove("h");
         assert_eq!(keys(&config, "Move or resize a pane").unwrap(), ["Alt"]);
         assert_eq!(keys(&config, "Back to the start"), None);
+    }
+
+    /// With a cube, `Return` said both `Step into the face` and `Fly into
+    /// the pane ahead`, and `Esc` had two rows too: no key has two (12-24).
+    #[test]
+    fn no_key_of_the_help_has_two_meanings() {
+        let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
+        for (cube, window) in [(false, false), (true, false), (false, true), (true, true)] {
+            let rows: Vec<_> = (config.help_groups(cube, window).into_iter())
+                .flat_map(|g| g.rows)
+                .filter(|r| r.gesture.is_none())
+                .collect();
+            for (i, row) in rows.iter().enumerate() {
+                let twin = rows[..i].iter().find(|r| r.keys == row.keys);
+                let twin = twin.map(|r| &r.what);
+                assert_eq!(twin, None, "{:?} says {} too", row.keys, row.what);
+            }
+        }
     }
 
     /// `F1` and `Super+F1` show the help, the row stands in the group

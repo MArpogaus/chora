@@ -107,9 +107,9 @@ impl Construct {
     /// not `Super Return` (co-88).
     pub(crate) fn keys_of(&self, action: impl Into<crate::config::Action>) -> Vec<String> {
         let action = action.into();
-        let bound = || (self.settings.value.common.bindings.iter()).filter(|(_, a)| **a == action);
-        (bound().find(|(k, _)| k.chars().count() == 1))
-            .or_else(|| bound().min_by_key(|(k, _)| k.chars().count()))
+        (self.settings.value.common.bindings.iter())
+            .filter(|(_, bound)| **bound == action)
+            .min_by_key(|(key, _)| key.chars().count())
             .map_or_else(Vec::new, |(k, _)| crate::glass::chord(k))
     }
 

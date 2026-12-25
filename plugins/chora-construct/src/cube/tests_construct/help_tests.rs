@@ -138,6 +138,23 @@ fn the_key_list_names_the_walk_keys_only_where_they_walk() {
     assert!(!walk_rows(&inside), "in a face the program has the keys");
 }
 
+/// The hints said `Super T` for the terminal and the key list `Super
+/// Return`: both name the shortest key of an action (12-24).
+#[test]
+fn the_hints_and_the_key_list_name_the_same_key() {
+    let (construct, _core) = in_the_pane("help-same-key");
+    let groups = (construct.settings.value).help_groups(false, false);
+    let rows: Vec<_> = groups.iter().flat_map(|group| &group.rows).collect();
+    for action in [System::Terminal, System::Close, System::Launcher] {
+        let shown = construct.keys_of(action.clone());
+        assert!(!shown.is_empty(), "{action:?} has a key");
+        assert!(
+            rows.iter().any(|row| row.keys == shown),
+            "{action:?}: {shown:?}"
+        );
+    }
+}
+
 /// The key list and the window list lie over the face, so the helper of
 /// the face goes while one shows: the paperclip of xp lay over `Esc Close`
 /// (12-24).
