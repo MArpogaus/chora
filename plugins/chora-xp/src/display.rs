@@ -789,52 +789,56 @@ fn screen_saver_tab(theme: &mut Theme, body: Picture, controls: &mut Vec<Control
     body
 }
 
+/// What the check boxes of Effects say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Choices {
+    /// The effects of chora-xp.
+    pub toggles: Toggles,
+    /// Windows move, in every look.
+    pub motion: bool,
+    /// Dark mode of every look: the helper, the notices and the apps. Luna
+    /// stays, XP had no dark theme.
+    pub dark: bool,
+}
+
 /// XP's Effects of Appearance, with the effects of chora-xp: wobbly
-/// windows and the magic lamp, and dark mode of the shared parts (the helper, the notices and the apps; Luna stays,
-/// XP had no dark theme).
+/// windows and the magic lamp, gray while no window of any look moves, and
+/// dark mode.
 pub struct EffectsDialog {
     /// The window.
     pub dialog: Dialog,
-    toggles: Toggles,
-    dark: bool,
+    choices: Choices,
 }
 
-const EFFECTS_SIZE: [i32; 2] = [345, 168];
+const EFFECTS_SIZE: [i32; 2] = [345, 192];
 
 impl EffectsDialog {
-    /// The dialog for the effects of the session and dark mode of the
-    /// system, above a work area.
-    pub fn new(toggles: Toggles, dark: bool, area: Rect) -> Self {
+    /// The dialog for the choices that hold, above a work area.
+    pub fn new(choices: Choices, area: Rect) -> Self {
         Self {
             dialog: Dialog::new("effects", "Effects", EFFECTS_SIZE, area),
-            toggles,
-            dark,
+            choices,
         }
     }
 
     /// The check boxes and OK and Cancel.
     pub fn page(&self) -> Page {
-        let t = self.toggles;
-        let row = |i: i32| [13, 14 + i * 24, 320, 17];
+        let Choices {
+            toggles,
+            motion,
+            dark,
+        } = self.choices;
+        let check = |name: &str, words: &str, [left, i]: [i32; 2], on: bool| {
+            Control::check(name, words, [left, 14 + i * 24, 333 - left, 17], on)
+        };
+        let wobble = "Let windows wobble while they move";
+        let lamp = "Minimize windows through the magic lamp";
+        let night = "Use dark mode for the helper and the apps";
         let mut controls = vec![
-            Control::check(
-                "wobbly",
-                "Let windows wobble while they move",
-                row(0),
-                t.wobbly,
-            ),
-            Control::check(
-                "lamp",
-                "Minimize windows through the magic lamp",
-                row(1),
-                t.lamp,
-            ),
-            Control::check(
-                "dark",
-                "Use dark mode for the helper and the apps",
-                row(2),
-                self.dark,
-            ),
+            check("motion", "Animate windows", [13, 0], motion),
+            check("wobbly", wobble, [32, 1], toggles.wobbly).enabled(motion),
+            check("lamp", lamp, [32, 2], toggles.lamp).enabled(motion),
+            check("dark", night, [13, 3], dark),
         ];
         let [w, h] = EFFECTS_SIZE;
         controls.extend(dialog::footer([w - 11, h - 34], None));
@@ -846,7 +850,7 @@ impl EffectsDialog {
 
     /// A click: a check box flips; OK takes the effects, Cancel and the
     /// close button close without them.
-    pub fn click(&mut self, hit: &Hit) -> Click<(Toggles, bool)> {
+    pub fn click(&mut self, hit: &Hit) -> Click<Choices> {
         let Hit::Control(name, _) = hit else {
             return if *hit == Hit::Close {
                 Click::Close
@@ -854,12 +858,13 @@ impl EffectsDialog {
                 Click::Redraw
             };
         };
-        let t = &mut self.toggles;
+        let c = &mut self.choices;
         match name.as_str() {
-            "wobbly" => t.wobbly = !t.wobbly,
-            "lamp" => t.lamp = !t.lamp,
-            "dark" => self.dark = !self.dark,
-            "ok" => return Click::Own((self.toggles, self.dark)),
+            "motion" => c.motion = !c.motion,
+            "wobbly" => c.toggles.wobbly = !c.toggles.wobbly,
+            "lamp" => c.toggles.lamp = !c.toggles.lamp,
+            "dark" => c.dark = !c.dark,
+            "ok" => return Click::Own(*c),
             "cancel" => return Click::Close,
             _ => {}
         }
@@ -971,17 +976,43 @@ mod tests {
         assert_eq!((scale, close), (100, true));
     }
 
+    /// Effects with everything on but dark mode.
+    fn effects() -> EffectsDialog {
+        let choices = Choices {
+            toggles: crate::config::defaults().effects,
+            motion: true,
+            dark: false,
+        };
+        EffectsDialog::new(choices, [0, 0, 800, 600])
+    }
+
     #[test]
     fn the_effects_change_on_ok() {
-        let mut e = EffectsDialog::new(crate::config::defaults().effects, false, [0, 0, 800, 600]);
+        let mut e = effects();
         let hit = |n: &str| Hit::Control(n.into(), [1, 1]);
         assert_eq!(e.click(&hit("lamp")), Click::Redraw);
         assert_eq!(e.click(&hit("dark")), Click::Redraw);
-        let Click::Own((t, dark)) = e.click(&hit("ok")) else {
+        let Click::Own(to) = e.click(&hit("ok")) else {
             panic!("ok");
         };
-        assert!(!t.lamp && t.wobbly && dark);
+        assert!(!to.toggles.lamp && to.toggles.wobbly && to.motion && to.dark);
         assert_eq!(e.click(&Hit::Close), Click::Close);
+    }
+
+    /// The effects of xp are gray while no window moves, and keep their
+    /// marks for the day when windows move again.
+    #[test]
+    fn without_motion_the_effects_of_xp_are_gray() {
+        let mut e = effects();
+        let gray = |e: &EffectsDialog| {
+            let page = e.page();
+            ["motion", "wobbly", "lamp", "dark"]
+                .map(|name| page.controls.iter().any(|c| c.name == name && !c.enabled))
+        };
+        assert_eq!(gray(&e), [false; 4]);
+        let _ = e.click(&Hit::Control("motion".into(), [1, 1]));
+        assert_eq!(gray(&e), [false, true, true, false]);
+        assert!(e.choices.toggles.wobbly && e.choices.toggles.lamp);
     }
 
     #[test]
@@ -1013,7 +1044,7 @@ mod tests {
                 &format!("display-{}", name.replace(' ', "")),
             );
         }
-        let mut e = EffectsDialog::new(crate::config::defaults().effects, false, [0, 0, 800, 600]);
+        let mut e = effects();
         let page = e.page();
         e.dialog.create(&mut theme, "root", page);
         preview(&mut theme, &e.dialog, "effects");

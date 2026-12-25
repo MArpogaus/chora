@@ -338,6 +338,27 @@ impl Menu {
         ]
     }
 
+    /// The entry of the Control Panel, unless the settings hide it.
+    fn control_entry(&self) -> Option<usize> {
+        (self.entries.iter()).position(|e| e.cascade && e.kind != Kind::AllPrograms)
+    }
+
+    /// Whether the cascade of the Control Panel shows.
+    #[must_use]
+    pub fn shows_control(&self) -> bool {
+        self.is_open() && !self.cascades.is_empty() && self.control_entry() == Some(self.root)
+    }
+
+    /// Opens the Control Panel beside the open menu with its first row lit,
+    /// for the keys. None when the settings hide it.
+    pub fn open_control(&mut self, theme: &mut Theme, icons: &mut Icons) -> Option<Vec<Command>> {
+        let index = self.control_entry()?;
+        self.pending = None;
+        let mut commands = self.open_root(theme, icons, index);
+        commands.extend(self.relight(theme, 0, |c| c.hovered = Some(0)));
+        Some(commands)
+    }
+
     /// Hides the menu and closes its cascades.
     pub fn close(&mut self, theme: &mut Theme) -> Vec<Command> {
         if self.open.take().is_none() {

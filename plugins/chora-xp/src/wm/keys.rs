@@ -70,6 +70,11 @@ impl Host for Acting<'_> {
         Ok(())
     }
 
+    fn shared_settings(&mut self) -> Result<(), Infallible> {
+        self.commands.extend(self.wm.toggle_control());
+        Ok(())
+    }
+
     fn chat(&mut self) -> Result<(), Infallible> {
         self.wm.start_program(HELPER_PROGRAM);
         Ok(())
@@ -240,6 +245,31 @@ impl Wm {
         if let Some(output) = output {
             commands.extend(self.press_taskbar(taskbar::Part::Start(output)));
         }
+        commands
+    }
+
+    /// The key of the settings of every look: opens the Control Panel of
+    /// the start menu, whose rows open the dialogs of XP, or closes it.
+    /// Without that entry it opens Display Properties.
+    pub(super) fn toggle_control(&mut self) -> Vec<Command> {
+        if self.menu.shows_control() {
+            return self.close_menu();
+        }
+        let mut commands = Vec::new();
+        if !self.menu.is_open() {
+            commands.extend(self.toggle_start());
+        }
+        if !self.menu.is_open() {
+            return commands;
+        }
+        let output = self.menu.output().map(String::from);
+        let opened = self.menu.open_control(&mut self.theme, &mut self.icons);
+        if let Some(opened) = opened {
+            commands.extend(opened);
+            return commands;
+        }
+        commands.extend(self.close_menu());
+        commands.extend(self.set(&super::Setting::Display, output.as_deref()));
         commands
     }
 

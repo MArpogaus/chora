@@ -2,12 +2,11 @@
 
 use super::dialogs::Tasked;
 use super::{
-    Action, BARS, Bar, Change, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
+    Action, BARS, Bar, Change, Choices, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
     HIDE_DELAY, HelpDialog, Hit, Instant, Mode, NAME, Panel, Path, Rect, Setting, Store,
     TaskbarDialog, Value, Wm, apps, context, desktop_icons, display, help, json, taskbar, volume,
     wallpaper,
 };
-use crate::config::Toggles;
 use crate::dialog::Click;
 use crate::taskbar_dialog;
 use crate::theme::pixel;
@@ -323,13 +322,39 @@ impl Wm {
         commands
     }
 
-    /// Takes the effects and dark mode from Effects, and closes it.
-    fn take_effects(&mut self, i: usize, mut toggles: Toggles, dark: bool) -> Vec<Command> {
-        toggles.sounds = self.effects.toggles.sounds;
+    /// Takes the choices of Effects, and closes it: the effects are the
+    /// own ones of xp, motion and dark mode settings of every look.
+    fn take_effects(&mut self, i: usize, mut choices: Choices) -> Vec<Command> {
+        choices.toggles.sounds = self.effects.toggles.sounds;
         let mut commands = self.close_panel(i);
-        commands.extend(self.change(json!({ "effects": toggles })));
-        self.take_dark(dark);
+        commands.extend(self.change(json!({ "effects": choices.toggles })));
+        let held = self.effect_choices();
+        if choices.motion != held.motion {
+            self.take_shared("effects.motion", choices.motion);
+        }
+        if choices.dark != held.dark {
+            self.take_shared("appearance.dark", choices.dark);
+        }
         commands
+    }
+
+    /// What Effects shows: the effects of xp and the settings of every look.
+    fn effect_choices(&self) -> Choices {
+        let system = &self.settings.value.common.system;
+        Choices {
+            toggles: self.effects.toggles,
+            motion: system.effects.moves(),
+            dark: system.appearance.dark.unwrap_or(false),
+        }
+    }
+
+    /// Changes a setting that every look follows, xp as well.
+    fn take_shared(&mut self, key: &'static str, on: bool) {
+        let file = self.settings.file().to_owned();
+        let change = chora_kit::rows::Change::Setting(key, json!(on));
+        if let Err(err) = change.apply(&file, &mut self.rt.conn, &self.mixer) {
+            self.notice(None, "Effects", &err, -1);
+        }
     }
 
     /// What Taskbar and Start Menu Properties asks for.
@@ -363,8 +388,7 @@ impl Wm {
     pub(super) fn open_effects(&mut self) -> Vec<Command> {
         self.reopen(|p| matches!(p, Panel::Effects(_)))
             .unwrap_or_else(|| {
-                let dark = chora_kit::system::load().appearance.dark.unwrap_or(false);
-                let panel = EffectsDialog::new(self.effects.toggles, dark, self.work_area());
+                let panel = EffectsDialog::new(self.effect_choices(), self.work_area());
                 self.open_panel(Panel::Effects(panel))
             })
     }
@@ -378,29 +402,6 @@ impl Wm {
                 let panel = StartDialog::new(settings, sample, self.work_area());
                 self.open_panel(Panel::Start(panel))
             })
-    }
-
-    /// Takes dark mode from Effects: the one setting of the system that
-    /// every look follows (the helper, the notices and the apps; Luna
-    /// stays). Nothing happens when it is the value already.
-    fn take_dark(&mut self, dark: bool) {
-        if chora_kit::system::load().appearance.dark == Some(dark) {
-            return;
-        }
-        match chora_kit::system::set("appearance.dark", json!(dark)) {
-            Ok(value) => self.tell_setting(&value),
-            Err(err) => {
-                self.notice(None, "Effects", &err, -1);
-            }
-        }
-    }
-
-    /// Tells the looks that dark mode changed.
-    fn tell_setting(&mut self, value: &Value) {
-        let emit = chora_kit::system::changed_event("appearance.dark", value);
-        if let Err(err) = self.rt.conn.call::<_, Value>("events.emit", emit) {
-            crate::log::log_warn!("xp.dark: {err}");
-        }
     }
 
     /// Closes a dialog. Display Properties keeps its tab for the next
@@ -543,7 +544,7 @@ impl Wm {
             }
             Panel::Effects(panel) => {
                 let click = panel.click(hit);
-                self.clicked(i, click, |wm, (to, dark)| wm.take_effects(i, to, dark))
+                self.clicked(i, click, |wm, to| wm.take_effects(i, to))
             }
             Panel::Start(panel) => {
                 let click = panel.click(hit);

@@ -42,7 +42,7 @@ use crate::{
     decoration::{self, Button, Part},
     desktop_icons::{self, DesktopIcons},
     dialog::{self, Hit},
-    display::{self, DisplayDialog, EffectsDialog},
+    display::{self, Choices, DisplayDialog, EffectsDialog},
     help::{self, HelpDialog},
     launch::{self, Change, Launches},
     session::{self, Choice, Dialog, Mode},

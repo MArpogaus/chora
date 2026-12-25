@@ -214,14 +214,20 @@ fn lines(topic: usize) -> &'static [&'static str] {
     }
 }
 
-/// The y at which the table of `rows` ends, with rows `row` high.
+/// The room over the heading of a group; none when the rows are as low
+/// as they get.
+const fn gap(row: i32) -> i32 {
+    if row > MIN_ROW { GROUP_GAP } else { 0 }
+}
+
+/// The y at which the table of `rows` ends, with rows `height` high.
 fn table_end(rows: &[Row], height: i32) -> i32 {
     let mut y = TABLE_TOP;
     let mut group_now = "";
     for line in rows {
         if line.group != group_now {
             group_now = line.group;
-            y += GROUP_GAP + GROUP_ROW;
+            y += gap(height) + GROUP_ROW;
         }
         y += height;
     }
@@ -295,7 +301,7 @@ impl HelpDialog {
 
     fn height_of(&self, item: Item) -> i32 {
         match item {
-            Item::Group(_) => GROUP_GAP + GROUP_ROW,
+            Item::Group(_) => gap(self.row) + GROUP_ROW,
             Item::Row(_) => self.row,
         }
     }
@@ -500,7 +506,7 @@ impl HelpDialog {
             }
             match item {
                 Item::Group(group) => {
-                    y += GROUP_GAP;
+                    y += gap(self.row);
                     canvas.text(
                         group,
                         Font::BodyBold,

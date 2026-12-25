@@ -8,21 +8,25 @@
 #    the level, and a change of the volume by its key shows.
 # 4. Escape closes them.
 #
+# xp keeps the dialogs of XP: Super+comma opens the Control Panel of the
+# start menu and closes it, the arrows and Return open Display Properties,
+# and Effects switches the motion of the windows and dark mode of every look.
+#
 # The nodes that take the pointer are named LOOK-settings-ROW-track, the
 # words of the volume LOOK-settings-sound-level. In mc, whose column has two
 # sets of nodes for its fades, each word takes the pointer by itself.
 #
 # Usage: tests/gate-settings-rows.sh [LOOK...]   BIN: directory with the binaries
-#   LOOK   tiling, construct or mc (default: all)
+#   LOOK   tiling, construct, mc or xp (default: all)
 #   SHOTS  a directory that keeps the captures as settings-rows-LOOK-CASE.png
 set -u
 . "$(dirname "$0")/gate-lib.sh"
-need_bins chora choractl chora-construct chora-tiling chora-mc
+need_bins chora choractl chora-construct chora-tiling chora-mc chora-xp
 need python3
 export PATH=$bin:$PATH
 unset DBUS_SESSION_BUS_ADDRESS
 looks=("$@")
-[ ${#looks[@]} -gt 0 ] || looks=(tiling construct mc)
+[ ${#looks[@]} -gt 0 ] || looks=(tiling construct mc xp)
 
 fake_sound() {
     mkdir -p "$XDG_CONFIG_HOME/fakes"
@@ -53,6 +57,7 @@ start() {
         construct) session_start 1280x800 -- "$bin/chora-construct" ;;
         tiling) session_start 1280x800 -- "$bin/chora-tiling" --no-companions ;;
         mc) MC_WEATHER=off session_start 1280x800 -- "$bin/chora-mc" --manage-windows ;;
+        xp) session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme" ;;
     esac
     grant input.inject screen.capture
     wait_exported "$1" || fail "$1 exports no methods"
@@ -87,10 +92,53 @@ click_share() {
     click_xy "$x" "$y"
 }
 
+row() { ctl query kind:image | jq -e --arg t "$1" 'any(.[]; (.id | test("^xp-menu-row-")) and .meta.text == $t)' >/dev/null; }
+no_row() { ! row "$1"; }
+there() { ctl query "id:$1" | jq -e 'any(.[]; (.rects | length) > 0)' >/dev/null; }
+gone() { ! there "$1"; }
+click_id() {
+    local x y
+    until_ok "there $1" 60 || fail "xp: no node $1"
+    read -r x y < <(ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | "\(.[0] + .[2] / 2 | round) \(.[1] + .[3] / 2 | round)"')
+    click_xy "$x" "$y"
+}
+xp_effects() {
+    key Super+comma
+    until_ok "row Display" 60 || fail "xp: Super+comma opens no Control Panel"
+    key Down
+    key Return
+    until_ok "there xp-dlg-display-content-c-tab-3" 60 || fail "xp: Return on Display opens no Display Properties"
+    click_id xp-dlg-display-content-c-tab-3
+    click_id xp-dlg-display-content-c-effects
+    until_ok "there xp-dlg-effects-content-c-motion" 60 || fail "xp: Effects does not open"
+}
+xp_look() {
+    key Super+comma
+    until_ok "row Display" 60 || fail "xp: Super+comma opens no Control Panel"
+    shot xp control
+    key Super+comma
+    until_ok "no_row Display" 60 || fail "xp: Super+comma leaves the Control Panel open"
+    ok "xp: Super+comma opens the Control Panel and closes it"
+    xp_effects
+    click_id xp-dlg-effects-content-c-motion
+    click_id xp-dlg-effects-content-c-dark
+    shot xp effects
+    click_id xp-dlg-effects-content-c-ok
+    until_ok "system_has effects.motion false" 60 || fail "xp: Effects left effects.motion at $(ctl get effects.motion)"
+    until_ok "system_has appearance.dark true" 60 || fail "xp: Effects left appearance.dark at $(ctl get appearance.dark)"
+    until_ok "gone xp-dlg-effects-content-c-motion" 60 || fail "xp: OK leaves Effects open"
+    ok "xp: Effects switches the motion of the windows and dark mode of every look"
+}
+
 for look in "${looks[@]}"; do
     temp_config
     fake_sound
     start "$look"
+    if [ "$look" = xp ]; then
+        xp_look
+        stop
+        continue
+    fi
     key Super+comma
     until_ok "opened $look" 60 || fail "$look: Super+comma opens no settings"
     until_ok "sound_says $look 40%" 60 || fail "$look: the settings do not say 40%"

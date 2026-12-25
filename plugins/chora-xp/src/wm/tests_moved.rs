@@ -119,6 +119,25 @@ mod dispatch {
         assert_eq!(err.code, RpcError::REJECTED);
     }
 
+    /// The key of the settings opens the Control Panel of the start menu
+    /// with its first row lit, so that Return opens a dialog, and closes it;
+    /// without that entry it opens Display Properties.
+    #[test]
+    fn the_key_of_the_settings_opens_the_control_panel() {
+        let (mut wm, _methods) = wm_on_fake_core("settings-key");
+        let _ = wm.toggle_control();
+        assert!(wm.menu.shows_control());
+        let _ = wm.toggle_control();
+        assert!(!wm.menu.is_open());
+        let _ = wm.toggle_start();
+        assert!(!wm.menu.shows_control());
+        let _ = wm.toggle_control();
+        assert!(wm.menu.shows_control(), "over the open menu");
+        wm.menu.key(&mut wm.theme, &mut wm.icons, "Down");
+        let key = wm.menu.key(&mut wm.theme, &mut wm.icons, "Return");
+        assert!(matches!(key, chora_draw::menu::Key::Act(_)));
+    }
+
     /// Restart keeps the windows for the next start and ends the plugin
     /// to start it again.
     #[test]

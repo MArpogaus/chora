@@ -726,6 +726,24 @@ mod effects {
         );
     }
 
+    /// Animate windows and dark mode are settings of every look: OK saves
+    /// them in the file of the system, and only what the person changed.
+    #[test]
+    fn effects_changes_the_settings_of_every_look() {
+        let (mut wm, _methods) = wm_on_fake_core("effects-shared");
+        let saved = |wm: &Wm| chora_kit::system::load_beside(wm.settings.file());
+        wm.open_effects();
+        let i = index_of(&wm, |p| matches!(p, Panel::Effects(_)));
+        click(&mut wm, i, "ok");
+        assert_eq!(saved(&wm), chora_kit::system::System::default());
+        wm.open_effects();
+        click(&mut wm, i, "motion");
+        click(&mut wm, i, "dark");
+        click(&mut wm, i, "ok");
+        assert_eq!(saved(&wm).effects.motion, Some(false));
+        assert_eq!(saved(&wm).appearance.dark, Some(true));
+    }
+
     /// A hit on an Effects control that is not a box or a button keeps the
     /// dialog open, and the close button closes it.
     #[test]

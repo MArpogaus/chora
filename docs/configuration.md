@@ -96,6 +96,12 @@ card, mc in its margin column. `Up` and `Down` choose a row, `Left` and
 key closes them; the pointer takes a word or a place on the track of the
 volume. A change is saved in `settings.yaml` and every look follows at once.
 
+xp keeps the dialogs of XP: there `Super+comma` opens the Control Panel of
+the Start menu, and closes it. Display, Appearance, Effects has the check
+boxes for the motion of the windows and for dark mode, Sounds and Audio
+Devices has the volume. XP has no choice of 12 or 24 hours in Date and
+Time, so xp has none yet; its clock follows `clock.hours`.
+
 ## Views
 
 A view is a part of the scene and the plugins that drive it (D35):
@@ -2447,8 +2453,10 @@ core. Cancel and the close button close it without a change:
 - **Appearance** shows a sample with an inactive window, an active
   window and a message box on the color of the desktop. The style, the
   color scheme and the font size are gray, as is Advanced. Effects opens
-  a small dialog with check boxes for the wobbly windows and the magic lamp,
-  which are the setting `effects`, and for dark mode.
+  a small dialog with check boxes. "Animate windows" is `effects.motion`,
+  the motion of the windows in every look; without it the two boxes under
+  it are gray, the wobbly windows and the magic lamp, which are the
+  setting `effects` of xp. The last one is dark mode.
 - **Settings** shows the monitor with the desktop and a taskbar, and the
   name of the output. The slider of Screen resolution chooses the scale
   of the output, 200 %, 150 %, 125 % or 100 % from Less to More, and
@@ -2627,6 +2635,7 @@ existed:
 | `Super+d` | `desktop`: show the desktop |
 | `Super+space` | `launcher` |
 | `Super+F1`, `Super+slash` | `keys`: Help and Support on the keyboard shortcuts |
+| `Super+comma` | `settings`: the Control Panel of the Start menu |
 | `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print` | `lock`, `power` (the Turn Off dialog), `screenshot` |
 | `Alt+F4` | `close` |
 | `Alt+Tab`, `Alt+Shift+Tab` | `{switch: next}`, `{switch: previous}` |
