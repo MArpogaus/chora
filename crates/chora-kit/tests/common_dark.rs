@@ -104,3 +104,16 @@ fn the_value_stays_out_of_the_file_of_the_look() -> Result {
     );
     Ok(())
 }
+
+/// `settings.reload` after an edit by hand: the file of the system is read
+/// again too, as nobody told the look of the change.
+#[test]
+fn a_reload_reads_the_settings_of_the_system_too() -> Result {
+    let dir = TempDir::new("chora-kit-common-dark-reload");
+    let mut files = looks(dir.path())?;
+    dark(dir.path(), "true")?;
+    files[0].reload()?;
+    let system = &files[0].value.common.system;
+    assert_eq!(system.appearance.dark, Some(true));
+    Ok(())
+}

@@ -139,7 +139,8 @@ pub trait Store {
     /// The file cannot be written, or is broken: its last read failed.
     fn save(&self) -> Result<(), RpcError>;
 
-    /// Reads the file again and takes its settings; answers them.
+    /// Reads the file and the settings of the system again and takes them;
+    /// answers those of the file.
     ///
     /// # Errors
     ///
@@ -327,6 +328,7 @@ impl<S: Settings> Store for File<S> {
         })?;
         self.broken = None;
         self.take(value);
+        self.follow_system();
         Ok(self.get())
     }
 
