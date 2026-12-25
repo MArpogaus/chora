@@ -4,7 +4,7 @@
 //! outputs. They run on the fake core of `wm.rs`, which answers every call
 //! with null and records the methods, so that a test sees what xp sent.
 
-use super::tests::{wm_on_fake_core, wm_on_kit_core};
+use super::tests::{wm_on_fake_core, wm_on_fake_core_logging, wm_on_kit_core};
 use super::*;
 use chora_kit::{
     give::Windows as _,
@@ -104,13 +104,13 @@ mod dispatch {
     #[test]
     fn start_menu_opens_and_closes_as_it_is_asked() {
         let (mut wm, _methods) = wm_on_fake_core("calls-start");
-        assert!(!wm.menu.is_open());
+        assert!(wm.panel.menu.is_none());
         wm.method("start_menu", json!({"open": true})).unwrap();
-        assert!(wm.menu.is_open(), "opened");
+        assert!(wm.panel.menu.is_some(), "opened");
         wm.method("start_menu", json!({"open": true})).unwrap();
-        assert!(wm.menu.is_open(), "still open");
+        assert!(wm.panel.menu.is_some(), "still open");
         wm.method("start_menu", json!({"open": false})).unwrap();
-        assert!(!wm.menu.is_open(), "closed");
+        assert!(wm.panel.menu.is_none(), "closed");
         wm.key(&power_key());
         assert!(wm.dialog.is_some(), "Turn Off is open");
         let err = wm
@@ -119,23 +119,23 @@ mod dispatch {
         assert_eq!(err.code, RpcError::REJECTED);
     }
 
-    /// The key of the settings opens the Control Panel of the start menu
-    /// with its first row lit, so that Return opens a dialog, and closes it;
-    /// without that entry it opens Display Properties.
+    /// The key of the settings opens the start menu and tells the panel to
+    /// open the Control Panel there; without that entry it opens Display
+    /// Properties.
     #[test]
     fn the_key_of_the_settings_opens_the_control_panel() {
-        let (mut wm, _methods) = wm_on_fake_core("settings-key");
+        let (mut wm, sent) =
+            wm_on_fake_core_logging("settings-key", super::super::panel::tests::told);
         let _ = wm.toggle_control();
-        assert!(wm.menu.shows_control());
+        assert!(wm.panel.menu.is_some());
         let _ = wm.toggle_control();
-        assert!(!wm.menu.is_open());
-        let _ = wm.toggle_start();
-        assert!(!wm.menu.shows_control());
+        assert!(wm.panel.menu.is_some(), "the panel shuts it");
+        assert_eq!(*sent.lock().unwrap(), ["\"control\"", "\"control\""]);
+        let place = chora_panel::settings::Place::ControlPanel;
+        wm.settings.value.start_menu.hidden.insert(place);
         let _ = wm.toggle_control();
-        assert!(wm.menu.shows_control(), "over the open menu");
-        wm.menu.key(&mut wm.theme, &mut wm.icons, "Down");
-        let key = wm.menu.key(&mut wm.theme, &mut wm.icons, "Return");
-        assert!(matches!(key, chora_draw::menu::Key::Act(_)));
+        assert!(wm.panel.menu.is_none());
+        assert!(wm.panels.iter().any(|p| matches!(p, Panel::Display(_))));
     }
 
     /// Restart keeps the windows for the next start and ends the plugin
@@ -218,8 +218,8 @@ mod dispatch {
         .unwrap();
         wm.event(wire(json!({"event": "client.connected", "name": "other"})))
             .unwrap();
-        assert!(wm.menu_due().is_none(), "no cascade due");
-        wm.menu_rest(Instant::now()).unwrap();
+        assert!(wm.due().is_none(), "nothing is due");
+        wm.rest(Instant::now());
     }
 
     /// A node of another client asks xp to update a look; the request is
@@ -271,13 +271,13 @@ mod dispatch {
     #[test]
     fn an_output_that_comes_and_goes_moves_the_bars() {
         let (mut wm, _methods) = wm_on_fake_core("outputs");
-        assert!(!wm.bars.is_empty(), "xp has its bar");
+        assert!(!wm.bars().is_empty(), "xp has its bar");
         wm.event(Event::OutputChanged {
             output: fake_output(),
         })
         .unwrap();
         assert!(
-            wm.bars.iter().any(|b| b.output == "X"),
+            wm.bars().iter().any(|b| b.output == "X"),
             "the bar stays on X"
         );
         wm.event(Event::OutputRemoved {
@@ -285,7 +285,7 @@ mod dispatch {
         })
         .unwrap();
         assert!(
-            wm.bars.iter().any(|b| b.output == "X"),
+            wm.bars().iter().any(|b| b.output == "X"),
             "a gone output leaves X"
         );
     }
@@ -334,16 +334,6 @@ mod dispatch {
         let err = wm.method("log_off", Value::Null).unwrap_err();
         assert_eq!(err.code, RpcError::METHOD_NOT_FOUND);
     }
-
-    /// Clicks on the tooltip and the menu of the taskbar have nothing to
-    /// rest on, when no cascade or tooltip is due.
-    #[test]
-    fn nothing_is_due_without_a_menu_or_a_tooltip() {
-        let (mut wm, _methods) = wm_on_fake_core("due");
-        assert_eq!(wm.menu_due(), None);
-        wm.menu_rest(Instant::now()).unwrap();
-        assert_eq!(wm.menu_due(), None, "still nothing");
-    }
 }
 
 mod keys {
@@ -357,15 +347,15 @@ mod keys {
         wm.key("Super+Super_L");
         assert!(wm.tap == Some(false), "Super is down alone");
         let _ = wm.key_released("Super+Super_L");
-        assert!(wm.menu.is_open(), "the tap opens Start");
+        assert!(wm.panel.menu.is_some(), "the tap opens Start");
         wm.key("Super+Super_L");
         let _ = wm.key_released("Super+Super_L");
-        assert!(!wm.menu.is_open(), "the second tap closes it");
+        assert!(wm.panel.menu.is_none(), "the second tap closes it");
         wm.key("Super+Super_R");
         wm.key("Super+d");
         assert_eq!(wm.tap, Some(true), "a key went with Super");
         let _ = wm.key_released("Super+Super_R");
-        assert!(!wm.menu.is_open(), "no tap after a combination");
+        assert!(wm.panel.menu.is_none(), "no tap after a combination");
     }
 
     /// CO-P2-FIX r1: on a face of a cube, xp swallows the Super chords it
@@ -385,7 +375,7 @@ mod keys {
         wm.key("Super+q");
         assert_eq!(wm.tap, Some(true), "the swallowed chord went with Super");
         let _ = wm.key_released("Super+Super_L");
-        assert!(!wm.menu.is_open(), "no tap after a swallowed chord");
+        assert!(wm.panel.menu.is_none(), "no tap after a swallowed chord");
     }
 
     /// xp-46 (rpx1-1): on a screen of its own xp swallows the Super chords
@@ -405,10 +395,10 @@ mod keys {
         wm.key("Super+q");
         assert_eq!(wm.tap, Some(true), "the swallowed chord went with Super");
         let _ = wm.key_released("Super+Super_L");
-        assert!(!wm.menu.is_open(), "no tap after a swallowed chord");
+        assert!(wm.panel.menu.is_none(), "no tap after a swallowed chord");
         wm.key("Super+Super_L");
         let _ = wm.key_released("Super+Super_L");
-        assert!(wm.menu.is_open(), "Super alone still opens Start");
+        assert!(wm.panel.menu.is_some(), "Super alone still opens Start");
     }
 
     /// ca-4: Super held and a drag with the left button on the desktop
@@ -421,7 +411,7 @@ mod keys {
         let _ = wm.button("Super+BTN_LEFT", PressState::Released, [500.0, 250.0]);
         assert_eq!(wm.tap, Some(true), "a button went with Super");
         let _ = wm.key_released("Super+Super_L");
-        assert!(!wm.menu.is_open(), "no tap after a drag");
+        assert!(wm.panel.menu.is_none(), "no tap after a drag");
     }
 
     /// Super+d puts the windows of the desktop away, and brings the same
@@ -607,7 +597,7 @@ mod keys {
             json!({"event": "input.key", "binding": "Super+Super_L", "state": "released"}),
         ))
         .unwrap();
-        assert!(wm.menu.is_open(), "the tap opened Start");
+        assert!(wm.panel.menu.is_some(), "the tap opened Start");
         wm.event(wire(
             json!({"event": "node.key", "node": "xp-look", "key": "Menu",
             "code": 127, "state": "pressed", "modifiers": []}),
@@ -754,16 +744,19 @@ mod output {
         placed(&mut wm, "max", [200, 200], [300, 200]);
         wm.windows[1].restore = Some([200, 200, 300, 200]);
         wm.press_taskbar(taskbar::Part::Start("X".into()));
-        assert!(wm.menu.is_open(), "the menu of X is open");
+        assert!(wm.panel.menu.is_some(), "the menu of X is open");
         wm.event(Event::OutputRemoved { name: "X".into() }).unwrap();
-        assert!(!wm.menu.is_open(), "the menu of X closed");
+        assert!(wm.panel.menu.is_none(), "the menu of X closed");
         assert!(
             wm.windows[0].pos[0] >= 1280,
             "plain moved to Y: {:?}",
             wm.windows[0].pos
         );
         assert!(wm.windows[1].pos[0] >= 1280, "max moved to Y");
-        assert!(wm.bars.iter().all(|b| b.output == "Y"), "only Y has a bar");
+        assert!(
+            wm.bars().iter().all(|b| b.output == "Y"),
+            "only Y has a bar"
+        );
     }
 }
 
@@ -777,14 +770,14 @@ mod choices {
     fn the_control_panel_settings_change_what_they_say() {
         let (mut wm, methods) = wm_on_fake_core("settings");
         let before = methods.lock().unwrap().len();
-        wm.set(&control::Setting::Scale(150), Some("X"));
+        wm.set(&Setting::Scale(150), Some("X"));
         assert!(
             sent(&methods, before)
                 .iter()
                 .any(|m| m == "output.configure"),
             "the scale goes to the core"
         );
-        wm.set(&control::Setting::Keys, None);
+        wm.set(&Setting::Keys, None);
         let help = |p: &Panel| matches!(p, Panel::Help(_));
         assert!(wm.panels.iter().any(help), "the table of the keys");
     }
@@ -794,14 +787,14 @@ mod choices {
     #[test]
     fn the_control_panel_opens_its_dialogs_once() {
         let (mut wm, _methods) = wm_on_fake_core("panel-dialogs");
-        wm.set(&control::Setting::Taskbar, None);
-        wm.set(&control::Setting::DateTime, None);
-        wm.set(&control::Setting::Display, None);
+        wm.set(&Setting::Taskbar, None);
+        wm.set(&Setting::DateTime, None);
+        wm.set(&Setting::Display, None);
         let open = wm.panels.len();
-        wm.set(&control::Setting::Sounds, None);
+        wm.set(&Setting::Sounds, None);
         let open = open + 1;
         assert_eq!((open, wm.panels.len()), (4, 4));
-        wm.set(&control::Setting::Taskbar, None);
+        wm.set(&Setting::Taskbar, None);
         assert_eq!(
             wm.panels.len(),
             open,
@@ -1184,21 +1177,9 @@ mod press {
     #[test]
     fn display_properties_has_a_task_button_that_raises_it() {
         let (mut wm, _methods) = wm_on_fake_core("display-task");
-        let created = |commands: &[Command]| {
-            commands.iter().any(|c| {
-                matches!(c, Command::Create { id, .. } if id == &format!("xp-task-{DISPLAY_TASK}-X"))
-            })
-        };
-        let commands = wm.open_display_dialog([0, 0, 1280, 770]);
-        let ids: Vec<&str> = commands
-            .iter()
-            .filter_map(|c| match c {
-                Command::Create { id, .. } => Some(id.as_str()),
-                _ => None,
-            })
-            .filter(|id| id.starts_with("xp-task-"))
-            .collect();
-        assert!(created(&commands), "no task button for Display: {ids:?}");
+        let listed = |wm: &mut Wm| wm.bars()[0].tasks.iter().any(|t| t.surface == DISPLAY_TASK);
+        wm.open_display_dialog([0, 0, 1280, 770]);
+        assert!(listed(&mut wm), "no task button for Display");
         wm.open_help(0);
         assert!(
             !matches!(wm.panels.last(), Some(Panel::Display(_))),
@@ -1209,11 +1190,8 @@ mod press {
             matches!(wm.panels.last(), Some(Panel::Display(_))),
             "the button raised Display"
         );
-        let closed = wm.close_panel(wm.panels.len() - 1);
-        assert!(
-            closed.iter().any(|c| matches!(c, Command::Remove { id, .. } if id == &format!("xp-task-{DISPLAY_TASK}-X"))),
-            "the button goes with the dialog"
-        );
+        wm.close_panel(wm.panels.len() - 1);
+        assert!(!listed(&mut wm), "the button goes with the dialog");
     }
 
     /// xp-10: one click on the clock of the tray opens Date and Time, and a
@@ -1221,11 +1199,8 @@ mod press {
     #[test]
     fn one_click_on_the_tray_clock_opens_date_and_time_xp_10() {
         let (mut wm, _methods) = wm_on_fake_core("clock-click");
-        let [x, y, w, h] = wm
-            .bars
-            .first()
-            .and_then(Bar::clock_rect)
-            .expect("the taskbar shows its clock");
+        let clock = wm.bars().first().and_then(Bar::clock_rect);
+        let [x, y, w, h] = clock.expect("the taskbar shows its clock");
         let at = [f64::from(x + w / 2), f64::from(y + h / 2)];
         let _ = wm.press_tray(at);
         let opened = |wm: &Wm| {
@@ -1244,7 +1219,7 @@ mod press {
     #[test]
     fn a_click_on_the_clock_takes_the_focus_from_the_window_behind_rxm2_4() {
         let (mut wm, _methods) = wm_on_fake_core("clock-focus");
-        let [x, y, w, h] = wm.bars.first().and_then(Bar::clock_rect).expect("clock");
+        let [x, y, w, h] = wm.bars()[0].clock_rect().expect("clock");
         let at = [f64::from(x + w / 2), f64::from(y + h / 2)];
         for path in ["open", "raise"] {
             wm.focused = Some("s0".into());
@@ -1265,14 +1240,14 @@ mod press {
     #[test]
     fn date_and_time_has_a_task_button_that_raises_it_xp_10() {
         let (mut wm, _methods) = wm_on_fake_core("clock-task");
-        let id = "xp-task-datetimepanel-X";
-        let commands = wm.open_date_dialog([0, 0, 1280, 770]);
-        assert!(
-            commands
+        let listed = |wm: &mut Wm| {
+            wm.bars()[0]
+                .tasks
                 .iter()
-                .any(|c| matches!(c, Command::Create { id: i, .. } if i == id)),
-            "no task button for Date and Time"
-        );
+                .any(|t| t.surface == "datetimepanel")
+        };
+        wm.open_date_dialog([0, 0, 1280, 770]);
+        assert!(listed(&mut wm), "no task button for Date and Time");
         wm.open_help(0);
         assert!(
             !matches!(wm.panels.last(), Some(Panel::Clock(_))),
@@ -1283,13 +1258,8 @@ mod press {
             matches!(wm.panels.last(), Some(Panel::Clock(_))),
             "the button raised Date and Time"
         );
-        let closed = wm.close_panel(wm.panels.len() - 1);
-        assert!(
-            closed
-                .iter()
-                .any(|c| matches!(c, Command::Remove { id: i, .. } if i == id)),
-            "the button goes with the dialog"
-        );
+        wm.close_panel(wm.panels.len() - 1);
+        assert!(!listed(&mut wm), "the button goes with the dialog");
     }
 
     /// A pager button of the taskbar shows its desktop, flat: xp has no

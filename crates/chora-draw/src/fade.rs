@@ -52,6 +52,21 @@ impl Fade {
         Ok(())
     }
 
+    /// Turns the groups gray from now on, or gives them their colors back.
+    /// Without the shader they stay in color.
+    pub fn set(&mut self, theme: &mut Theme, gray: bool, groups: &[&str]) -> Vec<Command> {
+        if gray == self.on() {
+            return Vec::new();
+        }
+        if !gray {
+            return self.end(groups);
+        }
+        if let Err(err) = self.start(theme, chora_kit::clock::now()) {
+            chora_kit::runtime::report("draw", &format!("the shader of the fade: {err}"));
+        }
+        Vec::new()
+    }
+
     /// Whether the groups are gray or turn so.
     #[must_use]
     pub fn on(&self) -> bool {

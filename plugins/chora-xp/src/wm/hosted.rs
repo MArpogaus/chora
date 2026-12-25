@@ -161,7 +161,7 @@ impl Wm {
         }
         self.front = turned.front;
         let mut commands = self.shut_menus_off_front();
-        if self.own_node() && (self.menu.is_open() || self.context.is_some()) {
+        if self.own_node() && (self.panel.menu.is_some() || self.context.is_some()) {
             return commands;
         }
         let window = (self.focused.clone())
@@ -184,7 +184,7 @@ impl Wm {
             return Vec::new();
         };
         let mut commands = Vec::new();
-        if self.menu.output().is_some_and(|o| o != front) {
+        if self.menu_output().is_some_and(|o| o != front) {
             commands.extend(self.close_menu());
         }
         let context = (self.context.as_ref())
@@ -303,7 +303,7 @@ impl Wm {
         let Some(left) = self.screens.remove(output) else {
             return Vec::new();
         };
-        let mut commands = Vec::from_iter(self.take_bar(output));
+        let mut commands = Vec::new();
         let target = match to {
             Some((to, _)) => self.screens.named(to),
             None => self.screens.first(),
@@ -327,7 +327,6 @@ impl Wm {
         self.sync_cube_keys();
         self.find_host();
         self.reserve_bars();
-        commands.extend(self.pagers());
         commands
     }
 }
@@ -527,7 +526,7 @@ mod tests {
         let _ = wm.press_taskbar(crate::taskbar::Part::Start("V-1".into()));
         wm.key_node = Some("construct".into());
         let commands = wm.host_turned(turned(1));
-        assert_eq!(wm.menu.output(), None, "the menu stays open: {commands:?}");
+        assert_eq!(wm.menu_output(), None, "the menu stays open: {commands:?}");
         assert!(
             !commands
                 .iter()
@@ -537,69 +536,6 @@ mod tests {
         assert_eq!(wm.focused, None, "{commands:?}");
     }
 
-    /// rcf-11: the cube is turned to face 1. The tooltip of the taskbar is
-    /// placed in the area of the bar on face 1, not of the bar on face 0
-    /// out of sight. Without a host, the first bar as before.
-    #[test]
-    fn the_taskbar_tooltip_follows_the_front_face() {
-        let (mut wm, log) = hosted_logging("host-tip", |method, params| {
-            let text = params.to_string();
-            (method == "scene.apply" && text.contains("\"create\":{\"id\":\"xp-tooltip\""))
-                .then_some(text)
-        });
-        wm.front = 1;
-        let bar = wm.front_screen().unwrap().area();
-        let target = [bar[0] + 10, bar[1] + bar[3] - 30, 30, 30];
-        wm.tip.rest(
-            "xp-start",
-            "Start".into(),
-            target,
-            std::time::Instant::now(),
-        );
-        wm.menu_rest(std::time::Instant::now() + std::time::Duration::from_secs(10))
-            .unwrap();
-        let sent = log.lock().unwrap().join("\n");
-        let sent: serde_json::Value = serde_json::from_str(&sent).expect("a tooltip");
-        let create = sent["commands"]
-            .as_array()
-            .and_then(|c| c.iter().find(|c| c["create"]["id"] == "xp-tooltip"))
-            .expect("a tooltip");
-        let m = &create["create"]["props"]["transform"]["matrix"];
-        let (x, y) = (m[12].as_f64().unwrap(), m[13].as_f64().unwrap());
-        assert!(
-            (f64::from(bar[0])..f64::from(bar[0] + bar[2])).contains(&x)
-                && (f64::from(bar[1])..f64::from(bar[1] + bar[3])).contains(&y),
-            "the tooltip at {x},{y} lies outside the bar of face 1 {bar:?}"
-        );
-    }
-
-    /// The film of 12-24, 84.4 s: the pointer crossed All Programs in a sixth of a second and its list
-    /// opened, as a take lasts longer than its film and the menu waited on the clock of the wall. A
-    /// recording steps the clock of the menu, as that of the other looks.
-    #[test]
-    fn a_recording_steps_the_clock_of_the_start_menu() {
-        use chora_kit::runtime::Plugin as _;
-        let mut wm = hosted("host-clock");
-        let _ = wm.call(super::super::Call::StartMenu { open: true });
-        let step = |wm: &mut Wm, ms: f64| {
-            let params = serde_json::json!({ "ms": ms });
-            wm.method("clock.step", params).expect("a step");
-        };
-        step(&mut wm, 0.0);
-        wm.tip.rest(
-            "xp-start",
-            "Start".into(),
-            [0, 0, 30, 30],
-            chora_kit::clock::now(),
-        );
-        let shows = |wm: &Wm| wm.menu_due().is_none();
-        step(&mut wm, 170.0);
-        assert!(!shows(&wm), "it waits");
-        step(&mut wm, 5000.0);
-        assert!(shows(&wm), "the time of the film counts");
-        chora_kit::clock::set(None);
-    }
-
     /// rcf-7: face 2 is at the front of a hosted cube. Ctrl+Escape and
     /// Super alone open the Start menu on the bar of face 2 and give it
     /// the keys there, not on face 0 out of sight. Without a host, the
@@ -607,22 +543,22 @@ mod tests {
     #[test]
     fn the_start_key_opens_the_menu_on_the_front_face() {
         let start_focus = Command::FocusNode {
-            node: Some(crate::startmenu::FOCUS.into()),
+            node: Some(super::super::KEYS.into()),
         };
         let mut wm = hosted("host-start-key");
         wm.front = 2;
         let commands = wm.key("Ctrl+Escape");
-        assert_eq!(wm.menu.output(), Some("V-3"), "Ctrl+Escape: {commands:?}");
+        assert_eq!(wm.menu_output(), Some("V-3"), "Ctrl+Escape: {commands:?}");
         assert!(commands.contains(&start_focus), "{commands:?}");
         let _ = wm.close_menu();
         wm.key("Super+Super_L");
         let commands = wm.key_released("Super+Super_L");
-        assert_eq!(wm.menu.output(), Some("V-3"), "Super alone: {commands:?}");
+        assert_eq!(wm.menu_output(), Some("V-3"), "Super alone: {commands:?}");
         assert!(commands.contains(&start_focus), "{commands:?}");
         let _ = wm.close_menu();
         wm.host = None;
         let commands = wm.key("Ctrl+Escape");
-        assert_eq!(wm.menu.output(), Some("V-1"), "flat: {commands:?}");
+        assert_eq!(wm.menu_output(), Some("V-1"), "flat: {commands:?}");
         assert!(commands.contains(&start_focus), "{commands:?}");
     }
 
@@ -654,11 +590,11 @@ mod tests {
         let mut wm = hosted("host-start-call");
         wm.front = 2;
         let _ = wm.call(super::super::Call::StartMenu { open: true });
-        assert_eq!(wm.menu.output(), Some("V-3"));
+        assert_eq!(wm.menu_output(), Some("V-3"));
         let _ = wm.close_menu();
         wm.host = None;
         let _ = wm.call(super::super::Call::StartMenu { open: true });
-        assert_eq!(wm.menu.output(), Some("V-1"), "flat");
+        assert_eq!(wm.menu_output(), Some("V-1"), "flat");
     }
 
     /// co-51: the focused window of the front face closes (the window of
@@ -697,10 +633,10 @@ mod tests {
     fn a_turn_at_rest_shuts_the_start_menu_of_a_face_out_of_sight() {
         let mut wm = hosted("host-turn-menu");
         let _ = wm.press_taskbar(crate::taskbar::Part::Start("V-1".into()));
-        assert_eq!(wm.menu.output(), Some("V-1"), "the menu opens on face 0");
+        assert_eq!(wm.menu_output(), Some("V-1"), "the menu opens on face 0");
         wm.key_node = Some(super::super::NAME.into());
         let commands = wm.host_turned(turned(2));
-        assert_eq!(wm.menu.output(), None, "the menu stays open: {commands:?}");
+        assert_eq!(wm.menu_output(), None, "the menu stays open: {commands:?}");
         assert!(
             commands.contains(&chora_kit::wm::focus::give("s2")),
             "{commands:?}"
@@ -718,7 +654,7 @@ mod tests {
         let _ = wm.press_taskbar(crate::taskbar::Part::Start("V-1".into()));
         wm.key_node = Some(super::super::NAME.into());
         let commands = wm.host_turned(turned(1));
-        assert_eq!(wm.menu.output(), None, "the menu stays open: {commands:?}");
+        assert_eq!(wm.menu_output(), None, "the menu stays open: {commands:?}");
         assert!(
             commands.contains(&icons()),
             "the icons get no keys: {commands:?}"
@@ -733,7 +669,7 @@ mod tests {
         let _ = wm.press_taskbar(crate::taskbar::Part::Start("V-2".into()));
         wm.key_node = Some(super::super::NAME.into());
         let commands = wm.host_turned(turned(1));
-        assert_eq!(wm.menu.output(), Some("V-2"), "{commands:?}");
+        assert_eq!(wm.menu_output(), Some("V-2"), "{commands:?}");
         assert!(
             !commands
                 .iter()

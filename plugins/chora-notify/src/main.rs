@@ -492,12 +492,8 @@ impl Notify {
     }
 
     /// Applies a transaction, with the logical sizes of the pictures.
-    fn apply(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
-        if commands.is_empty() {
-            return Ok(());
-        }
-        self.theme.size_images(&mut commands);
-        self.rt.conn.apply(commands)
+    fn apply(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
+        self.theme.apply(&mut self.rt.conn, commands)
     }
 
     /// The first output, which shows the card, and the largest scale of

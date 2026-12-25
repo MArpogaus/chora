@@ -6,6 +6,8 @@ use chora_draw::theme::Sheet;
 pub const WINXP: Sheet = Sheet("winxp/winxp.svg");
 /// The task buttons.
 pub const TASKS: Sheet = Sheet("winxp/tasks.svg");
+/// Every sheet of the panel.
+pub const ALL: [Sheet; 2] = [WINXP, TASKS];
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -20,7 +22,7 @@ pub(crate) mod tests {
 
     /// The theme of the source tree with the sheets of the panel.
     pub fn theme(test: &str) -> (Theme, PathBuf) {
-        chora_draw::testing::theme(test, &[super::WINXP, super::TASKS])
+        chora_draw::testing::theme(test, &super::ALL)
     }
 
     /// The icons of the look, with those that the theme draws.

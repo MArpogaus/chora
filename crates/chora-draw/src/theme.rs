@@ -20,7 +20,8 @@ use crate::{
     pixels::whole,
     text::{Font, Fonts, Run, Text},
 };
-use chora_scene::Command;
+use chora_kit::conn::Conn;
+use chora_scene::{Command, ipc::ClientError};
 
 use resvg::{
     tiny_skia::{
@@ -672,6 +673,24 @@ impl Theme {
                 })
             })
             .collect()
+    }
+
+    /// Applies a transaction, if there is anything to do, with the logical
+    /// sizes of the pictures.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails or the core refuses the transaction.
+    pub fn apply(
+        &mut self,
+        conn: &mut Conn,
+        mut commands: Vec<Command>,
+    ) -> Result<(), ClientError> {
+        if commands.is_empty() {
+            return Ok(());
+        }
+        self.size_images(&mut commands);
+        conn.apply(commands)
     }
 
     /// Gives the image nodes of rendered pictures their logical size,

@@ -677,6 +677,24 @@ jq -e --arg t "$token" \
     "$out/created.jsonl" >/dev/null ||
     fail "no surface.created with the token and the pid: $out/created.jsonl"
 
+step "18. a program of the look that dies comes back, and every window stays"
+windows=$(query "kind:surface owner:xp" | jq -c '[.[].id] | sort')
+[ "$windows" != "[]" ] || fail "no window is open"
+part_pid() { pgrep -P "$(pgrep -P "$chora_pid" -x chora-xp)" -x "$1"; }
+came_back() { local now; now=$(part_pid "$1") && [ "$now" != "$2" ] && has_node "id:$3"; }
+for part in chora-desk:xp-icon-0 chora-panel:xp-start-winit; do
+    name=${part%%:*}
+    node=${part#*:}
+    old=$(part_pid "$name") || fail "xp runs no $name"
+    kill -9 "$old"
+    wait_for came_back "$name" "$old" "$node"
+done
+[ "$(query "kind:surface owner:xp" | jq -c '[.[].id] | sort')" = "$windows" ] || fail "a window went with a program of the look"
+click 50 785 || fail "the click failed"
+wait_for menu_visible true
+click 50 785 || fail "the click failed"
+wait_for menu_visible false
+
 running "$chora_pid" || fail "chora died"
 live_child "$chora_pid" chora-xp >/dev/null || fail "chora-xp died: $out/chora.log"
 running "$notify_pid" || fail "chora-notify died: $out/notify.log"

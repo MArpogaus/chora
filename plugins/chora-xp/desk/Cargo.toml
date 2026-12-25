@@ -2,7 +2,6 @@
 chora-draw.workspace = true
 chora-kit.workspace = true
 chora-scene.workspace = true
-clap.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

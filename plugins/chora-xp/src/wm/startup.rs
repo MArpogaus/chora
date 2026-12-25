@@ -1,17 +1,44 @@
 //! Starting the window manager: connecting, adopting the windows, creating the scene and the outputs.
 
-use chora_kit::wm::Created;
+use chora_kit::{part::Host, wm::Created};
 
 use super::windows::cube_off_of;
 use super::{
-    BARS, Bar, ClientError, Command, Config, DESKTOPS, DIALOGS, EVENTS, Effects, ExportMethod,
-    HashMap, Instant, KEYS, KeyAction, Launches, MENUS, METHODS, Menu, Mixer, NAME, NodeKind,
-    OutputInfo, PropsUpdate, ROOT, RpcError, Runtime, Screen, Screens, Sound, Theme, Tooltip,
-    WINDOWS, Wm, apps, decoration, desk::Desktop, desk_id, desktops::visible, float, give,
-    grab_keys, grab_keys_of, hosted::CubeKeys, max_scale, move_method, settings, window,
-    without_reserve,
+    ClientError, Command, Config, DESKTOPS, DIALOGS, EVENTS, Effects, ExportMethod, HashMap,
+    Instant, KEYS, KeyAction, Launches, METHODS, Mixer, NAME, NodeKind, OutputInfo, PropsUpdate,
+    ROOT, RpcError, Runtime, Screen, Screens, Sound, Theme, WINDOWS, Wm, apps, decoration, desk,
+    desk::Desktop, desk_id, float, give, grab_keys, grab_keys_of, hosted::CubeKeys, max_scale,
+    move_method, panel, panel::Panel, settings, taskbar, window, without_reserve,
 };
 use chora_draw::fade::Fade;
+
+/// The programs that draw a part of the look.
+pub(super) struct Parts {
+    desk: Host<chora_desk::talk::State>,
+    panel: Host<chora_panel::talk::State>,
+}
+
+impl Parts {
+    /// The programs with the pictures of a theme.
+    fn of(theme: &Theme) -> Self {
+        let theme = theme.path("").to_string_lossy().into_owned();
+        let args = ["--theme", &theme, "--family", crate::sheets::FAMILY];
+        let ((desk, desk_name), (panel, panel_name)) = (desk::PROGRAM, panel::PROGRAM);
+        Self {
+            desk: Host::of(NAME, desk, desk_name, &args),
+            panel: Host::of(NAME, panel, panel_name, &args),
+        }
+    }
+
+    /// No program, for a test of xp alone.
+    #[cfg(test)]
+    pub(super) fn none() -> Self {
+        Self {
+            desk: Host::alone(NAME, desk::PROGRAM.0),
+            panel: Host::alone(NAME, panel::PROGRAM.0),
+        }
+    }
+}
 
 impl Wm {
     /// Connects, creates the scene of the plugin and adopts the windows
@@ -22,21 +49,16 @@ impl Wm {
         settings: settings::File<Config>,
         slow: f64,
     ) -> Result<Self, ClientError> {
-        let desk = Desktop::of(&theme);
-        Self::start_on(
-            Runtime::connect(NAME, outputs)?,
-            desk,
-            theme,
-            settings,
-            slow,
-        )
+        let parts = Parts::of(&theme);
+        let rt = Runtime::connect(NAME, outputs)?;
+        Self::start_on(rt, parts, theme, settings, slow)
     }
 
     /// As [`Self::start`], on a runtime that is connected already.
     #[allow(clippy::too_many_lines, reason = "one line per field of the plugin")]
     pub(super) fn start_on(
         rt: Runtime<KeyAction>,
-        desk: Desktop,
+        parts: Parts,
         theme: Theme,
         settings: settings::File<Config>,
         slow: f64,
@@ -50,19 +72,13 @@ impl Wm {
         methods.extend(chora_kit::screencast::methods());
         methods.extend(settings::File::<Config>::methods());
         let config = &settings.value;
-        let mut icons = crate::sheets::icons(&theme);
+        let icons = crate::sheets::icons(&theme);
         let notepad = apps::system_editors(config.editor.as_deref());
-        let menu = Menu::new(
-            &config.start(),
-            apps::load(&config.terminal(), config.editor.as_deref()),
-            &theme,
-            &mut icons,
-            i32::MAX,
-        );
         let mut wm = Self {
             rt,
             clock: String::new(),
-            desk,
+            desk: Desktop::of(parts.desk),
+            panel: Panel::of(parts.panel),
             effects: Effects::new(config.effects, config.common.system.effects),
             taskbar: config.taskbar,
             reserved: HashMap::new(),
@@ -80,8 +96,6 @@ impl Wm {
             focus: chora_kit::wm::focus::Focus::default(),
             arrival: super::Arrival::Settled,
             screens: Screens::default(),
-            bars: Vec::new(),
-            menu,
             drag: None,
             resize: None,
             last_title: None,
@@ -111,7 +125,6 @@ impl Wm {
             switcher: None,
             switch_escape: None,
             system_key: None,
-            tip: Tooltip::default(),
             tap: None,
             hidden: Vec::new(),
             cube_grab: None,
@@ -132,6 +145,7 @@ impl Wm {
         wm.rt.announce(&EVENTS, methods)?;
         wm.desk.awaited &= !old_root;
         wm.watch_desktop();
+        wm.watch_panel();
         wm.grab_without_claim()?;
         wm.create_scene(old_root)?;
         wm.rt.start_grabs();
@@ -141,8 +155,7 @@ impl Wm {
         wm.adopt_all()?;
         wm.catch_up_outputs()?;
         wm.sync_cube_keys();
-        let pagers = wm.pagers();
-        wm.apply(pagers)?;
+        wm.tell_parts();
         Ok(wm)
     }
 
@@ -204,14 +217,13 @@ impl Wm {
         if self.opened.is_empty() && !self.cube_off() && self.another_look()? {
             self.arrival = super::Arrival::Joined;
         }
-        let mut commands = if self.opened.is_empty() && (self.cube_off() || self.joined()) {
+        let commands = if self.opened.is_empty() && (self.cube_off() || self.joined()) {
             self.grab_system_key(false);
             self.desk.focused = false;
             Vec::new()
         } else {
             self.focus(top.as_deref())
         };
-        commands.extend(self.sync_tasks());
         self.apply(commands)
     }
 
@@ -250,25 +262,17 @@ impl Wm {
     }
 
     /// The root of the plugin, which holds the claim, and its groups: the
-    /// keyboard, the windows, the taskbars, the dialogs and the menus.
-    fn roots(&self) -> Vec<Command> {
+    /// keyboard, the windows and the dialogs, and the root of the menus.
+    fn roots() -> Vec<Command> {
         let group = |id: &str, parent: &str| Command::Create {
             id: id.into(),
             kind: NodeKind::Group,
             parent: parent.into(),
             props: PropsUpdate::default(),
         };
-        let mut commands = vec![group(NAME, ROOT), group(KEYS, NAME)];
-        let mut ids = [WINDOWS, BARS, DIALOGS, MENUS];
-        if !self.taskbar.on_top {
-            ids.swap(0, 1);
-        }
-        for id in ids {
-            commands.push(group(id, NAME));
-        }
-        if self.desk.awaited {
-            commands.push(visible(BARS, false));
-        }
+        let mut commands = vec![group(NAME, ROOT)];
+        commands.extend([KEYS, WINDOWS, DIALOGS].map(|id| group(id, NAME)));
+        commands.push(panel::menus());
         commands
     }
 
@@ -288,7 +292,7 @@ impl Wm {
             })
             .into_iter()
             .collect();
-        commands.extend(self.roots());
+        commands.extend(Self::roots());
         for desktop in 0..DESKTOPS {
             commands.push(Command::Create {
                 id: desk_id(desktop),
@@ -307,10 +311,9 @@ impl Wm {
             }
         }
         for output in &outputs {
-            commands.extend(self.add_output(output));
+            self.add_output(output);
         }
         commands.extend(self.claim());
-        commands.extend(self.menu.create(&mut self.theme, MENUS));
         match self.try_apply(commands)? {
             None => {
                 self.reserve_bars();
@@ -321,14 +324,28 @@ impl Wm {
         }
     }
 
-    pub(super) fn add_output(&mut self, output: &OutputInfo) -> Vec<Command> {
-        let mut bar = Bar::new(output);
-        bar.configure(self.taskbar);
-        let tray = (self.clock.as_str(), self.icons());
-        let commands = bar.create(&mut self.theme, BARS, tray, self.desktop);
-        self.screens.push(Screen::new(output, bar.edge()));
-        self.bars.push(bar);
-        commands
+    pub(super) fn add_output(&mut self, output: &OutputInfo) {
+        let screen = Screen::new(output, taskbar::edge(self.taskbar));
+        self.screens.push(screen);
+    }
+
+    /// Tells the desktop and the panel what changed for them.
+    pub fn tell_parts(&mut self) {
+        self.tell_desktop();
+        self.tell_panel();
+    }
+
+    /// Whether a part waits for a change that the core refused: it takes so
+    /// many events of a client in a second.
+    #[must_use]
+    pub fn parts_behind(&self) -> bool {
+        self.desktop_behind() || self.panel_behind()
+    }
+
+    /// Ends the parts, with their nodes unless xp starts again.
+    pub fn end_parts(&mut self) {
+        self.end_desktop(!self.restart);
+        self.end_panel(!self.restart);
     }
 
     /// Grabs the keys that need no claim, before the scene exists: a chord

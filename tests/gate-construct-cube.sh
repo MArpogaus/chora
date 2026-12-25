@@ -1014,7 +1014,7 @@ kill -9 "$(pid_of chora-construct)"
 until_ok 'mine | grep -q " xp HEADLESS-1 " && ! mine | grep -q " VIRTUAL"' 12 ||
     fail "a dying construct left no flat xp with the window within 3 s: $(mine)"
 [ "$(pid_of chora-xp)" = "$xp_pid" ] || fail "the xp of the cube did not outlive the construct: $(pid_of chora-xp)"
-[ -n "$(ctl query id:xp-bar-HEADLESS-1 | jq '.[]')" ] || fail "the flat xp shows no taskbar on the screen"
+until_ok "ctl query id:xp-bar-HEADLESS-1 | jq -e 'length == 1' >/dev/null" 12 || fail "the flat xp shows no taskbar on the screen"
 ok "a dying construct leaves a flat xp on the screen with every window"
 "$bin/chora-construct" >"$work/construct2.log" 2>&1 &
 pids+=($!)

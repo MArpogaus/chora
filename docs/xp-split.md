@@ -2,9 +2,9 @@
 
 !!! note
 
-    The target design. The blocks `chora-notify` and
-    `chora-assistant` are programs of their own. The others leave
-    `chora-xp` in two steps ([First a library](#first-a-library-then-a-program)).
+    The target design. The blocks `chora-notify`, `chora-assistant`,
+    `chora-desk` and `chora-panel` are programs of their own. The others
+    leave `chora-xp` in two steps ([First a library](#first-a-library-then-a-program)).
 
 The design of the XP split (D73). `chora-xp` is one process of 18,258
 lines in 33 files. It splits into neutral blocks and the XP
@@ -61,11 +61,16 @@ block leaves `chora-xp` in two steps:
   starts asks for it.
 - The desktop: the method `desk` of the window manager and its event
   `desk` (`desk/src/talk.rs`). It is not part of the API for other clients.
+- The panel: the method and the event `panel` (`panel/src/talk.rs`), in the
+  same way. `chora-xp` hears the presses on the taskbars, as they give,
+  minimize and turn windows and desktops. Both know where a button lies
+  from the geometry of a taskbar (`Bar`), which holds no picture. The panel
+  hears the pointer in the start menu, and `chora-xp` tells it the keys.
 
 | Block | Step 1 | Step 2 |
 |-------|--------|--------|
 | Desktop | done: `plugins/chora-xp/desk` | done: `chora-desk`, started by `chora-xp` |
-| Panel | done: `plugins/chora-xp/panel` | open |
+| Panel | done: `plugins/chora-xp/panel` | done: `chora-panel`, started by `chora-xp` |
 | Stacking window manager | the windows, their frames and Alt+Tab: done, `plugins/chora-xp/stack`; the rules of `wm.rs` stay in `chora-xp` until step 2 | open |
 
 ## Blocks

@@ -112,8 +112,6 @@ impl Wm {
         }
         let top = self.topmost_except("");
         commands.extend(self.focus(top.as_deref()));
-        commands.extend(self.sync_tasks());
-        commands.extend(self.pagers());
         commands
     }
 }

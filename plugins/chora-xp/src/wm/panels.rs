@@ -2,9 +2,9 @@
 
 use super::dialogs::Tasked;
 use super::{
-    Action, BARS, Bar, Change, Choices, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
-    HIDE_DELAY, HelpDialog, Hit, Instant, Mode, NAME, Panel, Rect, Setting, Store, TaskbarDialog,
-    Value, Wm, apps, context, display, help, json, screen, taskbar, volume, wallpaper,
+    Action, Bar, Change, Choices, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
+    HelpDialog, Hit, Mode, NAME, Panel, Rect, Setting, Store, TaskbarDialog, Value, Wm, apps,
+    context, display, help, json, screen, taskbar, volume, wallpaper,
 };
 use crate::defaults::DefaultsDialog;
 use crate::dialog::Click;
@@ -15,10 +15,9 @@ use crate::popup::Volume;
 use crate::sound::{self, Sound};
 use crate::sound_dialog::{self, SoundDialog};
 use crate::start_dialog::StartDialog;
-use crate::startmenu::{self, Menu};
+use crate::startmenu::Menu;
 
 use chora_kit::{
-    clock,
     launcher::HELPER_PROGRAM,
     notice::{self, Notice, Urgency},
     rows::Terminals,
@@ -76,25 +75,20 @@ impl Wm {
         }
     }
 
-    pub(super) fn close_menu(&mut self) -> Vec<Command> {
-        self.open.shut(super::surfaces::MENU);
-        let output = self.menu.output().map(String::from);
-        let mut commands = self.menu.close(&mut self.theme);
-        if let Some(output) = output {
-            commands.push(self.desktop_keys());
-            commands.extend(self.start_look(&output));
-        }
-        commands
-    }
-
-    pub(super) fn run(&mut self, action: &Action, output: Option<&str>) -> Vec<Command> {
+    /// Does what an entry of the start menu says; its program gets the token.
+    pub(super) fn run(
+        &mut self,
+        action: &Action,
+        token: Option<String>,
+        output: Option<&str>,
+    ) -> Vec<Command> {
         match action {
             Action::Run(command) => {
                 if super::press::opens_missing_manager(command, &self.settings.value.file_manager) {
                     self.no_file_manager_notice();
                     return Vec::new();
                 }
-                self.start_program(command);
+                self.start_with(command, token);
                 Vec::new()
             }
             Action::LogOff => self.open_dialog(Mode::LogOff, output),
@@ -138,9 +132,12 @@ impl Wm {
 
     /// The desktop of a screen with the start menu open, as a small one of
     /// 900 by 540 pixels.
-    fn desktop_with_menu(&self, screen: [i32; 2]) -> crate::theme::Picture {
+    fn desktop_with_menu(&mut self, screen: [i32; 2]) -> crate::theme::Picture {
         let size = [900, 540];
-        let menu = self.menu.picture(&self.theme);
+        let start = self.settings.value.start();
+        let apps = apps::load(&start.terminal, start.editor.as_deref());
+        let menu = Menu::new(&start, apps, &self.theme, &mut self.icons, screen[1]);
+        let menu = menu.picture(&self.theme);
         let top = size[1] - taskbar::HEIGHT - menu.size[1];
         let style = &self.settings.value.wallpaper;
         let desktop = wallpaper::picture(&self.theme, style, screen, size);
@@ -451,7 +448,6 @@ impl Wm {
             let top = self.topmost_except("");
             commands.extend(self.focus(top.as_deref()));
         }
-        commands.extend(self.sync_tasks());
         commands
     }
 
@@ -470,8 +466,8 @@ impl Wm {
         commands
     }
 
-    /// Applies the settings: draws the taskbar and the menu again; the
-    /// desktop follows with its state.
+    /// Applies the settings; the desktop and the panel follow with their
+    /// states.
     pub(super) fn configure(&mut self) -> Vec<Command> {
         let config = self.settings.value.clone();
         let mut commands = self.set_taskbar(config.taskbar);
@@ -483,27 +479,7 @@ impl Wm {
             }
         }
         commands.extend(self.close_menu());
-        commands.extend(self.build_menu(self.work_area()));
         commands
-    }
-
-    /// Makes the start menu again with the programs that fit above the
-    /// taskbar of a work area.
-    fn build_menu(&mut self, area: Rect) -> Vec<Command> {
-        let config = self.settings.value.clone();
-        let apps = apps::load(&config.terminal(), config.editor.as_deref());
-        let menu = Menu::new(&config.start(), apps, &self.theme, &mut self.icons, area[3]);
-        self.menu.replace(menu, &mut self.theme)
-    }
-
-    /// Makes the start menu again when a work area has room for another
-    /// number of programs.
-    pub(super) fn fit_menu(&mut self, area: Rect) -> Vec<Command> {
-        let count = startmenu::room(&self.settings.value.start_menu, area[3]);
-        if count == self.menu.count() {
-            return Vec::new();
-        }
-        self.build_menu(area)
     }
 
     /// A click on the speaker of a taskbar opens the volume popup above
@@ -512,8 +488,9 @@ impl Wm {
     pub(super) fn press_tray(&mut self, position: [f64; 2]) -> Vec<Command> {
         let [x, y] = pixel(position);
         let on = |[cx, cy, cw, ch]: Rect| (cx..cx + cw).contains(&x) && (cy..cy + ch).contains(&y);
+        let bars: Vec<Bar> = self.screens.iter().map(|s| self.bar(s)).collect();
         let speaker = |b: &Bar| b.speaker_rect().filter(|rect| on(*rect));
-        let found = self.bars.iter().find_map(|b| Some((b, speaker(b)?)));
+        let found = bars.iter().find_map(|b| Some((b, speaker(b)?)));
         if let Some((bar, [sx, sy, ..])) = found {
             let screen = self.screens.named(&bar.output);
             let (area, usable) = (screen::area(screen), screen::usable(screen));
@@ -529,7 +506,7 @@ impl Wm {
             let menu = context::Menu::new(&self.theme, rows, [sx, sy], area, 0);
             return self.show_context(menu, usable);
         }
-        let Some(bar) = self.bars.iter().find(|b| b.clock_rect().is_some_and(on)) else {
+        let Some(bar) = bars.iter().find(|b| b.clock_rect().is_some_and(on)) else {
             return Vec::new();
         };
         let area = screen::usable(self.screens.named(&bar.output));
@@ -639,50 +616,6 @@ impl Wm {
         self.panels[i].window().show(&mut self.theme, page)
     }
 
-    /// The windows of the output of a taskbar go where it leaves room.
-    fn take_edge(&mut self, bar: usize) -> Vec<Command> {
-        let (output, edge) = (self.bars[bar].output.clone(), self.bars[bar].edge());
-        let Some(screen) = self.screens.named_mut(&output) else {
-            return Vec::new();
-        };
-        let before = screen.usable();
-        screen.set_bottom(edge);
-        let after = screen.usable();
-        self.refit(before, after)
-    }
-
-    /// Takes the settings of the taskbar: every taskbar shows or hides
-    /// its clock and hides itself or not, the maximized windows fill the
-    /// new work area, and the taskbars stay above the windows or not.
-    pub(super) fn set_taskbar(&mut self, settings: taskbar::Settings) -> Vec<Command> {
-        let old = std::mem::replace(&mut self.taskbar, settings);
-        let mut commands = Vec::new();
-        for i in 0..self.bars.len() {
-            self.bars[i].configure(settings);
-            let icons = self.icons();
-            commands.extend(self.bars[i].tray(&mut self.theme, &self.clock, icons));
-            commands.extend(self.take_edge(i));
-        }
-        if old.on_top != settings.on_top {
-            let index = if settings.on_top { 3 } else { 2 };
-            commands.push(Command::Move {
-                id: BARS.into(),
-                parent: Some(NAME.into()),
-                index: Some(index),
-            });
-        }
-        self.reserve_bars();
-        commands.extend(self.pagers());
-        commands.extend(self.sync_tasks());
-        for i in 0..self.panels.len() {
-            if let Some(panel) = self.panels[i].taskbar() {
-                panel.changed(settings);
-                commands.extend(self.redraw_panel(i));
-            }
-        }
-        commands
-    }
-
     /// The maximized windows of an old work area fill the new one.
     pub(super) fn refit(&mut self, old: Rect, area: Rect) -> Vec<Command> {
         let mut commands = Vec::new();
@@ -700,50 +633,6 @@ impl Wm {
             commands.extend(w.style(&mut self.theme, active));
         }
         commands
-    }
-
-    /// A taskbar that hides itself comes back while the pointer is on it,
-    /// and slides away a moment after the pointer left it.
-    pub(super) fn auto_hide(&mut self) -> Vec<Command> {
-        if !self.taskbar.auto_hide {
-            return Vec::new();
-        }
-        let hover = self.hover.clone().unwrap_or_default();
-        let on = self.bars.iter().position(|b| b.owns(&hover));
-        if let Some(i) = on {
-            self.bars[i].hide(false);
-            self.hide_at = None;
-            self.reserve_bars();
-        } else if self.hide_at.is_none() {
-            self.hide_at = Some(clock::now() + HIDE_DELAY);
-        }
-        Vec::new()
-    }
-
-    /// The slides of the taskbars, in a frame of the effects. A taskbar
-    /// stays while its start menu or a context menu is open.
-    pub(crate) fn slide_frame(&mut self, now: Instant, dt: f64) -> Vec<Command> {
-        if self.hide_at.is_some_and(|at| now >= at) {
-            if self.menu.is_open() || self.context.is_some() {
-                self.hide_at = Some(now + HIDE_DELAY);
-            } else {
-                self.hide_at = None;
-                let hover = self.hover.clone().unwrap_or_default();
-                for bar in self.bars.iter_mut().filter(|b| !b.owns(&hover)) {
-                    bar.hide(true);
-                }
-                self.reserve_bars();
-            }
-        }
-        self.bars
-            .iter_mut()
-            .filter_map(|b| b.slide(dt.min(0.05)))
-            .collect()
-    }
-
-    /// Whether a taskbar slides or waits to.
-    pub(crate) fn sliding(&self) -> bool {
-        self.hide_at.is_some() || self.bars.iter().any(Bar::sliding)
     }
 }
 

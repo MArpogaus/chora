@@ -1,7 +1,7 @@
 //! Unit tests of the panels of xp on the fake core of the kit: the notices
 //! of the launches, the dialogs that open, raise and close, their controls
 //! as a press and a release click them, the Display and Effects dialogs, the
-//! taskbar settings, the sliding of the taskbars, and the icons of the
+//! taskbar settings, the hiding of the taskbars, and the icons of the
 //! desktop. A press and a release go through the same path as the pointer:
 //! the node of the control and the point of the scene where it is.
 
@@ -170,18 +170,18 @@ mod run {
     #[test]
     fn the_actions_open_their_dialogs_and_the_help() {
         let (mut wm, _methods) = wm_on_fake_core("run-actions");
-        wm.run(&Action::LogOff, None);
+        wm.run(&Action::LogOff, None, None);
         assert!(wm.dialog.is_some(), "Log Off opens its dialog");
         wm.choose(Choice::Cancel);
-        wm.run(&Action::TurnOff, None);
+        wm.run(&Action::TurnOff, None, None);
         assert!(wm.dialog.is_some(), "Turn Off opens its dialog");
         wm.choose(Choice::Cancel);
-        wm.run(&Action::Help, None);
+        wm.run(&Action::Help, None, None);
         assert!(
             wm.panels.iter().any(|p| matches!(p, Panel::Help(_))),
             "Help opens the help window"
         );
-        wm.run(&Action::Set(Setting::Sounds), None);
+        wm.run(&Action::Set(Setting::Sounds), None, None);
         assert!(
             wm.panels.iter().any(|p| matches!(p, Panel::Sound(_))),
             "the Control Panel opens Sounds and Audio Devices"
@@ -321,7 +321,7 @@ mod dialogs {
     #[test]
     fn the_keyboard_works_turn_off() {
         let (mut wm, _methods) = wm_on_fake_core("keys-session");
-        wm.run(&Action::TurnOff, None);
+        wm.run(&Action::TurnOff, None, None);
         wm.node_key("Return");
         assert!(wm.dialog.is_some(), "no button is chosen yet");
         for key in ["ISO_Left_Tab", "Return"] {
@@ -383,8 +383,8 @@ mod dialogs {
     #[test]
     fn display_properties_of_an_unknown_output_still_opens() {
         let (mut wm, _methods) = wm_on_fake_core("display-unknown");
-        wm.bars[0].output = "gone".into();
         let area = area_of(&wm);
+        wm.screens.remove("X");
         wm.open_display_dialog(area);
         assert!(
             wm.panels.iter().any(|p| matches!(p, Panel::Display(_))),
@@ -519,7 +519,7 @@ mod clock {
     #[test]
     fn a_click_on_the_speaker_opens_the_volume_control() {
         let (mut wm, _methods) = wm_on_fake_core("speaker-popup");
-        let [x, y, w, h] = wm.bars[0].speaker_rect().expect("a speaker");
+        let [x, y, w, h] = wm.bars()[0].speaker_rect().expect("a speaker");
         wm.press_tray([f64::from(x + w / 2), f64::from(y + h / 2)]);
         assert!(wm.context.is_none(), "it waits for the first reading");
         let level = chora_kit::volume::Volume {
@@ -538,7 +538,7 @@ mod clock {
     #[test]
     fn a_click_and_a_double_click_on_the_clock_open_date_and_time_once() {
         let (mut wm, _methods) = wm_on_fake_core("clock-double");
-        let [x, y, w, h] = wm.bars[0]
+        let [x, y, w, h] = wm.bars()[0]
             .clock_rect()
             .expect("the taskbar shows the clock");
         let at = [f64::from(x + w / 2), f64::from(y + h / 2)];
@@ -864,18 +864,6 @@ mod taskbar_settings {
         assert!(hidden.contains(&chora_panel::settings::Place::Search));
     }
 
-    /// A start button on a low output opens a menu that fits there.
-    #[test]
-    fn the_start_menu_fits_the_output_that_opens_it() {
-        let (mut wm, _methods) = wm_on_fake_core("fit-menu");
-        wm.settings.value.start_menu.count = 30;
-        assert_ne!(wm.fit_menu([0, 0, 1280, 770]).len(), 0);
-        let high = wm.menu.count();
-        assert!(wm.fit_menu([0, 0, 1280, 770]).is_empty(), "it fits already");
-        assert_ne!(wm.fit_menu([0, 0, 800, 450]).len(), 0);
-        assert!(wm.menu.count() < high);
-    }
-
     /// Apply keeps the Taskbar dialog open, and the page that shows the
     /// settings follows the change.
     #[test]
@@ -888,23 +876,16 @@ mod taskbar_settings {
         assert!(wm.panels.iter().any(|p| matches!(p, Panel::Taskbar(_))));
     }
 
-    /// Changing the taskbar moves it above the windows, and a taskbar dialog
-    /// that is open shows the new settings.
+    /// Changing the taskbar changes its place in the stack, and a taskbar
+    /// dialog that is open shows the new settings.
     #[test]
     fn a_change_of_the_taskbar_moves_the_bars_and_redraws_its_dialog() {
         let (mut wm, _methods) = wm_on_fake_core("taskbar-set");
         wm.open_taskbar_dialog(area_of(&wm), crate::taskbar_dialog::TASKBAR);
         let mut next = wm.taskbar;
         next.on_top = !next.on_top;
-        let commands = wm.set_taskbar(next);
-        assert!(
-            commands.iter().any(|c| matches!(
-                c,
-                Command::Move { id, .. } if id == BARS
-            )),
-            "the bars move in the stack"
-        );
-        assert_eq!(wm.taskbar, next, "the settings are the new ones");
+        assert_ne!(wm.set_taskbar(next).len(), 0, "the dialog shows it");
+        assert_eq!(wm.panel_state().on_top, next.on_top);
     }
 
     /// A window that is maximized fills the work area that the taskbar
@@ -925,8 +906,7 @@ mod taskbar_settings {
         );
     }
 
-    /// A taskbar that hides itself slides away when the pointer is not on it,
-    /// and the slide ends once it is hidden.
+    /// A taskbar that hides itself slides away when the pointer is not on it.
     #[test]
     fn a_hiding_taskbar_slides_away_when_the_pointer_leaves_it() {
         let (mut wm, _methods) = wm_on_fake_core("taskbar-slide");
@@ -935,15 +915,10 @@ mod taskbar_settings {
         wm.set_taskbar(next);
         wm.hover = None;
         wm.auto_hide();
-        assert!(wm.sliding(), "the taskbar waits to hide");
-        let later = Instant::now() + HIDE_DELAY * 2;
-        for _ in 0..200 {
-            if !wm.sliding() {
-                break;
-            }
-            wm.slide_frame(later, 0.05);
-        }
-        assert!(!wm.sliding(), "the slide ends hidden");
+        assert!(wm.due().is_some(), "the taskbar waits to hide");
+        wm.rest(Instant::now() + HIDE_DELAY * 2);
+        assert!(wm.due().is_none(), "it waits no more");
+        assert!(wm.bars()[0].hidden);
     }
 
     /// The pointer on a taskbar that hides itself brings it back and stops
@@ -980,7 +955,7 @@ mod taskbar_settings {
         assert_eq!(wm.reserved["X"], 30, "it comes back");
         wm.hover = None;
         wm.auto_hide();
-        wm.slide_frame(Instant::now() + HIDE_DELAY * 2, 0.05);
+        wm.rest(Instant::now() + HIDE_DELAY * 2);
         assert_eq!(wm.reserved["X"], 2, "it goes");
     }
 
@@ -993,11 +968,11 @@ mod taskbar_settings {
         next.auto_hide = true;
         wm.set_taskbar(next);
         wm.press_taskbar(taskbar::Part::Start("X".into()));
-        assert!(wm.menu.is_open(), "the start menu opens");
+        assert!(wm.panel.menu.is_some(), "the start menu opens");
         wm.hover = None;
         wm.auto_hide();
         let later = Instant::now() + HIDE_DELAY * 2;
-        wm.slide_frame(later, 0.05);
+        wm.rest(later);
         assert!(wm.hide_at.is_some(), "the hide waits for the menu");
     }
 }

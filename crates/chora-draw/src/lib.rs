@@ -9,6 +9,7 @@
 )]
 
 pub mod assets;
+pub mod block;
 pub mod bubble;
 pub mod fade;
 pub mod glass;

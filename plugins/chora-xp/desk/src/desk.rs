@@ -1,30 +1,27 @@
 //! The desktop as a client of the core: it draws what its window manager
 //! says and tells it what the person does there.
 
-use std::time::Duration;
-
 use chora_desk::{
     icons::{DesktopIcons, GROUP},
-    talk::{self, Layout, Order as Told, Say, State, TOPIC},
+    talk::{Layout, Order as Told, Say, State, TOPIC},
     wallpaper,
 };
 use chora_draw::{
+    block::{self, Block},
     fade::Fade,
     theme::{Rect, Theme},
 };
 use chora_kit::{
     clock,
     icons::Icons,
+    part::Link,
     runtime::{self, Plugin, Runtime},
 };
 use chora_scene::{
     Command, Event, NodeKind, Order, PropsUpdate, ROOT,
     ipc::{ClientError, RpcError},
 };
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-
-use crate::log::log_warn;
 
 /// The root group of the desktop, in the background order (D89).
 const DESKTOP: &str = "xp-desktop";
@@ -33,17 +30,12 @@ const LEFT_BUTTON: u32 = 272;
 const RIGHT_BUTTON: u32 = 273;
 /// The events of the core that the desktop hears, besides those of its
 /// window manager.
-const EVENTS: [&str; 4] = [
-    "pointer.pressed",
-    "pointer.moved",
-    "pointer.released",
-    "client.connected",
-];
+const EVENTS: [&str; 3] = ["pointer.pressed", "pointer.moved", "pointer.released"];
 
 /// The desktop on its connection.
 pub struct Desk {
     rt: Runtime<()>,
-    manager: String,
+    link: Link,
     theme: Theme,
     images: Icons,
     icons: DesktopIcons,
@@ -53,7 +45,7 @@ pub struct Desk {
     /// How the icons stand, as the window manager knows it.
     told: Layout,
     /// The window manager ended.
-    pub done: bool,
+    done: bool,
 }
 
 /// The commands that remove the kept nodes of an earlier desktop.
@@ -84,14 +76,11 @@ impl Desk {
 
     /// As [`Self::start`], on a runtime that is connected already.
     pub fn on(mut rt: Runtime<()>, manager: &str, theme: Theme) -> Result<Self, ClientError> {
-        let event = talk::event(manager);
-        let mut events = EVENTS.to_vec();
-        events.push(&event);
-        rt.announce(&events, vec![runtime::state_method(), clock::method()])?;
+        let link = block::connect(&mut rt, manager, TOPIC, &EVENTS)?;
         let images = chora_draw::icons::with_drawn(&theme.path("icons"));
         let mut desk = Self {
             rt,
-            manager: manager.into(),
+            link,
             theme,
             images,
             icons: DesktopIcons::new(""),
@@ -104,28 +93,9 @@ impl Desk {
         Ok(desk)
     }
 
-    /// Handles the next event, or none after a time.
-    pub fn hear(&mut self, timeout: Duration) -> Result<(), ClientError> {
-        let Some(event) = self.rt.conn.next_event_timeout(timeout)? else {
-            return Ok(());
-        };
-        let (event, next) = runtime::last_move(&mut self.rt.conn, event)?;
-        runtime::dispatch(self, event)?;
-        match next {
-            Some(next) => runtime::dispatch(self, next),
-            None => Ok(()),
-        }
-    }
-
     /// Whether the desktop turns gray right now.
-    pub fn fades(&self) -> bool {
+    fn fades(&self) -> bool {
         self.fade.runs(clock::now())
-    }
-
-    /// The next frame of the fade.
-    pub fn frame(&mut self) -> Result<(), ClientError> {
-        let commands = self.gray();
-        self.rt.conn.apply(commands)
     }
 
     fn gray(&self) -> Vec<Command> {
@@ -135,28 +105,14 @@ impl Desk {
         self.fade.frame(&[DESKTOP], &areas, clock::now())
     }
 
-    /// Looks at the Desktop folder and the trash, and asks a window
-    /// manager that has not answered again.
-    pub fn tick(&mut self) -> Result<(), ClientError> {
-        let Some(area) = self.state.as_ref().map(|s| s.icons) else {
-            self.ask();
-            return Ok(());
-        };
-        let commands = area.map(|area| self.icons.refresh(&mut self.theme, &mut self.images, area));
-        self.show(commands.unwrap_or_default())
-    }
-
     /// Applies commands and tells the window manager how the icons stand
     /// now; not in the middle of a drag, which moves them on.
-    fn show(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
-        if !commands.is_empty() {
-            self.theme.size_images(&mut commands);
-            self.rt.conn.apply(commands)?;
-        }
+    fn show(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
+        self.theme.apply(&mut self.rt.conn, commands)?;
         let stand = self.icons.stand();
         if !self.icons.pressed() && stand != self.told {
             self.told = stand.clone();
-            let _: Option<Value> = self.say(&Say::Icons(stand));
+            let _: Option<Value> = self.link.say(&mut self.rt.conn, &Say::Icons(stand));
         }
         Ok(())
     }
@@ -164,22 +120,11 @@ impl Desk {
     /// Asks the window manager what to show. One that is not there yet, or
     /// starts again, is asked with the next tick.
     fn ask(&mut self) {
-        let Some(state) = self.say::<State>(&Say::Ready) else {
+        let Some(state) = self.link.say(&mut self.rt.conn, &Say::Ready) else {
             return;
         };
         if let Err(err) = self.build(state) {
-            log_warn!("the desktop: {err}");
-        }
-    }
-
-    /// Calls the window manager; none when it refuses or does not answer.
-    fn say<T: DeserializeOwned>(&mut self, say: &Say) -> Option<T> {
-        match self.rt.conn.call_method(&self.manager, TOPIC, say) {
-            Ok(answer) => Some(answer),
-            Err(err) => {
-                log_warn!("{}.{TOPIC}: {err}", self.manager);
-                None
-            }
+            runtime::report(TOPIC, &err);
         }
     }
 
@@ -229,9 +174,7 @@ impl Desk {
             }
         }
         commands.extend(self.follow_icons(&state, rescaled));
-        if state.gray != self.fade.on() {
-            commands.extend(self.follow_gray(state.gray));
-        }
+        commands.extend((self.fade).set(&mut self.theme, state.gray, &[DESKTOP]));
         self.state = Some(state);
         commands.extend(self.gray());
         commands
@@ -250,17 +193,91 @@ impl Desk {
         commands
     }
 
-    fn follow_gray(&mut self, gray: bool) -> Vec<Command> {
-        if !gray {
-            return self.fade.end(&[DESKTOP]);
+    /// A button went down on the desktop. The window manager hears it
+    /// first: it takes the keyboard for the desktop or opens its menu, or
+    /// refuses the press, as in the claim of another look.
+    fn pressed(&mut self, node: &str, button: u32, at: [f64; 2]) -> Vec<Command> {
+        let icon = self.icons.item(node).map(|item| item.key);
+        if icon.is_none() && !wallpaper::owns(node) {
+            return Vec::new();
         }
-        if let Err(err) = self.fade.start(&mut self.theme, clock::now()) {
-            log_warn!("the shader of the fade: {err}");
+        let press = Say::Press {
+            button,
+            at,
+            icon: icon.clone(),
+        };
+        if self.link.say(&mut self.rt.conn, &press) != Some(true) {
+            return Vec::new();
         }
-        Vec::new()
+        let (theme, images) = (&mut self.theme, &mut self.images);
+        match (button, icon) {
+            (LEFT_BUTTON, Some(_)) => {
+                let (commands, open) = self.icons.press(theme, images, node, at);
+                if let Some(icon) = open {
+                    let token = self.rt.conn.activation_token();
+                    let open = Say::Open { icon, token };
+                    let _: Option<Value> = self.link.say(&mut self.rt.conn, &open);
+                }
+                commands
+            }
+            (LEFT_BUTTON, None) => self.icons.press_empty(theme, images, at),
+            (RIGHT_BUTTON, Some(icon)) => self.icons.select_for_menu(theme, images, icon),
+            _ => Vec::new(),
+        }
     }
 
-    /// Does what the window manager says.
+    /// The release after a press on the desktop: icons dropped on a window
+    /// or on the Recycle Bin go back to their places, as XP shows "not
+    /// allowed" there; else they go into their cells.
+    fn released(&mut self, at: [f64; 2]) -> Vec<Command> {
+        let point = chora_draw::theme::pixel(at);
+        let refused =
+            |desk: &mut Self| desk.link.say(&mut desk.rt.conn, &Say::Drop { at }) == Some(false);
+        if self.icons.moves() && (self.icons.on_trash(point) || refused(self)) {
+            return self.icons.drop_out().unwrap_or_default();
+        }
+        self.icons.release(&mut self.theme, &mut self.images, at)
+    }
+}
+
+impl Plugin for Desk {
+    type Action = ();
+
+    fn runtime(&mut self) -> &mut Runtime<()> {
+        &mut self.rt
+    }
+
+    fn event(&mut self, event: Event) -> Result<(), ClientError> {
+        let commands = match event {
+            Event::PointerPressed {
+                node,
+                button,
+                position,
+                .. // injected: from_person drops an injected press unless the desktop accepts them
+            } => self.pressed(&node, button, position),
+            Event::PointerMoved { position, .. } if self.icons.pressed() => { // injected: from_person drops an injected move unless the desktop accepts them
+                self.icons.drag(&mut self.theme, &mut self.images, position)
+            }
+            Event::PointerReleased { position, .. } => self.released(position), // injected: from_person drops an injected release unless the desktop accepts them
+            _ => return Ok(()),
+        };
+        self.show(commands)
+    }
+
+    /// The runs of text of the icons, and the fade while it runs.
+    fn state(&self) -> Option<Value> {
+        let busy: &[&str] = if self.fades() { &["fade"] } else { &[] };
+        Some(json!({"texts": self.theme.texts(), "busy": busy}))
+    }
+
+    fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
+        block::call(self, method, params)
+    }
+}
+
+impl Block for Desk {
+    type Order = Told;
+
     fn told(&mut self, order: Told) -> Result<(), ClientError> {
         let (theme, images) = (&mut self.theme, &mut self.images);
         let commands = match order {
@@ -276,107 +293,36 @@ impl Desk {
         self.show(commands)
     }
 
-    /// A button went down on the desktop. The window manager hears it
-    /// first: it takes the keyboard for the desktop or opens its menu, or
-    /// refuses the press, as in the claim of another look.
-    fn pressed(&mut self, node: &str, button: u32, at: [f64; 2]) -> Vec<Command> {
-        let icon = self.icons.item(node).map(|item| item.key);
-        if icon.is_none() && !wallpaper::owns(node) {
-            return Vec::new();
-        }
-        let press = Say::Press {
-            button,
-            at,
-            icon: icon.clone(),
-        };
-        if self.say(&press) != Some(true) {
-            return Vec::new();
-        }
-        let (theme, images) = (&mut self.theme, &mut self.images);
-        match (button, icon) {
-            (LEFT_BUTTON, Some(_)) => {
-                let (commands, open) = self.icons.press(theme, images, node, at);
-                if let Some(icon) = open {
-                    let token = self.rt.conn.activation_token();
-                    let _: Option<Value> = self.say(&Say::Open { icon, token });
-                }
-                commands
-            }
-            (LEFT_BUTTON, None) => self.icons.press_empty(theme, images, at),
-            (RIGHT_BUTTON, Some(icon)) => self.icons.select_for_menu(theme, images, icon),
-            _ => Vec::new(),
-        }
+    fn moves(&self) -> bool {
+        self.fades()
     }
 
-    /// The release after a press on the desktop: icons dropped on a window
-    /// or on the Recycle Bin go back to their places, as XP shows "not
-    /// allowed" there; else they go into their cells.
-    fn released(&mut self, at: [f64; 2]) -> Vec<Command> {
-        let point = chora_draw::theme::pixel(at);
-        if self.icons.moves()
-            && (self.icons.on_trash(point) || self.say(&Say::Drop { at }) == Some(false))
-        {
-            return self.icons.drop_out().unwrap_or_default();
-        }
-        self.icons.release(&mut self.theme, &mut self.images, at)
-    }
-}
-
-impl Plugin for Desk {
-    type Action = ();
-
-    fn runtime(&mut self) -> &mut Runtime<()> {
-        &mut self.rt
+    fn frame(&mut self) -> Result<(), ClientError> {
+        let commands = self.gray();
+        self.rt.conn.apply(commands)
     }
 
-    fn event(&mut self, event: Event) -> Result<(), ClientError> {
-        if !runtime::from_person(&event, self.rt.accepts_injected()) {
+    /// Looks at the Desktop folder and the trash, and asks a window
+    /// manager that has not answered again.
+    fn tick(&mut self) -> Result<(), ClientError> {
+        let Some(area) = self.state.as_ref().map(|s| s.icons) else {
+            self.ask();
             return Ok(());
-        }
-        let commands = match event {
-            Event::PointerPressed {
-                node,
-                button,
-                position,
-                .. // injected: from_person drops an injected press unless the desktop accepts them
-            } => self.pressed(&node, button, position),
-            Event::PointerMoved { position, .. } if self.icons.pressed() => { // injected: from_person drops an injected move unless the desktop accepts them
-                self.icons.drag(&mut self.theme, &mut self.images, position)
-            }
-            Event::PointerReleased { position, .. } => self.released(position), // injected: from_person drops an injected release unless the desktop accepts them
-            Event::ClientConnected { name } if name == self.manager => {
-                self.state = None;
-                return Ok(());
-            }
-            Event::Emitted { event, client, data }
-                if client == self.manager && event == talk::event(&self.manager) =>
-            {
-                return match serde_json::from_value(data) {
-                    Ok(order) => self.told(order),
-                    Err(err) => {
-                        log_warn!("{event}: {err}");
-                        Ok(())
-                    }
-                };
-            }
-            _ => return Ok(()),
         };
-        self.show(commands)
+        let commands = area.map(|area| self.icons.refresh(&mut self.theme, &mut self.images, area));
+        self.show(commands.unwrap_or_default())
     }
 
-    /// The runs of text of the icons, and the fade while it runs.
-    fn state(&self) -> Option<Value> {
-        let busy: &[&str] = if self.fades() { &["fade"] } else { &[] };
-        Some(json!({"texts": self.theme.texts(), "busy": busy}))
+    fn link(&self) -> &Link {
+        &self.link
     }
 
-    fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
-        if method != clock::METHOD {
-            return Err(RpcError::method_not_found(method));
-        }
-        let answer = clock::step(params)?;
-        self.frame().map_err(RpcError::rejected)?;
-        Ok(answer)
+    fn forget(&mut self) {
+        self.state = None;
+    }
+
+    fn done(&self) -> bool {
+        self.done
     }
 }
 

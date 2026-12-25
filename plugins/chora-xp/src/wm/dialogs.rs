@@ -61,7 +61,7 @@ impl Tasked {
 
 impl Wm {
     /// The task buttons of the open dialogs that have one.
-    pub(super) fn panel_tasks(&mut self, hovered: Option<&str>) -> Vec<Task<'static>> {
+    pub(super) fn panel_tasks(&mut self) -> Vec<Task> {
         let open = Tasked::ALL
             .into_iter()
             .filter(|kind| self.has_dialog(*kind));
@@ -70,12 +70,11 @@ impl Wm {
             .map(|kind| {
                 let (surface, title, icon) = kind.task();
                 Task {
-                    surface,
-                    title,
+                    surface: surface.into(),
+                    title: title.into(),
                     icon: self.icons.find(icon),
                     active: self.dialog_active(kind),
                     minimized: false,
-                    hovered: hovered == Some(surface),
                 }
             })
             .collect()
@@ -108,7 +107,6 @@ impl Wm {
                 node: Some(panel.window_ref().group()),
             });
         }
-        commands.extend(self.sync_tasks());
         commands
     }
 

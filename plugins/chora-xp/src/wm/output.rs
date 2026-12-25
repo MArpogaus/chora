@@ -1,38 +1,24 @@
 //! Outputs coming, changing and going, and the windows that follow them.
 
-use super::{Bar, Command, OutputInfo, Rect, Screen, Wm, moved, screen, window};
+use super::{Command, OutputInfo, Rect, Screen, Wm, moved, screen, window};
 
 impl Wm {
-    /// The taskbar of an output.
-    pub(super) fn bar_of(&self, output: &str) -> Option<&Bar> {
-        self.bars.iter().find(|bar| bar.output == output)
-    }
-
     /// The work area of the first output.
     pub(super) fn work_area(&self) -> Rect {
         screen::usable(self.screens.first())
     }
 
     pub(super) fn output_changed(&mut self, output: &OutputInfo) -> Vec<Command> {
-        let Some(i) = self.bars.iter().position(|b| b.output == output.name) else {
-            let mut commands = self.add_output(output);
-            commands.extend(self.sync_tasks());
-            commands.extend(self.claim());
+        let mine = self.windows_on(&output.name);
+        let Some(screen) = self.screens.named_mut(&output.name) else {
+            self.add_output(output);
             self.sync_cube_keys();
             self.reserve_bars();
-            commands.extend(self.pagers());
-            return commands;
+            return Vec::from_iter(self.claim());
         };
-        let mine = self.windows_on(&output.name);
-        let tray = (self.clock.as_str(), self.icons());
-        let mut commands = self.bars[i].resize(&mut self.theme, output, tray);
-        if let Some(screen) = self.screens.named_mut(&output.name) {
-            screen.resize(output);
-        }
-        commands.extend(self.pagers());
-        let area = screen::usable(self.screens.named(&output.name));
-        commands.extend(self.keep_inside(&mine, area));
-        commands.extend(self.sync_tasks());
+        screen.resize(output);
+        let area = screen.usable();
+        let mut commands = self.keep_inside(&mine, area);
         commands.extend(self.claim());
         commands
     }
@@ -72,13 +58,12 @@ impl Wm {
     /// face of a hosted cube goes, its host closed the cube: the plugin ends.
     pub(super) fn output_removed(&mut self, name: &str) -> Vec<Command> {
         let mut commands = Vec::new();
-        if self.menu.output() == Some(name) {
+        if self.menu_output() == Some(name) {
             self.open.shut(super::surfaces::MENU);
-            commands.extend(self.menu.close(&mut self.theme));
+            self.panel.menu = None;
         }
         let mine = self.windows_on(name);
         if let Some(screen) = self.screens.remove(name) {
-            commands.extend(self.take_bar(name));
             if let Some(target) = self.screens.first().map(Screen::usable) {
                 commands.extend(self.move_windows(&mine, screen.usable(), target));
             }
@@ -89,12 +74,6 @@ impl Wm {
             self.sync_cube_keys();
         }
         commands
-    }
-
-    /// Takes the taskbar of an output that went.
-    pub(super) fn take_bar(&mut self, output: &str) -> Option<Command> {
-        let at = self.bars.iter().position(|b| b.output == output)?;
-        Some(self.bars.remove(at).remove())
     }
 
     /// Moves the windows of a removed output to the area of another one, to

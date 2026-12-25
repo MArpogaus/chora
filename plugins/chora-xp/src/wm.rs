@@ -15,6 +15,7 @@ mod items;
 mod keys;
 mod lifecycle;
 mod output;
+mod panel;
 mod panels;
 mod pointer;
 mod press;
@@ -37,7 +38,7 @@ use crate::{
     apps,
     config::{Config, KeyAction, Look},
     context::{self, Act},
-    control::{self, Setting},
+    control::Setting,
     datetime::DateDialog,
     decoration::{self, Button, Part},
     defaults::DefaultsDialog,
@@ -54,7 +55,6 @@ use crate::{
     taskbar::{self, Bar, DESKTOPS, Task},
     taskbar_dialog::TaskbarDialog,
     theme::{Rect, Theme},
-    tooltip::Tooltip,
     wallpaper,
     window::{self, Window},
 };
@@ -90,8 +90,7 @@ pub const NAME: &str = "xp";
 /// The node that takes the keyboard while no window has the focus.
 const KEYS: &str = "xp-keys";
 const WINDOWS: &str = "xp-windows";
-const BARS: &str = "xp-bars";
-/// The settings dialogs, above the taskbar and below the menus.
+/// The settings dialogs, above the windows.
 const DIALOGS: &str = "xp-dialogs";
 const MENUS: &str = "xp-menus";
 /// The start of the id of the group of an output that holds its context
@@ -166,8 +165,9 @@ const EVENTS: [&str; 29] = [
 
 /// The methods that other clients call with the client name, as
 /// `xp.turn_to`.
-const METHODS: [&str; 7] = [
+const METHODS: [&str; 8] = [
     chora_desk::talk::TOPIC,
+    chora_panel::talk::TOPIC,
     "start_menu",
     "minimize",
     "restore",
@@ -330,8 +330,6 @@ pub struct Wm {
     arrival: Arrival,
     /// The outputs as the windows see them, in the order of the taskbars.
     screens: Screens,
-    bars: Vec<Bar>,
-    menu: Menu,
     drag: Option<Drag>,
     resize: Option<Resize>,
     last_title: Option<(String, Instant)>,
@@ -360,10 +358,12 @@ pub struct Wm {
     /// with the time at which it goes whatever happens: it fades out and
     /// goes with the `animation.done` of the fade (dm-21).
     leaving: Vec<(String, Instant)>,
-    /// The windows and the taskbars turn gray while the dialog is open.
+    /// The windows turn gray while the dialog is open.
     fade: chora_draw::fade::Fade,
     /// The desktop, a program of its own.
     desk: desk::Desktop,
+    /// The panel, a program of its own.
+    panel: panel::Panel,
     /// The open context menu, and the work area of its output.
     context: Option<(crate::popup::Popup, Rect)>,
     /// The window of the open system menu.
@@ -398,8 +398,6 @@ pub struct Wm {
     switch_escape: Option<String>,
     /// Alt+Space, while a window of `chora-xp` has the focus.
     system_key: Option<String>,
-    /// The tooltip of the part of the taskbar under the pointer.
-    tip: Tooltip,
     /// Super is down alone: whether another key or button went down with it.
     tap: Option<bool>,
     /// The windows that Super+d put away, which it brings back.
@@ -447,9 +445,7 @@ impl Plugin for Wm {
         if !hears(&event, self.rt.accepts_injected()) {
             return Ok(());
         }
-        self.handle(event)?;
-        self.tell_desktop();
-        Ok(())
+        self.handle(event)
     }
 
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
@@ -461,9 +457,7 @@ impl Plugin for Wm {
             self.clock_step().map_err(RpcError::rejected)?;
             return Ok(Value::Null);
         }
-        let answer = parse_call(method, params).and_then(|call| self.call(call));
-        self.tell_desktop();
-        answer
+        parse_call(method, params).and_then(|call| self.call(call))
     }
 
     fn settings(&mut self) -> Option<&mut dyn Store> {
@@ -482,9 +476,7 @@ impl Plugin for Wm {
             .and_then(|()| self.rt.end_grabs())
             .map_err(RpcError::rejected)?;
         let commands = self.configure();
-        self.apply(commands).map_err(RpcError::rejected)?;
-        self.tell_desktop();
-        Ok(())
+        self.apply(commands).map_err(RpcError::rejected)
     }
 }
 
@@ -655,6 +647,8 @@ fn without_reserve(reserved: &HashMap<String, i32>, mut output: OutputInfo) -> O
 enum Call {
     /// What the desktop says.
     Desk(chora_desk::talk::Say),
+    /// What the panel says.
+    Panel(chora_panel::talk::Say),
     /// Opens or closes the start menu, like its button.
     StartMenu {
         /// Whether the menu should be open afterwards.
@@ -750,6 +744,7 @@ fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
         },
         "restart" => Call::Restart,
         chora_desk::talk::TOPIC => Call::Desk(parse(params)?),
+        chora_panel::talk::TOPIC => Call::Panel(parse(params)?),
         "window.move" => {
             let MoveTo {
                 surface,
@@ -1139,7 +1134,7 @@ mod tests {
         .hard_text();
         let file = dir.join("chora-xp.yaml");
         let settings = settings::File::<Config>::load(file, crate::config::DEFAULT).unwrap();
-        Wm::start_on(rt, desk::Desktop::default(), theme, settings, 1.0)
+        Wm::start_on(rt, startup::Parts::none(), theme, settings, 1.0)
             .expect("xp starts on the fake core")
     }
 
@@ -1181,7 +1176,7 @@ mod tests {
     #[test]
     fn an_injected_button_grab_turns_no_cube_in_xp() {
         let (mut wm, _methods) = wm_on_fake_core("injected-cube");
-        assert!(!wm.bars.is_empty(), "xp has an output");
+        assert!(!wm.screens.is_empty(), "xp has an output");
         let press = |injected| {
             wire(json!({"event": "input.button", "binding": "Super+BTN_LEFT",
                 "state": "pressed", "position": [100.0, 100.0], "output": "X",
@@ -1522,34 +1517,8 @@ mod tests {
         );
     }
 
-    fn bar(name: &str, is_virtual: bool) -> Bar {
-        Bar::new(&OutputInfo {
-            name: name.into(),
-            position: [0, 0],
-            size: [1280, 800],
-            scale: 1.0,
-            camera: chora_scene::Transform::default(),
-            work_area: [0, 0, 1280, 800],
-            default_work_area: [0, 0, 1280, 800],
-            is_virtual: is_virtual.then_some(true),
-            owner: None,
-        })
-    }
-
     #[test]
-    fn a_taskbar_of_a_screen_reserves_its_height_and_xp_lays_out_without_it() {
-        let mut screen = bar("DP-1", false);
-        assert_eq!(screen.reserve(), taskbar::HEIGHT);
-        assert_eq!(bar("VIRTUAL-1", true).reserve(), 0, "a face of the cube");
-        screen.configure(taskbar::Settings {
-            locked: true,
-            auto_hide: true,
-            on_top: true,
-            pager: true,
-            clock: true,
-            speaker: true,
-        });
-        assert_eq!(screen.reserve(), taskbar::HIDDEN_STRIP);
+    fn xp_lays_out_an_output_without_the_reserve_of_its_taskbar() {
         let reserved: HashMap<String, i32> = [("DP-1".to_owned(), 30)].into();
         let output = OutputInfo {
             name: "DP-1".into(),

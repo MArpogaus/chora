@@ -39,7 +39,7 @@ use crate::{config::Config, theme::Theme, wm::Wm};
 use chora_desk::wallpaper;
 use chora_draw::{assets, icons, text, theme};
 use chora_kit::{clock, runtime, settings};
-use chora_panel::{apps, control, startmenu, taskbar, tooltip};
+use chora_panel::{apps, control, startmenu, taskbar};
 use chora_scene::ipc::ClientError;
 use chora_stack::{decoration, screen, switcher, window};
 
@@ -49,6 +49,8 @@ use clap::Parser;
 const TICK: Duration = Duration::from_secs(1);
 /// The time between two frames of an effect: 60 Hz.
 const FRAME: Duration = Duration::from_micros(16_667);
+/// The wait before a part hears a change that the core refused.
+const TELL_AGAIN: Duration = Duration::from_millis(50);
 
 /// The theme of the installed flavor.
 const INSTALLED_THEME: &str = "/usr/share/chora/flavors/xp/theme";
@@ -118,7 +120,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         .hard_text();
     let mut wm = Wm::start(args.outputs.clone(), theme, settings, args.slow_motion)?;
     event_loop(&mut wm)?;
-    wm.end_desktop(!wm.restart);
+    wm.end_parts();
     if wm.restart {
         drop(wm);
         return Err(restart().into());
@@ -138,9 +140,10 @@ fn restart() -> String {
     format!("restart: {err}")
 }
 
-/// Handles events until Turn Off. In between, the clock ticks, cascades
-/// of the start menu open where the pointer rests, and while an effect
-/// runs, frames follow each other at 60 Hz. The frames of a recording come
+/// Handles events until Turn Off. In between, the clock ticks, taskbars
+/// that hide themselves slide away, and while an effect runs, frames
+/// follow each other at 60 Hz. The desktop and the panel hear what changed
+/// once for all of it. The frames of a recording come
 /// with its steps (`clock.step`).
 fn event_loop(wm: &mut Wm) -> Result<(), ClientError> {
     let mut tick = Instant::now() + TICK;
@@ -151,9 +154,12 @@ fn event_loop(wm: &mut Wm) -> Result<(), ClientError> {
         } else {
             tick
         };
-        let until = wm
-            .menu_due()
-            .map_or(until, |due| until.min(clock::real(due)));
+        let until = (wm.due()).map_or(until, |due| until.min(clock::real(due)));
+        let until = if wm.parts_behind() {
+            until.min(Instant::now() + TELL_AGAIN)
+        } else {
+            until
+        };
         if let Some(event) = wm.conn_event(until.saturating_duration_since(Instant::now()))? {
             let (event, next) = wm.last_move(event)?;
             runtime::dispatch(wm, event)?;
@@ -162,7 +168,7 @@ fn event_loop(wm: &mut Wm) -> Result<(), ClientError> {
             }
         }
         let now = Instant::now();
-        wm.menu_rest(clock::now())?;
+        wm.rest(clock::now());
         if wm.animating() && !clock::held() && now >= frame {
             wm.frame(clock::now())?;
             frame = now + FRAME;
@@ -171,6 +177,7 @@ fn event_loop(wm: &mut Wm) -> Result<(), ClientError> {
             wm.tick()?;
             tick = now + TICK;
         }
+        wm.tell_parts();
     }
     Ok(())
 }

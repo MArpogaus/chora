@@ -6,7 +6,7 @@ use super::dialogs::Tasked;
 use super::{
     Binding, ClientError, Command, Event, Grab, HELP_TASK, KeyAction, Look, MENU_KEY, MENUS, Mode,
     NodeKind, PressState, PropsUpdate, RpcError, SWITCHER, Switcher, Transform, Value, Window, Wm,
-    add_help, close, give, help, switcher, taskbar,
+    add_help, close, give, help, switcher,
 };
 use chora_kit::actions::perform::{Failure, Host, perform};
 use chora_kit::actions::{Step, Turn};
@@ -241,35 +241,10 @@ impl Wm {
         }
         let mut commands = self.close_context();
         let output = (self.front_face().map(String::from))
-            .or_else(|| self.bars.first().map(|b| b.output.clone()));
+            .or_else(|| self.screens.first().map(|s| s.output.clone()));
         if let Some(output) = output {
-            commands.extend(self.press_taskbar(taskbar::Part::Start(output)));
+            commands.extend(self.press_start(&output));
         }
-        commands
-    }
-
-    /// The key of the settings of every look: opens the Control Panel of
-    /// the start menu, whose rows open the dialogs of XP, or closes it.
-    /// Without that entry it opens Display Properties.
-    pub(super) fn toggle_control(&mut self) -> Vec<Command> {
-        if self.menu.shows_control() {
-            return self.close_menu();
-        }
-        let mut commands = Vec::new();
-        if !self.menu.is_open() {
-            commands.extend(self.toggle_start());
-        }
-        if !self.menu.is_open() {
-            return commands;
-        }
-        let output = self.menu.output().map(String::from);
-        let opened = self.menu.open_control(&mut self.theme, &mut self.icons);
-        if let Some(opened) = opened {
-            commands.extend(opened);
-            return commands;
-        }
-        commands.extend(self.close_menu());
-        commands.extend(self.set(&super::Setting::Display, output.as_deref()));
         commands
     }
 
@@ -417,18 +392,14 @@ impl Wm {
             }
             self.focused = Some(surface.into());
             self.grab_system_key(true);
-            let mut commands = self.restyle(surface);
-            commands.extend(self.sync_tasks());
-            return commands;
+            return self.restyle(surface);
         }
         let Some(previous) = self.focused.take() else {
             return Vec::new();
         };
         self.dropped = surface.is_none().then(|| previous.clone());
         self.grab_system_key(false);
-        let mut commands = self.restyle(&previous);
-        commands.extend(self.sync_tasks());
-        commands
+        self.restyle(&previous)
     }
 
     /// Takes Alt+Space while a window of `chora-xp` has the focus, and

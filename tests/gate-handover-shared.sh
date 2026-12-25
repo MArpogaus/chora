@@ -151,11 +151,12 @@ until_ok start_menu_open 20 || fail "rx-1: the Start menu of xp does not open"
 kill "$foot_pid"
 window_gone() { [ "$(ctl query "id:$w" | jq length)" = 0 ]; }
 until_ok window_gone 40 || fail "rx-1: $w does not go away"
-icons_focused() { [ "$(ctl query id:xp-keys | jq -r '.[0].focused')" = true ]; }
-if until_ok icons_focused 8; then
-    fail "rx-1: the window of tiling went and the desktop icons of xp took the keys from its open Start menu"
-fi
+xp_holds() { [ "$(holder_of xp)" = xp ]; }
+until_ok xp_holds 20 || fail "rx-1: the window of tiling went and xp has no keyboard for its open Start menu: $(ctl state xp | jq -c .focus)"
 start_menu_open || fail "rx-1: the Start menu of xp closed with the window of tiling"
+menu_shut() { ! start_menu_open; }
+echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject >/dev/null || fail "rx-1: inject Escape"
+until_ok menu_shut 20 || fail "rx-1: the window of tiling went and Escape does not reach the open Start menu of xp"
 ok "rx-1: a window of tiling that exits leaves the keys with the open Start menu of xp"
 
 end_session() {

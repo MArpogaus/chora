@@ -162,13 +162,14 @@ impl Config {
     }
 
     /// What the start menu shows.
-    pub fn start(&self) -> start::Start<'_> {
+    pub fn start(&self) -> start::Start {
         start::Start {
-            programs: &self.programs,
-            settings: &self.start_menu,
+            programs: self.programs.clone(),
+            settings: self.start_menu.clone(),
             terminal: self.terminal(),
-            launcher: &self.launcher,
-            file_manager: &self.file_manager,
+            launcher: self.launcher.clone(),
+            file_manager: self.file_manager.clone(),
+            editor: self.editor.clone(),
         }
     }
 }

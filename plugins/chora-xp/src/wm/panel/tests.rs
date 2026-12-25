@@ -1,0 +1,134 @@
+//! Tests of what xp tells its panel and does for it, on the fake core of
+//! the kit.
+
+use chora_kit::runtime::Plugin as _;
+
+use super::super::tests::{wm_on_fake_core, wm_on_fake_core_logging};
+use super::super::{Dialog, Mode};
+use super::*;
+
+fn says(wm: &mut Wm, say: &Say) -> Result<Value, RpcError> {
+    wm.rt.caller = TOPIC.into();
+    wm.method(TOPIC, json!(say))
+}
+
+/// What xp tells the panel.
+pub(in crate::wm) fn told(method: &str, params: &Value) -> Option<String> {
+    (method == "events.emit" && params["event"] == "xp.panel").then(|| params["data"].to_string())
+}
+
+fn window(wm: &mut Wm, surface: &str, desktop: usize) {
+    let mut win = crate::window::Window::new(surface, Some("probe".into()), Some(surface));
+    win.shown = true;
+    win.framed = true;
+    win.desktop = desktop;
+    win.pos = [100, 100];
+    win.size = Some([300, 200]);
+    wm.windows.push(win);
+    wm.opened.push(surface.into());
+}
+
+fn tasks(wm: &mut Wm) -> Vec<String> {
+    let bars = wm.bars();
+    bars[0].tasks.iter().map(|t| t.surface.clone()).collect()
+}
+
+/// The panel asks for its state; from then on xp tells it each change once,
+/// and only the panel may ask.
+#[test]
+fn the_panel_hears_each_change_of_its_state_once() {
+    let (mut wm, sent) = wm_on_fake_core_logging("panel-state", told);
+    wm.tell_parts();
+    assert!(sent.lock().unwrap().is_empty(), "nobody asked");
+    wm.rt.caller = "someone".into();
+    assert!(wm.method(TOPIC, json!(Say::Ready)).is_err());
+    let state: State = serde_json::from_value(says(&mut wm, &Say::Ready).unwrap()).unwrap();
+    assert_eq!(state, wm.panel_state());
+    assert_eq!(state.bars[0].output, "X");
+    wm.tell_parts();
+    assert!(sent.lock().unwrap().is_empty(), "nothing changed");
+    window(&mut wm, "s1", 0);
+    wm.tell_parts();
+    wm.tell_parts();
+    let sent = sent.lock().unwrap();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(sent[0].contains("\"surface\":\"s1\""), "{sent:?}");
+}
+
+/// The taskbar lists the windows of the desktop that shows in the order in
+/// which they opened, and the open dialogs after them.
+#[test]
+fn the_taskbar_lists_the_windows_and_the_dialogs() {
+    let (mut wm, _methods) = wm_on_fake_core("panel-tasks");
+    window(&mut wm, "s1", 0);
+    window(&mut wm, "s2", 0);
+    window(&mut wm, "s3", 1);
+    wm.opened.swap(0, 1);
+    let _ = wm.open_help(0);
+    let help = super::super::HELP_TASK;
+    assert_eq!(tasks(&mut wm), ["s2", "s1", help]);
+    let _ = wm.turn_to(1);
+    assert_eq!(tasks(&mut wm), ["s3", help]);
+}
+
+/// The start menu shuts before its entry acts, and its key goes to the
+/// panel.
+#[test]
+fn an_entry_of_the_start_menu_acts_and_shuts_the_menu() {
+    let (mut wm, sent) = wm_on_fake_core_logging("panel-act", told);
+    let _ = wm.press_start("X");
+    let _ = wm.node_key("Down");
+    assert_eq!(
+        *sent.lock().unwrap(),
+        [json!(Order::Key("Down".into())).to_string()]
+    );
+    let act = Say::Act {
+        action: Action::TurnOff,
+        token: None,
+    };
+    says(&mut wm, &act).unwrap();
+    assert!(wm.panel.menu.is_none());
+    assert!(wm.dialog.is_some(), "Turn Off is open");
+    assert_ne!(wm.panel_state().behind, Behind::Nothing);
+    let _ = wm.close_dialog();
+    assert_eq!(wm.panel_state().behind, Behind::Nothing);
+    let _ = wm.press_start("X");
+    says(&mut wm, &Say::Shut).unwrap();
+    assert!(wm.panel.menu.is_none());
+}
+
+/// The context menu of an entry keeps the start menu open and the entry
+/// lit, until it shuts.
+#[test]
+fn an_entry_stays_lit_while_its_menu_is_open() {
+    let (mut wm, _methods) = wm_on_fake_core("panel-item");
+    let _ = wm.press_start("X");
+    let item = Item {
+        title: "Terminal".into(),
+        action: Action::Run("foot".into()),
+        icon: None,
+        program: None,
+    };
+    let ask = Say::Item {
+        node: "xp-item-0".into(),
+        item,
+        at: [100.0, 500.0],
+    };
+    says(&mut wm, &ask).unwrap();
+    let held = |wm: &mut Wm| wm.panel_state().menu.expect("the menu").held;
+    assert!(wm.context.is_some());
+    assert_eq!(held(&mut wm).as_deref(), Some("xp-item-0"));
+    let _ = wm.close_context();
+    assert_eq!(held(&mut wm), None);
+}
+
+/// Behind the dialog of Turn Off the panel is as gray as the windows.
+#[test]
+fn the_panel_is_gray_behind_a_dialog() {
+    let (mut wm, _methods) = wm_on_fake_core("panel-gray");
+    let _ = wm.open_dialog(Mode::TurnOff, Some("X"));
+    assert_eq!(wm.panel_state().behind, Behind::Gray);
+    assert!(!Dialog::owns("xp-panel-X"));
+    let _ = wm.close_dialog();
+    assert_eq!(wm.panel_state().behind, Behind::Nothing);
+}

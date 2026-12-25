@@ -2,12 +2,11 @@
 
 use super::surfaces::Escape;
 use super::{
-    Act, Action, Command, KEYS, LEFT_BUTTON, MENU_KEY, MENUS, Menu, NodeKind, POPUPS, Panel, Part,
-    Plan, PropsUpdate, RIGHT_BUTTON, Rect, Wm, close, context, desktop_plan, taskbar, window,
+    Act, Command, KEYS, LEFT_BUTTON, MENU_KEY, MENUS, Menu, NodeKind, POPUPS, Panel, Part, Plan,
+    PropsUpdate, RIGHT_BUTTON, Rect, Wm, close, context, desktop_plan, taskbar, window,
 };
 use crate::theme::pixel;
 use chora_desk::talk::Order;
-use chora_draw::menu::Key;
 
 use crate::popup::{Done, Popup};
 
@@ -25,8 +24,7 @@ impl Wm {
         if let Some(used) = &mut self.tap {
             *used = true;
         }
-        let mut commands = self.tip.cancel(None);
-        commands.extend(self.close_context());
+        let mut commands = self.close_context();
         commands.extend(self.press_node(node, button, position));
         commands
     }
@@ -45,7 +43,7 @@ impl Wm {
         }
         let start = matches!(taskbar::Part::of(node), Some(taskbar::Part::Start(_)));
         let mut commands = Vec::new();
-        if self.menu.is_open() && !Menu::owns(node) && !start {
+        if self.panel.menu.is_some() && !Menu::owns(node) && !start {
             commands.extend(self.close_menu());
         }
         if self.index(node).is_some() {
@@ -89,9 +87,6 @@ impl Wm {
         let point = pixel(position);
         if let Some(taskbar::Part::Task(surface)) = taskbar::Part::of(node) {
             return self.open_system(&surface, point);
-        }
-        if let Some(commands) = self.open_item_menu(node, point) {
-            return commands;
         }
         let entries = if node.starts_with("xp-speaker-") {
             context::speaker()
@@ -230,6 +225,12 @@ impl Wm {
                 parent: format!("screen:{output}"),
                 props: PropsUpdate::at([-f64::from(x), -f64::from(y)]),
             });
+        } else {
+            commands.push(Command::Move {
+                id: MENUS.into(),
+                parent: None,
+                index: None,
+            });
         }
         commands.extend(popup.create(&mut self.theme, &parent));
         commands.push(Command::FocusNode {
@@ -263,19 +264,15 @@ impl Wm {
             let done = popup.key(&mut self.theme, parent.as_deref().unwrap_or(MENUS), key);
             return self.popup_done(done, area);
         }
-        if !self.menu.is_open() {
-            return if self.panel_active() {
-                self.panel_key(key)
-            } else if key == MENU_KEY {
-                self.desktop_menu_key()
-            } else {
-                Vec::new()
-            };
-        }
-        match self.menu.key(&mut self.theme, &mut self.icons, key) {
-            Key::Commands(commands) => commands,
-            Key::Act(action) => self.close_and_run(&action),
-            Key::Close => self.close_menu(),
+        if self.panel.menu.is_some() {
+            self.menu_key(key);
+            Vec::new()
+        } else if self.panel_active() {
+            self.panel_key(key)
+        } else if key == MENU_KEY {
+            self.desktop_menu_key()
+        } else {
+            Vec::new()
         }
     }
 
@@ -308,15 +305,6 @@ impl Wm {
         commands
     }
 
-    /// An entry of the start menu acts on its output: the menu closes
-    /// first.
-    pub(super) fn close_and_run(&mut self, action: &Action) -> Vec<Command> {
-        let output = self.menu.output().map(String::from);
-        let mut commands = self.close_menu();
-        commands.extend(self.run(action, output.as_deref()));
-        commands
-    }
-
     pub(super) fn close_context(&mut self) -> Vec<Command> {
         let Some((popup, area)) = self.context.take() else {
             return Vec::new();
@@ -330,7 +318,9 @@ impl Wm {
                 to: None,
             });
         }
-        commands.extend(self.menu.hold(&mut self.theme, None));
+        if let Some(menu) = &mut self.panel.menu {
+            menu.held = None;
+        }
         commands.push(self.desktop_keys());
         commands
     }

@@ -4,7 +4,7 @@ use chora_kit::clock;
 
 use super::{
     Choice, Command, Dialog, Mode, NAME, OutputConfigure, OutputInfo, Setting, Sound, Value, Wm,
-    json, screen, session, shared, sound, without_reserve,
+    screen, session, shared, sound, without_reserve,
 };
 
 impl Wm {
@@ -18,23 +18,6 @@ impl Wm {
         (outputs.into_iter())
             .map(|o| without_reserve(&self.reserved, o))
             .collect()
-    }
-
-    /// Reserves the height of each taskbar of a screen at the bottom of
-    /// the work area of the core, so that the chat, the notifications and
-    /// other clients keep clear of it.
-    pub(super) fn reserve_bars(&mut self) {
-        let wanted: Vec<(String, i32)> = (self.bars.iter())
-            .map(|bar| (bar.output.clone(), bar.reserve()))
-            .filter(|(output, height)| self.reserved.get(output).copied().unwrap_or(0) != *height)
-            .collect();
-        for (output, height) in wanted {
-            self.reserved.insert(output.clone(), height);
-            let edges = json!({"output": output, "edges": {"bottom": height}});
-            if let Err(err) = self.rt.conn.call::<_, Value>("output.reserve", edges) {
-                crate::log::log_warn!("output.reserve: {err}");
-            }
-        }
     }
 
     /// Does what a row of the Control Panel says, or changes the scale of

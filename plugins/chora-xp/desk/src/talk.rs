@@ -1,23 +1,14 @@
-//! What the window manager and its desktop tell each other. The desktop
-//! calls the method [`TOPIC`] of the window manager with a [`Say`] and
-//! waits for the answer; the window manager tells an [`Order`] as an event
-//! `NAME.desk` and waits for nothing, so the two never wait for each
-//! other.
+//! What the window manager and its desktop tell each other
+//! ([`chora_kit::part`]): the desktop calls the window manager with a
+//! [`Say`], the window manager tells it an [`Order`].
 
 use chora_draw::theme::Rect;
 use serde::{Deserialize, Serialize};
 
 use crate::wallpaper::Wallpaper;
 
-/// The client name of the desktop, the method of the window manager that
-/// it calls, and the last part of the name of its event.
+/// The topic of the desktop.
 pub const TOPIC: &str = "desk";
-
-/// The event of a window manager for its desktop.
-#[must_use]
-pub fn event(manager: &str) -> String {
-    format!("{manager}.{TOPIC}")
-}
 
 /// An output with a desktop.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

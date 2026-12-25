@@ -3,129 +3,73 @@
 //! menus and the programs that start; the desktop draws the wallpaper and
 //! the icons and knows how they stand.
 
-use std::time::{Duration, Instant};
-
 use chora_desk::{
     icons::{self, Item, Open},
-    talk::{self, Layout, Order, Output, Say, State, TOPIC},
+    talk::{Layout, Order, Output, Say, State, TOPIC},
 };
-use chora_kit::{
-    clock,
-    part::{self, Found, Part},
-};
+use chora_kit::part::Host;
 use chora_scene::{Command, ipc::RpcError};
-use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{
-    BARS, LEFT_BUTTON, NAME, RIGHT_BUTTON, Screen, Target, Wm, context, desktops::visible, screen,
-};
-use crate::theme::{Rect, Theme, pixel};
+use super::{LEFT_BUTTON, RIGHT_BUTTON, Screen, Target, Wm, context, screen};
+use crate::theme::{Rect, pixel};
 
-/// How long the desktop has to take its nodes away when xp ends.
-const GOODBYE: Duration = Duration::from_millis(500);
+/// The desktop of a theme: its topic and its program.
+pub(super) const PROGRAM: (&str, &str) = (TOPIC, "chora-desk");
 
 /// The desktop as xp knows it.
 pub(super) struct Desktop {
-    /// The program; none in a test of xp alone.
-    part: Option<Part>,
+    host: Host<State>,
     /// The taskbars wait for the desktop, so that both show at once and no
     /// taskbar stands on black.
     pub(super) awaited: bool,
-    /// The state that the desktop was told last.
-    told: Option<State>,
     /// How its icons stand.
     pub(super) layout: Layout,
     /// The desktop has the focus: no window has it.
     pub(super) focused: bool,
 }
 
-impl Default for Desktop {
-    fn default() -> Self {
+impl Desktop {
+    pub(super) fn of(host: Host<State>) -> Self {
         Self {
-            part: None,
-            awaited: false,
-            told: None,
+            awaited: host.runs(),
+            host,
             layout: Layout::default(),
             focused: true,
         }
     }
 }
 
-fn answer(value: impl Serialize) -> Result<Value, RpcError> {
-    serde_json::to_value(value).map_err(RpcError::rejected)
-}
-
-impl Desktop {
-    /// The program with the pictures of a theme. It starts with
-    /// [`Wm::watch_desktop`].
-    pub(super) fn of(theme: &Theme) -> Self {
-        let theme = theme.path("").to_string_lossy().into_owned();
-        let args = ["--manager", NAME, "--theme", &theme];
-        let mut args: Vec<String> = args.map(String::from).into();
-        args.extend(["--family".into(), crate::sheets::FAMILY.into()]);
-        let program = part::beside("chora-desk");
-        Self {
-            part: Some(Part::new(program, args, Instant::now())),
-            awaited: true,
-            ..Self::default()
-        }
-    }
-}
-
 impl Wm {
     /// Starts the desktop, at first and when it ended.
-    pub(super) fn watch_desktop(&mut self) -> Vec<Command> {
-        let Some(part) = &mut self.desk.part else {
-            return Vec::new();
-        };
-        match part.watch(Instant::now()) {
-            Found::Fine => return Vec::new(),
-            Found::Again(why) => crate::log::log_warn!("{why}; it starts again"),
-            Found::Lost(why) => crate::log::log_error!("{why}; xp has no desktop"),
+    pub(super) fn watch_desktop(&mut self) {
+        if self.desk.host.watch() {
+            self.desk.awaited = false;
         }
-        self.show_bars()
-    }
-
-    /// The taskbars wait for the desktop no longer.
-    fn show_bars(&mut self) -> Vec<Command> {
-        let waited = std::mem::take(&mut self.desk.awaited);
-        Vec::from_iter(waited.then(|| visible(BARS, true)))
     }
 
     /// Ends the desktop. With `leave` its nodes go too; else they stay for
     /// the next one, as over a restart of xp.
-    pub fn end_desktop(&mut self, leave: bool) {
-        let Some(mut part) = self.desk.part.take() else {
-            return;
-        };
-        let told = leave && self.order(&Order::Leave);
-        part.end(if told { GOODBYE } else { Duration::ZERO });
-    }
-
-    /// Tells the desktop something; whether the core took it.
-    pub(super) fn order(&mut self, order: &Order) -> bool {
-        let emit = json!({"event": talk::event(NAME), "data": order});
-        match self.rt.conn.call::<_, Value>("events.emit", emit) {
-            Ok(_) => true,
-            Err(err) => {
-                crate::log::log_warn!("{}: {err}", talk::event(NAME));
-                false
-            }
-        }
+    pub(super) fn end_desktop(&mut self, leave: bool) {
+        let last = leave.then_some(Order::Leave);
+        self.desk.host.end(&mut self.rt.conn, last.as_ref());
     }
 
     /// Tells the desktop its state when it changed.
     pub(super) fn tell_desktop(&mut self) {
-        if self.desk.told.is_none() {
-            return;
-        }
         let state = self.desktop_state();
-        if self.desk.told.as_ref() != Some(&state)
-            && self.order(&Order::Show(Box::new(state.clone())))
-        {
-            self.desk.told = Some(state);
-        }
+        let show = |state| Order::Show(Box::new(state));
+        self.desk.host.tell(&mut self.rt.conn, state, show);
+    }
+
+    /// Whether the desktop waits for a change that the core refused.
+    pub(super) fn desktop_behind(&self) -> bool {
+        self.desk.host.behind()
+    }
+
+    /// Tells the desktop what to do with its icons.
+    pub(super) fn order(&mut self, order: &Order) {
+        self.desk.host.order(&mut self.rt.conn, order);
     }
 
     /// What the desktop shows: the wallpaper on every output, the icons on
@@ -151,15 +95,11 @@ impl Wm {
 
     /// Answers a call of the desktop.
     pub(super) fn desktop_says(&mut self, say: Say) -> Result<Value, RpcError> {
-        if self.rt.caller != TOPIC {
-            let text = format!("only {TOPIC} calls this");
-            return Err(RpcError::rejected(text));
-        }
+        self.desk.host.is_caller(&self.rt.caller)?;
         let (answer, commands) = match say {
             Say::Ready => {
                 let state = self.desktop_state();
-                self.desk.told = Some(state.clone());
-                (answer(state)?, Vec::new())
+                return self.desk.host.asked(state);
             }
             Say::Press { button, at, icon } => {
                 let (takes, commands) = self.desktop_pressed(button, at, icon.as_deref());
@@ -168,8 +108,8 @@ impl Wm {
             Say::Drop { at } => (json!(!self.window_covers(pixel(at))), Vec::new()),
             Say::Open { icon, token } => (Value::Null, self.open_icon(&icon, token)),
             Say::Icons(layout) => {
-                self.desk.layout = layout;
-                (Value::Null, self.show_bars())
+                (self.desk.layout, self.desk.awaited) = (layout, false);
+                (Value::Null, Vec::new())
             }
         };
         self.apply(commands).map_err(RpcError::rejected)?;
@@ -196,9 +136,7 @@ impl Wm {
         if button != LEFT_BUTTON || kept {
             return (false, Vec::new());
         }
-        let mut commands = self.focus(None);
-        commands.extend(self.sync_tasks());
-        (true, commands)
+        (true, self.focus(None))
     }
 
     /// The menu of an icon, or of the desktop.
@@ -278,18 +216,6 @@ impl Wm {
             self.start_with(&command, token);
         }
         Vec::new()
-    }
-
-    /// The gray of the windows and the taskbars, which the desktop shows
-    /// on its own nodes at the same time.
-    pub(crate) fn fade_frame(&self, now: Instant) -> Vec<Command> {
-        let areas: Vec<Rect> = self.screens.iter().map(Screen::area).collect();
-        self.fade.frame(&[NAME], &areas, now)
-    }
-
-    /// Whether the desktop still fades.
-    pub fn fading(&self) -> bool {
-        self.fade.runs(clock::now())
     }
 }
 

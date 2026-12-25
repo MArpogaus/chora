@@ -8,7 +8,6 @@ use super::{Panel, Wm};
 use crate::window::Window;
 use crate::{config::Toggles, decoration};
 use chora_kit::{
-    clock,
     effects::{Driver, Pour, Target},
     system::Effects as System,
 };
@@ -24,8 +23,6 @@ pub struct Effects {
     pub driver: Driver,
     /// The effects that the Control Panel turned on.
     pub toggles: Toggles,
-    /// The time of the last frame.
-    last: Instant,
 }
 
 impl Effects {
@@ -34,7 +31,6 @@ impl Effects {
         Self {
             driver: Driver::new(system.kinds(&toggles.kinds())),
             toggles,
-            last: clock::now(),
         }
     }
 
@@ -57,16 +53,11 @@ impl Wm {
         self.effects.driver.animating()
             || !self.leaving.is_empty()
             || self.fading()
-            || self.sliding()
             || self.resize_due()
     }
 
     /// Moves every effect one frame forward, in one transaction.
     pub fn frame(&mut self, now: Instant) -> Result<(), chora_scene::ipc::ClientError> {
-        let dt = now
-            .saturating_duration_since(self.effects.last)
-            .as_secs_f64();
-        self.effects.last = now;
         let mut commands = self.resize_frame();
         let (windows, panels) = (&self.windows, &self.panels);
         let frame = (self.effects.driver).tick(now, |key| target_of(windows, panels, key));
@@ -76,7 +67,6 @@ impl Wm {
         }
         commands.extend(self.leaving_frame(now));
         commands.extend(self.fade_frame(now));
-        commands.extend(self.slide_frame(now, dt));
         self.apply(commands)
     }
 

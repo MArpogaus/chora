@@ -127,9 +127,9 @@ mod parts {
             [] as [chora_scene::Command; 0]
         );
         wm.press_taskbar(taskbar::Part::Start("X".into()));
-        assert!(wm.menu.is_open(), "the start menu opens");
+        assert!(wm.panel.menu.is_some(), "the start menu opens");
         wm.press_left("xp-menu-X", [0.0, 0.0]);
-        assert!(wm.menu.is_open(), "a press on the menu keeps it open");
+        assert!(wm.panel.menu.is_some(), "a press on the menu keeps it open");
     }
 
     /// The release of a button of a window acts when the pointer goes up on

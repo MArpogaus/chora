@@ -6,9 +6,8 @@ use chora_kit::{
 };
 
 use super::{
-    Call, ClientError, Command, Duration, Event, Instant, Language, MENUS, Panel, Reading,
-    RpcError, SurfaceRequest, VOLUME_AGAIN, Value, Wm, is_own, known, screen, taskbar, volume,
-    without_reserve,
+    Call, ClientError, Command, Duration, Event, Instant, Language, Panel, Reading, RpcError,
+    SurfaceRequest, VOLUME_AGAIN, Value, Wm, is_own, known, taskbar, volume, without_reserve,
 };
 
 use crate::popup::Popup;
@@ -34,7 +33,7 @@ impl Wm {
         reason = "one match over every event kind, in dispatch order"
     )]
     pub(super) fn handle(&mut self, event: Event) -> Result<(), ClientError> {
-        let heard = self.helper.hear_asking(&event, &mut self.rt.conn);
+        self.helper.hear_asking(&event, &mut self.rt.conn);
         self.focus.hear(&event);
         if let Some(created) = Created::of(&event) {
             return self.window_created(&created);
@@ -90,30 +89,16 @@ impl Wm {
                 [self.rescale()?, self.output_changed(&output)].concat()
             }
             Event::OutputRemoved { name } => [self.rescale()?, self.output_removed(&name)].concat(),
-            Event::Emitted { event, client, .. }
-                if (event == "voice.state" || event == "voice.say" || event == "voice.remove")
-                    && client == "voice" =>
-            {
-                self.voice_state(heard)
-            }
             Event::InputUngrabbed { binding } => self.ungrabbed(&binding),
-            Event::ClientConnected { name } => {
+            Event::ClientConnected { .. } => {
                 self.refresh_looks();
-                if name == "voice" && heard {
-                    self.trays()
-                } else {
-                    Vec::new()
-                }
+                Vec::new()
             }
             Event::ClientDisconnected { name } => {
                 self.floats.owner_gone(&name);
                 self.refresh_looks();
                 let mut commands = self.look_gone();
-                commands.extend(if name == "voice" && heard {
-                    self.trays()
-                } else {
-                    self.host_gone(&name)
-                });
+                commands.extend(self.host_gone(&name));
                 commands
             }
             Event::Emitted { event, .. } if self.left.is_some() => self.host_back(&event),
@@ -135,24 +120,28 @@ impl Wm {
         self.apply(commands)
     }
 
+    /// Opens or shuts the start menu on the front output, which a repeated
+    /// call leaves as it is.
+    fn ask_start_menu(&mut self, open: bool) -> Result<Vec<Command>, RpcError> {
+        if open && self.dialog.is_some() {
+            return Err(RpcError::rejected("the Log Off or Turn Off dialog is open"));
+        }
+        if open == self.panel.menu.is_some() {
+            return Ok(Vec::new());
+        }
+        if !open {
+            return Ok(self.close_menu());
+        }
+        let output = self.front_screen().map(|screen| screen.output.clone());
+        let output = output.ok_or_else(|| RpcError::rejected("no output"))?;
+        Ok(self.press_start(&output))
+    }
+
     /// Runs an exported method, as the matching click does, and answers
     /// with nothing.
     pub(super) fn call(&mut self, call: Call) -> Result<Value, RpcError> {
         let commands = match call {
-            Call::StartMenu { open } => {
-                let bar = self.front_screen().map(|bar| bar.output.clone());
-                if open && self.dialog.is_some() {
-                    return Err(RpcError::rejected("the Log Off or Turn Off dialog is open"));
-                }
-                if open == self.menu.is_open() {
-                    Vec::new()
-                } else if open {
-                    let output = bar.ok_or_else(|| RpcError::rejected("no output"))?;
-                    self.press_taskbar(taskbar::Part::Start(output))
-                } else {
-                    self.close_menu()
-                }
-            }
+            Call::StartMenu { open } => self.ask_start_menu(open)?,
             Call::Minimize { surface } => {
                 known(self.index(&surface).is_some(), &surface)?;
                 self.minimize(&surface)
@@ -162,13 +151,12 @@ impl Wm {
                 self.activate(&surface)
             }
             Call::Desk(say) => return self.desktop_says(say),
+            Call::Panel(say) => return self.panel_says(say),
             Call::Restart => {
-                self.floats.land_all();
-                self.apply(self.keep_for_restart())
-                    .map_err(RpcError::rejected)?;
                 self.done = true;
                 self.restart = true;
-                return Ok(Value::Null);
+                self.floats.land_all();
+                self.keep_for_restart()
             }
             Call::TurnTo { desktop } => self.turn_to(desktop),
             Call::Move {
@@ -188,32 +176,11 @@ impl Wm {
         Ok(Value::Null)
     }
 
-    /// When the pointer has rested on the start menu long enough to open
-    /// or close a cascade.
-    pub fn menu_due(&self) -> Option<Instant> {
-        [self.menu.due(), self.tip.due()]
-            .into_iter()
-            .flatten()
-            .min()
-    }
-
-    /// Opens or closes the cascade where the pointer rests, and shows the
-    /// tooltip of a part of the taskbar that it rests on.
-    pub fn menu_rest(&mut self, now: Instant) -> Result<(), ClientError> {
-        let mut commands = self.menu.rest(&mut self.theme, &mut self.icons, now);
-        let area = screen::area(self.front_screen());
-        commands.extend(self.tip.show(&mut self.theme, MENUS, area, now));
-        if commands.is_empty() {
-            return Ok(());
-        }
-        self.apply(commands)
-    }
-
     /// A recording moved the clock of the animations: what is due shows, and
     /// the effects draw one frame.
     pub(super) fn clock_step(&mut self) -> Result<(), ClientError> {
         let now = clock::now();
-        self.menu_rest(now)?;
+        self.rest(now);
         if self.animating() {
             self.frame(now)?;
         }
@@ -223,7 +190,9 @@ impl Wm {
     /// Updates the clock.
     pub fn tick(&mut self) -> Result<(), ClientError> {
         self.check_launches();
-        let mut commands = self.watch_desktop();
+        self.watch_desktop();
+        self.watch_panel();
+        let mut commands = Vec::new();
         for i in 0..self.panels.len() {
             if matches!(self.panels[i], Panel::Clock(_)) {
                 commands.extend(self.redraw_panel(i));
@@ -236,17 +205,12 @@ impl Wm {
             self.volume_read = Instant::now();
             self.mixer.refresh();
         }
-        let now = self.now();
+        self.clock = self.now();
         let commands = self.read_mixer();
-        if !commands.is_empty() {
-            self.apply(commands)?;
+        if commands.is_empty() {
+            return Ok(());
         }
-        if now != self.clock {
-            self.clock = now;
-            let commands = self.trays();
-            self.apply(commands)?;
-        }
-        Ok(())
+        self.apply(commands)
     }
 
     /// The words of the speaker, in the language of the session.
@@ -278,12 +242,6 @@ impl Wm {
         super::helper_tip(&self.helper, Language::of_session())
     }
 
-    /// The helper machine changed: the tray icon shows the microphone and
-    /// the tooltip the door words.
-    pub(super) fn voice_state(&mut self, heard: bool) -> Vec<Command> {
-        if heard { self.trays() } else { Vec::new() }
-    }
-
     /// The tooltip of the speaker: the level, or what is wrong.
     pub(super) fn speaker_tip(&self) -> String {
         match self.volume {
@@ -292,22 +250,10 @@ impl Wm {
         }
     }
 
-    /// The notification areas of every taskbar, with the clock and the
-    /// volume.
-    pub(super) fn trays(&mut self) -> Vec<Command> {
-        let icons = self.icons();
-        let mut commands = Vec::new();
-        for bar in &self.bars {
-            commands.extend(bar.tray(&mut self.theme, &self.clock, icons));
-        }
-        commands
-    }
-
-    /// Shows a new reading: the speakers change their icon and keep their
-    /// width, so that nothing moves. A tooltip that shows says the new
-    /// level, and an open volume popup draws it (xp-61).
+    /// Shows a new reading in the open volume popup (xp-61) and the open
+    /// dialog.
     pub(super) fn show_volume(&mut self) -> Vec<Command> {
-        let mut commands = self.trays();
+        let mut commands = Vec::new();
         if let (Some((Popup::Volume(popup), _)), Some(reading)) =
             (self.context.as_mut(), self.volume)
         {
@@ -324,13 +270,6 @@ impl Wm {
         }
         if let Some(point) = self.speaker_waits.take() {
             commands.extend(self.press_tray(point));
-        }
-        let on_speaker = self
-            .tip
-            .node()
-            .is_some_and(|n| matches!(taskbar::Part::of(n), Some(taskbar::Part::Speaker(_))));
-        if on_speaker {
-            commands.extend(self.tip.retext(&self.speaker_tip()));
         }
         commands
     }

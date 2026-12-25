@@ -1,10 +1,13 @@
 //! Control Panel as a menu, as XP's start menu could show it: each row
 //! opens its dialog, and Keyboard Shortcuts the table of the keys.
 
+use serde::{Deserialize, Serialize};
+
 use crate::apps::{Kind, Node};
 
 /// What an entry of the Control Panel changes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Setting {
     /// The scale of the output of the menu, in percent.
     Scale(u32),

@@ -4,7 +4,7 @@
 use super::super::tests::{wm_on_fake_core, wm_on_fake_core_logging};
 use super::super::*;
 use super::*;
-use chora_kit::runtime::Plugin as _;
+use chora_kit::{part, runtime::Plugin as _};
 
 fn says(wm: &mut Wm, say: &Say) -> Result<Value, RpcError> {
     wm.rt.caller = TOPIC.into();
@@ -37,7 +37,7 @@ const COMPUTER: &str = "computer";
 #[test]
 fn the_desktop_hears_each_change_of_its_state_once() {
     let (mut wm, sent) = wm_on_fake_core_logging("desk-state", |method, params| {
-        (method == "events.emit" && params["event"] == talk::event(NAME))
+        (method == "events.emit" && params["event"] == "xp.desk")
             .then(|| params["data"].to_string())
     });
     wm.tell_desktop();
@@ -123,15 +123,23 @@ fn the_desktop_is_gray_behind_a_dialog() {
 /// desktop does not come.
 #[test]
 fn the_taskbars_wait_for_the_desktop() {
-    let shown = [visible(BARS, true)];
     let (mut wm, _methods) = wm_on_fake_core("desk-awaited");
-    assert!(wm.watch_desktop().is_empty(), "no desktop to wait for");
-    wm.desk.awaited = true;
-    assert_eq!(wm.show_bars(), shown);
-    assert!(wm.show_bars().is_empty(), "once");
-    let gone = part::Part::new("/no/such/program".into(), Vec::new(), Instant::now());
-    (wm.desk.part, wm.desk.awaited) = (Some(gone), true);
-    assert_eq!(wm.watch_desktop(), shown);
+    assert!(wm.panel_state().visible, "no desktop to wait for");
+    let gone = || {
+        Desktop::of(part::Host::of(
+            super::super::NAME,
+            TOPIC,
+            "no-such-program",
+            &[],
+        ))
+    };
+    wm.desk = gone();
+    assert!(!wm.panel_state().visible, "it waits");
+    says(&mut wm, &Say::Icons(Layout::default())).unwrap();
+    assert!(wm.panel_state().visible, "the icons stand");
+    wm.desk = gone();
+    wm.watch_desktop();
+    assert!(wm.panel_state().visible, "the desktop does not come");
 }
 
 /// Icons cannot be dropped where a window shows.

@@ -122,7 +122,8 @@ impl Wm {
         if owner == Some(NAME) {
             self.arrival = super::Arrival::Settled;
         }
-        let desktop = node == Some(super::KEYS) && owner == Some(NAME);
+        let keys = node == Some(super::KEYS) && owner == Some(NAME);
+        let desktop = keys && self.panel.menu.is_none();
         if desktop && self.focus_away() {
             vec![chora_scene::Command::FocusNode { node: None }]
         } else {
@@ -152,7 +153,6 @@ impl Wm {
         let running = [
             (self.effects.driver.animating(), "effects"),
             (self.fading(), "fade"),
-            (self.sliding(), "slide"),
             (self.resize_due(), "resize"),
         ];
         running
@@ -319,7 +319,7 @@ mod tests {
     fn the_desktop_icons_leave_the_keys_of_the_start_menu_of_xp() {
         let (mut wm, _methods) = wm_on_fake_core("state-icons-menu");
         wm.event(focus("t1")).unwrap();
-        let taken = json!({"event": "focus.node", "node": "xp-menu", "owner": "xp"});
+        let taken = json!({"event": "focus.node", "node": "xp-keys", "owner": "xp"});
         wm.event(serde_json::from_value(taken).unwrap()).unwrap();
         assert!(wm.own_node(), "the menu of xp has the keyboard");
         let sent = wm.focus_moved(None);
@@ -346,7 +346,12 @@ mod tests {
         let sent = wm.node_focused(icons, Some(super::NAME));
         assert_eq!(sent, vec![chora_scene::Command::FocusNode { node: None }]);
         assert_eq!(wm.node_focused(icons, Some("tiling")), vec![]);
-        assert_eq!(wm.node_focused(Some("menu"), Some(super::NAME)), vec![]);
+        wm.method("start_menu", json!({"open": true})).unwrap();
+        assert_eq!(
+            wm.node_focused(icons, Some(super::NAME)),
+            vec![],
+            "the menu"
+        );
     }
 
     /// A `focus.changed` of the core.
@@ -476,8 +481,8 @@ mod tests {
     }
 
     /// Escape shuts what opened last: a Help panel, then the Start menu on
-    /// top of it. The first Escape shuts the menu, the second the panel,
-    /// the order `state.open` lists them in.
+    /// top of it. The first Escape goes to the menu, which shuts, the second
+    /// shuts the panel, the order `state.open` lists them in.
     #[test]
     fn escape_shuts_the_newest_surface_first() {
         let (mut wm, _methods) = wm_on_fake_core("state-escape-order");
@@ -488,8 +493,8 @@ mod tests {
         assert_eq!(ids.len(), 2, "open: {ids:?}");
         assert_eq!(ids[0], "xp-menu", "the menu is the newest: {ids:?}");
         let panel = ids[1].clone();
-        let commands = wm.node_key("Escape");
-        wm.apply(commands).unwrap();
+        assert!(wm.node_key("Escape").is_empty(), "the menu has the key");
+        let _ = wm.close_menu();
         assert_eq!(
             open_ids(&wm),
             std::slice::from_ref(&panel),
@@ -505,14 +510,15 @@ mod tests {
     #[test]
     fn the_texts_are_the_runs_xp_painted() {
         let (mut wm, _methods) = wm_on_fake_core("state-texts");
-        wm.method("start_menu", json!({"open": true})).unwrap();
+        let commands = wm.open_help(0);
+        wm.apply(commands).unwrap();
         let state = wm.state().unwrap();
         let texts = state["texts"].as_array().expect("texts");
         assert!(
-            texts
-                .iter()
-                .any(|t| t["node"].as_str().is_some_and(|n| n.starts_with("xp-menu"))),
-            "the open Start menu has runs: {texts:?}"
+            texts.iter().any(|t| t["node"]
+                .as_str()
+                .is_some_and(|n| n.starts_with("xp-dlg-help"))),
+            "the open dialog has runs: {texts:?}"
         );
         for run in texts {
             assert!(run["text"].as_str().is_some_and(|t| !t.is_empty()), "{run}");

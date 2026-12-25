@@ -344,7 +344,7 @@ def probe_heard_key(s):
 
 def item_node(s, text):
     """The node of the Start menu item that says `text`."""
-    runs = (s.state("xp") or {}).get("texts") or []
+    runs = (s.state("panel") or {}).get("texts") or []
     return next(r["node"] for r in runs if r["text"] == text and r["node"].startswith("xp-item-"))
 
 

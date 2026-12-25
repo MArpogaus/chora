@@ -71,11 +71,14 @@ fn desk(core: &FakeCore, tag: &str) -> Desk {
 }
 
 fn told(desk: &mut Desk, order: &Told) {
-    desk.event(Event::Emitted {
-        event: talk::event(MANAGER),
-        client: MANAGER.into(),
-        data: json!(order),
-    })
+    block::give(
+        desk,
+        Event::Emitted {
+            event: desk.link.event(),
+            client: MANAGER.into(),
+            data: json!(order),
+        },
+    )
     .expect("the desktop hears it");
 }
 
@@ -90,18 +93,18 @@ fn wire(event: Value) -> Event {
 fn press(desk: &mut Desk, node: &str, button: u32, at: [f64; 2]) {
     let event = json!({"event": "pointer.pressed", "node": node, "button": button,
         "position": at, "local": at, "modifiers": []});
-    desk.event(wire(event)).unwrap();
+    block::give(desk, wire(event)).unwrap();
 }
 
 fn moved(desk: &mut Desk, node: &str, at: [f64; 2]) {
     let event = json!({"event": "pointer.moved", "node": node, "position": at, "local": at});
-    desk.event(wire(event)).unwrap();
+    block::give(desk, wire(event)).unwrap();
 }
 
 fn release(desk: &mut Desk, node: &str, at: [f64; 2]) {
     let event = json!({"event": "pointer.released", "node": node, "button": LEFT_BUTTON,
         "position": at, "local": at});
-    desk.event(wire(event)).unwrap();
+    block::give(desk, wire(event)).unwrap();
 }
 
 /// The middle of the first icon.
@@ -134,9 +137,12 @@ fn it_asks_again_until_a_window_manager_answers() {
     core.answer_with(TOPIC, json!(state()));
     desk.tick().unwrap();
     assert!(desk.state.is_some(), "the tick asks again");
-    desk.event(Event::ClientConnected {
-        name: MANAGER.into(),
-    })
+    block::give(
+        &mut desk,
+        Event::ClientConnected {
+            name: MANAGER.into(),
+        },
+    )
     .unwrap();
     assert!(desk.state.is_none(), "a new window manager");
     assert!(has(&core.model(), "xp-wall-X"), "the picture stays");
@@ -199,7 +205,7 @@ fn a_press_that_the_window_manager_keeps_does_nothing() {
     let before = said.lock().unwrap().len();
     let event = json!({"event": "pointer.pressed", "node": "xp-icon-0", "button": LEFT_BUTTON,
         "position": at, "local": at, "modifiers": [], "injected": true});
-    desk.event(wire(event)).unwrap();
+    block::give(&mut desk, wire(event)).unwrap();
     assert_eq!(said.lock().unwrap().len(), before, "injected");
 }
 

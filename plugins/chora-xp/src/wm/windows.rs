@@ -2,11 +2,11 @@
 
 use super::dialogs::Tasked;
 use super::{
-    ClientError, Command, DESKTOPS, Decoration, Dialog, MENUS, Menu, NAME, Part, PropsUpdate, Rect,
-    RpcError, Screen, SurfaceRequest, Task, Value, Window, Wm, change_keys, close, context,
-    decoration, desk_id, dropped_at, reachable, restart, screen, taskbar, window, window_icon,
+    ClientError, Command, Decoration, Dialog, MENUS, NAME, Part, PropsUpdate, Rect, RpcError,
+    Screen, SurfaceRequest, Value, Window, Wm, change_keys, close, context, decoration, desk_id,
+    dropped_at, reachable, restart, screen, window, window_icon,
 };
-use chora_kit::{clock, wm::focus};
+use chora_kit::wm::focus;
 
 impl Wm {
     pub(super) fn index(&self, surface: &str) -> Option<usize> {
@@ -113,9 +113,6 @@ impl Wm {
             commands.push(self.windows[i].place());
         }
         commands.extend(self.windows[i].style(&mut self.theme, active));
-        if first {
-            commands.extend(self.sync_tasks());
-        }
         commands
     }
 
@@ -190,7 +187,6 @@ impl Wm {
             index: None,
         });
         commands.extend(self.focus(Some(surface)));
-        commands.extend(self.sync_tasks());
         commands
     }
 
@@ -231,11 +227,11 @@ impl Wm {
     }
 
     /// The task button of a window in scene coordinates.
-    pub(super) fn task_button(&self, surface: &str) -> [f64; 4] {
+    pub(super) fn task_button(&mut self, surface: &str) -> [f64; 4] {
+        let on = |i: usize| self.screens.most_of(self.windows[i].rect());
         self.index(surface)
-            .and_then(|i| self.screens.at(self.windows[i].rect()))
-            .and_then(|screen| self.bar_of(&screen.output))
-            .and_then(|bar| bar.task_target(surface))
+            .map(on)
+            .and_then(|screen| self.bars().get(screen)?.task_target(surface))
             .unwrap_or([0.0, 0.0, 160.0, 25.0])
     }
 
@@ -252,7 +248,6 @@ impl Wm {
             let next = self.topmost_except(surface);
             commands.extend(self.focus(next.as_deref()));
         }
-        commands.extend(self.sync_tasks());
         commands
     }
 
@@ -297,7 +292,6 @@ impl Wm {
             let next = self.topmost_except(surface);
             commands.extend(self.focus(next.as_deref()));
         }
-        commands.extend(self.sync_tasks());
         commands
     }
 
@@ -328,9 +322,7 @@ impl Wm {
         self.windows[i].icon = window_icon(&mut self.icons, app_id.as_deref());
         self.windows[i].app_id = app_id;
         let active = self.is_active(surface);
-        let mut commands = self.windows[i].style(&mut self.theme, active);
-        commands.extend(self.sync_tasks());
-        commands
+        self.windows[i].style(&mut self.theme, active)
     }
 
     /// Who draws the frame: the XP frame shows only for clients that ask
@@ -489,93 +481,7 @@ impl Wm {
         (0..self.windows.len()).filter(on).collect()
     }
 
-    /// The task buttons of every taskbar. The taskbar of a virtual output
-    /// lists the windows of that output, as each face of a cube is a
-    /// desktop of its own; the taskbar of a screen lists all windows, or
-    /// with the setting `tasks_per_output` those of its screen.
-    pub(super) fn sync_tasks(&mut self) -> Vec<Command> {
-        let hovered = match self.hover.as_deref().and_then(taskbar::Part::of) {
-            Some(taskbar::Part::Task(surface)) => Some(surface),
-            _ => None,
-        };
-        let panels = self.panel_tasks(hovered.as_deref());
-        let tasks: Vec<(Task<'_>, usize)> = self
-            .opened
-            .iter()
-            .filter_map(|surface| {
-                let w = &self.windows[self.windows.iter().position(|w| &w.surface == surface)?];
-                let task = Task {
-                    surface,
-                    title: &w.title,
-                    icon: w.icon.clone(),
-                    active: self.focused.as_deref() == Some(surface),
-                    minimized: w.minimized,
-                    hovered: hovered.as_deref() == Some(surface.as_str()),
-                };
-                let screen = self.screens.most_of(w.rect());
-                (w.shown && w.desktop == self.desktop).then_some((task, screen))
-            })
-            .collect();
-        let per_output = self.settings.value.tasks_per_output;
-        let lists: Vec<Vec<Task<'_>>> = (self.screens.iter().enumerate())
-            .map(|(i, screen)| {
-                let own = per_output || screen.is_virtual();
-                let listed = tasks.iter().filter(|(_, at)| !own || *at == i);
-                listed.map(|(task, _)| task.clone()).collect()
-            })
-            .collect();
-        drop(tasks);
-        let mut lists = lists;
-        if let Some(list) = lists.first_mut() {
-            list.extend(panels);
-        }
-        let mut commands = Vec::new();
-        for (bar, list) in self.bars.iter_mut().zip(&lists) {
-            commands.extend(bar.tasks(&mut self.theme, list));
-        }
-        commands
-    }
-
-    /// The desktop buttons of every taskbar: on a screen, and on the
-    /// faces of a hosted cube.
-    pub(super) fn pagers(&mut self) -> Vec<Command> {
-        let hovered = match self.hover.as_deref().and_then(taskbar::Part::of) {
-            Some(taskbar::Part::Pager(desktop)) => Some(desktop),
-            _ => None,
-        };
-        let hosted = self.host.is_some();
-        let desks: Vec<usize> = self.screens.iter().map(|s| self.desk_of(s)).collect();
-        let mut commands = Vec::new();
-        let mut changed = false;
-        for (bar, desk) in self.bars.iter_mut().zip(desks) {
-            changed |= bar.show_pager(hosted, self.taskbar.pager);
-            commands.extend(bar.pager(&mut self.theme, desk, hovered));
-        }
-        if changed {
-            commands.extend(self.sync_tasks());
-        }
-        commands
-    }
-
-    /// The start button of an output: down while its menu is open, lit
-    /// under the pointer.
-    pub(super) fn start_look(&mut self, output: &str) -> Vec<Command> {
-        let look = if self.menu.output() == Some(output) {
-            "pressed"
-        } else if self.hover.as_deref() == Some(format!("xp-start-{output}").as_str()) {
-            "hover"
-        } else {
-            "normal"
-        };
-        let mut commands = Vec::new();
-        for bar in self.bars.iter().filter(|b| b.output == output) {
-            commands.push(bar.start(&mut self.theme, look));
-        }
-        commands
-    }
-
-    /// The pointer entered or left a node: buttons light up under it, and
-    /// so do the entries of the start menu.
+    /// The pointer entered or left a node: buttons light up under it.
     pub(super) fn hovered(&mut self, node: &str, on: bool) -> Vec<Command> {
         if on {
             self.hover = Some(node.into());
@@ -583,65 +489,16 @@ impl Wm {
         } else if self.hover.as_deref() == Some(node) {
             self.hover = None;
         }
-        let mut commands = self.auto_hide();
-        commands.extend(self.rest_tip(node, on));
+        self.auto_hide();
         let parent = self.context.as_ref().map(|(_, area)| self.popups_of(*area));
         if let Some((popup, _)) = self.context.as_mut().filter(|_| context::Menu::owns(node)) {
-            commands.extend(popup.hover(
-                &mut self.theme,
-                parent.as_deref().unwrap_or(MENUS),
-                node,
-                on,
-            ));
-            return commands;
+            let parent = parent.as_deref().unwrap_or(MENUS);
+            return popup.hover(&mut self.theme, parent, node, on);
         }
         if let Some(panel) = self.panels.iter_mut().find(|p| p.window_ref().owns(node)) {
-            commands.extend(panel.window().hover(&mut self.theme, node, on));
-            return commands;
+            return panel.window().hover(&mut self.theme, node, on);
         }
-        commands.extend(self.hovered_node(node, on));
-        commands
-    }
-
-    /// The pointer came to a part of the taskbar that has a tooltip, or left
-    /// it: the tooltip waits, or goes.
-    pub(super) fn rest_tip(&mut self, node: &str, on: bool) -> Vec<Command> {
-        if !on {
-            return self.tip.cancel(Some(node));
-        }
-        if Menu::owns(node) {
-            if let Some((full, row)) = self.menu.cut_title(&self.theme, node) {
-                self.tip.rest(node, full, row, clock::now());
-            }
-            return Vec::new();
-        }
-        let Some(output) = self.output_of(node) else {
-            return Vec::new();
-        };
-        let Some(bar) = self.bars.iter().find(|b| b.output == output) else {
-            return Vec::new();
-        };
-        if node.starts_with("xp-tray-") {
-            if let Some(clock) = bar.clock_rect() {
-                let date = crate::datetime::now().format("%A, %B %-d, %Y").to_string();
-                self.tip.rest(node, date, clock, clock::now());
-            }
-            return Vec::new();
-        }
-        let (text, target) = match taskbar::Part::of(node) {
-            Some(taskbar::Part::Pager(desktop)) => (
-                format!("Desktop {} of {DESKTOPS}", desktop + 1),
-                bar.pager_rect(desktop),
-            ),
-            Some(taskbar::Part::Speaker(_)) => match bar.speaker_rect() {
-                Some(speaker) => (self.speaker_tip(), speaker),
-                None => return Vec::new(),
-            },
-            Some(taskbar::Part::Helper(_)) => (self.helper_tip(), bar.helper_rect()),
-            _ => return Vec::new(),
-        };
-        self.tip.rest(node, text, target, clock::now());
-        Vec::new()
+        self.hovered_node(node, on)
     }
 
     pub(super) fn hovered_node(&mut self, node: &str, on: bool) -> Vec<Command> {
@@ -656,13 +513,7 @@ impl Wm {
             let active = self.is_active(&surface);
             return self.windows[i].style(&mut self.theme, active);
         }
-        match taskbar::Part::of(node) {
-            Some(taskbar::Part::Start(output)) => self.start_look(&output),
-            Some(taskbar::Part::Task(_)) => self.sync_tasks(),
-            Some(taskbar::Part::Pager(_)) => self.pagers(),
-            None if Menu::owns(node) => self.menu.hover(&mut self.theme, node, on),
-            Some(taskbar::Part::Speaker(_) | taskbar::Part::Helper(_)) | None => Vec::new(),
-        }
+        Vec::new()
     }
 
     /// The claim of the plugin on its root group: the box around the work

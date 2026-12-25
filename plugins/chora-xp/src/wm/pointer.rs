@@ -1,24 +1,22 @@
 //! Pointer work: pressing on parts, dragging, releasing, handing windows over and launching.
 
-use chora_kit::{clock, launcher::HELPER_PROGRAM};
+use chora_kit::clock;
 use chora_scene::{Easing, PropsUpdate};
 
 use super::{
-    Button, Command, DOUBLE_CLICK, Drag, Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Menu, Panel,
-    Part, RIGHT_BUTTON, Rect, RpcError, Screen, Value, Wm, apps, close, context, control,
-    decoration, dialog, dropped_on, launch, screen, shared, speed, startmenu, taskbar,
+    Button, Command, DOUBLE_CLICK, Drag, Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Panel, Part,
+    RIGHT_BUTTON, Rect, RpcError, Screen, Value, Wm, apps, close, context, decoration, dialog,
+    dropped_on, launch, screen, shared, speed, taskbar,
 };
 use crate::theme::pixel;
 
 impl Wm {
-    /// Only the left button works the taskbar and the menu.
+    /// Only the left button works the taskbar.
     pub(super) fn press_left(&mut self, node: &str, position: [f64; 2]) -> Vec<Command> {
         if node.starts_with("xp-tray-") || node.starts_with("xp-speaker-") {
             self.press_tray(position)
         } else if let Some(part) = taskbar::Part::of(node) {
             self.press_taskbar(part)
-        } else if Menu::owns(node) {
-            self.menu.press(&mut self.theme, node)
         } else {
             Vec::new()
         }
@@ -130,31 +128,9 @@ impl Wm {
 
     pub(super) fn press_taskbar(&mut self, part: taskbar::Part) -> Vec<Command> {
         match part {
-            taskbar::Part::Start(output) => {
-                if self.menu.is_open() {
-                    return self.close_menu();
-                }
-                let Some(bar) = self.bars.iter().find(|b| b.output == output) else {
-                    return Vec::new();
-                };
-                let origin = bar.origin();
-                let area = screen::usable(self.screens.named(&output));
-                let control = control::menu();
-                let mut commands = self.fit_menu(area);
-                commands.extend(self.menu.open(&output, origin, area, control));
-                self.menu_opened();
-                commands.extend(self.start_look(&output));
-                commands.push(Command::FocusNode {
-                    node: Some(startmenu::FOCUS.into()),
-                });
-                commands
-            }
+            taskbar::Part::Start(output) => self.press_start(&output),
             taskbar::Part::Pager(desktop) => self.go_to_desk(desktop),
-            taskbar::Part::Speaker(_) => Vec::new(),
-            taskbar::Part::Helper(_) => {
-                self.start_program(HELPER_PROGRAM);
-                Vec::new()
-            }
+            taskbar::Part::Speaker(_) | taskbar::Part::Helper(_) => Vec::new(),
             taskbar::Part::Task(surface) => {
                 let minimized = self
                     .index(&surface)
@@ -272,20 +248,19 @@ impl Wm {
         })
     }
 
-    /// The release of a button; after a drag of a window the task
-    /// buttons follow the window to the output where it lies now.
+    /// The release of a button; after a drag of a window its title bar
+    /// stays in reach.
     pub(super) fn released(&mut self, node: &str, position: [f64; 2]) -> Vec<Command> {
         let dragged = self.drag.as_ref().map(|d| d.surface.clone());
         let mut commands = self.release(node, position);
         if let Some(surface) = dragged {
             commands.extend(self.keep_title(&surface));
-            commands.extend(self.sync_tasks());
         }
         commands
     }
 
-    /// What [`Self::released`] does, before the task buttons follow a
-    /// window that a drag moved to another output.
+    /// What [`Self::released`] does, before a dragged window is put in
+    /// reach.
     pub(super) fn release(&mut self, node: &str, position: [f64; 2]) -> Vec<Command> {
         if let Some((popup, area)) = self.context.as_mut().filter(|_| context::Menu::owns(node)) {
             let area = *area;
@@ -327,16 +302,7 @@ impl Wm {
         if let Some(Part::Button(surface, button)) = Part::of(node) {
             return self.release_button(&surface, button, position);
         }
-        if !Menu::owns(node) {
-            return Vec::new();
-        }
-        let (mut commands, action) = self
-            .menu
-            .release(&mut self.theme, &mut self.icons, position);
-        if let Some(action) = action {
-            commands.extend(self.close_and_run(&action));
-        }
-        commands
+        Vec::new()
     }
 
     /// Places a window whose title bar was dropped on an output that

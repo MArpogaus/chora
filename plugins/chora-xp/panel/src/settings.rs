@@ -101,16 +101,18 @@ pub struct Settings {
 }
 
 /// What the start menu takes from the settings of its look.
-#[derive(Clone, Debug)]
-pub struct Start<'a> {
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Start {
     /// The programs of the left column.
-    pub programs: &'a [Program],
+    pub programs: Vec<Program>,
     /// The settings of Customize Start Menu.
-    pub settings: &'a Settings,
+    pub settings: Settings,
     /// The shell command of the terminal.
     pub terminal: String,
     /// The shell command of Run.
-    pub launcher: &'a str,
+    pub launcher: String,
     /// The shell command of the file manager, which opens the places.
-    pub file_manager: &'a str,
+    pub file_manager: String,
+    /// The shell command of the text editor, unless xp finds one.
+    pub editor: Option<String>,
 }

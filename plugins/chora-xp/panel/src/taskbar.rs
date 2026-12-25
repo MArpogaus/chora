@@ -4,12 +4,14 @@
 
 use std::{collections::HashMap, fmt::Write as _, path::PathBuf};
 
+use serde::{Deserialize, Serialize};
+
 use crate::{
     sheets,
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
-use chora_scene::{Command, NodeKind, OutputInfo, PropsUpdate};
+use chora_scene::{Command, NodeKind, PropsUpdate};
 
 /// The number of desktops, one per button of the pager.
 pub const DESKTOPS: usize = 4;
@@ -141,20 +143,18 @@ fn pager_on() -> bool {
 }
 
 /// A window as its task button shows it.
-#[derive(Clone)]
-pub struct Task<'a> {
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Task {
     /// The surface node.
-    pub surface: &'a str,
+    pub surface: String,
     /// The window title.
-    pub title: &'a str,
+    pub title: String,
     /// The icon of the application.
     pub icon: Option<PathBuf>,
     /// The window has the focus.
     pub active: bool,
     /// The window is minimized.
     pub minimized: bool,
-    /// The pointer is on the button.
-    pub hovered: bool,
 }
 
 /// A node of a taskbar, by its id.
@@ -174,7 +174,7 @@ pub enum Part {
 
 /// What the icons of the notification area show: the speaker and the
 /// helper, which shows the red no-sign while the microphone is off.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Icons {
     /// The speaker.
     pub speaker: Speaker,
@@ -183,7 +183,8 @@ pub struct Icons {
 }
 
 /// What the speaker of the notification area shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Speaker {
     /// Sound plays at this percent.
     On(u32),
@@ -213,115 +214,30 @@ impl Part {
     }
 }
 
-/// Which parts of the notification area show beside the helper.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Tray {
-    clock: bool,
-    speaker: bool,
-}
-
-impl Tray {
-    /// Every part.
-    const FULL: Self = Self {
-        clock: true,
-        speaker: true,
-    };
-
-    /// The width of the notification area.
-    const fn width(self) -> i32 {
-        let speaker = if self.speaker { SPEAKER } else { 0 };
-        let clock = if self.clock { TRAY_WIDTH } else { TRAY_EMPTY };
-        HELPER + speaker + clock
-    }
-}
-
-/// The taskbar of one output.
+/// The taskbar of one output, as the window manager says it: both sides
+/// know from it where each part lies.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bar {
     /// The output name.
     pub output: String,
-    /// The work area of the output.
-    area: Rect,
-    /// The surfaces with a button, from the left.
-    tasks: Vec<String>,
-    /// The last update of each task button, to skip repeats.
-    shown: HashMap<String, Command>,
-    /// The taskbar hides itself when the pointer leaves it.
-    auto_hide: bool,
-    /// What the notification area shows.
-    tray: Tray,
+    /// The work area of the output, with the taskbar.
+    pub area: Rect,
+    /// A client shows the output, as the face of a cube.
+    pub is_virtual: bool,
+    /// The settings.
+    pub settings: Settings,
     /// The buttons of the desktops show: on a screen, and on the faces of
     /// a cube that another client hosts.
-    pager: bool,
-    /// A client shows the output, as the face of a cube.
-    is_virtual: bool,
-    /// How far the taskbar slid down, and how far it goes.
-    offset: f64,
-    target: f64,
+    pub pager: bool,
+    /// The desktop that the output shows.
+    pub desktop: usize,
+    /// The windows with a button, from the left.
+    pub tasks: Vec<Task>,
+    /// The taskbar slid away until the pointer comes.
+    pub hidden: bool,
 }
 
 impl Bar {
-    /// The taskbar of an output.
-    #[must_use]
-    pub fn new(output: &OutputInfo) -> Self {
-        Self {
-            output: output.name.clone(),
-            area: output.layout_area(),
-            tasks: Vec::new(),
-            shown: HashMap::new(),
-            auto_hide: false,
-            tray: Tray::FULL,
-            pager: output.is_virtual != Some(true),
-            is_virtual: output.is_virtual == Some(true),
-            offset: 0.0,
-            target: 0.0,
-        }
-    }
-
-    /// Takes the settings: a taskbar that hides itself leaves the work
-    /// area to the windows but for its strip, and slides away.
-    pub fn configure(&mut self, settings: Settings) {
-        self.tray = Tray {
-            clock: settings.clock,
-            speaker: settings.speaker,
-        };
-        self.auto_hide = settings.auto_hide;
-        self.hide(settings.auto_hide);
-    }
-
-    /// Slides the taskbar away or back; only one that hides itself goes.
-    pub fn hide(&mut self, hidden: bool) {
-        self.target = if hidden && self.auto_hide {
-            f64::from(HEIGHT - HIDDEN_STRIP)
-        } else {
-            0.0
-        };
-    }
-
-    /// Whether the taskbar slides.
-    #[must_use]
-    pub fn sliding(&self) -> bool {
-        (self.offset - self.target).abs() > f64::EPSILON
-    }
-
-    /// The next step of the slide after `dt` seconds.
-    pub fn slide(&mut self, dt: f64) -> Option<Command> {
-        if !self.sliding() {
-            return None;
-        }
-        let step = f64::from(HEIGHT) * dt / SLIDE_TIME;
-        self.offset = if self.offset < self.target {
-            (self.offset + step).min(self.target)
-        } else {
-            (self.offset - step).max(self.target)
-        };
-        let [x, y] = self.origin().map(f64::from);
-        Some(update(&self.group(), PropsUpdate::at([x, y + self.offset])))
-    }
-
-    fn group(&self) -> String {
-        format!("xp-bar-{}", self.output)
-    }
-
     /// Whether a node belongs to the taskbar.
     #[must_use]
     pub fn owns(&self, node: &str) -> bool {
@@ -339,42 +255,29 @@ impl Bar {
             && node.ends_with(&format!("-{}", self.output))
     }
 
-    fn task_id(&self, surface: &str) -> String {
-        format!("xp-task-{surface}-{}", self.output)
-    }
-
-    /// The work area of the output, with the taskbar.
-    #[must_use]
-    pub fn area(&self) -> Rect {
-        self.area
-    }
-
     /// The height that the taskbar takes from the windows: its own, or that
     /// of its strip when it hides itself.
     #[must_use]
     pub fn edge(&self) -> i32 {
-        if self.auto_hide { HIDDEN_STRIP } else { HEIGHT }
+        edge(self.settings)
+    }
+
+    /// The work area that the taskbar leaves to the windows.
+    #[must_use]
+    pub fn usable(&self) -> Rect {
+        let [x, y, w, h] = self.area;
+        [x, y, w, h - self.edge()]
     }
 
     /// The height that the taskbar reserves at the bottom of its output:
     /// its own, its strip while it is hidden, none on a virtual output.
     #[must_use]
     pub fn reserve(&self) -> i32 {
-        match (self.is_virtual, self.target > 0.0) {
+        match (self.is_virtual, self.hidden) {
             (true, _) => 0,
             (false, true) => HIDDEN_STRIP,
             (false, false) => HEIGHT,
         }
-    }
-
-    /// Shows the buttons of the desktops or not, and tells whether that
-    /// changed; the caller redraws them and the task buttons. A face of a
-    /// cube has them only when a client hosts the cube, and no taskbar
-    /// has them when the setting is off.
-    pub fn show_pager(&mut self, hosted: bool, wanted: bool) -> bool {
-        let was = self.pager;
-        self.pager = wanted && (hosted || !self.is_virtual);
-        was != self.pager
     }
 
     /// The top-left corner of the taskbar in scene coordinates.
@@ -384,92 +287,9 @@ impl Bar {
         [x, y + h - HEIGHT]
     }
 
-    /// Creates the taskbar with its background, start button, desktop
-    /// buttons and tray.
-    pub fn create(
-        &self,
-        theme: &mut Theme,
-        parent: &str,
-        (clock, icons): (&str, Icons),
-        desktop: usize,
-    ) -> Vec<Command> {
-        let image = |id: String| Command::Create {
-            id,
-            kind: NodeKind::Image,
-            parent: self.group(),
-            props: PropsUpdate::default(),
-        };
-        let mut commands = vec![
-            Command::Create {
-                id: self.group(),
-                kind: NodeKind::Group,
-                parent: parent.into(),
-                props: PropsUpdate::default(),
-            },
-            image(format!("xp-panel-{}", self.output)),
-            image(format!("xp-start-{}", self.output)),
-            image(format!("xp-tray-{}", self.output)),
-            image(self.speaker_id()),
-            image(self.helper_id()),
-        ];
-        commands.extend((0..DESKTOPS).map(|d| image(self.pager_id(d))));
-        commands.extend(self.layout(theme));
-        commands.push(self.start(theme, "normal"));
-        commands.extend(self.tray(theme, clock, icons));
-        commands.extend(self.pager(theme, desktop, None));
-        commands
-    }
-
-    /// Moves the taskbar to the new work area of its output.
-    pub fn resize(
-        &mut self,
-        theme: &mut Theme,
-        output: &OutputInfo,
-        (clock, icons): (&str, Icons),
-    ) -> Vec<Command> {
-        self.area = output.layout_area();
-        let mut commands = self.layout(theme);
-        commands.extend(self.tray(theme, clock, icons));
-        commands
-    }
-
-    /// The group at the bottom of the work area and the background over
-    /// its width, XP's rows of blue.
-    fn layout(&self, theme: &mut Theme) -> Vec<Command> {
-        let [x, y] = self.origin().map(f64::from);
-        let picture = Picture::new(32, HEIGHT).svg(rows(32, 0));
-        vec![
-            update(&self.group(), PropsUpdate::at([x, y + self.offset])),
-            update(
-                &format!("xp-panel-{}", self.output),
-                PropsUpdate {
-                    image: Some(theme.render_flat(&picture)),
-                    size: Some([f64::from(self.area[2]), f64::from(HEIGHT)]),
-                    slice: Some([0.0; 4]),
-                    ..PropsUpdate::default()
-                },
-            ),
-        ]
-    }
-
-    /// The start button in a look: `normal`, `hover` or `pressed`.
-    pub fn start(&self, theme: &mut Theme, look: &str) -> Command {
-        let picture = start_button(theme, look);
-        update(
-            &format!("xp-start-{}", self.output),
-            PropsUpdate {
-                image: Some(theme.render(&picture)),
-                ..PropsUpdate::default()
-            },
-        )
-    }
-
-    fn speaker_id(&self) -> String {
-        format!("xp-speaker-{}", self.output)
-    }
-
-    fn helper_id(&self) -> String {
-        format!("xp-helper-{}", self.output)
+    /// The width of the notification area.
+    fn tray_width(&self) -> i32 {
+        tray_width(self.settings.clock, self.settings.speaker)
     }
 
     /// The button of a desktop in scene coordinates.
@@ -486,64 +306,12 @@ impl Bar {
         ]
     }
 
-    fn pager_id(&self, desktop: usize) -> String {
-        format!("xp-pager-{desktop}-{}", self.output)
-    }
-
-    /// The buttons of the desktops, the current one down, and one maybe
-    /// under the pointer.
-    pub fn pager(&self, theme: &mut Theme, current: usize, hovered: Option<usize>) -> Vec<Command> {
-        let left = self.area[2] - self.tray_width() - PAGER_WIDTH;
-        let visible = Some(self.pager);
-        (0..DESKTOPS)
-            .zip(0..)
-            .map(|(desktop, i)| {
-                let (fill, edge) = pager_colors(desktop == current, hovered == Some(desktop));
-                let label = Text::new(
-                    &(i + 1).to_string(),
-                    Font::UiBold,
-                    WHITE,
-                    [0, 0, PAGER_BUTTON, PAGER_BUTTON],
-                )
-                .centered();
-                let size = f64::from(PAGER_BUTTON) - 1.0;
-                let light = if desktop == current {
-                    String::new()
-                } else {
-                    format!(
-                        r#"<path d="M3.5 1.5H{}" stroke="{PAGER_LIGHT}" stroke-opacity="0.7"/>"#,
-                        size - 2.5
-                    )
-                };
-                let picture = Picture::new(PAGER_BUTTON, PAGER_BUTTON)
-                    .svg(format!(
-                        r#"<rect x="0.5" y="0.5" width="{size}" height="{size}" rx="3" fill="{fill}" stroke="{edge}"/>{light}"#
-                    ))
-                    .text(label);
-                update(
-                    &self.pager_id(desktop),
-                    PropsUpdate {
-                        image: Some(theme.render(&picture)),
-                        visible,
-                        ..PropsUpdate::at([f64::from(left + i * (PAGER_BUTTON + PAGER_GAP)),
-                            f64::from(PAGER_TOP)])
-                    },
-                )
-            })
-            .collect()
-    }
-
-    /// The width of the notification area.
-    fn tray_width(&self) -> i32 {
-        self.tray.width()
-    }
-
     /// The clock in scene coordinates, while it shows: a double click
     /// there opens Date and Time.
     #[must_use]
     pub fn clock_rect(&self) -> Option<Rect> {
         let [x, y, w, h] = self.area;
-        self.tray
+        self.settings
             .clock
             .then(|| [x + w - TRAY_WIDTH, y + h - HEIGHT, TRAY_WIDTH, HEIGHT])
     }
@@ -554,7 +322,7 @@ impl Bar {
     pub fn speaker_rect(&self) -> Option<Rect> {
         let [x, y, w, h] = self.area;
         let left = x + w - self.tray_width() + HELPER;
-        (self.tray.speaker).then_some([left, y + h - HEIGHT, SPEAKER, HEIGHT])
+        (self.settings.speaker).then_some([left, y + h - HEIGHT, SPEAKER, HEIGHT])
     }
 
     /// The helper in scene coordinates: a click there opens the chat.
@@ -562,90 +330,6 @@ impl Bar {
     pub fn helper_rect(&self) -> Rect {
         let [x, y, w, h] = self.area;
         [x + w - self.tray_width(), y + h - HEIGHT, HELPER, HEIGHT]
-    }
-
-    /// The notification area with the speaker and the clock, at the right
-    /// edge.
-    pub fn tray(&self, theme: &mut Theme, clock: &str, icons: Icons) -> Vec<Command> {
-        let width = self.tray_width();
-        let clock = self.tray.clock.then_some(clock);
-        let speaker = self.tray.speaker.then_some(icons.speaker);
-        let picture = tray(theme, width, clock, (speaker, icons.mic_off));
-        let blank = Picture::new(SPEAKER, HEIGHT);
-        let helper = Picture::new(HELPER, HEIGHT);
-        let left = f64::from(self.area[2] - width);
-        vec![
-            update(
-                &format!("xp-tray-{}", self.output),
-                PropsUpdate {
-                    image: Some(theme.render(&picture)),
-                    meta: Some([("text".to_owned(), clock.unwrap_or_default().to_owned())].into()),
-                    ..PropsUpdate::at([left, 0.0])
-                },
-            ),
-            update(
-                &self.speaker_id(),
-                PropsUpdate {
-                    image: Some(theme.render(&blank)),
-                    visible: Some(self.tray.speaker),
-                    ..PropsUpdate::at([left + f64::from(HELPER), 0.0])
-                },
-            ),
-            update(
-                &self.helper_id(),
-                PropsUpdate {
-                    image: Some(theme.render(&helper)),
-                    ..PropsUpdate::at([left, 0.0])
-                },
-            ),
-        ]
-    }
-
-    /// The task buttons: new ones for new windows, none for closed ones,
-    /// and every button in its look and place.
-    pub fn tasks(&mut self, theme: &mut Theme, tasks: &[Task<'_>]) -> Vec<Command> {
-        let mut commands: Vec<Command> = self
-            .tasks
-            .iter()
-            .filter(|s| !tasks.iter().any(|t| t.surface == s.as_str()))
-            .map(|s| Command::Remove {
-                id: self.task_id(s),
-                to: None,
-            })
-            .collect();
-        for task in tasks {
-            if !self.tasks.iter().any(|s| s == task.surface) {
-                commands.push(Command::Create {
-                    id: self.task_id(task.surface),
-                    kind: NodeKind::Image,
-                    parent: self.group(),
-                    props: PropsUpdate::default(),
-                });
-            }
-        }
-        self.tasks = tasks.iter().map(|t| t.surface.to_string()).collect();
-        self.shown
-            .retain(|s, _| tasks.iter().any(|t| t.surface == s));
-        for (i, task) in tasks.iter().enumerate() {
-            let update = self.task(theme, i, task);
-            if self.shown.get(task.surface) != Some(&update) {
-                self.shown.insert(task.surface.into(), update.clone());
-                commands.push(update);
-            }
-        }
-        commands
-    }
-
-    fn task(&self, theme: &mut Theme, index: usize, task: &Task<'_>) -> Command {
-        let [x, _, w, _] = self.task_rect(index);
-        let picture = task_picture(w, task);
-        update(
-            &self.task_id(task.surface),
-            PropsUpdate {
-                image: Some(theme.render(&picture)),
-                ..PropsUpdate::at([x, TASK_TOP])
-            },
-        )
     }
 
     /// The rectangle of the n-th task button in the taskbar.
@@ -664,21 +348,342 @@ impl Bar {
     }
 
     /// The task button of a surface in scene coordinates.
+    #[must_use]
     pub fn task_target(&self, surface: &str) -> Option<[f64; 4]> {
-        let index = self.tasks.iter().position(|s| s == surface)?;
+        let index = self.tasks.iter().position(|t| t.surface == surface)?;
         let [x, y, w, h] = self.task_rect(index);
         let [ox, oy] = self.origin();
         Some([ox + x, oy + y, w, h].map(f64::from))
+    }
+}
+
+/// The width of the notification area with or without its clock and its
+/// speaker.
+fn tray_width(clock: bool, speaker: bool) -> i32 {
+    let speaker = if speaker { SPEAKER } else { 0 };
+    HELPER + speaker + if clock { TRAY_WIDTH } else { TRAY_EMPTY }
+}
+
+/// The height that a taskbar takes from the windows under some settings.
+#[must_use]
+pub fn edge(settings: Settings) -> i32 {
+    if settings.auto_hide {
+        HIDDEN_STRIP
+    } else {
+        HEIGHT
+    }
+}
+
+/// What every taskbar shows beside its own.
+#[derive(Clone, Copy)]
+pub struct Look<'a> {
+    /// The time in the notification area.
+    pub clock: &'a str,
+    /// Its icons.
+    pub icons: Icons,
+    /// The node under the pointer.
+    pub hover: Option<&'a str>,
+    /// The output whose start menu is open.
+    pub open: Option<&'a str>,
+}
+
+/// The taskbar of one output as the scene has it.
+pub struct Strip {
+    bar: Bar,
+    /// How far the taskbar slid down.
+    offset: f64,
+    /// The last update of each node, to skip repeats.
+    shown: HashMap<String, Command>,
+}
+
+impl Strip {
+    /// The nodes of a taskbar under a parent, still without pictures.
+    #[must_use]
+    pub fn create(bar: Bar, parent: &str) -> (Self, Vec<Command>) {
+        let output = &bar.output;
+        let mut commands = vec![Command::Create {
+            id: group(output),
+            kind: NodeKind::Group,
+            parent: parent.into(),
+            props: PropsUpdate::default(),
+        }];
+        let parts = ["panel", "start", "tray", "speaker", "helper"];
+        commands.extend(parts.map(|part| image(output, part)));
+        commands.extend((0..DESKTOPS).map(|d| image(output, &format!("pager-{d}"))));
+        commands.extend((bar.tasks.iter()).map(|t| image(output, &task_part(&t.surface))));
+        let offset = if bar.hidden { slid() } else { 0.0 };
+        let strip = Self {
+            bar,
+            offset,
+            shown: HashMap::new(),
+        };
+        (strip, commands)
+    }
+
+    /// The taskbar as it was said last.
+    #[must_use]
+    pub const fn bar(&self) -> &Bar {
+        &self.bar
+    }
+
+    /// The taskbar as it is said now: new task buttons for new windows, none
+    /// for closed ones, and every part in its look and place.
+    pub fn follow(&mut self, theme: &mut Theme, bar: &Bar, look: Look<'_>) -> Vec<Command> {
+        let old = std::mem::replace(&mut self.bar, bar.clone());
+        let has = |list: &[Task], surface: &str| list.iter().any(|t| t.surface == surface);
+        let mut commands = Vec::new();
+        for gone in old.tasks.iter().filter(|t| !has(&bar.tasks, &t.surface)) {
+            let id = id(&bar.output, &task_part(&gone.surface));
+            self.shown.remove(&id);
+            commands.push(Command::Remove { id, to: None });
+        }
+        let new = bar.tasks.iter().filter(|t| !has(&old.tasks, &t.surface));
+        commands.extend(new.map(|t| image(&bar.output, &task_part(&t.surface))));
+        commands.extend(self.draw(theme, look));
+        commands
+    }
+
+    /// Every part whose look or place changed.
+    pub fn draw(&mut self, theme: &mut Theme, look: Look<'_>) -> Vec<Command> {
+        let mut updates = vec![
+            self.place(),
+            self.background(theme),
+            self.start(theme, look),
+        ];
+        updates.extend(self.tray(theme, look));
+        updates.extend(self.pager(theme, look.hover));
+        let tasks = self.bar.tasks.iter().enumerate();
+        updates.extend(tasks.map(|(i, task)| self.task(theme, i, task, look.hover)));
+        updates.retain(|update| {
+            let Command::Update { id, .. } = update else {
+                return true;
+            };
+            let new = self.shown.get(id) != Some(update);
+            if new {
+                self.shown.insert(id.clone(), update.clone());
+            }
+            new
+        });
+        updates
+    }
+
+    /// Forgets what shows, so that [`Self::draw`] shows everything again, as
+    /// at another scale.
+    pub fn forget(&mut self) {
+        self.shown.clear();
+    }
+
+    fn target(&self) -> f64 {
+        if self.bar.hidden { slid() } else { 0.0 }
+    }
+
+    /// Whether the taskbar slides.
+    #[must_use]
+    pub fn sliding(&self) -> bool {
+        (self.offset - self.target()).abs() > f64::EPSILON
+    }
+
+    /// The next step of the slide after `dt` seconds.
+    pub fn slide(&mut self, dt: f64) -> Option<Command> {
+        if !self.sliding() {
+            return None;
+        }
+        let step = f64::from(HEIGHT) * dt / SLIDE_TIME;
+        self.offset = if self.offset < self.target() {
+            (self.offset + step).min(self.target())
+        } else {
+            (self.offset - step).max(self.target())
+        };
+        let place = self.place();
+        self.shown.insert(group(&self.bar.output), place.clone());
+        Some(place)
+    }
+
+    /// The group at the bottom of the work area.
+    fn place(&self) -> Command {
+        let [x, y] = self.bar.origin().map(f64::from);
+        update(
+            group(&self.bar.output),
+            PropsUpdate::at([x, y + self.offset]),
+        )
+    }
+
+    /// The background over the width of the output, XP's rows of blue.
+    fn background(&self, theme: &mut Theme) -> Command {
+        let picture = Picture::new(32, HEIGHT).svg(rows(32, 0));
+        self.part(
+            "panel",
+            PropsUpdate {
+                image: Some(theme.render_flat(&picture)),
+                size: Some([f64::from(self.bar.area[2]), f64::from(HEIGHT)]),
+                slice: Some([0.0; 4]),
+                ..PropsUpdate::default()
+            },
+        )
+    }
+
+    /// The start button: down while its menu is open, lit under the
+    /// pointer.
+    fn start(&self, theme: &mut Theme, look: Look<'_>) -> Command {
+        let state = if look.open == Some(self.bar.output.as_str()) {
+            "pressed"
+        } else if look.hover == Some(id(&self.bar.output, "start").as_str()) {
+            "hover"
+        } else {
+            "normal"
+        };
+        let picture = start_button(theme, state);
+        self.part(
+            "start",
+            PropsUpdate {
+                image: Some(theme.render(&picture)),
+                ..PropsUpdate::default()
+            },
+        )
+    }
+
+    /// The buttons of the desktops, the current one down, and one maybe
+    /// under the pointer.
+    fn pager(&self, theme: &mut Theme, hover: Option<&str>) -> Vec<Command> {
+        let current = self.bar.desktop;
+        let hovered = match hover.and_then(Part::of) {
+            Some(Part::Pager(desktop)) => Some(desktop),
+            _ => None,
+        };
+        (0..DESKTOPS)
+            .zip(1..)
+            .map(|(desktop, number)| {
+                let picture = pager_button(number, desktop == current, hovered == Some(desktop));
+                let left = self.bar.pager_rect(desktop)[0] - self.bar.area[0];
+                self.part(
+                    &format!("pager-{desktop}"),
+                    PropsUpdate {
+                        image: Some(theme.render(&picture)),
+                        visible: Some(self.bar.pager),
+                        ..PropsUpdate::at([left, PAGER_TOP])
+                    },
+                )
+            })
+            .collect()
+    }
+
+    /// The notification area with the speaker and the clock, at the right
+    /// edge.
+    fn tray(&self, theme: &mut Theme, look: Look<'_>) -> [Command; 3] {
+        let settings = self.bar.settings;
+        let width = self.bar.tray_width();
+        let clock = settings.clock.then_some(look.clock);
+        let speaker = settings.speaker.then_some(look.icons.speaker);
+        let picture = tray(theme, width, clock, (speaker, look.icons.mic_off));
+        let blank = Picture::new(SPEAKER, HEIGHT);
+        let helper = Picture::new(HELPER, HEIGHT);
+        let left = self.bar.area[2] - width;
+        let text = clock.unwrap_or_default().to_owned();
+        [
+            self.part(
+                "tray",
+                PropsUpdate {
+                    image: Some(theme.render(&picture)),
+                    meta: Some([("text".to_owned(), text)].into()),
+                    ..PropsUpdate::at([left, 0])
+                },
+            ),
+            self.part(
+                "speaker",
+                PropsUpdate {
+                    image: Some(theme.render(&blank)),
+                    visible: Some(settings.speaker),
+                    ..PropsUpdate::at([left + HELPER, 0])
+                },
+            ),
+            self.part(
+                "helper",
+                PropsUpdate {
+                    image: Some(theme.render(&helper)),
+                    ..PropsUpdate::at([left, 0])
+                },
+            ),
+        ]
+    }
+
+    fn task(&self, theme: &mut Theme, index: usize, task: &Task, hover: Option<&str>) -> Command {
+        let hovered = matches!(hover.and_then(Part::of), Some(Part::Task(s)) if s == task.surface);
+        let [x, _, w, _] = self.bar.task_rect(index);
+        let picture = task_picture(w, task, hovered);
+        self.part(
+            &task_part(&task.surface),
+            PropsUpdate {
+                image: Some(theme.render(&picture)),
+                ..PropsUpdate::at([x, TASK_TOP])
+            },
+        )
+    }
+
+    fn part(&self, part: &str, props: PropsUpdate) -> Command {
+        update(id(&self.bar.output, part), props)
     }
 
     /// Removes the taskbar.
     #[must_use]
     pub fn remove(&self) -> Command {
         Command::Remove {
-            id: self.group(),
+            id: group(&self.bar.output),
             to: None,
         }
     }
+}
+
+/// How far down a taskbar that is away lies.
+fn slid() -> f64 {
+    f64::from(HEIGHT - HIDDEN_STRIP)
+}
+
+fn group(output: &str) -> String {
+    id(output, "bar")
+}
+
+/// The id of a part of the taskbar of an output, as [`Part::of`] reads it.
+fn id(output: &str, part: &str) -> String {
+    format!("xp-{part}-{output}")
+}
+
+fn task_part(surface: &str) -> String {
+    format!("task-{surface}")
+}
+
+fn image(output: &str, part: &str) -> Command {
+    Command::Create {
+        id: id(output, part),
+        kind: NodeKind::Image,
+        parent: group(output),
+        props: PropsUpdate::default(),
+    }
+}
+
+/// The button of a desktop with its number.
+fn pager_button(number: usize, current: bool, hovered: bool) -> Picture {
+    let (fill, edge) = pager_colors(current, hovered);
+    let label = Text::new(
+        &number.to_string(),
+        Font::UiBold,
+        WHITE,
+        [0, 0, PAGER_BUTTON, PAGER_BUTTON],
+    )
+    .centered();
+    let size = f64::from(PAGER_BUTTON) - 1.0;
+    let light = if current {
+        String::new()
+    } else {
+        format!(
+            r#"<path d="M3.5 1.5H{}" stroke="{PAGER_LIGHT}" stroke-opacity="0.7"/>"#,
+            size - 2.5
+        )
+    };
+    Picture::new(PAGER_BUTTON, PAGER_BUTTON)
+        .svg(format!(
+            r#"<rect x="0.5" y="0.5" width="{size}" height="{size}" rx="3" fill="{fill}" stroke="{edge}"/>{light}"#
+        ))
+        .text(label)
 }
 
 /// The notification area of a width, with the helper and the speaker at the
@@ -737,8 +742,8 @@ fn task_fallback(x: i32, y: i32) -> String {
 
 /// The picture of a task button of a width: the frame of its look, the
 /// icon and the title on one centre line.
-fn task_picture(w: i32, task: &Task<'_>) -> Picture {
-    let prefix = match (task.active && !task.minimized, task.minimized, task.hovered) {
+fn task_picture(w: i32, task: &Task, hovered: bool) -> Picture {
+    let prefix = match (task.active && !task.minimized, task.minimized, hovered) {
         (true, _, true) => "focus-hover",
         (true, _, false) => "focus",
         (false, _, true) => "hover",
@@ -758,7 +763,7 @@ fn task_picture(w: i32, task: &Task<'_>) -> Picture {
         }
     }
     picture.text(Text::new(
-        task.title,
+        &task.title,
         Font::Ui,
         WHITE,
         [left + shift, shift, w - left - 6, TASK_HEIGHT],
@@ -823,11 +828,7 @@ pub fn preview(
             }
         }
         Some(clock) => {
-            let width = Tray {
-                clock: !clock.is_empty(),
-                speaker: true,
-            }
-            .width();
+            let width = tray_width(!clock.is_empty(), true);
             let clock = (!clock.is_empty()).then_some(clock);
             let tray = tray(theme, width, clock, (Some(Speaker::On(40)), false));
             picture = picture.layers_of(tray, [w - width, bar_y]);
@@ -853,11 +854,8 @@ fn start_mark(theme: &Theme) -> PathBuf {
         .unwrap_or_else(|| theme.path("winxp/start-mark.svg"))
 }
 
-fn update(id: &str, props: PropsUpdate) -> Command {
-    Command::Update {
-        id: id.into(),
-        props,
-    }
+fn update(id: String, props: PropsUpdate) -> Command {
+    Command::Update { id, props }
 }
 
 /// The rows of the taskbar at its height: the five light rows at the top
@@ -897,33 +895,33 @@ mod tests {
     #[test]
     fn a_task_button_without_an_icon_draws_the_fallback_glyph() {
         use crate::theme::Layer;
-        let task = Task {
-            surface: "s1",
-            title: "foot",
-            icon: None,
-            active: false,
-            minimized: false,
-            hovered: false,
-        };
-        let picture = task_picture(200, &task);
+        let picture = task_picture(200, &task(1), false);
         assert!(
             picture.layers.iter().any(|l| matches!(l, Layer::Svg(_))),
             "a button without an icon leaves the slot empty"
         );
     }
 
+    fn task(n: usize) -> Task {
+        Task {
+            surface: format!("s{n}"),
+            title: "foot".into(),
+            icon: None,
+            active: false,
+            minimized: false,
+        }
+    }
+
     fn bar(tasks: usize) -> Bar {
         Bar {
             output: "DP-1".into(),
             area: [0, 0, 1280, 800],
-            tasks: (0..tasks).map(|i| format!("s{i}")).collect(),
-            shown: HashMap::new(),
-            auto_hide: false,
-            tray: Tray::FULL,
-            pager: true,
             is_virtual: false,
-            offset: 0.0,
-            target: 0.0,
+            settings: SHOWN,
+            pager: true,
+            desktop: 0,
+            tasks: (0..tasks).map(task).collect(),
+            hidden: false,
         }
     }
 
@@ -931,14 +929,12 @@ mod tests {
     fn the_icon_and_the_title_of_a_task_button_share_a_centre_line() {
         for (active, minimized) in [(false, false), (true, false), (false, true)] {
             let task = Task {
-                surface: "s1",
-                title: "foot",
                 icon: Some("/i/terminal.png".into()),
                 active,
                 minimized,
-                hovered: false,
+                ..task(1)
             };
-            let picture = task_picture(180, &task);
+            let picture = task_picture(180, &task, false);
             let mut centres = Vec::new();
             for layer in &picture.layers {
                 match layer {
@@ -1036,26 +1032,68 @@ mod tests {
         assert_eq!(bar(1).task_target("s0"), Some([105.0, 773.0, 160.0, 24.0]));
     }
 
-    /// It slides down until its strip of 2 pixels shows, in 0.15 s.
-    /// The pointer at the bottom edge brings it back.
+    /// It slides down until its strip of 2 pixels shows, in 0.15 s, and
+    /// back.
     #[test]
     fn a_taskbar_that_hides_itself_leaves_the_work_area_to_the_windows() {
         let mut bar = bar(0);
-        assert_eq!(bar.edge(), HEIGHT);
-        bar.configure(Settings {
-            auto_hide: true,
-            ..SHOWN
-        });
-        assert_eq!(bar.edge(), HIDDEN_STRIP);
-        assert!(bar.sliding());
-        bar.slide(0.1);
-        assert!(bar.sliding());
-        bar.slide(0.1);
-        assert!(!bar.sliding());
-        assert!((bar.offset - 28.0).abs() < 1e-9);
-        bar.hide(false);
-        bar.slide(0.2);
-        assert!(bar.offset.abs() < 1e-9);
+        assert_eq!((bar.edge(), bar.reserve()), (HEIGHT, HEIGHT));
+        bar.settings.auto_hide = true;
+        bar.hidden = true;
+        assert_eq!((bar.edge(), bar.reserve()), (HIDDEN_STRIP, HIDDEN_STRIP));
+        bar.is_virtual = true;
+        assert_eq!(bar.reserve(), 0, "a face of a cube");
+        bar.hidden = false;
+        let (mut strip, _) = Strip::create(bar, "root");
+        assert!(!strip.sliding());
+        strip.bar.hidden = true;
+        strip.slide(0.1);
+        assert!(strip.sliding());
+        strip.slide(0.1);
+        assert!(!strip.sliding());
+        assert!((strip.offset - 28.0).abs() < 1e-9);
+        strip.bar.hidden = false;
+        strip.slide(0.2);
+        assert!(strip.offset.abs() < 1e-9);
+    }
+
+    /// A taskbar shows again only what changed, and a window that opens or
+    /// closes brings and takes its button.
+    #[test]
+    fn a_taskbar_repeats_nothing() {
+        let (mut theme, cache) = crate::sheets::tests::theme("taskbar-follow");
+        let look = Look {
+            clock: "6:46 AM",
+            icons: Icons {
+                speaker: Speaker::On(40),
+                mic_off: false,
+            },
+            hover: None,
+            open: None,
+        };
+        let (mut strip, _) = Strip::create(bar(1), "root");
+        assert_ne!(strip.draw(&mut theme, look), []);
+        assert_eq!(strip.follow(&mut theme, &bar(1), look), []);
+        let ids = |commands: Vec<Command>| -> Vec<String> {
+            let id = |command: Command| match command {
+                Command::Create { id, .. } => format!("+{id}"),
+                Command::Remove { id, .. } => format!("-{id}"),
+                Command::Update { id, .. } => id,
+                other => format!("{other:?}"),
+            };
+            commands.into_iter().map(id).collect()
+        };
+        let grown = ids(strip.follow(&mut theme, &bar(2), look));
+        assert_eq!(grown, ["+xp-task-s1-DP-1", "xp-task-s1-DP-1"]);
+        let shrunk = ids(strip.follow(&mut theme, &bar(1), look));
+        assert_eq!(shrunk, ["-xp-task-s1-DP-1"]);
+        let hover = Some("xp-start-DP-1");
+        let lit = ids(strip.draw(&mut theme, Look { hover, ..look }));
+        assert_eq!(lit, ["xp-start-DP-1"]);
+        let open = Some("DP-1");
+        let down = ids(strip.draw(&mut theme, Look { open, ..look }));
+        assert_eq!(down, ["xp-start-DP-1"]);
+        let _ = std::fs::remove_dir_all(cache);
     }
 
     /// The settings of XP: every part shows.
@@ -1086,7 +1124,7 @@ mod tests {
     #[test]
     fn the_tray_has_an_icon_for_the_speaker_and_a_clock() {
         let (theme, cache) = crate::sheets::tests::theme("tray-texts");
-        let width = Tray::FULL.width();
+        let width = tray_width(true, true);
         assert_eq!(
             texts(&tray(
                 &theme,
@@ -1099,11 +1137,7 @@ mod tests {
         assert_eq!(
             texts(&tray(
                 &theme,
-                Tray {
-                    clock: false,
-                    speaker: true
-                }
-                .width(),
+                tray_width(false, true),
                 None,
                 icons(Speaker::Off, false)
             ))
@@ -1128,7 +1162,7 @@ mod tests {
     ) -> (Vec<crate::sheets::tests::Ink>, i32) {
         let (mut theme, cache) = crate::sheets::tests::theme(&format!("tray-ink-{step}"));
         theme.set_scale(f64::from(step));
-        let width = Tray::FULL.width();
+        let width = tray_width(true, true);
         let picture = tray(&theme, width, Some(clock), icons);
         let image = crate::sheets::tests::draw(&mut theme, &picture);
         let found = crate::sheets::tests::runs(&image, 7 * step, |c| light(c) || red(c));
@@ -1204,7 +1238,12 @@ mod tests {
             assert!((icon.top + icon.bottom - HEIGHT).abs() <= slack, "{icon:?}");
         }
         let (mut theme, cache) = crate::sheets::tests::theme("tray-red");
-        let picture = tray(&theme, Tray::FULL.width(), None, icons(Speaker::Off, false));
+        let picture = tray(
+            &theme,
+            tray_width(true, true),
+            None,
+            icons(Speaker::Off, false),
+        );
         let image = crate::sheets::tests::draw(&mut theme, &picture);
         let reds: Vec<[u8; 3]> = (0..i32::try_from(image.width()).expect("w"))
             .flat_map(|x| (0..HEIGHT).map(move |y| [x, y]))
@@ -1226,7 +1265,7 @@ mod tests {
             let (mut theme, cache) = crate::sheets::tests::theme("tray-level");
             let picture = tray(
                 &theme,
-                Tray::FULL.width(),
+                tray_width(true, true),
                 None,
                 icons(Speaker::On(percent), false),
             );
@@ -1251,7 +1290,7 @@ mod tests {
     fn a_muted_speaker_keeps_its_cone_and_wears_the_no_sign_as_a_badge() {
         let (mut theme, cache) = crate::sheets::tests::theme("tray-cone");
         let mut cone = |speaker| {
-            let picture = tray(&theme, Tray::FULL.width(), None, icons(speaker, false));
+            let picture = tray(&theme, tray_width(true, true), None, icons(speaker, false));
             let image = crate::sheets::tests::draw(&mut theme, &picture);
             let left = HELPER + (SPEAKER - TRAY_ICON) / 2;
             let top = (HEIGHT - TRAY_ICON) / 2;
@@ -1275,7 +1314,7 @@ mod tests {
     #[test]
     fn the_tray_has_the_same_width_muted_or_not() {
         let (theme, cache) = crate::sheets::tests::theme("tray-width");
-        let width = Tray::FULL.width();
+        let width = tray_width(true, true);
         let on = tray(
             &theme,
             width,
@@ -1311,7 +1350,7 @@ mod tests {
     #[test]
     fn the_helper_shows_the_red_no_sign_while_the_microphone_is_off_at_the_same_width() {
         let (theme, cache) = crate::sheets::tests::theme("tray-mic");
-        let width = Tray::FULL.width();
+        let width = tray_width(true, true);
         let on = tray(
             &theme,
             width,
@@ -1380,16 +1419,13 @@ mod tests {
     #[test]
     fn a_minimized_window_never_has_the_pressed_look_of_the_active_one() {
         let (mut theme, cache) = crate::sheets::tests::theme("taskbar-minimized");
-        let bar = bar(1);
+        let (strip, _) = Strip::create(bar(1), "root");
         let task = |active, minimized| Task {
-            surface: "s0",
-            title: "Notes",
-            icon: None,
             active,
             minimized,
-            hovered: false,
+            ..task(0)
         };
-        let mut image = |t: Task<'_>| match bar.task(&mut theme, 0, &t) {
+        let mut image = |t: Task| match strip.task(&mut theme, 0, &t, None) {
             Command::Update { props, .. } => props.image,
             other => panic!("{other:?}"),
         };
@@ -1420,23 +1456,18 @@ mod tests {
             x + w
         };
         assert!(right(&bar) <= 1280 - TRAY_WIDTH - PAGER_WIDTH);
-        assert!(!bar.show_pager(true, true), "a screen shows them already");
-        assert!(bar.show_pager(true, false), "off hides them");
+        bar.pager = false;
         assert!(
             right(&bar) > 1280 - TRAY_WIDTH - PAGER_WIDTH,
             "the tasks use the room"
         );
-        assert!(bar.show_pager(false, true), "on shows them again");
     }
 
     #[test]
     fn without_the_clock_the_tray_shrinks() {
         let mut bar = bar(0);
         assert!(bar.clock_rect().is_some());
-        bar.configure(Settings {
-            clock: false,
-            ..SHOWN
-        });
+        bar.settings.clock = false;
         assert_eq!(bar.tray_width(), TRAY_EMPTY + SPEAKER + HELPER);
         assert_eq!(bar.clock_rect(), None);
     }

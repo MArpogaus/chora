@@ -587,7 +587,6 @@ dependencies = [
  "chora-draw",
  "chora-kit",
  "chora-scene",
- "clap",
  "schemars",
  "serde",
  "serde_json",
@@ -599,6 +598,7 @@ version = "0.9.0-rc.4"
 dependencies = [
  "chora-kit",
  "chora-scene",
+ "clap",
  "resvg",
  "schemars",
  "serde",
@@ -675,6 +675,7 @@ dependencies = [
  "resvg",
  "schemars",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
