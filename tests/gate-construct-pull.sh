@@ -222,6 +222,15 @@ r = nodes[0]["rects"].get("HEADLESS-1") if nodes else None
 print(round(r[2]) if r else 0)'
 }
 
+framed_window() {
+    until_ok 'probe | grep -q " xp VIRTUAL-1 "' 80 || fail "the probe window came to no xp face: $(probe)"
+    read -r surface _ _ x y <<<"$(probe)"
+    [ -z "${PULL_RACE:-}" ] || y=$((y + 300))
+    until_ok 'ctl query "id:xp-title-$surface" | grep -q VIRTUAL-1' 40 || fail "the window has no title bar"
+    until_ok 'a=$(probe); sleep 0.3; [ -n "$a" ] && [ "$a" = "$(probe)" ] && read -r surface _ _ x y <<<"$a"' 40 ||
+        fail "the window does not hold its place before the press: $(probe)"
+}
+
 pull() {
     env_file=$work/$1.env session_start 1280x800 -- "$bin/chora-construct"
     grant input.inject screen.capture
@@ -234,12 +243,7 @@ pull() {
     inject '[{"pointer_move": {"position": [640, 400]}}]'
     "$bin/chora-probe" window 40 120 200 --server-deco --report >"$work/$1-probe.log" 2>&1 &
     pids+=($!)
-    until_ok 'probe | grep -q " xp VIRTUAL-1 "' 80 || fail "the probe window came to no xp face: $(probe)"
-    read -r surface _ _ x y <<<"$(probe)"
-    [ -z "${PULL_RACE:-}" ] || y=$((y + 300))
-    until_ok 'ctl query "id:xp-title-$surface" | grep -q VIRTUAL-1' 40 || fail "the window has no title bar"
-    until_ok 'a=$(probe); sleep 0.3; [ -n "$a" ] && [ "$a" = "$(probe)" ] && read -r surface _ _ x y <<<"$a"' 40 ||
-        fail "the window does not hold its place before the press: $(probe)"
+    framed_window
     inject "[{\"pointer_move\": {\"position\": [$((x + 90)), $((y - 12))]}},
         {\"button\": {\"state\": \"pressed\", \"hold\": true}}]"
     inject '[{"pointer_move": {"position": [900, 300]}}]'
@@ -624,9 +628,7 @@ until_ok 'ctl query id:xp-bar-VIRTUAL-1 | grep -q xp-bar' 80 || fail "xp shows n
 inject '[{"pointer_move": {"position": [640, 400]}}]'
 "$bin/chora-probe" window 40 120 200 --server-deco >"$work/edge-probe.log" 2>&1 &
 pids+=($!)
-until_ok 'probe | grep -q " xp VIRTUAL-1 "' 80 || fail "the probe window came to no xp face: $(probe)"
-read -r surface _ _ x y <<<"$(probe)"
-until_ok 'ctl query "id:xp-title-$surface" | grep -q VIRTUAL-1' 40 || fail "the window has no title bar"
+framed_window
 inject "[{\"pointer_move\": {\"position\": [$((x + 50)), $((y - 12))]}},
     {\"button\": {\"state\": \"pressed\", \"hold\": true}},
     {\"pointer_move\": {\"position\": [$((x + 300)), $((y - 12))]}},
@@ -668,9 +670,7 @@ until_ok 'ctl query id:xp-bar-VIRTUAL-1 | grep -q xp-bar' 80 || fail "xp shows n
 inject '[{"pointer_move": {"position": [640, 400]}}]'
 "$bin/chora-probe" window 40 120 200 --server-deco >"$work/hint-probe.log" 2>&1 &
 pids+=($!)
-until_ok 'probe | grep -q " xp VIRTUAL-1 "' 80 || fail "the probe window came to no xp face: $(probe)"
-read -r surface _ _ x y <<<"$(probe)"
-until_ok 'ctl query "id:xp-title-$surface" | grep -q VIRTUAL-1' 40 || fail "the window has no title bar"
+framed_window
 [ -z "$(hint_text)" ] || fail "the pull hint shows before a drag: $(hint_text)"
 inject "[{\"pointer_move\": {\"position\": [$((x + 90)), $((y - 12))]}},
     {\"button\": {\"state\": \"pressed\", \"hold\": true}},

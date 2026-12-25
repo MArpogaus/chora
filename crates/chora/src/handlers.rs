@@ -560,7 +560,10 @@ impl State {
             })
     }
 
-    /// Before its first commit, the window has no node to name its client.
+    /// Tells the plugins what a window is now. They hear nothing of a
+    /// window before its `surface.created`, which says all of it: a plugin
+    /// that has the window by then took such an old change for a new one,
+    /// and drew it without its frame for a moment.
     fn surface_changed(&mut self, surface: &ToplevelSurface) {
         let Some(id) = self.surface_id(surface.wl_surface()) else {
             return;
@@ -568,15 +571,16 @@ impl State {
         let info = self.surface_info(&id);
         self.scene.set_surface_info(&id, info.clone());
         self.relist_toplevel(&id);
-        let client = info.client.clone();
-        let event = Event::SurfaceChanged {
+        if !self.announced(&id) {
+            return;
+        }
+        self.emit(&Event::SurfaceChanged {
             surface: id,
             app_id: info.app_id,
             title: info.title,
             size: info.size,
             decoration: info.decoration,
-        };
-        self.ipc.broadcast(&event, |_| client.clone());
+        });
     }
 
     /// Keeps a popup inside the output that shows its toplevel or its

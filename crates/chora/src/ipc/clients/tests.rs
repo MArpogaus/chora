@@ -991,17 +991,9 @@ fn a_client_socket_sees_only_its_own_nodes_and_windows() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(seen.as_array().unwrap().len(), 1, "its own window: {seen}");
     assert_eq!(seen[0]["id"], "s3");
-    let created = |s: &str| {
-        [
-            format!("surface.changed {s}"),
-            format!("surface.created {s}"),
-        ]
-    };
-    let mut expected = created("s2").to_vec();
-    expected.push("surface.destroyed s2".into());
-    expected.extend(created("s3"));
-    assert_eq!(events, expected);
-    assert_eq!(all.len(), 8, "the main socket sees all: {all:?}");
+    let expected = ["created s2", "destroyed s2", "created s3"].map(|e| format!("surface.{e}"));
+    assert_eq!(events, expected, "nothing changes before it is announced");
+    assert_eq!(all.len(), 5, "the main socket sees all: {all:?}");
 }
 
 /// `scene.boxes` of a client socket holds only its own nodes and no
