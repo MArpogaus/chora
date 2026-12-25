@@ -8,11 +8,9 @@
 #                      behind Turn off computer
 #   pager-current      the current workspace button differs from each other one by 3:1 at rest and under
 #                      the pointer (rv9j-1), measured on the fill pixels at the left edge of the buttons
-#   session-labels     the captions of Lock, Log Off and Restart of Turn off
-#                      computer (our own buttons) have 7:1, the bar of a button, as white on their
-#                      backing; Stand By and Turn Off are Luna's and lie on its
-#                      panel fill, exempt in known-red.toml (white on it 2.1:1)
-#   caption-size       the captions of Lock and Restart of Turn off computer stand 12 px high or more in ink,
+#   session-labels     the captions of Turn off computer lie on the panel fill of Luna as in
+#                      XP, exempt in known-red.toml (white on it 2.1:1)
+#   caption-size       the captions of Stand By and Restart of Turn off computer stand 12 px high or more in ink,
 #                      shadow included (11 px type gives 10, 14 px type 12 to 13): the 14 px of body text (xp-9)
 #   caption-gap        neighbouring captions of the big buttons of Turn off computer keep 4 px of
 #                      clear columns between their white ink (rxm1-1)
@@ -26,10 +24,9 @@
 #   datetime-keys      Escape and Alt+F4 close Date and Time (xp-51)
 #
 # Every cell runs and prints; the gate fails when one is red.
-# The captions have a shadow, so the own ones are measured as white (--text=FFFFFF), not as the
-# farthest colour, which is the shadow; Stand By and Turn Off lie on the dialog.svg fill #92B1F3 to
-# #95B4F5 at their place (2.1:1 white), exempt in known-red.toml, the fill is checked on the two rows
-# under the caption (the 14 px caption covers most of its own rows, so they have no common colour).
+# The captions lie on the gradient of dialog.svg, #5A7DDE to #95B4F5 (2.1:1 white or more), exempt in
+# known-red.toml; the fill is checked on the two rows under the caption (the 14 px caption covers
+# most of its own rows, so they have no common colour).
 # at_least RATIO MIN LABEL is red below the minimum; contrast FILE X Y W H prints the ratio alone;
 # pager_digits FILE LABEL measures the digit of each pager button; the title text of a window follows
 # the icon of the application and the edge of the frame, so its first 110 px are measured.
@@ -135,16 +132,16 @@ key Super+Shift+e
 sleep 1.5
 ctl capture "$shots/turnoff.png" >/dev/null
 pager_digits "$shots/turnoff.png" "pager dimmed behind Turn off computer"
-read -r x y w h <<<"$(rect xp-session-button-5)"
+read -r x y w h <<<"$(rect xp-session-button-3)"
 [ "${h:-0}" -ge 24 ] || red "cancel-target: Cancel of Turn off computer is ${w:-?} x ${h:-?}, wants 24 px high or more"
-for n in 0 4; do
+for n in 0 2; do
     read -r x y w h <<<"$(rect "xp-session-button-$n")"
     ink=$(python3 -I "$repo/tests/png-ink.py" "$shots/turnoff.png" "$((x + 8))" "$((y + h - 17))" "$((w - 16))" 16 | tr ' ' '\n' | sort -n | tail -n 1)
     echo "caption $n ink: ${ink:-?} px"
     [ "${ink:-0}" -ge 12 ] || red "caption-size: caption $n of Turn off computer is ${ink:-?} px of ink high, 14 px type gives 12 or more"
 done
 prev=
-for n in 0 1 2 3 4; do
+for n in 0 1 2; do
     read -r x y w h <<<"$(rect "xp-session-button-$n")"
     read -r left right <<<"$(python3 -I "$repo/tests/png-extent.py" "$shots/turnoff.png" "$x" "$((y + h - 17))" "$w" 16)"
     if [ "$left" = none ] || [ -z "${left:-}" ]; then
@@ -155,15 +152,11 @@ for n in 0 1 2 3 4; do
         prev=$right
     fi
 done
-for n in 0 1 2 3 4; do
+for n in 0 1 2; do
     read -r x y w h <<<"$(rect "xp-session-button-$n")"
-    if [ "$n" = 2 ] || [ "$n" = 3 ]; then
-        read -r r g b <<<"$(python3 -I "$repo/tests/png-contrast.py" "$shots/turnoff.png" "$x" "$((y + h - 2))" "$w" 2 --text=FFFFFF | sed 's/.* on (\(.*\))/\1/; s/,//g')"
-        { [ "${r:-0}" -ge 144 ] && [ "$r" -le 151 ] && [ "${g:-0}" -ge 175 ] && [ "$g" -le 182 ] && [ "${b:-0}" -ge 241 ] && [ "$b" -le 247 ]; } ||
-            red "session-labels: caption $n of Turn off computer lies on (${r:-?}, ${g:-?}, ${b:-?}), not the Luna fill (148, 179, 244) of its exemption"
-    else
-        at_least "$(contrast "$shots/turnoff.png" "$x" "$((y + h - 16))" "$w" 15 --text=FFFFFF)" 7.0 "session-labels: caption $n of Turn off computer"
-    fi
+    read -r r g b <<<"$(python3 -I "$repo/tests/png-contrast.py" "$shots/turnoff.png" "$x" "$((y + h - 2))" "$w" 2 --text=FFFFFF | sed 's/.* on (\(.*\))/\1/; s/,//g')"
+    { [ "${r:-0}" -ge 90 ] && [ "$r" -le 151 ] && [ "${g:-0}" -ge 125 ] && [ "$g" -le 182 ] && [ "${b:-0}" -ge 222 ] && [ "$b" -le 247 ]; } ||
+        red "session-labels: caption $n of Turn off computer lies on (${r:-?}, ${g:-?}, ${b:-?}), not the Luna fill, (90, 125, 222) to (149, 180, 245), of its exemption"
 done
 key Escape
 sleep 1

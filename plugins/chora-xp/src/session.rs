@@ -15,15 +15,10 @@ use crate::{
 
 /// The dialog with its one pixel black border.
 pub const SIZE: [i32; 2] = [314, 200];
-/// The big buttons: the icon and the label below it, as wide as the
-/// dialog has room for.
-const BUTTON_HEIGHT: i32 = 54;
+/// The big buttons: the icon and the label below it.
+const BUTTON: [i32; 2] = [76, 54];
 const ICON: i32 = 33;
 const ICON_Y: i32 = 81;
-/// The backing of the captions of our own buttons (Lock, Log Off, Restart): the tone of the workspace
-/// buttons of the taskbar, a little darker, 7.5:1 under the white caption where the panel alone gives 2.4 to 3.7.
-/// Stand By and Turn Off keep the Luna panel behind them.
-const CAPTION_BACKING: &str = "#1C4FB0";
 const CANCEL: Rect = [222, 164, 80, 28];
 const GROUP: &str = "xp-session";
 const SHIELD: &str = "xp-session-shield";
@@ -49,17 +44,15 @@ void main() {
 /// Which dialog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// Log Off: Switch User and Log Off.
+    /// Log Off: Lock, in the place of Switch User, and Log Off.
     LogOff,
-    /// Turn off computer: Lock, Log Off, Stand By, Turn Off and Restart.
+    /// Turn off computer: Stand By, Turn Off and Restart, as in XP.
     TurnOff,
 }
 
 /// What a button of a dialog does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
-    /// Always disabled: chora has no second session to switch to.
-    SwitchUser,
     /// Locks the screen with the shared power script.
     Lock,
     /// Runs the command of the settings, by default the shared power
@@ -97,41 +90,27 @@ pub struct Button {
 type Spec = (Choice, &'static str, &'static str, bool, i32);
 
 /// The buttons of a dialog, Cancel last. Stand By is enabled only when its
-/// command is on `$PATH`. The five of Turn off stand 58 px apart, not XP's
-/// 56: at 56 the 14 px captions of Stand By and Turn Off were 3 px apart (rxm1-1).
+/// command is on `$PATH`. chora has no second session to switch to, so Lock
+/// stands where XP has Switch User.
 ///
-/// The left edges of the icons in XP's screenshots.
+/// The left edges of the icons are those of XP's screenshots.
 pub fn buttons(mode: Mode, suspend: bool) -> Vec<Button> {
-    let (width, list): (i32, &[Spec]) = match mode {
-        Mode::LogOff => (
-            76,
-            &[
-                (
-                    Choice::SwitchUser,
-                    "Switch User",
-                    "winxp/switch-user.svg",
-                    false,
-                    84,
-                ),
-                (Choice::LogOff, "Log Off", "winxp/log-off.svg", true, 199),
-            ],
-        ),
-        Mode::TurnOff => (
-            58,
-            &[
-                (Choice::Lock, "Lock", "winxp/lock.svg", true, 24),
-                (Choice::LogOff, "Log Off", "winxp/log-off.svg", true, 82),
-                (
-                    Choice::StandBy,
-                    "Stand By",
-                    "winxp/stand-by.svg",
-                    suspend,
-                    140,
-                ),
-                (Choice::TurnOff, "Turn Off", "winxp/turn-off.svg", true, 198),
-                (Choice::Restart, "Restart", "winxp/restart.svg", true, 256),
-            ],
-        ),
+    let list: &[Spec] = match mode {
+        Mode::LogOff => &[
+            (Choice::Lock, "Lock", "winxp/lock.svg", true, 84),
+            (Choice::LogOff, "Log Off", "winxp/log-off.svg", true, 199),
+        ],
+        Mode::TurnOff => &[
+            (
+                Choice::StandBy,
+                "Stand By",
+                "winxp/stand-by.svg",
+                suspend,
+                55,
+            ),
+            (Choice::TurnOff, "Turn Off", "winxp/turn-off.svg", true, 141),
+            (Choice::Restart, "Restart", "winxp/restart.svg", true, 226),
+        ],
     };
     let mut out: Vec<Button> = list
         .iter()
@@ -140,7 +119,7 @@ pub fn buttons(mode: Mode, suspend: bool) -> Vec<Button> {
             title,
             icon: Some(icon),
             enabled,
-            rect: [x - (width - ICON) / 2, ICON_Y, width, BUTTON_HEIGHT],
+            rect: [x - (BUTTON[0] - ICON) / 2, ICON_Y, BUTTON[0], BUTTON[1]],
         })
         .collect();
     out.push(Button {
@@ -403,17 +382,6 @@ impl Dialog {
                 if button.enabled {
                     label = label.shadow(TITLE_SHADOW);
                 }
-                if button.enabled
-                    && matches!(
-                        button.choice,
-                        Choice::Lock | Choice::LogOff | Choice::Restart
-                    )
-                {
-                    picture = picture.svg(format!(
-                        r#"<rect x="2" y="37" width="{}" height="16" rx="3" fill="{CAPTION_BACKING}"/>"#,
-                        w - 4
-                    ));
-                }
                 picture.text(label)
             }
         };
@@ -469,12 +437,19 @@ mod tests {
     fn the_buttons_sit_where_xp_has_them() {
         let turn_off = buttons(Mode::TurnOff, true);
         let lefts: Vec<i32> = turn_off.iter().map(|b| b.rect[0]).collect();
-        assert_eq!(lefts, [24 - 12, 82 - 12, 140 - 12, 198 - 12, 256 - 12, 222]);
-        assert_eq!(turn_off[5].choice, Choice::Cancel);
-        let log_off = buttons(Mode::LogOff, true);
-        assert_eq!(log_off.len(), 3);
-        assert!(!log_off[0].enabled && log_off[1].enabled);
-        assert!(!buttons(Mode::TurnOff, false)[2].enabled);
+        assert_eq!(lefts, [55 - 21, 141 - 21, 226 - 21, 222]);
+        let titles = |mode| {
+            buttons(mode, true)
+                .iter()
+                .map(|b| b.title)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            titles(Mode::TurnOff),
+            ["Stand By", "Turn Off", "Restart", "Cancel"]
+        );
+        assert_eq!(titles(Mode::LogOff), ["Lock", "Log Off", "Cancel"]);
+        assert!(!buttons(Mode::TurnOff, false)[0].enabled);
     }
 
     #[test]
@@ -529,7 +504,7 @@ mod tests {
 
     #[test]
     fn disabled_buttons_take_no_press() {
-        let dialog = Dialog::new(Mode::LogOff, "o", [800, 600], false);
+        let dialog = Dialog::new(Mode::TurnOff, "o", [800, 600], false);
         assert_eq!(dialog.button_of("xp-session-button-0"), None);
         assert_eq!(dialog.button_of("xp-session-button-1"), Some(1));
         assert_eq!(dialog.button_of("xp-session-button-9"), None);

@@ -199,7 +199,7 @@ impl Wm {
                 self.run_session(session.turn_off, "shutdown");
             }
             Choice::Restart => self.run_session(session.restart, "restart"),
-            Choice::SwitchUser | Choice::Cancel => {}
+            Choice::Cancel => {}
         }
         commands
     }

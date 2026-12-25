@@ -832,7 +832,7 @@ mod choices {
     fn a_press_on_a_button_keeps_the_dialog_open() {
         let (mut wm, _methods) = wm_on_fake_core("dialog-button");
         wm.key(&power_key());
-        let pressed = wm.press_dialog("xp-session-button-0");
+        let pressed = wm.press_dialog("xp-session-button-1");
         assert!(!pressed.is_empty(), "the button looks pressed");
         assert!(wm.dialog.is_some(), "still open");
         wm.press_dialog("xp-session-button-99");
@@ -841,10 +841,9 @@ mod choices {
         assert!(wm.dialog.is_none(), "a node outside the dialog closes it");
     }
 
-    /// Cancel closes the dialog and changes nothing; Switch User is
-    /// disabled and does nothing either.
+    /// Cancel closes the dialog and changes nothing.
     #[test]
-    fn cancel_and_switch_user_change_nothing() {
+    fn cancel_changes_nothing() {
         let (mut wm, _methods) = wm_on_fake_core("choose-cancel");
         wm.key(&power_key());
         assert!(
@@ -852,9 +851,6 @@ mod choices {
             "the dialog is removed"
         );
         assert!(wm.dialog.is_none());
-        wm.key(&power_key());
-        assert!(wm.choose(Choice::SwitchUser).is_empty() || wm.dialog.is_none());
-        assert!(wm.dialog.is_none(), "the dialog closed");
     }
 
     /// Each choice of the dialog runs the command of the settings when one

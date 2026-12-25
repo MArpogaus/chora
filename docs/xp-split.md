@@ -236,7 +236,7 @@ Where the XP files go:
 | `winxp/winxp.svg`, `winxp/tasks.svg`, `winxp/start-mark.svg`, `winxp/user.svg`, `winxp/cascade-arrow*.svg` | `assets/panel` |
 | `winxp/balloon-close*.svg` | `assets/notify`; `balloon-info.svg` went with the icon of the notification area |
 | `wallpaper/bloff.png` | `assets/desk` |
-| `winxp/dialog*.svg`, `winxp/log-off.svg`, `winxp/turn-off.svg`, `winxp/switch-user.svg`, `winxp/stand-by.svg`, `winxp/restart.svg`, `winxp/check*.svg` | the folder of the gimmick |
+| `winxp/dialog*.svg`, `winxp/log-off.svg`, `winxp/turn-off.svg`, `winxp/stand-by.svg`, `winxp/restart.svg`, `winxp/check*.svg` | the folder of the gimmick |
 | the paperclip, drawn in `paperclip.rs` of `chora-assistant` until X7 | `flavors/xp/assets/assistant` as SVG files |
 | `fonts/*` | one folder, linked into each folder that needs it |
 | `cursors/ModernXP` | `flavors/xp/cursors`, installed as today |

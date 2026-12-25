@@ -211,7 +211,7 @@ def run(ctx):
         open_start(sx, sy)
         x, y = item("Turn Off Computer")
         t.reach(x, y); t.click(); t.wait(0.8); t.done()
-        cx, cy = aim("id:xp-session-button-5")
+        cx, cy = aim("id:xp-session-button-3")
         t.act("pointer", "Murat thinks again and clicks Cancel", "The dialog closes, nothing was turned off", scene="x11", still=None, settle=0.4, lead=0.1, contract="T4:power", cells=["act: Escape shuts Turn Off Computer"], capture="Q", closes=["xp-session"], expect=Expect(open=[]))
         t.reach(cx, cy); t.click(); t.wait(0.4); t.done()
         trect = S.rect("id:xp-tray-HEADLESS-1", O)

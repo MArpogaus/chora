@@ -13,7 +13,6 @@ but nobody has checked it by eye on a fresh capture. "unverified" means the same
 ## xp
 
 MINOR
-- xp-9: Turn Off dialog: Cancel is about 56x16 (under the 24 px target), icon captions are 13 px.
 - xp-11: Help window: empty right pane on the first topic, the key table has no scroll to more rows.
 - xp-13: Recycle Bin hides under the open chat balloon; desktop labels and titles are about 12 px.
 - xp-16: the paperclip helper is small and unlabelled; a tester did not find it.

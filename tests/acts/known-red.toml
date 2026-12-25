@@ -33,11 +33,17 @@ reason = "authentic Luna Start menu header: white on #2779DD, a fill of startmen
 [[exempt]]
 floor = 2.0
 look = "xp"
-node = "xp-session-button-2"
-reason = "authentic Luna caption Stand By of Turn off computer: white as in XP on the panel fill of winxp/dialog.svg, measured (148, 179, 244) between its stops #92B1F3 and #95B4F5, within 2 per channel (2.1:1 white; tests/gate-xp-readable.sh keeps the fill)"
+node = "xp-session-button-0"
+reason = "authentic Luna caption Stand By of Turn off computer: white as in XP on the panel fill of winxp/dialog.svg, a gradient of #5A7DDE to #95B4F5 (2.1:1 white or more; tests/gate-xp-readable.sh keeps the fill)"
 
 [[exempt]]
 floor = 2.0
 look = "xp"
-node = "xp-session-button-3"
-reason = "authentic Luna caption Turn Off of Turn off computer: white as in XP on the panel fill of winxp/dialog.svg, measured (148, 179, 244) between its stops #92B1F3 and #95B4F5, within 2 per channel (2.1:1 white; tests/gate-xp-readable.sh keeps the fill)"
+node = "xp-session-button-1"
+reason = "authentic Luna caption Turn Off of Turn off computer: white as in XP on the panel fill of winxp/dialog.svg, a gradient of #5A7DDE to #95B4F5 (2.1:1 white or more; tests/gate-xp-readable.sh keeps the fill)"
+
+[[exempt]]
+floor = 2.0
+look = "xp"
+node = "xp-session-button-2"
+reason = "authentic Luna caption Restart of Turn off computer: white as in XP on the panel fill of winxp/dialog.svg, a gradient of #5A7DDE to #95B4F5 (2.1:1 white or more; tests/gate-xp-readable.sh keeps the fill)"

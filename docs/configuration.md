@@ -2471,9 +2471,9 @@ core. Cancel and the close button close it without a change:
 
 Log Off and Turn Off Computer open XP's dialogs in the middle of the
 output, and the desktop behind them fades to gray in 1.5 seconds. Super+Shift+e
-opens the Turn Off dialog too. It has the buttons Lock, Log Off, Stand By,
-Turn Off and Restart; the Log Off dialog has Switch User and Log Off. Lock
-in the footer of the start menu locks the screen at once. The dialogs are
+opens the Turn Off dialog too. It has the buttons Stand By, Turn Off and
+Restart of XP; the Log Off dialog has Lock, in the place of Switch User since
+chora has no second session to switch to, and Log Off. The dialogs are
 modal: the start menu, the switcher and the system menu wait until
 they close, and the method `start_menu` fails meanwhile. As on XP,
 they have no default button and take no keys: Return does nothing, a
@@ -2491,8 +2491,7 @@ notice says so when the script is not installed:
 
 Stand By is also disabled when the first word of its command is not on
 the `PATH`. A command such as `loginctl terminate-session
-$XDG_SESSION_ID` ends a login session. Switch User is always disabled,
-because chora has no second session to switch to. Cancel or a click
+$XDG_SESSION_ID` ends a login session. Cancel or a click
 outside the dialog closes it, as does Escape. The buttons light up under
 the pointer. Tab and the arrows light them up too, and Enter presses the
 lit one; until then none is lit, so that Enter alone ends no session.
@@ -2551,7 +2550,7 @@ of another client changes nothing.
 | Super+e | open the home folder in the file manager; when `file_manager` is not installed, a balloon says so and names one to install |
 | Super+F1, Super+/ | open Help and Support on Keyboard shortcuts, a window of its own: a task pane of topics at the left and the page at the right. The table of keys is made from the bindings that `chora-xp` holds, grouped and one key cap per chord, so a key that another client holds is not listed. It names the lock, power, screenshot and volume keys. Super+/ has no row of its own. Escape closes the window. F1 is no binding of `chora-xp`: it reaches the focused window |
 | Super+Shift+Escape | lock the screen with `power.sh lock` |
-| Super+Shift+e | open the Turn Off dialog with Lock, Log Off, Stand By, Turn Off and Restart |
+| Super+Shift+e | open the Turn Off dialog with Stand By, Turn Off and Restart |
 | Super+Print | take a screenshot with the shared script `screenshot.sh`; a notice names the file. The entry Screenshot of the start menu does the same |
 | Super+a | open the chat (`chora-chat`), as on tiling |
 | XF86AudioRaiseVolume, XF86AudioLowerVolume, XF86AudioMute | change the volume of the default sound output by 5% or mute it, through `wpctl`, and show the volume for 1.5 seconds as a notification that the next press replaces; the same keys work in tiling |

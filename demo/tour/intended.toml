@@ -3321,9 +3321,9 @@ nodes = ["hud-line"]
 
 [[change]]
 act = "x11"
-cause = "6d5c1f31 Turn Off buttons 58 px apart, captions 4 px clear (rxm1-1); 8e32d14a captions in 14 px type (r1 take, captures/x11.Q.png)"
+cause = "Turn off computer has the three buttons of XP at their places, Lock is in Log Off (owner, 12-25)"
 kind = "rect"
-nodes = ["xp-session-button-0", "xp-session-button-1", "xp-session-button-4"]
+nodes = ["xp-session-button-0", "xp-session-button-1", "xp-session-button-2", "xp-session-button-3"]
 
 [[change]]
 act = "x11"

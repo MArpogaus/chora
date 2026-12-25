@@ -80,9 +80,9 @@ dialog_cancel() {
     click_text Cancel
     until_ok '! dialog_open'
 }
-four_words() {
+three_words() {
     local word bad=0
-    for word in Lock "Log Off" Restart "Turn Off"; do
+    for word in "Stand By" "Turn Off" Restart; do
         has_text "$word" || bad=1
     done
     return "$bad"
@@ -221,7 +221,7 @@ cell_lock_door() {
     settle
     unmark
     menu_show || return 1
-    click_text "Turn Off Computer" || return 1
+    click_text "Log Off" || return 1
     until_ok dialog_open || return 1
     click_text "Lock" || return 1
     marked '^swaylock'
@@ -230,7 +230,7 @@ cell_power_key() {
     settle
     key Super+Shift+e
     until_ok dialog_open || return 1
-    four_words
+    three_words
     local status=$?
     dialog_cancel
     return "$status"
@@ -240,7 +240,7 @@ cell_power_door() {
     menu_show || return 1
     click_text "Turn Off Computer" || return 1
     until_ok dialog_open || return 1
-    four_words
+    three_words
     local status=$?
     dialog_cancel
     return "$status"
