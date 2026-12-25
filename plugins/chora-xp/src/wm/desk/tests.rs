@@ -29,6 +29,12 @@ fn press(button: u32, icon: Option<&str>) -> Say {
     }
 }
 
+/// A desktop that xp waits for: its program is yet to start.
+fn late() -> Desktop {
+    let name = super::super::NAME;
+    Desktop::of(part::Host::of(name, TOPIC, "no-such-program", &[]))
+}
+
 /// The key of an icon that every desktop has.
 const COMPUTER: &str = "computer";
 
@@ -109,6 +115,35 @@ fn the_menu_key_opens_the_menu_of_the_selected_icon() {
     assert!(matches!(&wm.item, Some(Target::Icon(key)) if key == COMPUTER));
 }
 
+/// The battle workflow W2 on CI, 12-25: after a restart of xp its windows
+/// came before the desktop had told where its icons stand, and lay over
+/// them, 88 pixels to the left of their place.
+#[test]
+fn a_window_that_comes_before_the_desktop_keeps_clear_of_its_icons() {
+    let (mut wm, _methods) = wm_on_fake_core("desk-late");
+    let at = |wm: &mut Wm, surface: &str| {
+        window(wm, surface);
+        let i = wm.index(surface).unwrap();
+        (wm.windows[i].size, wm.windows[i].shown) = (None, false);
+        let _ = wm.resized(surface, [300, 200]);
+        wm.windows[i].pos[0]
+    };
+    let bare = at(&mut wm, "s1");
+    wm.desk = late();
+    let before = at(&mut wm, "s2");
+    let area = wm.home();
+    let strip = icons::reach("foot", &mut wm.icons, area);
+    assert!(strip > 0);
+    assert_eq!(before, bare + strip);
+    let layout = Layout {
+        area,
+        strip,
+        selected: None,
+    };
+    says(&mut wm, &Say::Icons(layout)).unwrap();
+    assert_eq!(at(&mut wm, "s3"), before, "the desktop says the same");
+}
+
 /// The desktop turns gray while the Turn Off dialog is open.
 #[test]
 fn the_desktop_is_gray_behind_a_dialog() {
@@ -125,19 +160,11 @@ fn the_desktop_is_gray_behind_a_dialog() {
 fn the_taskbars_wait_for_the_desktop() {
     let (mut wm, _methods) = wm_on_fake_core("desk-awaited");
     assert!(wm.panel_state().visible, "no desktop to wait for");
-    let gone = || {
-        Desktop::of(part::Host::of(
-            super::super::NAME,
-            TOPIC,
-            "no-such-program",
-            &[],
-        ))
-    };
-    wm.desk = gone();
+    wm.desk = late();
     assert!(!wm.panel_state().visible, "it waits");
     says(&mut wm, &Say::Icons(Layout::default())).unwrap();
     assert!(wm.panel_state().visible, "the icons stand");
-    wm.desk = gone();
+    wm.desk = late();
     wm.watch_desktop();
     assert!(wm.panel_state().visible, "the desktop does not come");
 }

@@ -104,9 +104,8 @@ impl Wm {
             w.minimized = k.minimized;
         } else if first && !self.windows[i].maximized() {
             let (turn, outer) = (self.windows[i].turn, self.windows[i].outer());
-            self.windows[i].pos =
-                self.places
-                    .place(turn, outer, area, self.desk.layout.strip(area));
+            let icons = self.icon_strip(area);
+            self.windows[i].pos = self.places.place(turn, outer, area, icons);
         }
         self.windows[i].shown = true;
         if self.windows[i].minimized {
@@ -466,7 +465,7 @@ impl Wm {
         let mut commands = self.move_window(i, from, target);
         if let Some(at) = at.filter(|_| !self.windows[i].maximized()) {
             let [.., w, _] = self.windows[i].rect();
-            let icons = self.desk.layout.strip(target);
+            let icons = self.icon_strip(target);
             self.windows[i].pos = dropped_at(target, w, at, icons);
             commands.push(self.windows[i].place());
         }

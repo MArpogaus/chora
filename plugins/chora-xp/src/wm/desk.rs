@@ -72,6 +72,18 @@ impl Wm {
         self.desk.host.order(&mut self.rt.conn, order);
     }
 
+    /// How far the icons of the desktop reach into a work area. The
+    /// desktop tells it once it stands; a window that comes before, as at
+    /// a login or when xp starts again, keeps clear of them too.
+    pub(super) fn icon_strip(&mut self, area: Rect) -> i32 {
+        let told = self.desk.layout.area != Rect::default();
+        let front = self.front_screen().map(Screen::usable);
+        if told || !self.desk.host.runs() || front != Some(area) {
+            return self.desk.layout.strip(area);
+        }
+        icons::reach(&self.settings.value.terminal(), &mut self.icons, area)
+    }
+
     /// What the desktop shows: the wallpaper on every output, the icons on
     /// the work area of the face at the front of a hosted cube, else of the
     /// first output.

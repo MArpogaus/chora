@@ -115,6 +115,21 @@ const BAND: &str = "xp-band";
 const BAND_FILL: [f64; 4] = [49.0 / 255.0, 106.0 / 255.0, 197.0 / 255.0, 0.3];
 const BAND_BORDER: [f64; 4] = [49.0 / 255.0, 106.0 / 255.0, 197.0 / 255.0, 1.0];
 
+/// How far the icons reach into a work area from its left edge: a window
+/// manager asks it for the time until the desktop has told its
+/// [`Layout`].
+pub fn reach(terminal: &str, icons: &mut Icons, area: Rect) -> i32 {
+    right_edge(items(terminal, icons).len(), area)
+}
+
+/// The right edge of the last column of `count` icons, from the left edge
+/// of their work area.
+fn right_edge(count: usize, area: Rect) -> i32 {
+    let (cells, _) = layout(count, area);
+    let edges = cells.iter().map(|c| c[0] + CELL_W - area[0]);
+    edges.max().unwrap_or(0)
+}
+
 /// The icon with a key, as the Desktop folder and the trash have it now.
 pub fn find(key: &str, terminal: &str, icons: &mut Icons) -> Option<Item> {
     items(terminal, icons).into_iter().find(|i| i.key == key)
@@ -167,15 +182,13 @@ impl DesktopIcons {
     /// the selected icon.
     #[must_use]
     pub fn stand(&self) -> Layout {
-        let (cells, _) = layout(self.items.len(), self.area);
-        let reach = cells.iter().map(|c| c[0] + CELL_W - self.area[0]).max();
         let selected = self.selected.first().and_then(|key| {
             let [x, y] = self.places[self.find(key)?];
             Some((key.clone(), [x + CELL_W / 2, y + CELL_H / 2]))
         });
         Layout {
             area: self.area,
-            strip: reach.unwrap_or(0),
+            strip: right_edge(self.items.len(), self.area),
             selected,
         }
     }

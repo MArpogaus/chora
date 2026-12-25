@@ -421,7 +421,7 @@ impl Wm {
             w.shown && !w.minimized && w.desktop == self.desktop
         });
         let tiles = columns.map(|c| window::tile(chosen.len(), area, c));
-        let icons = self.desk.layout.strip(area);
+        let icons = self.icon_strip(area);
         let mut places = window::Places::default();
         let mut commands = Vec::new();
         for (n, i) in chosen.into_iter().enumerate() {
