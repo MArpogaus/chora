@@ -357,3 +357,12 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   resting pointer; LibreOffice and ImageMagick need X, missing here; yellow square = mark of injected input.
   Wishes for the owner: resize with the mouse in tiling (documented as missing), a hint on the empty tiling screen, "tags"
   against "workspaces", layout names ("Tile left" has the main window at the right), XP's "keep these settings?".
+- Paul (mc) and Tom (construct) done, so round 2 has run with all five. Fixed from Paul: keys of a program started from
+  Programs (0dc55dd7f), key list against chat (fcc501871), "Listening" with a muted mic (f2eeb636b). From Tom: settings, program
+  list, key list, window list and chat lay on top of each other; now one shows at a time in every look, and the keys of the
+  construct work whatever has the keyboard (f996321eb); start card beside the chat (0826eb06b).
+- Owner 12-25 "Anti aliasing, ceaply possible to smooth edges?": built, f0c9762c9 (four samples a pixel only where a slanted
+  plane squeezes its picture; edges were smooth since 54cc67db2). Software renderer, full-screen plane: face-on unchanged,
+  60 degrees 14 -> 24 ms CPU a frame.
+- Open wishes from round 2: no word for the way to a tiling desktop in the room, an empty box when the launcher finds nothing,
+  a new cylinder stands in front of windows, no sign while a program starts, mc's Morning page speaks to engineers.
