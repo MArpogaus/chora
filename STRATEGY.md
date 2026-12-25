@@ -333,3 +333,7 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   from ~/.cache/mesa_shader_cache (SIGILL). The cache is moved away; proof: the same gate red with it, green without, twice.
   True reds: doors-b looked for give keys to views that do not run (6c76a0007), acts-tiling a tour row without its commit.
 - Split into programs (answer 8): plan with an adviser, then panel or desktop first. Round 93 before it, then push dev.
+- Split step 1 done (93b3bce44, windows know screens). Dark-paths gate found its rows again (3cb4a81f5). Round 93 runs on
+  93b3bce44: when green push that sha to dev. Desktop as own program: written, on the session branch until its gates are green;
+  how it is built: design/xp-split-step2.md.
+- Found while packaging: the RPM lacked chora-chat (Super+a) and chora-effects; fixed 39b621ccf, the gate compares both packages.

@@ -1,4 +1,20 @@
-# XP split, step 2: programs (plan of 12-25, checked by an adviser)
+# XP split, step 2: programs
+
+## As built (12-25; where it differs from the plan below, this counts)
+
+- Step 1 done, 93b3bce44: the window manager knows `Screens` (chora-stack), not taskbars. A screen keeps `area` and `bottom`
+  edge. "xp takes the work area straight from the core" was wrong: a taskbar that hides itself reserves 30 px while it peeks
+  out, windows keep the 2 px edge.
+- xp stays the one program with the keyboard, all menus, dialogs, launches and their feedback. So no key relay and no trap
+  with clicks outside a menu (pointer events go to every client, xp hears the press itself first).
+- Direction rule: a part calls a method of xp and waits; xp only emits events to a part and never waits. No deadlock possible.
+- State, not deltas: xp sends the whole `State` of the part when it differs from the one told last; a part that starts asks.
+- chora_kit::part: starts the program beside the own one, PR_SET_PDEATHSIG, back-off, ends it. No `parts` setting.
+- chora-desk first: `desk/src/talk.rs` (messages), `desk.rs` (client `desk`), `wm/desk.rs` (side of xp). Keyboard node of xp:
+  `xp-keys`, no longer `xp-icons`. Node ids of the desktop stay. Fade: `chora_draw::fade`, each program on its own roots.
+- chora-panel next, by the same rules: it draws taskbar, tray, start menu and tooltip; reports what was pressed; opens nothing.
+
+## The plan before (checked by an adviser)
 
 Shape: `chora-xp` (windows, frames, Alt+Tab, dialogs, keys) starts `chora-panel` and `chora-desk` as its children, so that a
 session unit, a pane and a cube face stay one command. Setting `parts: [panel, desk]`. Children die with xp (PDEATHSIG), use
