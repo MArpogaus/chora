@@ -285,5 +285,7 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   already (wm/dialogs.rs). Both settings cards say "For every view".
 - Looked at and left: the question card moves when the tiling chat opens (it would cover the chat field); Close has its own
   row in the chat because the header keeps two lines, so that the buttons stand still.
-- Next: gate-lib and selftests alone, a round on the newest commit (it holds the fix of the glitch), push dev, Kim with
-  RELEASE programs, round 2.
+- Round 91 on 30cffeea1: film 9/9, 83 of 85 gates; reds: the old foot, and doors-b looked for two volume rows where mc
+  shows one since 1139f5652 (test fixed 36ed44920). gate-lib and selftests pass with the list of cells brought up to date
+  (5422cb00e). dev pushed: 5422cb00e, 12-25.
+- Next: CI on 5422cb00e; release build of it; Kim with it; then round 2.
