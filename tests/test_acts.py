@@ -705,6 +705,13 @@ class I6(unittest.TestCase):
         after = snap(states=states, nodes=nodes, shots=shot(at=(100, 104, 70, 10)))
         self.assertEqual(breaches("I6", snap(), after), [])
 
+    def test_the_programs_of_xp_write_as_small_as_xp(self):
+        for owner, small in (("xp", False), ("desk", False), ("panel", False), ("mc", True)):
+            nodes = snap().nodes + [panel("icon", (100, 100, 200, 30), owner=owner, size=(200, 30))]
+            states = with_texts(run("icon", "My Computer", (5, 3, 80, 14), px=11))
+            after = snap(states=states, nodes=nodes, shots=shot(at=(100, 104, 70, 10)))
+            self.assertEqual(any("11 px" in b for b in breaches("I6", snap(), after)), small, owner)
+
     def test_a_run_leaves_its_picture(self):
         nodes = snap().nodes + [panel("xp-tip", (100, 100, 200, 30), size=(200, 30))]
         states = with_texts(run("xp-tip", "a long key name", (150, 3, 80, 14)))

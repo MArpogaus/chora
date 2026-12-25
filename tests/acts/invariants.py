@@ -242,6 +242,7 @@ SEAM = 1.0
 HELD_SLACK = 0.5
 LEAST_PX = 14
 XP_PX = 11
+XP_PARTS = {"xp", "desk", "panel"}
 STATE_WORD = re.compile(r"-state$")
 KEY_LINE = re.compile(r"(?:^|[-_])(?:keys?|keycap|button|btn)(?:[-_]|$)|-k$|^construct-mode-")
 READ = 4.5
@@ -565,9 +566,9 @@ def text_sizes(snap):
 
 def least_px(owner, looks):
     """The least size of text: 14 px, and for xp 11 px (design/product-briefs.md: 8 pt Tahoma at 96 DPI
-    is the replica and replaces the floor for xp). A text is xp's when its node is or, a card of
-    chora-notify, when xp is the only look of the session (the xp on the faces of a cube is not)."""
-    return XP_PX if owner == "xp" or (owner == "notify" and looks == {"xp"}) else LEAST_PX
+    is the replica and replaces the floor for xp). A text is xp's when its node is of xp or of one of
+    its programs or, a card of chora-notify, when xp is the only look of the session (the xp on the faces of a cube is not)."""
+    return XP_PX if owner in XP_PARTS or (owner == "notify" and looks == {"xp"}) else LEAST_PX
 
 
 def guide_breaches(snap):
