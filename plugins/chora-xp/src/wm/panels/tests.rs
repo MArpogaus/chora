@@ -763,7 +763,7 @@ mod effects {
         let file = wm.settings.file().to_owned();
         chora_kit::testing::set_system(&mut wm, &file, "programs.terminal", "kitty");
         assert_eq!(wm.settings.value.terminal(), "kitty");
-        assert_eq!(wm.desk.terminal, "kitty");
+        assert_eq!(wm.desktop_state().terminal, "kitty");
     }
 
     /// A hit on an Effects control that is not a box or a button keeps the
@@ -999,35 +999,5 @@ mod taskbar_settings {
         let later = Instant::now() + HIDE_DELAY * 2;
         wm.slide_frame(later, 0.05);
         assert!(wm.hide_at.is_some(), "the hide waits for the menu");
-    }
-}
-
-mod icons {
-    use super::*;
-
-    /// A press on the desktop takes the focus and drags a selection
-    /// rectangle; the release ends it.
-    #[test]
-    fn a_press_on_the_desktop_selects_and_releases() {
-        let (mut wm, _methods) = wm_on_fake_core("desktop-press");
-        own_window(&mut wm, "s1");
-        wm.focused = Some("s1".into());
-        let at = [600.0, 400.0];
-        wm.press_wallpaper(at);
-        assert!(wm.focused.is_none(), "the desktop takes the focus");
-        assert!(wm.desk.pressed(), "the press of the desktop is down");
-        wm.dragged([700.0, 500.0]);
-        wm.released(&wallpaper::id("X"), [700.0, 500.0]);
-        assert!(!wm.desk.pressed(), "the release ends the press");
-    }
-
-    /// A press on an icon of the desktop takes the focus from the windows.
-    #[test]
-    fn a_press_on_an_icon_takes_the_focus_from_the_windows() {
-        let (mut wm, _methods) = wm_on_fake_core("icon-press");
-        own_window(&mut wm, "s1");
-        wm.focused = Some("s1".into());
-        wm.press_icon("xp-icon-0", [40.0, 40.0]);
-        assert!(wm.focused.is_none(), "the desktop takes the focus");
     }
 }

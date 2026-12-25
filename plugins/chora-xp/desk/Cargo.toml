@@ -2,10 +2,13 @@
 chora-draw.workspace = true
 chora-kit.workspace = true
 chora-scene.workspace = true
+clap.workspace = true
 schemars.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
+chora-draw = { workspace = true, features = ["testing"] }
 chora-kit = { workspace = true, features = ["testing"] }
 
 [lints]

@@ -117,9 +117,8 @@ mod parts {
         );
     }
 
-    /// The tray, the menu, the desktop icons and the wallpaper take their own
-    /// presses: the tray a press on its speaker or clock, the wallpaper the
-    /// selection of the desktop.
+    /// The tray and the menu take their own presses: the tray a press on its
+    /// speaker or clock.
     #[test]
     fn the_left_press_goes_to_the_part_it_is_on() {
         let (mut wm, _methods) = wm_on_fake_core("pointer-left");
@@ -131,14 +130,6 @@ mod parts {
         assert!(wm.menu.is_open(), "the start menu opens");
         wm.press_left("xp-menu-X", [0.0, 0.0]);
         assert!(wm.menu.is_open(), "a press on the menu keeps it open");
-        wm.press_left(&wallpaper::id("X"), [600.0, 400.0]);
-        assert!(wm.desk.pressed(), "the desktop is pressed");
-        wm.release_icons([600.0, 400.0]);
-        wm.press_left("xp-icon-0", [40.0, 40.0]);
-        assert!(
-            wm.focused.is_none(),
-            "an icon takes the focus from the windows"
-        );
     }
 
     /// The release of a button of a window acts when the pointer goes up on
@@ -160,18 +151,6 @@ mod parts {
             wm.release_button("gone", Button::Close, at).is_empty(),
             "a button of a window that is gone"
         );
-    }
-
-    /// A drop of desktop icons on a window goes back to the desktop, and
-    /// the desktop stops being pressed.
-    #[test]
-    fn icons_dropped_on_a_window_go_back_and_the_press_ends() {
-        let (mut wm, _methods) = wm_on_fake_core("pointer-icons-window");
-        placed(&mut wm, "s1", [100, 100], [300, 200]);
-        wm.press_wallpaper([600.0, 400.0]);
-        wm.dragged([650.0, 450.0]);
-        wm.released(&wallpaper::id("X"), [200.0, 200.0]);
-        assert!(!wm.desk.pressed(), "the release ends the press");
     }
 
     /// The taskbar of a dialog that is dragged moves the dialog, and its
@@ -344,17 +323,6 @@ mod parts {
         wm.screens = two_screens();
         wm.output_removed("Y");
         assert!(wm.windows[0].pos[0] < 1280, "{:?}", wm.windows[0].pos);
-    }
-
-    /// A drag of the desktop draws its selection, and a drag with nothing
-    /// pressed changes nothing.
-    #[test]
-    fn a_drag_of_the_desktop_draws_the_selection() {
-        let (mut wm, _methods) = wm_on_fake_core("pointer-desktop-drag");
-        assert!(wm.dragged([1.0, 1.0]).is_empty(), "nothing is dragged");
-        wm.press_wallpaper([600.0, 400.0]);
-        wm.dragged([650.0, 450.0]);
-        assert!(wm.desk.pressed(), "the selection is drawn");
     }
 
     /// A release off every output hands the window over, and with no window

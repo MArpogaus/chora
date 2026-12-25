@@ -2,11 +2,11 @@
 
 use super::surfaces::Escape;
 use super::{
-    Act, Action, Command, DesktopIcons, LEFT_BUTTON, MENU_KEY, MENUS, Menu, NodeKind, POPUPS,
-    Panel, Part, Plan, PropsUpdate, RIGHT_BUTTON, Rect, Wm, close, context, desktop_icons,
-    desktop_plan, taskbar, wallpaper, window,
+    Act, Action, Command, KEYS, LEFT_BUTTON, MENU_KEY, MENUS, Menu, NodeKind, POPUPS, Panel, Part,
+    Plan, PropsUpdate, RIGHT_BUTTON, Rect, Wm, close, context, desktop_plan, taskbar, window,
 };
 use crate::theme::pixel;
+use chora_desk::talk::Order;
 use chora_draw::menu::Key;
 
 use crate::popup::{Done, Popup};
@@ -101,15 +101,22 @@ impl Wm {
             context::start()
         } else if node.starts_with("xp-panel-") || node.starts_with("xp-pager-") {
             context::taskbar(self.taskbar.locked)
-        } else if wallpaper::owns(node) || DesktopIcons::owns(node) {
-            context::desktop()
         } else {
             return Vec::new();
         };
-        let Some(bar) = self.screens.near(point) else {
+        self.show_menu(entries, point)
+    }
+
+    /// Shows a context menu at a point, on the output there.
+    pub(super) fn show_menu(
+        &mut self,
+        entries: Vec<context::Entry>,
+        point: [i32; 2],
+    ) -> Vec<Command> {
+        let Some(screen) = self.screens.near(point) else {
             return Vec::new();
         };
-        let (area, usable) = (bar.area(), bar.usable());
+        let (area, usable) = (screen.area(), screen.usable());
         let menu = context::Menu::new(&self.theme, entries, point, area, 0);
         self.show_context(menu, usable)
     }
@@ -125,13 +132,8 @@ impl Wm {
             self.refresh_looks();
         }
         let entries = context::system(maximized, minimized, &self.looks);
-        let Some(bar) = self.screens.near(point) else {
-            return Vec::new();
-        };
-        let (area, usable) = (bar.area(), bar.usable());
-        let menu = context::Menu::new(&self.theme, entries, point, area, 0);
+        let commands = self.show_menu(entries, point);
         self.sys_window = Some(surface.into());
-        let commands = self.show_context(menu, usable);
         self.context_opened(Some(surface));
         commands
     }
@@ -277,25 +279,6 @@ impl Wm {
         }
     }
 
-    /// Shift+F10 or the Menu key while the desktop has the keyboard: the
-    /// menu of the selected icon, or of the desktop, with its access keys.
-    pub(super) fn desktop_menu_key(&mut self) -> Vec<Command> {
-        let (node, point) = if let Some(selected) = self.desk.selected_node() {
-            selected
-        } else {
-            let Some(bar) = self.screens.first() else {
-                return Vec::new();
-            };
-            let [x, y, w, h] = bar.usable();
-            (wallpaper::id(&bar.output), [x + w / 2, y + h / 2])
-        };
-        let mut commands = self.press_right(&node, point.map(f64::from));
-        if let Some((popup, _)) = &mut self.context {
-            commands.extend(popup.show_cues(&mut self.theme));
-        }
-        commands
-    }
-
     /// The keyboard of the plugin's nodes: that of the dialog on top, or
     /// the desktop's, while no window
     /// has the focus, for Shift+F10 and the Menu key; else none, so that
@@ -307,10 +290,7 @@ impl Wm {
         let desktop = self.focused.is_none() && !self.focus_away() && !self.node_away();
         Command::FocusNode {
             node: desktop.then(|| {
-                (self.panels.last()).map_or_else(
-                    || desktop_icons::GROUP.into(),
-                    |panel| panel.window_ref().group(),
-                )
+                (self.panels.last()).map_or_else(|| KEYS.into(), |panel| panel.window_ref().group())
             }),
         }
     }
@@ -411,10 +391,15 @@ impl Wm {
             Act::TileColumns => self.arrange_windows(area, Some(true)),
             Act::ShowDesktop => self.toggle_desktop(),
             Act::ArrangeByName | Act::ArrangeByType => {
-                self.desk
-                    .arrange(&mut self.theme, &mut self.icons, act == Act::ArrangeByType)
+                self.order(&Order::Arrange {
+                    by_type: act == Act::ArrangeByType,
+                });
+                Vec::new()
             }
-            Act::Refresh => self.desk.reload(&mut self.theme, &mut self.icons),
+            Act::Refresh => {
+                self.order(&Order::Refresh);
+                Vec::new()
+            }
             Act::DesktopProperties => self.open_display_dialog(area),
             Act::TaskbarProperties => {
                 self.open_taskbar_dialog(area, crate::taskbar_dialog::TASKBAR)
@@ -446,7 +431,7 @@ impl Wm {
             w.shown && !w.minimized && w.desktop == self.desktop
         });
         let tiles = columns.map(|c| window::tile(chosen.len(), area, c));
-        let icons = self.desk.strip(area);
+        let icons = self.desk.layout.strip(area);
         let mut places = window::Places::default();
         let mut commands = Vec::new();
         for (n, i) in chosen.into_iter().enumerate() {

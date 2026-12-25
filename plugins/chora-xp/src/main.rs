@@ -36,11 +36,11 @@ use std::{
 };
 
 use crate::{config::Config, theme::Theme, wm::Wm};
-use chora_desk::{icons as desktop_icons, wallpaper};
+use chora_desk::wallpaper;
 use chora_draw::{assets, icons, text, theme};
 use chora_kit::{clock, runtime, settings};
 use chora_panel::{apps, control, startmenu, taskbar, tooltip};
-use chora_scene::{Event, ipc::ClientError};
+use chora_scene::ipc::ClientError;
 use chora_stack::{decoration, screen, switcher, window};
 
 use clap::Parser;
@@ -118,6 +118,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         .hard_text();
     let mut wm = Wm::start(args.outputs.clone(), theme, settings, args.slow_motion)?;
     event_loop(&mut wm)?;
+    wm.end_desktop(!wm.restart);
     if wm.restart {
         drop(wm);
         return Err(restart().into());
@@ -154,7 +155,7 @@ fn event_loop(wm: &mut Wm) -> Result<(), ClientError> {
             .menu_due()
             .map_or(until, |due| until.min(clock::real(due)));
         if let Some(event) = wm.conn_event(until.saturating_duration_since(Instant::now()))? {
-            let (event, next) = last_move(wm, event)?;
+            let (event, next) = wm.last_move(event)?;
             runtime::dispatch(wm, event)?;
             if let Some(next) = next {
                 runtime::dispatch(wm, next)?;
@@ -172,22 +173,6 @@ fn event_loop(wm: &mut Wm) -> Result<(), ClientError> {
         }
     }
     Ok(())
-}
-
-/// Moves of the pointer that queued up, as during a slow redraw of a
-/// drag, count as the last one: the event to handle, and the one after
-/// the moves.
-///
-///
-fn last_move(wm: &mut Wm, mut event: Event) -> Result<(Event, Option<Event>), ClientError> {
-    while matches!(event, Event::PointerMoved { .. }) {
-        // injected: only coalesces moves; hears drops injected ones in the handler
-        match wm.conn_event(Duration::from_micros(1))? {
-            Some(next @ Event::PointerMoved { .. }) => event = next, // injected: only coalesces moves; hears drops injected ones in the handler
-            next => return Ok((event, next)),
-        }
-    }
-    Ok((event, None))
 }
 
 #[cfg(test)]

@@ -23,6 +23,8 @@ use chora_draw::{
 use chora_kit::{clock, desktop_entry, icons::Icons};
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
+use crate::talk::Layout;
+
 /// The group of the icons, between the wallpapers and the windows.
 pub const GROUP: &str = "xp-icons";
 const PREFIX: &str = "xp-icon-";
@@ -113,6 +115,11 @@ const BAND: &str = "xp-band";
 const BAND_FILL: [f64; 4] = [49.0 / 255.0, 106.0 / 255.0, 197.0 / 255.0, 0.3];
 const BAND_BORDER: [f64; 4] = [49.0 / 255.0, 106.0 / 255.0, 197.0 / 255.0, 1.0];
 
+/// The icon with a key, as the Desktop folder and the trash have it now.
+pub fn find(key: &str, terminal: &str, icons: &mut Icons) -> Option<Item> {
+    items(terminal, icons).into_iter().find(|i| i.key == key)
+}
+
 /// The icons on the desktop of the first output.
 pub struct DesktopIcons {
     /// Runs the desktop files that need a terminal.
@@ -155,20 +162,22 @@ impl DesktopIcons {
         }
     }
 
-    /// How far the icons reach from the left edge of a work area: the
-    /// right edge of the last column of cells, 0 on any other area than
-    /// the one that shows the icons. New windows start right of it.
+    /// How the icons stand: how far they reach from the left edge of
+    /// their work area, the right edge of the last column of cells, and
+    /// the selected icon.
     #[must_use]
-    pub fn strip(&self, area: Rect) -> i32 {
-        if area != self.area {
-            return 0;
+    pub fn stand(&self) -> Layout {
+        let (cells, _) = layout(self.items.len(), self.area);
+        let reach = cells.iter().map(|c| c[0] + CELL_W - self.area[0]).max();
+        let selected = self.selected.first().and_then(|key| {
+            let [x, y] = self.places[self.find(key)?];
+            Some((key.clone(), [x + CELL_W / 2, y + CELL_H / 2]))
+        });
+        Layout {
+            area: self.area,
+            strip: reach.unwrap_or(0),
+            selected,
         }
-        let (cells, _) = layout(self.items.len(), area);
-        cells
-            .iter()
-            .map(|c| c[0] + CELL_W - area[0])
-            .max()
-            .unwrap_or(0)
     }
 
     /// Whether a node is a desktop icon.
@@ -385,15 +394,6 @@ impl DesktopIcons {
         })
     }
 
-    /// The node of the first selected icon and the middle of its picture
-    /// in the scene, for a menu that the keyboard opens.
-    #[must_use]
-    pub fn selected_node(&self) -> Option<(String, [i32; 2])> {
-        let i = self.find(self.selected.first()?)?;
-        let [x, y] = self.places[i];
-        Some((Self::id(i), [x + CELL_W / 2, y + CELL_H / 2]))
-    }
-
     /// The icon that a node shows.
     #[must_use]
     pub fn item(&self, node: &str) -> Option<Item> {
@@ -402,14 +402,14 @@ impl DesktopIcons {
 
     /// A press of the left button on an icon selects it, unless it is one
     /// of the selected icons; the second press of a double click returns
-    /// what to open.
+    /// the key of the icon to open.
     pub fn press(
         &mut self,
         theme: &mut Theme,
         icons: &mut Icons,
         node: &str,
         position: [f64; 2],
-    ) -> (Vec<Command>, Option<Open>) {
+    ) -> (Vec<Command>, Option<String>) {
         let Some(i) = Self::index(node).filter(|i| *i < self.items.len()) else {
             return (Vec::new(), None);
         };
@@ -421,7 +421,7 @@ impl DesktopIcons {
             self.set_selection(theme, icons, vec![key.clone()])
         };
         if is_double(self.last_press.take(), &key, now) {
-            return (commands, Some(self.items[i].open.clone()));
+            return (commands, Some(key));
         }
         self.last_press = Some((key.clone(), now));
         let origins = self
@@ -470,6 +470,12 @@ impl DesktopIcons {
     #[must_use]
     pub fn pressed(&self) -> bool {
         self.press.is_some() || self.band.is_some()
+    }
+
+    /// Whether a drag moves icons.
+    #[must_use]
+    pub fn moves(&self) -> bool {
+        self.press.as_ref().is_some_and(|p| p.moving)
     }
 
     /// The pointer moved while the button is down: the selection
@@ -529,10 +535,6 @@ impl DesktopIcons {
         commands
     }
 
-    /// The release of the button: the selection rectangle goes, or the
-    /// dragged icons snap to the nearest cells. If a cell is taken by an
-    /// icon that stays, or by two of them, they all go back. A click
-    /// without a drag on one of several selected icons selects it alone.
     /// The icons of a drag end on a window or on the Recycle Bin: the
     /// commands that put the icons back. `None` without a drag.
     pub fn drop_out(&mut self) -> Option<Vec<Command>> {
@@ -549,6 +551,11 @@ impl DesktopIcons {
         Some(commands)
     }
 
+    /// The release of the button: the selection rectangle goes, or the
+    /// dragged icons snap to the nearest cells. If a cell is taken by an
+    /// icon that stays, or by two of them, they all go back. A click
+    /// without a drag on one of several selected icons selects it alone.
+    ///
     /// ponytail: all or nothing; XP finds the nearest free cell for each.
     pub fn release(
         &mut self,
@@ -993,10 +1000,10 @@ mod tests {
             9
         ];
         desk.area = [0, 0, 800, 570];
-        assert_eq!(desk.strip([0, 0, 800, 570]), 168);
-        assert_eq!(desk.strip([800, 0, 800, 570]), 0);
+        assert_eq!(desk.stand().strip([0, 0, 800, 570]), 168);
+        assert_eq!(desk.stand().strip([800, 0, 800, 570]), 0);
         desk.items.truncate(3);
-        assert_eq!(desk.strip([0, 0, 800, 570]), 88);
+        assert_eq!(desk.stand().strip([0, 0, 800, 570]), 88);
     }
 
     /// From any corner to the opposite one.
@@ -1162,7 +1169,7 @@ mod tests {
         ];
         desk.area = area;
         desk.places = desk.place(&HashMap::new());
-        let strip = desk.strip(area);
+        let strip = desk.stand().strip(area);
         assert_eq!(strip, 88);
         for [x, _] in &desk.places[..2] {
             let right = x + i32::midpoint(CELL_W, LABEL_PX);

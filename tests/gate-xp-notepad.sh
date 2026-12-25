@@ -28,6 +28,7 @@ session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 grant screen.capture input.inject
 menu_visible() { ctl query id:xp-menu | jq -e '.[0].visible == true' >/dev/null; }
 
+xp_stands HEADLESS-1
 click_xy 50 785
 for _ in $(seq 40); do
     menu_visible && break

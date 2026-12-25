@@ -3,9 +3,8 @@
 use chora_kit::clock;
 
 use super::{
-    Choice, Command, DESKTOP, Dialog, FADE, Instant, Mode, NAME, OutputConfigure, OutputInfo,
-    PropsUpdate, Setting, ShaderEffect, Sound, Uniform, Value, Wm, json, screen, session, shared,
-    sound, without_reserve,
+    Choice, Command, Dialog, Mode, NAME, OutputConfigure, OutputInfo, Setting, Sound, Value, Wm,
+    json, screen, session, shared, sound, without_reserve,
 };
 
 impl Wm {
@@ -91,58 +90,13 @@ impl Wm {
         commands.push(Command::FocusNode {
             node: Some(Dialog::FOCUS.into()),
         });
-        if self.fade_shader.is_none() {
-            match self.theme.cache_file("fade.frag", session::FADE_SHADER) {
-                Ok(path) => self.fade_shader = Some(path.to_string_lossy().into_owned()),
-                Err(err) => crate::log::log_warn!("the shader of the fade: {err}"),
+        if self.effects_on() {
+            if let Err(err) = self.fade.start(&mut self.theme, clock::now()) {
+                crate::log::log_warn!("the shader of the fade: {err}");
             }
-        }
-        if self.fade_shader.is_some() && self.effects_on() {
-            self.fade = Some(clock::now());
-            commands.extend(self.fade_step(0.0));
+            commands.extend(self.fade_frame(clock::now()));
         }
         commands
-    }
-
-    /// The gray of the desktop: both roots of the plugin become layers with
-    /// the shader of the fade. The dialog sits on the overlay root, outside it.
-    /// The gray starts at the origin of the scene; outputs left of or above
-    /// it stay in color.
-    pub(super) fn fade_step(&self, amount: f64) -> Vec<Command> {
-        let Some(shader) = self.fade_shader.clone() else {
-            return Vec::new();
-        };
-        let size = self.screens.iter().fold([1.0_f64, 1.0_f64], |[w, h], bar| {
-            let [x, y, bw, bh] = bar.area();
-            [w.max(f64::from(x + bw)), h.max(f64::from(y + bh))]
-        });
-        [NAME, DESKTOP]
-            .map(|id| Command::Update {
-                id: id.into(),
-                props: PropsUpdate {
-                    size: Some(size),
-                    effects: Some(vec![ShaderEffect {
-                        shader: shader.clone(),
-                        uniforms: [("amount".into(), Uniform::Float(amount))].into(),
-                    }]),
-                    ..PropsUpdate::default()
-                },
-            })
-            .into()
-    }
-
-    /// Whether the desktop still fades.
-    pub fn fading(&self) -> bool {
-        self.fade.is_some_and(|start| clock::since(start) < FADE)
-    }
-
-    /// The next frame of the fade.
-    pub(crate) fn fade_frame(&self, now: Instant) -> Vec<Command> {
-        let Some(start) = self.fade else {
-            return Vec::new();
-        };
-        let t = now.saturating_duration_since(start).as_secs_f64() / FADE.as_secs_f64();
-        self.fade_step(t.min(1.0))
     }
 
     /// A press on a button of the dialog; a press outside it closes it,
@@ -163,15 +117,7 @@ impl Wm {
         }
         self.open.shut(super::surfaces::SESSION);
         let mut commands = vec![Dialog::remove(), self.desktop_keys()];
-        if self.fade.take().is_some() {
-            commands.extend([NAME, DESKTOP].map(|id| Command::Update {
-                id: id.into(),
-                props: PropsUpdate {
-                    effects: Some(Vec::new()),
-                    ..PropsUpdate::default()
-                },
-            }));
-        }
+        commands.extend(self.fade.end(&[NAME]));
         commands
     }
 

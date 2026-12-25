@@ -28,22 +28,6 @@ const SHIELD: &str = "xp-session-shield";
 const DIALOG: &str = "xp-session-dialog";
 const FRAME: &str = "xp-session-frame";
 
-/// The desktop behind the dialog loses its color, as on XP: `amount`
-/// goes from 0 to 1 while the dialog opens.
-pub const FADE_SHADER: &str = "precision mediump float;
-uniform sampler2D tex;
-uniform float alpha;
-uniform float amount;
-varying vec2 v_uv;
-
-void main() {
-    vec4 color = texture2D(tex, v_uv);
-    float gray = dot(color.rgb, vec3(0.299, 0.587, 0.114));
-    vec3 rgb = mix(color.rgb, vec3(gray), amount) * (1.0 - 0.15 * amount);
-    gl_FragColor = vec4(rgb, color.a) * alpha;
-}
-";
-
 /// Which dialog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {

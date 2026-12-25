@@ -472,6 +472,12 @@ impl Theme {
         self.dir.join(file)
     }
 
+    /// The scale of the pictures.
+    #[must_use]
+    pub fn scale(&self) -> f64 {
+        self.scale
+    }
+
     /// Writes a file into the cache, for example a shader for the core,
     /// and returns its path.
     ///

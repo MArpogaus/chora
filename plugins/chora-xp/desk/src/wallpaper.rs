@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use chora_draw::theme::{self, Fit, Picture, Rect, Theme};
-use chora_scene::{Command, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -188,36 +188,32 @@ pub fn owns(node: &str) -> bool {
     node.starts_with("xp-wall-")
 }
 
-/// Creates the wallpaper of an output.
-pub fn create(
-    theme: &mut Theme,
-    style: &Wallpaper,
-    output: &OutputInfo,
-    parent: &str,
-) -> Vec<Command> {
-    vec![
-        Command::Create {
-            id: id(&output.name),
-            kind: NodeKind::Image,
-            parent: parent.into(),
-            props: PropsUpdate {
-                input: Some(InputMode::Accept),
-                ..PropsUpdate::default()
-            },
+/// Creates the node of the wallpaper of an output.
+#[must_use]
+pub fn create(output: &str, parent: &str) -> Command {
+    Command::Create {
+        id: id(output),
+        kind: NodeKind::Image,
+        parent: parent.into(),
+        props: PropsUpdate {
+            input: Some(InputMode::Accept),
+            ..PropsUpdate::default()
         },
-        update(theme, style, output),
-    ]
+    }
 }
 
-/// Draws the desktop over the work area of its output.
+/// Draws the wallpaper of an output over its area in the scene.
 ///
-/// Where the default camera shows it, so that a camera move keeps it
-/// in place in the scene.
-pub fn update(theme: &mut Theme, style: &Wallpaper, output: &OutputInfo) -> Command {
-    let [x, y, w, h] = output.layout_area();
+/// The area is where the default camera shows it, so that a camera move
+/// keeps it in place in the scene.
+pub fn update(
+    theme: &mut Theme,
+    style: &Wallpaper,
+    (output, [x, y, w, h]): (&str, Rect),
+) -> Command {
     let image = theme.render(&picture(theme, style, [w, h], [w, h]));
     Command::Update {
-        id: id(&output.name),
+        id: id(output),
         props: PropsUpdate {
             image: Some(image),
             transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),

@@ -31,7 +31,7 @@ helper_start || fail "no helper starts"
 doors_window
 
 output=HEADLESS-1
-until_ok 'ctl query id:xp-start-HEADLESS-1 | jq -e "length > 0" >/dev/null' 40 || fail "no taskbar"
+xp_stands "$output"
 
 has_line() {
     ctl query '*' 2>/dev/null |

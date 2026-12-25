@@ -23,6 +23,7 @@ for path in usr/bin/chora usr/libexec/chora/chora-xwayland \
     usr/bin/chora-voice usr/lib/systemd/user/chora-voice.service \
     usr/share/chora/voice/quadlets/gufo-llm.container \
     usr/bin/chora-construct usr/share/chora/flavors/construct/chora-construct.target \
+    usr/bin/chora-xp usr/bin/chora-desk \
     usr/bin/chora-notify usr/bin/chora-effects usr/bin/chora-assistant \
     usr/share/chora/notify/assets/values.yaml usr/share/chora/notify/looks/mc-dark/values.yaml \
     usr/share/chora/huds/neutral/hud.yaml \

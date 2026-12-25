@@ -1,46 +1,28 @@
-//! The context menus of the desktop icons and of the entries of the start
-//! menu, and what their rows do: open and leave the start menu.
+//! The context menus of the entries of the start menu, and what the rows of
+//! theirs and of the menus of the desktop icons do.
 
 use chora_scene::Command;
 
 use super::{Target, Wm, screen};
 use crate::{
     context::{self, Item},
-    desktop_icons::{DesktopIcons, Open},
     startmenu::Menu,
 };
 
 impl Wm {
-    /// The menu of the icon or the start menu entry under the pointer;
-    /// `None` when the node is neither.
+    /// The menu of the start menu entry under the pointer; `None` when the
+    /// node is no entry.
     pub(super) fn open_item_menu(&mut self, node: &str, point: [i32; 2]) -> Option<Vec<Command>> {
-        let (target, kind, mut commands) = if Menu::owns(node) {
-            let item = self.menu.item(node, &mut self.icons)?;
-            let kind = context::Target::Program(item.program.is_some());
-            let held = self.menu.hold(&mut self.theme, Some(node));
-            (Target::Start(item), kind, held)
-        } else if DesktopIcons::owns(node) {
-            let item = self.desk.item(node)?;
-            let kind = match &item.open {
-                Open::Folder(_) => context::Target::Folder,
-                Open::Computer => context::Target::Computer,
-                Open::Trash => context::Target::Trash,
-                Open::Run(_) | Open::File(_) => context::Target::File,
-            };
-            let mut commands = self.focus(None);
-            commands.extend(self.desk.select_for_menu(
-                &mut self.theme,
-                &mut self.icons,
-                item.key.clone(),
-            ));
-            (Target::Icon(item), kind, commands)
-        } else {
+        if !Menu::owns(node) {
             return None;
-        };
+        }
+        let item = self.menu.item(node, &mut self.icons)?;
+        let kind = context::Target::Program(item.program.is_some());
+        let mut commands = self.menu.hold(&mut self.theme, Some(node));
         let area = screen::area(self.screens.near(point));
         let menu = context::Menu::new(&self.theme, context::item(kind), point, area, 0);
         commands.extend(self.show_context(menu, area));
-        self.item = Some(target);
+        self.item = Some(Target::Start(item));
         Some(commands)
     }
 
@@ -65,8 +47,11 @@ impl Wm {
                 }
                 commands
             }
-            Some(Target::Icon(item)) => match act {
-                Item::Open => self.open_icon(item.open),
+            Some(Target::Icon(key)) => match act {
+                Item::Open => {
+                    let token = self.rt.conn.activation_token();
+                    self.open_icon(&key, token)
+                }
                 Item::Remove => Vec::new(),
             },
             None => Vec::new(),

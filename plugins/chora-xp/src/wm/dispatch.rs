@@ -19,6 +19,12 @@ impl Wm {
         self.rt.conn.next_event_timeout(timeout)
     }
 
+    /// The last of the moves of the pointer that queued up, and the event
+    /// after them.
+    pub fn last_move(&mut self, event: Event) -> Result<(Event, Option<Event>), ClientError> {
+        chora_kit::runtime::last_move(&mut self.rt.conn, event)
+    }
+
     /// Handles one event of the core, with one arm per event. Another
     /// client may ask to close a window of xp (`node.requested` close, D31),
     /// as the construct does on Super+x in a face (co-75).
@@ -155,6 +161,7 @@ impl Wm {
                 known(self.index(&surface).is_some(), &surface)?;
                 self.activate(&surface)
             }
+            Call::Desk(say) => return self.desktop_says(say),
             Call::Restart => {
                 self.floats.land_all();
                 self.apply(self.keep_for_restart())
@@ -216,7 +223,7 @@ impl Wm {
     /// Updates the clock.
     pub fn tick(&mut self) -> Result<(), ClientError> {
         self.check_launches();
-        let mut commands = self.refresh_icons();
+        let mut commands = self.watch_desktop();
         for i in 0..self.panels.len() {
             if matches!(self.panels[i], Panel::Clock(_)) {
                 commands.extend(self.redraw_panel(i));

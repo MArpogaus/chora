@@ -451,7 +451,7 @@ LOOKS = {
     ),
 }
 WALLPAPER = {"xp", "mc", "construct"}
-BLOCKS = ["notify", "assistant"]
+BLOCKS = ["notify", "assistant", "desk"]
 ONE_CALL = {"choractl", "chat-door", "chat-opener"}
 ONE_CALL_PREFIX = ("chora-tiling.launch",)
 

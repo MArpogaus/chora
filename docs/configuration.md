@@ -2149,6 +2149,10 @@ reads the insets of a slice in pixels of the file. The pictures:
 - the icons of the desktop, between the wallpaper and the windows;
 - the wallpaper below everything: Bliss when it is installed, else Bløff.
 
+The wallpaper and the icons are the program `chora-desk`, which
+`chora-xp` starts and ends; when it ends by itself, it starts again. It
+has no settings of its own.
+
 The start menu, the Run list, the desktop icons and `Super+e` start a
 program with `choractl run` (D42) and follow it until its first window
 shows, which the activation token of the start tells. `chora-xp` shows

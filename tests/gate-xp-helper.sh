@@ -163,6 +163,7 @@ xp30-window)
 xp28-editor)
     need foot
     need bc
+    xp_stands HEADLESS-1
     click_at 50 785
     for _ in $(seq 40); do
         ctl query id:xp-menu | jq -e '.[0].visible == true' >/dev/null && break

@@ -153,15 +153,14 @@ impl Wm {
     /// or on its own nodes, go to the topmost window of the front face,
     /// else to its icons (co-50); keys on the icons go to the topmost
     /// window of the face. Keys that another client holds stay there, also
-    /// when a menu shuts (rcf-9). The icons move to the work area of the
-    /// front face (rcf-8).
+    /// when a menu shuts (rcf-9). The desktop hears where its icons lie now
+    /// (rcf-8).
     pub(super) fn host_turned(&mut self, turned: cube::Turned) -> Vec<Command> {
         if turned.turning {
             return Vec::new();
         }
         self.front = turned.front;
-        let mut commands = self.refresh_icons();
-        commands.extend(self.shut_menus_off_front());
+        let mut commands = self.shut_menus_off_front();
         if self.own_node() && (self.menu.is_open() || self.context.is_some()) {
             return commands;
         }
@@ -305,10 +304,6 @@ impl Wm {
             return Vec::new();
         };
         let mut commands = Vec::from_iter(self.take_bar(output));
-        commands.push(Command::Remove {
-            id: super::wallpaper::id(output),
-            to: None,
-        });
         let target = match to {
             Some((to, _)) => self.screens.named(to),
             None => self.screens.first(),
@@ -468,7 +463,7 @@ mod tests {
 
     fn icons() -> Command {
         Command::FocusNode {
-            node: Some(crate::desktop_icons::GROUP.into()),
+            node: Some(super::super::KEYS.into()),
         }
     }
 
@@ -631,35 +626,25 @@ mod tests {
         assert!(commands.contains(&start_focus), "{commands:?}");
     }
 
-    /// rcf-8: after a turn to face 2 at rest, the icons lie on the work
-    /// area of the front face, not on face 0 out of sight, so the keys to
+    /// rcf-8: after a turn to face 2 at rest, the icons belong to the work
+    /// area of the front face, not to face 0 out of sight, so the keys to
     /// the icons of the front face go to icons that show. Back on face 0
-    /// they return; without a host they stay on the first bar. The first
-    /// refresh is the tick that follows the screen leaving.
+    /// they return; without a host they stay on the first output.
     #[test]
     fn the_icons_follow_the_front_face_of_a_hosted_cube() {
-        let inside = |wm: &Wm, output: &str| {
-            let [x, y, w, h] = wm.screens.named(output).unwrap().usable();
-            let places = wm.desk.places();
-            assert!(!places.is_empty(), "no icons");
-            places
-                .iter()
-                .all(|p| (x..x + w).contains(&p[0]) && (y..y + h).contains(&p[1]))
+        let on = |wm: &Wm, output: &str| {
+            let area = wm.screens.named(output).map(super::super::Screen::usable);
+            area.is_some() && wm.desktop_state().icons == area
         };
         let mut wm = hosted("host-icons-front");
-        let _ = wm.refresh_icons();
-        assert!(
-            inside(&wm, "V-1"),
-            "at rest on face 0: {:?}",
-            wm.desk.places()
-        );
+        assert!(on(&wm, "V-1"), "at rest on face 0");
         let _ = wm.host_turned(turned(2));
-        assert!(inside(&wm, "V-3"), "face 2 at rest: {:?}", wm.desk.places());
+        assert!(on(&wm, "V-3"), "face 2 at rest");
         let _ = wm.host_turned(turned(0));
-        assert!(inside(&wm, "V-1"), "face 0 again: {:?}", wm.desk.places());
+        assert!(on(&wm, "V-1"), "face 0 again");
         wm.host = None;
         let _ = wm.host_turned(turned(2));
-        assert!(inside(&wm, "V-1"), "flat: {:?}", wm.desk.places());
+        assert!(on(&wm, "V-1"), "flat");
     }
 
     /// rcf-10: the exported `start_menu` call opens the menu on the face

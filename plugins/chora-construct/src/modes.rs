@@ -229,8 +229,7 @@ impl Construct {
         else {
             return Ok(Vec::new());
         };
-        let selector = format!("owner:{} kind:image", self.face_manager());
-        let images: Vec<Value> = (self.rt.conn).call("scene.query", Query::new(&selector))?;
+        let images: Vec<Value> = (self.rt.conn).call("scene.query", Query::new("kind:image"))?;
         let icon = |node: &Value| {
             let id = node["id"].as_str()?;
             let r = node["rects"]

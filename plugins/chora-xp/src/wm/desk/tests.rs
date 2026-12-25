@@ -1,0 +1,145 @@
+//! Tests of what xp tells its desktop and does for it, on the fake core of
+//! the kit.
+
+use super::super::tests::{wm_on_fake_core, wm_on_fake_core_logging};
+use super::super::*;
+use super::*;
+use chora_kit::runtime::Plugin as _;
+
+fn says(wm: &mut Wm, say: &Say) -> Result<Value, RpcError> {
+    wm.rt.caller = TOPIC.into();
+    wm.method(TOPIC, json!(say))
+}
+
+fn window(wm: &mut Wm, surface: &str) {
+    let mut win = crate::window::Window::new(surface, Some("probe".into()), Some(surface));
+    win.shown = true;
+    win.framed = true;
+    win.desktop = wm.desktop;
+    win.pos = [100, 100];
+    win.size = Some([300, 200]);
+    wm.windows.push(win);
+}
+
+fn press(button: u32, icon: Option<&str>) -> Say {
+    Say::Press {
+        button,
+        at: [600.0, 400.0],
+        icon: icon.map(String::from),
+    }
+}
+
+/// The key of an icon that every desktop has.
+const COMPUTER: &str = "computer";
+
+/// The desktop asks for its state; from then on xp tells it each change
+/// once, and only the desktop may ask.
+#[test]
+fn the_desktop_hears_each_change_of_its_state_once() {
+    let (mut wm, sent) = wm_on_fake_core_logging("desk-state", |method, params| {
+        (method == "events.emit" && params["event"] == talk::event(NAME))
+            .then(|| params["data"].to_string())
+    });
+    wm.tell_desktop();
+    assert!(sent.lock().unwrap().is_empty(), "nobody asked");
+    let state: State = serde_json::from_value(says(&mut wm, &Say::Ready).unwrap()).unwrap();
+    assert_eq!(state, wm.desktop_state());
+    assert_eq!(state.outputs[0].name, "X");
+    wm.tell_desktop();
+    assert!(sent.lock().unwrap().is_empty(), "nothing changed");
+    wm.desk.focused = false;
+    wm.tell_desktop();
+    wm.tell_desktop();
+    let sent = sent.lock().unwrap();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(sent[0].contains("\"focused\":false"), "{sent:?}");
+}
+
+#[test]
+fn only_the_desktop_calls_its_method() {
+    let (mut wm, _methods) = wm_on_fake_core("desk-caller");
+    wm.rt.caller = "someone".into();
+    assert!(wm.method(TOPIC, json!(Say::Ready)).is_err());
+}
+
+/// A press on the wallpaper or on an icon takes the focus from the
+/// windows.
+#[test]
+fn a_press_on_the_desktop_takes_the_focus() {
+    let (mut wm, _methods) = wm_on_fake_core("desk-press");
+    window(&mut wm, "s1");
+    for icon in [None, Some(COMPUTER)] {
+        wm.focused = Some("s1".into());
+        wm.desk.focused = false;
+        assert_eq!(
+            says(&mut wm, &press(LEFT_BUTTON, icon)).unwrap(),
+            json!(true)
+        );
+        assert!(wm.focused.is_none(), "{icon:?}");
+        assert!(wm.desk.focused);
+    }
+}
+
+/// The right button opens the menu of the desktop or of the icon, whose
+/// first row opens it.
+#[test]
+fn the_right_button_opens_the_menu_of_the_desktop_or_the_icon() {
+    let (mut wm, _methods) = wm_on_fake_core("desk-menu");
+    says(&mut wm, &press(RIGHT_BUTTON, None)).unwrap();
+    assert!(
+        wm.context.is_some() && wm.item.is_none(),
+        "the desktop menu"
+    );
+    says(&mut wm, &press(RIGHT_BUTTON, Some(COMPUTER))).unwrap();
+    assert!(wm.context.is_some());
+    assert!(matches!(&wm.item, Some(Target::Icon(key)) if key == COMPUTER));
+}
+
+/// The Menu key opens the menu of the icon that the desktop named last.
+#[test]
+fn the_menu_key_opens_the_menu_of_the_selected_icon() {
+    let (mut wm, _methods) = wm_on_fake_core("desk-menu-key");
+    let layout = Layout {
+        area: [0, 0, 1280, 770],
+        strip: 88,
+        selected: Some((COMPUTER.into(), [44, 40])),
+    };
+    says(&mut wm, &Say::Icons(layout)).unwrap();
+    wm.desktop_menu_key();
+    assert!(matches!(&wm.item, Some(Target::Icon(key)) if key == COMPUTER));
+}
+
+/// The desktop turns gray while the Turn Off dialog is open.
+#[test]
+fn the_desktop_is_gray_behind_a_dialog() {
+    let (mut wm, _methods) = wm_on_fake_core("desk-dialog");
+    let _ = wm.open_dialog(Mode::TurnOff, Some("X"));
+    assert!(wm.desktop_state().gray);
+    let _ = wm.close_dialog();
+    assert!(!wm.desktop_state().gray);
+}
+
+/// The taskbars show when the icons of the desktop stand, or when the
+/// desktop does not come.
+#[test]
+fn the_taskbars_wait_for_the_desktop() {
+    let shown = [visible(BARS, true)];
+    let (mut wm, _methods) = wm_on_fake_core("desk-awaited");
+    assert!(wm.watch_desktop().is_empty(), "no desktop to wait for");
+    wm.desk.awaited = true;
+    assert_eq!(wm.show_bars(), shown);
+    assert!(wm.show_bars().is_empty(), "once");
+    let gone = part::Part::new("/no/such/program".into(), Vec::new(), Instant::now());
+    (wm.desk.part, wm.desk.awaited) = (Some(gone), true);
+    assert_eq!(wm.watch_desktop(), shown);
+}
+
+/// Icons cannot be dropped where a window shows.
+#[test]
+fn a_drop_on_a_window_is_refused() {
+    let (mut wm, _methods) = wm_on_fake_core("desk-drop");
+    window(&mut wm, "s1");
+    let mut drop = |at| says(&mut wm, &Say::Drop { at }).unwrap();
+    assert_eq!(drop([200.0, 200.0]), json!(false));
+    assert_eq!(drop([900.0, 600.0]), json!(true));
+}

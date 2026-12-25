@@ -4,15 +4,14 @@ use chora_kit::{clock, launcher::HELPER_PROGRAM};
 use chora_scene::{Easing, PropsUpdate};
 
 use super::{
-    Button, Command, DOUBLE_CLICK, DesktopIcons, Drag, Instant, LEAVE_MS, LEAVE_SAFETY,
-    LEFT_BUTTON, Menu, Panel, Part, RIGHT_BUTTON, Rect, RpcError, Screen, Value, Wm, apps, close,
-    context, control, decoration, dialog, dropped_on, launch, screen, shared, speed, startmenu,
-    taskbar, wallpaper,
+    Button, Command, DOUBLE_CLICK, Drag, Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Menu, Panel,
+    Part, RIGHT_BUTTON, Rect, RpcError, Screen, Value, Wm, apps, close, context, control,
+    decoration, dialog, dropped_on, launch, screen, shared, speed, startmenu, taskbar,
 };
 use crate::theme::pixel;
 
 impl Wm {
-    /// Only the left button works the taskbar, the menu and the desktop.
+    /// Only the left button works the taskbar and the menu.
     pub(super) fn press_left(&mut self, node: &str, position: [f64; 2]) -> Vec<Command> {
         if node.starts_with("xp-tray-") || node.starts_with("xp-speaker-") {
             self.press_tray(position)
@@ -20,10 +19,6 @@ impl Wm {
             self.press_taskbar(part)
         } else if Menu::owns(node) {
             self.menu.press(&mut self.theme, node)
-        } else if DesktopIcons::owns(node) {
-            self.press_icon(node, position)
-        } else if wallpaper::owns(node) {
-            self.press_wallpaper(position)
         } else {
             Vec::new()
         }
@@ -206,9 +201,6 @@ impl Wm {
         if !slid.is_empty() {
             return slid;
         }
-        if self.desk.pressed() {
-            return self.desk.drag(&mut self.theme, &mut self.icons, [px, py]);
-        }
         if let Some(r) = self.resize.as_ref().filter(|r| !r.released) {
             let target = self.resize_target(r, [px, py]);
             if let Some(r) = self.resize.as_mut().filter(|r| r.target != target) {
@@ -325,9 +317,6 @@ impl Wm {
         if dialog::Dialog::any_owns(node) {
             return self.release_panel(position);
         }
-        if self.desk.pressed() {
-            return self.release_icons(position);
-        }
         if let Some(dialog) = &mut self.dialog {
             let (mut commands, choice) = dialog.release(&mut self.theme, position);
             if let Some(choice) = choice {
@@ -365,28 +354,6 @@ impl Wm {
         let mut commands = vec![self.windows[i].place()];
         commands.extend(self.keep_inside(&[i], area));
         Some(commands)
-    }
-
-    /// The release after a press on the desktop: icons dropped on a window
-    /// or on the Recycle Bin go back to their places, as XP shows "not
-    /// allowed" there; else they go into their cells.
-    pub(super) fn release_icons(&mut self, position: [f64; 2]) -> Vec<Command> {
-        let [x, y] = pixel(position);
-        let on_window = self
-            .windows
-            .iter()
-            .filter(|w| w.desktop == self.desktop && w.shown && !w.minimized)
-            .any(|w| {
-                let [wx, wy, ww, wh] = w.rect();
-                (wx..wx + ww).contains(&x) && (wy..wy + wh).contains(&y)
-            });
-        if (on_window || self.desk.on_trash([x, y]))
-            && let Some(commands) = self.desk.drop_out()
-        {
-            return commands;
-        }
-        self.desk
-            .release(&mut self.theme, &mut self.icons, position)
     }
 
     /// A window dragged out of the work areas of `chora-xp` goes to the
@@ -536,6 +503,13 @@ impl Wm {
 
     /// Starts a program and follows it until its window shows.
     pub(super) fn start_program(&mut self, command: &str) {
+        let token = self.rt.conn.activation_token();
+        self.start_with(command, token);
+    }
+
+    /// Starts a program with the token of the act of the person that
+    /// started it.
+    pub(super) fn start_with(&mut self, command: &str, token: Option<String>) {
         let exe = std::env::current_exe().unwrap_or_else(|_| "chora-xp".into());
         let themed = launch::themed(
             command,
@@ -552,7 +526,6 @@ impl Wm {
                 .is_some_and(|c| c.command == command)
         {
             let notepad = (self.notepad.chain.clone(), self.notepad.skipped.clone());
-            let token = self.rt.conn.activation_token();
             for change in self
                 .launches
                 .run_chain(apps::NOTEPAD, notepad, token, Instant::now())
@@ -561,13 +534,12 @@ impl Wm {
             }
             return;
         }
-        self.start_named(&themed, chora_kit::launch::program_name(command));
+        self.start_named(&themed, chora_kit::launch::program_name(command), token);
     }
 
     /// Starts a program that the user knows by another name than its
     /// command, such as a file that `xdg-open` opens.
-    pub(super) fn start_named(&mut self, command: &str, name: String) {
-        let token = self.rt.conn.activation_token();
+    pub(super) fn start_named(&mut self, command: &str, name: String, token: Option<String>) {
         if let Some(change) = self.launches.run(command, (name, token), Instant::now()) {
             self.tell(&change);
         }

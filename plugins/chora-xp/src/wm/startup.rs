@@ -4,14 +4,14 @@ use chora_kit::wm::Created;
 
 use super::windows::cube_off_of;
 use super::{
-    BARS, Bar, ClientError, Command, Config, DESKTOP, DESKTOPS, DIALOGS, DesktopIcons, EVENTS,
-    Effects, ExportMethod, HashMap, Instant, KeyAction, Launches, MENUS, METHODS, Menu, Mixer,
-    NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, RpcError, Runtime, Screen, Screens, Sound,
-    Theme, Tooltip, WALLPAPERS, WINDOWS, Wm, apps, decoration, desk_id, desktop_icons, float, give,
-    grab_keys, grab_keys_of, hosted::CubeKeys, max_scale, move_method, settings, wallpaper, window,
+    BARS, Bar, ClientError, Command, Config, DESKTOPS, DIALOGS, EVENTS, Effects, ExportMethod,
+    HashMap, Instant, KEYS, KeyAction, Launches, MENUS, METHODS, Menu, Mixer, NAME, NodeKind,
+    OutputInfo, PropsUpdate, ROOT, RpcError, Runtime, Screen, Screens, Sound, Theme, Tooltip,
+    WINDOWS, Wm, apps, decoration, desk::Desktop, desk_id, desktops::visible, float, give,
+    grab_keys, grab_keys_of, hosted::CubeKeys, max_scale, move_method, settings, window,
     without_reserve,
 };
-use chora_scene::Order;
+use chora_draw::fade::Fade;
 
 impl Wm {
     /// Connects, creates the scene of the plugin and adopts the windows
@@ -22,13 +22,21 @@ impl Wm {
         settings: settings::File<Config>,
         slow: f64,
     ) -> Result<Self, ClientError> {
-        Self::start_on(Runtime::connect(NAME, outputs)?, theme, settings, slow)
+        let desk = Desktop::of(&theme);
+        Self::start_on(
+            Runtime::connect(NAME, outputs)?,
+            desk,
+            theme,
+            settings,
+            slow,
+        )
     }
 
     /// As [`Self::start`], on a runtime that is connected already.
     #[allow(clippy::too_many_lines, reason = "one line per field of the plugin")]
     pub(super) fn start_on(
         rt: Runtime<KeyAction>,
+        desk: Desktop,
         theme: Theme,
         settings: settings::File<Config>,
         slow: f64,
@@ -54,7 +62,7 @@ impl Wm {
         let mut wm = Self {
             rt,
             clock: String::new(),
-            desk: DesktopIcons::new(&config.terminal()),
+            desk,
             effects: Effects::new(config.effects, config.common.system.effects),
             taskbar: config.taskbar,
             reserved: HashMap::new(),
@@ -88,8 +96,7 @@ impl Wm {
             dialog: None,
             open: chora_kit::wm::open::Open::default(),
             leaving: Vec::new(),
-            fade: None,
-            fade_shader: None,
+            fade: Fade::default(),
             context: None,
             sys_window: None,
             looks: Vec::new(),
@@ -123,6 +130,8 @@ impl Wm {
         let old_root = wm.take_kept()?;
         wm.mixer.refresh();
         wm.rt.announce(&EVENTS, methods)?;
+        wm.desk.awaited &= !old_root;
+        wm.watch_desktop();
         wm.grab_without_claim()?;
         wm.create_scene(old_root)?;
         wm.rt.start_grabs();
@@ -197,7 +206,8 @@ impl Wm {
         }
         let mut commands = if self.opened.is_empty() && (self.cube_off() || self.joined()) {
             self.grab_system_key(false);
-            self.desk.focus(&mut self.theme, &mut self.icons, false)
+            self.desk.focused = false;
+            Vec::new()
         } else {
             self.focus(top.as_deref())
         };
@@ -239,9 +249,8 @@ impl Wm {
             .any(|n| n.props.claim.is_some() && n.owner.as_deref().is_some_and(|o| o != NAME)))
     }
 
-    /// The two roots of the plugin and their groups: the desktop in the
-    /// background order (D89), and the windows, the taskbars, the dialogs
-    /// and the menus in the root that holds the claim.
+    /// The root of the plugin, which holds the claim, and its groups: the
+    /// keyboard, the windows, the taskbars, the dialogs and the menus.
     fn roots(&self) -> Vec<Command> {
         let group = |id: &str, parent: &str| Command::Create {
             id: id.into(),
@@ -249,21 +258,7 @@ impl Wm {
             parent: parent.into(),
             props: PropsUpdate::default(),
         };
-        let mut commands = vec![
-            group(NAME, ROOT),
-            Command::Create {
-                id: DESKTOP.into(),
-                kind: NodeKind::Group,
-                parent: ROOT.into(),
-                props: PropsUpdate {
-                    order: Some(Order::Background),
-                    ..PropsUpdate::default()
-                },
-            },
-        ];
-        for id in [WALLPAPERS, desktop_icons::GROUP] {
-            commands.push(group(id, DESKTOP));
-        }
+        let mut commands = vec![group(NAME, ROOT), group(KEYS, NAME)];
         let mut ids = [WINDOWS, BARS, DIALOGS, MENUS];
         if !self.taskbar.on_top {
             ids.swap(0, 1);
@@ -271,13 +266,14 @@ impl Wm {
         for id in ids {
             commands.push(group(id, NAME));
         }
+        if self.desk.awaited {
+            commands.push(visible(BARS, false));
+        }
         commands
     }
 
-    /// The groups, the wallpapers, the taskbars and the hidden menu, in
-    /// one transaction, and XP's logon sound. It fails if another instance
-    /// runs.
-    /// Builds the scene. The root group that a restart kept goes in the
+    /// Builds the scene: the groups, the taskbars and the hidden menu, in
+    /// one transaction. It fails if another instance runs. The root group that a restart kept goes in the
     /// same transaction, so that the plugin holds a claim throughout and
     /// the surfaces reserved for it stay so (D55).
     pub(super) fn create_scene(&mut self, old_root: bool) -> Result<(), ClientError> {
@@ -315,7 +311,6 @@ impl Wm {
         }
         commands.extend(self.claim());
         commands.extend(self.menu.create(&mut self.theme, MENUS));
-        commands.extend(self.refresh_icons());
         match self.try_apply(commands)? {
             None => {
                 self.reserve_bars();
@@ -327,16 +322,10 @@ impl Wm {
     }
 
     pub(super) fn add_output(&mut self, output: &OutputInfo) -> Vec<Command> {
-        let mut commands = wallpaper::create(
-            &mut self.theme,
-            &self.settings.value.wallpaper,
-            output,
-            WALLPAPERS,
-        );
         let mut bar = Bar::new(output);
         bar.configure(self.taskbar);
         let tray = (self.clock.as_str(), self.icons());
-        commands.extend(bar.create(&mut self.theme, BARS, tray, self.desktop));
+        let commands = bar.create(&mut self.theme, BARS, tray, self.desktop);
         self.screens.push(Screen::new(output, bar.edge()));
         self.bars.push(bar);
         commands
@@ -668,12 +657,9 @@ mod tests {
     fn arrival_click_on_the_free_desktop_settles() {
         let core = core_with_look(true);
         let mut wm = wm_on_kit_core(&core, "arrival-click");
-        let inside = wm.press_wallpaper([1000.0, 100.0]);
-        assert!(
-            inside.is_empty() && wm.joined(),
-            "a click in the claim of the look"
-        );
-        wm.press_wallpaper([5.0, 5.0]);
+        let (takes, _) = wm.desktop_pressed(super::super::LEFT_BUTTON, [1000.0, 100.0], None);
+        assert!(!takes && wm.joined(), "a click in the claim of the look");
+        wm.desktop_pressed(super::super::LEFT_BUTTON, [5.0, 5.0], None);
         assert_eq!(wm.arrival, Arrival::Settled);
     }
 }

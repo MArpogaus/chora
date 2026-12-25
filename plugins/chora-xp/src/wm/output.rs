@@ -1,6 +1,6 @@
 //! Outputs coming, changing and going, and the windows that follow them.
 
-use super::{Bar, Command, OutputInfo, Rect, Screen, Wm, moved, screen, wallpaper, window};
+use super::{Bar, Command, OutputInfo, Rect, Screen, Wm, moved, screen, window};
 
 impl Wm {
     /// The taskbar of an output.
@@ -24,13 +24,8 @@ impl Wm {
             return commands;
         };
         let mine = self.windows_on(&output.name);
-        let mut commands = vec![wallpaper::update(
-            &mut self.theme,
-            &self.settings.value.wallpaper,
-            output,
-        )];
         let tray = (self.clock.as_str(), self.icons());
-        commands.extend(self.bars[i].resize(&mut self.theme, output, tray));
+        let mut commands = self.bars[i].resize(&mut self.theme, output, tray);
         if let Some(screen) = self.screens.named_mut(&output.name) {
             screen.resize(output);
         }
@@ -38,7 +33,6 @@ impl Wm {
         let area = screen::usable(self.screens.named(&output.name));
         commands.extend(self.keep_inside(&mine, area));
         commands.extend(self.sync_tasks());
-        commands.extend(self.refresh_icons());
         commands.extend(self.claim());
         commands
     }
@@ -85,14 +79,9 @@ impl Wm {
         let mine = self.windows_on(name);
         if let Some(screen) = self.screens.remove(name) {
             commands.extend(self.take_bar(name));
-            commands.push(Command::Remove {
-                id: wallpaper::id(name),
-                to: None,
-            });
             if let Some(target) = self.screens.first().map(Screen::usable) {
                 commands.extend(self.move_windows(&mine, screen.usable(), target));
             }
-            commands.extend(self.refresh_icons());
             commands.extend(self.claim());
             if self.screens.is_empty() && self.host.is_some() {
                 self.done = true;

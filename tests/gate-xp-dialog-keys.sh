@@ -32,7 +32,7 @@ menu_row() {
     ctl wait "id:xp-ctx-0-$2" --timeout 10 >/dev/null || fail "the menu at $1 does not open"
     click_node "xp-ctx-0-$2"
 }
-ctl wait id:xp-panel-HEADLESS-1 --timeout 20 >/dev/null || fail "no taskbar"
+xp_stands HEADLESS-1
 foot -W 60x8 sh -c "while read -r line; do echo \"\$line\" >>'$typed'; done" >/dev/null 2>&1 &
 pids+=($!)
 heard() { grep -qxF "$1" "$typed" 2>/dev/null; }

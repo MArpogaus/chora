@@ -4,6 +4,7 @@
 //! [`desktops`].
 
 mod choices;
+mod desk;
 mod desktops;
 mod dialogs;
 mod dispatch;
@@ -29,7 +30,6 @@ mod tests_moved;
 
 use std::{
     collections::{BTreeMap, HashMap},
-    path::Path,
     time::{Duration, Instant},
 };
 
@@ -41,7 +41,6 @@ use crate::{
     datetime::DateDialog,
     decoration::{self, Button, Part},
     defaults::DefaultsDialog,
-    desktop_icons::{self, DesktopIcons},
     dialog::{self, Hit},
     display::{self, Choices, DisplayDialog, EffectsDialog},
     help::{self, HelpDialog},
@@ -70,8 +69,8 @@ use chora_kit::{
     words::{Language, Word},
 };
 use chora_scene::{
-    Binding, Command, Decoration, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, ShaderEffect,
-    SurfaceRequest, Transform, Uniform,
+    Binding, Command, Decoration, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, SurfaceRequest,
+    Transform,
     ipc::{ClientError, ExportMethod, Grab, OutputConfigure, PressState, RpcError},
 };
 
@@ -88,11 +87,8 @@ use serde_json::{Value, json};
 const VOLUME_AGAIN: Duration = Duration::from_secs(5);
 /// The client name, and the group of all nodes of the plugin.
 pub const NAME: &str = "xp";
-/// The root group of the wallpaper and the icons, in the background order
-/// (D89): the windows of another window manager on the same output show
-/// above the desktop of xp, as above the page of mc.
-const DESKTOP: &str = "xp-desktop";
-const WALLPAPERS: &str = "xp-wallpapers";
+/// The node that takes the keyboard while no window has the focus.
+const KEYS: &str = "xp-keys";
 const WINDOWS: &str = "xp-windows";
 const BARS: &str = "xp-bars";
 /// The settings dialogs, above the taskbar and below the menus.
@@ -128,10 +124,6 @@ const LEFT_BUTTON: u32 = 272;
 const RIGHT_BUTTON: u32 = 273;
 /// Two presses on a title bar within this time maximize the window.
 const DOUBLE_CLICK: Duration = Duration::from_millis(500);
-/// How long the desktop takes to lose its color behind a dialog, as in
-/// the Session Fade effect of the reference.
-const FADE: Duration = Duration::from_millis(1500);
-
 /// How long the frame of a window that a drag carries to another client fades out, in
 /// milliseconds of the scene: longer than a blink, shorter than the lift of its pane (dm-21).
 const LEAVE_MS: f64 = 500.0;
@@ -174,7 +166,8 @@ const EVENTS: [&str; 29] = [
 
 /// The methods that other clients call with the client name, as
 /// `xp.turn_to`.
-const METHODS: [&str; 6] = [
+const METHODS: [&str; 7] = [
+    chora_desk::talk::TOPIC,
     "start_menu",
     "minimize",
     "restore",
@@ -367,12 +360,10 @@ pub struct Wm {
     /// with the time at which it goes whatever happens: it fades out and
     /// goes with the `animation.done` of the fade (dm-21).
     leaving: Vec<(String, Instant)>,
-    /// When the dialog opened, while the desktop fades to gray.
-    fade: Option<Instant>,
-    /// The shader of the fade, in the cache.
-    fade_shader: Option<String>,
-    /// The icons on the desktop of the first output.
-    desk: DesktopIcons,
+    /// The windows and the taskbars turn gray while the dialog is open.
+    fade: chora_draw::fade::Fade,
+    /// The desktop, a program of its own.
+    desk: desk::Desktop,
     /// The open context menu, and the work area of its output.
     context: Option<(crate::popup::Popup, Rect)>,
     /// The window of the open system menu.
@@ -456,7 +447,9 @@ impl Plugin for Wm {
         if !hears(&event, self.rt.accepts_injected()) {
             return Ok(());
         }
-        self.handle(event)
+        self.handle(event)?;
+        self.tell_desktop();
+        Ok(())
     }
 
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
@@ -468,7 +461,9 @@ impl Plugin for Wm {
             self.clock_step().map_err(RpcError::rejected)?;
             return Ok(Value::Null);
         }
-        parse_call(method, params).and_then(|call| self.call(call))
+        let answer = parse_call(method, params).and_then(|call| self.call(call));
+        self.tell_desktop();
+        answer
     }
 
     fn settings(&mut self) -> Option<&mut dyn Store> {
@@ -487,7 +482,9 @@ impl Plugin for Wm {
             .and_then(|()| self.rt.end_grabs())
             .map_err(RpcError::rejected)?;
         let commands = self.configure();
-        self.apply(commands).map_err(RpcError::rejected)
+        self.apply(commands).map_err(RpcError::rejected)?;
+        self.tell_desktop();
+        Ok(())
     }
 }
 
@@ -538,7 +535,7 @@ enum Target {
     /// An entry of the start menu.
     Start(startmenu::Item),
     /// An icon of the desktop.
-    Icon(desktop_icons::Item),
+    Icon(String),
 }
 
 impl Panel {
@@ -656,6 +653,8 @@ fn without_reserve(reserved: &HashMap<String, i32>, mut output: OutputInfo) -> O
 
 /// A call of a method that `chora-xp` exports.
 enum Call {
+    /// What the desktop says.
+    Desk(chora_desk::talk::Say),
     /// Opens or closes the start menu, like its button.
     StartMenu {
         /// Whether the menu should be open afterwards.
@@ -750,6 +749,7 @@ fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
             surface: parse::<ForSurface>(params)?.surface,
         },
         "restart" => Call::Restart,
+        chora_desk::talk::TOPIC => Call::Desk(parse(params)?),
         "window.move" => {
             let MoveTo {
                 surface,
@@ -1127,7 +1127,7 @@ mod tests {
 
     /// A window manager on the runtime `rt`, with the theme and the settings of a
     /// start in `dir`.
-    fn wm_on(mut rt: Runtime<KeyAction>, dir: &Path) -> Wm {
+    fn wm_on(mut rt: Runtime<KeyAction>, dir: &std::path::Path) -> Wm {
         rt.pin_accepts_injected(false);
         let theme = Theme::load(
             &crate::sheets::tests::theme_dir(),
@@ -1139,7 +1139,8 @@ mod tests {
         .hard_text();
         let file = dir.join("chora-xp.yaml");
         let settings = settings::File::<Config>::load(file, crate::config::DEFAULT).unwrap();
-        Wm::start_on(rt, theme, settings, 1.0).expect("xp starts on the fake core")
+        Wm::start_on(rt, desk::Desktop::default(), theme, settings, 1.0)
+            .expect("xp starts on the fake core")
     }
 
     /// A window manager on the fake core of `chora_kit::testing`, which

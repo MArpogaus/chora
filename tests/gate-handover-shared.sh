@@ -151,7 +151,7 @@ until_ok start_menu_open 20 || fail "rx-1: the Start menu of xp does not open"
 kill "$foot_pid"
 window_gone() { [ "$(ctl query "id:$w" | jq length)" = 0 ]; }
 until_ok window_gone 40 || fail "rx-1: $w does not go away"
-icons_focused() { [ "$(ctl query id:xp-icons | jq -r '.[0].focused')" = true ]; }
+icons_focused() { [ "$(ctl query id:xp-keys | jq -r '.[0].focused')" = true ]; }
 if until_ok icons_focused 8; then
     fail "rx-1: the window of tiling went and the desktop icons of xp took the keys from its open Start menu"
 fi

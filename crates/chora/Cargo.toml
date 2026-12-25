@@ -42,6 +42,7 @@ assets = [
   { source = "target/release/choractl", dest = "/usr/bin/choractl", mode = "755" },
   { source = "target/release/chora-tiling", dest = "/usr/bin/chora-tiling", mode = "755" },
   { source = "target/release/chora-xp", dest = "/usr/bin/chora-xp", mode = "755" },
+  { source = "target/release/chora-desk", dest = "/usr/bin/chora-desk", mode = "755" },
   { source = "target/release/chora-notify", dest = "/usr/bin/chora-notify", mode = "755" },
   { source = "target/release/chora-assistant", dest = "/usr/bin/chora-assistant", mode = "755" },
   { source = "target/release/chora-chat", dest = "/usr/bin/chora-chat", mode = "755" },

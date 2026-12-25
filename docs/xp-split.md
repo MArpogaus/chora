@@ -41,12 +41,30 @@ block leaves `chora-xp` in two steps:
    session does not change: one program, one client `xp`, the same settings
    and node ids. The compiler keeps the border: a block cannot name the
    window manager, a dialog or another block.
-2. The library gets a client name, settings, an asset folder and a `main`,
-   as the tables below say. This comes after the live system.
+2. The library gets a client name and a `main`. `chora-xp` starts the
+   program, starts it again when it ends, and ends it (`chora_kit::part`),
+   so a pane or a cube still starts one program and no flavor needs a unit
+   more.
+
+### Who does what in step 2
+
+- `chora-xp` is the one program that takes the keyboard. It keeps the
+  settings, the menus, the dialogs and the programs that start. So no key
+  passes from one block to another, and a click outside a menu closes it
+  wherever it lands.
+- A block draws its area and tells `chora-xp` what the person does there.
+  It calls a method of `chora-xp` and waits for the answer. `chora-xp` only
+  sends events to a block and waits for none, so the two never wait for
+  each other.
+- A block holds no state that `chora-xp` cannot send again: `chora-xp`
+  sends its whole state for the block when it changes, and a block that
+  starts asks for it.
+- The desktop: the method `desk` of the window manager and its event
+  `desk` (`desk/src/talk.rs`). It is not part of the API for other clients.
 
 | Block | Step 1 | Step 2 |
 |-------|--------|--------|
-| Desktop | done: `plugins/chora-xp/desk` | open |
+| Desktop | done: `plugins/chora-xp/desk` | done: `chora-desk`, started by `chora-xp` |
 | Panel | done: `plugins/chora-xp/panel` | open |
 | Stacking window manager | the windows, their frames and Alt+Tab: done, `plugins/chora-xp/stack`; the rules of `wm.rs` stay in `chora-xp` until step 2 | open |
 
@@ -320,11 +338,9 @@ requests of one client for the windows of another, unchanged.
   `chora-tiling` exports no such methods, so a panel on tiling shows its
   windows but cannot minimize them.
 - The construct starts a window manager for each pane and each cube as one
-  program, `chora-xp --output NAME` (`cube_manager`, `managers`). With the
-  desktop and the panel in programs of their own, each pane needs three
-  programs, an order of their layers on that output and one end for all of
-  them. Until step 2 the blocks are libraries that `chora-xp` links. Step 2
-  decides who starts the programs for an output.
+  program, `chora-xp --output NAME` (`cube_manager`, `managers`). `chora-xp`
+  starts the desktop itself, for all of its outputs, and ends it with
+  itself; the panel follows the same way.
 - `chora-xp` as the library host of `chora-stack` makes one plugin depend on
   another in the same repository. X5 decides the surface of the library.
 - The fonts of the XP folders are 290 KB. The RPM carries a copy for each

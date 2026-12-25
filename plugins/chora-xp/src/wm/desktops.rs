@@ -7,7 +7,7 @@
 use chora_scene::{Command, PropsUpdate};
 
 use super::{Wm, screen};
-use crate::{decoration, desktop_icons, taskbar::DESKTOPS};
+use crate::{decoration, taskbar::DESKTOPS};
 
 /// The group of a desktop.
 pub fn desk_id(desktop: usize) -> String {
@@ -106,7 +106,6 @@ impl Wm {
         let mut commands: Vec<Command> = (0..DESKTOPS)
             .map(|d| visible(&desk_id(d), d == self.desktop))
             .collect();
-        commands.push(visible(desktop_icons::GROUP, true));
         for w in &mut self.windows {
             w.held = false;
             commands.push(w.place());
@@ -119,7 +118,7 @@ impl Wm {
     }
 }
 
-fn visible(id: &str, visible: bool) -> Command {
+pub(super) fn visible(id: &str, visible: bool) -> Command {
     Command::Update {
         id: id.into(),
         props: PropsUpdate {

@@ -893,14 +893,14 @@ mod choices {
     fn the_desktop_fades_while_a_dialog_is_open() {
         let (mut wm, _methods) = wm_on_fake_core("fade-dialog");
         wm.key(&power_key());
-        assert!(wm.fade.is_some(), "the dialog starts the fade");
+        assert!(wm.fade.on(), "the dialog starts the fade");
         assert!(wm.fading(), "the desktop fades");
         assert!(
             !wm.fade_frame(Instant::now()).is_empty(),
             "a frame of the fade"
         );
         wm.choose(Choice::Cancel);
-        assert!(wm.fade.is_none(), "the fade ends with the dialog");
+        assert!(!wm.fade.on(), "the fade ends with the dialog");
         assert!(!wm.fading());
         assert_eq!(
             wm.fade_frame(Instant::now()),
@@ -1022,7 +1022,7 @@ mod press {
         assert!(wm.windows[0].minimized, "Minimize minimizes s1");
     }
 
-    /// The right button on a taskbar, its clock or the desktop opens the
+    /// The right button on a taskbar or its clock opens the
     /// menu of that part; a press on a node of none of them opens nothing.
     #[test]
     fn a_right_press_opens_the_menu_of_its_part() {
@@ -1032,9 +1032,6 @@ mod press {
         wm.node_key("Escape");
         wm.press_right("xp-panel-X", [600.0, 790.0]);
         assert!(wm.context.is_some(), "the taskbar menu");
-        wm.node_key("Escape");
-        wm.press_right(&wallpaper::id("X"), [600.0, 400.0]);
-        assert!(wm.context.is_some(), "the desktop menu");
         wm.node_key("Escape");
         wm.press_right("xp-start-X", [40.0, 790.0]);
         assert!(wm.context.is_some(), "the menu of the start button");

@@ -4,8 +4,9 @@
 # in a forwarding pane on the screen; one chora-xp manages all four with
 # `--output`. The cells:
 #
-#   faces-have-bars      every virtual output has its taskbar and its
-#                        wallpaper
+#   faces-have-bars      every virtual output has its wallpaper, which the
+#                        program chora-desk brings, and its taskbar shows
+#                        with it
 #   opens-under-pointer  a new window opens on the virtual output whose
 #                        pane is under the pointer, here the second one;
 #                        the gate starts foot only after xp has heard the
@@ -145,8 +146,9 @@ move_to() { ctl call xp window.move "{\"surface\": \"$w\", \"output\": \"$1\"}" 
 cell_faces_have_bars() {
     local face
     for face in "${faces[@]}"; do
-        ctl query "id:xp-bar-$face" | jq -e 'length == 1' >/dev/null || return 1
+        ctl wait "id:xp-wall-$face" --timeout 20 >/dev/null || return 1
         ctl query "id:xp-wall-$face" | jq -e --arg face "$face" '.[0].rects[$face][2] > 0' >/dev/null || return 1
+        xp_stands "$face"
     done
 }
 

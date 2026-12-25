@@ -242,6 +242,9 @@ until_ok() {
         sleep 0.25
     done
 }
+xp_stands() {
+    until_ok "ctl query 'id:xp-panel-$1' | jq -e '.[0].rects | length > 0' >/dev/null" 80 || fail "xp shows no taskbar on $1"
+}
 wait_exported() { until_ok "ctl call '$1' state.get >/dev/null 2>&1" "${2:-120}"; }
 tile_spot() {
     local spot

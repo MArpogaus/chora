@@ -3,9 +3,8 @@
 use super::dialogs::Tasked;
 use super::{
     Action, BARS, Bar, Change, Choices, Command, DIALOGS, DateDialog, DisplayDialog, EffectsDialog,
-    HIDE_DELAY, HelpDialog, Hit, Instant, Mode, NAME, Panel, Path, Rect, Screen, Setting, Store,
-    TaskbarDialog, Value, Wm, apps, context, desktop_icons, display, help, json, screen, taskbar,
-    volume, wallpaper,
+    HIDE_DELAY, HelpDialog, Hit, Instant, Mode, NAME, Panel, Rect, Setting, Store, TaskbarDialog,
+    Value, Wm, apps, context, display, help, json, screen, taskbar, volume, wallpaper,
 };
 use crate::defaults::DefaultsDialog;
 use crate::dialog::Click;
@@ -471,18 +470,12 @@ impl Wm {
         commands
     }
 
-    /// Applies the settings: draws the wallpaper, the taskbar and the
-    /// menu again.
+    /// Applies the settings: draws the taskbar and the menu again; the
+    /// desktop follows with its state.
     pub(super) fn configure(&mut self) -> Vec<Command> {
         let config = self.settings.value.clone();
-        let mut commands: Vec<Command> = self
-            .outputs()
-            .iter()
-            .map(|o| wallpaper::update(&mut self.theme, &config.wallpaper, o))
-            .collect();
-        commands.extend(self.set_taskbar(config.taskbar));
+        let mut commands = self.set_taskbar(config.taskbar);
         (self.effects).set_toggles(config.effects, config.common.system.effects);
-        self.desk.terminal = config.terminal();
         self.notepad = apps::system_editors(config.editor.as_deref());
         for panel in &mut self.panels {
             if let Panel::Clock(dialog) = panel {
@@ -681,7 +674,6 @@ impl Wm {
         self.reserve_bars();
         commands.extend(self.pagers());
         commands.extend(self.sync_tasks());
-        commands.extend(self.refresh_icons());
         for i in 0..self.panels.len() {
             if let Some(panel) = self.panels[i].taskbar() {
                 panel.changed(settings);
@@ -752,78 +744,6 @@ impl Wm {
     /// Whether a taskbar slides or waits to.
     pub(crate) fn sliding(&self) -> bool {
         self.hide_at.is_some() || self.bars.iter().any(Bar::sliding)
-    }
-
-    /// Looks at the Desktop folder and the trash, and shows the icons on
-    /// the work area of the face at the front of a hosted cube, else of
-    /// the first output.
-    pub(super) fn refresh_icons(&mut self) -> Vec<Command> {
-        let Some(area) = self.front_screen().map(Screen::usable) else {
-            return Vec::new();
-        };
-        self.desk.refresh(&mut self.theme, &mut self.icons, area)
-    }
-
-    /// A click on the desktop takes the focus from the windows and the
-    /// selection from the icons; a drag draws the selection rectangle.
-    /// While xp has had no keys since it joined beside another look, a
-    /// click on the wallpaper in a smaller claim of that look does nothing:
-    /// the core chose that look for the press (D55), and the keys stay
-    /// with it (ti-38).
-    pub(super) fn press_wallpaper(&mut self, position: [f64; 2]) -> Vec<Command> {
-        if self.joined() && self.claim_of_another_look(position) {
-            return Vec::new();
-        }
-        let mut commands = self.focus(None);
-        commands.extend(self.sync_tasks());
-        commands.extend(
-            self.desk
-                .press_empty(&mut self.theme, &mut self.icons, position),
-        );
-        commands
-    }
-
-    /// A click on an icon gives the desktop the focus and selects the
-    /// icon; a double click opens it.
-    pub(super) fn press_icon(&mut self, node: &str, position: [f64; 2]) -> Vec<Command> {
-        let mut commands = self.focus(None);
-        commands.extend(self.sync_tasks());
-        let (more, open) = self
-            .desk
-            .press(&mut self.theme, &mut self.icons, node, position);
-        commands.extend(more);
-        if let Some(open) = open {
-            commands.extend(self.open_icon(open));
-        }
-        commands
-    }
-
-    /// Opens what an icon stands for: a folder in the file manager, a
-    /// program or a file with the program of its type.
-    pub(super) fn open_icon(&mut self, open: desktop_icons::Open) -> Vec<Command> {
-        let fm = &self.settings.value.file_manager;
-        let mut name = None;
-        let command = match open {
-            desktop_icons::Open::Folder(path) => chora_kit::shared::open_with(fm, &path),
-            desktop_icons::Open::Computer => chora_kit::shared::open_with(fm, Path::new("/")),
-            desktop_icons::Open::Trash => {
-                chora_kit::shared::open_with(fm, &desktop_icons::trash_to_open())
-            }
-            desktop_icons::Open::Run(command) => command,
-            desktop_icons::Open::File(path) => {
-                name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-                chora_kit::shared::xdg_open(&path)
-            }
-        };
-        if super::press::opens_missing_manager(&command, &self.settings.value.file_manager) {
-            self.no_file_manager_notice();
-            return Vec::new();
-        }
-        match name {
-            Some(name) => self.start_named(&command, name),
-            None => self.start_program(&command),
-        }
-        Vec::new()
     }
 }
 

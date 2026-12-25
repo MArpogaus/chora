@@ -122,7 +122,7 @@ impl Wm {
         if owner == Some(NAME) {
             self.arrival = super::Arrival::Settled;
         }
-        let desktop = node == Some(crate::desktop_icons::GROUP) && owner == Some(NAME);
+        let desktop = node == Some(super::KEYS) && owner == Some(NAME);
         if desktop && self.focus_away() {
             vec![chora_scene::Command::FocusNode { node: None }]
         } else {
@@ -292,7 +292,7 @@ mod tests {
         assert!(wm.focus_away());
         let none = wm.focus_moved(None);
         let icons = chora_scene::Command::FocusNode {
-            node: Some(crate::desktop_icons::GROUP.into()),
+            node: Some(super::super::KEYS.into()),
         };
         assert!(none.contains(&icons), "the icons get no keys: {none:?}");
     }
@@ -337,7 +337,7 @@ mod tests {
     #[test]
     fn the_desktop_icons_give_back_keys_that_a_foreign_window_holds_by_focus() {
         let (mut wm, _methods) = wm_on_fake_core("state-icons-stale");
-        let icons = Some(crate::desktop_icons::GROUP);
+        let icons = Some(super::super::KEYS);
         assert!(
             wm.node_focused(icons, Some(super::NAME)).is_empty(),
             "no window is away"

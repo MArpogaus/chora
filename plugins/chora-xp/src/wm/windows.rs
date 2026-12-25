@@ -104,7 +104,9 @@ impl Wm {
             w.minimized = k.minimized;
         } else if first && !self.windows[i].maximized() {
             let (turn, outer) = (self.windows[i].turn, self.windows[i].outer());
-            self.windows[i].pos = self.places.place(turn, outer, area, self.desk.strip(area));
+            self.windows[i].pos =
+                self.places
+                    .place(turn, outer, area, self.desk.layout.strip(area));
         }
         self.windows[i].shown = true;
         if self.windows[i].minimized {
@@ -123,10 +125,7 @@ impl Wm {
         self.arrival = super::Arrival::Settled;
         self.grab_system_key(target.is_some());
         let mut commands = self.close_context();
-        commands.extend(
-            self.desk
-                .focus(&mut self.theme, &mut self.icons, target.is_none()),
-        );
+        self.desk.focused = target.is_none();
         if previous.as_deref() != target {
             for surface in [previous.as_deref(), target].into_iter().flatten() {
                 commands.extend(self.restyle(surface));
@@ -475,7 +474,7 @@ impl Wm {
         let mut commands = self.move_window(i, from, target);
         if let Some(at) = at.filter(|_| !self.windows[i].maximized()) {
             let [.., w, _] = self.windows[i].rect();
-            let icons = self.desk.strip(target);
+            let icons = self.desk.layout.strip(target);
             self.windows[i].pos = dropped_at(target, w, at, icons);
             commands.push(self.windows[i].place());
         }
