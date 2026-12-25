@@ -8,6 +8,7 @@ use chora_kit::testing::{FakeCore, created, owner, surface};
 use chora_scene::{Command, NodeKind, PropsUpdate, ROOT};
 
 use crate::config::Look;
+use crate::keys::List;
 use crate::region::Region;
 use crate::testing;
 use crate::{Action, Mc, NAME, PressState};
@@ -25,6 +26,29 @@ fn dragging(dir: &str) -> (Mc, chora_kit::testing::Model) {
     let (mut mc, model) = testing::mc(dir, [1280, 800]);
     bind(&mut mc, DRAG, Action::System(System::Drag));
     (mc, model)
+}
+
+/// The list of all keys and the chat stand in the same column, so one
+/// makes way for the other. The chat lost its place under the list and
+/// opened over the page (round 2 of the simulated users, 12-25).
+#[test]
+fn the_list_of_all_keys_and_the_chat_make_way_for_each_other() {
+    let (mut mc, model) = testing::mc("keys-over-chat", [1280, 800]);
+    mc.show("agenda", true).unwrap();
+    let chat = |open: bool| serde_json::json!({"output": "test", "open": open});
+    mc.chat_drawer(&chat(true)).unwrap();
+    model.lock().unwrap().called.clear();
+    mc.perform(Action::System(System::Keys));
+    let asked = format!("{:?}", model.lock().unwrap().called);
+    assert!(
+        asked.contains("chat.hide"),
+        "the list closes the chat: {asked}"
+    );
+    mc.chat_drawer(&chat(false)).unwrap();
+    assert_eq!(mc.keys, List::All);
+    mc.chat_drawer(&chat(true)).unwrap();
+    assert_eq!(mc.keys, List::Six, "the chat closes the list");
+    assert!(mc.chat_slot().is_some(), "and has its place in the column");
 }
 
 /// A press on the drag binding takes the window that mc shows.

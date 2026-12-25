@@ -232,6 +232,7 @@ impl Mc {
         self.chat = if open { Chat::Open } else { Chat::Closed };
         if open {
             self.rows = None;
+            self.keys = crate::keys::List::Six;
         }
         if !open {
             self.learn_rooms()?;

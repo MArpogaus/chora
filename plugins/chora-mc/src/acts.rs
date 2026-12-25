@@ -333,6 +333,9 @@ impl Host for Mc {
             crate::log::log_warn!("settings: {err}");
         }
         self.keys = self.keys.flip();
+        if self.keys == crate::keys::List::All && self.chat == crate::Chat::Open {
+            self.chat_close();
+        }
         if let Err(err) = self.render() {
             crate::log::log_warn!("keys: {err}");
         }
