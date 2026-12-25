@@ -3315,6 +3315,21 @@ mod panel {
         assert!(super::EVENTS.contains(&"assistant.door"));
     }
 
+    /// The round of simulated users of 12-25: waybar ends the process group
+    /// of each click that it ran when it reads its style again, and a switch
+    /// to the light look took every program of the Apps list with it.
+    #[test]
+    fn a_program_that_the_panel_starts_outlives_a_reload() {
+        let config = std::fs::read_to_string(waybar_dir().join("config.jsonc")).expect("config");
+        let starts: Vec<&str> = (config.lines())
+            .filter(|line| line.contains("choractl run "))
+            .collect();
+        assert_eq!(starts.len(), 3, "{starts:?}");
+        for line in starts {
+            assert!(line.contains("\"setsid -f choractl run "), "{line}");
+        }
+    }
+
     #[test]
     fn the_panel_labels_the_volume() {
         let config = std::fs::read_to_string(waybar_dir().join("config.jsonc")).expect("config");
@@ -3420,6 +3435,44 @@ esac"#;
         assert!(format("null").is_null());
     }
 
+    /// What the panels that `waybar.sh` started one after the other read as
+    /// their configuration: at the start, and after `change` and the signal
+    /// USR2 when it answers true. `first` and `then` wait for a text in them.
+    fn panels_after(name: &str, first: &str, change: impl Fn(&Path) -> bool, then: &str) -> String {
+        let waybar = r#"while [ $# -gt 0 ]; do [ "$1" = --config ] && cat "$2" >>"$(dirname "$0")/seen" && echo >>"$(dirname "$0")/seen"; shift; done
+exec sleep 30"#;
+        let choractl = CHORACTL.replace(
+            "*) exit 1 ;;",
+            "\"get clock.hours \") cat \"$(dirname \"$0\")/hours\" ;;\n*) exit 1 ;;",
+        );
+        let tools = [("choractl", choractl.as_str()), ("waybar", waybar)];
+        let bin = bin(name, true, &tools);
+        outputs(&bin, &["A"], &["A", "B"]);
+        std::fs::write(bin.join("hours"), "24").expect("hours");
+        let dir = waybar_dir();
+        let mut script = command(&bin, "waybar.sh", &[dir.to_str().expect("a path")], "C")
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("the script starts");
+        let seen = || std::fs::read_to_string(bin.join("seen")).unwrap_or_default();
+        let wait_for = |text: &str| {
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(10) && !seen().contains(text) {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            seen().contains(text)
+        };
+        assert!(wait_for(first), "{}", seen());
+        if change(&bin) {
+            crate::theme::signal(script.id(), "USR2");
+        }
+        let followed = wait_for(then);
+        let _ = Command::new("kill").arg(script.id().to_string()).status();
+        let _ = script.wait();
+        assert!(followed, "{}", seen());
+        seen()
+    }
+
     /// When the outputs change, waybar starts again with the outputs of
     /// tiling of then.
     #[test]
@@ -3427,34 +3480,27 @@ esac"#;
         if !has_jq() {
             return;
         }
-        let waybar = r#"while [ $# -gt 0 ]; do [ "$1" = --config ] && cat "$2" >>"$(dirname "$0")/seen" && echo >>"$(dirname "$0")/seen"; shift; done
-exec sleep 30"#;
-        let bin = bin(
-            "follow",
-            true,
-            &[("choractl", CHORACTL), ("waybar", waybar)],
-        );
-        outputs(&bin, &["A"], &["A", "B"]);
-        let dir = waybar_dir();
-        let mut script = command(&bin, "waybar.sh", &[dir.to_str().expect("a path")], "C")
-            .stdout(Stdio::null())
-            .spawn()
-            .expect("the script starts");
-        let seen = |bin: &Path| std::fs::read_to_string(bin.join("seen")).unwrap_or_default();
-        let wait_for = |bin: &Path, text: &str| {
-            let start = Instant::now();
-            while start.elapsed() < Duration::from_secs(10) && !seen(bin).contains(text) {
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            seen(bin).contains(text)
+        let plug = |bin: &Path| {
+            outputs(bin, &["A"], &["A", "B", "C"]);
+            false
         };
-        assert!(wait_for(&bin, "\"!B\""), "{}", seen(&bin));
-        outputs(&bin, &["A"], &["A", "B", "C"]);
-        let followed = wait_for(&bin, "\"!C\"");
-        let _ = Command::new("kill").arg(script.id().to_string()).status();
-        let _ = script.wait();
-        assert!(followed, "{}", seen(&bin));
-        assert_eq!(seen(&bin).matches("\"!B\"").count(), 2, "{}", seen(&bin));
+        let seen = panels_after("follow", "\"!B\"", plug, "\"!C\"");
+        assert_eq!(seen.matches("\"!B\"").count(), 2, "{seen}");
+    }
+
+    /// The round of simulated users of 12-25: the clock kept its 24 hours, as
+    /// a waybar that reads its configuration again keeps each value it had.
+    #[test]
+    fn the_panel_starts_again_with_other_hours() {
+        if !has_jq() {
+            return;
+        }
+        let set = |bin: &Path| {
+            std::fs::write(bin.join("hours"), "12").expect("hours");
+            true
+        };
+        let seen = panels_after("hours-change", "\"!B\"", set, "%I:%M %p");
+        assert_eq!(seen.matches("\"!B\"").count(), 2, "{seen}");
     }
 
     /// dm-23: the panel launch ignores the pushes for waybar, then gives the
@@ -3470,7 +3516,7 @@ exec sleep 30"#;
         assert!(bare.is_empty(), "USR2 is the default again: {bare:?}");
         let launch = script.rsplit_once("waybar --config").expect("the launch").1;
         assert!(
-            launch.contains("kill -USR2 \"$pid\"") && launch.contains("' USR2"),
+            launch.contains("trap renew USR2"),
             "the script has no USR2 trap after the launch: {launch}"
         );
     }
@@ -3478,13 +3524,13 @@ exec sleep 30"#;
     #[test]
     fn the_signal_traps_stand_before_the_pids_are_written() {
         let flavor = waybar_dir().join("..");
-        for (script, pid) in [
-            ("waybar/waybar.sh", "panel.pid"),
-            ("wallpaper.sh", "wallpaper.pid"),
+        for (script, trap, pid) in [
+            ("waybar/waybar.sh", "trap renew USR2", "panel.pid"),
+            ("wallpaper.sh", "' USR2", "wallpaper.pid"),
         ] {
             let text = std::fs::read_to_string(flavor.join(script)).expect("the script");
             let trap = text
-                .find("' USR2")
+                .find(trap)
                 .unwrap_or_else(|| panic!("{script} has no USR2 trap"));
             let written = text
                 .find(&format!(">\"$pids/{pid}\""))

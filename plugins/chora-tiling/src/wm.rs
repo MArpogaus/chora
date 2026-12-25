@@ -17,12 +17,15 @@ use serde::{Deserialize, Serialize};
 /// them otherwise; only windows on top cover it.
 const FULLSCREEN: u8 = 0;
 const TILED: u8 = 1;
-/// The shown window of the max, fullscreen and magnifier layouts.
-const TILED_TOP: u8 = 2;
-const FLOATING: u8 = 3;
-const TOP: u8 = 4;
-const FULLSCREEN_TOP: u8 = 5;
-const ON_TOP: u8 = 6;
+const MAXIMIZED: u8 = 2;
+/// The last raised window that tiles, and the one that the max, fullscreen
+/// and magnifier layouts show: below the floating ones, which it would hide
+/// for good, as no key and no list brings them back.
+const TILED_TOP: u8 = 3;
+const FLOATING: u8 = 4;
+const TOP: u8 = 5;
+const FULLSCREEN_TOP: u8 = 6;
+const ON_TOP: u8 = 7;
 
 /// A tiled or floating window.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -484,7 +487,12 @@ impl Wm {
                     self.swap_master(&id);
                 }
             }
-            Own::ToggleFloating => self.toggle(|w| &mut w.floating),
+            Own::ToggleFloating => {
+                self.toggle(|w| &mut w.floating);
+                if let Some(id) = self.focused().map(String::from) {
+                    self.focus(&id);
+                }
+            }
             Own::ToggleFullscreen => self.toggle(|w| &mut w.fullscreen),
             Own::ToggleMaximized => self.with_focused(toggle_maximized),
             Own::ToggleMaximizedHorizontal => self.toggle(|w| &mut w.maximized.0),
@@ -1169,9 +1177,7 @@ fn json(value: &impl Serialize) -> String {
 fn tiled_rank(window: &Window, top: bool, shown: bool) -> u8 {
     if window.on_top {
         ON_TOP
-    } else if top {
-        TOP
-    } else if shown {
+    } else if top || shown {
         TILED_TOP
     } else {
         TILED
@@ -1189,6 +1195,7 @@ fn float(
     let rank = match (window.on_top, top) {
         (true, _) => ON_TOP,
         (false, true) => TOP,
+        (false, false) if window.maximized == (true, true) => MAXIMIZED,
         (false, false) => FLOATING,
     };
     if window.fullscreen {
@@ -1522,7 +1529,7 @@ mod tests {
     #[test]
     fn focus_focuses_and_raises_a_window() {
         let mut wm = wm(&["a", "f"]);
-        wm.act(&Own::ToggleFloating);
+        wm.act(&Own::ToggleMaximized);
         wm.focus("a");
         assert_eq!(wm.focused(), Some("a"));
         assert_eq!(wm.arrange().pop().unwrap().id, "a", "focus raises");
@@ -1789,9 +1796,21 @@ mod tests {
     }
 
     #[test]
+    fn a_floating_window_stays_above_the_tiles() {
+        let mut wm = wm(&["a", "f", "g"]);
+        wm.act(&Own::ToggleFloating);
+        wm.pointer_focus("f", false, true, false);
+        wm.act(&Own::ToggleFloating);
+        assert_eq!(wm.arrange().pop().unwrap().id, "f", "it comes to the front");
+        wm.pointer_focus("a", true, true, false);
+        let ids: Vec<String> = wm.arrange().into_iter().map(|p| p.id).collect();
+        assert_eq!(ids[0], "a", "a click on a tile hides none of them");
+    }
+
+    #[test]
     fn the_focus_that_follows_the_pointer_raises_nothing() {
         let mut wm = wm(&["a", "f"]);
-        wm.act(&Own::ToggleFloating);
+        wm.act(&Own::ToggleMaximized);
         wm.pointer_focus("a", false, true, false);
         assert_eq!(wm.focused(), Some("a"));
         assert_eq!(wm.arrange().pop().unwrap().id, "f");

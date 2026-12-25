@@ -100,14 +100,14 @@
     "return-type": "json",
     "interval": "once",
     "tooltip": false,
-    "on-click": "choractl run -- chora-tiling --launch fuzzel"
+    "on-click": "setsid -f choractl run -- chora-tiling --launch fuzzel"
   },
   "custom/looks": {
     "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/looks.sh\"",
     "return-type": "json",
     "interval": 2,
     "tooltip": false,
-    "on-click": "choractl run -- chora-tiling --launch looks"
+    "on-click": "setsid -f choractl run -- chora-tiling --launch looks"
   },
   "custom/sep1": {"exec": "echo ' '", "interval": "once", "tooltip": false},
   "custom/sep2": {"exec": "echo ' '", "interval": "once", "tooltip": false},
@@ -140,7 +140,7 @@
     "return-type": "json",
     "interval": "once",
     "tooltip": false,
-    "on-click": "choractl run -- chora-tiling --launch power"
+    "on-click": "setsid -f choractl run -- chora-tiling --launch power"
   },
   "clock": {
     "format": "{:%a %d %b %H:%M}",

@@ -5,7 +5,9 @@
 # `choractl call tiling get_tags`; every other output is left out. Every
 # 2 seconds the script reads the outputs again, and when the left-out
 # ones changed it starts waybar again with them. It ends when waybar
-# ends, and passes SIGUSR2, the reload of the unit, on to waybar.
+# ends, and passes SIGUSR2, the reload of the unit, on to waybar. When the
+# configuration changed, as with the hours of the clock, it starts waybar
+# again instead: a waybar that reads it again keeps each value that it had.
 # Without an answer of tiling within 10 seconds, the panel shows on every
 # output, with a line on stderr. jq is needed.
 # The pids of this script and of waybar are written to panel.pid and
@@ -78,9 +80,22 @@ prepare() {
     cp "$from"/icons/*.svg "$style/icons/" 2>/dev/null || cp "$dir"/icons/*.svg "$style/icons/"
 }
 
+renew() {
+    before=$(cat "$config" 2>/dev/null)
+    prepare
+    [ -n "$pid" ] || return
+    if [ "$before" = "$(cat "$config")" ]; then
+        kill -USR2 "$pid" 2>/dev/null
+    else
+        again=1
+        kill "$pid" 2>/dev/null
+    fi
+}
+
 pid=""
+again=""
 trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null; exit 0' TERM INT
-trap 'prepare; [ -z "$pid" ] || kill -USR2 "$pid" 2>/dev/null' USR2
+trap renew USR2
 echo $$ >"$pids/panel.pid"
 
 tiling_outputs() {
@@ -117,10 +132,12 @@ while :; do
     waybar --config "$config" --style "$style/style.css" 9>&- &
     pid=$!
     trap - USR1 RTMIN+1 RTMIN+2
-    trap 'prepare; [ -z "$pid" ] || kill -USR2 "$pid" 2>/dev/null' USR2
+    trap renew USR2
     echo "$pid" >"$pids/waybar.pid"
     while kill -0 "$pid" 2>/dev/null; do
-        sleep 2
+        sleep 2 9>&- &
+        wait "$!"
+        [ -z "$again" ] || break
         now=$(tiling_outputs) || now=""
         [ -n "$now" ] || continue
         next=$(panel_outputs "$now")
@@ -132,5 +149,7 @@ while :; do
         fi
     done
     wait "$pid"
-    exit $?
+    ended=$?
+    [ -n "$again" ] || exit "$ended"
+    again=""
 done
