@@ -144,10 +144,8 @@ impl Construct {
             return;
         }
         self.keys_walked = Some(now);
-        let help = (self.settings.value.common.bindings.iter())
-            .find(|(_, action)| **action == Action::System(System::Keys))
-            .map_or("Super+F1", |(key, _)| key.as_str());
-        let words = say(Language::of_session(), Word::KeysWalk, &[("key", help)]);
+        let help = self.help_chord().join("+");
+        let words = say(Language::of_session(), Word::KeysWalk, &[("key", &help)]);
         self.tell(&words);
     }
 

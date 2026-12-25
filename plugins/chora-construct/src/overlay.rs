@@ -591,7 +591,7 @@ impl Construct {
             self.keys_of(System::Launcher),
             self.keys_of(Own::Cube),
         ];
-        let help = self.keys_of(System::Keys);
+        let help = self.help_chord();
         let hovered = self.start_card.hover;
         let mut commands = Vec::new();
         if !self

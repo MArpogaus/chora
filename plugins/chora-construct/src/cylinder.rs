@@ -16,8 +16,15 @@ use super::{
     ClientError, Command, Construct, Event, InputMode, MIRROR_SCALE, MIRRORS, NodeKind, PANES,
     Pose, PressState, PropsUpdate, RpcError, Transform, create, space, unique, update,
 };
-use crate::file::{CylinderFile, PaneFile, SeatFile};
-use chora_kit::geometry::Turn;
+use crate::{
+    file::{CylinderFile, PaneFile, SeatFile},
+    hud::{Look, Role},
+};
+use chora_kit::{
+    geometry::Turn,
+    glass::Type,
+    words::{Language, Word},
+};
 use chora_scene::{Border, NodeTexture, Uniform};
 
 use serde::Deserialize;
@@ -30,6 +37,9 @@ pub(crate) const MOST: usize = 12;
 const FEWEST: usize = 3;
 pub(crate) const SLOTS: std::ops::RangeInclusive<usize> = FEWEST..=MOST;
 const USUAL: usize = 8;
+/// The height of the word on a free seat, as a share of the width of the
+/// seat.
+const WORD: f64 = 0.04;
 /// The share of the view that a seat takes, each way.
 const SEAT: f64 = 0.75;
 /// The gap between two seats, in logical pixels.
@@ -122,6 +132,8 @@ pub(crate) struct Cylinder {
     seats: Vec<Option<Sitter>>,
     /// Whether each card shows its front to the person, as last sent.
     fronts: Vec<bool>,
+    /// Whether each card says that its seat is free, as last sent.
+    says_free: Vec<bool>,
     /// When it came, until it stands there, and when it started to go.
     came: Option<Instant>,
     goes: Option<Instant>,
@@ -138,6 +150,7 @@ impl Cylinder {
             turn: None,
             seats: vec![None; slots],
             fronts: vec![true; slots],
+            says_free: vec![true; slots],
             came: Some(chora_kit::clock::now()),
             goes: None,
         }
@@ -222,6 +235,24 @@ impl Cylinder {
         format!("{CARD}{}-{i}", self.name)
     }
 
+    /// The place of the word on a card, for its size as `look` draws it: in the middle.
+    fn word_at(&self, look: &Look<'_>, word: &str) -> PropsUpdate {
+        let role = Role::Face(Type::Text, 400);
+        let font = WORD * self.size[0];
+        let scale = font / Type::Text.face().size;
+        let [w, h] = look.size(role, word, None);
+        PropsUpdate {
+            transform: Some(Transform::translate(
+                (self.size[0] - w * scale) / 2.0,
+                (self.size[1] - h * scale) / 2.0,
+                0.0,
+            )),
+            font_size: Some(font),
+            input: Some(InputMode::Pass),
+            ..look.text_props(role, word, crate::glass::rgb(look.glass.opaque().muted))
+        }
+    }
+
     /// Moves on to `now`: the turn, and the end of the fade in.
     fn step_to(&mut self, now: Instant) {
         if let Some(turn) = self.turn {
@@ -294,11 +325,22 @@ pub(crate) fn mirror(node: &str) -> String {
     format!("{node}-mirror")
 }
 
-/// The cylinder and the seat of the card `node`.
+/// The id of the surface of the card `node`, which takes the presses.
+fn fill(node: &str) -> String {
+    format!("{node}-fill")
+}
+
+/// The id of the word on the card `node`, which shows while its seat is
+/// free.
+fn word(node: &str) -> String {
+    format!("{node}-word")
+}
+
+/// The cylinder and the seat of the card whose surface is `node`.
 fn card_of(cylinders: &[Cylinder], node: &str) -> Option<Seat> {
     let of = |(k, c): (usize, &Cylinder)| {
         (0..c.seats.len())
-            .find(|&i| c.card(i) == node)
+            .find(|&i| fill(&c.card(i)) == node)
             .map(|i| (k, i))
     };
     cylinders.iter().enumerate().find_map(of)
@@ -464,6 +506,7 @@ impl Construct {
     /// first frame of its fade.
     fn cylinder_nodes(&self, cylinder: &Cylinder) -> Vec<Command> {
         let look = self.current_look();
+        let free = Word::DropHere.text(Language::of_session());
         let nodes = (0..cylinder.seats.len()).flat_map(|i| {
             let id = cylinder.card(i);
             let reads = Uniform::Texture(NodeTexture { node: id.clone() });
@@ -471,14 +514,29 @@ impl Construct {
             [
                 create(
                     &id,
-                    NodeKind::Rect,
+                    NodeKind::Group,
                     PANES,
+                    PropsUpdate {
+                        size: Some(cylinder.size),
+                        ..PropsUpdate::default()
+                    },
+                ),
+                create(
+                    &fill(&id),
+                    NodeKind::Rect,
+                    &id,
                     PropsUpdate {
                         size: Some(cylinder.size),
                         radius: Some(self.settings.value.style.radius),
                         input: Some(InputMode::Accept),
                         ..PropsUpdate::default()
                     },
+                ),
+                create(
+                    &word(&id),
+                    NodeKind::Text,
+                    &id,
+                    cylinder.word_at(&self.styled(), free),
                 ),
                 create(
                     &mirror(&id),
@@ -511,8 +569,18 @@ impl Construct {
             border: Some(Some(border)),
             ..PropsUpdate::default()
         };
+        let ink = PropsUpdate {
+            color: Some(glass.muted),
+            ..PropsUpdate::default()
+        };
         (0..cylinder.seats.len())
-            .map(|i| update(&cylinder.card(i), props.clone()))
+            .map(|i| cylinder.card(i))
+            .flat_map(|id| {
+                [
+                    update(&fill(&id), props.clone()),
+                    update(&word(&id), ink.clone()),
+                ]
+            })
             .collect()
     }
 
@@ -602,6 +670,15 @@ impl Construct {
                 seat.take_if(|s| !panes.iter().any(|p| p.name == s.pane));
             }
             for i in 0..cylinder.seats.len() {
+                let free = cylinder.seats[i].is_none();
+                if free != cylinder.says_free[i] {
+                    cylinder.says_free[i] = free;
+                    let props = PropsUpdate {
+                        visible: Some(free),
+                        ..PropsUpdate::default()
+                    };
+                    commands.push(update(&word(&cylinder.card(i)), props));
+                }
                 let (at, yaw) = cylinder.place(i, BEHIND);
                 let front = !space::shows_back(eye, at, yaw);
                 if front == cylinder.fronts[i] {

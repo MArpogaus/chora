@@ -256,6 +256,35 @@ fn a_window_that_a_load_keeps_leaves_the_seats_free() {
     }
 }
 
+/// Sam and Kim, 12-24: the seats without a pane were blank dark cards that nobody
+/// could read as places. A free seat says what it is for, and stops when a pane has it.
+#[test]
+fn a_free_seat_says_that_a_window_goes_there() {
+    let (mut construct, core, lines) = with_a_window("cylinder-free");
+    construct.output = Some(chora_kit::testing::output("test"));
+    construct.active = true;
+    spawned(&mut construct);
+    let id = |i: usize| format!("construct-cylinder-cylinder-{i}-word");
+    let word = (core.model().lock().unwrap().scene)
+        .node(&id(0))
+        .and_then(|n| n.props.text.clone());
+    assert_eq!(word.as_deref(), Some("Drop a window here"));
+    let shown = |i: usize| {
+        (sent(&lines).iter().rev())
+            .flat_map(|t| t["commands"].as_array().unwrap().iter().rev().cloned())
+            .filter(|c| c["update"]["id"] == id(i))
+            .find_map(|c| c["update"]["props"]["visible"].as_bool())
+    };
+    call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+    rest(&mut construct, 10_000.0);
+    let seats = listed(&mut construct, 0)["seats"].clone();
+    let taken = (0..8).find(|&i| seats[i] == "foot").expect("a seat");
+    assert_eq!(shown(taken), Some(false), "the pane has it");
+    construct.stand_up("foot");
+    construct.frame().unwrap();
+    assert_eq!(shown(taken), Some(true), "it is free again");
+}
+
 /// The words of a note are text nodes that a client reads, and the pane
 /// is listed as a note.
 #[test]

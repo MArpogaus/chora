@@ -186,6 +186,8 @@ pub enum Word {
     /// A typed key that does nothing in the construct; `{key}` shows the
     /// keys.
     KeysWalk,
+    /// On a free seat of a cylinder.
+    DropHere,
     /// The names of the panes went; `{key}` brings them back.
     NamesHidden,
     /// The same as [`Self::NamesHidden`] while no key does it.
@@ -254,7 +256,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 100] = [
+pub const ALL: [Word; 101] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -324,6 +326,7 @@ pub const ALL: [Word; 100] = [
     Word::NoOutputDevice,
     Word::ChangeFailed,
     Word::KeysWalk,
+    Word::DropHere,
     Word::NamesHidden,
     Word::NamesHiddenBare,
     Word::KeyUnbound,
@@ -447,6 +450,7 @@ impl Word {
             Self::NoOutputDevice => "No output device",
             Self::ChangeFailed => "Change failed",
             Self::KeysWalk => "The keys walk here. {key} shows them all.",
+            Self::DropHere => "Drop a window here",
             Self::NamesHidden => "The names are hidden. {key} shows them.",
             Self::NamesHiddenBare => "The names are hidden.",
             Self::KeyUnbound => "{chord} does nothing here. {key} shows all keys.",
@@ -563,6 +567,7 @@ impl Word {
             Self::NoOutputDevice => "Kein Ausgabegerät",
             Self::ChangeFailed => "Änderung fehlgeschlagen",
             Self::KeysWalk => "Hier bewegen die Tasten die Ansicht. {key} zeigt alle.",
+            Self::DropHere => "Fenster hier ablegen",
             Self::NamesHidden => "Die Namen sind ausgeblendet. {key} zeigt sie.",
             Self::NamesHiddenBare => "Die Namen sind ausgeblendet.",
             Self::KeyUnbound => "{chord} ist hier nicht belegt. {key} zeigt alle Tasten.",

@@ -112,9 +112,9 @@ impl Construct {
             .map_or_else(Vec::new, |(k, _)| crate::glass::chord(k))
     }
 
-    /// The chord of the hint `All keys` in a face or a cube stood back: the
-    /// bound key of the list that works there (`hints::keys_chord`).
-    fn hint_keys_chord(&self) -> Vec<String> {
+    /// The chord of the list of all keys, one everywhere that names it: the
+    /// bound key that works now (`hints::keys_chord`).
+    pub(crate) fn help_chord(&self) -> Vec<String> {
         crate::hints::keys_chord(&self.settings.value.common.bindings, |key| {
             self.rt.holds(key)
         })
@@ -155,7 +155,7 @@ impl Construct {
                 let mut hints = self.cube_hints(language);
                 hints.push(item(chord("Escape"), Word::Close, "close-cube"));
                 hints.extend(self.pane_hints(language));
-                hints.push(item(self.hint_keys_chord(), Word::AllKeys, "keys"));
+                hints.push(item(self.help_chord(), Word::AllKeys, "keys"));
                 hints
             }
             Set::Cylinder => {
@@ -168,7 +168,7 @@ impl Construct {
                     keys_last: true,
                     ..item(chord("Ctrl+Alt+Right"), Word::TurnRight, "turn-right")
                 });
-                hints.push(item(self.hint_keys_chord(), Word::AllKeys, "keys"));
+                hints.push(item(self.help_chord(), Word::AllKeys, "keys"));
                 hints
             }
         }
@@ -196,7 +196,7 @@ impl Construct {
         ]
         .into_iter()
         .chain(into)
-        .chain([item(self.hint_keys_chord(), Word::AllKeys, "keys")])
+        .chain([item(self.help_chord(), Word::AllKeys, "keys")])
         .collect()
     }
 
@@ -238,7 +238,7 @@ impl Construct {
                         word: crate::hints::terminal_word(language).to_owned(),
                         ..item(self.keys_of(System::Terminal), Word::Walk, "terminal")
                     },
-                    Walking::Keys => item(self.keys_of(System::Keys), Word::AllKeys, "keys"),
+                    Walking::Keys => item(self.help_chord(), Word::AllKeys, "keys"),
                 })
             })
             .collect()
