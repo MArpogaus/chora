@@ -324,3 +324,12 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   of mc (3dba286bb), landing tools with --tier, --areas, --cells of the merge gate (a464bfd2c). Two items of my list were
   wrong and stay: examples/loader/donut.py and walk.py (loader.py imports them) and tests/ratchet-raise.sh (a commit hook
   in use). The owner is told.
+- XP look (answer 2): the sizes of XP, measured on its pictures (d54d813af), and hard text at scale 1 (7b404df80: pictures in
+  the font file, or the program of the font; smooth above scale 1). The dialogs lie on XP's to the pixel, except the "?" button
+  and the underlined letters. Gates know the sizes (6c76a0007). Real XP fonts are untested here: we have none.
+- Round 92 on 541f61142: film 7/9; both reds were checks behind my own changes: the parts of a free seat counted as panes
+  (beat 9, acts-construct), the fade of the gaps checked at 0.3 s with 220 ms of motion (beat 5): c41024c9b. Gates: 17 reds
+  with "core ended with 132" were the container: it moved to another CPU at 11:04 and llvmpipe read machine code of the old one
+  from ~/.cache/mesa_shader_cache (SIGILL). The cache is moved away; proof: the same gate red with it, green without, twice.
+  True reds: doors-b looked for give keys to views that do not run (6c76a0007), acts-tiling a tour row without its commit.
+- Split into programs (answer 8): plan with an adviser, then panel or desktop first. Round 93 before it, then push dev.
