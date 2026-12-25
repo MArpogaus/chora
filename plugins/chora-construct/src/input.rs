@@ -314,10 +314,11 @@ impl Construct {
     }
 
     /// The chat of the HUD host closed and took the keyboard with it: the
-    /// walk gets it back. In a pane the window of the pane gets it from
-    /// the core, and a cube keeps its own.
+    /// walk gets it back, also beside a cube that stands in the room. In a
+    /// pane the window of the pane gets it from the core, and in a face of
+    /// the cube the window there.
     pub(crate) fn keyboard_back(&mut self) -> Result<(), ClientError> {
-        if !self.active || self.in_pane() || self.cube.is_some() {
+        if !self.active || self.in_pane() || self.in_a_face() {
             return Ok(());
         }
         let walk = self.keys_to_the_walk();

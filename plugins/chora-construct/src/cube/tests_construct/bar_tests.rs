@@ -1,7 +1,7 @@
 //! Unit tests of the hint bar that stays or goes with the cube (sh-77a),
 //! on the fake core of `tests_construct`.
 
-use chora_kit::testing::has;
+use chora_kit::{modes::Act, testing::has};
 
 use super::with_hint_bar;
 
@@ -116,6 +116,29 @@ fn the_bar_keeps_clear_of_the_open_chat() {
     let beside = spans(serde_json::json!([768, 32, 480, 656]));
     assert!(beside[1] < 768.0 && beside[0] > 0.0, "{beside:?}, {free:?}");
     assert_eq!(spans(serde_json::json!(null)), free);
+}
+
+/// A simulated user, 12-25: with a cube in the room every key of the walk was dead
+/// after the chat closed. The walk gets the keyboard back while the cube
+/// stands in the room; in a face its window has it.
+#[test]
+fn the_walk_has_the_keys_again_when_the_chat_closes_at_a_cube() {
+    let (mut construct, _core, lines) = with_hint_bar("chat-keys-back");
+    construct.active = true;
+    let mut walks = |act: Act| {
+        let _ = construct.cube.as_mut().unwrap().view.act(act);
+        lines.lock().unwrap().clear();
+        let event = chora_scene::Event::Emitted {
+            event: "assistant.chat".into(),
+            client: "assistant".into(),
+            data: serde_json::json!({"open": false, "rect": null}),
+        };
+        chora_kit::runtime::Plugin::event(&mut construct, event).unwrap();
+        let look = |line: &String| line.contains("focus_node") && line.contains(crate::LOOK);
+        lines.lock().unwrap().iter().any(look)
+    };
+    assert!(walks(Act::StepBack), "the cube stands in the room");
+    assert!(!walks(Act::StepIn), "the person is in a face");
 }
 
 /// Round 2 of the simulated users (12-25): the open chat covered the end
