@@ -388,7 +388,7 @@ cell_window_back() {
 
 chat_ink() { python3 -I "$repo/tests/chat-ink.py" "$@"; }
 said() { grep -c '"tool": "agent_say"' "$(env_of PERSONA_VOICE)/claims.chat" 2>/dev/null || true; }
-helper_state() { admin query "owner:mc kind:text" | jq -r '[.[] | select(.visible and (.id | endswith("-agents-0-state"))) | .text][0] // ""'; }
+helper_state() { admin query "owner:mc kind:text" | jq -r '[.[] | select(.visible and (.rects | length) > 0 and (.id | endswith("-agents-0-state"))) | .text][0] // ""'; }
 keep_shot() { [ -z "${CHAT_CAPTURES:-}" ] || { mkdir -p "$CHAT_CAPTURES" && cp "$1" "$CHAT_CAPTURES/$2.png"; }; }
 
 label_box() {

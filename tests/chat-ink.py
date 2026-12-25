@@ -39,7 +39,7 @@ def hairline(rows):
     the right part of the capture: (y, x0, x1), or None."""
     height, width = len(rows), len(rows[0])
     back = rows[height - 1][width - 1]
-    for y in range(height - 1, height * 2 // 5, -1):
+    for y in range(height - 2, height * 2 // 5, -1):
         run, start = 0, 0
         for x in range(width * 11 // 20, width):
             p = rows[y][x]

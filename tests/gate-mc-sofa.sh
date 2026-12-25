@@ -575,16 +575,18 @@ menu_theme() {
 }
 menu_gone() { until_ok '! session_pids -x fuzzel >/dev/null' 40 || fail "a menu stays open"; }
 cell_launcher_theme() {
+    local left
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     : >"$work/fake/real"
+    left=$(text_rect "Dinner with the family" | jq '.[0] | floor')
     key Super+space
-    menu_theme "launcher" 402 424 200 20
+    menu_theme "launcher" "$left" 284 200 80
     shot launcher-theme
     key Escape
     menu_gone
     key Super+Shift+e
-    menu_theme "power menu" 510 340 140 100
+    menu_theme "power menu" "$left" 340 140 40
     shot power-theme
     key Escape
     menu_gone

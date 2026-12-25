@@ -169,7 +169,7 @@ cell_mouse_xp() {
 }
 
 launcher_cell() {
-    local look=$1 door_x=$2 door_y=$3 row_x=470 dir spid _ row_y before
+    local look=$1 door_x=$2 door_y=$3 row_x=$4 dir spid _ row_y before
     dir=$(mktemp -d /tmp/settings-dark-paths.XXXXXX)
     tmp_dirs+=("$dir")
     (
@@ -235,9 +235,9 @@ launcher_cell() {
     "$repo/tests/persona/session.sh" --stop "$dir/session.env" >/dev/null 2>&1
     wait "$spid" 2>/dev/null
 }
-cell_mouse_construct() { launcher_cell construct 96 32; }
-cell_mouse_mc() { launcher_cell mc 575 464; }
-cell_mouse_tiling() { launcher_cell tiling 35 15; }
+cell_mouse_construct() { launcher_cell construct 96 32 470; }
+cell_mouse_mc() { launcher_cell mc 575 464 300; }
+cell_mouse_tiling() { launcher_cell tiling 35 15 470; }
 
 cell_xp_hud() {
     temp_config
