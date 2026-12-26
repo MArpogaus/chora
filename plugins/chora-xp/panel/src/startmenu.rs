@@ -1073,6 +1073,7 @@ fn places(start: &Start, icons: &mut Icons) -> Vec<Entry> {
         open(&chora_kit::xdg::user_dir(var).unwrap_or_else(|| home.join(name)))
     };
     let run = |command: &str| Action::Run(command.into());
+    let control = Action::Set(Setting::Panel);
     let list = [
         Some((
             Place::Documents,
@@ -1089,7 +1090,7 @@ fn places(start: &Start, icons: &mut Icons) -> Vec<Entry> {
         Some((Place::Music, folder("MUSIC", "Music"), "folder-music", true)),
         Some((Place::Computer, open(Path::new("/")), "computer", true)),
         None,
-        Some((Place::ControlPanel, run(""), "preferences-system", false)),
+        Some((Place::ControlPanel, control, "preferences-system", false)),
         None,
         Some((Place::Help, Action::Help, "help-browser", false)),
         Some((Place::Search, open(&home), "system-search", false)),
@@ -1114,7 +1115,7 @@ fn places(start: &Start, icons: &mut Icons) -> Vec<Entry> {
             bold,
             kind: Kind::Place,
             action,
-            cascade: place == Place::ControlPanel,
+            cascade: place == Place::ControlPanel && start.settings.control_menu(),
             side: LARGE_PLACE,
             rect: [
                 FRAME + LEFT + 1 + 2,
@@ -1387,6 +1388,7 @@ mod tests {
                 icons: settings::Icons::Large,
                 count: 6,
                 open_on_hover: true,
+                control_panel: crate::settings::Shape::Menu,
                 hidden: [].into(),
             },
             terminal: "kitty".into(),
@@ -1810,6 +1812,23 @@ mod tests {
                 "Run...",
             ]
         );
+    }
+
+    /// The Control Panel is a link to its window, or a menu of the dialogs.
+    #[test]
+    fn the_control_panel_is_a_link_or_a_menu() {
+        let mut icons = sheets::tests::icons();
+        let mut start = config();
+        for (shape, menu) in [
+            (settings::Shape::Link, false),
+            (settings::Shape::Menu, true),
+        ] {
+            start.settings.control_panel = shape;
+            let places = places(&start, &mut icons);
+            let entry = places.iter().find(|e| e.title == "Control Panel").unwrap();
+            assert_eq!(entry.cascade, menu, "{shape:?}");
+            assert_eq!(entry.action, Action::Set(Setting::Panel));
+        }
     }
 
     #[test]

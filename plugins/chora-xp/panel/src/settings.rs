@@ -27,7 +27,7 @@ pub const MOST: u32 = 30;
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Place {
-    /// The Control Panel, as a menu.
+    /// The Control Panel.
     ControlPanel,
     /// Help and Support.
     Help,
@@ -84,6 +84,16 @@ pub enum Icons {
     Small,
 }
 
+/// How the start menu shows the Control Panel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Shape {
+    /// A click opens its window.
+    Link,
+    /// Its dialogs are the rows of a menu beside the start menu.
+    Menu,
+}
+
 /// The settings of the start menu.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -96,8 +106,18 @@ pub struct Settings {
     /// All Programs and the Control Panel open when the pointer rests on
     /// them; off, on a click.
     pub open_on_hover: bool,
+    /// The Control Panel as a link to its window, or as a menu.
+    pub control_panel: Shape,
     /// The places that the right column does not show.
     pub hidden: BTreeSet<Place>,
+}
+
+impl Settings {
+    /// Whether the start menu shows the Control Panel as a menu.
+    #[must_use]
+    pub fn control_menu(&self) -> bool {
+        self.control_panel == Shape::Menu && !self.hidden.contains(&Place::ControlPanel)
+    }
 }
 
 /// What the start menu takes from the settings of its look.

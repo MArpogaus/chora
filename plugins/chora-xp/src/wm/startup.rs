@@ -120,6 +120,7 @@ impl Wm {
             away: Vec::new(),
             hide_at: None,
             display_tab: 0,
+            control_view: super::View::Categories,
             item: None,
             done: false,
             restart: false,

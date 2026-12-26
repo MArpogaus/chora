@@ -23,6 +23,8 @@ pub enum Setting {
     Sounds,
     /// Opens Help and Support on the table of the keys.
     Keys,
+    /// Opens the Control Panel as a window.
+    Panel,
 }
 
 /// The cascade of the Control Panel: each row opens its dialog, and
@@ -42,7 +44,7 @@ pub fn menu() -> Vec<Node> {
         ),
         (
             "Set Program Access and Defaults",
-            "preferences-system",
+            "system-software-install",
             Setting::Defaults,
         ),
         (

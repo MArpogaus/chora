@@ -99,8 +99,8 @@ mutes, `Esc` or the same
 key closes them; the pointer takes a word or a place on the track of the
 volume. A change is saved in `settings.yaml` and every look follows at once.
 
-xp keeps the dialogs of XP: there `Super+comma` opens the Control Panel of
-the Start menu, and closes it. Display, Appearance, Effects has the check
+xp keeps the dialogs of XP: there `Super+comma` opens the Control Panel, and
+closes it. Display, Appearance, Effects has the check
 boxes for the motion of the windows and for dark mode, Sounds and Audio
 Devices has the volume, and Set Program Access and Defaults the terminal. XP
 has no choice of 12 or 24 hours in Date and
@@ -2256,7 +2256,8 @@ menu.
 
 `chora-xp` draws no programs into the scene except the dialogs of the XP
 shell (D63): Log Off, Turn Off, Display Properties, Taskbar and Start
-Menu Properties, Date and Time Properties and the Control Panel menu.
+Menu Properties, Date and Time Properties, Sounds and Audio Devices and the
+Control Panel.
 Folders open in the file manager of the setting `file_manager`, `thunar`
 by default: My Documents, My Pictures and My Music of the start menu
 (`XDG_DOCUMENTS_DIR`, `XDG_PICTURES_DIR` and `XDG_MUSIC_DIR`, else the
@@ -2336,10 +2337,30 @@ and the Menu key open the menu of the selected icon, or of the desktop.
   of the left column except Terminal, which removes the program from the setting
   `programs`. Run as, Pin to Start menu, Send To and Rename are gray.
 
-The Control Panel opens as a menu, as with XP's "Display as a menu". Each
-row opens its dialog, as described below: **Date and Time**, **Display**,
-with the wallpapers, the effects and the scale, **Sounds and Audio
-Devices** and **Taskbar and Start Menu**.
+The Control Panel is a window of the size and the layout of XP's, with a
+button on the taskbar:
+
+- **Category View** has the categories of XP that `chora-xp` has a dialog
+  for. Appearance and Themes, Date, Time, Language, and Regional Options and
+  Sounds, Speech, and Audio Devices show their tasks and the icons of their
+  dialogs; a task opens its dialog on the right tab. Add or Remove Programs
+  opens Set Program Access and Defaults at once. Back and Forward go between
+  the categories and the last one.
+- **Classic View** has an icon for each dialog. A click chooses one, a
+  double click or `Return` opens it.
+
+The pane on the left switches between the two views and opens Help and
+Support, and the round button of a box folds it. The menus File, View and Help
+close the window, switch the view and open the help. Up opens My Computer and
+Search the home folder in the file manager. What the window cannot do is
+gray: Edit, Favorites, Tools, Folders, Views and Go. It opens with the view
+that it had when it last closed. `start_menu.control_panel: menu` shows the
+dialogs as a menu of the Start menu in its place, as with XP's "Display as a
+menu".
+
+Its dialogs, described below, are **Date and Time**, **Display**, with the
+wallpapers, the effects and the scale, **Set Program Access and Defaults**,
+**Sounds and Audio Devices** and **Taskbar and Start Menu**.
 
 **Keyboard Shortcuts** opens Help and Support on the table of all keys, as
 `Super+F1` does. A key that another client holds is not in it.
@@ -2408,7 +2429,8 @@ Taskbar and Start Menu Properties has two tabs:
   once: large or small icons for the programs, how many of them the left
   column lists, 0 to 30 and no more than fit above the taskbar, whether
   All Programs and the Control Panel open when the pointer rests on them,
-  and which places the right column shows. A browser and a mail program
+  whether the Control Panel is a link to its window or a menu, and which
+  places the right column shows. A browser and a mail program
   at the top, marks of new programs and recent documents are gray.
 
 A click on the clock, Adjust Date/Time of the clock menu and
@@ -2624,7 +2646,7 @@ that the file leaves out takes its default:
 | `wallpaper` | Bliss if installed, else Bløff | `picture`: `default`, `none` or `{file: PATH}` with an absolute path of a PNG, JPEG or SVG file; `position`: `center`, `tile`, `stretch` or `fill`; `color`: red, green and blue of the desktop |
 | `tasks_per_output` | `false` | each taskbar lists only the windows of its own output; off, every taskbar of a screen lists all windows. The taskbar of a virtual output, such as a face of the cube of the construct, always lists only its own windows |
 | `taskbar` | locked, on top, with the clock, with the pager | `locked`, `auto_hide`, `on_top` and `clock`, as Taskbar and Start Menu Properties; `speaker`, on without it, as Place volume icon in the taskbar of Sounds and Audio Devices; `pager: false` leaves out the buttons of the desktops next to the tray, which XP has not |
-| `start_menu` | large icons, 6 programs, with a pause, no place hidden | `icons`: `large` or `small`; `count`: 0 to 30; `open_on_hover`; `hidden`: a list of `documents`, `pictures`, `music`, `computer`, `control_panel`, `help`, `search` and `run`, as Customize Start Menu |
+| `start_menu` | large icons, 6 programs, with a pause, the Control Panel as a link, no place hidden | `icons`: `large` or `small`; `count`: 0 to 30; `open_on_hover`; `control_panel`: `link`, a click opens its window, or `menu`; `hidden`: a list of `documents`, `pictures`, `music`, `computer`, `control_panel`, `help`, `search` and `run`, as Customize Start Menu |
 | `effects` | all on | `wobbly` and `lamp`, as Display Properties > Appearance > Effects, and `sounds`, as Sounds and Audio Devices; `cube` of an older file is read and ignored |
 | `bindings` | the keys of xp, see below | a key and its action, as in the other looks: `terminal` is not one for xp, but `launcher`, `keys`, `chat`, `lock`, `power`, `screenshot`, `close`, `{volume: up\|down\|mute}`, `{volume: {set: N}}` and `{cube: left\|right}` are, and so are the actions of xp itself: `files`, `desktop`, `tap`, `start`, `{switch: next\|previous}`, `{carry: left\|right}` and `cube` (with a pointer button). A binding to `terminal`, `run`, `give`, `drag` or `desk` is dropped with a warning, and so is `cube` on a key that is no pointer button, or a pointer button with another action. `settings.set` merges the map and `null` removes a key; `settings.reload` and `settings.set` grab the new keys at once |
 | `test_accept_injected_keys` | `false` | for tests only: the bindings take the keys of `input.inject` as keys of the user (see [Injected keys](#injected-keys)) |
@@ -2654,7 +2676,7 @@ existed:
 | `Super+d` | `desktop`: show the desktop |
 | `Super+space` | `launcher` |
 | `Super+F1`, `Super+slash` | `keys`: Help and Support on the keyboard shortcuts |
-| `Super+comma` | `settings`: the Control Panel of the Start menu |
+| `Super+comma` | `settings`: the Control Panel |
 | `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print` | `lock`, `power` (the Turn Off dialog), `screenshot` |
 | `Alt+F4` | `close` |
 | `Alt+Tab`, `Alt+Shift+Tab` | `{switch: next}`, `{switch: previous}` |

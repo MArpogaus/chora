@@ -297,10 +297,10 @@ grim "$out/menu.png"
 click 50 785 || fail "the click failed"
 wait_for menu_visible false
 
-step "7b. resting on the label of Control Panel for 400 ms opens its cascade"
+step "7b. resting on the label of All Programs for 400 ms opens its cascade"
 click 50 785 || fail "the click failed"
 wait_for menu_visible true
-read -r cx cy cw ch < <(query kind:image | jq -r '[.[] | select(.meta.text == "Control Panel" and (.id | startswith("xp-item-")))] | .[0].rects | to_entries[0].value | map(floor) | join(" ")')
+read -r cx cy cw ch < <(query kind:image | jq -r '[.[] | select(.meta.text == "All Programs" and (.id | startswith("xp-item-")))] | .[0].rects | to_entries[0].value | map(floor) | join(" ")')
 timeout 20 "$bin/chora-probe" point $((cx + 60)) $((cy + ch / 2)) 2500 >>"$out/probe.log" 2>&1 &
 job=$!
 wait_for has_node id:xp-menu-cascade-0
@@ -390,14 +390,15 @@ node_centre() { query "id:$1" | jq -r '.[0].rects | to_entries[0].value | "\((.[
 click 50 785 || fail "the click failed"
 wait_for menu_visible true
 read -r cx cy cw ch < <(query kind:image | jq -r '[.[] | select(.meta.text == "Control Panel" and (.id | startswith("xp-item-")))] | .[0].rects | to_entries[0].value | map(floor) | join(" ")')
-timeout 20 "$bin/chora-probe" point $((cx + 60)) $((cy + ch / 2)) 2500 >>"$out/probe.log" 2>&1 &
-job=$!
-display_row() { query kind:image | jq -r '.[] | select(.meta.text == "Display" and (.id | startswith("xp-menu-row-"))) | .id'; }
-has_display_row() { [ -n "$(display_row)" ]; }
-wait_for has_display_row
-wait "$job" || fail "the pointer failed: $out/probe.log"
-read -r rx ry <<<"$(node_centre "$(display_row)")"
-click "$rx" "$ry" || fail "the click on Display failed"
+click $((cx + 60)) $((cy + ch / 2)) || fail "the click failed"
+wait_for has_node id:xp-dlg-control
+wait_for has_node id:xp-task-controlpanel-winit
+grim "$out/control-panel.png"
+for icon in category-0 item-0; do
+    wait_for has_node "id:xp-dlg-control-content-c-$icon"
+    read -r rx ry <<<"$(node_centre "xp-dlg-control-content-c-$icon")"
+    click "$rx" "$ry" || fail "the click on $icon failed"
+done
 wait_for has_node id:xp-dlg-display
 wait_for has_node id:xp-task-displaypanel-winit
 grim "$out/display-task.png"
@@ -405,6 +406,8 @@ read -r rx ry <<<"$(node_centre xp-dlg-display-content-c-cancel)"
 click "$rx" "$ry" || fail "the click on Cancel failed"
 wait_for has_node_count 0 id:xp-dlg-display
 wait_for has_node_count 0 id:xp-task-displaypanel-winit
+keys 1 || fail "the keys failed: $out/probe.log"
+wait_for has_node_count 0 id:xp-dlg-control
 
 step "12c. Super alone opens and closes the start menu; Super+d shows the desktop and brings it back"
 keys 125 || fail "the keys failed: $out/probe.log"

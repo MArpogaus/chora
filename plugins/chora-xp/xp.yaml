@@ -92,13 +92,15 @@ taskbar:
   speaker: true
 # Customize Start Menu. icons: large or small. count: how many programs the
 # left column lists, 0 to 30. open_on_hover: All Programs and the Control
-# Panel open when the pointer rests on them. hidden: the places that the
+# Panel open when the pointer rests on them. control_panel: link, a click
+# opens its window, or menu, its dialogs as a menu of the Start menu. hidden: the places that the
 # right column leaves out, of documents, pictures, music, computer,
 # control_panel, help, search and run.
 start_menu:
   icons: large
   count: 6
   open_on_hover: true
+  control_panel: link
   hidden: []
 # The effects of Display Properties > Appearance > Effects, and the sounds
 # of Sounds and Audio Devices.

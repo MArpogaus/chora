@@ -9,9 +9,9 @@
 # 4. The last row steps to the next installed terminal, and names it.
 # 5. Escape closes them, and the key of the terminal starts that one.
 #
-# xp keeps the dialogs of XP: Super+comma opens the Control Panel of the
-# start menu and closes it, the arrows and Return open Display Properties,
-# and Effects switches the motion of the windows and dark mode of every look.
+# xp keeps the dialogs of XP: Super+comma opens the Control Panel and closes
+# it, the arrows and Return go through a category to Display Properties, and
+# Effects switches the motion of the windows and dark mode of every look.
 # Set Program Access and Defaults chooses the terminal.
 #
 # The nodes that take the pointer are named LOOK-settings-ROW-track, the
@@ -99,8 +99,6 @@ click_share() {
     click_xy "$x" "$y"
 }
 
-row() { ctl query kind:image | jq -e --arg t "$1" 'any(.[]; (.id | test("^xp-menu-row-")) and .meta.text == $t)' >/dev/null; }
-no_row() { ! row "$1"; }
 there() { ctl query "id:$1" | jq -e 'any(.[]; (.rects | length) > 0)' >/dev/null; }
 gone() { ! there "$1"; }
 click_id() {
@@ -111,20 +109,24 @@ click_id() {
 }
 xp_effects() {
     key Super+comma
-    until_ok "row Display" 60 || fail "xp: Super+comma opens no Control Panel"
+    until_ok "there $panel-category-0" 60 || fail "xp: Super+comma opens no Control Panel"
     key Down
     key Return
-    until_ok "there xp-dlg-display-content-c-tab-3" 60 || fail "xp: Return on Display opens no Display Properties"
+    until_ok "there $panel-task-0" 60 || fail "xp: Return on a category shows no tasks"
+    key Down
+    key Return
+    until_ok "there xp-dlg-display-content-c-tab-3" 60 || fail "xp: Return on a task opens no Display Properties"
     click_id xp-dlg-display-content-c-tab-3
     click_id xp-dlg-display-content-c-effects
     until_ok "there xp-dlg-effects-content-c-motion" 60 || fail "xp: Effects does not open"
 }
 xp_look() {
+    local panel=xp-dlg-control-content-c
     key Super+comma
-    until_ok "row Display" 60 || fail "xp: Super+comma opens no Control Panel"
+    until_ok "there $panel-category-0" 60 || fail "xp: Super+comma opens no Control Panel"
     shot xp control
     key Super+comma
-    until_ok "no_row Display" 60 || fail "xp: Super+comma leaves the Control Panel open"
+    until_ok "gone $panel-category-0" 60 || fail "xp: Super+comma leaves the Control Panel open"
     ok "xp: Super+comma opens the Control Panel and closes it"
     xp_effects
     click_id xp-dlg-effects-content-c-motion
@@ -136,10 +138,10 @@ xp_look() {
     until_ok "gone xp-dlg-effects-content-c-motion" 60 || fail "xp: OK leaves Effects open"
     ok "xp: Effects switches the motion of the windows and dark mode of every look"
     key Super+comma
-    until_ok "row 'Set Program Access and Defaults'" 60 || fail "xp: the Control Panel has no defaults"
+    until_ok "there $panel-back" 60 || fail "xp: the Control Panel is not where it was"
+    click_id "$panel-back"
     shot xp control-panel
-    for _ in 1 2 3; do key Down; done
-    key Return
+    click_id "$panel-category-1"
     click_id xp-dlg-defaults-content-c-kitty
     shot xp defaults
     click_id xp-dlg-defaults-content-c-ok

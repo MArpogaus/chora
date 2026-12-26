@@ -142,11 +142,14 @@ EOF
 
 xp_check_dark() {
     click_node "$(xp_item 'Control Panel')"
-    click_node "$(xp_item Display)"
+    click_node xp-dlg-control-content-c-category-0
+    click_node xp-dlg-control-content-c-item-0
     click_node xp-dlg-display-content-c-tab-3
     click_node xp-dlg-display-content-c-effects
     click_node xp-dlg-effects-content-c-dark
     click_node xp-dlg-effects-content-c-ok
+    click_node xp-dlg-display-close
+    click_node xp-dlg-control-close
 }
 cell_mouse_xp() {
     temp_config

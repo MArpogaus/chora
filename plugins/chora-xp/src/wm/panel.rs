@@ -9,7 +9,6 @@ use std::collections::HashSet;
 
 use chora_kit::{clock, launcher::HELPER_PROGRAM, part::Host};
 use chora_panel::{
-    settings::Place,
     startmenu::{Action, Item},
     talk::{Behind, Open, Order, Say, State, TOPIC, Tips},
 };
@@ -18,7 +17,7 @@ use serde_json::Value;
 
 use super::{
     Bar, Command, HIDE_DELAY, Instant, KEYS, MENUS, NAME, NodeKind, PropsUpdate, ROOT, Rect,
-    Screen, Setting, Target, Task, Wm, context, json, screen, taskbar,
+    Screen, Target, Task, Wm, context, json, screen, taskbar,
 };
 use crate::theme::pixel;
 
@@ -244,16 +243,12 @@ impl Wm {
         commands
     }
 
-    /// The key of the settings of every look: opens the Control Panel of
-    /// the start menu, whose rows open the dialogs of XP, or closes it.
-    /// Without that entry it opens Display Properties.
+    /// The key of the settings of every look: opens the Control Panel, or
+    /// closes it: the window, or the menu beside the start menu when the
+    /// settings show it as one.
     pub(super) fn toggle_control(&mut self) -> Vec<Command> {
-        let start = &self.settings.value.start_menu;
-        if start.hidden.contains(&Place::ControlPanel) {
-            let output = self.menu_output().map(String::from);
-            let mut commands = self.close_menu();
-            commands.extend(self.set(&Setting::Display, output.as_deref()));
-            return commands;
+        if !self.settings.value.start_menu.control_menu() {
+            return self.toggle_control_panel();
         }
         let mut commands = Vec::new();
         if self.panel.menu.is_none() {

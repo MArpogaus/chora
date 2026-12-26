@@ -119,23 +119,28 @@ mod dispatch {
         assert_eq!(err.code, RpcError::REJECTED);
     }
 
-    /// The key of the settings opens the start menu and tells the panel to
-    /// open the Control Panel there; without that entry it opens Display
-    /// Properties.
+    /// The key of the settings opens the window of the Control Panel and
+    /// closes it; when the start menu shows it as a menu, the key opens the
+    /// start menu and tells the panel to open that menu there.
     #[test]
     fn the_key_of_the_settings_opens_the_control_panel() {
         let (mut wm, sent) =
             wm_on_fake_core_logging("settings-key", super::super::panel::tests::told);
+        let window = |wm: &Wm| wm.panels.iter().any(|p| matches!(p, Panel::Control(_)));
         let _ = wm.toggle_control();
-        assert!(wm.panel.menu.is_some());
+        assert!(window(&wm) && wm.panel.menu.is_none());
+        let _ = wm.toggle_control();
+        assert!(!window(&wm), "the key closes it");
+        wm.settings.value.start_menu.control_panel = chora_panel::settings::Shape::Menu;
+        let _ = wm.toggle_control();
+        assert!(wm.panel.menu.is_some() && !window(&wm));
         let _ = wm.toggle_control();
         assert!(wm.panel.menu.is_some(), "the panel shuts it");
         assert_eq!(*sent.lock().unwrap(), ["\"control\"", "\"control\""]);
         let place = chora_panel::settings::Place::ControlPanel;
         wm.settings.value.start_menu.hidden.insert(place);
         let _ = wm.toggle_control();
-        assert!(wm.panel.menu.is_none());
-        assert!(wm.panels.iter().any(|p| matches!(p, Panel::Display(_))));
+        assert!(wm.panel.menu.is_none() && window(&wm));
     }
 
     /// Restart keeps the windows for the next start and ends the plugin

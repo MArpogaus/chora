@@ -406,6 +406,7 @@ impl Wm {
             Act::Scheme(sounds) => self.with_panel(Panel::sound, |d| d.set_scheme(sounds)),
             Act::Position(index) => self.with_panel(Panel::display, |d| d.set_position(index)),
             Act::Color(color) => self.with_panel(Panel::display, |d| d.set_color(color)),
+            Act::Control(row) => self.act_control(row),
             Act::Month(month) => self.with_panel(Panel::date, |d| d.set_month(month)),
         }
     }

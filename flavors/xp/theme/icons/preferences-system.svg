@@ -1,17 +1,13 @@
-<?xml version="1" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
 <defs>
-  <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe08a"/><stop offset="1" stop-color="#d99e2b"/></linearGradient>
-  <linearGradient id="f" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#fff6c4"/><stop offset="0.45" stop-color="#fde27c"/><stop offset="1" stop-color="#efb73a"/></linearGradient>
-  <linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dbe6f7"/></linearGradient>
-  <linearGradient id="g" x1="0" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="#f4f7fc"/><stop offset="1" stop-color="#8fa3c4"/></linearGradient>
-  <linearGradient id="h" x1="0" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#e0a020"/></linearGradient>
-  <linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a7a"/><stop offset="1" stop-color="#c22c17"/></linearGradient>
+  <linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fb4f5"/><stop offset="1" stop-color="#14479c"/></linearGradient>
+  <linearGradient id="p" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfe2fa"/></linearGradient>
+  <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ad0fb"/><stop offset="1" stop-color="#1c5fb8"/></linearGradient>
 </defs>
-<ellipse cx="25" cy="42" rx="20" ry="2.6" fill="#000" fill-opacity="0.16"/>
-<path d="M4 12.5q0-3 3-3h9.5q1.8 0 2.8 1.4l1.7 2.1h19q3 0 3 3v22H4z" fill="url(#b)" stroke="#a8741a"/>
-<path d="M3.6 21q-.3-2.5 2.2-2.5h36.6q2.5 0 2.2 2.5l-1.7 17.6q-.2 2.4-2.6 2.4H7.9q-2.4 0-2.6-2.4z" fill="url(#f)" stroke="#a8741a"/>
-<path d="M5 21q0-1.5 1.3-1.5h35.6q1.3 0 1.3 1.5" fill="none" stroke="#fffbe2" stroke-width="1.2"/>
-<g transform="translate(18 28)"><rect x="-1.5" y="-9.6" width="3" height="4.5" rx=".6" transform="rotate(0)" fill="url(#g)" stroke="#4d6288" stroke-width=".9"/><rect x="-1.5" y="-9.6" width="3" height="4.5" rx=".6" transform="rotate(45)" fill="url(#g)" stroke="#4d6288" stroke-width=".9"/><rect x="-1.5" y="-9.6" width="3" height="4.5" rx=".6" transform="rotate(90)" fill="url(#g)" stroke="#4d6288" stroke-width=".9"/><rect x="-1.5" y="-9.6" width="3" height="4.5" rx=".6" transform="rotate(135)" fill="url(#g)" stroke="#4d6288" stroke-width=".9"/><rect x="-1.5" y="-9.6" width="3" height="4.5" rx=".6" transform="rotate(180)" fill="url(#g)" stroke="#4d6288" stroke-width=".9"/><rect x="-1.5" y="-9.6" width="3" height="4.5" rx=".6" transform="rotate(225)" fill="url(#g)" stroke="#4d6288" stroke-width=".9"/><rect x="-1.5" y="-9.6" width="3" height="4.5" rx=".6" transform="rotate(270)" fill="url(#g)" stroke="#4d6288" stroke-width=".9"/><rect x="-1.5" y="-9.6" width="3" height="4.5" rx=".6" transform="rotate(315)" fill="url(#g)" stroke="#4d6288" stroke-width=".9"/><circle r="7.5" fill="url(#g)" stroke="#4d6288" stroke-width=".9"/><circle r="6.1" fill="url(#g)"/><circle r="2.7" fill="#fff" stroke="#4d6288"/></g>
-<g transform="rotate(35 33 26)"><rect x="31.2" y="10" width="3.6" height="15" fill="#dfe5ee" stroke="#67738a"/><rect x="29.7" y="25" width="6.6" height="14" rx="2.5" fill="url(#r)" stroke="#7a140c"/></g>
+<ellipse cx="22" cy="44.6" rx="17" ry="2.2" fill="#000" fill-opacity="0.16"/>
+<path d="M5 8.5l25.5-5q2.5-.4 2.5 2v33.500q0 2-2 2.300L7.5 45Q5 45.3 5 43z" fill="url(#r)" stroke="#0c2c66"/>
+<path d="M8.5 11.500l21-4.200v30.200l-21 3.700z" fill="url(#p)" stroke="#8fb4dd" stroke-width=".8"/>
+<path d="M13 24.500l4.5 7.500q2.5-9.5 8-17" fill="none" stroke="#a5160f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="rotate(-24 34 25)"><path d="M21 25l6-2.800v5.600z" fill="#f4d9a8" stroke="#7b5a22" stroke-width=".7"/><rect x="27" y="22.2" width="15" height="5.6" fill="url(#b)" stroke="#103c80" stroke-width=".8"/><rect x="42" y="22.2" width="4.5" height="5.6" rx="1.5" fill="#d8412c" stroke="#7a140c" stroke-width=".8"/></g>
 </svg>

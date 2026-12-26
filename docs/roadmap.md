@@ -248,7 +248,7 @@ Scope:
   plugin. The git tag `archive/xp-scene-programs` keeps this code.
 - `chora-xp` keeps the dialogs of the XP shell, pixel-perfect (D63): Log
   Off, Turn Off, Display Properties, Taskbar and Start Menu Properties,
-  Date and Time Properties and the Control Panel menu. The buttons of Log
+  Date and Time Properties and the Control Panel. The buttons of Log
   Off and Turn Off run the commands of the settings.
 - A shared plugin runtime in `chora-kit`: the reconnect loop, the startup
   with `output.list`, `events.subscribe` and `methods.export`, grabs, the

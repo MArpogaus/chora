@@ -116,7 +116,7 @@ impl Wm {
 
     /// The open dialog of a kind on top, as it is now and with the keyboard;
     /// `None` if none is open.
-    fn reopen(&mut self, kind: impl Fn(&Panel) -> bool) -> Option<Vec<Command>> {
+    pub(super) fn reopen(&mut self, kind: impl Fn(&Panel) -> bool) -> Option<Vec<Command>> {
         let mut commands = self.raise_panel(kind)?;
         commands.extend(self.redraw_panel(self.panels.len() - 1));
         commands.extend(self.keys_to_panel());
@@ -125,7 +125,7 @@ impl Wm {
 
     /// Opens a new dialog, which gets the keyboard, so that Escape closes
     /// it.
-    fn open_panel(&mut self, mut panel: Panel) -> Vec<Command> {
+    pub(super) fn open_panel(&mut self, mut panel: Panel) -> Vec<Command> {
         let page = panel.page(&mut self.theme, &self.clock);
         let desk = self.here();
         let mut commands = panel.window().create(&mut self.theme, &desk, page);
@@ -440,12 +440,15 @@ impl Wm {
     }
 
     /// Closes a dialog. Display Properties keeps its tab for the next
-    /// time. If it had the keyboard, the next dialog gets it, or else the
+    /// time, and the Control Panel its view. If it had the keyboard, the next dialog gets it, or else the
     /// topmost window of the desktop, as in XP.
     pub(super) fn close_panel(&mut self, i: usize) -> Vec<Command> {
         let panel = self.take_panel(i);
         if let Panel::Display(display) = &panel {
             self.display_tab = display.tab;
+        }
+        if let Panel::Control(control) = &panel {
+            self.control_view = control.kept();
         }
         let mut commands = vec![panel.window_ref().remove()];
         if self.panel_active() {
@@ -571,6 +574,10 @@ impl Wm {
             Panel::Defaults(panel) => {
                 let click = panel.click(hit);
                 self.clicked(i, click, |wm, program| wm.take_defaults(i, &program))
+            }
+            Panel::Control(panel) => {
+                let click = panel.click(hit, std::time::Instant::now());
+                self.clicked(i, click, Self::control_asks)
             }
             Panel::Help(panel) => {
                 let click = panel.click(hit);

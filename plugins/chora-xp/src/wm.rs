@@ -5,6 +5,7 @@
 
 mod away;
 mod choices;
+mod control;
 mod desk;
 mod desktops;
 mod dialogs;
@@ -40,6 +41,7 @@ use crate::{
     config::{Config, KeyAction, Look},
     context::{self, Act},
     control::Setting,
+    control_panel::{ControlPanel, View},
     datetime::DateDialog,
     decoration::{self, Button, Part},
     defaults::DefaultsDialog,
@@ -114,6 +116,9 @@ const DISPLAY_TASK: &str = "displaypanel";
 const DATETIME_TASK: &str = "datetimepanel";
 /// The task button of Sounds and Audio Devices Properties.
 const SOUND_TASK: &str = "soundpanel";
+/// The surface of the task button of the Control Panel, as [`HELP_TASK`]
+/// is that of Help.
+const CONTROL_TASK: &str = "controlpanel";
 /// How long a taskbar that hides itself waits after the pointer left it.
 const HIDE_DELAY: Duration = Duration::from_millis(500);
 /// The left mouse button.
@@ -387,6 +392,8 @@ pub struct Wm {
     hide_at: Option<Instant>,
     /// The tab of Display Properties when it last closed, as XP keeps it.
     display_tab: usize,
+    /// The view of the Control Panel when it last closed.
+    control_view: View,
     /// The icon or the start menu entry of the open context menu.
     item: Option<Target>,
     /// Turn Off ended the plugin.
@@ -524,6 +531,8 @@ enum Panel {
     Defaults(DefaultsDialog),
     /// Help and Support.
     Help(HelpDialog),
+    /// The Control Panel.
+    Control(ControlPanel),
 }
 
 /// What a context menu of an icon or of the start menu acts on.
@@ -545,6 +554,7 @@ impl Panel {
             Self::Sound(panel) => &mut panel.dialog,
             Self::Defaults(panel) => &mut panel.dialog,
             Self::Help(panel) => &mut panel.dialog,
+            Self::Control(panel) => &mut panel.dialog,
         }
     }
 
@@ -576,6 +586,13 @@ impl Panel {
         }
     }
 
+    fn control(&mut self) -> Option<&mut ControlPanel> {
+        match self {
+            Self::Control(panel) => Some(panel),
+            _ => None,
+        }
+    }
+
     /// The page that the dialog shows now, with the clock of the taskbar.
     fn page(&self, theme: &mut Theme, clock: &str) -> dialog::Page {
         match self {
@@ -587,6 +604,7 @@ impl Panel {
             Self::Sound(panel) => panel.page(theme),
             Self::Defaults(panel) => panel.page(theme),
             Self::Help(panel) => panel.page(theme),
+            Self::Control(panel) => panel.page(theme),
         }
     }
 
@@ -600,6 +618,7 @@ impl Panel {
             Self::Sound(panel) => &panel.dialog,
             Self::Defaults(panel) => &panel.dialog,
             Self::Help(panel) => &panel.dialog,
+            Self::Control(panel) => &panel.dialog,
         }
     }
 }

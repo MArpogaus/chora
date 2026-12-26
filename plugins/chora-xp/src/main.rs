@@ -12,6 +12,7 @@
 
 mod config;
 mod context;
+mod control_panel;
 mod datetime;
 mod defaults;
 mod dialog;

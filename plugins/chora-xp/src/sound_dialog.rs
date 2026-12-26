@@ -70,7 +70,8 @@ pub enum Ask {
 pub struct SoundDialog {
     /// The window.
     pub dialog: Dialog,
-    tab: usize,
+    /// The tab that shows.
+    pub tab: usize,
     applied: Choice,
     shown: Choice,
     /// What the mixer told last.

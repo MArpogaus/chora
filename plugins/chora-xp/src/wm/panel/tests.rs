@@ -91,7 +91,7 @@ fn an_entry_of_the_start_menu_acts_and_shuts_the_menu() {
     assert!(wm.dialog.is_some(), "Turn Off is open");
     assert_ne!(wm.panel_state().behind, Behind::Nothing);
     let help = Say::Act {
-        action: Action::Set(Setting::DateTime),
+        action: Action::Set(crate::wm::Setting::DateTime),
         token: None,
     };
     says(&mut wm, &help).unwrap();

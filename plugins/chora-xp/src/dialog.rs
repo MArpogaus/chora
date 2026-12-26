@@ -16,7 +16,7 @@ mod slider;
 pub use focus::{Stroke, around};
 pub use slider::along;
 
-use std::fmt::Write as _;
+use std::{fmt::Write as _, path::PathBuf};
 
 use crate::{
     context::Entry,
@@ -63,6 +63,9 @@ pub enum Kind {
     Tab(bool),
     /// A picture of the owner that takes clicks, such as a calendar.
     Area(Picture),
+    /// A picture that takes clicks and looks different under the pointer,
+    /// such as a link: as it is, and under the pointer.
+    Link([Picture; 2]),
     /// A slider that goes from left to right.
     Slider {
         /// The x of its thumb.
@@ -134,6 +137,11 @@ impl Control {
         Self::new(name, Kind::Area(picture), "", rect)
     }
 
+    /// A picture that takes clicks, with its look under the pointer.
+    pub fn link(name: &str, rect: Rect, looks: [Picture; 2]) -> Self {
+        Self::new(name, Kind::Link(looks), "", rect)
+    }
+
     /// The default button.
     pub fn default(mut self) -> Self {
         if let Kind::Push { default } = &mut self.kind {
@@ -164,7 +172,7 @@ impl Control {
             Kind::Push { .. } => [4, 4, w - 8, h - 8],
             Kind::Check(_) | Kind::Radio(_) => [BOX + 3, 1, (label + 4).min(w - BOX - 3), h - 2],
             Kind::Tab(_) => [3, 4, w - 6, TAB_HEIGHT - 5],
-            Kind::Area(_) | Kind::Slider { .. } => [1, 1, w - 2, h - 2],
+            Kind::Area(_) | Kind::Link(_) | Kind::Slider { .. } => [1, 1, w - 2, h - 2],
         }
     }
 
@@ -219,6 +227,7 @@ impl Control {
                 )
             }
             Kind::Area(picture) => picture.clone(),
+            Kind::Link(looks) => looks[usize::from(hot)].clone(),
             Kind::Slider { thumb, ticks } => {
                 let look = match (self.enabled, hovered || down) {
                     (false, _) => slider::Thumb::Gray,
@@ -1038,6 +1047,11 @@ pub struct Dialog {
     /// The first part of the ids of its nodes.
     prefix: String,
     title: String,
+    /// The icon before the title, which a window has and a dialog of XP
+    /// has not.
+    icon: Option<PathBuf>,
+    /// The edges: those of a dialog or of a window.
+    frame: Frame,
     /// The client area.
     size: [i32; 2],
     /// The top-left corner of the frame in scene coordinates.
@@ -1053,17 +1067,39 @@ pub struct Dialog {
 impl Dialog {
     /// A dialog with a client area of a size in the middle of a work area.
     /// `name` is unique among the dialogs.
-    pub fn new(name: &str, title: &str, size: [i32; 2], [x, y, w, h]: Rect) -> Self {
-        let [ow, oh] = outer(size);
+    pub fn new(name: &str, title: &str, size: [i32; 2], area: Rect) -> Self {
+        Self::framed((name, title, None), Frame::Dialog, size, area)
+    }
+
+    /// A window with an icon before its title, and with the client area and
+    /// the place of [`Self::new`].
+    pub fn window(
+        name: &str,
+        title: &str,
+        icon: Option<PathBuf>,
+        (size, area): ([i32; 2], Rect),
+    ) -> Self {
+        Self::framed((name, title, icon), Frame::Window, size, area)
+    }
+
+    fn framed(
+        (name, title, icon): (&str, &str, Option<PathBuf>),
+        frame: Frame,
+        size: [i32; 2],
+        [x, y, w, h]: Rect,
+    ) -> Self {
+        let [ow, oh] = frame.outer(size);
         let prefix = format!("xp-dlg-{name}");
         Self {
             content: Content::new(
                 &format!("{prefix}-content"),
                 &prefix,
-                FRAME.client().map(|side| side + SHADOW),
+                frame.client().map(|side| side + SHADOW),
             ),
             prefix,
             title: title.into(),
+            icon,
+            frame,
             size,
             origin: [x + (w - ow) / 2, (y + (h - oh) / 2).max(y)],
             active: true,
@@ -1089,7 +1125,7 @@ impl Dialog {
 
     /// The top-left corner of the client area in the scene.
     pub fn client(&self) -> [i32; 2] {
-        let [x, y] = FRAME.client();
+        let [x, y] = self.frame.client();
         [self.origin[0] + x, self.origin[1] + y]
     }
 
@@ -1103,7 +1139,7 @@ impl Dialog {
     /// the group holds the whole dialog, as for the effects.
     pub fn layer(&self) -> ([f64; 2], [f64; 2]) {
         let [x, y] = self.origin.map(|n| f64::from(n - SHADOW));
-        ([x, y], decoration::area(outer(self.size)))
+        ([x, y], decoration::area(self.outer()))
     }
 
     /// Creates the frame, the title and the close button, and shows a
@@ -1127,7 +1163,7 @@ impl Dialog {
                 "title",
                 PropsUpdate {
                     input: Some(InputMode::Accept),
-                    ..PropsUpdate::at(shadowed([FRAME.margin(), 0], 1))
+                    ..PropsUpdate::at(shadowed([self.frame.margin(), 0], 1))
                 },
             ),
             image("close", PropsUpdate::default()),
@@ -1159,11 +1195,18 @@ impl Dialog {
 
     /// The frame, the title and the close button as they look now.
     fn frame_look(&self, theme: &mut Theme) -> [Command; 3] {
-        let [ow, oh] = outer(self.size);
-        let frame = FRAME.sliced(theme, self.active);
-        let width = FRAME.button(ow, Button::Close)[0] - 2 * FRAME.margin();
-        let title = decoration::title_text(&self.title, FRAME.line(0, width), self.active);
-        let title = Picture::new(width, FRAME.title()).text(title);
+        let [ow, oh] = self.outer();
+        let frame = self.frame.sliced(theme, self.active);
+        let width = self.frame.button(ow, Button::Close)[0] - 2 * self.frame.margin();
+        let mut title = Picture::new(width, self.frame.title());
+        let mut left = 0;
+        if let Some(icon) = &self.icon {
+            let [_, y, w, h] = self.frame.icon();
+            title = title.file(icon, [0, y, w, h]);
+            left = w + 4;
+        }
+        let line = self.frame.line(left, width);
+        let title = title.text(decoration::title_text(&self.title, line, self.active));
         [
             Command::Update {
                 id: self.id("frame"),
@@ -1186,7 +1229,7 @@ impl Dialog {
             (_, _, true) => "active",
             _ => "inactive",
         };
-        let [x, y, ..] = FRAME.button(outer(self.size)[0], Button::Close);
+        let [x, y, ..] = self.frame.button(self.outer()[0], Button::Close);
         let picture = decoration::button_picture(sheets::CLOSE, state);
         Command::Update {
             id: self.id("close"),
@@ -1235,9 +1278,14 @@ impl Dialog {
         self.content.slide(self.in_client(position))
     }
 
+    /// The size of the frame.
+    fn outer(&self) -> [i32; 2] {
+        self.frame.outer(self.size)
+    }
+
     /// The frame of the dialog in the scene.
     pub fn frame(&self) -> Rect {
-        let [w, h] = outer(self.size);
+        let [w, h] = self.outer();
         [self.origin[0], self.origin[1], w, h]
     }
 
@@ -1257,7 +1305,7 @@ impl Dialog {
             reason = "a rounded pointer delta in pixels"
         )]
         let moved = [ox + (px - sx).round() as i32, oy + (py - sy).round() as i32];
-        let origin = crate::wm::reachable(moved, outer(self.size)[0], area);
+        let origin = crate::wm::reachable(moved, self.outer()[0], area);
         if origin == self.origin {
             return Vec::new();
         }
@@ -1276,11 +1324,11 @@ impl Dialog {
         position: [f64; 2],
     ) -> (Vec<Command>, Option<Hit>) {
         let point = self.in_client(position);
-        let [border, title] = FRAME.client();
+        let [border, title] = self.frame.client();
         let [x, y] = [point[0] + border, point[1] + title];
         match self.down.take() {
             Some(Down::Close) => {
-                let [bx, by, bw, bh] = FRAME.button(outer(self.size)[0], Button::Close);
+                let [bx, by, bw, bh] = self.frame.button(self.outer()[0], Button::Close);
                 let inside = (bx..bx + bw).contains(&x) && (by..by + bh).contains(&y);
                 (vec![self.close_look(theme)], inside.then_some(Hit::Close))
             }
@@ -1338,7 +1386,7 @@ fn shadowed([x, y]: [i32; 2], sign: i32) -> [i32; 2] {
 
 #[cfg(test)]
 pub mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     use super::*;
 
@@ -1363,16 +1411,21 @@ pub mod tests {
         let Some(dir) = std::env::var_os("CHORA_XP_PREVIEW") else {
             return;
         };
-        let [ow, oh] = outer(dialog.size);
+        let [ow, oh] = dialog.outer();
         let mut picture = Picture::new(ow, oh)
             .svg(format!(
                 r##"<rect width="{ow}" height="{oh}" fill="#3A6EA5"/>"##
             ))
             .layers_of(
-                decoration::sample(&dialog.title, FRAME, [ow, oh], (true, &[Button::Close])),
+                decoration::sample(
+                    &dialog.title,
+                    dialog.frame,
+                    [ow, oh],
+                    (true, &[Button::Close]),
+                ),
                 [0, 0],
             );
-        let [left, top] = FRAME.client();
+        let [left, top] = dialog.frame.client();
         let mut layers = Vec::new();
         let page = dialog.content.page();
         if let Some(body) = &page.body {

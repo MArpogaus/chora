@@ -1,6 +1,11 @@
-//! The dialogs with a button on the taskbar, as windows have one: Display Properties, Date and Time and Help.
+//! The dialogs with a button on the taskbar, as windows have one: Display Properties, Date and Time, Sounds, Help and the
+//! Control Panel.
 
-use super::{Command, DATETIME_TASK, DISPLAY_TASK, HELP_TASK, Panel, SOUND_TASK, Task, Wm, help};
+use super::{
+    CONTROL_TASK, Command, DATETIME_TASK, DISPLAY_TASK, HELP_TASK, Panel, SOUND_TASK, Task, Wm,
+    help,
+};
+use crate::control_panel;
 
 /// A dialog with a button on the taskbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,11 +14,18 @@ pub(super) enum Tasked {
     Clock,
     Sound,
     Help,
+    Control,
 }
 
 impl Tasked {
     /// Every one, in the order of the buttons.
-    const ALL: [Self; 4] = [Self::Display, Self::Clock, Self::Sound, Self::Help];
+    const ALL: [Self; 5] = [
+        Self::Control,
+        Self::Display,
+        Self::Clock,
+        Self::Sound,
+        Self::Help,
+    ];
 
     /// The surface that the button names, its title and its icon.
     const fn task(self) -> (&'static str, &'static str, &'static str) {
@@ -34,6 +46,7 @@ impl Tasked {
                 "audio-volume-medium",
             ),
             Self::Help => (HELP_TASK, help::TITLE, "help-browser"),
+            Self::Control => (CONTROL_TASK, control_panel::TITLE, control_panel::ICON),
         }
     }
 
@@ -50,6 +63,7 @@ impl Tasked {
                 | (Self::Clock, Panel::Clock(_))
                 | (Self::Sound, Panel::Sound(_))
                 | (Self::Help, Panel::Help(_))
+                | (Self::Control, Panel::Control(_))
         )
     }
 

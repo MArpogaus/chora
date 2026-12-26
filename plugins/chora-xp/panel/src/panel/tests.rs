@@ -56,6 +56,7 @@ fn state() -> State {
                 icons: Sizes::Large,
                 count: 6,
                 open_on_hover: true,
+                control_panel: chora_panel::settings::Shape::Menu,
                 hidden: [].into(),
             },
             terminal: "foot".into(),

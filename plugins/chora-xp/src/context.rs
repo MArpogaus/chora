@@ -82,6 +82,8 @@ pub enum Act {
     SoundProperties,
     /// The sound scheme of a row: with sounds or without.
     Scheme(bool),
+    /// A row of the menus of the Control Panel window.
+    Control(crate::control_panel::Row),
 }
 
 /// What a row of the menu of a desktop icon or of an entry of the start

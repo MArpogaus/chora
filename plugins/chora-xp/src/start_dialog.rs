@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use chora_panel::settings::{Icons, MOST, Place, Settings};
+use chora_panel::settings::{Icons, MOST, Place, Settings, Shape};
 
 use crate::{
     dialog::{self, Click, Control, Dialog, Hit, Page, Stroke},
@@ -15,16 +15,23 @@ use crate::{
 };
 
 /// The client area.
-const SIZE: [i32; 2] = [352, 392];
+const SIZE: [i32; 2] = [352, 443];
 /// The white page below the tabs.
-const PAGE: Rect = [6, 27, 338, 327];
+const PAGE: Rect = [6, 27, 338, 378];
 const TABS: [&str; 2] = ["General", "Advanced"];
 /// The number of programs, with its arrows inside.
 const COUNT: Rect = [270, 184, 54, 21];
 const COUNT_SPIN: Rect = [307, 185, 16, 19];
 /// The list of the places and the height of a row.
-const LIST: Rect = [30, 130, 290, 144];
+const LIST: Rect = [30, 130, 290, 195];
 const ROW: i32 = 17;
+
+/// The ways to show the Control Panel, as a group of XP's list.
+const CONTROL: [(&str, &str, Option<Shape>); 3] = [
+    ("control-link", "Display as a link", Some(Shape::Link)),
+    ("control-menu", "Display as a menu", Some(Shape::Menu)),
+    ("control-none", "Don't display this item", None),
+];
 
 /// The name of a place in the list of the dialog.
 const fn label(place: Place) -> &'static str {
@@ -144,21 +151,29 @@ impl StartDialog {
         ]);
         body = dialog::label(body, "Start menu items:", [18, 111, 200, 13], true);
         body = body.svg(dialog::field(LIST));
-        for (place, row) in Place::ALL.into_iter().zip(0..) {
-            let rect = [LIST[0] + 6, LIST[1] + 4 + row * ROW, LIST[2] - 12, ROW];
+        let line = |row: i32| [LIST[0] + 6, LIST[1] + 4 + row * ROW, LIST[2] - 12, ROW];
+        body = dialog::label(body, Place::ControlPanel.title(), line(0), true);
+        for ((name, words, shape), row) in CONTROL.into_iter().zip(1..) {
+            let [x, y, w, h] = line(row);
+            let on = shape == self.control();
+            controls.push(Control::radio(name, words, [x + 16, y, w - 16, h], on));
+        }
+        let places = Place::ALL.into_iter().filter(|p| *p != Place::ControlPanel);
+        for (place, row) in places.zip(4..) {
+            let rect = line(row);
             let shown = !self.shown.hidden.contains(&place);
             controls.push(Control::check(place.title(), label(place), rect, shown));
         }
-        body = dialog::group_box(theme, body, [16, 284, 318, 60], "Recent documents");
+        body = dialog::group_box(theme, body, [16, 335, 318, 60], "Recent documents");
         controls.extend([
             Control::check(
                 "recent",
                 "List my most recently opened documents",
-                [30, 302, 220, ROW],
+                [30, 353, 220, ROW],
                 false,
             )
             .enabled(false),
-            Control::push("clear-documents", "Clear List", [249, 315]).enabled(false),
+            Control::push("clear-documents", "Clear List", [249, 366]).enabled(false),
         ]);
         body
     }
@@ -190,9 +205,31 @@ impl StartDialog {
             "hover" => self.shown.open_on_hover = !self.shown.open_on_hover,
             "ok" => return Click::Own(self.shown.clone()),
             "cancel" => return Click::Close,
-            _ => self.toggle(name),
+            _ => match CONTROL.iter().find(|(n, ..)| *n == name) {
+                Some((.., shape)) => self.set_control(*shape),
+                None => self.toggle(name),
+            },
         }
         Click::Redraw
+    }
+
+    /// How the shown settings display the Control Panel; `None` hides it.
+    fn control(&self) -> Option<Shape> {
+        let hidden = self.shown.hidden.contains(&Place::ControlPanel);
+        (!hidden).then_some(self.shown.control_panel)
+    }
+
+    /// Takes a way to show the Control Panel.
+    fn set_control(&mut self, shape: Option<Shape>) {
+        match shape {
+            Some(shape) => {
+                self.shown.control_panel = shape;
+                self.shown.hidden.remove(&Place::ControlPanel);
+            }
+            None => {
+                self.shown.hidden.insert(Place::ControlPanel);
+            }
+        }
     }
 
     /// Shows or hides the place of a check box.
@@ -234,7 +271,15 @@ mod tests {
         let mut panel = open();
         let old = panel.shown.clone();
         for name in [
-            "small", "count", "tab-1", "hover", "Search", "Run...", "Run...",
+            "small",
+            "count",
+            "tab-1",
+            "hover",
+            "Search",
+            "Run...",
+            "Run...",
+            "control-none",
+            "control-menu",
         ] {
             assert_eq!(click(&mut panel, name), Click::Redraw, "{name}");
         }
@@ -242,9 +287,12 @@ mod tests {
             icons: Icons::Small,
             count: old.count + 1,
             open_on_hover: !old.open_on_hover,
+            control_panel: Shape::Menu,
             hidden: [Place::Search].into(),
         };
         assert_eq!(click(&mut panel, "ok"), Click::Own(want));
+        click(&mut panel, "control-none");
+        assert!(panel.shown.hidden.contains(&Place::ControlPanel));
         assert_eq!(click(&mut panel, "cancel"), Click::Close);
         assert_eq!(panel.click(&Hit::Close), Click::Close);
     }
