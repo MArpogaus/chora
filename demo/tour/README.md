@@ -12,6 +12,8 @@ one joined MP4, a still per act, a timeline table. Design: `design/tour-v9.md` (
 | `launch.py` | headless sessions with a look, companions, the notify timing of every chapter (`notify_config`), a stand-in `wpctl`, the fake voice agent; PATH without writers, a kept notification bus; `SceneScript` runs `demo/scene-*.sh` |
 | `slides.py` | the chapter slide, a PNG |
 | `assemble.py` | the timeline table (with `contract`, `cells`, `capture` and a `check` column: `green` an `expect` held, `inv` no `expect` and only the invariants held, `RED: ...`, `known: ...`, `todo`) and the joined MP4 |
+| `film.py` | `film.py [LOOK...]`: a short film per look with its words, cut from the recorded chapters: each act with a still |
+| `encode.py` | the encoder: x264, or OpenH264 as in Fedora |
 | `chapters/*.py` | `xp`, `tiling`, `mc` (light and dark), `construct`, `handover`: one `run(ctx)` each, the acts as rows |
 | `dual.py` | the two-screen recorder of the handover chapter |
 | `sheet.sh`, `env.sh` | a contact sheet of stills; the pace variables |

@@ -28,6 +28,7 @@ import io  # noqa: E402
 import pathlib  # noqa: E402
 
 import assemble  # noqa: E402
+import film  # noqa: E402
 import launch  # noqa: E402
 import test_acts  # noqa: E402
 import tour  # noqa: E402
@@ -1546,6 +1547,30 @@ class DoorsOfMc(unittest.TestCase):
         self.assertEqual(door_place([area(1, 10, 28, 1, 1), placed], "footer-next", "X"), (120, 610))
         self.assertEqual(door_place([area(1, 200, 600, 40, 20), placed], "footer-next", "X"), (220, 610))
         self.assertIsNone(door_place([area(1, 10, 28, 1, 1)], "footer-next", "X"))
+
+
+class Films(unittest.TestCase):
+    """The short film is cut from the acts of the tour."""
+
+    def row(self, at, still=None):
+        return {"abs": at, "still": still, "description": f"act at {at}"}
+
+    def test_the_slide_and_the_acts_with_a_still_make_the_film(self):
+        rows = [self.row(75, "a"), self.row(175), self.row(300, "b")]
+        self.assertEqual(film.clips(rows, 420), [(0, 75, ""), (75, 100, "act at 75"), (300, 120, "act at 300")])
+
+    def test_a_long_act_shows_its_end_and_a_short_one_stays_readable(self):
+        rows = [self.row(75, "long"), self.row(975, "short"), self.row(985)]
+        self.assertEqual(film.clips(rows, 1200)[1:], [(975 - film.LONGEST, film.LONGEST, "act at 75"), (975, film.SHORTEST, "act at 975")])
+
+    def test_no_clip_ends_after_its_chapter(self):
+        self.assertEqual(film.clips([self.row(75, "last")], 120)[1:], [(75, 45, "act at 75")])
+
+    def test_each_clip_dissolves_into_the_next(self):
+        filters, last = film.graph([75, 100, 60])
+        self.assertEqual(last, "x2")
+        self.assertIn(f"offset={(75 + film.HOLD - film.FADE) / 30:.4f}", filters)
+        self.assertIn(f"offset={(175 + 2 * (film.HOLD - film.FADE)) / 30:.4f}", filters)
 
 
 if __name__ == "__main__":

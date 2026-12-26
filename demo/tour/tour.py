@@ -17,6 +17,8 @@ import subprocess
 import sys
 import time
 
+from encode import h264
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tests", "acts"))
@@ -740,7 +742,7 @@ class Tour:
                 ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(FPS), "-i", os.path.join(dirs[0], "frame-%05d.png"),
                  "-framerate", str(FPS), "-i", os.path.join(dirs[1], "frame-%05d.png"),
                  "-filter_complex", pair_filter(),
-                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", chunk],
+                 *h264(), chunk],
                 check=True,
             )
             for d in dirs:
@@ -781,7 +783,7 @@ class Tour:
         subprocess.run(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(FPS), "-i",
              os.path.join(frames_dir, "frame-%05d.png"), *(["-vf", f"scale={self.scale}:flags=lanczos"] if self.scale else []),
-             "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", chunk],
+             *h264(), chunk],
             check=True,
         )
         shutil.rmtree(frames_dir, ignore_errors=True)
@@ -814,7 +816,7 @@ class Tour:
             seconds = 2.5
             chunk = os.path.join(self.work, f"{self.slug}-slide.mkv")
             subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-loop", "1", "-framerate", str(FPS), "-t", str(seconds), "-i", slide,
-                            *(["-vf", f"scale={slide_size()}"] if slide_size() else []), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", chunk], check=True)
+                            *(["-vf", f"scale={slide_size()}"] if slide_size() else []), *h264(), chunk], check=True)
             self.chunks.insert(0, chunk)
             for row in self.rows:
                 if row["chapter"] == self.chapter and "abs" in row:
@@ -826,7 +828,7 @@ class Tour:
         out = os.path.join(self.out, mp4_name)
         subprocess.run(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing,
-             "-c:v", "libx264", "-preset", "slow", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out],
+             *h264("slow", 28), "-movflags", "+faststart", out],
             check=True,
         )
         return out

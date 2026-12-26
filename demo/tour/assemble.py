@@ -13,6 +13,8 @@ import os
 import subprocess
 import tempfile
 
+from encode import h264
+
 CHAPTERS = [
     ("1 xp", "01-xp.mp4", "rows-xp.json"),
     ("2 tiling", "02-tiling.mp4", "rows-tiling.json"),
@@ -92,11 +94,11 @@ def main():
     norm = []
     for p in joined:
         q = p.replace(".mp4", "-1080.mp4")
-        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", p, "-vf", "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:0x20242c,setsar=1", "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", q], check=True)
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", p, "-vf", "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:0x20242c,setsar=1", "-r", "30", *h264("veryfast", 20), q], check=True)
         norm.append(q)
     lst = os.path.join(out, "joined.list")
     open(lst, "w").write("".join(f"file '{p}'\n" for p in norm))
-    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "libx264", "-preset", "slow", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(out, "tour-all.mp4")], check=True)
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, *h264("slow", 28), "-movflags", "+faststart", os.path.join(out, "tour-all.mp4")], check=True)
     print("joined", mmss(off), f"red rows: {len(red_rows(chapters))}")
 
 

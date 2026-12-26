@@ -7,6 +7,7 @@ from human import Quick
 from tour import Session, checker_for, checking
 from harness import Expect
 import json, shutil
+from encode import h264
 from slides import slide
 from chapters.checks import Diff, letter_is, logged, shown, gone, both, LETTER
 
@@ -279,7 +280,7 @@ def run(ctx):
         if not checking():
             audit_picture(f"{L.dir}/audit.png", t.observed["audit"])
             ach = os.path.join(t.work, "05-audit.mkv")
-            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-loop", "1", "-framerate", "30", "-t", "3", "-i", f"{L.dir}/audit.png", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", ach], check=True)
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-loop", "1", "-framerate", "30", "-t", "3", "-i", f"{L.dir}/audit.png", *h264(), ach], check=True)
             t.chunks.append(ach)
         slide(f"{L.dir}/slide.png", 5, "handover", ['One window travels between xp, tiling, the construct', 'and mc: by dragging and by key.', 'Two screens side by side.'], accent=(115, 218, 202))
         t.finish("05-handover.mp4", slide=f"{L.dir}/slide.png")
