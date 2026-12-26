@@ -15,7 +15,7 @@ depends=(fontconfig 'fuzzel>=1.11' gcc-libs glibc libdisplay-info libdrm libinpu
 makedepends=(cargo pkgconf)
 optdepends=(
   'uwsm: the sessions managed by uwsm'
-  'foot: the terminal of the tiling flavor'
+  'foot>=1.26: the terminal of the tiling flavor'
   'mousepad: the text editor behind Notepad of the xp flavor (any editor with a window serves)'
   'grim: the screenshots of the tiling flavor'
   'slurp: the area of a screenshot of the tiling flavor'

@@ -346,10 +346,8 @@ fn foot(c: &Colors) -> String {
          font=JetBrains Mono:size=10.5\n\
          pad=16x16\n\
          \n\
-         [cursor]\n\
-         color={bg} {accent}\n\
-         \n\
-         [colors]\n\
+         [colors-dark]\n\
+         cursor={bg} {accent}\n\
          background={bg}\n\
          foreground={text}\n\
          selection-foreground={text}\n\

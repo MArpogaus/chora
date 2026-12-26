@@ -90,4 +90,10 @@ rm -rf "$fake/out"
 "$bin/chora-tiling" --apply-theme --theme-dir "$fake/out" || fail "--apply-theme"
 [ "$(cat "$fake/out/scheme")" = paper ] || fail "--apply-theme did not write the scheme of the system"
 ok "chora-tiling --apply-theme writes the files"
+for program in foot fuzzel; do
+    command -v "$program" >/dev/null || continue
+    said=$(LC_ALL=C.UTF-8 "$program" --check-config --config "$fake/out/$program.ini" 2>&1) || fail "$program refuses its settings: $said"
+    ! grep -q deprecated <<<"$said" || fail "a setting of $program is about to go: $said"
+done
+ok "foot and fuzzel take the settings that chora-tiling writes"
 stop
