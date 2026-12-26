@@ -104,7 +104,8 @@ fn clocks(client: &mut Client) -> Result<Vec<String>, String> {
 
 /// Steps the clocks of the plugins, and then once more those of the parts
 /// that a plugin named in its answer: they draw what it told them in its
-/// step.
+/// step. A plugin that ended meanwhile, as a script may ask, has no clock
+/// to step.
 fn step_clocks(
     client: &mut Client,
     clocks: &[String],
@@ -117,9 +118,11 @@ fn step_clocks(
             method: CLOCK.into(),
             params: json!({"ms": ms, "hold": hold}),
         };
-        client
-            .call::<_, Value>("methods.call", call)
-            .map_err(|e| format!("{name} {CLOCK}: {e}"))
+        match client.call::<_, Value>("methods.call", call) {
+            Ok(answer) => Ok(answer),
+            Err(_) if !self::clocks(client)?.iter().any(|clock| clock == name) => Ok(Value::Null),
+            Err(err) => Err(format!("{name} {CLOCK}: {err}")),
+        }
     };
     let mut told = Vec::new();
     for name in clocks {
@@ -286,5 +289,47 @@ mod tests {
     fn frames_have_names_that_sort() {
         let file = frame_file(Path::new("/tmp/out"), 42);
         assert_eq!(file, Path::new("/tmp/out/frame-00042.png"));
+    }
+
+    /// A core with the clocks of `desk` and `xp`. That of `desk` breaks, and
+    /// `panel` is gone.
+    fn answer(request: &Value) -> Value {
+        let name = request["params"]["client"].as_str();
+        match (request["method"].as_str(), name) {
+            (Some("methods.list"), _) => json!({"result": [
+                {"client": "desk", "name": CLOCK}, {"client": "xp", "name": CLOCK}]}),
+            (Some("methods.call"), Some("xp")) => json!({"result": {"parts": ["panel"]}}),
+            (Some("methods.call"), _) => json!({"error": {"code": 1, "message": "no"}}),
+            _ => json!({"result": null}),
+        }
+    }
+
+    /// The tour of the construct took a desktop away while a recording ran:
+    /// its panel ended, and the recording with it (12-26).
+    #[test]
+    fn a_plugin_that_ends_does_not_end_the_recording() {
+        use std::io::{BufRead, BufReader, Write};
+        let dir = chora_scene::testing::TempDir::new("choractl-record");
+        let path = dir.join("core.sock");
+        let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut writer = stream.try_clone().unwrap();
+            for line in BufReader::new(stream).lines().map_while(Result::ok) {
+                let request: Value = serde_json::from_str(&line).unwrap();
+                let mut answer = answer(&request);
+                answer["jsonrpc"] = json!("2.0");
+                answer["id"] = request["id"].clone();
+                let _ = writeln!(writer, "{answer}");
+            }
+        });
+        let mut client = Client::connect(&path, &chora_scene::ipc::Hello::default()).unwrap();
+        let steps = |names: &[&str], client: &mut Client| {
+            let clocks: Vec<String> = names.iter().map(ToString::to_string).collect();
+            step_clocks(client, &clocks, Some(33.0), true)
+        };
+        steps(&["panel", "xp"], &mut client).expect("panel is gone");
+        let err = steps(&["desk"], &mut client).unwrap_err();
+        assert!(err.starts_with("desk clock.step"), "{err}");
     }
 }
