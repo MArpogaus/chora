@@ -767,6 +767,9 @@ struct Construct {
     /// The windows of a window manager that ended: they come back on their
     /// own, so the camera stays where the person is.
     returning: BTreeSet<String>,
+    /// The windows that `cube.pull` took off a face: they go back there
+    /// when their pane is removed.
+    pulled: BTreeSet<String>,
     /// The id that the notification server gave the last notice of the construct,
     /// which the next one replaces.
     notice_id: Option<u32>,
@@ -933,6 +936,7 @@ impl Construct {
             comes: BTreeMap::new(),
             own_sizes: BTreeMap::new(),
             returning: BTreeSet::new(),
+            pulled: BTreeSet::new(),
             notice_id: None,
             glass: Glass::default(),
             pointer: None,

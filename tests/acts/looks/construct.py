@@ -317,6 +317,7 @@ def pull_and_remove(s):
     listed = s.call("construct", "construct.list").get("panes") or []
     if pane not in [p.get("name") for p in listed]:
         raise RuntimeError(f"the pane {pane!r} of the pull is not in construct.list")
+    s.until(lambda: owner_of(s, sid) == "construct", 20, "the window off its face")
     try:
         s.call("construct", "cube.pull", {"surface": sid})
     except RuntimeError:

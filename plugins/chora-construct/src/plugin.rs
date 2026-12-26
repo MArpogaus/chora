@@ -144,7 +144,11 @@ impl Plugin for Construct {
             "pane.remove" => {
                 let Named { name } = runtime::params(params)?;
                 let i = self.pane_named(&name)?;
-                self.remove_pane(i).map_err(RpcError::rejected)?;
+                let window = self.panes[i].window().map(String::from);
+                let back = window.map_or(Ok(false), |surface| self.put_out(&surface));
+                if !back.map_err(RpcError::rejected)? {
+                    self.remove_pane(i).map_err(RpcError::rejected)?;
+                }
                 Ok(Value::Null)
             }
             "window.list" => {

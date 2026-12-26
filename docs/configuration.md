@@ -1254,7 +1254,7 @@ windows of the other flavor.
 
 | Method | Parameters |
 |--------|------------|
-| `construct.load` | privileged. `name`: loads the file and starts its programs. An overlay takes the output; the flavor keeps its windows as panes. The panes of the construct before go. Answers as `construct.list` |
+| `construct.load` | privileged. `name`: loads the file and starts its programs. An overlay takes the output; the flavor keeps its windows as panes. The panes of the construct before go, its open windows stay. Answers as `construct.list` |
 | `construct.save` | privileged. `name`: writes the camera, R, the panes and the cylinders with who sits on them; not the cube. A window that the construct did not start has no command and stays out |
 | `construct.list` | none; answers `constructs`, the `current` one, `overlay`, `shown`, the `camera` pose (`x`, `z`, `yaw`, `pitch`), the `panes` with `name`, `kind`, content, `at`, `yaw` and `size`, the `cylinders`, and the panes that still wait |
 | `construct.leave` | none; an overlay gives the output and the keyboard back. The flavor refuses it |

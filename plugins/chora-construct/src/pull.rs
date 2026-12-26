@@ -22,7 +22,7 @@ use chora_scene::{
 use serde_json::{Value, json};
 
 /// How long the window manager of a face may take to place a window.
-const PLACE_WAIT: Duration = Duration::from_secs(2);
+pub(crate) const PLACE_WAIT: Duration = Duration::from_secs(2);
 
 /// How often a put that waits looks whether the face manager of a cube
 /// that the give key opened can place the window (co-79 r7), and how long

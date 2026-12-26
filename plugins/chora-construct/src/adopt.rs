@@ -448,6 +448,7 @@ impl Construct {
         self.unfilled.retain(|s| s != surface);
         self.comes.remove(surface);
         self.own_sizes.remove(surface);
+        self.pulled.remove(surface);
         self.rt.conn.apply(pane.remove().into())?;
         if let Some(flown) = self.flown.take_if(|f| f.surface == surface) {
             self.unsnap(None, walk)?;

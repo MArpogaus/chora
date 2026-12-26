@@ -3,8 +3,9 @@
 
 use super::{
     ClientError, Construct, Entry, Filter, Hold, ListState, NAME, PaneFile, Query, Row, RpcError,
-    Value, give, handed_over, hud, space, takes_the_camera, unique,
+    Value, give, handed_over, hud, json, space, takes_the_camera, unique,
 };
+use chora_scene::ipc::MethodCall;
 
 impl give::Windows for Construct {
     fn conn(&mut self) -> &mut chora_kit::conn::Conn {
@@ -90,22 +91,49 @@ impl Construct {
         Ok(self.panes[i].name.clone())
     }
 
-    /// `cube.pull`: the window `surface` of the window manager of the cube
-    /// leaves its face and becomes a pane in the space, where the camera
-    /// stays; it goes back to the manager when the pane or the construct
-    /// goes.
+    /// `cube.pull`: the window manager of the cube gives the window
+    /// `surface` of a face, which becomes a pane in the space, where the
+    /// camera stays; it goes back when the pane goes ([`Self::put_out`]) or
+    /// the construct.
     pub(crate) fn pull(&mut self, surface: &str) -> Result<String, ClientError> {
         let refuse = |m: String| ClientError::Rpc(RpcError::rejected(m));
         let manager = (self.cube.as_ref())
             .map(|host| host.client().to_owned())
             .ok_or_else(crate::modes::no_cube)?;
         let windows = self.windows()?;
-        let entry = (windows.iter())
+        (windows.iter())
             .find(|e| e.surface == surface && e.pane == "none")
             .filter(|e| e.owner.as_deref() == Some(manager.as_str()))
             .ok_or_else(|| refuse(format!("no window {surface:?} on a face of the cube")))?;
-        let i = self.pane_of(entry)?;
-        Ok(self.panes[i].name.clone())
+        self.way_of(surface, true);
+        let call = MethodCall {
+            client: manager,
+            method: give::METHOD.into(),
+            params: json!({"surface": surface, "to": NAME}),
+        };
+        let _: Value = (self.rt.conn).call_within("methods.call", call, crate::pull::PLACE_WAIT)?;
+        self.take_free(surface, false)?;
+        self.moved_by_hand(surface, crate::pull::Back::Put);
+        let pane = (self.panes.iter()).find(|p| p.window() == Some(surface));
+        let name = (pane.map(|p| p.name.clone()))
+            .ok_or_else(|| refuse(format!("the window {surface:?} did not become a pane")))?;
+        self.pulled.insert(surface.to_owned());
+        Ok(name)
+    }
+
+    /// The pane of a window that `cube.pull` took off a face goes: the
+    /// window goes back there. False for any other pane, and once the cube
+    /// is gone.
+    pub(crate) fn put_out(&mut self, surface: &str) -> Result<bool, ClientError> {
+        let Some(to) = self.cube.as_ref().map(|host| host.client().to_owned()) else {
+            return Ok(false);
+        };
+        if !self.pulled.remove(surface) {
+            return Ok(false);
+        }
+        self.give(surface, &to)?;
+        self.placed_back(surface, &to);
+        Ok(true)
     }
 
     /// The pane of the window of `entry`; a window without one becomes a
