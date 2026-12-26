@@ -27,7 +27,7 @@ Sources: `archive/pm/STRATEGY.md` (log of rounds, verbatim orders), `archive/pm/
   Sonnet medium to search, simulated users on Opus medium, two of them at a time, under ten agents.
 
 ## 2. Architecture
-- The core has no policy and only a safety layer. Everything else is a plugin with its own process.
+- "Core" means only the program `chora` and its API `chora-scene`; no window manager code there (12-26). It has no policy and only a safety layer. Everything else is a plugin with its own process.
 - Target: shared rules live in `crates/`, running blocks (panel, desktop) are programs. They name no look and hold no colour of
   one. Today desk, panel and stack still lie in `plugins/chora-xp/`. No plugin reads or names
   another plugin; `tools/cut-check` counts it. A block is generic only when two looks use it.
@@ -50,7 +50,7 @@ Sources: `archive/pm/STRATEGY.md` (log of rounds, verbatim orders), `archive/pm/
   name of a program is its handle; Esc closes only what is in sight.
 - **xp:** measured original sizes, hard text at scale 1, smooth above (12-25). Turn Off has three buttons, Lock is in Log Off.
   xp keeps Luna in dark mode (12-05). Own art only; MS assets come only from the user's own import. Desktop and taskbar are programs of their own; the
-  stacking core comes next. No invented Start menu entries. The dialogs of D63 stay.
+  window logic is parted from Luna inside xp in January (12-26). No invented Start menu entries. The dialogs of D63 stay.
 - **tiling:** motion 200 to 240 ms, new windows open opaque. The state of the helper shows only in the bar. Super+Shift+C closes.
 - **construct:** the space stands still, windows and cubes are independent geometries. "Alt+Esc Step back" shows 3 s on each
   entry. The state of the helper shows only in the top capsule. Names under panes are quiet, Super+Shift+N hides them. Cylinder:

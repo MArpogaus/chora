@@ -1,0 +1,1739 @@
+From ce0ee679385a7e90230deb20cabbcdf733967a9c Mon Sep 17 00:00:00 2001
+From: Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 13:57:37 +0000
+Subject: [PATCH] refactor(kit): the geometry of stacking windows is a library
+
+The edges under the pointer, the resized frame, the places of new and
+dropped windows, the screens and show the desktop leave chora-xp for
+chora_kit::wm::stacking, with their tests. The constants of the XP
+frame are the Metrics that a look gives. XP behaves as before. The
+design of the split says library, not program.
+---
+ crates/chora-kit/src/wm/mod.rs                |   4 +-
+ crates/chora-kit/src/wm/stacking.rs           |  63 ++++
+ crates/chora-kit/src/wm/stacking/desktop.rs   |  55 +++
+ crates/chora-kit/src/wm/stacking/edges.rs     | 148 +++++++++
+ crates/chora-kit/src/wm/stacking/place.rs     | 312 ++++++++++++++++++
+ .../chora-kit/src/wm/stacking}/screen.rs      |   3 +-
+ docs/decisions.md                             |   2 +-
+ docs/roadmap.md                               |   4 +-
+ docs/xp-split.md                              |  38 +--
+ plugins/chora-xp/src/dialog.rs                |   5 +-
+ plugins/chora-xp/src/main.rs                  |   3 +-
+ plugins/chora-xp/src/wm.rs                    | 190 +----------
+ plugins/chora-xp/src/wm/output.rs             |  11 +-
+ plugins/chora-xp/src/wm/pointer.rs            |   8 +-
+ plugins/chora-xp/src/wm/press.rs              |  12 +-
+ plugins/chora-xp/src/wm/resize.rs             |   9 +-
+ plugins/chora-xp/src/wm/startup.rs            |   9 +-
+ plugins/chora-xp/src/wm/windows.rs            |   9 +-
+ plugins/chora-xp/stack/src/decoration.rs      |   4 +-
+ plugins/chora-xp/stack/src/lib.rs             |   1 -
+ plugins/chora-xp/stack/src/window.rs          | 312 +-----------------
+ 21 files changed, 666 insertions(+), 536 deletions(-)
+ create mode 100644 crates/chora-kit/src/wm/stacking.rs
+ create mode 100644 crates/chora-kit/src/wm/stacking/desktop.rs
+ create mode 100644 crates/chora-kit/src/wm/stacking/edges.rs
+ create mode 100644 crates/chora-kit/src/wm/stacking/place.rs
+ rename {plugins/chora-xp/stack/src => crates/chora-kit/src/wm/stacking}/screen.rs (99%)
+
+diff --git a/crates/chora-kit/src/wm/mod.rs b/crates/chora-kit/src/wm/mod.rs
+index 4562eacc5..912a5c127 100644
+--- a/crates/chora-kit/src/wm/mod.rs
++++ b/crates/chora-kit/src/wm/mod.rs
+@@ -8,7 +8,8 @@
+ //! node meta), [`state`] (the shape of `state.get`), [`focus`] (who holds the
+ //! keyboard, and the [`focus::Policy`] of the look for the focus after a
+ //! window goes), [`open`] (the open menus, popups, dialogs, sheets and
+-//! launchers) and [`stack`] (the two stacking rules that every look shares).
++//! launchers), [`stack`] (the two stacking rules that every look shares) and
++//! [`stacking`] (the core of a look whose windows lie on each other).
+ //! Desks follow in a later slice.
+
+ pub mod book;
+@@ -17,6 +18,7 @@ pub mod give;
+ pub mod kept;
+ pub mod open;
+ pub mod stack;
++pub mod stacking;
+ pub mod state;
+
+ pub use book::{Book, Change, Created, Origin, Phase, Why};
+diff --git a/crates/chora-kit/src/wm/stacking.rs b/crates/chora-kit/src/wm/stacking.rs
+new file mode 100644
+index 000000000..93afe1c75
+--- /dev/null
++++ b/crates/chora-kit/src/wm/stacking.rs
+@@ -0,0 +1,63 @@
++//! The core of a window manager whose windows lie on each other: values in,
++//! values out. It draws nothing and has no look: a look gives the measures
++//! of its frame as [`Metrics`] and turns the answers into commands.
++//!
++//! The parts: [`edges`] (the border under the pointer and a frame that it
++//! resizes), [`place`] (where windows go), [`screen`] (the outputs and the
++//! part that a bar leaves) and [`desktop`] (show the desktop).
++
++pub mod desktop;
++pub mod edges;
++pub mod place;
++pub mod screen;
++
++pub use edges::{Edges, edges_at, resized};
++
++/// A rectangle: x, y, width and height.
++pub type Rect = [i32; 4];
++
++/// The measures of the frame of a look, in pixels.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Metrics {
++    /// How far inside the frame its border takes a resize.
++    pub border: i32,
++    /// How far outside the frame a press still takes the border: the only
++    /// grip of a window that draws its own frame.
++    pub grip: i32,
++    /// How far a corner reaches along its two edges.
++    pub corner: i32,
++    /// The height of the title bar, with the border above it.
++    pub title: i32,
++    /// The smallest frame of a resize.
++    pub min: [i32; 2],
++    /// How much of a window stays in reach at the edge of an area.
++    pub keep: i32,
++}
++
++impl Metrics {
++    /// The measures of a window that draws its own frame: the grip outside
++    /// it, and no smallest size.
++    #[must_use]
++    pub const fn bare(self) -> Self {
++        Self {
++            border: 0,
++            min: [1, 1],
++            ..self
++        }
++    }
++}
++
++#[cfg(test)]
++mod testing {
++    use super::Metrics;
++
++    /// A frame for the tests of the core.
++    pub const METRICS: Metrics = Metrics {
++        border: 4,
++        grip: 6,
++        corner: 16,
++        title: 30,
++        min: [112, 35],
++        keep: 64,
++    };
++}
+diff --git a/crates/chora-kit/src/wm/stacking/desktop.rs b/crates/chora-kit/src/wm/stacking/desktop.rs
+new file mode 100644
+index 000000000..ba565b717
+--- /dev/null
++++ b/crates/chora-kit/src/wm/stacking/desktop.rs
+@@ -0,0 +1,55 @@
++//! Show the desktop: every window away, and the same ones back.
++
++/// What showing the desktop does.
++#[derive(Debug, PartialEq, Eq)]
++pub enum Plan {
++    /// Puts these windows away.
++    Away(Vec<String>),
++    /// Brings these windows back.
++    Back(Vec<String>),
++}
++
++/// Show the desktop: the windows that it put away come back while at
++/// least one of them is still away; else the windows that show go away.
++/// `away` lists each window and whether it is minimized.
++#[must_use]
++pub fn desktop_plan(hidden: &[String], shown: &[String], away: &[(&str, bool)]) -> Plan {
++    let still: Vec<String> = hidden
++        .iter()
++        .filter(|h| away.iter().any(|(s, minimized)| s == h && *minimized))
++        .cloned()
++        .collect();
++    if still.is_empty() {
++        Plan::Away(shown.to_vec())
++    } else {
++        Plan::Back(still)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn show_desktop_puts_windows_away_and_brings_the_same_ones_back() {
++        let shown = vec!["s1".to_string(), "s2".to_string()];
++        let both_up = [("s1", false), ("s2", false), ("s3", true)];
++        assert_eq!(
++            desktop_plan(&[], &shown, &both_up),
++            Plan::Away(shown.clone())
++        );
++        let hidden = shown.clone();
++        let away = [("s1", true), ("s2", true), ("s3", true)];
++        assert_eq!(
++            desktop_plan(&hidden, &[], &away),
++            Plan::Back(hidden.clone())
++        );
++        let one_back = [("s1", false), ("s2", true), ("s3", true)];
++        assert_eq!(
++            desktop_plan(&hidden, &["s1".to_string()], &one_back),
++            Plan::Back(vec!["s2".to_string()])
++        );
++        let all_back = [("s1", false), ("s2", false)];
++        assert_eq!(desktop_plan(&hidden, &shown, &all_back), Plan::Away(shown));
++    }
++}
+diff --git a/crates/chora-kit/src/wm/stacking/edges.rs b/crates/chora-kit/src/wm/stacking/edges.rs
+new file mode 100644
+index 000000000..994af9e88
+--- /dev/null
++++ b/crates/chora-kit/src/wm/stacking/edges.rs
+@@ -0,0 +1,148 @@
++//! The border of a window under the pointer, and the frame while a drag of
++//! it changes the size.
++
++use super::{Metrics, Rect};
++
++/// The edges that a drag of the border of a frame moves.
++#[allow(clippy::struct_excessive_bools, reason = "four edges")]
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub struct Edges {
++    /// The left edge.
++    pub left: bool,
++    /// The right edge.
++    pub right: bool,
++    /// The top edge.
++    pub top: bool,
++    /// The bottom edge.
++    pub bottom: bool,
++}
++
++/// The edges under a point of the scene: on the border inside a frame or on
++/// the grip outside it. Near a corner both of its edges
++/// move. `None` when the point is not on the border.
++#[must_use]
++pub fn edges_at([x, y, w, h]: Rect, metrics: &Metrics, point: [f64; 2]) -> Option<Edges> {
++    #[expect(clippy::cast_possible_truncation, reason = "a pixel of the scene")]
++    let [px, py] = point.map(|p| p.floor() as i32);
++    let Metrics {
++        border,
++        grip,
++        corner,
++        ..
++    } = *metrics;
++    let near = |p: i32, from: i32, to: i32| (from - grip..to + grip).contains(&p);
++    if !near(px, x, x + w) || !near(py, y, y + h) {
++        return None;
++    }
++    let mut found = Edges {
++        left: px < x + border,
++        right: px >= x + w - border,
++        top: py < y + border,
++        bottom: py >= y + h - border,
++    };
++    if found.left || found.right {
++        found.top |= py < y + corner;
++        found.bottom |= py >= y + h - corner;
++    }
++    if found.top || found.bottom {
++        found.left |= px < x + corner;
++        found.right |= px >= x + w - corner;
++    }
++    (found != Edges::default()).then_some(found)
++}
++
++/// A frame after a drag of its edges by a distance: the opposite edges
++/// stay, and the frame keeps a smallest size.
++#[must_use]
++pub fn resized([x, y, w, h]: Rect, edges: Edges, [dx, dy]: [i32; 2], [mw, mh]: [i32; 2]) -> Rect {
++    let (x, w) = edge([x, w], dx, [edges.left, edges.right], mw);
++    let (y, h) = edge([y, h], dy, [edges.top, edges.bottom], mh);
++    [x, y, w, h]
++}
++
++/// One axis of [`resized`]: the low edge moves with the far edge fixed,
++/// or the high edge moves.
++fn edge([pos, size]: [i32; 2], d: i32, [low, high]: [bool; 2], min: i32) -> (i32, i32) {
++    if low {
++        let new = (size - d).max(min);
++        (pos + size - new, new)
++    } else if high {
++        (pos, (size + d).max(min))
++    } else {
++        (pos, size)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{super::testing::METRICS, *};
++
++    /// The edges as letters: `l`, `r`, `t` and `b`.
++    fn named(edges: Option<Edges>) -> String {
++        let Some(e) = edges else {
++            return "-".into();
++        };
++        [(e.left, 'l'), (e.right, 'r'), (e.top, 't'), (e.bottom, 'b')]
++            .into_iter()
++            .filter_map(|(on, c)| on.then_some(c))
++            .collect()
++    }
++
++    /// The 4 pixel border inside, and 6 pixels of the shadow outside;
++    /// the corners reach 16 pixels along both edges.
++    /// A window that draws its own frame has only the grip outside.
++    #[test]
++    fn the_border_and_the_grip_outside_take_the_edges() {
++        let frame = [100, 100, 400, 300];
++        let cases = [
++            (100.0, 250.0, "l"),
++            (94.0, 250.0, "l"),
++            (93.9, 250.0, "-"),
++            (104.0, 250.0, "-"),
++            (499.0, 250.0, "r"),
++            (505.5, 250.0, "r"),
++            (506.0, 250.0, "-"),
++            (300.0, 103.0, "t"),
++            (300.0, 104.0, "-"),
++            (300.0, 397.0, "b"),
++            (101.0, 101.0, "lt"),
++            (115.0, 101.0, "lt"),
++            (116.0, 101.0, "t"),
++            (101.0, 115.0, "lt"),
++            (498.0, 102.0, "rt"),
++            (95.0, 398.0, "lb"),
++            (503.0, 403.0, "rb"),
++        ];
++        for (x, y, want) in cases {
++            assert_eq!(named(edges_at(frame, &METRICS, [x, y])), want, "{x} {y}");
++        }
++        assert_eq!(named(edges_at(frame, &METRICS.bare(), [100.0, 250.0])), "-");
++        assert_eq!(named(edges_at(frame, &METRICS.bare(), [97.0, 250.0])), "l");
++    }
++
++    /// Left and top move; right (500) and bottom (400) stay.
++    #[test]
++    fn a_resize_keeps_the_opposite_edges_and_a_smallest_size() {
++        let frame = [100, 100, 400, 300];
++        let min = [112, 35];
++        let left_top = Edges {
++            left: true,
++            top: true,
++            ..Edges::default()
++        };
++        assert_eq!(
++            resized(frame, left_top, [-20, 30], min),
++            [80, 130, 420, 270]
++        );
++        assert_eq!(
++            resized(frame, left_top, [1000, 1000], min),
++            [388, 365, 112, 35]
++        );
++        let right = Edges {
++            right: true,
++            ..Edges::default()
++        };
++        assert_eq!(resized(frame, right, [50, 99], min), [100, 100, 450, 300]);
++        assert_eq!(resized(frame, right, [-999, 0], min), [100, 100, 112, 300]);
++    }
++}
+diff --git a/crates/chora-kit/src/wm/stacking/place.rs b/crates/chora-kit/src/wm/stacking/place.rs
+new file mode 100644
+index 000000000..3180d932c
+--- /dev/null
++++ b/crates/chora-kit/src/wm/stacking/place.rs
+@@ -0,0 +1,312 @@
++//! Where windows go: new ones, dropped ones, and all of them at once.
++
++use std::time::Duration;
++
++use super::{Metrics, Rect};
++
++/// A frame moved into an area, and shrunk to it where it does not fit.
++#[must_use]
++pub fn inside([x, y, w, h]: Rect, [ax, ay, aw, ah]: Rect) -> Rect {
++    let [w, h] = [w.min(aw), h.min(ah)];
++    [x.clamp(ax, ax + aw - w), y.clamp(ay, ay + ah - h), w, h]
++}
++
++/// The places of new windows: cascaded from the top-left corner of an
++/// area, right of the desktop icons, 30 pixels per window, back at the
++/// corner when a window would leave the area.
++#[derive(Default)]
++pub struct Places {
++    next: i32,
++    corner: i32,
++}
++
++impl Places {
++    /// The turn of a new window, taken when the window comes.
++    pub fn turn(&mut self) -> i32 {
++        self.next += 1;
++        self.next - 1
++    }
++
++    /// The place of the window of a turn, once the window has a size:
++    /// the windows cascade in the order of their turns, also when a
++    /// later one has its size first. `icons` is how far the desktop icons
++    /// reach into the area (0 with none). A window larger than the area
++    /// starts at its corner.
++    pub fn place(
++        &mut self,
++        turn: i32,
++        [w, h]: [i32; 2],
++        [ax, ay, aw, ah]: Rect,
++        icons: i32,
++    ) -> [i32; 2] {
++        let at = |n: i32| [ax + icons + 24 + 30 * n, ay + 24 + 30 * n];
++        let mut pos = at((turn - self.corner).max(0));
++        if pos[0] + w > ax + aw || pos[1] + h > ay + ah {
++            self.corner = turn;
++            pos = at(0);
++        }
++        [
++            pos[0].min(ax + aw - w).max(ax),
++            pos[1].min(ay + ah - h).max(ay),
++        ]
++    }
++}
++
++/// The frames of `count` windows tiled over an area: in rows one above
++/// the other, or in columns side by side. The last one takes the pixels
++/// that the division leaves.
++/// ponytail: strips only, no grid for four and more windows.
++#[allow(clippy::many_single_char_names, reason = "coordinates")]
++#[must_use]
++pub fn tile(count: usize, [x, y, w, h]: Rect, columns: bool) -> Vec<Rect> {
++    let n = i32::try_from(count.max(1)).unwrap_or(i32::MAX);
++    (0..n)
++        .map(|i| {
++            let (along, start) = if columns { (w, x) } else { (h, y) };
++            let step = along / n;
++            let from = start + i * step;
++            let size = if i == n - 1 {
++                start + along - from
++            } else {
++                step
++            };
++            if columns {
++                [from, y, size, h]
++            } else {
++                [x, from, w, size]
++            }
++        })
++        .take(count)
++        .collect()
++}
++
++/// The place of a frame whose title bar was dropped at a point of an
++/// output that shows no part of it, as a drag does that ends on another
++/// virtual output: under the pointer, which holds it at `grab` from its
++/// corner. `None` when the output shows a part of the frame.
++#[must_use]
++pub fn dropped_on(frame: Rect, area: Rect, point: [i32; 2], grab: [i32; 2]) -> Option<[i32; 2]> {
++    let apart = |axis: usize| {
++        frame[axis] + frame[axis + 2] <= area[axis] || area[axis] + area[axis + 2] <= frame[axis]
++    };
++    (apart(0) || apart(1)).then(|| [point[0] - grab[0], point[1] - grab[1]])
++}
++
++/// The place of a frame of a width whose title bar was dropped at a point
++/// of an output with the area `area`: the middle of the title bar under
++/// the point, at least a part of the title bar inside the area, and the
++/// frame right of `icons` pixels of desktop icons on the left of the
++/// area, so the title bar never lands over an icon label.
++#[must_use]
++pub fn dropped_at(
++    area: Rect,
++    width: i32,
++    [px, py]: [i32; 2],
++    icons: i32,
++    metrics: &Metrics,
++) -> [i32; 2] {
++    let [ax, ay, ..] = area;
++    let [x, y] = reachable(
++        [ax + px - width / 2, ay + py - metrics.title / 2],
++        width,
++        area,
++        metrics,
++    );
++    let x = if icons == 0 { x } else { x.max(ax + icons) };
++    [x, y]
++}
++
++/// The place of a frame of a width that stays in reach: at least a
++/// part of the title bar inside the area, and the title bar above the
++/// bottom edge of the area, where a bar may begin.
++#[must_use]
++pub fn reachable(
++    [x, y]: [i32; 2],
++    width: i32,
++    [ax, ay, aw, ah]: Rect,
++    metrics: &Metrics,
++) -> [i32; 2] {
++    let keep = metrics.keep;
++    [
++        x.max(ax + keep - width).min(ax + (aw - keep).max(0)),
++        y.max(ay).min(ay + (ah - metrics.title).max(0)),
++    ]
++}
++
++/// The most speed of a drag on an axis, in pixels per second.
++const MAX_SPEED: f64 = 20_000.0;
++
++/// The speed of a drag after a move of the pointer in a time: half the
++/// speed before and half that of the move, so that one late event does
++/// not decide it. A move within a millisecond keeps the speed before.
++#[must_use]
++pub fn speed(before: [f64; 2], from: [f64; 2], to: [f64; 2], took: Duration) -> [f64; 2] {
++    let seconds = took.as_secs_f64();
++    if seconds < 0.001 {
++        return before;
++    }
++    [0, 1].map(|axis| {
++        let now = ((to[axis] - from[axis]) / seconds).clamp(-MAX_SPEED, MAX_SPEED);
++        f64::midpoint(before[axis], now)
++    })
++}
++
++/// A position in one area at the same place in another, so that at least
++/// the title bar stays inside it.
++#[must_use]
++pub fn moved(
++    [px, py]: [i32; 2],
++    [fx, fy, ..]: Rect,
++    [tx, ty, tw, th]: Rect,
++    metrics: &Metrics,
++) -> [i32; 2] {
++    let keep = metrics.keep;
++    [
++        (tx + px - fx).clamp(tx, tx + (tw - keep).max(0)),
++        (ty + py - fy).clamp(ty, ty + (th - keep).max(0)),
++    ]
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{super::testing::METRICS, *};
++
++    #[test]
++    fn a_frame_moves_into_the_area_and_shrinks_to_it() {
++        let area = [0, 0, 853, 503];
++        assert_eq!(inside([504, 244, 744, 567], area), [109, 0, 744, 503]);
++        assert_eq!(inside([10, 10, 100, 100], area), [10, 10, 100, 100]);
++        assert_eq!(inside([-50, 600, 900, 50], area), [0, 453, 853, 50]);
++    }
++
++    #[test]
++    fn tiles_fill_the_area() {
++        let area = [0, 0, 1280, 770];
++        assert_eq!(
++            tile(3, area, false),
++            [[0, 0, 1280, 256], [0, 256, 1280, 256], [0, 512, 1280, 258]]
++        );
++        assert_eq!(tile(2, area, true), [[0, 0, 640, 770], [640, 0, 640, 770]]);
++        assert_eq!(tile(0, area, true), Vec::<Rect>::new());
++    }
++
++    #[test]
++    fn windows_cascade_and_wrap() {
++        let mut places = Places::default();
++        let area = [0, 0, 1280, 770];
++        let mut place = |size| {
++            let turn = places.turn();
++            places.place(turn, size, area, 88)
++        };
++        assert_eq!(place([600, 400]), [112, 24]);
++        assert_eq!(place([600, 400]), [142, 54]);
++        assert_eq!(place([600, 700]), [112, 24]);
++        assert_eq!(place([600, 400]), [142, 54]);
++    }
++
++    #[test]
++    fn windows_start_right_of_the_icons_of_their_area() {
++        let area = [0, 0, 1280, 770];
++        let mut places = Places::default();
++        let turn = places.turn();
++        assert_eq!(places.place(turn, [600, 400], area, 0), [24, 24]);
++        let turn = places.turn();
++        assert_eq!(places.place(turn, [600, 400], area, 168), [222, 54]);
++    }
++
++    #[test]
++    fn windows_cascade_in_the_order_in_which_they_came() {
++        let mut places = Places::default();
++        let area = [0, 0, 1280, 770];
++        let (first, second) = (places.turn(), places.turn());
++        assert_eq!(places.place(second, [600, 400], area, 88), [142, 54]);
++        assert_eq!(places.place(first, [600, 400], area, 88), [112, 24]);
++    }
++
++    #[test]
++    fn a_huge_window_starts_at_the_corner() {
++        let mut places = Places::default();
++        let turn = places.turn();
++        assert_eq!(
++            places.place(turn, [2000, 1000], [10, 20, 1280, 770], 88),
++            [10, 20]
++        );
++    }
++
++    /// A window that comes back from the space lands with the middle of
++    /// its title bar at the drop point, and never wholly off its output.
++    /// A drop onto the column of icons lands right of it.
++    #[test]
++    fn a_dropped_window_has_its_title_bar_under_the_drop_point() {
++        let area = [-262_144, -262_144, 1280, 770];
++        let title = METRICS.title;
++        let at = dropped_at(area, 228, [700, 400], 0, &METRICS);
++        assert_eq!(at, [-262_144 + 586, -262_144 + 400 - title / 2]);
++        let corner = dropped_at(area, 228, [-500, -500], 0, &METRICS);
++        assert_eq!(corner, [-262_144 + 64 - 228, -262_144]);
++        let far = dropped_at(area, 228, [5000, 5000], 0, &METRICS);
++        assert_eq!(far, [-262_144 + 1280 - 64, -262_144 + 770 - title]);
++        let over_icons = dropped_at(area, 228, [100, 300], 168, &METRICS);
++        assert_eq!(over_icons, [-262_144 + 168, -262_144 + 300 - title / 2]);
++    }
++
++    /// A title bar that a drag left on the taskbar or off the area comes
++    /// back above the taskbar (xp-50); one in reach stays.
++    #[test]
++    fn a_title_bar_out_of_reach_comes_back_above_the_taskbar() {
++        let area = [0, 0, 1280, 770];
++        let title = METRICS.title;
++        assert_eq!(
++            reachable([100, 773], 228, area, &METRICS),
++            [100, 770 - title]
++        );
++        assert_eq!(
++            reachable([100, 5000], 228, area, &METRICS),
++            [100, 770 - title]
++        );
++        assert_eq!(reachable([100, -40], 228, area, &METRICS), [100, 0]);
++        assert_eq!(reachable([-900, 300], 228, area, &METRICS), [64 - 228, 300]);
++        assert_eq!(
++            reachable([2000, 300], 228, area, &METRICS),
++            [1280 - 64, 300]
++        );
++        assert_eq!(reachable([100, 300], 228, area, &METRICS), [100, 300]);
++    }
++
++    /// The drag that goes with a window carries the speed of the pointer:
++    /// smoothed over the moves, kept through a burst, and capped.
++    #[test]
++    fn a_drag_knows_the_speed_of_its_pointer() {
++        let ms = Duration::from_millis;
++        let first = speed([0.0; 2], [100.0, 100.0], [110.0, 100.0], ms(10));
++        assert_eq!(first, [500.0, 0.0], "half of 1000 px/s after rest");
++        let second = speed(first, [110.0, 100.0], [120.0, 95.0], ms(10));
++        assert_eq!(second, [750.0, -250.0]);
++        assert_eq!(speed(second, [0.0; 2], [50.0, 0.0], ms(0)), second);
++        let jump = speed([0.0; 2], [0.0; 2], [1e9, 0.0], ms(10));
++        assert_eq!(jump, [MAX_SPEED / 2.0, 0.0]);
++    }
++
++    /// Beyond the new area, the title bar stays inside it.
++    #[test]
++    fn a_window_moves_to_the_same_place_on_another_output() {
++        let (from, to) = ([1920, 0, 2560, 1400], [0, 0, 1920, 1040]);
++        assert_eq!(moved([2020, 100], from, to, &METRICS), [100, 100]);
++        assert_eq!(moved([4300, 1300], from, to, &METRICS), [1856, 976]);
++    }
++
++    #[test]
++    fn a_frame_dropped_on_a_far_output_lands_under_the_pointer() {
++        let face = [-786_432, -262_144, 600, 350];
++        let left_behind = [-262_500, -262_100, 300, 200];
++        assert_eq!(
++            dropped_on(left_behind, face, [-786_232, -262_044], [60, 10]),
++            Some([-786_292, -262_054])
++        );
++        let straddling = [-786_500, -262_100, 300, 200];
++        assert_eq!(
++            dropped_on(straddling, face, [-786_400, -262_090], [60, 10]),
++            None
++        );
++    }
++}
+diff --git a/plugins/chora-xp/stack/src/screen.rs b/crates/chora-kit/src/wm/stacking/screen.rs
+similarity index 99%
+rename from plugins/chora-xp/stack/src/screen.rs
+rename to crates/chora-kit/src/wm/stacking/screen.rs
+index 3b44e0155..8e1234739 100644
+--- a/plugins/chora-xp/stack/src/screen.rs
++++ b/crates/chora-kit/src/wm/stacking/screen.rs
+@@ -1,9 +1,10 @@
+ //! The screens that a window manager lays its windows out on: the outputs
+ //! as it knows them, with the edge that a bar keeps free of windows.
+
+-use chora_draw::theme::Rect;
+ use chora_scene::OutputInfo;
+
++use super::Rect;
++
+ /// One output of the window manager.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ pub struct Screen {
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 982b0250d..5455243f3 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -87,7 +87,7 @@ that the code does not implement yet.
+ | D45 | Grabs need Ctrl, Alt or Super, except for a client with the capability `input.grab-any`; `input.ungrab` ends a grab; a key grab tells when the first of its modifiers goes up, except Shift; there is no exclusive keyboard grab | Typing works unless the user gives a capability, for example for push-to-talk. Games and 3D clients get every key through Wayland. |
+ | D63 | `chora-xp` keeps the dialogs of the XP shell, pixel-perfect: Log Off, Turn Off, Display Properties, Taskbar and Start Menu Properties, Date and Time Properties, Sounds and Audio Devices and the Control Panel, as a window or as a menu of the Start menu. Each button of Log Off and Turn Off runs a command from the settings (D62). The defaults are `systemctl poweroff`, `systemctl reboot` and `systemctl suspend`, and Log Off ends the chora session with `choractl quit`, which calls the core method `session.quit`. The dialogs change the settings through `settings.set`. The Explorer, the folder windows, file Properties and the Delete confirmation leave the plugin. My Documents, My Computer, folder icons and the Recycle Bin open the file manager of the settings, by default `thunar`. The tag `archive/xp-scene-programs` keeps the removed code. D63 refines D39 | The dialogs are the showcase and the safeguard before a poweroff. A file manager drawn in the scene cannot match real file operations. |
+ | D72 | The starter of a program chooses the window manager of its first window: the activation token (D42) of the start menu, the voice agent or a key in a pane names it. Without a token, the window manager under the pointer gets the window. The focus does not decide. The pointer rule is a fix of battle W12 in rc.4; the token comes in 0.10 | The starter knows where a program belongs. A pointer rule is easy to predict. |
+-| D73 | `chora-xp` splits into neutral blocks and the XP gimmick. The blocks are a stacking window manager, a panel, a desktop, notifications and the assistant; effects stay a library of `chora-kit`, and the drawing code that the blocks share becomes the library `chora-draw`, which is no block. A design document and a skeleton of the target crates come first, and each crate gets a real user with the first block that moves. Each block loads its graphics and a few values from an asset folder, as `flavors/xp/theme` does today. A neutral folder ships with the block. The XP gimmick ships another folder and keeps the dialogs of D63, the Luna assets and the paperclip. There is no theme system. The XP cube stays in `chora-xp` until the construct cube replaces it. Subagents split it during Gate 1, in plugins only | One process of 17,000 lines hides which part does what, and every user of a block gets the XP look. An asset folder gives a look without an API. |
++| D73 | `chora-xp` splits into neutral blocks and the XP gimmick. The blocks are a stacking window manager, a panel, a desktop, notifications and the assistant; effects stay a library of `chora-kit`, and the drawing code that the blocks share becomes the library `chora-draw`, which is no block. The stacking window manager is a library in `chora-kit` (`wm::stacking`) and no program, since 2026-12-26, because one program must take the keyboard; its second user is `chora-tiling`. A design document and a skeleton of the target crates come first, and each crate gets a real user with the first block that moves. Each block loads its graphics and a few values from an asset folder, as `flavors/xp/theme` does today. A neutral folder ships with the block. The XP gimmick ships another folder and keeps the dialogs of D63, the Luna assets and the paperclip. There is no theme system. The XP cube stays in `chora-xp` until the construct cube replaces it. Subagents split it during Gate 1, in plugins only | One process of 17,000 lines hides which part does what, and every user of a block gets the XP look. An asset folder gives a look without an API. |
+ | D74 | A foreign desktop, such as GNOME, KDE or an X11 window manager, runs as a nested session in a pane of the construct, with direct input (D67). It exchanges no windows with chora window managers, because it speaks no chora API. Its programs can run as plain clients in chora | A nested session is a Wayland server of its own, and windows cannot move between sessions. |
+ | D75 | The core builds the space now, without the spike of D68. A node with a size whose transform is not a 2D translation with a positive scale is a plane; a surface, image or text node uses its content size, and a group without a size passes its transform on, so any node takes any transform. The core hits planes through the inverse of their homography, maps a drag through its plane, and keeps popups inside the window geometry. A group with a `size` and `perspective: d` is a 3D context with the eye at distance d in front of its centre and w = 1 + z / d: the core sorts and splits its planes with `plane-split`, clips them at the near plane, casts a ray for the hit test so that the nearest plane gets the input, and gives its shaders `depth` and `facing`. `animate` interpolates translation, rotation and scale apart. Planes render only on damage and leaf planes draw their own texture. The core draws worlds of planes: panes, labels, charts, images, shader nodes; dense geometry belongs in a client with its own depth buffer, shown as a plane. There is no depth buffer, no new node kind and no 3D output camera. A scene without planes renders and hits exactly as before, checked by unit tests and the 2D guard. The portal (D70), output textures and virtual outputs (D69) follow in their own plan. D75 replaces D68 and reopens D19 | The owner decided to build robust 3D now (2026-11-09). A plugin cannot order planes that cross, cut a pane at the eye or deliver input into a tilted window; the core can once it knows the eye. Sort and split handle translucent edges and coplanar layers, which a depth buffer does not, and need no attachment on the framebuffers of Smithay; WebRender draws CSS 3D the same way, with the same crate. 2D work and the space count as equal (A17), so 2D keeps its path. |
+ | D76 | A pane is a view of a source. A source is a window, a window manager on a virtual output (D69), a plugin view or a prompt. Several panes can show the same source, and every pane takes input, mapped to its source. A geometry arranges panes: the cube, the cylinder, the wall, the slider and any further shape. A slider is a strip or ring of panes the user scrolls along and moves into, like a scrolling window manager in the space. Each geometry is a small plugin or a module of `chora-kit` with one interface: the slots for panes, their transforms and the navigation; the construct composes geometries. The XP cube is a geometry of four panes, each a face that shows `chora-xp` on a virtual output; leaving XP flies out to the whole cube with its windows, and a fly-in at 1:1 returns to XP. D76 refines D66 and D67 | Views, shapes and contents are three separate choices; a pane per source and a geometry per shape keep each one simple and let a new shape come without a change of the construct. Every pane takes input, because a view that ignores clicks surprises the user. |
+diff --git a/docs/roadmap.md b/docs/roadmap.md
+index 570efbf8a..371ca6175 100644
+--- a/docs/roadmap.md
++++ b/docs/roadmap.md
+@@ -289,12 +289,12 @@ touch `chora-tiling`. `tests/xp.sh` and the battle workflows stay green
+ after each step. The design is in [Split of chora-xp](xp-split.md).
+
+ Done: X1 design, X2 notifications and assistant, X3 desktop and X4 panel.
+-Of X5, the library of the stacking window manager is done, and of X6, the
++Of X5, the geometry is done, and of X6, the
+ pass-through of `update` requests.
+
+ | Step | Goal | Size | Check |
+ |------|------|------|-------|
+-| X5 Stack | the plain stacking window manager as a program, with a neutral frame | L | windows move, resize and switch with Alt+Tab |
++| X5 Stack | the core of a stacking window manager as a library in `chora-kit`, for any look | L | `chora-xp` and the floating windows of `chora-tiling` run on it |
+ | X6 Kit pass-through | a function of `chora-kit` passes `animate` requests (D58) through for every window manager | S | a request of an effects plugin reaches a window of `chora-tiling` and of `chora-stack` |
+ | X7 Gimmick | the XP folders, the dialogs of D63 and the paperclip look on top of the blocks | M | `tests/xp.sh` passes; a flavor without the gimmick shows a plain desktop in a capture |
+
+diff --git a/docs/xp-split.md b/docs/xp-split.md
+index 7636b6c9a..1f2382d18 100644
+--- a/docs/xp-split.md
++++ b/docs/xp-split.md
+@@ -3,8 +3,8 @@
+ !!! note
+
+     The target design. The blocks `chora-notify`, `chora-assistant`,
+-    `chora-desk` and `chora-panel` are programs of their own. The stacking
+-    window manager, the pass-through of `animate` requests and the folder of
++    `chora-desk` and `chora-panel` are programs of their own. The core of
++    the stacking window manager, the pass-through of `animate` requests and the folder of
+     the gimmick are open (steps X5 to X7 of the
+     [roadmap](roadmap.md#track-xp-split)).
+
+@@ -22,8 +22,12 @@ never run side by side.
+ - Blocks do not call each other in code. They meet through the core: the
+   events of the core, `methods.call`, nodes and the session bus.
+ - No plugin depends on another plugin. Shared code lives in `chora-kit`
+-  or in `chora-draw`. One exception is open: `chora-xp` may link the
+-  library of `chora-stack`, decided in X5.
++  or in `chora-draw`. A library in the folder of `chora-xp` is part of it.
++- The rules of a window manager whose windows lie on each other live in
++  `chora_kit::wm::stacking`, a library: values in, values out, no drawing.
++  It is no program, because one program must take the keyboard. A look
++  gives it the measures of its frame. `chora-xp` uses it first and the
++  floating windows of `chora-tiling` next.
+ - A block loads its pictures and a few values from an asset folder. The
+   block ships a neutral folder. A flavor ships another. There is no theme
+   system and no API for looks (D73).
+@@ -76,7 +80,8 @@ block leaves `chora-xp` in two steps:
+ `chora-desk` (`plugins/chora-xp/desk`) and `chora-panel`
+ (`plugins/chora-xp/panel`) have done both steps. `chora-stack`
+ (`plugins/chora-xp/stack`) has done the first: the windows, their frames
+-and Alt+Tab. The rules of `wm.rs` stay in `chora-xp` until its second step.
++and Alt+Tab. It stays a library that draws the frames of XP; the rules of
++`wm.rs` move to `chora_kit::wm::stacking`.
+
+ ## Blocks
+
+@@ -86,7 +91,7 @@ and Alt+Tab. The rules of `wm.rs` stay in `chora-xp` until its second step.
+ | Assistant | `chora-assistant` | `assistant` | shows the state and the speech of the voice agent (D65) |
+ | Desktop | `chora-desk` | `desk` | wallpaper and the icons of the Desktop folder |
+ | Panel | `chora-panel` | `panel` | taskbar, start menu, clock and tray (D51) |
+-| Stacking window manager | `chora-stack` | `stack` | stacking windows with frames, focus, Alt+Tab, resize, hand-over |
++| Stacking windows | `chora-stack` | none, a library | the frames of XP and Alt+Tab; the rules are in `chora_kit::wm::stacking` |
+ | XP gimmick | `chora-xp` | `xp` | the XP look files, the dialogs of D63, the sounds, the paperclip |
+
+ `chora-draw` is a library, not a block. It has no client, settings or
+@@ -95,8 +100,8 @@ the context menu widget. The blocks share it.
+
+ Why these names:
+
+-- Each name is `chora-` and the noun of the job. `chora-stack` names the
+-  stacking window manager next to `chora-tiling`.
++- Each name is `chora-` and the noun of the job. `chora-stack` holds the
++  windows of the stacking window manager.
+ - The crate for the desktop is `chora-desk`. The name `chora-desktop`
+   would collide with the organization of D36 and with "desktop" as the
+   whole session.
+@@ -128,13 +133,7 @@ A block of its own exports `settings.get`, `settings.set` and
+ [Configuration](configuration.md) lists the settings and the methods of
+ `chora-notify`, `chora-assistant` and `chora-xp`. `chora-desk` and
+ `chora-panel` have no settings: `chora-xp` keeps them and sends them with
+-the state. `chora-stack` will take:
+-
+-| Methods besides the settings | Settings |
+-|------------------------------|----------|
+-| `minimize`, `restore`, `activate`, `restart`, `window.give`; the keys `Super+Alt+1` to `Super+Alt+4` give the focused window to tiling, xp, mc or construct | `terminal`, `effects` (`wobbly`, `lamp`), both effects off by default |
+-
+-`chora-xp` then exports the methods of `stack` under the client name `xp`.
++the state.
+
+ - A setting that several blocks need, such as `terminal`, stays in each of
+   them. A flavor sets the same value for all. A shared value would need a
+@@ -205,12 +204,11 @@ itself. After X7 `theme/` is gone, and `assets/` holds one folder per block
+ and the gimmick.
+
+ `chora-xp` links the library of `chora-stack`. It is the window manager of
+-the XP session, with the dialogs added. The decision to link the library
+-and not to run two window managers is open until X5.
++the XP session, with the dialogs added.
+
+ A flavor without the gimmick uses the neutral folders. A plain stacking
+-flavor starts `chora-stack`, `chora-panel`, `chora-desk` and
+-`chora-notify` without `--assets`. The tiling flavor stays as it is and
++flavor needs a window manager of its own on `chora_kit::wm::stacking`; it
++starts `chora-panel`, `chora-desk` and `chora-notify` without `--assets`. The tiling flavor stays as it is and
+ keeps its tools (D51).
+
+ ## The driver of the effects
+@@ -228,8 +226,6 @@ no window drag.
+   XP clock format. Until a flavor needs it, there is no mechanism for it.
+ - `chora-tiling` exports no `minimize`, so a panel on tiling could show its
+   windows but not minimize them.
+-- `chora-xp` as the library host of `chora-stack` makes one plugin depend on
+-  another in the same repository. X5 decides the surface of the library.
+ - The tail of a card of `notify` always points down. At a top corner it
+   points away from the corner; a flavor with a tail uses a bottom corner.
+ - The place of the XP balloon is fixed by `margin` and `tail_inset` of its
+diff --git a/plugins/chora-xp/src/dialog.rs b/plugins/chora-xp/src/dialog.rs
+index df31be602..9d9a35eb1 100644
+--- a/plugins/chora-xp/src/dialog.rs
++++ b/plugins/chora-xp/src/dialog.rs
+@@ -18,12 +18,15 @@ pub use slider::along;
+
+ use std::{fmt::Write as _, path::PathBuf};
+
++use chora_kit::wm::stacking::place;
++
+ use crate::{
+     context::Entry,
+     decoration::{self, Button, Frame, SHADOW},
+     sheets,
+     text::{Font, Text},
+     theme::{Picture, Rect, Theme},
++    window::METRICS,
+ };
+ use chora_draw::theme::Layer;
+ use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
+@@ -1305,7 +1308,7 @@ impl Dialog {
+             reason = "a rounded pointer delta in pixels"
+         )]
+         let moved = [ox + (px - sx).round() as i32, oy + (py - sy).round() as i32];
+-        let origin = crate::wm::reachable(moved, self.outer()[0], area);
++        let origin = place::reachable(moved, self.outer()[0], area, &METRICS);
+         if origin == self.origin {
+             return Vec::new();
+         }
+diff --git a/plugins/chora-xp/src/main.rs b/plugins/chora-xp/src/main.rs
+index 7e1c63001..a86c70802 100644
+--- a/plugins/chora-xp/src/main.rs
++++ b/plugins/chora-xp/src/main.rs
+@@ -39,10 +39,11 @@ use std::{
+ use crate::{config::Config, theme::Theme, wm::Wm};
+ use chora_desk::wallpaper;
+ use chora_draw::{assets, icons, text, theme};
++use chora_kit::wm::stacking::screen;
+ use chora_kit::{clock, runtime, settings};
+ use chora_panel::{apps, control, startmenu, taskbar};
+ use chora_scene::ipc::ClientError;
+-use chora_stack::{decoration, screen, switcher, window};
++use chora_stack::{decoration, switcher, window};
+
+ use clap::Parser;
+
+diff --git a/plugins/chora-xp/src/wm.rs b/plugins/chora-xp/src/wm.rs
+index 4351ac953..487ae7c68 100644
+--- a/plugins/chora-xp/src/wm.rs
++++ b/plugins/chora-xp/src/wm.rs
+@@ -69,6 +69,7 @@ use chora_kit::{
+     settings::{self, Store},
+     shared,
+     volume::{self, Mixer, Reading},
++    wm::stacking::{Edges, place},
+     words::{Language, Word},
+ };
+ use chora_scene::{
+@@ -256,7 +257,7 @@ struct Drag {
+ /// A border of a frame that the pointer drags.
+ struct Resize {
+     surface: String,
+-    edges: window::Edges,
++    edges: Edges,
+     /// The pointer at the press.
+     start: [f64; 2],
+     /// The frame at the press.
+@@ -337,7 +338,7 @@ pub struct Wm {
+     drag: Option<Drag>,
+     resize: Option<Resize>,
+     last_title: Option<(String, Instant)>,
+-    places: window::Places,
++    places: place::Places,
+     clock: String,
+     /// The desktop that shows.
+     desktop: usize,
+@@ -623,31 +624,6 @@ impl Panel {
+     }
+ }
+
+-/// What Super+d does.
+-#[derive(Debug, PartialEq, Eq)]
+-enum Plan {
+-    /// Puts these windows away.
+-    Away(Vec<String>),
+-    /// Brings these windows back.
+-    Back(Vec<String>),
+-}
+-
+-/// Show the desktop: the windows that it put away come back while at
+-/// least one of them is still away; else the windows that show go away.
+-/// `away` lists each window and whether it is minimized.
+-fn desktop_plan(hidden: &[String], shown: &[String], away: &[(&str, bool)]) -> Plan {
+-    let still: Vec<String> = hidden
+-        .iter()
+-        .filter(|h| away.iter().any(|(s, minimized)| s == h && *minimized))
+-        .cloned()
+-        .collect();
+-    if still.is_empty() {
+-        Plan::Away(shown.to_vec())
+-    } else {
+-        Plan::Back(still)
+-    }
+-}
+-
+ /// Whether the watchdog of the core named chora-xp, and not another
+ /// client, when it dropped the effects.
+ fn is_own(client: &str) -> bool {
+@@ -820,75 +796,6 @@ fn max_scale(outputs: &[OutputInfo]) -> f64 {
+     outputs.iter().map(|o| o.scale).fold(1.0, f64::max)
+ }
+
+-/// The place of a frame whose title bar was dropped at a point of an
+-/// output that shows no part of it, as a drag does that ends on another
+-/// virtual output: under the pointer, which holds it at `grab` from its
+-/// corner. `None` when the output shows a part of the frame.
+-fn dropped_on(frame: Rect, area: Rect, point: [i32; 2], grab: [i32; 2]) -> Option<[i32; 2]> {
+-    let apart = |axis: usize| {
+-        frame[axis] + frame[axis + 2] <= area[axis] || area[axis] + area[axis + 2] <= frame[axis]
+-    };
+-    (apart(0) || apart(1)).then(|| [point[0] - grab[0], point[1] - grab[1]])
+-}
+-
+-/// The place of a frame of a width whose title bar was dropped at a point
+-/// of an output with the area `area`: the middle of the title bar under
+-/// the point, at least a part of the title bar inside the area, and the
+-/// frame right of `icons` pixels of desktop icons on the left of the
+-/// area, so the title bar never lands over an icon label.
+-pub(crate) fn dropped_at(area: Rect, width: i32, [px, py]: [i32; 2], icons: i32) -> [i32; 2] {
+-    let [ax, ay, ..] = area;
+-    let [x, y] = reachable(
+-        [
+-            ax + px - width / 2,
+-            ay + py - decoration::Frame::Window.title() / 2,
+-        ],
+-        width,
+-        area,
+-    );
+-    let x = if icons == 0 { x } else { x.max(ax + icons) };
+-    [x, y]
+-}
+-
+-/// The place of a frame of a width that XP keeps in reach: at least a
+-/// part of the title bar inside the area, and the title bar above the
+-/// bottom edge of the area, which is the top of the taskbar.
+-pub(crate) fn reachable([x, y]: [i32; 2], width: i32, [ax, ay, aw, ah]: Rect) -> [i32; 2] {
+-    let keep = 64;
+-    [
+-        x.max(ax + keep - width).min(ax + (aw - keep).max(0)),
+-        y.max(ay)
+-            .min(ay + (ah - decoration::Frame::Window.title()).max(0)),
+-    ]
+-}
+-
+-/// The most speed of a drag on an axis, in pixels per second.
+-const MAX_SPEED: f64 = 20_000.0;
+-
+-/// The speed of a drag after a move of the pointer in a time: half the
+-/// speed before and half that of the move, so that one late event does
+-/// not decide it. A move within a millisecond keeps the speed before.
+-fn speed(before: [f64; 2], from: [f64; 2], to: [f64; 2], took: Duration) -> [f64; 2] {
+-    let seconds = took.as_secs_f64();
+-    if seconds < 0.001 {
+-        return before;
+-    }
+-    [0, 1].map(|axis| {
+-        let now = ((to[axis] - from[axis]) / seconds).clamp(-MAX_SPEED, MAX_SPEED);
+-        f64::midpoint(before[axis], now)
+-    })
+-}
+-
+-/// A position in one area at the same place in another, so that at least
+-/// the title bar stays inside it.
+-fn moved([px, py]: [i32; 2], [fx, fy, ..]: Rect, [tx, ty, tw, th]: Rect) -> [i32; 2] {
+-    let keep = 64;
+-    [
+-        (tx + px - fx).clamp(tx, tx + (tw - keep).max(0)),
+-        (ty + py - fy).clamp(ty, ty + (th - keep).max(0)),
+-    ]
+-}
+-
+ /// The application ids of terminals, which show XP's command prompt.
+ const TERMINALS: [&str; 9] = [
+     "foot",
+@@ -984,29 +891,6 @@ fn change_keys(
+
+ #[cfg(test)]
+ mod tests {
+-    #[test]
+-    fn show_desktop_puts_windows_away_and_brings_the_same_ones_back() {
+-        let shown = vec!["s1".to_string(), "s2".to_string()];
+-        let both_up = [("s1", false), ("s2", false), ("s3", true)];
+-        assert_eq!(
+-            desktop_plan(&[], &shown, &both_up),
+-            Plan::Away(shown.clone())
+-        );
+-        let hidden = shown.clone();
+-        let away = [("s1", true), ("s2", true), ("s3", true)];
+-        assert_eq!(
+-            desktop_plan(&hidden, &[], &away),
+-            Plan::Back(hidden.clone())
+-        );
+-        let one_back = [("s1", false), ("s2", true), ("s3", true)];
+-        assert_eq!(
+-            desktop_plan(&hidden, &["s1".to_string()], &one_back),
+-            Plan::Back(vec!["s2".to_string()])
+-        );
+-        let all_back = [("s1", false), ("s2", false)];
+-        assert_eq!(desktop_plan(&hidden, &shown, &all_back), Plan::Away(shown));
+-    }
+-
+     /// A click on Start or on a menu entry started a program, and the
+     /// Menu key opened the context menu, from `input.inject` and without a
+     /// person (review security a r2, MINOR 5).
+@@ -1420,51 +1304,6 @@ mod tests {
+         assert_eq!(bound["Super+a"], KeyAction::System(System::Chat));
+     }
+
+-    /// A window that comes back from the space lands with the middle of
+-    /// its title bar at the drop point, and never wholly off its output.
+-    /// A drop onto the column of icons lands right of it.
+-    #[test]
+-    fn a_dropped_window_has_its_title_bar_under_the_drop_point() {
+-        let area = [-262_144, -262_144, 1280, 770];
+-        let title = decoration::Frame::Window.title();
+-        let at = dropped_at(area, 228, [700, 400], 0);
+-        assert_eq!(at, [-262_144 + 586, -262_144 + 400 - title / 2]);
+-        let corner = dropped_at(area, 228, [-500, -500], 0);
+-        assert_eq!(corner, [-262_144 + 64 - 228, -262_144]);
+-        let far = dropped_at(area, 228, [5000, 5000], 0);
+-        assert_eq!(far, [-262_144 + 1280 - 64, -262_144 + 770 - title]);
+-        let over_icons = dropped_at(area, 228, [100, 300], 168);
+-        assert_eq!(over_icons, [-262_144 + 168, -262_144 + 300 - title / 2]);
+-    }
+-
+-    /// A title bar that a drag left on the taskbar or off the area comes
+-    /// back above the taskbar, as in XP (xp-50); one in reach stays.
+-    #[test]
+-    fn a_title_bar_out_of_reach_comes_back_above_the_taskbar() {
+-        let area = [0, 0, 1280, 770];
+-        let title = decoration::Frame::Window.title();
+-        assert_eq!(reachable([100, 773], 228, area), [100, 770 - title]);
+-        assert_eq!(reachable([100, 5000], 228, area), [100, 770 - title]);
+-        assert_eq!(reachable([100, -40], 228, area), [100, 0]);
+-        assert_eq!(reachable([-900, 300], 228, area), [64 - 228, 300]);
+-        assert_eq!(reachable([2000, 300], 228, area), [1280 - 64, 300]);
+-        assert_eq!(reachable([100, 300], 228, area), [100, 300]);
+-    }
+-
+-    /// The drag that goes with a window carries the speed of the pointer:
+-    /// smoothed over the moves, kept through a burst, and capped.
+-    #[test]
+-    fn a_drag_knows_the_speed_of_its_pointer() {
+-        let ms = Duration::from_millis;
+-        let first = speed([0.0; 2], [100.0, 100.0], [110.0, 100.0], ms(10));
+-        assert_eq!(first, [500.0, 0.0], "half of 1000 px/s after rest");
+-        let second = speed(first, [110.0, 100.0], [120.0, 95.0], ms(10));
+-        assert_eq!(second, [750.0, -250.0]);
+-        assert_eq!(speed(second, [0.0; 2], [50.0, 0.0], ms(0)), second);
+-        let jump = speed([0.0; 2], [0.0; 2], [1e9, 0.0], ms(10));
+-        assert_eq!(jump, [MAX_SPEED / 2.0, 0.0]);
+-    }
+-
+     #[test]
+     fn every_exported_method_parses_its_parameters() {
+         assert!(matches!(
+@@ -1517,29 +1356,6 @@ mod tests {
+         assert!(!is_own(""));
+     }
+
+-    /// Beyond the new area, the title bar stays inside it.
+-    #[test]
+-    fn a_window_moves_to_the_same_place_on_another_output() {
+-        let (from, to) = ([1920, 0, 2560, 1400], [0, 0, 1920, 1040]);
+-        assert_eq!(moved([2020, 100], from, to), [100, 100]);
+-        assert_eq!(moved([4300, 1300], from, to), [1856, 976]);
+-    }
+-
+-    #[test]
+-    fn a_frame_dropped_on_a_far_output_lands_under_the_pointer() {
+-        let face = [-786_432, -262_144, 600, 350];
+-        let left_behind = [-262_500, -262_100, 300, 200];
+-        assert_eq!(
+-            dropped_on(left_behind, face, [-786_232, -262_044], [60, 10]),
+-            Some([-786_292, -262_054])
+-        );
+-        let straddling = [-786_500, -262_100, 300, 200];
+-        assert_eq!(
+-            dropped_on(straddling, face, [-786_400, -262_090], [60, 10]),
+-            None
+-        );
+-    }
+-
+     #[test]
+     fn xp_lays_out_an_output_without_the_reserve_of_its_taskbar() {
+         let reserved: HashMap<String, i32> = [("DP-1".to_owned(), 30)].into();
+diff --git a/plugins/chora-xp/src/wm/output.rs b/plugins/chora-xp/src/wm/output.rs
+index d49406442..bf45f2743 100644
+--- a/plugins/chora-xp/src/wm/output.rs
++++ b/plugins/chora-xp/src/wm/output.rs
+@@ -1,6 +1,9 @@
+ //! Outputs coming, changing and going, and the windows that follow them.
+
+-use super::{Command, OutputInfo, Rect, Screen, Wm, moved, screen, window};
++use chora_kit::wm::stacking::place;
++
++use super::{Command, OutputInfo, Rect, Screen, Wm, screen};
++use crate::window::METRICS;
+
+ impl Wm {
+     /// The work area of the first output.
+@@ -40,7 +43,7 @@ impl Wm {
+             if !w.shown {
+                 continue;
+             }
+-            let [x, y, fw, fh] = window::inside(w.rect(), area);
++            let [x, y, fw, fh] = place::inside(w.rect(), area);
+             if [fw, fh] != w.outer() {
+                 commands.push(w.fit([x, y, fw, fh], active));
+                 commands.extend(w.style(&mut self.theme, active));
+@@ -89,7 +92,7 @@ impl Wm {
+         let active = self.focused.as_deref() == Some(self.windows[i].surface.as_str());
+         let w = &mut self.windows[i];
+         w.restore = w.restore.map(|[x, y, rw, rh]| {
+-            let [x, y] = moved([x, y], from, target);
++            let [x, y] = place::moved([x, y], from, target, &METRICS);
+             [x, y, rw, rh]
+         });
+         if w.maximized() {
+@@ -97,7 +100,7 @@ impl Wm {
+             commands.push(w.configure(active));
+             commands.extend(w.style(&mut self.theme, active));
+         } else {
+-            w.pos = moved(w.pos, from, target);
++            w.pos = place::moved(w.pos, from, target, &METRICS);
+         }
+         commands.push(w.place());
+         commands
+diff --git a/plugins/chora-xp/src/wm/pointer.rs b/plugins/chora-xp/src/wm/pointer.rs
+index 9bb1a8aaa..26bf71474 100644
+--- a/plugins/chora-xp/src/wm/pointer.rs
++++ b/plugins/chora-xp/src/wm/pointer.rs
+@@ -1,12 +1,12 @@
+ //! Pointer work: pressing on parts, dragging, releasing, handing windows over and launching.
+
+-use chora_kit::clock;
++use chora_kit::{clock, wm::stacking::place};
+ use chora_scene::{Easing, PropsUpdate};
+
+ use super::{
+     Button, Command, DOUBLE_CLICK, Drag, Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Panel, Part,
+     RIGHT_BUTTON, Rect, RpcError, Screen, Value, Wm, apps, close, context, decoration, dialog,
+-    dropped_on, launch, screen, shared, speed, taskbar,
++    launch, screen, shared, taskbar,
+ };
+ use crate::theme::pixel;
+
+@@ -197,7 +197,7 @@ impl Wm {
+             return Vec::new();
+         }
+         let now = clock::now();
+-        drag.speed = speed(drag.speed, drag.last, [px, py], now - drag.moved_at);
++        drag.speed = place::speed(drag.speed, drag.last, [px, py], now - drag.moved_at);
+         drag.moved_at = now;
+         drag.last = [px, py];
+         let (surface, start, origin) = (drag.surface.clone(), drag.start, drag.origin);
+@@ -316,7 +316,7 @@ impl Wm {
+         let area = self.screens.iter().find(|s| s.contains(point))?.usable();
+         let start = pixel(drag.start);
+         let grab = [0, 1].map(|axis| start[axis] - drag.origin[axis]);
+-        self.windows[i].pos = dropped_on(self.windows[i].rect(), area, point, grab)?;
++        self.windows[i].pos = place::dropped_on(self.windows[i].rect(), area, point, grab)?;
+         let mut commands = vec![self.windows[i].place()];
+         commands.extend(self.keep_inside(&[i], area));
+         Some(commands)
+diff --git a/plugins/chora-xp/src/wm/press.rs b/plugins/chora-xp/src/wm/press.rs
+index eb4b2b612..833490f7d 100644
+--- a/plugins/chora-xp/src/wm/press.rs
++++ b/plugins/chora-xp/src/wm/press.rs
+@@ -2,11 +2,15 @@
+
+ use super::surfaces::Escape;
+ use super::{
+-    Act, Command, KEYS, LEFT_BUTTON, MENU_KEY, MENUS, Menu, NodeKind, POPUPS, Panel, Part, Plan,
+-    PropsUpdate, RIGHT_BUTTON, Rect, Wm, close, context, desktop_plan, taskbar, window,
++    Act, Command, KEYS, LEFT_BUTTON, MENU_KEY, MENUS, Menu, NodeKind, POPUPS, Panel, Part,
++    PropsUpdate, RIGHT_BUTTON, Rect, Wm, close, context, taskbar,
+ };
+ use crate::theme::pixel;
+ use chora_desk::talk::Order;
++use chora_kit::wm::stacking::{
++    desktop::{Plan, desktop_plan},
++    place,
++};
+
+ use crate::popup::{Done, Popup};
+
+@@ -421,9 +425,9 @@ impl Wm {
+             let w = &self.windows[i];
+             w.shown && !w.minimized && w.desktop == self.desktop
+         });
+-        let tiles = columns.map(|c| window::tile(chosen.len(), area, c));
++        let tiles = columns.map(|c| place::tile(chosen.len(), area, c));
+         let icons = self.icon_strip(area);
+-        let mut places = window::Places::default();
++        let mut places = place::Places::default();
+         let mut commands = Vec::new();
+         for (n, i) in chosen.into_iter().enumerate() {
+             let active = self.is_active(&self.windows[i].surface);
+diff --git a/plugins/chora-xp/src/wm/resize.rs b/plugins/chora-xp/src/wm/resize.rs
+index e375d329a..403732a80 100644
+--- a/plugins/chora-xp/src/wm/resize.rs
++++ b/plugins/chora-xp/src/wm/resize.rs
+@@ -2,10 +2,11 @@
+ //! drag asks for the new size once per frame of the effects, and the
+ //! opposite edges stay where they are.
+
++use chora_kit::wm::stacking::{Edges, resized};
+ use chora_scene::Command;
+
+ use super::{Resize, Wm};
+-use crate::{theme::Rect, window};
++use crate::theme::Rect;
+
+ impl Wm {
+     /// A press on the border of a window starts a resize. A window that
+@@ -13,7 +14,7 @@ impl Wm {
+     pub(super) fn start_resize(
+         &mut self,
+         surface: &str,
+-        edges: window::Edges,
++        edges: Edges,
+         from: Rect,
+         start: [f64; 2],
+     ) -> Vec<Command> {
+@@ -40,7 +41,7 @@ impl Wm {
+     pub(super) fn resize_target(&self, r: &Resize, [px, py]: [f64; 2]) -> Rect {
+         let min = self
+             .index(&r.surface)
+-            .map_or([1, 1], |i| self.windows[i].min_frame());
++            .map_or([1, 1], |i| self.windows[i].metrics().min);
+         #[expect(
+             clippy::cast_possible_truncation,
+             reason = "a rounded pointer delta in pixels"
+@@ -49,7 +50,7 @@ impl Wm {
+             (px - r.start[0]).round() as i32,
+             (py - r.start[1]).round() as i32,
+         ];
+-        window::resized(r.from, r.edges, delta, min)
++        resized(r.from, r.edges, delta, min)
+     }
+
+     /// The release of the button ends a resize at the last frame that
+diff --git a/plugins/chora-xp/src/wm/startup.rs b/plugins/chora-xp/src/wm/startup.rs
+index 5718ad979..79d183f78 100644
+--- a/plugins/chora-xp/src/wm/startup.rs
++++ b/plugins/chora-xp/src/wm/startup.rs
+@@ -1,6 +1,9 @@
+ //! Starting the window manager: connecting, adopting the windows, creating the scene and the outputs.
+
+-use chora_kit::{part::Host, wm::Created};
++use chora_kit::{
++    part::Host,
++    wm::{Created, stacking::place},
++};
+
+ use super::windows::cube_off_of;
+ use super::{
+@@ -8,7 +11,7 @@ use super::{
+     KeyAction, Launches, METHODS, Mixer, NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, RpcError,
+     Runtime, Screen, Screens, Sound, Theme, WINDOWS, Wm, apps, decoration, desk, desk::Desktop,
+     desk_id, float, give, grab_keys, grab_keys_of, hosted::CubeKeys, max_scale, move_method, panel,
+-    panel::Panel, settings, taskbar, window, without_reserve,
++    panel::Panel, settings, taskbar, without_reserve,
+ };
+ use chora_draw::fade::Fade;
+
+@@ -99,7 +102,7 @@ impl Wm {
+             drag: None,
+             resize: None,
+             last_title: None,
+-            places: window::Places::default(),
++            places: place::Places::default(),
+             desktop: 0,
+             hover: None,
+             pointer_output: None,
+diff --git a/plugins/chora-xp/src/wm/windows.rs b/plugins/chora-xp/src/wm/windows.rs
+index 33d009c4f..cf501b348 100644
+--- a/plugins/chora-xp/src/wm/windows.rs
++++ b/plugins/chora-xp/src/wm/windows.rs
+@@ -4,9 +4,10 @@ use super::dialogs::Tasked;
+ use super::{
+     ClientError, Command, Decoration, Dialog, MENUS, NAME, Part, PropsUpdate, Rect, RpcError,
+     Screen, SurfaceRequest, Value, Window, Wm, change_keys, close, context, decoration, desk_id,
+-    dropped_at, reachable, restart, screen, window, window_icon,
++    restart, screen, window, window_icon,
+ };
+-use chora_kit::wm::focus;
++use chora_kit::wm::{focus, stacking::place};
++use chora_stack::window::METRICS;
+
+ impl Wm {
+     pub(super) fn index(&self, surface: &str) -> Option<usize> {
+@@ -200,7 +201,7 @@ impl Wm {
+         let Some(bar) = self.screens.at(self.windows[i].rect()) else {
+             return Vec::new();
+         };
+-        let at = reachable([x, y], width, bar.usable());
++        let at = place::reachable([x, y], width, bar.usable(), &METRICS);
+         if self.windows[i].maximized() || at == [x, y] {
+             return Vec::new();
+         }
+@@ -466,7 +467,7 @@ impl Wm {
+         if let Some(at) = at.filter(|_| !self.windows[i].maximized()) {
+             let [.., w, _] = self.windows[i].rect();
+             let icons = self.icon_strip(target);
+-            self.windows[i].pos = dropped_at(target, w, at, icons);
++            self.windows[i].pos = place::dropped_at(target, w, at, icons, &METRICS);
+             commands.push(self.windows[i].place());
+         }
+         commands.extend(self.activate(surface));
+diff --git a/plugins/chora-xp/stack/src/decoration.rs b/plugins/chora-xp/stack/src/decoration.rs
+index 146dfb682..e20d50594 100644
+--- a/plugins/chora-xp/stack/src/decoration.rs
++++ b/plugins/chora-xp/stack/src/decoration.rs
+@@ -15,7 +15,7 @@ use crate::{
+     sheets,
+     text::{Font, Text},
+     theme::{Picture, Rect, Sheet, Theme},
+-    window::GRIP,
++    window::METRICS,
+ };
+ use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
+
+@@ -262,7 +262,7 @@ fn unframed(surface: &str, look: &Look<'_>) -> Vec<Command> {
+         },
+     ];
+     commands.extend(Button::ALL.map(|b| hide(button_id(surface, b))));
+-    let ([w, h], g) = (look.size, GRIP);
++    let ([w, h], g) = (look.size, METRICS.grip);
+     let strips = [
+         [-g, -g, w + 2 * g, g],
+         [-g, h, w + 2 * g, g],
+diff --git a/plugins/chora-xp/stack/src/lib.rs b/plugins/chora-xp/stack/src/lib.rs
+index 87586c630..6875df46e 100644
+--- a/plugins/chora-xp/stack/src/lib.rs
++++ b/plugins/chora-xp/stack/src/lib.rs
+@@ -5,7 +5,6 @@
+
+ pub mod decoration;
+ mod frame;
+-pub mod screen;
+ pub mod sheets;
+ pub mod switcher;
+ pub mod window;
+diff --git a/plugins/chora-xp/stack/src/window.rs b/plugins/chora-xp/stack/src/window.rs
+index 3d9e89686..2f8d53c95 100644
+--- a/plugins/chora-xp/stack/src/window.rs
++++ b/plugins/chora-xp/stack/src/window.rs
+@@ -5,80 +5,21 @@ use std::path::PathBuf;
+
+ use crate::{
+     decoration::{self, Button, Frame, Look, SHADOW},
+-    theme::{Rect, Theme, pixel},
++    theme::{Rect, Theme},
+ };
++use chora_kit::wm::stacking::{Edges, Metrics, edges_at};
+ use chora_scene::{Command, Mesh, PropsUpdate, ToplevelState, Transform};
+
+-/// How far beyond its frame a window still takes a press on an edge, the
+-/// only grip of a window that draws its own frame.
+-pub const GRIP: i32 = 6;
+-/// How far a corner reaches along its two edges, as on XP.
+-const CORNER: i32 = 16;
+-/// The smallest frame: XP keeps the buttons and a bit of the title.
+-const MIN_FRAME: [i32; 2] = [112, Frame::Window.outer([0, 1])[1]];
+-
+-/// The edges that a drag of the border of a frame moves.
+-#[allow(clippy::struct_excessive_bools, reason = "four edges")]
+-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+-pub struct Edges {
+-    /// The left edge.
+-    pub left: bool,
+-    /// The right edge.
+-    pub right: bool,
+-    /// The top edge.
+-    pub top: bool,
+-    /// The bottom edge.
+-    pub bottom: bool,
+-}
+-
+-/// The edges under a point of the scene: within `inside` pixels inside a
+-/// frame or [`GRIP`] pixels outside it. Near a corner both of its edges
+-/// move. `None` when the point is not on the border.
+-#[must_use]
+-pub fn edges_at([x, y, w, h]: Rect, inside: i32, point: [f64; 2]) -> Option<Edges> {
+-    let [px, py] = pixel(point);
+-    let near = |p: i32, from: i32, to: i32| (from - GRIP..to + GRIP).contains(&p);
+-    if !near(px, x, x + w) || !near(py, y, y + h) {
+-        return None;
+-    }
+-    let mut found = Edges {
+-        left: px < x + inside,
+-        right: px >= x + w - inside,
+-        top: py < y + inside,
+-        bottom: py >= y + h - inside,
+-    };
+-    if found.left || found.right {
+-        found.top |= py < y + CORNER;
+-        found.bottom |= py >= y + h - CORNER;
+-    }
+-    if found.top || found.bottom {
+-        found.left |= px < x + CORNER;
+-        found.right |= px >= x + w - CORNER;
+-    }
+-    (found != Edges::default()).then_some(found)
+-}
+-
+-/// A frame after a drag of its edges by a distance: the opposite edges
+-/// stay, and the frame keeps a smallest size.
+-#[must_use]
+-pub fn resized([x, y, w, h]: Rect, edges: Edges, [dx, dy]: [i32; 2], [mw, mh]: [i32; 2]) -> Rect {
+-    let (x, w) = edge([x, w], dx, [edges.left, edges.right], mw);
+-    let (y, h) = edge([y, h], dy, [edges.top, edges.bottom], mh);
+-    [x, y, w, h]
+-}
+-
+-/// One axis of [`resized`]: the low edge moves with the far edge fixed,
+-/// or the high edge moves.
+-fn edge([pos, size]: [i32; 2], d: i32, [low, high]: [bool; 2], min: i32) -> (i32, i32) {
+-    if low {
+-        let new = (size - d).max(min);
+-        (pos + size - new, new)
+-    } else if high {
+-        (pos, (size + d).max(min))
+-    } else {
+-        (pos, size)
+-    }
+-}
++/// The measures of the frame of XP. It keeps the buttons and a bit of the
++/// title at the smallest size.
++pub const METRICS: Metrics = Metrics {
++    border: Frame::Window.border(),
++    grip: 6,
++    corner: 16,
++    title: Frame::Window.title(),
++    min: [112, Frame::Window.outer([0, 1])[1]],
++    keep: 64,
++};
+
+ /// A window that the plugin manages.
+ #[allow(
+@@ -368,21 +309,13 @@ impl Window {
+         if self.maximized() || !self.shown || self.minimized {
+             return None;
+         }
+-        let inside = if self.framed {
+-            Frame::Window.border()
+-        } else {
+-            0
+-        };
+-        edges_at(self.rect(), inside, point)
++        edges_at(self.rect(), &self.metrics(), point)
+     }
+
+-    /// The smallest frame, for a resize.
++    /// The measures of its frame.
+     #[must_use]
+-    pub fn min_frame(&self) -> [i32; 2] {
+-        if !self.framed {
+-            return [1, 1];
+-        }
+-        MIN_FRAME
++    pub fn metrics(&self) -> Metrics {
++        if self.framed { METRICS } else { METRICS.bare() }
+     }
+
+     /// Asks for a new frame during a resize: the client gets a configure
+@@ -407,13 +340,6 @@ impl Window {
+     }
+ }
+
+-/// A frame moved into an area, and shrunk to it where it does not fit.
+-#[must_use]
+-pub fn inside([x, y, w, h]: Rect, [ax, ay, aw, ah]: Rect) -> Rect {
+-    let [w, h] = [w.min(aw), h.min(ah)];
+-    [x.clamp(ax, ax + aw - w), y.clamp(ay, ay + ah - h), w, h]
+-}
+-
+ /// The title of a window: its title, else its application id.
+ #[must_use]
+ pub fn title_of(title: Option<&str>, app_id: Option<&str>) -> String {
+@@ -424,160 +350,10 @@ pub fn title_of(title: Option<&str>, app_id: Option<&str>) -> String {
+         .to_string()
+ }
+
+-/// The places of new windows: cascaded from the top-left corner of an
+-/// area, right of the desktop icons, 30 pixels per window, back at the
+-/// corner when a window would leave the area.
+-#[derive(Default)]
+-pub struct Places {
+-    next: i32,
+-    corner: i32,
+-}
+-
+-impl Places {
+-    /// The turn of a new window, taken when the window comes.
+-    pub fn turn(&mut self) -> i32 {
+-        self.next += 1;
+-        self.next - 1
+-    }
+-
+-    /// The place of the window of a turn, once the window has a size:
+-    /// the windows cascade in the order of their turns, also when a
+-    /// later one has its size first. `icons` is how far the desktop icons
+-    /// reach into the area (0 with none). A window larger than the area
+-    /// starts at its corner.
+-    pub fn place(
+-        &mut self,
+-        turn: i32,
+-        [w, h]: [i32; 2],
+-        [ax, ay, aw, ah]: Rect,
+-        icons: i32,
+-    ) -> [i32; 2] {
+-        let at = |n: i32| [ax + icons + 24 + 30 * n, ay + 24 + 30 * n];
+-        let mut pos = at((turn - self.corner).max(0));
+-        if pos[0] + w > ax + aw || pos[1] + h > ay + ah {
+-            self.corner = turn;
+-            pos = at(0);
+-        }
+-        [
+-            pos[0].min(ax + aw - w).max(ax),
+-            pos[1].min(ay + ah - h).max(ay),
+-        ]
+-    }
+-}
+-
+-/// The frames of `count` windows tiled over an area: in rows one above
+-/// the other, or in columns side by side. The last one takes the pixels
+-/// that the division leaves.
+-/// ponytail: strips only; XP tiles four and more windows in a grid.
+-#[allow(clippy::many_single_char_names, reason = "coordinates")]
+-#[must_use]
+-pub fn tile(count: usize, [x, y, w, h]: Rect, columns: bool) -> Vec<Rect> {
+-    let n = i32::try_from(count.max(1)).unwrap_or(i32::MAX);
+-    (0..n)
+-        .map(|i| {
+-            let (along, start) = if columns { (w, x) } else { (h, y) };
+-            let step = along / n;
+-            let from = start + i * step;
+-            let size = if i == n - 1 {
+-                start + along - from
+-            } else {
+-                step
+-            };
+-            if columns {
+-                [from, y, size, h]
+-            } else {
+-                [x, from, w, size]
+-            }
+-        })
+-        .take(count)
+-        .collect()
+-}
+-
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+
+-    #[test]
+-    fn a_frame_moves_into_the_area_and_shrinks_to_it() {
+-        let area = [0, 0, 853, 503];
+-        assert_eq!(inside([504, 244, 744, 567], area), [109, 0, 744, 503]);
+-        assert_eq!(inside([10, 10, 100, 100], area), [10, 10, 100, 100]);
+-        assert_eq!(inside([-50, 600, 900, 50], area), [0, 453, 853, 50]);
+-    }
+-
+-    /// The edges as letters: `l`, `r`, `t` and `b`.
+-    fn named(edges: Option<Edges>) -> String {
+-        let Some(e) = edges else {
+-            return "-".into();
+-        };
+-        [(e.left, 'l'), (e.right, 'r'), (e.top, 't'), (e.bottom, 'b')]
+-            .into_iter()
+-            .filter_map(|(on, c)| on.then_some(c))
+-            .collect()
+-    }
+-
+-    /// The 4 pixel border inside, and 6 pixels of the shadow outside;
+-    /// the corners reach 16 pixels along both edges.
+-    /// A window that draws its own frame has only the grip outside.
+-    #[test]
+-    fn the_border_and_the_grip_outside_take_the_edges() {
+-        let frame = [100, 100, 400, 300];
+-        let cases = [
+-            (100.0, 250.0, "l"),
+-            (94.0, 250.0, "l"),
+-            (93.9, 250.0, "-"),
+-            (104.0, 250.0, "-"),
+-            (499.0, 250.0, "r"),
+-            (505.5, 250.0, "r"),
+-            (506.0, 250.0, "-"),
+-            (300.0, 103.0, "t"),
+-            (300.0, 104.0, "-"),
+-            (300.0, 397.0, "b"),
+-            (101.0, 101.0, "lt"),
+-            (115.0, 101.0, "lt"),
+-            (116.0, 101.0, "t"),
+-            (101.0, 115.0, "lt"),
+-            (498.0, 102.0, "rt"),
+-            (95.0, 398.0, "lb"),
+-            (503.0, 403.0, "rb"),
+-        ];
+-        for (x, y, want) in cases {
+-            assert_eq!(
+-                named(edges_at(frame, Frame::Window.border(), [x, y])),
+-                want,
+-                "{x} {y}"
+-            );
+-        }
+-        assert_eq!(named(edges_at(frame, 0, [100.0, 250.0])), "-");
+-        assert_eq!(named(edges_at(frame, 0, [97.0, 250.0])), "l");
+-    }
+-
+-    /// Left and top move; right (500) and bottom (400) stay.
+-    #[test]
+-    fn a_resize_keeps_the_opposite_edges_and_a_smallest_size() {
+-        let frame = [100, 100, 400, 300];
+-        let min = [112, 35];
+-        let left_top = Edges {
+-            left: true,
+-            top: true,
+-            ..Edges::default()
+-        };
+-        assert_eq!(
+-            resized(frame, left_top, [-20, 30], min),
+-            [80, 130, 420, 270]
+-        );
+-        assert_eq!(
+-            resized(frame, left_top, [1000, 1000], min),
+-            [388, 365, 112, 35]
+-        );
+-        let right = Edges {
+-            right: true,
+-            ..Edges::default()
+-        };
+-        assert_eq!(resized(frame, right, [50, 99], min), [100, 100, 450, 300]);
+-        assert_eq!(resized(frame, right, [-999, 0], min), [100, 100, 112, 300]);
+-    }
+-
+     #[test]
+     fn a_maximized_window_does_not_resize() {
+         let mut w = Window::new("s1", None, None);
+@@ -587,18 +363,7 @@ mod tests {
+         assert!(w.edges([12.0, 100.0]).is_some());
+         w.maximize([0, 0, 1280, 770]);
+         assert_eq!(w.edges([1.0, 100.0]), None);
+-        assert_eq!(w.min_frame(), [112, 35]);
+-    }
+-
+-    #[test]
+-    fn tiles_fill_the_area() {
+-        let area = [0, 0, 1280, 770];
+-        assert_eq!(
+-            tile(3, area, false),
+-            [[0, 0, 1280, 256], [0, 256, 1280, 256], [0, 512, 1280, 258]]
+-        );
+-        assert_eq!(tile(2, area, true), [[0, 0, 640, 770], [640, 0, 640, 770]]);
+-        assert_eq!(tile(0, area, true), Vec::<Rect>::new());
++        assert_eq!(w.metrics().min, [112, 35]);
+     }
+
+     /// It restores to a size of its own choice.
+@@ -614,49 +379,6 @@ mod tests {
+         assert!(!w.maximized());
+     }
+
+-    #[test]
+-    fn windows_cascade_and_wrap() {
+-        let mut places = Places::default();
+-        let area = [0, 0, 1280, 770];
+-        let mut place = |size| {
+-            let turn = places.turn();
+-            places.place(turn, size, area, 88)
+-        };
+-        assert_eq!(place([600, 400]), [112, 24]);
+-        assert_eq!(place([600, 400]), [142, 54]);
+-        assert_eq!(place([600, 700]), [112, 24]);
+-        assert_eq!(place([600, 400]), [142, 54]);
+-    }
+-
+-    #[test]
+-    fn windows_start_right_of_the_icons_of_their_area() {
+-        let area = [0, 0, 1280, 770];
+-        let mut places = Places::default();
+-        let turn = places.turn();
+-        assert_eq!(places.place(turn, [600, 400], area, 0), [24, 24]);
+-        let turn = places.turn();
+-        assert_eq!(places.place(turn, [600, 400], area, 168), [222, 54]);
+-    }
+-
+-    #[test]
+-    fn windows_cascade_in_the_order_in_which_they_came() {
+-        let mut places = Places::default();
+-        let area = [0, 0, 1280, 770];
+-        let (first, second) = (places.turn(), places.turn());
+-        assert_eq!(places.place(second, [600, 400], area, 88), [142, 54]);
+-        assert_eq!(places.place(first, [600, 400], area, 88), [112, 24]);
+-    }
+-
+-    #[test]
+-    fn a_huge_window_starts_at_the_corner() {
+-        let mut places = Places::default();
+-        let turn = places.turn();
+-        assert_eq!(
+-            places.place(turn, [2000, 1000], [10, 20, 1280, 770], 88),
+-            [10, 20]
+-        );
+-    }
+-
+     #[test]
+     fn maximizing_keeps_the_old_frame() {
+         let mut w = Window::new("s1", Some("foot".into()), None);
+--
+2.43.0

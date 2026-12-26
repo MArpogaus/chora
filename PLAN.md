@@ -38,13 +38,11 @@ notes tight. Push back on contradictions.
    12-25; it is not from this repository); in a Fedora 44 toolbox on secureblue
    `sudo dnf install $(grep -vxE 'cargo|clippy|rust' dist/fedora-build-requires.txt)` (brings libudev by systemd-devel);
    `cargo build --release`; then in each look, hands off: `tests/live-check.py`. The tables come back to the session.
-3. **Stacking core** in `crates/chora-kit/src/wm/stacking/` (kit does not know chora-draw, so "no drawing" is enforced), from the code
-   that exists. Small steps, xp the same after each: (a) pure functions; (b) `Metrics` instead of Luna constants; (c) tiling
-   resizes with the mouse on them, the first real second user; (d) xp's focus onto the kit's `Focus`, alone; (e) window list,
-   order, minimise, maximise; (f) drag and resize state; if time is left (g) desktops and switcher list. Before (e): the
-   command lists of the main xp operations as recorded tests. Values in, `Change`s out, no `Look` trait. No new feature inside.
-4. **The proof is tiling** (owner, 12-26: no example, no fifth look). Tiling runs its floating windows on the core. The tests of
-   the core use frames that XP never had: a title bar only, uneven sides, no smallest size of Luna.
+3. **Structure first** (owner, 12-26 evening, against the advice "bugs first"). The design is `STRUCTURE.md`, reviewed by two judges.
+   (a) take the stacking commit off the line (done, archived), words, `cut-check` guards the links of core and kit;
+   (b) kit diet: `stack`, `kept`, `give`, `geometry`, `modes` go to their only user, two traits go;
+   (c) xp's keyboard onto the kit's `Focus`, alone, red tests first, only with green tours of xp (both judges: highest risk).
+4. **Then the bugs:** red tours of handover, construct and mc; xp's resize that never ends for a terminal; then mouse resize in tiling.
 5. **Tours complete.** Keys, settings, methods and dialogs come from the product (`settings.get`, schemas, `clients.list`, a list
    per look); shown means the runtime logged the act. Gaps first in xp and tiling, then construct and mc. From the same acts:
    the full tour as a check and a short film to show. Doors keep the cells that test absence.
@@ -53,17 +51,20 @@ notes tight. Push back on contradictions.
 7. **Simulated users**, a fresh one per look that changed. Findings: reproduce, red test, fix.
 8. **Hand-over on 3 January.** Nothing new on the last day: dev green, films, open list, steps for the ZBook.
 
-Dropped first if time runs short, in this order: gap-free tours of construct and mc, 3 (g).
-After 3 January: panel and desktop neutral (a move out of `plugins/chora-xp/` and a neutral protocol, not a renaming).
+Dropped first if time runs short, in this order: gap-free tours of construct and mc, 3 (c).
+After 3 January: the seam in xp, `window.set`, the folder of the kit. Panel and desktop turn neutral when a second look needs them.
 
 ## Decided by the session, to be told
-- The core is a library, not a program: one program must own the keyboard. Changes D73 and docs/xp-split.md (record with step 3).
-- The Luna frame library keeps its place; its name `chora-stack` changes when the core exists, to avoid confusion.
+- "Structure first" covers what the owner gave no date; what the owner dated January stays there. Told on 12-26.
 
 ## Owner answers 12-26 (dialog, binding)
-1. Second user of the stacking core: only tiling. 2. XP's look is frozen: bugs yes, new detail no, the rebuild changes no pixel.
+1. No fifth look; tiling is the second user of shared window code. 2. XP's look is frozen: bugs yes, new detail no, the rebuild changes no pixel.
 3. Docs: one yes for all finished plans and doubled passages: archive here, shorten on dev, then a list of everything to the owner.
 4. ZBook: the owner runs the live check once, soon, in each look; what is slow is fixed before 3 January.
+
+5. Evening, on `STRUCTURE.md`: the themable stacking logic lives **inside xp**, from January, never in core or kit. The core rule is
+   checked by a script now, the kit moves to its own folder in January and goes with the plugins after 1.0. Structure comes before
+   the bugs. One command for windows in every look (`window.set`), in January.
 
 ## Not in this plan
 Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window, render on demand, a theme system, the repository split, new voice models.
@@ -71,7 +72,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 ## Open list
 - **All:** nothing found says so, a program name shows three ways (Terminal, foot, Foot), 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** mouse resize (step 3c), layout names, count of hidden windows, open terminals stay dark after Light, "tags" wording,
+- **tiling:** mouse resize (step 4), layout names, count of hidden windows, open terminals stay dark after Light, "tags" wording,
   bar and borders change colour at different speeds.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, step-back hint in a cube desktop, mc pane hides behind a cylinder.
