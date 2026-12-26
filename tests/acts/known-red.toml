@@ -31,6 +31,18 @@ node = "xp-menu-frame"
 reason = "authentic Luna Start menu header: white on #2779DD, a fill of startmenu-header in winxp/winxp.svg, exact (4.32:1)"
 
 [[exempt]]
+floor = 4.0
+look = "xp"
+node = "xp-dlg-control-content-c-"
+reason = "authentic words of XP's Control Panel: white on #6375D6, the page of the Category View and of a category, measured on XP, exact (4.16:1)"
+
+[[exempt]]
+floor = 1.9
+look = "xp"
+node = "xp-dlg-control-content-body"
+reason = "authentic gray words of XP's Control Panel on its bars, measured on XP: #ACA899, the text of what the window cannot do, on #EDEAD9 to #F3F4F5 (1.97:1 or more), Address in #7F7C73 (3.54:1), and the title of a category in white on #6375D6 (4.16:1)"
+
+[[exempt]]
 floor = 2.0
 look = "xp"
 node = "xp-session-button-0"

@@ -1018,17 +1018,17 @@ class Showcase(unittest.TestCase):
         playbook.Take.step(take, {"do": "menu", "item": "Notepad", "mark": "notepad.open"})
         self.assertEqual((clicked, take.marks), ([7], {"notepad.open": 107}))
 
-    def test_the_one_pop_of_the_notepad_that_opens_whole_is_allowed_and_no_other(self):
-        """Xp-65: the real XP maps a window whole, in one frame; the pop check is for camera motion (dm-2, dm-9). The step that opens
-        the Notepad in beat 4 marks `notepad.open`, which allows a pop for 0.1 s; a pop 0.2 s later is red."""
+    def test_the_pop_of_a_window_that_opens_whole_is_allowed_and_no_other(self):
+        """Xp-65: the real XP maps a window whole, in one frame; the pop check is for camera motion (dm-2, dm-9). The steps that
+        open the Control Panel and the Notepad in beat 4 mark their pop, which allows it for 0.1 s; a pop 0.2 s later is red."""
         spans = [{"beat": 5, "start": 100.0, "end": 140.0}]
         allowed = [(120.0, 120.0 + playbook.POP_ALLOWED["notepad.open"])]
-        self.assertEqual(playbook.POP_ALLOWED, {"notepad.open": 0.1})
+        self.assertEqual(playbook.POP_ALLOWED, {"notepad.open": 0.1, "control.open": 0.1})
         self.assertEqual(playbook.pop_red([(120.0, 60.0)], spans, allowed=allowed), [])
         self.assertEqual(len(playbook.pop_red([(120.2, 60.0)], spans, allowed=allowed)), 1)
         self.assertEqual(len(playbook.pop_red([(120.0, 60.0)], spans)), 1)
-        notepad = next(st for b in playbook.load()["beats"] if b["id"] == 4 for st in b["stages"] if st["name"] == "Start the Notepad")
-        self.assertEqual([s.get("mark") for s in notepad["steps"] if s["do"] == "menu"], ["notepad.open"])
+        marks = {st["name"]: s["mark"] for b in playbook.load()["beats"] if b["id"] == 4 for st in b["stages"] for s in st["steps"] if s["do"] == "menu"}
+        self.assertEqual(marks, {"Open the Control Panel": "control.open", "Start the Notepad": "notepad.open"})
 
     def test_a_pop_in_beat_4_is_red_and_a_hard_cut_into_tiling_is_not_a_fade(self):
         spans = [{"beat": 4, "start": 10.0, "end": 40.0}]

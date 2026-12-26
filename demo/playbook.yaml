@@ -257,12 +257,14 @@ beats:
     - {menu: {has: [Control Panel, Notepad, Search, Run..., Log Off, Turn Off Computer], lacks: [Lock, Screenshot, Foot, Foot Client]}}
     - {node: {absent: ['xp-pager-0-{face}', 'xp-pager-1-{face}', 'xp-pager-2-{face}', 'xp-pager-3-{face}']}}
   - name: Open the Control Panel
+    opens: [xp-dlg-control]
     closes: [xp-menu]
     steps:
-    - {do: menu, item: Control Panel}
+    - {do: menu, item: Control Panel, mark: control.open}
     - {do: wait, until: still, for: {node: xp-dlg-control-content-c-category-0}, seconds: 4.0}
     assert:
     - {open: [xp-dlg-control]}
+    - {node: {present: ['xp-task-controlpanel-{face}']}}
     - {capture: {name: control-panel, differs_from: space}}
   - name: Pick a category
     steps:
@@ -271,6 +273,7 @@ beats:
     assert:
     - {node: {present: [xp-dlg-control-content-c-back, xp-dlg-control-content-c-item-1]}}
   - name: Close the Control Panel
+    closes: [xp-dlg-control]
     steps:
     - {do: click, node: xp-dlg-control-close}
     - {do: wait, seconds: 0.4}

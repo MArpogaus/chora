@@ -1957,9 +1957,9 @@ def frame_steps(path):
     return steps
 
 
-POP_ALLOWED = {"notepad.open": 0.1}
-"""The one pop of the take that the check allows, from the mark of its step for those seconds (xp-65, PM decision 12-11, owner 12-08
-"xp strict"): the Notepad that beat 4 opens shows whole in one frame, as the real XP maps a window, so chora-xp has no fade-in. The pop
+POP_ALLOWED = {"notepad.open": 0.1, "control.open": 0.1}
+"""The pops of the take that the check allows, from the mark of their step for those seconds (xp-65, PM decision 12-11, owner 12-08
+"xp strict"): the Notepad and the Control Panel that beat 4 opens show whole in one frame, as the real XP maps a window, so chora-xp has no fade-in. The pop
 check is for camera motion (dm-2, dm-9), not for a window that maps."""
 
 
