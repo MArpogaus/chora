@@ -40,11 +40,12 @@
 # buttons and the media keys wait for the claim of the look.
 # gate_elapsed prints the seconds since the gate has the lock: the wait in
 # the queue for the lock is not in it (SECONDS counts from the shell start).
-# gate_probes prints the pids of the chora-probe programs of the gate: each
-# carries CHORA_GATE_PID, the pid of the gate shell, in its environment (an
-# orphan too), or the XDG_RUNTIME_DIR of the session of the gate (one that
-# `choractl run` started). gate_cleanup ends them with the other programs of
-# the gate (sh-30: a leaked probe spun at a full core for hours).
+# gate_programs [NAME] prints the pids of every program that the gate started
+# (only those called NAME), also of an orphan, of a bus that detached itself and of the portals that a bus
+# started: each carries CHORA_GATE_PID, the pid of the gate shell, in its
+# environment, or is a chora-probe with the XDG_RUNTIME_DIR of the session of
+# the gate (one that `choractl run` started). gate_cleanup ends them (sh-30: a
+# leaked probe spun at a full core for hours).
 # fuzzel_older MIN is true when the fuzzel on PATH is older than MIN (1.11);
 # fuzzel_version holds the version found ("unknown" when it has none).
 # need_fuzzel MIN is the one version check of the fuzzel cells (launcher-click,
@@ -148,26 +149,35 @@ session_runtime=
 gate_elapsed() { echo $((SECONDS - gate_t0)); }
 pids=()
 tmp_dirs=()
-# gate_cleanup [STATUS]: the EXIT trap. It ends the session and the
-# programs, and removes the temporary directories when the gate did not
-# fail; a failed gate keeps them for its logs.
-gate_probes() {
-    local pid
-    for pid in $(pgrep -x chora-probe); do
-        ! grep -qzx "CHORA_GATE_PID=$$" "/proc/$pid/environ" 2>/dev/null || echo "$pid"
-    done
+# shellcheck disable=SC2120 # tests/gate-leak.sh passes a name
+gate_programs() {
+    local file pid
+    while read -r file; do
+        pid=${file#/proc/}
+        pid=${pid%/environ}
+        [ -z "${1:-}" ] || [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = "$1" ] || continue
+        [ ! -e "/proc/$pid" ] || echo "$pid"
+    done < <(grep -lzx "CHORA_GATE_PID=$$" /proc/[0-9]*/environ 2>/dev/null)
     [ -z "$session_runtime" ] || XDG_RUNTIME_DIR=$session_runtime session_pids -x chora-probe
     return 0
 }
+# gate_cleanup [STATUS]: the EXIT trap. It ends the session and the
+# programs, and removes the temporary directories when the gate did not
+# fail; a failed gate keeps them for its logs.
 gate_cleanup() {
-    local status=${1:-$?} probes pid
-    mapfile -t probes < <(gate_probes | sort -u)
-    kill "${pids[@]}" "${run_pids[@]}" "${probes[@]}" 2>/dev/null
-    kill -CONT "${pids[@]}" "${run_pids[@]}" "${probes[@]}" 2>/dev/null
+    local status=${1:-$?} programs pid
+    mapfile -t programs < <(gate_programs | sort -u)
+    kill "${pids[@]}" "${run_pids[@]}" "${programs[@]}" 2>/dev/null
+    kill -CONT "${pids[@]}" "${run_pids[@]}" "${programs[@]}" 2>/dev/null
     for pid in "${run_pids[@]}"; do
         kill -- "-$pid" 2>/dev/null
     done
     wait 2>/dev/null
+    # shellcheck disable=SC2016 # until_ok expands it
+    until_ok '[ -z "$(gate_programs)" ]' 6
+    mapfile -t programs < <(gate_programs | sort -u)
+    [ "${#programs[@]}" = 0 ] || kill -KILL "${programs[@]}" 2>/dev/null
+    case $session_runtime in /tmp/chora-hl.*) rm -rf "$session_runtime" ;; esac
     [ "$status" != 0 ] || rm -rf "${tmp_dirs[@]}"
 }
 # temp_config: a new empty XDG_CONFIG_HOME, so that no file of the user

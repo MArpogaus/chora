@@ -91,7 +91,7 @@
 # `test result: FAILED`. One line per step: name, PASS or FAIL, seconds,
 # log path. A failed step prints the last 30 lines of its log.
 # Every step runs with CHORA_GATE_RUN (the pid of the gate) and CHORA_GATE_STEP in its
-# environment. A step that ends with a live chora* process of its tag, also one that left
+# environment. A step that ends with a live process of its tag (sccache aside), also one that left
 # the group of the step with setsid, is FAIL: its log lists the pids, and they are ended.
 # The stop of a red or interrupted gate ends the ones of the whole run. Never by name alone.
 # With --jobs N, the steps after 2d-guard run up to N at once: each gate
@@ -611,7 +611,7 @@ stray_pids() {
         pid=${dir#/proc/}
         [ "$pid" != "$$" ] || continue
         comm=$(cat "$dir/comm" 2>/dev/null) || continue
-        case $comm in chora*) ;; *) continue ;; esac
+        [ "$comm" != sccache ] || continue
         state=$(sed -n 's/^State:[[:space:]]*\(.\).*/\1/p' "$dir/status" 2>/dev/null)
         [ -n "$state" ] && [ "$state" != Z ] || continue
         env=$(tr '\0' '\n' <"$dir/environ" 2>/dev/null) || continue
@@ -707,7 +707,7 @@ wait_step() {
     left=$(stray_pids "$name")
     if [ -n "$left" ]; then
         {
-            echo "FAIL: the step left chora processes behind (pid, name):"
+            echo "FAIL: the step left processes behind (pid, name):"
             echo "$left"
         } >>"$log"
         end_strays "$name"

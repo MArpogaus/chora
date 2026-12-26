@@ -7,7 +7,7 @@
 # W9 and the soak of sim-long r2: WINDOWS probe windows by `choractl run`,
 # every other one ended, as many opened again whose pids the round does not
 # keep, then all closed: close_round ends the pids it kept and every probe
-# of the session by its environment (gate_probes), as the harness must.
+# of the session by its environment (gate_programs), as the harness must.
 # After each round the gate samples the core: VmRSS of /proc/PID/status,
 # the open fds of /proc/PID/fd (with a split by kind), the live windows of
 # the scene and the connected clients.
@@ -87,7 +87,7 @@ run_probe() {
 close_round() {
     local left
     kill "$@" 2>/dev/null
-    mapfile -t left < <(gate_probes | sort -u)
+    mapfile -t left < <(gate_programs chora-probe | sort -u)
     [ "${#left[@]}" = 0 ] || kill "${left[@]}" 2>/dev/null
 }
 look_pid=

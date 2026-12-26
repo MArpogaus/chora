@@ -220,23 +220,24 @@ cp "$(command -v sleep)" "$leak/chora-probe"
 PATH=$leak:$PATH XDG_RUNTIME_DIR=$leak/other chora-probe 300 &
 bystander=$!
 for ending in 'exit 0' 'fail "a cell that fails"'; do
-    rm -f "$leak/direct" "$leak/orphan"
+    rm -f "$leak/direct" "$leak/orphan" "$leak/detached"
     XDG_RUNTIME_DIR=$leak/own CHORA_GATE_LOCK=$leak/gate.lock timeout --foreground -k 1 15 bash -c '
 . "$1/tests/gate-lib.sh"
 temp_config
 "$2/chora-probe" 30 &
 echo $! >"$2/direct"
 ( "$2/chora-probe" 30 & echo $! >"$2/orphan" )
+(setsid sh -c "echo \$\$ >\"$2/detached\"; exec tail -f /dev/null" >/dev/null 2>&1 &)
 sleep 0.3
 eval "$3"' gate "$repo" "$leak" "$ending" >/dev/null 2>&1
-    for which in direct orphan; do
+    for which in direct orphan detached; do
         pid=$(cat "$leak/$which" 2>/dev/null)
         for _ in $(seq 20); do
             kill -0 "$pid" 2>/dev/null || break
             sleep 0.1
         done
         if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-            echo "FAIL: the $which chora-probe $pid outlives a cell that ends with: $ending"
+            echo "FAIL: the $which program $pid outlives a cell that ends with: $ending"
             kill -KILL "$pid"
             failures=$((failures + 1))
         fi

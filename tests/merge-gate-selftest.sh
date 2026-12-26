@@ -871,7 +871,7 @@ rm -f "$work/leaky.pids"
 printf 'leaks|%s\nclean|true\n' "$leaky_start" >"$work/steps"
 run_gate --jobs 1
 check "stray: a step that leaves a chora process is FAIL" "$(grep -c '^leaks *FAIL ' "$work/out")" 1
-check "stray: the log names the left process" "$(grep -c 'left chora processes' "$work/out")" 1
+check "stray: the log names the left process" "$(grep -c 'left processes behind' "$work/out")" 1
 check "stray: the gate is red" "$rc" 1
 poll_for 50 leaky_gone
 check "stray: no left process is alive after the gate" "$(leaky_alive)" 0
