@@ -94,14 +94,14 @@ impl Construct {
         if !engaged && self.cylinder_ahead().is_some() {
             return Some(Set::Cylinder);
         }
-        if stood_back && !flown {
+        if stood_back && !flown && self.cube_ahead().is_some() {
             return Some(Set::Cube);
         }
         if engaged {
             return (flown && self.hints.until.is_some()).then_some(Set::Flown);
         }
         let shows = self.hints.until.is_some() || self.hints.low;
-        (shows && self.cube_shown().is_none()).then_some(Set::Walk)
+        (shows && (stood_back || self.cube_shown().is_none())).then_some(Set::Walk)
     }
 
     /// The caps of the key of an action: a one-letter key if it has one,
@@ -756,9 +756,18 @@ impl Construct {
         crate::hints::hovered(self.hint_hover.as_deref(), lit, &step_in)
     }
 
-    /// The cube, unless the person looks at a cylinder.
+    /// The cube, unless the person looks at a cylinder or away from the
+    /// cube, or is on the way there.
     pub(crate) fn cube_ahead(&self) -> Option<&crate::cube::Host> {
-        (self.cube.as_ref()).filter(|_| self.cylinder_ahead().is_none())
+        (self.cube.as_ref()).filter(|_| self.cylinder_ahead().is_none() && self.cube_in_sight())
+    }
+
+    /// Whether some of the cube is on the screen where the camera stands,
+    /// or goes to.
+    pub(crate) fn cube_in_sight(&self) -> bool {
+        (self.cube.as_ref())
+            .and_then(|host| host.screen_box(&self.lens, &self.target()))
+            .is_some_and(|b| b[0] < self.lens.w && b[2] > 0.0)
     }
 
     /// What the hints of the cube show of its face: the face that the

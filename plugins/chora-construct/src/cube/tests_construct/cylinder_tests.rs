@@ -969,3 +969,27 @@ fn the_step_back_from_a_program_of_the_list_stands_before_it() {
     rest(&mut construct, 40_000.0);
     assert!(construct.in_sight(&construct.panes[0]));
 }
+
+/// Escape closed a cube behind the person, and the bar named the keys of
+/// it: the keys go to the walk while the cube is out of sight.
+#[test]
+fn escape_closes_no_cube_that_is_out_of_sight() {
+    let (mut construct, _core, _lines) = super::with_hint_bar("cylinder-unseen-cube");
+    let escape = Event::NodeKey {
+        node: crate::LOOK.into(),
+        key: "Escape".into(),
+        state: crate::PressState::Pressed,
+        modifiers: Vec::new(),
+        text: None,
+        code: 1,
+        injected: false,
+    };
+    assert!(construct.cube_ahead().is_some());
+    let pose = construct.pose;
+    construct.pose.yaw += std::f64::consts::PI;
+    assert!(!construct.modes_input(&escape).unwrap(), "for the walk");
+    assert!(construct.cube.is_some());
+    construct.pose = pose;
+    assert!(construct.modes_input(&escape).unwrap());
+    assert!(construct.cube.is_none());
+}

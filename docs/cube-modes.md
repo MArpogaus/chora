@@ -75,7 +75,8 @@ window on the face has the keyboard, and a program needs `Escape` for
 itself, so the construct takes `Escape` there only with the grant that
 the person gave; `Alt+Escape` always works. In navigate mode the
 construct has the keyboard, and `Escape` closes the cube, so that the
-person is never stuck in it; `Return` steps in. `F1` reaches the program
+person is never stuck in it; `Return` steps in. While the person looks away
+from the cube, these keys are for the walk. `F1` reaches the program
 of a pane, but stood back no program is there, so it shows the keys.
 An open key list takes `Escape` first and closes itself; a click on its
 `Close` or outside it closes it too, and a click never reaches the space

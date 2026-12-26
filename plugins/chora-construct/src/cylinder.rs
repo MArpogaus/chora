@@ -553,14 +553,11 @@ impl Construct {
         let stands = !(self.panes.is_empty() && self.cylinders.is_empty() && self.cube.is_none());
         let cube = (self.cube.as_ref())
             .is_some_and(|host| host.view().mode() == chora_kit::modes::Mode::Use);
-        let shows = |b: [f64; 4]| b[0] < self.lens.w && b[2] > 0.0;
         stands
             && !cube
             && !self.in_pane()
             && self.cylinder_bounds().is_empty()
-            && !(self.cube.as_ref())
-                .and_then(|host| host.screen_box(&self.lens, &self.pose))
-                .is_some_and(shows)
+            && !self.cube_in_sight()
             && !self.panes.iter().any(|p| self.in_sight(p))
     }
 

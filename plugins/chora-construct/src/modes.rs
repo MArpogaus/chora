@@ -463,11 +463,12 @@ impl Construct {
 
     /// The act of a key that the look node got. In navigate mode F1 shows
     /// the keys, Escape closes the cube, the other keys of the view act
-    /// and the rest go on to the walk. In use
+    /// and the rest go on to the walk, and so do all of them while the
+    /// person looks at something else than the cube. In use
     /// mode the keys of the walk do nothing, so that the face stays at
     /// 1:1; the keys that open something go on.
     fn key_act(&self, view: View, key: &str, modifiers: &[String]) -> Option<Pressed> {
-        if view.mode() == Mode::Navigate && self.cylinder_ahead().is_some() {
+        if view.mode() == Mode::Navigate && self.cube_ahead().is_none() {
             return None;
         }
         let front_failed = self.cube.as_ref().is_some_and(cube::Host::front_failed);
