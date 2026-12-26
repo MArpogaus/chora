@@ -1185,10 +1185,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decisions-of-the-shared-core" class="md-nav__link">
+  <a href="#decisions-of-the-shared-kit" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Decisions of the shared core
+        Decisions of the shared kit
       
     </span>
   </a>
@@ -1438,10 +1438,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#decisions-of-the-shared-core" class="md-nav__link">
+  <a href="#decisions-of-the-shared-kit" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Decisions of the shared core
+        Decisions of the shared kit
       
     </span>
   </a>
@@ -1894,7 +1894,7 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D73</td>
-<td><code>chora-xp</code> splits into neutral blocks and the XP gimmick. The blocks are a stacking window manager, a panel, a desktop, notifications and the assistant; effects stay a library of <code>chora-kit</code>, and the drawing code that the blocks share becomes the library <code>chora-draw</code>, which is no block. A design document and a skeleton of the target crates come first, and each crate gets a real user with the first block that moves. Each block loads its graphics and a few values from an asset folder, as <code>flavors/xp/theme</code> does today. A neutral folder ships with the block. The XP gimmick ships another folder and keeps the dialogs of D63, the Luna assets and the paperclip. There is no theme system. The XP cube stays in <code>chora-xp</code> until the construct cube replaces it. Subagents split it during Gate 1, in plugins only</td>
+<td>Status: amended by D121; the window manager is no block. <code>chora-xp</code> splits into neutral blocks and the XP gimmick. The blocks are a stacking window manager, a panel, a desktop, notifications and the assistant; effects stay a library of <code>chora-kit</code>, and the drawing code that the blocks share becomes the library <code>chora-draw</code>, which is no block. A design document and a skeleton of the target crates come first, and each crate gets a real user with the first block that moves. Each block loads its graphics and a few values from an asset folder, as <code>flavors/xp/theme</code> does today. A neutral folder ships with the block. The XP gimmick ships another folder and keeps the dialogs of D63, the Luna assets and the paperclip. There is no theme system. The XP cube stays in <code>chora-xp</code> until the construct cube replaces it. Subagents split it during Gate 1, in plugins only</td>
 <td>One process of 17,000 lines hides which part does what, and every user of a block gets the XP look. An asset folder gives a look without an API.</td>
 </tr>
 <tr>
@@ -1909,7 +1909,7 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D76</td>
-<td>A pane is a view of a source. A source is a window, a window manager on a virtual output (D69), a plugin view or a prompt. Several panes can show the same source, and every pane takes input, mapped to its source. A geometry arranges panes: the cube, the cylinder, the wall, the slider and any further shape. A slider is a strip or ring of panes the user scrolls along and moves into, like a scrolling window manager in the space. Each geometry is a small plugin or a module of <code>chora-kit</code> with one interface: the slots for panes, their transforms and the navigation; the construct composes geometries. The XP cube is a geometry of four panes, each a face that shows <code>chora-xp</code> on a virtual output; leaving XP flies out to the whole cube with its windows, and a fly-in at 1:1 returns to XP. D76 refines D66 and D67</td>
+<td>A pane is a view of a source. A source is a window, a window manager on a virtual output (D69), a plugin view or a prompt. Several panes can show the same source, and every pane takes input, mapped to its source. A geometry arranges panes: the cube, the cylinder, the wall, the slider and any further shape. A slider is a strip or ring of panes the user scrolls along and moves into, like a scrolling window manager in the space. Each geometry is a module of <code>chora-construct</code> with its slots for panes, their transforms and the navigation; the construct composes geometries (D121). The XP cube is a geometry of four panes, each a face that shows <code>chora-xp</code> on a virtual output; leaving XP flies out to the whole cube with its windows, and a fly-in at 1:1 returns to XP. D76 refines D66 and D67</td>
 <td>Views, shapes and contents are three separate choices; a pane per source and a geometry per shape keep each one simple and let a new shape come without a change of the construct. Every pane takes input, because a view that ignores clicks surprises the user.</td>
 </tr>
 <tr>
@@ -2041,7 +2041,7 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D95</td>
-<td>Status: accepted; the gate is <code>tools/cut-check</code>, the packages are not built yet (PK4 after the tag). Packaging and repository cut, accepted (owner, 2026-11-19 05:59; amends D77; first put forward 2026-11-17): after the rc tag each runnable plugin and service is its own package, built as split packages from one PKGBUILD and one RPM spec. Library code (<code>chora-kit</code>, <code>chora-scene</code>, <code>chora-draw</code>) stays statically linked, with no package per module. A flavor meta package bundles a look with its default plugins and config, and one joint meta package holds all looks. Until the API is stable (1.0), each plugin package requires the exact core version. The repositories: one until 1.0, then one plugin repository, later a split per look or user scenario (D77). The cut is kept now: a plugin uses only <code>chora-kit</code>, <code>chora-scene</code>, <code>chora-draw</code> and the live API, ships only its own assets, and a gate checks both (<code>tools/cut-check</code>). May be revised or reverted when a later review finds a better design</td>
+<td>Status: accepted, amended by D121: <code>chora-kit</code> and <code>chora-draw</code> go to the plugin repository; the gate is <code>tools/cut-check</code>, the packages are not built yet (PK4 after the tag). Packaging and repository cut, accepted (owner, 2026-11-19 05:59; amends D77; first put forward 2026-11-17): after the rc tag each runnable plugin and service is its own package, built as split packages from one PKGBUILD and one RPM spec. Library code (<code>chora-kit</code>, <code>chora-scene</code>, <code>chora-draw</code>) stays statically linked, with no package per module. A flavor meta package bundles a look with its default plugins and config, and one joint meta package holds all looks. Until the API is stable (1.0), each plugin package requires the exact core version. The repositories: one until 1.0, then one plugin repository, later a split per look or user scenario (D77). The cut is kept now: a plugin uses only <code>chora-kit</code>, <code>chora-scene</code>, <code>chora-draw</code> and the live API, ships only its own assets, and a gate checks both (<code>tools/cut-check</code>). May be revised or reverted when a later review finds a better design</td>
 <td>A clean cut is cheap now and costly after the code couples. Known breach: <code>chora-assistant</code> ships the look folder <code>huds/tiling</code>, which <code>crates/chora/Cargo.toml:49</code> installs from <code>plugins/chora-assistant</code>. Cost: the exact-version requirement makes every core release rebuild every plugin package until 1.0; the work item PK4 follows after the tag</td>
 </tr>
 </tbody>
@@ -2069,7 +2069,7 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D89</td>
-<td>Z-order of plugin roots: a group under <code>root</code> carries an <code>order</code> in the scene API (the word "layer" names offscreen layers already): <code>background</code>, <code>normal</code>, <code>held</code>, <code>overlay</code> and <code>lock</code>, bottom first. The core keeps the roots sorted by it; inside one order the look orders with <code>move</code>. <code>held</code> is the band of the window a person drags. <code>lock</code> is reserved: no node holds it and the lock draws outside the scene, so a client that asks for it is refused and no plugin draws above the lock. The two rules every look shares, a modal above its parent and the held window on top, are <code>chora_kit::wm::stack</code>. It replaces the implicit order by node index and the re-ordering of mc (D83, retired). Built in WM5</td>
+<td>Z-order of plugin roots: a group under <code>root</code> carries an <code>order</code> in the scene API (the word "layer" names offscreen layers already): <code>background</code>, <code>normal</code>, <code>held</code>, <code>overlay</code> and <code>lock</code>, bottom first. The core keeps the roots sorted by it; inside one order the look orders with <code>move</code>. <code>held</code> is the band of the window a person drags. <code>lock</code> is reserved: no node holds it and the lock draws outside the scene, so a client that asks for it is refused and no plugin draws above the lock. Inside one look its own order counts; tiling puts the held window on top (D121). It replaces the implicit order by node index and the re-ordering of mc (D83, retired). Built in WM5</td>
 <td>The order of the roots depended on the build order of the plugins, which made mc cover other windows. Cost: a change of the scene API before 1.0 (D3, stable API only from 1.0). May be revised or reverted when a later review finds a better design.</td>
 </tr>
 <tr>
@@ -2099,7 +2099,7 @@ that the code does not implement yet.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="decisions-of-the-shared-core">Decisions of the shared core<a class="headerlink" href="#decisions-of-the-shared-core" title="Permanent link">&para;</a></h2>
+<h2 id="decisions-of-the-shared-kit">Decisions of the shared kit<a class="headerlink" href="#decisions-of-the-shared-kit" title="Permanent link">&para;</a></h2>
 <p>These records name the structure that landed on the session branch after the rc (foundation F2 to F6). Status "accepted" means the code is merged; the commit after each decision is the merge on the session branch. "Proposed" means a decision of the owner or the PM that no merge has implemented yet. The plan behind them is the architecture plan of 2026-11-17.</p>
 <table>
 <thead>
@@ -2127,7 +2127,7 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D99</td>
-<td>Window book: <code>chora_kit::wm</code> (<code>book</code>, <code>give</code>, <code>kept</code>, <code>state</code>) owns the lifecycle of the windows of a window manager: the claim filter, adopting a window as a proposal that the look settles, forgetting with a reason, the outputs, the pass-on while released, the D58 pass-through and the <code>&lt;look&gt;.window</code> phase event. The kept data of a node live under one versioned key <code>kept.1.*</code>; the reader still takes the legacy keys, and the writer retires them. No <code>Policy</code> trait before focus needs one. Accepted for tiling, merge 2afec150; mc, construct and xp follow, and <code>tools/copies.toml</code> counts what remains</td>
+<td>Window book: <code>chora_kit::wm</code> (<code>book</code>, <code>state</code>) owns the lifecycle of the windows of a window manager: the claim filter, adopting a window as a proposal that the look settles, forgetting with a reason, the outputs, the pass-on while released, the D58 pass-through and the <code>&lt;look&gt;.window</code> phase event. The kept data of a node live under one versioned key <code>kept.1.*</code>, which the book keeps from other clients. What lies in it is the look's: <code>tiling</code> reads its legacy keys and retires them, <code>xp</code> has a typed state of its own (D121). Accepted for tiling, merge 2afec150; mc, construct and xp follow, and <code>tools/copies.toml</code> counts what remains</td>
 <td>The claim filter and <code>Event::SurfaceCreated</code> arms existed in four looks. One book makes a fix in one place. Cost: the port of each look, and the meta of a node stays inside 32 keys and 4 KiB only while the legacy keys are retired.</td>
 </tr>
 <tr>
@@ -2167,8 +2167,8 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D107</td>
-<td>Focus: <code>chora_kit::wm::focus</code> (<code>crates/chora-kit/src/wm/focus.rs</code>) holds the keyboard focus of a look. <code>Focus</code> keeps the surface the look sent, whether the core has it, and <code>lost</code> when another client took the keyboard; the look then sends no focus until one of its windows takes it back. An empty <code>focus.changed</code> is no loss, since the focused window of the look may have exited. <code>Focus::to</code> and <code>to_node</code> build the commands, <code>Focus::holder</code> and <code>Focus::state</code> give the <code>focus</code> of <code>state.get</code>. The one rule a look decides is <code>Policy::focus_after(gone, why)</code>, which <code>Focus::after</code> calls only when the look held the keyboard on the window and did not give it away (<code>Why::Given</code>). <code>tiling</code> and <code>mc</code> implement <code>Policy</code>. <code>tools/copies.toml</code> holds <code>Command::Focus</code>, <code>Event::FocusChanged</code> and <code>ShownFocus</code> outside kit at 0. Accepted, merge 05b50d26 (WM2); the looks moved in merge 10865d0b (focus-port)</td>
-<td>The looks kept their own focus models (<code>ShownFocus</code>), and a relayout of a look must not take the keyboard from another window manager. One model holds that rule once. Cost: a look that needs another rule for the next focus writes a <code>Policy</code>; the kit has no default policy.</td>
+<td>Focus: <code>chora_kit::wm::focus</code> (<code>crates/chora-kit/src/wm/focus.rs</code>) holds the keyboard focus of a look. <code>Focus</code> keeps the surface the look sent, whether the core has it, and <code>lost</code> when another client took the keyboard; the look then sends no focus until one of its windows takes it back. An empty <code>focus.changed</code> is no loss, since the focused window of the look may have exited. <code>Focus::to</code> and <code>to_node</code> build the commands, <code>Focus::holder</code> and <code>Focus::state</code> give the <code>focus</code> of <code>state.get</code>. The one rule a look decides is the next window, which it passes to <code>Focus::after</code>; that answers it only when the look held the keyboard on the window and did not give it away (<code>Why::Given</code>). <code>xp</code> still keeps fields of its own beside <code>Focus</code>. <code>tools/copies.toml</code> holds <code>Command::Focus</code>, <code>Event::FocusChanged</code> and <code>ShownFocus</code> outside kit at 0. Accepted, merge 05b50d26 (WM2); the looks moved in merge 10865d0b (focus-port)</td>
+<td>The looks kept their own focus models (<code>ShownFocus</code>), and a relayout of a look must not take the keyboard from another window manager. One model holds that rule once. Cost: each look names its next window; the kit has no default.</td>
 </tr>
 <tr>
 <td>D108</td>
@@ -2177,7 +2177,7 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D109</td>
-<td>Stacking rules: <code>chora_kit::wm::stack</code> (<code>crates/chora-kit/src/wm/stack.rs</code>) holds the two rules that every look shares: a modal lies above its parent, and the held window lies on top. <code>Rules</code> has <code>hold</code>, <code>modal</code>, <code>forget</code> and <code>order</code>; <code>order</code> takes the order of the look, bottom first, and answers it with both rules applied. D89 stays the order of the root groups of the plugins, which the core keeps by <code>Order</code>; <code>stack</code> orders the windows inside one look. Only <code>tiling</code> holds a <code>Rules</code> today, for its held window. Accepted, merge 3781cb7e (WM5)</td>
+<td>Status: replaced by D121; no look used the modal rule and only tiling the held window, so the module is gone. Was: Stacking rules: <code>chora_kit::wm::stack</code> (<code>crates/chora-kit/src/wm/stack.rs</code>) holds the two rules that every look shares: a modal lies above its parent, and the held window lies on top. <code>Rules</code> has <code>hold</code>, <code>modal</code>, <code>forget</code> and <code>order</code>; <code>order</code> takes the order of the look, bottom first, and answers it with both rules applied. D89 stays the order of the root groups of the plugins, which the core keeps by <code>Order</code>; <code>stack</code> orders the windows inside one look. Only <code>tiling</code> holds a <code>Rules</code> today, for its held window. Accepted, merge 3781cb7e (WM5)</td>
 <td>The two rules hold for every look, and a model without IO tests them without a core. Cost: the other looks adopt <code>Rules</code> as they need it; no row of <code>tools/copies.toml</code> counts them yet.</td>
 </tr>
 <tr>
@@ -2234,6 +2234,11 @@ that the code does not implement yet.</p>
 <td>D120</td>
 <td>The log of a plugin goes through <code>chora_kit::log::init</code>, which starts <code>tracing</code> to stderr with <code>RUST_LOG</code> or info; a plugin calls it once at start. <code>eprintln</code> is for the lines before <code>init</code> runs, and for the raw <code>write(2)</code> of D64 where no lock may be taken</td>
 <td>The core collects stderr into the journal, and the target of a tracing line is the plugin crate, so the journal filters by plugin and by level. One <code>eprintln</code> per plugin gave no level and no filter; the count fell from 131 to 47 (b974134e). A line before <code>init</code> has no subscriber, so it uses <code>eprintln</code>. D64 keeps its raw write for the watchdog</td>
+</tr>
+<tr>
+<td>D121</td>
+<td>The core decides nothing about windows. "Core" means the program <code>chora</code> and its API <code>chora-scene</code>; <code>tools/cut-check</code> refuses a link from them to anything else of the workspace. Code that chooses the place, size, order, visibility or next focus of a window lies in a look, or in the kit when two looks use it. There is no stacking window manager as a program or as a library for all looks: its logic is parted from Luna inside <code>chora-xp</code>. At the cut after 1.0 the kit goes with the plugins. Accepted (owner, 2026-12-26; amends D73 and D95)</td>
+<td>The word "core" also stood for the kit and for a planned library, so the rule could not be checked. Of the geometry of stacking windows in xp, tiling can use the arithmetic of a resize and little more. Since November about six of ten commits to the kit also changed a plugin, a service or a flavor, one of ten the core or the API. Cost: a new stacking look builds on the library of xp, not on the kit</td>
 </tr>
 </tbody>
 </table>

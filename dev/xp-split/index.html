@@ -892,6 +892,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-window-manager-stays-inside" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The window manager stays inside
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#blocks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1361,6 +1372,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-window-manager-stays-inside" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The window manager stays inside
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#blocks" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1461,8 +1483,9 @@
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The target design. The blocks <code>chora-notify</code>, <code>chora-assistant</code>,
-<code>chora-desk</code> and <code>chora-panel</code> are programs of their own. The stacking
-window manager, the pass-through of <code>animate</code> requests and the folder of
+<code>chora-desk</code> and <code>chora-panel</code> are programs of their own. The window
+manager stays inside <code>chora-xp</code> (D121). The seam between its logic and
+Luna, the pass-through of <code>animate</code> requests and the folder of
 the gimmick are open (steps X5 to X7 of the
 <a href="../roadmap/#track-xp-split">roadmap</a>).</p>
 </div>
@@ -1479,8 +1502,9 @@ never run side by side.</p>
 <li>Blocks do not call each other in code. They meet through the core: the
   events of the core, <code>methods.call</code>, nodes and the session bus.</li>
 <li>No plugin depends on another plugin. Shared code lives in <code>chora-kit</code>
-  or in <code>chora-draw</code>. One exception is open: <code>chora-xp</code> may link the
-  library of <code>chora-stack</code>, decided in X5.</li>
+  or in <code>chora-draw</code>. A library inside the folder of a look belongs to
+  that look: <code>chora-xp</code> links <code>chora-stack</code>, <code>chora-desk</code> and
+  <code>chora-panel</code>.</li>
 <li>A block loads its pictures and a few values from an asset folder. The
   block ships a neutral folder. A flavor ships another. There is no theme
   system and no API for looks (D73).</li>
@@ -1530,9 +1554,17 @@ block leaves <code>chora-xp</code> in two steps:</p>
   hears the pointer in the start menu, and <code>chora-xp</code> tells it the keys.</li>
 </ul>
 <p><code>chora-desk</code> (<code>plugins/chora-xp/desk</code>) and <code>chora-panel</code>
-(<code>plugins/chora-xp/panel</code>) have done both steps. <code>chora-stack</code>
-(<code>plugins/chora-xp/stack</code>) has done the first: the windows, their frames
-and Alt+Tab. The rules of <code>wm.rs</code> stay in <code>chora-xp</code> until its second step.</p>
+(<code>plugins/chora-xp/panel</code>) have done both steps.</p>
+<h2 id="the-window-manager-stays-inside">The window manager stays inside<a class="headerlink" href="#the-window-manager-stays-inside" title="Permanent link">&para;</a></h2>
+<p>One program takes the keyboard and answers <code>window.give</code>, so the window
+manager is no block and gets no program of its own (D121). Tiling computes
+all places again after each change, and xp keeps the place of each window,
+so the two share the bookkeeping of <code>chora_kit::wm</code> and no window list.</p>
+<p>Step X5 draws a seam inside <code>chora-xp</code> instead. The library <code>chora-stack</code>
+(<code>plugins/chora-xp/stack</code>) holds the frames of the windows and Alt+Tab
+today. It will hold the logic: order, places, drag, resize, minimize. That
+logic knows no Luna; it reads the sizes of the frame from the look. Another
+stacking desktop then needs an asset folder, its sizes and its own dialogs.</p>
 <h2 id="blocks">Blocks<a class="headerlink" href="#blocks" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1569,16 +1601,10 @@ and Alt+Tab. The rules of <code>wm.rs</code> stay in <code>chora-xp</code> until
 <td>taskbar, start menu, clock and tray (D51)</td>
 </tr>
 <tr>
-<td>Stacking window manager</td>
-<td><code>chora-stack</code></td>
-<td><code>stack</code></td>
-<td>stacking windows with frames, focus, Alt+Tab, resize, hand-over</td>
-</tr>
-<tr>
 <td>XP gimmick</td>
 <td><code>chora-xp</code></td>
 <td><code>xp</code></td>
-<td>the XP look files, the dialogs of D63, the sounds, the paperclip</td>
+<td>the window manager, the XP look files, the dialogs of D63, the sounds, the paperclip</td>
 </tr>
 </tbody>
 </table>
@@ -1587,8 +1613,7 @@ asset folder. It rasterizes SVG files and text into image nodes and holds
 the context menu widget. The blocks share it.</p>
 <p>Why these names:</p>
 <ul>
-<li>Each name is <code>chora-</code> and the noun of the job. <code>chora-stack</code> names the
-  stacking window manager next to <code>chora-tiling</code>.</li>
+<li>Each name is <code>chora-</code> and the noun of the job.</li>
 <li>The crate for the desktop is <code>chora-desk</code>. The name <code>chora-desktop</code>
   would collide with the organization of D36 and with "desktop" as the
   whole session.</li>
@@ -1618,22 +1643,7 @@ the context menu widget. The blocks share it.</p>
 <a href="../configuration/">Configuration</a> lists the settings and the methods of
 <code>chora-notify</code>, <code>chora-assistant</code> and <code>chora-xp</code>. <code>chora-desk</code> and
 <code>chora-panel</code> have no settings: <code>chora-xp</code> keeps them and sends them with
-the state. <code>chora-stack</code> will take:</p>
-<table>
-<thead>
-<tr>
-<th>Methods besides the settings</th>
-<th>Settings</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>minimize</code>, <code>restore</code>, <code>activate</code>, <code>restart</code>, <code>window.give</code>; the keys <code>Super+Alt+1</code> to <code>Super+Alt+4</code> give the focused window to tiling, xp, mc or construct</td>
-<td><code>terminal</code>, <code>effects</code> (<code>wobbly</code>, <code>lamp</code>), both effects off by default</td>
-</tr>
-</tbody>
-</table>
-<p><code>chora-xp</code> then exports the methods of <code>stack</code> under the client name <code>xp</code>.</p>
+the state.</p>
 <ul>
 <li>A setting that several blocks need, such as <code>terminal</code>, stays in each of
   them. A flavor sets the same value for all. A shared value would need a
@@ -1683,7 +1693,7 @@ variable <code>CHORA_NAME_ASSETS</code> names it. It is not a setting (D62 keeps
 <tbody>
 <tr>
 <td><code>expose/*</code></td>
-<td><code>assets/stack</code></td>
+<td>the folder of the gimmick</td>
 </tr>
 <tr>
 <td><code>winxp/winxp.svg</code>, <code>winxp/tasks.svg</code>, <code>winxp/start-mark.svg</code>, <code>winxp/user.svg</code>, <code>winxp/cascade-arrow*.svg</code></td>
@@ -1719,13 +1729,7 @@ each its asset folder. The XP flavor has a unit for <code>chora-xp</code>,
 starts the desktop and the panel for all of its outputs and ends them with
 itself. After X7 <code>theme/</code> is gone, and <code>assets/</code> holds one folder per block
 and the gimmick.</p>
-<p><code>chora-xp</code> links the library of <code>chora-stack</code>. It is the window manager of
-the XP session, with the dialogs added. The decision to link the library
-and not to run two window managers is open until X5.</p>
-<p>A flavor without the gimmick uses the neutral folders. A plain stacking
-flavor starts <code>chora-stack</code>, <code>chora-panel</code>, <code>chora-desk</code> and
-<code>chora-notify</code> without <code>--assets</code>. The tiling flavor stays as it is and
-keeps its tools (D51).</p>
+<p>The tiling flavor stays as it is and keeps its tools (D51).</p>
 <h2 id="the-driver-of-the-effects">The driver of the effects<a class="headerlink" href="#the-driver-of-the-effects" title="Permanent link">&para;</a></h2>
 <p>The driver is <code>chora_kit::effects</code>. It has hooks for a grab, a move, a
 release, a minimize, a restore and a frame, and returns <code>mesh</code> updates for
@@ -1739,8 +1743,6 @@ no window drag.</p>
   XP clock format. Until a flavor needs it, there is no mechanism for it.</li>
 <li><code>chora-tiling</code> exports no <code>minimize</code>, so a panel on tiling could show its
   windows but not minimize them.</li>
-<li><code>chora-xp</code> as the library host of <code>chora-stack</code> makes one plugin depend on
-  another in the same repository. X5 decides the surface of the library.</li>
 <li>The tail of a card of <code>notify</code> always points down. At a top corner it
   points away from the corner; a flavor with a tail uses a bottom corner.</li>
 <li>The place of the XP balloon is fixed by <code>margin</code> and <code>tail_inset</code> of its

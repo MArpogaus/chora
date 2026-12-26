@@ -1835,7 +1835,7 @@ runs during Gate 1, by subagents, and changes plugins only. It does not
 touch <code>chora-tiling</code>. <code>tests/xp.sh</code> and the battle workflows stay green
 after each step. The design is in <a href="../xp-split/">Split of chora-xp</a>.</p>
 <p>Done: X1 design, X2 notifications and assistant, X3 desktop and X4 panel.
-Of X5, the library of the stacking window manager is done, and of X6, the
+Of X5, the frame of the windows is a library, and of X6, the
 pass-through of <code>update</code> requests.</p>
 <table>
 <thead>
@@ -1848,16 +1848,16 @@ pass-through of <code>update</code> requests.</p>
 </thead>
 <tbody>
 <tr>
-<td>X5 Stack</td>
-<td>the plain stacking window manager as a program, with a neutral frame</td>
+<td>X5 Seam</td>
+<td>inside <code>chora-xp</code>, the window logic knows no Luna and reads the sizes of the frame from the look (D121)</td>
 <td>L</td>
-<td>windows move, resize and switch with Alt+Tab</td>
+<td>the logic passes its tests with frames that XP never had</td>
 </tr>
 <tr>
 <td>X6 Kit pass-through</td>
 <td>a function of <code>chora-kit</code> passes <code>animate</code> requests (D58) through for every window manager</td>
 <td>S</td>
-<td>a request of an effects plugin reaches a window of <code>chora-tiling</code> and of <code>chora-stack</code></td>
+<td>a request of an effects plugin reaches a window of <code>chora-tiling</code> and of <code>chora-xp</code></td>
 </tr>
 <tr>
 <td>X7 Gimmick</td>

@@ -1409,10 +1409,13 @@ possible.</p>
 <h2 id="layers">Layers<a class="headerlink" href="#layers" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>The core</strong> draws the scene and keeps the session safe. It has no
-   policy.</li>
-<li><strong>The building blocks</strong> hold behavior: stacking, tiling, the space,
-   focus, panels, dialogs, notices and settings. They have no colors and
-   name no look. A block counts as generic when two looks use it.</li>
+   policy. The core is the program <code>chora</code> and its API, <code>chora-scene</code>,
+   and nothing else carries the name. No code of a window manager lies in
+   it: <code>tools/cut-check</code> refuses a link from it to anything else of ours.</li>
+<li><strong>The building blocks</strong> hold the behavior that two looks share, such as
+   the windows a look owns, the keyboard focus, dialogs, notices and
+   settings. They run inside the plugins, have no colors and name no
+   look. What one look uses stays in that look.</li>
 <li><strong>A look</strong> is an asset folder, a few values and only the code that is
    truly its own. It stays small, because the blocks do the work.</li>
 <li><strong>Agents and people</strong> arrange the result live through the one API.</li>

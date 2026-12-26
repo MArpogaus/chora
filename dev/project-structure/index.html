@@ -1358,17 +1358,21 @@ into two pull requests and a release in between.</p>
 <tbody>
 <tr>
 <td>core</td>
-<td><code>crates/</code> (the core, <code>chora-scene</code>, <code>chora-kit</code>, <code>chora-draw</code>, <code>choractl</code>), <code>dist/</code>, the reference docs, the tests of the core and the shared test library</td>
+<td><code>chora</code>, <code>chora-scene</code>, <code>choractl</code>, <code>dist/</code>, the reference docs, the tests of the core and the shared test library</td>
 </tr>
 <tr>
 <td>plugins</td>
-<td><code>plugins/</code>, <code>services/</code>, <code>flavors/</code>, <code>demo/</code>, the docs of the looks, the acts and the gates of the looks</td>
+<td><code>chora-kit</code>, <code>chora-draw</code>, <code>plugins/</code>, <code>services/</code>, <code>flavors/</code>, <code>demo/</code>, the docs of the looks, the acts and the gates of the looks</td>
 </tr>
 </tbody>
 </table>
+<p>The kit goes with the plugins (D121): it holds code of window managers, and
+most changes of it change a plugin too. <code>choractl</code> reads the settings file
+through <code>chora_kit::system</code>; that part moves out of the kit before the cut.</p>
 <p>A later cut takes one look out of the second repository when it gets
 owners of its own.</p>
-<p><code>tools/cut-check</code> keeps the cut possible. No plugin depends on another, and
+<p><code>tools/cut-check</code> keeps the cut possible. The core links nothing of ours
+but its API, the kit nothing but that API, no plugin depends on another, and
 the breaches that are left are counted in <code>tools/cut-known.toml</code>, where a
 count only falls. What the cut still needs:</p>
 <ul>
