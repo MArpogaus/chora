@@ -424,4 +424,14 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Round 101 (ba8780734, on dev 12-26 as 4cc7608c7): film 9 of 9, looked through, clean. 84 gates green. `keys` still wanted
   the old step out for the key list (gate corrected, 4cc7608c7); `tiling-disc` red once, green alone, cause not looked for;
   `test` and `e2e-2` red only here.
-- Next: CI of 4cc7608c7; one more fresh user in the construct; then the Control Panel window.
+- CI of 4cc7608c7: every job green.
+- Hana (moves programs by mouse, 4cc7608c7; evidence /tmp/persona-round/keep/hana). Reproduced and fixed with red tests:
+  5661493ad a program dragged off a cylinder beside a cube stuck to the pointer (my fix of the press, 54e6de927, had opened
+  that way); fe203ee8b a drag on the name of a program turned the view away, now the name is its handle, also onto a cylinder;
+  c2ac94c2c the step back from a program of the window list went to an empty floor; d29970aa2 the card `Starting XP` stood
+  over the bar; 6ca9adea5 Escape closed a cube behind the person.
+- Hana, no fault or left: a plain drag on the window itself is for the program (Super+drag or the name moves it); the cylinder
+  was behind them, not gone; rows of the key list take no click, so a cylinder comes by key or voice only; `Foot` of the
+  launcher has no margin (the config of the user) and three names; `Fly in` without a key in the bar of a window; no picture
+  in the window list for a window out of view.
+- Next: round 102 (6ca9adea5), dev, CI; then the Control Panel window.
