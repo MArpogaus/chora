@@ -351,7 +351,14 @@ lock of `tests/gate-lock.sh`, `${XDG_RUNTIME_DIR:-/tmp}/chora-gate.lock`,
 and a second gate prints `waits for` and waits. The scripts that the
 gate runs share its lock.
 
+The workflow `gates.yaml` runs the same steps on every push, spread over
+machines by look, on Fedora 44. dev takes a commit whose run there is
+green. `tests/fedora.sh COMMAND` runs a command in that container on this
+machine, with podman or docker, so that a red gate can be seen again:
+
 ```bash
+tests/fedora.sh cargo build --workspace
+tests/fedora.sh env BIN=$PWD/target/debug bash tests/gate-tiling-audit.sh
 tests/merge-gate.sh --push dev
 ```
 

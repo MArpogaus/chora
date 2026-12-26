@@ -27,7 +27,8 @@
 #                starts
 #   DEMO_FRAMES  a directory that keeps the PNG frames
 #
-# Needs ffmpeg with libx264, and what the scenes need.
+# Needs ffmpeg with an encoder of H.264 (libx264, or libopenh264 as in the
+# ffmpeg of Fedora), and what the scenes need.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -46,6 +47,8 @@ command -v ffmpeg >/dev/null || {
 }
 gif_limit=10000000
 fps=30
+h264=(-c:v libx264 -preset slow -crf 17)
+grep -q libx264 <<<"$(ffmpeg -hide_banner -encoders 2>/dev/null)" || h264=(-c:v libopenh264 -b:v 8M)
 
 work=$(mktemp -d /tmp/chora-record.XXXXXX)
 scene=
@@ -113,7 +116,7 @@ record() {
     fi
     [[ $(scene_of "$clip") != construct ]] || name=construct-$clip
     ffmpeg "${quiet[@]}" -framerate "$fps" -i "$frames/frame-%05d.png" \
-        -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -movflags +faststart "$out/$name.mp4"
+        "${h264[@]}" -pix_fmt yuv420p -movflags +faststart "$out/$name.mp4"
     gif=$out/$name.gif
     for gif_fps in 30 25 20 15 12 10; do
         filter="fps=$gif_fps,split[a][b];[a]palettegen=max_colors=255:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
