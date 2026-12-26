@@ -519,6 +519,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Layers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#goals" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1014,7 +1025,7 @@
   <span class="md-ellipsis">
     
   
-    Voice agent (draft)
+    Voice agent
   
 
     
@@ -1294,6 +1305,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Layers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#goals" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1384,20 +1406,34 @@ possible.</p>
    containers. Input injection and screen capture through the API need a
    capability that the user gives (D33).</li>
 </ol>
+<h2 id="layers">Layers<a class="headerlink" href="#layers" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>The core</strong> draws the scene and keeps the session safe. It has no
+   policy.</li>
+<li><strong>The building blocks</strong> hold behavior: stacking, tiling, the space,
+   focus, panels, dialogs, notices and settings. They have no colors and
+   name no look. A block counts as generic when two looks use it.</li>
+<li><strong>A look</strong> is an asset folder, a few values and only the code that is
+   truly its own. It stays small, because the blocks do the work.</li>
+<li><strong>Agents and people</strong> arrange the result live through the one API.</li>
+</ol>
 <h2 id="goals">Goals<a class="headerlink" href="#goals" title="Permanent link">&para;</a></h2>
-<ul>
+<p>In this order. Within each goal, a flaw in what exists ranks above a new
+feature.</p>
+<ol>
 <li>Reach 1.0: a daily driver on the reference hardware with a stable,
-  versioned API (D3).</li>
-<li>Run as an additional session on a Fedora host, next to the existing
-  desktops. The concrete host is a derived <a href="https://secureblue.dev/">secureblue</a>
-  image.</li>
-<li>Add features as plugins and as services in containers.</li>
-<li>Let a coordinator install and connect plugins and services. The first
-  coordinator is the user. A later coordinator is an agent with special
-  permissions that can also write new plugins and services.</li>
-<li>Make it possible to rebuild any existing workflow, with effort, and to
-  invent new ones.</li>
-</ul>
+   versioned API (D3). chora runs as an additional session on a Fedora
+   host, next to the existing desktops. The concrete host is a derived
+   <a href="https://secureblue.dev/">secureblue</a> image.</li>
+<li>Make it possible to rebuild any existing workflow and to invent new
+   ones, from the building blocks and with little code. The four looks of
+   this repository are the proof, not the goal.</li>
+<li>Let an agent arrange the screen for the task, ideally by voice. A
+   coordinator installs and connects plugins and services. The first
+   coordinator is the user. A later coordinator is an agent with special
+   permissions that can also write new plugins and services.</li>
+<li>Polish the looks to the pixel.</li>
+</ol>
 <h2 id="non-goals-before-10">Non-goals before 1.0<a class="headerlink" href="#non-goals-before-10" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A usable desktop out of the box. A flavor can supply one. The core never

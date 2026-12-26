@@ -1142,7 +1142,7 @@
   <span class="md-ellipsis">
     
   
-    Voice agent (draft)
+    Voice agent
   
 
     
@@ -1606,10 +1606,8 @@ module <code>chora-kit::hud</code>.</p>
   dot.svg         pictures, one SVG file per figure
   fonts/          optional
 </code></pre></div>
-<p>A shipped folder lives in <code>chora/huds/NAME</code> of a directory of
-<code>$XDG_DATA_DIRS</code>, by default <code>/usr/share/chora/huds/NAME</code>, a user folder
-in <code>$XDG_DATA_HOME/chora/huds/NAME</code>. A user folder wins over a shipped one
-of the same name. chora ships <code>neutral</code>, <code>tiling</code>, <code>xp</code>, <code>mc</code> and <code>construct</code>. A folder that is dropped in changes nothing until a
+<p><a href="#using-a-folder">Using a folder</a> says where a folder lives. A user folder
+wins over a shipped one of the same name. chora ships <code>neutral</code>, <code>tiling</code>, <code>xp</code>, <code>mc</code> and <code>construct</code>. A folder that is dropped in changes nothing until a
 setting names it.</p>
 <h3 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h3>
 <table>
@@ -1965,9 +1963,8 @@ moment every few seconds.</p>
 left out) and <code>colours</code>. Below the "Chat ..." row stands one row for each
 helper, <code>Atlas · working · Write file (2/2)</code>: the name, the state word of
 the word table and the task with its step. A folder that names a <code>slot</code>
-in its <code>chat:</code> block has no row and no "Chat ..." row at all: the client
-of the slot draws the door and the helpers in its own margin, and the host
-never paints over its text. The neutral folder puts its rows 48 pixels from
+(<a href="#chat">Chat</a>) has none of these rows: the client of the slot draws the door
+and the helpers in its own margin. The neutral folder puts its rows 48 pixels from
 the top, below the islands of the bar of tiling, which reach y 40. The rows stack away from the edge of the anchor; while the <code>when</code> of the panel does not match, only
 the "Chat ..." row shows, in the same place. A folder whose figure
 opens the chat has no "Chat ..." row. A click on a row opens the chat with that helper.

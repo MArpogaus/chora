@@ -910,7 +910,7 @@
   <span class="md-ellipsis">
     
   
-    Voice agent (draft)
+    Voice agent
   
 
     
@@ -1849,7 +1849,7 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D39</td>
-<td>The XP showroom is a flavor in the style of Windows XP with wobbly windows, a magic lamp minimize and a 3D desktop cube; it lives in the core repository (D36); it is a demo on top of the generic plugins, not a daily driver; it starts installed programs, draws no programs into the scene except the dialogs of D63, and draws its own wallpaper, one per cube face; it splits into neutral blocks and the XP gimmick (D73); the limit "fixes and API ports only" is lifted for the split; it has no release per milestone</td>
+<td>The XP showroom is a flavor in the style of Windows XP with wobbly windows, a magic lamp minimize and a 3D desktop cube; it lives in the core repository (D36); it is a demo on top of the generic plugins and, since 2026-12-08, one of the four looks of the daily driver (D51); it starts installed programs, draws no programs into the scene except the dialogs of D63, and draws its own wallpaper, one per cube face; it splits into neutral blocks and the XP gimmick (D73); the limit "fixes and API ports only" is lifted for the split; it has no release per milestone</td>
 <td>It proves that the scene model carries classic desktops and their effects, and it tests every API change. The assets come from <code>kde-plasma-winxp-launcher</code> and keep their licenses; the GPL-3.0-only artwork of Exposé and modernXP is data of the flavor, not code of the core (D8).</td>
 </tr>
 <tr>
@@ -1884,7 +1884,7 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D63</td>
-<td><code>chora-xp</code> keeps the dialogs of the XP shell, pixel-perfect: Log Off, Turn Off, Display Properties, Taskbar and Start Menu Properties, Date and Time Properties and the Control Panel menu. Each button of Log Off and Turn Off runs a command from the settings (D62). The defaults are <code>systemctl poweroff</code>, <code>systemctl reboot</code> and <code>systemctl suspend</code>, and Log Off ends the chora session with <code>choractl quit</code>, which calls the core method <code>session.quit</code>. The dialogs change the settings through <code>settings.set</code>. The Explorer, the folder windows, file Properties and the Delete confirmation leave the plugin. My Documents, My Computer, folder icons and the Recycle Bin open the file manager of the settings, by default <code>thunar</code>. The tag <code>archive/xp-scene-programs</code> keeps the removed code. D63 refines D39</td>
+<td><code>chora-xp</code> keeps the dialogs of the XP shell, pixel-perfect: Log Off, Turn Off, Display Properties, Taskbar and Start Menu Properties, Date and Time Properties, Sounds and Audio Devices and the Control Panel, as a window or as a menu of the Start menu. Each button of Log Off and Turn Off runs a command from the settings (D62). The defaults are <code>systemctl poweroff</code>, <code>systemctl reboot</code> and <code>systemctl suspend</code>, and Log Off ends the chora session with <code>choractl quit</code>, which calls the core method <code>session.quit</code>. The dialogs change the settings through <code>settings.set</code>. The Explorer, the folder windows, file Properties and the Delete confirmation leave the plugin. My Documents, My Computer, folder icons and the Recycle Bin open the file manager of the settings, by default <code>thunar</code>. The tag <code>archive/xp-scene-programs</code> keeps the removed code. D63 refines D39</td>
 <td>The dialogs are the showcase and the safeguard before a poweroff. A file manager drawn in the scene cannot match real file operations.</td>
 </tr>
 <tr>
@@ -2001,7 +2001,7 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D51</td>
-<td>The daily driver of milestone 0.9 (D60) is <code>chora-tiling</code> with waybar, fuzzel, mako, swaybg, swaylock, swayidle and kanshi; panel and launcher plugins of chora come after 1.0</td>
+<td>The daily driver of milestone 0.9 (D60) covers all four looks (owner, 2026-12-08; it was <code>chora-tiling</code> alone). Until 1.0 <code>chora-tiling</code> keeps waybar, fuzzel, mako, swaybg, swaylock, swayidle and kanshi; panel and launcher plugins of chora come after 1.0</td>
 <td>Existing tools cover the shell. Own plugins are no condition for 0.9 or 1.0.</td>
 </tr>
 <tr>
@@ -2026,7 +2026,7 @@ that the code does not implement yet.</p>
 </tr>
 <tr>
 <td>D56</td>
-<td>The UI is hybrid. Plugins draw shell chrome and effects as scene nodes. Real applications, such as a file manager or a control panel, run as Wayland clients. Scene nodes take the keyboard through <code>focus_node</code>. In 0.8, <code>chora-xp</code> stops drawing programs into the scene, except its dialogs, and starts installed programs instead (D39, D63). The git tag <code>archive/xp-scene-programs</code> keeps the removed code</td>
+<td>The UI is hybrid. Plugins draw shell chrome and effects as scene nodes. Real applications, such as a file manager, run as Wayland clients; the settings dialogs and the Control Panel of <code>chora-xp</code> stay in the scene (D63). Scene nodes take the keyboard through <code>focus_node</code>. In 0.8, <code>chora-xp</code> stops drawing programs into the scene, except its dialogs, and starts installed programs instead (D39, D63). The git tag <code>archive/xp-scene-programs</code> keeps the removed code</td>
 <td>Chrome and effects need the scene: transforms, shaders, wobble. Applications need text input, accessibility and toolkits, which clients bring.</td>
 </tr>
 <tr>
@@ -2059,7 +2059,7 @@ that the code does not implement yet.</p>
 <tbody>
 <tr>
 <td>D87</td>
-<td>Launch tracking: the plugin owns the child of a started program with pidfd and <code>waitid</code>, and matches the window by token or app id. The code lives in <code>chora-kit</code>. It replaces the 30 s timer and the exit-status file. After the rc tag</td>
+<td>Revised by D104. Was: launch tracking: the plugin owns the child of a started program with pidfd and <code>waitid</code>, and matches the window by token or app id. The code lives in <code>chora-kit</code>. It replaces the 30 s timer and the exit-status file. After the rc tag</td>
 <td>Now a token, a 30 s timer and an exit-status file track the arrival of a window. Owning the child shows at once that a program ended. Cost: pidfd needs a recent kernel; every plugin that starts programs moves to the kit code. May be revised or reverted when a later review finds a better design.</td>
 </tr>
 <tr>

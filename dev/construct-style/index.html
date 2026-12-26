@@ -1047,7 +1047,7 @@
   <span class="md-ellipsis">
     
   
-    Voice agent (draft)
+    Voice agent
   
 
     
@@ -1419,7 +1419,7 @@ accent and calm motion.</p>
 <code>plugins/chora-construct/construct.yaml</code> holds the values, as <code>mc.yaml</code>
 does for <code>chora-mc</code>. The tables below show the defaults of that section.
 When a value changes, change it in the file and run the contrast test of
-rule 5. <code>plans/construct-hud.md</code> adds the section.</p>
+rule 5.</p>
 <h2 id="type">Type<a class="headerlink" href="#type" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>Two families.</strong> Inter sets labels and text. DejaVu Sans Mono sets
@@ -1698,8 +1698,7 @@ fails below a threshold.</p>
 </ol>
 <h2 id="blurred-glass-the-hud-rework">Blurred glass (the HUD rework)<a class="headerlink" href="#blurred-glass-the-hud-rework" title="Permanent link">&para;</a></h2>
 <p>This section replaces rules 2, 3, 6, 7, 12 and 13 where they differ.
-The own voice HUD of <code>voice_hud: own</code> is gone: the HUD host draws the
-voice HUD, and <code>own</code> is refused. The tokens are
+The tokens are
 <code>chora_kit::glass</code>, which the construct and the host share. A surface
 is a rect with the <code>backdrop</code> of the core, a blur of 40 and the
 saturation of its theme, whose colour is the tint; the host lays its
@@ -1707,7 +1706,7 @@ pictures over such a rect. After the watchdog, and where the core draws
 no blur (more than 8 on an output), a surface takes the fallback of rule
 19, the strong tint plus 0.08. <code>chora_kit::glass::BACKDROP</code> is the one
 switch of the blur. The full spec with every value, the states and the
-keyboard maps is <code>design/construct-hud-spec.md</code> on the log branch, with
+keyboard maps is <code>archive/design/construct-hud-spec.md</code> on the log branch, with
 mockups rendered over real captures.</p>
 <ol>
 <li><strong>One material.</strong> Every surface is glass that blurs what lies
@@ -1763,9 +1762,10 @@ mockups rendered over real captures.</p>
     grows into the chat over 240 ms. Nothing bounces, slides or scales.</li>
 <li><strong>One help for every look.</strong> <code>Super+F1</code>, with <code>Super+/</code> as a
     silent alias, opens the bindings overlay. <code>F1</code> opens it too, in the walk and while a cube stands
-    back; in a pane or a face the construct grabs F1 only with the grant
-    <code>input.grab-any</code>, else F1 reaches the program there and <code>Super+F1</code> or the
-    hint <code>All keys</code> opens the list (the hint names the key that works; in a pane the bar shows <code>Step back</code> alone for 3 s after the arrival, owner 12-25; a view
+    back (the setting <code>bindings</code> in
+    <a href="../configuration/#chora-construct-experimental">Configuration</a> says when
+    the construct holds F1 elsewhere). The hint <code>All keys</code> opens the list and
+    names the key that works (in a pane the bar shows <code>Step back</code> alone for 3 s after the arrival, owner 12-25; a view
     with nothing in it names the way back, <code>H Back to the start</code>). It lists the
     keys that the focused look holds now and the keys shared by every
     look, grouped and searchable. Each window manager declares its keys
@@ -1788,13 +1788,12 @@ mockups rendered over real captures.</p>
     shows.</li>
 <li><strong>A pane is never a slab, and a label is never an id.</strong> A pane whose
     window has no first buffer is clear, with its mirror image and its
-    label, and fades in (rule 24) from when the buffer comes, the label after it. The pane label is the window title; while the title is
-    empty or only names the program it reads <code>Terminal</code> for the terminal
-    that the construct started, else the app id as a name, never the id;
+    label, and fades in (rule 24) from when the buffer comes, the label after it. The words of the label follow
+    <a href="../configuration/#the-pane-label">The pane label</a>: never an id, and
     the second one of a name reads <code>Terminal 2</code>, and so on.
     A label fades out over 120 ms with its pane, and no label shows in
-    use mode. A refused give says <code>Tiling did not take the window:
-    &lt;reason&gt;.</code> with the display name of the manager.</li>
+    use mode. The words of a refused give are in
+    <a href="../configuration/#notices">Notices</a>.</li>
 </ol>
 
 

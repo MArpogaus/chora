@@ -1091,7 +1091,7 @@
   <span class="md-ellipsis">
     
   
-    Voice agent (draft)
+    Voice agent
   
 
     
@@ -1490,11 +1490,10 @@
 
 
 <h1 id="standing-back-from-a-cube-face">Standing back from a cube face<a class="headerlink" href="#standing-back-from-a-cube-face" title="Permanent link">&para;</a></h1>
-<p>This is the UX design note for step K4 of the construct on a cube: a
-person stands back from a face to see the cube, turns it, and steps into
-a face again. It follows the <a href="../design-principles/">design principles</a>
-and the <a href="../construct-style/">construct style guide</a>. It describes
-behavior; the code comes after it.</p>
+<p>How a person stands back from a face of the cube of the construct to see
+the cube, turns it, and steps into a face again. It follows the <a href="../design-principles/">design
+principles</a> and the <a href="../construct-style/">construct style
+guide</a>.</p>
 <h2 id="persons-and-goal">Persons and goal<a class="headerlink" href="#persons-and-goal" title="Permanent link">&para;</a></h2>
 <p>A person works in a window on the front face of a cube. Each face is a
 virtual output with its own window manager and taskbar. The front face
@@ -1525,12 +1524,15 @@ the view, not to a window.</p>
 <td>the cube from a step back, with its edges, and the controls <code>TURN LEFT</code>, <code>TURN RIGHT</code> and <code>STEP IN</code></td>
 <td>the construct: the pointer and the keys move the view and turn the cube</td>
 </tr>
+<tr>
+<td>turning, in either mode</td>
+<td>the cube on its way to the next face</td>
+<td>nothing: no face takes input; one more turn key or turn chip queues one turn</td>
+</tr>
 </tbody>
 </table>
-<p>| turning, in either mode | the cube on its way to the next face | nothing: no face takes input; one more turn key or turn chip queues one turn |</p>
-<p>A turn is a part of both modes: while the cube turns, no face takes
-input, and the mode after the turn is the mode before it. A click on a
-face during a turn does nothing. A cube that the person opens, by
+<p>A turn is a part of both modes: the mode after the turn is the mode
+before it. A cube that the person opens, by
 <code>Super+C</code>, the row <code>A cube of desktops</code> of the start card or the hint
 <code>Cube</code>, starts in navigate mode: the person sees the cube of desktops
 and steps into a face. It opens where it stands: the cube fades in
@@ -1560,7 +1562,7 @@ in a construct without a cube and in xp (principle 1).</p>
 </tr>
 <tr>
 <td>step in, from navigate mode</td>
-<td>a click on a face, or on <code>STEP IN</code> for the front face</td>
+<td>a click on a face, which turns the cube to that face, or on <code>STEP IN</code> for the front face</td>
 <td><code>fly_in</code>: <code>Return</code></td>
 <td>"step in"; <code>view.step_in</code></td>
 </tr>
@@ -1609,7 +1611,7 @@ in a construct without a cube and in xp (principle 1).</p>
 </tbody>
 </table>
 <p>In navigate mode a drag on the empty space looks around, as in the
-space without a cube (F5 of <code>plans/construct-requirements.md</code>). The
+space without a cube. The
 drag grabs the world: the scene follows the hand, so a drag to the right
 turns the view to the left and a drag down tilts it up. A press that
 lands on the window of a pane gives that window the keyboard and starts
@@ -1845,8 +1847,7 @@ face, in a pane or in front; <code>Ctrl+Alt+Up</code> and <code>Ctrl+Alt+Down</c
 nothing and move no window.</p>
 <p>A turn by <code>Ctrl+Alt+Left</code>, <code>Ctrl+Alt+Right</code> or a chip takes 360 ms,
 eased out; a second press during a turn queues one more turn, and a
-third does nothing. A turn by hand shows every pixel of the drag: no
-turn waits for the release. A drag that starts on a floating window
+third does nothing. A drag that starts on a floating window
 pulls the window out, stood back (do-2, owner call 12-08); a drag anywhere else on the cube turns it. No modifier.</p>
 <p>While the cube turns in navigate mode the hints stay. The face label
 names the face nearest to the front, so it changes at 45 degrees; the
@@ -1904,7 +1905,8 @@ stands where no cylinder covers it, in the same way.</p>
   <code>geometry.despawn</code> ("take the cylinder away"), and its panes stay in
   the space.</li>
 </ul>
-<p>A saved construct does not hold its cylinders and notes yet.</p>
+<p>A saved construct holds its cylinders, its notes and who sits on which
+seat (<a href="../configuration/#constructs">Constructs</a>).</p>
 <h2 id="starting-and-failed-faces">Starting and failed faces<a class="headerlink" href="#starting-and-failed-faces" title="Permanent link">&para;</a></h2>
 <p>A face whose window manager is starting shows its plain fill, never a
 black frame, and a flat glass card over it: the working ring and
@@ -2036,16 +2038,6 @@ the planes of the other face, at most twice the lift of the top window;
 beyond that the planes cross. A face floats its windows by how
 squarely it looks at the eye: at a grazing angle during a turn they lie
 in the face, so no plane shows as a sliver beside the cube.</p>
-<p>The construct has the two modes, the four chips, the keys of the table
-and the methods <code>view.step_back</code> and <code>view.step_in</code>. A step in also
-brings the camera back to where the front face shows at 1:1. A click on
-a face in navigate mode turns the cube to that face and steps in. The
-help panel lists the keys of the cube while a cube is open. While the window switcher of xp
-shows, <code>Alt+Escape</code> belongs to the switcher.</p>
-<p>In navigate mode the edge of the face under the pointer is lit, and a
-drag on a face turns the cube. With <code>fly_out: Escape</code> and the grant
-<code>input.grab-any</code>, <code>Escape</code> alone steps back. The voice agent knows the
-words of the cube and calls the methods.</p>
 <p>Open: the agent answers in its own words, which a live session with a
 model must check against the words of this note.</p>
 

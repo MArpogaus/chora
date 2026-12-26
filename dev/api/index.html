@@ -1213,7 +1213,7 @@
   <span class="md-ellipsis">
     
   
-    Voice agent (draft)
+    Voice agent
   
 
     
@@ -2386,11 +2386,9 @@ binding. A look adds its own actions as a second enum and binds both with
 <code>chora_kit::actions::Action&lt;Look&gt;</code>; its settings take the shared keys
 <code>bindings</code> and <code>test_accept_injected_keys</code> from <code>chora_kit::settings::Common</code>
 through <code>#[serde(flatten)]</code>. A look drops a binding to a <code>System</code> value that
-it has no act for, with one warning that names the key. <code>desk</code> and <code>cube</code>
-are values only in mc and construct. xp acts on <code>cube</code> as a quarter turn of
-its cube. mc, construct and xp read <code>bindings</code>; tiling follows. xp has had
-the setting since KIT2d, with the keys that it had hard-coded as its
-defaults.</p>
+it has no act for, with one warning that names the key. No look acts on
+<code>desk</code> yet, and only xp acts on <code>cube: left</code> and <code>cube: right</code>, which show the
+previous and the next desktop. All four looks read <code>bindings</code>.</p>
 <p>The key list of every look is made from the same rows, <code>chora_kit::keysheet::rows</code>:
 one row per wording, with the chords that do it (<code>chords</code>), the action of the
 first binding and that binding, as a click on the row acts like it. The words of
@@ -2445,13 +2443,10 @@ most, so the keys pass to the next window manager when their holder
 leaves. The holder is the window manager that started first, and it
 serves the keys for every window. A binding <code>give: NAME</code> of the settings
 of tiling or mc grabs another key, which that window manager holds.</p>
-<p>A window manager ignores a key that came from <code>input.inject</code>
-(<code>injected</code> is true in <code>input.key</code>), as it does for every binding, so
-the give key needs a real key press outside tests. Automation and agents
-call the privileged <code>window.give</code> of the owner, or <code>choractl give</code>.
-The setting <code>test_accept_injected_keys</code> of each window manager and the
-environment variable <code>CHORA_TEST_ACCEPT_INJECTED_KEYS=1</code> turn that off
-for tests; <code>tests/headless-session.sh</code> and the persona session set it.</p>
+<p>A window manager ignores a key that came from <code>input.inject</code>, as for every
+binding (<a href="../configuration/#injected-keys">Injected keys</a>), so the give key
+needs a real key press outside tests. Automation and agents call the
+privileged <code>window.give</code> of the owner, or <code>choractl give</code>.</p>
 <p><code>tests/gate-handover-matrix.sh</code> injects the key for every pair with the
 test setting on and construct as the holder, since it starts first. <code>tests/gate-give-holders.sh</code>
 repeats two pairs with xp, tiling and mc as the holder, one for a window
@@ -2846,12 +2841,9 @@ list of a plugin scrolls:</p>
 <span class="w"> </span><span class="nt">"dx"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"dy"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="nt">"discrete"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="nt">"source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"wheel"</span><span class="p">,</span><span class="w"> </span><span class="nt">"modifiers"</span><span class="p">:</span><span class="w"> </span><span class="p">[]}</span>
 </code></pre></div>
 <p>The number of nodes has no limit. The watchdog limits their cost: when
-frames stay slow, the effects of the client whose nodes cost the most go
-(see <code>effects.dropped</code>). The core disconnects that client only when its
-own load reaches the owner budget (D57). <code>CHORA_OWNER_LOAD_BUDGET</code> sets
-that budget, 4000 by default, as <code>Scene::load_by_owner</code> counts. When no
-client alone reaches it, the slowdown is shared: all effects go and no
-client goes. Later milestones add events for size limits.</p>
+frames stay slow, the effects of the client whose nodes cost the most go, or
+the client itself (see <code>effects.dropped</code>, and the watchdog of the
+<a href="../architecture/#safety-layer">safety layer</a> for the budget). Later milestones add events for size limits.</p>
 <h2 id="ipc-methods">IPC methods<a class="headerlink" href="#ipc-methods" title="Permanent link">&para;</a></h2>
 <p>JSON-RPC 2.0, one message per line, on the socket in <code>CHORA_SOCKET</code>. A
 client sends <code>hello</code> first. A method that changes the session or needs a
@@ -2871,20 +2863,12 @@ waits for one frame of the core and not for four.</p>
 <code>wayland-1.admin.sock</code> next to <code>wayland-1.sock</code> (D40). It offers all
 methods. Only there do <code>grants.set</code>, <code>grants.revoke</code> and <code>clients.create</code>
 work. <code>choractl grant</code>, <code>choractl revoke</code> and <code>choractl clients create</code>
-use it; <code>choractl clients up [FILE]</code> applies a YAML file of
-<code>NAME: { grants: [...] }</code> entries: it opens the socket of every name
-with exactly the capabilities of the list (D33, D40). A socket with the
-equal capabilities stays (<code>clients.create</code> answers the <code>socket_exists</code>
-reason) with its connections; changed capabilities recreate the socket
-and disconnect its Wayland clients. While a name is connected or in its
-grace time the socket cannot open (<code>clients.create</code> answers the
-<code>connected</code> reason); <code>choractl clients up</code> then syncs the grants of
-that name. It reports both reasons and goes on with the remaining
-names. Without a file argument the first of
-<code>$XDG_CONFIG_HOME/chora/clients.yaml</code> and
-<code>~/.config/chora/clients.yaml</code> is read, <code>-</code> for stdin. An empty or
-relative <code>$XDG_CONFIG_HOME</code> or <code>$HOME</code> does not count. The core
-answers every request.</p>
+use it, and so does <code>choractl clients up</code>, which applies the
+<a href="../configuration/#clients-file">clients file</a>. <code>clients.create</code> answers the
+<code>socket_exists</code> reason for a socket with the equal capabilities, which stays,
+and the <code>connected</code> reason for a name that is connected or in its grace time,
+whose socket cannot open. An empty or relative <code>$XDG_CONFIG_HOME</code> or <code>$HOME</code>
+does not count. The core answers every request.</p>
 <table>
 <thead>
 <tr>
@@ -3028,10 +3012,9 @@ window manager that starts again still connect while one client holds many.
 A refused connection gets an error line with code 6 and the reason, <code>too
 many connections: ...</code>, before the core closes it.</p>
 <p><code>hello</code> answers with the version of the core: the crate version and,
-for a build in a git checkout, the commit, for example
-<code>{"version": "0.5.4+1ea0e89abc", "protocol": 1, "features": []}</code>.
-See "Protocol versions" for the other two fields. <code>chora --version</code>
-prints the same version.
+for a build in a git checkout, the commit
+(<a href="#protocol-versions">Protocol versions</a> has an example and the other two
+fields). <code>chora --version</code> prints the same version.
 The client library of <code>chora-scene</code> warns once on stderr when the core is
 another build, so <code>choractl</code> and the plugins tell why a request fails
 after an update.</p>
@@ -3270,11 +3253,9 @@ socket alone, with the gaps that <a href="#client-sockets">Client sockets</a> li
 <code>choractl mcp</code> offers no tool for grants. On the main socket,
 <code>methods.call</code>, <code>activation.token</code>, <code>session.quit</code> and
 <code>methods.privileged</code> change nothing, except for a connection whose
-<code>hello</code> has <code>confined: true</code>. <code>choractl mcp</code> confines its connection,
-so its client name, <code>agent</code> by default, needs <code>methods.call</code> for
-<code>call_method</code> and the plugin tools, <code>methods.privileged</code> for
-privileged methods, <code>reserve_space</code> and <code>configure_output</code>, and
-<code>activation.token</code> for <code>run_program</code>.</p>
+<code>hello</code> has <code>confined: true</code>. <code>choractl mcp</code> confines its connection, so its
+client name, <code>agent</code> by default, needs the grants that
+<a href="#mcp-tools">MCP tools</a> names.</p>
 <h2 id="client-sockets">Client sockets<a class="headerlink" href="#client-sockets" title="Permanent link">&para;</a></h2>
 <p>A client socket fixes the name of its clients (D33). <code>clients.create</code>
 on the admin socket opens <code>clients/NAME/ipc.sock</code> below the directory of
@@ -3619,7 +3600,7 @@ scale the scene shows:</p>
 </tr>
 <tr>
 <td><code>text</code></td>
-<td><code>text</code>; with an enabled text input at the focus the core commits the whole string, else a newline presses Return, a tab presses Tab</td>
+<td><code>text</code>; typed as keys, or committed as a whole to an enabled text input, see below; as keys, a newline presses Return, a tab presses Tab</td>
 </tr>
 </tbody>
 </table>
@@ -3634,9 +3615,12 @@ scale the scene shows:</p>
 <li>Without an enabled text input at the focus, key names and text use the
   first layout of the keymap. A character then needs a key with Shift or
   <code>AltGr</code> at most.</li>
-<li>A focused surface with an enabled text input receives each text whole as
-  one commit. The commit carries characters the keymap cannot reach, for
-  example German umlauts on a US layout.</li>
+<li>A focused surface with an enabled text input receives a text as keys when
+  the keyboard can type it as it stands: the first layout, no modifier
+  down, no newline or tab in the text. Every other text goes whole as one
+  commit. The commit carries characters the keymap cannot reach, for
+  example German umlauts on a US layout. Some terminals, such as foot,
+  drop a commit that crosses a request of their own; keys always arrive.</li>
 <li>Keys and buttons that the events leave down go up at the end of the
   request, so that no key sticks.</li>
 <li>A press with <code>hold</code> stays down. A later event of the key or the button
@@ -3901,16 +3885,10 @@ there is no session bus) the two methods still serve the plugins.</p>
 <span class="gp">$ </span>choractl<span class="w"> </span>call<span class="w"> </span>notify<span class="w"> </span>notify.close<span class="w"> </span><span class="s1">'{"id": 3}'</span>
 </code></pre></div>
 <h2 id="plugins">Plugins<a class="headerlink" href="#plugins" title="Permanent link">&para;</a></h2>
-<p>A plugin is a client with a manifest:</p>
-<!-- parses: manifest -->
-<div class="highlight"><pre><span></span><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tiling</span>
-<span class="nt">exec</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chora-tiling</span>
-<span class="nt">configure</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">set_layout</span>
-</code></pre></div>
-<p><code>choractl view load</code> reads the manifest of each plugin of a view: it starts
-a plugin that does not run with <code>exec</code>, and passes the <code>config</code> of the view
-to the method in <code>configure</code> (see
-<a href="../configuration/#plugin-manifests">Configuration</a>). The start goes
+<p>A plugin is a client with a
+<a href="../configuration/#plugin-manifests">manifest</a>. <code>choractl view load</code> reads the
+manifest of each plugin of a view, starts a plugin that does not run and
+passes it its <code>config</code> (<a href="../configuration/#views">Views</a>). The start goes
 through <code>choractl run</code>. With a user manager, the unit
 <code>chora-NAME-SESSION.service</code> restarts the plugin when it fails. It
 carries the session, so that every chora on the same user manager
@@ -4020,8 +3998,8 @@ examples of this page agree.</p>
 <p>The screenshot of <code>describe_screen</code>, <code>capture</code> and <code>inject_input</code> need
 the grants of the client name, for example
 <code>choractl grant agent screen.capture</code>. Without a grant, <code>describe_screen</code>
-still describes the scene. No tool grants anything (D40). On a client
-socket, <code>call_method</code> and the tools of plugin methods need the capability
+still describes the scene. No tool grants anything (D40). The connection is
+confined, so <code>call_method</code> and the tools of plugin methods need the capability
 <code>methods.call</code>, and privileged methods, such as <code>settings.set</code> and
 <code>settings.reload</code>, also <code>methods.privileged</code>. <code>reserve_space</code> and
 <code>configure_output</code> need <code>methods.privileged</code> too, and their tools carry

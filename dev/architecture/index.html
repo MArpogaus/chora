@@ -1152,7 +1152,7 @@
   <span class="md-ellipsis">
     
   
-    Voice agent (draft)
+    Voice agent
   
 
     
@@ -2192,9 +2192,8 @@ socket of <code>choractl</code> changes grants and makes client sockets (see <a 
   <code>choractl run</code> starts programs outside it, and systemd units keep
   plugins running.</li>
 <li>A connection of a client socket acts only on its own nodes and on the
-  windows of its <code>wayland.sock</code>. It sets no camera and puts no node
-  under <code>screen:*</code>. It takes the keyboard with <code>focus_node</code> or <code>focus</code>
-  only after a press of the user on it (see <a href="../api/#client-sockets">API</a>).</li>
+  windows of its <code>wayland.sock</code> (<a href="../api/#client-sockets">Client sockets</a> has
+  all its rules).</li>
 </ul>
 <h2 id="sessions-and-flavors">Sessions and flavors<a class="headerlink" href="#sessions-and-flavors" title="Permanent link">&para;</a></h2>
 <p>A login session runs chora as a systemd user unit, through uwsm or

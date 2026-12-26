@@ -910,7 +910,7 @@
   <span class="md-ellipsis">
     
   
-    Voice agent (draft)
+    Voice agent
   
 
     
@@ -1169,10 +1169,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#06-foundation" class="md-nav__link">
+  <a href="#finished-milestones" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.6: Foundation
+        Finished milestones
       
     </span>
   </a>
@@ -1180,10 +1180,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#07-identity-processes-and-the-basics-of-the-read-model" class="md-nav__link">
+  <a href="#09-daily-driver" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.7: Identity, processes and the basics of the read model
+        0.9: Daily driver
       
     </span>
   </a>
@@ -1191,10 +1191,76 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#08-lean-plugins-and-the-agent-api" class="md-nav__link">
+  <a href="#010-renderer" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.8: Lean plugins and the agent API
+        0.10: Renderer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-stable-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.0: Stable API
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#track-xp-showroom" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track: XP showroom
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#track-voice-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track: voice pipeline
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#track-xp-split" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track: XP split
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#track-construct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track: construct
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After 1.0
       
     </span>
   </a>
@@ -1305,10 +1371,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#06-foundation" class="md-nav__link">
+  <a href="#finished-milestones" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.6: Foundation
+        Finished milestones
       
     </span>
   </a>
@@ -1316,10 +1382,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#07-identity-processes-and-the-basics-of-the-read-model" class="md-nav__link">
+  <a href="#09-daily-driver" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.7: Identity, processes and the basics of the read model
+        0.9: Daily driver
       
     </span>
   </a>
@@ -1327,10 +1393,76 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#08-lean-plugins-and-the-agent-api" class="md-nav__link">
+  <a href="#010-renderer" class="md-nav__link">
     <span class="md-ellipsis">
       
-        0.8: Lean plugins and the agent API
+        0.10: Renderer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-stable-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.0: Stable API
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#track-xp-showroom" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track: XP showroom
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#track-voice-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track: voice pipeline
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#track-xp-split" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track: XP split
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#track-construct" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track: construct
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#after-10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After 1.0
       
     </span>
   </a>
@@ -1394,9 +1526,9 @@ with a stable, versioned API (D3).</p>
 <li><code>choractl</code> loads views and serves MCP.</li>
 <li><code>chora-tiling</code> and the XP showroom are plugins in this repository.</li>
 <li>The core is a library and a binary. Unit tests run IPC dispatch,
-  transactions, focus and grants in process, without a backend. The tty
-  backend has no tests. One pixel test renders in process on the headless
-  backend. Pixel tests in a headless sway check the behavior.</li>
+  transactions, focus and grants in process, without a backend. Pixel tests
+  render in process on the headless backend. The <code>vkms</code> job of CI starts
+  chora on the tty backend in a VM.</li>
 </ul>
 <h2 id="estimates">Estimates<a class="headerlink" href="#estimates" title="Permanent link">&para;</a></h2>
 <p>The estimates count the lines of Rust that a milestone adds or changes.
@@ -1405,9 +1537,8 @@ the user. The calendar time includes the gate. Agent hours include the
 tests and the review rounds.</p>
 <p>The basis is this repository: about 26,000 lines of Rust in 54 hours of
 calendar time. A rework of existing code costs more than new code. The
-table uses about 140 to 200 lines per agent hour for 0.6, 0.7 and
-0.10. The milestones 0.9 and 1.0 have hardware work and use about 80 to
-125.</p>
+table uses about 140 to 200 lines per agent hour for 0.10. The milestones
+0.9 and 1.0 have hardware work and use about 80 to 125.</p>
 <p>The user uses chora as the daily session from milestone 0.9. The gates
 of 0.9 and 1.0 measure that use, so they set the calendar time.</p>
 <table>
@@ -1422,27 +1553,6 @@ of 0.9 and 1.0 measure that use, so they set the calendar time.</p>
 </thead>
 <tbody>
 <tr>
-<td>0.6 Foundation</td>
-<td style="text-align: right;">2,500</td>
-<td style="text-align: right;">14 to 18</td>
-<td style="text-align: right;">3</td>
-<td style="text-align: right;">1 week</td>
-</tr>
-<tr>
-<td>0.7 Identity, processes and read model basics</td>
-<td style="text-align: right;">3,000</td>
-<td style="text-align: right;">16 to 20</td>
-<td style="text-align: right;">3</td>
-<td style="text-align: right;">1 to 2 weeks</td>
-</tr>
-<tr>
-<td>0.8 Lean plugins and the agent API</td>
-<td style="text-align: right;">open</td>
-<td style="text-align: right;">open</td>
-<td style="text-align: right;">open</td>
-<td style="text-align: right;">open</td>
-</tr>
-<tr>
 <td>0.9 Daily driver</td>
 <td style="text-align: right;">2,500</td>
 <td style="text-align: right;">20 to 30</td>
@@ -1450,7 +1560,7 @@ of 0.9 and 1.0 measure that use, so they set the calendar time.</p>
 <td style="text-align: right;">3 weeks</td>
 </tr>
 <tr>
-<td>0.10 Renderer (plus the space, see below)</td>
+<td>0.10 Renderer</td>
 <td style="text-align: right;">7,000</td>
 <td style="text-align: right;">40 to 50</td>
 <td style="text-align: right;">6</td>
@@ -1464,273 +1574,65 @@ of 0.9 and 1.0 measure that use, so they set the calendar time.</p>
 <td style="text-align: right;">5 to 6 weeks</td>
 </tr>
 <tr>
-<td><strong>Total without 0.8</strong></td>
-<td style="text-align: right;"><strong>16,500</strong></td>
-<td style="text-align: right;"><strong>102 to 134</strong></td>
-<td style="text-align: right;"><strong>24</strong></td>
-<td style="text-align: right;"><strong>13 to 15 weeks</strong></td>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>11,000</strong></td>
+<td style="text-align: right;"><strong>72 to 96</strong></td>
+<td style="text-align: right;"><strong>18</strong></td>
+<td style="text-align: right;"><strong>11 to 12 weeks</strong></td>
 </tr>
 </tbody>
 </table>
 <p>The renderer has the largest risk. A fault on real hardware in 0.10 can
-add one to two weeks. The row holds the renderer only. The space is
-not in the table. The owner decided to build it now (D75), in the seven
-steps of the 0.10 section, about 3,000 lines. The portal, output
-textures and virtual outputs follow later and are not counted.</p>
-<h2 id="06-foundation">0.6: Foundation<a class="headerlink" href="#06-foundation" title="Permanent link">&para;</a></h2>
-<p>Released as <code>v0.6.0</code> on 2026-10-19 without the gate checks 1, 2 and 5.
-These checks moved to the gate of 0.7. Check 1 then moved to the time
-after 1.0, with the organization (D36).</p>
-<p>The organization and the protected <code>main</code> moved to after 1.0 (D36, D47).</p>
-<p><strong>Goal:</strong> the project works with gates in the GitHub organization
-<code>chora-desktop</code>. Unit tests check the core in process.</p>
-<p>Scope:</p>
+add one to two weeks. The row holds the renderer only. The space (D75) and
+the virtual outputs (D69) are built and not counted, and neither is the
+portal onto a real output (D70), which is open.</p>
+<h2 id="finished-milestones">Finished milestones<a class="headerlink" href="#finished-milestones" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Milestone</th>
+<th>Goal</th>
+<th>Release</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.6 Foundation</td>
+<td>the project works with gates, and unit tests check the core in process</td>
+<td><code>v0.6.0</code>, 2026-10-19</td>
+</tr>
+<tr>
+<td>0.7 Identity, processes and the basics of the read model</td>
+<td>a client cannot take another name or give itself capabilities, the core starts no programs, and an agent sees focus and geometry without guessing</td>
+<td><code>v0.7.0</code>, 2026-10-30</td>
+</tr>
+<tr>
+<td>0.8 Lean plugins and the agent API</td>
+<td>lean plugins on a shared runtime, and the agent API gaps</td>
+<td><code>v0.8.0-rc.1</code>, 2026-10-30; the candidates of 0.9 follow it</td>
+</tr>
+</tbody>
+</table>
+<p>The scripts <code>tests/gate-0.8-1.sh</code> to <code>tests/gate-0.8-10.sh</code> are checks of
+the 0.7 gate and keep their own numbers.</p>
+<p>Two checks of the 0.8 gate need the user on the reference hardware, with a
+log, and are open:</p>
 <ul>
-<li>The organization <code>chora-desktop</code> with the core repository (D36). The
-  split of the plugins into repositories of their own is postponed past
-  0.6; the plugins build with the core.</li>
-<li><code>camera.release</code> on the admin socket: the administrator takes the
-  camera of an output from its owner, live or gone.</li>
-<li>One socket directory per client: <code>$XDG_RUNTIME_DIR/chora/clients/NAME/</code>
-  with <code>ipc.sock</code> and a Wayland socket <code>wayland.sock</code> (D33, D40). The
-  socket fixes the name of its clients. <code>choractl clients up</code> applies a
-  <code>clients.yaml</code>. The emergency reset removes the client sockets. An
-  example Quadlet unit in <code>dist/</code> shows an agent container that mounts
-  its client directory.</li>
-<li>The <code>ipc.sock</code> of a client socket narrows the scene: its connections see
-  and change only their own nodes and windows. They set no camera, use
-  no <code>screen:*</code> parent, and use <code>focus_node</code> only after a press.</li>
-<li>The capability <code>input.grab-any</code> allows grabs without Ctrl, Alt or Super
-  (D45).</li>
-<li><code>surface.created</code> carries the pid and the activation token.</li>
-<li>An unknown event name in <code>events.subscribe</code> is an error.</li>
-<li>The git flow of D47 in every repository: a protected <code>main</code>, releases
-  from a merge commit and an annotated tag.</li>
-<li>The release workflow starts from a tag and needs a green CI run of the
-  same commit.</li>
-<li>A pinned Rust toolchain in <code>rust-toolchain.toml</code>, a job for the minimum
-  Rust version, and container images pinned by digest.</li>
-<li>The core as a library and a binary (D48). IPC dispatch, the transaction
-  queue, focus and grants run in unit tests with a fake clock.</li>
-<li>A headless test backend that renders with GLES on the software driver
-  of Mesa in process, for pixel tests in Rust. GLES checks the same render
-  path as the screen.</li>
-<li>A smoke test in a VM with <code>vkms</code> in CI (D11). chora starts on the tty
-  backend and shows a foot window. A capture shows its pixels.</li>
-<li>The reference documentation stays with the code of the core; the
-  website repository follows with the split (D36).</li>
-</ul>
-<p>Gate:</p>
-<ol>
-<li>The organization <code>chora-desktop</code> and the core repository exist, and
-   <code>main</code> accepts pull requests only.</li>
-<li>A test release <code>v0.6.0-rc.1</code> comes from a tag on a merge commit. A
-   tag on a commit with red CI starts no release.</li>
-<li><code>cargo test</code> runs at least 40 unit tests of the core crate for IPC,
-   transactions, focus and grants, without a compositor.</li>
-<li>One pixel test runs in process on the headless backend.</li>
-<li>The <code>vkms</code> job is green in 10 runs in a row.</li>
-<li><code>tests/nested.sh</code>, <code>tests/agent.sh</code> and <code>tests/xp.sh</code> are green in CI.</li>
-<li><code>rust-toolchain.toml</code> pins the toolchain, and the job for the minimum
-   Rust version is green.</li>
-<li>Every container image in the workflows has a digest.</li>
-</ol>
-<h2 id="07-identity-processes-and-the-basics-of-the-read-model">0.7: Identity, processes and the basics of the read model<a class="headerlink" href="#07-identity-processes-and-the-basics-of-the-read-model" title="Permanent link">&para;</a></h2>
-<p>The release candidate <code>v0.7.0-rc.3</code> is tagged. No check of the 0.7 gate is
-open.</p>
-<p><strong>Goal:</strong> a client cannot take another name or give itself capabilities,
-the core starts no programs, and an agent can see focus and geometry
-without guessing. An agent can ask the window manager for changes, and it
-can label what it shows.</p>
-<p>Scope:</p>
-<ul>
-<li>The client socket also fixes the capabilities of its clients: the
-  socket decides which methods a connection may use (D33).</li>
-<li>A versioned <code>hello</code> with the protocol version and the features of both
-  sides (D29). Until then <code>hello</code> answers with the version of the build,
-  and the client library warns on a mismatch.</li>
-<li>Stable error codes: one code for each kind of failure. The error data
-  already names the failed command.</li>
-<li>The core starts no program except its startup command (D42).</li>
-<li>Focus in queries: the surface and the node that have the keyboard.</li>
-<li>Queries return the screen rectangle of a node on each output.</li>
-<li><code>choractl wait SELECTOR</code> returns when a node matches, or fails after a
-  timeout.</li>
-<li><code>input.inject</code> keeps a button down across requests with <code>hold</code>, so that
-  a drag can span several requests. A dry run checks a batch without
-  applying it.</li>
-<li><code>chora-tiling</code> exports methods for tags, focus and moves. <code>chora-xp</code>
-  exports methods for the start menu, minimize, restore and Restart.</li>
-<li>JSON filters next to the selector strings (D32). They can match focus
-  and visibility.</li>
-<li><code>events.subscribe</code> starts with a snapshot of the state, and every event
-  has a sequence number <code>seq</code>.</li>
-<li><code>input.inject</code> takes a node and a point inside it.</li>
-<li>A client that does not own a node can request a change: focus, move,
-  resize or close. The core sends the request to the owner as the event
-  <code>node.requested</code>, and the owner decides (D31). <code>chora-tiling</code> handles
-  the requests.</li>
-<li>Plugin methods carry a description and a JSON schema. <code>choractl mcp</code>
-  makes one tool from each method (D34).</li>
-<li><code>choractl mcp</code> uses rmcp, answers requests in parallel and supports
-  cancellation.</li>
-<li>Text injection commits a text into the text input of the focused
-  surface, also characters that the current keymap does not have.</li>
-<li>A visible indicator while a client injects input, and a binding of the
-  safety layer that revokes the capabilities of all clients (D23).</li>
-<li>The text node on cosmic-text (D18).</li>
-<li>Small fixes from the battle test: compact JSON from <code>choractl run</code>,
-  a clear error from <code>clients create</code> for a taken name,
-  <code>chora-probe --exit-on-close</code>, and <code>tests/ipc-bench.sh</code> on the headless
-  session.</li>
-</ul>
-<p>Gate:</p>
-<ol>
-<li>Moved to the time after 1.0: the organization and the protected
-   <code>main</code> (D36).</li>
-<li>A test release <code>v0.7.0-rc.1</code> comes from a tag on a merge commit. A
-   tag on a commit with red CI starts no release (from 0.6).</li>
-<li>The <code>vkms</code> job is green in 10 runs in a row (from 0.6).</li>
-<li>A Podman container that mounts only <code>clients/agent/</code> queries the scene
-   and draws a node. Its <code>grants.set</code> and its <code>hello</code> with another name
-   fail. A CI job checks this.</li>
-<li>Moved to the gate of 0.8: the Quadlet unit after a restart of chora.</li>
-<li>A client with <code>input.grab-any</code> grabs F13 and a letter key. A client
-   without it gets the error code for a missing capability.</li>
-<li>The core has no code that forks a process except the startup command.</li>
-<li>Without a user manager, <code>choractl run foot</code> starts foot directly, and
-   the <code>surface.created</code> event of its window carries the activation token.
-   The case with a user manager moved to the gate of 0.8.</li>
-<li>Each error code of the API has a test that provokes it.</li>
-<li>The battle workflows in <code>tests/battle/</code> pass with <code>choractl wait</code>, the
-    focus and the rectangles of queries and the plugin methods, without
-    pixel clicks.</li>
-</ol>
-<p>The scripts <code>tests/gate-0.8-N.sh</code> below are checks of the 0.7 gate. They
-check the delivered scope. The scripts keep their own numbers, which
-differ from the numbered 0.7 checks:</p>
-<ul>
-<li><code>tests/gate-0.8-1.sh</code>: An MCP client in CI calls the tools to focus the
-  second terminal and to request a move to the right. <code>chora-tiling</code>
-  performs both, and a capture shows them.</li>
-<li><code>tests/gate-0.8-2.sh</code>: Under a camera with pan and zoom, a click on a node
-  through the MCP tools hits that node in 20 of 20 tries.</li>
-<li><code>tests/gate-0.8-3.sh</code>: <code>wait_events</code> returns while another tool call runs,
-  and a cancelled call ends within 100 ms.</li>
-<li><code>tests/gate-0.8-4.sh</code>: Injected text <code>Grüße äöüß</code> appears unchanged in
-  foot on a US layout. A CI job checks this.</li>
-<li><code>tests/gate-0.8-5.sh</code>: A subscription that starts during a transaction
-  misses no event and sees no event twice: a test with 1,000 transactions
-  checks the sequence numbers.</li>
-<li><code>tests/gate-0.8-6.sh</code>: The tool list of <code>choractl mcp</code> matches the
-  exported methods of the plugins after each <code>methods.export</code>.</li>
-<li><code>tests/gate-0.8-7.sh</code>: A capture shows the indicator while a client
-  injects input.</li>
-<li><code>tests/gate-0.8-8.sh</code>: A test shows that the revoke binding removes the
-  capabilities of all clients.</li>
-<li><code>tests/gate-0.8-9.sh</code>: A text node shows <code>Grüße 你好 🙂</code> with fallback fonts,
-  and a pixel test against a reference capture passes.</li>
-<li><code>tests/gate-0.8-10.sh</code>: A user client puts a text node under
-  <code>screen:NAME</code>, a capture through an MCP client shows it, and a create
-  under <code>screen:*</code> of the confined MCP client is refused.</li>
-</ul>
-<h2 id="08-lean-plugins-and-the-agent-api">0.8: Lean plugins and the agent API<a class="headerlink" href="#08-lean-plugins-and-the-agent-api" title="Permanent link">&para;</a></h2>
-<p><strong>Goal:</strong> lean plugins on a shared runtime, and the agent API gaps.</p>
-<p>Scope:</p>
-<ul>
-<li><code>chora-xp</code> draws no programs into the scene (D63). The Explorer, the
-  folder windows, file Properties and the Delete confirmation leave the
-  plugin. The git tag <code>archive/xp-scene-programs</code> keeps this code.</li>
-<li><code>chora-xp</code> keeps the dialogs of the XP shell, pixel-perfect (D63): Log
-  Off, Turn Off, Display Properties, Taskbar and Start Menu Properties,
-  Date and Time Properties and the Control Panel menu. The buttons of Log
-  Off and Turn Off run the commands of the settings.</li>
-<li>A shared plugin runtime in <code>chora-kit</code>: the reconnect loop, the startup
-  with <code>output.list</code>, <code>events.subscribe</code> and <code>methods.export</code>, grabs, the
-  export and dispatch of methods, and the <code>--output</code> filter. Claims and
-  the resume from <code>meta</code> go into the runtime only where both plugins use
-  them in the same way.</li>
-<li>The settings interface of D62 for both plugins: <code>settings.get</code> and
-  <code>settings.set</code> through the runtime, with a schema in <code>methods.export</code>,
-  and the YAML file of the plugin.</li>
-<li><code>chora-tiling</code> is the lean reference window manager on the runtime.
-  Its default style for new windows is a setting (#99).</li>
-<li><code>chora-xp</code> moves onto the runtime and the settings. The settings file
-  replaces most of its command-line flags;
-  <a href="../configuration/#the-xp-flavor">Configuration</a> lists the others. Its
-  dialogs change the settings with <code>settings.set</code>.</li>
-<li>The start menu and double clicks of <code>chora-xp</code> start installed
-  programs. My Documents, My Computer, folder icons and the Recycle Bin
-  open the file manager of the settings, by default Thunar.</li>
-<li><code>chora-xp</code> keeps the XP look: frames, taskbar, start menu, the XP
-  notification balloons, wallpaper, sounds and the cube (D39).</li>
-<li>The action <code>update</code> of <code>node.requested</code> changes opacity, effects and
-  <code>meta</code> of a node through its owner (D58). The window manager keeps the
-  change across layouts (#97).</li>
-<li>The answer of <code>scene.apply</code> carries <code>warnings</code> (D59): a surface attached
-  under a group with <code>input: pass</code> (#98), and a layer whose subtree needs more
-  pixels than the budget of every output (#100).</li>
-<li><code>docs/api.md</code> tells agents to remove their own old nodes after a
-  restart (D61).</li>
-<li>Bugs of <code>choractl mcp</code>: #53, #54 and #56.</li>
-<li>The hardware checks 5 and 8 of the 0.7 gate.</li>
-</ul>
-<p>The work removes the XP programs first, then extracts the runtime and
-the settings from <code>chora-tiling</code>, and then ports <code>chora-xp</code> to both.</p>
-<p>Gate:</p>
-<ol>
-<li>No plugin crate (<code>chora-tiling</code>, <code>chora-xp</code>) has a reconnect loop or
-   calls <code>methods.export</code>, <code>output.list</code> or <code>events.subscribe</code>. CI checks
-   this with a grep over <code>plugins/</code>. The battle workflows in
-   <code>tests/battle/</code> and <code>tests/xp.sh</code> pass.</li>
-<li>The program modules of <code>chora-xp</code> are gone: <code>explorer.rs</code>,
-   <code>explorer/view.rs</code>, <code>folder.rs</code>, <code>wm/explorers.rs</code>, <code>properties.rs</code>
-   and <code>confirm.rs</code>. The tag <code>archive/xp-scene-programs</code> exists.</li>
-<li>The start menu of <code>chora-xp</code> starts the file manager of its settings,
-   and the <code>surface.created</code> event of its window carries the activation
-   token. The check runs in CI in the e2e container, without a user
-   manager. The container installs Thunar from Fedora 44 as the file
-   manager.</li>
-<li><code>choractl</code> sets a setting of <code>chora-xp</code>, for example the wallpaper,
-   with <code>settings.set</code> (D62). A capture shows the change at once. After a
-   restart of the plugin, the YAML file holds the value. A wrong value
-   gets an error. A CI job checks this.</li>
-<li>A client sets the opacity of a tiling window to 0.5 with the action
-   <code>update</code> of <code>node.requested</code> (D58). After a relayout, a query or a
-   capture in CI shows the opacity 0.5.</li>
-<li><code>settings.set</code> changes the default style of <code>chora-tiling</code>, and a new
-   window gets this style (#99). A CI job checks this.</li>
-<li><code>scene.apply</code> answers with a warning code for a surface attached under
-   a group with <code>input: pass</code> (D59). It also answers with a warning code
-   for a layer whose subtree (the layer and every layer under it) needs
-   more pixels than the budget of every output (#100). Unit tests check
-   both.</li>
-<li>
-<h1 id="53-54-and-56-each-have-a-test-d48">53, #54 and #56 each have a test (D48).<a class="headerlink" href="#53-54-and-56-each-have-a-test-d48" title="Permanent link">&para;</a></h1>
-</li>
-<li>A Quadlet unit from <code>dist/</code> connects through its client directory
-   after a restart of chora, without a change to the unit. The user runs
-   this check on the reference hardware, with a log.</li>
+<li>A Quadlet unit from <code>dist/</code> connects through its client directory after a
+  restart of chora, without a change to the unit.</li>
 <li>With a user manager, <code>choractl run foot</code> starts foot in a transient
-    systemd unit of its own, and the <code>surface.created</code> event of its window
-    carries the activation token. The user runs this check on the
-    reference hardware, with a log.</li>
-<li>CI runs the CI scripts of the earlier gates again. The user runs the
-    hardware checks again on the reference hardware, with a log.</li>
-</ol>
+  systemd unit of its own, and the <code>surface.created</code> event of its window
+  carries the activation token.</li>
+</ul>
 <h2 id="09-daily-driver">0.9: Daily driver<a class="headerlink" href="#09-daily-driver" title="Permanent link">&para;</a></h2>
 <p><strong>Goal:</strong> the user works in chora every day on the reference hardware
 (D60).</p>
-<p>The milestone has three stages: <code>v0.9.0-rc.3</code>, Gate 1 and the tag
-<code>v0.9.0</code>.</p>
-<p><strong>rc.3:</strong> the fixes of review round 4 are in, and no finding of high or
-medium severity is open. The tag <code>v0.9.0-rc.3</code> comes from a merge commit
-with green CI.</p>
-<p><strong>Gate 1:</strong> the user works 10 working days only in chora with
-<code>chora-tiling</code>. The daily session runs the rc.3 build and takes only bug
-fixes of the tiling path. A crash or an emergency reset that the user did
-not start resets the count; the fix goes into rc.4. The rc.4 fixes include
-the pointer rule for new windows (D72).</p>
+<p>The release candidates up to <code>v0.9.0-rc.4</code> are out. Gate 1 and the tag
+<code>v0.9.0</code> are open.</p>
+<p><strong>Gate 1:</strong> the user works 10 working days only in chora, in any of the
+four looks (D51). The daily session runs the release candidate and takes
+only bug fixes. A crash or an emergency reset that the user did
+not start resets the count.</p>
 <p><strong><code>v0.9.0</code>:</strong> the tag follows when Gate 1 and every other check of the
 gate hold. Core work opens again.</p>
 <p>Scope:</p>
@@ -1738,8 +1640,8 @@ gate hold. Core work opens again.</p>
 <li>The session starts through uwsm (D50). A flavor is a systemd target.
   uwsm is not in Fedora 44, so the sessions without uwsm
   (<code>chora-session</code>) are the fallback.</li>
-<li>The tiling flavor: <code>chora-tiling</code> with waybar, fuzzel, mako, swaybg,
-  swaylock, swayidle and kanshi (D51).</li>
+<li>The tiling flavor: <code>chora-tiling</code> with waybar, fuzzel, <code>chora-notify</code>,
+  swaybg, swaylock, swayidle and kanshi (D51).</li>
 <li>Input device settings through the API: tap, acceleration, natural
   scroll, key repeat. A view sets them, so the core reads no file (D35).</li>
 <li>Output hotplug, suspend and resume, lid switch, and the VT switch on the
@@ -1808,16 +1710,9 @@ and drives plugins with the frame clock (D17, D24).</p>
   Wayland protocol for plugins (D54).</li>
 <li>The bugs of the render quality: #34, #36, #37, #38, #46, #47, #48, #74,
   #75, #76, #78 and #79.</li>
-<li>The space (D75), in seven steps, each with tests on the headless
-  backend and the 2D guard: 0, render counters and tests of the 2D path;
-  1, glam inside <code>Transform</code> and rotations that turn in <code>animate</code> (#83,
-  #78); 2, planes outside a context with exact hits and content sizes
-  (#48); 3, the <code>perspective</code> context with sorting and splitting of
-  planes and the ray hit; 4, popups and drags in a context; 5, the cost
-  of planes (damage per layer, texture steps by projected size, the order
-  cache, <code>tests/3d-bench.sh</code>) and the <code>scale</code> uniform (#79); 6, 2D sampling (#76). The portal (D70), output
-  textures and virtual outputs (D69) follow later.
-  The new-window target by activation token (D72).</li>
+<li>The portal onto a real output (D70), and the new-window target by
+  activation token (D72). The space (D75) and the virtual outputs (D69) are
+  built.</li>
 </ul>
 <p>Gate:</p>
 <ol>
@@ -1938,7 +1833,10 @@ speech to text, a language model and text to speech, served by
 <p><code>chora-xp</code> splits into neutral blocks and the XP gimmick (D73). The track
 runs during Gate 1, by subagents, and changes plugins only. It does not
 touch <code>chora-tiling</code>. <code>tests/xp.sh</code> and the battle workflows stay green
-after each step.</p>
+after each step. The design is in <a href="../xp-split/">Split of chora-xp</a>.</p>
+<p>Done: X1 design, X2 notifications and assistant, X3 desktop and X4 panel.
+Of X5, the library of the stacking window manager is done, and of X6, the
+pass-through of <code>update</code> requests.</p>
 <table>
 <thead>
 <tr>
@@ -1950,38 +1848,14 @@ after each step.</p>
 </thead>
 <tbody>
 <tr>
-<td>X1 Design</td>
-<td>a short design document and the skeleton of the first two crates; the asset folder of a block (D73)</td>
-<td>S</td>
-<td>the document is in <code>docs/</code>; the skeleton builds</td>
-</tr>
-<tr>
-<td>X2 Notify and assistant</td>
-<td><code>chora-draw</code>, the library that the blocks share, and notifications and the assistant (paperclip look stays with the gimmick) as plugins of their own</td>
-<td>S</td>
-<td><code>tests/xp.sh</code> passes with both as separate units</td>
-</tr>
-<tr>
-<td>X3 Desktop</td>
-<td>wallpaper, icons and context menu as a plugin</td>
-<td>M</td>
-<td>a capture shows the wallpaper from the neutral folder</td>
-</tr>
-<tr>
-<td>X4 Panel</td>
-<td>taskbar, start menu, clock and tray as a plugin</td>
-<td>L</td>
-<td>the start menu starts a program; the task list shows its window</td>
-</tr>
-<tr>
 <td>X5 Stack</td>
-<td>the plain stacking window manager, with a neutral frame</td>
+<td>the plain stacking window manager as a program, with a neutral frame</td>
 <td>L</td>
 <td>windows move, resize and switch with Alt+Tab</td>
 </tr>
 <tr>
 <td>X6 Kit pass-through</td>
-<td>a function of <code>chora-kit</code> passes <code>update</code> and <code>animate</code> requests (D58) through for every window manager</td>
+<td>a function of <code>chora-kit</code> passes <code>animate</code> requests (D58) through for every window manager</td>
 <td>S</td>
 <td>a request of an effects plugin reaches a window of <code>chora-tiling</code> and of <code>chora-stack</code></td>
 </tr>
@@ -1999,113 +1873,88 @@ crate stays unused (D73).</p>
 <p><code>chora-construct</code> is a spatial flavor and overlay: a light, foggy space,
 where programs, plugins, window managers, desktops and agent prompts float
 as panes (D66, D67). It grows from the loader prototype in
-<code>examples/loader/</code>. The requirements are in
-<code>plans/construct-requirements.md</code>. Steps up to K4 are plugin only and run
-beside Gate 1. Steps from K5 need the 3D steps 0 to 6 of the 0.10
-section (D75). They give a plane with a 3D camera, a ray hit to a
-tilted pane, a popup in a tilted pane and 8 panes with live content. The
-portal, output textures and virtual outputs (K6, K7, K11) follow later
-(D69, D70).</p>
+<code>examples/loader/</code>.</p>
+<p>Done: K1 the space, K2a panes and construct files, the window list and the
+give rows of K2b, the voice tools of K3, the use and navigate modes of K4,
+K5 direct input in tilted panes, K7 window managers in panes, the cylinder
+of K9 and K11 the cube.</p>
 <table>
 <thead>
 <tr>
 <th>Step</th>
-<th>Goal</th>
+<th>Open</th>
 <th>Size</th>
-<th>Needs</th>
 <th>Check</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>K1 Space</td>
-<td>walk on a leash in the light, foggy space, fly in and out of program panes (done)</td>
-<td>done</td>
-<td>none</td>
-<td>a terminal pane takes typed text after a fly-in, pixel-sharp at 1:1</td>
-</tr>
-<tr>
-<td>K2a Panes</td>
-<td>program and plugin panes, constructs as files, overlay (done)</td>
-<td>done</td>
-<td>none</td>
-<td>a program pane and a plugin pane show live within 10 s after the start</td>
-</tr>
-<tr>
 <td>K2b More panes</td>
 <td>GNOME and prompt panes</td>
 <td>M</td>
-<td>none</td>
 <td>four panes of the four kinds show live within 10 s after the start</td>
 </tr>
 <tr>
 <td>K3 Live</td>
-<td>LOD, voice tools, prompt panes with ACP agents</td>
+<td>level of detail, prompt panes with ACP agents</td>
 <td>L</td>
-<td>none</td>
 <td>8 live panes at 60 fps for 60 s; "build me a snake game in a new pane" by voice shows the game running</td>
 </tr>
 <tr>
 <td>K4 Modes</td>
-<td>use and navigate mode with one toggle key; pane resize in width and height; panes obey <code>update</code> and <code>animate</code> requests; <code>construct.load</code> without a name and one key to enter and leave from any flavor</td>
-<td>M</td>
-<td>none</td>
-<td>in use mode a click on a pane does not move the view; a corner drag changes width and height</td>
-</tr>
-<tr>
-<td>K5 Direct input</td>
-<td>pointer and keyboard in tilted panes without a fly-in</td>
+<td>pane resize in width and height by a corner drag; <code>construct.load</code> without a name and one key to enter and leave from any flavor</td>
 <td>S</td>
-<td>3D steps 2 and 3 (hit test, ray hit); step 4 (popups)</td>
-<td>a click on a tilted terminal pane focuses it and types, in 20 of 20 tries</td>
+<td>a corner drag changes width and height</td>
 </tr>
 <tr>
 <td>K6 Desktop pane</td>
-<td>load the construct from a running tiling, xp or mc session; the session shows live in a pane; a fly-in at 1:1 leaves the construct</td>
+<td>load the construct from a running tiling, xp or mc session; the session shows live in a pane; a fly-in at 1:1 leaves the construct; needs the portal (D70)</td>
 <td>M</td>
-<td>3D step 5 (live panes), portal plan</td>
 <td>a tiling session shows live in a pane; fly in and back</td>
-</tr>
-<tr>
-<td>K7 WM panes</td>
-<td>the construct starts a window manager on a virtual output and shows it as a pane; several panes with different window managers; the parent fallback: when a window manager ends, its windows go back to the one that gave them (D55)</td>
-<td>M</td>
-<td>K6, virtual outputs plan</td>
-<td>xp and tiling run in two panes; a window opened in the xp pane lands in xp; a killed child returns its windows</td>
 </tr>
 <tr>
 <td>K8 Drop to give</td>
 <td>drag a window from one WM pane to another; a preview shows the target; the hand-over happens on release</td>
 <td>S</td>
-<td>K7</td>
 <td>one window moves from the xp pane to the tiling pane and back</td>
 </tr>
 <tr>
-<td>K9 Cylinder, wall and slider</td>
-<td>geometries (D76): panes on the inner side of a ring, scrolled by the user; a wall is the same ring with a flat radius; a slider is a strip of panes the user scrolls along and moves into; each pane is a window, a window manager or a desktop</td>
+<td>K9 Wall and slider</td>
+<td>geometries (D76): a wall is the ring of the cylinder with a flat radius; a slider is a strip of panes the user scrolls along and moves into; each pane is a window, a window manager or a desktop</td>
 <td>M</td>
-<td>K7</td>
 <td>five panes scroll; one pane is removed; the user enters and leaves</td>
 </tr>
 <tr>
 <td>K10 Foreign desktops</td>
-<td>GNOME, KDE or an X11 window manager as a nested session pane with direct input (D74)</td>
+<td>GNOME, KDE or an X11 window manager as a nested session pane with direct input (D74); it uses the keymap of the host until #12</td>
 <td>S</td>
-<td>K5</td>
 <td>a GNOME session shows in a pane and takes typed text</td>
-</tr>
-<tr>
-<td>K11 Cube</td>
-<td>a group layout: the cube is <code>chora-xp</code> on four virtual outputs, one per face, with the construct as its horizon</td>
-<td>M</td>
-<td>K7, X7, virtual outputs plan</td>
-<td>the cube shows four live desktops; a window moves between faces</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Gate 2:</strong> after K7 to K11, the user works some days in the construct
+<p>What the open steps must hold:</p>
+<ul>
+<li><strong>Prompt pane.</strong> It has the live result and a strip with the prompt, the
+  state of the agent and its last message. The person types in the strip or
+  speaks. Each prompt pane has one ACP agent in the sandbox container
+  (<code>agent-sandbox.sh</code>), with its own project directory under a construct
+  folder, no host home and no host network beyond <code>ai-net</code>. When the agent
+  changes the program, the pane restarts it and keeps its pose, and the run
+  before shows until the new one draws its first frame. A permission question
+  shows in the strip and takes an answer by voice or click.</li>
+<li><strong>Level of detail.</strong> Up to 8 live panes run at 60 fps at output scale 1 and
+  1.5. A pane that is far away or behind the camera freezes with its last
+  frame. Panes in the far fog render at a smaller size. The construct keeps
+  its panes under the layer budget of the core.</li>
+<li><strong>Panorama.</strong> One space on several outputs: each output shows its own view
+  direction, side by side as one wide field of view. Today the space covers
+  the first output only.</li>
+</ul>
+<p>Not planned before 1.0: several users or remote panes, VR or head tracking,
+and physics.</p>
+<p><strong>Gate 2:</strong> after K8 to K10, the user works some days in the construct
 with tiling and xp panes. Only then the space counts as equal to 2D work.
-Gate 1 stays tiling only.</p>
+Gate 1 covers the space only as it is at that time.</p>
 <h2 id="after-10">After 1.0<a class="headerlink" href="#after-10" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The organization <code>chora-desktop</code> (D36). The core repository moves
