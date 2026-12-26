@@ -419,6 +419,6 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   the next one, or steps back before a free seat), a press on a seated program beside a cube went to the card under it, and
   the bar said `Return Fly in` while Return went to the program; d90eb3b6e two marks at a time beside a cube; ba8780734 an
   empty view shows `H Back to the start`, and a new cube takes a place that no cylinder covers.
-- Rosa, no faults: the helper answers after 3 s (she looked after 2.8 s); the yellow square is injected input. Left: no
+- Rosa, no faults: the helper answers after 3 s (they looked after 2.8 s); the yellow square is injected input. Left: no
   step-back hint in a cube desktop; the start card does not name the cylinder.
 - Next: round 101 (ba8780734), dev, CI; then one more fresh user or the Control Panel window.
