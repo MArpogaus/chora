@@ -23,7 +23,10 @@ impl State {
     /// an explicit grab ungrabs the swallow holders of its chord and takes
     /// it over, and a swallow over an explicit grab stays refused, so that
     /// a look which binds a chord never loses it to the swallow of another
-    /// client (the act-37 flake of the demo).
+    /// client (the act-37 flake of the demo). A swallow over the swallow of
+    /// another client takes the chord over in one step and tells nobody: a
+    /// window manager that joins asks for the chords while the one before it
+    /// still holds them, and a chord that nobody holds types into a window.
     pub(super) fn ipc_grab(
         &mut self,
         conn: u64,
@@ -61,6 +64,11 @@ impl State {
             .filter(|(b, t, c)| b.mods == binding.mods && *t == trigger && (!own || *c == conn))
             .map(|(_, _, c)| (*c, claims(*c)))
             .collect();
+        if swallow && self.ipc.swallow_holds.contains(&normal) && held.iter().all(|h| h.0 != conn) {
+            for (holder, _) in held.drain(..) {
+                self.ipc.drop_grab(holder, &binding, trigger);
+            }
+        }
         if !swallow && self.ipc.swallow_holds.contains(&normal) && !held.is_empty() {
             for (holder, _) in held.clone() {
                 let _ = self.ipc_ungrab(holder, &binding);
@@ -92,19 +100,12 @@ impl State {
     /// for the own moves of a window manager (rd-9, rd-9b).
     pub(super) fn ipc_ungrab(&mut self, conn: u64, binding: &Binding) -> Result<Value, RpcError> {
         let trigger = trigger(binding)?;
-        let before = self.ipc.grabs.len();
-        self.ipc
-            .grabs
-            .retain(|(b, t, c)| !(*c == conn && b.mods == binding.mods && *t == trigger));
-        self.ipc
-            .anywhere
-            .retain(|(c, b)| !(*c == conn && b == binding));
-        self.ipc.swallow_holds.remove(&binding.to_string());
-        if self.ipc.grabs.len() == before {
+        if !self.ipc.drop_grab(conn, binding, trigger) {
             return Err(RpcError::rejected(format!(
                 "{binding} is no grab of this connection"
             )));
         }
+        self.ipc.swallow_holds.remove(&binding.to_string());
         self.tell_ungrabbed([binding.clone()]);
         Ok(Value::Null)
     }

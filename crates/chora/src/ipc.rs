@@ -472,6 +472,14 @@ impl Ipc {
         told
     }
 
+    /// Drops the grab of `binding` that `conn` holds; whether it held one.
+    fn drop_grab(&mut self, conn: u64, binding: &Binding, trigger: Trigger) -> bool {
+        let before = self.grabs.len();
+        (self.grabs).retain(|(b, t, c)| !(*c == conn && b.mods == binding.mods && *t == trigger));
+        (self.anywhere).retain(|(c, b)| !(*c == conn && b == binding));
+        self.grabs.len() < before
+    }
+
     /// The connection that grabbed the pressed binding, and the binding.
     #[cfg(test)]
     pub fn grab_for(&self, mods: &ModifiersState, syms: &[Keysym]) -> Option<(u64, Binding)> {
@@ -3644,6 +3652,35 @@ mod tests {
             json!({"binding": "Super+y", "swallow": true}),
         );
         assert!(answer.is_err(), "the swallow of a bound chord is refused");
+    }
+
+    /// A window manager that joins takes the swallow of the one before it
+    /// (D118). The old one let about 600 chords go and the joiner asked for
+    /// each of them after that: in between `Super+y` typed a `y` into the
+    /// window. The late `input.ungrab` of the old one takes nothing.
+    #[test]
+    fn a_swallow_goes_to_the_joiner_without_a_gap() {
+        let mut core = Core::new();
+        let mut old = core.named("xp");
+        let mut joiner = core.named("tiling");
+        let chord = json!({"binding": "Super+y", "swallow": true});
+        let holder = |core: &Core| {
+            let mods = smithay::input::keyboard::ModifiersState {
+                logo: true,
+                ..Default::default()
+            };
+            let ipc = &core.state.ipc;
+            ipc.grab_for_where(&mods, &[smithay::input::keyboard::Keysym::y], |_| true)
+                .and_then(|(conn, _)| ipc.name(conn).map(str::to_owned))
+        };
+        old.ok(&mut core, "input.grab", chord.clone());
+        joiner.ok(&mut core, "input.grab", chord.clone());
+        assert_eq!(holder(&core).as_deref(), Some("tiling"));
+        old.fails(&mut core, "input.ungrab", json!({"binding": "Super+y"}));
+        assert_eq!(holder(&core).as_deref(), Some("tiling"));
+        joiner.fails(&mut core, "input.grab", chord);
+        old.ok(&mut core, "input.grab", json!({"binding": "Super+y"}));
+        assert_eq!(holder(&core).as_deref(), Some("xp"), "a binding wins");
     }
 
     #[test]
