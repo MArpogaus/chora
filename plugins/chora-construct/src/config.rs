@@ -637,6 +637,7 @@ impl Config {
                 rows: vec![
                     turn("Turn the cylinder"),
                     row("Open a terminal on it", terminal, Vec::new()),
+                    row("Close the cylinder", chord("Escape"), Vec::new()),
                 ],
             });
         } else if cube && !window {
@@ -675,7 +676,7 @@ impl Config {
                 rows: vec![
                     row(
                         "Back out one step",
-                        if window || cube {
+                        if window || cube || cylinder {
                             Vec::new()
                         } else {
                             chord("Escape")
@@ -1132,6 +1133,7 @@ mod tests {
             let has = |head: &str, what: &str| rows.contains(&(head.into(), what.into()));
             assert!(has("Cylinder", "Turn the cylinder"));
             assert!(has("Cylinder", "Open a terminal on it"));
+            assert!(has("Cylinder", "Close the cylinder"));
             assert!(has("Walk", Own::FlyIn.words()));
             assert!(!rows.iter().any(|(head, _)| head == "Cube"), "{rows:?}");
         }

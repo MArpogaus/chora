@@ -168,6 +168,7 @@ impl Construct {
                     keys_last: true,
                     ..item(chord("Ctrl+Alt+Right"), Word::TurnRight, "turn-right")
                 });
+                hints.push(item(chord("Escape"), Word::Close, "close-cylinder"));
                 hints.push(item(self.help_chord(), Word::AllKeys, "keys"));
                 hints
             }
@@ -879,6 +880,7 @@ impl Construct {
             }
             "close" => self.close_focused()?,
             "close-cube" => self.close_cube()?,
+            "close-cylinder" => self.close_ahead()?,
             "turn-left" => self.turn_ahead(-1),
             "turn-right" => self.turn_ahead(1),
             "terminal" => self.start_terminal(),

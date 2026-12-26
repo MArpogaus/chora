@@ -114,6 +114,7 @@ impl Construct {
                 self.stride_press(key, own);
             }
             Some(Action::Look(own)) => self.act(own),
+            None if key == "Escape" && modifiers.is_empty() => return self.close_ahead(),
             None if typed => self.keys_walk(),
             None => {}
         }

@@ -992,10 +992,21 @@ impl Construct {
     /// the space.
     pub(crate) fn despawn_method(&mut self, params: &Despawn) -> Result<Value, ClientError> {
         let k = self.cylinder_named(params.name.as_deref())?;
+        self.close_cylinder(k)?;
+        Ok(json!({"name": self.cylinders[k].name}))
+    }
+
+    /// The cylinder that the person looks at goes, as the cube does by the
+    /// same key and hint.
+    pub(crate) fn close_ahead(&mut self) -> Result<(), ClientError> {
+        (self.cylinder_ahead()).map_or(Ok(()), |k| self.close_cylinder(k))
+    }
+
+    /// Cylinder `k` fades out, and its panes stay in the space.
+    fn close_cylinder(&mut self, k: usize) -> Result<(), ClientError> {
         self.cylinders[k].goes = Some(chora_kit::clock::now());
         self.cylinders[k].seats.fill_with(|| None);
-        self.regrab()?;
-        Ok(json!({"name": self.cylinders[k].name}))
+        self.regrab()
     }
 
     /// Removes every cylinder at once: another space comes.

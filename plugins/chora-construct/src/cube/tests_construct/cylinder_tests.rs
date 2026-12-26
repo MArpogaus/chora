@@ -677,21 +677,47 @@ fn before_a_cylinder_the_bar_and_the_keys_are_those_of_the_cylinder() {
         "a click turns it"
     );
     let stands = |construct: &Construct| construct.cube.as_ref().unwrap().view().mode();
-    for (key, held) in [("Escape", Some("Alt")), ("Escape", None), ("Return", None)] {
-        let press = Event::NodeKey {
-            node: crate::LOOK.into(),
-            key: key.into(),
-            state: crate::PressState::Pressed,
-            modifiers: held.into_iter().map(String::from).collect(),
-            text: None,
-            code: 0,
-            injected: false,
-        };
-        construct.event(press).unwrap();
+    for (key, held) in [("Escape", Some("Alt")), ("Return", None)] {
+        construct.event(pressed(key, held)).unwrap();
         assert_eq!(
             stands(&construct),
             chora_kit::modes::Mode::Navigate,
             "{key}"
         );
+    }
+}
+
+/// A cylinder went only by voice. Escape and the hint `Close` take away
+/// the one ahead, and the cube behind it stays.
+#[test]
+fn escape_and_the_hint_close_the_cylinder_ahead() {
+    for by_hint in [false, true] {
+        chora_kit::clock::set(Some(0.0));
+        let (mut construct, _core, _lines) = super::with_hint_bar("cylinder-closes");
+        spawned(&mut construct);
+        construct.draw_hints().unwrap();
+        if by_hint {
+            let close = construct.hint_press("construct-hint-close-cylinder");
+            assert!(close.unwrap());
+        } else {
+            construct.event(pressed("Escape", None)).unwrap();
+        }
+        rest(&mut construct, 20_000.0);
+        assert!(construct.cylinders.is_empty(), "by the hint: {by_hint}");
+        assert_eq!(construct.panes.len(), 1);
+        assert!(construct.cube.is_some());
+    }
+}
+
+/// A key of the person on the look, with one modifier held or none.
+fn pressed(key: &str, held: Option<&str>) -> Event {
+    Event::NodeKey {
+        node: crate::LOOK.into(),
+        key: key.into(),
+        state: crate::PressState::Pressed,
+        modifiers: held.into_iter().map(String::from).collect(),
+        text: None,
+        code: 0,
+        injected: false,
     }
 }
