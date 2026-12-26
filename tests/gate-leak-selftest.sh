@@ -8,7 +8,7 @@
 #   default: tests/gate-tiling-empty-output.sh flag (starts wallpaper.sh)
 repo=$(cd "$(dirname "$0")/.." && pwd)
 [ $# -gt 0 ] || set -- "$repo/tests/gate-tiling-empty-output.sh" flag
-count_env() { find /tmp -maxdepth 1 -name 'gate-env.*' 2>/dev/null | wc -l; }
+count_env() { find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'gate-env.*' 2>/dev/null | wc -l; }
 count_wall() { ps -eo args= | awk '$1 ~ /(^|\/)(ba)?sh$/ && $2 ~ /wallpaper\.sh$/' | wc -l; }
 env_before=$(count_env)
 wall_before=$(count_wall)

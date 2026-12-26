@@ -271,7 +271,7 @@ check "a dragged pane wobbles with depth: $bent" 'test "${bent#* }" = True'
 check "the mirror image bends with its pane: $mirror_bent" 'test "${mirror_bent#* }" = True'
 check "the wobble settles after the release" 'until_ok "test \"\$(mesh_of $b_node)\" = \"0 False\"" 20'
 
-frames=$(mktemp -d /tmp/gate-frames.XXXXXX)
+frames=$(mktemp -d "${TMPDIR:-/tmp}/gate-frames.XXXXXX")
 tmp_dirs+=("$frames")
 click_at "640, 60"
 sleep 0.5

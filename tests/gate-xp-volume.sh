@@ -14,7 +14,7 @@ set -u
 . "$(dirname "$0")/gate-lib.sh"
 need jq
 need_bins chora choractl chora-xp
-shots=${SHOTS:-$(mktemp -d /tmp/gate-xp-volume.XXXXXX)}
+shots=${SHOTS:-$(mktemp -d "${TMPDIR:-/tmp}/gate-xp-volume.XXXXXX")}
 mkdir -p "$shots/fake"
 echo 0.40 >"$shots/level"
 : >"$shots/muted"

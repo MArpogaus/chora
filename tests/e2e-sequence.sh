@@ -50,7 +50,7 @@ if [ -n "${2:-}" ]; then
     out=$(realpath "$2")
     mkdir -p "$out"
 else
-    out=$(mktemp -d /tmp/e2e-sequence.XXXXXX)
+    out=$(mktemp -d "${TMPDIR:-/tmp}/e2e-sequence.XXXXXX")
     temp_out=$out
 fi
 workflow=.github/workflows/ci.yaml

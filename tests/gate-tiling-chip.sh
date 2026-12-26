@@ -12,7 +12,7 @@
 set -u
 . "$(dirname "$0")/gate-lib.sh"
 need_bins chora choractl chora-tiling
-fake=$(mktemp -d /tmp/gate-chip.XXXXXX)
+fake=$(mktemp -d "${TMPDIR:-/tmp}/gate-chip.XXXXXX")
 printf '#!/bin/sh\necho fuzzel >>"%s/marks"\n' "$fake" >"$fake/fuzzel"
 chmod +x "$fake/fuzzel"
 export PATH=$fake:$bin:$PATH

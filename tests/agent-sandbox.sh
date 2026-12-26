@@ -10,7 +10,7 @@
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
 box=$repo/dist/sandbox/agent-sandbox.sh
-work=$(mktemp -d /tmp/agent-sandbox.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/agent-sandbox.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/home/project" "$work/run" "$work/sockets"
 touch "$work/home/secret" "$work/run/wayland-0" "$work/sockets/chora.sock"

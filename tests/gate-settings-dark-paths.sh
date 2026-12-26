@@ -173,7 +173,7 @@ cell_mouse_xp() {
 
 launcher_cell() {
     local look=$1 door_x=$2 door_y=$3 row_x=$4 dir spid _ row_y before
-    dir=$(mktemp -d /tmp/settings-dark-paths.XXXXXX)
+    dir=$(mktemp -d "${TMPDIR:-/tmp}/settings-dark-paths.XXXXXX")
     tmp_dirs+=("$dir")
     (
         mkdir -m 700 "$dir/none"

@@ -14,7 +14,7 @@ set -u
 need jq
 need fuzzel
 need_bins chora choractl chora-xp chora-assistant
-shots=${SHOTS:-$(mktemp -d /tmp/gate-xp-fields.XXXXXX)}
+shots=${SHOTS:-$(mktemp -d "${TMPDIR:-/tmp}/gate-xp-fields.XXXXXX")}
 mkdir -p "$shots"
 
 fuzzel_ini=$repo/flavors/xp/theme/fuzzel.ini

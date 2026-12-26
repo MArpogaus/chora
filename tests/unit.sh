@@ -7,6 +7,6 @@
 set -u
 
 cd "$(dirname "$0")/.." || exit 2
-own=$(mktemp -d /tmp/unit.XXXXXX) || exit 2
+own=$(mktemp -d "${TMPDIR:-/tmp}/unit.XXXXXX") || exit 2
 trap 'rm -rf "$own"' EXIT
 TMPDIR=$own cargo test --workspace --locked --no-fail-fast "$@"

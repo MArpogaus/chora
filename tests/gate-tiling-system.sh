@@ -11,7 +11,7 @@ set -u
 . "$(dirname "$0")/gate-lib.sh"
 need grim
 need_bins chora choractl chora-tiling
-home=$(mktemp -d /tmp/gate-system.XXXXXX)
+home=$(mktemp -d "${TMPDIR:-/tmp}/gate-system.XXXXXX")
 tmp_dirs+=("$home")
 marks=$home/marks
 : >"$marks"

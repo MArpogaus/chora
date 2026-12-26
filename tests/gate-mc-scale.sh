@@ -27,7 +27,7 @@ need_bins chora choractl chora-mc
 export PATH=$bin:$PATH
 export CHORA_BIN=$bin
 unset DBUS_SESSION_BUS_ADDRESS
-work=$(mktemp -d /tmp/gate-mc-scale.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/gate-mc-scale.XXXXXX")
 tmp_dirs+=("$work")
 temp_config
 export CHORA_LOG=$work/chora.log

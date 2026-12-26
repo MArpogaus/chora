@@ -8,7 +8,7 @@ set -u
 . "$(dirname "$0")/gate-lib.sh"
 need jq
 need_bins chora choractl chora-xp chora-assistant
-shots=${SHOTS:-$(mktemp -d /tmp/gate-xp-question.XXXXXX)}
+shots=${SHOTS:-$(mktemp -d "${TMPDIR:-/tmp}/gate-xp-question.XXXXXX")}
 mkdir -p "$shots"
 
 rect_of() { jq -r --arg id "$2" '[.[] | select(.id == $id)][0].rects | to_entries[0].value | map(floor) | join(" ")' "$1"; }

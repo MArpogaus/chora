@@ -97,7 +97,7 @@
 doors_cells="keys-key keys-alias keys-names keys-door f1-free launcher-key launcher-door launcher-chat helper-key helper-door helper-none lock-key lock-door power-key power-door screenshot-key screenshot-door volume-key volume-door clock-door"
 
 doors_fakes() {
-    fakes=$(mktemp -d /tmp/gate-doors.XXXXXX)
+    fakes=$(mktemp -d "${TMPDIR:-/tmp}/gate-doors.XXXXXX")
     tmp_dirs+=("$fakes")
     marks=$fakes/marks
     : >"$marks"

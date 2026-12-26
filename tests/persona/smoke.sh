@@ -15,7 +15,7 @@ for tool in foot waybar swaybg jq setsid dbus-run-session; do
         exit 1
     }
 done
-dir=$(mktemp -d /tmp/persona-smoke.XXXXXX)
+dir=$(mktemp -d "${TMPDIR:-/tmp}/persona-smoke.XXXXXX")
 spid=
 # shellcheck disable=SC2329 # runs as the EXIT trap
 cleanup() {

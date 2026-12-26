@@ -17,7 +17,7 @@ for what in chora choractl "chora-$look" chora-effects chora-probe; do
 done
 python3 -I -c 'import PIL' 2>/dev/null || skip "python3 has no Pillow"
 export PATH=$bin:$PATH
-config=$(mktemp -d /tmp/gate-effects-looks.XXXXXX)
+config=$(mktemp -d "${TMPDIR:-/tmp}/gate-effects-looks.XXXXXX")
 tmp_dirs+=("$config")
 export XDG_CONFIG_HOME=$config XDG_STATE_HOME=$config/state HOME=$config/home
 mkdir -p "$HOME" "$XDG_STATE_HOME" "$config/chora/constructs"

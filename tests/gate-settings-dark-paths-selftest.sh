@@ -24,7 +24,7 @@
 repo=$(cd "$(dirname "$0")/.." && pwd)
 . "$repo/tests/gate-lock.sh"
 gate_lock "$(basename "$0")" || exit 1
-stub=$(mktemp -d /tmp/sdp-selftest.XXXXXX)
+stub=$(mktemp -d "${TMPDIR:-/tmp}/sdp-selftest.XXXXXX")
 out=$stub/out
 trap 'rm -rf "$stub"' EXIT
 printf '#!/bin/sh\ntail -f /dev/null\n' >"$stub/fuzzel"

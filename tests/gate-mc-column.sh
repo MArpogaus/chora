@@ -188,7 +188,7 @@ column_at() {
     kill "${pids[@]}" 2>/dev/null
     wait 2>/dev/null
     pids=()
-    env_file=$(mktemp /tmp/gate-env.XXXXXX) session_start "$size"
+    env_file=$(mktemp "${TMPDIR:-/tmp}/gate-env.XXXXXX") session_start "$size"
     grant screen.capture input.inject
     "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc-$size.log" 2>&1 &
     pids+=($!)
@@ -247,7 +247,7 @@ head_at() {
     kill "${pids[@]}" 2>/dev/null
     wait 2>/dev/null
     pids=()
-    env_file=$(mktemp /tmp/gate-env.XXXXXX) session_start "$size"
+    env_file=$(mktemp "${TMPDIR:-/tmp}/gate-env.XXXXXX") session_start "$size"
     grant screen.capture input.inject
     "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc-head-$size.log" 2>&1 &
     pids+=($!)
@@ -267,7 +267,7 @@ alone_session() {
     pids=()
     write_dark "$XDG_CONFIG_HOME/chora" "$1"
     printf 'test_accept_injected_keys: true\n' >"$XDG_CONFIG_HOME/chora/chora-mc.yaml"
-    env_file=$(mktemp /tmp/gate-env.XXXXXX) session_start 1280x800
+    env_file=$(mktemp "${TMPDIR:-/tmp}/gate-env.XXXXXX") session_start 1280x800
     grant screen.capture input.inject
     "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc-alone.log" 2>&1 &
     pids+=($!)
@@ -309,7 +309,7 @@ host_session() {
     mkdir -p "$XDG_DATA_HOME/chora/huds"
     rm -rf "$XDG_DATA_HOME/chora/huds/mc"
     cp -rL "$repo/plugins/chora-mc/hud" "$XDG_DATA_HOME/chora/huds/mc"
-    env_file=$(mktemp /tmp/gate-env.XXXXXX) session_start 1280x800
+    env_file=$(mktemp "${TMPDIR:-/tmp}/gate-env.XXXXXX") session_start 1280x800
     grant screen.capture input.inject methods.call
     "$bin/chora-mc" >"$XDG_CONFIG_HOME/mc-host.log" 2>&1 &
     pids+=($!)

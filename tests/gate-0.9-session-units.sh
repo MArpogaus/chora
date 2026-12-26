@@ -16,7 +16,7 @@ need_bins chora chora-tiling chora-xp chora-notify chora-assistant
 desktop-file-validate "$repo"/dist/session/*.desktop || fail "a session entry is not valid"
 ok "the session entries are valid"
 
-units=$(mktemp -d /tmp/gate-units.XXXXXX)
+units=$(mktemp -d "${TMPDIR:-/tmp}/gate-units.XXXXXX")
 trap 'rm -rf "$units"' EXIT
 # A template is verified as one instance.
 cp "$repo/dist/session/chora@.service" "$units/chora@tiling.service"

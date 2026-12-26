@@ -19,7 +19,7 @@ python3 -I -c 'import PIL, yaml' 2>/dev/null || skip "python3 has no Pillow or P
 python3 -I "$repo/tests/test_playbook.py" || fail "the selftest of the playbook"
 ok "the playbook file has nine beats with captions and the selftest of its runner passes"
 
-log=$(mktemp /tmp/gate-playbook.XXXXXX)
+log=$(mktemp "${TMPDIR:-/tmp}/gate-playbook.XXXXXX")
 tmp_dirs+=("$log")
 trap gate_cleanup EXIT
 check=--check

@@ -13,7 +13,7 @@ for what in chora choractl; do
     test -x "$bin/$what" || fail "no $bin/$what; build it first"
 done
 need podman
-out=$(mktemp -d /tmp/gate4.XXXXXX)
+out=$(mktemp -d "${TMPDIR:-/tmp}/gate4.XXXXXX")
 trap 'kill "${pids[@]}" 2>/dev/null; remove_after_exit "$out" "${pids[@]}"' EXIT
 session_start 1280x800
 # The client socket fixes the name agent and its capabilities (T3).

@@ -96,7 +96,7 @@ vkms)
         skip "needs root and the vkms module"
     mountpoint -q /sys/kernel/config ||
         mount -t configfs none /sys/kernel/config 2>/dev/null
-    rt=$(mktemp -d /tmp/gate-hotplug.XXXXXX)
+    rt=$(mktemp -d "${TMPDIR:-/tmp}/gate-hotplug.XXXXXX")
     env -u WAYLAND_DISPLAY -u DISPLAY XDG_RUNTIME_DIR="$rt" \
         "$bin/chora" -- "$bin/chora-tiling" >"$log" 2>&1 &
     pids+=($!)

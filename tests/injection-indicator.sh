@@ -8,7 +8,7 @@
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
 bin=${BIN:-$repo/target/debug}
-out=$(mktemp -d /tmp/chora-mark.XXXXXX)
+out=$(mktemp -d "${TMPDIR:-/tmp}/chora-mark.XXXXXX")
 cleanup() {
     [[ -n "${inject:-}" ]] && kill "$inject" 2>/dev/null
     [[ -n "${session:-}" ]] && kill "$session" 2>/dev/null

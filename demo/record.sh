@@ -50,7 +50,7 @@ fps=30
 h264=(-c:v libx264 -preset slow -crf 17)
 grep -q libx264 <<<"$(ffmpeg -hide_banner -encoders 2>/dev/null)" || h264=(-c:v libopenh264 -b:v 8M)
 
-work=$(mktemp -d /tmp/chora-record.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/chora-record.XXXXXX")
 scene=
 cleanup() {
     trap - EXIT INT TERM HUP

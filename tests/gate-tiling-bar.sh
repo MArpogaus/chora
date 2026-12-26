@@ -57,7 +57,7 @@ temp_config
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 PATH=$bin:$PATH CHORA_FLAVOR_DIR=$flavor setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >"$XDG_CONFIG_HOME/waybar.log" 2>&1 &
 run_pid $!
-shot=$(mktemp /tmp/gate-bar.XXXXXX.png)
+shot=$(mktemp "${TMPDIR:-/tmp}/gate-bar.XXXXXX.png")
 tmp_dirs+=("$shot")
 grant screen.capture
 for _ in $(seq 40); do

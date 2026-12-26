@@ -17,7 +17,7 @@ set -u
 . "$(dirname "$0")/gate-lib.sh"
 . "$(dirname "$0")/doors/lib.sh"
 looks=${*:-xp tiling mc construct}
-out=$(mktemp -d /tmp/gate-doors-out.XXXXXX)
+out=$(mktemp -d "${TMPDIR:-/tmp}/gate-doors-out.XXXXXX")
 tmp_dirs+=("$out")
 trap gate_cleanup EXIT
 for look in $looks; do

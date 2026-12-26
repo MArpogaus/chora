@@ -121,7 +121,7 @@ if [[ -n ${PERSONA_KEEP:-} && -n $(ls -A "$PERSONA_KEEP" 2>/dev/null) ]]; then
 fi
 created_dir=
 if [[ -z ${PERSONA_DIR:-} ]]; then
-    PERSONA_DIR=$(mktemp -d /tmp/persona.XXXXXX)
+    PERSONA_DIR=$(mktemp -d "${TMPDIR:-/tmp}/persona.XXXXXX")
     created_dir=$PERSONA_DIR
 fi
 dir=$PERSONA_DIR

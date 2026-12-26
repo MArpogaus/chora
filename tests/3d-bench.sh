@@ -20,7 +20,7 @@ set -eu
 repo=$(cd "$(dirname "$0")/.." && pwd)
 bin=$(realpath "${1:-$repo/target/debug}")
 frames=${2:-300}
-out=$(mktemp -d /tmp/3d-bench.XXXXXX)
+out=$(mktemp -d "${TMPDIR:-/tmp}/3d-bench.XXXXXX")
 session=
 cleanup() {
     trap - EXIT INT TERM HUP

@@ -90,6 +90,8 @@
 # starts with `FAIL:` or `MISMATCH`, or when it has the line
 # `test result: FAILED`. One line per step: name, PASS or FAIL, seconds,
 # log path. A failed step prints the last 30 lines of its log.
+# Each step has a TMPDIR of its own, which goes when it passed; that of a red
+# step moves to NAME.files beside its log.
 # Every step runs with CHORA_GATE_RUN (the pid of the gate) and CHORA_GATE_STEP in its
 # environment. A step that ends with a live process of its tag (sccache aside), also one that left
 # the group of the step with setsid, is FAIL: its log lists the pids, and they are ended.
@@ -315,7 +317,7 @@ acts-construct-panes|BIN=$repo/target/debug tests/gate-acts.sh --no-unit --no-se
 pull|BIN=$repo/target/debug tests/gate-construct-pull.sh
 leak|tests/leak-verdict-selftest.sh && BIN=$repo/target/debug tests/gate-leak.sh
 pre-commit|command -v pre-commit >/dev/null || { echo "FAIL: pre-commit is not installed"; exit 1; }; SKIP=cargo-clippy,lychee,vale pre-commit run --all-files
-docs|command -v mkdocs >/dev/null || { if git diff --quiet "\$(git merge-base "$base" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=\$(mktemp -d /tmp/chora-docs.XXXXXX) && mkdocs build --strict --quiet --site-dir "\$site"; rc=\$?; rm -rf "\$site"; exit \$rc
+docs|command -v mkdocs >/dev/null || { if git diff --quiet "\$(git merge-base "$base" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=\$(mktemp -d "\${TMPDIR:-/tmp}/chora-docs.XXXXXX") && mkdocs build --strict --quiet --site-dir "\$site"; rc=\$?; rm -rf "\$site"; exit \$rc
 matrix|tests/gate-handover-matrix.sh && tests/gate-give-holders.sh && tests/gate-handover-shared.sh && BIN=$repo/target/debug tests/gate-join-keys.sh && BIN=$repo/target/debug tests/gate-click-routes.sh && BIN=$repo/target/debug tests/gate-injected-presses.sh && BIN=$repo/target/debug tests/gate-start-tap.sh
 xp|tests/xp.sh "$repo/target/debug"
 virtual|BIN=$repo/target/debug tests/gate-handover-virtual.sh && BIN=$repo/target/debug tests/gate-keys-route.sh
@@ -369,7 +371,7 @@ mc-remote|BIN=$repo/target/debug tests/gate-mc-remote.sh
 voice-acp|BIN=$repo/target/debug tests/voice-acp.sh
 voice-events|BIN=$repo/target/debug tests/voice-events.sh
 voice-look|BIN=$repo/target/debug tests/gate-voice-look.sh
-agent|out=\$(mktemp -d /tmp/chora-agent-gate.XXXXXX) && tests/agent.sh "$repo/target/debug" "\$out" && rm -rf "\$out"
+agent|out=\$(mktemp -d "\${TMPDIR:-/tmp}/chora-agent-gate.XXXXXX") && tests/agent.sh "$repo/target/debug" "\$out" && rm -rf "\$out"
 tiling-keys-more|BIN=$repo/target/debug tests/gate-tiling-keys.sh && BIN=$repo/target/debug tests/gate-tiling-keycaps.sh && BIN=$repo/target/debug tests/gate-tiling-bar-keys.sh && BIN=$repo/target/debug tests/gate-tiling-chip.sh && BIN=$repo/target/debug tests/gate-tiling-programs.sh
 tiling-windows|BIN=$repo/target/debug tests/gate-tiling-focus.sh && BIN=$repo/target/debug tests/gate-tiling-close.sh && BIN=$repo/target/debug tests/gate-tiling-close-full.sh && BIN=$repo/target/debug tests/gate-tiling-drag.sh && BIN=$repo/target/debug tests/gate-tiling-picker.sh && BIN=$repo/target/debug tests/gate-tiling-follow.sh && BIN=$repo/target/debug tests/gate-tiling-doors.sh && BIN=$repo/target/debug tests/gate-tiling-bar-programs.sh && BIN=$repo/target/debug tests/gate-tiling-launcher-leaves.sh && BIN=$repo/target/debug tests/gate-tiling-calendar-keys.sh && BIN=$repo/target/debug tests/gate-tiling-swallow.sh && BIN=$repo/target/debug tests/gate-swallow-chords.sh && BIN=$repo/target/debug tests/gate-tiling-gaps.sh && BIN=$repo/target/debug tests/gate-tiling-motion.sh
 tiling-system|BIN=$repo/target/debug tests/gate-tiling-reload.sh && BIN=$repo/target/debug tests/gate-tiling-reload-notice.sh && BIN=$repo/target/debug tests/gate-tiling-system.sh
@@ -601,6 +603,7 @@ echo "plan: $plan"
 
 declare -A running=()
 declare -A started=()
+declare -A step_files=()
 skipped_steps=()
 skipped_reasons=()
 red_steps=()
@@ -660,6 +663,8 @@ stop_children() {
     done
     running=()
     end_strays
+    [ ${#step_files[@]} = 0 ] || rm -rf "${step_files[@]}"
+    step_files=()
 }
 on_signal() {
     stop_children
@@ -689,10 +694,24 @@ known_red_unfired() {
 }
 
 start_step() {
-    local log=$run_dir/${step_names[$1]}.log
-    (cd "$repo" && CHORA_GATE_STEP=${step_names[$1]} exec setsid bash -c "${step_commands[$1]}") >"$log" 2>&1 &
+    local name=${step_names[$1]} own_dir=${TMPDIR:-/tmp}
+    case $name in build | test | clippy) ;; *) own_dir=$(mktemp -d /tmp/cg.XXXXXX) && step_files[$1]=$own_dir ;; esac
+    (cd "$repo" && TMPDIR=$own_dir CHORA_GATE_STEP=$name exec setsid bash -c "${step_commands[$1]}") >"$run_dir/$name.log" 2>&1 &
     running[$!]=$1
     started[$!]=$SECONDS
+}
+
+put_away() {
+    local own_dir=${step_files[$1]:-}
+    [ -n "$own_dir" ] || return 0
+    unset "step_files[$1]"
+    if [ "$2" = FAIL ]; then
+        find "$own_dir" ! -type f ! -type d ! -type l -delete
+        chmod -R u+rwX "$own_dir"
+        mv "$own_dir" "$run_dir/${step_names[$1]}.files"
+    else
+        rm -rf "$own_dir"
+    fi
 }
 
 wait_step() {
@@ -728,6 +747,7 @@ wait_step() {
         skipped_steps+=("$name")
         skipped_reasons+=("$(log_reasons "$log")")
     fi
+    put_away "$i" "$result"
     printf '%-10s %-4s %5ss %s\n' "$name" "$result" "$((SECONDS - started[$pid]))" "$log"
     if [ "$result" = FAIL ]; then
         if [ -n "$keep_going" ] && ! [[ ",build,red-first,identity,ratchets," == *",$name,"* ]]; then

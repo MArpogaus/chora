@@ -88,7 +88,7 @@ temp_config
 
 lock_cell() {
     local d fakebin out tool
-    d=$(mktemp -d /tmp/gate-one-bar-lock.XXXXXX)
+    d=$(mktemp -d "${TMPDIR:-/tmp}/gate-one-bar-lock.XXXXXX")
     tmp_dirs+=("$d")
     fakebin=$d/bin
     mkdir -p "$fakebin" "$d/run"
@@ -132,7 +132,7 @@ fi
 
 fork_cell() {
     local d fakebin
-    d=$(mktemp -d /tmp/gate-one-bar-fork.XXXXXX)
+    d=$(mktemp -d "${TMPDIR:-/tmp}/gate-one-bar-fork.XXXXXX")
     tmp_dirs+=("$d")
     fakebin=$d/bin
     mkdir -p "$fakebin" "$d/run"
@@ -175,7 +175,7 @@ if want product || want unit; then
 fi
 
 if want persona; then
-    pdir=$(mktemp -d /tmp/gate-one-bar.XXXXXX)
+    pdir=$(mktemp -d "${TMPDIR:-/tmp}/gate-one-bar.XXXXXX")
     tmp_dirs+=("$pdir" "$pdir.out")
     PERSONA_DIR=$pdir CHORA_BIN=$bin "$repo/tests/persona/session.sh" tiling >"$pdir.out" 2>&1 &
     pids+=($!)

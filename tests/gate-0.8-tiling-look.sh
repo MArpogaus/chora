@@ -11,7 +11,7 @@ set -u
 for what in chora choractl chora-tiling chora-probe; do
     test -x "$bin/$what" || fail "no $bin/$what; build it first"
 done
-config=$(mktemp -d /tmp/gate-look.XXXXXX)
+config=$(mktemp -d "${TMPDIR:-/tmp}/gate-look.XXXXXX")
 export XDG_CONFIG_HOME=$config
 pidfile=$config/tiling.pid
 # keep.sh starts the plugin again when it ends, as its systemd unit does.

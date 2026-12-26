@@ -15,7 +15,7 @@ for what in chora choractl chora-tiling chora-effects chora-probe; do
     test -x "$bin/$what" || fail "no $bin/$what; build it first"
 done
 python3 -I -c 'import PIL' 2>/dev/null || skip "python3 has no Pillow"
-config=$(mktemp -d /tmp/gate-effects.XXXXXX)
+config=$(mktemp -d "${TMPDIR:-/tmp}/gate-effects.XXXXXX")
 tmp_dirs+=("$config")
 export XDG_CONFIG_HOME=$config XDG_STATE_HOME=$config/state
 shots=${EFFECTS_CAPTURES:-$config/shots}

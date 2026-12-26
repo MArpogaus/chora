@@ -14,8 +14,8 @@ need foot
 for what in chora choractl chora-tiling; do
     test -x "$bin/$what" || fail "no $bin/$what; build it first"
 done
-out=$(mktemp -d /tmp/gate4.XXXXXX)
-runtime=$(mktemp -d /tmp/gate4-rt.XXXXXX)
+out=$(mktemp -d "${TMPDIR:-/tmp}/gate4.XXXXXX")
+runtime=$(mktemp -d "${TMPDIR:-/tmp}/gate4-rt.XXXXXX")
 trap 'kill "${pids[@]}" 2>/dev/null; remove_after_exit "$runtime" "${pids[@]}"; rm -rf "$out"' EXIT
 export XDG_RUNTIME_DIR=$runtime
 printf 'output HEADLESS-1 resolution 1280x800\ndefault_border none\n' >"$out/sway.conf"

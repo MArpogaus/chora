@@ -908,6 +908,13 @@ run_gate --keep-going
 check "keep-going: a red cell still lets the later steps run" "$(test -e "$work/later" && echo ran)" ran
 check "keep-going: a red cell fails the gate" "$rc" 1
 
+# shellcheck disable=SC2016 # the step expands TMPDIR
+printf 'tidy|mktemp -d "$TMPDIR/left.XXXXXX"; echo "$TMPDIR" >%s/own\nbroken|echo why >"$TMPDIR/left.txt"; exit 1\n' "$work" >"$work/steps"
+run_gate --keep-going
+check "files: a step has a temporary directory of its own" "$(grep -c '^/tmp/cg\.' "$work/own")" 1
+check "files: the directory of a green step is gone" "$(test -e "$(cat "$work/own")" && echo there)" ""
+check "files: the directory of a red step stands beside its log" "$(cat "$work"/runs/*/broken.files/left.txt)" why
+
 for f in "$repo"/tests/*-selftest.sh; do
     n=$(basename "$f")
     check "selftests: $n is named in default_steps" "$("$gate" --commands | grep -c "$n")" 1

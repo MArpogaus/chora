@@ -40,7 +40,7 @@ if [[ -d $HOME/.local/opt/mesa-egl ]]; then
     export LD_LIBRARY_PATH=$HOME/.local/opt/mesa-egl/usr/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 fi
 
-work=$(mktemp -d /tmp/2d-guard.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/2d-guard.XXXXXX")
 session=
 clients=()
 # shellcheck disable=SC2329 # runs as the EXIT trap

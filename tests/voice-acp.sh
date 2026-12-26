@@ -15,7 +15,7 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 bin=${BIN:-$repo/target/debug}
-tmp=$(mktemp -d /tmp/chora-acp.XXXXXX)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/chora-acp.XXXXXX")
 session=
 voice=
 hud=

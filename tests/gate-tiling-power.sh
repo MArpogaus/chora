@@ -21,7 +21,7 @@ need grim
 need jq
 need_bins chora choractl chora-tiling
 flavor=$repo/flavors/tiling
-fake=$(mktemp -d /tmp/gate-power.XXXXXX)
+fake=$(mktemp -d "${TMPDIR:-/tmp}/gate-power.XXXXXX")
 tmp_dirs+=("$fake")
 marks=$fake/marks
 : >"$marks"

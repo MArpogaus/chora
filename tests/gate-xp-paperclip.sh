@@ -12,7 +12,7 @@ need_bins chora choractl chora-xp chora-assistant
 temp_config
 export HOME=$XDG_CONFIG_HOME/home
 mkdir -p "$HOME"
-shots=${SHOTS:-$(mktemp -d /tmp/gate-xp-paperclip.XXXXXX)}
+shots=${SHOTS:-$(mktemp -d "${TMPDIR:-/tmp}/gate-xp-paperclip.XXXXXX")}
 mkdir -p "$shots"
 session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 "$bin/chora-assistant" >"$shots/assistant.log" 2>&1 &

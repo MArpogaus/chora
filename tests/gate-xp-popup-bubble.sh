@@ -11,7 +11,7 @@ set -u
 . "$(dirname "$0")/gate-lib.sh"
 need jq
 need_bins chora choractl chora-xp chora-assistant chora-notify
-shots=${SHOTS:-$(mktemp -d /tmp/gate-xp-popup-bubble.XXXXXX)}
+shots=${SHOTS:-$(mktemp -d "${TMPDIR:-/tmp}/gate-xp-popup-bubble.XXXXXX")}
 mkdir -p "$shots/fake"
 printf '#!/bin/sh\ncase " $* " in *" get-volume "*) echo "Volume: 0.50" ;; esac\n' >"$shots/fake/wpctl"
 chmod +x "$shots/fake/wpctl"

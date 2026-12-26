@@ -8,7 +8,7 @@
 # Usage: tests/screenshot-notice.sh
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d /tmp/screenshot-notice.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/screenshot-notice.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/home" "$work/run"
 cat >"$work/bin/grim" <<'SH'

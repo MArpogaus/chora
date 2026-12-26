@@ -10,7 +10,7 @@ acts xp
 bad=0; for r in sleep-ratchet "size-ratchet --base <merge-base>" lint-ratchet style-ratchet; do n=${r%% *}; tools/$r >"${TMPDIR:-/tmp}/ratchets.$$" 2>&1 || { bad=1; echo "FAIL: $n: $(tail -1 "${TMPDIR:-/tmp}/ratchets.$$")"; }; cat "${TMPDIR:-/tmp}/ratchets.$$"; rm -f "${TMPDIR:-/tmp}/ratchets.$$"; done; exit $bad
 cargo build --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
-command -v mkdocs >/dev/null || { if git diff --quiet "$(git merge-base "origin/TRUNK" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=$(mktemp -d /tmp/chora-docs.XXXXXX)
+command -v mkdocs >/dev/null || { if git diff --quiet "$(git merge-base "origin/TRUNK" HEAD)" -- docs mkdocs.yml; then echo "SKIP: mkdocs is not installed (docs unchanged)"; exit 0; fi; echo "FAIL: mkdocs is not installed and docs changed"; exit 1; }; site=$(mktemp -d "${TMPDIR:-/tmp}/chora-docs.XXXXXX")
 command -v pre-commit >/dev/null || { echo "FAIL: pre-commit is not installed"; exit 1; }; SKIP=cargo-clippy,lychee,vale pre-commit run --all-files
 doors construct
 doors mc
@@ -52,7 +52,7 @@ layout dark 2560x1440@2
 layout light 1280x720
 layout light 2560x1440@2
 mkdocs build --strict --quiet --site-dir "$site"; rc=$?; rm -rf "$site"; exit $rc
-out=$(mktemp -d /tmp/chora-agent-gate.XXXXXX)
+out=$(mktemp -d "${TMPDIR:-/tmp}/chora-agent-gate.XXXXXX")
 rm -rf "$out"
 tests/2d-guard.sh 8742dee
 tests/agent-sandbox.sh

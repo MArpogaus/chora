@@ -12,7 +12,7 @@ need swaybg
 need jq
 need_bins chora choractl chora-tiling
 flavor=$repo/flavors/tiling
-fake=$(mktemp -d /tmp/gate-reload.XXXXXX)
+fake=$(mktemp -d "${TMPDIR:-/tmp}/gate-reload.XXXXXX")
 tmp_dirs+=("$fake")
 printf '#!/bin/sh\nexit 1\n' >"$fake/busctl"
 chmod +x "$fake/busctl"

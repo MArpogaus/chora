@@ -24,7 +24,7 @@ bin=$(realpath "$1")
 out=$(realpath "${2:-$(mktemp -d)}")
 mkdir -p "$out"
 # A short path, because a socket path has at most 107 bytes.
-XDG_RUNTIME_DIR=$(mktemp -d /tmp/chora-e2e.XXXXXX)
+XDG_RUNTIME_DIR=$(mktemp -d "${TMPDIR:-/tmp}/chora-e2e.XXXXXX")
 export XDG_RUNTIME_DIR
 pids=()
 cleanup() {

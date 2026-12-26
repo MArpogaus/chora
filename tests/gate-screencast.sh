@@ -41,7 +41,7 @@ need ffprobe
 need grim
 need_bins chora choractl "chora-$LOOK" chora-voice chora-assistant chora-chat chora-notify
 temp_config
-fakes=$(mktemp -d /tmp/gate-screencast.XXXXXX)
+fakes=$(mktemp -d "${TMPDIR:-/tmp}/gate-screencast.XXXXXX")
 tmp_dirs+=("$fakes")
 export CHORA_BIN=$bin HOME=$fakes/home XDG_VIDEOS_DIR=$fakes/videos
 unset DBUS_SESSION_BUS_ADDRESS

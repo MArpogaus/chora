@@ -257,8 +257,8 @@ cell_check_names_four_errors() {
 }
 
 private_dirs() {
-    data=$(mktemp -d /tmp/gate-hud-data.XXXXXX)
-    cfg=$(mktemp -d /tmp/gate-hud-cfg.XXXXXX)
+    data=$(mktemp -d "${TMPDIR:-/tmp}/gate-hud-data.XXXXXX")
+    cfg=$(mktemp -d "${TMPDIR:-/tmp}/gate-hud-cfg.XXXXXX")
     tmp_dirs+=("$data" "$cfg")
     mkdir -p "$data/chora/huds" "$cfg/chora"
     cp -r "$fixtures/mine" "$data/chora/huds/mine"

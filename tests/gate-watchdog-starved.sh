@@ -17,7 +17,7 @@ export PATH=$bin:$PATH
 export CHORA_BIN=$bin
 unset DBUS_SESSION_BUS_ADDRESS
 seconds=${STARVE_S:-15}
-work=$(mktemp -d /tmp/gate-starved.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/gate-starved.XXXXXX")
 tmp_dirs+=("$work")
 temp_config
 

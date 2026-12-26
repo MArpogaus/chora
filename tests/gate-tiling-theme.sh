@@ -9,7 +9,7 @@
 set -u
 . "$(dirname "$0")/gate-lib.sh"
 need_bins chora choractl chora-tiling chora-probe
-fake=$(mktemp -d /tmp/gate-theme.XXXXXX)
+fake=$(mktemp -d "${TMPDIR:-/tmp}/gate-theme.XXXXXX")
 tmp_dirs+=("$fake")
 # shellcheck disable=SC2016 # the stand-in expands its own arguments
 printf '#!/bin/sh\nfor a in "$@"; do case $a in color-scheme) cat "%s/scheme" 2>/dev/null; exit 0 ;; esac; done\nexit 1\n' "$fake" >"$fake/busctl"

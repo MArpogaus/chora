@@ -57,7 +57,7 @@ done
 ok "a notice of chora-notify names the file and stands at the bottom right after the screenshot"
 
 dismiss_notices
-lone=$(mktemp -d /tmp/gate-launch.XXXXXX)
+lone=$(mktemp -d "${TMPDIR:-/tmp}/gate-launch.XXXXXX")
 tmp_dirs+=("$lone")
 cp "$bin/chora-tiling" "$lone/"
 if LC_ALL=C CHORA_FLAVOR_DIR=$lone/none CHORA_SHARED_DIR=$lone/none "$lone/chora-tiling" --launch power 2>"$lone/err"; then

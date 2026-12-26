@@ -12,7 +12,7 @@ need_bins chora chora-construct chora-mc chora-tiling chora-xp
 need foot
 python3 -I -c 'import PIL, yaml' 2>/dev/null || skip "python3 has no Pillow or PyYAML"
 
-log=$(mktemp /tmp/gate-playbook-tiling.XXXXXX)
+log=$(mktemp "${TMPDIR:-/tmp}/gate-playbook-tiling.XXXXXX")
 tmp_dirs+=("$log")
 trap gate_cleanup EXIT
 TOUR_REPO=$repo CHORA_BIN=$bin python3 -I "$repo/demo/playbook.py" --check --beats 1,2,3,4,5 >"$log" 2>&1

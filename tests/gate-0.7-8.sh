@@ -12,7 +12,7 @@ for what in chora choractl; do
     test -x "$bin/$what" || fail "no $bin/$what; build it first"
 done
 need foot
-out=$(mktemp -d /tmp/gate8.XXXXXX)
+out=$(mktemp -d "${TMPDIR:-/tmp}/gate8.XXXXXX")
 session_start 1280x800 # its EXIT trap ends the session, the events and the run
 "$bin/choractl" --name agent events surface.created >"$out/events" 2>/dev/null &
 pids+=($!)

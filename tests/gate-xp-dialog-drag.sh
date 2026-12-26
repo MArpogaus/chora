@@ -12,7 +12,7 @@ set -u
 . "$(dirname "$0")/gate-lib.sh"
 need jq
 need_bins chora choractl chora-xp
-shots=${SHOTS:-$(mktemp -d /tmp/gate-xp-dialog-drag.XXXXXX)}
+shots=${SHOTS:-$(mktemp -d "${TMPDIR:-/tmp}/gate-xp-dialog-drag.XXXXXX")}
 temp_config
 export HOME=$XDG_CONFIG_HOME/home
 mkdir -p "$HOME"

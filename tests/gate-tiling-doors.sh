@@ -12,7 +12,7 @@ need waybar
 need jq
 need_bins chora choractl chora-tiling
 flavor=$repo/flavors/tiling
-fake=$(mktemp -d /tmp/gate-doors.XXXXXX)
+fake=$(mktemp -d "${TMPDIR:-/tmp}/gate-doors.XXXXXX")
 marks=$fake/marks
 : >"$marks"
 for what in fuzzel swaylock; do

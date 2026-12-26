@@ -46,7 +46,7 @@ if [[ $# -gt 0 ]]; then
 fi
 
 # A short path, because a socket path has at most 107 bytes.
-runtime=$(mktemp -d /tmp/chora-hl.XXXXXX)
+runtime=$(mktemp -d "${TMPDIR:-/tmp}/chora-hl.XXXXXX")
 log=${CHORA_LOG:-$runtime/chora.log}
 pid=
 watcher=

@@ -24,7 +24,7 @@ python3 -I -c 'import PIL' 2>/dev/null || {
     exit 1
 }
 
-config=$(mktemp -d /tmp/chora-demo.XXXXXX)
+config=$(mktemp -d "${TMPDIR:-/tmp}/chora-demo.XXXXXX")
 mkdir -p "$config/foot" "$config/chora"
 printf '[main]\nfont=DejaVu Sans Mono:size=13\n' > "$config/foot/foot.ini"
 session=

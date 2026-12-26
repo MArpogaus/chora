@@ -180,13 +180,13 @@ gate_cleanup() {
     until_ok '[ -z "$(gate_programs)" ]' 6
     mapfile -t programs < <(gate_programs | sort -u)
     [ "${#programs[@]}" = 0 ] || kill -KILL "${programs[@]}" 2>/dev/null
-    case $session_runtime in /tmp/chora-hl.*) rm -rf "$session_runtime" ;; esac
+    case $session_runtime in */chora-hl.*) rm -rf "$session_runtime" ;; esac
     [ "$status" != 0 ] || rm -rf "${tmp_dirs[@]}"
 }
 # temp_config: a new empty XDG_CONFIG_HOME, so that no file of the user
 # reaches the gate; gate_cleanup removes it.
 temp_config() {
-    XDG_CONFIG_HOME=$(mktemp -d /tmp/gate-config.XXXXXX)
+    XDG_CONFIG_HOME=$(mktemp -d "${TMPDIR:-/tmp}/gate-config.XXXXXX")
     export XDG_CONFIG_HOME
     tmp_dirs+=("$XDG_CONFIG_HOME")
     trap gate_cleanup EXIT
@@ -199,7 +199,7 @@ write_dark() {
 }
 session_start() {
     local env_file=${env_file:-}
-    [ -n "$env_file" ] || { env_file=$(mktemp /tmp/gate-env.XXXXXX) && tmp_dirs+=("$env_file"); }
+    [ -n "$env_file" ] || { env_file=$(mktemp "${TMPDIR:-/tmp}/gate-env.XXXXXX") && tmp_dirs+=("$env_file"); }
     # shellcheck disable=SC2034 # read by the gate scripts that source this file
     GATE_ENV=$env_file
     : >"$env_file"
@@ -314,7 +314,7 @@ dismiss_notices() {
 layout_audit() {
     local tag=$1 dir out
     shift
-    dir=$(mktemp -d /tmp/gate-audit.XXXXXX)
+    dir=$(mktemp -d "${TMPDIR:-/tmp}/gate-audit.XXXXXX")
     tmp_dirs+=("$dir")
     ctl outputs >"$dir/outputs.json" || fail "$tag: no outputs"
     ctl query '*' >"$dir/nodes.json" || fail "$tag: no nodes"

@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: registry.fedoraproject.org/fedora:44@sha256:52740d9b1b9d04f1b325ef9625361b3260e992c84b1fe693365f6a188358e5ca
-      options: --privileged
+      options: --privileged --init
     timeout-minutes: 30
     strategy:
       fail-fast: false

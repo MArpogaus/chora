@@ -26,7 +26,7 @@ tests=$(realpath "$(dirname "$0")")
 out=$(realpath "${2:-$(mktemp -d)}")
 mkdir -p "$out"
 # A short path, because a socket path has at most 107 bytes.
-XDG_RUNTIME_DIR=$(mktemp -d /tmp/chora-agent-e2e.XXXXXX)
+XDG_RUNTIME_DIR=$(mktemp -d "${TMPDIR:-/tmp}/chora-agent-e2e.XXXXXX")
 export XDG_RUNTIME_DIR
 # No user manager of the host: choractl run starts programs as its
 # children, which the cleanup ends, and leaves no unit behind.

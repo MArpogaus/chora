@@ -27,7 +27,7 @@ session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 CHORA_FLAVOR_DIR=$flavor setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >/dev/null 2>&1 &
 run_pid $!
 grant screen.capture input.inject methods.call
-shot=$(mktemp /tmp/gate-leaves.XXXXXX)
+shot=$(mktemp "${TMPDIR:-/tmp}/gate-leaves.XXXXXX")
 tmp_dirs+=("$shot")
 pill_x() { python3 -I "$repo/tests/png-find.py" "$shot" 14 300 24 167 139 250; }
 until_ok 'ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 && [ -n "$(pill_x)" ]' 120 || fail "no accent pill of tag 1 in the bar"

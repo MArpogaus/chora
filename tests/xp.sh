@@ -51,7 +51,7 @@ theme=$(realpath "$(dirname "$0")/../flavors/xp/theme")
 assets=$(realpath "$(dirname "$0")/../flavors/xp/assets")
 mkdir -p "$out"
 # A short path, because a socket path has at most 107 bytes.
-XDG_RUNTIME_DIR=$(mktemp -d /tmp/chora-xp-e2e.XXXXXX)
+XDG_RUNTIME_DIR=$(mktemp -d "${TMPDIR:-/tmp}/chora-xp-e2e.XXXXXX")
 export XDG_RUNTIME_DIR
 # No user manager of the host: apps of the start menu run as children
 # of choractl, which the cleanup ends.

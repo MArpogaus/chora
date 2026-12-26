@@ -11,7 +11,7 @@ need jq
 need foot
 need_bins chora choractl chora-xp chora-tiling chora-notify chora-assistant chora-probe
 
-dir=$(mktemp -d /tmp/persona-keep.XXXXXX)
+dir=$(mktemp -d "${TMPDIR:-/tmp}/persona-keep.XXXXXX")
 tmp_dirs+=("$dir")
 started=
 stop_started() {

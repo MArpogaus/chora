@@ -13,7 +13,7 @@ for what in chora choractl chora-tiling; do
 done
 need foot
 test "$(id -u)" = 0 && test -d /sys/module/vkms || skip "needs root and the vkms module"
-rt=$(mktemp -d /tmp/gate3.XXXXXX)
+rt=$(mktemp -d "${TMPDIR:-/tmp}/gate3.XXXXXX")
 log=$rt/chora.log
 env -u WAYLAND_DISPLAY -u DISPLAY XDG_RUNTIME_DIR="$rt" \
     "$bin/chora" -- sh -c "foot & exec '$bin/chora-tiling'" >"$log" 2>&1 &

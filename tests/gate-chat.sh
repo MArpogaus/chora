@@ -113,7 +113,7 @@ fi
 folders=("$@")
 [ ${#folders[@]} -gt 0 ] || mapfile -t folders < <("$bin/chora-assistant" --list-huds | awk '{print $1}')
 [ ${#folders[@]} -gt 0 ] || fail "chora-assistant --list-huds names no folder"
-out=${SHOTS:-$(mktemp -d /tmp/gate-chat.XXXXXX)}
+out=${SHOTS:-$(mktemp -d "${TMPDIR:-/tmp}/gate-chat.XXXXXX")}
 mkdir -p "$out"
 for folder in "${folders[@]}"; do
     "$0" --one "$folder" "$out" || exit 1

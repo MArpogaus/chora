@@ -11,7 +11,7 @@ set -u
 for what in chora choractl chora-xp; do
     test -x "$bin/$what" || fail "no $bin/$what; build it first"
 done
-config=$(mktemp -d /tmp/gate-xp-settings.XXXXXX)
+config=$(mktemp -d "${TMPDIR:-/tmp}/gate-xp-settings.XXXXXX")
 export XDG_CONFIG_HOME=$config
 session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 file=$config/chora/chora-xp.yaml

@@ -27,7 +27,7 @@ need waybar
 need jq
 need_bins chora choractl chora-tiling
 flavor=$repo/flavors/tiling
-fake=$(mktemp -d /tmp/gate-programs.XXXXXX)
+fake=$(mktemp -d "${TMPDIR:-/tmp}/gate-programs.XXXXXX")
 marks=$fake/marks
 : >"$marks"
 printf '#!/bin/sh\ncase "$*" in *looks-word*) exec %s "$@" ;; esac\necho "$*" >>"%s"\n' "$bin/chora-tiling" "$marks" >"$fake/chora-tiling"

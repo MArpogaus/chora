@@ -14,7 +14,7 @@ set -u
 . "$(dirname "$0")/gate-lib.sh"
 need jq
 need_bins chora choractl chora-xp chora-assistant
-shots=${SHOTS:-$(mktemp -d /tmp/gate-xp-chat-idle.XXXXXX)}
+shots=${SHOTS:-$(mktemp -d "${TMPDIR:-/tmp}/gate-xp-chat-idle.XXXXXX")}
 mkdir -p "$shots"
 
 temp_config

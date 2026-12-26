@@ -154,7 +154,7 @@ run_theme() {
     mkdir -p "$XDG_DATA_HOME/chora/huds"
     rm -rf "$XDG_DATA_HOME/chora/huds/mc" "$work/claims.answers"
     cp -rL "$repo/plugins/chora-mc/hud" "$XDG_DATA_HOME/chora/huds/mc"
-    env_file=$(mktemp /tmp/gate-env.XXXXXX) CHORA_TEST_FLAGS=--test-injected-press-is-real session_start 1280x800
+    env_file=$(mktemp "${TMPDIR:-/tmp}/gate-env.XXXXXX") CHORA_TEST_FLAGS=--test-injected-press-is-real session_start 1280x800
     grant screen.capture input.inject methods.call
     rm -f "$work/voice.in"
     mkfifo "$work/voice.in"

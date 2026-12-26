@@ -32,7 +32,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ $# -gt 0 ] || { echo "under-load.sh: no command" >&2; exit 2; }
-[ -n "$keep" ] || keep=$(mktemp -d /tmp/under-load.XXXXXX)
+[ -n "$keep" ] || keep=$(mktemp -d "${TMPDIR:-/tmp}/under-load.XXXXXX")
 mkdir -p "$keep"
 busy=()
 end_busy() {

@@ -14,7 +14,7 @@ done
 need python3
 grep -rqs basic_13-24 /usr/share/X11/xkb/rules || skip "xkeyboard-config here has no fkeys option"
 export XKB_DEFAULT_OPTIONS=fkeys:basic_13-24
-out=$(mktemp /tmp/gate6.XXXXXX.py)
+out=$(mktemp "${TMPDIR:-/tmp}/gate6.XXXXXX.py")
 trap 'rm -f "$out"' EXIT
 cat >"$out" <<'PY'
 import json, os, socket, sys, time

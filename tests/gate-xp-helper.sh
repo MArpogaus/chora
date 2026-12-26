@@ -25,7 +25,7 @@ if [ "$cell" = all ]; then
 fi
 need jq
 need_bins chora choractl chora-xp chora-assistant
-shots=${SHOTS:-$(mktemp -d /tmp/gate-xp-helper.XXXXXX)}
+shots=${SHOTS:-$(mktemp -d "${TMPDIR:-/tmp}/gate-xp-helper.XXXXXX")}
 mkdir -p "$shots"
 
 temp_config

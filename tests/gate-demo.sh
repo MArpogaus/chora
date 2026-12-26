@@ -22,7 +22,7 @@ need foot
 python3 -I -c 'import PIL' 2>/dev/null || skip "python3 has no Pillow"
 test -x "$repo/demo/scene-construct.sh" || fail "no demo/scene-construct.sh"
 
-work=$(mktemp -d /tmp/gate-demo.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/gate-demo.XXXXXX")
 tmp_dirs+=("$work")
 CHORA_BIN=$bin "$repo/demo/scene-construct.sh" >"$work/env" 2>&1 &
 pids+=($!)

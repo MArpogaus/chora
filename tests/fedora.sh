@@ -24,8 +24,8 @@ if [ -z "$("$engine" ps -q --filter "name=^$name\$")" ]; then
     common=$(cd "$repo" && cd "$(git rev-parse --git-common-dir)" && pwd)
     mounts=(-v "$repo:$repo" -v "${CARGO_HOME:-$HOME/.cargo}/registry:/root/.cargo/registry")
     [[ $common == "$repo"/* ]] || mounts+=(-v "$common:$common")
-    "$engine" run -d --name "$name" --privileged --network host --security-opt label=disable "${mounts[@]}" \
-        -e https_proxy -e http_proxy -e no_proxy "$image" sleep infinity >/dev/null
+    "$engine" run -d --init --name "$name" --privileged --network host --security-opt label=disable "${mounts[@]}" \
+        -e https_proxy -e http_proxy -e no_proxy "$image" tail -f /dev/null >/dev/null
     [ -z "${CHORA_CA:-}" ] || {
         "$engine" cp "$CHORA_CA" "$name:/etc/pki/ca-trust/source/anchors/extra.pem"
         "$engine" exec "$name" update-ca-trust

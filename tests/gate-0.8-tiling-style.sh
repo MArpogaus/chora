@@ -10,7 +10,7 @@ set -u
 for what in chora choractl chora-tiling chora-probe; do
     test -x "$bin/$what" || fail "no $bin/$what; build it first"
 done
-config=$(mktemp -d /tmp/gate-style.XXXXXX)
+config=$(mktemp -d "${TMPDIR:-/tmp}/gate-style.XXXXXX")
 export XDG_CONFIG_HOME=$config
 session_start 1280x800 -- "$bin/chora-tiling"
 file=$config/chora/chora-tiling.yaml

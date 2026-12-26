@@ -18,7 +18,7 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 bin=${BIN:-$repo/target/debug}
-tmp=$(mktemp -d /tmp/chora-chat.XXXXXX)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/chora-chat.XXXXXX")
 pids=()
 cleanup() {
     local pid

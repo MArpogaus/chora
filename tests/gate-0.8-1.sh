@@ -10,7 +10,7 @@ for what in chora choractl chora-tiling chora-probe; do
     test -x "$bin/$what" || fail "no $bin/$what; build it first"
 done
 need python3
-out=$(mktemp -d /tmp/gate1.XXXXXX)
+out=$(mktemp -d "${TMPDIR:-/tmp}/gate1.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 session_start 1280x800 -- "$bin/chora-tiling"
 # `choractl mcp` is confined: tiling.focus goes through methods.call.
