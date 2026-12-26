@@ -5,7 +5,19 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-26, evening)
-- dev = 19048cb7d with steps 3 and 4 and the answers to the second verdict; 25 of 25 green on the session branch, dev's own run is going.
+- dev = 493ea97f1 (steps 3 to 5, the tours). Green on the session branch; dev's own run had one red: a test of voice that read the
+  number of a process before the shell had written it. Fixed on the session branch (e7cbc6d05), which waits for its run.
+- Step 5, first half: each tour shows all that its look can do, no gap, no red (12-26): xp 95 acts, tiling 116, construct 96, mc 77.
+  Reasons for what is left out: `demo/tour/unshown.toml`. Found on the way and fixed: construct's settings were grey over a dark window
+  and lit the window behind; a window that a helper pulls stayed on its face; mc's settings opened under the drawer.
+- Three reds of the first push, all in tests: two gates raced a slow runner; the new chapter of construct did not end programs that
+  `choractl run` had started, which belong to no session.
+- Step 5, second half: `demo/tour/film.py` cuts a film per look from its tour. The first take of construct broke: `choractl record`
+  ended when a plugin ended during a recording (fixed). The films are recorded again.
+- Step 6 begun: `tests/soak.py LOOK --minutes N --seed N`, random acts of a person, rest after 60, then checks. About 7,000 acts
+  so far: no crash. Found and fixed: the key list and the settings stayed when a terminal took the keyboard, and
+  Escape did not reach them (tiling, mc, construct); mc said that nobody held the focus after the launcher closed.
+  Open: does the memory of the core level off (it swings by 15 MB); a pale "Show column" in mc, seen once.
 - mc: a window dropped on it shows after 673 ms (debug build), 492 on 11-19; 100 ms won on 12-26, the rest probably the full column.
 - Step 4, causes: menus of xp took no click on a second screen (output against scene coordinates); construct's tour pulled a window
   the way the owner gave up on 12-08; the mc gate and tour took a door before mc had placed it. All five tours are green and run
@@ -46,7 +58,7 @@ notes tight. Push back on contradictions.
    (c) xp's keyboard onto the kit's `Focus`, alone, red tests first, only with green tours of xp (both judges: highest risk).
 4. **Then the bugs:** built, see State.
 5. **Tours complete.** xp first: its planted bug passed everything. Keys, settings, methods and dialogs come from the product (`settings.get`, schemas, `clients.list`, a list
-   per look); shown means the runtime logged the act. Gaps first in xp and tiling, then construct and mc. From the same acts:
+   per look); shown means the runtime logged the act. Gaps first in xp and tiling, then construct and mc (all four done). From the same acts:
    the full tour as a check and a short film to show. Doors keep the cells that test absence.
 6. **Daily driver without the ZBook:** a long run per look for crashes and leaks, install from the package, hotplug; flaws of the
    open list that block or lose work come at once, whatever step runs.
