@@ -55,7 +55,8 @@
 # checked by the any-test rule, not per id. With `--red-first-run` (the
 # red-first step passes it) the Rust #[test] functions added by the test
 # commits of each `fix` (the ones named above, after the previous fix of the
-# same ids) are run at the fix's first parent, and at least one must fail
+# same ids; not a `feat` when the fix names no id and adds a test itself, for
+# the test of a feature is its own) are run at the fix's first parent, and at least one must fail
 # there: else the step prints RED-FIRST NOT RED with the sha and the tests
 # that pass. A test only in a tests/gate-*.sh, selftest or Python script, in
 # the fix commit itself, or that did not run on the parent is named and not

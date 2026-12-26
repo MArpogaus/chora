@@ -210,6 +210,10 @@ names_file() {
     return 1
 }
 
+own_test_of_a_feat() {
+    grep -Eq '^feat(\([^)]*\))?!?:' <<<"$(git log -1 --format=%s "$1")" && [ -n "$(rust_tests_added "$2")" ]
+}
+
 run_named() {
     local crate=$1 files=$2 out name path bfile failed=() passed=()
     shift 2
@@ -294,6 +298,7 @@ red_first_range() {
         for ((j = prev + 1; j < i; j++)); do
             c=${shas[j]}
             git merge-base --is-ancestor "$c" "$sha^" || continue
+            [ -n "$ids" ] || ! own_test_of_a_feat "$c" "$sha" || continue
             [ -z "$ids" ] || shares_id "$ids" "$(commit_ids "$c")" || continue
             commit_changes_test "$c" || {
                 is_test_commit "$(git log -1 --format=%s "$c")" && git show --format= --name-only "$c" | grep -q '\.rs$' && edits=1

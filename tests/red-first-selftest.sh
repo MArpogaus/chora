@@ -105,6 +105,24 @@ check "a test in the fix commit itself is named, not run" "$(grep -c "^red-first
 fresh
 add_src 'a + b'
 add_test
+rr_commit "feat(x): adds"
+printf '#[test]\nfn it_adds_none() {\n    assert_eq!(rfx::add(1, 0), 1);\n}\n' >>"$rr/tests/it.rs"
+rr_commit "fix(x): add stays right and its test"
+fix=$(git -C "$rr" rev-parse --short HEAD)
+out=$(red)
+check "the test of a feature is not the one of a later fix with its own" "$(grep -c "^red-first: $fix test in the fix commit, not run" <<<"$out")" 1
+
+fresh
+add_src 'a + b'
+add_test
+rr_commit "feat(x): adds"
+add_src 'a + b + 0'
+rr_commit "fix(x): add stays right"
+check "a fix without a test still answers for the one before it" "$(red | grep -c 'NOT RED')" 1
+
+fresh
+add_src 'a + b'
+add_test
 rr_commit "test(x): adds is 3 (sh-9)"
 add_src 'a + b + 0'
 rr_commit "fix(x): add stays right (sh-9)"
