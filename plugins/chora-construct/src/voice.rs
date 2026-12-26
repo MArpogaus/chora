@@ -38,9 +38,10 @@ impl Construct {
         if let crate::Content::Note { title, .. } = &pane.content {
             return title.clone();
         }
+        let name = pane.name.clone();
         let fallback = match &pane.content {
             crate::Content::Manager { manager } => crate::names::manager_name(manager),
-            _ => pane.name.clone(),
+            _ => name.clone(),
         };
         let Some(surface) = pane.window().map(str::to_owned) else {
             return fallback;
@@ -49,20 +50,29 @@ impl Construct {
             crate::Content::Window { command } => command.clone(),
             _ => None,
         };
-        let label = self.window_label(&surface, command.as_deref());
+        let label = self.window_label(&surface, &name, command.as_deref());
         if label.is_empty() { fallback } else { label }
     }
 
-    /// The label of the window `surface` that was started with `command`,
-    /// from what the core knows of it now.
-    pub(crate) fn window_label(&mut self, surface: &str, command: Option<&str>) -> String {
+    /// The label of the window `surface`, `name` in the space, that was
+    /// started with `command`, from what the core knows of it now.
+    pub(crate) fn window_label(
+        &mut self,
+        surface: &str,
+        name: &str,
+        command: Option<&str>,
+    ) -> String {
         let info = (self.rt.conn.query(&format!("id:{surface}")).ok())
             .and_then(|nodes| nodes.into_iter().next()?.surface)
             .unwrap_or_default();
-        crate::names::pane_label(
+        let label = crate::names::pane_label(
             (info.title.as_deref(), info.app_id.as_deref()),
             (command, &self.settings.value.terminal()),
             chora_kit::words::Language::of_session(),
-        )
+        );
+        if info.title.is_some_and(|title| title.trim() == label) {
+            return label;
+        }
+        crate::names::numbered(label, name)
     }
 }

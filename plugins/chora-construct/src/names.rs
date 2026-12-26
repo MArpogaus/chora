@@ -66,6 +66,19 @@ pub fn pane_label(
     app_name(app)
 }
 
+/// The label of a window that has no title of its own, with the number of
+/// its `name` in the space, as `foot-2`: two terminals are told apart.
+#[must_use]
+pub fn numbered(label: String, name: &str) -> String {
+    let number = (name.rsplit_once('-')).and_then(|(_, n)| n.parse::<u32>().ok());
+    match number {
+        Some(n) if !label.is_empty() && !label.ends_with(&format!(" {n}")) => {
+            format!("{label} {n}")
+        }
+        _ => label,
+    }
+}
+
 /// The display name of a window manager.
 #[must_use]
 pub fn manager_name(manager: &str) -> String {

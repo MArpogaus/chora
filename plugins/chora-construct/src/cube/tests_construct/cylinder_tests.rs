@@ -735,3 +735,36 @@ fn the_start_card_goes_when_a_cylinder_comes() {
     construct.draw_start().unwrap();
     assert!(!construct.start_card.up);
 }
+
+/// Two terminals on a cylinder, the camera in the second one, as a
+/// simulated user on 12-26 had them.
+fn two_seated(tag: &str) -> (Construct, FakeCore, Log) {
+    let (mut construct, core, lines) = with_a_window(tag);
+    construct.settings.value.terminal = "true".into();
+    let _ = spawned(&mut construct);
+    for (name, now) in [("s2", 10_000.0), ("s3", 20_000.0)] {
+        construct.terminal_beside().unwrap();
+        terminal_comes(&mut construct, &core, name);
+        rest(&mut construct, now);
+        rest(&mut construct, now + 100.0);
+    }
+    (construct, core, lines)
+}
+
+/// Three terminals had one name on their labels and in the window list.
+#[test]
+fn programs_of_one_name_get_numbers() {
+    let (mut construct, _core, _lines) = two_seated("cylinder-names");
+    let names = ["foot", "foot-2", "foot-3"];
+    for (pane, name) in construct.panes.iter_mut().zip(names) {
+        pane.name = name.into();
+        pane.content = crate::Content::Window {
+            command: Some("true".into()),
+        };
+    }
+    let titles = [0, 1, 2].map(|k| construct.pane_title(k));
+    assert_eq!(titles, ["Terminal", "Terminal 2", "Terminal 3"]);
+    construct.panes.remove(0);
+    let titles = [0, 1].map(|k| construct.pane_title(k));
+    assert_eq!(titles, ["Terminal 2", "Terminal 3"], "a name stays");
+}

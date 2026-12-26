@@ -263,7 +263,8 @@ mockups rendered over real captures.
     window has no first buffer is clear, with its mirror image and its
     label, and fades in (rule 24) from when the buffer comes, the label after it. The pane label is the window title; while the title is
     empty or only names the program it reads `Terminal` for the terminal
-    that the construct started, else the app id as a name, never the id.
+    that the construct started, else the app id as a name, never the id;
+    the second one of a name reads `Terminal 2`, and so on.
     A label fades out over 120 ms with its pane, and no label shows in
     use mode. A refused give says `Tiling did not take the window:
     <reason>.` with the display name of the manager.

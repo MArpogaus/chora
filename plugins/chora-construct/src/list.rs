@@ -175,7 +175,7 @@ impl Construct {
         let query = (self.list.as_ref()).map_or_else(String::new, |l| l.query.to_lowercase());
         let mut rows = Vec::new();
         for entry in self.windows()? {
-            let label = self.list_label(&entry.surface);
+            let label = self.list_label(&entry);
             let found = |name: &str| name.to_lowercase().contains(&query);
             if found(&entry.name) || found(&label) {
                 rows.push(Row {
@@ -189,10 +189,11 @@ impl Construct {
 
     /// The name of a window in the list: the one on the label of its pane,
     /// so that a window has one name everywhere.
-    fn list_label(&mut self, surface: &str) -> String {
+    fn list_label(&mut self, entry: &Entry) -> String {
+        let surface = entry.surface.as_str();
         match (self.panes.iter()).position(|p| p.window() == Some(surface)) {
             Some(pane) => self.pane_title(pane),
-            None => self.window_label(surface, None),
+            None => self.window_label(surface, &entry.name, None),
         }
     }
 
