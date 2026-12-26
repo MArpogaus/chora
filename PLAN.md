@@ -4,11 +4,16 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-26, 12:45 UTC)
-- dev = 0ecb0636c, CI green. Session branch 59b189fc1: docs pruned, foot colours fixed for Fedora, all gates in CI on 13 machines
-  (second run: 14 minutes, 8 of 13 groups green; the reds were differences of Fedora 44, one of them a real bug).
-- Round 105 (d2b97658c), the last of the old kind: 86 of 88, both reds known. dev gets the first commit whose CI, gates
-  included, is green. **Test here in Fedora:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker).
+## State (12-26, evening)
+- dev = 727d13b86, whole CI green (22 of 22, gates included). In it: docs pruned, foot 1.26 colours, a text for a terminal is never
+  lost, the tours of xp and tiling green. ZBook commands (2c) sent on 12-26.
+- **Building is stopped (owner, 12-26): the structure is thought through first.** An architect (Opus, xhigh) drafts it, an Opus and a
+  Fable judge review it (high), the plan is sharpened, open questions go to the owner in a dialog. KISS and POLS. Occasion: "no wm
+  code in core"; stacking code in `chora-kit`. Nothing of step 3 is built before the owner has answered.
+- Local in wt/fix, not on dev: 561f4f3d4 (tours of xp and tiling as CI steps), ce0ee6793 (geometry into the kit, undecided).
+- Tours of mc (1 red: the launcher ends undeclared), handover (Send To Tiling fails, libx264) and construct (window does not become
+  a pane) are red on Fedora; causes not found yet.
+- **Test here in Fedora:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker).
 
 ## Why the way of working changes
 | Seen | Consequence |
