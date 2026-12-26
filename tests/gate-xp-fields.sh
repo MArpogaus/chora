@@ -137,6 +137,7 @@ red() {
 centre() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | [.[0] + .[2] / 2, .[1] + .[3] / 2] | map(floor) | join(",")'; }
 rect() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | map(floor) | join(" ")'; }
 click_node() { inject "[{\"pointer_move\": {\"position\": [$(centre "$1")]}}, {\"click\": {}}]"; }
+taskbar_stands() { [ "$(ctl query owner:panel | jq length)" -gt 0 ]; }
 dialog_cell() {
     local scale=$1 w h x y fw out
     temp_config
@@ -145,6 +146,7 @@ dialog_cell() {
     session_start "1280x800@$scale" -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
     grant screen.capture input.inject
     read -r w h <<<"$(ctl outputs | jq -r '.[0].size | map(floor) | join(" ")')"
+    until_ok taskbar_stands 60 || fail "no taskbar"
     sleep 2
     inject "[{\"pointer_move\": {\"position\": [$((w - 30)), $((h - 12))]}}, {\"click\": {}}, {\"click\": {}}]"
     ctl wait id:xp-dlg-datetime-content-c-year --timeout 10 >/dev/null || fail "${scale}x: Date and Time does not open"
@@ -225,6 +227,7 @@ help_cell() {
     mkdir -p "$HOME"
     session_start "1280x720@1" -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
     grant screen.capture input.inject
+    until_ok taskbar_stands 60 || fail "no taskbar"
     sleep 2
     inject '[{"shortcut": {"keys": "Super+F1"}}]'
     ctl wait id:xp-dlg-help-content-body --timeout 10 >/dev/null || fail "720: Help does not open"

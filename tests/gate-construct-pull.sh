@@ -413,11 +413,23 @@ still() {
 draws_nothing() { still || fail "a still desktop with $1 draws: $(drawn), 2 s later $(sleep 2; drawn)"; }
 draws_nothing "a pane beside the cube"
 ok "a still desktop with a pane beside the cube draws nothing, by render.stats, and no pane has the focus glow while the keys go to the cube"
-call pane.fly "{\"name\": \"$(pane_name "$surface")\"}" >/dev/null || fail "pane.fly"
-inject '[{"key": {"key": "x", "state": "pressed"}}, {"key": {"key": "x", "state": "released"}}]'
-[ "$(node "$surface" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0])')" = "construct-pane-$surface" ] ||
-    fail "the fly-in ended before the key: the check proves nothing: $(node "$surface")"
-until_ok 'grep -q "^key 45$" "$work/given-probe.log"' 20 ||
+still_flying() { [ "$(node "$surface" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0])')" = "construct-pane-$surface" ]; }
+flown=""
+for typed in "x 45" "c 46" "v 47" "b 48"; do
+    letter=${typed% *}
+    call pane.fly "{\"name\": \"$(pane_name "$surface")\"}" >/dev/null || fail "pane.fly"
+    inject "[{\"key\": {\"key\": \"$letter\", \"state\": \"pressed\"}}, {\"key\": {\"key\": \"$letter\", \"state\": \"released\"}}]"
+    if still_flying; then
+        flown=${typed#* }
+        break
+    fi
+    settle
+    inject '[{"shortcut": {"keys": "Alt+Escape"}}]'
+    until_ok still_flying 40 || fail "Alt+Escape does not step out of the pane: $(node "$surface")"
+    settle
+done
+[ -n "$flown" ] || fail "each fly-in ended before the key: the check proves nothing: $(node "$surface")"
+until_ok 'grep -q "^key $flown$" "$work/given-probe.log"' 20 ||
     fail "a key typed during the fly-in did not reach the window: $(tail -n 3 "$work/given-probe.log")"
 ok "a key typed during the fly-in reaches the window"
 call cube.close '{}' >/dev/null || fail "cube.close"
