@@ -208,15 +208,14 @@ impl Mc {
         commands
     }
 
-    /// The settings without the theme and the write effect, which new
-    /// text reads when it writes: no node that stands depends on them.
+    /// The settings without what changes no node that stands: the theme,
+    /// the write effect, which new text reads when it writes, and the hours
+    /// of the clocks, which are written anew as each minute writes them.
     pub(crate) fn shape_of(&self) -> Value {
         let mut shape = serde_json::to_value(&self.settings.value).unwrap_or_default();
         if let Some(map) = shape.as_object_mut() {
             map.remove("theme");
             map.remove("write");
-            let hours = self.settings.value.common.system.clock.hours;
-            map.insert("clock".into(), hours.into());
         }
         shape
     }

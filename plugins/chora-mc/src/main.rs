@@ -885,11 +885,18 @@ impl Plugin for Mc {
         let same_shape = self.built && !plain && self.shape.as_ref() == Some(&self.shape_of());
         let theme_only = same_shape && self.themed != Some(self.theme_of());
         let no_look = same_shape && !theme_only;
+        let clocks = if same_shape {
+            self.tick_clocks()
+        } else {
+            Vec::new()
+        };
         self.rt.start_grabs();
         self.grab_all()
             .and_then(|()| self.rt.end_grabs())
             .and_then(|()| {
+                self.apply(clocks)?;
                 if no_look {
+                    self.render()?;
                     return self.rows_follow();
                 }
                 if theme_only && self.recolor()? {
@@ -2033,15 +2040,26 @@ mod tests {
     }
 
     /// The clocks of the page read the hours that the person wants, at
-    /// once after the change of the system settings.
+    /// once after the change of the system settings. The look stands
+    /// meanwhile: it went away and came back at a click on "12 hours", and
+    /// a second click in that time was lost.
     #[test]
     fn the_clocks_of_mc_have_the_hours_of_the_system() {
-        let (mut mc, _model) = crate::testing::mc("clock-hours", [1920, 1080]);
+        let (mut mc, model) = crate::testing::mc("clock-hours", [1920, 1080]);
+        let stays = super::create(
+            "mc-stays",
+            NodeKind::Group,
+            super::NAME,
+            PropsUpdate::default(),
+        );
+        mc.apply(vec![stays]).unwrap();
         let file = mc.settings.file().to_owned();
         for (hours, half) in [(12, true), (24, false)] {
             chora_kit::testing::set_system(&mut mc, &file, "clock.hours", hours);
             let timed: Vec<&String> = mc.clocks.values().filter(|c| c.contains(':')).collect();
             assert!(!timed.is_empty(), "the page has a clock");
+            let stands = model.lock().unwrap().scene.node("mc-stays").is_some();
+            assert!(stands, "{hours} hours: the look was taken down");
             for clock in timed.into_iter().chain([&mc.time()]) {
                 assert_eq!(clock.ends_with('M'), half, "{hours} hours: {clock}");
             }
