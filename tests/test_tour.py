@@ -1001,6 +1001,17 @@ class ChaptersB(unittest.TestCase):
         text = (ROOT / "demo" / "tour" / "chapters" / "mc.py").read_text()
         self.assertIn('[f"{BIN}/chora-notify"]', text)
 
+class Companions(unittest.TestCase):
+    """`stop` of a session ends the programs that the session started beside the look."""
+
+    def test_the_pid_of_a_started_companion_is_kept(self):
+        self.assertEqual(launch.started_pids('{"pid":610,"token":"t","unit":null}\n'), [610])
+
+    def test_a_unit_or_a_failed_start_has_no_pid(self):
+        self.assertEqual(launch.started_pids('{"pid":null,"token":null,"unit":"chora-run-1.service"}'), [])
+        self.assertEqual(launch.started_pids(""), [])
+
+
 class TilingArgv(unittest.TestCase):
     """RV9-2/3: chora-tiling starts its own bar and wallpaper (ccf7ebab) unless it gets `--no-companions`,
     and the tiling chapter starts waybar itself: two bars on one output, tiles 40 px lower and a bar

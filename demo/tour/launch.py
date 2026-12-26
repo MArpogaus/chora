@@ -228,6 +228,15 @@ def notepad_app(stub, letter=f"{NOTES}/letter.txt"):
 FRIDAY = "# Friday\n\n- Release notes for 0.9 (Anna, by noon)\n- Review the cube merge request\n- Design review at 15:30\n"
 
 
+def started_pids(answer):
+    """The pid in the answer of `choractl run`; none for a unit of systemd, or when nothing started."""
+    try:
+        pid = json.loads(answer).get("pid")
+    except ValueError:
+        return []
+    return [pid] if pid else []
+
+
 class Launcher:
     def __init__(self, name, size="1280x720", entries=None):
         """`entries`: the transcript of the fake voice agent, `ENTRIES` unless the chapter says another (rtr7-1:
@@ -319,10 +328,18 @@ class Launcher:
         if voice:
             self.start_voice(env)
         for argv in companions:
-            subprocess.run([f"{BIN}/choractl", "run", "setsid", *argv], env=dict(env, CHORA_FLAVOR_DIR=f"{REPO}/flavors/{flavor}") if flavor else env, check=False, capture_output=True)
+            self.companion(argv, dict(env, CHORA_FLAVOR_DIR=f"{REPO}/flavors/{flavor}") if flavor else env)
         if not any(argv[0].endswith("chora-notify") for argv in companions):
             self.ensure_notify(env)
         return env
+
+    def companion(self, argv, env):
+        """Starts a program beside the look as its flavor does. `stop` ends a program of chora: on its own it waits
+        30 s for a core that comes back (COME_BACK of chora_kit::runtime), and the next step would find it. Any other
+        program goes with the core; a `dbus-run-session` that a signal ends would leave its daemon."""
+        started = subprocess.run([f"{BIN}/choractl", "run", "setsid", *argv], env=env, check=False, capture_output=True, text=True)
+        if argv[0].startswith(f"{BIN}/"):
+            self.pids += started_pids(started.stdout)
 
     def ensure_notify(self, env):
         """Every product starts chora-notify; a look without it shows no notice and no launcher failure.
@@ -335,7 +352,7 @@ class Launcher:
         serving = lambda: subprocess.run(state, env=env, capture_output=True).returncode == 0
         if serving():
             return
-        subprocess.run([f"{BIN}/choractl", "run", "setsid", f"{BIN}/chora-notify"], env=env, check=False, capture_output=True)
+        self.companion([f"{BIN}/chora-notify"], env)
         end = time.monotonic() + NOTIFY_WAIT
         while not serving():
             if time.monotonic() > end:
