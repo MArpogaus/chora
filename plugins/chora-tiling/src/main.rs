@@ -26,6 +26,7 @@ mod methods;
 mod overlay;
 mod picker;
 mod reload;
+mod resize;
 mod snapshots;
 mod state;
 mod theme;
@@ -45,7 +46,7 @@ use crate::{
     methods::exported_methods,
     wm::{Effect, OutputTags, Placement, WINDOW_KEY, Wm},
 };
-use chora_kit::wm::focus::Focus;
+use chora_kit::wm::{focus::Focus, resize::Resize};
 use chora_kit::{
     actions::{
         System,
@@ -180,6 +181,8 @@ struct Tiling {
     /// The window that the binding of `drag` or a move of its client
     /// holds, and the pointer relative to the window.
     dragged: Option<(String, [f64; 2])>,
+    /// The floating window that the binding of `resize` resizes.
+    resize: Option<Resize>,
     /// The window whose grip is held down: it swaps with the tile under the
     /// pointer where the button goes up (ti-60).
     gripped: Option<String>,
@@ -574,6 +577,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         saved: HashMap::new(),
         claimed: None,
         dragged: None,
+        resize: None,
         gripped: None,
         springs: None,
         bent: HashMap::new(),
@@ -610,9 +614,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     tiling.adopt_system();
     tiling.apply_theme(false);
     tiling.start()?;
-    if !args.no_companions {
-        theme::start_companions();
-    }
+    theme::start_companions(!args.no_companions);
     tiling.still = false;
     Ok(serve(&mut tiling)?)
 }
@@ -1017,7 +1019,10 @@ impl Tiling {
         {
             return self.helper_panel(data);
         }
-        match (self.overlay_event(&event)).or_else(|| self.button_event(&event)) {
+        let done = (self.overlay_event(&event))
+            .or_else(|| self.button_event(&event))
+            .or_else(|| self.resize_event(&event));
+        match done {
             Some(done) => done,
             None => self.handle_scene(event),
         }
@@ -1570,6 +1575,7 @@ mod tests {
             saved: HashMap::new(),
             claimed: None,
             dragged: None,
+            resize: None,
             gripped: None,
             springs: None,
             effects: Driver::new(effects),

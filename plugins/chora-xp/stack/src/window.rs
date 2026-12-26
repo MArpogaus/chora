@@ -7,6 +7,7 @@ use crate::{
     decoration::{self, Button, Frame, Look, SHADOW},
     theme::{Rect, Theme, pixel},
 };
+use chora_kit::wm::resize::Edges;
 use chora_scene::{Command, Mesh, PropsUpdate, ToplevelState, Transform};
 
 /// How far beyond its frame a window still takes a press on an edge, the
@@ -16,20 +17,6 @@ pub const GRIP: i32 = 6;
 const CORNER: i32 = 16;
 /// The smallest frame: XP keeps the buttons and a bit of the title.
 const MIN_FRAME: [i32; 2] = [112, Frame::Window.outer([0, 1])[1]];
-
-/// The edges that a drag of the border of a frame moves.
-#[allow(clippy::struct_excessive_bools, reason = "four edges")]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Edges {
-    /// The left edge.
-    pub left: bool,
-    /// The right edge.
-    pub right: bool,
-    /// The top edge.
-    pub top: bool,
-    /// The bottom edge.
-    pub bottom: bool,
-}
 
 /// The edges under a point of the scene: within `inside` pixels inside a
 /// frame or [`GRIP`] pixels outside it. Near a corner both of its edges
@@ -56,28 +43,6 @@ pub fn edges_at([x, y, w, h]: Rect, inside: i32, point: [f64; 2]) -> Option<Edge
         found.right |= px >= x + w - CORNER;
     }
     (found != Edges::default()).then_some(found)
-}
-
-/// A frame after a drag of its edges by a distance: the opposite edges
-/// stay, and the frame keeps a smallest size.
-#[must_use]
-pub fn resized([x, y, w, h]: Rect, edges: Edges, [dx, dy]: [i32; 2], [mw, mh]: [i32; 2]) -> Rect {
-    let (x, w) = edge([x, w], dx, [edges.left, edges.right], mw);
-    let (y, h) = edge([y, h], dy, [edges.top, edges.bottom], mh);
-    [x, y, w, h]
-}
-
-/// One axis of [`resized`]: the low edge moves with the far edge fixed,
-/// or the high edge moves.
-fn edge([pos, size]: [i32; 2], d: i32, [low, high]: [bool; 2], min: i32) -> (i32, i32) {
-    if low {
-        let new = (size - d).max(min);
-        (pos + size - new, new)
-    } else if high {
-        (pos, (size + d).max(min))
-    } else {
-        (pos, size)
-    }
 }
 
 /// A window that the plugin manages.
@@ -550,32 +515,6 @@ mod tests {
         }
         assert_eq!(named(edges_at(frame, 0, [100.0, 250.0])), "-");
         assert_eq!(named(edges_at(frame, 0, [97.0, 250.0])), "l");
-    }
-
-    /// Left and top move; right (500) and bottom (400) stay.
-    #[test]
-    fn a_resize_keeps_the_opposite_edges_and_a_smallest_size() {
-        let frame = [100, 100, 400, 300];
-        let min = [112, 35];
-        let left_top = Edges {
-            left: true,
-            top: true,
-            ..Edges::default()
-        };
-        assert_eq!(
-            resized(frame, left_top, [-20, 30], min),
-            [80, 130, 420, 270]
-        );
-        assert_eq!(
-            resized(frame, left_top, [1000, 1000], min),
-            [388, 365, 112, 35]
-        );
-        let right = Edges {
-            right: true,
-            ..Edges::default()
-        };
-        assert_eq!(resized(frame, right, [50, 99], min), [100, 100, 450, 300]);
-        assert_eq!(resized(frame, right, [-999, 0], min), [100, 100, 112, 300]);
     }
 
     #[test]

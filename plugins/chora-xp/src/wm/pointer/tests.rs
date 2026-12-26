@@ -353,7 +353,7 @@ fn resized_terminal(tag: &str) -> Wm {
     let (mut wm, _methods) = wm_on_fake_core(tag);
     placed(&mut wm, "s1", [200, 100], [400, 300]);
     let from = wm.windows[0].rect();
-    let edges = crate::window::Edges {
+    let edges = chora_kit::wm::resize::Edges {
         left: true,
         ..Default::default()
     };

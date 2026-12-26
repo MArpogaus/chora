@@ -524,6 +524,7 @@ impl Tiling {
         }
         self.effects.cancel_wobble(id);
         self.bent.remove(id);
+        self.resize.take_if(|r| r.surface == id);
     }
 
     /// Forgets what the core shows, so that the next transaction sends all.

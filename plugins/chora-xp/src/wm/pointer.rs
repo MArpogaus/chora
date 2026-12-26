@@ -177,12 +177,7 @@ impl Wm {
         if !slid.is_empty() {
             return slid;
         }
-        if let Some(r) = self.resize.as_ref().filter(|r| !r.released) {
-            let target = self.resize_target(r, [px, py]);
-            if let Some(r) = self.resize.as_mut().filter(|r| r.target != target) {
-                r.target = target;
-                r.pending = Some(target);
-            }
+        if self.pull_resize([px, py]) {
             return Vec::new();
         }
         let [px, py] = self.held_on_a_face([px, py]);

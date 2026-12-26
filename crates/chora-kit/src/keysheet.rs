@@ -36,8 +36,8 @@ fn modifier(key: &str) -> Option<usize> {
 }
 
 /// The caps of a binding, one per key: the modifiers in the order of
-/// [`MODIFIERS`], then the caps of [`crate::glass`], and `drag` for the left
-/// button of the pointer.
+/// [`MODIFIERS`], then the caps of [`crate::glass`], and `drag` or `right drag`
+/// for a button of the pointer.
 #[must_use]
 pub fn caps(binding: &str) -> Vec<String> {
     let keys = || binding.split('+').filter(|key| !key.is_empty());
@@ -48,6 +48,7 @@ pub fn caps(binding: &str) -> Vec<String> {
         .map(|key| match (key, modifier(key)) {
             (_, Some(at)) => MODIFIERS[at].to_owned(),
             ("BTN_LEFT", None) => "drag".to_owned(),
+            ("BTN_RIGHT", None) => "right drag".to_owned(),
             (other, None) => crate::glass::cap(other),
         })
         .collect()

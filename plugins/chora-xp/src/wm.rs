@@ -69,6 +69,7 @@ use chora_kit::{
     settings::{self, Store},
     shared,
     volume::{self, Mixer, Reading},
+    wm::resize::Resize,
     words::{Language, Word},
 };
 use chora_scene::{
@@ -251,28 +252,6 @@ struct Drag {
     /// the time of its last move.
     speed: [f64; 2],
     moved_at: Instant,
-}
-
-/// A border of a frame that the pointer drags.
-struct Resize {
-    surface: String,
-    edges: window::Edges,
-    /// The pointer at the press.
-    start: [f64; 2],
-    /// The frame at the press.
-    from: Rect,
-    /// The frame to ask for in the next frame of the effects.
-    pending: Option<Rect>,
-    /// The last frame that the pointer wanted. The core reports the
-    /// pointer again after each transaction, also when it did not move.
-    target: Rect,
-    /// The client size of the last configure.
-    asked: Option<[i32; 2]>,
-    /// Where the last commit left the window: elsewhere means that
-    /// something else moved it since.
-    placed: Option<[i32; 2]>,
-    /// The button went up; the last commit of the client may follow.
-    released: bool,
 }
 
 /// Puts Help and Support into the entries of the switcher: first while it

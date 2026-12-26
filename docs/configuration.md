@@ -351,8 +351,10 @@ of a client-side decoration drags its own window in the same way. A drop
 outside the outputs of tiling hands the window to the window manager
 whose claim holds the drop point (D55). Without one there, or when the
 hand-over fails, the window stays and goes back to the middle of its
-output.
-Mouse resizes of floating windows do not exist.
+output. `MOD+BTN_RIGHT` (`resize`), held on a floating window, moves the
+corner next to the pointer, up to the edge of the work area; the corner
+across from it stays. A window that tiles, or that is maximized or
+fullscreen, keeps its size.
 
 The key list shows on `MOD+F1`, on `MOD+slash` and on the button **Keys** of the
 panel: a glass panel as wide as its longest word and 24 px more, so the

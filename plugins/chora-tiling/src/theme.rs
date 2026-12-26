@@ -510,9 +510,12 @@ const COMPANIONS: [(&str, &str, bool); 2] = [
 /// `dbus-run-session`; a login session has a bus and needs no wrapper.
 /// Without a runtime directory, which the scripts need for their pid
 /// files, or without the script in a flavor directory, it writes a line to
-/// stderr and starts nothing.
-pub fn start_companions() {
+/// stderr and starts nothing, as without `wanted`.
+pub fn start_companions(wanted: bool) {
     use std::os::unix::process::CommandExt;
+    if !wanted {
+        return;
+    }
     if runtime_dir().is_none() {
         crate::log::log_warn!(
             "chora-tiling: the companions need the runtime directory; no panel, no wallpaper"

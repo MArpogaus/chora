@@ -68,6 +68,9 @@ pub enum Own {
     /// Swaps the focused window with the master.
     MoveToMaster,
     ToggleFloating,
+    /// On a pointer button: a floating window that is pressed follows the
+    /// pointer with the corner next to it.
+    Resize,
     ToggleFullscreen,
     ToggleMaximized,
     ToggleMaximizedHorizontal,

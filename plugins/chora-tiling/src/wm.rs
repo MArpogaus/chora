@@ -467,7 +467,7 @@ impl Wm {
     pub fn act(&mut self, action: &Own) -> Option<Effect> {
         match action {
             Own::Reload => return Some(Effect::Reload),
-            Own::Swallow => return None,
+            Own::Swallow | Own::Resize => return None,
             Own::FocusNext => self.focus_next(),
             Own::FocusPrevious => self.focus_prev(),
             Own::FocusBack => self.focus_back(),
@@ -1016,6 +1016,15 @@ impl Wm {
         let name = &self.window(id)?.output;
         let output = self.outputs.iter().find(|o| &o.name == name)?;
         Some(output.full.map(f64::from))
+    }
+
+    /// The work area around a window that keeps the size of its client:
+    /// none for one that tiles, fills the screen or is maximized.
+    pub fn free_area(&self, id: &str) -> Option<[i32; 4]> {
+        let window = self.window(id)?;
+        let fills = window.fullscreen || window.maximized != (false, false);
+        let output = self.outputs.iter().find(|o| o.name == window.output)?;
+        (!fills && !self.tiles(window)).then_some(output.area)
     }
 
     /// The window that gets the focus when `gone` leaves: the one focused

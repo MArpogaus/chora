@@ -41,5 +41,6 @@ cap	XF86AudioRaiseVolume	Vol+
 cap	XF86AudioLowerVolume	Vol-
 cap	XF86AudioMute	Mute
 cap	BTN_LEFT	drag
+cap	BTN_RIGHT	right drag
 cap	F1	F1
 cap	t	T

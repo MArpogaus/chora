@@ -4,6 +4,8 @@
 # tile swaps the two. Two probe windows open, the second, focused, is
 # the master; the pointer takes its grip, moves over the other tile in steps
 # and lets go: the two have changed places.
+# Then the focused tile floats, and Super and the right button take its left top
+# corner: it follows the pointer, and the right bottom corner stays.
 #
 # Usage: tests/gate-tiling-drag.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016,SC2034
@@ -42,3 +44,15 @@ echo "[{\"pointer_move\": {\"position\": [$gx, $gy]}}, {\"button\": {\"state\": 
 want=$(jq -c 'reverse' <<<"$before")
 until_ok '[ "$(lefts)" = "$want" ]' 40 || fail "the drag from the grip to the left tile did not swap them: before $before, after $(lefts)"
 ok "a drag from the grip to another tile swaps the two tiles"
+
+box() { ctl query 'app_id:chora-probe kind:surface' | jq -c '[.[] | select(.focused)][0].rects["HEADLESS-1"] | map(round)'; }
+key Super+Ctrl+space
+settled box
+floats=$(box)
+read -r x y w h < <(jq -r '@tsv' <<<"$floats")
+inject "[{\"pointer_move\": {\"position\": [$((x + 20)), $((y + 20))]}}, {\"key\": {\"key\": \"Super_L\", \"state\": \"pressed\"}},
+    {\"button\": {\"button\": 273, \"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((x + 80)), $((y + 60))]}},
+    {\"button\": {\"button\": 273, \"state\": \"released\"}}, {\"key\": {\"key\": \"Super_L\", \"state\": \"released\"}}]"
+want="[$((x + 60)),$((y + 40)),$((w - 60)),$((h - 40))]"
+until_ok '[ "$(box)" = "$want" ]' 40 || fail "Super and the right button do not resize the floating window from $floats to $want: $(box)"
+ok "Super and the right button resize a floating window from its near corner"

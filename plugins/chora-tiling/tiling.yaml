@@ -100,6 +100,8 @@ bindings:
   # Held on a window: dropped outside tiling, in the claim of another
   # window manager, the window goes there.
   MOD+BTN_LEFT: drag
+  # Held on a floating window: the corner next to the pointer follows it.
+  MOD+BTN_RIGHT: resize
   # Layouts
   MOD+l: {inc_master_width: 0.05}
   MOD+h: {inc_master_width: -0.05}
