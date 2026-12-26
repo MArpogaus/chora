@@ -1501,5 +1501,19 @@ class HandoverMidOfMissingNode(unittest.TestCase):
         self.assertNotIn("r[0] + r[2] / 2, r[1] + r[3] / 2\n\n    try:", text)
 
 
+class DoorsOfMc(unittest.TestCase):
+    def test_a_door_that_mc_has_not_placed_yet_is_passed_over(self):
+        """mc draws the new copy of a page beside the old one; a click at its first place meets nothing."""
+        from chapters.mc import door_place
+
+        def area(copy, *rect):
+            return {"id": f"mc-r{copy}-footer-next-hit", "rects": {"X": list(rect)}}
+
+        placed = area(0, 100, 600, 40, 20)
+        self.assertEqual(door_place([area(1, 10, 28, 1, 1), placed], "footer-next", "X"), (120, 610))
+        self.assertEqual(door_place([area(1, 200, 600, 40, 20), placed], "footer-next", "X"), (220, 610))
+        self.assertIsNone(door_place([area(1, 10, 28, 1, 1)], "footer-next", "X"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -61,8 +61,8 @@
 # Usage: tests/gate-mc-remote.sh   BIN: directory with the binaries
 #   CELLS  a regex of the cells (default all)
 #
-# A cell starts when the column is at rest: it lies at the top first and moves to
-# its place when the page has its size, and a click at the first place meets nothing.
+# mc draws a changed page anew beside the old one, and a door that has no size
+# yet has no place either: `door` passes over it, a click there meets nothing.
 #   CHAT_CAPTURES  a directory that gets the captures of chat-enter
 # shellcheck disable=SC2016
 set -u
@@ -92,21 +92,11 @@ run_session() {
     persona_up "$what: the session"
     admin grant choractl screen.capture >/dev/null || fail "$what: grant of the capture"
     until_ok 'door doors-programs >/dev/null' 120 || fail "$what: the column shows no Programs door"
-    until_ok 'at_rest doors-volume' 40 || fail "$what: the Volume door does not come to rest"
-}
-
-at_rest() {
-    local was
-    was=$(door "$1") || return 1
-    for _ in 1 2 3 4; do
-        pace 0.25
-        [ "$(door "$1")" = "$was" ] || return 1
-    done
 }
 
 door() {
     admin query "owner:mc kind:rect" | jq -er --arg s "-$1-hit" '[.[] | select(.visible and (.id | endswith($s))
-        and (.rects | length) > 0) | .rects | to_entries[0].value][0] // empty | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"'
+        and (.rects | length) > 0) | .rects | to_entries[0].value | select(.[2] > 1)][0] // empty | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"'
 }
 
 click_door() {
@@ -297,7 +287,7 @@ cell_foot_typing() {
 level_words() { texts | grep -E '^(Volume [0-9]+%|Muted)$' | head -1; }
 rect_of() {
     admin query "owner:mc kind:rect" | jq -er --arg s "$1" '[.[] | select(.visible and (.id | endswith($s))
-        and (.rects | length) > 0) | .rects | to_entries[0].value][0] // empty | "\(.[0]) \(.[1]) \(.[2]) \(.[3])"'
+        and (.rects | length) > 0) | .rects | to_entries[0].value | select(.[2] > 1)][0] // empty | "\(.[0]) \(.[1]) \(.[2]) \(.[3])"'
 }
 point() {
     local scale

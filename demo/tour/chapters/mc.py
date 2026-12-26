@@ -120,6 +120,24 @@ def all_of(*verifiers):
     return lambda after: [m for v in verifiers for m in v(after)]
 
 
+def door_place(nodes, name, output):
+    """The middle of the door `name` on an output. mc draws a changed page anew beside the old one, as
+    `mc-r0-` and `mc-r1-` in turns: a click area without a size yet has no place either, so the other counts."""
+    ids = (f"mc-r1-{name}-hit", f"mc-r0-{name}-hit")
+    rects = [(n.get("rects") or {}).get(output) for i in ids for n in nodes if n.get("id") == i]
+    x, y, w, h = next((r for r in rects if r and r[2] > 1), (None,) * 4)
+    return None if x is None else (x + w / 2, y + h / 2)
+
+
+def door(t, name):
+    """The place of a door of the page; an error when it shows none."""
+    t.flush("door")
+    place = door_place(t.s.query("owner:mc"), name, "HEADLESS-1")
+    if place is None:
+        raise RuntimeError(f"no door {name}")
+    return place
+
+
 def light(ctx):
     OUT = ctx.out
     THEME = "light"
@@ -177,16 +195,7 @@ panels:
     S.call("mc", "scene.show", {"name": "ingredients"})
     t = Quick(S, OUT, f"{L.dir}/work", checker=checker_for(S, ["mc"], L.dir))
     t.begin(f"3 mc: a hands-busy kitchen ({THEME})", f"03-mc-{THEME}")
-    O = "HEADLESS-1"
     try:
-        def door(sel):
-            t.flush("door")
-            for page in ("r1", "r0"):
-                c = S.centre("id:" + sel.replace("mc-r1-", f"mc-{page}-"), O)
-                if c is not None:
-                    return c
-            raise RuntimeError("no node " + sel)
-
         t.jump(640, 360)
         t.act("look", "The cook has the recipe on the page, hands in the dough", "The recipe page: the lead, the list, a tip; the column with keys at the right", scene="m1", still=f"03-01-recipe-{THEME}", lead=0.1, settle=1.2, expect=Expect(verify=page_is(S, "ingredients")), capture="Q")
         t.done()
@@ -200,20 +209,20 @@ panels:
         t.wait(0.6); t.done()
         t.flush("timer")
         S.call("mc", "notify.push", {"title": "Timer: spaghetti, 9 minutes", "body": "Started by voice"})
-        t.act("look", "A timer card comes up in the column (a notification of the helper)", "A note with the time and the words in the notifications of the column", scene="m3", still=f"03-04-timer-{THEME}", settle=1.2, lead=0.1, cells=["act: notify.push of mc shows in chora-notify"], capture="Q", expect=Expect(verify=notice_shown("Timer: spaghetti, 9 minutes")), known="I5: the Power glyph of the column lies under the card body (v8 open row, notice over the column)")
+        t.act("look", "A timer card comes up in the column (a notification of the helper)", "A note with the time and the words in the notifications of the column", scene="m3", still=f"03-04-timer-{THEME}", settle=1.2, lead=0.1, cells=["act: notify.push of mc shows in chora-notify"], capture="Q", expect=Expect(verify=notice_shown("Timer: spaghetti, 9 minutes")))
         t.wait(0.6); t.done()
         t.flush("ask")
         L.emit("voice.state", {"state": "listening", "task": "", "said": "how much garlic"})
         S.call("mc", "hud.set", {"state": "listening", "text": "how much garlic"})
-        t.act("voice event", "By voice again: 'how much garlic'", "The HUD line shows the question", scene="m2", still=f"03-04b-asked-{THEME}", settle=0.5, lead=0.1, contract="M1", cells=["voice events"], capture="Q", expect=Expect(verify=hud_says("how much garlic")), known="I5: the Power glyph of the column lies under the card body (v8 open row)")
+        t.act("voice event", "By voice again: 'how much garlic'", "The HUD line shows the question", scene="m2", still=f"03-04b-asked-{THEME}", settle=0.5, lead=0.1, contract="M1", cells=["voice events"], capture="Q", expect=Expect(verify=hud_says("how much garlic")))
         t.wait(0.6); t.done()
         t.flush("answer")
         S.call("mc", "hud.say", {"state": "speaking", "text": "Four cloves, sliced thin.", "duration_ms": 3000})
-        t.act("voice event", "The helper answers on the page (and aloud)", "The HUD line shows the answer: four cloves, sliced thin", scene="m2", still=f"03-04c-answer-{THEME}", settle=1.2, lead=0.1, contract="T3", cells=["act: the helper answers"], capture="Q+1", expect=Expect(verify=hud_says("Four cloves, sliced thin.")), known="I5: the Power glyph of the column lies under the card body (v8 open row)")
+        t.act("voice event", "The helper answers on the page (and aloud)", "The HUD line shows the answer: four cloves, sliced thin", scene="m2", still=f"03-04c-answer-{THEME}", settle=1.2, lead=0.1, contract="T3", cells=["act: the helper answers"], capture="Q+1", expect=Expect(verify=hud_says("Four cloves, sliced thin.")))
         t.done()
         t.flush("card gone")
         S.dismiss_notices()
-        x, y = door("mc-r1-footer-next")
+        x, y = door(t, "footer-next")
         t.act("pointer", "Mouse path: clicks Next in the footer to the sauce", "The page turns to Step 2: the sauce", scene="m4", still=f"03-05-sauce-{THEME}", settle=0.8, lead=0.1, contract="M1", capture="Q", expect=Expect(verify=page_is(S, "sauce")))
         t.reach(x, y); t.click(); t.wait(0.9); t.done()
         t.act("key", "Remote: Left twice goes back to the ingredients, Right once forward", "The page of the ingredients, then Step 1", scene="m4", still=f"03-06-back-{THEME}", settle=0.8, lead=0.1, contract="M1", cells=["act: Right of a remote turns the page", "act: Left of a remote turns back"], capture="Q", expect=Expect(verify=page_is(S, "boil")))
@@ -261,15 +270,7 @@ def dark(ctx):
     ps("morning", "reading", ["To read", "The card from Anna"])
     t = Quick(S, OUT, f"{L.dir}/work", checker=checker_for(S, ["mc"], L.dir))
     t.begin("3b mc: the sofa, evening, dark", "03b-mc-dark")
-    O = "HEADLESS-1"
     try:
-        def door(sel):
-            t.flush("door")
-            for page in ("r1", "r0"):
-                c = S.centre("id:" + sel.replace("mc-r1-", f"mc-{page}-"), O)
-                if c is not None:
-                    return c
-            raise RuntimeError("no node " + sel)
         t.jump(640, 360)
         t.act("look", "Evening on the sofa, the remote in hand: today's plan, large print, dark", "The agenda in the dark theme; the column with keys", scene="m7", still="03-10-evening-dark", lead=0.1, settle=1.2, cells=["act: mc turns dark"], capture="Q", expect=Expect(verify=page_is(S, "agenda")))
         t.done()
@@ -277,14 +278,14 @@ def dark(ctx):
         t.key("Right"); t.wait(0.9); t.key("Right"); t.wait(0.9); t.done()
         t.act("key", "Remote: Home brings the plan back", "The plan", scene="m7", still=None, settle=0.4, lead=0.1, contract="M1", cells=["act: Home of a remote goes to the first page"], capture="Q", expect=Expect(verify=page_is(S, "agenda")))
         t.tap("Home"); t.wait(0.9); t.done()
-        x, y = door("mc-r1-right-doors-programs")
+        x, y = door(t, "right-doors-programs")
         t.act("pointer", "Mouse path: clicks Programs in the column", "The launcher opens over the page", scene="m8", still="03-12-launcher-dark", settle=0.8, lead=0.1, contract="T1", cells=["doors launcher-door"], capture="Q", expect=Expect(verify=launcher_is(True)))
         t.reach(x, y); t.click(); t.wait(0.6); t.done()
-        t.act("key", "Escape closes the launcher", "The launcher closes", scene="m8", still=None, settle=0.2, lead=0.1, contract="T1", capture="Q", expect=Expect(verify=launcher_is(False)))
+        t.act("key", "Escape closes the launcher", "The launcher closes", scene="m8", still=None, settle=0.2, lead=0.1, contract="T1", capture="Q", disconnects=["launcher"], expect=Expect(verify=launcher_is(False)))
         t.tap("Escape", 0.2); t.done()
         t.flush("chat")
         L.emit("voice.state", {"name": "Atlas", "state": "working", "task": "Reminder", "step": 1, "steps": 1, "seq": 4})
-        x, y = door("mc-r1-right-chat-door")
+        x, y = door(t, "right-chat-door")
         t.act("pointer", "Mouse path: opens the chat in the column", "The chat opens with the helper list", scene="m9", still="03-13-chat-dark", settle=0.8, lead=0.1, contract="T3", cells=["doors helper-door"], capture="Q", expect=Expect(verify=all_of(chat_is(True), helper_is("working"))))
         t.reach(x, y); t.click(); t.wait(0.6); t.done()
         t.act("key", "Escape closes the chat", "The chat closes", scene="m9", still=None, settle=0.2, lead=0.1, contract="T3", cells=["act: the chat of the helper shuts"], capture="Q", expect=Expect(verify=chat_is(False)))
