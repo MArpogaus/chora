@@ -86,7 +86,7 @@ part() {
         return
     }
     for set in 0 1; do ctl query "id:mc-r$set-right-settings-$2"; done |
-        jq -s 'add | map(select((.rects | length) > 0 and .opacity > 0))'
+        jq -s 'add | map(select(.opacity > 0 and any(.rects[]?; .[2] * .[3] > 1)))'
 }
 opened() { part "$1" sound-level | jq -e 'length > 0' >/dev/null; }
 closed() { ctl call "$1" state.get '{}' | jq -e '.open | length == 0' >/dev/null; }
@@ -95,6 +95,7 @@ sound_says() { part "$1" sound-level | jq -e --arg t "$2" '.[0].text == $t' >/de
 system_has() { [ "$(ctl get "$1")" = "$2" ]; }
 click_share() {
     local x y
+    until_ok "part $1 $2 | jq -e 'length > 0' >/dev/null" 60 || fail "$1: no part $2"
     read -r x y < <(part "$1" "$2" | jq -r --argjson s "$3" '.[0].rects | to_entries[0].value | "\(.[0] + .[2] * $s | round) \(.[1] + .[3] / 2 | round)"')
     click_xy "$x" "$y"
 }

@@ -10,7 +10,7 @@
 # Usage: . tests/mc-lib.sh
 
 # shellcheck disable=SC2034 # the gates select with it too
-shown='select(.visible and (.rects | length) > 0)'
+shown='select(.visible and any(.rects[]?; .[2] * .[3] > 1))'
 texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
 has_text() { texts | grep -qxF -- "$1"; }
 column_shows() { has_text KEYS; }
@@ -20,7 +20,7 @@ text_rect() {
 }
 rect_of() {
     ctl query "owner:mc kind:rect" | jq -c --arg s "$1" \
-        '[.[] | select((.id | endswith($s)) and (.rects | length) > 0)][0].rects | to_entries[0].value'
+        '[.[] | select((.id | endswith($s)) and any(.rects[]?; .[2] * .[3] > 1))][0].rects | to_entries[0].value'
 }
 bars() { ctl query "owner:mc kind:rect" | jq -r '[.[] | select((.id | endswith("-mark")) and .opacity == 1 and (.rects | length) > 0)] | length'; }
 current() { ctl call mc scene.list '{}' | jq -r '.current'; }

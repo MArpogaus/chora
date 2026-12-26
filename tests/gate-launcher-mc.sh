@@ -56,7 +56,7 @@ EOF
 
 programs_door() {
     admin query "owner:mc kind:rect" | jq -r '[.[] | select(.visible and (.id | endswith("-doors-programs-hit"))
-        and (.rects | length) > 0) | .rects | to_entries[0].value][0] // empty | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"'
+        and any(.rects[]?; .[2] * .[3] > 1)) | .rects | to_entries[0].value][0] // empty | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"'
 }
 
 on_screen() {
