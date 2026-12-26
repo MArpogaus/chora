@@ -83,7 +83,7 @@ ok "card: the task card of the screencast offers Start beside the lead"
 
 overnight='{"scene": "morning", "panel": "overnight", "title": "Overnight", "lines": ["Coder: tidied the notes for Friday.", "Coder: nothing needs you before the standup."]}'
 ctl call mc panel.set "$overnight" >/dev/null || fail "heading: no Overnight panel"
-text_height() { ctl query "owner:mc kind:text" | jq -r "[.[] | $shown | select(.text == \"$1\") | .rects[][3]] | first // 0"; }
+text_height() { page_nodes text | jq -r "[.[] | $shown | select(.text == \"$1\") | .rects[][3]] | first // 0"; }
 for look in dark light; do
     write_dark "$work/chora" "$look"
     until_ok 'has_text "Overnight"' 40 || fail "heading ($look): no Overnight on the page: $(texts | tr '\n' '|')"

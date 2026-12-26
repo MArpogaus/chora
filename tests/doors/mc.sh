@@ -231,12 +231,12 @@ cell_volume_key() {
 }
 click_suffix() {
     local at
-    at=$(ctl query "owner:mc kind:text" | jq -r --arg s "$1" \
+    at=$(page_nodes text | jq -r --arg s "$1" \
         "[.[] | $shown | select(.id | endswith(\$s))][0].rects | to_entries[0].value | \"\\(.[0] + .[2] / 2 | floor) \\(.[1] + .[3] / 2 | floor)\"") || return 1
     # shellcheck disable=SC2086 # two words, X and Y
     click $at
 }
-level_shows() { ctl query "owner:mc kind:text" | jq -e "[.[] | $shown | select(.id == \"mc-volume-ctl-mute\")] | length > 0" >/dev/null; }
+level_shows() { page_nodes text | jq -e "[.[] | $shown | select(.id == \"mc-volume-ctl-mute\")] | length > 0" >/dev/null; }
 cell_volume_door() {
     until_ok 'shows "Volume 50%"' 20 || {
         echo "volume-door: the words of mc are $(texts | tr '\n' '|')" >&2
@@ -263,7 +263,7 @@ cell_volume_door() {
     until_ok '! level_shows' 20
 }
 cell_clock_door() {
-    ctl query "owner:mc kind:text" |
+    page_nodes text |
         jq -e "[.[] | $shown | select(.id | endswith(\"-header-clock\")) | select(.text != \"\")] | length > 0" >/dev/null
 }
 

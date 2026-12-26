@@ -89,7 +89,7 @@ mkdir -p "$work/chora"
 emit() { echo "$1 $2" >&3; }
 says() { texts | grep -qF "$1"; }
 text_size() {
-    ctl query "owner:mc kind:text" | jq -r --arg t "$1" \
+    page_nodes text | jq -r --arg t "$1" \
         '[.[] | select(.visible and (.rects | length) > 0 and .text == $t)][0].font_size'
 }
 node_exists() { ctl query "id:$1" | jq -e 'length > 0' >/dev/null; }
@@ -118,7 +118,7 @@ home() {
     sleep 0.5
 }
 small_texts() {
-    ctl query "owner:mc kind:text" | jq -r '[.[] | select(.visible and (.rects | length) > 0 and .font_size < 14) | "\(.text):\(.font_size)"] | join(" ")'
+    page_nodes text | jq -r '[.[] | select(.visible and (.rects | length) > 0 and .font_size < 14) | "\(.text):\(.font_size)"] | join(" ")'
 }
 
 write_dark "$work/chora" dark
@@ -540,10 +540,10 @@ cell_all_keys() {
     shot all-keys
     has_text "Back one step" || fail "the last row of the list does not show"
     has_text "Chat with a helper ..." && fail "the door of the chat stays under the full list"
-    over=$(ctl query "owner:mc kind:text" | jq -r '[.[] | select(.visible and (.rects | length) > 0) | (.rects | to_entries[0].value) as $r | select($r[0] >= 860 and ($r[1] + $r[3] > 786 or $r[0] + $r[2] > 1226)) | .text] | join("|")')
+    over=$(page_nodes text | jq -r '[.[] | select(.visible and (.rects | length) > 0) | (.rects | to_entries[0].value) as $r | select($r[0] >= 860 and ($r[1] + $r[3] > 786 or $r[0] + $r[2] > 1226)) | .text] | join("|")')
     [ -z "$over" ] || fail "rows of the full list leave the column: $over"
     rule=$(rect_of right-keys-title-rule)
-    crossed=$(ctl query "owner:mc kind:text" | jq -r --argjson l "$rule" '[.[] | select(.visible and (.rects | length) > 0) | (.rects | to_entries[0].value) as $r | select($r[0] >= 860 and $r[1] + 4 < $l[1] and $r[1] + $r[3] - 4 > $l[1]) | .text] | join("|")')
+    crossed=$(page_nodes text | jq -r --argjson l "$rule" '[.[] | select(.visible and (.rects | length) > 0) | (.rects | to_entries[0].value) as $r | select($r[0] >= 860 and $r[1] + 4 < $l[1] and $r[1] + $r[3] - 4 > $l[1]) | .text] | join("|")')
     [ -z "$crossed" ] || fail "the rule of the full list crosses: $crossed"
     key Super+F1
     until_ok '! has_text "Show overview"' 20 || fail "Super+F1 does not close the list"

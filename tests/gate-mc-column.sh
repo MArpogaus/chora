@@ -69,7 +69,7 @@ first_line_of() {
     jq -r 'select(. != null) | "\(.[0] + 40) \(.[1] + 14)"' <<<"$(text_rect "$1")"
 }
 hit_center() {
-    ctl query "owner:mc kind:rect" | jq -r --arg s "$1-hit" \
+    page_nodes rect | jq -r --arg s "$1-hit" \
         '[.[] | select((.id | endswith($s)) and (.rects | length) > 0)][0].rects | to_entries[0].value | "\(.[0] + 160) \(.[1] + .[3] / 2)"' 2>/dev/null
 }
 
@@ -118,11 +118,11 @@ click_at "$x" "$y"
 until_ok '[ "$(current)" = overview ]' 20 || fail "a click on the head does not show the overview: $(current)"
 ok "the footer turns back with the mouse and the head of a page opens the page list"
 
-small=$(ctl query "owner:mc kind:text" | jq -r '[.[] | select(.visible and (.rects | length) > 0 and .font_size < 14) | "\(.text):\(.font_size)"] | join(" ")')
+small=$(page_nodes text | jq -r '[.[] | select(.visible and (.rects | length) > 0 and .font_size < 14) | "\(.text):\(.font_size)"] | join(" ")')
 [ -z "$small" ] || fail "text under 14 px on the page: $small"
 ok "no text on the page is under 14 px"
 
-sans=$(ctl query "owner:mc kind:text" | jq -r '[.[] | select(.visible and (.rects | length) > 0 and (.family | IN("Inter", "TeX Gyre Pagella", "DejaVu Serif", "DejaVu Sans Mono") | not)) | "\(.text):\(.family)"] | join(" ")')
+sans=$(page_nodes text | jq -r '[.[] | select(.visible and (.rects | length) > 0 and (.family | IN("Inter", "TeX Gyre Pagella", "DejaVu Serif", "DejaVu Sans Mono") | not)) | "\(.text):\(.family)"] | join(" ")')
 [ -z "$sans" ] || fail "text in a family of the frame that is not Inter or a serif: $sans"
 ok "the page is set in Inter and a serif, never in a second sans"
 
@@ -141,7 +141,7 @@ expect_rect "right-edge" "[860.0,37.0,1.0,738.0]"
 ok "at 1280x800 the column stands at 888 to 1224 with its hairline at 860"
 
 overlaps() {
-    ctl query "owner:mc kind:text" | jq -r '
+    page_nodes text | jq -r '
         [.[] | select(.visible and (.rects | length) > 0) | {t: .text, r: (.rects | to_entries[0].value)}] as $a |
         [range(0; $a | length) as $i | range($i + 1; $a | length) as $j |
          ($a[$i].r) as $p | ($a[$j].r) as $q |
@@ -178,7 +178,7 @@ ok "every panel of the agenda, agents, morning and overview scenes is placed at 
 
 fits() {
     local w=$1 h=$2 over
-    over=$(ctl query "owner:mc kind:text" | jq -r --argjson w "$w" --argjson h "$h" \
+    over=$(page_nodes text | jq -r --argjson w "$w" --argjson h "$h" \
         '[.[] | select(.visible and (.rects | length) > 0) | (.rects | to_entries[0].value) as $r |
           select($r[0] < 0 or $r[1] < 0 or $r[0] + $r[2] > $w or $r[1] + $r[3] > $h) | .text] | join("|")')
     [ -z "$over" ] || fail "text beyond the output ${w}x${h}: $over"
@@ -293,7 +293,7 @@ done
 has_text "Juno" && fail "a fifth helper shows"
 has_text "+2 more" || fail "no +2 more under four helpers"
 [ "$(text_y Atlas | jq '. > 40')" = true ] || fail "Atlas stands in the header: $(text_rect Atlas)"
-header=$(ctl query "owner:mc kind:text" | jq -r '[.[] | select(.visible and (.rects | length) > 0 and (.rects | to_entries[0].value[1]) < 56 and (.rects | to_entries[0].value[0]) < 860) | .text] | length')
+header=$(page_nodes text | jq -r '[.[] | select(.visible and (.rects | length) > 0 and (.rects | to_entries[0].value[1]) < 56 and (.rects | to_entries[0].value[0]) < 860) | .text] | length')
 [ "$header" = 2 ] || fail "the header holds $header texts, not the running head and the clock"
 shot helpers-light
 ok "state and helpers stand in the column, four rows and +2 more, the header holds the head and the clock"

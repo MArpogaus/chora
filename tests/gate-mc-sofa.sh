@@ -198,7 +198,7 @@ cell_remote() {
 }
 
 lead_width() {
-    ctl query "owner:mc kind:text" | jq -r --arg t "$1" \
+    page_nodes text | jq -r --arg t "$1" \
         '[.[] | select(.visible and (.rects | length) > 0 and (.text | startswith($t)))][0].rects | to_entries[0].value[2]'
 }
 cell_wide() {
@@ -232,12 +232,12 @@ click_rect() {
         ctl inject >/dev/null || fail "inject click"
 }
 doors_under_chat() {
-    ctl query "owner:mc kind:text" | jq -r --argjson c "$(node_rect hud-chat)" \
+    page_nodes text | jq -r --argjson c "$(node_rect hud-chat)" \
         ".[] | $shown | select(.id | test(\"-doors-\")) | .rects | to_entries[0].value |
          select(.[0] < \$c[0] + \$c[2] and \$c[0] < .[0] + .[2] and .[1] < \$c[1] + \$c[3] and \$c[1] < .[1] + .[3]) | tostring"
 }
 hits_under_chat() {
-    ctl query "owner:mc kind:rect" | jq -r --argjson c "$(node_rect hud-chat)" \
+    page_nodes rect | jq -r --argjson c "$(node_rect hud-chat)" \
         ".[] | $shown | select(.id | endswith(\"-hit\")) | .rects | to_entries[0].value |
          select(.[2] > 1 and .[3] > 1 and .[0] < \$c[0] + \$c[2] and \$c[0] < .[0] + .[2] and .[1] < \$c[1] + \$c[3] and \$c[1] < .[1] + .[3]) | tostring"
 }
@@ -315,7 +315,7 @@ cell_answer_long() {
     sleep 1
     rect=$(node_rect hud-line)
     shot answer-long
-    date=$(ctl query "owner:mc kind:text" | jq -c '[.[] | select(.visible and (.rects | length) > 0 and (.text | test("^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+$")))][0].rects | to_entries[0].value')
+    date=$(page_nodes text | jq -c '[.[] | select(.visible and (.rects | length) > 0 and (.text | test("^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+$")))][0].rects | to_entries[0].value')
     title=$(text_rect AGENDA)
     [ "$date" != null ] || fail "no date in the header: $(texts | tr '\n' '|')"
     jq -ne --argjson r "$rect" '$r[3] <= 3 * 28 + 2 * 4' >/dev/null ||
@@ -485,14 +485,14 @@ cell_launcher_click_row() {
 }
 
 off_screen() {
-    ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .rects | to_entries[0].value |
+    page_nodes text | jq -r ".[] | $shown | .rects | to_entries[0].value |
         select(.[0] < 0 or .[1] < 0 or .[0] + .[2] > 1280 or .[1] + .[3] > 720) | tostring"
-    ctl query "owner:mc kind:rect" | jq -r ".[] | $shown | select(.id | endswith(\"-hit\")) | .rects | to_entries[0].value |
+    page_nodes rect | jq -r ".[] | $shown | select(.id | endswith(\"-hit\")) | .rects | to_entries[0].value |
         select(.[2] > 1 and .[3] > 1 and (.[0] < 0 or .[1] < 0 or .[0] + .[2] > 1280 or .[1] + .[3] > 720)) | tostring"
 }
 struck_texts() {
-    ctl query "owner:mc kind:rect" | jq -r ".[] | $shown | select(.rects | to_entries[0].value | .[3] <= 2 and .[2] > 8) |
-        {id: .id, r: (.rects | to_entries[0].value)}" | jq -rs --argjson t "$(ctl query "owner:mc kind:text" | jq -c "[.[] | $shown | {t: .text, r: (.rects | to_entries[0].value)}]")" '
+    page_nodes rect | jq -r ".[] | $shown | select(.rects | to_entries[0].value | .[3] <= 2 and .[2] > 8) |
+        {id: .id, r: (.rects | to_entries[0].value)}" | jq -rs --argjson t "$(page_nodes text | jq -c "[.[] | $shown | {t: .text, r: (.rects | to_entries[0].value)}]")" '
         [.[] | . as $h | $t[] | select($h.r[0] < .r[0] + .r[2] and .r[0] < $h.r[0] + $h.r[2] and $h.r[1] > .r[1] + 3 and $h.r[1] < .r[1] + .r[3] - 3) | "\($h.id) strikes \(.t)"] | join("; ")'
 }
 cell_keylist() {
@@ -602,7 +602,7 @@ cell_volume_wheel() {
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     until_ok 'has_text "Volume 50%"' 60 || fail "the volume door does not show the level 50%: $(texts | tr '\n' '|')"
-    hit_rect() { ctl query "owner:mc kind:rect" | jq -c "[.[] | $shown | select(.id | endswith(\"-doors-volume-hit\")) | .rects | to_entries[0].value][0]"; }
+    hit_rect() { page_nodes rect | jq -c "[.[] | $shown | select(.id | endswith(\"-doors-volume-hit\")) | .rects | to_entries[0].value][0]"; }
     # shellcheck disable=SC2329 # until_ok evaluates its first argument
     door_placed() { [ "$(text_rect "Volume 50%")" = "$(hit_rect)" ] && jq -e ".[0] > 0 and .[1] > 0" <<<"$(hit_rect)" >/dev/null; }
     until_ok 'door_placed' 60 || fail "the volume door is not placed: text $(text_rect "Volume 50%") hit $(hit_rect)"
@@ -661,13 +661,13 @@ cell_boil_lines() {
     ctl call mc notify.push '{"title": "Timer: spaghetti, 9 minutes", "body": "Started by voice"}' >/dev/null || fail "notify.push"
     until_ok 'has_text "Timer: spaghetti, 9 minutes"' 20 || fail "no notice in the column"
     page=$(node_rect mc-s-boil-page)
-    bad=$(ctl query "owner:mc kind:text" | jq -r --argjson p "$page" "
+    bad=$(page_nodes text | jq -r --argjson p "$page" "
         .[] | $shown | select(.id | test(\"^mc-s-boil-panels-.*-lines\$\")) |
         (.rects | to_entries[0].value) as \$r | (if (.id | test(\"lead\")) then 56 else 28 end) as \$l |
         select((\$r[3] % \$l) > 0.5 and (\$l - (\$r[3] % \$l)) > 0.5 or \$r[1] + \$r[3] > \$p[1] + \$p[3] + 0.5) |
         \"\(.id) \(\$r | tostring)\"")
     [ -z "$bad" ] || fail "a lines node of the boil page shows part of a line at the edge of the page $page (rtr3-1): $bad"
-    bad=$(ctl query "owner:mc kind:text" | jq -r "
+    bad=$(page_nodes text | jq -r "
         .[] | $shown | select(.id == \"mc-s-boil-panels-side-lines\") |
         (.rects | to_entries[0].value) as \$r | select(\$r[3] < 56) | \"\(.id) \(\$r | tostring)\"")
     [ -z "$bad" ] || fail "the side panel of the boil page shows part of its two lines at the edge of the page (mc-63): $bad"
@@ -686,7 +686,7 @@ cell_pill_clock() {
     key Super+n
     until_ok '! column_shows' 20 || fail "Super+n does not hide the column"
     clock_rect() {
-        ctl query "owner:mc kind:text" | jq -c "[.[] | $shown | select(.text | test(\"^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+\$\"))][0].rects | to_entries[0].value"
+        page_nodes text | jq -c "[.[] | $shown | select(.text | test(\"^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+\$\"))][0].rects | to_entries[0].value"
     }
     until_ok 'jq -e ".[0] + .[2] > 900" <<<"$(clock_rect)" >/dev/null' 20 || fail "the header does not widen without the column"
     clock=$(clock_rect)
@@ -712,7 +712,7 @@ cell_pill_chat() {
         # shellcheck disable=SC2329 # until_ok evaluates its first argument
         pill_over_header() {
             pill=$(ctl query "owner:assistant" | jq -c "[.[] | select(.id == \"hud-word\" or .id == \"hud-figure\") | $shown | .rects | to_entries[0].value]")
-            over=$(ctl query "owner:mc kind:text" | jq -c --argjson p "$pill" \
+            over=$(page_nodes text | jq -c --argjson p "$pill" \
                 "[.[] | $shown | select(.id | test(\"header\")) | .rects | to_entries[0].value | . as \$t |
                  select(any(\$p[]; . as \$q | \$q[0] < \$t[0] + \$t[2] and \$t[0] < \$q[0] + \$q[2] and \$q[1] < \$t[1] + \$t[3] and \$t[1] < \$q[1] + \$q[3]))]")
             [ "$over" = "[]" ]
@@ -735,7 +735,7 @@ cell_clock_chat() {
     key Super+n
     until_ok '! column_shows' 20 || fail "Super+n does not hide the column"
     clock_x() {
-        ctl query "owner:mc kind:text" | jq -r "[.[] | $shown | select(.text | test(\"^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+\$\"))][0].rects | to_entries[0].value[0]"
+        page_nodes text | jq -r "[.[] | $shown | select(.text | test(\"^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+\$\"))][0].rects | to_entries[0].value[0]"
     }
     until_ok '[ "$(clock_x)" != null ]' 20 || fail "no clock in the header"
     settled clock_x
@@ -758,7 +758,7 @@ cell_helpers_empty() {
     ctl call mc scene.show '{"name": "agents"}' >/dev/null || fail "scene.show agents"
     until_ok '[ "$(current)" = agents ]' 20 || fail "no helpers page: $(current)"
     empty_words() {
-        ctl query "owner:mc kind:text" | jq -r "[.[] | $shown | select((.rects | to_entries[0].value | .[0] < 860 and .[1] > 150) and (.text | test(\"helper\"; \"i\"))) | \"\\(.family)|\\(.text)\"] | join(\"; \")"
+        page_nodes text | jq -r "[.[] | $shown | select((.rects | to_entries[0].value | .[0] < 860 and .[1] > 150) and (.text | test(\"helper\"; \"i\"))) | \"\\(.family)|\\(.text)\"] | join(\"; \")"
     }
     until_ok '[ -n "$(empty_words)" ]' 12
     shot helpers-empty
@@ -828,7 +828,7 @@ cell_rooms_pill() {
     until_ok 'jq -e ".[0] < 900" <<<"$(node_rect hud-word)" >/dev/null' 40 || fail "the host does not draw the state word at the new place: $(node_rect hud-word)"
     # shellcheck disable=SC2329 # until_ok evaluates its first argument
     clock_rect() {
-        ctl query "owner:mc kind:text" | jq -c "[.[] | $shown | select(.text | test(\"^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+\$\"))][0].rects | to_entries[0].value"
+        page_nodes text | jq -c "[.[] | $shown | select(.text | test(\"^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+\$\"))][0].rects | to_entries[0].value"
     }
     # shellcheck disable=SC2329 # until_ok evaluates its first argument
     header_clear() {
