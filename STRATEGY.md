@@ -434,4 +434,9 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   was behind them, not gone; rows of the key list take no click, so a cylinder comes by key or voice only; `Foot` of the
   launcher has no margin (the config of the user) and three names; `Fly in` without a key in the bar of a window; no picture
   in the window list for a window out of view.
-- Next: round 102 (6ca9adea5), dev, CI; then the Control Panel window.
+- Round 102: film clean; red-first was a false alarm (the test of a feat run against the parent of a fix), corrected with
+  self-tests in c54675543. Real find of gate-join-keys: letters typed into a window while a second window manager joined,
+  a gap in the core between two swallows. Fixed in 0ecb0636c (D118 amended): old core 60-840 of ~9600, new 0 of ~37000.
+- Round 103 (0ecb0636c): film 9/9 and clean, 86 steps green, red only the two known of the container (foot config test,
+  e2e-2 session units). Pushed to dev 12-26. CI running.
+- Next: CI green, tell the owner to pull for the ZBook check; then the Control Panel window.
