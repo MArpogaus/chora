@@ -310,7 +310,9 @@ pub(crate) mod fake_core {
 
     /// Serves one connection with `script`, which gets the method and the
     /// parameters of each request, until the client leaves. The thread
-    /// returns the methods that came.
+    /// returns the methods that came. The socket goes from the disk as soon as
+    /// the client is in: a file left behind would refuse a later test process
+    /// with the same number.
     pub(crate) fn serve(
         script: impl Fn(&str, &Value) -> Answer + Send + 'static,
     ) -> (PathBuf, JoinHandle<Vec<String>>) {
@@ -319,9 +321,12 @@ pub(crate) mod fake_core {
             std::process::id(),
             COUNT.fetch_add(1, Ordering::Relaxed)
         ));
+        let _ = std::fs::remove_file(&path);
         let listener = UnixListener::bind(&path).expect("bind the fake core");
+        let socket = path.clone();
         let thread = std::thread::spawn(move || {
             let (stream, _) = listener.accept().expect("a client");
+            let _ = std::fs::remove_file(&socket);
             let mut writer = stream.try_clone().expect("clone");
             let mut methods = Vec::new();
             for line in BufReader::new(stream).lines().map_while(Result::ok) {

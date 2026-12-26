@@ -549,7 +549,6 @@ mod tests {
             _ => Answer::Result(json!(null)),
         });
         let conn = Conn::connect_at("xp", &path).unwrap();
-        std::fs::remove_file(&path).unwrap();
         let wm = Wm {
             conn,
             own: vec!["s1"],
