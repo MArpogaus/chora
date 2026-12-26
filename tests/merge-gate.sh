@@ -395,6 +395,9 @@ mc-host|BIN=$repo/target/debug tests/gate-mc-host.sh
 persona-selftest|BIN=$repo/target/debug tests/persona-selftest.sh
 tour-xp|CHORA_BIN=$repo/target/debug python3 demo/tour/run.py --check xp
 tour-tiling|CHORA_BIN=$repo/target/debug python3 demo/tour/run.py --check tiling
+tour-construct|CHORA_BIN=$repo/target/debug python3 demo/tour/run.py --check construct
+tour-handover|CHORA_BIN=$repo/target/debug python3 demo/tour/run.py --check handover
+tour-mc|CHORA_BIN=$repo/target/debug python3 demo/tour/run.py --check mc
 alias:acts|acts-tiling,acts-xp,acts-mc,acts-construct-cube,acts-construct-keys,acts-construct-panes
 alias:acts-construct|acts-construct-cube,acts-construct-keys,acts-construct-panes
 alias:layout|layout-light-s,layout-light-l,layout-dark-s,layout-dark-l
