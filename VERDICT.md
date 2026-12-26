@@ -18,4 +18,5 @@ Verdict: CORRECT
 - [ ] 2026-12-26 Tell the owner plainly that xp's keyboard was rebuilt now, against both judges, and send the full list of pruned docs.
 - [ ] 2026-12-26 No step 5 until steps 3 and 4 are on dev, after a wholly green run.
 - [ ] 2026-12-26 Plant one bug per look, note red shard and time in PLAN step 1.
-- [ ] 2026-12-26 Unit tests and tours remove their folders in /tmp; correct `CONTRIBUTING.md` and RULES section 1.
+- [x] 2026-12-26 Unit tests and tours remove their folders in /tmp; correct `CONTRIBUTING.md` and RULES section 1. → d58cf10ff (6 new
+  entries per full run instead of hundreds); the list of modules is whole and `cut-check` compares it (40323acdd); STRUCTURE rule 3 says it.

@@ -5,15 +5,18 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-26, evening)
-- dev = 727d13b86, whole CI green (22 of 22, gates included). In it: docs pruned, foot 1.26 colours, a text for a terminal is never
+- dev = 727d13b86. Green on the session branch (22 of 22), then **red in dev's own run** (`settings-dark`): two quick keys in the
+  settings, the second was lost (fixed: f1462c9d1). In it: docs pruned, foot 1.26 colours, a text for a terminal is never
   lost, the tours of xp and tiling green. ZBook commands (2c) sent on 12-26.
-- **Steps 3 and 4 are built**, on the session branch (774e62b14), not on dev yet: they go to dev when that CI is green as a whole.
+- **Steps 3 and 4 are built**, on the session branch (e58fac37b), not on dev yet: they go to dev when that CI is green as a whole.
   Then the judge (JUDGE.md).
 - Step 4, causes: menus of xp took no click on a second screen (output against scene coordinates); construct's tour pulled a window
   the way the owner gave up on 12-08; the mc gate and tour took a door before mc had placed it. All five tours are green and run
   in CI on each push. Tiling resizes a floating window with Super and the right button.
 - Found by `mc-scale`, which was no slow runner: the core counted a layer's pixels for each command and mc the rows for each panel; a
   save of 300 panels takes 0.6 s instead of 3.4 s (debug), and the gate has 2.5 s for it.
+- Found by a red `settings-dark` in CI: a click on "12 hours" took the whole look of mc down for a moment, and the next click was lost
+  (a1286655b). The handover tour took 14 to 19 minutes for pictures that nobody reads, now 4 (e58fac37b).
 - **Test here in Fedora:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker).
 
 ## Why the way of working changes

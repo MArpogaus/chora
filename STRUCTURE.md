@@ -19,7 +19,8 @@ Three rules. A script (`tools/cut-check`) checks 1 and 3; the place of a crate s
 
 1. **Link:** the program `chora` reaches only `chora-scene`; `chora-scene` reaches nothing of ours.
 2. **Place:** code that chooses the place, size, order, visibility or next focus of a window lies on the plugin side. **[Q2]**
-3. **Share:** a public item of the kit has two plugins that call it. The first user keeps its code at home.
+3. **Share:** a module of `kit::wm` has two plugins that call it (`cut-check`). The first user keeps its code at home; so does a rule
+   inside a shared module that only one calls, unless it is one part of a whole (`Edges::nearest`, `Resize::due`).
 
 What the core does decide, as a closed list: layer surfaces and popups, the order of the roots, which window manager gets a new
 window, the lock. "Core" means only this; there is no "stacking core".
