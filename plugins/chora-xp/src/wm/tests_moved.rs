@@ -68,6 +68,24 @@ mod dispatch {
         assert!(!wm.windows[0].minimized, "s1 stays");
     }
 
+    /// The active window goes to the taskbar, and the topmost of the others
+    /// has the keyboard, as in Windows; with none left, nothing has it. A
+    /// bug planted here on 12-26 passed every test.
+    #[test]
+    fn the_window_below_is_active_after_a_minimize() {
+        let (mut wm, _methods) = wm_on_fake_core("minimize-focus");
+        for id in ["s1", "s2", "s3"] {
+            own_window(&mut wm, id);
+        }
+        for id in ["s1", "s2", "s3"] {
+            wm.method("activate", json!({"surface": id})).unwrap();
+        }
+        for (gone, next) in [("s3", Some("s2")), ("s2", Some("s1")), ("s1", None)] {
+            wm.method("minimize", json!({"surface": gone})).unwrap();
+            assert_eq!(wm.focused.as_deref(), next, "after {gone} is minimized");
+        }
+    }
+
     /// Minimize pours a window into its task, and restore or activate
     /// brings it back and focuses it.
     #[test]
