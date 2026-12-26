@@ -709,12 +709,13 @@ impl Construct {
         Ok(<[f64; 4]>::try_from(sides).ok())
     }
 
-    /// The face whose card shows now: the face ahead while the cube
-    /// rests and its window manager has not drawn on it, with its health, the name
+    /// The face whose card shows now: the face ahead while the camera and
+    /// the cube rest and its window manager has not drawn on it, with its health, the name
     /// of its manager and whether another face works.
-    fn card_wanted(&self) -> Option<(usize, crate::faces::Health, String)> {
+    pub(crate) fn card_wanted(&self) -> Option<(usize, crate::faces::Health, String)> {
         let hidden = !self.active
             || self.flown.is_some()
+            || self.glide.is_some()
             || self.help
             || self.list.is_some()
             || self.asked
@@ -737,7 +738,7 @@ impl Construct {
         let stood_back = self.cube.as_ref().is_some_and(|c| !c.view().forwards());
         let placed = match ahead {
             Some((front, ref health, _)) => {
-                let inputs = format!("{front}{health:?}{out:?}{stood_back}");
+                let inputs = format!("{front}{health:?}{out:?}{stood_back}{:?}", self.pose);
                 let mut cache = self.face_place.take();
                 let placed = faces::cached(&mut cache, &inputs, || self.face_rect(front));
                 self.face_place = cache;

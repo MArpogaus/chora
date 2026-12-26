@@ -953,3 +953,22 @@ fn the_hint_bar_fades_as_a_step_in_begins() {
     assert_eq!(see(crate::hints::HINTS), Some((1.0, true)), "back again");
     chora_kit::clock::set(None);
 }
+
+/// The card `Starting XP` of a cube that opened while the camera looked at
+/// the floor stood over the bar at the top: it was placed on the first
+/// frame of the glide to the cube, and stayed there.
+#[test]
+fn the_card_of_a_face_waits_for_the_camera() {
+    let mut construct = with_panes("card-glide", &[]);
+    construct.output = Some(chora_kit::testing::output("test"));
+    construct.active = true;
+    let host = construct.cube.as_mut().unwrap();
+    host.health.fill(crate::faces::Health::Starting);
+    assert!(construct.card_wanted().is_some());
+    let to = crate::Pose {
+        yaw: 0.4,
+        ..construct.pose
+    };
+    construct.glide_to(to, crate::FLY_MS, None);
+    assert_eq!(construct.card_wanted(), None, "on the way");
+}
