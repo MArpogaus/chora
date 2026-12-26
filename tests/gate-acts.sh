@@ -26,6 +26,7 @@ for arg in "$@"; do
     if [ "$arg" = --no-unit ]; then unit=""; else args+=("$arg"); fi
 done
 if [ -n "$unit" ]; then
+    python3 -I "$repo/tests/test_pnglib.py" || fail "the selftest of the picture reader"
     python3 -I "$repo/tests/test_acts.py" || fail "the selftest of the harness"
     python3 -I "$repo/tests/test_acts_guide.py" || fail "the selftest of the guide of the acts"
     python3 -I "$repo/tests/test_tour.py" || fail "the selftest of the tour rows (demo/tour)"

@@ -25,6 +25,7 @@ an unlisted failure blocks.
 import base64
 import contextlib
 import dataclasses
+import functools
 import json
 import os
 import pathlib
@@ -265,6 +266,12 @@ def exempted(breach, exempt):
     return bool(found) and any(
         found[1].startswith(row["node"]) and float(found[2]) >= row.get("floor", 0) for row in exempt
     )
+
+
+@functools.lru_cache(maxsize=4)
+def pixel_rows(png):
+    """The rows of a capture. The last ones stay known: most captures that the harness compares are the same."""
+    return list(pnglib.rows(png))
 
 
 def scene_texts(nodes):
@@ -762,7 +769,7 @@ class Session:
         for o in outputs:
             with contextlib.suppress(RuntimeError, OSError, KeyError):
                 shot, png = self.capture(o["name"], 1280)
-                out[o["name"]] = (shot["width"] / o["size"][0], list(pnglib.rows(png)))
+                out[o["name"]] = (shot["width"] / o["size"][0], pixel_rows(png))
         return out
 
     def capturing(self):
