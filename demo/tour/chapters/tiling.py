@@ -73,6 +73,21 @@ def on_tag(tag, count, look="tiling"):
     return check
 
 
+def far_corner_stays(look):
+    """A check on the two states: the floating window is smaller, and its far corner is where it was."""
+
+    def check(before, after):
+        rects = [next((w["rect"] for w in windows_of(s, look) if w.get("floating")), None) for s in (before, after)]
+        if None in rects:
+            return ["no floating window"]
+        (x, y, w, h), (nx, ny, nw, nh) = rects
+        lost = [] if nw < w and nh < h else [f"the window has {nw}x{nh}, before {w}x{h}"]
+        off = max(abs(nx + nw - x - w), abs(ny + nh - y - h))
+        return lost + ([] if off <= 2 else [f"the far corner moved by {off} px"])
+
+    return check
+
+
 def floating_on_top(after, look="tiling"):
     """Exactly one window floats and it is on top."""
     wins = windows_of(after, look)
@@ -245,6 +260,10 @@ def run(ctx):
         t.reach(cx, cy); t.key("Super+Ctrl+space"); t.wait(0.6); t.done()
         t.act("pointer", "Super+drag moves the floating window", "The window bends like jelly while it moves", scene="t5", still=None, settle=0.2, lead=0.05, contract="L2", cells=["gate-tiling-wobbly.sh"], capture="H50", expect=Diff(verify=floating_on_top, delta=moved("tiling")))
         t.drag(cx, cy, cx + 300, cy + 120, seconds=1.0, mods=("Super_L",), hold=0.1, mid_still="02-23-wobble")
+        t.wait(0.4); t.done()
+        t.act("pointer", "Super and a right drag near the corner make the floating window smaller", "The near corner follows the pointer; the far corner stays", scene="t5", still="02-23b-resized", settle=0.4, lead=0.05, contract="L2", cells=["gate-tiling-drag.sh"], capture="Q", expect=Diff(verify=floating_on_top, delta=far_corner_stays("tiling")))
+        x, y, w, h = next(f["rect"] for f in S.call("tiling", "state.get")["windows"] if f.get("floating"))
+        t.drag(x + 40, y + 40, x + 200, y + 140, seconds=0.9, mods=("Super_L",), button=273, hold=0.1)
         t.wait(0.4); t.done()
         t.act("key", "Super+F1 opens the key list", "A panel lists every key in groups", scene="t6", still="02-24-key-list", settle=1.2, lead=0.05, contract="T2", cells=["doors keys-key"], capture="Q", opens=["tiling-keys"], expect=Expect(open=["tiling-keys"]))
         t.key("Super+F1"); t.done()
