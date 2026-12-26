@@ -210,8 +210,11 @@ key Super+F1
 until_ok help_shown || fail "Super+F1 in a pane shows no key list (co-26)"
 key Escape
 until_ok '! help_shown' || fail "Escape after Super+F1 in a pane keeps the key list"
-ok "co-26: Super+F1 in a pane shows the key list"
-until_ok 'test "$(focused id:construct-look)" = True' || fail "walk mode: the walk has no keyboard after the key list"
+until_ok 'test "$(app_focused chora-probe)" = True' || fail "the probe pane has no keyboard after the key list"
+flown_in || fail "the key list took the camera out of the probe pane"
+ok "co-26: Super+F1 in a pane shows the key list over it, and Escape gives the window its keyboard back"
+key Alt+Escape
+until_ok 'test "$(focused id:construct-look)" = True' || fail "walk mode: the walk has no keyboard after the step out"
 chord d
 chord q
 chord Tab
