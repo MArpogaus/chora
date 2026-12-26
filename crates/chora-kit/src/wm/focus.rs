@@ -57,6 +57,13 @@ pub enum Holder {
     Nobody,
 }
 
+/// A node with the keyboard, as `focus.node` told.
+#[derive(Debug, Clone)]
+struct Told {
+    owner: String,
+    node: String,
+}
+
 /// The keyboard focus as the look shows it to the core.
 #[derive(Debug, Default, Clone)]
 pub struct Focus {
@@ -71,13 +78,10 @@ pub struct Focus {
     node: Option<String>,
     /// The surface that the core focuses, as it told or the look sent.
     core: Option<String>,
-    /// The owner of a node that took the keyboard, as `focus.node` told,
-    /// unless it is the own node of `node`: the focused surface stays, but
-    /// no window has the keys meanwhile.
-    away: Option<String>,
-    /// The node of `away` is the desktop of its look, its root node,
-    /// which holds the keyboard in place of a window (D119).
-    away_desk: bool,
+    /// The node that took the keyboard, as `focus.node` told, unless it is
+    /// the own node of `node`: the focused surface stays, but no window has
+    /// the keys meanwhile.
+    away: Option<Told>,
     /// The error of the last query of [`Focus::refresh_node`], if it
     /// failed: a failure logs once and not on every `state.get`.
     query_error: Option<String>,
@@ -89,10 +93,10 @@ impl Focus {
     /// of a `focus.changed`, as [`changed`].
     pub fn hear<'a>(&mut self, event: &'a Event) -> Option<Option<&'a str>> {
         if let Event::FocusNode { node, owner } = event {
-            self.away = (node.as_ref())
+            self.away = (node.clone())
                 .filter(|n| Some(n.as_str()) != self.node.as_deref())
-                .and(owner.clone());
-            self.away_desk = self.away.is_some() && node == owner;
+                .zip(owner.clone())
+                .map(|(node, owner)| Told { owner, node });
             return None;
         }
         if let Event::SurfaceDestroyed { surface } = event {
@@ -246,26 +250,30 @@ impl Focus {
     /// Who holds the keyboard, seen from the look `name`; `own` tells the
     /// windows of the look. A window of the look that the core focuses
     /// holds it, also one that the look did not send; a node of the look
-    /// itself that `focus.node` tells is no loss.
+    /// itself that `focus.node` tells is no loss, also when the look dropped
+    /// it while a layer had the keyboard.
     #[must_use]
     pub fn holder(&self, name: &str, own: impl Fn(&str) -> bool) -> Holder {
         if self.taken_by_other(name) {
             return Holder::Foreign;
         }
-        self.held(own)
+        match (self.held(own), &self.away) {
+            (Holder::Nobody | Holder::Foreign, Some(told)) => Holder::Node(told.node.clone()),
+            (held, _) => held,
+        }
     }
 
     /// Whether a node of another client than `name` has the keyboard.
     #[must_use]
     pub fn taken_by_other(&self, name: &str) -> bool {
-        self.away.as_deref().is_some_and(|owner| owner != name)
+        self.away.as_ref().is_some_and(|told| told.owner != name)
     }
 
     /// Whether a node of the client `name` itself has the keyboard, as
     /// `focus.node` told, whatever surface the core focuses under it.
     #[must_use]
     pub fn on_node_of(&self, name: &str) -> bool {
-        self.away.as_deref() == Some(name)
+        self.away.as_ref().is_some_and(|told| told.owner == name)
     }
 
     /// Whether the look `name` has lost the keyboard that it sent: another
@@ -324,7 +332,8 @@ impl Focus {
     /// the keyboard only for a moment and does not keep it.
     #[must_use]
     pub fn takes_given(&self, name: &str, own: impl Fn(&str) -> bool) -> bool {
-        let desk = self.away_desk && self.taken_by_other(name);
+        let desk =
+            (self.away.as_ref()).is_some_and(|told| told.owner != name && told.node == told.owner);
         !desk && self.core.as_deref().is_none_or(own)
     }
 

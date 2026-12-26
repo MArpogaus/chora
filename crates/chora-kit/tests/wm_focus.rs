@@ -358,3 +358,23 @@ fn a_destroyed_window_does_not_hold_the_focus() {
     });
     assert_eq!(focus.core(), None);
 }
+
+/// A layer that takes the keyboard, as the launcher, makes the look drop its
+/// node; when the layer goes, the core tells that the node has the keyboard
+/// again. The look then holds it, and says so (soak of mc, 12-26).
+#[test]
+fn a_node_that_gets_the_keyboard_back_holds_it() {
+    let mut mc = Look::new("mc", &["s1"]);
+    let _ = mc.focus.to_node(Some("mc-page".into()));
+    mc.focus.drop_node();
+    assert_eq!(mc.state().holder, None, "the layer has the keyboard");
+    mc.focus.hear(&Event::FocusNode {
+        node: Some("mc-page".into()),
+        owner: Some("mc".into()),
+    });
+    assert_eq!(mc.state().holder.as_deref(), Some("mc"));
+    assert_eq!(
+        mc.focus.holder("mc", |s| s == "s1"),
+        Holder::Node("mc-page".into())
+    );
+}
