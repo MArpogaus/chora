@@ -9,6 +9,7 @@
 # reported; a new match arm on a shared enum is reported with --base.
 #
 # Usage: tests/cut-check-selftest.sh
+# shellcheck disable=SC2016 # the backticks are of Markdown
 set -u
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -114,6 +115,17 @@ run && fail "a use in a test counts as a user"
 printf 'fn f() { chora_kit::wm::lone::go(); }\n' >"$work/plugins/beta/src/more.rs"
 run || fail "a module with two users blocks: $(cat "$work/out")"
 rm -r "$work/crates/chora-kit/src/wm" "$work"/plugins/*/src/kit.rs "$work/plugins/beta/src/more.rs"
+
+printf 'pub mod ask;\npub mod wm;\n' >"$work/crates/chora-kit/src/lib.rs"
+printf -- '- `ask`: a question.\n- `gone`: a module of old.\n' >"$work/CONTRIBUTING.md"
+run && fail "a line of a module that went passes"
+want_line '^FAIL: cut-check: list: CONTRIBUTING.md names gone' "list of old"
+printf -- '- `other`: none.\n' >"$work/CONTRIBUTING.md"
+run && fail "a module without a line passes"
+want_line '^FAIL: cut-check: list: CONTRIBUTING.md has no line for the module ask' "list"
+printf -- '- `ask`: a question.\n' >"$work/CONTRIBUTING.md"
+run || fail "a full list blocks: $(cat "$work/out")"
+rm "$work/CONTRIBUTING.md" "$work/crates/chora-kit/src/lib.rs"
 
 echo 'const A: &str = include_str!("../../../README.md");' >>"$work/plugins/alpha/src/main.rs"
 run && fail "asset outside the crate passes"

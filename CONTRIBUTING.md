@@ -14,7 +14,7 @@
 A mechanism that two looks (mc, xp, tiling, construct) need lives in a shared crate, not in a look:
 
 - `crates/chora-scene`: the scene model, IPC types and client, and `paths` (every XDG and runtime directory, `private_dir`; D101).
-- `crates/chora-kit`: the plugin runtime, `actions` and `settings::Common` (D98), `ask` (D100), `words` and `Language` (D102), `wm` (`book`, `focus`, `give`, `kept`, `open`, `stack`, `state`; D99), `helper`, `runtime_file`, and `testing` with `FakeCore` (D96); the rest is in the list below, one line per module.
+- `crates/chora-kit`: the plugin runtime, `actions` and `settings::Common` (D98), `ask` (D100), `words` and `Language` (D102), `wm` (`book`, `focus`, `open`, `resize`, `state`; D99), `helper`, `runtime_file`, and `testing` with `FakeCore` (D96); the rest is in the list below, one line per module.
 - `crates/chora-draw`: drawing blocks, what the keyboard does in a menu (`menu`), and with the feature `testing` what a test asks of a picture.
 
 One line per module of `crates/chora-kit/src`: what lives there, and when to use it. A new module adds its line in the commit that adds it.
@@ -38,13 +38,20 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 - `launch`: start a program and follow it until its window shows (D104); never track a child by hand.
 - `launcher`: the rows of `fuzzel --dmenu` for the installed programs, and what a typed text runs.
 - `log`: the log of a plugin: `tracing` to stderr through `chora_kit::log::init`, filtered by `RUST_LOG`; call it once at start, and use `eprintln` only before it runs (D120).
+- `menu`: the launcher and the power menu, `fuzzel` in the style of a look; use it for both doors.
 - `notice`: show, replace and dismiss a message through `chora-notify`; never draw a notice or call D-Bus yourself (D110).
+- `part`: a program that a plugin starts and keeps beside it, which ends with the plugin; use it for a part of a look or a window manager in a pane.
+- `rows`: the shared settings as one short list of rows, and the changes that a person makes there; a look only draws it.
 - `runtime`: the plugin runtime: connect, subscribe, export methods, grab bindings, `settings.*`, reconnect; also `runtime_file` and `report(name, err)`, the one log line of a failed request that a look keeps running through.
-- `swallow`: the Super chords that a face or pane manager binds no action for; use `Runtime::grab_swallowed` after the manager's own grabs and before `end_grabs`, so that a window gets no `Super+q` or `Super+Tab` (D118).
+- `screencast`: the methods `screencast.*` that a look exports for the recorder.
 - `settings`: the typed YAML settings of a plugin and `settings::Common` (D62, D98).
 - `shared`: the files every look shares in the folder `shared` (`power.sh`, `screenshot.sh`, launcher entries).
+- `swallow`: the Super chords that a face or pane manager binds no action for; use `Runtime::grab_swallowed` after the manager's own grabs and before `end_grabs`, so that a window gets no `Super+q` or `Super+Tab` (D118).
+- `system`: the settings that hold for every look, in `settings.yaml`, and their one door `set`.
+- `terminal`: the terminal programs that chora knows, which are installed, and how each takes a command.
 - `testing`: `FakeCore` and the script of a test over it (D96); use it in every plugin test.
 - `volume`: the volume of the default output through `wpctl`, on a thread of its own.
+- `wcag`: the contrast of two colours; use it for a colour that text stands on.
 - `wobbly`: the model of wobbly windows, a spring grid.
 - `words`: the word tables and `Language` (D102, D105); use them for every word on the screen.
 - `xdg`: the XDG base directories, where empty and relative values do not count; the runtime and cache directories are `chora_scene::paths` (D101).
@@ -54,6 +61,7 @@ One line per module of `crates/chora-kit/src/wm`, the window bookkeeping of a lo
 - `book`: which windows are the look's: the claim filter, adopt and forget as proposals, the give to another window manager, phase events, and the pass-on of a reserved surface.
 - `focus`: the keyboard focus of a look (D107); which window is next, the look says.
 - `open`: the list of open menus, popups, dialogs, sheets and launchers; use it for Escape and for what a drag shuts (D108).
+- `resize`: the size of a window that the pointer pulls at its edges, and when the client gets the next one.
 - `state`: the typed answer of `state.get`; every look answers the same keys.
 
 The decision records are in [docs/decisions.md](docs/decisions.md#decisions-of-the-shared-core); the layout is in [docs/project-structure.md](docs/project-structure.md).

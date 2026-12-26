@@ -19,6 +19,8 @@ packageable and movable to another repository alone:
              plugins or services name it, or a name that wm/mod.rs exports
              from it, outside their tests. The first user of a rule keeps
              the code at home; the second moves it.
+  list       BLOCKS. Each module of chora_kit and of chora_kit::wm has its
+             line in CONTRIBUTING.md, and no line names a module that went.
   packaging  BLOCKS. A workspace dependency other than chora-kit,
              chora-scene and chora-draw.
   assets     BLOCKS. An include_str!/include_bytes! path that leaves the
@@ -168,6 +170,21 @@ def check_share(root, crates):
         f"share: chora_kit::wm::{module} has {len(by)} user{'' if len(by) == 1 else 's'}: {', '.join(sorted(by)) or 'none'}"
         for module, by in sorted(users.items())
         if len(by) < 2
+    ]
+
+
+def check_list(root):
+    guide, source = root / "CONTRIBUTING.md", root / "crates" / "chora-kit" / "src"
+    if not guide.exists() or not (source / "lib.rs").exists():
+        return []
+    lines = re.findall(r"^- `(\w+)`:", guide.read_text(), re.M)
+    modules = []
+    for file in (source / "lib.rs", source / "wm" / "mod.rs"):
+        if file.exists():
+            modules += re.findall(r"^pub mod (\w+);", file.read_text(), re.M)
+    modules = [m for m in modules if m != "wm"]
+    return [f"list: CONTRIBUTING.md has no line for the module {m} of chora_kit" for m in modules if m not in lines] + [
+        f"list: CONTRIBUTING.md names {m}, which chora_kit has not" for m in lines if m not in modules
     ]
 
 
@@ -380,7 +397,7 @@ def main(argv):
     root, base = parsed
     meta = workspace(root)
     crates = cut_crates(root, meta)
-    blocks, reports = check_deps(crates) + check_border(meta) + check_share(root, crates), []
+    blocks, reports = check_deps(crates) + check_border(meta) + check_share(root, crates) + check_list(root), []
     for found in (check_assets(root, crates), check_reads(root, crates, meta), check_names(root, crates), check_copies(root)):
         blocks += found[0]
         reports += found[1]
