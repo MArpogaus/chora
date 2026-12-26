@@ -84,7 +84,7 @@ def main(argv):
         os.environ["TOUR_CHECK"] = "1"
         out = tempfile.mkdtemp(prefix="tour-check-")
     else:
-        out = os.environ.get("TOUR_OUT", "/tmp/claude-0/tour-v9")
+        out = os.environ.get("TOUR_OUT") or os.path.join(tempfile.gettempdir(), "tour-out")
         os.makedirs(out, exist_ok=True)
         clear_captures(out, names)
     os.environ["TOUR_OUT"] = out

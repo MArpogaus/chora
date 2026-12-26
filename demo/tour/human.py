@@ -5,13 +5,13 @@ hesitation, typing with pauses and one corrected typo, a look at what is
 new. Built on `Tour`; the random source is seeded, so a run repeats."""
 
 import math
-import random
-
 import os
+import random
+import tempfile
 
 from tour import FPS, MOVE, Tour
 
-OUT = os.environ.get("TOUR_OUT", "/tmp/claude-0/tour-v9")
+OUT = os.environ.get("TOUR_OUT") or os.path.join(tempfile.gettempdir(), "tour-out")
 
 SEED = 1116
 

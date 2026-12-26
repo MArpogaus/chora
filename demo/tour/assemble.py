@@ -11,6 +11,7 @@ names), `todo` (a stub that waits for xp-give) or `-` (never judged). `contract`
 import json
 import os
 import subprocess
+import tempfile
 
 CHAPTERS = [
     ("1 xp", "01-xp.mp4", "rows-xp.json"),
@@ -75,7 +76,7 @@ def load_rows(path):
 
 
 def main():
-    out = os.environ.get("TOUR_OUT", "/tmp/claude-0/tour-v9")
+    out = os.environ.get("TOUR_OUT") or os.path.join(tempfile.gettempdir(), "tour-out")
     build = os.environ.get("TOUR_BUILD", "unknown")
     chapters, joined, off = [], [], 0.0
     for name, mp4, rows_file in CHAPTERS:

@@ -53,6 +53,8 @@ layout light 1280x720
 layout light 2560x1440@2
 mkdocs build --strict --quiet --site-dir "$site"; rc=$?; rm -rf "$site"; exit $rc
 out=$(mktemp -d "${TMPDIR:-/tmp}/chora-agent-gate.XXXXXX")
+python3 demo/tour/run.py --check tiling
+python3 demo/tour/run.py --check xp
 rm -rf "$out"
 tests/2d-guard.sh 8742dee
 tests/agent-sandbox.sh

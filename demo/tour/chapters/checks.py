@@ -4,6 +4,7 @@ is made when the row is declared, which is before the act runs, and skips what t
 
 import dataclasses, os, shutil, subprocess, sys, time
 
+import launch
 from harness import Expect
 
 DEMO_HOME = os.environ.get("DEMO_HOME", "/home/user")
@@ -126,8 +127,8 @@ def menu_row(session, directory, label, x):
     color comes from the flavor: the bar has boxes in the same column."""
     path = os.path.join(directory, "menu.png")
     session.capture(path)
-    probe = os.path.join(os.environ["TOUR_REPO"], "tests", "png-pixel.py")
-    with open(os.path.join(os.environ["TOUR_REPO"], "flavors", "tiling", "fuzzel.ini"), encoding="utf-8") as f:
+    probe = os.path.join(launch.REPO, "tests", "png-pixel.py")
+    with open(os.path.join(launch.REPO, "flavors", "tiling", "fuzzel.ini"), encoding="utf-8") as f:
         chosen = next(line.split("=")[1][:6] for line in f if line.startswith("selection="))
     top, height = map(int, subprocess.check_output([sys.executable, "-I", probe, "--band", path, str(x), chosen], text=True).split())
     return x, top + height * (calls_of(directory)[-1].index(label) + 0.5)

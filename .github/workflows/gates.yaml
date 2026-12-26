@@ -85,6 +85,8 @@ jobs:
           steps: doors-a,settings-dark-paths,doors-b,settings-dark
         - name: looks 3
           steps: demo,effects,persona-selftest,screencast,voice-look,voice-acp,voice-events,last-words
+        - name: tours
+          steps: tour-xp,tour-tiling
         - name: endurance
           steps: leak,live-check,watchdog-starved,gate-lib,selftests,identity,package-deps,package-lists
     steps:

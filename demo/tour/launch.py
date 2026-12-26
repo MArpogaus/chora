@@ -17,7 +17,7 @@ REPO = os.environ.get("TOUR_REPO") or str(pathlib.Path(__file__).resolve().paren
 BIN = os.environ.get("CHORA_BIN") or f"{REPO}/target/debug"
 DEMO_HOME = os.environ.get("DEMO_HOME", "/home/user")
 NOTES = f"{DEMO_HOME}/notes"
-SCRATCH = os.environ.get("TOUR_SCRATCH", "/tmp/claude-0/tour")
+SCRATCH = os.environ.get("TOUR_SCRATCH") or os.path.join(tempfile.gettempdir(), "tour")
 CONTENT = f"{REPO}/demo/content.py"
 SAMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample.rs")
 

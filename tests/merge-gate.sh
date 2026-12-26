@@ -393,6 +393,8 @@ live-check|BIN=$repo/target/debug tests/gate-live-check.sh
 tiling-disc|BIN=$repo/target/debug tests/gate-tiling-focus-key.sh && BIN=$repo/target/debug tests/gate-tiling-settings.sh && BIN=$repo/target/debug tests/gate-persona-keep.sh
 mc-host|BIN=$repo/target/debug tests/gate-mc-host.sh
 persona-selftest|BIN=$repo/target/debug tests/persona-selftest.sh
+tour-xp|CHORA_BIN=$repo/target/debug python3 demo/tour/run.py --check xp
+tour-tiling|CHORA_BIN=$repo/target/debug python3 demo/tour/run.py --check tiling
 alias:acts|acts-tiling,acts-xp,acts-mc,acts-construct-cube,acts-construct-keys,acts-construct-panes
 alias:acts-construct|acts-construct-cube,acts-construct-keys,acts-construct-panes
 alias:layout|layout-light-s,layout-light-l,layout-dark-s,layout-dark-l
