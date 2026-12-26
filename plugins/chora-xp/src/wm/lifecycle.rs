@@ -86,8 +86,7 @@ impl Wm {
                 }
                 Change::Forget {
                     why: Why::Given(_), ..
-                }
-                | Change::Outputs => {}
+                } => {}
                 Change::Forget { id, .. } => {
                     let commands = self.forget(&id);
                     self.apply(commands)?;

@@ -1,7 +1,7 @@
 //! The keyboard focus of a look (arch plan 2.2): which window or own node
 //! of the look holds it, as the look sent it and the core tells with
-//! `focus.changed`, and the window that gets it when the focused one goes,
-//! as the look's [`Policy`] says.
+//! `focus.changed`. Which window is next when the focused one goes, the
+//! look decides.
 //!
 //! Another window manager may take the focus at any time (a click into
 //! its pane, a window it opens). The look then holds no focus and sends
@@ -16,14 +16,6 @@ use chora_scene::{
 };
 
 use serde_json::Value;
-
-/// The rules of focus that a look decides; it sees its own model.
-pub trait Policy {
-    /// The window of the look that gets the keyboard after its focused
-    /// window `gone` went for `why`; none leaves the keyboard to the
-    /// look's own nodes, or to nobody.
-    fn focus_after(&self, gone: &str, why: &Why) -> Option<String>;
-}
 
 /// The command that takes the keyboard focus from every surface, for a
 /// client that gives the keyboard to a node of its own next.
@@ -333,10 +325,11 @@ impl Focus {
 
     /// The focus after the window `gone` went for `why`: `None` when the
     /// look did not hold the keyboard on it or gave it away (the receiver
-    /// focuses it), else what the policy says.
+    /// focuses it), else `next`, the window that the look chose; none
+    /// leaves the keyboard to its own nodes, or to nobody.
     #[must_use]
-    pub fn after(&self, gone: &str, why: &Why, policy: &dyn Policy) -> Option<Option<String>> {
+    pub fn after(&self, gone: &str, why: &Why, next: Option<String>) -> Option<Option<String>> {
         let held = !self.lost && self.surface.as_deref() == Some(gone);
-        (held && !matches!(why, Why::Given(_))).then(|| policy.focus_after(gone, why))
+        (held && !matches!(why, Why::Given(_))).then_some(next)
     }
 }

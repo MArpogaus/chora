@@ -1,4 +1,4 @@
-use chora_kit::wm::{Book, Change, Created, Origin, Phase, Why, focus::Policy};
+use chora_kit::wm::{Book, Change, Created, Origin, Phase, Why};
 use chora_scene::Event;
 
 /// How long after a click on the Programs door a new window counts as its start.
@@ -8,15 +8,6 @@ use super::{
     ClientError, Command, Easing, FIT_MS, Mc, NAME, NodeKind, PARKED, PropsUpdate, Query, Scene,
     Target, ToplevelState, Value, create, name_of, regions_on_top, scene_id, wait,
 };
-
-/// The focus after a window of mc goes: the window of the scene that
-/// shows, unless it went; else the page takes the keyboard.
-impl Policy for Mc {
-    fn focus_after(&self, gone: &str, _why: &Why) -> Option<String> {
-        let name = self.current.as_ref()?;
-        self.windows.get(name).filter(|w| *w != gone).cloned()
-    }
-}
 
 /// What mc knows of the app of a surface that the book proposes.
 pub(crate) enum Named {
@@ -31,6 +22,13 @@ pub(crate) enum Named {
 }
 
 impl Mc {
+    /// The focus after a window of mc goes: the window of the scene that
+    /// shows, unless it went; else the page takes the keyboard.
+    fn focus_without(&self, gone: &str) -> Option<String> {
+        let name = self.current.as_ref()?;
+        self.windows.get(name).filter(|w| *w != gone).cloned()
+    }
+
     /// An event of the life of a window: the book decides which windows
     /// are mc's, and mc settles what it proposes.
     pub(crate) fn lifecycle(&mut self, event: &Event) -> Result<(), ClientError> {
@@ -85,8 +83,7 @@ impl Mc {
                 Change::Forget {
                     why: Why::Detached | Why::Given(_),
                     ..
-                }
-                | Change::Outputs => {}
+                } => {}
                 Change::Forget { id, .. } => self.forget(&id)?,
                 Change::Phase { id, phase } => self.tell_phase(&id, phase),
                 Change::Apply(commands) => self.apply(commands)?,
@@ -342,7 +339,8 @@ impl Mc {
             {
                 self.toggled.insert(region, false);
             }
-            if let Some(next) = self.focus.after(surface, &Why::Destroyed, self) {
+            let next = self.focus_without(surface);
+            if let Some(next) = self.focus.after(surface, &Why::Destroyed, next) {
                 self.focus(next)?;
             }
             return self.render();

@@ -460,7 +460,7 @@ give key on a window of another look calls its `window.give` with
 from `give.sh` of the Looks door and the Apps rows of tiling, and
 `choractl give TO --stay`). The giver keeps the keyboard in a
 transaction before the give when no claim of the receiver overlaps the
-output of the window (`chora_kit::wm::give::claims_over`), and gives it
+output of the window (`chora_kit::give::claims_over`), and gives it
 back to the window when the give fails. A receiver gives a window that
 comes while a window or the desktop (the root node) of another look
 holds the keyboard no focus; a passing node, such as the walk of the

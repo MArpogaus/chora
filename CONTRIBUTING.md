@@ -53,12 +53,9 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 
 One line per module of `crates/chora-kit/src/wm`, the window bookkeeping of a look, without IO (D99):
 
-- `book`: which windows are the look's: the claim filter, adopt and forget as proposals, outputs, phase events.
-- `focus`: the keyboard focus of a look and its `Policy` for the next focus (D107).
-- `give`: a window that goes to another window manager, and the pass-on of a reserved surface.
-- `kept`: what a restart keeps in node meta under the versioned key `kept.1`.
+- `book`: which windows are the look's: the claim filter, adopt and forget as proposals, the give to another window manager, phase events, and the pass-on of a reserved surface.
+- `focus`: the keyboard focus of a look (D107); which window is next, the look says.
 - `open`: the list of open menus, popups, dialogs, sheets and launchers; use it for Escape and for what a drag shuts (D108).
-- `stack`: the two stacking rules: a modal above its parent, the held window on top (D109).
 - `state`: the typed answer of `state.get`; every look answers the same keys.
 
 The decision records are in [docs/decisions.md](docs/decisions.md#decisions-of-the-shared-core); the layout is in [docs/project-structure.md](docs/project-structure.md).

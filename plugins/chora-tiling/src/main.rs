@@ -16,6 +16,7 @@ mod commands;
 mod config;
 mod drag;
 mod dress;
+mod kept;
 mod keys;
 mod layout;
 mod lifecycle;
@@ -56,7 +57,7 @@ use chora_kit::{
     notice,
     runtime::{self, Plugin, Runtime},
     settings::{self, Store},
-    wm::{Book, give::pass_on, kept},
+    wm::{Book, book::pass_on},
 };
 use chora_scene::{
     Command, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, SurfaceRequest,
@@ -876,7 +877,7 @@ impl Tiling {
         for output in self.rt.outputs()? {
             self.wm
                 .set_output(&output.name, output.layout_area(), full_area(&output));
-            let _ = self.book.set_output(&output.name);
+            self.book.set_output(&output.name);
         }
         self.grab_without_claim()?;
         let kept = self.query(&format!("owner:{NAME}"))?;
@@ -905,7 +906,7 @@ impl Tiling {
     }
 
     /// Rebuilds the model from the meta of the kept nodes
-    /// (`kit::wm::kept`, which reads the keys of before too). A kept
+    /// ([`kept`], which reads the keys of before too). A kept
     /// window without meta comes back as a new one.
     pub(crate) fn restore(&mut self, nodes: &[Value]) {
         let kept = kept::read(nodes, NAME, wm::legacy_key);
@@ -3165,6 +3166,9 @@ mod snapshots_tests;
 
 #[cfg(test)]
 mod hold_tests;
+
+#[cfg(test)]
+mod kept_tests;
 
 /// The scripts of the panel in `flavors/tiling/waybar`, run with stand-ins
 /// of `wpctl`, `choractl` and `waybar` on a PATH of their own: the tools

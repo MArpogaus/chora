@@ -1,18 +1,17 @@
-//! What a restart keeps of a look (arch plan 1.1): its data in node meta
-//! under one versioned key, [`KEY`], with sub keys that the look names,
-//! and a reader for the keys that looks wrote before (tiling: `window`,
+//! What a restart keeps of tiling: its data in node meta
+//! under one versioned key, [`KEPT`], with sub keys of its own,
+//! and a reader for the keys that it wrote before (`window`,
 //! `current`, `tags:<output>`). A write retires those keys, so that the
 //! meta of a node stays within its limits.
 
 use std::collections::BTreeMap;
 
+use chora_kit::wm::book::KEPT;
+
 use serde_json::Value;
 
-/// Meta by key, or by sub key of [`KEY`].
+/// Meta by key, or by sub key of [`KEPT`].
 pub type Meta = BTreeMap<String, String>;
-
-/// The versioned key: a sub key `s` is the meta key `kept.1.s`.
-pub const KEY: &str = "kept.1";
 
 /// What a restart keeps of a look, by sub key: the meta of its root group
 /// and of each kept window, in the order of the nodes.
@@ -25,7 +24,7 @@ pub struct Kept {
 }
 
 /// Reads what a restart keeps from the nodes that `scene.query` answers:
-/// the group `root` and the surfaces. A node with a key of [`KEY`] reads
+/// the group `root` and the surfaces. A node with a key of [`KEPT`] reads
 /// those; a node without reads the keys that `legacy` names as they are.
 #[must_use]
 pub fn read(nodes: &[Value], root: &str, legacy: fn(&str) -> bool) -> Kept {
@@ -55,22 +54,16 @@ fn sub_keys(meta: Meta, legacy: fn(&str) -> bool) -> Meta {
     meta.into_iter().filter(|(key, _)| legacy(key)).collect()
 }
 
-/// The sub key of a key of [`KEY`].
+/// The sub key of a key of [`KEPT`].
 fn sub_key(key: &str) -> Option<&str> {
-    key.strip_prefix(KEY)?.strip_prefix('.')
+    key.strip_prefix(KEPT)?.strip_prefix('.')
 }
 
-/// The meta to write for data by sub key: each under [`KEY`], and the keys
+/// The meta to write for data by sub key: each under [`KEPT`], and the keys
 /// of before in `retired` emptied, which removes them.
 #[must_use]
 pub fn write(sub: &Meta, retired: &[String]) -> Meta {
-    let keys = sub.iter().map(|(k, v)| (format!("{KEY}.{k}"), v.clone()));
+    let keys = sub.iter().map(|(k, v)| (format!("{KEPT}.{k}"), v.clone()));
     let gone = retired.iter().map(|k| (k.clone(), String::new()));
     gone.chain(keys).collect()
-}
-
-/// Whether a meta key is one of [`KEY`], which only the look writes.
-#[must_use]
-pub fn reserved(key: &str) -> bool {
-    key == KEY || sub_key(key).is_some()
 }

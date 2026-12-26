@@ -181,7 +181,7 @@ const CURRENT_KEY: &str = "current";
 const TAGS_KEY: &str = "tags:";
 
 /// Whether a meta key is one that tiling wrote before the versioned key
-/// of `kit::wm::kept`: its restart reads them, and a foreign update does
+/// of [`crate::kept`]: its restart reads them, and a foreign update does
 /// not change them.
 pub fn legacy_key(key: &str) -> bool {
     key == WINDOW_KEY || key == CURRENT_KEY || key.starts_with(TAGS_KEY)
@@ -209,14 +209,6 @@ pub struct Wm {
     /// The gap that `set_layout` set; a new configuration keeps it, as it
     /// keeps the layouts of the tags.
     gap: Option<u16>,
-}
-
-/// The focus after a window goes: the window focused before it on the
-/// current output, by the history of the focus.
-impl chora_kit::wm::focus::Policy for Wm {
-    fn focus_after(&self, gone: &str, _why: &chora_kit::wm::Why) -> Option<String> {
-        self.focused().filter(|f| *f != gone).map(String::from)
-    }
 }
 
 impl Wm {

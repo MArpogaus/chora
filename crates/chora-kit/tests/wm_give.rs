@@ -1,15 +1,13 @@
-//! The give of a window to another window manager (`kit::wm::give`): the
+//! The give of a window to another window manager (`kit::wm::book`): the
 //! proposal of the book, the answer of the core, and the pass-on of a
 //! surface that the core reserved for a look without outputs.
 #![allow(clippy::unwrap_used, reason = "a failure is a failed test")]
 
 use chora_kit::{
     conn::Conn,
+    give::claims_over,
     testing::{FakeCore, created, has, owner, surface},
-    wm::{
-        Book, Change, Origin, Phase, Why,
-        give::{claims_over, pass_on},
-    },
+    wm::{Book, Change, Origin, Phase, Why, book::pass_on},
 };
 use chora_scene::{Command, Event, Node, NodeKind, Props, ROOT, ipc::RpcError};
 

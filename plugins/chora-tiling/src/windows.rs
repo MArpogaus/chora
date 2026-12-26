@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use crate::kept;
 use crate::{
     NAME, Tiling, closer,
     commands::{
@@ -12,7 +13,7 @@ use crate::{
     theme,
     wm::{Placement, WINDOW_KEY},
 };
-use chora_kit::wm::{Why, kept, stack::Rules};
+use chora_kit::wm::Why;
 use chora_scene::{Command, Event, NodeKind, PropsUpdate, ipc::ClientError};
 
 /// How long a window may take to commit the size it was asked for before
@@ -100,13 +101,14 @@ impl Tiling {
         self.apply(vec![styled(&self.wm.config.style, surface)])
     }
 
-    /// The stacking order of the placements, bottom first, with the rules
-    /// of the kit: the held window on top.
+    /// The stacking order of the placements, bottom first: the window that
+    /// a person drags goes on top.
     fn stacked(&self, placements: &[Placement]) -> Vec<String> {
-        let look: Vec<String> = placements.iter().map(|p| p.id.clone()).collect();
-        let mut rules = Rules::new();
-        rules.hold(self.dragged.as_ref().map(|(id, _)| id.as_str()));
-        rules.order(&look)
+        let mut order: Vec<String> = placements.iter().map(|p| p.id.clone()).collect();
+        if let Some((held, _)) = &self.dragged {
+            order.sort_by_key(|id| id == held);
+        }
+        order
     }
 
     /// Sends what changed since the last transaction: sizes and states,
@@ -488,7 +490,7 @@ impl Tiling {
     }
 
     /// The meta of the group and of each window, by node, under the
-    /// versioned key of `kit::wm::kept`; the keys of before go.
+    /// versioned key of [`crate::kept`]; the keys of before go.
     pub(super) fn meta(&self) -> HashMap<String, BTreeMap<String, String>> {
         let window_keys = [WINDOW_KEY.to_owned()];
         let windows = self.wm.window_meta().into_iter().map(|(id, text)| {
@@ -503,12 +505,13 @@ impl Tiling {
     }
 
     /// Forgets a window that went for `why`: its place in the model, and
-    /// what the core shows of it. The policy of tiling names the window
-    /// that gets the keyboard if this one had it.
+    /// what the core shows of it. If it had the keyboard, the window focused
+    /// before it on the current output gets it, by the history of the focus.
     pub(super) fn forget_window(&mut self, id: &str, why: &Why) {
         self.book.forget(id);
         self.wm.remove_window(id);
-        let next = self.focus.after(id, why, &self.wm);
+        let next = self.wm.focused().filter(|f| *f != id);
+        let next = self.focus.after(id, why, next.map(String::from));
         if next.is_some() || self.focus.surface.as_deref() == Some(id) {
             self.focus.surface = next.flatten();
             self.focus.sent = false;

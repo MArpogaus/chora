@@ -57,10 +57,6 @@ name = "wm_give"
 required-features = ["testing"]
 
 [[test]]
-name = "wm_kept"
-required-features = ["testing"]
-
-[[test]]
 name = "wm_book"
 required-features = ["testing"]
 

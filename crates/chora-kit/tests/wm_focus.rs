@@ -7,7 +7,7 @@
 
 use chora_kit::wm::{
     Book, Why,
-    focus::{Focus, Holder, Policy},
+    focus::{Focus, Holder},
     state,
 };
 use chora_scene::{Command, Event};
@@ -34,17 +34,6 @@ impl Look {
 
     fn state(&self) -> state::Focus {
         self.focus.state(self.name, |s| self.book.has(s))
-    }
-}
-
-/// The policy of the look: the last window of its book that is not
-/// `gone`.
-impl Policy for Look {
-    fn focus_after(&self, gone: &str, _why: &Why) -> Option<String> {
-        (self.book.windows())
-            .filter(|w| *w != gone)
-            .last()
-            .map(String::from)
     }
 }
 
@@ -141,7 +130,10 @@ fn an_empty_focus_is_no_loss() {
 fn the_policy_says_where_the_focus_goes_after_a_window() {
     let mut look = Look::new("tiling", &["t1", "t2", "t3"]);
     look.focus.sent(Some("t3".into()));
-    let after = |look: &Look, gone: &str, why: &Why| look.focus.after(gone, why, look);
+    let after = |look: &Look, gone: &str, why: &Why| {
+        let next = look.book.windows().filter(|w| *w != gone).last();
+        look.focus.after(gone, why, next.map(String::from))
+    };
     assert_eq!(after(&look, "t3", &Why::Destroyed), Some(Some("t2".into())));
     assert_eq!(after(&look, "t1", &Why::Destroyed), None, "t1 had no focus");
     assert_eq!(after(&look, "t3", &Why::Given("xp".into())), None);

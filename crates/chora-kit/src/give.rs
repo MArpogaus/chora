@@ -316,14 +316,14 @@ impl Conn {
     }
 
     /// Whether a claim of the window manager `to` overlaps `area` in scene
-    /// coordinates, as [`crate::wm::give::claims_over`] (D119).
+    /// coordinates, as [`claims_over`] (D119).
     ///
     /// # Errors
     ///
     /// The query fails.
     pub fn claims_over(&mut self, to: &str, area: [f64; 4]) -> Result<bool, RpcError> {
         let nodes = self.query("*").map_err(RpcError::rejected)?;
-        Ok(crate::wm::give::claims_over(&nodes, to, area))
+        Ok(claims_over(&nodes, to, area))
     }
 
     /// Hands a surface of the plugin to the window manager `to` with a
@@ -372,6 +372,25 @@ impl Conn {
             None => Ok(Value::String(surface.into())),
         }
     }
+}
+
+/// Whether a claim of the window manager `to` overlaps `area`, a box in
+/// scene coordinates, such as the output of a window that goes to `to`
+/// (D119): a receiver on another output gets the window without the
+/// keyboard, which stays with the look where the person is. A box that
+/// only touches the edge does not overlap.
+#[must_use]
+pub fn claims_over<'a>(
+    nodes: impl IntoIterator<Item = &'a Node>,
+    to: &str,
+    area: [f64; 4],
+) -> bool {
+    let [ax, ay, aw, ah] = area;
+    nodes
+        .into_iter()
+        .filter(|n| n.owner.as_deref() == Some(to))
+        .filter_map(|n| n.props.claim)
+        .any(|[x, y, w, h]| x < ax + aw && ax < x + w && y < ay + ah && ay < y + h)
 }
 
 #[cfg(test)]

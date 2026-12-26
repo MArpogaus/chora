@@ -1,13 +1,13 @@
-//! What a restart keeps of a look (`kit::wm::kept`): the versioned meta
-//! that the look writes to its nodes, read back through the fake core,
-//! and the keys of before that a look still reads.
-#![allow(clippy::unwrap_used, reason = "a failure is a failed test")]
+//! What a restart keeps of tiling ([`super::kept`]): the versioned meta
+//! that it writes to its nodes, read back through the fake core,
+//! and the keys of before that it still reads.
 
 use std::collections::BTreeMap;
 
+use super::kept::{Meta, read, write};
 use chora_kit::{
     testing::{FakeCore, surface},
-    wm::kept::{KEY, Meta, read, reserved, write},
+    wm::book::KEPT,
 };
 use chora_scene::{Command, NodeKind, PropsUpdate, ROOT};
 
@@ -120,7 +120,7 @@ fn a_write_retires_the_keys_of_before() {
     let written = write(&meta(&[("current", "2")]), &["window".to_owned()]);
     assert_eq!(written.get("window").map(String::as_str), Some(""));
     assert_eq!(
-        written.get(&format!("{KEY}.current")).map(String::as_str),
+        written.get(&format!("{KEPT}.current")).map(String::as_str),
         Some("2")
     );
     assert_eq!(written.len(), 2);
@@ -151,14 +151,4 @@ fn a_retired_key_is_gone_from_the_core() {
     let stored = nodes(&mut conn, &[&format!("id:{NAME}")]);
     let meta = stored[0]["meta"].as_object().unwrap();
     assert!(!meta.contains_key("window"), "{meta:?}");
-}
-
-/// Only the keys of the look are reserved: the key of the version and
-/// its sub keys, not a key that only looks alike.
-#[test]
-fn only_the_versioned_keys_are_reserved() {
-    assert!(reserved(KEY));
-    assert!(reserved(&format!("{KEY}.current")));
-    assert!(!reserved("kept.10"), "a longer version is no sub key");
-    assert!(!reserved("window"));
 }

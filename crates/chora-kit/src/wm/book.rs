@@ -1,6 +1,7 @@
 //! Which windows are the look's (arch plan 1.1, 2.2): the claim filter,
 //! adopt and forget as proposals that the look settles, the outputs of
-//! `--output`, the origin of each window, the phase events
+//! `--output`, the give of a window to another window manager (D55), the
+//! origin of each window, the phase events
 //! `<look>.window`, and the pass-through of a foreign look on the nodes of
 //! the look (D58).
 //!
@@ -12,8 +13,11 @@
 
 use std::collections::BTreeMap;
 
-use super::{give::pass_on, kept};
-use chora_scene::{Command, Event, PropsUpdate, ipc::Emit};
+use crate::conn::Conn;
+use chora_scene::{
+    Command, Event, GivenGrab, PropsUpdate,
+    ipc::{Emit, RpcError},
+};
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -80,8 +84,6 @@ pub enum Change {
         /// Why it left.
         why: Why,
     },
-    /// The outputs of the look changed.
-    Outputs,
     /// The look emits the phase with [`Book::phase_event`].
     Phase {
         /// The surface id.
@@ -151,7 +153,7 @@ impl Created {
 
 /// A proposal that the look has not settled yet.
 #[derive(Debug, Clone)]
-pub(super) enum Pending {
+enum Pending {
     /// The look attaches the surface.
     Adopt(Origin),
     /// The look gives the window to this window manager.
@@ -162,7 +164,7 @@ pub(super) enum Pending {
 #[derive(Debug)]
 pub struct Book {
     /// The client name of the look, and the id of its root group.
-    pub(super) name: String,
+    name: String,
     /// Whether `--output` names outputs.
     filters: bool,
     /// The outputs of the look.
@@ -170,7 +172,7 @@ pub struct Book {
     /// The own windows and where they came from.
     windows: BTreeMap<String, Origin>,
     /// The proposals that wait for the look.
-    pub(super) pending: BTreeMap<String, Pending>,
+    pending: BTreeMap<String, Pending>,
     /// The prefix of the id of the group that carries a window.
     groups: Option<String>,
     /// The meta keys of the look from before [`kept`]; foreign updates do
@@ -236,11 +238,10 @@ impl Book {
     }
 
     /// An output of the look came or changed.
-    pub fn set_output(&mut self, name: &str) -> Vec<Change> {
+    pub fn set_output(&mut self, name: &str) {
         if !self.outputs.iter().any(|o| o == name) {
             self.outputs.push(name.into());
         }
-        vec![Change::Outputs]
     }
 
     /// The claim filter for a free surface, at the start or when the core
@@ -300,7 +301,10 @@ impl Book {
                 }
                 changes
             }
-            Event::OutputChanged { output } => self.set_output(&output.name),
+            Event::OutputChanged { output } => {
+                self.set_output(&output.name);
+                Vec::new()
+            }
             Event::OutputRemoved { name } => self.output_removed(name),
             Event::NodeRequested {
                 node, action, args, ..
@@ -415,6 +419,50 @@ impl Book {
         }
     }
 
+    /// Proposes to give an own window to the window manager `to`; false
+    /// when the window is not the look's. The look sends the give, then
+    /// answers [`Book::confirm`], which forgets the window, or
+    /// [`Book::refused`], which keeps it.
+    pub fn give(&mut self, id: &str, to: &str) -> bool {
+        if !self.has(id) || to == self.name {
+            return false;
+        }
+        self.pending.insert(id.into(), Pending::Give(to.into()));
+        true
+    }
+
+    /// Hands an own window to the window manager `to` over `conn`, with
+    /// the drag `grab`: the answer of `window.give`, and the changes that
+    /// the look settles. A give that the core refuses keeps the window.
+    ///
+    /// # Errors
+    ///
+    /// `to` is the look itself, the window is not the look's, or the core
+    /// refuses.
+    pub fn hand(
+        &mut self,
+        conn: &mut Conn,
+        id: &str,
+        to: &str,
+        grab: Option<GivenGrab>,
+    ) -> Result<(Value, Vec<Change>), RpcError> {
+        if to == self.name {
+            let known = format!("{id} is with {to} already");
+            return Err(RpcError::invalid_params(known));
+        }
+        if !self.give(id, to) {
+            let unknown = format!("{} has no window {id}", self.name);
+            return Err(RpcError::rejected(unknown));
+        }
+        match conn.give_dragged(id, to, grab) {
+            Ok(answer) => Ok((answer, self.confirm(id))),
+            Err(err) => {
+                self.refused(id);
+                Err(err)
+            }
+        }
+    }
+
     /// The node that carries a window: its group, or the surface.
     fn node_of(&self, id: &str) -> String {
         self.groups
@@ -434,19 +482,18 @@ impl Book {
     /// An output went; the last one of `--output` lets every window go.
     fn output_removed(&mut self, name: &str) -> Vec<Change> {
         self.outputs.retain(|o| o != name);
-        let mut changes = vec![Change::Outputs];
         if !self.released() || self.windows.is_empty() {
-            return changes;
+            return Vec::new();
         }
         let ids: Vec<String> = self.windows.keys().cloned().collect();
-        changes.push(Change::Apply(
+        let mut changes = vec![Change::Apply(
             ids.iter()
                 .map(|id| Command::Remove {
                     id: id.clone(),
                     to: None,
                 })
                 .collect(),
-        ));
+        )];
         for id in ids {
             changes.extend(self.leave(&id, Why::Released));
         }
@@ -469,7 +516,7 @@ impl Book {
             return Vec::new();
         };
         let meta = asked.meta.map(|mut meta| {
-            meta.retain(|key, _| !kept::reserved(key) && !(self.legacy)(key));
+            meta.retain(|key, _| !reserved(key) && !(self.legacy)(key));
             meta
         });
         let props = PropsUpdate {
@@ -486,4 +533,31 @@ impl Book {
             props,
         }])]
     }
+}
+
+/// Passes a surface that the core reserved for the look `parent` on to
+/// any window manager: the look takes it and lets it go at once, without
+/// `to`.
+#[must_use]
+pub fn pass_on(surface: &str, parent: &str) -> Vec<Command> {
+    vec![
+        Command::Attach {
+            surface: surface.into(),
+            parent: parent.into(),
+        },
+        Command::Remove {
+            id: surface.into(),
+            to: None,
+        },
+    ]
+}
+
+/// The versioned key of the node meta in which a look keeps its data over
+/// a restart: a sub key `s` is the meta key `kept.1.s`. No other client
+/// writes it.
+pub const KEPT: &str = "kept.1";
+
+/// Whether a meta key is [`KEPT`] or one of its sub keys.
+fn reserved(key: &str) -> bool {
+    (key.strip_prefix(KEPT)).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }

@@ -121,8 +121,7 @@ impl Construct {
                 Change::Forget {
                     why: Why::Detached | Why::Given(_),
                     ..
-                }
-                | Change::Outputs => {}
+                } => {}
                 Change::Forget { id, .. } => self.forget_window(&id)?,
                 Change::Phase { id, phase } => self.tell_phase(&id, phase),
                 Change::Apply(commands) => self.rt.conn.apply(commands)?,

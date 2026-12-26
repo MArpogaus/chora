@@ -6,7 +6,7 @@
 use chora_kit::{
     conn::Conn,
     testing::{FakeCore, Script, Subject, created, detach, output, owner, phases, surface},
-    wm::{Book, Change, Created, Origin, Phase, Why, give::pass_on},
+    wm::{Book, Change, Created, Origin, Phase, Why, book::pass_on},
 };
 use chora_scene::{Command, Event, NodeKind, PropsUpdate, ROOT};
 
@@ -68,7 +68,7 @@ impl Look {
                 Change::Apply(commands) => {
                     let _ = self.conn.try_apply(commands).unwrap();
                 }
-                Change::Forget { .. } | Change::Outputs => {}
+                Change::Forget { .. } => {}
             }
         }
     }
@@ -214,8 +214,7 @@ fn a_destroyed_window_is_forgotten_and_closes() {
 fn the_last_named_output_removed_releases_every_window() {
     let core = FakeCore::start();
     let mut look = Look::new(&core, true);
-    let changes = look.book.set_output("DP-1");
-    look.settle(changes);
+    look.book.set_output("DP-1");
     surface(&core.model(), "s1");
     look.hear(&created("s1", None));
     look.hear(&Event::OutputRemoved {
@@ -237,8 +236,7 @@ fn the_last_named_output_removed_releases_every_window() {
     assert!(look.heard.is_empty(), "{:?}", look.heard);
     look.hear(&created("s2", Some(NAME)));
     assert_eq!(look.heard, [Change::Apply(pass_on("s2", NAME))]);
-    let changes = look.book.set_output("DP-2");
-    look.settle(changes);
+    look.book.set_output("DP-2");
     look.hear(&Event::OutputChanged {
         output: output("DP-2"),
     });
@@ -324,7 +322,7 @@ fn a_foreign_look_update_passes_through_on_groups_and_root() {
         node: node.into(),
         client: "effects".into(),
         action: "update".into(),
-        args: json!({"opacity": 0.5, "effects": [], "meta": {"kept.1.window": "x", "window": "y", "role": "a"}}),
+        args: json!({"opacity": 0.5, "effects": [], "meta": {"kept.1.window": "x", "window": "y", "kept.10": "b", "role": "a"}}),
     };
     for node in [NAME, "g-s1", "s1"] {
         let changes = look.apply(&asked(node));
@@ -339,8 +337,8 @@ fn a_foreign_look_update_passes_through_on_groups_and_root() {
         let meta = props.meta.clone().unwrap();
         assert_eq!(
             meta.keys().collect::<Vec<_>>(),
-            ["role"],
-            "kept keys stay the look's"
+            ["kept.10", "role"],
+            "kept keys stay the look's, and a longer version is none"
         );
     }
     assert_eq!(look.apply(&asked("g-s9")), []);
@@ -364,60 +362,6 @@ fn the_phase_event_names_the_look_window_node_and_rect() {
     );
 }
 
-mod kept {
-    use chora_kit::wm::kept::{self, Meta};
-    use serde_json::json;
-
-    fn legacy(key: &str) -> bool {
-        key == "window" || key == "current" || key.starts_with("tags:")
-    }
-
-    #[test]
-    fn the_versioned_key_wins_and_today_keys_are_read_without_it() {
-        let nodes = [
-            json!({"id": "look", "kind": "group", "meta": {"current": "DP-1", "tags:DP-1": "[1]", "other": "x"}}),
-            json!({"id": "s1", "kind": "surface", "meta": {"window": "old"}}),
-            json!({"id": "s2", "kind": "surface", "meta": {"window": "old", "kept.1.window": "new"}}),
-            json!({"id": "s3", "kind": "surface"}),
-            json!({"id": "g-s1", "kind": "group", "meta": {"window": "not a window"}}),
-        ];
-        let read = kept::read(&nodes, "look", legacy);
-        let meta = |pairs: &[(&str, &str)]| -> Meta {
-            pairs
-                .iter()
-                .map(|(k, v)| ((*k).into(), (*v).into()))
-                .collect()
-        };
-        assert_eq!(
-            read.root,
-            meta(&[("current", "DP-1"), ("tags:DP-1", "[1]")])
-        );
-        assert_eq!(
-            read.windows,
-            [
-                ("s1".into(), meta(&[("window", "old")])),
-                ("s2".into(), meta(&[("window", "new")])),
-                ("s3".into(), Meta::new()),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_write_uses_the_versioned_key_and_retires_today_keys() {
-        let sub: Meta = [("window".to_owned(), "w".to_owned())].into();
-        let written = kept::write(&sub, &["window".into()]);
-        let want: Meta = [
-            ("kept.1.window".to_owned(), "w".to_owned()),
-            ("window".to_owned(), String::new()),
-        ]
-        .into();
-        assert_eq!(written, want);
-        assert!(kept::reserved("kept.1.window"));
-        assert!(kept::reserved(kept::KEY));
-        assert!(!kept::reserved("role"));
-    }
-}
-
 #[test]
 fn the_book_hears_the_life_of_a_window_only() {
     let asked = |action: &str| Event::NodeRequested {
@@ -437,7 +381,7 @@ fn the_book_hears_the_life_of_a_window_only() {
 fn a_window_moved_away_is_forgotten_once() {
     let mut book = Book::new(NAME, true);
     assert!(book.released(), "no output of --output yet");
-    let _ = book.set_output("A");
+    book.set_output("A");
     assert!(!book.released());
     book.keep("s1");
     assert_eq!(book.windows().collect::<Vec<_>>(), ["s1"]);

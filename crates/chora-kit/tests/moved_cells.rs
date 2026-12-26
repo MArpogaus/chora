@@ -1,6 +1,6 @@
 //! Cells of the kit parts that were added since the RC and had no test of
-//! their own: the turns of the cube, the give of a window out of a look, the
-//! open surfaces, and what a restart keeps. Each cell asserts the value the
+//! their own: the turns of the cube, the give of a window out of a look and
+//! the open surfaces. Each cell asserts the value the
 //! name claims.
 
 #![allow(clippy::unwrap_used, reason = "a failure is a failed test")]
@@ -9,14 +9,11 @@ use chora_kit::{
     cube::{Turn, quarters_to},
     wm::{
         Book,
-        give::pass_on,
-        kept::{self, Kept},
+        book::pass_on,
         open::{Kind, Open, Surface},
     },
 };
 use chora_scene::Command;
-
-use serde_json::json;
 
 /// The short way round the cube: the quarter turns to a face, to the right
 /// at a tie.
@@ -117,40 +114,4 @@ fn shut_and_check(open: &mut Open) {
     assert!(open.shut("menu").is_some());
     assert!(!open.contains("menu"), "a shut surface is no longer open");
     assert_eq!(open.len(), 1);
-}
-
-/// A restart keeps the meta of a look and of its windows under the versioned
-/// key; a node without the key keeps the legacy keys that the look names.
-#[test]
-fn a_restart_keeps_the_versioned_meta_or_the_legacy_keys() {
-    let nodes = vec![
-        json!({"id": "root", "kind": "group",
-               "meta": {"kept.1.layout": "grid", "kept.1.other": "1"}}),
-        json!({"id": "s1", "kind": "surface",
-               "meta": {"kept.1.size": "3", "legacy": "2", "other": "3"}}),
-        json!({"id": "s2", "kind": "surface",
-               "meta": {"legacy": "5", "other": "6"}}),
-    ];
-    let legacy = |key: &str| key == "legacy";
-    let kept: Kept = kept::read(&nodes, "root", legacy);
-    assert_eq!(kept.root.get("layout").map(String::as_str), Some("grid"));
-    assert_eq!(kept.root.get("other").map(String::as_str), Some("1"));
-    let s1 = &kept.windows[0];
-    assert_eq!(s1.0, "s1");
-    assert_eq!(s1.1.get("size").map(String::as_str), Some("3"));
-    assert!(
-        !s1.1.contains_key("legacy"),
-        "a versioned node reads its versioned keys only"
-    );
-    let s2 = &kept.windows[1];
-    assert_eq!(s2.0, "s2");
-    assert_eq!(
-        s2.1.get("legacy").map(String::as_str),
-        Some("5"),
-        "a legacy key is read as it is"
-    );
-    assert!(
-        !s2.1.contains_key("other"),
-        "a key the look does not name is not read"
-    );
 }
