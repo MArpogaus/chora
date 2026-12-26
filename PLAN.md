@@ -4,10 +4,11 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-26, 10:20 UTC)
-- dev = 0ecb0636c, CI green. The session branch is ahead: Control Panel window, taskbar buttons of dialogs on every screen, gates
-  that end what they start, the gates in CI on 13 machines (first run 10:55 UTC).
-- Round 105 (d2b97658c) is the last one of the old kind. dev gets the first commit whose CI, gates included, is green.
+## State (12-26, 12:45 UTC)
+- dev = 0ecb0636c, CI green. Session branch 59b189fc1: docs pruned, foot colours fixed for Fedora, all gates in CI on 13 machines
+  (second run: 14 minutes, 8 of 13 groups green; the reds were differences of Fedora 44, one of them a real bug).
+- Round 105 (d2b97658c), the last of the old kind: 86 of 88, both reds known. dev gets the first commit whose CI, gates
+  included, is green. **Test here in Fedora:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker).
 
 ## Why the way of working changes
 | Seen | Consequence |
@@ -20,12 +21,12 @@ notes tight. Push back on contradictions.
 ## Steps, in this order (both reviews of 12-26 are worked in)
 1. **Fast tests.** CI on the session branch: one build, then shards xp 1, tiling 2, construct 3, mc 1, cross-look 3 beside the jobs of
    today; first cut acts-construct (691 s) and drop what runs twice (persona-selftest, xp and agent in e2e, ratchets).
-   Here `merge-gate.sh --changed`: the `need_bins` line of each gate says what it starts (construct starts xp and tiling, so the
-   crate graph alone is not safe), path rules for data; a gate without a line always runs.
+   No `--changed`: CI runs everything per push in under 15 minutes, here only the gates that a change touches, by hand.
    *Done when* a planted bug per look turns its shard red and the time is measured (goal: CI under 15 minutes).
 2. **The net.** The tours of xp and tiling run as a check in CI, repaired where they aged, before the refactoring starts.
 2b. **Docs** (one yes of the owner, 12-26), done by 12-29: finished plans in `plans/`, doubled passages of configuration.md and api.md,
-   outdated ones of roadmap.md. Archive here, shorten on dev, the list to the owner on 12-29.
+   outdated ones of roadmap.md. Archive here, shorten on dev, the list to the owner on 12-29. **Shortened** (f35d59100, 139,011
+   to 124,799 words; old copy in `archive/docs-12-26/`); the list goes to the owner with the push to dev.
 2c. **ZBook check by the owner** ("once, soon", 12-26): asked for on the day step 1 puts the first proven commit on dev, 12-27 at the
    latest; before step 3 changes focus and windows. The commit is the head of dev then. Commands, in the clone of chora:
    `git pull`; `mv vendor vendor.old; mv .cargo/config.toml .cargo/config.toml.old` (a stale vendor folder broke the build on
