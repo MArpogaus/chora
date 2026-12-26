@@ -4,10 +4,10 @@ repos:
   - repo: local
     hooks:
       - id: check-log
-        name: NOW.md, RULES.md and PLAN.md stay short
+        name: the notes stay short and the judge is heard
         language: system
         entry: python3 tools/check_log.py
-        files: ^(NOW|RULES|PLAN)\.md$
+        files: ^(NOW|RULES|PLAN|VERDICT)\.md$
         pass_filenames: false
         stages: [pre-commit]
       - id: no-agent-trailers

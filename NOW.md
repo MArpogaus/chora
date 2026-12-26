@@ -6,7 +6,8 @@ comes from shared building blocks. Goal and principles: `docs/vision.md` on dev.
 **Order.** 1 daily driver on the ZBook, 2 reusable building blocks, 3 agent and voice arrange the screen, 4 pixel polish.
 XP is a proof that any desktop can be built, not the goal. Before new work ask: which of the four does it serve?
 
-**Read before you work:** `/home/user/wt/log/RULES.md` (binding), then `PLAN.md` (plan, state, open questions).
+**Read before you work:** `/home/user/wt/log/RULES.md` (binding), `PLAN.md` (plan, state), `VERDICT.md` (open points of the
+judge: they come before any new step; a fresh judge each morning and after each step, `JUDGE.md`).
 
 **Mode.** Autonomous development until 2027-01-03 (owner, 12-26). ZBook daily use starts after it.
 
