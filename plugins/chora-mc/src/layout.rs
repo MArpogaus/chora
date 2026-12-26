@@ -303,29 +303,26 @@ impl Mc {
         (height, gap, min_h): (f64, f64, f64),
     ) -> Vec<f64> {
         let words = |p: &Panel| p.is_empty() && !p.empty.is_empty();
-        let rows_of = |r: u32| {
-            scene
-                .panels
-                .iter()
-                .zip(flowed)
-                .filter(move |(_, c)| c[3] > 0 && (c[1]..c[1] + c[3]).contains(&r))
-                .map(|(p, _)| p)
-        };
-        let short: Vec<Option<f64>> = (0..rows)
-            .map(|r| {
-                let mut panels = rows_of(r).peekable();
-                panels.peek()?;
-                let mut most: f64 = 0.0;
-                for p in panels {
-                    if !words(p) {
-                        return None;
-                    }
-                    let line = self.ty("body", p.style.as_ref()).line;
-                    most = most.max(self.lines_top(p) + 2.0 * line);
-                }
-                Some(most)
-            })
-            .collect();
+        let mut short: Vec<Option<f64>> = vec![None; rows as usize];
+        let mut full = vec![false; rows as usize];
+        for (p, [_, y, _, h]) in scene.panels.iter().zip(flowed) {
+            let own = (*y as usize)..((y + h) as usize).min(short.len());
+            if own.is_empty() {
+                continue;
+            }
+            if !words(p) {
+                full[own].fill(true);
+                continue;
+            }
+            let line = self.ty("body", p.style.as_ref()).line;
+            let height = self.lines_top(p) + 2.0 * line;
+            for most in &mut short[own] {
+                *most = Some(most.map_or(height, |m| m.max(height)));
+            }
+        }
+        for (most, full) in short.iter_mut().zip(full) {
+            *most = most.filter(|_| !full);
+        }
         let taken: f64 = short.iter().flatten().sum();
         let tall = u32::try_from(short.iter().filter(|s| s.is_none()).count()).unwrap_or(1);
         let gaps = gap * f64::from(rows.saturating_sub(1));
