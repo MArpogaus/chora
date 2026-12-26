@@ -912,6 +912,50 @@ fn a_lit_face_of_a_cube_is_the_only_mark() {
     assert_eq!(construct.focus(), None);
 }
 
+/// The moves and the release of a drag that began on the card of the seat
+/// `i`: the core names the node of the press.
+fn drag_from_card(i: usize, to: [f64; 2]) -> [Event; 2] {
+    let node = format!("construct-cylinder-cylinder-{i}-fill");
+    let moved = Event::PointerMoved {
+        node: node.clone(),
+        position: to,
+        local: to,
+        modifiers: Vec::new(),
+        injected: false,
+        time: 0,
+    };
+    let released = Event::PointerReleased {
+        node,
+        button: crate::BTN_LEFT,
+        position: to,
+        local: to,
+        modifiers: Vec::new(),
+        injected: false,
+        time: 0,
+    };
+    [moved, released]
+}
+
+/// A simulated user on 12-26 dragged a program off a cylinder: the release
+/// named the card under it, and the program stuck to the pointer.
+#[test]
+fn stood_back_a_drag_from_a_seat_ends_with_the_release() {
+    let (mut construct, _core, _lines) = super::with_hint_bar("cylinder-drag-off");
+    spawned(&mut construct);
+    let seat = construct.free_seat(0).unwrap();
+    construct.take_seat(0, seat).unwrap();
+    rest(&mut construct, 20_000.0);
+    let before = construct.panes[0].at;
+    let b = construct.screen_box_of(&construct.panes[0]);
+    let at = [f64::midpoint(b[0], b[2]), f64::midpoint(b[1], b[3])];
+    construct.event(press_on_card(seat.1, at)).unwrap();
+    let [moved, released] = drag_from_card(seat.1, [at[0] + 300.0, b[3] + 40.0]);
+    construct.event(moved).unwrap();
+    assert_ne!(construct.panes[0].at, before, "it follows the hand");
+    construct.event(released).unwrap();
+    assert!(construct.moving.is_none(), "the hand let go");
+}
+
 /// The step back from a program that the window list found behind the
 /// person went to an empty floor again.
 #[test]

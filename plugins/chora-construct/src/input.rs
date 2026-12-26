@@ -348,6 +348,9 @@ impl Construct {
         {
             self.stride_release(key);
         }
+        if let Some(done) = self.plane_drag(&event) {
+            return done;
+        }
         if self.start_input(&event)?
             || self.door_input(&event)?
             || self.hint_input(&event)?

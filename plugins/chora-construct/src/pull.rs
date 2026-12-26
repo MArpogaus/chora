@@ -153,7 +153,9 @@ fn pull_step(event: &Event, accepts_injected: bool) -> Option<PullStep> {
         } if *button == BTN_LEFT => (node, *position, *injected, true),
         _ => return None,
     };
-    cube::face_of(node)?;
+    if node == super::LOOK {
+        return None;
+    }
     Some(match (injected && !accepts_injected, released) {
         (true, _) => PullStep::End,
         (false, false) => PullStep::Move(position),
@@ -1011,10 +1013,11 @@ impl Construct {
         commands
     }
 
-    /// The moves and the release of the drag of a window pulled from a
-    /// floating plane: the press stays on the plane, so they name it, or
-    /// a face. The release drops the pane over a face, which gives the
-    /// window back, or in the space. None for any other event.
+    /// The moves and the release of the drag of a pane whose press did not
+    /// land on the space: it stays on a floating plane, a face or the card
+    /// of a seat, and they name that node, whatever it is by then. The
+    /// release drops the pane over a face, which gives the window back, or
+    /// in the space. None for any other event.
     pub(crate) fn plane_drag(&mut self, event: &Event) -> Option<Result<(), ClientError>> {
         self.moving.as_ref()?;
         Some(match pull_step(event, self.rt.accepts_injected())? {

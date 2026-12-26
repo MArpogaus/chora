@@ -651,7 +651,7 @@ impl Construct {
         let Some(view) = self.cube.as_ref().map(cube::Host::view) else {
             return Ok(false);
         };
-        if let Some(done) = self.manager_event(event).or_else(|| self.plane_drag(event)) {
+        if let Some(done) = self.manager_event(event) {
             return done.map(|()| true);
         }
         if self.press_on_a_pane(event)? {
