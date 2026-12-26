@@ -15,8 +15,8 @@ Verdict: CORRECT
 6. **Pace.** Step 1 lacks its proof, a planted bug per look. Gates take 14 to 18 minutes, the goal is under 15.
 
 - [ ] 2026-12-26 Find the cause of dev's red `settings-dark`, correct PLAN, tell the owner. After each push to dev, read dev's own run.
-- [ ] 2026-12-26 Tell the owner plainly that xp's keyboard was rebuilt now, against both judges, and send the full list of pruned docs.
-- [ ] 2026-12-26 No step 5 until steps 3 and 4 are on dev, after a wholly green run.
-- [ ] 2026-12-26 Plant one bug per look, note red shard and time in PLAN step 1.
+- [x] 2026-12-26 Tell the owner plainly that xp's keyboard was rebuilt now, against both judges, and send the full list of pruned docs. → told, with the list.
+- [x] 2026-12-26 No step 5 until steps 3 and 4 are on dev, after a wholly green run. → 4872b4d6f, 25 of 25 green.
+- [x] 2026-12-26 Plant one bug per look, note red shard and time in PLAN step 1. → done, xp's bug passed everything: test added.
 - [x] 2026-12-26 Unit tests and tours remove their folders in /tmp; correct `CONTRIBUTING.md` and RULES section 1. → d58cf10ff (6 new
   entries per full run instead of hundreds); the list of modules is whole and `cut-check` compares it (40323acdd); STRUCTURE rule 3 says it.

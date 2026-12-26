@@ -5,12 +5,9 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-26, evening)
-- dev = 727d13b86. Green on the session branch (22 of 22), then **red in dev's own run** (`settings-dark`): two quick keys in the
-  settings, the second was lost (fixed: f1462c9d1). In it: docs pruned, foot 1.26 colours, a text for a terminal is never
-  lost, the tours of xp and tiling green. ZBook commands (2c) sent on 12-26;
-  the owner runs them next week (12-26), nothing waits for them.
-- **Steps 3 and 4 are built**, on the session branch (e58fac37b), not on dev yet: they go to dev when that CI is green as a whole.
-  Then the judge (JUDGE.md).
+- dev = 4872b4d6f, 25 of 25 green on the session branch; dev's own run is being read. **Steps 3 and 4 are on dev.** The push before
+  (727d13b86) was red in dev's own run (`settings-dark`): two quick keys in the settings, the second was lost (f1462c9d1).
+  ZBook commands (2c) sent on 12-26; the owner runs them next week, nothing waits for them.
 - Step 4, causes: menus of xp took no click on a second screen (output against scene coordinates); construct's tour pulled a window
   the way the owner gave up on 12-08; the mc gate and tour took a door before mc had placed it. All five tours are green and run
   in CI on each push. Tiling resizes a floating window with Super and the right button.
@@ -32,11 +29,13 @@ notes tight. Push back on contradictions.
 1. **Fast tests.** CI on the session branch: one build, then shards xp 1, tiling 2, construct 3, mc 1, cross-look 3 beside the jobs of
    today; first cut acts-construct (691 s) and drop what runs twice (persona-selftest, xp and agent in e2e, ratchets).
    No `--changed`: CI runs everything per push in under 15 minutes, here only the gates that a change touches, by hand.
-   *Done when* a planted bug per look turns its shard red and the time is measured (goal: CI under 15 minutes).
+   *Done* 12-26: one bug planted per look. construct: unit test and `gates construct`; mc: `gates mc` (two gates say "volume");
+   tiling: only a unit test (job `check`); **xp: nothing** (no active window after a minimize), test added (7e26c02b4). The tours were not
+   in the trial. CI of 4872b4d6f: 25 jobs green, about 14 minutes (build 149 s, longest gate 688 s).
 2. **The net.** The tours of xp and tiling run as a check in CI, repaired where they aged, before the refactoring starts.
 2b. **Docs** (one yes of the owner, 12-26), done by 12-29: finished plans in `plans/`, doubled passages of configuration.md and api.md,
    outdated ones of roadmap.md. Archive here, shorten on dev, the list to the owner on 12-29. **Shortened** (f35d59100, 139,011
-   to 124,799 words; old copy in `archive/docs-12-26/`); the list goes to the owner with the push to dev.
+   to 124,799 words; old copy in `archive/docs-12-26/`); the owner has the full list (12-26).
 2c. **ZBook check by the owner** ("once, soon", 12-26): asked for on the day step 1 puts the first proven commit on dev, 12-27 at the
    latest; before step 3 changes focus and windows. The commit is the head of dev then. Commands, in the clone of chora:
    `git pull`; `mv vendor vendor.old; mv .cargo/config.toml .cargo/config.toml.old` (a stale vendor folder broke the build on
