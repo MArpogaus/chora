@@ -421,4 +421,7 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   empty view shows `H Back to the start`, and a new cube takes a place that no cylinder covers.
 - Rosa, no faults: the helper answers after 3 s (they looked after 2.8 s); the yellow square is injected input. Left: no
   step-back hint in a cube desktop; the start card does not name the cylinder.
-- Next: round 101 (ba8780734), dev, CI; then one more fresh user or the Control Panel window.
+- Round 101 (ba8780734, on dev 12-26 as 4cc7608c7): film 9 of 9, looked through, clean. 84 gates green. `keys` still wanted
+  the old step out for the key list (gate corrected, 4cc7608c7); `tiling-disc` red once, green alone, cause not looked for;
+  `test` and `e2e-2` red only here.
+- Next: CI of 4cc7608c7; one more fresh user in the construct; then the Control Panel window.
