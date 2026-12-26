@@ -5,8 +5,9 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-26, 10:20 UTC)
-- dev = 0ecb0636c, CI green. Session branch 84ff283f1: Control Panel window, taskbar buttons of dialogs on every screen.
-- Round 105 runs, the last one of the old kind: film clean, gates running. When green: dev.
+- dev = 0ecb0636c, CI green. The session branch is ahead: Control Panel window, taskbar buttons of dialogs on every screen, gates
+  that end what they start, the gates in CI on 13 machines (first run 10:55 UTC).
+- Round 105 (d2b97658c) is the last one of the old kind. dev gets the first commit whose CI, gates included, is green.
 
 ## Why the way of working changes
 | Seen | Consequence |
@@ -23,6 +24,14 @@ notes tight. Push back on contradictions.
    crate graph alone is not safe), path rules for data; a gate without a line always runs.
    *Done when* a planted bug per look turns its shard red and the time is measured (goal: CI under 15 minutes).
 2. **The net.** The tours of xp and tiling run as a check in CI, repaired where they aged, before the refactoring starts.
+2b. **Docs** (one yes of the owner, 12-26), done by 12-29: finished plans in `plans/`, doubled passages of configuration.md and api.md,
+   outdated ones of roadmap.md. Archive here, shorten on dev, the list to the owner on 12-29.
+2c. **ZBook check by the owner** ("once, soon", 12-26): asked for on the day step 1 puts the first proven commit on dev, 12-27 at the
+   latest; before step 3 changes focus and windows. The commit is the head of dev then. Commands, in the clone of chora:
+   `git pull`; `mv vendor vendor.old; mv .cargo/config.toml .cargo/config.toml.old` (a stale vendor folder broke the build on
+   12-25; it is not from this repository); in a Fedora 44 toolbox on secureblue
+   `sudo dnf install $(grep -vxE 'cargo|clippy|rust' dist/fedora-build-requires.txt)` (brings libudev by systemd-devel);
+   `cargo build --release`; then in each look, hands off: `tests/live-check.py`. The tables come back to the session.
 3. **Stacking core** in `crates/chora-kit/src/wm/stacking/` (kit does not know chora-draw, so "no drawing" is enforced), from the code
    that exists. Small steps, xp the same after each: (a) pure functions; (b) `Metrics` instead of Luna constants; (c) tiling
    resizes with the mouse on them, the first real second user; (d) xp's focus onto the kit's `Focus`, alone; (e) window list,
@@ -38,7 +47,7 @@ notes tight. Push back on contradictions.
 7. **Simulated users**, a fresh one per look that changed. Findings: reproduce, red test, fix.
 8. **Hand-over on 3 January.** Nothing new on the last day: dev green, films, open list, steps for the ZBook.
 
-Dropped first if time runs short, in this order: gap-free tours of construct and mc, 3 (g), docs beyond finished plans.
+Dropped first if time runs short, in this order: gap-free tours of construct and mc, 3 (g).
 After 3 January: panel and desktop neutral (a move out of `plugins/chora-xp/` and a neutral protocol, not a renaming).
 
 ## Decided by the session, to be told

@@ -6,7 +6,7 @@ PLAN.md. The session starts it with this file as the whole brief and adds nothin
 ## Brief
 You judge whether the work on chora serves its owner. Read, in this order:
 1. `NOW.md`, `RULES.md`, `PLAN.md`, `VERDICT.md` in `/home/user/wt/log`.
-2. The owner's own words since the last verdict: `python3 /home/user/wt/log/tools/owner_words.py SINCE` (SINCE = the date in
+2. The owner's own words since the last verdict: `python3 /home/user/wt/log/tools/owner_words.py SINCE` (SINCE = `Given` in
    VERDICT.md). They stand above every note. They are private: quote at most a few words, no personal data.
 3. What was done: `git -C /home/user/wt/fix log --since=SINCE --stat`, the same in `/home/user/wt/log`, and
    `git -C /home/user/wt/fix status --short`.
@@ -27,5 +27,6 @@ Then the verdict: ON COURSE, CORRECT (at most five points, the most important fi
 - The verdict goes into VERDICT.md, unchanged in meaning, points as `- [ ] YYYY-MM-DD ...`; the reply to a point is the act, or a
   reason the owner would accept, noted at the point.
 - No new step of PLAN.md starts while a point is open. `tools/check_log.py` refuses commits to the notes when the verdict is
-  older than 36 hours or a point is open for more than 48 hours.
+  older than 36 hours or the day of an open point began more than 48 hours
+  ago, and a VERDICT.md without a result.
 - The owner sees each verdict in one or two lines of the next message, also an unpleasant one.

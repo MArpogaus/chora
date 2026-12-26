@@ -22,8 +22,10 @@ verdict = (root / "VERDICT.md").read_text()
 given = re.search(r"^Given: (\S+)Z", verdict, re.M)
 if not given or now - moment(given[1]) > VERDICT_AGE:
     red.append("the last verdict is older than 36 hours: start the judge with JUDGE.md first")
+if not re.search(r"^Verdict: (ON COURSE|CORRECT|STOP)$", verdict, re.M):
+    red.append("VERDICT.md has no result: ON COURSE, CORRECT or STOP")
 for day, point in re.findall(r"^- \[ \] (\d{4}-\d\d-\d\d) (.*)$", verdict, re.M):
-    if now - moment(day) > POINT_AGE + timedelta(days=1):
+    if now - moment(day) > POINT_AGE:
         red.append(f"open since {day}: {point[:80]}")
 print("\n".join(red))
 sys.exit(bool(red))
