@@ -366,7 +366,8 @@ impl Wm {
     /// itself, as its open Start menu, the desktop icons get them again: a
     /// click on the desktop could not give them while that window still
     /// had the focus. Not while xp has had no keys since it joined beside
-    /// another look: the keys stay there.
+    /// another look: the keys stay there. Who had the focus is read before
+    /// the kit takes in who has it now.
     pub(super) fn focus_moved(&mut self, surface: Option<&str>) -> Vec<Command> {
         let left_foreign = self.focus_away();
         let mut commands = self.window_focus_moved(surface);
@@ -384,7 +385,7 @@ impl Wm {
 
     /// The part of [`Self::focus_moved`] about the windows of `chora-xp`.
     fn window_focus_moved(&mut self, surface: Option<&str>) -> Vec<Command> {
-        self.core_focus = surface.map(Into::into);
+        self.focus.moved(surface);
         if surface.is_some() {
             self.dropped = None;
         }

@@ -342,3 +342,19 @@ fn a_window_given_in_takes_the_keyboard_only_when_no_other_client_holds_it() {
         "the walk of the construct holds it only for a moment"
     );
 }
+
+/// A window that is destroyed is not the focus of the core any more, also
+/// when no `focus.changed` says so: nobody took the keyboard.
+#[test]
+fn a_destroyed_window_does_not_hold_the_focus() {
+    let mut focus = Focus::default();
+    focus.hear(&changed(Some("x1")));
+    focus.hear(&Event::SurfaceDestroyed {
+        surface: "x2".into(),
+    });
+    assert_eq!(focus.core(), Some("x1"), "another window went");
+    focus.hear(&Event::SurfaceDestroyed {
+        surface: "x1".into(),
+    });
+    assert_eq!(focus.core(), None);
+}

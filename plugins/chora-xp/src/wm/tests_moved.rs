@@ -185,7 +185,7 @@ mod dispatch {
         wm.event(wire(json!({"event": "focus.changed", "surface": "s1"})))
             .unwrap();
         assert_eq!(wm.focused.as_deref(), Some("s1"));
-        assert_eq!(wm.core_focus.as_deref(), Some("s1"));
+        assert_eq!(wm.focus.core(), Some("s1"));
         assert!(wm.system_key.is_some(), "Alt+Space is ours");
         let before = methods.lock().unwrap().len();
         wm.event(wire(json!({"event": "focus.changed", "surface": "s1"})))
@@ -198,7 +198,7 @@ mod dispatch {
         assert!(sent(&methods, before).iter().any(|m| m == "input.ungrab"));
         wm.event(wire(json!({"event": "focus.changed", "surface": null})))
             .unwrap();
-        assert_eq!(wm.core_focus, None, "no focus at all");
+        assert_eq!(wm.focus.core(), None, "no focus at all");
     }
 
     /// The pointer that enters and leaves a node of xp, the effects that

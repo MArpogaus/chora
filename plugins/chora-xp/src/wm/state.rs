@@ -1,11 +1,11 @@
 //! `state.get` (design 3.1): what chora-xp shows and holds, in the shape
-//! of `kit::wm::state`, read from its model and its book. Only reads,
-//! besides `core_focus`. Without a focused window xp holds the
+//! of `kit::wm::state`, read from its model, its book and what the core
+//! tells of the keyboard. Only reads. Without a focused window xp holds the
 //! focus with its own nodes (the icons, a menu, a dialog) until a window
 //! of another window manager takes it: a node that takes the keyboard
-//! sends no `focus.changed`. Desktops count from 1, as the pager shows them. `views`
-//! stays out: xp shows no window of another look. `texts` are the runs
-//! of text that chora-draw reports for the image nodes of xp.
+//! sends no `focus.changed`. Desktops count from 1, as the pager shows
+//! them. `views` stays out: xp shows no window of another look. `texts`
+//! are the runs of text that chora-draw reports for the image nodes of xp.
 
 use super::{NAME, Wm};
 use chora_kit::wm::{
@@ -100,12 +100,12 @@ impl Wm {
 
     /// A node of another client has the keyboard.
     pub(super) fn node_away(&self) -> bool {
-        (self.key_node.as_deref()).is_some_and(|owner| owner != NAME)
+        self.focus.taken_by_other(NAME)
     }
 
     /// A node of xp, such as its Start menu, has the keyboard.
     pub(super) fn own_node(&self) -> bool {
-        self.key_node.as_deref() == Some(NAME)
+        self.focus.on_node_of(NAME)
     }
 
     /// The commands for a `focus.node` of the core. xp sent the keys of its
@@ -118,7 +118,6 @@ impl Wm {
         node: Option<&str>,
         owner: Option<&str>,
     ) -> Vec<chora_scene::Command> {
-        self.key_node = owner.map(String::from);
         if owner == Some(NAME) {
             self.arrival = super::Arrival::Settled;
         }
@@ -133,7 +132,7 @@ impl Wm {
 
     /// A window of another window manager took the focus last.
     pub(super) fn focus_away(&self) -> bool {
-        (self.core_focus.as_deref()).is_some_and(|s| self.index(s).is_none())
+        (self.focus.core()).is_some_and(|s| self.index(s).is_none())
     }
 
     /// The runs of text that chora-draw reports for the image nodes of xp.
@@ -295,6 +294,23 @@ mod tests {
             node: Some(super::super::KEYS.into()),
         };
         assert!(none.contains(&icons), "the icons get no keys: {none:?}");
+    }
+
+    /// The same through the events of the core: xp reads who had the focus
+    /// before it takes in who has it now.
+    #[test]
+    fn the_icons_get_the_keys_when_the_core_tells_that_a_foreign_window_lost_them() {
+        let core = chora_kit::testing::FakeCore::start();
+        let calls = core.record(|method, params| Some(format!("{method} {params}")));
+        let mut wm = super::super::tests::wm_on_kit_core(&core, "state-icons-event");
+        wm.event(focus("t1")).unwrap();
+        calls.lock().unwrap().clear();
+        wm.event(chora_kit::testing::focus_changed(None)).unwrap();
+        let calls = calls.lock().unwrap().clone();
+        assert!(
+            calls.iter().any(|c| c.contains(super::super::KEYS)),
+            "the icons get no keys: {calls:?}"
+        );
     }
 
     /// A node of another client that has the keys keeps them: the focus

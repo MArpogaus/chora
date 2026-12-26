@@ -84,14 +84,19 @@ pub struct Focus {
 }
 
 impl Focus {
-    /// Takes in a `focus.changed` of the core and returns its surface, as
-    /// [`changed`]; other events change nothing.
+    /// Takes in what the core tells of the keyboard, and that a surface is
+    /// destroyed, which the core does not focus any more. Returns the surface
+    /// of a `focus.changed`, as [`changed`].
     pub fn hear<'a>(&mut self, event: &'a Event) -> Option<Option<&'a str>> {
         if let Event::FocusNode { node, owner } = event {
             self.away = (node.as_ref())
                 .filter(|n| Some(n.as_str()) != self.node.as_deref())
                 .and(owner.clone());
             self.away_desk = self.away.is_some() && node == owner;
+            return None;
+        }
+        if let Event::SurfaceDestroyed { surface } = event {
+            self.core.take_if(|core| core == surface);
             return None;
         }
         let surface = changed(event)?;

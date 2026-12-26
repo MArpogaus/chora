@@ -164,8 +164,8 @@ impl Wm {
         if self.own_node() && (self.panel.menu.is_some() || self.context.is_some()) {
             return commands;
         }
-        let window = (self.focused.clone())
-            .filter(|s| !self.node_away() && self.core_focus.as_deref() == Some(s));
+        let window =
+            (self.focused.clone()).filter(|s| !self.node_away() && self.focus.core() == Some(s));
         if window.is_none() && !self.own_node() {
             return commands;
         }
@@ -351,6 +351,14 @@ mod tests {
         }
     }
 
+    /// A node of the client `owner` takes the keyboard.
+    fn keys_with(wm: &mut super::super::Wm, owner: &str) {
+        wm.focus.hear(&chora_scene::Event::FocusNode {
+            node: Some(format!("{owner}-keys")),
+            owner: Some(owner.into()),
+        });
+    }
+
     /// The host goes: the window of face `i` lands on desktop `i` of the
     /// screen, and the desktop of the focused window shows.
     #[test]
@@ -448,7 +456,7 @@ mod tests {
             faces,
         });
         wm.focused = Some("s0".into());
-        wm.core_focus = Some("s0".into());
+        wm.focus.moved(Some("s0"));
         (wm, log)
     }
 
@@ -485,8 +493,8 @@ mod tests {
             commands.contains(&icons()),
             "the icons get no keys: {commands:?}"
         );
-        wm.core_focus = None;
-        wm.key_node = Some(super::super::NAME.into());
+        wm.focus.moved(None);
+        keys_with(&mut wm, super::super::NAME);
         let commands = wm.host_turned(turned(2));
         assert_eq!(wm.focused.as_deref(), Some("s2"), "{commands:?}");
         assert!(
@@ -501,8 +509,8 @@ mod tests {
     fn a_turn_of_the_host_leaves_the_keys_of_another_client() {
         let mut wm = hosted("host-turn-other");
         wm.focused = None;
-        wm.core_focus = None;
-        wm.key_node = Some("construct".into());
+        wm.focus.moved(None);
+        keys_with(&mut wm, "construct");
         let commands = wm.host_turned(turned(2));
         assert!(
             !commands
@@ -521,9 +529,9 @@ mod tests {
     fn a_turn_that_shuts_a_menu_leaves_the_keys_of_another_client() {
         let mut wm = hosted("host-turn-menu-other");
         wm.focused = None;
-        wm.core_focus = None;
+        wm.focus.moved(None);
         let _ = wm.press_taskbar(crate::taskbar::Part::Start("V-1".into()));
-        wm.key_node = Some("construct".into());
+        keys_with(&mut wm, "construct");
         let commands = wm.host_turned(turned(1));
         assert_eq!(wm.menu_output(), None, "the menu stays open: {commands:?}");
         assert!(
@@ -624,7 +632,7 @@ mod tests {
         lock.pos = [usable[0] + 40, usable[1] + 40];
         wm.windows.push(lock);
         wm.focused = Some("s9".into());
-        wm.core_focus = Some("s9".into());
+        wm.focus.moved(Some("s9"));
         let _ = wm.focus_moved(None);
         let commands = wm.forget("s9");
         assert_eq!(wm.focused, None, "{commands:?}");
@@ -646,7 +654,7 @@ mod tests {
         let mut wm = hosted("host-turn-menu");
         let _ = wm.press_taskbar(crate::taskbar::Part::Start("V-1".into()));
         assert_eq!(wm.menu_output(), Some("V-1"), "the menu opens on face 0");
-        wm.key_node = Some(super::super::NAME.into());
+        keys_with(&mut wm, super::super::NAME);
         let commands = wm.host_turned(turned(2));
         assert_eq!(wm.menu_output(), None, "the menu stays open: {commands:?}");
         assert!(
@@ -662,9 +670,9 @@ mod tests {
     fn a_turn_at_rest_to_a_face_without_windows_takes_the_keys_off_the_menu() {
         let mut wm = hosted("host-turn-menu-icons");
         wm.focused = None;
-        wm.core_focus = None;
+        wm.focus.moved(None);
         let _ = wm.press_taskbar(crate::taskbar::Part::Start("V-1".into()));
-        wm.key_node = Some(super::super::NAME.into());
+        keys_with(&mut wm, super::super::NAME);
         let commands = wm.host_turned(turned(1));
         assert_eq!(wm.menu_output(), None, "the menu stays open: {commands:?}");
         assert!(
@@ -679,7 +687,7 @@ mod tests {
     fn a_turn_at_rest_keeps_the_start_menu_of_the_front_face() {
         let mut wm = hosted("host-turn-menu-front");
         let _ = wm.press_taskbar(crate::taskbar::Part::Start("V-2".into()));
-        wm.key_node = Some(super::super::NAME.into());
+        keys_with(&mut wm, super::super::NAME);
         let commands = wm.host_turned(turned(1));
         assert_eq!(wm.menu_output(), Some("V-2"), "{commands:?}");
         assert!(
@@ -744,7 +752,7 @@ mod tests {
         window_on(&mut wm, "s1", "V-2", 0);
         window_on(&mut wm, "s0", "V-1", 0);
         wm.focused = Some("s1".into());
-        wm.core_focus = Some("s1".into());
+        wm.focus.moved(Some("s1"));
         let commands = wm.forget("s1");
         assert!(
             !commands.contains(&chora_kit::wm::focus::give("s0")),
@@ -775,7 +783,7 @@ mod tests {
         assert_eq!(wm.front, 1, "the front is not the listing's");
         assert_eq!(wm.output_of("s1").as_deref(), Some("V-2"));
         wm.focused = Some("s1".into());
-        wm.core_focus = Some("s1".into());
+        wm.focus.moved(Some("s1"));
         let commands = wm.forget("s1");
         assert!(
             !commands.contains(&chora_kit::wm::focus::give("s0")),

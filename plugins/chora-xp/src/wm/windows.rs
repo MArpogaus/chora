@@ -300,7 +300,7 @@ impl Wm {
     fn dropped_by_its_close(&mut self, surface: &str) -> bool {
         self.dropped.take_if(|d| d == surface).is_some()
             && self.focused.is_none()
-            && self.core_focus.is_none()
+            && self.focus.core().is_none()
             && !self.node_away()
     }
 

@@ -34,7 +34,6 @@ impl Wm {
     )]
     pub(super) fn handle(&mut self, event: Event) -> Result<(), ClientError> {
         self.helper.hear_asking(&event, &mut self.rt.conn);
-        self.focus.hear(&event);
         if let Some(created) = Created::of(&event) {
             return self.window_created(&created);
         }
@@ -42,14 +41,13 @@ impl Wm {
             let commands = self.focus_moved(surface);
             return self.apply(commands);
         }
+        self.focus.hear(&event);
         if let Event::FocusNode { node, owner } = &event {
             let commands = self.node_focused(node.as_deref(), owner.as_deref());
             return self.apply(commands);
         }
         let commands = match event {
-            Event::SurfaceDetached { .. } => return self.window_left(&event),
-            Event::SurfaceDestroyed { ref surface } => {
-                self.core_focus.take_if(|s| s == surface);
+            Event::SurfaceDetached { .. } | Event::SurfaceDestroyed { .. } => {
                 return self.window_left(&event);
             }
             Event::SurfaceChanged {

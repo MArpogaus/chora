@@ -316,13 +316,8 @@ pub struct Wm {
     /// The surfaces in the order they opened, for the taskbar.
     opened: Vec<String>,
     focused: Option<String>,
-    /// The surface of the last `focus.changed`; read only by `state.get`.
-    core_focus: Option<String>,
-    /// The owner of the node with the keyboard, as `focus.node` told.
-    key_node: Option<String>,
-    /// Who holds the keyboard as the core tells it, through the kit: a
-    /// window given in yields to a window or the desktop of another look
-    /// ([`chora_kit::wm::focus::Focus::takes_given`], D119).
+    /// Who holds the keyboard, as the core tells it. xp only listens with
+    /// it: which window of its own looks active is `focused`.
     focus: chora_kit::wm::focus::Focus,
     /// The focused window that the core stopped focusing without another
     /// window taking the keys, as before the window closes: when it closes,
