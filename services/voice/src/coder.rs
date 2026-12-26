@@ -696,7 +696,8 @@ mod tests {
     }
 
     /// The sleep in the group ends with it.
-    /// A zombie counts as gone.
+    /// A zombie counts as gone. The shell makes the file before it writes the
+    /// number: an empty number would name `/proc/stat`, which never goes.
     #[tokio::test]
     async fn a_cancel_stops_the_task_and_its_children() {
         let data = temp("coder-cancel");
@@ -704,8 +705,9 @@ mod tests {
         let coder = Coder::new(sh("sleep 30 & echo $! > pid; wait"), data.to_path_buf(), tx);
         coder.call("code_task", &json!({"task": "warte"}));
         let dir = data.join("worktrees/1");
+        let written = || std::fs::read_to_string(dir.join("pid")).unwrap_or_default();
         let start = Instant::now();
-        while !dir.join("pid").exists() {
+        while !written().ends_with('\n') {
             assert!(start.elapsed() < Duration::from_secs(5));
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
@@ -731,7 +733,7 @@ mod tests {
             unreachable!()
         };
         assert!(!ok && said.contains("was cancelled"), "{said}");
-        let pid = std::fs::read_to_string(dir.join("pid")).unwrap();
+        let pid = written();
         let alive = || {
             std::fs::read_to_string(format!("/proc/{}/stat", pid.trim()))
                 .is_ok_and(|stat| !stat.contains(") Z "))
