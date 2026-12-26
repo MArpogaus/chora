@@ -3,8 +3,11 @@
 //! the hand-over of a dragged window. A press and a release go through the
 //! path of the pointer: the node and the point are those of the scene.
 
-use super::super::tests::{wm_on_fake_core, wm_on_kit_core};
 use super::super::*;
+use super::super::{
+    tests::{wm_on_fake_core, wm_on_kit_core},
+    tests_moved::fake_output,
+};
 use crate::decoration::{Button, Frame};
 
 /// A window of xp on the desktop that shows, as a client that mapped it.
@@ -384,4 +387,29 @@ fn a_resized_terminal_maximizes_to_its_whole_area() {
     let at = wm.windows[0].pos;
     wm.resized("s1", [1280, 660]);
     assert_eq!(wm.windows[0].pos, at);
+}
+
+/// The core tells the pointer over a menu in the coordinates of its
+/// output, so a row acts on a click on any screen, not only on the
+/// one at the origin.
+#[test]
+fn a_menu_row_acts_on_a_click_on_a_second_screen() {
+    for origin in [0, 1280] {
+        let core = chora_kit::testing::FakeCore::start();
+        let mut second = fake_output();
+        second.name = "Y".into();
+        second.position = [1280, 0];
+        second.work_area[0] = 1280;
+        second.default_work_area[0] = 1280;
+        core.outputs(serde_json::json!([fake_output(), second]));
+        core.respond(|method, _| (method == "scene.apply").then_some(serde_json::Value::Null));
+        let mut wm = wm_on_kit_core(&core, "menu-second-screen");
+        own_window(&mut wm, "s1");
+        wm.open_system("s1", [origin + 150, 110]);
+        let minimize = [170.0, 190.0];
+        wm.pressed("xp-ctx-0-3", LEFT_BUTTON, minimize);
+        wm.released("xp-ctx-0-3", minimize);
+        assert!(wm.context.is_none(), "the menu at {origin} stays open");
+        assert!(wm.windows[0].minimized, "Minimize at {origin} does nothing");
+    }
 }

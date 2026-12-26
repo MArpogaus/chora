@@ -164,11 +164,11 @@ impl Wm {
     }
 
     pub(super) fn dragged(&mut self, [px, py]: [f64; 2]) -> Vec<Command> {
-        if let Some((popup, area)) = self.context.as_mut() {
-            let area = *area;
-            if let Some(done) = popup.drag(&mut self.theme, [px, py]) {
-                return self.popup_done(done, area);
-            }
+        if let Some((area, position)) = self.popup_point([px, py])
+            && let Some((popup, _)) = self.context.as_mut()
+            && let Some(done) = popup.drag(&mut self.theme, position)
+        {
+            return self.popup_done(done, area);
         }
         if let Some(panel) = self.panels.iter().position(|p| p.window_ref().dragging()) {
             return self.drag_panel(panel, [px, py]);
@@ -257,8 +257,9 @@ impl Wm {
     /// What [`Self::released`] does, before a dragged window is put in
     /// reach.
     pub(super) fn release(&mut self, node: &str, position: [f64; 2]) -> Vec<Command> {
-        if let Some((popup, area)) = self.context.as_mut().filter(|_| context::Menu::owns(node)) {
-            let area = *area;
+        if let Some((area, position)) = self.popup_point(position)
+            && let Some((popup, _)) = self.context.as_mut().filter(|_| context::Menu::owns(node))
+        {
             let done = popup.release(&mut self.theme, position);
             return self.popup_done(done, area);
         }

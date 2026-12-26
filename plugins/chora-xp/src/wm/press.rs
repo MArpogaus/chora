@@ -14,8 +14,9 @@ impl Wm {
     /// A press on a context menu goes to it; one elsewhere closes it and
     /// goes on.
     pub(super) fn pressed(&mut self, node: &str, button: u32, position: [f64; 2]) -> Vec<Command> {
-        if let Some((popup, area)) = self.context.as_mut().filter(|_| context::Menu::owns(node)) {
-            let area = *area;
+        if let Some((area, position)) = self.popup_point(position)
+            && let Some((popup, _)) = self.context.as_mut().filter(|_| context::Menu::owns(node))
+        {
             let done = popup.press(&mut self.theme, node, position);
             return self.popup_done(done, area);
         }
@@ -208,6 +209,18 @@ impl Wm {
             Some(bar) if !bar.is_virtual() => format!("{POPUPS}{}", bar.output),
             _ => MENUS.into(),
         }
+    }
+
+    /// The area of the open popup, and the pointer in the coordinates of
+    /// the scene. The core tells it in those of the output for a node under
+    /// a screen root, see [`Self::popups_of`].
+    pub(super) fn popup_point(&self, [x, y]: [f64; 2]) -> Option<(Rect, [f64; 2])> {
+        let area = self.context.as_ref()?.1;
+        let [left, top] = match self.popups_of(area).strip_prefix(POPUPS) {
+            Some(_) => [area[0], area[1]],
+            None => [0, 0],
+        };
+        Some((area, [x + f64::from(left), y + f64::from(top)]))
     }
 
     /// Shows a context menu, which takes the keyboard.
