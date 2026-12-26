@@ -403,4 +403,12 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   Settings shows `24 hours` for every view while nothing is set and XP keeps its own 12 h clock; Terminal/foot (known);
   no step-back hint in a cube desktop; the bar leaves out Tab with a cube; `Into face` with no cube open. The yellow square
   is the mark of injected input.
-- Next: round 98 (film and all gates of 3e537a905), look, dev, CI, then one more fresh user in the construct.
+- Round 98 (3e537a905): film clean; `cube` red was real: a list opened while the camera still glided into the pane forgot the
+  pane it came from (9fffd9645). `mc-sofa` red now and then: the gate looked for a row that a full column leaves out
+  (7676409ae). `settings-dark` red only under load.
+- 842723b0a: Escape closes the cylinder one looks at, as it does the cube, with a hint and a row in the key list; the
+  programs stay. 700b5a162: the start card goes when a cylinder comes (they overlapped).
+- Round 100 (700b5a162, on dev 12-26): film 9 of 9, looked through, clean; every gate green except the two known here
+  (`test`, `e2e-2`). A film always runs all nine beats: beat 8 needs the cube of the earlier ones.
+- `Into face` with no cube open is wanted: the key opens the cube with that window in it (reach_tests). Not a leftover.
+- Next: CI of 700b5a162, Rosa (cylinder, cube and mouse in the construct), then the Control Panel window.
