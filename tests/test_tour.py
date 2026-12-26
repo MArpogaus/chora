@@ -6,6 +6,7 @@ stub is neither, and every row carries `contract`, `cells` and `capture`.
 Usage: python3 -I tests/test_tour.py [-v]
 """
 
+import os
 import pathlib
 import subprocess
 import sys
