@@ -1,19 +1,21 @@
 # Verdict of the judge (JUDGE.md; only the last one, older ones are in git)
 
-Given: 2026-12-26T10:23Z
-Since: 2026-12-24
+Given: 2026-12-26T16:08Z
+Since: 2026-12-26T10:23Z
 Verdict: CORRECT
 
-1. **Target.** 54 of 223 commits name the construct. The Control Panel window (5a422c7b8, 1,556 lines) serves only goal 4 and came
-   before the stacking core, though the owner had put it "for later".
-2. **Repeated by the owner.** Losing the goals, pruning notes and docs, a tidy workspace. Docs and workspace had no step.
-3. **Truth.** README says the code follows `design/`, but `tour-v9.md` is a plan of November. JUDGE.md said 48 hours, the hook 72.
-4. **Code.** d97f294d0 treats a symptom: gate sessions still leave their sockets and folders.
-5. **Workspace.** /tmp 21 GB, 8,500 entries. 6. **Pace.** Five full rounds since midnight; stop them once step 1 stands.
+1. **Target.** No stray commit. But step 5 began with steps 3 and 4 not on dev and this verdict pending; no judge ran between the steps.
+2. **Repeated by the owner.** The list of everything pruned: the 14:08 message omits `configuration.md`, `api.md`, `cube-modes.md`, `hud.md`.
+3. **Truth.** "dev whole CI green" was the run of the session branch; dev's own run (51958831043) failed in `settings-dark`: "construct:
+   Left did not make it light". xp's keyboard was rebuilt (f2df1334a) after the owner had read that it should wait, and pushed before
+   its tours were green.
+4. **Code.** `CONTRIBUTING.md` lists `give`, `kept`, `stack`, lacks `resize`. `cut-check` counts modules, so `Edges::nearest` (tiling only)
+   and `Resize::due` (xp only) pass STRUCTURE rule 3.
+5. **Workspace.** /tmp 22 GB, about 2,800 new entries since 14:30 from unit tests and tours. RULES section 1 on the CI is outdated.
+6. **Pace.** Step 1 lacks its proof, a planted bug per look. Gates take 14 to 18 minutes, the goal is under 15.
 
-- [x] 2026-12-26 Push to dev only a commit that a full round has tested. (Done with 727d13b86: 22 of 22 green before the push.)
-- [x] 2026-12-26 The ZBook check gets a step before step 3: date, commit, exact commands; both build failures of 12-25 covered. (PLAN 2c)
-- [x] 2026-12-26 End what test sessions leave: after a round no orphaned D-Bus or portal process, no `chora-hl.*` folder.
-  (c3b7c5717 ends them, red test; 270 old ones ended. Proven: no process left after dozens of gates; a folder per step.)
-- [x] 2026-12-26 Pruning the docs gets a step with files and a date. (PLAN step 2b)
-- [x] 2026-12-26 The hook refuses a verdict without a result; the limit is 48 hours. (tools/check_log.py)
+- [ ] 2026-12-26 Find the cause of dev's red `settings-dark`, correct PLAN, tell the owner. After each push to dev, read dev's own run.
+- [ ] 2026-12-26 Tell the owner plainly that xp's keyboard was rebuilt now, against both judges, and send the full list of pruned docs.
+- [ ] 2026-12-26 No step 5 until steps 3 and 4 are on dev, after a wholly green run.
+- [ ] 2026-12-26 Plant one bug per look, note red shard and time in PLAN step 1.
+- [ ] 2026-12-26 Unit tests and tours remove their folders in /tmp; correct `CONTRIBUTING.md` and RULES section 1.
