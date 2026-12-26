@@ -15,6 +15,10 @@ packageable and movable to another repository alone:
              chora links only its API chora-scene, the API nothing of ours,
              the kit only the API, chora-draw the kit and the API (normal,
              dev and build). This check covers the crates under crates/.
+  share      BLOCKS. A module of chora_kit::wm holds what looks share: two
+             plugins or services name it, or a name that wm/mod.rs exports
+             from it, outside their tests. The first user of a rule keeps
+             the code at home; the second moves it.
   packaging  BLOCKS. A workspace dependency other than chora-kit,
              chora-scene and chora-draw.
   assets     BLOCKS. An include_str!/include_bytes! path that leaves the
@@ -119,6 +123,51 @@ def check_border(meta):
         for pkg in sorted(meta["packages"], key=lambda pkg: pkg["name"])
         for dep in pkg["dependencies"]
         if pkg["name"] in BORDER and dep.get("path") and dep["name"] not in BORDER[pkg["name"]]
+    ]
+
+
+def use_tree(text, at):
+    """The paths of a use tree or a path of Rust at `at`, and where it ends."""
+    if text.startswith("{", at):
+        paths, at = [], at + 1
+        while at < len(text) and text[at] != "}":
+            if text[at] in ", \n\t":
+                at += 1
+                continue
+            found, end = use_tree(text, at)
+            paths, at = paths + found, max(end, at + 1)
+        return paths, at + 1
+    name = re.compile(r"\w*").match(text, at)
+    at = name.end()
+    if text.startswith("::", at):
+        paths, at = use_tree(text, at + 2)
+        return [f"{name[0]}::{path}" for path in paths], at
+    return [name[0]], at
+
+
+def check_share(root, crates):
+    folder = root / "crates" / "chora-kit" / "src" / "wm"
+    if not (folder / "mod.rs").exists():
+        return []
+    text = (folder / "mod.rs").read_text()
+    users = {module: set() for module in re.findall(r"^pub mod (\w+);", text, re.M)}
+    home = {module: module for module in users}
+    for module, names in re.findall(r"^pub use (\w+)::\{([^}]*)\};", text, re.M):
+        home.update((name.strip(), module) for name in names.split(","))
+    for crate in crates:
+        for f in own_files(root, crates, crate)[0]:
+            if "test" in f.relative_to(root / crates[crate][0]).as_posix():
+                continue
+            source = re.split(r"#\[cfg\(test\)\]\s*mod \w+ \{", f.read_text(errors="replace"))[0]
+            for start in re.finditer(r"\bchora_kit::", source):
+                for path in use_tree(source, start.end())[0]:
+                    parts = path.split("::")
+                    if parts[0] == "wm" and home.get("".join(parts[1:2])):
+                        users[home[parts[1]]].add(crate)
+    return [
+        f"share: chora_kit::wm::{module} has {len(by)} user{'' if len(by) == 1 else 's'}: {', '.join(sorted(by)) or 'none'}"
+        for module, by in sorted(users.items())
+        if len(by) < 2
     ]
 
 
@@ -331,7 +380,7 @@ def main(argv):
     root, base = parsed
     meta = workspace(root)
     crates = cut_crates(root, meta)
-    blocks, reports = check_deps(crates) + check_border(meta), []
+    blocks, reports = check_deps(crates) + check_border(meta) + check_share(root, crates), []
     for found in (check_assets(root, crates), check_reads(root, crates, meta), check_names(root, crates), check_copies(root)):
         blocks += found[0]
         reports += found[1]

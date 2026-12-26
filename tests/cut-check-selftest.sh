@@ -101,6 +101,20 @@ run && fail "the kit links a crate beside the API"
 want_line '^FAIL: cut-check: border: chora-kit links other' "border of the kit"
 mv "$work/kit.toml" "$work/crates/chora-kit/Cargo.toml"
 
+mkdir -p "$work/crates/chora-kit/src/wm"
+printf 'pub mod book;\npub mod lone;\n\npub use book::{Book, Why};\n' >"$work/crates/chora-kit/src/wm/mod.rs"
+use_kit() { printf 'use chora_kit::%s;\n' "$2" >"$work/plugins/$1/src/kit.rs"; }
+use_kit alpha 'wm::{Book, lone}'
+use_kit beta '{conn::Conn, wm::{self, Why}}'
+run && fail "a module of kit::wm with one user passes"
+want_line '^FAIL: cut-check: share: chora_kit::wm::lone has 1 user: alpha' "share"
+! grep -q 'wm::book' "$work/out" || fail "a module with two users by its names blocks: $(cat "$work/out")"
+printf '#[cfg(test)]\nmod tests {\n    use chora_kit::wm::lone;\n}\n' >>"$work/plugins/beta/src/kit.rs"
+run && fail "a use in a test counts as a user"
+printf 'fn f() { chora_kit::wm::lone::go(); }\n' >"$work/plugins/beta/src/more.rs"
+run || fail "a module with two users blocks: $(cat "$work/out")"
+rm -r "$work/crates/chora-kit/src/wm" "$work"/plugins/*/src/kit.rs "$work/plugins/beta/src/more.rs"
+
 echo 'const A: &str = include_str!("../../../README.md");' >>"$work/plugins/alpha/src/main.rs"
 run && fail "asset outside the crate passes"
 want_line '^FAIL: cut-check: assets: alpha .*README.md' "assets"
