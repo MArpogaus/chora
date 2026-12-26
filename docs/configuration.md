@@ -2087,8 +2087,8 @@ gets a second panel; `systemctl --user disable waybar.service` ends it.
 ### The XP flavor
 
 The XP flavor is the showroom (D39): a stacking desktop in
-the style of Windows XP. It is a demo, not a daily driver. `chora-xp`
-connects with the client name `xp`.
+the style of Windows XP and one of the four looks of the daily driver
+(D51). `chora-xp` connects with the client name `xp`.
 
 ```text
 /usr/share/chora/flavors/xp/

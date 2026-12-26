@@ -55,19 +55,34 @@ possible.
    containers. Input injection and screen capture through the API need a
    capability that the user gives (D33).
 
+## Layers
+
+1. **The core** draws the scene and keeps the session safe. It has no
+   policy.
+2. **The building blocks** hold behavior: stacking, tiling, the space,
+   focus, panels, dialogs, notices and settings. They have no colors and
+   name no look. A block counts as generic when two looks use it.
+3. **A look** is an asset folder, a few values and only the code that is
+   truly its own. It stays small, because the blocks do the work.
+4. **Agents and people** arrange the result live through the one API.
+
 ## Goals
 
-- Reach 1.0: a daily driver on the reference hardware with a stable,
-  versioned API (D3).
-- Run as an additional session on a Fedora host, next to the existing
-  desktops. The concrete host is a derived [secureblue](https://secureblue.dev/)
-  image.
-- Add features as plugins and as services in containers.
-- Let a coordinator install and connect plugins and services. The first
-  coordinator is the user. A later coordinator is an agent with special
-  permissions that can also write new plugins and services.
-- Make it possible to rebuild any existing workflow, with effort, and to
-  invent new ones.
+In this order. Within each goal, a flaw in what exists ranks above a new
+feature.
+
+1. Reach 1.0: a daily driver on the reference hardware with a stable,
+   versioned API (D3). chora runs as an additional session on a Fedora
+   host, next to the existing desktops. The concrete host is a derived
+   [secureblue](https://secureblue.dev/) image.
+2. Make it possible to rebuild any existing workflow and to invent new
+   ones, from the building blocks and with little code. The four looks of
+   this repository are the proof, not the goal.
+3. Let an agent arrange the screen for the task, ideally by voice. A
+   coordinator installs and connects plugins and services. The first
+   coordinator is the user. A later coordinator is an agent with special
+   permissions that can also write new plugins and services.
+4. Polish the looks to the pixel.
 
 ## Non-goals before 1.0
 

@@ -334,9 +334,9 @@ The milestone has three stages: `v0.9.0-rc.3`, Gate 1 and the tag
 medium severity is open. The tag `v0.9.0-rc.3` comes from a merge commit
 with green CI.
 
-**Gate 1:** the user works 10 working days only in chora with
-`chora-tiling`. The daily session runs the rc.3 build and takes only bug
-fixes of the tiling path. A crash or an emergency reset that the user did
+**Gate 1:** the user works 10 working days only in chora, in any of the
+four looks (D51). The daily session runs the release candidate and takes
+only bug fixes. A crash or an emergency reset that the user did
 not start resets the count; the fix goes into rc.4. The rc.4 fixes include
 the pointer rule for new windows (D72).
 
@@ -577,7 +577,7 @@ portal, output textures and virtual outputs (K6, K7, K11) follow later
 
 **Gate 2:** after K7 to K11, the user works some days in the construct
 with tiling and xp panes. Only then the space counts as equal to 2D work.
-Gate 1 stays tiling only.
+Gate 1 covers the space only as it is at that time.
 
 ## After 1.0
 
