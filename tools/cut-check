@@ -11,6 +11,10 @@ packageable and movable to another repository alone:
   deps       BLOCKS. No workspace dependency from one of these crates on
              another of them (cargo metadata; normal, dev and build). A
              crate inside the folder of the other moves with it and is free.
+  border     BLOCKS. The core decides nothing about windows: the program
+             chora links only its API chora-scene, the API nothing of ours,
+             the kit only the API, chora-draw the kit and the API (normal,
+             dev and build). This check covers the crates under crates/.
   packaging  BLOCKS. A workspace dependency other than chora-kit,
              chora-scene and chora-draw.
   assets     BLOCKS. An include_str!/include_bytes! path that leaves the
@@ -47,6 +51,12 @@ from collections import Counter
 from pathlib import Path
 
 SHARED = {"chora-kit", "chora-scene", "chora-draw"}
+BORDER = {
+    "chora": {"chora-scene"},
+    "chora-scene": set(),
+    "chora-kit": {"chora-scene"},
+    "chora-draw": {"chora-kit", "chora-scene"},
+}
 CUT_DIRS = ("plugins/", "services/")
 LEAVES = re.compile(r'"/?((?:\.\./){2,}[^"]*|\.\./\.\.)"')
 LOOKS = re.compile(r"(?:\.\./)+(?:plugins|services|flavors)/")
@@ -101,6 +111,15 @@ def check_deps(crates):
             elif dep.get("path") and dep["name"] not in SHARED and dep["name"] not in crates:
                 blocks.append(f"packaging: {name} depends on workspace crate {dep['name']}")
     return blocks
+
+
+def check_border(meta):
+    return [
+        f"border: {pkg['name']} links {dep['name']}"
+        for pkg in sorted(meta["packages"], key=lambda pkg: pkg["name"])
+        for dep in pkg["dependencies"]
+        if pkg["name"] in BORDER and dep.get("path") and dep["name"] not in BORDER[pkg["name"]]
+    ]
 
 
 def include_breaches(root, crates):
@@ -312,7 +331,7 @@ def main(argv):
     root, base = parsed
     meta = workspace(root)
     crates = cut_crates(root, meta)
-    blocks, reports = check_deps(crates), []
+    blocks, reports = check_deps(crates) + check_border(meta), []
     for found in (check_assets(root, crates), check_reads(root, crates, meta), check_names(root, crates), check_copies(root)):
         blocks += found[0]
         reports += found[1]

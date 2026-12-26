@@ -289,13 +289,13 @@ touch `chora-tiling`. `tests/xp.sh` and the battle workflows stay green
 after each step. The design is in [Split of chora-xp](xp-split.md).
 
 Done: X1 design, X2 notifications and assistant, X3 desktop and X4 panel.
-Of X5, the library of the stacking window manager is done, and of X6, the
+Of X5, the frame of the windows is a library, and of X6, the
 pass-through of `update` requests.
 
 | Step | Goal | Size | Check |
 |------|------|------|-------|
-| X5 Stack | the plain stacking window manager as a program, with a neutral frame | L | windows move, resize and switch with Alt+Tab |
-| X6 Kit pass-through | a function of `chora-kit` passes `animate` requests (D58) through for every window manager | S | a request of an effects plugin reaches a window of `chora-tiling` and of `chora-stack` |
+| X5 Seam | inside `chora-xp`, the window logic knows no Luna and reads the sizes of the frame from the look (D121) | L | the logic passes its tests with frames that XP never had |
+| X6 Kit pass-through | a function of `chora-kit` passes `animate` requests (D58) through for every window manager | S | a request of an effects plugin reaches a window of `chora-tiling` and of `chora-xp` |
 | X7 Gimmick | the XP folders, the dialogs of D63 and the paperclip look on top of the blocks | M | `tests/xp.sh` passes; a flavor without the gimmick shows a plain desktop in a capture |
 
 A crate gets its first real user with the first block that moves. No

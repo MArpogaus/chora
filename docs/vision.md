@@ -58,10 +58,13 @@ possible.
 ## Layers
 
 1. **The core** draws the scene and keeps the session safe. It has no
-   policy.
-2. **The building blocks** hold behavior: stacking, tiling, the space,
-   focus, panels, dialogs, notices and settings. They have no colors and
-   name no look. A block counts as generic when two looks use it.
+   policy. The core is the program `chora` and its API, `chora-scene`,
+   and nothing else carries the name. No code of a window manager lies in
+   it: `tools/cut-check` refuses a link from it to anything else of ours.
+2. **The building blocks** hold the behavior that two looks share, such as
+   the windows a look owns, the keyboard focus, dialogs, notices and
+   settings. They run inside the plugins, have no colors and name no
+   look. What one look uses stays in that look.
 3. **A look** is an asset folder, a few values and only the code that is
    truly its own. It stays small, because the blocks do the work.
 4. **Agents and people** arrange the result live through the one API.

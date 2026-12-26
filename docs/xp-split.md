@@ -3,8 +3,9 @@
 !!! note
 
     The target design. The blocks `chora-notify`, `chora-assistant`,
-    `chora-desk` and `chora-panel` are programs of their own. The stacking
-    window manager, the pass-through of `animate` requests and the folder of
+    `chora-desk` and `chora-panel` are programs of their own. The window
+    manager stays inside `chora-xp` (D121). The seam between its logic and
+    Luna, the pass-through of `animate` requests and the folder of
     the gimmick are open (steps X5 to X7 of the
     [roadmap](roadmap.md#track-xp-split)).
 
@@ -22,8 +23,9 @@ never run side by side.
 - Blocks do not call each other in code. They meet through the core: the
   events of the core, `methods.call`, nodes and the session bus.
 - No plugin depends on another plugin. Shared code lives in `chora-kit`
-  or in `chora-draw`. One exception is open: `chora-xp` may link the
-  library of `chora-stack`, decided in X5.
+  or in `chora-draw`. A library inside the folder of a look belongs to
+  that look: `chora-xp` links `chora-stack`, `chora-desk` and
+  `chora-panel`.
 - A block loads its pictures and a few values from an asset folder. The
   block ships a neutral folder. A flavor ships another. There is no theme
   system and no API for looks (D73).
@@ -74,9 +76,20 @@ block leaves `chora-xp` in two steps:
   hears the pointer in the start menu, and `chora-xp` tells it the keys.
 
 `chora-desk` (`plugins/chora-xp/desk`) and `chora-panel`
-(`plugins/chora-xp/panel`) have done both steps. `chora-stack`
-(`plugins/chora-xp/stack`) has done the first: the windows, their frames
-and Alt+Tab. The rules of `wm.rs` stay in `chora-xp` until its second step.
+(`plugins/chora-xp/panel`) have done both steps.
+
+## The window manager stays inside
+
+One program takes the keyboard and answers `window.give`, so the window
+manager is no block and gets no program of its own (D121). Tiling computes
+all places again after each change, and xp keeps the place of each window,
+so the two share the bookkeeping of `chora_kit::wm` and no window list.
+
+Step X5 draws a seam inside `chora-xp` instead. The library `chora-stack`
+(`plugins/chora-xp/stack`) holds the frames of the windows and Alt+Tab
+today. It will hold the logic: order, places, drag, resize, minimize. That
+logic knows no Luna; it reads the sizes of the frame from the look. Another
+stacking desktop then needs an asset folder, its sizes and its own dialogs.
 
 ## Blocks
 
@@ -86,8 +99,7 @@ and Alt+Tab. The rules of `wm.rs` stay in `chora-xp` until its second step.
 | Assistant | `chora-assistant` | `assistant` | shows the state and the speech of the voice agent (D65) |
 | Desktop | `chora-desk` | `desk` | wallpaper and the icons of the Desktop folder |
 | Panel | `chora-panel` | `panel` | taskbar, start menu, clock and tray (D51) |
-| Stacking window manager | `chora-stack` | `stack` | stacking windows with frames, focus, Alt+Tab, resize, hand-over |
-| XP gimmick | `chora-xp` | `xp` | the XP look files, the dialogs of D63, the sounds, the paperclip |
+| XP gimmick | `chora-xp` | `xp` | the window manager, the XP look files, the dialogs of D63, the sounds, the paperclip |
 
 `chora-draw` is a library, not a block. It has no client, settings or
 asset folder. It rasterizes SVG files and text into image nodes and holds
@@ -95,8 +107,7 @@ the context menu widget. The blocks share it.
 
 Why these names:
 
-- Each name is `chora-` and the noun of the job. `chora-stack` names the
-  stacking window manager next to `chora-tiling`.
+- Each name is `chora-` and the noun of the job.
 - The crate for the desktop is `chora-desk`. The name `chora-desktop`
   would collide with the organization of D36 and with "desktop" as the
   whole session.
@@ -128,13 +139,7 @@ A block of its own exports `settings.get`, `settings.set` and
 [Configuration](configuration.md) lists the settings and the methods of
 `chora-notify`, `chora-assistant` and `chora-xp`. `chora-desk` and
 `chora-panel` have no settings: `chora-xp` keeps them and sends them with
-the state. `chora-stack` will take:
-
-| Methods besides the settings | Settings |
-|------------------------------|----------|
-| `minimize`, `restore`, `activate`, `restart`, `window.give`; the keys `Super+Alt+1` to `Super+Alt+4` give the focused window to tiling, xp, mc or construct | `terminal`, `effects` (`wobbly`, `lamp`), both effects off by default |
-
-`chora-xp` then exports the methods of `stack` under the client name `xp`.
+the state.
 
 - A setting that several blocks need, such as `terminal`, stays in each of
   them. A flavor sets the same value for all. A shared value would need a
@@ -181,7 +186,7 @@ Where the XP files of `flavors/xp/theme` go in X7:
 
 | Files | Go to |
 |-------|-------|
-| `expose/*` | `assets/stack` |
+| `expose/*` | the folder of the gimmick |
 | `winxp/winxp.svg`, `winxp/tasks.svg`, `winxp/start-mark.svg`, `winxp/user.svg`, `winxp/cascade-arrow*.svg` | `assets/panel` |
 | `wallpaper/bloff.png` | `assets/desk` |
 | `winxp/dialog*.svg`, `winxp/log-off.svg`, `winxp/turn-off.svg`, `winxp/stand-by.svg`, `winxp/restart.svg`, `winxp/check*.svg` | the folder of the gimmick |
@@ -204,14 +209,7 @@ starts the desktop and the panel for all of its outputs and ends them with
 itself. After X7 `theme/` is gone, and `assets/` holds one folder per block
 and the gimmick.
 
-`chora-xp` links the library of `chora-stack`. It is the window manager of
-the XP session, with the dialogs added. The decision to link the library
-and not to run two window managers is open until X5.
-
-A flavor without the gimmick uses the neutral folders. A plain stacking
-flavor starts `chora-stack`, `chora-panel`, `chora-desk` and
-`chora-notify` without `--assets`. The tiling flavor stays as it is and
-keeps its tools (D51).
+The tiling flavor stays as it is and keeps its tools (D51).
 
 ## The driver of the effects
 
@@ -228,8 +226,6 @@ no window drag.
   XP clock format. Until a flavor needs it, there is no mechanism for it.
 - `chora-tiling` exports no `minimize`, so a panel on tiling could show its
   windows but not minimize them.
-- `chora-xp` as the library host of `chora-stack` makes one plugin depend on
-  another in the same repository. X5 decides the surface of the library.
 - The tail of a card of `notify` always points down. At a top corner it
   points away from the corner; a flavor with a tail uses a bottom corner.
 - The place of the XP balloon is fixed by `margin` and `tail_inset` of its

@@ -51,7 +51,7 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 - `words`: the word tables and `Language` (D102, D105); use them for every word on the screen.
 - `xdg`: the XDG base directories, where empty and relative values do not count; the runtime and cache directories are `chora_scene::paths` (D101).
 
-One line per module of `crates/chora-kit/src/wm`, the window-management core without IO (D99):
+One line per module of `crates/chora-kit/src/wm`, the window bookkeeping of a look, without IO (D99):
 
 - `book`: which windows are the look's: the claim filter, adopt and forget as proposals, outputs, phase events.
 - `focus`: the keyboard focus of a look and its `Policy` for the next focus (D107).

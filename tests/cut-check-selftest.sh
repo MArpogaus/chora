@@ -4,7 +4,8 @@
 # workspace dependency, an asset outside the crate, a link that leaves the
 # crate, a costume of another look in a huds folder, a foreign plugin name
 # beyond the count of tools/cut-known.toml and a copy row at max 0 that
-# still matches fail; a grown copy row and a count below its known max are
+# still matches fail, as does a link of the core or the kit across the border
+# (dev and build too); a grown copy row and a count below its known max are
 # reported; a new match arm on a shared enum is reported with --base.
 #
 # Usage: tests/cut-check-selftest.sh
@@ -81,6 +82,24 @@ crate crates/other other
 run && fail "extra workspace dependency passes"
 want_line '^FAIL: cut-check: packaging: alpha depends on workspace crate other' "packaging"
 sed -i '/^other = /d' "$work/plugins/alpha/Cargo.toml"
+
+crate crates/chora chora
+crate crates/chora-scene chora-scene
+printf '[dependencies]\nchora-scene = { path = "../chora-scene" }\n' >>"$work/crates/chora/Cargo.toml"
+run || fail "the core on its API blocks: $(cat "$work/out")"
+for kind in dependencies dev-dependencies build-dependencies; do
+    cp "$work/crates/chora/Cargo.toml" "$work/core.toml"
+    [ $kind = dependencies ] || printf '[%s]\n' $kind >>"$work/crates/chora/Cargo.toml"
+    printf 'chora-kit = { path = "../chora-kit" }\n' >>"$work/crates/chora/Cargo.toml"
+    run && fail "the core links the kit in $kind"
+    want_line '^FAIL: cut-check: border: chora links chora-kit' "border, $kind"
+    mv "$work/core.toml" "$work/crates/chora/Cargo.toml"
+done
+cp "$work/crates/chora-kit/Cargo.toml" "$work/kit.toml"
+printf '[dependencies]\nother = { path = "../other" }\n' >>"$work/crates/chora-kit/Cargo.toml"
+run && fail "the kit links a crate beside the API"
+want_line '^FAIL: cut-check: border: chora-kit links other' "border of the kit"
+mv "$work/kit.toml" "$work/crates/chora-kit/Cargo.toml"
 
 echo 'const A: &str = include_str!("../../../README.md");' >>"$work/plugins/alpha/src/main.rs"
 run && fail "asset outside the crate passes"

@@ -1,5 +1,4 @@
-//! The shared window-management core (arch plan 1.1, 2.2), a model
-//! without IO: events in, changes out; the look turns the changes into
+//! The window bookkeeping that the looks share, a model without IO: events in, changes out; the look turns the changes into
 //! scene commands and settles them with [`book::Book::confirm`] or
 //! [`book::Book::refused`].
 //!

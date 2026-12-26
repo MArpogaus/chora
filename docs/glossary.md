@@ -47,7 +47,7 @@ terms and no synonyms.
 | **Look** | What a user sees and uses of chora: one of tiling, xp, mc and construct. A look is a plugin with its theme, its keys and its doors. |
 | **Door** | A way to reach one action in a look, for example the launcher, the key list, the helper, lock, power, volume or a screenshot. A door can be a key or a visible control. |
 | **Flavor** | A preconfigured bundle of views, plugins and services, for example "classic", "tiling" or "agentic". |
-| **Block** | A neutral plugin of the XP split that does one job for any flavor: notifications, assistant, desktop, panel or stacking window manager (D73). |
+| **Block** | A neutral plugin of the XP split that does one job for any flavor: notifications, assistant, desktop or panel (D73). A window manager is part of its look (D121). |
 | **Asset folder** | The folder from which a block loads its pictures and a few values. The block ships a neutral one, and a flavor ships another (D73). |
 | **Card** | The rounded rectangle in which `chora-notify` shows a notification, in a corner of an output. Its colors, corners and optional tail are values of the asset folder. |
 | **Bubble** | The rounded rectangle with an optional tail that `chora-assistant` draws around a sentence of the voice agent. `chora-draw` draws its outline for the card and the bubble. |

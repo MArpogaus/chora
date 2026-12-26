@@ -64,13 +64,18 @@ The first cut after 1.0 has two sides:
 
 | Repository | Holds |
 |------------|-------|
-| core | `crates/` (the core, `chora-scene`, `chora-kit`, `chora-draw`, `choractl`), `dist/`, the reference docs, the tests of the core and the shared test library |
-| plugins | `plugins/`, `services/`, `flavors/`, `demo/`, the docs of the looks, the acts and the gates of the looks |
+| core | `chora`, `chora-scene`, `choractl`, `dist/`, the reference docs, the tests of the core and the shared test library |
+| plugins | `chora-kit`, `chora-draw`, `plugins/`, `services/`, `flavors/`, `demo/`, the docs of the looks, the acts and the gates of the looks |
+
+The kit goes with the plugins (D121): it holds code of window managers, and
+most changes of it change a plugin too. `choractl` reads the settings file
+through `chora_kit::system`; that part moves out of the kit before the cut.
 
 A later cut takes one look out of the second repository when it gets
 owners of its own.
 
-`tools/cut-check` keeps the cut possible. No plugin depends on another, and
+`tools/cut-check` keeps the cut possible. The core links nothing of ours
+but its API, the kit nothing but that API, no plugin depends on another, and
 the breaches that are left are counted in `tools/cut-known.toml`, where a
 count only falls. What the cut still needs:
 
