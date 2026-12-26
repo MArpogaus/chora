@@ -13,7 +13,9 @@ use std::{
 use crate::{conn::Conn, settings::Store};
 use chora_scene::{
     Binding, Event, OutputInfo,
-    ipc::{ClientError, DescribedMethod, Export, ExportMethod, Grab, RpcError, Subscribe},
+    ipc::{
+        ClientError, DescribedMethod, Export, ExportMethod, Grab, PressState, RpcError, Subscribe,
+    },
 };
 
 use serde::de::DeserializeOwned;
@@ -683,6 +685,7 @@ pub fn last_move(conn: &mut Conn, mut event: Event) -> Result<(Event, Option<Eve
 /// The socket fails.
 pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientError> {
     let rt = plugin.runtime();
+    log_act(rt.conn.name(), &event);
     match event {
         Event::MethodCalled {
             call,
@@ -720,6 +723,39 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientErr
             }
             plugin.event(event)
         }
+    }
+}
+
+/// The key, the click or the call that reaches a plugin with an event, in
+/// words that a check reads: `key Super+d`, `press xp-start-DP-1`,
+/// `method window.give`.
+fn act_of(event: &Event) -> Option<String> {
+    match event {
+        Event::InputKey {
+            binding,
+            state: PressState::Pressed,
+            .. // injected: a tour injects its keys, and only the log reads this
+        }
+        | Event::InputButton {
+            binding,
+            state: PressState::Pressed,
+            .. // injected: as for a key
+        } => Some(format!("key {binding}")),
+        Event::PointerPressed {
+            node,
+            .. // injected: as for a key
+        } => Some(format!("press {node}")),
+        Event::MethodCalled { method, .. } => Some(format!("method {method}")),
+        _ => None,
+    }
+}
+
+/// Logs what a person or a program does to a plugin, with
+/// `RUST_LOG=chora_kit::acts=debug`: the tours read from it what of a look
+/// they never use.
+fn log_act(plugin: &str, event: &Event) {
+    if let Some(act) = act_of(event) {
+        tracing::debug!(target: "chora_kit::acts", "{plugin} {act}");
     }
 }
 
@@ -966,6 +1002,24 @@ pub(crate) fn next_failing(served: Duration, failing: Duration) -> Duration {
 
 #[cfg(test)]
 mod tests {
+    /// The log names what was done, once for each act: the release of a key
+    /// is no act of its own.
+    #[test]
+    fn the_log_names_a_key_a_click_and_a_call_once() {
+        let act = |event: Value| super::act_of(&serde_json::from_value(event).unwrap());
+        let key = |state: &str| json!({"event": "input.key", "binding": "Super+d", "state": state});
+        assert_eq!(act(key("pressed")).as_deref(), Some("key Super+d"));
+        assert_eq!(act(key("released")), None);
+        let button = json!({"event": "input.button", "binding": "Super+BTN_LEFT", "state": "pressed",
+            "position": [1.0, 2.0], "output": "DP-1", "local": [1.0, 2.0]});
+        assert_eq!(act(button).as_deref(), Some("key Super+BTN_LEFT"));
+        let press = json!({"event": "pointer.pressed", "node": "xp-start", "button": 272, "position": [1.0, 2.0]});
+        assert_eq!(act(press).as_deref(), Some("press xp-start"));
+        let call = json!({"event": "method.called", "call": 1, "caller": "choractl",
+            "method": "window.give", "params": {}});
+        assert_eq!(act(call).as_deref(), Some("method window.give"));
+    }
+
     /// rfxr1-2: a media key without a modifier needs the claim.
     #[test]
     fn a_plain_media_key_needs_the_claim() {
