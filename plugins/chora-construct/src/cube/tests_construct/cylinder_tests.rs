@@ -911,3 +911,17 @@ fn a_lit_face_of_a_cube_is_the_only_mark() {
     construct.cube.as_mut().unwrap().lit = Some(0);
     assert_eq!(construct.focus(), None);
 }
+
+/// The step back from a program that the window list found behind the
+/// person went to an empty floor again.
+#[test]
+fn the_step_back_from_a_program_of_the_list_stands_before_it() {
+    let (mut construct, _core, _lines) = seated_alone("cylinder-list-back");
+    construct.pose.yaw += std::f64::consts::PI;
+    construct.fly_in(0).unwrap();
+    construct.step_back_before_it();
+    rest(&mut construct, 30_000.0);
+    construct.fly_out().unwrap();
+    rest(&mut construct, 40_000.0);
+    assert!(construct.in_sight(&construct.panes[0]));
+}

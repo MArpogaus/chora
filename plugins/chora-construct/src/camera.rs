@@ -840,6 +840,35 @@ impl Construct {
         self.regrab()
     }
 
+    /// The step back out of the pane that the person just chose by name goes
+    /// before it, when it would not show from where they stood: they looked
+    /// for it.
+    pub(crate) fn step_back_before_it(&mut self) {
+        let Some(into) = self.glide.as_ref().and_then(|g| g.into.as_ref()) else {
+            return;
+        };
+        let (back, source) = (into.back, &into.surface);
+        let Some(pane) = self.panes.iter().find(|p| p.source == *source) else {
+            return;
+        };
+        let (at, yaw) = (self.seat_at_rest(&pane.name)).unwrap_or((pane.at, pane.yaw));
+        let covered = (self.cube.as_ref()).is_some_and(|c| c.covers(&back, at));
+        let spot = (at, pane.size, yaw);
+        if !covered && space::sight(&self.lens, &back, spot, self.radius()) == "shown" {
+            return;
+        }
+        let far = self.settings.value.pane_distance;
+        let before = Pose {
+            x: at[0] - yaw.sin() * far,
+            z: at[1] - yaw.cos() * far,
+            yaw,
+            pitch: 0.0,
+        };
+        if let Some(into) = self.glide.as_mut().and_then(|g| g.into.as_mut()) {
+            into.back = before;
+        }
+    }
+
     /// Steps back out of the pane that the camera is in, or on its way
     /// into: the window goes back into its pane and the camera glides to
     /// where the fly-in began. That pane stays the pane ahead while the

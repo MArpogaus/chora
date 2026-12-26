@@ -222,7 +222,7 @@ impl Construct {
                 .into_iter()
                 .find(|e| e.surface == row.target)
             {
-                Some(entry) => self.show(&entry).map(drop),
+                Some(entry) => self.show(&entry).map(|_| self.step_back_before_it()),
                 None => Ok(()),
             },
         };
