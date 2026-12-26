@@ -45,7 +45,8 @@ class Admin:
 def record(main_socket, fps, count, outputs, out_dirs, cues, pointer="arrow", check=False):
     """cues: list of (frame, method, params), frame counted from 1; an output None is the first one. With `check`
     only the last frame is a picture, since a picture costs more than all the rest and nobody looks at them; the
-    time then passes as fast as on a clock, because the programs of the session need it to start and to answer."""
+    time then passes as fast as on a clock, because the programs of the session need it to start and to answer.
+    A plugin that goes in the middle of a take, as the desktops of a cube that closes, has no clock from then on."""
     admin = Admin(main_socket)
     try:
         methods = admin.call("methods.list", None) or []
@@ -54,7 +55,12 @@ def record(main_socket, fps, count, outputs, out_dirs, cues, pointer="arrow", ch
         def step_clocks(ms):
             def step_clock(name):
                 call = {"client": name, "method": "clock.step", "params": {"ms": ms}}
-                return admin.call("methods.call", call) or {}
+                try:
+                    return admin.call("methods.call", call) or {}
+                except RuntimeError as err:
+                    if "is no exported method" not in str(err):
+                        raise
+                    return {}
 
             parts = [part for name in clocks for part in step_clock(name).get("parts", [])]
             for part in set(parts) & set(clocks):

@@ -1,7 +1,13 @@
 # What a look can do and its tour does not show, each with the reason (demo/tour/gaps.py).
 
+[construct]
+"action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
+"method construct.leave" = "leaves a space that lies over another look, here it is the look: tests/gate-construct-k2a.sh"
+"method window.give" = "a window goes to another look: chapter handover"
+
 # The menus and dialogs of each look, by the node that its state calls open.
 [opens]
+construct = ["construct-help", "construct-list", "construct-settings"]
 tiling = ["tiling-keys", "tiling-settings"]
 xp = [
   "xp-ctx",

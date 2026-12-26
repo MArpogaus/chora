@@ -19,6 +19,7 @@ CHAPTERS = [
     ("3 mc (light)", "03-mc-light.mp4", "rows-mc-light.json"),
     ("3b mc (dark)", "03b-mc-dark.mp4", "rows-mc-dark.json"),
     ("4 construct", "04-construct.mp4", "rows-construct.json"),
+    ("4b construct (space)", "04b-construct-space.mp4", "rows-construct-space.json"),
     ("5 handover", "05-handover.mp4", "rows-handover.json"),
 ]
 HEAD = ["chapter", "mm:ss", "joined", "what the person does", "what should be seen", "contract", "cells", "capture", "still", "check"]

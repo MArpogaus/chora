@@ -2,6 +2,8 @@
 
 import sys, time, os, json, subprocess
 from launch import *
+import gaps
+from chapters import construct_space
 import launch
 from human import Quick
 from tour import NO_METHOD, Session, checker_for
@@ -87,6 +89,11 @@ def plain(t, name):
 
 
 def run(ctx):
+    cube(ctx)
+    construct_space.run(ctx)
+
+
+def cube(ctx):
     OUT = ctx.out
     L = SceneScript("cube4", "scene-cube.sh", "light")
     S = Session(L.env, L.pids, BIN)
@@ -159,6 +166,7 @@ def run(ctx):
         t.act("key", "Ctrl+Alt+Right: one face turned (90 degrees)", "The cube rests on the next face", scene="c3", still="04-22-seam-90", settle=0.3, lead=0.1, cells=["act: the turn key turns the cube"], capture="Q", expect=Expect(cube={"mode": "navigate", "turning": False}, verify=lambda after: [] if (after.cube or {}).get("front") == (front_at_rest + 1) % 4 else [f"the front is {(after.cube or {}).get('front')}, expected {(front_at_rest + 1) % 4}"]))
         t.key("Ctrl+Alt+Right"); t.cut(0.6); t.wait(0.8); t.done()
         slide(f"{L.dir}/slide.png", 4, "construct: the cube", ["A watcher steps back, turns the cube by key and by chip,", "steps into a face and out, and drags the cube by hand."], accent=(187, 154, 247))
+        gaps.note(t, "construct", f"{L.dir}/chora.log")
         t.finish("04-construct.mp4", slide=f"{L.dir}/slide.png")
         json.dump(t.rows, open(f"{OUT}/rows-construct.json", "w"), indent=1)
     finally:

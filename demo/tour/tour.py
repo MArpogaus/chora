@@ -79,7 +79,7 @@ def red_key(line):
     return "snapshot" if line.startswith("no snapshot") else "expect"
 
 
-LOOK_LETTERS = {"01-xp": "x", "02-tiling": "t", "04-construct": "c", "05-handover": "h"}
+LOOK_LETTERS = {"01-xp": "x", "02-tiling": "t", "04-construct": "c", "04b-construct-space": "cs", "05-handover": "h"}
 CAPTURES = "captures"
 
 

@@ -639,6 +639,17 @@ class I5(unittest.TestCase):
         other = nodes[:-2] + [panel("xp-menu-frame", (380, 280, 400, 300)), nodes[-1]]
         self.assertTrue(breaches("I5", snap(), snap(states={"xp": state}, nodes=other)))
 
+    def test_the_blurred_glass_of_the_chat_hides_the_text_under_it(self):
+        def nodes(glass):
+            return snap().nodes + [
+                text_node("construct-label-1-text", "Terminal 2", (400, 300, 80, 20), owner="construct"),
+                panel(glass, (380, 280, 400, 300), owner="assistant"),
+                text_node("hud-chat-title", "Helper", (410, 302, 60, 14), owner="assistant"),
+            ]
+
+        self.assertEqual(breaches("I5", snap(), snap(nodes=nodes("hud-chat-glass"))), [])
+        self.assertTrue(breaches("I5", snap(), snap(nodes=nodes("hud-chat-shadow"))))
+
     def test_an_icon_under_a_dialog_id_hides_nothing(self):
         state = snap().states["xp"] | {"open": [{"id": "xp-dlg-help", "modal": False, "by": "key"}]}
         nodes = snap().nodes + [

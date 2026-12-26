@@ -493,9 +493,11 @@ def hides(box, size, shown, dialogs=()):
     """Whether a box is opaque, a title bar, a dialog or the wallpaper of the look shown:
     a picture of the whole output that belongs to that look. The boxes
     report no opacity, so a picture of another look (mc drawn over xp while
-    xp is shown) is no cover and an overlap under it stays a breach."""
+    xp is shown) is no cover and an overlap under it stays a breach. The glass
+    of the chat is clear, but its blur leaves no letter under it."""
     return (
         bool(box.get("opaque"))
+        or box.get("node") == "hud-chat-glass"
         or title_bar(box)
         or dialog_picture(box, dialogs)
         or (is_whole(box, size) and box.get("owner") == shown)

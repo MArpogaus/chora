@@ -287,7 +287,7 @@ class CaptureDumps(unittest.TestCase):
         return ttd.diff
 
     def test_row_id_without_a_scene_is_the_letter_of_the_look_and_the_number(self):
-        for slug, want in (("01-xp", "x1"), ("02-tiling", "t1"), ("03-mc-light", "m1"), ("03b-mc-dark", "md1"), ("04-construct", "c1"), ("05-handover", "h1")):
+        for slug, want in (("01-xp", "x1"), ("02-tiling", "t1"), ("03-mc-light", "m1"), ("03b-mc-dark", "md1"), ("04-construct", "c1"), ("04b-construct-space", "cs1"), ("05-handover", "h1")):
             t = self.tour(slug)
             self.act(t)
             self.assertEqual(t.rows[0]["id"], want, slug)
