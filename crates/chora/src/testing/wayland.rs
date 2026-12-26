@@ -119,6 +119,10 @@ struct App {
     pointer_events: Vec<PointerEvent>,
     /// The commit strings that the core sent to the text input.
     commits: Vec<String>,
+    /// The serials of the `done` events of the text input.
+    dones: Vec<u32>,
+    /// The text input that the client enabled last.
+    text_input: Option<ZwpTextInputV3>,
     /// The interfaces of all globals that the core offered.
     interfaces: Vec<String>,
     synced: bool,
@@ -571,6 +575,21 @@ impl Wayland {
         text_input.enable();
         text_input.commit();
         self.roundtrip(core);
+        self.app.text_input = Some(text_input);
+    }
+
+    /// The text input says where its cursor stands now, as a terminal does
+    /// after it drew; the core has the request in its socket and no turn.
+    pub fn move_text_cursor(&mut self) {
+        let text_input = self.app.text_input.as_ref().expect("an enabled text input");
+        text_input.set_cursor_rectangle(1, 3, 6, 13);
+        text_input.commit();
+        self.conn.flush().expect("the client sends");
+    }
+
+    /// The serials of the `done` events of the text input, in order.
+    pub fn text_dones(&self) -> &[u32] {
+        &self.app.dones
     }
 
     /// The commit strings that the core sent to the text input, in order.
@@ -1226,8 +1245,10 @@ impl Dispatch<ZwpTextInputV3, ()> for App {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let zwp_text_input_v3::Event::CommitString { text: Some(text) } = event {
-            app.commits.push(text);
+        match event {
+            zwp_text_input_v3::Event::CommitString { text: Some(text) } => app.commits.push(text),
+            zwp_text_input_v3::Event::Done { serial } => app.dones.push(serial),
+            _ => {}
         }
     }
 }

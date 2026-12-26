@@ -1563,7 +1563,7 @@ scale the scene shows:
 | `scroll` | `dx` and `dy` in logical pixels; a positive `dy` scrolls down |
 | `key` | `key`: a keysym name such as `Return`, or a Linux key code such as 28; `state`; `hold`, as for `button` |
 | `shortcut` | `keys`, a binding such as `Ctrl+Shift+t`: the modifiers go down, the key goes down and up, the modifiers go up |
-| `text` | `text`; with an enabled text input at the focus the core commits the whole string, else a newline presses Return, a tab presses Tab |
+| `text` | `text`; typed as keys, or committed as a whole to an enabled text input, see below; as keys, a newline presses Return, a tab presses Tab |
 
 - `node` and `point` replace `position`. The core maps the point through
   the same transforms that give the `rects` of a query for the node. The
@@ -1575,9 +1575,12 @@ scale the scene shows:
 - Without an enabled text input at the focus, key names and text use the
   first layout of the keymap. A character then needs a key with Shift or
   `AltGr` at most.
-- A focused surface with an enabled text input receives each text whole as
-  one commit. The commit carries characters the keymap cannot reach, for
-  example German umlauts on a US layout.
+- A focused surface with an enabled text input receives a text as keys when
+  the keyboard can type it as it stands: the first layout, no modifier
+  down, no newline or tab in the text. Every other text goes whole as one
+  commit. The commit carries characters the keymap cannot reach, for
+  example German umlauts on a US layout. Some terminals, such as foot,
+  drop a commit that crosses a request of their own; keys always arrive.
 - Keys and buttons that the events leave down go up at the end of the
   request, so that no key sticks.
 - A press with `hold` stays down. A later event of the key or the button

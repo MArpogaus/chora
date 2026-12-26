@@ -57,8 +57,9 @@ enum Step {
     Button(u32, ButtonState, bool),
     Scroll(f64, f64),
     Key(Keycode, KeyState, bool),
-    /// A text that goes as one commit to the text input of the focus.
-    Commit(String),
+    /// A text for the text input of the focus, and the keys that type it;
+    /// without keys, or while a modifier is down, it goes as one commit.
+    Commit(String, Vec<Step>),
 }
 
 impl State {
@@ -188,7 +189,10 @@ impl State {
             InjectEvent::Shortcut { keys: binding } => keys()?.shortcut(binding)?,
             InjectEvent::Text { text } => {
                 if self.commits_text() {
-                    vec![Step::Commit(text.clone())]
+                    let plain = !text.contains(char::is_control);
+                    let typed = keys().ok().filter(|_| plain);
+                    let typed = typed.and_then(|keys| keys.text(text).ok());
+                    vec![Step::Commit(text.clone(), typed.unwrap_or_default())]
                 } else {
                     keys()?.text(text)?
                 }
@@ -372,12 +376,11 @@ impl State {
                     note(&mut keys_down, *code, pressed);
                     input::key(self, *code, *state, now, true);
                 }
-                Step::Commit(text) => {
-                    let text_input = self.seat.text_input();
-                    text_input
-                        .with_active_text_input(|input, _| input.commit_string(Some(text.clone())));
-                    text_input.done(false);
+                Step::Commit(_, typed) if !typed.is_empty() && self.types_plainly() => {
+                    self.run_steps(typed);
+                    self.injecting = true;
                 }
+                Step::Commit(text, _) => self.commit_text(text),
             }
         }
         for code in keys_down.into_iter().rev() {
@@ -387,6 +390,27 @@ impl State {
             input::press_button(self, button, ButtonState::Released, InputTime::now(), true);
         }
         self.injecting = false;
+    }
+
+    /// Whether a key gives the character of its first level now: the first
+    /// layout is on and no modifier is down.
+    fn types_plainly(&self) -> bool {
+        let mods = self.keyboard().modifier_state();
+        let down = mods.ctrl || mods.alt || mods.shift || mods.logo;
+        let level = mods.caps_lock || mods.iso_level3_shift || mods.iso_level5_shift;
+        !down && !level && mods.serialized.layout_effective == 0
+    }
+
+    /// Commits a text to the text input of the focus. A client may drop a
+    /// text whose `done` counts fewer commits than it sent, as foot does, so
+    /// the core first takes the requests that wait.
+    fn commit_text(&mut self, text: &str) {
+        if let Err(err) = self.read_clients() {
+            tracing::warn!("cannot read the clients before a text: {err}");
+        }
+        let text_input = self.seat.text_input();
+        text_input.with_active_text_input(|input, _| input.commit_string(Some(text.into())));
+        text_input.done(false);
     }
 }
 
@@ -1252,6 +1276,69 @@ mod tests {
         let node = json!({"events": [{"text": {"text": "ü"}}]});
         let (_, message) = agent.fails(&mut core, "input.inject", node);
         assert!(message.contains("the keymap cannot type 'ü'"), "{message}");
+    }
+
+    /// foot drops a text whose `done` counts fewer commits than it sent, as
+    /// after a new size, when it says anew where its cursor stands.
+    #[test]
+    fn a_text_counts_the_commits_that_wait_in_the_socket() {
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut wayland = Wayland::connect(&mut core);
+        let _window = wayland.toplevel(&mut core, "app");
+        let mut wm = core.named("wm");
+        wm.ok(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [
+                {"attach": {"surface": "s1", "parent": "root"}},
+                {"focus": {"surface": "s1"}},
+            ]}),
+        );
+        wayland.enable_text_input(&mut core);
+        wayland.move_text_cursor();
+        core.state
+            .run_steps(&[Step::Commit("end".into(), Vec::new())]);
+        wayland.roundtrip(&mut core);
+        assert_eq!(wayland.commits(), ["end"]);
+        assert_eq!(wayland.text_dones(), [2]);
+    }
+
+    /// Words that follow each other reach a terminal: it drops a commit that
+    /// crosses its own request, and never a key. A held modifier would turn
+    /// the keys into shortcuts, so the text then goes as one commit.
+    #[test]
+    fn a_text_of_the_keyboard_goes_as_keys_unless_a_modifier_is_down() {
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut wayland = Wayland::connect(&mut core);
+        let _window = wayland.toplevel(&mut core, "app");
+        let mut wm = core.named("wm");
+        wm.ok(
+            &mut core,
+            "scene.apply",
+            json!({"commands": [
+                {"attach": {"surface": "s1", "parent": "root"}},
+                {"focus": {"surface": "s1"}},
+            ]}),
+        );
+        wayland.enable_text_input(&mut core);
+        let mut ctl = core.admin();
+        let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
+        ctl.ok(&mut core, "grants.set", grant);
+        let mut agent = core.named("agent");
+        let mut say = |core: &mut Core, events: Value| {
+            agent.ok(core, "input.inject", json!({"events": events}));
+        };
+        say(&mut core, json!([{"text": {"text": "ab"}}]));
+        wayland.roundtrip(&mut core);
+        assert_eq!(wayland.key_serials().len(), 4, "two keys down and up");
+        assert!(wayland.commits().is_empty(), "{:?}", wayland.commits());
+        say(&mut core, json!([{"text": {"text": "a\nb"}}]));
+        let shift = json!({"key": {"key": "Shift_L", "state": "pressed", "hold": true}});
+        say(&mut core, json!([shift, {"text": {"text": "ab"}}]));
+        wayland.roundtrip(&mut core);
+        assert_eq!(wayland.commits(), ["a\nb", "ab"]);
     }
 
     /// a is key 30, `Shift_L` 42, Return 28.

@@ -1,8 +1,11 @@
 //! The state of the compositor.
 
 use std::{
+    cell::RefCell,
     collections::HashMap,
     ffi::OsString,
+    os::fd::AsFd as _,
+    rc::Rc,
     sync::{Arc, PoisonError, atomic::AtomicU32},
     time::Instant,
 };
@@ -215,6 +218,8 @@ pub struct State {
     /// The time of the deadlines.
     pub time: Time,
     pub display_handle: DisplayHandle,
+    /// The requests of the clients; [`State::read_clients`] takes them.
+    display: Rc<RefCell<Display<State>>>,
     pub loop_handle: LoopHandle<'static, State>,
     pub loop_signal: LoopSignal,
     pub socket_name: OsString,
@@ -409,6 +414,17 @@ fn new_seat(dh: &DisplayHandle) -> (SeatState<State>, Seat<State>) {
 }
 
 impl State {
+    /// Takes the requests that the clients sent. The event loop does it when
+    /// one waits, and a text for a text input before it counts the commits
+    /// of its client. Within a request it does nothing.
+    pub fn read_clients(&mut self) -> std::io::Result<()> {
+        let display = Rc::clone(&self.display);
+        if let Ok(mut display) = display.try_borrow_mut() {
+            display.dispatch_clients(self)?;
+        }
+        Ok(())
+    }
+
     /// The counts of the windows with a configure that the core keeps and
     /// of those that wait for a window manager, for [`Self::held`].
     pub fn configured_len(&self) -> [(&'static str, usize); 2] {
@@ -428,7 +444,7 @@ impl State {
     ) -> Self {
         let dh = display.handle();
         let (seat_state, seat) = new_seat(&dh);
-        add_display(display, &loop_handle);
+        let display = add_display(display, &loop_handle);
         let idle_notifier_state = crate::security::idle_notifier(&dh, &loop_handle);
         let clock = Clock::<Monotonic>::new();
         create_globals(&dh, &clock);
@@ -453,6 +469,7 @@ impl State {
             seat_state,
             seat,
             display_handle: dh.clone(),
+            display,
             assets: new_assets(&loop_handle),
             loop_handle,
             loop_signal,
@@ -1310,21 +1327,18 @@ fn xdg_states() -> [(ToplevelState, &'static [xdg_toplevel::State]); 4] {
 /// Adds the display to the event loop, so that it dispatches the requests
 /// of the clients.
 #[allow(clippy::expect_used, reason = "a new event loop takes a source")]
-fn add_display(display: Display<State>, loop_handle: &LoopHandle<'static, State>) {
+fn add_display(
+    display: Display<State>,
+    loop_handle: &LoopHandle<'static, State>,
+) -> Rc<RefCell<Display<State>>> {
+    let waits = (display.as_fd().try_clone_to_owned()).expect("a second name of the poll fd");
     loop_handle
         .insert_source(
-            Generic::new(display, Interest::READ, Mode::Level),
-            |_, display, state| {
-                // SAFETY: the display stays in this source and is never dropped
-                // while the event loop runs.
-                #[expect(unsafe_code, reason = "wayland-server marks dispatch_clients unsafe; it runs only from this event loop")]
-                unsafe {
-                    display.get_mut().dispatch_clients(state)?;
-                }
-                Ok(PostAction::Continue)
-            },
+            Generic::new(waits, Interest::READ, Mode::Level),
+            |_, _, state| state.read_clients().map(|()| PostAction::Continue),
         )
         .expect("the event loop accepts the display");
+    Rc::new(RefCell::new(display))
 }
 
 /// Data of a Wayland client.
