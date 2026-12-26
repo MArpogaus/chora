@@ -7,20 +7,56 @@
 )]
 
 use std::{
-    path::PathBuf,
-    sync::atomic::{AtomicUsize, Ordering},
+    path::{Path, PathBuf},
+    sync::{
+        OnceLock,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
-/// A new, empty folder in the temporary directory for one test: named by
-/// `name`, the process and a counter of the process, so that two folders
-/// of one name never clash, in one process or between two. The folder
-/// and what is in it go when the value goes, also after a failed test.
+/// How the folder of a test run starts; the id of its process follows.
+const RUN: &str = "chora-tests-";
+
+/// The folder of this test run, for all that its tests write. What a test
+/// keeps, or a killed run leaves, goes when a later run starts.
+///
+/// # Panics
+///
+/// The folder cannot be made.
+#[must_use]
+pub fn run_dir() -> &'static Path {
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let all = std::env::temp_dir();
+        sweep(&all);
+        let own = all.join(format!("{RUN}{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&own);
+        std::fs::create_dir_all(&own).unwrap();
+        own
+    })
+}
+
+/// Removes the folders of the test runs whose process has ended.
+fn sweep(all: &Path) {
+    for entry in std::fs::read_dir(all).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let pid = (name.to_str()).and_then(|n| n.strip_prefix(RUN)?.parse::<u32>().ok());
+        if pid.is_some_and(|pid| !Path::new(&format!("/proc/{pid}")).exists()) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+/// A new, empty folder in [`run_dir`] for one test: named by `name` and a
+/// counter of the process, so that two folders of one name never clash.
+/// The folder and what is in it go when the value goes, also after a
+/// failed test.
 ///
 /// The one copy: the kit re-exports it as `chora_kit::testing::TempDir`.
 pub struct TempDir(PathBuf);
 
 impl TempDir {
-    /// Makes the folder `name-<pid>-<n>` in the temporary directory.
+    /// Makes the folder `name-<n>` in [`run_dir`].
     ///
     /// # Panics
     ///
@@ -39,9 +75,7 @@ impl TempDir {
     pub fn unmade(name: &str) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("{name}-{}-{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        Self(path)
+        Self(run_dir().join(format!("{name}-{n}")))
     }
 
     /// Gives up the guard: the folder stays after the test. For a helper
@@ -55,21 +89,21 @@ impl TempDir {
 
     /// The path of the folder.
     #[must_use]
-    pub fn path(&self) -> &std::path::Path {
+    pub fn path(&self) -> &Path {
         &self.0
     }
 }
 
 impl std::ops::Deref for TempDir {
-    type Target = std::path::Path;
+    type Target = Path;
 
-    fn deref(&self) -> &std::path::Path {
+    fn deref(&self) -> &Path {
         &self.0
     }
 }
 
-impl AsRef<std::path::Path> for TempDir {
-    fn as_ref(&self) -> &std::path::Path {
+impl AsRef<Path> for TempDir {
+    fn as_ref(&self) -> &Path {
         &self.0
     }
 }
@@ -88,7 +122,22 @@ impl Drop for TempDir {
 
 #[cfg(test)]
 mod tests {
-    use super::TempDir;
+    use super::{RUN, TempDir, sweep};
+
+    /// The folder of a run that has ended goes, that of a live one and
+    /// what is not of a test run stay.
+    #[test]
+    fn a_run_removes_the_folders_of_ended_runs() {
+        let all = TempDir::new("chora-temp-sweep");
+        let ended = all.path().join(format!("{RUN}{}", u32::MAX));
+        let live = all.path().join(format!("{RUN}{}", std::process::id()));
+        let other = all.path().join("other");
+        for dir in [&ended, &live, &other] {
+            std::fs::create_dir(dir).unwrap();
+        }
+        sweep(all.path());
+        assert!(!ended.exists() && live.is_dir() && other.is_dir());
+    }
 
     /// Two folders of one name in one process never clash, and each goes
     /// when its owner goes.

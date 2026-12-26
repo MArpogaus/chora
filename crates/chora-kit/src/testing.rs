@@ -104,12 +104,8 @@ impl FakeCore {
     #[must_use]
     pub fn start() -> Self {
         static COUNT: AtomicUsize = AtomicUsize::new(0);
-        let path = std::env::temp_dir().join(format!(
-            "chora-fake-core-{}-{}.sock",
-            std::process::id(),
-            COUNT.fetch_add(1, Ordering::Relaxed)
-        ));
-        let _ = std::fs::remove_file(&path);
+        let n = COUNT.fetch_add(1, Ordering::Relaxed);
+        let path = chora_scene::testing::run_dir().join(format!("fake-core-{n}.sock"));
         let listener = UnixListener::bind(&path).unwrap();
         let model = Model::default();
         let shared = model.clone();

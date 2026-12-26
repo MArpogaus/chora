@@ -275,7 +275,7 @@ mod tests {
         let start = |program: &str, session: &str| {
             let at = dir.join(program);
             if !at.exists() {
-                std::fs::copy(sleeper, &at).unwrap();
+                std::os::unix::fs::symlink(sleeper, &at).unwrap();
             }
             let child = (std::process::Command::new(at).arg("60"))
                 .env("CHORA_SOCKET", session)

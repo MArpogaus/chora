@@ -1516,4 +1516,5 @@ class DoorsOfMc(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    with tempfile.TemporaryDirectory(prefix="tour-tests-") as tempfile.tempdir:
+        unittest.main()
