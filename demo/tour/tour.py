@@ -714,7 +714,7 @@ class Tour:
                 os.makedirs(d)
                 dirs.append(d)
             cue_list = [(max(1, f), m, p) for f, m, p in self.cues]
-            dual.record(self.s.env["CHORA_SOCKET"], FPS, count, self.pair, dirs, cue_list)
+            dual.record(self.s.env["CHORA_SOCKET"], FPS, count, self.pair, dirs, cue_list, every=5 if checking() else 1)
             took = time.time() - started
             if checking():
                 for d in dirs:

@@ -40,8 +40,9 @@ class Admin:
             pass
 
 
-def record(main_socket, fps, count, outputs, out_dirs, cues, pointer="arrow"):
-    """cues: list of (frame, method, params), frame counted from 1."""
+def record(main_socket, fps, count, outputs, out_dirs, cues, pointer="arrow", every=1):
+    """cues: list of (frame, method, params), frame counted from 1. The time steps by each frame; a picture is taken of
+    every `every`-th one and of the last, since a run that only checks looks at none."""
     admin = Admin(main_socket)
     try:
         methods = admin.call("methods.list", None) or []
@@ -70,6 +71,8 @@ def record(main_socket, fps, count, outputs, out_dirs, cues, pointer="arrow"):
                     admin.call(method, params)
                     index += 1
                 step()
+                if frame % every and frame != count:
+                    continue
                 for output, directory in zip(outputs, out_dirs):
                     picture = admin.call("record.frame", {"output": output, "pointer": pointer})
                     with open(os.path.join(directory, f"frame-{frame:05d}.png"), "wb") as f:

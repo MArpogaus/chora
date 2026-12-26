@@ -1501,6 +1501,38 @@ class HandoverMidOfMissingNode(unittest.TestCase):
         self.assertNotIn("r[0] + r[2] / 2, r[1] + r[3] / 2\n\n    try:", text)
 
 
+
+class PicturesOfTwoScreens(unittest.TestCase):
+    """`dual.record` steps the time by each frame, and takes the pictures that the caller wants."""
+
+    def taken(self, count, **options):
+        import dual
+
+        calls = []
+
+        class Admin:
+            def __init__(self, _socket):
+                pass
+
+            def call(self, method, params=None):
+                calls.append(method)
+                return {"methods.list": [], "record.frame": {"png": ""}}.get(method, {"time_ms": 0})
+
+            def close(self):
+                pass
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(dual, "Admin", Admin):
+            dual.record("socket", 30, count, ["left"], [folder], [], **options)
+            pictures = sorted(int(name[6:11]) for name in os.listdir(folder))
+        return calls.count("record.step"), pictures
+
+    def test_a_take_has_a_picture_of_each_frame(self):
+        self.assertEqual(self.taken(4), (5, [1, 2, 3, 4]))
+
+    def test_a_check_takes_every_fifth_and_the_last(self):
+        self.assertEqual(self.taken(12, every=5), (13, [5, 10, 12]))
+
+
 class DoorsOfMc(unittest.TestCase):
     def test_a_door_that_mc_has_not_placed_yet_is_passed_over(self):
         """mc draws the new copy of a page beside the old one; a click at its first place meets nothing."""
