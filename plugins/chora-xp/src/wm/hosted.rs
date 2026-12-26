@@ -535,6 +535,19 @@ mod tests {
         assert_eq!(wm.focused, None, "{commands:?}");
     }
 
+    /// A dialog that opens on a face has its button on the taskbar of that
+    /// face, as a window has.
+    #[test]
+    fn a_dialog_has_its_button_on_the_taskbar_of_its_face() {
+        let mut wm = hosted("host-dialog-button");
+        wm.set(&chora_panel::control::Setting::Display, Some("V-3"));
+        let listed = |bar: &crate::taskbar::Bar| {
+            (bar.tasks.iter()).any(|t| t.surface == super::super::DISPLAY_TASK)
+        };
+        let bars: Vec<bool> = wm.bars().iter().map(listed).collect();
+        assert_eq!(bars, [false, false, true, false]);
+    }
+
     /// rcf-7: face 2 is at the front of a hosted cube. Ctrl+Escape and
     /// Super alone open the Start menu on the bar of face 2 and give it
     /// the keys there, not on face 0 out of sight. Without a host, the

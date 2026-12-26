@@ -2,8 +2,8 @@
 //! Control Panel.
 
 use super::{
-    CONTROL_TASK, Command, DATETIME_TASK, DISPLAY_TASK, HELP_TASK, Panel, SOUND_TASK, Task, Wm,
-    help,
+    CONTROL_TASK, Command, DATETIME_TASK, DISPLAY_TASK, HELP_TASK, Panel, Rect, SOUND_TASK, Task,
+    Wm, help,
 };
 use crate::control_panel;
 
@@ -74,22 +74,25 @@ impl Tasked {
 }
 
 impl Wm {
-    /// The task buttons of the open dialogs that have one.
-    pub(super) fn panel_tasks(&mut self) -> Vec<Task> {
-        let open = Tasked::ALL
-            .into_iter()
-            .filter(|kind| self.has_dialog(*kind));
-        let open: Vec<Tasked> = open.collect();
+    /// The task buttons of the open dialogs that have one, each with the
+    /// frame of its dialog.
+    pub(super) fn panel_tasks(&mut self) -> Vec<(Task, Rect)> {
+        let open = Tasked::ALL.into_iter().filter_map(|kind| {
+            let panel = self.panels.iter().find(|p| kind.is(p))?;
+            Some((kind, panel.window_ref().frame()))
+        });
+        let open: Vec<(Tasked, Rect)> = open.collect();
         open.into_iter()
-            .map(|kind| {
+            .map(|(kind, frame)| {
                 let (surface, title, icon) = kind.task();
-                Task {
+                let task = Task {
                     surface: surface.into(),
                     title: title.into(),
                     icon: self.icons.find(icon),
                     active: self.dialog_active(kind),
                     minimized: false,
-                }
+                };
+                (task, frame)
             })
             .collect()
     }

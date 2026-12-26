@@ -146,16 +146,15 @@ impl Wm {
     /// The taskbars, in the order of the screens. The taskbar of a virtual
     /// output lists the windows of that output, as each face of a cube is a
     /// desktop of its own; the taskbar of a screen lists all windows, or
-    /// with the setting `tasks_per_output` those of its screen. The first
-    /// one also lists the dialogs.
+    /// with the setting `tasks_per_output` those of its screen. The dialogs
+    /// follow the windows by the same rule.
     pub(super) fn bars(&mut self) -> Vec<Bar> {
-        let dialogs = self.panel_tasks();
         let mut bars: Vec<Bar> = self.screens.iter().map(|s| self.bar(s)).collect();
         let per_output = self.settings.value.tasks_per_output;
         let shown = (self.opened.iter())
             .filter_map(|surface| self.windows.iter().find(|w| w.surface == *surface))
             .filter(|w| w.shown && w.desktop == self.desktop);
-        for window in shown {
+        let windows = shown.map(|window| {
             let task = Task {
                 surface: window.surface.clone(),
                 title: window.title.chars().take(TITLE).collect(),
@@ -163,15 +162,17 @@ impl Wm {
                 active: self.is_active(&window.surface),
                 minimized: window.minimized,
             };
-            let at = self.screens.most_of(window.rect());
+            (task, window.rect())
+        });
+        let mut tasks: Vec<(Task, Rect)> = windows.collect();
+        tasks.extend(self.panel_tasks());
+        for (task, rect) in tasks {
+            let at = self.screens.most_of(rect);
             for (i, bar) in bars.iter_mut().enumerate() {
                 if i == at || !(per_output || bar.is_virtual) {
                     bar.tasks.push(task.clone());
                 }
             }
-        }
-        if let Some(bar) = bars.first_mut() {
-            bar.tasks.extend(dialogs);
         }
         bars
     }

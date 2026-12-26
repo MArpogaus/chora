@@ -23,7 +23,7 @@ fn the_window_keeps_its_view() {
     open(&mut wm);
     open(&mut wm);
     assert_eq!(wm.panels.len(), 1, "one window");
-    let tasks: Vec<String> = wm.panel_tasks().into_iter().map(|t| t.title).collect();
+    let tasks: Vec<String> = wm.panel_tasks().into_iter().map(|(t, _)| t.title).collect();
     assert_eq!(tasks, ["Control Panel"]);
     let _ = wm.act(Act::Control(Row::Classic), [0, 0, 1280, 770]);
     let _ = wm.act(Act::Control(Row::Close), [0, 0, 1280, 770]);
