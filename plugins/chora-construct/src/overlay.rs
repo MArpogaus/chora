@@ -611,6 +611,7 @@ impl Construct {
             && self.output.is_some()
             && self.panes.is_empty()
             && self.cube.is_none()
+            && self.cylinders.is_empty()
             && self.list.is_none()
             && !self.help
             && !self.asked

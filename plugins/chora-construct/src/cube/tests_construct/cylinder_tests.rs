@@ -721,3 +721,17 @@ fn pressed(key: &str, held: Option<&str>) -> Event {
         injected: false,
     }
 }
+
+/// An empty space with a cylinder: the start card stood over the cards of
+/// the seats, words on words.
+#[test]
+fn the_start_card_goes_when_a_cylinder_comes() {
+    let (mut construct, _core, _lines) = super::with_hint_bar("cylinder-start-card");
+    construct.close_cube().unwrap();
+    construct.panes.clear();
+    construct.draw_start().unwrap();
+    assert!(construct.start_card.up, "an empty space shows the card");
+    spawned(&mut construct);
+    construct.draw_start().unwrap();
+    assert!(!construct.start_card.up);
+}

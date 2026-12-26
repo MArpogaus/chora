@@ -1065,8 +1065,8 @@ While the space holds no pane, the start card stands in the middle of
 the output (rule 26 of the style guide): a click on its row `Terminal`
 starts the terminal like `Super+t`, `All programs` starts the launcher
 like `Super+space`, and `A cube of desktops` opens the cube like
-`Super+c`. The card fades out when the first pane appears, and the hint
-bar stays away while it shows.
+`Super+c`. The card fades out when the first pane or a cylinder appears,
+and the hint bar stays away while it shows.
 
 A press on the empty space gives the keyboard back to the walk, so its
 keys need no modifier. A drag there looks around. The drag grabs the

@@ -257,7 +257,8 @@ mockups rendered over real captures.
     the pointer has the hover fill at once; a click on a row does what
     its key does. No hint bar shows while the card does. The card fades
     out over 120 ms when the first pane appears, and also while the
-    window list, the help, a question, the launcher or a cube shows.
+    window list, the help, a question, the launcher, a cube or a cylinder
+    shows.
 27. **A pane is never a slab, and a label is never an id.** A pane whose
     window has no first buffer is clear, with its mirror image and its
     label, and fades in (rule 24) from when the buffer comes, the label after it. The pane label is the window title; while the title is
