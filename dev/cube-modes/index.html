@@ -1871,7 +1871,8 @@ default, that stands anywhere in the space, beside the cube, the panes and
 other cylinders. The key <code>Super+Shift+y</code>, the words "add a cylinder" to
 the voice agent and the method <code>geometry.spawn</code> each put a new one two
 steps ahead of the person. When something stands there, it takes the
-nearest free place around them, and the camera turns to it.</p>
+nearest free place around them, and the camera turns to it. A new cube
+stands where no cylinder covers it, in the same way.</p>
 <ul>
 <li><strong>A seat takes any pane.</strong> Drag a pane or a window from the space or
   from a face onto a card, or say "put the terminal on the cylinder"
@@ -1886,14 +1887,18 @@ nearest free place around them, and the camera turns to it.</p>
   text, with <code>onto</code> on the next free seat of a cylinder.</li>
 <li><strong>It turns.</strong> <code>Ctrl+Alt+Left</code> and <code>Ctrl+Alt+Right</code> turn the shape that
   the person looks at, the cube or a cylinder, by one step; a click on a
-  card turns that seat to the front.</li>
+  card turns that seat to the front. From inside a program on a seat
+  the camera goes on into the program that comes to the front, and steps
+  back before a free seat.</li>
 <li><strong>The bar names its keys.</strong> Before a cylinder the hints are <code>Turn left</code>,
   <code>Return Fly in</code> while a pane is ahead, <code>Turn right</code>, <code>Esc Close</code> and
   <code>All keys</code>. The keys of the cube wait: <code>Return</code> steps into no face, and
   <code>Escape</code> closes the cylinder, not a cube that the person does not look
   at.</li>
 <li><strong>A seated pane stays a pane.</strong> It takes the pointer and the keyboard
-  where it stands, the camera flies into it, and it burns as any other.</li>
+  where it stands, also while a cube stands back beside it, the camera
+  flies into it, and it burns as any other. While its window has the
+  keyboard, the bar names the keys of a window.</li>
 <li><strong>It goes</strong> with <code>Escape</code>, with the hint <code>Close</code> or with
   <code>geometry.despawn</code> ("take the cylinder away"), and its panes stay in
   the space.</li>
