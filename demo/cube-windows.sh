@@ -46,7 +46,7 @@ window() {
     fi
     # shellcheck disable=SC2016 # the shell of the terminal expands it
     LANG=C.UTF-8 DEMO_PLACED=$config/placed foot --app-id="$name" --title="$name" --window-size-pixels="${width}x${height}" \
-        -o pad=$pad -o colors.background=1a1b26 -o colors.foreground=c0caf5 \
+        -o pad=$pad -o colors-dark.background=1a1b26 -o colors-dark.foreground=c0caf5 \
         -o "font=DejaVu Sans Mono:size=$font" -o cursor.blink=no \
         -e sh -c 'until [ -e "$DEMO_PLACED" ]; do sleep 0.2; done; exec python3 -I "$0" --follow "$@"' \
         "$repo/demo/content.py" "$@" \

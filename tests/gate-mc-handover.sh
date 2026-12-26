@@ -60,7 +60,7 @@ owner_of() { ctl query "id:$w" | jq -r '.[0].owner // "none"'; }
 surface_count() { ctl query kind:surface | jq 'length'; }
 
 inject "[{\"pointer_move\": {\"position\": [640, 300], \"output\": \"$xp_out\"}}]"
-foot -f "DejaVu Sans Mono:size=10" -o colors.background=ff0000 -o colors.alpha=1 \
+foot -f "DejaVu Sans Mono:size=10" -o colors-dark.background=ff0000 -o colors-dark.alpha=1 \
     sh -c 'sleep 900' >"$shots/foot.log" 2>&1 &
 run_pid $!
 w=$(ctl wait "app_id:foot kind:surface owner:xp" --timeout 20 | jq -r '.[0].id') ||

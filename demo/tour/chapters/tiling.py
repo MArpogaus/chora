@@ -7,7 +7,7 @@ from human import Quick
 from tour import Session, checker_for
 from harness import Expect
 from slides import slide
-from chapters.checks import Diff, shown, gone, both, logged, notice_is_new, moved, fuzzel_log, box_says, rows_have, volume_is, first_rows
+from chapters.checks import Diff, shown, gone, both, logged, notice_is_new, moved, fuzzel_log, box_says, rows_have, volume_is, first_rows, menu_row, accepted, wait_for_notice
 
 O = "HEADLESS-1"
 
@@ -261,9 +261,9 @@ def run(ctx):
         t.act("pointer", "The beginner clicks Apps in the bar, the visible door to programs, and types frobnicate", "The launcher opens over the tiles and says Nothing found for the word", scene="t8", still="02-26-apps", settle=0.8, contract="T6", cells=["doors launcher-door", "gate-tiling-apps-click.sh"], capture="Q", expect=Expect(verify=box_says(L.dir, "frobnicate")))
         t.reach(28, 12); t.click(); t.wait(1.0)
         t.type_quick("frobnicate"); t.tap("Return", 1.0); t.done()
-        t.act("keys", "Types Foot in the launcher and starts it", "A terminal opens beside the tiles", scene="t8", still="02-27-foot", settle=1.0, contract="T1", cells=["doors launcher-door"], capture="Q", expect=Expect(new_window={"owner": "tiling", "focused": True}, verify=windows_are(4)))
+        t.act("keys", "Types Foot in the launcher and starts it", "A terminal opens beside the tiles", scene="t8", still="02-27-foot", settle=1.0, contract="T1", cells=["doors launcher-door"], capture="Q", disconnects=["launcher"], expect=Expect(new_window={"owner": "tiling", "focused": True}, verify=windows_are(4)))
         t.type_quick("Foot"); t.tap("Return", 1.0); t.cut(1.0); t.done()
-        t.act("key", "Super+a: the chat of the helper beside the tiles", "The chat opens beside the tiles, the editor stays visible", scene="t9", still="02-28-chat", settle=0.8, contract="T3", cells=["doors helper-key", "act: the chat of the helper opens"], capture="Q", known="expect: ti-29 the chat covers the tiled windows; design/tour-v9.md t9 holds that it stands beside them", expect=Expect(helper="idle", verify=both(shown("hud-chat-close"), chat_beside)))
+        t.act("key", "Super+a: the chat of the helper beside the tiles", "The chat opens beside the tiles, the editor stays visible", scene="t9", still="02-28-chat", settle=0.8, contract="T3", cells=["doors helper-key", "act: the chat of the helper opens"], capture="Q", expect=Expect(helper="idle", verify=both(shown("hud-chat-close"), chat_beside)))
         t.key("Super+a"); t.wait(0.6); t.flush("chat"); wait_for_exchange(lambda: chat_text(S)); t.done()
         t.act("key", "Escape closes the chat", "The chat closes", scene="t9", still=None, settle=0.4, lead=0.05, contract="T3", cells=["act: the chat of the helper shuts"], capture="Q", expect=Expect(verify=gone("hud-chat-close")))
         t.tap("Escape", 0.3); t.done()
@@ -272,9 +272,10 @@ def run(ctx):
         t.reach(1018, 24); t.wait(0.5); t.inject([{"scroll": {"dy": -15}}]); t.wait(0.8); t.done()
         t.act("pointer", "Clicks the power icon at the right end of the bar", "A menu opens: Lock, Log out, Restart, Shut down, Screenshot", scene="t10", still="02-30-power-menu", settle=1.0, lead=0.05, contract="T4:power", cells=["doors power-door", "gate-tiling-power.sh"], capture="Q", expect=Expect(verify=rows_have(L.dir, ["Lock", "Log out", "Restart", "Shut down", "Screenshot"])))
         t.reach(1247, 24); t.click(); t.wait(0.8); t.done()
-        PX, PY = float(os.environ.get("TOUR_SHOT_X", "640")), float(os.environ.get("TOUR_SHOT_Y", "476"))
+        row = menu_row(S, L.dir, "Screenshot", 700)
         t.act("pointer", "Clicks the row Screenshot", "The menu closes; a notice says the screenshot is saved", scene="t10", still="02-31-power-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["gate-tiling-print-notice.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new))
-        t.reach(PX, PY); t.click(); t.wait(1.6); t.done()
+        known = accepted(S)
+        t.reach(*row); t.click(); t.wait(1.6); t.flush("notice"); wait_for_notice(S, known); t.done()
         slide(f"{L.dir}/slide.png", 2, "tiling: a project in tiles", ["A hacker opens a shell and three windows,", "re-tiles, uses tags, floats a window and keeps a screenshot."], accent=(158, 206, 106))
         t.finish("02-tiling.mp4", slide=f"{L.dir}/slide.png")
         json.dump(t.rows, open(f"{OUT}/rows-tiling.json", "w"), indent=1)

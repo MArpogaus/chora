@@ -93,7 +93,7 @@ def foot_stub(directory, history, sample):
     notes folder, the others show code, notes and page of the tour once their tile is in place."""
     return f"""#!/bin/sh
 c={directory}/count; n=$(cat $c 2>/dev/null || echo 0); echo $((n+1)) >$c
-colors="-o colors.background=1a1b26 -o colors.foreground=c0caf5 -o pad=14x12 -o cursor.blink=no"
+colors="-o colors-dark.background=1a1b26 -o colors-dark.foreground=c0caf5 -o pad=14x12 -o cursor.blink=no"
 if [ $n = 0 ]; then exec env HISTFILE={history} PS1='$ ' PROMPT_COMMAND='history -a' /usr/bin/foot --app-id=shell --title=shell $colors -o 'font=DejaVu Sans Mono:size=10' sh -c 'cd {NOTES}; exec bash --norc --noprofile -i'; fi
 case $((n % 3)) in 1) k=code;; 2) k=notes;; 0) k=page;; esac
 args=""; [ $k = code ] && args={sample}
@@ -165,8 +165,8 @@ def programs_yaml(stub):
         path = os.path.join(stub, f"chora-{script}")
         with open(path, "w") as f:
             f.write(
-                "#!/bin/sh\nexec foot --app-id=%s --title=%s -o pad=14x12 -o colors.background=1a1b26 "
-                "-o colors.foreground=c0caf5 -o 'font=DejaVu Sans Mono:size=9' -o cursor.blink=no "
+                "#!/bin/sh\nexec foot --app-id=%s --title=%s -o pad=14x12 -o colors-dark.background=1a1b26 "
+                "-o colors-dark.foreground=c0caf5 -o 'font=DejaVu Sans Mono:size=9' -o cursor.blink=no "
                 "-e sh -c '%s; exec sleep infinity'\n" % (title, title, command)
             )
         os.chmod(path, 0o755)
@@ -205,7 +205,7 @@ def notepad_stub(stub, letter=f"{NOTES}/letter.txt"):
     `letter`, so a gate reads the text from a file. Returns the path of the stub."""
     path = f"{stub}/mousepad"
     with open(path, "w") as f:
-        f.write(f"#!/bin/sh\nexec foot --app-id=Notepad --title=Notepad -o pad=14x12 -o colors.background=ffffff -o colors.foreground=000000 -o 'font=DejaVu Sans Mono:size=11' -o cursor.blink=no -e sh -c \'cat >>{letter}\'\n")
+        f.write(f"#!/bin/sh\nexec foot --app-id=Notepad --title=Notepad -o pad=14x12 -o colors-dark.background=ffffff -o colors-dark.foreground=000000 -o 'font=DejaVu Sans Mono:size=11' -o cursor.blink=no -e sh -c \'cat >>{letter}\'\n")
     os.chmod(path, 0o755)
     return path
 
@@ -218,7 +218,7 @@ def notepad_app(stub, letter=f"{NOTES}/letter.txt"):
     app = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "notepad.py")
     with open(path, "w") as f:
         f.write(
-            f"#!/bin/sh\nexec foot --app-id=Notepad --title='Untitled - Notepad' -o pad=0x0 -o colors.background=ffffff -o colors.foreground=000000"
+            f"#!/bin/sh\nexec foot --app-id=Notepad --title='Untitled - Notepad' -o pad=0x0 -o colors-dark.background=ffffff -o colors-dark.foreground=000000"
             f" -o 'font=DejaVu Sans Mono:size=11' -o cursor.style=beam -o cursor.blink=no --window-size-chars=77x28 -e python3 -I {os.path.realpath(app)} {letter}\n"
         )
     os.chmod(path, 0o755)

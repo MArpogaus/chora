@@ -2,7 +2,7 @@
 `expect=` or `verify=`). A check on a log file or on the rows of fuzzel judges what its act added: it
 is made when the row is declared, which is before the act runs, and skips what the files held then."""
 
-import dataclasses, os, shutil
+import dataclasses, os, shutil, subprocess, sys, time
 
 from harness import Expect
 
@@ -90,6 +90,19 @@ def notice_is_new(before, after):
     return [] if ids(after) - ids(before) else ["no new notice in chora-notify"]
 
 
+def accepted(session):
+    """The ids of the notices that chora-notify took."""
+    return set(session.call("notify", "state.get").get("accepted") or [])
+
+
+def wait_for_notice(session, known, timeout=15):
+    """Wait on the wall clock until chora-notify took a notice that is not among the `known` ones: a
+    screenshot writes its file first, which takes longer on a busy machine than the act waits."""
+    end = time.monotonic() + timeout
+    while accepted(session) <= known and time.monotonic() < end:
+        time.sleep(0.1)
+
+
 def fuzzel_log(directory, stub):
     """A `fuzzel` in front of the real one on the PATH of the session: it keeps the rows that a
     launcher or menu of the look gives it (`fuzzel.rows.N`) and runs the real fuzzel on them."""
@@ -105,6 +118,19 @@ def calls_of(directory, skip=0):
     """The rows that each call of fuzzel got, from the call after `skip`."""
     names = sorted((n for n in os.listdir(directory) if n.startswith("fuzzel.rows.")), key=lambda n: int(n.rsplit(".", 1)[1]))
     return [open(os.path.join(directory, n)).read().splitlines() for n in names[skip:]]
+
+
+def menu_row(session, directory, label, x):
+    """The point of a row of the menu that shows, in column x beside the words: the rows are as high as
+    the chosen first one, which a capture gives, so that another font or fuzzel moves no click. Its
+    color comes from the flavor: the bar has boxes in the same column."""
+    path = os.path.join(directory, "menu.png")
+    session.capture(path)
+    probe = os.path.join(os.environ["TOUR_REPO"], "tests", "png-pixel.py")
+    with open(os.path.join(os.environ["TOUR_REPO"], "flavors", "tiling", "fuzzel.ini"), encoding="utf-8") as f:
+        chosen = next(line.split("=")[1][:6] for line in f if line.startswith("selection="))
+    top, height = map(int, subprocess.check_output([sys.executable, "-I", probe, "--band", path, str(x), chosen], text=True).split())
+    return x, top + height * (calls_of(directory)[-1].index(label) + 0.5)
 
 
 def rows_have(directory, labels):

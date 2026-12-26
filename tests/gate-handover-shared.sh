@@ -100,7 +100,7 @@ icon=$(ctl query id:xp-icon-1 | jq -r '.[0].rects | to_entries[0].value | "\(.[0
 read -r ix iy <<<"$icon"
 click "$ix" "$iy"
 [ "$(holder_of xp)" = xp ] || fail "a click on a desktop icon of xp gives xp no keyboard: $(ctl state xp | jq -c .focus)"
-foot -f "DejaVu Sans Mono:size=10" -a probe -o colors.background=c81e1e sh -c 'sleep 900' >"$shots/foot.log" 2>&1 &
+foot -f "DejaVu Sans Mono:size=10" -a probe -o colors-dark.background=c81e1e sh -c 'sleep 900' >"$shots/foot.log" 2>&1 &
 foot_pid=$!
 run_pid "$foot_pid"
 w=$(ctl wait "app_id:probe kind:surface owner:xp" --timeout 20 | jq -r '.[0].id') ||
