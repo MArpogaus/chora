@@ -411,4 +411,14 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
 - Round 100 (700b5a162, on dev 12-26): film 9 of 9, looked through, clean; every gate green except the two known here
   (`test`, `e2e-2`). A film always runs all nine beats: beat 8 needs the cube of the earlier ones.
 - `Into face` with no cube open is wanted: the key opens the cube with that window in it (reach_tests). Not a leftover.
-- Next: CI of 700b5a162, Rosa (cylinder, cube and mouse in the construct), then the Control Panel window.
+- CI of 700b5a162: every job green.
+- Rosa (cylinder, cube and mouse in the construct, 700b5a162; evidence /tmp/persona-round/keep/rosa). Reproduced with the
+  replayer and fixed, each with a red test: 500d4c22f three programs with one name (now Terminal, Terminal 2); ab5d148ee the
+  key list and the settings took one out of the program and the next words walked (the sheet now lies over the pane, also on
+  the way into it and in a manager pane); 54e6de927 a turn from inside a program left it flat in front (the camera goes into
+  the next one, or steps back before a free seat), a press on a seated program beside a cube went to the card under it, and
+  the bar said `Return Fly in` while Return went to the program; d90eb3b6e two marks at a time beside a cube; ba8780734 an
+  empty view shows `H Back to the start`, and a new cube takes a place that no cylinder covers.
+- Rosa, no faults: the helper answers after 3 s (she looked after 2.8 s); the yellow square is injected input. Left: no
+  step-back hint in a cube desktop; the start card does not name the cylinder.
+- Next: round 101 (ba8780734), dev, CI; then one more fresh user or the Control Panel window.
