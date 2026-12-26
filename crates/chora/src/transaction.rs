@@ -484,6 +484,7 @@ impl State {
                 warnings.push(warning);
             }
         };
+        let mut over_budget: HashMap<&str, bool> = HashMap::new();
         for command in commands {
             let (Command::Attach { surface: id, .. }
             | Command::Move { id, .. }
@@ -512,7 +513,11 @@ impl State {
                 scene
                     .ancestors(id)
                     .filter(|a| scene.node(a).is_some_and(chora_scene::Node::is_layer))
-                    .filter(|a| crate::mesh::over_budget(scene, a, scale))
+                    .filter(|a| {
+                        *over_budget
+                            .entry(*a)
+                            .or_insert_with(|| crate::mesh::over_budget(scene, a, scale))
+                    })
                     .last()
             });
             if let Some(layer) = over {
