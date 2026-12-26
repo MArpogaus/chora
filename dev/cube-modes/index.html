@@ -1879,21 +1879,24 @@ nearest free place around them, and the camera turns to it.</p>
   nearest the front. A window fills its seat; it gets its size back when a
   drag puts it down somewhere else.</li>
 <li><strong>A new window takes a seat.</strong> A program that starts while the person
-  looks at a cylinder opens on its next free seat, and the person stays
-  where they are.</li>
+  looks at a cylinder opens on its next free seat. When the person started
+  it, by its key or from the launcher, they fly into it as anywhere else,
+  so that their keys reach it; else they stay where they are.</li>
 <li><strong>A fact is a pane too.</strong> <code>pane.note</code> adds a pane with a title and a
   text, with <code>onto</code> on the next free seat of a cylinder.</li>
 <li><strong>It turns.</strong> <code>Ctrl+Alt+Left</code> and <code>Ctrl+Alt+Right</code> turn the shape that
   the person looks at, the cube or a cylinder, by one step; a click on a
   card turns that seat to the front.</li>
 <li><strong>The bar names its keys.</strong> Before a cylinder the hints are <code>Turn left</code>,
-  <code>Return Fly in</code> while a pane is ahead, <code>Turn right</code> and <code>All keys</code>. The
-  keys of the cube wait: <code>Return</code> steps into no face, and <code>Escape</code> closes
-  no cube that the person does not look at.</li>
+  <code>Return Fly in</code> while a pane is ahead, <code>Turn right</code>, <code>Esc Close</code> and
+  <code>All keys</code>. The keys of the cube wait: <code>Return</code> steps into no face, and
+  <code>Escape</code> closes the cylinder, not a cube that the person does not look
+  at.</li>
 <li><strong>A seated pane stays a pane.</strong> It takes the pointer and the keyboard
   where it stands, the camera flies into it, and it burns as any other.</li>
-<li><strong>It goes</strong> with <code>geometry.despawn</code> ("take the cylinder away"), and its
-  panes stay in the space.</li>
+<li><strong>It goes</strong> with <code>Escape</code>, with the hint <code>Close</code> or with
+  <code>geometry.despawn</code> ("take the cylinder away"), and its panes stay in
+  the space.</li>
 </ul>
 <p>A saved construct does not hold its cylinders and notes yet.</p>
 <h2 id="starting-and-failed-faces">Starting and failed faces<a class="headerlink" href="#starting-and-failed-faces" title="Permanent link">&para;</a></h2>
