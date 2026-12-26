@@ -6,6 +6,8 @@
 # (pixel check against a capture of the look without windows); restore
 # brings the windows back; a burn with --close leaves no window.
 #
+# The empty picture is taken once the look stands: it has more than one
+# colour and is the same as the one before.
 # Usage: tests/gate-effects-looks.sh LOOK   LOOK: xp, mc or construct
 #   BIN: directory with the binaries
 #   EFFECTS_CAPTURES  a directory that keeps the captures
@@ -66,8 +68,22 @@ print(f"{100 * bad / max(total, 1):.2f}")
 PY
 }
 
-settle
-shot empty
+stands() {
+    mv "$shots/$look-empty.png" "$shots/$look-before.png" 2>/dev/null
+    shot empty
+    python3 -I - "$shots/$look-before.png" "$shots/$look-empty.png" <<'PY'
+import os
+import sys
+from PIL import Image, ImageChops
+
+if not os.path.exists(sys.argv[1]):
+    sys.exit(1)
+before, now = (Image.open(p).convert("RGB") for p in sys.argv[1:3])
+flat = all(low == high for low, high in now.getextrema())
+sys.exit(flat or ImageChops.difference(before, now).getbbox() is not None)
+PY
+}
+until_ok stands 80 || fail "$look draws no picture that stays"
 mask_file=$config/mask
 : >"$mask_file"
 [ "$look" != construct ] || ctl query 'owner:construct' | jq -r '[.[] | select(.id | startswith("construct-start")) | .rects["HEADLESS-1"] // empty] | if length == 0 then empty else [(map(.[0]) | min), (map(.[1]) | min), ((map(.[0] + .[2]) | max) - (map(.[0]) | min)), ((map(.[1] + .[3]) | max) - (map(.[1]) | min))] | map(floor) | @tsv end' >"$mask_file"
