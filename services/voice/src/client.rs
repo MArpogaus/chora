@@ -313,7 +313,7 @@ pub fn start(
     thread::spawn(move || {
         let path = settings.file().to_owned();
         let mut settings = Some(settings);
-        runtime::run(&name, || {
+        let _ = runtime::run(&name, || {
             let settings = match settings.take() {
                 Some(s) => s,
                 None => load(path.clone())?,
