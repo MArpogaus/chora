@@ -1966,9 +1966,10 @@ check is for camera motion (dm-2, dm-9), not for a window that maps."""
 def pop_red(steps, spans, beats=(3, 4, 5, 6), limit=POP_LIMIT, limits=POP_LIMITS, allowed=()):
     """Dm-2, dm-9: the pull out of a face and the fly out of a pane are motions, never a pop: no step from one frame to the next
     of a beat in `beats` changes the picture by more than its limit: 30 in the beats of the construct (3, 4, 6; dj1-3: a fly out eases in and
-    peaks at about 20 a frame, where the ease-out that stepped from the first frame was 46 to 53), `limit` (50) in the others."""
+    peaks at about 20 a frame, where the ease-out that stepped from the first frame was 46 to 53), `limit` (50) in the others. An `allowed` span holds one frame more at each end: the mark
+    counts the frames before the press, and a window can show in the frame of the press itself."""
     red = []
-    slack = 0.5 / FPS
+    slack = 1.5 / FPS
     for span in spans:
         if span["beat"] in beats:
             top = limits.get(span["beat"], limit)

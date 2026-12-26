@@ -1025,6 +1025,8 @@ class Showcase(unittest.TestCase):
         allowed = [(120.0, 120.0 + playbook.POP_ALLOWED["notepad.open"])]
         self.assertEqual(playbook.POP_ALLOWED, {"notepad.open": 0.1, "control.open": 0.1})
         self.assertEqual(playbook.pop_red([(120.0, 60.0)], spans, allowed=allowed), [])
+        self.assertEqual(playbook.pop_red([(120.0 - 1 / playbook.FPS, 60.0)], spans, allowed=allowed), [])
+        self.assertEqual(len(playbook.pop_red([(120.0 - 2 / playbook.FPS, 60.0)], spans, allowed=allowed)), 1)
         self.assertEqual(len(playbook.pop_red([(120.2, 60.0)], spans, allowed=allowed)), 1)
         self.assertEqual(len(playbook.pop_red([(120.0, 60.0)], spans)), 1)
         marks = {st["name"]: s["mark"] for b in playbook.load()["beats"] if b["id"] == 4 for st in b["stages"] for s in st["steps"] if s["do"] == "menu"}
