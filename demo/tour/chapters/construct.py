@@ -126,7 +126,7 @@ def run(ctx):
         t.key("Ctrl+Alt+Right"); t.cut(0.4); t.wait(0.6); t.done()
         t.flush("chips")
         c = S.centre("id:construct-mode-turn-left", O)
-        t.act("pointer", "Clicks the TURN LEFT chip", "The cube turns back one face", scene="c3", still="04-07-chip", settle=0.4, lead=0.1, cells=["act: the pager turns the cube"], capture="Q", expect=cube_is(front=1, turning=False))
+        t.act("pointer", "Clicks the TURN LEFT chip", "The cube turns back one face", scene="c3", still="04-07-chip", settle=0.4, lead=0.1, cells=["act: the pager turns the cube by one face to the left"], capture="Q", expect=cube_is(front=1, turning=False))
         if c:
             t.reach(*c); t.click()
         t.cut(0.6); t.wait(0.5); t.done()

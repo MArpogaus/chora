@@ -181,6 +181,12 @@ def pager(desk):
     return cue
 
 
+def click_side(face):
+    """A cue: a click in the middle of what shows of `face`, which lies
+    beside the front face of the stood back cube."""
+    return lambda s: click_box(s, s.outputs()[0]["name"], f"construct-cube-face-{face}", "the face does not show")
+
+
 def click_box(s, output, node, missing):
     """Click the middle of the box of `node` on `output`, which shows at
     1:1 on the screen."""
@@ -822,18 +828,34 @@ def cube_acts(s):
         expect=Expect(cube={"front": 0, "turning": False}),
     )
     s.act(
-        "the pager turns the cube",
-        [pager(2)],
-        expect=Expect(cube={"front": 2, "turning": False, "mode": "use"}),
+        "the pager turns the cube by one face to the left",
+        [pager(3)],
+        expect=Expect(cube={"front": 3, "turning": False, "mode": "use"}),
+    )
+    s.act(
+        "the pager turns the cube by two faces",
+        [pager(1)],
+        expect=Expect(cube={"front": 1, "turning": False, "mode": "use"}),
     )
     s.act(
         "a drag with the modifier on the front face turns the cube",
         [lambda s: s.call("construct", "cube.turn", {"to": 0}), wait(0.8), modifier_drag(780, 80)],
         expect=Expect(cube={"front": 1, "turning": False, "mode": "use"}),
     )
+    stand_back = [lambda s: s.call("construct", "cube.turn", {"to": 0}), wait(0.8), key("Alt+Escape")]
+    s.act(
+        "the key of the step back stands back, before the first face",
+        stand_back,
+        expect=Expect(cube={"front": 0, "turning": False, "mode": "navigate"}),
+    )
+    s.act(
+        "a click on the side of the stood back cube steps into that face",
+        [click_side(1)],
+        expect=Expect(cube={"front": 1, "turning": False, "mode": "use"}),
+    )
     s.act(
         "the key of the step back stands back",
-        [lambda s: s.call("construct", "cube.turn", {"to": 0}), wait(0.8), key("Alt+Escape")],
+        stand_back,
         expect=Expect(cube={"front": 0, "turning": False, "mode": "navigate"}),
     )
     s.act(
