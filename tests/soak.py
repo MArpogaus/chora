@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""A long run of one look: random acts of a person, to find what ends, grows or stays.
+
+    soak.py LOOK [--minutes 10] [--seed 1]      LOOK: xp tiling mc construct
+
+The acts come from the look itself: every binding that `settings.get` tells, plain keys that type nothing (arrows,
+Tab, Return, Escape), clicks, drags and the wheel anywhere, windows that open and close. Programs that would lock,
+end or change the machine are stand-ins, and HOME is a new folder. After each ROUND acts the run comes to rest: it closes
+what is open and ends the programs that it started. Then it measures the memory and the files of each program of chora.
+
+Red (exit 1): a program of chora ended; the core or a look logged an error or a panic; a window, a menu or a dialog that
+stays at rest; an invariant of tests/acts that breaks at rest; memory that grows by more than GROWTH_KB for each
+thousand acts, or files by more than one for each round. A red prints the seed and the last acts.
+"""
+
+import argparse
+import json
+import os
+import pathlib
+import random
+import shutil
+import signal
+import statistics
+import sys
+import tempfile
+import time
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "demo" / "tour"))
+sys.path.insert(0, str(REPO / "tests" / "acts"))
+HOME = os.environ["DEMO_HOME"] = tempfile.mkdtemp(prefix="soak-home.")
+
+import launch  # noqa: E402
+import tour  # noqa: E402
+
+ROUND = 60
+GROWTH_KB = 4096
+WARM_ROUNDS = 3
+JUDGED_ROUNDS = 20
+SIZE = (1280, 720)
+HOME_KEYS = {"mc": ["Super+Home"]}
+PLAIN = ["Escape", "Up", "Down", "Left", "Right", "Tab", "Return"]
+STANDINS = ["loginctl", "systemctl", "swaylock", "xdg-open", "thunar", "nautilus", "pcmanfm", "libreoffice", "soffice", "wf-recorder"]
+KEPT = {"dbus-daemon", "dbus-run-session", "Xwayland", "python3", "sh", "bash", "waybar", "swaybg", "tail"}
+LOOKS = {
+    "xp": ["--theme", f"{REPO}/flavors/xp/theme"],
+    "tiling": [],
+    "mc": ["--manage-windows"],
+    "construct": [],
+}
+
+
+def bindings(settings):
+    """Each key and pointer binding of a look, with its modifier in it."""
+    modifier = settings.get("modifier") or "Super"
+    return sorted(keys.replace("MOD", modifier) for keys, action in (settings.get("bindings") or {}).items() if action is not None)
+
+
+def next_act(rng, keys, windows):
+    """One act as (words, events); `windows` is the count of the windows that the run opened."""
+    x, y = rng.randrange(SIZE[0]), rng.randrange(SIZE[1])
+    kind = rng.choices(["key", "plain", "click", "drag", "wheel", "open", "close"], [30, 16, 24, 10, 6, 9 if windows < 6 else 0, 5 if windows else 0])[0]
+    if kind == "key":
+        binding = rng.choice(keys)
+        if "BTN_" not in binding and "wheel" not in binding.lower() and "scroll" not in binding.lower():
+            return f"key {binding}", [{"shortcut": {"keys": binding}}]
+        kind = "click"
+    if kind == "plain":
+        name = rng.choice(PLAIN)
+        return f"key {name}", [{"shortcut": {"keys": name}}]
+    if kind == "drag":
+        u, v = rng.randrange(SIZE[0]), rng.randrange(SIZE[1])
+        steps = [{"pointer_move": {"position": [x + (u - x) * k / 6, y + (v - y) * k / 6]}} for k in range(1, 7)]
+        return f"drag {x},{y} to {u},{v}", [{"pointer_move": {"position": [x, y]}}, {"button": {"state": "pressed"}}, *steps, {"button": {"state": "released"}}]
+    if kind == "wheel":
+        return f"wheel at {x},{y}", [{"pointer_move": {"position": [x, y]}}, {"scroll": {"dy": rng.choice([-60, 60])}}]
+    if kind in ("open", "close"):
+        return kind, []
+    button = rng.choices([272, 273], [4, 1])[0]
+    return f"click {x},{y}" + (" right" if button == 273 else ""), [{"pointer_move": {"position": [x, y]}}, {"click": {"button": button}}]
+
+
+def growth(samples, acts_a_round=ROUND):
+    """The growth of a series for each thousand acts: the median step from a third of the rounds to the last third, so that one
+    bounded jump of the heap counts little."""
+    kept = samples[WARM_ROUNDS:]
+    third = len(kept) // 3
+    if third < 1:
+        return 0.0
+    rounds = len(kept) - third
+    return (statistics.median(kept[-third:]) - statistics.median(kept[:third])) / (rounds * acts_a_round) * 1000
+
+
+class Programs:
+    """The processes of a session, by the runtime folder in their environment."""
+
+    def __init__(self, runtime):
+        self.mark = f"XDG_RUNTIME_DIR={runtime}".encode()
+
+    def all(self):
+        found = {}
+        for entry in pathlib.Path("/proc").iterdir():
+            if entry.name.isdigit():
+                try:
+                    if self.mark in (entry / "environ").read_bytes().split(b"\0"):
+                        found[int(entry.name)] = (entry / "comm").read_text().strip()
+                except OSError:
+                    continue
+        return found
+
+    def of_chora(self):
+        return {pid: name for pid, name in self.all().items() if name.startswith("chora") and name not in ("chora-probe", "choractl")}
+
+    def end_others(self):
+        for pid, name in self.all().items():
+            if name not in KEPT and pid not in self.of_chora():
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    continue
+
+
+def measure(pid):
+    """The resident memory in kB and the open files of a process."""
+    try:
+        status = pathlib.Path(f"/proc/{pid}/status").read_text()
+        kb = next(int(line.split()[1]) for line in status.splitlines() if line.startswith("VmRSS:"))
+        return kb, len(os.listdir(f"/proc/{pid}/fd"))
+    except (OSError, StopIteration):
+        return None
+
+
+class Soak:
+    def __init__(self, look, seed):
+        self.look = look
+        self.rng = random.Random(seed)
+        self.launcher = launch.Launcher(f"soak-{look}")
+        stub = pathlib.Path(self.launcher.dir) / "stub"
+        stub.mkdir(exist_ok=True)
+        for name in STANDINS:
+            (stub / name).write_text("#!/bin/sh\nexit 0\n")
+            (stub / name).chmod(0o755)
+        argv = [f"{launch.BIN}/chora-{look}", *LOOKS[look]]
+        env = self.launcher.start(argv, flavor=look, companions=[[f"{launch.BIN}/chora-notify"], [f"{launch.BIN}/chora-assistant"]])
+        self.session = tour.Session(env, self.launcher.pids, launch.BIN)
+        time.sleep(6)
+        self.checker = tour.checker_for(self.session, [look], self.launcher.dir)
+        self.core = self.checker.session.core
+        self.programs = Programs(env["XDG_RUNTIME_DIR"])
+        self.first = self.programs.of_chora()
+        self.keys = bindings(self.session.call(look, "settings.get"))
+        self.log = pathlib.Path(self.launcher.dir) / "chora.log"
+        self.read = self.log.stat().st_size
+        self.acts = []
+        self.probes = []
+        self.series = {pid: [] for pid in self.first}
+        self.red = []
+
+    def do(self):
+        words, events = next_act(self.rng, self.keys, len(self.probes))
+        self.acts.append(words)
+        if words == "open":
+            hue = str(self.rng.randrange(256))
+            answer = self.session.ctl("run", f"{launch.BIN}/chora-probe", "window", hue, "120", "200", check=False)
+            self.probes += launch.started_pids(answer)
+        elif words == "close":
+            try:
+                os.kill(self.probes.pop(self.rng.randrange(len(self.probes))), signal.SIGTERM)
+            except OSError:
+                pass
+        else:
+            self.core.call("input.inject", {"events": events})
+        time.sleep(self.rng.choice([0.02, 0.08, 0.2, 0.5]))
+
+    def rest(self):
+        """Ends the programs of the round and closes what is open, as a person does with Escape. Escape may turn a page of mc
+        back to one that starts its program again, so the programs end twice."""
+        self.end_programs()
+        for keys in ["Escape"] * 5 + HOME_KEYS.get(self.look, []):
+            self.core.call("input.inject", {"events": [{"shortcut": {"keys": keys}}]})
+            time.sleep(0.4)
+        self.end_programs()
+        self.session.dismiss_notices()
+        self.wait_until(lambda: not self.left())
+
+    def end_programs(self):
+        self.programs.end_others()
+        self.probes = []
+        self.wait_until(lambda: not self.session.call(self.look, "state.get").get("windows"))
+
+    @staticmethod
+    def wait_until(done, seconds=8):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not done():
+            time.sleep(0.3)
+
+    def left(self):
+        state = self.session.call(self.look, "state.get")
+        return [f"open: {o.get('id')}" for o in state.get("open") or []] + [f"window: {json.dumps(w)}" for w in state.get("windows") or []]
+
+    def judge(self):
+        """What is wrong at rest, as lines."""
+        alive = self.programs.of_chora()
+        wrong = [f"{name} ({pid}) ended" for pid, name in self.first.items() if pid not in alive]
+        if wrong:
+            return wrong
+        wrong += [f"at rest stays {what}" for what in self.left()]
+        with open(self.log, encoding="utf-8", errors="replace") as log:
+            log.seek(self.read)
+            text = log.read()
+            self.read = log.tell()
+        wrong += sorted({f"log: {line.strip()[:300]}" for line in text.splitlines() if " ERROR " in line or "panicked at" in line})
+        shot = self.checker.snapshot()
+        wrong += self.checker.judge({"description": "rest"}, None, shot, shot)
+        for pid in self.first:
+            self.series[pid].append(measure(pid) or (0, 0))
+        return wrong
+
+    def evidence(self, name):
+        """What a red round looks like: its state, its programs, its picture and its acts."""
+        state = self.session.call(self.look, "state.get")
+        words = {k: v for k, v in state.items() if k != "texts"}
+        _, png = self.checker.session.capture(self.checker.session.outputs()[0]["name"], SIZE[0])
+        picture = pathlib.Path(tempfile.gettempdir()) / f"soak-{self.look}-{name}.png"
+        picture.write_bytes(png)
+        programs = ", ".join(sorted(self.programs.all().values()))
+        return [f"picture: {picture}", f"programs: {programs}", f"state: {json.dumps(words)[:600]}", "acts: " + "; ".join(self.acts[-ROUND:])]
+
+    def verdict(self):
+        """The table of the programs and what grows."""
+        for pid, name in self.first.items():
+            kb, files = zip(*self.series[pid]) if self.series[pid] else ((0,), (0,))
+            per_1000 = growth(list(kb))
+            print(f"{name:16} {kb[0] / 1024:7.1f} MB at first, {kb[-1] / 1024:7.1f} MB at last, {per_1000:+8.0f} kB for each 1000 acts, files {files[0]} -> {files[-1]}")
+            if len(kb) >= JUDGED_ROUNDS and per_1000 > GROWTH_KB:
+                self.red.append(f"the memory of {name} grows: {[round(k / 1024, 1) for k in kb]} MB")
+            if files[-1] - files[min(WARM_ROUNDS, len(files) - 1)] > len(files):
+                self.red.append(f"the files of {name} grow: {list(files)}")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("look", choices=sorted(LOOKS))
+    parser.add_argument("--minutes", type=float, default=10)
+    parser.add_argument("--seed", type=int, default=1)
+    args = parser.parse_args()
+    soak = Soak(args.look, args.seed)
+    end = time.monotonic() + args.minutes * 60
+    rounds = 0
+    try:
+        while time.monotonic() < end:
+            try:
+                for _ in range(ROUND):
+                    soak.do()
+                soak.rest()
+                wrong = soak.judge()
+            except (RuntimeError, OSError, ValueError) as err:
+                wrong = [f"the session broke: {type(err).__name__}: {str(err)[:300]}"]
+            rounds += 1
+            if wrong:
+                over = any(" ended" in line or "broke" in line for line in wrong)
+                seen = ["acts: " + "; ".join(soak.acts[-ROUND:])] if over else soak.evidence(f"{args.seed}-{rounds}")
+                print(f"RED round {rounds}, seed {args.seed}:", *wrong, *seen, sep="\n  ", flush=True)
+                soak.red += wrong
+                if over:
+                    break
+        before = len(soak.red)
+        soak.verdict()
+        for line in soak.red[before:]:
+            print(f"RED {line}")
+    finally:
+        soak.launcher.stop()
+        shutil.rmtree(HOME, ignore_errors=True)
+    print(json.dumps({"look": args.look, "seed": args.seed, "rounds": rounds, "acts": len(soak.acts), "red": len(soak.red)}))
+    return 1 if soak.red else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

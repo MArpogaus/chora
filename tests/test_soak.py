@@ -1,0 +1,61 @@
+#!/usr/bin/python3
+"""Selftest of the long run (tests/soak.py), without a session.
+
+Usage: python3 -I tests/test_soak.py [-v]
+"""
+
+import pathlib
+import random
+import shutil
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tests"))
+
+import soak  # noqa: E402
+
+KEYS = ["Super+Return", "Super+BTN_LEFT", "Super+wheel_up"]
+
+
+class TestSoak(unittest.TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(soak.HOME, ignore_errors=True)
+
+    def test_the_bindings_carry_the_modifier_and_leave_out_the_dropped_ones(self):
+        settings = {"modifier": "Alt", "bindings": {"MOD+a": "chat", "MOD+b": None, "XF86Back": "back"}}
+        self.assertEqual(soak.bindings(settings), ["Alt+a", "XF86Back"])
+
+    def test_a_seed_gives_the_same_acts_again(self):
+        def acts(seed):
+            rng = random.Random(seed)
+            return [soak.next_act(rng, KEYS, 2) for _ in range(200)]
+
+        self.assertEqual(acts(4), acts(4))
+        self.assertNotEqual(acts(4), acts(5))
+
+    def test_a_binding_of_the_pointer_is_no_key(self):
+        rng = random.Random(1)
+        words = [soak.next_act(rng, KEYS, 2)[0] for _ in range(2000)]
+        self.assertIn("key Super+Return", words)
+        self.assertFalse([w for w in words if "BTN_" in w or "wheel_up" in w])
+
+    def test_no_window_closes_without_one_and_no_seventh_opens(self):
+        rng = random.Random(1)
+        self.assertNotIn("close", [soak.next_act(rng, KEYS, 0)[0] for _ in range(1000)])
+        self.assertNotIn("open", [soak.next_act(rng, KEYS, 6)[0] for _ in range(1000)])
+
+    def test_a_leak_grows_and_a_heap_that_swings_does_not(self):
+        rng = random.Random(1)
+        swings = [160000 + rng.randrange(-8000, 8000) for _ in range(150)]
+        leaks = [kb + 600 * k for k, kb in enumerate(swings)]
+        self.assertLess(abs(soak.growth(swings)), soak.GROWTH_KB / 4)
+        self.assertGreater(soak.growth(leaks), soak.GROWTH_KB)
+
+    def test_a_start_that_fills_its_caches_is_no_leak(self):
+        self.assertEqual(soak.growth([100000, 140000, 155000] + [160000] * 60), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
