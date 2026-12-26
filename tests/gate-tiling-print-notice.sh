@@ -19,7 +19,7 @@ need waybar
 need fuzzel
 need_bins chora choractl chora-tiling
 flavor=$repo/flavors/tiling
-home=$(mktemp -d /tmp/gate-print.XXXXXX)
+home=$(mktemp -d "${TMPDIR:-/tmp}/gate-print.XXXXXX")
 tmp_dirs+=("$home")
 export PATH=$bin:$PATH
 export HOME=$home
@@ -43,8 +43,9 @@ for _ in $(seq 40); do
     [ "$(pixel "$shot" 640 24)" != "$(pixel "$shot" 640 300)" ] && break
 done
 empty=$(pixel "$shot" 1000 700 | cut -d' ' -f1-3)
+captured() { ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1; }
 notice_here() {
-    ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 || return 1
+    until_ok captured 20 || fail "no capture"
     [ "$(pixel "$shot" 1000 700 | cut -d' ' -f1-3)" != "$empty" ] && shown_notices | grep -q "Screenshot saved"
 }
 files() { find "$XDG_PICTURES_DIR/Screenshots" -name "*.png" 2>/dev/null | wc -l; }

@@ -29,6 +29,7 @@ libxkbcommon
 mesa-dri-drivers
 mesa-libEGL
 mesa-libgbm
+nano
 openh264
 procps-ng
 python3

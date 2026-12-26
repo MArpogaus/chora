@@ -14,11 +14,18 @@ bound of any date.
 Usage: clock-width.py EPOCH...   prints "LOW HIGH"
        clock-width.py --selftest
 """
+import subprocess
 import sys
 import time
 
-INTER = "/usr/share/fonts/opentype/inter/Inter-Medium.otf"
-MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
+
+def font(pattern):
+    """Return the file of the font that fontconfig finds for a pattern."""
+    return subprocess.run(["fc-match", "-f", "%{file}", pattern], check=True, capture_output=True, text=True).stdout
+
+
+INTER = font("Inter:medium")
+MONO = font("DejaVu Sans Mono")
 FORMAT = "%a %d %b %H:%M"
 SLACK = 3
 FIXED_OLD = (100, 119)

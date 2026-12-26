@@ -21,7 +21,7 @@ git -C "$repo" worktree add --detach "$work/wt" HEAD >/dev/null 2>&1 || {
     exit 1
 }
 word=sl$(printf ee)p
-run() { (cd "$work/wt" && MERGE_GATE_RUNS=$work CHORA_GATE_LOCK=$work/lock tests/merge-gate.sh --only ratchets --base HEAD >"$work/out" 2>&1); }
+run() { (cd "$work/wt" && MERGE_GATE_NESTED=1 MERGE_GATE_RUNS=$work CHORA_GATE_LOCK=$work/lock tests/merge-gate.sh --only ratchets --base HEAD >"$work/out" 2>&1); }
 
 run || fail "clean tree: the ratchets step fails: $(tail -5 "$work/out")"
 grep -q '^ratchets .*PASS' "$work/out" || fail "clean tree: no PASS line for ratchets: $(tail -5 "$work/out")"
