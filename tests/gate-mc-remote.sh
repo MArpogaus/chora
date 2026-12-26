@@ -188,6 +188,7 @@ cell_foot_keys() {
 
 chat_open() { admin query "id:hud-chat" | jq -e '[.[] | select(.visible and (.rects | length) > 0)] | length > 0' >/dev/null; }
 chat_closed() { ! chat_open; }
+chat_has_keys() { tail -n 1 "$dir/keyboard.jsonl" | jq -e '.. | objects | select(has("on")) | .on' >/dev/null; }
 
 cell_chat_esc() {
     local what=chat-esc how
@@ -419,9 +420,10 @@ cell_chat_enter() {
         what="chat-enter at $size"
         start_session
         run_session "$size" "$what"
+        admin --name agent events assistant.chat.keyboard >"$dir/keyboard.jsonl" 2>/dev/null &
         act key Super+a >/dev/null || fail "$what: Super+a"
         until_ok chat_open 40 || fail "$what: the chat does not open"
-        pace 1
+        until_ok chat_has_keys 40 || fail "$what: the field of the open chat has no keyboard: $(cat "$dir/keyboard.jsonl")"
         act type "first line" >/dev/null || fail "$what: type"
         shot=$dir/typed.png
         until_ok 'label_box "$shot" >/dev/null' 40 || fail "$what: no field with a send label in the capture"
