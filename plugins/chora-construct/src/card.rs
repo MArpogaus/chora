@@ -447,6 +447,7 @@ impl Construct {
                 if let Err(why) = change.apply(&file, &mut self.rt.conn, &self.mixer) {
                     crate::log::log_warn!("chora-construct: the setting: {why}");
                 }
+                chora_kit::runtime::follow_system(self);
                 self.doors.changed(&self.mixer, std::time::Instant::now());
                 self.paint_card()
             }

@@ -724,8 +724,9 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientErr
 }
 
 /// Hands a change of the settings of the system to a plugin that keeps
-/// them.
-fn follow_system<P: Plugin>(plugin: &mut P) {
+/// them. The runtime calls it when the core tells of a change. A plugin that
+/// made the change itself calls it at once, so that the next key finds it.
+pub fn follow_system<P: Plugin>(plugin: &mut P) {
     if plugin.settings().is_some_and(Store::follow_system)
         && let Err(err) = plugin.system_changed()
     {

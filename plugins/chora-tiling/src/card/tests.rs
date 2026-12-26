@@ -28,6 +28,19 @@ fn terminals(program: &str) -> chora_kit::rows::Terminals {
     }
 }
 
+/// Two quick keys both count: the second one finds what the first one
+/// changed, before the core has told of it.
+#[test]
+fn a_second_key_finds_the_change_of_the_first() {
+    let (mut tiling, _) = open_card("card-quick");
+    tiling.scheme = Scheme::Ink;
+    for key in ["Left", "Right", "Down", "Down", "Right", "Left"] {
+        tiling.card_key(key).unwrap();
+    }
+    assert_eq!(saved(&tiling).appearance.dark, Some(true));
+    assert_eq!(saved(&tiling).clock.hours, Some(24));
+}
+
 /// The keys change what the row says and the file has it; Escape closes.
 #[test]
 fn the_keys_of_the_card_change_the_settings_of_the_system() {

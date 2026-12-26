@@ -413,7 +413,8 @@ impl Tiling {
     fn now(&self) -> Now {
         let system = &self.settings.value.common.system;
         let sound = self.card.as_ref().and_then(|card| card.sound);
-        Now::of(system, self.scheme == Scheme::Ink, sound, "foot")
+        let dark = (system.appearance.dark).unwrap_or(self.scheme == Scheme::Ink);
+        Now::of(system, dark, sound, "foot")
     }
 
     /// What the card shows, if it is open.
@@ -568,6 +569,7 @@ impl Tiling {
                 if let Err(why) = change.apply(&file, &mut self.rt.conn, &self.volume) {
                     crate::log::log_warn!("chora-tiling: the setting: {why}");
                 }
+                chora_kit::runtime::follow_system(self);
                 self.take_sound()?;
                 self.paint_card()
             }

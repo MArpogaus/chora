@@ -326,6 +326,7 @@ impl Mc {
                 if let Err(why) = change.apply(&file, &mut self.rt.conn, &self.volume) {
                     crate::log::log_warn!("the setting: {why}");
                 }
+                chora_kit::runtime::follow_system(self);
                 self.rows_marks()
             }
         };

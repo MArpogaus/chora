@@ -46,6 +46,19 @@ fn press(construct: &mut Construct, node: &str, x: f64) {
     construct.card_input(&event).unwrap();
 }
 
+/// Two quick keys both count: the second one finds what the first one
+/// changed, before the core has told of it.
+#[test]
+fn a_second_key_finds_the_change_of_the_first() {
+    let mut construct = open_card("card-quick");
+    for name in ["Right", "Left", "Down", "Down", "Right", "Left"] {
+        key(&mut construct, name);
+    }
+    let saved = saved(&construct);
+    assert_eq!(saved.appearance.dark, Some(false));
+    assert_eq!(saved.clock.hours, Some(24));
+}
+
 /// The keys change what the row says and the file has it; a letter of the
 /// walk does nothing; Escape closes.
 #[test]

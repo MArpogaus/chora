@@ -47,6 +47,19 @@ fn column(mc: &Mc) -> Vec<Item> {
         .unwrap_or_default()
 }
 
+/// Two quick keys both count: the second one finds what the first one
+/// changed, before the core has told of it.
+#[test]
+fn a_second_key_finds_the_change_of_the_first() {
+    let mut mc = open_rows("rows-quick");
+    for name in ["Left", "Right", "Down", "Down", "Right", "Left"] {
+        key(&mut mc, name);
+    }
+    let saved = saved(&mc);
+    assert_eq!(saved.appearance.dark, Some(true));
+    assert_eq!(saved.clock.hours, Some(24));
+}
+
 /// The arrows change the rows and turn no page; Escape closes the rows
 /// and goes back no step.
 #[test]
