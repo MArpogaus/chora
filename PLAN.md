@@ -7,13 +7,13 @@ notes tight. Push back on contradictions.
 ## State (12-26, evening)
 - dev = 727d13b86, whole CI green (22 of 22, gates included). In it: docs pruned, foot 1.26 colours, a text for a terminal is never
   lost, the tours of xp and tiling green. ZBook commands (2c) sent on 12-26.
-- **Step 3 is built**, on the session branch (450ddc8b5), not on dev yet: (a) words and `cut-check` guards, (b) kit diet (kit::wm keeps
-  book, focus, open, state), (c) xp asks the kit's `Focus` for the core's focus instead of keeping it twice. It goes to dev when its
-  CI is green as a whole. Then the judge (JUDGE.md).
-- Fixed on the way: a resized terminal in xp jumped back, and left the screen when maximized; the tiling bar's dead pid
-  (`tiling-disc`); a tour left its companions running; the mc remote gate clicked before the column rested.
-- Tours of mc (1 red: the launcher ends undeclared), handover (Send To Tiling fails, libx264) and construct (window does not become
-  a pane) are red on Fedora; causes not found yet.
+- **Steps 3 and 4 are built**, on the session branch (774e62b14), not on dev yet: they go to dev when that CI is green as a whole.
+  Then the judge (JUDGE.md).
+- Step 4, causes: menus of xp took no click on a second screen (output against scene coordinates); construct's tour pulled a window
+  the way the owner gave up on 12-08; the mc gate and tour took a door before mc had placed it. All five tours are green and run
+  in CI on each push. Tiling resizes a floating window with Super and the right button.
+- Found by `mc-scale`, which was no slow runner: the core counted a layer's pixels for each command and mc the rows for each panel; a
+  save of 300 panels takes 0.6 s instead of 3.4 s (debug), and the gate has 2.5 s for it.
 - **Test here in Fedora:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker).
 
 ## Why the way of working changes
@@ -43,7 +43,7 @@ notes tight. Push back on contradictions.
    (a) take the stacking commit off the line (done, archived), words, `cut-check` guards the links of core and kit;
    (b) kit diet: `stack`, `kept`, `give`, `geometry`, `modes` go to their only user, two traits go;
    (c) xp's keyboard onto the kit's `Focus`, alone, red tests first, only with green tours of xp (both judges: highest risk).
-4. **Then the bugs:** red tours of handover, construct and mc; xp's resize of a terminal (done); then mouse resize in tiling.
+4. **Then the bugs:** built, see State.
 5. **Tours complete.** Keys, settings, methods and dialogs come from the product (`settings.get`, schemas, `clients.list`, a list
    per look); shown means the runtime logged the act. Gaps first in xp and tiling, then construct and mc. From the same acts:
    the full tour as a check and a short film to show. Doors keep the cells that test absence.
@@ -73,9 +73,9 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 ## Open list
 - **All:** nothing found says so, a program name shows three ways (Terminal, foot, Foot), 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** mouse resize (step 4), layout names, count of hidden windows, open terminals stay dark after Light, "tags" wording,
+- **tiling:** layout names, count of hidden windows, open terminals stay dark after Light, "tags" wording,
   bar and borders change colour at different speeds.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, step-back hint in a cube desktop, mc pane hides behind a cylinder.
 - **mc:** the Morning page speaks to engineers, "The day" twice, no arrow up, bold Inter in the question.
-- **Tests:** `mc-scale` 6.1 s against 5.8 s once on a slow CI runner (2.9 s here, dev's code alike). One `clock.step` over 10 s in round 96, cause unknown.
+- **Tests:** One `clock.step` over 10 s in round 96, cause unknown.
