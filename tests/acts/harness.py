@@ -261,10 +261,14 @@ def exemptions(path=KNOWN_RED):
 
 def exempted(breach, exempt):
     """Whether an exemption row passes the breach: a contrast breach, on a
-    node whose label starts with the row's `node`, no lower than its `floor`."""
-    found = re.search(r"\((\S+)\) has the contrast ([\d.]+):1", breach)
+    node whose label starts with the row's `node`, no lower than its `floor`
+    and, when the row names a `color`, of words in that color."""
+    found = re.search(r"\(([^()]+)\) has the contrast ([\d.]+):1 \((\([\d, ]+\))?", breach)
     return bool(found) and any(
-        found[1].startswith(row["node"]) and float(found[2]) >= row.get("floor", 0) for row in exempt
+        found[1].startswith(row["node"])
+        and float(found[2]) >= row.get("floor", 0)
+        and ("color" not in row or found[3] == str(tuple(row["color"])))
+        for row in exempt
     )
 
 

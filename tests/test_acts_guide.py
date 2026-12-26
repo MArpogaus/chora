@@ -323,6 +323,12 @@ class KnownRed(unittest.TestCase):
         small = "in act 'a': on O '12:00' (xp-tray-O) is 12 px, the guide wants 14 px"
         self.assertTrue(harness.judge({("xp", "I6"): [small]}, [], exempt=[self.TRAY]).blocking)
 
+    def test_an_exemption_with_a_color_passes_only_words_in_that_color(self):
+        gray = {"look": "xp", "node": "xp-dlg-", "floor": 2.3, "color": [161, 161, 146], "reason": "a control that is off"}
+        seen = "on O 'Normal' (xp-dlg-display-content-c-Font size:) has the contrast 2.62:1 ({} on (255, 255, 255)), the guide wants 4.5:1"
+        self.assertTrue(harness.exempted(seen.format("(161, 161, 146)"), [gray]))
+        self.assertFalse(harness.exempted(seen.format("(150, 160, 150)"), [gray]))
+
     def test_an_exemption_row_needs_look_node_and_reason(self):
         for key in ("look", "node", "reason"):
             with self.assertRaises(ValueError):

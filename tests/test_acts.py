@@ -829,6 +829,11 @@ class I12(unittest.TestCase):
         )
         self.assertTrue(breaches("I12", snap(), after))
 
+    def test_the_button_that_closes_the_fullscreen_window_is_no_bar(self):
+        cross = lambda sid: panel(f"txc-{sid}", (1244, 4, 20, 20))
+        self.assertEqual(breaches("I12", snap(), self.fullscreen(cross("s1"))), [])
+        self.assertTrue(breaches("I12", snap(), self.fullscreen(cross("s2"))))
+
     def test_a_dialog_surface_above_its_fullscreen_parent_is_no_bar(self):
         dialog = surface("s2", "xp", rect=(400, 300, 300, 200))
         self.assertEqual(breaches("I12", snap(), self.fullscreen(dialog)), [])

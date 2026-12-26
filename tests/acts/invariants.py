@@ -736,8 +736,9 @@ def i10(_before, after, _act):
 def bars_over_fullscreen(after, look, window, state):
     """The bars and panels over a fullscreen window: a layer surface above
     the scene or a node of a look, above the window and over its box. A
-    window attached to it, such as a dialog, and the open entries of the
-    look for the window are no bars."""
+    window attached to it, such as a dialog, the open entries of the look
+    for the window, and its own button to close it, which tiling shows in
+    fullscreen too for the mouse (ti-64), are no bars."""
     looks = set(after.states)
     own = {o.get("id") for o in state.get("open") or [] if o.get("by") == window.get("surface")}
     out = []
@@ -746,7 +747,8 @@ def bars_over_fullscreen(after, look, window, state):
         if box is None:
             continue
         for b in boxes_on(after)[output][i + 1 :]:
-            if b.get("kind") == "surface" or b.get("node") in own:
+            button = re.fullmatch(rf"tx[a-z]-{re.escape(str(window.get('surface')))}", str(b.get("node")))
+            if b.get("kind") == "surface" or b.get("node") in own or button:
                 continue
             bar = b.get("layer") in ("top", "shell_overlay") or b.get("owner") in looks
             if bar and overlap(box["rect"], b["rect"]):

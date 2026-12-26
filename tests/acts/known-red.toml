@@ -10,7 +10,8 @@
 # `evidence` (two runs of that act, one with the fault and one without). A
 # `capture` ending in `*` names every node label with that prefix, in every act.
 # An `[[exempt]]` row (`look`, `node`, `reason`) passes the contrast breach of
-# the nodes whose label starts with `node`, in every act, down to its `floor`.
+# the nodes whose label starts with `node`, in every act, down to its `floor`;
+# with a `color`, only of words in that color.
 
 [[exempt]]
 floor = 3.0
@@ -59,3 +60,24 @@ floor = 2.0
 look = "xp"
 node = "xp-session-button-2"
 reason = "authentic Luna caption Restart of Turn off computer: white as in XP on the panel fill of winxp/dialog.svg, a gradient of #5A7DDE to #95B4F5 (2.1:1 white or more; tests/gate-xp-readable.sh keeps the fill)"
+
+[[exempt]]
+color = [161, 161, 146]
+floor = 2.3
+look = "xp"
+node = "xp-dlg-"
+reason = "the words of a control that cannot be used now are pale by design (WCAG 1.4.3 leaves them out): XP's #A1A192, GRAY of dialog.rs, which draws nothing else"
+
+[[exempt]]
+color = [172, 168, 153]
+floor = 2.3
+look = "xp"
+node = "xp-ctx-"
+reason = "the rows of a menu that cannot be chosen now, in XP's #ACA899"
+
+[[exempt]]
+color = [216, 228, 248]
+floor = 2.2
+look = "xp"
+node = "xp-dlg-datetime-content-c-calendar"
+reason = "authentic letters of the weekdays in XP's calendar: InactiveCaptionText #D8E4F8 on InactiveCaption #7A96DF, exact"
