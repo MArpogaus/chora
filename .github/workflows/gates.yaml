@@ -88,7 +88,9 @@ jobs:
         - name: tours 1
           steps: tour-xp,tour-tiling
         - name: tours 2
-          steps: tour-construct,tour-handover,tour-mc
+          steps: tour-construct,tour-handover
+        - name: tours 3
+          steps: tour-mc
         - name: endurance
           steps: leak,live-check,watchdog-starved,gate-lib,selftests,identity,package-deps,package-lists
     steps:
