@@ -4,7 +4,9 @@
 # fullscreen window) does not end a waybar that has not yet installed its
 # handlers. A stand-in for waybar installs them only after 1.5 s; the
 # signals arrive at once, and the stand-in must still be alive and
-# answer a signal that arrives after the handlers.
+# answer a signal that arrives after the handlers. When an output comes, the
+# panel starts waybar again: waybar.pid never names the waybar that ended, so
+# no signal goes to a stranger and nobody takes the panel for dead.
 #
 # Usage: tests/gate-tiling-bar-early-signal.sh
 set -u
@@ -20,7 +22,8 @@ cat >"$work/fakes/choractl" <<'EOF'
 #!/bin/sh
 case "$1" in
     call) echo '{"outputs":[{"name":"X"}]}' ;;
-    outputs) echo '[{"name":"X"}]' ;;
+    outputs) cat "$FAKE_OUTPUTS" ;;
+    get) [ ! -e "$FAKE_OUTPUTS.slow" ] || exec timeout 1 tail -f /dev/null ;;
 esac
 EOF
 cat >"$work/fakes/waybar" <<'EOF'
@@ -38,7 +41,8 @@ EOF
 chmod +x "$work/fakes/choractl" "$work/fakes/waybar"
 mkdir -p "$work/flavor/icons"
 touch "$work/flavor/icons/a.svg" "$work/flavor/style.css" "$work/flavor/colors.css" "$work/flavor/config.jsonc"
-export FAKE_WAYBAR_LOG=$work/waybar.log
+export FAKE_WAYBAR_LOG=$work/waybar.log FAKE_OUTPUTS=$work/outputs.json
+echo '[{"name":"X"}]' >"$FAKE_OUTPUTS"
 PATH=$work/fakes:$PATH setsid sh "$repo/flavors/tiling/waybar/waybar.sh" "$work/flavor" >"$work/panel.log" 2>&1 &
 run_pid $!
 panel_pids=$XDG_RUNTIME_DIR/chora-tiling
@@ -62,3 +66,13 @@ for _ in $(seq 20); do
 done
 grep -q answered "$work/waybar.log" || fail "waybar does not answer a signal after its start"
 ok "waybar survives signals before its handlers and answers after them"
+
+touch "$FAKE_OUTPUTS.slow"
+echo '[{"name":"X"},{"name":"Y"}]' >"$FAKE_OUTPUTS"
+waybar_ended() { ! kill -0 "$waybar_pid" 2>/dev/null; }
+until_ok waybar_ended 20 || fail "the panel does not start waybar again for a new output"
+[ "$(cat "$panel_pids/waybar.pid" 2>/dev/null)" != "$waybar_pid" ] || fail "waybar.pid names the waybar that ended"
+waybar_again() { kill -0 "$(cat "$panel_pids/waybar.pid" 2>/dev/null)" 2>/dev/null; }
+until_ok waybar_again 20 || fail "no waybar runs after the new output: $(cat "$work/panel.log")"
+run_pid "$(cat "$panel_pids/waybar.pid")"
+ok "a waybar that starts again leaves no pid of the one that ended"

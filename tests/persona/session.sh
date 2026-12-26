@@ -451,8 +451,8 @@ done
 panel_up() {
     local pids=$runtime/chora-tiling pidfile pid
     for pidfile in panel.pid waybar.pid; do
-        [[ -f $pids/$pidfile ]] || continue
-        pid=$(<"$pids/$pidfile")
+        pid=$(cat "$pids/$pidfile" 2>/dev/null)
+        [[ -n $pid ]] || continue
         kill -0 "$pid" 2>/dev/null || {
             echo "panel died: $(tail -n 5 "$dir/companions.log" 2>/dev/null | tr '\n' ' ')" >&2
             exit 1

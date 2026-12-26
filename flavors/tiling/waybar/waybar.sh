@@ -13,7 +13,8 @@
 # The pids of this script and of waybar are written to panel.pid and
 # waybar.pid in chora-tiling of the runtime directory, so that chora-tiling
 # can push a change (SIGRTMIN+1), a new word of the helper door (SIGRTMIN+2)
-# and a new theme (SIGUSR2) without a unit.
+# and a new theme (SIGUSR2) without a unit. While waybar starts again there is
+# no waybar.pid, so that no signal goes to a pid that ended.
 # The style is copied into the runtime directory with the colours and the
 # icons of the theme that chora-tiling wrote there, or else of the flavor;
 # the colors.css of the folder chora/tiling of the config directory wins
@@ -80,6 +81,11 @@ prepare() {
     cp "$from"/icons/*.svg "$style/icons/" 2>/dev/null || cp "$dir"/icons/*.svg "$style/icons/"
 }
 
+stop_bar() {
+    rm -f "$pids/waybar.pid"
+    kill "$pid" 2>/dev/null
+}
+
 renew() {
     before=$(cat "$config" 2>/dev/null)
     prepare
@@ -88,7 +94,7 @@ renew() {
         kill -USR2 "$pid" 2>/dev/null
     else
         again=1
-        kill "$pid" 2>/dev/null
+        stop_bar
     fi
 }
 
@@ -143,7 +149,7 @@ while :; do
         next=$(panel_outputs "$now")
         if [ -n "$next" ] && [ "$next" != "$outputs" ]; then
             tiling=$now
-            kill "$pid" 2>/dev/null
+            stop_bar
             wait "$pid"
             continue 2
         fi
