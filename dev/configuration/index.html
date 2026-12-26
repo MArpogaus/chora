@@ -3006,8 +3006,8 @@ region. The page itself never moves when a region shows.</p>
   both sides would leave the text less than three quarters of the measure
   of one column, the sides do not show. The columns of the grid that do
   not fit wrap into new rows.</li>
-<li><code>drawer</code> is a sheet of <code>size</code> lines over the bottom of the page, with a
-  hairline above it, for a docked app.</li>
+<li><code>drawer</code> is a sheet of <code>size</code> lines over the bottom of the page, up to the
+  right side while that shows, with a hairline above it, for a docked app.</li>
 </ul>
 <p>A region shows only with something in it. Whether it shows comes from a
 toggle, else from the <code>regions</code> of the scene file (for example
@@ -3545,7 +3545,7 @@ windows of the other flavor.</p>
 <tbody>
 <tr>
 <td><code>construct.load</code></td>
-<td>privileged. <code>name</code>: loads the file and starts its programs. An overlay takes the output; the flavor keeps its windows as panes. The panes of the construct before go. Answers as <code>construct.list</code></td>
+<td>privileged. <code>name</code>: loads the file and starts its programs. An overlay takes the output; the flavor keeps its windows as panes. The panes of the construct before go, its open windows stay. Answers as <code>construct.list</code></td>
 </tr>
 <tr>
 <td><code>construct.save</code></td>
