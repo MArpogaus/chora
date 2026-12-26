@@ -5,9 +5,7 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-26, evening)
-- dev = 4872b4d6f, 25 of 25 green on the session branch; dev's own run is being read. **Steps 3 and 4 are on dev.** The push before
-  (727d13b86) was red in dev's own run (`settings-dark`): two quick keys in the settings, the second was lost (f1462c9d1).
-  ZBook commands (2c) sent on 12-26; the owner runs them next week, nothing waits for them.
+- dev = 4872b4d6f with steps 3 and 4, green on the session branch and in dev's own run (12-26).
 - Step 4, causes: menus of xp took no click on a second screen (output against scene coordinates); construct's tour pulled a window
   the way the owner gave up on 12-08; the mc gate and tour took a door before mc had placed it. All five tours are green and run
   in CI on each push. Tiling resizes a floating window with Super and the right button.
@@ -26,18 +24,17 @@ notes tight. Push back on contradictions.
 | A dialog without a taskbar button passed every check, an eye found it | tours show the features, pictures are looked at |
 
 ## Steps, in this order (both reviews of 12-26 are worked in)
-1. **Fast tests.** CI on the session branch: one build, then shards xp 1, tiling 2, construct 3, mc 1, cross-look 3 beside the jobs of
-   today; first cut acts-construct (691 s) and drop what runs twice (persona-selftest, xp and agent in e2e, ratchets).
-   No `--changed`: CI runs everything per push in under 15 minutes, here only the gates that a change touches, by hand.
-   *Done* 12-26: one bug planted per look. construct: unit test and `gates construct`; mc: `gates mc` (two gates say "volume");
-   tiling: only a unit test (job `check`); **xp: nothing** (no active window after a minimize), test added (7e26c02b4). The tours were not
-   in the trial. CI of 4872b4d6f: 25 jobs green, about 14 minutes (build 149 s, longest gate 688 s).
+1. **Fast tests.** CI: one build, then 16 gate jobs side by side (construct 4, tiling 3, looks 3, tours 3, xp, mc, endurance), everything
+   on each push; here only the gates that a change touches. A whole run of the gates takes 14 to 23 minutes, the goal is 15.
+   Push to dev only when the session branch has no run going: both wait for the same runners.
+   Trial 12-26, one bug planted per look: mc: `mc-sofa` and `mc-remote` red. construct: only a unit test and, by chance, a tooltip; the
+   tours of construct, mc and handover ran and passed. tiling: only a unit test. xp: nothing. Since then a test in xp (7e26c02b4),
+   the acts of the tags in `acts-tiling`, and a click on the side of the cube in `acts-construct-cube`.
 2. **The net.** The tours of xp and tiling run as a check in CI, repaired where they aged, before the refactoring starts.
 2b. **Docs** (one yes of the owner, 12-26), done by 12-29: finished plans in `plans/`, doubled passages of configuration.md and api.md,
    outdated ones of roadmap.md. Archive here, shorten on dev, the list to the owner on 12-29. **Shortened** (f35d59100, 139,011
    to 124,799 words; old copy in `archive/docs-12-26/`); the owner has the full list (12-26).
-2c. **ZBook check by the owner** ("once, soon", 12-26): asked for on the day step 1 puts the first proven commit on dev, 12-27 at the
-   latest; before step 3 changes focus and windows. The commit is the head of dev then. Commands, in the clone of chora:
+2c. **ZBook check by the owner:** in the week of 12-28 (owner, 12-26); nothing waits for it. Commands, in the clone of chora, on dev:
    `git pull`; `mv vendor vendor.old; mv .cargo/config.toml .cargo/config.toml.old` (a stale vendor folder broke the build on
    12-25; it is not from this repository); in a Fedora 44 toolbox on secureblue
    `sudo dnf install $(grep -vxE 'cargo|clippy|rust' dist/fedora-build-requires.txt)` (brings libudev by systemd-devel);
@@ -47,7 +44,7 @@ notes tight. Push back on contradictions.
    (b) kit diet: `stack`, `kept`, `give`, `geometry`, `modes` go to their only user, two traits go;
    (c) xp's keyboard onto the kit's `Focus`, alone, red tests first, only with green tours of xp (both judges: highest risk).
 4. **Then the bugs:** built, see State.
-5. **Tours complete.** Keys, settings, methods and dialogs come from the product (`settings.get`, schemas, `clients.list`, a list
+5. **Tours complete.** xp first: its planted bug passed everything. Keys, settings, methods and dialogs come from the product (`settings.get`, schemas, `clients.list`, a list
    per look); shown means the runtime logged the act. Gaps first in xp and tiling, then construct and mc. From the same acts:
    the full tour as a check and a short film to show. Doors keep the cells that test absence.
 6. **Daily driver without the ZBook:** a long run per look for crashes and leaks, install from the package, hotplug; flaws of the
@@ -64,7 +61,7 @@ After 3 January: the seam in xp, `window.set`, the folder of the kit. Panel and 
 ## Owner answers 12-26 (dialog, binding)
 1. No fifth look; tiling is the second user of shared window code. 2. XP's look is frozen: bugs yes, new detail no, the rebuild changes no pixel.
 3. Docs: one yes for all finished plans and doubled passages: archive here, shorten on dev, then a list of everything to the owner.
-4. ZBook: the owner runs the live check once, soon, in each look; what is slow is fixed before 3 January.
+4. ZBook: the owner runs the live check once in each look, in the week of 12-28; what is slow is fixed after it.
 
 5. Evening, on `STRUCTURE.md`: the themable stacking logic lives **inside xp**, from January, never in core or kit. The core rule is
    checked by a script now, the kit moves to its own folder in January and goes with the plugins after 1.0. Structure comes before
