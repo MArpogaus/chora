@@ -88,6 +88,9 @@ impl Construct {
         if self.typed_into().is_some() {
             return Some(Set::Window);
         }
+        if self.nothing_in_sight() {
+            return Some(Set::Walk);
+        }
         if !engaged && self.cylinder_ahead().is_some() {
             return Some(Set::Cylinder);
         }
@@ -224,14 +227,21 @@ impl Construct {
         let ahead = self.pane_ahead().is_some();
         let cube = self.cube_window().is_some();
         let beside = self.face_manager_elsewhere();
-        crate::hints::walking(self.panes.len(), ahead, cube)
-            .into_iter()
+        let mut hints = crate::hints::walking(self.panes.len(), ahead, cube);
+        if self.nothing_in_sight() {
+            hints.insert(1, Walking::Home);
+        }
+        (hints.into_iter())
             .filter_map(|hint| {
                 Some(match hint {
                     Walking::IntoFace if beside => return self.give_hint(language),
                     Walking::IntoFace => return self.put_in_hint(language),
                     Walking::Cube if beside => return None,
                     Walking::Walk => item(walk.clone(), Word::Walk, "walk"),
+                    Walking::Home => Item {
+                        word: Own::Home.words().to_owned(),
+                        ..item(key(Own::Home), Word::Walk, "home")
+                    },
                     Walking::FlyIn => item(key(Own::FlyIn), Word::FlyIn, "fly-in"),
                     Walking::Windows => item(key(Own::Windows), Word::WindowsHint, "windows"),
                     Walking::Cube => item(key(Own::Cube), Word::Cube, "cube"),
@@ -464,10 +474,12 @@ impl Construct {
         match set {
             Some(crate::hints::Set::Cylinder) => usize::from(self.pane_ahead().is_some()),
             Some(crate::hints::Set::Walk) => {
-                ((self.panes.len().min(2) * 2 + usize::from(self.pane_ahead().is_some())) * 2
+                (((self.panes.len().min(2) * 2 + usize::from(self.pane_ahead().is_some())) * 2
                     + usize::from(self.cube_window().is_some()))
                     * 2
-                    + usize::from(self.face_manager_elsewhere())
+                    + usize::from(self.face_manager_elsewhere()))
+                    * 2
+                    + usize::from(self.nothing_in_sight())
             }
             _ => {
                 ((((self.cube_stamp() * 2 + usize::from(self.pane_beside())) * 2
@@ -873,6 +885,7 @@ impl Construct {
         };
         match name {
             "fly-in" => self.act(crate::config::Own::FlyIn),
+            "home" => self.act(crate::config::Own::Home),
             "fly-to" => {
                 if let Some(i) = self.typed_into() {
                     self.fly_in(i)?;

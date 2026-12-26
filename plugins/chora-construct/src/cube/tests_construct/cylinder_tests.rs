@@ -861,6 +861,40 @@ fn programs_of_one_name_get_numbers() {
     assert_eq!(titles, ["Terminal 2", "Terminal 3"], "a name stays");
 }
 
+/// A drag on the floor turned a simulated user away from everything, and
+/// nothing on the empty screen said how to get back.
+#[test]
+fn an_empty_view_names_the_way_back_to_the_start() {
+    let (mut construct, _core, _lines) = seated_alone("cylinder-lost");
+    construct.hints.until = None;
+    construct.pose.yaw += std::f64::consts::PI;
+    construct.frame().unwrap();
+    construct.draw_hints().unwrap();
+    let shown = construct.hints.shown.as_ref().map(|(set, ..)| *set);
+    assert_eq!(shown, Some(crate::hints::Set::Walk));
+    assert!(construct.hint_press("construct-hint-home").unwrap());
+    rest(&mut construct, 30_000.0);
+    assert!(!construct.nothing_in_sight());
+    assert_eq!(construct.cylinder_ahead(), Some(0), "the cylinder is ahead");
+}
+
+/// A cube that opened before a cylinder stood half behind it.
+#[test]
+fn a_new_cube_stands_beside_the_cylinder() {
+    let (construct, _core, _lines) = seated_alone("cylinder-then-cube");
+    let covered = |construct: &Construct, host: &crate::cube::Host| {
+        let (at, reach) = host.round();
+        construct.a_cylinder_covers(at, reach * std::f64::consts::SQRT_2)
+    };
+    let mut host = host_of(4);
+    host.open_now();
+    host.open_back(&construct.lens, &construct.pose);
+    assert!(covered(&construct, &host), "straight ahead");
+    let yaw = construct.beside_the_cylinders(&mut host);
+    assert!(!covered(&construct, &host));
+    assert!((yaw - construct.pose.yaw).abs() < std::f64::consts::PI / 2.0);
+}
+
 /// A pane ahead glowed while the pointer lit a face of the cube beside it:
 /// two marks at a time.
 #[test]

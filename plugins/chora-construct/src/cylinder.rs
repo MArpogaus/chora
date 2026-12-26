@@ -52,7 +52,7 @@ const AHEAD: f64 = 2.0 * crate::stride::PANE_STEP;
 /// The steepest that the ring falls back beside a seat, for one of few
 /// seats.
 const STEEPEST: f64 = PI / 3.0;
-/// The angle between two places that a new cylinder tries.
+/// The angle between two places that a new cylinder or cube tries.
 const TRY: f64 = PI / 12.0;
 /// How long a turn by one seat takes, and the fade of a cylinder that
 /// comes or goes.
@@ -154,6 +154,11 @@ impl Cylinder {
             came: Some(chora_kit::clock::now()),
             goes: None,
         }
+    }
+
+    /// The centre on the ground.
+    pub(crate) const fn centre(&self) -> [f64; 2] {
+        self.at
     }
 
     /// The angle between two neighbour seats.
@@ -331,6 +336,18 @@ fn turned(angle: f64) -> f64 {
     (angle + PI).rem_euclid(TAU) - PI
 }
 
+/// The directions that something new tries, from `yaw` to both sides.
+pub(crate) fn around(yaw: f64) -> impl Iterator<Item = f64> {
+    let steps = (0..=12).flat_map(|k| [f64::from(k), -f64::from(k)]);
+    steps.map(move |k| yaw + k * TRY)
+}
+
+/// Half the angle at which a circle of `radius` shows, `far` away; all of
+/// it from inside.
+fn half_angle(radius: f64, far: f64) -> f64 {
+    (radius / far.max(radius)).asin()
+}
+
 fn refuse(message: impl std::fmt::Display) -> ClientError {
     ClientError::Rpc(RpcError::rejected(message))
 }
@@ -409,8 +426,7 @@ impl Construct {
             let far = AHEAD + reach;
             [stands.x + sin * far, stands.z + cos * far]
         };
-        let around = (0..=12).flat_map(|k| [f64::from(k), -f64::from(k)]);
-        let yaw = (around.map(|k| stands.yaw + k * TRY))
+        let yaw = around(stands.yaw)
             .find(|yaw| self.is_free(place(*yaw), outer))
             .ok_or_else(|| refuse("No room for a cylinder here. Walk to a free place."))?;
         let taken = |n: &str| self.cylinders.iter().any(|c| c.name == n);
@@ -515,6 +531,37 @@ impl Construct {
             && (self.cylinders.iter())
                 .all(|c| clear(c.at, Cylinder::reach(c.size, c.seats.len()).1))
             && spots.all(|spot| clear(spot, 0.0))
+    }
+
+    /// Whether a cylinder shows over a circle of `radius` at `at`, or that
+    /// over the cylinder, for the person where they stand.
+    pub(crate) fn a_cylinder_covers(&self, at: [f64; 2], radius: f64) -> bool {
+        let eye = [self.pose.x, self.pose.z];
+        let seen = |at: [f64; 2], radius: f64| {
+            let far = (at[0] - eye[0]).hypot(at[1] - eye[1]);
+            (space::facing(eye, at), half_angle(radius, far))
+        };
+        let (yaw, half) = seen(at, radius);
+        (self.cylinders.iter().filter(|c| c.goes.is_none())).any(|c| {
+            let (other, wide) = seen(c.at, Cylinder::reach(c.size, c.seats.len()).1);
+            turned(other - yaw).abs() < half + wide
+        })
+    }
+
+    /// Whether something stands in the space and none of it shows.
+    pub(crate) fn nothing_in_sight(&self) -> bool {
+        let stands = !(self.panes.is_empty() && self.cylinders.is_empty() && self.cube.is_none());
+        let cube = (self.cube.as_ref())
+            .is_some_and(|host| host.view().mode() == chora_kit::modes::Mode::Use);
+        let shows = |b: [f64; 4]| b[0] < self.lens.w && b[2] > 0.0;
+        stands
+            && !cube
+            && !self.in_pane()
+            && self.cylinder_bounds().is_empty()
+            && !(self.cube.as_ref())
+                .and_then(|host| host.screen_box(&self.lens, &self.pose))
+                .is_some_and(shows)
+            && !self.panes.iter().any(|p| self.in_sight(p))
     }
 
     /// The cards of `cylinder` and their mirror images, clear until the

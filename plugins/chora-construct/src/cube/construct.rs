@@ -86,6 +86,7 @@ impl Construct {
         host.open_now();
         if back {
             host.open_back(&self.lens, &self.pose);
+            self.pose.yaw = self.beside_the_cylinders(&mut host);
         }
         let mut commands = vec![cube_group()];
         commands.extend(self.face_nodes(&outputs, &*host.shape));
@@ -100,6 +101,22 @@ impl Construct {
         self.come_in(host, start, back)?;
         self.frame()?;
         Ok(json!({"outputs": outputs}))
+    }
+
+    /// Puts the new cube `host` where no cylinder covers it, as near ahead
+    /// of the person as it goes, and answers the yaw to it.
+    pub(super) fn beside_the_cylinders(&self, host: &mut Host) -> f64 {
+        let ahead = self.pose;
+        let mut free = |yaw: &f64| {
+            host.stand_before(&self.lens, &Pose { yaw: *yaw, ..ahead });
+            let (at, reach) = host.round();
+            !self.a_cylinder_covers(at, reach * std::f64::consts::SQRT_2)
+        };
+        let found = crate::cylinder::around(ahead.yaw).find(&mut free);
+        found.unwrap_or_else(|| {
+            free(&ahead.yaw);
+            ahead.yaw
+        })
     }
 
     /// Why no cube of `faces` opens now, if so.

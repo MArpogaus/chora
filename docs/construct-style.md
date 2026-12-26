@@ -239,7 +239,8 @@ mockups rendered over real captures.
     silent alias, opens the bindings overlay. `F1` opens it too, in the walk and while a cube stands
     back; in a pane or a face the construct grabs F1 only with the grant
     `input.grab-any`, else F1 reaches the program there and `Super+F1` or the
-    hint `All keys` opens the list (the hint names the key that works; in a pane the bar shows `Step back` alone for 3 s after the arrival, owner 12-25). It lists the
+    hint `All keys` opens the list (the hint names the key that works; in a pane the bar shows `Step back` alone for 3 s after the arrival, owner 12-25; a view
+    with nothing in it names the way back, `H Back to the start`). It lists the
     keys that the focused look holds now and the keys shared by every
     look, grouped and searchable. Each window manager declares its keys
     with words through `chora-kit`, so the overlay never lists a key

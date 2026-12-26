@@ -242,7 +242,8 @@ default, that stands anywhere in the space, beside the cube, the panes and
 other cylinders. The key `Super+Shift+y`, the words "add a cylinder" to
 the voice agent and the method `geometry.spawn` each put a new one two
 steps ahead of the person. When something stands there, it takes the
-nearest free place around them, and the camera turns to it.
+nearest free place around them, and the camera turns to it. A new cube
+stands where no cylinder covers it, in the same way.
 
 - **A seat takes any pane.** Drag a pane or a window from the space or
   from a face onto a card, or say "put the terminal on the cylinder"

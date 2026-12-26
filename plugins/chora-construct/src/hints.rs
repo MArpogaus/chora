@@ -129,6 +129,7 @@ impl Label {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Walking {
     Walk,
+    Home,
     FlyIn,
     Windows,
     Cube,

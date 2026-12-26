@@ -295,7 +295,7 @@ impl Construct {
             Own::LookUp => t.pitch = (t.pitch + TURN).min(1.2),
             Own::LookDown => t.pitch = (t.pitch - TURN).max(-1.2),
             Own::Home => {
-                let yaw = self.panes.first().map_or(0.0, |p| p.at[0].atan2(p.at[1]));
+                let yaw = self.first_place().map_or(0.0, |[x, z]| x.atan2(z));
                 let floor = Pose {
                     x: 0.0,
                     z: 0.0,
@@ -317,6 +317,15 @@ impl Construct {
             }
         }
         self.glide_to(t, STEP_MS, None);
+    }
+
+    /// Where the first thing in the space stands: a pane, or the cylinder
+    /// that it sits on, else a cylinder.
+    fn first_place(&self) -> Option<[f64; 2]> {
+        let pane = self.panes.first();
+        let ring = pane.map_or(self.cylinders.first(), |p| self.cylinder_of(&p.name));
+        ring.map(crate::cylinder::Cylinder::centre)
+            .or_else(|| pane.map(|p| p.at))
     }
 
     /// A walk key went down: one pane step in a tap, more while it is
