@@ -3128,6 +3128,24 @@ mod tests {
         assert_eq!(model.lock().unwrap().queries - before, 1);
     }
 
+    /// Each round trip waits behind a frame of the core. One for each line
+    /// of the column held a window that came to mc back for 200 ms: the
+    /// regions ask for the places of all their lines at once.
+    #[test]
+    fn a_shown_scene_measures_its_regions_in_one_round_trip() {
+        let (mut mc, model) = crate::testing::mc("one-trip", [1920, 1080]);
+        let asked = || {
+            let core = model.lock().unwrap();
+            (core.queries, core.round_trips)
+        };
+        let before = asked();
+        mc.show("mission", true).unwrap();
+        let after = asked();
+        let (queries, trips) = (after.0 - before.0, after.1 - before.1);
+        assert!(queries > 20, "the column shows its keys: {queries} queries");
+        assert!(trips < 12, "{trips} round trips for {queries} queries");
+    }
+
     /// The window that mc hands away leaves the keyboard to its receiver:
     /// mc sends no focus while it leaves the scene of the window.
     #[test]

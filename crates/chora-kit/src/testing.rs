@@ -56,6 +56,9 @@ pub struct Core {
     pub calls: Vec<String>,
     /// How often the plugin asked `scene.query`.
     pub queries: usize,
+    /// How often the plugin waited for the core: the requests that it
+    /// sends in one go (`Conn::call_all`) are one round trip.
+    pub round_trips: usize,
     /// The selectors that the plugin asked `scene.query`, in order.
     pub selectors: Vec<String>,
     /// The parameters of each `methods.call`: client, method and params.
@@ -265,7 +268,15 @@ impl Drop for FakeCore {
 fn serve(stream: &UnixStream, model: &Model) {
     let mut writer = stream.try_clone().unwrap();
     let mut owner = String::new();
-    for line in BufReader::new(stream).lines().map_while(Result::ok) {
+    let mut reader = BufReader::new(stream);
+    loop {
+        if reader.buffer().is_empty() {
+            model.lock().unwrap().round_trips += 1;
+        }
+        let mut line = String::new();
+        if !reader.read_line(&mut line).is_ok_and(|read| read > 0) {
+            return;
+        }
         let request: Value = serde_json::from_str(&line).unwrap();
         if request["method"] == "hello" {
             request["params"]["name"]

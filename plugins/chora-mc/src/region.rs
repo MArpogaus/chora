@@ -993,22 +993,42 @@ impl Mc {
     }
 
     /// Moves the items of the regions to their places, as the core lays
-    /// them out: side by side in a line, else one under the other.
+    /// them out: side by side in a line, else one under the other. The
+    /// hidden copies of the items tell the places when `probed`.
     fn arrange(
         &mut self,
         items: &Plan,
         boxes: &Boxes,
         probed: bool,
     ) -> Result<Vec<Command>, ClientError> {
+        let name = |item: &Item| {
+            if probed {
+                probe(&item.id)
+            } else {
+                item.id.clone()
+            }
+        };
+        let ids: Vec<String> = (items.values())
+            .flat_map(|(i, _)| i.iter().map(name))
+            .collect();
+        let rects = self.rects(ids.into_iter())?;
+        let measure = |item: &Item| rects.get(&name(item)).copied();
         let mut commands = Vec::new();
         self.slot = None;
         for (region, (items, _)) in items {
             let [left, top, width, height] = boxes.regions[region];
             if region.is_line() {
-                commands.extend(self.line(items, [top, width, height], probed)?);
+                let sizes = line_sizes(items, probed, measure);
+                commands.extend(
+                    sizes
+                        .map(|s| self.line(&s, [top, width, height]))
+                        .into_iter()
+                        .flatten(),
+                );
                 continue;
             }
-            commands.extend(self.stack(items, [left, top, width, height], probed)?);
+            let measures = self.measure_side(items, width, measure);
+            commands.extend(self.stack(items, [left, top, width, height], measures));
         }
         Ok(commands)
     }
@@ -1019,14 +1039,13 @@ impl Mc {
         &mut self,
         items: &[Item],
         [left, top, width, height]: [f64; 4],
-        probed: bool,
-    ) -> Result<Vec<Command>, ClientError> {
-        let baseline = self.settings.value.scale.baseline;
-        let Measures {
+        Measures {
             heights,
             widths,
             lefts,
-        } = self.measure_side(items, width, probed)?;
+        }: Measures,
+    ) -> Vec<Command> {
+        let baseline = self.settings.value.scale.baseline;
         let keep = fit(items, &heights, height, baseline);
         let (flow, end) = lines_of(items, &heights, false, baseline, &keep);
         let (foot, foot_end) = lines_of(items, &heights, true, baseline, &keep);
@@ -1055,32 +1074,32 @@ impl Mc {
             };
             commands.extend(self.stack_item(items, item, y, &side));
         }
-        Ok(commands)
+        commands
     }
 
     /// The heights, widths and left edges of the items of a side.
     fn measure_side(
-        &mut self,
+        &self,
         items: &[Item],
         width: f64,
-        probed: bool,
-    ) -> Result<Measures, ClientError> {
+        measure: impl Fn(&Item) -> Option<[f64; 4]>,
+    ) -> Measures {
         let baseline = self.settings.value.scale.baseline;
         let gap = self.settings.value.page.gap * self.settings.value.scale.base;
         let (mut heights, mut widths, mut lefts) = (Vec::new(), Vec::new(), Vec::new());
         for item in items {
-            let [_, _, w, h] = self.measure(&item.id, probed)?.unwrap_or_default();
+            let [_, _, w, h] = measure(item).unwrap_or_default();
             heights.push(h.max(baseline));
             widths.push(w);
             let after = lefts.last().zip(widths.last()).map(|(l, w)| l + w + gap);
             let at = left_of(item, width - w + trailing(&item.props), after);
             lefts.push(at);
         }
-        Ok(Measures {
+        Measures {
             heights,
             widths,
             lefts,
-        })
+        }
     }
 
     /// The commands that put item `idx` of a side at `y`.
@@ -1155,31 +1174,10 @@ impl Mc {
 
     /// Places the items of a line: the end keeps its place, the start ends
     /// before it, and the middle sits between them; what does not fit is
-    /// cut. A probe of a shown item that the core did not lay out yet
-    /// leaves the line where it is, not measured as 0 wide (rmmr1-2).
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one pass over the three groups of a line"
-    )]
-    fn line(
-        &mut self,
-        items: &[Item],
-        [top, width, height]: [f64; 3],
-        probed: bool,
-    ) -> Result<Vec<Command>, ClientError> {
+    /// cut.
+    fn line(&self, sizes: &[(&Item, f64, f64)], [top, width, height]: [f64; 3]) -> Vec<Command> {
         let config = &self.settings.value;
         let (baseline, gap) = (config.scale.baseline, config.page.gap * config.scale.base);
-        let mut sizes = Vec::new();
-        for item in items {
-            let Some([_, _, w, h]) = self.measure(&item.id, probed)? else {
-                if probed && item.props.visible != Some(false) {
-                    return Ok(Vec::new());
-                }
-                sizes.push((item, lead(item), 0.0));
-                continue;
-            };
-            sizes.push((item, w + lead(item), h));
-        }
         let group = |pick: fn(i32) -> bool| -> Vec<(&Item, f64, f64)> {
             (sizes.iter())
                 .filter(|(i, _, _)| pick(i.slot))
@@ -1236,7 +1234,7 @@ impl Mc {
                 next += w.min(left) + gap;
             }
         }
-        Ok(commands)
+        commands
     }
 
     /// Shows or hides a region, by key or by method. Without `shown`, a
@@ -1884,6 +1882,22 @@ mod tests {
         news.command = "news --all".into();
         assert_eq!(app_command(config, &news), "news --all");
     }
+}
+
+/// The width with its lead and the height of each item of a line. A probe
+/// of a shown item that the core did not lay out yet leaves the line where
+/// it is, not measured as 0 wide (rmmr1-2): then there are none.
+fn line_sizes(
+    items: &[Item],
+    probed: bool,
+    measure: impl Fn(&Item) -> Option<[f64; 4]>,
+) -> Option<Vec<(&Item, f64, f64)>> {
+    let size = |item| match measure(item) {
+        Some([_, _, w, h]) => Some((item, w + lead(item), h)),
+        None if probed && item.props.visible != Some(false) => None,
+        None => Some((item, lead(item), 0.0)),
+    };
+    items.iter().map(size).collect()
 }
 
 /// The heights, widths and left edges of the items of a side.

@@ -21,6 +21,14 @@ const DESCENT: f64 = 8.0;
 /// edge takes always has the mark (rmm6-3).
 const EDGE_SLACK: f64 = 0.5;
 
+/// The rect of a node in an answer of `scene.query`, on the first output
+/// that shows it.
+fn laid(node: &Value) -> Option<[f64; 4]> {
+    let rect = node["rects"].as_object()?.values().next()?.as_array()?;
+    let sides: Vec<f64> = rect.iter().filter_map(Value::as_f64).collect();
+    sides.try_into().ok()
+}
+
 impl Mc {
     /// Builds the pages of all scenes anew, after a side took or gave back
     /// its room, so that the text takes the room that is free.
@@ -828,14 +836,30 @@ impl Mc {
 
     /// The rect that the core lays out a node at: x, y, width, height.
     pub(crate) fn rect(&mut self, id: &str) -> Result<Option<[f64; 4]>, ClientError> {
-        let nodes: Vec<Value> =
-            (self.rt.conn).call("scene.query", Query::new(format!("id:{id}")))?;
-        let rect = nodes.first().and_then(|n| {
-            let r = n["rects"].as_object()?.values().next()?.as_array()?;
-            let v: Vec<f64> = r.iter().filter_map(Value::as_f64).collect();
-            <[f64; 4]>::try_from(v).ok()
-        });
-        Ok(rect)
+        Ok(self.rects(std::iter::once(id.to_owned()))?.remove(id))
+    }
+
+    /// The rects that the core lays out nodes at, by node, in one round
+    /// trip: each trip waits behind a frame that the core draws. A node
+    /// that the core laid out nowhere yet has none.
+    pub(crate) fn rects(
+        &mut self,
+        ids: impl Iterator<Item = String>,
+    ) -> Result<HashMap<String, [f64; 4]>, ClientError> {
+        let ids: Vec<String> = ids.collect();
+        let calls = (ids.iter())
+            .map(|id| {
+                let query = serde_json::to_value(Query::new(format!("id:{id}")))?;
+                Ok(("scene.query", query))
+            })
+            .collect::<Result<Vec<_>, ClientError>>()?;
+        let mut rects = HashMap::new();
+        for (id, answer) in ids.into_iter().zip(self.rt.conn.call_all(&calls)?) {
+            if let Some(rect) = answer?.get(0).and_then(laid) {
+                rects.insert(id, rect);
+            }
+        }
+        Ok(rects)
     }
 
     /// The rects that the core lays out the visible texts of the plugin
@@ -850,26 +874,8 @@ impl Mc {
             }),
         };
         let nodes: Vec<Value> = self.rt.conn.call("scene.query", query)?;
-        let rects = nodes.iter().filter_map(|n| {
-            let r = n["rects"].as_object()?.values().next()?.as_array()?;
-            let v: Vec<f64> = r.iter().filter_map(Value::as_f64).collect();
-            Some((n["id"].as_str()?.to_owned(), <[f64; 4]>::try_from(v).ok()?))
-        });
+        let rects = (nodes.iter()).filter_map(|n| Some((n["id"].as_str()?.to_owned(), laid(n)?)));
         Ok(rects.collect())
-    }
-
-    /// The rect of an item, or of its hidden copy when `probed`; none
-    /// when the core laid the node out nowhere yet.
-    pub(crate) fn measure(
-        &mut self,
-        id: &str,
-        probed: bool,
-    ) -> Result<Option<[f64; 4]>, ClientError> {
-        if probed {
-            self.rect(&region::probe(id))
-        } else {
-            self.rect(id)
-        }
     }
 
     /// The effect of the blur of a panel, if it has one and the watchdog
