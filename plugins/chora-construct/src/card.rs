@@ -197,9 +197,15 @@ fn footer(look: &Look, language: Language) -> Vec<Command> {
     nodes
 }
 
+/// The glass of the card, the dense one of the window list: over a dark
+/// window the plain one turned grey.
+fn glass(look: &Look) -> chora_kit::glass::Material {
+    crate::command::command_glass(look)
+}
+
 /// The card, made anew, centred in an output of `out`.
 fn draw(look: &Look, shown: &Shown, out: [f64; 2]) -> Vec<Command> {
-    let m = &look.glass;
+    let m = &glass(look);
     let size = [PLACES.width, height()];
     let [x, y] = [0, 1].map(|i| ((out[i] - size[i]) / 2.0).round());
     let mut nodes = surface(

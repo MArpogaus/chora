@@ -75,7 +75,7 @@ const SCRIM_DARK: f64 = 0.56;
 
 /// The glass of a command surface (polish 4): the strong tint at 0.92
 /// over a scrim of 0.48 light or 0.56 dark.
-fn command_glass(look: &Look) -> chora_kit::glass::Material {
+pub(crate) fn command_glass(look: &Look) -> chora_kit::glass::Material {
     let mut m = look.glass;
     let dark = m.tint[0] < 0.5;
     m.strong[3] = COMMAND_TINT;

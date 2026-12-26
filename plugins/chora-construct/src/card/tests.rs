@@ -119,3 +119,24 @@ fn the_card_and_the_key_list_take_turns() {
     construct.toggle_card().unwrap();
     assert!(!construct.help);
 }
+
+/// The words of the card read over the darkest and the brightest window
+/// behind it, also in the well of a choice.
+#[test]
+fn the_card_reads_over_any_window() {
+    let over = |[r, g, b, a]: [f64; 4], under: [f64; 3]| {
+        std::array::from_fn(|i| [r, g, b][i] * a + under[i] * (1.0 - a))
+    };
+    let construct = open_card("card-reads");
+    for dark in [false, true] {
+        let mut look = construct.styled();
+        look.glass = chora_kit::glass::Material::of(dark);
+        let m = glass(&look);
+        for behind in [[0.0; 3], [1.0; 3]] {
+            let well = over(m.well, over(m.fill(true), behind));
+            let muted = [m.muted[0], m.muted[1], m.muted[2]];
+            let ratio = chora_kit::wcag::contrast(muted, well);
+            assert!(ratio >= 4.5, "dark {dark} over {behind:?}: {ratio:.2}");
+        }
+    }
+}

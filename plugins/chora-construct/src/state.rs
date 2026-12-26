@@ -400,6 +400,21 @@ pub(crate) mod tests {
         assert_eq!(shown(&mut c), Some(crate::hints::Set::Walk));
     }
 
+    /// A sheet over the pane under the pointer moves the glow to no other
+    /// pane: the keys go to the sheet.
+    #[test]
+    fn no_pane_is_in_focus_while_a_sheet_has_the_keys() {
+        let (mut c, _core) = construct("state-sheet", false);
+        c.active = true;
+        c.panes
+            .push(pane("one", "s1", Content::Window { command: None }, true));
+        assert_eq!(c.focus(), Some(0), "the one ahead");
+        c.toggle_card().unwrap();
+        assert_eq!(c.focus(), None);
+        c.toggle_card().unwrap();
+        assert_eq!(c.focus(), Some(0));
+    }
+
     /// The help is open while it shows.
     #[test]
     fn the_help_is_open_while_it_shows() {
