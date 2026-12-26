@@ -3,12 +3,13 @@
 # tests/gate-settings-rows.sh has the rows above it), and the entry Edit
 # settings of the launcher, open chora-tiling.yaml in the terminal editor
 # (persona round 5, L2): $EDITOR, else vi, in foot. The key list shows the
-# settings above MOD+Ctrl+r, which reads the file again.
+# settings above MOD+Ctrl+r, which reads the file again. The card is in the
+# scene, unseen, before it has the keyboard: a key waits for the keyboard.
 #
 # Usage: tests/gate-tiling-settings.sh   BIN: directory with the binaries
 set -u
 . "$(dirname "$0")/gate-lib.sh"
-need foot
+need foot jq
 need_bins chora choractl chora-tiling
 export PATH=$bin:$PATH
 export CHORA_FLAVOR_DIR=$repo/flavors/tiling
@@ -36,7 +37,7 @@ echo 'test_accept_injected_keys: true' >"$file"
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 grant input.inject
 edited() { cat "$XDG_CONFIG_HOME/edited" 2>/dev/null; }
-card() { ctl query id:tiling-settings | grep -q '"id"'; }
+card() { ctl query id:tiling-settings | jq -e '.[0].focused' >/dev/null; }
 key Super+s
 until_ok card 60 || fail "Super+s opens no card"
 key e
