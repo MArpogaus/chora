@@ -60,6 +60,9 @@
 #
 # Usage: tests/gate-mc-remote.sh   BIN: directory with the binaries
 #   CELLS  a regex of the cells (default all)
+#
+# A cell starts when the column is at rest: it lies at the top first and moves to
+# its place when the page has its size, and a click at the first place meets nothing.
 #   CHAT_CAPTURES  a directory that gets the captures of chat-enter
 # shellcheck disable=SC2016
 set -u
@@ -89,7 +92,16 @@ run_session() {
     persona_up "$what: the session"
     admin grant choractl screen.capture >/dev/null || fail "$what: grant of the capture"
     until_ok 'door doors-programs >/dev/null' 120 || fail "$what: the column shows no Programs door"
-    pace 1
+    until_ok 'at_rest doors-volume' 40 || fail "$what: the Volume door does not come to rest"
+}
+
+at_rest() {
+    local was
+    was=$(door "$1") || return 1
+    for _ in 1 2 3 4; do
+        pace 0.25
+        [ "$(door "$1")" = "$was" ] || return 1
+    done
 }
 
 door() {
