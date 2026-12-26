@@ -175,7 +175,7 @@ pub struct Book {
     pending: BTreeMap<String, Pending>,
     /// The prefix of the id of the group that carries a window.
     groups: Option<String>,
-    /// The meta keys of the look from before [`kept`]; foreign updates do
+    /// The meta keys of the look from before [`KEPT`]; foreign updates do
     /// not touch them either.
     legacy: fn(&str) -> bool,
 }
@@ -205,7 +205,7 @@ impl Book {
         self
     }
 
-    /// The meta keys of the look from before [`kept`], which a foreign
+    /// The meta keys of the look from before [`KEPT`], which a foreign
     /// update does not change.
     #[must_use]
     pub fn with_legacy(mut self, legacy: fn(&str) -> bool) -> Self {
