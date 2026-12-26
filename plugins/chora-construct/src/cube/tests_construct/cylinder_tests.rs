@@ -860,3 +860,20 @@ fn programs_of_one_name_get_numbers() {
     let titles = [0, 1].map(|k| construct.pane_title(k));
     assert_eq!(titles, ["Terminal 2", "Terminal 3"], "a name stays");
 }
+
+/// A pane ahead glowed while the pointer lit a face of the cube beside it:
+/// two marks at a time.
+#[test]
+fn a_lit_face_of_a_cube_is_the_only_mark() {
+    let (mut construct, _core, _lines) = seated_alone("cylinder-one-mark");
+    (construct.pointer, construct.hovered) = (None, None);
+    let pose = construct.target();
+    let (rx, rz) = (pose.yaw.cos(), -pose.yaw.sin());
+    let mut host = host_of(4);
+    host.stand = 1.0;
+    host.at = [pose.x + rx * 9000.0, pose.z + rz * 9000.0];
+    construct.cube = Some(host);
+    assert_eq!(construct.focus(), Some(0), "the seated pane is ahead");
+    construct.cube.as_mut().unwrap().lit = Some(0);
+    assert_eq!(construct.focus(), None);
+}

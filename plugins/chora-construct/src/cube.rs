@@ -683,6 +683,11 @@ impl Host {
         pose
     }
 
+    /// Whether the pointer marks a face.
+    pub(crate) const fn is_lit(&self) -> bool {
+        self.lit.is_some()
+    }
+
     /// Puts the cube, with its home, where the person at `pose` sees it as
     /// after a step back: a cube that opens so.
     fn stand_before(&mut self, lens: &super::space::Lens, pose: &Pose) {
