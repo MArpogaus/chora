@@ -4,7 +4,7 @@ import sys, time, os, json, subprocess, re
 from launch import *
 import launch
 from human import Quick
-from tour import Session, checker_for
+from tour import Session, checker_for, checking
 from harness import Expect
 import json, shutil
 from slides import slide
@@ -153,6 +153,20 @@ def start_multi():
     return L, S, out_of
 
 
+def audit_picture(path, audit):
+    """The page that names the owner of every window after the moves."""
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("RGB", (1920, 1080), (32, 36, 44))
+    d = ImageDraw.Draw(img)
+    f1 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 54)
+    f2 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 40)
+    d.text((120, 200), "Window audit after six moves", font=f1, fill=(230, 232, 240))
+    for i, (sid, owner) in enumerate(audit):
+        d.text((120, 340 + i * 70), f"window {sid}   owner {owner}", font=f2, fill=(158, 206, 106))
+    d.text((120, 340 + max(1, len(audit)) * 70 + 40), "one window, none lost", font=f2, fill=(160, 166, 180))
+    img.save(path)
+
+
 def run(ctx):
     OUT = ctx.out
     os.environ.setdefault("TOUR_PAIR_FILTER", "[0][1]hstack=inputs=2,scale=1920:540,pad=1920:1080:0:270:0x20242c")
@@ -220,7 +234,7 @@ def run(ctx):
         t.wait(0.3)
         t.act("look", "Two screens: xp on the left, tiling on the right (empty)", "xp desktop with taskbar; tiling desktop empty", scene="h1", still="05-01-two-screens", contract="X1", cells=["gate-handover-matrix.sh"], capture="Q", expect=Expect(verify=both(windows_only(), companions_running(TI))))
         t.done()
-        t.act("pointer", "Click Start", "The Start menu opens on the xp screen", scene="h1", still="05-02-start", opens=["xp-menu"], contract="T1", cells=["doors launcher-door"], capture="Q", known="I3: ca-3 construct and xp each say they hold the focus on a four-output session", expect=Expect(open=["xp-menu"]))
+        t.act("pointer", "Click Start", "The Start menu opens on the xp screen", scene="h1", still="05-02-start", opens=["xp-menu"], contract="T1", cells=["doors launcher-door"], capture="Q", expect=Expect(open=["xp-menu"]))
         goto(50, 705, XP, 1.0); t.click(); t.done()
         ex, ey = find_item("Notepad", XP)
         t.act("pointer", "Click Notepad", "A text editor opens on the xp screen", scene="h1", settle=1.0, still="05-03-editor-open", contract="T1", cells=["doors launcher-door"], capture="Q", closes=["xp-menu"], expect=Expect(new_window={"owner": "xp", "focused": True}, open=[]))
@@ -262,19 +276,11 @@ def run(ctx):
         print("AUDIT", [(n["id"], n.get("owner")) for n in audit])
         t.observed["audit"] = [(n["id"], n.get("owner")) for n in audit]
         t.flush("end")
-        from PIL import Image, ImageDraw, ImageFont
-        img = Image.new("RGB", (1920, 1080), (32, 36, 44))
-        d = ImageDraw.Draw(img)
-        f1 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 54)
-        f2 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 40)
-        d.text((120, 200), "Window audit after six moves", font=f1, fill=(230, 232, 240))
-        for i, (sid, owner) in enumerate(t.observed["audit"]):
-            d.text((120, 340 + i * 70), f"window {sid}   owner {owner}", font=f2, fill=(158, 206, 106))
-        d.text((120, 340 + max(1, len(t.observed["audit"])) * 70 + 40), "one window, none lost", font=f2, fill=(160, 166, 180))
-        img.save(f"{L.dir}/audit.png")
-        ach = os.path.join(t.work, "05-audit.mkv")
-        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-loop", "1", "-framerate", "30", "-t", "3", "-i", f"{L.dir}/audit.png", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", ach], check=True)
-        t.chunks.append(ach)
+        if not checking():
+            audit_picture(f"{L.dir}/audit.png", t.observed["audit"])
+            ach = os.path.join(t.work, "05-audit.mkv")
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-loop", "1", "-framerate", "30", "-t", "3", "-i", f"{L.dir}/audit.png", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", ach], check=True)
+            t.chunks.append(ach)
         slide(f"{L.dir}/slide.png", 5, "handover", ['One window travels between xp, tiling, the construct', 'and mc: by dragging and by key.', 'Two screens side by side.'], accent=(115, 218, 202))
         t.finish("05-handover.mp4", slide=f"{L.dir}/slide.png")
         json.dump({"rows": t.rows, "observed": t.observed}, open(f"{OUT}/rows-handover.json", "w"), indent=1)

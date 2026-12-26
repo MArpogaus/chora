@@ -20,6 +20,14 @@ def pane_and_face(S, O):
     return pane, face
 
 
+def floating_window(S, O):
+    """The middle of the plane of s1 that floats in front of the front face of the cube stood back."""
+    middle = S.centre("id:construct-cube-float-0-s1", O)
+    if not middle:
+        raise RuntimeError("no floating window: id:construct-cube-float-0-s1")
+    return middle
+
+
 def window_back_on_face(after):
     """`Expect.verify`: s1 is a window of xp again, no longer a pane of construct."""
     owners = [n.get("owner") for n in after.nodes if n.get("id") == "s1"]
@@ -78,14 +86,10 @@ def plain(t, name):
     t.frame += 1
 
 
-SHEET_OVERLAP = "I5: cb-2 the key sheet of the stood-back cube overlaps the chips Turn right and Step in (row 28, Volume down)"
-
-
 def run(ctx):
     OUT = ctx.out
     L = SceneScript("cube4", "scene-cube.sh", "light")
     S = Session(L.env, L.pids, BIN)
-    edge = json.loads(S.ctl("add-output", "640x720+1280+0"))["name"]
     t = Quick(S, OUT, f"{L.dir}/work", checker=checker_for(S, ["construct", "xp"], L.dir, wallpaper={"HEADLESS-1"}))
     t.begin("4 construct: a demo watcher at the cube", "04-construct")
     O = "HEADLESS-1"
@@ -93,19 +97,17 @@ def run(ctx):
         t.jump(900, 330)
         t.act("look", "A watcher at a demo stands in front of the first face", "The front face fills the screen: xp with sunset and chora windows, the chip STEP BACK", scene="c1", still="04-01-use-mode", lead=0.1, settle=1.2, cells=["doors launcher-key"], capture="Q", expect=cube_is(faces=4, front=0, mode="use"))
         t.done()
-        t.flush("pull-prep")
-        cx0, cy0 = S.centre("id:xp-title-s1", "VIRTUAL-1") or (200, 50)
-        t.act("pointer", "Drags a window by its title bar over the edge of the face", "The window leaves the face and floats as a pane in front of the cube", scene="c5", still=None, settle=0.2, lead=0.1, contract="C2", cells=["gate-construct-pull.sh"], capture="H50", expect=Expect(verify=window_is_pane))
-        t.reach(cx0, cy0, hesitate=False)
-        t.inject([{"button": {"button": 272, "state": "pressed", "hold": True}}]); t.wait(0.3)
-        t.move(700, 300, 0.7)
-        t.inject([{"pointer_move": {"position": [200, 300], "output": edge}}]); t.wait(0.5); t.still("04-10-pull-over-edge")
-        t.inject([{"pointer_move": {"position": [260, 340], "output": edge}}]); t.wait(0.4)
-        t.inject([{"button": {"button": 272, "state": "released"}}]); t.cut(0.5); t.wait(1.0); t.done()
-        t.act("look", "The window is a pane of the space, in front of the face", "A pane with the sunset picture floats in front of the xp face", scene="c5", still="04-11-pane-in-space", settle=1.0, lead=0.1, contract="C2", capture="Q", expect=Expect(verify=window_is_pane))
-        t.done()
-        t.act("key", "Alt+Escape: step back to see the pane in the space", "The cube with the pane beside it", scene="c2", still="04-12-pane-stepped-back", settle=0.8, lead=0.1, contract="C1", cells=["act: the cube opens with one xp on four faces", "act: the key of the step back stands back"], capture="Q", expect=cube_is(faces=4, mode="navigate"))
+        t.act("key", "Alt+Escape: steps back to see the cube", "The whole cube, its windows float in front of the face", scene="c2", still="04-10-stepped-back", settle=0.8, lead=0.1, contract="C1", cells=["act: the cube opens with one xp on four faces", "act: the key of the step back stands back"], capture="Q", expect=cube_is(faces=4, mode="navigate"))
         t.key("Alt+Escape"); t.cut(0.6); t.wait(0.8); t.done()
+        t.flush("pull-prep")
+        fx, fy = floating_window(S, O)
+        t.act("pointer", "Drags the window that floats in front of the face out of the cube", "The window leaves the face and floats as a pane beside the cube", scene="c5", still=None, settle=0.2, lead=0.1, contract="C2", cells=["gate-construct-pull.sh"], capture="H50", expect=Expect(verify=window_is_pane))
+        t.reach(fx, fy, hesitate=False)
+        t.inject([{"button": {"button": 272, "state": "pressed", "hold": True}}]); t.wait(0.3)
+        t.move(1120, 260, 0.9); t.still("04-11-pull-out"); t.wait(0.3)
+        t.inject([{"button": {"button": 272, "state": "released"}}]); t.cut(0.5); t.wait(1.0); t.done()
+        t.act("look", "The window is a pane of the space, beside the cube", "A pane with the sunset picture floats beside the cube", scene="c5", still="04-12-pane-in-space", settle=1.0, lead=0.1, contract="C2", capture="Q", expect=Expect(verify=window_is_pane))
+        t.done()
         t.flush("back-prep")
         pr, fr = pane_and_face(S, O)
         t.act("pointer", "Drags the pane back over the face with a plain drag (v6 held Super: a script slip)", "The pane lands on the face, is a window of xp again, and the person steps into that face", scene="c5", still=None, settle=0.2, lead=0.1, contract="C2", cells=["gate-construct-pull.sh", "act: a pulled window goes back to the xp of its face when its pane goes"], capture="H50", expect=Expect(verify=window_back_on_face))
@@ -130,7 +132,7 @@ def run(ctx):
         t.cut(0.6); t.wait(0.5); t.done()
         t.act("key", "Ctrl+Alt+Left: back to the first face", "The first face (sunset and chora) is in front", scene="c3", still="04-08-face-1", settle=0.5, lead=0.1, cells=["act: the turn key turns the cube"], capture="Q", expect=cube_is(front=0, turning=False))
         t.key("Ctrl+Alt+Left"); t.cut(0.6); t.wait(0.5); t.done()
-        t.act("key", "Super+F1: the key overlay", "A list of the keys that work now", scene="c4", still="04-09-keys", settle=1.0, lead=0.1, contract="T2", cells=["doors keys-key"], capture="Q", opens=["construct-help"], expect=sheet_open(True), known=SHEET_OVERLAP)
+        t.act("key", "Super+F1: the key overlay", "A list of the keys that work now", scene="c4", still="04-09-keys", settle=1.0, lead=0.1, contract="T2", cells=["doors keys-key"], capture="Q", opens=["construct-help"], expect=sheet_open(True))
         t.key("Super+F1"); t.done()
         t.act("key", "Escape closes the overlay", "The overlay closes", scene="c4", still=None, settle=0.2, lead=0.1, contract="T2", cells=["doors keys-key"], capture="Q", closes=["construct-help"], expect=sheet_open(False))
         plain(t, "Escape"); t.wait(0.3); t.done()
