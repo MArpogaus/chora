@@ -293,7 +293,7 @@ def helper(t, S, L, act):
     def no_pager(after):
         return [] if S.call("xp", "settings.get")["taskbar"]["pager"] is False else ["xp still has its pager"]
 
-    act("look", "The settings file is edited by hand and read again", "The buttons of the desktops go from the taskbar", edit, wait=1.0,
+    act("look", "The settings file loses the desk buttons, and the bar follows at once", "The buttons of the desktops go from the taskbar", edit, wait=1.0,
         scene="x22", still="01-45-no-pager", expect=Expect(verify=no_pager))
 
     act("look", "The helper records the screen", "A notice tells it as long as it records", lambda: t.call("xp", "screencast.start"), wait=3.0,

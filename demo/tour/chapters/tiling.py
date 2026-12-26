@@ -228,7 +228,7 @@ def run(ctx):
         t.flush("probe")
         pid_file = f"{L.dir}/probe.pid"
         S.ctl("run", "setsid", "sh", "-c", f"echo $$ >{pid_file}; exec chora-probe window 40 120 200 --report >>{report} 2>&1")
-        t.act("keys", "Super+d and two more Super chords while a window of a program listens", "A second window listens beside the editor; no key of a chord reaches it, and the chip says Super+F1 shows all keys", scene="t2", still="02-02d-stray", settle=0.6, contract="T5", cells=["gate-injected-presses.sh"], capture="Q", expect=Expect(verify=probe_heard_no_key(report, (32, 45, 50))))
+        t.act("keys", "Chords without a meaning do nothing, and no letter reaches the program", "A second window listens beside the editor; no key of a chord reaches it, and the chip says Super+F1 shows all keys", scene="t2", still="02-02d-stray", settle=0.6, contract="T5", cells=["gate-injected-presses.sh"], capture="Q", expect=Expect(verify=probe_heard_no_key(report, (32, 45, 50))))
         t.wait(0.8)
         for chord in ("Super+d", "Super+x", "Super+m"):
             t.key(chord); t.wait(0.3)
@@ -237,7 +237,7 @@ def run(ctx):
         os.kill(int(open(pid_file).read()), 15)
         t.wait(0.5)
         for i, name in enumerate(["code", "notes", "page"], 2):
-            t.act("key", f"Super+Return ({name})", f"A window opens and the windows re-tile ({i} windows)", scene="t3", still=f"02-0{i + 1}-window-{i}", settle=0.5, lead=0.05, contract="T1", cells=["act: a window opens"], capture="Q", expect=Expect(new_window={"owner": "tiling", "focused": True}, verify=both(windows_are(i), tiles_hold(i))))
+            t.act("key", f"Super+Return: window {i}", f"A window opens and the windows re-tile ({i} windows)", scene="t3", still=f"02-0{i + 1}-window-{i}", settle=0.5, lead=0.05, contract="T1", cells=["act: a window opens"], capture="Q", expect=Expect(new_window={"owner": "tiling", "focused": True}, verify=both(windows_are(i), tiles_hold(i))))
             t.key("Super+Return"); t.cut(0.5); t.flush("tile text")
             wait_for_text(i)
             t.wait(0.3); t.done()
@@ -246,7 +246,7 @@ def run(ctx):
         t.act("key", "Super+l widens the master", "The master area grows", scene="t3", still="02-20-wider", settle=0.6, lead=0.05, contract="L2", cells=["tiling-audit.py"], capture="Q", expect=Diff(verify=tiles_hold(4), delta=master_wider))
         t.key("Super+l"); t.wait(0.3); t.key("Super+l"); t.done()
         for lay in ("tile_left", "tile_bottom", "fair"):
-            t.act("key", "Super+Shift+space (next layout)", f"The four windows re-tile: {lay}", scene="t3", still=f"02-1-{lay}", settle=0.6, lead=0.05, contract="L1", cells=["gate-tiling-gaps.sh", "tiling-audit.py"], capture="Q", expect=Diff(focus="tiling", verify=tiles_hold(4), delta=layout_changed))
+            t.act("key", "Super+Shift+space: the next layout", f"The four windows re-tile: {lay}", scene="t3", still=f"02-1-{lay}", settle=0.6, lead=0.05, contract="L1", cells=["gate-tiling-gaps.sh", "tiling-audit.py"], capture="Q", expect=Diff(focus="tiling", verify=tiles_hold(4), delta=layout_changed))
             if lay == "fair":
                 t.key("Super+Shift+space"); t.wait(0.4); t.key("Super+Shift+space"); t.wait(0.4); t.key("Super+Shift+space")
             else:
@@ -276,11 +276,11 @@ def run(ctx):
         t.key("Super+slash"); t.done()
         t.act("key", "Escape closes it", "The list closes", scene="t6", still=None, settle=0.2, lead=0.05, contract="T2", cells=["act: Escape shuts the key list of the keys alias"], capture="Q", closes=["tiling-keys"], expect=Expect(open=[]))
         t.tap("Escape", 0.2); t.done()
-        t.act("key", "Super+Print: a screenshot of the rice", "A notice says the screenshot is saved (or says why not)", scene="t7", still="02-25-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["doors screenshot-key", "gate-tiling-print-notice.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new))
+        t.act("key", "Super+Print: a screenshot", "A notice says the screenshot is saved (or says why not)", scene="t7", still="02-25-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["doors screenshot-key", "gate-tiling-print-notice.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new))
         t.key("Super+Print"); t.wait(1.2); t.done()
         t.flush("shot")
         S.dismiss_notices()
-        t.act("pointer", "The beginner clicks Apps in the bar, the visible door to programs, and types frobnicate", "The launcher opens over the tiles and says Nothing found for the word", scene="t8", still="02-26-apps", settle=0.8, contract="T6", cells=["doors launcher-door", "gate-tiling-apps-click.sh"], capture="Q", expect=Expect(verify=box_says(L.dir, "frobnicate")))
+        t.act("pointer", "Clicks Apps in the bar and types a name that is no program", "The launcher opens over the tiles and says Nothing found for the word", scene="t8", still="02-26-apps", settle=0.8, contract="T6", cells=["doors launcher-door", "gate-tiling-apps-click.sh"], capture="Q", expect=Expect(verify=box_says(L.dir, "frobnicate")))
         t.reach(28, 12); t.click(); t.wait(1.0)
         t.type_quick("frobnicate"); t.tap("Return", 1.0); t.done()
         t.act("keys", "Types Foot in the launcher and starts it", "A terminal opens beside the tiles", scene="t8", still="02-27-foot", settle=1.0, contract="T1", cells=["doors launcher-door"], capture="Q", disconnects=["launcher"], expect=Expect(new_window={"owner": "tiling", "focused": True}, verify=windows_are(4)))

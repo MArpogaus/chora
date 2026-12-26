@@ -233,7 +233,7 @@ def run(ctx):
         t.pointer_output = XP
         t.jump(640, 360)
         t.wait(0.3)
-        t.act("look", "Two screens: xp on the left, tiling on the right (empty)", "xp desktop with taskbar; tiling desktop empty", scene="h1", still="05-01-two-screens", contract="X1", cells=["gate-handover-matrix.sh"], capture="Q", expect=Expect(verify=both(windows_only(), companions_running(TI))))
+        t.act("look", "Two screens: xp on the left, tiling on the right", "xp desktop with taskbar; tiling desktop empty", scene="h1", still="05-01-two-screens", contract="X1", cells=["gate-handover-matrix.sh"], capture="Q", expect=Expect(verify=both(windows_only(), companions_running(TI))))
         t.done()
         t.act("pointer", "Click Start", "The Start menu opens on the xp screen", scene="h1", still="05-02-start", opens=["xp-menu"], contract="T1", cells=["doors launcher-door"], capture="Q", expect=Expect(open=["xp-menu"]))
         goto(50, 705, XP, 1.0); t.click(); t.done()
@@ -269,7 +269,7 @@ def run(ctx):
         t.pair = [XP, TI]
         t.act("look", "xp has the window with all the lines", "The editor window of xp has every line; one window, none lost", scene="h6", settle=1.0, still="05-09-all-lines", contract="T7", cells=["gate-handover-matrix.sh"], capture="Q", expect=Expect(verify=both(owner_is("s1", "xp"), windows_only("s1"), letter_is(both_lines))))
         t.done()
-        t.act("key", "Super+Shift+Escape locks every screen", "Every look asks to lock", scene="h7", settle=1.0, still="05-10-lock", contract="T4:lock", cells=["doors lock-key"], capture="Q", expect=Expect(verify=lock_called(calls)))
+        t.act("key", "Super+Shift+Escape locks every screen", "Every look asks to lock", scene="h7", settle=1.0, contract="T4:lock", cells=["doors lock-key"], capture="Q", expect=Expect(verify=lock_called(calls)))
         t.key("Super+Shift+Escape"); t.wait(0.8); t.done()
         t.wait(1)
         t.flush("audit")
