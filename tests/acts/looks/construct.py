@@ -125,16 +125,37 @@ def tab_after_a_new_window(s):
     )
 
 
-def run(s):
+def pane_acts(s):
     """A window opens as a pane and closes. The keys stay with the walk
-    until a flight into the pane, so the act does not ask for the focus.
-    Then the cube opens and stands back."""
+    until a flight into the pane, so the act does not ask for the focus."""
     window_acts(s, focused=None)
     door_acts(s, "construct-help", "Escape")
     keysheet_acts(s, "construct-help", "Escape")
     tab_after_a_new_window(s)
     helper_acts(s)
-    cube_acts(s)
+
+
+def cube_opens(s):
+    """The act that opens the cube, the first of each part on the cube."""
+    s.wallpaper = {o["name"] for o in s.outputs()}
+    s.act(
+        "the cube opens with one xp on four faces",
+        [open_cube],
+        expect=Expect(cube={"faces": 4, "front": 0, "turning": False, "mode": "use"}),
+        timeout=60,
+    )
+
+
+def window_on_the_front_face(s):
+    """The act that opens a window of chora-probe on the front face."""
+    s.act(
+        "a window opens on the front face",
+        [
+            lambda s: s.inject([{"pointer_move": {"position": [640, 400]}}]),
+            program("chora-probe", "window", "40", "120", "200"),
+        ],
+        expect=Expect(new_window={"app_id": "chora-probe", "owner": MANAGER}),
+    )
 
 
 def open_cube(s):
@@ -765,17 +786,20 @@ def cylinders(n):
     return verify
 
 
+def cube_keys_acts(s):
+    """The keys, the key list and its hints on the cube, and a notice, in a
+    session of their own."""
+    cube_opens(s)
+    window_on_the_front_face(s)
+    keys_acts(s)
+    notice_acts(s)
+
+
 def cube_acts(s):
     """The cube turns by key, pager and drag, comes back to 1:1 with no
     construct surface left, stands back and is read held in a turn and at
     rest, and a construct killed mid-turn loses no window."""
-    s.wallpaper = {o["name"] for o in s.outputs()}
-    s.act(
-        "the cube opens with one xp on four faces",
-        [open_cube],
-        expect=Expect(cube={"faces": 4, "front": 0, "turning": False, "mode": "use"}),
-        timeout=60,
-    )
+    cube_opens(s)
     s.act(
         "the cylinder key steps back and adds a cylinder beside the cube",
         [key("Super+Shift+y")],
@@ -786,14 +810,7 @@ def cube_acts(s):
         [method("geometry.despawn"), method("view.step_in")],
         expect=Expect(cube={"faces": 4, "turning": False, "mode": "use"}, verify=cylinders(0)),
     )
-    s.act(
-        "a window opens on the front face",
-        [
-            lambda s: s.inject([{"pointer_move": {"position": [640, 400]}}]),
-            program("chora-probe", "window", "40", "120", "200"),
-        ],
-        expect=Expect(new_window={"app_id": "chora-probe", "owner": MANAGER}),
-    )
+    window_on_the_front_face(s)
     s.act(
         "the turn key turns the cube",
         [key("Ctrl+Alt+Right")],
@@ -853,7 +870,6 @@ def cube_acts(s):
         [pull_and_remove],
         expect=Expect(gone=0, cube={"mode": "use"}),
     )
-    keys_acts(s)
     s.act("the cube stands back", [method("view.step_back")], timeout=30)
     s.act(
         "the cube is held halfway through a turn",
@@ -864,7 +880,6 @@ def cube_acts(s):
     )
     turn_goes_on(s)
     s.act("the cube comes to rest", [], expect=Expect(cube={"turning": False}), timeout=30)
-    notice_acts(s)
     s.act(
         "construct killed mid-turn leaves the windows with a flat xp within 3 s",
         [kill_construct_mid_turn],
@@ -884,3 +899,6 @@ def cube_acts(s):
         expect=Expect(gone=0, verify=shown_desk(2)),
         timeout=30,
     )
+
+
+PARTS = {"panes": pane_acts, "cube": cube_acts, "keys": cube_keys_acts}

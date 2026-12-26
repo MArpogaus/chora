@@ -3,7 +3,9 @@
 # all steps is the list of tests/cells-all.txt (so no cell was lost when a
 # long step was cut into shards), no cell runs in two steps, the shards of
 # tests/e2e-sequence.sh together hold each command of the e2e job once, and
-# `--only OLD` runs every shard of an `alias:OLD|A,B` line.
+# `--only OLD` runs every shard of an `alias:OLD|A,B` line. Each step of the
+# merge gate is in the table of .github/workflows/gates.yaml or in one of its
+# lines `not here:`.
 #
 # Regenerate the list after a cell is added or removed on purpose:
 #   tests/cells-all.sh >tests/cells-all.txt
@@ -46,6 +48,11 @@ while IFS='|' read -r old list; do
     for s in ${list//,/ }; do grep -qx "$s" <<<"$names" || bad="$bad $old:$s"; done
 done <<<"$alias_lines"
 check "every shard of an alias is a step" "$bad" ""
+
+gates=$repo/.github/workflows/gates.yaml
+in_ci=$(sed -n 's/^ *steps: //p; s/^# not here: \([^(]*\) (.*/\1/p' "$gates" | tr -s ', ' '\n' | grep . | sort)
+check "gates.yaml runs each step once or says why not" \
+    "$(diff <(sort <<<"$names") - <<<"$in_ci" | grep '^[<>]' | tr '\n' ' ')" ""
 
 mkdir "$work/bin"
 cat >"$work/bin/git" <<'FAKE'

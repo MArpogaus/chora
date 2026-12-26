@@ -1,5 +1,7 @@
 [ $b = 0 ]
-acts construct
+acts construct:cube
+acts construct:keys
+acts construct:panes
 acts live-selftest
 acts mc
 acts tiling

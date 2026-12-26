@@ -7,13 +7,13 @@
 # tests/acts/known-red.toml. A listed failure does not block; a listed
 # pass and an unlisted failure print `FAIL:` and fail the gate.
 #
-# tests/persona-selftest.sh follows: the stand-ins and grants of a persona
-# session. The live selftest also plants a breach in a persona session and
-# must see it in breaches.jsonl.
+# The live selftest also plants a breach in a persona session and must see it
+# in breaches.jsonl; tests/persona-selftest.sh is a step of its own.
 #
-# Usage: tests/gate-acts.sh [--no-unit] [--no-selftest] [LOOK...]   BIN: the binaries
-#   LOOK  xp, tiling, mc, construct (default all)
-#   --no-unit      leave out the selftests of the harness, the tour and the persona session
+# Usage: tests/gate-acts.sh [--no-unit] [--no-selftest] [LOOK[:PART]...]   BIN: the binaries
+#   LOOK  xp, tiling, mc, construct (default all); LOOK:PART one part of it
+#         (PARTS of tests/acts/looks/LOOK.py)
+#   --no-unit      leave out the selftests of the harness and the tour
 #   --no-selftest  leave out the live selftest (tests/acts/run.py)
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -30,7 +30,6 @@ if [ -n "$unit" ]; then
     python3 -I "$repo/tests/test_acts_guide.py" || fail "the selftest of the guide of the acts"
     python3 -I "$repo/tests/test_tour.py" || fail "the selftest of the tour rows (demo/tour)"
     python3 -I "$repo/tests/test_tour_diff.py" || fail "the selftest of the tour comparison and video checker"
-    "$repo/tests/persona-selftest.sh" || fail "the selftest of the persona session"
 fi
 python3 -I "$repo/tests/acts/run.py" "${args[@]}" || fail "acts: a cell blocks (see the FAIL lines)"
 ok "every act and invariant passes or is listed as known red"

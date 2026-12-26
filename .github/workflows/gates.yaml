@@ -1,0 +1,125 @@
+name: gates
+
+# The gates of tests/merge-gate.sh on the programs of one build, spread over
+# machines by look. A push to the branch of a session runs them too, so that a
+# commit is proven before it goes to dev. tests/shard-selftest.sh holds that
+# each step of the merge gate is in the table below or in a line `not here:`.
+#
+# not here: test clippy ci-check e2e-1 e2e-2 xp agent (ci.yaml)
+# not here: pre-commit (pre-commit.yaml)
+# not here: docs (docs.yaml)
+# not here: build (the job build)
+# not here: red-first ratchets 2d-guard (they need the history, a toolchain or an older build; the hooks and the local gate run them)
+# not here: known-red-playbook playbook-tiling (the film; it needs a browser)
+
+on:
+  push:
+    branches: [main, dev, ccr-*]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44@sha256:52740d9b1b9d04f1b325ef9625361b3260e992c84b1fe693365f6a188358e5ca
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      with:
+        persist-credentials: false
+    - run: xargs dnf install -y zstd < dist/fedora-build-requires.txt
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2.9.3
+    - run: cargo build --workspace --locked
+    # The archive keeps the mode of the programs, which an artifact loses.
+    - run: |
+        mkdir programs
+        find target/debug -maxdepth 1 -type f -executable -exec cp -t programs {} +
+        strip --strip-debug programs/*
+        tar --zstd -cf programs.tar.zst -C programs .
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+      with:
+        name: programs
+        path: programs.tar.zst
+        retention-days: 3
+        compression-level: 0
+
+  gates:
+    name: gates ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    container:
+      image: registry.fedoraproject.org/fedora:44@sha256:52740d9b1b9d04f1b325ef9625361b3260e992c84b1fe693365f6a188358e5ca
+      options: --privileged
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - name: xp
+          steps: acts-xp,xp-readable,xp-fields,xp-notepad,xp-helper,xp-faces,xp-run,xp-chat-idle,xp-question,xp-paperclip,xp-drop
+        - name: tiling 1
+          steps: tiling-look-1,tiling-look-2,tiling-theme,tiling-empty,chat-keys
+        - name: tiling 2
+          steps: tiling-audit,tiling-windows,tiling-keys-more,tiling-system
+        - name: tiling 3
+          steps: acts-tiling,tiling-bar,tiling-look-3,tiling-disc
+        - name: construct 1
+          steps: acts-construct-cube,acts-construct-keys,acts-construct-panes,pane-keys,walk
+        - name: construct 2
+          steps: construct-extra,cube,cylinder,one-cube,placed
+        - name: construct 3
+          steps: layout-light-l,layout-dark-l,layout-light-s,layout-dark-s,winit
+        - name: construct 4
+          steps: pull,construct-hud-light,construct-hud-dark,hud,pixels,keys,out,wm-pane
+        - name: mc
+          steps: mc-remote,mc-sofa,mc-paths,acts-mc,mc-column,launcher-mc,mc-host,mc-scale,mc-handover,mc-morning
+        - name: looks 1
+          steps: matrix,handover,virtual,launcher-click
+        - name: looks 2
+          steps: doors-a,settings-dark-paths,doors-b,settings-dark
+        - name: looks 3
+          steps: demo,effects,persona-selftest,screencast,voice-look,voice-acp,voice-events,last-words
+        - name: endurance
+          steps: leak,live-check,watchdog-starved,gate-lib,selftests,identity,package-deps,package-lists
+    steps:
+    # The merge gate refuses a shallow clone; without the blobs the whole
+    # history is small.
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+        filter: blob:none
+    - run: >-
+        dnf install -y --setopt=install_weak_deps=False
+        bubblewrap cargo dbus-daemon dbus-tools dejavu-sans-fonts dejavu-sans-mono-fonts dejavu-serif-fonts
+        desktop-file-utils diffutils ffmpeg-free fontconfig foot fuzzel gawk git glib2 google-noto-sans-cjk-vf-fonts
+        grim jetbrains-mono-fonts jq kanshi libdisplay-info libinput libnotify libseat libxkbcommon mesa-dri-drivers
+        mesa-libEGL mesa-libgbm procps-ng python3 python3-gobject-base python3-pillow python3-pyyaml rsms-inter-fonts
+        sway swaybg swayidle swaylock systemd thunar twitter-twemoji-fonts util-linux waybar wlr-randr wlrctl
+        xkeyboard-config zstd
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+      with:
+        name: programs
+    - run: |
+        mkdir -p target/debug
+        tar --zstd -xf programs.tar.zst -C target/debug
+        echo "$GITHUB_WORKSPACE/dist/sandbox" >>"$GITHUB_PATH"
+        git config --global --add safe.directory '*'
+        install -m755 /usr/bin/sway /usr/local/bin/sway
+        tests/e2e-fonts.sh
+    - run: tests/merge-gate.sh --keep-going --jobs 3 --only "$STEPS"
+      env:
+        STEPS: ${{ matrix.steps }}
+        MERGE_GATE_RUNS: ${{ github.workspace }}/gate-logs
+    - if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+      with:
+        name: gate-logs ${{ matrix.name }}
+        path: gate-logs
+        retention-days: 7

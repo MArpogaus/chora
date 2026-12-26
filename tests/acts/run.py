@@ -3,13 +3,17 @@
 of each look, each in its own headless session, judged against
 tests/acts/known-red.toml.
 
-The acts of a look are the function `run(s)` of tests/acts/looks/LOOK.py.
+The acts of a look are the function `run(s)` of tests/acts/looks/LOOK.py,
+or its table `PARTS`, {name: function}: each part runs in its own session, so
+that a long look can be cut into steps that run side by side.
 Prints one line per cell: `cell LOOK ID pass|red|FAIL`, then the
 blocking lines, and exits 1 when one blocks.
 
-Usage: tests/acts/run.py [--no-selftest] [--act=NAME] [LOOK...]   BIN: the
-  binaries
-  LOOK  xp, tiling, mc, construct (default all)
+Usage: tests/acts/run.py [--no-selftest] [--act=NAME] [LOOK[:PART]...]
+  BIN: the binaries
+  LOOK  xp, tiling, mc, construct (default all), with all its parts
+  LOOK:PART  only this part; a row of known-red.toml that this part does not
+             meet is then no failure
   --act=NAME  the acts up to the first whose name holds NAME, then stop
 """
 
@@ -29,6 +33,13 @@ import harness  # noqa: E402
 import planted  # noqa: E402
 
 LOOKS = ["xp", "tiling", "mc", "construct"]
+
+
+def parts_of(module, part=None):
+    """The functions of the look `module` as {name: function}: all of its
+    parts, or only `part`. KeyError when it has no such part."""
+    parts = getattr(module, "PARTS", None) or {"": module.run}
+    return {part: parts[part]} if part else parts
 
 
 def main():
@@ -54,20 +65,24 @@ def main():
         if not checks:
             blocking.append("FAIL: the live selftest ran no cell")
     results = {}
-    for look in looks:
+    names = {look.partition(":")[0] for look in looks}
+    for wanted in looks:
+        look, _, part = wanted.partition(":")
         module = importlib.import_module(look)
-        try:
-            with harness.Session(
-                look,
-                results=results,
-                runs=runs,
-                stand_ins=getattr(module, "STAND_INS", None),
-            ) as s:
-                module.run(s)
-        except Exception:  # noqa: BLE001
-            results[(look, "act:session")] = [traceback.format_exc()]
-    rows = [r for r in harness.known_red() if r["look"] in looks]
-    verdict = harness.judge(results, rows, full=True, exempt=harness.exemptions())
+        for name, acts in parts_of(module, part).items():
+            try:
+                with harness.Session(
+                    look,
+                    results=results,
+                    runs=runs,
+                    stand_ins=getattr(module, "STAND_INS", None),
+                ) as s:
+                    acts(s)
+            except Exception:  # noqa: BLE001
+                results[(look, f"act:session{name and ' ' + name}")] = [traceback.format_exc()]
+    whole = not any(":" in look for look in looks)
+    rows = [r for r in harness.known_red() if r["look"] in names]
+    verdict = harness.judge(results, rows, full=whole, exempt=harness.exemptions())
     for key in sorted(results):
         word = "red" if key in verdict.red else "pass" if key in verdict.passed else "FAIL"
         print(f"cell {key[0]} {key[1]} {word}")
