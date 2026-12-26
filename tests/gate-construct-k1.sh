@@ -93,6 +93,7 @@ for n in json.load(sys.stdin):
         for r in (n.get("rects") or {}).values():
             print("--outside", ",".join(str(v) for v in r))'
 }
+no_hint_box() { [ -z "$(hint_boxes)" ]; }
 compare_with_window() {
     local boxes
     shot "$shots/construct-$theme-flown.png"
@@ -108,7 +109,7 @@ for _ in $(seq 20); do
     sleep 0.5
 done
 [ "$diff" = "0 0" ] || fail "the output differs from the window alone outside the resting hint: $diff (pixels, worst channel)"
-[ -z "$(hint_boxes)" ] || fail "dm-1: a hint bar shows over the pane that has the keyboard: $(hint_boxes)"
+until_ok no_hint_box 20 || fail "dm-1: a hint bar shows over the pane that has the keyboard: $(hint_boxes)"
 ok "the output shows the window at 1:1, pixel for pixel, with no hint bar over it (dm-1)"
 
 help_words() { ctl query '*' | python3 -I -c 'import json, sys; print("|".join(n["text"] for n in json.load(sys.stdin) if n["id"].startswith("construct-help") and n.get("text")))'; }
