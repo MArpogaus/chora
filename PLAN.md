@@ -4,47 +4,54 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State
-- dev = 0ecb0636c, CI green. Session branch d2b97658c: the Control Panel window, taskbar buttons of dialogs on every screen.
-- Round 105 runs, the last one of the old kind: film 9 of 9 scenes; one check red, its allowance for the opening window is too
-  short. When the gates are green: dev.
+## State (12-26, 10:20 UTC)
+- dev = 0ecb0636c, CI green. Session branch 84ff283f1: Control Panel window, taskbar buttons of dialogs on every screen.
+- Round 105 runs, the last one of the old kind: film clean, gates running. When green: dev.
 
 ## Why the way of working changes
 | Seen | Consequence |
 |---|---|
 | The strategy had 43 KB, a reset loaded 2 KB of it: goals got lost | `NOW.md` on one page, checked by a hook |
-| 88 steps, 137 minutes of work, about 50 minutes on this machine; CI has more machines and took 7 minutes | full checks on CI in shards, here only what a change reaches (owner's idea of 12-09 and 12-26) |
-| Four ways to act and judge: film, tour, acts, doors. The tour has 111 acts per look and runs nowhere | one engine, one list of acts per look |
-| A dialog without a taskbar button passed every check, an eye found it | tours measure which features they show; pictures are looked at |
+| 88 steps, 137 minutes of work, about 50 minutes here. CI runs fully only on dev, without mc, construct and acts | every gate in CI shards on the session branch, here only what a change reaches (owner's idea of 12-09 and 12-26) |
+| Film, tour, acts and doors act and judge side by side; the tour (111 acts for all looks) runs nowhere | acts harness judges, tour records, the film is one script on top |
+| A dialog without a taskbar button passed every check, an eye found it | tours show the features, pictures are looked at |
 
-## Steps, in this order
-1. **Fast tests.** `merge-gate.sh --changed`: from the changed files over the crate graph to the steps; what no rule knows runs
-   everything. CI: the same table in shards of equal time, every push of the session branch. Long steps are cut
-   (acts-construct 691 s). Proof: an old bug planted in each look turns its own shard red.
-   *Done when* an xp change is checked here in about 4 minutes and CI answers in under 15.
-2. **A tour per look** (xp, tiling, mc, construct, and moving windows between them) on the engine of the film. A report lists every
-   key, door, setting and dialog that no act shows; the list comes from the product, not from memory. Doubled acts and doors
-   go. From the same acts: the full tour (check) and the short film (to show).
-   *Done when* each tour runs alone in its CI shard and its list has no gap without a written reason.
-3. **Stacking core** in `crates/`: windows, order, focus, move, resize, snap, minimise, desktops, Alt+Tab as a list. No drawing, no
-   `xp-` name, no Luna size. First the pure rules, then the state, `chora-xp` on top after each step with the same tests and
-   tour. Tiling takes focus, floating windows and resizing with the mouse from it.
-4. **The second look**, small, on the same core with another frame, other buttons and no taskbar. Any code copied from xp is a
-   fault of the core. Its size in lines is the measure for "looks are small".
-5. **Panel and desktop neutral:** names, texts and sizes of XP move into the look; the second look uses what it needs.
-6. **Simulated users**, one fresh per look on its final state, and one who mixes looks. Findings: reproduce, red test, fix.
-7. **Hand-over on 3 January:** dev green, films, a short list of what is open, the steps for the ZBook.
+## Steps, in this order (both reviews of 12-26 are worked in)
+1. **Fast tests.** CI on the session branch: one build, then shards xp 1, tiling 2, construct 3, mc 1, cross-look 3 beside the jobs of
+   today; first cut acts-construct (691 s) and drop what runs twice (persona-selftest, xp and agent in e2e, ratchets).
+   Here `merge-gate.sh --changed`: the `need_bins` line of each gate says what it starts (construct starts xp and tiling, so the
+   crate graph alone is not safe), path rules for data; a gate without a line always runs.
+   *Done when* a planted bug per look turns its shard red and the time is measured (goal: CI under 15 minutes).
+2. **The net.** The tours of xp and tiling run as a check in CI, repaired where they aged, before the refactoring starts.
+3. **Stacking core** in `crates/chora-kit/src/wm/stacking/` (kit does not know chora-draw, so "no drawing" is enforced), from the code
+   that exists. Small steps, xp the same after each: (a) pure functions; (b) `Metrics` instead of Luna constants; (c) tiling
+   resizes with the mouse on them, the first real second user; (d) xp's focus onto the kit's `Focus`, alone; (e) window list,
+   order, minimise, maximise; (f) drag and resize state; if time is left (g) desktops and switcher list. Before (e): the
+   command lists of the main xp operations as recorded tests. Values in, `Change`s out, no `Look` trait. No new feature inside.
+4. **The proof:** a plain window manager in `examples/`, not shipped: title bar only, one button on the left, focus follows the
+   pointer, a click does not raise, windows open under the pointer, two desktops. Code copied from xp is a fault of the core.
+5. **Tours complete.** Keys, settings, methods and dialogs come from the product (`settings.get`, schemas, `clients.list`, a list
+   per look); shown means the runtime logged the act. Gaps first in xp and tiling, then construct and mc. From the same acts:
+   the full tour as a check and a short film to show. Doors keep the cells that test absence.
+6. **Daily driver without the ZBook:** a long run per look for crashes and leaks, install from the package, hotplug; flaws of the
+   open list that block or lose work come at once, whatever step runs.
+7. **Simulated users**, a fresh one per look that changed. Findings: reproduce, red test, fix.
+8. **Hand-over on 3 January.** Nothing new on the last day: dev green, films, open list, steps for the ZBook.
 
-Between the steps, docs: one source per fact. `docs/` has 130,000 words; finished plans shrink to their decision, doubled
-passages go. Each removal is archived here first and listed for the owner.
+Dropped first if time runs short, in this order: gap-free tours of construct and mc, 3 (g), docs beyond finished plans.
+After 3 January: panel and desktop neutral (a move out of `plugins/chora-xp/` and a neutral protocol, not a renaming).
+
+## Decided by the session, to be told
+- The core is a library, not a program: one program must own the keyboard. Changes D73 and docs/xp-split.md (record with step 3).
+- The Luna frame library keeps its place; its name `chora-stack` changes when the core exists, to avoid confusion.
 
 ## Not in this plan
-Pixel polish of XP beyond bugs, Volume Control window, render on demand, a theme system, the repository split, new voice models.
+Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window, render on demand, a theme system, the repository split, new voice models.
 
 ## Open list
 - **All:** nothing found says so, a program name shows three ways (Terminal, foot, Foot), 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** mouse resize (step 3), layout names, count of hidden windows, open terminals stay dark after Light, "tags" wording,
+- **tiling:** mouse resize (step 3c), layout names, count of hidden windows, open terminals stay dark after Light, "tags" wording,
   bar and borders change colour at different speeds.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, step-back hint in a cube desktop, mc pane hides behind a cylinder.
