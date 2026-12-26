@@ -724,6 +724,7 @@ impl Construct {
     /// on a floating plane pulls a window out: a drop over a face gives
     /// the window back. On the empty space any pane under the pointer
     /// takes the press, on a face only a pane nearer than the face.
+    /// A press on the name of a pane is for that pane.
     /// Whether it took the press.
     pub(crate) fn press_on_a_pane(&mut self, event: &Event) -> Result<bool, ClientError> {
         let mode = self.cube.as_ref().map(|c| c.view().mode());
@@ -741,7 +742,7 @@ impl Construct {
             return Ok(false);
         };
         let pane = if *node == LOOK || self.is_card(node) {
-            self.pane_at(*position)
+            self.name_at(*position).or_else(|| self.pane_at(*position))
         } else if cube::face_of(node).is_some() {
             self.pane_before_cube(*position)
         } else {

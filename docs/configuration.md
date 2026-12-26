@@ -1169,6 +1169,7 @@ readline and `Alt+Left` of a browser.
 check it.
 
 The key of the setting `modifier` with a drag on a pane moves the pane.
+So does a plain drag on its name.
 It moves sideways along its face, and away or nearer as the pointer goes
 up or down. As the flavor, the construct grabs this drag, so it reaches
 no window; without the grab, which another client may hold, a press with

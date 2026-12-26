@@ -482,8 +482,9 @@ impl Construct {
     }
 
     /// A press on the space or on a pane that shows a node texture, at a
-    /// point of the output: with the modifier on a pane, it starts to move
-    /// the pane; else a drag looks around, but not in a face of the cube,
+    /// point of the output: with the modifier on a pane, or on the name of
+    /// one, it starts to move the pane; else a drag looks around, but not
+    /// in a face of the cube,
     /// whose view is fixed. The walk takes the keyboard.
     pub(crate) fn press(&mut self, at: [f64; 2], held: bool) -> Result<(), ClientError> {
         self.pointer = Some(at);
@@ -494,7 +495,8 @@ impl Construct {
             let walk = self.keys_to_the_walk();
             self.rt.conn.apply(vec![walk])?;
         }
-        if let Some(i) = self.pane_at(at).filter(|_| held) {
+        let named = self.name_at(at);
+        if let Some(i) = named.or_else(|| self.pane_at(at).filter(|_| held)) {
             let pane = &self.panes[i];
             self.moving = Some(Moving::starting(&pane.name, at, pane.at, pane.yaw));
             let grab = space::hit(&self.lens, &self.pose, at, pane.at, pane.size, pane.yaw);
@@ -589,7 +591,7 @@ impl Construct {
         if self.hand_released()? {
             return Ok(());
         }
-        if let Some(i) = self.clicked_pane_stood_back(at) {
+        if let Some(i) = self.clicked_pane(at) {
             return self.fly_in(i);
         }
         if self.moving.is_some() && self.cube.is_some() {
@@ -612,13 +614,17 @@ impl Construct {
         self.rt.conn.apply(commands)
     }
 
-    /// The pane of a press that the cube stood back gave to a pane and
-    /// that ends as a click, within `CLICK` of the press: the press moves
-    /// that pane no more.
-    fn clicked_pane_stood_back(&mut self, at: [f64; 2]) -> Option<usize> {
+    /// The pane of a press on its name, or that the cube stood back gave to
+    /// it, and that ends as a click, within `CLICK` of the press: the press
+    /// moves that pane no more.
+    fn clicked_pane(&mut self, at: [f64; 2]) -> Option<usize> {
         let stood_back = (self.cube.as_ref())
             .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Navigate);
-        let moving = self.moving.as_ref().filter(|_| stood_back)?;
+        let moving = self.moving.as_ref()?;
+        let hit = self.pane_at(moving.from).map(|i| &self.panes[i].name);
+        if !stood_back && hit == Some(&moving.name) {
+            return None;
+        }
         let far = (at[0] - moving.from[0]).hypot(at[1] - moving.from[1]);
         if far > crate::cube::CLICK {
             return None;

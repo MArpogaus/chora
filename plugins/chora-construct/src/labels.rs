@@ -42,6 +42,8 @@ pub(crate) struct Label {
     cap: f64,
     /// The opacity; 0 while it hides.
     pub(crate) level: f64,
+    /// The box where it shows on the screen.
+    place: [f64; 4],
 }
 
 impl Label {
@@ -128,6 +130,9 @@ impl Construct {
                 continue;
             };
             placed.push(at);
+            if let Some(label) = self.labels.get_mut(&k) {
+                label.place = at;
+            }
             commands.push(update(&id(k), PropsUpdate::at([at[0], at[1]])));
             let level = if focus == Some(k) { 1.0 } else { quiet };
             commands.extend(self.fade_label(k, level));
@@ -139,6 +144,17 @@ impl Construct {
             commands.extend(self.fade_label(k, 0.0));
         }
         commands
+    }
+
+    /// The pane whose name shows at a point of the screen. The name is the
+    /// handle of its pane: a drag on it moves the pane.
+    pub(crate) fn name_at(&self, [x, y]: [f64; 2]) -> Option<usize> {
+        let hit = |label: &Label| {
+            let [left, top, right, bottom] = label.place;
+            label.level > 0.0 && (left..right).contains(&x) && (top..bottom).contains(&y)
+        };
+        let mut labels = self.labels.iter();
+        labels.find_map(|(k, label)| hit(label).then_some(*k))
     }
 
     /// Takes the names away whose pane has gone or has another index.
@@ -252,6 +268,7 @@ impl Construct {
             width,
             cap,
             level: level.unwrap_or(0.0),
+            place: [0.0; 4],
         };
         self.labels.insert(k, label);
         if level.is_some() {
@@ -494,6 +511,7 @@ mod tests {
             width: 80.0,
             cap: 84.0,
             level: 1.0,
+            place: [0.0; 4],
         };
         let (cut, whole) = (label("Index of\u{2026}"), label("Index of /home"));
         assert!(cut.serves("Index of /home", 90.0));

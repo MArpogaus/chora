@@ -104,7 +104,8 @@ rule 5. `plans/construct-hud.md` adds the section.
     in the light theme and 0.85 in the dark. A name keeps 8 px clear of
     every nearer pane, of the cube, of a cylinder and of the other names:
     the one in focus is placed first, then from near to far, and a name
-    without room hides until it has 16 px. The face label of a cube is the
+    without room hides until it has 16 px. The name is the handle of its
+    pane: a drag on it moves the pane, a click flies in. The face label of a cube is the
     same bare text over the hints. The person can hide the names: then
     only a pane that the pointer rests on shows its name, and all of them
     while a question is open.

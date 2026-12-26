@@ -613,6 +613,32 @@ fn the_pane_ahead_has_the_strong_name() {
     assert_eq!(levels, [quiet, 1.0]);
 }
 
+/// The name of a program is its handle, as a simulated user on 12-26 took
+/// it: a drag on it moves the program, not the view, and a click flies in.
+#[test]
+fn the_name_of_a_pane_is_its_handle() {
+    let mut construct = with_panes("label-handle", &[("a", [0.0, 1400.0], [400.0, 300.0])]);
+    (construct.pose, construct.cube) = (crate::Pose::default(), None);
+    construct.label_commands();
+    let b = construct.screen_box_of(&construct.panes[0]);
+    let on = [f64::midpoint(b[0], b[2]), b[3] + 18.0];
+    assert_eq!(construct.name_at(on), Some(0));
+    construct.press(on, false).unwrap();
+    assert!(construct.drag.is_none(), "the view stays");
+    let to = [on[0] + 100.0, on[1]];
+    construct.moved(to).unwrap();
+    assert!(construct.panes[0].at[0] > 50.0, "the pane follows");
+    construct.release(to, None).unwrap();
+    assert!(construct.moving.is_none() && !construct.in_pane());
+    construct.lifts.clear();
+    construct.label_commands();
+    let b = construct.screen_box_of(&construct.panes[0]);
+    let on = [f64::midpoint(b[0], b[2]), b[3] + 18.0];
+    construct.press(on, false).unwrap();
+    construct.release(on, None).unwrap();
+    assert!(construct.in_pane(), "a click flies in");
+}
+
 /// The owner, 12-24: it shall be possible to hide the names. Hidden, the pane under the pointer has its name
 /// once the pointer rests on it, and every pane while a question is open.
 #[test]
