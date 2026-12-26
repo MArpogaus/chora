@@ -257,15 +257,29 @@ beats:
     - {menu: {has: [Control Panel, Notepad, Search, Run..., Log Off, Turn Off Computer], lacks: [Lock, Screenshot, Foot, Foot Client]}}
     - {node: {absent: ['xp-pager-0-{face}', 'xp-pager-1-{face}', 'xp-pager-2-{face}', 'xp-pager-3-{face}']}}
   - name: Open the Control Panel
-    steps:
-    - {do: menu, item: Control Panel}
-    - {do: wait, seconds: 1.0}
-    assert:
-    - {open: [xp-menu]}
-    - {capture: {name: control-panel, differs_from: space}}
-  - name: Start the Notepad
     closes: [xp-menu]
     steps:
+    - {do: menu, item: Control Panel}
+    - {do: wait, until: still, for: {node: xp-dlg-control-content-c-category-0}, seconds: 4.0}
+    assert:
+    - {open: [xp-dlg-control]}
+    - {capture: {name: control-panel, differs_from: space}}
+  - name: Pick a category
+    steps:
+    - {do: click, node: xp-dlg-control-content-c-category-0}
+    - {do: wait, until: still, for: {node: xp-dlg-control-content-c-task-0}, seconds: 4.0}
+    assert:
+    - {node: {present: [xp-dlg-control-content-c-back, xp-dlg-control-content-c-item-1]}}
+  - name: Close the Control Panel
+    steps:
+    - {do: click, node: xp-dlg-control-close}
+    - {do: wait, seconds: 0.4}
+    assert:
+    - {open: []}
+  - name: Start the Notepad
+    steps:
+    - {do: click, node: 'xp-start-{face}'}
+    - {do: wait, seconds: 0.6}
     - {do: menu, item: Notepad, mark: notepad.open}
     - {do: wait, until: still, for: {window: Notepad}, seconds: 6.0}
     assert:

@@ -1076,7 +1076,7 @@ class Showcase(unittest.TestCase):
         stages = {st["name"]: st for beat in playbook.load()["beats"] for st in beat["stages"]}
 
         def waits(name):
-            return sum(float(s["seconds"]) for s in stages[name]["steps"] if s["do"] == "wait")
+            return sum(float(s["seconds"]) for s in stages[name]["steps"] if s["do"] == "wait" and "until" not in s)
 
         self.assertLessEqual(waits("The person says yes"), 2.0)
         self.assertLessEqual(waits("Stop the recording"), 0.6)
