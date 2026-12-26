@@ -269,7 +269,7 @@ impl Construct {
     }
 
     /// The other client that owns the window `surface`.
-    fn manager_of(&mut self, surface: &str) -> Result<Option<String>, ClientError> {
+    pub(crate) fn manager_of(&mut self, surface: &str) -> Result<Option<String>, ClientError> {
         let node = self.rt.conn.query(&format!("id:{surface}"))?.pop();
         Ok(node.and_then(|n| n.owner).filter(|o| o != crate::NAME))
     }

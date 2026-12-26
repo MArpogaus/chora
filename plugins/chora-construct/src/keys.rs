@@ -26,23 +26,13 @@ pub fn not_started(language: Language) -> &'static str {
 
 impl Construct {
     /// A key of every look from a grab while the camera is in a pane, or on
-    /// its way into one: the key list steps out of the pane first, since
-    /// the list takes the keyboard. The step out gave the keyboard to the walk, so the list
-    /// finds no window with it: with a cube open the window of the pane is
-    /// noted when the list closes, for the step back to name the way into
-    /// a face for it, and the walk keeps the keyboard (sh-77b, rpc2-2).
+    /// its way into one: the key list and the settings show over the pane,
+    /// and its window gets the keyboard back when they close.
     pub(crate) fn grabbed_key(&mut self, system: &System) -> Result<(), ClientError> {
         if matches!(system, System::Keys | System::Settings) {
             let _ = chora_kit::menu::dismiss();
             let window = self.a_window_has_keys();
-            let inside = self.in_pane();
-            self.fly_out()?;
-            let pane = (self.stepped_out.as_ref().filter(|_| inside)).map(|(pane, _)| pane.clone());
-            self.toggle_sheet(*system == System::Settings, window)?;
-            if self.help && self.cube.is_some() {
-                self.help_left = pane.filter(|surface| self.own_window(surface));
-            }
-            return Ok(());
+            return self.toggle_sheet(*system == System::Settings, window);
         }
         perform(self, system)
     }

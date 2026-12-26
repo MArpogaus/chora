@@ -1423,8 +1423,8 @@ The power menu, the lock and the screenshot are the scripts of
 `flavors/shared`, and the launcher lists the entries of that folder,
 among them Chat with a helper. These keys are grabs, so they work
 whatever has the keyboard: the walk, a pane, the launcher or the chat. The
-key list and the settings are the one exception: from a pane their key
-first steps out, since they take the keyboard. One overlay shows at a
+key list and the settings show over a pane that the person is in, and its
+window gets the keyboard back when they close. One overlay shows at a
 time in every look: the launcher, the power menu, the key list, the
 settings and the window list each close the one that shows, and the key
 of the launcher closes an open launcher. The chat closes them as it

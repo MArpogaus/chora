@@ -397,7 +397,8 @@ impl Construct {
     /// a pane the keyboard back, so that the bar names the way into a face
     /// for it as before the help (rpc2-2). Beside a cube the core still
     /// names the window of a pane that the person stepped out of: the walk
-    /// had the keys then, and has them again.
+    /// had the keys then, and has them again. In a pane, or on the way into
+    /// one, its window is noted, also before the core names it.
     fn help_takes_keyboard(&mut self) -> Result<(), ClientError> {
         if self.cube.is_none() && !self.keys_with_pane() {
             return Ok(());
@@ -405,6 +406,10 @@ impl Construct {
         let typed = self.keys_with_pane();
         let window = self.focused_surface()?;
         match window.as_deref() {
+            _ if self.in_pane() => {
+                let inside = self.inside().filter(|surface| self.own_window(surface));
+                self.help_back = window.or(inside);
+            }
             Some(surface) if !self.own_window(surface) => {
                 if let Some(host) = &mut self.cube {
                     host.note_focus(window);
@@ -454,7 +459,13 @@ impl Construct {
             }
             return Ok(());
         };
-        let flown = self.flown.as_ref().is_some_and(|f| f.surface == surface);
+        if self.in_pane() && !self.own_window(&surface) {
+            if let Some(manager) = self.manager_of(&surface)? {
+                self.activate_by(&manager, &surface);
+            }
+            return Ok(());
+        }
+        let flown = self.inside().is_some_and(|inside| inside == surface);
         let shown = (self.panes.iter()).any(|p| p.window() == Some(&surface) && self.in_sight(p));
         if !(flown || shown) {
             if let Some(host) = &mut self.cube {

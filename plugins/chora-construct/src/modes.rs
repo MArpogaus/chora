@@ -437,7 +437,12 @@ impl Construct {
     /// The window of a face gets the keyboard, through the window manager
     /// of the faces.
     pub(crate) fn activate_in_face(&mut self, surface: &str) {
-        let call = json!({"client": self.face_manager(), "method": "activate",
+        self.activate_by(&self.face_manager(), surface);
+    }
+
+    /// The window manager `manager` gives its window `surface` the keyboard.
+    pub(crate) fn activate_by(&mut self, manager: &str, surface: &str) {
+        let call = json!({"client": manager, "method": "activate",
             "params": {"surface": surface}});
         let wait = super::float::ANSWER;
         let activated: Result<Value, _> = (self.rt.conn).call_within("methods.call", call, wait);

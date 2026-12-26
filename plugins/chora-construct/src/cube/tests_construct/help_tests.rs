@@ -78,7 +78,6 @@ fn the_window_of_a_pane_is_kept_through_the_key_list_for_the_step_back() {
 #[test]
 fn the_window_of_a_pane_is_kept_when_the_list_opens_on_the_way_into_it() {
     let (mut construct, core, _lines) = in_a_face_beside_a_pane("help-pane-glide", false);
-    keyboard_leaves_with_the_node(&core);
     construct.fly_in(0).unwrap();
     assert!(
         construct.flown.is_none() && construct.in_pane(),
@@ -86,48 +85,37 @@ fn the_window_of_a_pane_is_kept_when_the_list_opens_on_the_way_into_it() {
     );
     construct.grabbed_key(&System::Keys).unwrap();
     construct.toggle_help().unwrap();
+    let given = core.model().lock().unwrap().focuses.last().cloned();
+    assert_eq!(given, Some(Some("s1".into())));
+    core.model().lock().unwrap().scene.set_focused(Some("s1"));
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s1"))).unwrap();
     construct
         .mode_act(Act::StepBack, crate::modes::By::Person)
         .unwrap();
     assert_eq!(construct.put_window().as_deref(), Some("s1"));
 }
 
-/// The key list in a pane with no cube leaves the keyboard with the walk
-/// when it closes, so that Return flies into the pane again (doors).
+/// A simulated user on 12-26 opened the settings from a program, closed
+/// them and typed on: the settings had taken them out of the program, and
+/// what they typed walked them away.
 #[test]
-fn the_key_list_leaves_the_keyboard_with_the_walk_without_a_cube() {
-    let (mut construct, core) = in_the_pane("help-pane-walk");
-    construct.cube = None;
-    let before = core.model().lock().unwrap().focuses.len();
-    construct.grabbed_key(&System::Keys).unwrap();
-    construct.glide = None;
-    construct.toggle_help().unwrap();
-    assert!(!construct.help);
-    let focuses = core.model().lock().unwrap().focuses.split_off(before);
-    assert!(
-        !focuses.contains(&Some("s1".into())),
-        "no window is given the keyboard: {focuses:?}"
-    );
-    assert!(construct.walk_keys, "the walk has the keyboard");
-}
-
-/// The core may still name the window of the pane as the one with the
-/// keyboard as the key list opens: the close notes it too when the face
-/// covers the pane (rpc2-2).
-#[test]
-fn a_pane_window_that_still_has_the_keyboard_is_noted_when_the_list_closes() {
-    let (mut construct, _core) = in_the_pane("help-pane-held");
-    construct.grabbed_key(&System::Keys).unwrap();
-    construct.help_back = Some("s1".into());
-    construct.glide = None;
-    construct.pose = crate::space::Pose::default();
-    construct.panes[0].at = [0.0, 5000.0];
-    construct.toggle_help().unwrap();
-    assert_eq!(
-        construct.cube.as_ref().and_then(|c| c.noted_window()),
-        Some("s1"),
-        "the covered window is noted for the step back"
-    );
+fn a_sheet_over_a_pane_gives_it_the_keyboard_back() {
+    for (tag, sheet) in [("keys", System::Keys), ("settings", System::Settings)] {
+        for cube in [false, true] {
+            let (mut construct, core) = in_the_pane(&format!("help-pane-{tag}-{cube}"));
+            if !cube {
+                construct.cube = None;
+            }
+            let before = core.model().lock().unwrap().focuses.len();
+            construct.grabbed_key(&sheet).unwrap();
+            assert!(construct.help && construct.in_pane(), "{tag}, cube {cube}");
+            construct.grabbed_key(&sheet).unwrap();
+            assert!(!construct.help && construct.in_pane());
+            let focuses = core.model().lock().unwrap().focuses.split_off(before);
+            assert_eq!(focuses.last(), Some(&Some("s1".into())), "{focuses:?}");
+            assert!(!construct.walk_keys);
+        }
+    }
 }
 
 /// After a step out of a pane the keys walk, whatever window the core
