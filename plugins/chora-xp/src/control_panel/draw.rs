@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 
 use super::{CATEGORIES, ControlPanel, ICON, SIZE, TITLE, View};
 use crate::{
-    dialog::{self, BLACK, BLUE, Control, GRAY, Page, WHITE},
+    dialog::{self, BLACK, BLUE, Control, Page, WHITE},
     text::{Font, Text, wrap_most},
     theme::{Picture, Rect, Theme},
 };
@@ -49,6 +49,8 @@ const MENUS: [(&str, i32, i32, bool); 6] = [
     ("Tools", 167, 41, false),
     ("Help", 208, 37, true),
 ];
+/// The gray of the bars for what the window cannot do, `GrayText` of XP.
+const GRAY_TEXT: [u8; 4] = [172, 168, 153, 255];
 /// The blue of a link, of a link under the pointer and of a heading.
 const LINK: [u8; 4] = [33, 93, 198, 255];
 const LINK_HOT: [u8; 4] = [66, 142, 255, 255];
@@ -356,9 +358,9 @@ impl Canvas<'_> {
         self.tool("search", [167, 72], ("system-search", "Search"), true);
         self.draw(|_, body| {
             body.svg(
-                r##"<path d="M71 41h5l-2.5 3zM122 41h5l-2.5 3zM352 42h5l-2.5 3z" fill="#A1A192"/><path d="M245 34.500h7l2 2h8v4h4l-3 12h-18z" fill="#E4E2D8" stroke="#A1A192"/><path d="M245 52l3.5-11.500h17" fill="none" stroke="#A1A192"/><rect x="323.5" y="35.5" width="22" height="17" fill="#F4F3EE" stroke="#A1A192"/><path d="M324 38.500h21" stroke="#A1A192" stroke-width="3"/><path d="M327 43.500h4M333 43.500h4M339 43.500h4M327 48.500h4M333 48.500h4M339 48.500h4" stroke="#A1A192" stroke-width="3"/>"##,
+                r##"<path d="M71 41h5l-2.5 3zM122 41h5l-2.5 3zM352 42h5l-2.5 3z" fill="#ACA899"/><path d="M245 34.500h7l2 2h8v4h4l-3 12h-18z" fill="#E4E2D8" stroke="#ACA899"/><path d="M245 52l3.5-11.500h17" fill="none" stroke="#ACA899"/><rect x="323.5" y="35.5" width="22" height="17" fill="#F4F3EE" stroke="#ACA899"/><path d="M324 38.500h21" stroke="#ACA899" stroke-width="3"/><path d="M327 43.500h4M333 43.500h4M339 43.500h4M327 48.500h4M333 48.500h4M339 48.500h4" stroke="#ACA899" stroke-width="3"/>"##,
             )
-            .text(Text::new("Folders", Font::Ui, GRAY, [270, 35, 44, 17]))
+            .text(Text::new("Folders", Font::Ui, GRAY_TEXT, [270, 35, 44, 17]))
         });
     }
 
@@ -374,7 +376,7 @@ impl Canvas<'_> {
                     if name == "back" { 1 } else { -1 }
                 ))
             });
-            self.text(label, Font::Ui, GRAY, [x + 30, 35, w - 30, 17]);
+            self.text(label, Font::Ui, GRAY_TEXT, [x + 30, 35, w - 30, 17]);
             return;
         }
         let looks = [false, true].map(|hot| {
@@ -410,7 +412,7 @@ impl Canvas<'_> {
             let veil = r##"<rect x="624" y="66" width="19" height="19" fill="#ECE9D8" fill-opacity="0.6"/>"##;
             canvas.icon(body, "go-jump", 16, [625, 67]).svg(veil)
         });
-        self.text("Go", Font::Ui, GRAY, [647, 67, 24, 17]);
+        self.text("Go", Font::Ui, GRAY_TEXT, [647, 67, 24, 17]);
     }
 
     /// The menu bar, with the mark of the start button at its end.
@@ -421,7 +423,7 @@ impl Canvas<'_> {
         for (title, x, w, on) in MENUS {
             if !on {
                 self.draw(|_, body| {
-                    body.text(Text::new(title, Font::Ui, GRAY, [x, 2, w, 18]).centered())
+                    body.text(Text::new(title, Font::Ui, GRAY_TEXT, [x, 2, w, 18]).centered())
                 });
                 continue;
             }
