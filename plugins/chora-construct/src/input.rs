@@ -618,8 +618,8 @@ impl Construct {
     /// it, and that ends as a click, within `CLICK` of the press: the press
     /// moves that pane no more.
     fn clicked_pane(&mut self, at: [f64; 2]) -> Option<usize> {
-        let stood_back = (self.cube.as_ref())
-            .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Navigate);
+        let stood_back =
+            (self.cube.as_ref()).is_some_and(|c| c.view().mode() == crate::view::Mode::Navigate);
         let moving = self.moving.as_ref()?;
         let hit = self.pane_at(moving.from).map(|i| &self.panes[i].name);
         if !stood_back && hit == Some(&moving.name) {
@@ -789,12 +789,11 @@ impl Construct {
     /// cube (co-84 r2).
     pub(crate) fn cube_key(&mut self) {
         if let Some(host) = &self.cube {
-            let stood_back =
-                !self.in_pane() && host.view().mode() == chora_kit::modes::Mode::Navigate;
+            let stood_back = !self.in_pane() && host.view().mode() == crate::view::Mode::Navigate;
             let act = if stood_back {
-                chora_kit::modes::Act::StepIn
+                crate::view::Act::StepIn
             } else {
-                chora_kit::modes::Act::StepBack
+                crate::view::Act::StepBack
             };
             if let Err(err) = self.mode_act(act, crate::modes::By::Person) {
                 self.tell(&err.to_string());

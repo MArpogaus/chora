@@ -8,9 +8,9 @@ use std::sync::{
 
 use super::close_tests::in_a_face_beside_a_pane;
 use crate::Construct;
+use crate::view::Act;
 use chora_kit::{
     actions::System,
-    modes::Act,
     testing::{FakeCore, focus_changed},
 };
 

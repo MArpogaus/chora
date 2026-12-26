@@ -679,11 +679,7 @@ fn before_a_cylinder_the_bar_and_the_keys_are_those_of_the_cylinder() {
     let stands = |construct: &Construct| construct.cube.as_ref().unwrap().view().mode();
     for (key, held) in [("Escape", Some("Alt")), ("Return", None)] {
         construct.event(pressed(key, held)).unwrap();
-        assert_eq!(
-            stands(&construct),
-            chora_kit::modes::Mode::Navigate,
-            "{key}"
-        );
+        assert_eq!(stands(&construct), crate::view::Mode::Navigate, "{key}");
     }
 }
 

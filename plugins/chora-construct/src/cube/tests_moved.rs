@@ -5,11 +5,9 @@
 use std::time::{Duration, Instant};
 
 use super::{FACES, Health, Turn, tests::host_of};
+use crate::view::Act;
 use crate::{Config, Construct, Flown, NAME, Pose, config, settings};
-use chora_kit::{
-    modes::Act,
-    testing::{FakeCore, Log},
-};
+use chora_kit::testing::{FakeCore, Log};
 use chora_scene::{OutputInfo, Transform};
 
 use serde_json::{Value, json};
@@ -157,7 +155,7 @@ fn a_pane_and_a_cube_hold_no_unbound_super_chord() {
 /// (`a_grabbed_key_ends_the_tap_of_a_lone_modifier_of_another_client`).
 #[test]
 fn a_cube_in_use_mode_leaves_the_super_tap_to_the_program() {
-    use chora_kit::modes::Act;
+    use crate::view::Act;
     let (mut construct, _) = on_core("leave-tap", |_, _| None);
     construct.cube = Some(host_of(FACES));
     construct.regrab().unwrap();

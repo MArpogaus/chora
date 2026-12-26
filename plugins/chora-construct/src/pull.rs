@@ -358,7 +358,7 @@ impl Construct {
 
     /// The cube stands back, or is on its way there.
     fn stands_back(&self) -> bool {
-        (self.cube.as_ref()).is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Navigate)
+        (self.cube.as_ref()).is_some_and(|c| c.view().mode() == crate::view::Mode::Navigate)
     }
 
     /// The pane of a dropped window goes over `LIFT_MS` from the hand to
@@ -645,12 +645,12 @@ impl Construct {
         let Some(host) = self.cube.as_mut() else {
             return Ok(());
         };
-        if host.view().mode() != chora_kit::modes::Mode::Navigate {
+        if host.view().mode() != crate::view::Mode::Navigate {
             return Ok(());
         }
         if unplaced.is_none() && host.front_output() == output {
             host.note_focus(Some(surface.to_owned()));
-            return self.mode_act(chora_kit::modes::Act::StepIn, crate::modes::By::Person);
+            return self.mode_act(crate::view::Act::StepIn, crate::modes::By::Person);
         }
         host.forget_focus(surface);
         self.walk_keys = true;
@@ -858,7 +858,7 @@ impl Construct {
         use crate::names::{Unput, not_put};
         let host = self.cube.as_ref()?;
         let language = chora_kit::words::Language::of_session();
-        let stood_back = host.view().mode() == chora_kit::modes::Mode::Navigate;
+        let stood_back = host.view().mode() == crate::view::Mode::Navigate;
         let moved = if !self.own_window(surface) {
             Some(Unput::Gone)
         } else if self.in_pane() {
@@ -1143,7 +1143,7 @@ impl Construct {
     /// face manager with no such frame, and while the cube stands back.
     fn window_in_face(&mut self, i: usize) -> Option<[f64; 2]> {
         let host = self.cube.as_ref()?;
-        if host.view().mode() != chora_kit::modes::Mode::Use {
+        if host.view().mode() != crate::view::Mode::Use {
             return None;
         }
         let output = host.front_output();

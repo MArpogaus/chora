@@ -33,7 +33,7 @@ impl Host {
     /// rest, with a margin of `CLEAR` of its width on each side; and its
     /// centre.
     fn stood_clear(&self, lens: &space::Lens) -> Option<([f64; 2], [f64; 4])> {
-        let rest = self.rest_angle(self.front);
+        let rest = Host::rest_angle(self.front);
         let b = self.box_at(lens, &self.overlook(lens), rest)?;
         let margin = CLEAR * (b[2] - b[0]);
         Some((self.centre(), [b[0] - margin, b[1], b[2] + margin, b[3]]))

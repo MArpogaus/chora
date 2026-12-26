@@ -13,7 +13,8 @@ use super::{
     hud::{self, Role},
     space, update,
 };
-use chora_kit::{glass::Type, modes::Mode, runtime};
+use crate::view::Mode;
+use chora_kit::{glass::Type, runtime};
 use chora_scene::{InputMode, NodeKind, ipc::RpcError};
 
 const ROLE: Role = Role::Face(Type::Small, 500);

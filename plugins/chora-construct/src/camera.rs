@@ -935,7 +935,7 @@ impl Construct {
     /// Whether the person is stepped into the cube, also while they are in
     /// a pane that they reached from there.
     pub(crate) fn cube_in_use(&self) -> bool {
-        (self.cube.as_ref()).is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Use)
+        (self.cube.as_ref()).is_some_and(|c| c.view().mode() == crate::view::Mode::Use)
     }
 
     /// A terminal by its key: in the walk, beside the panes; from use mode,

@@ -3,7 +3,7 @@
 //! use mode as the drag of a window manager turned its own cube, and the
 //! window manager of the faces holds no such binding (`WM7b`).
 
-use chora_kit::modes::Mode;
+use crate::view::Mode;
 
 use super::{ClientError, Construct};
 

@@ -1,9 +1,8 @@
-//! Geometries of panes (D76): the slots of panes in one 3D context of
-//! the core. Each shape is a [`Geometry`]: its slots, the transform of a
-//! slot at a turn, the turn between neighbour slots, and the slots that
-//! look away from the eye, which the plugin hides (D19). The shape is
-//! the cube: four side faces at 90 degrees around a centre, with an optional
-//! top and bottom.
+//! The geometry of the cube (D76): the slots of its faces in one 3D
+//! context of the core, the transform of a slot at a turn, the turn between
+//! neighbour slots, and the slots that look away from the eye, which the
+//! construct hides (D19). Four faces stand at 90 degrees around a centre.
+//! The cylinder has a geometry of its own ([`crate::cylinder`]).
 //!
 //! The space is the one of a 3D context: x to the right, y down and z
 //! away from the eye, in logical pixels. The cube has its centre at the
@@ -12,52 +11,47 @@
 #![allow(clippy::many_single_char_names, reason = "the names of the math")]
 
 use std::{
-    f64::consts::{PI, TAU},
+    f64::consts::{FRAC_PI_2, PI, TAU},
     time::{Duration, Instant},
 };
 
 /// A 4x4 matrix in column-major order, as `transform` of a node takes it.
 pub type Matrix = [f64; 16];
 
-/// A geometry of panes (D76, ar-6): slots for panes, the transform of
-/// each slot at a turn about the y axis, and which slots face the eye.
-/// The slots of the ring stand one [`Geometry::step`] apart around the
-/// centre, at [`Geometry::reach`] from it; slot `i` comes to the front,
-/// at z = -reach, at [`Geometry::turn_of`]`(i)`. Further slots, such as
-/// the caps of a cube, follow the ring.
-pub trait Geometry: std::fmt::Debug + Send + Sync {
-    /// The name of the shape, such as `cube`.
-    fn name(&self) -> &'static str;
+/// The number of faces, the slots of the ring that a turn goes round.
+pub const FACES: usize = 4;
+/// The angle between two neighbour slots of the ring.
+pub const STEP: f64 = FRAC_PI_2;
 
-    /// The number of slots.
-    fn slots(&self) -> usize;
+/// A cube of four faces of `size`, a quarter turn apart, `size[0]` deep.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cube {
+    /// The width and height of a face.
+    pub size: [f64; 2],
+}
 
-    /// The number of slots in the ring that a turn goes round.
-    fn ring(&self) -> usize;
-
-    /// The size of the node of slot `i`.
-    fn size_of(&self, i: usize) -> [f64; 2];
-
+impl Cube {
     /// How far the plane of a slot of the ring lies from the centre.
-    fn reach(&self) -> f64;
+    pub fn reach(&self) -> f64 {
+        self.size[0] / 2.0
+    }
 
     /// The transform of slot `i` at `turn`, the angle about the y axis.
-    fn slot(&self, i: usize, turn: f64) -> Matrix;
-
-    /// The angle between two neighbour slots of the ring.
-    fn step(&self) -> f64 {
-        TAU / f64::from(u32::try_from(self.ring()).unwrap_or(u32::MAX).max(1))
+    /// At turn 0, face 0 looks at the eye, at z = -depth / 2.
+    pub fn slot(&self, i: usize, turn: f64) -> Matrix {
+        let local = ring_slot(self.size, self.reach(), -Self::turn_of(i % 4));
+        times(&yaw(turn), &local)
     }
 
     /// The turn that brings slot `i` of the ring to the front.
-    fn turn_of(&self, i: usize) -> f64 {
-        -f64::from(u32::try_from(i).unwrap_or(u32::MAX)) * self.step()
+    pub fn turn_of(i: usize) -> f64 {
+        -f64::from(u32::try_from(i).unwrap_or(u32::MAX)) * STEP
     }
 
     /// The transform of a plane that lies over slot `i` at `turn`, with
     /// its corner at `at` of the slot, lifted by `lift` off the slot
     /// toward its front.
-    fn lifted(&self, i: usize, turn: f64, at: [f64; 2], lift: f64) -> Matrix {
+    pub fn lifted(&self, i: usize, turn: f64, at: [f64; 2], lift: f64) -> Matrix {
         let offset = columns(
             [1.0, 0.0, 0.0],
             [0.0, 1.0, 0.0],
@@ -71,9 +65,9 @@ pub trait Geometry: std::fmt::Debug + Send + Sync {
     /// cosine of the angle between its front, which looks along -z of
     /// the slot, and the way from its centre to the eye; 1 face on, 0
     /// edge on, below 0 when it looks away.
-    fn facing(&self, i: usize, turn: f64, eye: [f64; 3]) -> f64 {
+    pub fn facing(&self, i: usize, turn: f64, eye: [f64; 3]) -> f64 {
         let m = self.slot(i, turn);
-        let [w, h] = self.size_of(i);
+        let [w, h] = self.size;
         let centre = [0, 1, 2].map(|r| m[r] * w / 2.0 + m[4 + r] * h / 2.0 + m[12 + r]);
         let normal = [0, 1, 2].map(|r| -m[8 + r]);
         let way = [0, 1, 2].map(|k| eye[k] - centre[k]);
@@ -83,73 +77,8 @@ pub trait Geometry: std::fmt::Debug + Send + Sync {
     }
 
     /// Whether slot `i` at `turn` shows its front to an eye at `eye`.
-    fn faces_eye(&self, i: usize, turn: f64, eye: [f64; 3]) -> bool {
+    pub fn faces_eye(&self, i: usize, turn: f64, eye: [f64; 3]) -> bool {
         self.facing(i, turn, eye) > 0.0
-    }
-}
-
-/// A cube of faces of `size`: the side faces have this size, so the cube
-/// is `size[0]` deep; the top and the bottom, with `caps`, are squares of
-/// `size[0]`. Its ring is the four sides, a quarter turn apart.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Cube {
-    /// The width and height of a side face.
-    pub size: [f64; 2],
-    /// Whether the cube has a top and a bottom face.
-    pub caps: bool,
-}
-
-/// The index of the top face, with caps.
-pub const TOP: usize = 4;
-/// The index of the bottom face, with caps.
-pub const BOTTOM: usize = 5;
-
-impl Geometry for Cube {
-    fn name(&self) -> &'static str {
-        "cube"
-    }
-
-    /// Four sides, and two caps with `caps`.
-    fn slots(&self) -> usize {
-        if self.caps { 6 } else { 4 }
-    }
-
-    fn ring(&self) -> usize {
-        4
-    }
-
-    fn size_of(&self, i: usize) -> [f64; 2] {
-        if i >= TOP {
-            [self.size[0], self.size[0]]
-        } else {
-            self.size
-        }
-    }
-
-    fn reach(&self) -> f64 {
-        self.size[0] / 2.0
-    }
-
-    /// At turn 0, face 0 looks at the eye, at z = -depth / 2.
-    fn slot(&self, i: usize, turn: f64) -> Matrix {
-        let [w, h] = self.size;
-        let d = w / 2.0;
-        let local = match i {
-            TOP => columns(
-                [1.0, 0.0, 0.0],
-                [0.0, 0.0, -1.0],
-                [0.0, 1.0, 0.0],
-                [-d, -h / 2.0, d],
-            ),
-            BOTTOM => columns(
-                [1.0, 0.0, 0.0],
-                [0.0, 0.0, 1.0],
-                [0.0, -1.0, 0.0],
-                [-d, h / 2.0, -d],
-            ),
-            side => ring_slot(self.size, d, -self.turn_of(side % 4)),
-        };
-        times(&yaw(turn), &local)
     }
 }
 
@@ -268,15 +197,12 @@ impl Turn {
 
 #[cfg(test)]
 mod tests {
-    use std::f64::consts::FRAC_PI_2;
-
     use super::*;
 
     #[test]
     fn a_lifted_plane_leaves_its_face_toward_the_front() {
         let cube = Cube {
             size: [400.0, 300.0],
-            caps: false,
         };
         assert_eq!(cube.lifted(0, 0.0, [0.0, 0.0], 0.0), cube.slot(0, 0.0));
         let plane = cube.lifted(0, 0.0, [10.0, 20.0], 50.0);
@@ -290,7 +216,6 @@ mod tests {
 
     const CUBE: Cube = Cube {
         size: [1280.0, 800.0],
-        caps: false,
     };
 
     fn apply(m: &Matrix, [u, v, z]: [f64; 3]) -> [f64; 3] {
@@ -303,8 +228,6 @@ mod tests {
 
     #[test]
     fn four_side_faces_ring_the_centre() {
-        assert_eq!(CUBE.slots(), 4);
-        assert_eq!(Cube { caps: true, ..CUBE }.slots(), 6);
         let d = 640.0;
         let centres = [[0.0, 0.0, -d], [-d, 0.0, 0.0], [0.0, 0.0, d], [d, 0.0, 0.0]];
         for (i, want) in centres.into_iter().enumerate() {
@@ -322,7 +245,7 @@ mod tests {
     #[test]
     fn a_turn_of_a_face_brings_it_to_the_front() {
         for i in 0..4 {
-            let at = CUBE.slot(i, CUBE.turn_of(i));
+            let at = CUBE.slot(i, Cube::turn_of(i));
             let front = CUBE.slot(0, 0.0);
             for p in [[0.0, 0.0, 0.0], [1280.0, 800.0, 0.0], [300.0, 100.0, 0.0]] {
                 assert!(close(apply(&at, p), apply(&front, p)), "face {i}");
@@ -337,13 +260,8 @@ mod tests {
             (0..4).filter(|&i| CUBE.faces_eye(i, turn, eye)).collect()
         };
         assert_eq!(shown(0.0), vec![0]);
-        assert_eq!(shown(CUBE.turn_of(1)), vec![1]);
+        assert_eq!(shown(Cube::turn_of(1)), vec![1]);
         assert_eq!(shown(-FRAC_PI_2 / 3.0).len(), 2);
-        let caps = Cube { caps: true, ..CUBE };
-        assert_eq!(caps.size_of(TOP), [1280.0, 1280.0]);
-        assert!(caps.faces_eye(TOP, 0.0, [0.0, -3000.0, -3000.0]));
-        assert!(!caps.faces_eye(BOTTOM, 0.0, [0.0, -3000.0, -3000.0]));
-        assert!(caps.faces_eye(BOTTOM, 0.0, [0.0, 3000.0, -3000.0]));
     }
 
     #[test]

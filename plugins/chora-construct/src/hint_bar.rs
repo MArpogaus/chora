@@ -34,7 +34,7 @@ impl Construct {
             self.manager_on_screen()
         } else {
             let in_face = |c: &&crate::cube::Host| {
-                c.view().mode() == chora_kit::modes::Mode::Use && !c.steps() && !command
+                c.view().mode() == crate::view::Mode::Use && !c.steps() && !command
             };
             (self.cube.as_ref().filter(in_face))
                 .map(|c| [c.client().to_owned(), c.front_output()])
@@ -322,7 +322,7 @@ impl Construct {
     /// The hint and the key ask the same (co-79).
     pub(crate) fn put_window(&self) -> Option<String> {
         let host = self.cube.as_ref()?;
-        let stood_back = host.view().mode() == chora_kit::modes::Mode::Navigate;
+        let stood_back = host.view().mode() == crate::view::Mode::Navigate;
         if !stood_back || !host.works() {
             return None;
         }
@@ -630,7 +630,7 @@ impl Construct {
     /// it from the start, as the face fills the screen then.
     fn hint_set_at_rest(&mut self, turning: bool) -> Option<crate::hints::Set> {
         let into_face =
-            |c: &crate::cube::Host| c.steps() && c.view().mode() == chora_kit::modes::Mode::Use;
+            |c: &crate::cube::Host| c.steps() && c.view().mode() == crate::view::Mode::Use;
         if self.cube.as_ref().is_some_and(into_face) {
             None
         } else if turning {
@@ -909,7 +909,7 @@ impl Construct {
             "windows" => self.open_list()?,
             "keys" => self.toggle_help()?,
             "step-back" if self.flown.is_none() && self.cube.is_some() => {
-                self.mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)?;
+                self.mode_act(crate::view::Act::StepBack, crate::modes::By::Person)?;
             }
             "step-back" => self.step_out()?,
             "cube" => self.cube_key(),

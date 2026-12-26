@@ -28,8 +28,8 @@ impl Host {
             turning: self.turning(),
             turn_ms: self.turn_ms,
             mode: match self.view.mode() {
-                chora_kit::modes::Mode::Use => "use",
-                chora_kit::modes::Mode::Navigate => "navigate",
+                crate::view::Mode::Use => "use",
+                crate::view::Mode::Navigate => "navigate",
             }
             .into(),
         }

@@ -931,7 +931,7 @@ fn the_words_of_the_hint_bar_fade_with_their_keys() {
     chora_kit::clock::set(Some(0.0));
     construct.draw_hints().unwrap();
     let host = construct.cube.as_mut().unwrap();
-    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    assert!(host.act(crate::view::Act::StepIn, std::time::Instant::now()));
     construct.draw_modes().unwrap();
     let model = core.model();
     let scene = &model.lock().unwrap().scene;
@@ -945,7 +945,7 @@ fn the_words_of_the_hint_bar_fade_with_their_keys() {
 /// click from then on, and stand whole at the next step back.
 #[test]
 fn the_hint_bar_fades_as_a_step_in_begins() {
-    use chora_kit::modes::Act;
+    use crate::view::Act;
     let (mut construct, core, _lines) = super::with_hint_bar("hints-fade");
     let turn = crate::modes::chip_node(chora_kit::words::Word::TurnLeft);
     let see = |id: &str| {

@@ -3,7 +3,7 @@
 //! mode the cube stands back, the construct has the keyboard, and the
 //! person turns the cube or steps into a face. The chips at the bottom
 //! right, above the taskbar of the face, are the visible way: STEP BACK
-//! in use mode, TURN LEFT, TURN RIGHT and STEP IN in navigate mode. `chora_kit::modes` holds the
+//! in use mode, TURN LEFT, TURN RIGHT and STEP IN in navigate mode. `crate::view` holds the
 //! model; this file draws it and takes its input.
 
 use super::{
@@ -12,10 +12,8 @@ use super::{
     faces::{self, Health},
     input::walk_key,
 };
-use chora_kit::{
-    modes::{Act, Mode, View},
-    words::{Language, Word},
-};
+use crate::view::{Act, Mode, View};
+use chora_kit::words::{Language, Word};
 use chora_scene::{Event, ipc::PressState};
 
 use serde_json::{Value, json};

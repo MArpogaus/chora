@@ -4,11 +4,9 @@
 use std::time::Instant;
 
 use super::with_hint_bar;
+use crate::view::Act;
 use crate::{Construct, PANES};
-use chora_kit::{
-    modes::Act,
-    testing::{FakeCore, Log, focus_changed, has},
-};
+use chora_kit::testing::{FakeCore, Log, focus_changed, has};
 use chora_scene::{Command, NodeKind, PropsUpdate, ROOT};
 
 use serde_json::Value;

@@ -13,12 +13,8 @@ use std::{
 
 use super::tests::host_of;
 use super::{CUBE, EDGE, EDGE_GLOW, EDGE_WIDTH, FACES, Health, face_id, fill_id, mirror_id};
-use crate::{Config, Construct, MIRRORS, NAME, PANES, config, settings};
-use chora_kit::{
-    geometry::Cube,
-    modes::Act,
-    testing::{FakeCore, Log, focus_changed, has},
-};
+use crate::{Config, Construct, MIRRORS, NAME, PANES, config, geometry::Cube, settings, view::Act};
+use chora_kit::testing::{FakeCore, Log, focus_changed, has};
 use chora_scene::{Command, Event, InputMode, NodeKind, OutputInfo, PropsUpdate, ROOT, Transform};
 
 use serde_json::{Value, json};
@@ -555,7 +551,7 @@ fn a_turn_ends_on_its_face_when_the_cube_steps() {
     assert!(host.turn.is_none(), "the turn ended");
     assert_eq!(host.front, 1, "the front is the next face");
     assert!(
-        (host.angle - host.shape.turn_of(1)).abs() < 1e-9,
+        (host.angle - Cube::turn_of(1)).abs() < 1e-9,
         "{}",
         host.angle
     );
@@ -654,7 +650,6 @@ fn the_face_nodes_are_hidden_and_the_fills_pass_the_pointer_on() {
     let outputs = ["VIRTUAL-1".to_owned(), "VIRTUAL-2".to_owned()];
     let cube = Cube {
         size: [1280.0, 800.0],
-        caps: false,
     };
     let nodes = construct.face_nodes(&outputs, &cube);
     assert_eq!(
@@ -1312,7 +1307,7 @@ fn the_cube_the_person_opens_stands_back() {
     let host = construct.cube.as_ref().expect("the key opens a cube");
     assert_eq!(
         host.view.mode(),
-        chora_kit::modes::Mode::Navigate,
+        crate::view::Mode::Navigate,
         "the cube stands back"
     );
 }
@@ -1357,7 +1352,7 @@ fn a_cube_that_opens_standing_back_never_fills_the_screen() {
             _ => None,
         });
         let m = place.map(|place| *place.matrix());
-        let middle = |m: chora_kit::geometry::Matrix| {
+        let middle = |m: crate::geometry::Matrix| {
             let [w, _] = construct.panes[0].size;
             [m[0] * w / 2.0 + m[12], m[2] * w / 2.0 + m[14]]
         };
@@ -2043,7 +2038,7 @@ fn a_pane_dragged_past_the_cube_neither_jumps_nor_is_cut() {
     let host = construct.cube.as_ref().unwrap();
     let corner = (0..4)
         .flat_map(|i| {
-            let (m, w) = (host.world(i), host.size_of(i)[0]);
+            let (m, w) = (host.world(i), host.face_size()[0]);
             [0.0, w].map(|u| crate::space::depth(&pose, [m[0] * u + m[12], m[2] * u + m[14]]))
         })
         .fold(f64::MAX, f64::min);

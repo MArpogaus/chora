@@ -7,11 +7,9 @@
 //! the construct, so no key goes into a window the person cannot see.
 
 use super::{host_of, with_hint_bar};
+use crate::view::Mode;
 use crate::{Construct, LOOK, Moving, PANES};
-use chora_kit::{
-    modes::Mode,
-    testing::{FakeCore, Log},
-};
+use chora_kit::testing::{FakeCore, Log};
 use chora_scene::{Command, NodeKind, PropsUpdate, ROOT};
 
 use serde_json::{Value, json};
@@ -29,7 +27,7 @@ fn dragging_stood_back_on(tag: &str, faces: usize) -> (Construct, FakeCore, Log)
     let (mut construct, core, lines) = with_hint_bar(tag);
     if faces != 2 {
         let mut host = host_of(faces);
-        assert!(host.act(chora_kit::modes::Act::StepBack, std::time::Instant::now()));
+        assert!(host.act(crate::view::Act::StepBack, std::time::Instant::now()));
         host.stand = 1.0;
         host.step = None;
         construct.cube = Some(host);
@@ -318,7 +316,7 @@ fn a_drop_on_a_third_face_leaves_no_key_for_the_step_in_after_a_turn_back() {
     assert_eq!(construct.cube.as_ref().unwrap().front_face(), (0, 3));
     lines.lock().unwrap().clear();
     construct
-        .mode_act(chora_kit::modes::Act::StepIn, crate::modes::By::Person)
+        .mode_act(crate::view::Act::StepIn, crate::modes::By::Person)
         .unwrap();
     assert!(
         !activated(&lines, "s1"),
@@ -445,7 +443,7 @@ fn draw_the_pane(construct: &mut Construct) {
     };
     let cube = construct.cube.as_ref().unwrap();
     let mut nodes = vec![crate::cube::construct::cube_group()];
-    nodes.extend(construct.face_nodes(&cube.outputs, &*cube.shape));
+    nodes.extend(construct.face_nodes(&cube.outputs, &cube.shape));
     nodes.extend(construct.edge_nodes());
     let drawn = [crate::SKY, crate::FOG];
     nodes.extend(
@@ -632,7 +630,7 @@ fn a_step_in_during_the_landing_still_ends_with_the_window() {
     chora_kit::clock::set(Some(0.0));
     let point = [640.0, 400.0];
     assert!(construct.drop_on_a_face("VIRTUAL-1", point).unwrap());
-    let step_in = chora_kit::modes::Act::StepIn;
+    let step_in = crate::view::Act::StepIn;
     construct
         .mode_act(step_in, crate::modes::By::Person)
         .unwrap();

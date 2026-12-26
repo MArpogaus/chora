@@ -24,18 +24,22 @@ use std::{
 
 use chora_kit::{
     float::{self, Floating},
-    geometry::{Geometry, Matrix, Turn},
-    modes::{Act, View},
     words::Language,
 };
 use chora_scene::NodeKind;
 
 use super::{
     ClientError, Command, Construct, FLY_MS, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
-    Transform, create, faces::Health, update,
+    Transform, create,
+    faces::Health,
+    geometry::{Cube, Matrix, STEP, Turn},
+    update,
+    view::{Act, View},
 };
 
 use self::start::{Tail, launch};
+
+pub(crate) use crate::geometry::FACES;
 
 /// The group of the cube in the camera group, and the prefix of a face.
 pub(crate) const CUBE: &str = "construct-cube";
@@ -81,8 +85,6 @@ const POLL: Duration = Duration::from_millis(100);
 pub(crate) const REST: f64 = 22.0 * std::f64::consts::PI / 180.0;
 /// The mirror image of a face in the floor.
 const MIRROR: &str = "construct-cube-mirror-";
-/// The most faces: the side faces of a cube.
-pub(crate) const FACES: usize = 4;
 /// The most that a window lifts off its face to clear the planes of a
 /// neighbour face, and the room it keeps from them.
 const CLEAR_CAP: f64 = 2.0 * float::LIFT;
@@ -107,7 +109,7 @@ pub(crate) struct Host {
     tail: Tail,
     health: Vec<Health>,
     /// The geometry of the faces (D76).
-    shape: Box<dyn Geometry>,
+    shape: Cube,
     /// How long the last turn by a key or a method took (`cube.list`).
     turn_ms: Option<u64>,
     /// The centre on the ground, (x, z), and the yaw of the cube: face 0
@@ -173,10 +175,10 @@ pub(crate) struct Host {
     pub(crate) drops_later: Vec<crate::stand::LateDrop>,
 }
 
-/// The slot of the geometry of the kit that shows face `i`: the slots of
-/// its ring of `ring` run the other way round.
-fn mirrored(i: usize, ring: usize) -> usize {
-    if i < ring { (ring - i) % ring } else { i }
+/// The slot of the geometry that shows face `i`: its slots run the other
+/// way round.
+fn mirrored(i: usize) -> usize {
+    (FACES - i) % FACES
 }
 
 /// The id of the plain fill of face `i`.
@@ -493,21 +495,16 @@ impl Host {
     pub(crate) fn nearest_corner(&self, pose: &Pose) -> f64 {
         (0..self.outputs.len())
             .flat_map(|i| {
-                let (m, width) = (self.world(i), self.size_of(i)[0]);
+                let (m, width) = (self.world(i), self.face_size()[0]);
                 [0.0, width].map(|u| [m[0] * u + m[12], m[2] * u + m[14]])
             })
             .map(|at| super::space::depth(pose, at))
             .fold(f64::MAX, f64::min)
     }
 
-    /// The size of the node of face `i`.
-    pub(crate) fn size_of(&self, i: usize) -> [f64; 2] {
-        self.shape.size_of(i)
-    }
-
-    /// The angle between two neighbour faces.
-    pub(crate) fn step(&self) -> f64 {
-        self.shape.step()
+    /// The size of the node of a face.
+    pub(crate) fn face_size(&self) -> [f64; 2] {
+        self.shape.size
     }
 
     /// Whether the front face covers a pane at `at` for the eye of
@@ -523,37 +520,34 @@ impl Host {
     /// right when a drag to the left turns the cube: the geometry of the
     /// kit puts them at the left, so the sides and the turn are mirrored.
     pub(crate) fn face_at(&self, i: usize, angle: f64) -> Matrix {
-        self.shape.slot(mirrored(i, self.shape.ring()), -angle)
+        self.shape.slot(mirrored(i), -angle)
     }
 
-    /// A plane lifted over face `i` at `angle`, as `Geometry::lifted`.
+    /// A plane lifted over face `i` at `angle`, as `Cube::lifted`.
     pub(crate) fn lifted_at(&self, i: usize, angle: f64, at: [f64; 2], lift: f64) -> Matrix {
-        self.shape
-            .lifted(mirrored(i, self.shape.ring()), -angle, at, lift)
+        self.shape.lifted(mirrored(i), -angle, at, lift)
     }
 
     /// How squarely face `i` at `angle` looks at the eye.
     pub(crate) fn facing_at(&self, i: usize, angle: f64, eye: [f64; 3]) -> f64 {
-        self.shape
-            .facing(mirrored(i, self.shape.ring()), -angle, eye)
+        self.shape.facing(mirrored(i), -angle, eye)
     }
 
     /// Whether face `i` at `angle` shows its front to the eye.
     pub(crate) fn faces_eye_at(&self, i: usize, angle: f64, eye: [f64; 3]) -> bool {
-        self.shape
-            .faces_eye(mirrored(i, self.shape.ring()), -angle, eye)
+        self.shape.faces_eye(mirrored(i), -angle, eye)
     }
 
     /// The angle at which face `i` rests at the front.
-    pub(crate) fn rest_angle(&self, i: usize) -> f64 {
-        -self.shape.turn_of(mirrored(i, self.shape.ring()))
+    pub(crate) fn rest_angle(i: usize) -> f64 {
+        -Cube::turn_of(mirrored(i))
     }
 
     /// The shadows of the cube on the floor, in the form of the shadows of
     /// panes: centre x and z, half width, and the lift with the yaw.
     pub(crate) fn shadows(&self, ground: f64) -> Vec<[f64; 4]> {
         let [x, z] = self.centre();
-        let lift = (ground - self.size_of(0)[1] / 2.0).max(0.0);
+        let lift = (ground - self.face_size()[1] / 2.0).max(0.0);
         let face = self.world(0);
         let yaw = face[8].atan2(face[10]);
         let half = super::shadow_z(self.shape.reach(), self.faded_in());
@@ -587,7 +581,7 @@ impl Host {
         let mut flip = IDENTITY;
         flip[5] = -1.0;
         flip[13] = -2.0 * ground;
-        let size = self.size_of(i);
+        let size = self.face_size();
         let k = size[0] / super::panes::mirror_size(size)[0];
         let mut scale = IDENTITY;
         scale[0] = k;
@@ -654,7 +648,7 @@ impl Host {
     /// `pose` on its way home, as far back as the `share` of the way needs
     /// for the edge between two faces of a cube that turns.
     pub(crate) fn clear_of_the_turn(&self, pose: &Pose, share: f64) -> Pose {
-        let back = clearance(self.angle, self.step(), self.shape.reach());
+        let back = clearance(self.angle, STEP, self.shape.reach());
         behind(pose, share * back)
     }
 
@@ -662,7 +656,7 @@ impl Host {
     /// cube as `REST`, and turned so that the corners of the cube on the
     /// screen are centred on the view axis.
     pub(crate) fn overlook(&self, lens: &super::space::Lens) -> Pose {
-        let round = self.yaw - REST * self.step() / FRAC_PI_2;
+        let round = self.yaw - REST;
         let [x, z] = self.centre();
         let away = super::space::depth(&self.home, self.at) + self.far;
         let mut pose = behind(
@@ -675,7 +669,8 @@ impl Host {
             away,
         );
         for _ in 0..5 {
-            let Some(([lo, hi], _)) = self.outline(lens, &pose, self.rest_angle(self.front)) else {
+            let Some(([lo, hi], _)) = self.outline(lens, &pose, Host::rest_angle(self.front))
+            else {
                 break;
             };
             pose.yaw += ((lo.midpoint(hi) - lens.w / 2.0) / lens.focal).atan();
@@ -711,7 +706,7 @@ impl Host {
         for i in 0..self.outputs.len() {
             let world = mul4(&placement(self.centre(), self.yaw), &self.face_at(i, angle));
             let m = super::space::screen_matrix(lens, pose, &world);
-            let [w, h] = self.size_of(i);
+            let [w, h] = self.face_size();
             for (u, v) in [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)] {
                 if m[3] * u + m[7] * v + m[15] <= 1e-6 {
                     return None;
@@ -865,13 +860,13 @@ impl Host {
     /// middle: the distance of the eye over the focal length.
     fn edge_scale(&self, face: usize) -> f64 {
         let m = self.face_at(face, self.angle);
-        let [w, h] = self.size_of(face);
+        let [w, h] = self.face_size();
         let centre = [0, 1, 2].map(|r| m[r] * w / 2.0 + m[4 + r] * h / 2.0 + m[12 + r]);
         let reach = (0..3)
             .map(|k| (centre[k] - self.seen_from[k]).powi(2))
             .sum::<f64>()
             .sqrt();
-        let [w, h] = self.size_of(0);
+        let [w, h] = self.face_size();
         reach / super::space::Lens::new(w, h).focal
     }
 
@@ -1004,7 +999,7 @@ impl Host {
         if let Dragged::Yaw(dx) = dragged {
             let to_rest = if self.turn.take().is_some() {
                 self.queued = false;
-                self.rest_angle(self.front) - self.angle
+                Host::rest_angle(self.front) - self.angle
             } else {
                 0.0
             };
@@ -1018,7 +1013,7 @@ impl Host {
                 .retain(|(t, _)| time.saturating_sub(*t) <= SAMPLED);
             live.samples.push((time, at[0]));
             let reach = 2.0 * width;
-            self.angle = live.from + yaw_of(dx.clamp(-reach, reach), width, self.shape.step());
+            self.angle = live.from + yaw_of(dx.clamp(-reach, reach), width, STEP);
             self.view.act(Act::Turn(1));
         }
         dragged
@@ -1032,9 +1027,9 @@ impl Host {
             return;
         };
         let velocity = released.map_or(0.0, |time| live.velocity(time));
-        let by = settle_by(self.angle - live.base, velocity, self.step());
+        let by = settle_by(self.angle - live.base, velocity, STEP);
         self.front = next_front(self.front, by, self.outputs.len());
-        let to = self.rest_angle(self.front);
+        let to = Host::rest_angle(self.front);
         self.turn = Some(Turn::new(self.angle, to, now, SETTLE));
     }
 
@@ -1073,7 +1068,7 @@ impl Host {
     /// plane shows as a sliver beside the cube.
     fn float_share(&self, i: usize, eye: [f64; 3]) -> f64 {
         let facing = self.facing_at(i, self.angle, eye).clamp(0.0, 1.0);
-        self.stand.max(turned(self.angle, self.step())) * facing
+        self.stand.max(turned(self.angle, STEP)) * facing
     }
 
     /// The lifts at full float of the windows of face `i`: each starts at
@@ -1087,10 +1082,8 @@ impl Host {
             windows.iter().enumerate().map(lifted).collect()
         };
         let own = based(i);
-        let ring = self.shape.ring();
-        let sides = (i < ring).then(|| (based((i + 1) % ring), based((i + ring - 1) % ring)));
-        let (left, right) = sides.unwrap_or_default();
-        let width = self.size_of(i)[0];
+        let (left, right) = (based((i + 1) % FACES), based((i + FACES - 1) % FACES));
+        let width = self.face_size()[0];
         (own.iter())
             .map(|(w, base)| cleared(w, *base, width, (&left, &right)))
             .collect()
@@ -1339,7 +1332,7 @@ impl Host {
     /// The face that the label names: the nearest one while the cube
     /// turns, else the one at the front.
     pub(crate) fn label_face(&self) -> usize {
-        nearest_face(self.angle, self.outputs.len(), self.step())
+        nearest_face(self.angle, self.outputs.len(), STEP)
     }
 
     /// Whether the cube turns, by a key or by the hand.
@@ -1349,13 +1342,13 @@ impl Host {
 
     /// How much of the accent each dot of the label has now.
     pub(crate) fn dot_weights(&self) -> Vec<f64> {
-        dot_weights(self.angle, self.outputs.len(), self.step())
+        dot_weights(self.angle, self.outputs.len(), STEP)
     }
 
     /// Whether the hints stay hidden: while the cube steps, while a
     /// turn of use mode runs, and while the planes of windows land.
     pub(crate) fn hides_hints(&self) -> bool {
-        let turns_in_use = self.turn.is_some() && self.view.mode() == chora_kit::modes::Mode::Use;
+        let turns_in_use = self.turn.is_some() && self.view.mode() == crate::view::Mode::Use;
         self.steps() || self.waits() || turns_in_use
     }
 
@@ -1376,7 +1369,7 @@ impl Host {
         }
         self.queued = !fresh;
         self.front = next_front(self.front, by, self.outputs.len());
-        let to = self.rest_angle(self.front);
+        let to = Host::rest_angle(self.front);
         self.turn_ms = u64::try_from(duration.as_millis()).ok();
         self.turn = Some(if duration >= SLIDE {
             Turn::slide(self.angle, to, now, duration)
@@ -1405,7 +1398,7 @@ pub(crate) fn end(child: &mut Child) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chora_kit::geometry::Cube;
+    use crate::geometry::Cube;
 
     const PRESS: Press = Press {
         face: 0,
@@ -1538,7 +1531,6 @@ mod tests {
         let child = std::process::Command::new("true").spawn().expect("true");
         let cube = Cube {
             size: [1280.0, 800.0],
-            caps: false,
         };
         Host {
             outputs: (1..=faces).map(|i| format!("VIRTUAL-{i}")).collect(),
@@ -1549,7 +1541,7 @@ mod tests {
             since: Instant::now(),
             tail: Tail::default(),
             health: vec![Health::Up; faces],
-            shape: Box::new(cube),
+            shape: cube,
             turn_ms: None,
             at: [0.0, 832.0 + 640.0],
             yaw: 0.0,
@@ -1870,7 +1862,7 @@ mod tests {
     }
 
     pub(super) fn lens_of(host: &Host) -> super::super::space::Lens {
-        super::super::space::Lens::new(host.size_of(0)[0], host.size_of(0)[1])
+        super::super::space::Lens::new(host.face_size()[0], host.face_size()[1])
     }
 
     fn visibility(commands: &[Command], id: &str) -> Option<bool> {
@@ -2080,7 +2072,7 @@ mod tests {
         let lens = lens_of(host);
         let to = host.overlook(&lens);
         let matrix = super::super::space::screen_matrix(&lens, &to, &host.world(face));
-        let [wide, high] = host.size_of(face);
+        let [wide, high] = host.face_size();
         let [left, right] = [0.0, wide].map(|u| super::super::space::project(&matrix, u, high));
         [left[0].midpoint(right[0]), left[1].midpoint(right[1])]
     }
@@ -2112,7 +2104,7 @@ mod tests {
         for front in 0..4 {
             let mut host = host_of(4);
             host.front = front;
-            host.angle = host.rest_angle(front);
+            host.angle = Host::rest_angle(front);
             let lens = lens_of(&host);
             let to = host.overlook(&lens);
             let ([lo, hi], _) = host.outline(&lens, &to, host.angle).expect("outline");

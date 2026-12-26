@@ -28,7 +28,6 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 - `desktop_entry`: the applications of the XDG desktop files; use it for a menu or launcher.
 - `effects`: the driver of wobbly windows and the magic lamp for a window manager.
 - `float`: floating windows off a face of a shape, the method `windows.float`.
-- `geometry`: the slots of panes in a 3D context, the cube and its faces (D76).
 - `give`: the claim under a point and the method `window.give` that every window manager exports (D55).
 - `glass`: the tokens of the construct HUD (material, type, space) that the construct and `chora-assistant` share.
 - `helper`: the state machine of the helper from the events of voice; use it for the word and the door of a helper (D111).
@@ -39,7 +38,6 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 - `launch`: start a program and follow it until its window shows (D104); never track a child by hand.
 - `launcher`: the rows of `fuzzel --dmenu` for the installed programs, and what a typed text runs.
 - `log`: the log of a plugin: `tracing` to stderr through `chora_kit::log::init`, filtered by `RUST_LOG`; call it once at start, and use `eprintln` only before it runs (D120).
-- `modes`: the use and navigate modes of a view on a shape of panes, such as the cube.
 - `notice`: show, replace and dismiss a message through `chora-notify`; never draw a notice or call D-Bus yourself (D110).
 - `runtime`: the plugin runtime: connect, subscribe, export methods, grab bindings, `settings.*`, reconnect; also `runtime_file` and `report(name, err)`, the one log line of a failed request that a look keeps running through.
 - `swallow`: the Super chords that a face or pane manager binds no action for; use `Runtime::grab_swallowed` after the manager's own grabs and before `end_grabs`, so that a window gets no `Super+q` or `Super+Tab` (D118).

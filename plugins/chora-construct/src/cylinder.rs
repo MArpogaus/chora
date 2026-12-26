@@ -18,10 +18,10 @@ use super::{
 };
 use crate::{
     file::{CylinderFile, PaneFile, SeatFile},
+    geometry::Turn,
     hud::{Look, Role},
 };
 use chora_kit::{
-    geometry::Turn,
     glass::Type,
     words::{Language, Word},
 };
@@ -396,7 +396,7 @@ impl Construct {
             self.step_out()?;
         }
         if self.cube_in_use() {
-            self.mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)?;
+            self.mode_act(crate::view::Act::StepBack, crate::modes::By::Person)?;
         }
         Ok(())
     }
@@ -551,8 +551,8 @@ impl Construct {
     /// Whether something stands in the space and none of it shows.
     pub(crate) fn nothing_in_sight(&self) -> bool {
         let stands = !(self.panes.is_empty() && self.cylinders.is_empty() && self.cube.is_none());
-        let cube = (self.cube.as_ref())
-            .is_some_and(|host| host.view().mode() == chora_kit::modes::Mode::Use);
+        let cube =
+            (self.cube.as_ref()).is_some_and(|host| host.view().mode() == crate::view::Mode::Use);
         stands
             && !cube
             && !self.in_pane()

@@ -183,7 +183,7 @@ fn the_key_into_a_face_waits_for_the_face_manager_and_ends_at_a_step_in() {
         "the construct looks again soon"
     );
     let host = construct.cube.as_mut().unwrap();
-    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    assert!(host.act(crate::view::Act::StepIn, std::time::Instant::now()));
     host.put_later.as_mut().unwrap().at = std::time::Instant::now();
     construct.put_when_ready().unwrap();
     assert!(
@@ -341,7 +341,7 @@ fn every_end_of_the_wait_without_the_put_is_told() {
         let host = construct.cube.as_mut().unwrap();
         match end {
             "late" => host.put_later.as_mut().unwrap().until = now,
-            "step-in" => assert!(host.act(chora_kit::modes::Act::StepIn, now)),
+            "step-in" => assert!(host.act(crate::view::Act::StepIn, now)),
             "note" => host.note_focus(Some("s7".into())),
             "failed" => host
                 .health
@@ -854,7 +854,7 @@ fn a_step_back_while_the_camera_glides_into_a_pane_leaves_the_pane() {
     let (mut construct, core, _lines) = super::with_hint_bar("step-back-gliding-in");
     the_pane_window(&mut construct, &core);
     let host = construct.cube.as_mut().unwrap();
-    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    assert!(host.act(crate::view::Act::StepIn, std::time::Instant::now()));
     host.step = None;
     construct.fly_in(0).unwrap();
     assert!(
@@ -862,14 +862,10 @@ fn a_step_back_while_the_camera_glides_into_a_pane_leaves_the_pane() {
         "the camera glides into the pane"
     );
     construct
-        .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
+        .mode_act(crate::view::Act::StepBack, crate::modes::By::Person)
         .unwrap();
     let mode = construct.cube.as_ref().unwrap().view().mode();
-    assert_eq!(
-        mode,
-        chora_kit::modes::Mode::Navigate,
-        "the person stands back"
-    );
+    assert_eq!(mode, crate::view::Mode::Navigate, "the person stands back");
     assert!(
         !construct.in_pane(),
         "the camera leaves the pane it glided into"
@@ -885,7 +881,7 @@ fn a_step_back_on_the_way_to_a_pane_behind_the_cube_brings_the_pane_beside_it() 
     let (mut construct, core, _lines) = super::with_hint_bar("step-back-behind");
     the_pane_window(&mut construct, &core);
     let host = construct.cube.as_mut().unwrap();
-    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    assert!(host.act(crate::view::Act::StepIn, std::time::Instant::now()));
     host.step = None;
     let (centre, home) = (host.centre(), host.home());
     construct.pose = home;
@@ -894,7 +890,7 @@ fn a_step_back_on_the_way_to_a_pane_behind_the_cube_brings_the_pane_beside_it() 
     construct.fly_in(0).unwrap();
     construct.pose.yaw += 1.4;
     construct
-        .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
+        .mode_act(crate::view::Act::StepBack, crate::modes::By::Person)
         .unwrap();
     construct.pose = construct.glide.take().expect("the step back").to;
     assert!(
@@ -915,20 +911,20 @@ fn stood_back_out_of_a_pane_and_turned_the_bar_names_the_put_in_key() {
         the_pane_window(&mut construct, &core);
         let host = construct.cube.as_mut().unwrap();
         host.program = "xp".into();
-        assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+        assert!(host.act(crate::view::Act::StepIn, std::time::Instant::now()));
         host.step = None;
         construct.fly_in(0).unwrap();
         if by_hint {
             construct.step_out().unwrap();
         } else {
             construct
-                .mode_act(chora_kit::modes::Act::StepBack, crate::modes::By::Person)
+                .mode_act(crate::view::Act::StepBack, crate::modes::By::Person)
                 .unwrap();
         }
         construct.glide = None;
         construct.cube.as_mut().unwrap().step = None;
         construct
-            .mode_act(chora_kit::modes::Act::Turn(1), crate::modes::By::Person)
+            .mode_act(crate::view::Act::Turn(1), crate::modes::By::Person)
             .unwrap();
         let host = construct.cube.as_mut().unwrap();
         host.step = None;
@@ -955,7 +951,7 @@ fn the_key_sheet_opened_while_gliding_into_a_pane_keeps_the_keyboard() {
     let (mut construct, core, _lines) = super::with_hint_bar("sheet-gliding-in");
     the_pane_window(&mut construct, &core);
     let host = construct.cube.as_mut().unwrap();
-    assert!(host.act(chora_kit::modes::Act::StepIn, std::time::Instant::now()));
+    assert!(host.act(crate::view::Act::StepIn, std::time::Instant::now()));
     host.step = None;
     construct.fly_in(0).unwrap();
     construct.toggle_help().unwrap();

@@ -257,7 +257,7 @@ impl Construct {
             .as_ref()
             .filter(|_| self.cylinder_ahead().is_none());
         ahead.is_some_and(|host| {
-            host.view().mode() == chora_kit::modes::Mode::Navigate && !host.front_failed()
+            host.view().mode() == crate::view::Mode::Navigate && !host.front_failed()
         })
     }
 

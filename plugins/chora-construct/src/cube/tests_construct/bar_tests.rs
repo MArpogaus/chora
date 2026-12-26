@@ -1,7 +1,8 @@
 //! Unit tests of the hint bar that stays or goes with the cube (sh-77a),
 //! on the fake core of `tests_construct`.
 
-use chora_kit::{modes::Act, testing::has};
+use crate::view::Act;
+use chora_kit::testing::has;
 
 use super::with_hint_bar;
 

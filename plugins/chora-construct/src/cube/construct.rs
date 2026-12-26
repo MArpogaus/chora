@@ -13,13 +13,9 @@ use super::{
 };
 use crate::{
     BTreeMap, ClientError, Command, Construct, FLY_OUT_MS, PANES, Pose, PropsUpdate, RpcError,
-    Transform, Uniform, create, faces::Health, update,
+    Transform, Uniform, create, faces::Health, geometry::Cube, update, view::View,
 };
-use chora_kit::{
-    geometry::{Cube, Geometry},
-    modes::View,
-    words::Language,
-};
+use chora_kit::words::Language;
 use chora_scene::{Border, Event, InputMode, NodeKind, OutputInfo, OutputTexture, ipc::Query};
 
 use serde_json::{Value, json};
@@ -81,7 +77,7 @@ impl Construct {
             outputs.clone(),
             Some((child, tail)),
             (&manager, &command),
-            Box::new(Cube { size, caps: false }),
+            Cube { size },
         );
         host.open_now();
         if back {
@@ -89,7 +85,7 @@ impl Construct {
             self.pose.yaw = self.beside_the_cylinders(&mut host);
         }
         let mut commands = vec![cube_group()];
-        commands.extend(self.face_nodes(&outputs, &*host.shape));
+        commands.extend(self.face_nodes(&outputs, &host.shape));
         commands.extend(self.edge_nodes());
         commands.extend(host.faces([self.pose.x, self.pose.z], self.lens.ground));
         if let Some(err) = self.rt.conn.try_apply(commands)? {
@@ -172,7 +168,7 @@ impl Construct {
         outputs: Vec<String>,
         started: Option<(Child, Tail)>,
         (manager, command): (&str, &str),
-        shape: Box<dyn Geometry>,
+        shape: Cube,
     ) -> Host {
         let [fx, fz] = self.pose.forward();
         let reach = self.lens.focal + shape.reach();
@@ -429,7 +425,7 @@ impl Construct {
 
     /// The shader nodes of the faces, hidden until the first frame: each
     /// reads its output.
-    pub(super) fn face_nodes(&self, outputs: &[String], shape: &dyn Geometry) -> Vec<Command> {
+    pub(super) fn face_nodes(&self, outputs: &[String], shape: &Cube) -> Vec<Command> {
         let [r, g, b, _] = self.styled().glass.strong;
         let look = self.current_look();
         (outputs.iter().enumerate())
@@ -443,7 +439,7 @@ impl Construct {
                         NodeKind::Shader,
                         crate::MIRRORS,
                         PropsUpdate {
-                            size: Some(crate::panes::mirror_size(shape.size_of(i))),
+                            size: Some(crate::panes::mirror_size(shape.size)),
                             shader: Some(self.mirror_shader.clone()),
                             uniforms: Some(crate::panes::mirror_uniforms(
                                 win.clone(),
@@ -459,7 +455,7 @@ impl Construct {
                         NodeKind::Shader,
                         CUBE,
                         PropsUpdate {
-                            size: Some(shape.size_of(i)),
+                            size: Some(shape.size),
                             shader: Some(self.source_shader.clone()),
                             uniforms: Some(BTreeMap::from([("win".into(), win)])),
                             visible: Some(false),
@@ -471,7 +467,7 @@ impl Construct {
                         NodeKind::Rect,
                         CUBE,
                         PropsUpdate {
-                            size: Some(shape.size_of(i)),
+                            size: Some(shape.size),
                             color: Some([r, g, b, 1.0]),
                             visible: Some(false),
                             input: Some(InputMode::Pass),
@@ -526,7 +522,7 @@ impl Construct {
     fn lit_edge(&self, host: &Host, face: usize, scale: f64) -> Vec<Command> {
         let style = &self.settings.value.style;
         let [r, g, b] = style.accent;
-        let size = host.size_of(face);
+        let size = host.face_size();
         let angle = host.angle;
         let lit = PropsUpdate {
             visible: Some(true),

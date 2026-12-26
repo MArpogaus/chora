@@ -83,7 +83,7 @@ fn a_manager_pane_that_fills_the_screen_names_its_look() {
 /// begins, and of the face as the camera arrives in it.
 #[test]
 fn a_step_out_of_a_face_is_told_as_it_begins() {
-    use chora_kit::modes::Act;
+    use crate::view::Act;
     let (mut construct, core, _) = in_a_face_beside_a_pane("view-step", false);
     construct.cube.as_mut().unwrap().program = crate::config::cube_manager();
     let mut told = |act: Option<Act>| {

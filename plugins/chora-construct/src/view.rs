@@ -2,11 +2,10 @@
 //! (K4): in use mode the person works in the front pane, which takes the
 //! pointer and the keys; in navigate mode the person stands back, sees
 //! the shape, turns it and steps into a pane again. `docs/cube-modes.md`
-//! gives the flows and the words. The model is the same in every plugin
-//! that shows such a shape, so the same act does the same thing
-//! everywhere.
+//! gives the flows and the words; [`crate::modes`] draws the model and takes
+//! its input.
 
-use crate::words::Word;
+use chora_kit::words::Word;
 
 /// Where the input of the person goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -40,13 +39,13 @@ pub struct View {
 impl View {
     /// The mode.
     #[must_use]
-    pub fn mode(&self) -> Mode {
+    pub fn mode(self) -> Mode {
         self.mode
     }
 
     /// Whether the shape turns.
     #[must_use]
-    pub fn turning(&self) -> bool {
+    pub fn turning(self) -> bool {
         self.turning
     }
 
@@ -78,13 +77,13 @@ impl View {
     /// Whether the front pane takes the input: in use mode, and not while
     /// the shape turns.
     #[must_use]
-    pub fn forwards(&self) -> bool {
+    pub fn forwards(self) -> bool {
         self.mode == Mode::Use && !self.turning
     }
 
     /// The controls that show, in their order.
     #[must_use]
-    pub fn controls(&self) -> &'static [Word] {
+    pub fn controls(self) -> &'static [Word] {
         match self.mode {
             Mode::Use => &[Word::StepBack],
             Mode::Navigate => &[Word::TurnLeft, Word::TurnRight, Word::StepIn],
@@ -95,7 +94,7 @@ impl View {
     /// navigate mode, where the plugin has the keyboard. `Return` steps in;
     /// `Escape`, the way out, never does.
     #[must_use]
-    pub fn key(&self, key: &str) -> Option<Act> {
+    pub fn key(self, key: &str) -> Option<Act> {
         let stood_back = self.mode == Mode::Navigate;
         (stood_back && key == "Return").then_some(Act::StepIn)
     }

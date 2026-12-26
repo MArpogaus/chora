@@ -79,8 +79,8 @@ impl Plugin for Construct {
                 let pane = self.pull(&surface).map_err(RpcError::rejected)?;
                 Ok(json!({"pane": pane}))
             }
-            "view.step_back" => self.mode_method(chora_kit::modes::Act::StepBack),
-            "view.step_in" => self.mode_method(chora_kit::modes::Act::StepIn),
+            "view.step_back" => self.mode_method(crate::view::Act::StepBack),
+            "view.step_in" => self.mode_method(crate::view::Act::StepIn),
             "geometry.spawn" => {
                 let spawn = runtime::params(params)?;
                 self.spawn_method(&spawn).map_err(RpcError::rejected)
@@ -302,8 +302,8 @@ impl Construct {
     /// person did not step into. The person steps in before a window of
     /// theirs gets the keyboard there.
     fn walk_keeps_keys(&mut self, surface: Option<&str>) -> Result<(), ClientError> {
-        let stood_back = (self.cube.as_ref())
-            .is_some_and(|c| c.view().mode() == chora_kit::modes::Mode::Navigate);
+        let stood_back =
+            (self.cube.as_ref()).is_some_and(|c| c.view().mode() == crate::view::Mode::Navigate);
         let Some(surface) = surface.filter(|_| stood_back) else {
             return Ok(());
         };
