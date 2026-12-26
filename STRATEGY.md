@@ -438,5 +438,11 @@ Also: redo mc-chat-light (68143a10) and xp66-r2 (d9f6d5a4) on the new dev.
   self-tests in c54675543. Real find of gate-join-keys: letters typed into a window while a second window manager joined,
   a gap in the core between two swallows. Fixed in 0ecb0636c (D118 amended): old core 60-840 of ~9600, new 0 of ~37000.
 - Round 103 (0ecb0636c): film 9/9 and clean, 86 steps green, red only the two known of the container (foot config test,
-  e2e-2 session units). Pushed to dev 12-26. CI running.
-- Next: CI green, tell the owner to pull for the ZBook check; then the Control Panel window.
+  e2e-2 session units). Pushed to dev 12-26. CI fully green.
+  The owner can pull for the ZBook check.
+- Control Panel window, 5a422c7b8 on the session branch: XP's Category View and Classic View at XP's size (684 x 513),
+  measured on gb-control-panel-*.png. Four categories (those with a dialog), task pages with Back and Forward, menus and
+  toolbar; what it cannot do is gray. `start_menu.control_panel: link` (default, as XP) or `menu`. Super+comma toggles it.
+  Left: no Minimize and Maximize in our own windows (Help neither); Views and Go are gray.
+- a5b79007c: the xp beat of the film goes through the window. Round 104 runs on it.
+- Next: round 104, dev, CI; a short fresh simulated user on the xp settings; then the leftovers of all simulated users.
