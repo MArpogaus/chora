@@ -31,6 +31,7 @@ impl Wm {
             pending: None,
             target: from,
             asked: None,
+            placed: None,
             released: false,
         });
         commands
@@ -106,17 +107,25 @@ impl Wm {
 
     /// A client committed a size during or right after a resize: its
     /// frame keeps the edges that the drag does not move. The resize ends
-    /// with the commit of the last size it asked for.
+    /// with the commit of the last size it asked for. A client that rounds
+    /// its size, as a terminal to whole cells, never commits that one: its
+    /// resize ends once something else placed the window.
     pub(super) fn anchor(&mut self, i: usize) {
         let win = &mut self.windows[i];
-        let Some(resize) = self.resize.as_ref().filter(|r| r.surface == win.surface) else {
+        let Some(resize) = self.resize.as_mut().filter(|r| r.surface == win.surface) else {
             return;
         };
+        let elsewhere = win.maximized() || resize.placed.is_some_and(|at| at != win.pos);
+        if resize.released && elsewhere {
+            self.resize = None;
+            return;
+        }
         let ([x, y, fw, fh], [ow, oh]) = (resize.from, win.outer());
         win.pos = [
             if resize.edges.left { x + fw - ow } else { x },
             if resize.edges.top { y + fh - oh } else { y },
         ];
+        resize.placed = Some(win.pos);
         if resize.released && resize.asked.is_none_or(|asked| Some(asked) == win.size) {
             self.resize = None;
         }

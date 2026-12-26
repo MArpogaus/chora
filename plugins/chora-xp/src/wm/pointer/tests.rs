@@ -346,3 +346,42 @@ mod parts {
         assert_eq!(methods.lock().unwrap().len(), before, "nothing is sent");
     }
 }
+
+/// A terminal `s1` whose left border was dragged. It committed the next
+/// smaller size of whole cells, not the one asked.
+fn resized_terminal(tag: &str) -> Wm {
+    let (mut wm, _methods) = wm_on_fake_core(tag);
+    placed(&mut wm, "s1", [200, 100], [400, 300]);
+    let from = wm.windows[0].rect();
+    let edges = crate::window::Edges {
+        left: true,
+        ..Default::default()
+    };
+    wm.start_resize("s1", edges, from, [200.0, 200.0]);
+    wm.release_resize([150.0, 200.0]).expect("a resize");
+    wm.resized("s1", [445, 300]);
+    let [x, _, w, _] = wm.windows[0].rect();
+    assert_eq!(x + w, from[0] + from[2], "the right border stays");
+    wm
+}
+
+/// A commit after the terminal was moved does not pull it back to the place
+/// of the resize.
+#[test]
+fn a_resized_terminal_stays_where_it_is_moved() {
+    let mut wm = resized_terminal("resize-moved");
+    wm.windows[0].pos = [600, 400];
+    wm.resized("s1", [440, 300]);
+    assert_eq!(wm.windows[0].pos, [600, 400]);
+}
+
+/// The commit of the maximized size does not place the terminal by the
+/// resize before it.
+#[test]
+fn a_resized_terminal_maximizes_to_its_whole_area() {
+    let mut wm = resized_terminal("resize-maximized");
+    wm.toggle_maximize("s1");
+    let at = wm.windows[0].pos;
+    wm.resized("s1", [1280, 660]);
+    assert_eq!(wm.windows[0].pos, at);
+}

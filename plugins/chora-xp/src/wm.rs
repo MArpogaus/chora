@@ -268,6 +268,9 @@ struct Resize {
     target: Rect,
     /// The client size of the last configure.
     asked: Option<[i32; 2]>,
+    /// Where the last commit left the window: elsewhere means that
+    /// something else moved it since.
+    placed: Option<[i32; 2]>,
     /// The button went up; the last commit of the client may follow.
     released: bool,
 }
