@@ -29,7 +29,11 @@ printf 'panes: []\n' >"$work/chora/constructs/empty.yaml"
 
 call() { ctl call "$@"; }
 barrier() { call "$1" settings.reload >/dev/null || fail "$1 does not answer"; }
-click_on() { inject "[{\"pointer_move\": {\"position\": [$(center "$1")]}}, {\"click\": {}}]"; }
+click_on() {
+    local node=$1
+    until_ok 'ctl query "id:$node" | jq -e ".[0].rects | length > 0" >/dev/null' 80 || fail "$node does not show"
+    inject "[{\"pointer_move\": {\"position\": [$(center "$node")]}}, {\"click\": {}}]"
+}
 end_session() {
     kill "${pids[@]}" 2>/dev/null
     wait 2>/dev/null
