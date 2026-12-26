@@ -5,9 +5,15 @@
 "method construct.leave" = "leaves a space that lies over another look, here it is the look: tests/gate-construct-k2a.sh"
 "method window.give" = "a window goes to another look: chapter handover"
 
+[mc]
+"action drag" = "a window goes to another look: tests/gate-handover-matrix.sh"
+"action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
+"method window.give" = "a window goes to another look: chapter handover"
+
 # The menus and dialogs of each look, by the node that its state calls open.
 [opens]
 construct = ["construct-help", "construct-list", "construct-settings"]
+mc = ["mc-keys", "mc-settings"]
 tiling = ["tiling-keys", "tiling-settings"]
 xp = [
   "xp-ctx",

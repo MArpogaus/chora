@@ -2,6 +2,8 @@
 
 import sys, time, os, json, re, subprocess
 from launch import *
+import gaps
+from chapters import mc_page
 import launch
 from human import Quick
 from tour import Session, checker_for
@@ -244,6 +246,7 @@ panels:
         t.act("look", "The timer is up: a critical note", "A red note: Spaghetti is ready", scene="m3", still=f"03-08-alarm-{THEME}", settle=1.5, lead=0.1, cells=["act: notify.push of mc shows in chora-notify"], capture="Q", expect=Expect(verify=notice_shown("Spaghetti is ready")))
         t.done()
         slide(f"{L.dir}/slide.png", 3, f"mc: a kitchen ({THEME})", ["Hands in the dough: the recipe by voice and by remote,", "a timer card, the page turned from the sofa."], accent=(247, 118, 142))
+        gaps.note(t, "mc", f"{L.dir}/chora.log")
         t.finish(f"03-mc-{THEME}.mp4", slide=f"{L.dir}/slide.png")
         json.dump(t.rows, open(f"{OUT}/rows-mc-{THEME}.json", "w"), indent=1)
     finally:
@@ -254,9 +257,11 @@ panels:
 def dark(ctx):
     OUT = ctx.out
     L = Launcher("mc4n")
+    os.makedirs(f"{L.dir}/stub", exist_ok=True)
+    recorder_stub(f"{L.dir}/stub")
     env = L.start([f"{BIN}/chora-mc", "--manage-windows"], flavor="mc",
       extra_config={"chora-mc.yaml": "test_accept_injected_keys: true\n", "settings.yaml": "appearance:\n  dark: true\n"},
-      companions=[[f"{BIN}/chora-assistant"]])
+      companions=[[f"{BIN}/chora-notify"], [f"{BIN}/chora-assistant"]])
     S = Session(env, L.pids, BIN)
     time.sleep(5)
     def ps(scene, panel, lines):
@@ -295,7 +300,10 @@ def dark(ctx):
         was = open(os.path.join(stub, "wpctl.state")).read().strip()
         t.act("key", "Volume up on the remote", "The volume readout", scene="m10", still="03-14-volume-dark", settle=0.6, lead=0.1, contract="T4:volume", cells=["doors volume-key"], capture="Q+0.5", expect=Expect(verify=volume_changed(stub, was)))
         t.key("XF86AudioRaiseVolume"); t.wait(0.6); t.done()
+        S.call("mc", "scene.show", {"name": "agenda"})
+        mc_page.run(t, S, L)
         slide(f"{L.dir}/slide.png", 3, "mc: the sofa, dark", ["Evening, dark theme: the plan in large print,", "pages turned by the remote, the mouse as a second path."], accent=(247, 118, 142))
+        gaps.note(t, "mc", f"{L.dir}/chora.log")
         t.finish("03b-mc-dark.mp4", slide=f"{L.dir}/slide.png")
         json.dump(t.rows, open(f"{OUT}/rows-mc-dark.json", "w"), indent=1)
     finally:

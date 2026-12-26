@@ -452,12 +452,11 @@ class SceneScript:
         raise RuntimeError("scene did not stand: " + open(self.log).read()[-600:])
 
     def stop(self):
+        """The script ends its programs itself; a slow machine needs longer than two seconds for it. What is still
+        there after 20 seconds goes with its whole group, so that no program stays."""
+        self.proc.terminate()
         try:
-            os.kill(self.proc.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        time.sleep(2)
-        try:
-            os.kill(self.proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+            self.proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(self.proc.pid, signal.SIGKILL)
+            self.proc.wait()
