@@ -526,6 +526,20 @@ impl Mc {
         })
     }
 
+    /// The left edge and the width of the drawer from the edges of the
+    /// page: it ends at the column, which has the settings and the doors.
+    fn drawer_across(&self, name: &str, column: bool, [left, end]: [f64; 2]) -> [f64; 2] {
+        let beside = self.side_widths(name)[1];
+        if !column || beside == 0.0 {
+            return [left, end - left];
+        }
+        let free = beside + 4.0 * self.settings.value.scale.baseline;
+        [
+            left,
+            end.min(f64::from(self.output_size()[0]) - free) - left,
+        ]
+    }
+
     /// The boxes of the regions that show in a scene, and of its window.
     /// The header and the footer stand over the text of a page, else
     /// over the app.
@@ -567,9 +581,9 @@ impl Mc {
         };
         regions.insert(Region::Header, [header.0, 0.0, header.1, head]);
         regions.insert(Region::Footer, [footer.0, h - foot, footer.1, foot]);
-        let frame = [x - note - gap, width + 2.0 * (note + gap)];
+        let across = self.drawer_across(name, column, [x - note - gap, x + width + note + gap]);
         let drawer_top = h - foot - drawer;
-        regions.insert(Region::Drawer, [frame[0], drawer_top, frame[1], drawer]);
+        regions.insert(Region::Drawer, [across[0], drawer_top, across[1], drawer]);
         let [lw, rw] = self.side_widths(name);
         let side_top = if headless { head + b } else { top };
         let side_h = (drawer_top - b - side_top).max(b);
@@ -921,6 +935,23 @@ impl Mc {
         self.output.as_ref().map_or([0, 0], |o| o.size)
     }
 
+    /// The sheet of the drawer over the page, up to the column, and the
+    /// hairline above it.
+    fn drawer_sheet(&self, id: &str, [left, _, width, height]: [f64; 4]) -> [Command; 2] {
+        let config = &self.settings.value;
+        let (b, ground) = (config.scale.baseline, config.background());
+        let screen = f64::from(self.output_size()[0]);
+        let end = (self.column_box().filter(|column| column[2] > 0.0))
+            .map_or(screen, |column| column[0] - b);
+        let sheet = [-left, -b, end, height + b];
+        let faint = config.colors().get("faint").copied().unwrap_or(ground);
+        let rule = [0.0, -(b / 2.0).round(), width, 1.0];
+        [
+            rect(&format!("{id}-sheet"), id, sheet, ground),
+            rect(&format!("{id}-rule"), id, rule, faint),
+        ]
+    }
+
     /// Creates a region with its items, in the new set: at once when it
     /// shows the same as in the old set, else transparent until it fades
     /// in. Its docked app comes with the switch.
@@ -956,17 +987,7 @@ impl Mc {
             commands.push(rect(&format!("{id}-edge"), &id, edge, faint));
         }
         if region == Region::Drawer {
-            let baseline = config.scale.baseline;
-            let screen = f64::from(self.output_size()[0]);
-            commands.push(rect(
-                &format!("{id}-sheet"),
-                &id,
-                [-left, -baseline, screen, height + baseline],
-                config.background(),
-            ));
-            let faint = colors.get("faint").copied().unwrap_or(config.background());
-            let rule = [0.0, -(baseline / 2.0).round(), width, 1.0];
-            commands.push(rect(&format!("{id}-rule"), &id, rule, faint));
+            commands.extend(self.drawer_sheet(&id, boxes.regions[&region]));
         }
         let faint = colors.get("faint").copied().unwrap_or(config.background());
         for item in items {
@@ -1443,6 +1464,29 @@ mod tests {
             ["state", "agents", "notes"],
             "the helpers keep their place beside a window (12-24)"
         );
+    }
+
+    /// The settings and the doors stand in the column: a drawer over it
+    /// opened them out of sight.
+    #[test]
+    fn the_drawer_leaves_the_column_free() {
+        let (mut mc, model) = crate::testing::mc("drawer-column", [1280, 720]);
+        mc.show("agenda", false).unwrap();
+        mc.solo("overlay", Region::Drawer, Some(true), false)
+            .unwrap();
+        let boxes = mc.boxes_of("agenda");
+        let ([left, _, width, _], column) = (boxes[&Region::Drawer], boxes[&Region::Right]);
+        assert!(left + width < column[0], "{left} + {width}, {column:?}");
+        let sheet = format!("{}-sheet", mc.region_id(Region::Drawer));
+        let covered = {
+            let core = model.lock().unwrap();
+            let drawn = core.scene.node(&sheet).unwrap();
+            drawn.props.size.unwrap()[0]
+        };
+        assert!(covered < column[0], "covers {covered} of {column:?}");
+        mc.toggle(Region::Right, Some(false), false).unwrap();
+        let wide = mc.boxes_of("agenda")[&Region::Drawer][2];
+        assert!(wide > width, "{wide} without the column, {width} beside it");
     }
 
     #[test]

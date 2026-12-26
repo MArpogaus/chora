@@ -833,7 +833,8 @@ region. The page itself never moves when a region shows.
   both sides would leave the text less than three quarters of the measure
   of one column, the sides do not show. The columns of the grid that do
   not fit wrap into new rows.
-- `drawer` is a sheet of `size` lines over the bottom of the page, with a
+- `drawer` is a sheet of `size` lines over the bottom of the page, up to the
+  right side while that shows, with a
   hairline above it, for a docked app.
 
 A region shows only with something in it. Whether it shows comes from a
