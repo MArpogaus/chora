@@ -5,7 +5,8 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-26, evening)
-- dev = 4872b4d6f with steps 3 and 4, green on the session branch and in dev's own run (12-26).
+- dev = 19048cb7d with steps 3 and 4 and the answers to the second verdict; 25 of 25 green on the session branch, dev's own run is going.
+- mc: a window dropped on it shows after 673 ms (debug build), 492 on 11-19; 100 ms won on 12-26, the rest probably the full column.
 - Step 4, causes: menus of xp took no click on a second screen (output against scene coordinates); construct's tour pulled a window
   the way the owner gave up on 12-08; the mc gate and tour took a door before mc had placed it. All five tours are green and run
   in CI on each push. Tiling resizes a floating window with Super and the right button.

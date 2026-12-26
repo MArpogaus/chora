@@ -17,7 +17,7 @@ Verdict: CORRECT
 - [x] 2026-12-26 Correct PLAN step 1 and tell the owner: the tours of mc and construct ran and missed the bugs. → corrected, told on 12-26.
 - [x] 2026-12-26 Make a running check red for each bug planted in construct (pager by one face) and tiling (next tag); note its name in PLAN. → red with the bug, green without: `acts-tiling` (acad2e5e6),
   `acts-construct-cube` (7ef2b6e3d; the planted code serves a click on the side of the cube, not the pager).
-- [ ] 2026-12-26 Before step 5: find the cause of the red `effects` on 7e26c02b4, product or gate, with evidence in the commit; then a
-  wholly green run. Cause: the gate, its "empty" picture was black (65490fb67); the green run is open.
+- [x] 2026-12-26 Before step 5: find the cause of the red `effects` on 7e26c02b4, product or gate, with evidence in the commit; then a
+  wholly green run. Cause: the gate, its "empty" picture was black (65490fb67); green: 19048cb7d, 25 of 25.
 - [x] 2026-12-26 Let the kit apply and follow a setting in one call, used by all four looks. → a7de7202e
 - [x] 2026-12-26 Correct PLAN lines 8, 29, 34, 39-40 and 67; delete the old test folders in /tmp. (folders: done) → done.
