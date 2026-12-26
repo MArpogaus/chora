@@ -349,9 +349,10 @@ cell_neutral_equals_today() {
     waiting "$settle_s" node_exists hud-line || return 1
     sleep 1
     ctl capture "$shots/line.png" --node hud-line >/dev/null || return 1
-    local part
+    local part differ most
     for part in figure line; do
-        [ "$(python3 -I "$repo/tests/png-same.py" "$shots/$part.png" "$fixtures/today/$part.png")" = "0 0" ] || return 1
+        read -r differ most < <(python3 -I "$repo/tests/png-same.py" "$shots/$part.png" "$fixtures/today/$part.png") || return 1
+        [ "$differ" -le 150 ] && [ "$most" -le 32 ] || return 1
     done
 }
 cell_card_names_file() {

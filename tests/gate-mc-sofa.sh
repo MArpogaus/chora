@@ -468,7 +468,7 @@ click_end() {
     for pid in $(session_pids -f -- "--app-id=mcclick"); do kill "$pid"; done
     : >/dev/null
 }
-foot_row_x=540
+foot_row_x=400
 foot_row_y=322
 cell_launcher_click_row() {
     key Super+Home

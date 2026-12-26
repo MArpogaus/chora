@@ -17,6 +17,8 @@
 # FLOOR times the 1-minute load per CPU (CHORA_LOAD_PER_CPU in per-mille, for the selftest).
 # The cap is below the 10 s that the core waits for a method call (TIMEOUT,
 # crates/chora/src/methods.rs:29), past which mc fails anyway.
+# A gate without a locale takes LANG=C.UTF-8: foot warns in its window about a locale
+# without UTF-8, which no session of a person has.
 # fail TEXT ends the cell with FAIL, unless tests/known-red.txt lists the text for the
 # step in CHORA_GATE_STEP (`step|FAIL text|finding id|date`, known_red_id): then
 # `KNOWN-RED: TEXT` is printed and fail returns, the cell goes on, and the gate fails
@@ -140,6 +142,7 @@ need_bins() {
         test -x "$bin/$b" || fail "no $bin/$b; build it first"
     done
 }
+[ -n "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" ] || export LANG=C.UTF-8
 export CHORA_TEST_ACCEPT_INJECTED_KEYS=${CHORA_TEST_ACCEPT_INJECTED_KEYS:-1}
 . "$repo/tests/gate-lock.sh"
 gate_lock "$(basename "$0")" || fail "cannot take the gate lock"

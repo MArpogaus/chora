@@ -239,7 +239,7 @@ launcher_cell() {
     wait "$spid" 2>/dev/null
 }
 cell_mouse_construct() { launcher_cell construct 96 32 470; }
-cell_mouse_mc() { launcher_cell mc 575 464 300; }
+cell_mouse_mc() { launcher_cell mc 575 464 260; }
 cell_mouse_tiling() { launcher_cell tiling 35 15 470; }
 
 cell_xp_hud() {

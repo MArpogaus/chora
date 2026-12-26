@@ -163,8 +163,8 @@ placed_panels() {
     local out
     out=$(ctl query "owner:mc kind:group") || fail "ctl query of the panels failed"
     jq -r --arg p "mc-s-$1-panels-" '
-        [.[] | select((.id | startswith($p)) and (.rects | length) > 0 and
-            (.rects | to_entries[0].value) as $r | $r[2] > 0 and $r[3] > 0 and
+        [.[] | select((.id | startswith($p)) and (.rects | length) > 0) |
+            select((.rects | to_entries[0].value) as $r | $r[2] > 0 and $r[3] > 0 and
             $r[0] >= 0 and $r[1] >= 0 and $r[0] + $r[2] <= 1280 and $r[1] + $r[3] <= 800)] | length' <<<"$out"
 }
 for scene in agenda agents morning overview; do

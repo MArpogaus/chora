@@ -26,6 +26,9 @@ gap_inner() { ctl call tiling get_layout 2>/dev/null | jq -r .gap_inner; }
 shot=$XDG_CONFIG_HOME/notice.png
 base=$XDG_CONFIG_HOME/before.png
 no_notice() { [ -z "$(shown_notices)" ]; }
+bare() {
+    ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 && [ "$(python3 -I "$repo/tests/png-same.py" "$shot" "$base" --outside 8,8,12,12)" = "0 0" ]
+}
 card_shows() {
     local x y
     read -r x y < <(ctl call notify state.get 2>/dev/null | jq -r '.shown[0].rect | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"') || return 1
@@ -41,11 +44,12 @@ until_ok gap_is_30 || fail "a valid file did not reload: gap_inner is $(gap_inne
 ok "a valid file reloads: gap_inner 30"
 [ -z "$(shown_notices)" ] || fail "a valid reload shows a notice: $(shown_notices)"
 
+ctl capture --output HEADLESS-1 "$base" >/dev/null || fail "the capture before the first card"
 broken() {
     local name=$1 line=$2 pattern=$3
     dismiss_notices
     until_ok no_notice || fail "$name: the notice does not go: $(shown_notices)"
-    ctl capture --output HEADLESS-1 "$base" >/dev/null || fail "$name: the capture before the card"
+    until_ok bare 24 || fail "$name: the card before this one stays on the screen"
     cp "$file" "$file.good"
     case $name in
     line) sed -i "s/^  radius: 10/  radius: 10\n$line/" "$file" ;;
