@@ -3,6 +3,7 @@
 companions, a stand-in wpctl, the fake voice agent. Every pid is kept, and
 `stop` ends them by pid."""
 
+import contextlib
 import json
 import os
 import pathlib
@@ -239,6 +240,14 @@ def started_pids(answer):
     return [pid] if pid else []
 
 
+def companion_pids(argv, env):
+    """Starts a program beside a look, and what a session has to end of it: a program of chora waits on its own
+    30 s for a core that comes back (COME_BACK of chora_kit::runtime), and the next step would find it. Any other
+    program goes with the core; a `dbus-run-session` that a signal ends would leave its daemon."""
+    started = subprocess.run([f"{BIN}/choractl", "run", "setsid", *argv], env=env, check=False, capture_output=True, text=True)
+    return started_pids(started.stdout) if argv[0].startswith(f"{BIN}/") else []
+
+
 class Launcher:
     def __init__(self, name, size="1280x720", entries=None):
         """`entries`: the transcript of the fake voice agent, `ENTRIES` unless the chapter says another (rtr7-1:
@@ -337,12 +346,8 @@ class Launcher:
         return env
 
     def companion(self, argv, env):
-        """Starts a program beside the look as its flavor does. `stop` ends a program of chora: on its own it waits
-        30 s for a core that comes back (COME_BACK of chora_kit::runtime), and the next step would find it. Any other
-        program goes with the core; a `dbus-run-session` that a signal ends would leave its daemon."""
-        started = subprocess.run([f"{BIN}/choractl", "run", "setsid", *argv], env=env, check=False, capture_output=True, text=True)
-        if argv[0].startswith(f"{BIN}/"):
-            self.pids += started_pids(started.stdout)
+        """Starts a program beside the look as its flavor does; `stop` ends it."""
+        self.pids += companion_pids(argv, env)
 
     def ensure_notify(self, env):
         """Every product starts chora-notify; a look without it shows no notice and no launcher failure.
@@ -434,6 +439,7 @@ class SceneScript:
         out = open(self.log, "w")
         self.proc = subprocess.Popen([f"{REPO}/demo/{script}", theme], env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
         self.pids = [self.proc.pid]
+        self.companions = []
         try:
             self.await_scene()
         except BaseException:
@@ -451,9 +457,16 @@ class SceneScript:
             time.sleep(0.5)
         raise RuntimeError("scene did not stand: " + open(self.log).read()[-600:])
 
+    def companion(self, argv):
+        """Starts a program beside the look; `stop` ends it."""
+        self.companions += companion_pids(argv, self.env)
+
     def stop(self):
         """The script ends its programs itself; a slow machine needs longer than two seconds for it. What is still
         there after 20 seconds goes with its whole group, so that no program stays."""
+        for pid in self.companions:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGTERM)
         self.proc.terminate()
         try:
             self.proc.wait(timeout=20)

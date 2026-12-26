@@ -28,7 +28,7 @@ def run(ctx):
     try:
         S = Session(L.env, L.pids, BIN)
         for program in ("chora-notify", "chora-assistant"):
-            S.ctl("run", "setsid", f"{BIN}/{program}")
+            L.companion([f"{BIN}/{program}"])
         t = Quick(S, ctx.out, f"{L.dir}/work", checker=checker_for(S, ["construct"], L.dir, wallpaper={O}))
         t.begin("4b construct: a space of one's own", "04b-construct-space")
         t.jump(640, 360)
