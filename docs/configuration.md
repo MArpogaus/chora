@@ -383,6 +383,11 @@ settings reload, so a binding that the file gains shows at once. It takes
 the keyboard with `focus_node` while it shows: `Esc`, `MOD+F1`, `MOD+slash` or a
 click outside closes it, and the window that had the keys gets them back.
 
+In tiling, mc and the construct the key list and the settings also close when
+a window takes the keyboard, such as a terminal that you start while they
+show. In mc a window lends them its keyboard and has it back when they close.
+In a face of the cube the sheet of the construct keeps the keyboard instead.
+
 `MOD+Shift+space` goes to the next layout, `MOD+Ctrl+Shift+space` to the
 previous one, and each shows the layout chip, a glass chip low on the
 output that names the new layout ("Fair") for 700 ms; the chip is as big as the word that the renderer measured plus 24 px left and right and 16 px above and below, so the word sits in its middle. `MOD+space` is the

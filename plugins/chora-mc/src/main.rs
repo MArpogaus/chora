@@ -440,6 +440,9 @@ struct Mc {
     keys: keys::List,
     /// The settings of every look, while they stand in its place.
     rows: Option<rows::Rows>,
+    /// The window of the page that gave the settings or the full key list
+    /// its keyboard, and gets it back as they close.
+    sheet_window: Option<String>,
     /// Whether the key list drew the plain keys of a page the last time:
     /// it follows who holds the keyboard on the page of a window.
     keys_plain: std::cell::Cell<bool>,
@@ -603,6 +606,7 @@ impl Mc {
             solo: None,
             keys: keys::List::default(),
             rows: None,
+            sheet_window: None,
             keys_plain: std::cell::Cell::new(false),
             chat: Chat::Closed,
             slot: None,
@@ -1665,6 +1669,40 @@ mod tests {
         press_key(&mut mc, "Escape", &[]);
         press_key(&mut mc, "Escape", &[]);
         assert_eq!(mc.current.as_deref(), Some("agenda"));
+    }
+
+    /// The full key list takes the keyboard from the window of the page, so
+    /// that Escape reaches it, and gives it back as it closes.
+    #[test]
+    fn the_full_key_list_borrows_the_keyboard_of_the_window() {
+        let (mut mc, _model) = crate::testing::mc("keys-borrow", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        mc.windows.insert("agenda".into(), "s1".into());
+        mc.taken(&chora_kit::testing::focus_changed(Some("s1")))
+            .unwrap();
+        mc.perform(crate::config::Action::System(
+            chora_kit::actions::System::Keys,
+        ));
+        assert_eq!(mc.keys, crate::keys::List::All);
+        assert!(mc.held_page().is_some(), "Escape reaches the page");
+        press_key(&mut mc, "Escape", &[]);
+        assert_eq!(mc.keys, crate::keys::List::Six);
+        assert_eq!(mc.focus.surface.as_deref(), Some("s1"));
+        assert!(mc.held_page().is_none(), "the window has the keyboard back");
+    }
+
+    /// Super+Return with the full key list open: the terminal has the
+    /// keyboard, so the list goes, which Escape would not reach.
+    #[test]
+    fn the_full_key_list_goes_when_a_window_takes_the_keyboard() {
+        let (mut mc, _model) = crate::testing::mc("keys-go", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        mc.keys = crate::keys::List::All;
+        mc.taken(&chora_kit::testing::focus_changed(None)).unwrap();
+        assert_eq!(mc.keys, crate::keys::List::All, "no window took it");
+        mc.taken(&chora_kit::testing::focus_changed(Some("s1")))
+            .unwrap();
+        assert_eq!(mc.keys, crate::keys::List::Six);
     }
 
     /// A page that the user shows takes the keyboard with its node, so

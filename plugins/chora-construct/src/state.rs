@@ -415,6 +415,27 @@ pub(crate) mod tests {
         assert_eq!(c.focus(), Some(0));
     }
 
+    /// Super+Return with the key list or the settings open: the terminal has
+    /// the keyboard, so the sheet goes, which Escape would not reach.
+    #[test]
+    fn a_sheet_goes_when_a_window_takes_the_keyboard() {
+        let (mut c, core) = construct("state-sheet-goes", false);
+        c.active = true;
+        c.panes
+            .push(pane("one", "s1", Content::Window { command: None }, true));
+        for rows in [false, true] {
+            c.toggle_sheet(rows, false).unwrap();
+            c.event(chora_kit::testing::focus_changed(None)).unwrap();
+            assert!(c.help, "the look has the keyboard");
+            core.model().lock().unwrap().focuses.clear();
+            c.event(chora_kit::testing::focus_changed(Some("s1")))
+                .unwrap();
+            assert_eq!(c.state().unwrap()["open"], json!([]));
+            let sent = core.model().lock().unwrap().focuses.clone();
+            assert!(sent.is_empty(), "s1 keeps the keyboard: {sent:?}");
+        }
+    }
+
     /// The help is open while it shows.
     #[test]
     fn the_help_is_open_while_it_shows() {

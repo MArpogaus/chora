@@ -233,6 +233,7 @@ impl Mc {
         if open {
             self.rows = None;
             self.keys = crate::keys::List::Six;
+            self.sheet_window = None;
         }
         if !open {
             self.learn_rooms()?;
@@ -414,6 +415,7 @@ impl Mc {
     fn back(&mut self) {
         if self.keys == keys::List::All {
             self.keys = keys::List::Six;
+            self.sheet_gives_keyboard();
             if let Err(err) = self.render() {
                 crate::log::log_warn!("keys: {err}");
             }
@@ -458,6 +460,9 @@ impl Mc {
             return Ok(false);
         };
         self.core_focus = surface.map(String::from);
+        if surface.is_some() {
+            self.sheet_goes()?;
+        }
         self.sync_keys().map(|()| true)
     }
 

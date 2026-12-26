@@ -1055,8 +1055,11 @@ impl Tiling {
     /// A window that follows the pointer.
     ///
     fn handle_scene(&mut self, event: Event) -> Result<(), ClientError> {
-        if self.focus.hear(&event).is_some() || matches!(event, Event::FocusNode { .. }) {
-            return Ok(());
+        match self.focus.hear(&event) {
+            Some(Some(_window)) => return self.hide_sheets(),
+            Some(None) => return Ok(()),
+            None if matches!(event, Event::FocusNode { .. }) => return Ok(()),
+            None => {}
         }
         match event {
             event if Book::hears(&event) => return self.lifecycle(&event),
@@ -2772,6 +2775,22 @@ mod tests {
         tiling.act("Super+q").unwrap();
         tiling.act("Super+x").unwrap();
         assert_eq!(hints_shown(&methods).len(), 1, "once in ten seconds");
+    }
+
+    /// Super+Return with the key list open: the terminal has the keyboard,
+    /// so the list goes, which Escape would not reach.
+    #[test]
+    fn a_sheet_goes_when_a_window_takes_the_keyboard() {
+        let (mut tiling, _methods) = tiling_with_grabs("sheet-goes");
+        tiling.toggle_keys().unwrap();
+        tiling
+            .event(chora_kit::testing::focus_changed(None))
+            .unwrap();
+        assert!(tiling.sheet_open(), "no window took the keyboard");
+        tiling
+            .event(chora_kit::testing::focus_changed(Some("s1")))
+            .unwrap();
+        assert!(!tiling.sheet_open());
     }
 
     #[test]

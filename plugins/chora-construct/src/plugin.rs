@@ -255,10 +255,13 @@ impl Construct {
         if let Some(surface) = surface {
             self.window_has_keys(surface)?;
         }
-        match surface.filter(|s| self.help && self.in_a_face() && !self.owns(s)) {
-            Some(window) => self.help_retakes_keyboard(window),
-            None => self.walk_keeps_keys(surface.filter(|_| walked)),
+        if let Some(window) = surface.filter(|s| self.help && self.in_a_face() && !self.owns(s)) {
+            return self.help_retakes_keyboard(window);
         }
+        if surface.is_some() {
+            self.sheet_goes()?;
+        }
+        self.walk_keeps_keys(surface.filter(|_| walked))
     }
 
     /// A window has the keyboard: the walk lets go of the keys for one of a

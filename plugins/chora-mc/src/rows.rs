@@ -30,8 +30,6 @@ pub(crate) struct Rows {
     list: List,
     /// They brought the hidden column back, which goes with them.
     column: bool,
-    /// They took the keyboard from the window of the page.
-    window: bool,
 }
 
 /// Makes a text of the settings: the end of its id, its words, and whether
@@ -217,12 +215,11 @@ impl Mc {
             self.chat_close();
         }
         let column = self.column_box().is_none();
-        let window = self.rows_take_keyboard()?;
+        self.sheet_takes_keyboard()?;
         self.keys = keys::List::Six;
         self.rows = Some(Rows {
             list: List::default(),
             column,
-            window,
         });
         if column {
             self.toggle(Region::Right, Some(true), false)?;
@@ -230,32 +227,49 @@ impl Mc {
         self.render()
     }
 
-    /// Gives the keyboard of the window of the page to the page; whether
-    /// it had it.
-    fn rows_take_keyboard(&mut self) -> Result<bool, ClientError> {
+    /// The settings or the full key list open: the window of the page gives
+    /// its keyboard to the page, so that Escape reaches the sheet.
+    pub(crate) fn sheet_takes_keyboard(&mut self) -> Result<(), ClientError> {
         let Some(name) = self.current.clone() else {
-            return Ok(false);
+            return Ok(());
         };
         let window = self.windows.get(&name).cloned();
         let held = window.is_some() && self.core_focus == window;
         if held && self.page_keys == keys::PageKeys::Plain {
+            self.sheet_window.clone_from(&window);
             self.plain_turn = true;
             let commands = self.keyboard_to(&name, window);
             self.plain_turn = false;
             self.apply(commands)?;
         }
-        Ok(held)
+        Ok(())
     }
 
-    /// Closes the settings: the column goes if they brought it, and the
-    /// window has the keyboard back if they took it.
+    /// The settings or the full key list close: the window that gave them
+    /// the keyboard has it back.
+    pub(crate) fn sheet_gives_keyboard(&mut self) {
+        if self.sheet_window.take().is_some() {
+            self.enter_window();
+        }
+    }
+
+    /// A window took the keyboard, such as a terminal that its key started:
+    /// the sheet that had it goes, as Escape reaches it no more.
+    pub(crate) fn sheet_goes(&mut self) -> Result<(), ClientError> {
+        self.sheet_window = None;
+        if self.keys == keys::List::All {
+            self.keys = keys::List::Six;
+            self.render()?;
+        }
+        self.rows_close()
+    }
+
+    /// Closes the settings: the column goes if they brought it.
     pub(crate) fn rows_close(&mut self) -> Result<(), ClientError> {
         let Some(open) = self.rows.take() else {
             return Ok(());
         };
-        if open.window {
-            self.enter_window();
-        }
+        self.sheet_gives_keyboard();
         if open.column {
             self.toggle(Region::Right, Some(false), false)?;
         }

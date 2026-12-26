@@ -374,10 +374,35 @@ impl Construct {
                 .conn
                 .try_apply(vec![hud::fade(shown, 0.0, hud::FADE_OUT)])?;
         }
+        self.sheet_changed()
+    }
+
+    /// The key list or the settings came or went: the keys, the labels and
+    /// the chips of the modes follow.
+    fn sheet_changed(&mut self) -> Result<(), ClientError> {
         self.regrab()?;
         let label = self.label_commands();
         self.rt.conn.apply(label)?;
         self.draw_modes()
+    }
+
+    /// A window took the keyboard, such as a terminal that its key started:
+    /// the key list or the settings go, as Escape reaches them no more, and
+    /// the window keeps the keyboard.
+    pub(crate) fn sheet_goes(&mut self) -> Result<(), ClientError> {
+        if !self.help {
+            return Ok(());
+        }
+        let shown = self.sheet_id();
+        self.help = false;
+        self.rows = None;
+        self.help_query.clear();
+        self.help_left = None;
+        self.help_back = None;
+        self.rt
+            .conn
+            .try_apply(vec![hud::fade(shown, 0.0, hud::FADE_OUT)])?;
+        self.sheet_changed()
     }
 
     /// Whether a window has the keyboard and not the walk: the window of a
