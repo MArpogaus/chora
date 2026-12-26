@@ -283,7 +283,10 @@ impl Construct {
     /// that it shows at 1:1 and has the keyboard.
     fn fly_into_window(&mut self, surface: &str) -> Result<(), ClientError> {
         match (self.panes.iter()).position(|p| p.window() == Some(surface)) {
-            Some(i) => self.fly_in(i),
+            Some(i) => {
+                self.show_seat_of(i);
+                self.fly_in(i)
+            }
             None => Ok(()),
         }
     }

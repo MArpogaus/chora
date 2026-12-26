@@ -654,7 +654,7 @@ impl Construct {
         if let Some(done) = self.manager_event(event).or_else(|| self.plane_drag(event)) {
             return done.map(|()| true);
         }
-        if view.mode() == Mode::Navigate && self.press_on_a_pane(event)? {
+        if self.press_on_a_pane(event)? {
             return Ok(true);
         }
         let card = self.card_act(event);
@@ -725,7 +725,11 @@ impl Construct {
     /// the window back. On the empty space any pane under the pointer
     /// takes the press, on a face only a pane nearer than the face.
     /// Whether it took the press.
-    fn press_on_a_pane(&mut self, event: &Event) -> Result<bool, ClientError> {
+    pub(crate) fn press_on_a_pane(&mut self, event: &Event) -> Result<bool, ClientError> {
+        let mode = self.cube.as_ref().map(|c| c.view().mode());
+        if mode != Some(Mode::Navigate) {
+            return Ok(false);
+        }
         let Event::PointerPressed {
             node,
             button,
@@ -736,7 +740,7 @@ impl Construct {
         else {
             return Ok(false);
         };
-        let pane = if *node == LOOK {
+        let pane = if *node == LOOK || self.is_card(node) {
             self.pane_at(*position)
         } else if cube::face_of(node).is_some() {
             self.pane_before_cube(*position)

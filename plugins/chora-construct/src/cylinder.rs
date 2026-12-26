@@ -729,19 +729,22 @@ impl Construct {
         self.rt.conn.apply(commands)
     }
 
-    /// Whether the camera is in a pane that sits on a cylinder.
+    /// Whether the camera is in a pane that sits on a cylinder, or on its
+    /// way into one.
     pub(crate) fn in_a_seat(&self) -> bool {
-        let sits = |f: &crate::Flown| {
-            let mut panes = self.panes.iter();
-            panes.any(|p| p.source == f.surface && self.seated(&p.name))
-        };
-        self.flown.as_ref().is_some_and(sits)
+        let inside = self.inside();
+        let sits = |p: &crate::Pane| Some(&p.source) == inside.as_ref() && self.seated(&p.name);
+        self.panes.iter().any(sits)
     }
 
     /// Whether the pane `name` has a seat.
     pub(crate) fn seated(&self, name: &str) -> bool {
-        let holds = |seat: &Option<Sitter>| seat.as_ref().is_some_and(|s| s.pane == name);
-        self.cylinders.iter().any(|c| c.seats.iter().any(holds))
+        self.cylinder_of(name).is_some()
+    }
+
+    /// The cylinder that the pane `name` sits on.
+    pub(crate) fn cylinder_of(&self, name: &str) -> Option<&Cylinder> {
+        self.cylinders.iter().find(|c| c.seat_with(name).is_some())
     }
 
     /// The pane `name` leaves its seat, if it has one: it goes elsewhere.
@@ -820,8 +823,7 @@ impl Construct {
         e: f64,
         commands: &mut [Command],
     ) {
-        let holds = |seat: &Option<Sitter>| seat.as_ref().is_some_and(|s| s.pane == name);
-        let ring = (self.cylinders.iter()).find(|c| c.seats.iter().any(holds));
+        let ring = self.cylinder_of(name);
         let pane = self.panes.iter().find(|p| p.name == name);
         let (Some(ring), Some(pane)) = (ring, pane) else {
             return;
@@ -886,7 +888,7 @@ impl Construct {
         commands.extend(self.note_words(Some(i))?);
         self.rt.conn.apply(commands)?;
         if kept.is_none() {
-            self.show_seat(seat);
+            self.show_new_seat(seat);
         }
         Ok(true)
     }
@@ -961,17 +963,66 @@ impl Construct {
         self.cylinders[k].show(i, [stands.x, stands.z]);
     }
 
+    /// The seat that something new just took turns to the person, but not
+    /// while they are in a program on a seat: it would turn away from them.
+    pub(crate) fn show_new_seat(&mut self, seat: Seat) {
+        if !self.in_a_seat() {
+            self.show_seat(seat);
+        }
+    }
+
+    /// The seat of the pane `i`, which the camera is about to fly into,
+    /// turns to the person.
+    pub(crate) fn show_seat_of(&mut self, i: usize) {
+        let name = &self.panes[i].name;
+        let mut cylinders = self.cylinders.iter().enumerate();
+        let seat = cylinders.find_map(|(k, c)| Some((k, c.seat_with(name)?)));
+        if let Some(seat) = seat {
+            self.show_seat(seat);
+        }
+    }
+
+    /// The camera in a pane on the cylinder `k`, which turns, goes to the
+    /// pane that comes to the front, and steps back before a free seat: no
+    /// program stays flat before the person while its seat goes.
+    fn go_with_the_turn(&mut self, k: usize) -> Result<(), ClientError> {
+        let Some(inside) = self.inside() else {
+            return Ok(());
+        };
+        let cylinder = &self.cylinders[k];
+        let front = cylinder.front(&self.target());
+        let of = |source: &str| {
+            let name = &self.panes.iter().find(|p| p.source == source)?.name;
+            cylinder.seat_with(name)
+        };
+        if of(&inside).is_none_or(|seat| seat == front) {
+            return Ok(());
+        }
+        let next = (cylinder.seats[front].as_ref())
+            .and_then(|s| self.panes.iter().position(|p| p.name == s.pane));
+        let Some(next) = next else {
+            self.fly_out()?;
+            self.stepped_out = None;
+            return Ok(());
+        };
+        let turn = cylinder
+            .turn
+            .map(|turn| turn.duration().as_secs_f64() * 1000.0);
+        let ms = turn.unwrap_or(crate::FLY_MS);
+        self.fly_in_for(next, ms)
+    }
+
     /// `geometry.turn`.
     pub(crate) fn turn_method_of(&mut self, params: &TurnBy) -> Result<Value, ClientError> {
         let k = self.cylinder_named(params.name.as_deref())?;
-        self.turn_cylinder(k, params.by);
+        self.turn_cylinder(k, params.by)?;
         Ok(json!({"name": self.cylinders[k].name}))
     }
 
     /// Turns the cylinder `k` on by `by` seats, to the right for more than
     /// none, as a turn of the cube goes. The pane at the front is then the
     /// one ahead, not the one that the person stepped out of.
-    pub(crate) fn turn_cylinder(&mut self, k: usize, by: i32) {
+    pub(crate) fn turn_cylinder(&mut self, k: usize, by: i32) -> Result<(), ClientError> {
         self.stepped_out = None;
         let cylinder = &mut self.cylinders[k];
         let most = i32::try_from(cylinder.seats.len() / 2).unwrap_or(1);
@@ -979,13 +1030,12 @@ impl Construct {
         if by != 0.0 {
             cylinder.turn_to(cylinder.aim + by * cylinder.step(), by.abs());
         }
+        self.go_with_the_turn(k)
     }
 
     /// Turns the cylinder that the person looks at by `by` seats.
-    pub(crate) fn turn_ahead(&mut self, by: i32) {
-        if let Some(k) = self.cylinder_ahead() {
-            self.turn_cylinder(k, by);
-        }
+    pub(crate) fn turn_ahead(&mut self, by: i32) -> Result<(), ClientError> {
+        (self.cylinder_ahead()).map_or(Ok(()), |k| self.turn_cylinder(k, by))
     }
 
     /// `geometry.despawn`: the cylinder fades out, and its panes stay in
@@ -1096,7 +1146,9 @@ impl Construct {
 
     /// A press on a card turns its seat to the person, and a turn key the
     /// cylinder that the person looks at; whether the event was for one.
-    pub(crate) fn cylinder_input(&mut self, event: &Event) -> bool {
+    /// Beside a cube a press on a pane goes through it to the card, and is
+    /// for the pane.
+    pub(crate) fn cylinder_input(&mut self, event: &Event) -> Result<bool, ClientError> {
         if let Event::InputKey {
             binding,
             state: PressState::Pressed,
@@ -1105,19 +1157,27 @@ impl Construct {
             && let Some(&crate::Grab::Turn(by)) = self.rt.action(binding)
             && let Some(k) = self.cylinder_ahead()
         {
-            self.turn_cylinder(k, by);
-            return true;
+            return self.turn_cylinder(k, by).map(|()| true);
         }
         let Event::PointerPressed { node, injected, .. } = event else {
-            return false;
+            return Ok(false);
         };
         let Some(seat) = card_of(&self.cylinders, node) else {
-            return false;
+            return Ok(false);
         };
+        if self.press_on_a_pane(event)? {
+            return Ok(true);
+        }
         if !*injected || self.rt.accepts_injected() {
             self.show_seat(seat);
+            self.go_with_the_turn(seat.0)?;
         }
-        true
+        Ok(true)
+    }
+
+    /// Whether `node` is the card of a seat.
+    pub(crate) fn is_card(&self, node: &str) -> bool {
+        card_of(&self.cylinders, node).is_some()
     }
 
     /// The cylinders for `construct.list`.

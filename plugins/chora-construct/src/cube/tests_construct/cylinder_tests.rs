@@ -561,7 +561,7 @@ fn a_terminal_started_before_a_cylinder_has_the_keys_on_its_seat() {
     construct.fly_out().unwrap();
     rest(&mut construct, now + 5000.0);
     assert_eq!(construct.pane_ahead(), Some(3), "the one stepped out of");
-    construct.turn_ahead(-1);
+    construct.turn_ahead(-1).unwrap();
     rest(&mut construct, now + 10_000.0);
     let ring = listed(&mut construct, 0);
     let front = usize::try_from(ring["front"].as_u64().unwrap()).unwrap();
@@ -749,6 +749,98 @@ fn two_seated(tag: &str) -> (Construct, FakeCore, Log) {
         rest(&mut construct, now + 100.0);
     }
     (construct, core, lines)
+}
+
+fn flown_into(construct: &Construct) -> Option<&str> {
+    construct.flown.as_ref().map(|f| f.surface.as_str())
+}
+
+/// A turn from inside a program left it flat before the person while its
+/// seat went, and the keys stayed with it. The camera is in the program
+/// that comes to the front, and steps back before a free seat.
+#[test]
+fn a_turn_from_inside_a_program_brings_the_next_one() {
+    let (mut construct, core, _lines) = two_seated("cylinder-turn-inside");
+    assert_eq!(flown_into(&construct), Some("s3"));
+    construct.turn_ahead(-1).unwrap();
+    rest(&mut construct, 30_000.0);
+    rest(&mut construct, 30_100.0);
+    assert_eq!(flown_into(&construct), Some("s2"));
+    let focus = core.model().lock().unwrap().focuses.last().cloned();
+    assert_eq!(focus, Some(Some("s2".into())));
+    construct.turn_ahead(-1).unwrap();
+    rest(&mut construct, 40_000.0);
+    assert_eq!(flown_into(&construct), None, "a free seat");
+    assert!(construct.walk_keys);
+    assert_eq!(construct.stepped_out, None, "no side seat is ahead");
+}
+
+/// A press on a free seat beside the program that the camera is in turns
+/// it to the front, and the camera steps back.
+#[test]
+fn a_press_on_a_free_seat_from_inside_a_program_steps_back() {
+    let (mut construct, _core, _lines) = two_seated("cylinder-press-inside");
+    let free = construct.free_seat(0).unwrap();
+    construct.event(press_on_card(free.1, [5.0, 5.0])).unwrap();
+    rest(&mut construct, 30_000.0);
+    assert_eq!(flown_into(&construct), None);
+}
+
+/// One program on a cylinder, no cube, and the person before it.
+fn seated_alone(tag: &str) -> (Construct, FakeCore, Log) {
+    chora_kit::clock::set(Some(0.0));
+    let (mut construct, core, lines) = super::with_hint_bar(tag);
+    construct.close_cube().unwrap();
+    spawned(&mut construct);
+    let seat = construct.free_seat(0).unwrap();
+    construct.take_seat(0, seat).unwrap();
+    rest(&mut construct, 20_000.0);
+    (construct, core, lines)
+}
+
+/// A program on a seat that a person clicked has their keys, and the bar
+/// said that Return flies in: it ran the line that they had typed.
+#[test]
+fn a_program_on_a_seat_with_the_keys_has_the_bar_of_a_window() {
+    let (mut construct, _core, _lines) = seated_alone("cylinder-typed");
+    construct.core_focus = Some("s1".into());
+    construct.walk_keys = false;
+    construct.draw_hints().unwrap();
+    let shown = construct.hints.shown.as_ref().map(|(set, ..)| *set);
+    assert_eq!(shown, Some(crate::hints::Set::Window));
+}
+
+/// With a cube in the room a press on a program on a seat went to the card
+/// under it: the cylinder turned, and neither a click nor a drag reached
+/// the program.
+#[test]
+fn stood_back_a_press_on_a_seated_program_is_for_the_program() {
+    let (mut construct, _core, _lines) = super::with_hint_bar("cylinder-press-pane");
+    spawned(&mut construct);
+    let seat = construct.free_seat(0).unwrap();
+    construct.take_seat(0, seat).unwrap();
+    rest(&mut construct, 20_000.0);
+    let aim = listed(&mut construct, 0)["front"].clone();
+    let b = construct.screen_box_of(&construct.panes[0]);
+    let at = [f64::midpoint(b[0], b[2]), f64::midpoint(b[1], b[3])];
+    construct.event(press_on_card(seat.1, at)).unwrap();
+    let held = construct.moving.as_ref().map(|m| m.name.clone());
+    assert_eq!(held.as_deref(), Some(construct.panes[0].name.as_str()));
+    construct.release(at, None).unwrap();
+    assert!(construct.in_pane(), "a click flies in");
+    assert_eq!(listed(&mut construct, 0)["front"], aim);
+}
+
+/// A press of the person at `at` on the card of the seat `i`.
+fn press_on_card(i: usize, at: [f64; 2]) -> Event {
+    Event::PointerPressed {
+        node: format!("construct-cylinder-cylinder-{i}-fill"),
+        button: crate::BTN_LEFT,
+        position: at,
+        local: at,
+        modifiers: Vec::new(),
+        injected: false,
+    }
 }
 
 /// Three terminals had one name on their labels and in the window list.

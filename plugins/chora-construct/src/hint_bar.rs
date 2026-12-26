@@ -85,6 +85,9 @@ impl Construct {
         if busy || !self.active {
             return None;
         }
+        if self.typed_into().is_some() {
+            return Some(Set::Window);
+        }
         if !engaged && self.cylinder_ahead().is_some() {
             return Some(Set::Cylinder);
         }
@@ -93,9 +96,6 @@ impl Construct {
         }
         if engaged {
             return (flown && self.hints.until.is_some()).then_some(Set::Flown);
-        }
-        if self.typed_into().is_some() {
-            return Some(Set::Window);
         }
         let shows = self.hints.until.is_some() || self.hints.low;
         (shows && self.cube_shown().is_none()).then_some(Set::Walk)
@@ -881,8 +881,8 @@ impl Construct {
             "close" => self.close_focused()?,
             "close-cube" => self.close_cube()?,
             "close-cylinder" => self.close_ahead()?,
-            "turn-left" => self.turn_ahead(-1),
-            "turn-right" => self.turn_ahead(1),
+            "turn-left" => self.turn_ahead(-1)?,
+            "turn-right" => self.turn_ahead(1)?,
             "terminal" => self.start_terminal(),
             "windows" => self.open_list()?,
             "keys" => self.toggle_help()?,

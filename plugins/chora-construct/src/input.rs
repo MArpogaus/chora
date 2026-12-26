@@ -355,7 +355,7 @@ impl Construct {
             || self.card_input(&event)?
             || self.help_input(&event)?
             || self.list_input(&event)?
-            || self.cylinder_input(&event)
+            || self.cylinder_input(&event)?
             || self.modes_input(&event)?
         {
             return Ok(());

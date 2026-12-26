@@ -257,14 +257,18 @@ nearest free place around them, and the camera turns to it.
   text, with `onto` on the next free seat of a cylinder.
 - **It turns.** `Ctrl+Alt+Left` and `Ctrl+Alt+Right` turn the shape that
   the person looks at, the cube or a cylinder, by one step; a click on a
-  card turns that seat to the front.
+  card turns that seat to the front. From inside a program on a seat
+  the camera goes on into the program that comes to the front, and steps
+  back before a free seat.
 - **The bar names its keys.** Before a cylinder the hints are `Turn left`,
   `Return Fly in` while a pane is ahead, `Turn right`, `Esc Close` and
   `All keys`. The keys of the cube wait: `Return` steps into no face, and
   `Escape` closes the cylinder, not a cube that the person does not look
   at.
 - **A seated pane stays a pane.** It takes the pointer and the keyboard
-  where it stands, the camera flies into it, and it burns as any other.
+  where it stands, also while a cube stands back beside it, the camera
+  flies into it, and it burns as any other. While its window has the
+  keyboard, the bar names the keys of a window.
 - **It goes** with `Escape`, with the hint `Close` or with
   `geometry.despawn` ("take the cylinder away"), and its panes stay in
   the space.

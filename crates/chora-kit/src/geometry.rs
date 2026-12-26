@@ -245,6 +245,12 @@ impl Turn {
         self.from + self.by * eased
     }
 
+    /// How long the whole turn takes.
+    #[must_use]
+    pub const fn duration(&self) -> Duration {
+        self.duration
+    }
+
     /// Whether the turn reached its end at `now`.
     #[must_use]
     pub fn done(&self, now: Instant) -> bool {

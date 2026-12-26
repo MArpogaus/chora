@@ -199,7 +199,7 @@ impl Construct {
         self.panes.push(pane);
         if let Some(seat) = onto {
             self.sit(&name, seat, size);
-            self.show_seat(seat);
+            self.show_new_seat(seat);
         }
         self.show_new_pane(None)?;
         Ok(json!({"name": name, "seat": onto.map(|(_, i)| i)}))
