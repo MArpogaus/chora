@@ -1,21 +1,15 @@
-# Hooks of the media branch of the session reports. Only binary media
-# and short Markdown live here; the full config is on the code branches.
+# Hooks of the session log; the full config is on the code branches.
 default_install_hook_types: [pre-commit, commit-msg]
 repos:
   - repo: local
     hooks:
       - id: check-log
-        name: session log notes (sizes, sections, times)
+        name: NOW.md, RULES.md and PLAN.md stay short
         language: system
         entry: python3 tools/check_log.py
-        files: ^(state|decisions-now|answers|rules|vision-card)\.md$
+        files: ^(NOW|RULES|PLAN)\.md$
         pass_filenames: false
         stages: [pre-commit]
-      - id: owner-ok-cost
-        name: 'vision-card.md or design/rc.md change needs owner-ok and cost lines'
-        language: system
-        entry: python3 tools/check_log.py --commit-msg
-        stages: [commit-msg]
       - id: no-agent-trailers
         name: no Co-Authored-By, Claude-Session or "Generated with" in the message
         language: pygrep
