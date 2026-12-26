@@ -19,10 +19,8 @@ fancy/
   fonts/          optional
 ```
 
-A shipped folder lives in `chora/huds/NAME` of a directory of
-`$XDG_DATA_DIRS`, by default `/usr/share/chora/huds/NAME`, a user folder
-in `$XDG_DATA_HOME/chora/huds/NAME`. A user folder wins over a shipped one
-of the same name. chora ships `neutral`, `tiling`, `xp`, `mc` and `construct`. A folder that is dropped in changes nothing until a
+[Using a folder](#using-a-folder) says where a folder lives. A user folder
+wins over a shipped one of the same name. chora ships `neutral`, `tiling`, `xp`, `mc` and `construct`. A folder that is dropped in changes nothing until a
 setting names it.
 
 ### Limits
@@ -269,9 +267,8 @@ The host draws the rows of the helpers itself: a panel with
 left out) and `colours`. Below the "Chat ..." row stands one row for each
 helper, `Atlas · working · Write file (2/2)`: the name, the state word of
 the word table and the task with its step. A folder that names a `slot`
-in its `chat:` block has no row and no "Chat ..." row at all: the client
-of the slot draws the door and the helpers in its own margin, and the host
-never paints over its text. The neutral folder puts its rows 48 pixels from
+([Chat](#chat)) has none of these rows: the client of the slot draws the door
+and the helpers in its own margin. The neutral folder puts its rows 48 pixels from
 the top, below the islands of the bar of tiling, which reach y 40. The rows stack away from the edge of the anchor; while the `when` of the panel does not match, only
 the "Chat ..." row shows, in the same place. A folder whose figure
 opens the chat has no "Chat ..." row. A click on a row opens the chat with that helper.

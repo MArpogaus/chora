@@ -1,10 +1,9 @@
 # Standing back from a cube face
 
-This is the UX design note for step K4 of the construct on a cube: a
-person stands back from a face to see the cube, turns it, and steps into
-a face again. It follows the [design principles](design-principles.md)
-and the [construct style guide](construct-style.md). It describes
-behavior; the code comes after it.
+How a person stands back from a face of the cube of the construct to see
+the cube, turns it, and steps into a face again. It follows the [design
+principles](design-principles.md) and the [construct style
+guide](construct-style.md).
 
 ## Persons and goal
 
@@ -25,12 +24,10 @@ the view, not to a window.
 |------|-----------------|---------------|
 | use | the front face at 1:1, and the control `STEP BACK` | the face: pointer and keys reach the window manager and its windows |
 | navigate | the cube from a step back, with its edges, and the controls `TURN LEFT`, `TURN RIGHT` and `STEP IN` | the construct: the pointer and the keys move the view and turn the cube |
-
 | turning, in either mode | the cube on its way to the next face | nothing: no face takes input; one more turn key or turn chip queues one turn |
 
-A turn is a part of both modes: while the cube turns, no face takes
-input, and the mode after the turn is the mode before it. A click on a
-face during a turn does nothing. A cube that the person opens, by
+A turn is a part of both modes: the mode after the turn is the mode
+before it. A cube that the person opens, by
 `Super+C`, the row `A cube of desktops` of the start card or the hint
 `Cube`, starts in navigate mode: the person sees the cube of desktops
 and steps into a face. It opens where it stands: the cube fades in
@@ -48,7 +45,7 @@ in a construct without a cube and in xp (principle 1).
 | Act | Mouse | Keyboard | Voice and API |
 |-----|-------|----------|---------------|
 | step back, from use mode or from a pane while a cube is open | a click on `STEP BACK` | `fly_out`: `Alt+Escape`; `Escape` alone when the grant `input.grab-any` lets the construct take it | "step back"; `view.step_back` |
-| step in, from navigate mode | a click on a face, or on `STEP IN` for the front face | `fly_in`: `Return` | "step in"; `view.step_in` |
+| step in, from navigate mode | a click on a face, which turns the cube to that face, or on `STEP IN` for the front face | `fly_in`: `Return` | "step in"; `view.step_in` |
 | fly into a pane beside the cube, in navigate mode, or from another pane in use mode | a click on the pane (in use mode, from a pane, the camera leaves that pane and flies into the one clicked: the keyboard goes where the camera is, co-click r1), or on the hint `Click Fly in` | `Tab`, then `Return` on its row | `window.show` |
 | pull a window out of a face into a pane | a plain drag on the window that floats in front of the face, stood back (fly out of the face first: a title drag in use mode never leaves xp); a click on the hint `Super Alt 4 Pull out`, which shows only while a window of a face is there to pull | `Super+Alt+4`, the give key of the construct | `window.give` |
 | put the window of a pane into the face at the front, in navigate mode | a drag of the pane onto a face; a click on the hint `Super Alt 2 Into face`, which shows only while the window of a pane has the keyboard, in the pane or stepped out of it; with no cube open the key opens one first | the give key of the face manager, `Super+Alt+2` for xp | `window.give` |
@@ -58,7 +55,7 @@ in a construct without a cube and in xp (principle 1).
 | close the cube, in navigate mode | none | `Escape`; the key list names it | `cube.close` |
 
 In navigate mode a drag on the empty space looks around, as in the
-space without a cube (F5 of `plans/construct-requirements.md`). The
+space without a cube. The
 drag grabs the world: the scene follows the hand, so a drag to the right
 turns the view to the left and a drag down tilts it up. A press that
 lands on the window of a pane gives that window the keyboard and starts
@@ -211,8 +208,7 @@ nothing and move no window.
 
 A turn by `Ctrl+Alt+Left`, `Ctrl+Alt+Right` or a chip takes 360 ms,
 eased out; a second press during a turn queues one more turn, and a
-third does nothing. A turn by hand shows every pixel of the drag: no
-turn waits for the release. A drag that starts on a floating window
+third does nothing. A drag that starts on a floating window
 pulls the window out, stood back (do-2, owner call 12-08); a drag anywhere else on the cube turns it. No modifier.
 
 While the cube turns in navigate mode the hints stay. The face label
@@ -275,7 +271,8 @@ stands where no cylinder covers it, in the same way.
   `geometry.despawn` ("take the cylinder away"), and its panes stay in
   the space.
 
-A saved construct does not hold its cylinders and notes yet.
+A saved construct holds its cylinders, its notes and who sits on which
+seat ([Constructs](configuration.md#constructs)).
 
 ## Starting and failed faces
 
@@ -418,18 +415,6 @@ the planes of the other face, at most twice the lift of the top window;
 beyond that the planes cross. A face floats its windows by how
 squarely it looks at the eye: at a grazing angle during a turn they lie
 in the face, so no plane shows as a sliver beside the cube.
-
-The construct has the two modes, the four chips, the keys of the table
-and the methods `view.step_back` and `view.step_in`. A step in also
-brings the camera back to where the front face shows at 1:1. A click on
-a face in navigate mode turns the cube to that face and steps in. The
-help panel lists the keys of the cube while a cube is open. While the window switcher of xp
-shows, `Alt+Escape` belongs to the switcher.
-
-In navigate mode the edge of the face under the pointer is lit, and a
-drag on a face turns the cube. With `fly_out: Escape` and the grant
-`input.grab-any`, `Escape` alone steps back. The voice agent knows the
-words of the cube and calls the methods.
 
 Open: the agent answers in its own words, which a live session with a
 model must check against the words of this note.

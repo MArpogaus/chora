@@ -24,8 +24,7 @@ pane_distance: 2000
 # (shows and hides the panel of the bindings), chat (the chat with a
 # helper), lock, power (the power menu), screenshot, `volume: up`,
 # `volume: down` or `volume: mute`, and `run: COMMAND`. The old names
-# help, volume_up, volume_down and mute and the old name `keys` of this
-# whole setting still load for one release. F1 is bound to keys
+# help, volume_up, volume_down and mute still load for one release. F1 is bound to keys
 # too; in a pane or face the construct grabs it only with the grant
 # input.grab-any, else it reaches the program there and Super+F1 or the
 # hint opens the key list. The keys launcher, keys, chat, lock,
@@ -104,9 +103,7 @@ cube_manager: chora-xp
 # Who draws the voice HUD (F28): the state of the voice agent, its
 # spoken sentence and its questions. host, the only value: the HUD host
 # chora-assistant with the folder plugins/chora-construct/hud, which
-# every flavor starts. The own HUD of the construct is gone; own, true
-# and false, the values of earlier versions, load as host for one
-# release.
+# every flavor starts.
 voice_hud: host
 # The elements over the space: the notices, the window list, the pane
 # labels and the help. docs/construct-style.md has the rules; run

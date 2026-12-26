@@ -230,11 +230,7 @@ fn the_docs_say_the_direction_of_the_look_as_f5_does() {
         "A press that lands on the window of a pane gives that window the \
          keyboard and starts no look",
     ];
-    for path in [
-        "plans/construct-requirements.md",
-        "docs/cube-modes.md",
-        "docs/configuration.md",
-    ] {
+    for path in ["docs/cube-modes.md", "docs/configuration.md"] {
         let text = words(path);
         for sentence in sentences {
             assert!(text.contains(sentence), "{path}: {sentence}");

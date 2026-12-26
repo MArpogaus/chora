@@ -3,8 +3,8 @@
 `chora-voice` is the voice agent of chora, one Rust binary:
 `mic -> Silero VAD -> Qwen3-ASR -> LLM with tools -> Qwen3-TTS ->
 speaker`. The three models run as Gufo containers on the AMD GPU. The
-LLM drives chora through `choractl mcp`. The specification, the results
-and the open questions are in `docs/voice.md`.
+LLM drives chora through `choractl mcp`. The specification and the
+open questions are in `docs/voice.md`.
 
 The agent records with `pw-record` and plays with `pw-play` (PipeWire
 1.4 or later, for `--raw`), and it needs `choractl` for the tools. The
@@ -261,7 +261,7 @@ note "cancelled by the user; result unknown".
 
 Before the tools of the `confirm` rules, such as closing a window or
 typing, the agent asks. Say yes or no, or call `choractl call voice
-confirm '{"answer": "yes"}'`. No answer within 8 s, or two unclear
+confirm '{"answer": "yes"}'`. No answer within 15 s, or two unclear
 answers, is a no.
 
 `choractl call voice state` shows the state: `sleeping`, `listening`,

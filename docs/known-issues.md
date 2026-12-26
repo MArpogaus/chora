@@ -31,7 +31,7 @@ COSMETIC
 ## tiling
 
 BLOCK
-- ti-1: with fuzzel older than 1.11 a mouse click in the Apps menu keeps the selection on the first row and starts no program. Install fuzzel 1.11 or later (the Arch package requires it); with 1.11 a gate cell passes. Open for other packages until they pin it.
+- ti-1: with fuzzel older than 1.11 a mouse click in the Apps menu keeps the selection on the first row and starts no program. Install fuzzel 1.11 or later (the Arch package and the RPM require it); with 1.11 a gate cell passes.
 
 MINOR
 - ti-11: after changing appearance.dark, running foreign programs keep the old palette (the protocol gives chora no way to tell them).
@@ -80,7 +80,6 @@ MINOR
 - sh-12: the question card shows no time left; xp and mc add no transcript line after an answer.
 - sh-14: the mute state has no word in tiling and xp (a dot or red sign only).
 - sh-15: Esc differs between looks; the keys sheet is blocked while the chat is open.
-- sh-16: fixed 12-25: the launcher says "Start a program" in every look; the Run box of xp keeps the "Open:" of the original.
 - The spoken prompt of a sub-agent's tool title may still keep bidi or hidden characters (the shown text is cleaned).
 - sh-28: documentation is stale on mc telling an injected click, and on the icon fallback to the temp directory.
 - sh-13, sh-17 (unverified: no check in the ledger since rc 3): state word spelled three ways and helper surface counted twice; HUD colours per theme.

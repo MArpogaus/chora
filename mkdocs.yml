@@ -41,7 +41,7 @@ nav:
   - HUD folders: hud.md
   - Project structure: project-structure.md
   - Rust style guide: style-rust.md
-  - Voice agent (draft): voice.md
+  - Voice agent: voice.md
 - Context:
   - Dependencies: dependencies.md
   - Alternatives: alternatives.md

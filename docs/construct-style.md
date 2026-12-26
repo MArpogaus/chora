@@ -18,7 +18,7 @@ This page gives the rules. The section `style` of
 `plugins/chora-construct/construct.yaml` holds the values, as `mc.yaml`
 does for `chora-mc`. The tables below show the defaults of that section.
 When a value changes, change it in the file and run the contrast test of
-rule 5. `plans/construct-hud.md` adds the section.
+rule 5.
 
 ## Type
 
@@ -173,8 +173,7 @@ rule 5. `plans/construct-hud.md` adds the section.
 ## Blurred glass (the HUD rework)
 
 This section replaces rules 2, 3, 6, 7, 12 and 13 where they differ.
-The own voice HUD of `voice_hud: own` is gone: the HUD host draws the
-voice HUD, and `own` is refused. The tokens are
+The tokens are
 `chora_kit::glass`, which the construct and the host share. A surface
 is a rect with the `backdrop` of the core, a blur of 40 and the
 saturation of its theme, whose colour is the tint; the host lays its
@@ -182,7 +181,7 @@ pictures over such a rect. After the watchdog, and where the core draws
 no blur (more than 8 on an output), a surface takes the fallback of rule
 19, the strong tint plus 0.08. `chora_kit::glass::BACKDROP` is the one
 switch of the blur. The full spec with every value, the states and the
-keyboard maps is `design/construct-hud-spec.md` on the log branch, with
+keyboard maps is `archive/design/construct-hud-spec.md` on the log branch, with
 mockups rendered over real captures.
 
 18. **One material.** Every surface is glass that blurs what lies
@@ -238,9 +237,10 @@ mockups rendered over real captures.
     grows into the chat over 240 ms. Nothing bounces, slides or scales.
 25. **One help for every look.** `Super+F1`, with `Super+/` as a
     silent alias, opens the bindings overlay. `F1` opens it too, in the walk and while a cube stands
-    back; in a pane or a face the construct grabs F1 only with the grant
-    `input.grab-any`, else F1 reaches the program there and `Super+F1` or the
-    hint `All keys` opens the list (the hint names the key that works; in a pane the bar shows `Step back` alone for 3 s after the arrival, owner 12-25; a view
+    back (the setting `bindings` in
+    [Configuration](configuration.md#chora-construct-experimental) says when
+    the construct holds F1 elsewhere). The hint `All keys` opens the list and
+    names the key that works (in a pane the bar shows `Step back` alone for 3 s after the arrival, owner 12-25; a view
     with nothing in it names the way back, `H Back to the start`). It lists the
     keys that the focused look holds now and the keys shared by every
     look, grouped and searchable. Each window manager declares its keys
@@ -263,10 +263,9 @@ mockups rendered over real captures.
     shows.
 27. **A pane is never a slab, and a label is never an id.** A pane whose
     window has no first buffer is clear, with its mirror image and its
-    label, and fades in (rule 24) from when the buffer comes, the label after it. The pane label is the window title; while the title is
-    empty or only names the program it reads `Terminal` for the terminal
-    that the construct started, else the app id as a name, never the id;
+    label, and fades in (rule 24) from when the buffer comes, the label after it. The words of the label follow
+    [The pane label](configuration.md#the-pane-label): never an id, and
     the second one of a name reads `Terminal 2`, and so on.
     A label fades out over 120 ms with its pane, and no label shows in
-    use mode. A refused give says `Tiling did not take the window:
-    <reason>.` with the display name of the manager.
+    use mode. The words of a refused give are in
+    [Notices](configuration.md#notices).

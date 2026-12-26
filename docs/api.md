@@ -555,11 +555,9 @@ binding. A look adds its own actions as a second enum and binds both with
 `chora_kit::actions::Action<Look>`; its settings take the shared keys
 `bindings` and `test_accept_injected_keys` from `chora_kit::settings::Common`
 through `#[serde(flatten)]`. A look drops a binding to a `System` value that
-it has no act for, with one warning that names the key. `desk` and `cube`
-are values only in mc and construct. xp acts on `cube` as a quarter turn of
-its cube. mc, construct and xp read `bindings`; tiling follows. xp has had
-the setting since KIT2d, with the keys that it had hard-coded as its
-defaults.
+it has no act for, with one warning that names the key. No look acts on
+`desk` yet, and only xp acts on `cube: left` and `cube: right`, which show the
+previous and the next desktop. All four looks read `bindings`.
 
 The key list of every look is made from the same rows, `chora_kit::keysheet::rows`:
 one row per wording, with the chords that do it (`chords`), the action of the
@@ -620,13 +618,10 @@ leaves. The holder is the window manager that started first, and it
 serves the keys for every window. A binding `give: NAME` of the settings
 of tiling or mc grabs another key, which that window manager holds.
 
-A window manager ignores a key that came from `input.inject`
-(`injected` is true in `input.key`), as it does for every binding, so
-the give key needs a real key press outside tests. Automation and agents
-call the privileged `window.give` of the owner, or `choractl give`.
-The setting `test_accept_injected_keys` of each window manager and the
-environment variable `CHORA_TEST_ACCEPT_INJECTED_KEYS=1` turn that off
-for tests; `tests/headless-session.sh` and the persona session set it.
+A window manager ignores a key that came from `input.inject`, as for every
+binding ([Injected keys](configuration.md#injected-keys)), so the give key
+needs a real key press outside tests. Automation and agents call the
+privileged `window.give` of the owner, or `choractl give`.
 
 `tests/gate-handover-matrix.sh` injects the key for every pair with the
 test setting on and construct as the holder, since it starts first. `tests/gate-give-holders.sh`
@@ -932,12 +927,9 @@ list of a plugin scrolls:
 ```
 
 The number of nodes has no limit. The watchdog limits their cost: when
-frames stay slow, the effects of the client whose nodes cost the most go
-(see `effects.dropped`). The core disconnects that client only when its
-own load reaches the owner budget (D57). `CHORA_OWNER_LOAD_BUDGET` sets
-that budget, 4000 by default, as `Scene::load_by_owner` counts. When no
-client alone reaches it, the slowdown is shared: all effects go and no
-client goes. Later milestones add events for size limits.
+frames stay slow, the effects of the client whose nodes cost the most go, or
+the client itself (see `effects.dropped`, and the watchdog of the
+[safety layer](architecture.md#safety-layer) for the budget). Later milestones add events for size limits.
 
 ## IPC methods
 
@@ -961,20 +953,12 @@ The core opens an admin socket next to the IPC socket, for example
 `wayland-1.admin.sock` next to `wayland-1.sock` (D40). It offers all
 methods. Only there do `grants.set`, `grants.revoke` and `clients.create`
 work. `choractl grant`, `choractl revoke` and `choractl clients create`
-use it; `choractl clients up [FILE]` applies a YAML file of
-`NAME: { grants: [...] }` entries: it opens the socket of every name
-with exactly the capabilities of the list (D33, D40). A socket with the
-equal capabilities stays (`clients.create` answers the `socket_exists`
-reason) with its connections; changed capabilities recreate the socket
-and disconnect its Wayland clients. While a name is connected or in its
-grace time the socket cannot open (`clients.create` answers the
-`connected` reason); `choractl clients up` then syncs the grants of
-that name. It reports both reasons and goes on with the remaining
-names. Without a file argument the first of
-`$XDG_CONFIG_HOME/chora/clients.yaml` and
-`~/.config/chora/clients.yaml` is read, `-` for stdin. An empty or
-relative `$XDG_CONFIG_HOME` or `$HOME` does not count. The core
-answers every request.
+use it, and so does `choractl clients up`, which applies the
+[clients file](configuration.md#clients-file). `clients.create` answers the
+`socket_exists` reason for a socket with the equal capabilities, which stays,
+and the `connected` reason for a name that is connected or in its grace time,
+whose socket cannot open. An empty or relative `$XDG_CONFIG_HOME` or `$HOME`
+does not count. The core answers every request.
 
 | Method | Purpose |
 |--------|---------|
@@ -1028,10 +1012,9 @@ A refused connection gets an error line with code 6 and the reason, `too
 many connections: ...`, before the core closes it.
 
 `hello` answers with the version of the core: the crate version and,
-for a build in a git checkout, the commit, for example
-`{"version": "0.5.4+1ea0e89abc", "protocol": 1, "features": []}`.
-See "Protocol versions" for the other two fields. `chora --version`
-prints the same version.
+for a build in a git checkout, the commit
+([Protocol versions](#protocol-versions) has an example and the other two
+fields). `chora --version` prints the same version.
 The client library of `chora-scene` warns once on stderr when the core is
 another build, so `choractl` and the plugins tell why a request fails
 after an update.
@@ -1240,11 +1223,9 @@ socket alone, with the gaps that [Client sockets](#client-sockets) lists.
 `choractl mcp` offers no tool for grants. On the main socket,
 `methods.call`, `activation.token`, `session.quit` and
 `methods.privileged` change nothing, except for a connection whose
-`hello` has `confined: true`. `choractl mcp` confines its connection,
-so its client name, `agent` by default, needs `methods.call` for
-`call_method` and the plugin tools, `methods.privileged` for
-privileged methods, `reserve_space` and `configure_output`, and
-`activation.token` for `run_program`.
+`hello` has `confined: true`. `choractl mcp` confines its connection, so its
+client name, `agent` by default, needs the grants that
+[MCP tools](#mcp-tools) names.
 
 ## Client sockets
 
@@ -1835,19 +1816,10 @@ $ choractl call notify notify.close '{"id": 3}'
 
 ## Plugins
 
-A plugin is a client with a manifest:
-
-<!-- parses: manifest -->
-```yaml
-name: tiling
-exec: chora-tiling
-configure: set_layout
-```
-
-`choractl view load` reads the manifest of each plugin of a view: it starts
-a plugin that does not run with `exec`, and passes the `config` of the view
-to the method in `configure` (see
-[Configuration](configuration.md#plugin-manifests)). The start goes
+A plugin is a client with a
+[manifest](configuration.md#plugin-manifests). `choractl view load` reads the
+manifest of each plugin of a view, starts a plugin that does not run and
+passes it its `config` ([Views](configuration.md#views)). The start goes
 through `choractl run`. With a user manager, the unit
 `chora-NAME-SESSION.service` restarts the plugin when it fails. It
 carries the session, so that every chora on the same user manager
@@ -1906,8 +1878,8 @@ examples of this page agree.
 The screenshot of `describe_screen`, `capture` and `inject_input` need
 the grants of the client name, for example
 `choractl grant agent screen.capture`. Without a grant, `describe_screen`
-still describes the scene. No tool grants anything (D40). On a client
-socket, `call_method` and the tools of plugin methods need the capability
+still describes the scene. No tool grants anything (D40). The connection is
+confined, so `call_method` and the tools of plugin methods need the capability
 `methods.call`, and privileged methods, such as `settings.set` and
 `settings.reload`, also `methods.privileged`. `reserve_space` and
 `configure_output` need `methods.privileged` too, and their tools carry

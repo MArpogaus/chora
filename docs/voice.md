@@ -1,14 +1,10 @@
-# chora-voice: the voice agent in Rust (draft specification)
+# chora-voice: the voice agent
 
-Status: draft, 2026-10-30. WP0 to WP8 are done. Sources: the Python
-agent of before WP6 (`services/voice/agent.py` in git history), D53,
-D58, D61, D62, `docs/api.md`, the `chora-kit` runtime and settings,
-`choractl mcp`, and live probes of the Gufo servers.
-
-`chora-voice` is the voice agent of chora. It completed full voice turns
-against the live servers in WP6; the Python agent and
-`voice-agent.service` are gone, and `chora-voice.service` runs it
-(`services/voice/README.md`).
+`chora-voice` is the voice agent of chora, in the crate `services/voice`.
+This page is its specification.
+[`services/voice/README.md`](https://github.com/MArpogaus/chora/blob/main/services/voice/README.md)
+has the setup, the servers and the daily use. The code cites the numbers of
+the sections; 15 and 16 are gone.
 
 ## 1. Goals and non-goals
 
@@ -29,8 +25,7 @@ Goals:
   labelled recordings.
 
 Non-goals: new ASR, TTS or LLM servers; a keyword-spotting model; an own
-echo canceller (the PipeWire one stays); a GUI; a package before the
-agent completes full turns.
+echo canceller (the PipeWire one stays); a GUI.
 
 ## 2. Architecture
 
@@ -38,7 +33,7 @@ One process. The `core` is one thread that reads one input channel. All
 other actors send their inputs into that channel, and the core sends
 effects back to them. The core holds the state machine as a pure
 function `step(state, input) -> (state, effects)`, so unit tests need no
-IO. WP4 adds a tokio runtime for the network actors; they send into the
+IO. A tokio runtime holds the network actors; they send into the
 same channel.
 
 | Actor | Job |
@@ -49,26 +44,39 @@ same channel.
 | `tts` | One websocket per sentence to Qwen3-TTS, one sentence ahead |
 | `llm` | `/chat/completions` with SSE and tools |
 | `tools` | MCP client of `choractl --name voice mcp`, the coder tools, `read`, the confirmation gate |
-| `coder` | One background coding task, as in Python |
+| `coder` | One background coding task |
 | `chora` | A thread with the `chora-kit` runtime: methods, settings, PTT grab |
-| `hud` | A thread: times the events of the HUD for the `chora` thread; the indicator node on its own connection `NAME-hud` (WP8) |
+| `hud` | A thread: times the events of the HUD for the `chora` thread; the indicator node on its own connection `NAME-hud` |
 | `core` | State machine, speech gate, history, word matcher, turn metrics |
 
-Audio: the ASR takes 24 kHz only (WP0), and the TTS sends 24 kHz. So the
+Audio: the ASR takes 24 kHz only (section 8), and the TTS sends 24 kHz. So the
 mic records at 24 kHz, and the ASR gets that PCM unchanged. Only the VAD
 gets a 16 kHz copy: a 33-tap windowed-sinc low-pass at 7 kHz, then two
 samples out of each three. Subprocesses replace the `pipewire` crate,
 which needs bindgen and C headers. The commands are settings, so
-`arecord`/`aplay` are a fallback without code. Tests feed WAV files.
+`arecord`/`aplay` are a fallback without code. They need `-t raw`, and
+`pw-record` and `pw-play` have `--raw` since PipeWire 1.4. Tests feed WAV
+files.
+
+Speech: the splitter of the reply ends a sentence after `.!?;` and a space,
+or at a line break; not after a number ("3. Oktober") or a short
+abbreviation ("z. B."). The first piece of a reply may end at a comma after
+40 characters. It drops the marks of markdown, also backticks. A colon ends
+no sentence: it stands in inline code too ("`modifier: Alt`"). The TTS can
+be slower than real time, so playback starts after `playback_buffer_ms` of
+sound or at the end of the sentence, and again so after it ran dry.
 
 Tool layer: LLM tools go through MCP (`rmcp` client). The tool schemas
 and the plugin tools stay in one place, and `chora_mcp` can still run
-tools in a container. The agent's own needs (PTT grab, methods,
-settings, indicator) go through the runtime connection. This replaces
-the PTT polling through `wait_events`.
+tools in a container. Tools reload at the start of each turn, so new
+plugin methods need no restart. Dots in tool names become `__` for the LLM.
+A call that loses the child of `choractl mcp` answers "the connection to
+chora was lost; the result is unknown"; the next call or turn connects
+again. The agent's own needs (PTT grab, methods, settings, indicator) go
+through the runtime connection.
 
 The `chora` thread runs `runtime::run` and `runtime::serve` of
-`chora-kit`; `runtime::dispatch` is public already. Methods send an
+`chora-kit`. Methods send an
 input with a reply channel to the core and wait up to 1 s for the new
 state. When the runtime gives up after 30 s without chora, the agent
 exits with 1.
@@ -196,6 +204,17 @@ stop a coding task. A code cancel word ("Coding-Aufgabe abbrechen")
 stops it. Coding results wait for `listening` or `working`, and also go
 into the history.
 
+The coding task (WP7) is in `coder.rs`: the tools `code_task`, `code_status`,
+`code_cancel` and `list_projects`, for the LLM only with a `coder_cmd`
+([Coding tasks](https://github.com/MArpogaus/chora/blob/main/services/voice/README.md#coding-tasks)
+has the clone, the branch and the log). A line of its log has at most
+16 MiB. A stop and the
+end of the harness end the whole process group (TERM, KILL 5 s later). The
+spoken result is "The coding task in NAME-N is done|failed|was cancelled."
+with up to 400 characters of the result. It goes into the history as a
+marked note (a message of the user that quotes it), neither an answer of
+the LLM nor an instruction; so do the words and questions of the ACP agents.
+
 Mute: `voice.mute` has two separate switches. A muted mic starts no turn
 by VAD, and no barge-in; PTT still records, because the key is an
 explicit request. A muted speaker plays no TTS and no earcons; the reply
@@ -207,13 +226,15 @@ Onset: probability over `vad_threshold` for `onset_ms`. End: under
 `vad_release` for `silence_ms`. An utterance keeps at most `preroll_ms`
 before the first frame of its onset. The PTT key starts an utterance at
 once; while the key is down, each frame counts as speech, and only the
-release ends the utterance.
+release ends the utterance. A press and release within one frame (32 ms)
+records nothing.
 
-Echo (decided in WP6, open question 4): the echo level is the level of
+Echo: the echo level is the level of
 the played sound times a coupling. The played level is the loudest RMS
 of the played frames in the last 160 ms (the sound reaches the mic a
 little later than it is written). The coupling starts at
-`barge_in_coupling` (0.1: the PipeWire echo canceller is assumed) and is
+`barge_in_coupling` (0.1: the PipeWire echo canceller is assumed; a start of
+0.05 gave a false barge-in on a loud echo) and is
 learned during playback: a median tracker of mic RMS over played level
 (steps of 5 % per frame; only 1 % up on a frame that counts as speech).
 Barge-in needs probability over `barge_in_vad_threshold` and RMS over
@@ -222,15 +243,13 @@ floor is `barge_in_min_rms` when it is above 0; else it adapts: 40 % of
 the median of the last five turns' median frame RMS, at least 5, and 15
 before the first turn. The learned coupling goes down to 0.00001: the
 PipeWire echo canceller left an echo of RMS 0.1 under played sound of
-RMS 4000, and the user's speech had an RMS of 20-70 (live test
-2026-10-31). Silero hears such quiet speech late or not at all, so the
+RMS 4000, and the user's speech had an RMS of 20-70. Silero hears such quiet speech late or not at all, so the
 VAD (not the gate or the ASR) gets the mic with a gain that lifts its
 recent peak level to 1000: at most 33×, the peak halves in about 30 s. Its utterance keeps that speech and `preroll_ms` before
-it: with 100 ms, the ASR heard "verbrechen" for "Abbrechen" (WP6 live).
+it: with 100 ms, the ASR heard "verbrechen" for "Abbrechen".
 Each utterance, the pre-roll included, goes to the ASR scaled so that
 its peak is at -3 dBFS: at most 40 dB, never down, without clipping.
-In the live test of 2026-10-31 the utterances had a peak of 4-63 (RMS
-1-8) behind the echo canceller. `pipewire/echo-cancel.conf` turns on the
+Behind the echo canceller, utterances had a peak of 4-63 (RMS 1-8). `pipewire/echo-cancel.conf` turns on the
 digital gain control of WebRTC and turns off its noise suppression,
 the likely cause of the digital zero between the words (not yet
 verified on PipeWire).
@@ -244,8 +263,7 @@ Word matcher (no LLM):
 1. Only utterances with up to `word_max_ms` of speech and four words
    count. The speech is the VAD frames, without `preroll_ms` and the
    end wait: "Schlaf jetzt." had 1856 ms of speech in an utterance of
-   2848 ms and went to the LLM with the old limit on the length
-   (live 2026-10-31). A command word acts at once, also while a reply
+   2848 ms. A command word acts at once, also while a reply
    thinks, runs tools or speaks.
 2. Normalize: lowercase, no punctuation, `ä→ae`, `ö→oe`, `ü→ue`, `ß→ss`.
 3. Remove `filler_words`.
@@ -275,9 +293,9 @@ and without a path, else the whole command line ("Shall I start the
 program /tmp/x/firefox -e sh?"). `{input}` is what `inject_input` types
 or presses ("Shall I type or click: the text ls Return?"). `{params}`
 is the params of a method, after a colon ("Shall I run settings set of
-the plugin xp: volume 3?"). None of them is cut. The method `confirm` answers from a key or the HUD (WP5;
-privileged, so a confined client needs `methods.privileged`),
-the spoken yes and no since WP6. Only speech that starts after the
+the plugin xp: volume 3?"). None of them is cut. The method `confirm`
+answers from a key or the HUD (privileged, so a confined client needs
+`methods.privileged`). Only speech that starts after the
 question starts to play is an answer. A queued text never answers.
 Without speaker sound, the question counts from when it is asked.
 Only a pure yes or no answers: one or two yes phrases, or one or two
@@ -493,7 +511,7 @@ at most a short summary of it.
 | LLM | Connect error | One retry, then `phrases.llm_down` ("The language model does not answer.") |
 | LLM | First token, idle or total timeout | Abort, keep the rounds so far, say so |
 | LLM | Context error | Trim the history to half the budget, one retry |
-| LLM | `tool_rounds` reached | A final round with `tool_choice: none` and a note: sum up in the reply language; without words, `phrases.tool_rounds`; history stays; new words of the user during that round get `tool_rounds` more rounds |
+| LLM | `tool_rounds` reached | A final round with `tool_choice: none` and a note (it keeps the tools: without them Gufo reads the whole prompt again, 21 s instead of 1.4 s): sum up in the reply language; without words, `phrases.tool_rounds`; history stays; new words of the user during that round get `tool_rounds` more rounds |
 | LLM | Three cut answers in a row | A retry with a note after the first, the emergency brake after the second, `phrases.lost` after the third (section 3) |
 | MCP | Child exits | Restart with backoff; call in flight gets "connection lost, result unknown"; tools reload |
 | MCP | `tool_timeout_s` | Cancel the call; result "timeout, result unknown" |
@@ -555,7 +573,7 @@ are synthesized tones: wake, sleep, cancel, error.
   `docs/api.md`, compiled into the binary; then `prompt_file`. A
   missing document or heading is an error at start.
 
-## 8. ASR and TTS protocol (live probe, 2026-10-30)
+## 8. ASR and TTS protocol
 
 ASR (`/v1/realtime?intent=transcription`, `turn_detection: null`):
 
@@ -564,9 +582,14 @@ ASR (`/v1/realtime?intent=transcription`, `turn_detection: null`):
   Hz".
 - It sends `conversation.item.input_audio_transcription.delta` events
   only after `input_audio_buffer.commit`, all within about 0.4 s, then
-  `...completed`. A 3 s sentence took 0.44 s to 0.57 s after the commit.
+  `...completed`. The time to the final text grows with the length of the
+  utterance: 0.2 s for 0.6 s, 0.5 s for 3 s, 1.3 s for 7 s.
 - So text while the user speaks needs a new transcription of the growing
   buffer. The setting `asr_interim_ms` sets the interval; 0 turns it off.
+  Interim texts do not make the final text faster: the server transcribes
+  the whole buffer again at the commit.
+- The ASR has `asr_timeout_s` for each whole try, the TTS has
+  `tts_timeout_s` for each message.
 
 TTS (`/v1/audio/speech/stream`, voice `aiden`):
 
@@ -574,9 +597,8 @@ TTS (`/v1/audio/speech/stream`, voice `aiden`):
   `format` and `sample_rate` (24000), then binary PCM, then `audio.done`.
   `session.done` ends the session.
 - The server does not split a text: "Eins. Zwei." and a text of three
-  sentences each came as one `audio.start` with `sentence_index` 0 (WP4
-  live check). So the agent splits the reply into sentences itself, one
-  socket per sentence, as section 2 plans.
+  sentences each came as one `audio.start` with `sentence_index` 0. So the
+  agent splits the reply into sentences itself, one socket per sentence.
 - `audio.start` gives the text and the start of its sound. The HUD
   typewriter spreads the words of `sentence_text` over the PCM length of
   the sentence.
@@ -585,8 +607,8 @@ TTS (`/v1/audio/speech/stream`, voice `aiden`):
 
 File `$XDG_CONFIG_HOME/chora/chora-voice.yaml`. A missing key takes its
 default, so an empty file is valid. `settings.set` applies at once (a
-new `capture_cmd` restarts capture, a new `ptt_key` grabs again; WP5: a
-new prompt warms the cache). Edits by hand apply on `voice.settings.reload`. The
+new `capture_cmd` restarts capture, a new `ptt_key` grabs again, and a new
+prompt warms the cache). Edits by hand apply on `voice.settings.reload`. The
 client name is the flag `--name` (default `voice`). `chora-voice
 --print-config` prints all defaults.
 
@@ -601,7 +623,7 @@ client name is the flag `--name` (default `voice`). `chora-voice
 | `asr_language` | `auto` (the ASR finds the language; else a code such as `de`) |
 | `asr_prompt` | `Chora, Coder` (plus the wake, sleep and stop words and the projects; `""`: no prompt) |
 | `reply_language` | `en` (the language of the answers; `de` also gives German phrases and prompts) |
-| `voice`, `tts_language` | `aiden`, `""` (follows `reply_language`: `en` gives `English`) |
+| `voice`, `tts_language` | `aiden`, `""` (follows `reply_language`: `en` gives `English`; `auto` made short German phrases hard to understand) |
 | `asr_interim_ms` | `0` (off) |
 | `capture_cmd` | `[pw-record, --raw, --rate, "24000", --channels, "1", --format, s16, "-"]` |
 | `playback_cmd` | `[pw-play, --raw, --rate, "24000", --channels, "1", --format, s16, "-"]` |
@@ -694,7 +716,7 @@ The ASR gets no language with `asr_language: auto`, and `asr_prompt`
 with the wake, sleep and stop words and the project names as the
 `transcription.prompt` of the session. Gufo honors the prompt: without
 it, a TTS clip of "Hallo Chora" came back as "Hello, Cora", with it as
-"Hello, Chora" (3 of 3 tries each, 2026-10-31). On short or quiet sound the ASR
+"Hello, Chora" (3 of 3 tries each). On short or quiet sound the ASR
 may answer the prompt itself; a transcript with at least half of the
 words of the prompt, and at least 4, is dropped as such an echo. The system prompt ends
 with a rule to answer in `reply_language`. With `reply_language: de`,
@@ -717,9 +739,9 @@ both a key variable and a key file for one server.
 | `indicator.claim` (privileged) | none | `{}`; hides the dot while the caller is connected; refused for a confined caller and for a caller outside `indicator_clients` (section 5) |
 | `settings.get`, `settings.set`, `settings.reload` | D62 | D62; the answers of all three show each value of a `*_headers` key as `(hidden)`; `settings.reload` reads the file again after an edit by hand; a change of a security key waits for a key of `confirm_keys` and answers a refusal that says so (section 5) |
 | `talk` (privileged) | `down: bool` | PTT from another client, for example `chora-mc`; refused for a confined caller |
-| `confirm` (WP5, privileged) | `answer: yes\|no` | the new state record; a yes does not answer a question about a security key; refused for a confined caller |
+| `confirm` (privileged) | `answer: yes\|no` | the new state record; a yes does not answer a question about a security key; refused for a confined caller |
 | `confirm.answer` (privileged) | `id` (the text of `voice.confirm`), `yes: bool` | `{}`; answers the open question `id`, also one about a security key; refused for a confined caller, for a caller outside `indicator_clients`, for a connection that did not claim the indicator, and for any other `id` (section 5) |
-| `health` (WP8) | none | the health record of section 6 |
+| `health` | none | the health record of section 6 |
 | `clock.step` (privileged) | `ms: number\|null`, `hold?: boolean` | `null`; `choractl record` calls it for each frame. The agent hears and speaks on the wall clock, but an open question waits as much longer as the recording held the scene, and does not end while the scene stands between two steps, so the person of a slow recording has the whole `confirm_timeout_ms` to answer; a step after 10 s (10 min with `hold`) or a step back counts nothing |
 | `agent` (privileged) | `tool` (one of the agent tools) and its arguments | the text of the tool (section 18) |
 | `agent.read` (privileged) | `name`, `after: int` (default 0) | `{entries: [{seq, role, text}], seq, epoch}`: the entries of the transcript of the agent after `after`, at most 64 KiB of text, oldest first; `seq` is the last one returned, or the current one when none is; `epoch` is the number of this start of the agent, so a reader that sees a new epoch starts its transcript again, and a `seq` below the one it holds in the same epoch is a late answer to ignore; refused for a confined caller (section 18) |
@@ -815,13 +837,12 @@ turn=17 speech=2.1s asr=380ms llm_first=650ms tts_first=310ms
 first_sound=1.43s tools=2/3.4s barge_ins=0 outcome=answered
 ```
 
-`first_sound` (end of speech to first sound) is the main metric. WP2
+`first_sound` (end of speech to first sound) is the main metric. The gate
 logs `turn`, `speech`, `length`, `end_wait` (last speech frame to the
 end of the turn) and `awake` per utterance, for example
 `turn=2 speech=2816ms length=3872ms end_wait=608ms awake=true`, and a
-warning when the VAD is slower than real time. Not done: the same
-record in `~/.local/state/chora/voice-turns.jsonl` (planned for WP8;
-`tests/live-gate.sh` reads the log instead).
+warning when the VAD is slower than real time. A file with the same record
+per turn is not built; `tests/live-gate.sh` reads the log.
 
 ## 12. Recording for replay
 
@@ -853,81 +874,53 @@ recording and prints the metrics of section 13. It reads the `play`
 lines of `events.jsonl` and, for the barge-in level, `played.wav`; a
 plain clip needs only `mic.wav` and `labels.txt`.
 
-## 13. Test plan
+## 13. Tests
 
-Unit tests: every transition of `step()`, also cancel in each busy
-state; word matcher table with ASR variants and near misses ("schlafen
-gehen"); echo filter; sentence splitter; SSE parser; tool call deltas;
-confirm rules; token trimming; settings `check()`; the 3:2 low-pass.
+`cargo test -p chora-voice` runs the unit tests, the replay of the corpus
+and an end-to-end replay through the whole agent against fake servers
+(`src/fake.rs`). The tests of
+[`services/voice/README.md`](https://github.com/MArpogaus/chora/blob/main/services/voice/README.md#tests)
+against live servers run by hand, `live-gate.sh` (WP8) among them.
 
-Replay tests:
+Subcommands of `chora-voice` for a check by hand, against the servers of the
+settings: `roundtrip [TEXT]` (TTS, then its sound to the ASR, with the
+latencies), `tts TEXT [--out FILE]`, `asr FILE`, `ask TEXT [--speak] [--yes]`
+(one turn with the LLM and the tools of `choractl mcp`), `levels` (mic level
+and speech probability twice a second), and `gate` and `replay` (section 12).
 
-- A recording: the files of section 12, plus `labels.txt` (turns and
-  barge-ins). Expected words come with the word matcher (WP6).
-- The harness feeds the frames at full speed. While the agent plays,
-  only the barge-in gate listens; a barge-in stops the playback for the
-  rest of the recording's piece and starts an utterance with the
-  barge-in speech and `preroll_ms` before it, as the agent does.
-- Metrics against the labels: missed and false turns (a detected turn
-  matches the first unmatched labelled turn that it overlaps), onset
-  and offset error (detected speech start and last speech frame minus
-  the label), missed and false barge-ins (a match lies from 0.1 s
-  before to 1 s after the label), false barge-ins per minute of agent
-  sound, and barge-in latency. The test `the_corpus_meets_the_thresholds`
-  holds them to thresholds.
-- The CI corpus is `services/voice/tests/data/corpus/` (1.7 MB):
-  `hallo-chora` (the clip of WP2), `turns-noise`, `echo-barge` (echo of
-  RMS 150) and `echo-loud` (echo of RMS 600, WP6), the last two with
-  `played.wav`. `tests/corpus.py TTS_URL` writes the last three again
-  with the live TTS (user voices `vivian` and `ryan`, agent voice
-  `aiden`; noise from a fixed seed): `uv run tests/corpus.py
-  ws://HOST:8882/v1/audio/speech/stream` in `services/voice`. The TTS
-  output changes a little from run to run, so check the metrics after a
-  new run. Recordings from `record_dir` stay outside the repo.
+The replay feeds the frames at full speed. While the agent plays, only the
+barge-in gate listens; a barge-in stops the playback for the rest of the
+recording's piece and starts an utterance with the barge-in speech and
+`preroll_ms` before it, as the agent does. Its metrics against the labels:
 
-Fake servers for CI (`src/fake.rs`, WP4): a scripted ASR websocket
-(text, error, silence, a first socket that fails), a TTS websocket
-(silence, 60 ms per character, one sentence per `.` or `?`, a wrong
-rate, no answer); WP5 added an LLM (`/models`, SSE with scripted words,
-tool calls, HTTP errors and silence; a quarter of the request length as
-`prompt_tokens`) and an in-process MCP server for `tools.rs`; WP6 added
-an ASR with a text per utterance. With the fake tool executor, the test
-`a_replay_runs_through_the_whole_agent` (WP6) feeds recorded speech
-through the whole agent: a question, a cancel word over the reply, the
-next question. It checks the state sequence and that the second LLM
-request holds the played words with the cancel note.
+- missed and false turns: a detected turn matches the first unmatched
+  labelled turn that it overlaps;
+- onset and offset error: detected speech start and last speech frame minus
+  the label;
+- missed and false barge-ins: a match lies from 0.1 s before to 1 s after the
+  label;
+- false barge-ins per minute of agent sound, and barge-in latency.
 
-Live tests: `services/voice/tests/live.py TTS_URL ASR_URL [CLIP]` checks
-the TTS events, the ASR at 24 kHz and 16 kHz, and writes the test clip.
-WP4 added the `chora-voice` subcommands `roundtrip [TEXT]` (TTS, then
-its sound to the ASR, with the latencies), `tts TEXT [--out FILE]` and
-`asr FILE`; WP3 added `replay DIR...`; WP5 added `ask TEXT [--speak]
-[--yes]` (one turn with the LLM and the tools of `choractl mcp`, with
-the latencies). WP6 added `levels` (mic level and speech probability
-twice a second). The URLs come
-from the settings. From the agent sandbox, the servers are at
-`192.168.178.195`: ASR `:8881`, TTS `:8882`, LLM `:8888` (model `gufo`,
-context 128000, text and image), reachable only with the sandbox off.
-The live tests also check that `context_tokens: 0` reads 128000 and that
-`describe_screen` sends the picture. WP8 added
-`services/voice/tests/live-gate.sh [TEXT]`: one voice turn through the
-whole agent in the running chora session, against the servers of the
-settings, with the latency of each stage (section 15). In the agent
-sandbox, it ran in a headless chora session with `chora-tiling`.
+The test `the_corpus_meets_the_thresholds` holds them to thresholds.
+
+The CI corpus (WP3) is `services/voice/tests/data/corpus/` (1.7 MB):
+`hallo-chora`, `turns-noise`, `echo-barge` (echo of RMS 150) and `echo-loud`
+(echo of RMS 600), the last two with `played.wav`. `uv run tests/corpus.py
+ws://HOST:8882/v1/audio/speech/stream` in `services/voice` writes the last
+three again with the live TTS (user voices `vivian` and `ryan`, agent voice
+`aiden`; noise from a fixed seed). The TTS output changes a little from run
+to run, so check the metrics after a new run. Recordings from `record_dir`
+stay outside the repo.
 
 ## 14. Dependencies and packaging
 
-Reused from `Cargo.lock`: `serde`, `serde_json`, `schemars`,
-`serde-saphyr`, `clap`, `tracing`, `tracing-subscriber`, `chora-kit`,
-`chora-scene`; WP4 added `tokio` (the workspace features and `net`),
-`futures-util` (`sink`) and `base64`; WP5 added `rmcp` (`client`,
-`transport-child-process`) and the `tokio` feature `process`.
+Crates that the workspace has only for the agent:
 
-| New crate | Why |
+| Crate | Why |
 |---|---|
 | `tract-onnx` 0.22 | Silero VAD in pure Rust. 0.23 needs Rust 1.91; the workspace has 1.89 |
-| `tokio-tungstenite` 0.28 (`rustls-tls-native-roots`; WP4) | ASR and TTS websockets, fake servers |
-| `reqwest` 0.13 (no defaults; `stream`, `rustls-no-provider`; WP5) | LLM SSE and TLS (system roots through `rustls-platform-verifier`, the `rustls` ring provider is installed in `main`); chunked HTTP by hand is a bug source. It brings `hyper`, `tower` and `tower-http` (MIT); 0.13 is the version of the optional `rmcp` dependency |
+| `tokio-tungstenite` 0.28 (`rustls-tls-native-roots`) | ASR and TTS websockets, fake servers |
+| `reqwest` 0.13 (no defaults; `stream`, `rustls-no-provider`) | LLM SSE and TLS (system roots through `rustls-platform-verifier`, the `rustls` ring provider is installed in `main`); chunked HTTP by hand is a bug source. It brings `hyper`, `tower` and `tower-http` (MIT); 0.13 is the version of the optional `rmcp` dependency |
 
 `tract-linalg` builds its kernels with `cc` and needs `ar` at build time.
 
@@ -935,355 +928,47 @@ Not added: `pipewire`, `ort`, a resampler crate, a tokenizer, `regex`,
 `hound`, `strsim`. A few lines replace each.
 
 The Silero model (MIT, `LICENSES/MIT-silero-vad.txt`) goes into the
-binary with `include_bytes!`. The crate lives in `services/voice/` (D53)
-as a workspace member. No package and no unit until the agent completes
-full turns; since WP6, `chora-voice.service` replaces
-`voice-agent.service`.
-
-## 15. Results of WP0 to WP8 (2026-10-30)
-
-Silero on `tract`:
-
-| Model | tract 0.22.5 | tract 0.23.9 |
-|---|---|---|
-| v5.1.2 `silero_vad.onnx` | fails | fails |
-| v4.0 `silero_vad.onnx` | fails | not tried |
-| v6.2.3 `silero_vad_op18_ifless.onnx` | works | not tried |
-
-- v5: the export holds nested `If` nodes on the rate and on shapes (the
-  LSTM squeezes an axis when it is 1). tract analyses both branches of
-  each `If`, and the 8 kHz branch fails: "Attempt to squeeze an axis
-  which dimension is not one". A fixed rate, fixed shapes or a symbolic
-  length do not help. `onnxsim` and the onnxruntime optimizer cannot
-  inline the branches either, because the branches use names from outer
-  scopes.
-- v4: the same pattern fails at the typing step ("then" and "else"
-  branches give different ranks).
-- v6 `op18_ifless`: Silero publishes this export for runtimes without
-  `If` support. Only the rate check stays an `If`, and both of its
-  branches analyse once the batch axis is the symbol `batch`. The model
-  takes 576 samples (64 of the frame before, then 512) and a state of
-  `[2, 1, 128]`. On the test clip, it finds the speech (more than 70 %
-  of the frames over 0.5) and no speech in the quiet room. One frame
-  takes about 5 ms in a debug build.
-- `chora-voice` uses v6 `op18_ifless`. This is not one of the two
-  versions of the decision (v5, else v4); see open question 1.
-
-ASR at 16 kHz: refused (section 8). The agent keeps 24 kHz end to end;
-only the VAD gets a 16 kHz copy.
-
-`pw-record --raw`: the agent sandbox has no PipeWire and no ALSA tools,
-so the spike could not run them. The option `-a, --raw` exists in
-`pw-cat` since PipeWire 1.4.0 (not in 1.2.7). The Python agent noted
-that `pw-record` without `--raw` "sniffs headers and chokes on raw
-pipes". The capture and playback commands are settings: on a host
-without `--raw`, set them to `arecord`/`aplay` with `-t raw`. Tests use
-WAV files.
-
-WP1 and WP2, live check in a headless chora session (a script feeds
-the test clip in real time as the capture command):
-
-- `voice.state`, `mute`, `sleep`, `wake` and `settings.set` answer;
-  a wrong value answers code -32602 and changes nothing.
-- The PTT grab works, and a new `ptt_key` by `settings.set` grabs
-  again. A key press and release within one frame (32 ms) records
-  nothing.
-- The gate finds each pass of the clip: about 2.8 s of speech, the end
-  600 ms after the last speech frame with `silence_ms: 600`.
-- `record_dir` writes `mic.wav`, `played.wav` (the earcons) and
-  `events.jsonl`. After a kill, the files hold everything up to the last
-  second.
-
-WP3, the CI corpus with the default settings (`chora-voice replay`):
-
-| Recording | Turns | Missed | False | Onset error | Offset error | Barge-ins | Missed | False | Latency |
-|---|---|---|---|---|---|---|---|---|---|
-| `hallo-chora` | 1 | 0 | 0 | 2 ms | 62 ms | 0 | | | |
-| `turns-noise` | 2 | 0 | 0 | 26 ms (max 50) | 50 ms (max 82) | 0 | | | |
-| `echo-barge` | 1 | 0 | 1 | 160 ms | 82 ms | 1 | 0 | 1 | 416 ms |
-
-- The fan noise (RMS 120) and the keyboard clicks start no turn; the
-  short "Stopp." (0.48 s) is a turn.
-- Echo of RMS 150 starts no barge-in. The barge-in comes 416 ms after
-  the first sound of the user: 256 ms of `barge_in_ms` plus the rise of
-  Silero over 0.7.
-- Echo of RMS 600 without the user was a false barge-in (15 per minute
-  of agent sound) and then a false turn: Silero gives the echo of the
-  agent's voice a high probability, so the rule of WP3 never learned the
-  echo level from it. WP6 takes the echo level from the played sound
-  (section 4); see the WP6 results.
-- The harness implements the barge-in gate of section 4 (`BargeIn` in
-  `gate.rs`) and `Gate::open` for the utterance that a barge-in starts.
-  The agent uses both since WP6.
-
-WP4, live check against the servers (`chora-voice roundtrip`, debug
-build, from the agent sandbox):
-
-| Text | Audio | TTS first audio | TTS total | ASR final after commit |
-|---|---|---|---|---|
-| "Stopp." | 0.56 s | 466 to 472 ms | 0.80 to 0.83 s | 195 to 207 ms |
-| "Hallo Chora. Zeig mir bitte die Agenda für heute." | 3.04 s | 401 to 490 ms | 4.07 s | 513 to 545 ms |
-| Three sentences | 6.96 s | 444 ms | | 1309 ms |
-| `echo-barge/mic.wav` (`asr FILE`) | 7.6 s | | | 666 ms |
-
-- The ASR heard "Hallo Cora" for "Hallo Chora" each time, and
-  "Vardamal" for "warte mal" over echo.
-- The TTS is slower than real time for this text: 3.04 s of sound took
-  4.07 s. Playback that starts at the first PCM runs dry. See open
-  question 5.
-- The time to the final text grows with the length of the utterance
-  (0.2 s for 0.6 s, 1.3 s for 7 s). Interim texts do not shorten it: the
-  server transcribes the whole buffer again at the commit.
-- The agent with `asr_interim_ms: 1000` and a capture command that feeds
-  `echo-barge/mic.wav` in real time: interim texts came every second
-  (189 to 410 ms each), and the final text 346 to 416 ms after the end
-  of the utterance.
-- Deviation: the TTS client takes one text per socket and reports the
-  sentences of the server; the split into sentences and one sentence
-  ahead come with the reply pipeline (WP5, WP6). Timeouts: the ASR has
-  `asr_timeout_s` for each whole try, the TTS has `tts_timeout_s` for
-  each message. "Reconnect" is a new socket per request; the ASR retries
-  once.
-- For the HUD typewriter, `tts::Event::Sentence` comes before the PCM of
-  its sentence; `tts::collect` gives the start and length of each
-  sentence in samples. The HUD gets them with the speaking state (WP6)
-  and the client events (WP8).
-
-WP5, the LLM and the tool loop:
-
-- Modules: `llm.rs` (SSE client), `tools.rs` (MCP client, confirm
-  rules), `chat.rs` (prompt, history, budget, tool loop), `speech.rs`
-  (sentence splitter, speech with playback buffer), and the reply states
-  in `core.rs`.
-- The splitter ends a sentence after `.!?;` and a space, or at a line
-  break; not after a number ("3. Oktober") or a short abbreviation ("z.
-  B."). The first piece of a reply may end at a comma after 40
-  characters. It drops the marks of markdown, also backticks. A colon
-  ends no sentence: it stands in inline code too ("`modifier: Alt`").
-- One TTS socket per sentence, one after the other: the next sentence
-  starts when the one before has all its sound, which is while it plays.
-- MCP: a call has `tool_timeout_s`; a dropped call sends
-  `notifications/cancelled` (rmcp `call_tool_once`). A lost child answers
-  "the connection to chora was lost; the result is unknown"; the next
-  call or turn connects again (backoff 0.5 s to 5 s) and loads the tools
-  again. Tools reload at the start of each turn, so new plugin methods
-  need no restart. Dots in tool names become `__` for the LLM.
-- Deviations: `finish_reason: length` only logs. A cancel aborts the
-  reply task: the round in flight does not go into the history, and the
-  note "cancelled by the user; result unknown" comes with WP6. The
-  final round keeps the tools and sends `tool_choice: none`: without
-  the tools, Gufo read the whole prompt again (21 s instead of 1.4 s).
-
-Live check, debug build, `chora-voice ask` in a headless chora session
-with `chora-tiling` and one `foot` window, against Gufo (25 tools,
-prompt 22700 tokens, warm cache):
-
-| Request | Tools | First token | Total | Outcome |
-|---|---|---|---|---|
-| "Welche Fenster sind gerade offen? Schau bitte nach." | `query_scene` | 1.31 s | 3.6 s | answered |
-| "Wie viele Fenster sind offen, und wie heißt das Layout?" (`--speak`) | `query_scene`, `tiling.get_layout` | 1.04 s | 14.7 s | answered |
-| "Schließ bitte das Terminal-Fenster." (confirm: no) | `query_scene`, `apply_commands` declined | 0.91 s | 5.5 s | answered |
-| Layout and plugins with `tool_rounds: 1` | three in one round | 0.55 s | 4.7 s | tool_rounds |
-| The same in English | three in one round | 0.63 s | 13.5 s | tool_rounds |
-
-- With `--speak`: the first sentence came 3.4 s after the request (two
-  rounds), the TTS sent its first sound 0.56 s later, and playback
-  started at 5.9 s, after 1 s of buffer. The TTS needs 3.2 s for the
-  2.4 s of "Es ist ein Fenster offen, der Terminal foot.".
-- After the declined `apply_commands`, the LLM said that the user
-  declined and asked what to do. The final rounds summed up in German
-  and in English.
-- The agent itself started in the session, connected the tools as
-  `voice-mcp`, warmed the cache in 0.4 s and answered `voice.confirm`
-  and `voice.state`; a wrong answer gives -32602.
-
-WP6, the state machine and the first full voice turns:
-
-- Modules: `words.rs` (word matcher, echo filter), `mc.rs` (reports to
-  chora-mc); the core has all states but `working` (WP7); `speech.rs`
-  pauses and resumes the speech (`Control`) and reports the played PCM
-  and each sentence with its start and length.
-- Replay with the played sound (corpus regenerated, `echo-barge` with
-  one coupling for both replies, `echo-loud` new; the corpus cut a
-  barge-in reply 0.8 s after the label, not 0.4 s):
-
-| Recording | Turns | Missed | False | Onset error | Offset error | Barge-ins | Missed | False | Latency |
-|---|---|---|---|---|---|---|---|---|---|
-| `echo-barge` | 1 | 0 | 0 | 160 ms | 82 ms | 1 | 0 | 0 | 416 ms |
-| `echo-loud` | 1 | 0 | 0 | 180 ms | 70 ms | 1 | 0 | 0 | 436 ms |
-| `hallo-chora` | 1 | 0 | 0 | 2 ms | 62 ms | 0 | | | |
-| `turns-noise` | 2 | 0 | 0 | 26 ms (max 50) | 50 ms (max 82) | 0 | | | |
-
-  The learned coupling is about 0.1 on `echo-loud`. With a start of
-  0.05, `echo-loud` has one false barge-in before the coupling grows;
-  with 0.1 and 0.3, none. The test now wants 0 false turns and
-  barge-ins.
-- Live, debug build, headless session with `chora-tiling`, one `foot`
-  window and `chora-mc`, against Gufo; the mic was a script that writes
-  a TTS clip (voice `vivian`) in real time, the speaker `cat >
-  /dev/null`. "Welche Fenster sind gerade offen?" (2.2 s), warm cache:
-
-| Stage | Time |
-|---|---|
-| Speech end to end of the utterance | 800 ms (`silence_ms`) |
-| ASR, final text after the commit | 379 to 406 ms |
-| LLM first token (a `query_scene` call) | 645 to 669 ms |
-| Tool `query_scene` | 28 to 35 ms |
-| First sentence after the ASR text (two rounds) | 2.4 to 2.6 s |
-| TTS first audio | 408 to 424 ms |
-| First sound after the end of the utterance | 4.8 to 5.0 s |
-
-  `first_sound` holds the 1 s of `playback_buffer_ms`: the TTS is slower
-  than real time. `mc agent.list` showed the agent `voice` with its
-  task and reply; `voice.state` went back to `listening`. A cold cache
-  (the LLM after a restart) took 40 s for the warm-up, and a turn waits
-  for it.
-- Live barge-in: the clip says "Abbrechen." 8 s after the question,
-  over the reply. The barge-in came between two sentences (the TTS ran
-  dry), the ASR heard "Abbrechen.", the word matcher found the cancel
-  word, and the reply stopped. Two fixes came from it: speech in a dry
-  gap of up to 1.5 s is a barge-in, not queued text; and the barge-in
-  utterance keeps its speech and `preroll_ms` (with 100 ms, the ASR
-  heard "verbrechen"). The LLM saw the note: to the next text it said
-  "Ich habe meine Antwort nicht zu Ende sagen können."
-- The TTS clips of short German phrases with `tts_language: auto` gave
-  the ASR "April Rare" for "Abbrechen" and "Stopp auf Thema" for "Stopp,
-  warte mal"; with `tts_language: German` it heard "Abbrechen." See open
-  question 8.
-
-WP7, the coder port (`coder.rs`):
-
-- The tools of the Python agent: `code_task` (task, optional project),
-  `code_status`, `code_cancel` and `list_projects`, for the LLM only
-  with a `coder_cmd`, after the tools of chora; the confirm rule of
-  `code_task` asks before a task. The prompt gets the coding part of
-  the Python agent.
-- A task clones `$XDG_DATA_HOME/chora/inventory/NAME` with
-  `--no-hardlinks` to `worktrees/NAME-N` on the branch `voice/N` and
-  removes `origin`; without a project, `git init`. The harness gets
-  the task as its last argument, runs in its own process group with
-  stdout and stderr to `worktrees/NAME-N.log`, and a line has at most
-  16 MiB. stream-json lines give the steps (tool calls and texts) and
-  the result; other lines are steps.
-- A stop and the end of the harness end the whole process group (TERM,
-  KILL 5 s later). `code_status` gives the time and the last step, or
-  the last result; the spoken result is "The coding task in NAME-N is
-  done|failed|was cancelled." with up to 400 characters of the result.
-- The core: `working` while a task runs and the agent is awake; the
-  result waits in a queue until the state is `listening` or `working`
-  (no utterance, no text that waits, no reply), then a reply without
-  the LLM says it and puts it into the history as a marked note of the
-  agent (a message of the user that quotes it), neither an answer of
-  the LLM nor an instruction; so are the words and questions of the
-  ACP agents. A barge-in
-  or a cancel word stops it as any reply. The task shows in chora-mc as
-  the agent `coder`.
-- Not checked live: a coding task through a spoken turn. The unit
-  tests run `sh` scripts as the harness (clone without origin, log,
-  result, cancel of a process group with a child).
-
-WP8, error paths, health, indicator and the live gate:
-
-- `health.rs`: one record for all actors; `voice.health` and the state
-  record show it. The probes and the backoffs are in section 6.
-- `tts_language` is empty by default and follows `language` (`de`
-  gives `German`, unknown codes `auto`); open question 8 is decided.
-- Live, headless session: the dot `voice-indicator` (owner
-  `voice-hud`) sat at 1256, 776 on an output of 1280x800, blue, and
-  turned gray with `voice.sleep`. `voice.health` showed all five `ok`
-  4 s after the start; after `settings.set` of a `tts_url` without a
-  server, `tts` was `down` with "Connection refused" within 2 s.
-- `tests/live-gate.sh` against Gufo, debug build, headless session with
-  `chora-tiling` and no window, "Welche Fenster sind gerade offen?"
-  (clip 2.4 s, voice `vivian`):
-
-| Stage | First run | Second run |
-|---|---|---|
-| LLM warm-up | 12.4 s (new prompt) | 1.1 s |
-| Speech (VAD) | 2.27 s | 2.30 s |
-| End of speech to end of the utterance | 800 ms | 800 ms |
-| ASR, final text after the commit | 256 ms | 235 ms |
-| LLM first token | 13.2 s | 705 ms |
-| Tools | 2 (`query_scene`, `describe_screen`), 3 rounds | 1 (`query_scene`) 11 ms, 2 rounds |
-| TTS first audio | 409 ms | 196 ms |
-| First sound after the end of the utterance | 16.5 s | 2.7 s |
-
-  In the first run, the first token came 13 s after the text, although
-  the warm-up had ended: the request missed the cache of the server.
-  The cause is open (the server may have served another client).
-
-## 16. Work packages
-
-| # | Package | Size |
-|---|---|---|
-| WP0 | Spikes: Silero on tract, ASR at 16 kHz, `pw-record --raw` (done) | S |
-| WP1 | Crate, settings, `chora` thread, methods, PTT grab, logging (done) | M |
-| WP2 | `audio_in` with Silero, `audio_out`, earcons, `record_dir` (done) | M |
-| WP3 | Replay harness, labels, metrics with thresholds, CI corpus (done) | M |
-| WP4 | ASR and TTS clients, interim text, fake servers (done) | M |
-| WP5 | LLM client, tool loop, MCP reconnect and timeouts, token budget (done) | L |
-| WP6 | State machine, word matcher, barge-in, cancel, sleep/wake, confirmation; first full voice turn; remove `agent.py` and `voice-agent.service` (done) | L |
-| WP7 | Coder port (done) | S |
-| WP8 | Error paths, health, indicator, live gate, client events for the HUD (D65) (done) | M |
-| WP9 | Unit, README, package | S |
-| WP10 | ACP sub-agents, one per project, with mc (section 18) (done) | M |
-
-S: up to 1 day. M: 2 to 3 days. L: about 1 week.
+binary with `include_bytes!`. It is `silero_vad_op18_ifless.onnx` of
+v6.2.3 (WP0), the export that Silero publishes for runtimes without `If`
+support: the exports of v5.1.2 and v4.0 hold nested `If` nodes, tract
+analyses both branches of each, and the 8 kHz branch fails. The model takes
+576 samples (64 of the frame before, then 512) and a state of `[2, 1, 128]`.
+The crate lives in `services/voice/` (D53) as a workspace member.
 
 ## 17. Open questions
 
-1. Silero version: v5 and v4 do not load in tract (section 15); v6
+1. Silero version: v5 and v4 do not load in tract (section 14); v6
    `op18_ifless` does. Keep v6 on tract, or use `ort` with v5?
 2. Mic mute: is "PTT still records" correct (section 3)?
 3. `pw-record --raw` on the host: does the PipeWire of the host have
    1.4 or later? `pw-record --version` shows it.
-4. Decided (WP6): the echo level comes from the played sound times a
-   learned coupling, with a default that assumes the echo canceller. A
-   recording with the echo canceller on the reference hardware would
-   show the real coupling and check the default 0.1.
-5. Answered for now (WP5): playback starts after `playback_buffer_ms`
-   (1 s) of sound or at the end of the sentence, and again so after it
-   ran dry.
-6. The tools connect as `NAME-mcp` (`voice-mcp`), not as `voice`: the
+4. A recording with the echo canceller on the reference hardware would
+   show the real coupling and check the default 0.1 of
+   `barge_in_coupling`.
+5. The tools connect as `NAME-mcp` (`voice-mcp`), not as `voice`: the
    core refuses a second connection of a name with other `hello` flags
    (the runtime has `resume`, `choractl mcp` has `keep_nodes`). So the
    nodes of the LLM belong to `voice-mcp`, and the grant for the picture
    of `describe_screen` is `choractl grant voice-mcp screen.capture`.
    Keep this, or give `choractl mcp` a flag for the `hello` of the
    runtime?
-7. The built-in prompt and documents are about 22700 tokens. A cold
+6. The built-in prompt and documents are about 22700 tokens. A cold
    warm-up took 41 s on Gufo; with the cache 0.2 s to 10 s. Fewer
    sections of `docs/api.md` would make a cold start faster. A turn
-   waits for the warm-up (WP6 live: 40 s on a cold cache).
-8. Decided (WP8): `tts_language` follows `language` (`de` gives
-   `German`); `auto` made the TTS clips of short German phrases hard
-   to understand in WP6.
-9. Queued text starts the next reply; it does not go into the running
-   reply before its next LLM round (section 3). Is that enough?
-10. `first_sound` is about 4.8 s after the end of an utterance with one
-    tool call; the 1 s playback buffer and the 0.8 s `silence_ms` are a
-    third of it. Lower them on the reference hardware? (WP8 live gate:
-    2.7 s with one short sentence.)
-11. The coder speaks its result in English ("The coding task in ... is
-    done."), as the Python agent did, with the result of the harness in
-    its own language. Make it a German phrase, or let the LLM sum it
-    up (one more LLM round per task)?
-12. Decided (D65): the agent emits `voice.state` and `voice.say`, and
-    chora-mc subscribes to `voice.*` (section 10). `tests/voice-events.sh`
-    checks it in a headless session.
-13. Sub-agents (section 18): should agents start with the voice agent
-    (a list of projects and names in the settings), and should they
-    survive its restart (a detached supervisor that keeps the ACP
-    pipes)? Now they end with it.
-14. Done: `dist/sandbox/agent-sandbox.sh` is in the repository and
-    passes the arguments after the command on; `tests/agent-sandbox.sh`
-    checks it.
-15. An ACP agent (opencode 1.19) calls `fs/write_text_file` although
-    the client offers no file system; the client answers "method not
-    found", and opencode writes the file itself. Offer the file system
-    and the terminal of ACP, so that the voice agent sees each write?
+   waits for the warm-up.
+7. `first_sound` is about 4.8 s after the end of an utterance with one
+   tool call; the 1 s playback buffer and the 0.8 s `silence_ms` are a
+   third of it. Lower them on the reference hardware?
+8. Sub-agents (section 18): should agents start with the voice agent
+   (a list of projects and names in the settings), and should they
+   survive its restart (a detached supervisor that keeps the ACP
+   pipes)? Now they end with it.
+9. An ACP agent (opencode 1.19) calls `fs/write_text_file` although
+   the client offers no file system; the client answers "method not
+   found", and opencode writes the file itself. Offer the file system
+   and the terminal of ACP, so that the voice agent sees each write?
 
-## 18. ACP sub-agents (WP10, 2026-10-31)
+## 18. ACP sub-agents
 
 The voice agent manages coding agents that speak the Agent Client
 Protocol (ACP, <https://agentclientprotocol.com>): JSON-RPC 2.0 over the
@@ -1408,25 +1093,6 @@ Tests: `tests/fake-acp.sh` is a fake agent (plan, tool call, question,
 long answer); the unit test of `agents.rs` runs it through a prompt, a
 yes, the short spoken answer and a stop. Core tests cover the question
 in the voice of the agent and the address by name.
-
-Live (2026-10-31, headless session with chora-mc, Gufo servers,
-`unsandboxed: true` with opencode 1.19 `acp --pure` and Gufo as an
-OpenAI-compatible provider, `permission.edit: ask`):
-
-- With `voice.agent` calls: start to `idle` in about 5 s; the prompt
-  "Schreib eine Datei notes.txt mit einer Zeile Hallo Welt" gave a
-  permission request, spoken "Coder möchte notes.txt ändern. Erlauben?"
-  in the voice `ryan`; `voice.confirm yes`; the file was written and
-  "Die Datei notes.txt wurde mit der Zeile „Hallo Welt" geschrieben."
-  was spoken; `agent_stop` removed the agent from mc.
-- Spoken, with TTS clips into a fake mic: "Starte bitte einen Agenten
-  für das Projekt demo mit dem Namen Atlas." made the LLM call
-  `agent_start` (first with "Demo", now found in any case); "Atlas,
-  schreib eine Datei ..." went to Atlas without the LLM; the spoken
-  "Ja." answered its question. Its second question (a shell command)
-  got no answer and was a no after 120 s. The ASR heard "Coder" as
-  "Coda"; that utterance went to the LLM, which sent it on with
-  `agent_say`.
 
 ## 19. The chat field
 

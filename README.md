@@ -29,7 +29,7 @@ lists what does not work yet.
 | Look | What it is | Start |
 |------|------------|-------|
 | tiling | Tiles windows by tags and layouts, with a bar, a launcher and a key list; it starts its own bar and wallpaper. The look "Ink and Paper". | `chora -- chora-tiling` |
-| xp | A stacking desktop with a taskbar, a start menu, wobbly windows and a cube of four desktops. Experimental. | `chora -- chora-xp` |
+| xp | A stacking desktop with a taskbar, a start menu, wobbly windows and four desktops. Experimental. | `chora -- chora-xp` |
 | mc | A voice-first page: one scene at a time and a margin column for the helper, notes and chat. Experimental. | `chora -- sh -c 'chora-notify & exec chora-mc'` |
 | construct | A space with a polished floor. Windows stand in it as panes that you walk to. Experimental. | `chora -- chora-construct` |
 
@@ -100,8 +100,8 @@ flavor ([Sessions](https://marpogaus.github.io/chora/configuration/#sessions)).
 1. Install the package and log out, or open a terminal inside a Wayland
    session.
 2. Choose a look from the table above and start it.
-3. Press the key for the key list: Super+/ in tiling and construct,
-   Super+F1 in mc and xp (F1 also in xp and construct). It names every binding of the look.
+3. Press Super+F1 for the key list, in every look. It names every binding
+   of the look.
 4. If a look blocks you, press Ctrl+Alt+Escape to reset the scene or
    Ctrl+Alt+BackSpace to quit chora.
 
@@ -129,7 +129,7 @@ window manager:
 | Super+1 to Super+9 | show a tag |
 | Super+Shift+1 to Super+Shift+9 | move the focused window to a tag |
 | Super+Shift+space | switch to the next layout |
-| Super+s | edit chora-tiling.yaml in $EDITOR (else vi); Super+Ctrl+r reads it again |
+| Super+s | show the settings; Super+Ctrl+r reads chora-tiling.yaml again |
 | Super+Shift+Escape | lock the screen |
 | Super+Shift+e | open the power menu |
 
@@ -164,7 +164,7 @@ theme: `PATH=$PWD/target/debug:$PATH chora -- chora-xp --theme
 flavors/xp/theme`.
 Windows wobble while you drag them and minimize through a magic lamp.
 Ctrl+Alt+Left and Ctrl+Alt+Right, or the desktop buttons 1 to 4 in the
-taskbar, turn a cube of four desktops. Inside GNOME, which keeps
+taskbar, show the four desktops. Inside GNOME, which keeps
 Ctrl+Alt+arrows and Super for itself, use the desktop buttons and the
 start menu.
 

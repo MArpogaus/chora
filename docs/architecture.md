@@ -576,9 +576,8 @@ socket of `choractl` changes grants and makes client sockets (see [API](api.md#c
   `choractl run` starts programs outside it, and systemd units keep
   plugins running.
 - A connection of a client socket acts only on its own nodes and on the
-  windows of its `wayland.sock`. It sets no camera and puts no node
-  under `screen:*`. It takes the keyboard with `focus_node` or `focus`
-  only after a press of the user on it (see [API](api.md#client-sockets)).
+  windows of its `wayland.sock` ([Client sockets](api.md#client-sockets) has
+  all its rules).
 
 ## Sessions and flavors
 
