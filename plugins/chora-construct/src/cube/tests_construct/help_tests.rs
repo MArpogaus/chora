@@ -73,6 +73,25 @@ fn the_window_of_a_pane_is_kept_through_the_key_list_for_the_step_back() {
     assert!(construct.pane_to_face().is_some());
 }
 
+/// The key list opened while the camera still glides into the pane, as
+/// right after a pull, keeps the window of it for the step back too.
+#[test]
+fn the_window_of_a_pane_is_kept_when_the_list_opens_on_the_way_into_it() {
+    let (mut construct, core, _lines) = in_a_face_beside_a_pane("help-pane-glide", false);
+    keyboard_leaves_with_the_node(&core);
+    construct.fly_in(0).unwrap();
+    assert!(
+        construct.flown.is_none() && construct.in_pane(),
+        "it glides"
+    );
+    construct.grabbed_key(&System::Keys).unwrap();
+    construct.toggle_help().unwrap();
+    construct
+        .mode_act(Act::StepBack, crate::modes::By::Person)
+        .unwrap();
+    assert_eq!(construct.put_window().as_deref(), Some("s1"));
+}
+
 /// The key list in a pane with no cube leaves the keyboard with the walk
 /// when it closes, so that Return flies into the pane again (doors).
 #[test]
