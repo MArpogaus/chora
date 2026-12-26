@@ -658,7 +658,7 @@ real_tool() {
     command -v "$1"
 }
 mkdir "$work/nopc"
-for tool in bash flock mktemp sed git tail grep cat sleep kill rm touch date dirname mkdir true sh env df awk timeout setsid ps; do
+for tool in bash flock mktemp sed git tail grep cat sleep kill rm mv find chmod touch date dirname mkdir true sh env df awk timeout setsid ps; do
     ln -s "$(real_tool "$tool")" "$work/nopc/$tool"
 done
 rm -rf "$work/runs"

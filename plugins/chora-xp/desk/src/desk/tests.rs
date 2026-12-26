@@ -209,6 +209,8 @@ fn a_press_that_the_window_manager_keeps_does_nothing() {
     assert_eq!(said.lock().unwrap().len(), before, "injected");
 }
 
+/// The clock stands: on a busy machine the pictures between the two
+/// presses take longer than a double click may.
 #[test]
 fn a_double_click_opens_the_icon_with_the_token_of_the_press() {
     let (core, said) = core_with(true);
@@ -216,6 +218,7 @@ fn a_double_click_opens_the_icon_with_the_token_of_the_press() {
     let mut desk = desk(&core, "open");
     let at = first(&desk);
     let key = desk.icons.item("xp-icon-0").expect("an icon").key;
+    chora_kit::clock::set(Some(0.0));
     for _ in 0..2 {
         press(&mut desk, "xp-icon-0", LEFT_BUTTON, at);
         release(&mut desk, "xp-icon-0", at);
