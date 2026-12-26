@@ -1530,8 +1530,8 @@ class PicturesOfTwoScreens(unittest.TestCase):
     def test_a_take_has_a_picture_of_each_frame(self):
         self.assertEqual(self.taken(4), (5, [1, 2, 3, 4]))
 
-    def test_a_check_takes_every_fifth_and_the_last(self):
-        self.assertEqual(self.taken(12, every=5), (13, [5, 10, 12]))
+    def test_a_check_takes_the_last_only(self):
+        self.assertEqual(self.taken(12, check=True), (13, [12]))
 
 
 class DoorsOfMc(unittest.TestCase):

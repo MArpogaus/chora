@@ -2,6 +2,8 @@
 
 import sys, time, os, json, subprocess, re, shutil
 from launch import *
+import gaps
+from chapters import tiling_windows
 import launch
 from human import Quick
 from tour import Session, checker_for
@@ -198,6 +200,7 @@ def run(ctx):
     report = f"{L.dir}/probe.report"
     shutil.rmtree(f"{NOTES}/demo", ignore_errors=True)
     fuzzel_log(L.dir, stub)
+    recorder_stub(stub)
     open(f"{stub}/foot", "w").write(foot_stub(L.dir, history, SAMPLE))
     os.chmod(f"{stub}/foot", 0o755)
     env = L.start(tiling_argv(f"{BIN}/chora-tiling"), flavor="tiling",
@@ -295,7 +298,9 @@ def run(ctx):
         t.act("pointer", "Clicks the row Screenshot", "The menu closes; a notice says the screenshot is saved", scene="t10", still="02-31-power-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["gate-tiling-print-notice.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new))
         known = accepted(S)
         t.reach(*row); t.click(); t.wait(1.6); t.flush("notice"); wait_for_notice(S, known); t.done()
+        tiling_windows.run(t, S, L)
         slide(f"{L.dir}/slide.png", 2, "tiling: a project in tiles", ["A hacker opens a shell and three windows,", "re-tiles, uses tags, floats a window and keeps a screenshot."], accent=(158, 206, 106))
+        gaps.note(t, "tiling", f"{L.dir}/chora.log")
         t.finish("02-tiling.mp4", slide=f"{L.dir}/slide.png")
         json.dump(t.rows, open(f"{OUT}/rows-tiling.json", "w"), indent=1)
     finally:

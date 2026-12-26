@@ -103,6 +103,8 @@ exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size
 
 CLOCK_EPOCH = 1796542920
 """2026-12-06 07:42 UTC, a Sunday morning: the one time of day of every take (dm-19, dm-20)."""
+LOG_ACTS = "info,chora_kit::acts=debug"
+"""The runtime of the plugins logs each act; gaps.py reads from it what a tour shows."""
 
 
 def date_stub(directory):
@@ -266,6 +268,7 @@ class Launcher:
         env["CHORA_TEST_ACCEPT_INJECTED_KEYS"] = "1"
         env["CHORA_FRAME_BUDGET_US"] = "500000"
         env["CHORA_NOW"] = str(CLOCK_EPOCH)
+        env["RUST_LOG"] = LOG_ACTS
         env.pop("DBUS_SESSION_BUS_ADDRESS", None)
         env["XDG_CONFIG_HOME"] = f"{self.dir}/config"
         env["XDG_DATA_HOME"] = f"{self.dir}/data"
@@ -423,6 +426,7 @@ class SceneScript:
             XDG_VIDEOS_DIR=self.videos,
             CHORA_NOW=str(CLOCK_EPOCH),
             CHORA_LOG=f"{self.dir}/chora.log",
+            RUST_LOG=LOG_ACTS,
         )
         if home:
             env["HOME"] = f"{self.dir}/home"

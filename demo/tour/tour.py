@@ -333,7 +333,7 @@ class Checker:
 def checker_for(session, looks, work, wallpaper=None):
     """The checker of a live session, or None (said once) when the harness cannot attach."""
     try:
-        for name in ("tour-check", "tour-check-events"):
+        for name in ("tour-check", "tour-check-events", "tourrec"):
             session.ctl("grant", name, "screen.capture", "input.inject", "methods.call", "methods.privileged")
         return Checker.attach(session.env, looks, os.path.join(work, "evidence"), wallpaper)
     except Exception as err:  # noqa: BLE001
@@ -705,6 +705,12 @@ class Tour:
             for frame, method, params in sorted(self.cues, key=lambda c: c[0]):
                 f.write(json.dumps({"frame": max(1, frame), "method": method, "params": params}) + "\n")
         started = time.time()
+        if checking() and not (self.pair or self.on_frames or self.hold_clock):
+            import dual
+            dual.record(self.s.env["CHORA_SOCKET"], FPS, count, [self.output], [frames_dir], [(max(1, f), m, p) for f, m, p in self.cues], check=True)
+            shutil.rmtree(frames_dir, ignore_errors=True)
+            self.stills_wanted, self.cues, self.frame, self.cuts = [], [], 0, []
+            return
         if self.pair:
             import dual
             dirs = []
@@ -714,7 +720,7 @@ class Tour:
                 os.makedirs(d)
                 dirs.append(d)
             cue_list = [(max(1, f), m, p) for f, m, p in self.cues]
-            dual.record(self.s.env["CHORA_SOCKET"], FPS, count, self.pair, dirs, cue_list, every=5 if checking() else 1)
+            dual.record(self.s.env["CHORA_SOCKET"], FPS, count, self.pair, dirs, cue_list, check=checking())
             took = time.time() - started
             if checking():
                 for d in dirs:

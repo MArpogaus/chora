@@ -48,6 +48,28 @@ def volume_is(percent, state_file):
     return check
 
 
+def level(state_file):
+    """The volume that the mixer of the session holds."""
+    with open(state_file, encoding="utf-8") as f:
+        return round(float(f.read().split()[0]) * 100)
+
+
+def muted(state_file, want):
+    """A check: the mixer of the session is mute, or it is not."""
+
+    def check(after):
+        with open(state_file, encoding="utf-8") as f:
+            got = f.read().split()[1] == "1"
+        return [] if got == want else [f"mute is {got}, expected {want}"]
+
+    return check
+
+
+def recording(session, look, want):
+    """A check: a look says that the screen is recorded, or that it is not."""
+    return lambda after: [] if session.call(look, "screencast.state")["recording"] is want else [f"recording is not {want}"]
+
+
 def letter_is(text, path=LETTER):
     """A check: the file that the stand-in editor writes holds the typed text."""
 

@@ -31,6 +31,7 @@ if [ -n "$unit" ]; then
     python3 -I "$repo/tests/test_acts_guide.py" || fail "the selftest of the guide of the acts"
     python3 -I "$repo/tests/test_tour.py" || fail "the selftest of the tour rows (demo/tour)"
     python3 -I "$repo/tests/test_tour_diff.py" || fail "the selftest of the tour comparison and video checker"
+    python3 -I "$repo/tests/test_tour_gaps.py" || fail "the selftest of the gaps of a tour"
 fi
 python3 -I "$repo/tests/acts/run.py" "${args[@]}" || fail "acts: a cell blocks (see the FAIL lines)"
 ok "every act and invariant passes or is listed as known red"

@@ -20,6 +20,7 @@ import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import gaps  # noqa: E402
 import tour  # noqa: E402
 
 CHAPTERS = {
@@ -113,6 +114,10 @@ def main(argv):
         for r in rows:
             if r.get("status") == "RED":
                 print(f"  RED act {r['act']}: {r['description']}: {'; '.join(r['red'])}")
+        unshown = gaps.of_run(name, out)
+        red += len(unshown)
+        for line in unshown:
+            print(f"  GAP {name} {line}")
     if none and not check:
         with open(os.path.join(out, "baseline-none.json"), "w", encoding="utf-8") as f:
             json.dump(none, f, indent=1)

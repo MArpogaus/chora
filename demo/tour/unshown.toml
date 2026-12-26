@@ -1,0 +1,31 @@
+# What a look can do and its tour does not show, each with the reason (demo/tour/gaps.py).
+
+# The menus and dialogs of each look, by the node that its state calls open.
+[opens]
+tiling = ["tiling-keys", "tiling-settings"]
+xp = [
+  "xp-ctx",
+  "xp-menu",
+  "xp-session",
+  "xp-dlg-control",
+  "xp-dlg-datetime",
+  "xp-dlg-defaults",
+  "xp-dlg-display",
+  "xp-dlg-effects",
+  "xp-dlg-help",
+  "xp-dlg-sound",
+  "xp-dlg-start",
+  "xp-dlg-taskbar"
+]
+
+[tiling]
+"action run loginctl lock-session" = "nobody can unlock the session of a tour: tests/doors, lock-key"
+"method window.give" = "a window goes to another look: chapter handover"
+
+[xp]
+"action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
+"method restart" = "ends the program that the tour runs: tests/gate-xp-faces.sh"
+"method turn_to" = "the construct calls it for the desktops on its cube: chapter construct"
+"method window.give" = "a window goes to another look: chapter handover"
+"method window.move" = "needs a second screen: tests/gate-handover.sh"
+"method windows.float" = "the construct calls it for the windows before its faces: chapter construct"

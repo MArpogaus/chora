@@ -1,12 +1,14 @@
 """A recorder like `choractl record` for more than one output: the same
 requests on the admin socket (record.step, clock.step of every plugin,
 record.frame), but one frame for each output. Used for the two-screen
-chapter, where `choractl record` takes one output only."""
+chapter, where `choractl record` takes one output only, and for every
+chapter that only checks, which needs few frames."""
 
 import base64
 import json
 import os
 import socket
+import time
 
 
 class Admin:
@@ -14,7 +16,7 @@ class Admin:
         path = os.path.splitext(os.path.realpath(main_socket))[0] + ".admin.sock"
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.connect(path)
-        self.file = self.sock.makefile("rwb", buffering=0)
+        self.file = self.sock.makefile("rb")
         self.next = 0
         self.call("hello", {"name": "tourrec", "keep_nodes": True, "protocol": 1})
 
@@ -22,7 +24,7 @@ class Admin:
         self.next += 1
         want = self.next
         line = {"jsonrpc": "2.0", "id": want, "method": method, "params": params if params is not None else None}
-        self.file.write((json.dumps(line) + "\n").encode())
+        self.sock.sendall((json.dumps(line) + "\n").encode())
         while True:
             raw = self.file.readline()
             if not raw:
@@ -40,9 +42,10 @@ class Admin:
             pass
 
 
-def record(main_socket, fps, count, outputs, out_dirs, cues, pointer="arrow", every=1):
-    """cues: list of (frame, method, params), frame counted from 1. The time steps by each frame; a picture is taken of
-    every `every`-th one and of the last, since a run that only checks looks at none."""
+def record(main_socket, fps, count, outputs, out_dirs, cues, pointer="arrow", check=False):
+    """cues: list of (frame, method, params), frame counted from 1; an output None is the first one. With `check`
+    only the last frame is a picture, since a picture costs more than all the rest and nobody looks at them; the
+    time then passes as fast as on a clock, because the programs of the session need it to start and to answer."""
     admin = Admin(main_socket)
     try:
         methods = admin.call("methods.list", None) or []
@@ -63,6 +66,7 @@ def record(main_socket, fps, count, outputs, out_dirs, cues, pointer="arrow", ev
 
         pending = sorted(cues, key=lambda c: c[0])
         index = 0
+        started = time.monotonic()
         step()
         try:
             for frame in range(1, count + 1):
@@ -71,8 +75,10 @@ def record(main_socket, fps, count, outputs, out_dirs, cues, pointer="arrow", ev
                     admin.call(method, params)
                     index += 1
                 step()
-                if frame % every and frame != count:
-                    continue
+                if check:
+                    time.sleep(max(0.0, started + frame / fps - time.monotonic()))
+                    if frame != count:
+                        continue
                 for output, directory in zip(outputs, out_dirs):
                     picture = admin.call("record.frame", {"output": output, "pointer": pointer})
                     with open(os.path.join(directory, f"frame-{frame:05d}.png"), "wb") as f:

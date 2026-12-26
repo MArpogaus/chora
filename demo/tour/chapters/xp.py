@@ -2,6 +2,8 @@
 
 import sys, time, os, json, subprocess, dataclasses, re, shutil, importlib.util
 from launch import *
+import gaps
+from chapters import xp_windows
 import launch
 from human import Quick
 from tour import Session, checker_for
@@ -74,10 +76,11 @@ def run(ctx):
     L = Launcher("xp4", entries=[])
     stub = f"{L.dir}/stub"; os.makedirs(stub, exist_ok=True)
     yaml = open(f"{REPO}/plugins/chora-xp/xp.yaml").read().replace("sounds: true", "sounds: false").replace("test_accept_injected_keys: false", "test_accept_injected_keys: true")
-    open(f"{L.dir}/xp.yaml", "w").write(yaml)
+    open(xp_windows.settings_file(L), "w").write(yaml)
     open(f"{NOTES}/letter.txt", "w").write("")
     fuzzel_log(L.dir, stub)
-    env = L.start([f"{BIN}/chora-xp", "--theme", f"{REPO}/flavors/xp/theme", "--config", f"{L.dir}/xp.yaml"], flavor="xp", xp=True,
+    recorder_stub(stub)
+    env = L.start([f"{BIN}/chora-xp", "--theme", f"{REPO}/flavors/xp/theme", "--config", xp_windows.settings_file(L)], flavor="xp", xp=True,
                   companions=[[f"{BIN}/chora-notify", "--assets", f"{REPO}/flavors/xp/assets/notify"], [f"{BIN}/chora-assistant"]])
     S = Session(env, L.pids, BIN)
     time.sleep(6)
@@ -261,7 +264,9 @@ def run(ctx):
         t.act("pointer", "Super held, drags on the desktop to turn the cube", "The desktop follows the pointer like a cube", scene="x12", still=None, settle=0.1, lead=0.1, cells=["doors keys-door"], capture="H50", expect=Expect(verify=desk_is(2)))
         t.drag(1000, 250, 200, 250, seconds=0.9, mods=("Super_L",), hold=0.1, mid_still="01-19-super-drag-mid")
         t.cut(0.4); t.wait(0.7); t.still("01-20-super-drag-end"); t.done()
+        xp_windows.run(t, S, L)
         slide(f"{L.dir}/slide.png", 1, "xp: a letter for Anna", ["Erika writes a letter, asks the paperclip how to make", "the sound louder, and finds the answer in the Start menu."])
+        gaps.note(t, "xp", f"{L.dir}/chora.log")
         t.finish("01-xp.mp4", slide=f"{L.dir}/slide.png")
         json.dump(t.rows, open(f"{OUT}/rows-xp.json", "w"), indent=1)
     finally:
