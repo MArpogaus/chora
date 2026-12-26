@@ -7,7 +7,8 @@ notes tight. Push back on contradictions.
 ## State (12-26, evening)
 - dev = 727d13b86. Green on the session branch (22 of 22), then **red in dev's own run** (`settings-dark`): two quick keys in the
   settings, the second was lost (fixed: f1462c9d1). In it: docs pruned, foot 1.26 colours, a text for a terminal is never
-  lost, the tours of xp and tiling green. ZBook commands (2c) sent on 12-26.
+  lost, the tours of xp and tiling green. ZBook commands (2c) sent on 12-26;
+  the owner runs them next week (12-26), nothing waits for them.
 - **Steps 3 and 4 are built**, on the session branch (e58fac37b), not on dev yet: they go to dev when that CI is green as a whole.
   Then the judge (JUDGE.md).
 - Step 4, causes: menus of xp took no click on a second screen (output against scene coordinates); construct's tour pulled a window
