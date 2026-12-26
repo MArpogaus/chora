@@ -211,13 +211,13 @@ cell_wide() {
     before=$(lead_width "Boil the water")
     shot wide-column
     key Super+n
-    until_ok '! has_text "Back one step"' 20 || fail "Super+n does not hide the column"
+    until_ok '! column_shows' 20 || fail "Super+n does not hide the column"
     sleep 1.5
     after=$(lead_width "Boil the water")
     shot wide-page
     [ "$(jq -n "$after > $before + 100")" = true ] || fail "the page does not widen when the column hides: $before then $after"
     key Super+n
-    until_ok 'has_text "Back one step"' 20 || fail "Super+n does not bring the column back"
+    until_ok 'column_shows' 20 || fail "Super+n does not bring the column back"
     sleep 1.5
     [ "$(lead_width "Boil the water")" = "$before" ] || fail "the page does not narrow when the column is back: $(lead_width "Boil the water") not $before"
 }
@@ -277,9 +277,9 @@ cell_empty_head() {
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     key Super+n
-    until_ok '! has_text "Back one step"' 20 || fail "Super+n does not hide the column"
+    until_ok '! column_shows' 20 || fail "Super+n does not hide the column"
     key Super+n
-    until_ok 'has_text "Back one step"' 20 || fail "Super+n does not bring the column back"
+    until_ok 'column_shows' 20 || fail "Super+n does not bring the column back"
     sleep 1
     has_text "NOTES" && fail "an empty head NOTES stands in the column: $(texts | tr '\n' '|')"
     shot empty-head
@@ -684,7 +684,7 @@ cell_pill_clock() {
     emit voice.state '{"state": "listening", "task": "", "said": "", "muted": {"mic": false, "speaker": false}}'
     until_ok 'ctl query id:hud-word | jq -e "length > 0" >/dev/null' 20 || fail "the host draws no state word"
     key Super+n
-    until_ok '! has_text "Back one step"' 20 || fail "Super+n does not hide the column"
+    until_ok '! column_shows' 20 || fail "Super+n does not hide the column"
     clock_rect() {
         ctl query "owner:mc kind:text" | jq -c "[.[] | $shown | select(.text | test(\"^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+\$\"))][0].rects | to_entries[0].value"
     }
@@ -693,7 +693,7 @@ cell_pill_clock() {
     word=$(node_rect hud-word)
     shot pill-clock
     key Super+n
-    until_ok 'has_text "Back one step"' 20 || fail "Super+n does not bring the column back"
+    until_ok 'column_shows' 20 || fail "Super+n does not bring the column back"
     jq -ne --argjson c "$clock" --argjson w "$word" '$c[0] + $c[2] <= $w[0] - 8 or $c[1] + $c[3] <= $w[1] or $w[1] + $w[3] <= $c[1]' >/dev/null ||
         fail "the state pill $word lies over the clock $clock when the column is hidden (rpx1-13)"
 }
@@ -706,7 +706,7 @@ cell_pill_chat() {
         emit voice.state '{"state": "listening", "task": "", "said": "", "muted": {"mic": '"$mic"', "speaker": false}}'
         until_ok 'ctl query id:hud-figure | jq -e "length > 0" >/dev/null' 20 || fail "the host draws no pill"
         key Super+n
-        until_ok '! has_text "Back one step"' 20 || fail "Super+n does not hide the column"
+        until_ok '! column_shows' 20 || fail "Super+n does not hide the column"
         key Super+a
         until_ok 'ctl query id:hud-chat | jq -e "length > 0" >/dev/null' 20 || fail "Super+a opens no chat"
         # shellcheck disable=SC2329 # until_ok evaluates its first argument
@@ -722,7 +722,7 @@ cell_pill_chat() {
         key Escape
         until_ok '! ctl query id:hud-chat | jq -e "length > 0" >/dev/null' 20 || fail "Escape does not close the chat"
         key Super+n
-        until_ok 'has_text "Back one step"' 20 || fail "Super+n does not bring the column back"
+        until_ok 'column_shows' 20 || fail "Super+n does not bring the column back"
     done
 }
 
@@ -733,7 +733,7 @@ cell_clock_chat() {
     emit voice.state '{"state": "listening", "task": "", "said": "", "muted": {"mic": true, "speaker": false}}'
     until_ok 'ctl query id:hud-badge | jq -e "length > 0" >/dev/null' 20 || fail "the host draws no badge of the muted mic"
     key Super+n
-    until_ok '! has_text "Back one step"' 20 || fail "Super+n does not hide the column"
+    until_ok '! column_shows' 20 || fail "Super+n does not hide the column"
     clock_x() {
         ctl query "owner:mc kind:text" | jq -r "[.[] | $shown | select(.text | test(\"^[A-Z]+ [0-9]+ [A-Z]+ +[0-9]+:[0-9]+\$\"))][0].rects | to_entries[0].value[0]"
     }
@@ -747,7 +747,7 @@ cell_clock_chat() {
     until_ok '! ctl query id:hud-chat | jq -e "length > 0" >/dev/null' 20 || fail "Escape does not close the chat"
     holds '[ "$(clock_x)" = "$at" ]' 2 || fail "the clock moves from $at to $(clock_x) as the chat closes (rmmr1-1)"
     key Super+n
-    until_ok 'has_text "Back one step"' 20 || fail "Super+n does not bring the column back"
+    until_ok 'column_shows' 20 || fail "Super+n does not bring the column back"
 }
 
 cell_helpers_empty() {
@@ -860,8 +860,8 @@ cell_reset() {
         key Escape
         until_ok '! ctl query id:hud-chat | jq -e "length > 0" >/dev/null' 20
     fi
-    has_text "Back one step" || key Super+n
-    until_ok 'has_text "Back one step"' 20
+    column_shows || key Super+n
+    until_ok 'column_shows' 20
     key Super+Home
     : >/dev/null
 }

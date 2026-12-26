@@ -3,7 +3,8 @@
 # marks mc shows, and where.
 # has_text TEXT wants a whole line; text_rect TEXT and rect_of END print the
 # rect [x, y, w, h] of a text or of the rect whose id ends with END; bars
-# counts the focus bars; click_text TEXT needs a `click X Y` of the gate.
+# counts the focus bars; column_shows is true while the margin column shows,
+# however few rows of the key list fit in it; click_text TEXT needs a `click X Y` of the gate.
 # A gate that needs another form of one defines its own after the source.
 #
 # Usage: . tests/mc-lib.sh
@@ -12,6 +13,7 @@
 shown='select(.visible and (.rects | length) > 0)'
 texts() { ctl query "owner:mc kind:text" | jq -r ".[] | $shown | .text"; }
 has_text() { texts | grep -qxF -- "$1"; }
+column_shows() { has_text KEYS; }
 text_rect() {
     ctl query "owner:mc kind:text" | jq -c --arg t "$1" \
         '[.[] | select(.visible and (.rects | length) > 0 and .text == $t)][0].rects | to_entries[0].value'
