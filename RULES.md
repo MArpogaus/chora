@@ -19,7 +19,8 @@ Sources: `archive/pm/STRATEGY.md` (log of rounds, verbatim orders), `archive/pm/
 - **A round is done** when it finds no new bug that loses work, blocks or shows a visible glitch (12-24).
 - **Film and tours** show only what a person can do in the product: each step a key, a click, speech or a documented call; each
   wait ends with a state; each assert checks what a person sees (12-14). The film is the bar for quality.
-- **Deleting:** archive on this branch first. Old plans and files of the owner go only with the owner's word (12-23, 12-25).
+- **Deleting:** archive on this branch first. Finished plans and doubled passages of `docs/` have
+  one yes until 2027-01-03, with a list to the owner afterwards (12-26); other old files go only with the owner's word (12-23).
 - **When stuck:** a short read-only consult of Fable (12-10, 12-23). No Haiku for code (12-07).
 - **Contradictions:** say so and push back. Questions to the owner go into a dialog, short and in plain words.
 - **Budget:** think before spending. sensible models and effort, workflows of agents where needed (12-24). Session: Opus high to judge,

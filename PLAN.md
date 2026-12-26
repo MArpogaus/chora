@@ -28,8 +28,8 @@ notes tight. Push back on contradictions.
    resizes with the mouse on them, the first real second user; (d) xp's focus onto the kit's `Focus`, alone; (e) window list,
    order, minimise, maximise; (f) drag and resize state; if time is left (g) desktops and switcher list. Before (e): the
    command lists of the main xp operations as recorded tests. Values in, `Change`s out, no `Look` trait. No new feature inside.
-4. **The proof:** a plain window manager in `examples/`, not shipped: title bar only, one button on the left, focus follows the
-   pointer, a click does not raise, windows open under the pointer, two desktops. Code copied from xp is a fault of the core.
+4. **The proof is tiling** (owner, 12-26: no example, no fifth look). Tiling runs its floating windows on the core. The tests of
+   the core use frames that XP never had: a title bar only, uneven sides, no smallest size of Luna.
 5. **Tours complete.** Keys, settings, methods and dialogs come from the product (`settings.get`, schemas, `clients.list`, a list
    per look); shown means the runtime logged the act. Gaps first in xp and tiling, then construct and mc. From the same acts:
    the full tour as a check and a short film to show. Doors keep the cells that test absence.
@@ -44,6 +44,11 @@ After 3 January: panel and desktop neutral (a move out of `plugins/chora-xp/` an
 ## Decided by the session, to be told
 - The core is a library, not a program: one program must own the keyboard. Changes D73 and docs/xp-split.md (record with step 3).
 - The Luna frame library keeps its place; its name `chora-stack` changes when the core exists, to avoid confusion.
+
+## Owner answers 12-26 (dialog, binding)
+1. Second user of the stacking core: only tiling. 2. XP's look is frozen: bugs yes, new detail no, the rebuild changes no pixel.
+3. Docs: one yes for all finished plans and doubled passages: archive here, shorten on dev, then a list of everything to the owner.
+4. ZBook: the owner runs the live check once, soon, in each look; what is slow is fixed before 3 January.
 
 ## Not in this plan
 Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window, render on demand, a theme system, the repository split, new voice models.
