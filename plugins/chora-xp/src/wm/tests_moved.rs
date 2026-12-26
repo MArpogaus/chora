@@ -69,8 +69,7 @@ mod dispatch {
     }
 
     /// The active window goes to the taskbar, and the topmost of the others
-    /// has the keyboard, as in Windows; with none left, nothing has it. A
-    /// bug planted here on 12-26 passed every test.
+    /// has the keyboard, as in Windows; with none left, nothing has it.
     #[test]
     fn the_window_below_is_active_after_a_minimize() {
         let (mut wm, _methods) = wm_on_fake_core("minimize-focus");
