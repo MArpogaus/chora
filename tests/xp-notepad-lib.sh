@@ -44,6 +44,7 @@ notepad_session() {
     sed "s|^editor:.*|editor:${1:+ $1}|" "$repo/plugins/chora-xp/xp.yaml" >"$work/chora/chora-xp.yaml"
     export CHORA_LOG=$work/chora.log
     session_start 1280x800 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
+    xp_stands HEADLESS-1
     local bus="unix:path=$XDG_RUNTIME_DIR/bus"
     dbus-daemon --session --nofork --address="$bus" >"$work/dbus.log" 2>&1 &
     pids+=($!)
