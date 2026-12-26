@@ -745,17 +745,28 @@ fn act_of(event: &Event) -> Option<String> {
             node,
             .. // injected: as for a key
         } => Some(format!("press {node}")),
+        Event::NodeKey {
+            key,
+            modifiers,
+            state: PressState::Pressed,
+            .. // injected: as for a key
+        } => {
+            let mut binding = modifiers.clone();
+            binding.push(key.clone());
+            Some(format!("key {}", binding.join("+")))
+        }
         Event::MethodCalled { method, .. } => Some(format!("method {method}")),
         _ => None,
     }
 }
 
 /// Logs what a person or a program does to a plugin, with
-/// `RUST_LOG=chora_kit::acts=debug`: the tours read from it what of a look
-/// they never use.
+/// `RUST_LOG=chora_kit::acts=trace`: the tours read from it what of a look
+/// they never use. A key that a node gets may be typed text, so nothing
+/// above `trace` tells an act.
 fn log_act(plugin: &str, event: &Event) {
     if let Some(act) = act_of(event) {
-        tracing::debug!(target: "chora_kit::acts", "{plugin} {act}");
+        tracing::trace!(target: "chora_kit::acts", "{plugin} {act}");
     }
 }
 
@@ -1013,6 +1024,8 @@ mod tests {
         let button = json!({"event": "input.button", "binding": "Super+BTN_LEFT", "state": "pressed",
             "position": [1.0, 2.0], "output": "DP-1", "local": [1.0, 2.0]});
         assert_eq!(act(button).as_deref(), Some("key Super+BTN_LEFT"));
+        let typed = json!({"event": "node.key", "node": "look", "key": "w", "code": 17, "state": "pressed"});
+        assert_eq!(act(typed).as_deref(), Some("key w"));
         let press = json!({"event": "pointer.pressed", "node": "xp-start", "button": 272, "position": [1.0, 2.0]});
         assert_eq!(act(press).as_deref(), Some("press xp-start"));
         let call = json!({"event": "method.called", "call": 1, "caller": "choractl",

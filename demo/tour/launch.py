@@ -103,7 +103,7 @@ exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size
 
 CLOCK_EPOCH = 1796542920
 """2026-12-06 07:42 UTC, a Sunday morning: the one time of day of every take (dm-19, dm-20)."""
-LOG_ACTS = "info,chora_kit::acts=debug"
+LOG_ACTS = "info,chora_kit::acts=trace"
 """The runtime of the plugins logs each act; gaps.py reads from it what a tour shows."""
 
 
