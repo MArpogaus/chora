@@ -443,11 +443,9 @@ impl Construct {
             Some(Act::Close) => self.toggle_card(),
             Some(Act::Moved) => self.paint_card(),
             Some(Act::Change(change)) => {
-                let file = self.settings.file().to_owned();
-                if let Err(why) = change.apply(&file, &mut self.rt.conn, &self.mixer) {
+                if let Err(why) = change.apply(self, |look| &look.mixer) {
                     crate::log::log_warn!("chora-construct: the setting: {why}");
                 }
-                chora_kit::runtime::follow_system(self);
                 self.doors.changed(&self.mixer, std::time::Instant::now());
                 self.paint_card()
             }

@@ -727,7 +727,8 @@ mod effects {
     }
 
     /// Animate windows and dark mode are settings of every look: OK saves
-    /// them in the file of the system, and only what the person changed.
+    /// them in the file of the system, and only what the person changed. xp
+    /// has them at once, before the core has told of the change.
     #[test]
     fn effects_changes_the_settings_of_every_look() {
         let (mut wm, _methods) = wm_on_fake_core("effects-shared");
@@ -742,6 +743,8 @@ mod effects {
         click(&mut wm, i, "ok");
         assert_eq!(saved(&wm).effects.motion, Some(false));
         assert_eq!(saved(&wm).appearance.dark, Some(true));
+        let shows = wm.effect_choices();
+        assert!(shows.dark && !shows.motion, "opened again, it has them");
     }
 
     /// The terminal is a setting of every look: OK saves another one, and
@@ -760,8 +763,6 @@ mod effects {
         let _ = wm.take_defaults(i, "kitty");
         assert_eq!(saved(&wm).programs.terminal.as_deref(), Some("kitty"));
         assert_ne!(own, "kitty");
-        let file = wm.settings.file().to_owned();
-        chora_kit::testing::set_system(&mut wm, &file, "programs.terminal", "kitty");
         assert_eq!(wm.settings.value.terminal(), "kitty");
         assert_eq!(wm.desktop_state().terminal, "kitty");
     }

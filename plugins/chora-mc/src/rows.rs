@@ -322,11 +322,9 @@ impl Mc {
                 self.rows_marks()
             }
             Some(Act::Change(change)) => {
-                let file = self.settings.file().to_owned();
-                if let Err(why) = change.apply(&file, &mut self.rt.conn, &self.volume) {
+                if let Err(why) = change.apply(self, |look| &look.volume) {
                     crate::log::log_warn!("the setting: {why}");
                 }
-                chora_kit::runtime::follow_system(self);
                 self.rows_marks()
             }
         };

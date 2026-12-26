@@ -156,6 +156,14 @@ pub trait Store {
     /// the folder of this file, into [`Common::system`]; answers whether
     /// one changed. The runtime calls it on [`crate::system::EVENT`].
     fn follow_system(&mut self) -> bool;
+
+    /// Saves a setting of the system by its one door, beside the own file,
+    /// and answers the value as the file has it.
+    ///
+    /// # Errors
+    ///
+    /// As for [`crate::system::set_beside`].
+    fn set_system(&self, key: &str, value: Value) -> Result<Value, String>;
 }
 
 impl<S: Settings> File<S> {
@@ -336,6 +344,10 @@ impl<S: Settings> Store for File<S> {
         if let Some(previous) = self.previous.take() {
             self.value = previous;
         }
+    }
+
+    fn set_system(&self, key: &str, value: Value) -> Result<Value, String> {
+        crate::system::set_beside(&self.path, key, value)
     }
 
     fn follow_system(&mut self) -> bool {

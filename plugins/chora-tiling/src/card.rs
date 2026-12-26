@@ -565,11 +565,9 @@ impl Tiling {
             Some(Act::Close) => self.hide_sheets(),
             Some(Act::Moved) => self.paint_card(),
             Some(Act::Change(change)) => {
-                let file = self.settings.file().to_owned();
-                if let Err(why) = change.apply(&file, &mut self.rt.conn, &self.volume) {
+                if let Err(why) = change.apply(self, |look| &look.volume) {
                     crate::log::log_warn!("chora-tiling: the setting: {why}");
                 }
-                chora_kit::runtime::follow_system(self);
                 self.take_sound()?;
                 self.paint_card()
             }

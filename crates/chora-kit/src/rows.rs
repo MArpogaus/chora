@@ -7,11 +7,10 @@
 
 pub mod places;
 
-use std::path::Path;
-
 use crate::{
-    conn::Conn,
-    desktop_entry, system,
+    desktop_entry,
+    runtime::{Plugin, follow_system},
+    system,
     terminal::{self, Terminal},
     volume::{self, Mixer, Reading},
     words::Language,
@@ -235,24 +234,26 @@ pub enum Change {
 }
 
 impl Change {
-    /// Does the change: the volume by the `mixer`, a setting by the door
-    /// of the system beside the settings file `look`, which then tells
-    /// every look.
+    /// Does the change: the volume by the `mixer` of the look, a setting
+    /// by the door of the system, which tells every look. The look itself
+    /// follows at once, so that the next key or press finds the change.
     ///
     /// # Errors
     ///
     /// The setting is not saved, or the core does not tell the looks.
-    pub fn apply(self, look: &Path, conn: &mut Conn, mixer: &Mixer) -> Result<(), String> {
+    pub fn apply<P: Plugin>(self, look: &mut P, mixer: fn(&P) -> &Mixer) -> Result<(), String> {
         match self {
             Self::Sound(change) => {
-                mixer.change(change, false);
+                mixer(look).change(change, false);
                 Ok(())
             }
             Self::Setting(key, value) => {
-                let value = system::set_beside(look, key, value)?;
-                conn.call::<_, Value>("events.emit", system::changed_event(key, &value))
-                    .map(drop)
-                    .map_err(|e| e.to_string())
+                let store = look.settings().ok_or("the look has no settings")?;
+                let value = store.set_system(key, value)?;
+                let event = system::changed_event(key, &value);
+                let told = look.runtime().conn.call::<_, Value>("events.emit", event);
+                follow_system(look);
+                told.map(drop).map_err(|e| e.to_string())
             }
         }
     }

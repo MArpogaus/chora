@@ -340,11 +340,10 @@ impl Wm {
     }
 
     /// Takes the choices of Effects, and closes it: the effects are the
-    /// own ones of xp, motion and dark mode settings of every look.
+    /// own ones of xp, motion and dark mode settings of every look. Those
+    /// come first, since xp follows them at once and draws itself anew.
     fn take_effects(&mut self, i: usize, mut choices: Choices) -> Vec<Command> {
         choices.toggles.sounds = self.effects.toggles.sounds;
-        let mut commands = self.close_panel(i);
-        commands.extend(self.change(json!({ "effects": choices.toggles })));
         let held = self.effect_choices();
         if choices.motion != held.motion {
             self.take_shared("effects.motion", json!(choices.motion));
@@ -352,6 +351,8 @@ impl Wm {
         if choices.dark != held.dark {
             self.take_shared("appearance.dark", json!(choices.dark));
         }
+        let mut commands = self.close_panel(i);
+        commands.extend(self.change(json!({ "effects": choices.toggles })));
         commands
     }
 
@@ -367,9 +368,8 @@ impl Wm {
 
     /// Changes a setting that every look follows, xp as well.
     fn take_shared(&mut self, key: &'static str, value: Value) {
-        let file = self.settings.file().to_owned();
         let change = chora_kit::rows::Change::Setting(key, value);
-        if let Err(err) = change.apply(&file, &mut self.rt.conn, &self.mixer) {
+        if let Err(err) = change.apply(self, |wm| &wm.mixer) {
             self.notice(None, "Control Panel", &err, -1);
         }
     }
