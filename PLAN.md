@@ -7,10 +7,11 @@ notes tight. Push back on contradictions.
 ## State (12-26, evening)
 - dev = 727d13b86, whole CI green (22 of 22, gates included). In it: docs pruned, foot 1.26 colours, a text for a terminal is never
   lost, the tours of xp and tiling green. ZBook commands (2c) sent on 12-26.
-- **Building is stopped (owner, 12-26): the structure is thought through first.** An architect (Opus, xhigh) drafts it, an Opus and a
-  Fable judge review it (high), the plan is sharpened, open questions go to the owner in a dialog. KISS and POLS. Occasion: "no wm
-  code in core"; stacking code in `chora-kit`. Nothing of step 3 is built before the owner has answered.
-- Local in wt/fix, not on dev: 561f4f3d4 (tours of xp and tiling as CI steps), ce0ee6793 (geometry into the kit, undecided).
+- **Step 3 is built**, on the session branch (450ddc8b5), not on dev yet: (a) words and `cut-check` guards, (b) kit diet (kit::wm keeps
+  book, focus, open, state), (c) xp asks the kit's `Focus` for the core's focus instead of keeping it twice. It goes to dev when its
+  CI is green as a whole. Then the judge (JUDGE.md).
+- Fixed on the way: a resized terminal in xp jumped back, and left the screen when maximized; the tiling bar's dead pid
+  (`tiling-disc`); a tour left its companions running; the mc remote gate clicked before the column rested.
 - Tours of mc (1 red: the launcher ends undeclared), handover (Send To Tiling fails, libx264) and construct (window does not become
   a pane) are red on Fedora; causes not found yet.
 - **Test here in Fedora:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker).
@@ -42,7 +43,7 @@ notes tight. Push back on contradictions.
    (a) take the stacking commit off the line (done, archived), words, `cut-check` guards the links of core and kit;
    (b) kit diet: `stack`, `kept`, `give`, `geometry`, `modes` go to their only user, two traits go;
    (c) xp's keyboard onto the kit's `Focus`, alone, red tests first, only with green tours of xp (both judges: highest risk).
-4. **Then the bugs:** red tours of handover, construct and mc; xp's resize that never ends for a terminal; then mouse resize in tiling.
+4. **Then the bugs:** red tours of handover, construct and mc; xp's resize of a terminal (done); then mouse resize in tiling.
 5. **Tours complete.** Keys, settings, methods and dialogs come from the product (`settings.get`, schemas, `clients.list`, a list
    per look); shown means the runtime logged the act. Gaps first in xp and tiling, then construct and mc. From the same acts:
    the full tour as a check and a short film to show. Doors keep the cells that test absence.
@@ -77,4 +78,4 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, step-back hint in a cube desktop, mc pane hides behind a cylinder.
 - **mc:** the Morning page speaks to engineers, "The day" twice, no arrow up, bold Inter in the question.
-- **Tests:** `tiling-disc` red once in round 101, cause unknown. One `clock.step` over 10 s in round 96, cause unknown.
+- **Tests:** `mc-scale` 6.1 s against 5.8 s once on a slow CI runner (2.9 s here, dev's code alike). One `clock.step` over 10 s in round 96, cause unknown.
