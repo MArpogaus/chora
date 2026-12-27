@@ -47,6 +47,14 @@ fn font_names(dir: &Path) -> Vec<String> {
     names
 }
 
+/// Whether a file of a `fonts` folder is a font and not its license.
+fn is_font(file: &Path) -> bool {
+    let kind = file.extension().and_then(|kind| kind.to_str());
+    kind.is_some_and(|kind| {
+        (["ttf", "otf", "ttc", "otc"].iter()).any(|font| kind.eq_ignore_ascii_case(font))
+    })
+}
+
 /// The system fonts and XP's fonts.
 fn host_database() -> Database {
     let mut db = Database::new();
@@ -267,7 +275,8 @@ impl Fonts {
     pub fn load(dir: &Path, family: &str) -> Self {
         let mut db = host_database();
         let files = std::fs::read_dir(dir.join("fonts")).into_iter().flatten();
-        for file in files.flatten().map(|entry| entry.path()) {
+        let files = files.flatten().map(|entry| entry.path());
+        for file in files.filter(|file| is_font(file)) {
             if let Err(err) = db.load_font_file(&file) {
                 eprintln!("chora-draw: font {}: {err}", file.display());
             }
@@ -294,7 +303,9 @@ impl Fonts {
     #[must_use]
     pub fn folder(dir: &Path, family: &str) -> Self {
         let mut db = host_database();
-        for name in font_names(dir).iter().take(MAX_FOLDER_FONTS) {
+        let names = font_names(dir);
+        let fonts = names.iter().filter(|name| is_font(name.as_ref()));
+        for name in fonts.take(MAX_FOLDER_FONTS) {
             match chora_kit::hud::file(dir, &format!("fonts/{name}")) {
                 Ok(data) => db.load_font_data(data),
                 Err(err) => eprintln!("chora-draw: font {name}: {err}"),
@@ -328,6 +339,7 @@ impl Fonts {
         let options = usvg::Options {
             fontdb: Arc::new(db),
             font_family: base.into(),
+            font_resolver: crate::fallback::plain_first(),
             ..usvg::Options::default()
         };
         Self {
@@ -736,8 +748,6 @@ pub fn escape(text: &str) -> String {
 mod tests {
     use super::*;
 
-    /// `wrap_most` gives the first lines of `wrap`, also where it stops
-    /// inside a word or between paragraphs.
     /// CI on Fedora: the text of the generic family drew nothing, as the
     /// font settings named families that are not installed, also for the
     /// serif one, which `usvg` falls back to.
@@ -759,6 +769,8 @@ mod tests {
         assert_eq!(db.family_name(&Family::SansSerif), "DejaVu Serif");
     }
 
+    /// `wrap_most` gives the first lines of `wrap`, also where it stops
+    /// inside a word or between paragraphs.
     #[test]
     fn wrap_most_gives_the_first_lines_of_wrap() {
         let width = |line: &str| 7.0 * f64::from(u32::try_from(line.len()).unwrap_or(u32::MAX));

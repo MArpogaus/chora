@@ -463,6 +463,7 @@ impl Theme {
         usvg::Options {
             font_family: fonts.font_family.clone(),
             fontdb: std::sync::Arc::clone(&fonts.fontdb),
+            font_resolver: crate::fallback::plain_first(),
             image_href_resolver: crate::assets::data_resolver(),
             ..usvg::Options::default()
         }

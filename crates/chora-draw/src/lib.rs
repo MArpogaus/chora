@@ -12,6 +12,7 @@ pub mod assets;
 pub mod block;
 pub mod bubble;
 pub mod fade;
+mod fallback;
 pub mod glass;
 pub mod icons;
 pub mod menu;
