@@ -4,8 +4,8 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, 10:40 UTC)
-- dev = 3f1bd9c00, green on the session branch, its own run going. Next to push: 774999a48 (card over the field, step `chat-lines`).
+## State (12-27, 11:05 UTC)
+- dev = 774999a48, green on the session branch, its own run going. 3f1bd9c00 before it: green on dev too.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks). No crash so far, no leak over
   the bound of 4 MB for 1000 acts. **Green so far: xp 31, tiling 52 and 64, mc 62**, on several commits. Most red
