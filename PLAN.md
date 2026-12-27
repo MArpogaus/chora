@@ -4,8 +4,8 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, 10:20 UTC)
-- dev = dd2535d1e; its own run red in `mc-sofa` (test fault, fixed). 3f1bd9c00 in CI: goes to dev when green.
+## State (12-27, 10:40 UTC)
+- dev = 3f1bd9c00, green on the session branch, its own run going. Next to push: 774999a48 (card over the field, step `chat-lines`).
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks). No crash so far, no leak over
   the bound of 4 MB for 1000 acts. **Green so far: xp 31, tiling 52 and 64, mc 62**, on several commits. Most red
@@ -90,4 +90,4 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **mc:** a dropped window shows after 673 ms (492 on 11-19), the Morning page speaks to engineers, "The day" twice, a closed terminal is
   back when its page shows again, side by
   side not findable, no arrow up, bold Inter in the question.
-- **Tests:** One `clock.step` over 10 s in round 96, cause unknown. No gate runs `tests/gate-chat.sh`; it is red (mc: no hint while a question waits).
+- **Tests:** One `clock.step` over 10 s in round 96, cause unknown.
