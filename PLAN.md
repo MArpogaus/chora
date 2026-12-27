@@ -4,8 +4,8 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, 07:10 UTC)
-- dev = 06c5cc70e (all 25 jobs green on the session branch; its own run on dev still to read).
+## State (12-27, 07:35 UTC)
+- dev = 06c5cc70e (green on the session branch and in dev's own run). 144063505 (six dots on the grip of tiling) in CI.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks). No crash so far, no leak over
   the bound of 4 MB for 1000 acts. **Only xp has a green long run** (seed 31, 187 rounds). Red runs before: xp 11, 12; tiling 21, 22;
@@ -83,7 +83,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 ## Open list
 - **All:** window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown; Print alone tells nothing.
-- **tiling:** layout names, open terminals stay dark after Light, "tags" wording, "=" does nothing,
+- **tiling:** layout names, open terminals stay dark after Light, "tags" wording,
   bar and borders change colour at different speeds.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
