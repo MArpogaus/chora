@@ -17,6 +17,7 @@ error; a run whose error is too large to tell a leak from that is no pass either
 
 import argparse
 import atexit
+import contextlib
 import json
 import math
 import os
@@ -184,6 +185,14 @@ class Soak:
         self.red = []
         self.open = []
 
+    def stop(self):
+        """Ends the session, and what a program of it left behind, as a message bus that it started."""
+        self.programs.end_others()
+        self.launcher.stop()
+        for pid in self.programs.all():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+
     def do(self):
         words, events = next_act(self.rng, self.keys, len(self.probes))
         self.acts.append(words)
@@ -348,7 +357,7 @@ def main():
         for line in soak.open:
             print(f"OPEN {line}")
     finally:
-        soak.launcher.stop()
+        soak.stop()
     print(json.dumps({"look": args.look, "seed": args.seed, "rounds": rounds, "acts": len(soak.acts), "red": len(soak.red), "open": len(soak.open)}))
     return 1 if soak.red else 2 if soak.open else 0
 

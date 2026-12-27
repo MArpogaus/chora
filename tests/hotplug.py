@@ -60,20 +60,27 @@ class Plugged(soak.Soak):
         return new.pop()
 
     def goes_to_the_second(self, window, second):
-        """In tiling the key for the next screen, where the next window opens; in xp that is the first one, so a drag."""
+        """In tiling a click on the empty screen, where the next window opens then; in xp that is the first one, so a drag."""
         if self.look == "tiling":
-            self.press("Super+Ctrl+j")
+            empty = {"pointer_move": {"position": [800, 500], "output": second}}
+            self.core.call("input.inject", {"events": [empty, {"click": {"button": 272}}]})
         if self.look == "xp":
             x, y, w, _ = next(w["rects"] for w in self.windows() if w["id"] == window).popitem()[1]
-            path = [{"position": [x + w / 2, y - 12]}, *({"position": [250 * k, 130 * k], "output": second} for k in range(1, 7))]
+            path = [{"position": [x + w / 2, y - 12]}, *({"position": [250 * k, 110 * k], "output": second} for k in range(1, 7))]
             press, *moves = [{"pointer_move": at} for at in path]
             self.core.call("input.inject", {"events": [press, {"button": {"state": "pressed"}}, *moves, {"button": {"state": "released"}}]})
 
     def shows_on(self, screen):
         return any(screen in (w.get("rects") or {}) for w in self.windows())
 
+    def shows(self, window):
+        return any(w["id"] == window and w.get("rects") for w in self.windows())
+
     def plug(self, mode):
+        """Connects a screen; xp and tiling put a bar on it, and a person drags nothing there before."""
         self.session.ctl("add-output", mode)
+        if self.look in ALL_SHOW:
+            self.wait_until(lambda: all(o["work_area"][3] < o["size"][1] for o in self.checker.session.outputs()))
 
     def unplug(self, name):
         self.session.ctl("remove-output", name)
@@ -119,7 +126,8 @@ def run(look):
         held.append(session.holds("the lid closes", 2))
         new = session.opens()
         held.append(session.holds("a window opens with the lid closed", 3))
-        shown = any(w["id"] == new and w.get("rects") for w in session.windows())
+        session.wait_until(lambda: session.shows(new))
+        shown = session.shows(new)
         print(f"{'ok' if shown else 'RED'}: {look}: that window shows")
         session.plug(FIRST)
         held.append(session.holds("the lid opens", 3))
@@ -128,7 +136,7 @@ def run(look):
         print(*([f"RED: {look}: at rest"] + left if left else [f"ok: {look}: at rest"]), sep="\n  ", flush=True)
         return all(held) and shown and not left
     finally:
-        session.launcher.stop()
+        session.stop()
 
 
 def main():

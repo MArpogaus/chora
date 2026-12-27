@@ -606,13 +606,16 @@ def least_px(owner, look):
     return XP_PX if owner in XP_PARTS or (owner == "notify" and look == "xp") else LEAST_PX
 
 
-def turned_away(snap, nodes, output, box, words, rect):
+def turned_away(snap, nodes, output, box, words, rect, size):
     """Whether nobody reads a text on a plane in the space: it is squeezed below LETTER pixels a letter, as on a seat of a
     cylinder seen from its edge, or so far away that its line is lower than FAR_LINE, so that its strokes mix with their
-    ground whatever their colour is, or the person stands in a face of the cube, which hides the space."""
+    ground whatever their colour is, or less than half of it is on the output of `size`, or the person stands in a face of the
+    cube, which hides the space."""
     if placement(snap, nodes, output, box) is not None:
         return False
-    return rect[2] / len(words) < LETTER or rect[3] < FAR_LINE or front_face(snap) is not None
+    seen = [min(rect[k] + rect[k + 2], size[k]) - max(rect[k], 0) for k in (0, 1)]
+    cut = seen[0] < rect[2] / 2 or seen[1] < rect[3] / 2
+    return rect[2] / len(words) < LETTER or rect[3] < FAR_LINE or cut or front_face(snap) is not None
 
 
 def letters(rect):
@@ -648,7 +651,7 @@ def guide_breaches(snap):
                 out.append(f"on {output} {words!r} ({label}) has no font size, its size cannot be checked")
             elif px < least and not STATE_WORD.search(label):
                 out.append(f"on {output} {words!r} ({label}) is {px:g} px, the guide wants {least} px")
-            if rows is None or hidden or turned_away(snap, nodes, output, boxes[output][index], words, rect):
+            if rows is None or hidden or turned_away(snap, nodes, output, boxes[output][index], words, rect, sizes_out[output]):
                 continue
             x, y = max(int(rect[0] * scale), 0), max(int(rect[1] * scale), 0)
             w = min(int((rect[0] + rect[2]) * scale), len(rows[0]) // 4) - x

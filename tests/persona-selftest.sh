@@ -29,6 +29,7 @@ start() {
 start mc
 calls=$(env_of PERSONA_CALLS)
 session_path=$(env_of PATH)
+display=$(basename "$(env_of CHORA_SOCKET)" .sock)
 for what in systemctl wpctl grim loginctl notify-send; do
     found=$(PATH=$session_path command -v "$what" || true)
     case $found in
@@ -58,7 +59,7 @@ volume=$(PATH=$session_path wpctl get-volume @DEFAULT_AUDIO_SINK@)
 [ "$volume" = "Volume: 0.45" ] || fail "wpctl get-volume after 10%- answered '$volume'"
 printf 'alpha\nbeta\n' | PATH=$session_path timeout 2 fuzzel --dmenu >/dev/null 2>&1
 grep -qx 'fuzzel-first-row alpha' "$calls" || fail "the stand-in of fuzzel did not log the first row: $(cat "$calls")"
-PATH=$session_path grim "$dir/shot.png"
+PATH=$session_path XDG_RUNTIME_DIR=$(env_of XDG_RUNTIME_DIR) WAYLAND_DISPLAY=$display grim "$dir/shot.png"
 [ -e "$dir/shot.png" ] || fail "grim wrote no file"
 grep -qx "grim $dir/shot.png" "$calls" || fail "grim did not reach PERSONA_CALLS: $(cat "$calls")"
 PATH=$session_path wpctl set-volume @DEFAULT_AUDIO_SINK@ 80%
@@ -75,7 +76,7 @@ ok "wpctl answers and logs, keeps the level and the mute, grim writes its file a
 
 mapfile -d '' core_env <"/proc/$(env_of CHORA_CORE_PID)/environ"
 host_before=$(find "$HOME" -path '*Screenshots/*.png' 2>/dev/null | sort)
-env "${core_env[@]}" sh "$repo/flavors/shared/screenshot.sh" >/dev/null 2>&1
+env "${core_env[@]}" WAYLAND_DISPLAY="$display" sh "$repo/flavors/shared/screenshot.sh" >/dev/null 2>&1
 shot=$(find "$dir" -path '*Screenshots/*.png' | head -n1)
 host_new=$(find "$HOME" -path '*Screenshots/*.png' 2>/dev/null | sort | comm -13 <(echo "$host_before") - | head -n1)
 [ -n "$shot" ] || fail "screenshot.sh wrote no file under $dir (new on the host: ${host_new:-none})"

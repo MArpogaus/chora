@@ -312,6 +312,8 @@ class Launcher:
         if test_flags:
             env["CHORA_TEST_FLAGS"] = test_flags
         env["CHORA_LOG"] = f"{self.dir}/chora.log"
+        if flavor:
+            env["CHORA_FLAVOR_DIR"] = f"{REPO}/flavors/{flavor}"
         bus_env = {}
         if xp:
             addr = f"unix:path={self.dir}/bus"
@@ -340,7 +342,7 @@ class Launcher:
         if voice:
             self.start_voice(env)
         for argv in companions:
-            self.companion(argv, dict(env, CHORA_FLAVOR_DIR=f"{REPO}/flavors/{flavor}") if flavor else env)
+            self.companion(argv, env)
         if not any(argv[0].endswith("chora-notify") for argv in companions):
             self.ensure_notify(env)
         return env
