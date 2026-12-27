@@ -285,16 +285,21 @@ impl Construct {
     /// that the camera did not fly into. If the keyboard was with that
     /// manager, nobody has it now and no window is left that the manager
     /// could give it to, the walk gets it: the person stands in the space
-    /// and could not walk any more (the burn of everything, 12-23).
+    /// and could not walk any more (the burn of everything, 12-23). So it does
+    /// after the window of a pane that had the keyboard from a click.
     pub(crate) fn walk_gets_keys_after(&mut self, gone: &str) -> Result<(), ClientError> {
         let nobody = (self.core_focus.as_deref()).is_none_or(|s| s == gone)
             && !self.focus.taken_by_other(crate::NAME);
         let stands = self.active && !self.overlay && !self.in_pane() && !self.in_a_face();
-        let Some(manager) = self.keys_manager.clone().filter(|_| nobody && stands) else {
+        if !nobody || !stands || self.chat_types {
             return Ok(());
-        };
-        let windows = (self.rt.conn).query(&format!("kind:surface owner:{manager}"))?;
-        if windows.iter().any(|w| w.id != gone) {
+        }
+        if let Some(manager) = &self.keys_manager {
+            let windows = (self.rt.conn).query(&format!("kind:surface owner:{manager}"))?;
+            if windows.iter().any(|w| w.id != gone) {
+                return Ok(());
+            }
+        } else if self.walk_keys {
             return Ok(());
         }
         self.keys_manager = None;

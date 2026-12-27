@@ -93,8 +93,8 @@ impl Construct {
         self.settle_plain(changes)?;
         if !owned {
             self.forget_window(surface)?;
-            self.walk_gets_keys_after(surface)?;
         }
+        self.walk_gets_keys_after(surface)?;
         self.list_follows()
     }
 
@@ -318,6 +318,40 @@ mod tests {
             let gave = !gave.lock().unwrap().is_empty();
             assert_eq!(gave, !typing, "typing {typing}, landed {landed}");
             assert!(!construct.in_pane(), "the camera is back");
+        }
+    }
+
+    /// A click on a window in the space gives it the keyboard, and the
+    /// program in it ends, as a terminal after `exit`: the walk has the
+    /// keys again. Another window that ends takes nothing from the one
+    /// that has them.
+    #[test]
+    fn the_walk_has_the_keys_after_a_clicked_window_closed() {
+        for (typing, gone, wanted) in [
+            (false, "s1", true),
+            (true, "s1", false),
+            (false, "s2", false),
+        ] {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, &format!("clicked-{typing}-{gone}"));
+            for id in ["s1", "s2"] {
+                surface(&core.model(), id);
+                construct.event(created(id, None)).unwrap();
+            }
+            construct.event(focus_changed(Some("s1"))).unwrap();
+            construct.chat_types = typing;
+            let walk = format!(r#""focus_node":{{"node":"{}"}}"#, crate::LOOK);
+            let gave = core
+                .record(move |_, params| (params.to_string().contains(&walk)).then(String::new));
+            if gone == "s1" {
+                construct.event(focus_changed(None)).unwrap();
+            }
+            let surface = gone.to_owned();
+            construct
+                .event(Event::SurfaceDestroyed { surface })
+                .unwrap();
+            let gave = !gave.lock().unwrap().is_empty();
+            assert_eq!(gave, wanted, "typing {typing}, gone {gone}");
         }
     }
 
