@@ -1,26 +1,26 @@
 # Verdict of the judge (JUDGE.md; only the last one, older ones are in git)
 
-Given: 2026-12-27T00:52Z
-Since: 2026-12-26T17:55Z
+Given: 2026-12-27T05:20Z
+Since: 2026-12-27T00:52Z
 Verdict: CORRECT
 
-1. **Target.** Every commit serves step 5, step 6 or the last verdict, but step 6 (bf41683d0) began before step 5 was judged.
+1. **Target.** All commits serve goal 1, through step 6, step 7 or the last verdict. Step 7 began at 04:51 with long runs still open
+   and no verdict after step 6; the last verdict named the same fault for steps 5 and 6.
 2. **Repeated.** No words of the owner since the last verdict.
-3. **Truth.** PLAN hid what the long runs say: only 1 of 9 finished runs was green; xp ended red, "memory of chora grows", +4,667 kB for
-   each 1000 acts; the "wholly green" run of mc shows +32,594 kB and passed because it had 19 rounds and `JUDGED_ROUNDS` is 20; the
-   quoted run of tiling ended red ("the session broke"); the logs sum to 12,300 acts, not 9,500. "No red": tours 1 and 2 were red in
-   CI on 1b7d53fbf, and the film of tiling comes from a take with 2 red acts.
-4. **Code.** `growth` in `soak.py` is a second leak verdict beside `leak-verdict.awk`, which scales its bound for short runs.
-   `playbook.py:2213` demands libx264, which Fedora lacks; `record.sh:50` and `encode.py` each choose the encoder. Tests tell their
-   history: `record.rs:308`, `screens.rs:102`, `state.rs:440`, `wm_focus.rs:376`. `demo/tour/README.md` lacks `gaps.py`, `unshown.toml`.
-5. **Workspace.** `soak.py:31` makes its HOME before the `try`: over 40 `soak-home.*` in /tmp beside 104 `tmp.*`; `/tmp/xr` has 5.8 GB.
-   PLAN step 4 says "see State", which no longer has it; line 60 would drop finished work. `tour-v9.md` was due in the archive with
-   step 5; nothing current names `xp-reference.md` or `xp-split-step2.md`.
-6. **Pace.** Five of eight gate runs on the session branch were red. The new check of screenshots (cbc0be2c8) was pushed without a run
-   of the tours and turned two jobs red. Stop recording films again before step 8.
+3. **Truth.** PLAN calls every red but the window list a fault of the check; mc 11, round 148 (`at rest stays open: mc-keys`) was a
+   product bug, 9c6690692 names that round. PLAN omits construct 32 (red in round 36) and the red runs mc 21, tiling 21 and xp 12: no
+   look has a green long run yet. "With a gate": `gate-package-starts.sh` runs only in `packages.yaml`, on pull requests and releases,
+   and never ran in CI. "Hotplug in all four looks" rests on throwaway scripts in `/tmp/xr`; the only new test is a unit test for xp.
+4. **Code.** be141a52c makes the gate wait: a window that opens during the flight into the cube still lands in the construct, and no
+   note says so. d408730e7 writes Super+Ctrl+N into `layout.sh`, ten minutes after fed624299 removed a fixed key.
+   `configuration.md:97` and `:277` still say `Return`. `gate-cylinder.sh:36` redefines `centre_of` of `gate-lib.sh`.
+5. **Workspace.** The disk is 95 % full, 4.0 GB free; `/tmp/xr` grew from 5.8 to 9.7 GB, `/tmp/claude-0` has 18 GB. PLAN:91 on program
+   names is older than "Foot (Terminal)".
+6. **Pace.** Three of seven finished gate runs on the session branch were red, one of three on dev. Eight commits only adjust the soak
+   and its invariants. Stop starting long runs on checks still being changed.
 
-- [x] 2026-12-27 Correct PLAN State: each long run with its result, the memory of xp and mc as open, the red tours; tell the owner. → done.
-- [x] 2026-12-27 Settle the memory of the core in xp, mc and construct with a judged run each; a run too short to judge says so and does not pass. → xp 11, mc 11, construct 6 under the bound of 4 MB (table in PLAN), 79afb1a60.
-- [x] 2026-12-27 Get a wholly green run of the session branch, then dev, before more of step 6. → b294036e3, then 38a1dd175. The long runs went on beside it.
-- [x] 2026-12-27 One choice of encoder for the Python film tools, used by `playbook.py`; take the history out of the four tests. → dc5a6c1d6
-- [x] 2026-12-27 `soak.py` removes its HOME on every exit; clear its folders and `tmp.*`; correct PLAN step 4 and line 60; archive the unused designs. → done.
+- [ ] 2026-12-27 Correct PLAN State: mc round 148 as a product bug, the omitted red runs, where the package gate runs; tell the owner.
+- [ ] 2026-12-27 Finish step 6 before more of step 7: one green long run per look on one unchanged commit.
+- [ ] 2026-12-27 Window opened during the flight into the cube: fix with a red test, or put it on the open list with the reason.
+- [ ] 2026-12-27 Put the unplug check of the four looks into `tests/`, or limit the claim in PLAN to what a test covers.
+- [ ] 2026-12-27 Free the disk: clear this session's finished files in `/tmp/xr` and unused build folders; note the free space.
