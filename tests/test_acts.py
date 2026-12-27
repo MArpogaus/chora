@@ -1511,10 +1511,10 @@ class GuideContrast(unittest.TestCase):
             self.assertEqual(any("contrast" in b for b in found), red, (width, bool(matrix), found))
 
     def test_a_word_far_away_in_the_space_has_no_contrast_to_measure(self):
-        """The far seat of a cylinder: letters seven pixels high; the same word near is measured."""
+        """The far seat of a cylinder: letters of ten pixels or less; the same word near is measured."""
         turned = [1.0 if i % 5 == 0 else 0.0 for i in range(16)]
         turned[2] = 0.5
-        for height, red in ((10, False), (20, True)):
+        for height, red in ((10, False), (15, False), (20, True)):
             node = text_node("mc-line", "Next step", (100, 100, 80, height)) | {"font_size": 16}
             node["transform"] = {"matrix": turned}
             shots = shot(ink=(200, 200, 200), at=(100, 102, 80, height // 2))
@@ -1548,6 +1548,16 @@ class GuideContrast(unittest.TestCase):
             shots = shot(ink=(200, 200, 200), at=(100, 104, 80, 10))
             after = snap(nodes=[*snap().nodes, node], shots=shots, cube={"mode": mode, "front": 0, "faces": faces})
             self.assertEqual(any("contrast" in b for b in breaches("I6", snap(), after)), red, (mode, faces))
+
+    def test_a_word_in_the_space_behind_a_nearer_plane_is_not_measured(self):
+        """The far seat of a cylinder behind the near seat of another, whose box comes first; a far plane hides no near one."""
+        turned = {"transform": {"matrix": [0.5 if i == 2 else float(i % 5 == 0) for i in range(16)]}}
+        word = text_node("mc-line", "Next step", (100, 100, 80, 20)) | {"font_size": 16, "parent": "mc-seat"}
+        seat = panel("mc-seat", (80, 60, 120, 100), owner="mc") | turned
+        for other, red in (((90, 0, 600, 700), False), ((90, 80, 100, 60), True), ((300, 0, 600, 700), True), ((140, 0, 600, 700), True)):
+            card = panel("mc-near", other, owner="mc") | turned
+            after = snap(nodes=[*snap().nodes, card, seat, word], shots=shot(ink=(200, 200, 200), at=(100, 104, 80, 10)))
+            self.assertEqual(any("contrast" in b for b in breaches("I6", snap(), after)), red, other)
 
     def test_text_of_two_planes_in_the_space_may_pass_each_other(self):
         """A seat of the cylinder before another and behind the clock of the bar; two lines of one seat still overlap."""

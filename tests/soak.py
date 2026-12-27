@@ -180,6 +180,7 @@ class Soak:
         self.log = pathlib.Path(self.launcher.dir) / "chora.log"
         self.read = self.log.stat().st_size
         self.acts = []
+        self.picture = None
         self.probes = []
         self.series = {pid: [] for pid in self.first}
         self.red = []
@@ -289,19 +290,22 @@ class Soak:
         if any(" ended" in line for line in wrong):
             return wrong
         self.checker.session.looks = self.looks_now()
+        self.picture = self.capture()
         shot = self.checker.snapshot()
         wrong += self.checker.judge({"description": "rest"}, None, shot, shot)
         for pid in self.first:
             self.series[pid].append(measure(pid) or (0, 0))
         return wrong
 
+    def capture(self):
+        return self.checker.session.capture(self.checker.session.outputs()[0]["name"], SIZE[0])[1]
+
     def evidence(self, name):
-        """What a red round looks like: its state, its programs, its picture and its acts."""
+        """What a red round looks like: its state, its programs, the picture that was judged and its acts."""
         state = self.checker.session.state(self.look)
         words = {k: v for k, v in state.items() if k != "texts"}
-        _, png = self.checker.session.capture(self.checker.session.outputs()[0]["name"], SIZE[0])
         picture = pathlib.Path(tempfile.gettempdir()) / f"soak-{self.look}-{name}.png"
-        picture.write_bytes(png)
+        picture.write_bytes(self.picture or self.capture())
         programs = ", ".join(sorted(self.programs.all().values()))
         return [f"picture: {picture}", f"programs: {programs}", f"state: {json.dumps(words)[:600]}", "acts: " + "; ".join(self.acts[-ROUND:])]
 

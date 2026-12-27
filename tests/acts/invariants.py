@@ -245,8 +245,8 @@ XP_PX = 11
 XP_PARTS = {"xp", "desk", "panel"}
 STATE_WORD = re.compile(r"-state$")
 KEY_LINE = re.compile(r"(?:^|[-_])(?:keys?|keycap|button|btn)(?:[-_]|$)|-k$|^construct-mode-")
-LETTER = 3.0
-FAR_LINE = 12.0
+LETTER = 4.0
+FAR_LINE = 16.0
 READ = 4.5
 READ_KEY = 7.0
 LEADING = 0.25
@@ -606,16 +606,27 @@ def least_px(owner, look):
     return XP_PX if owner in XP_PARTS or (owner == "notify" and look == "xp") else LEAST_PX
 
 
+def behind_a_plane(snap, nodes, output, box, rect):
+    """Whether a nearer plane in the space lies over all of a text. The core draws the space by depth, which the order of the
+    boxes does not tell; the planes are about equal in size, so the higher one on the output is the nearer one."""
+    planes = node_boxes(snap)[output]
+    own = plane(snap, nodes, output, box)
+    high = planes[own][1]["rect"][3] if own in planes else rect[3]
+    others = (b for node, (_, b) in planes.items() if node != own and b.get("kind") != "text" and b["rect"][3] > high)
+    return any(inside(rect, b["rect"]) and plane(snap, nodes, output, b) == b["node"] for b in others)
+
+
 def turned_away(snap, nodes, output, box, words, rect, size):
     """Whether nobody reads a text on a plane in the space: it is squeezed below LETTER pixels a letter, as on a seat of a
     cylinder seen from its edge, or so far away that its line is lower than FAR_LINE, so that its strokes mix with their
-    ground whatever their colour is, or less than half of it is on the output of `size`, or the person stands in a face of the
-    cube, which hides the space."""
+    ground whatever their colour is, or less than half of it is on the output of `size`, or it lies behind a nearer plane, or the
+    person stands in a face of the cube, which hides the space."""
     if placement(snap, nodes, output, box) is not None:
         return False
     seen = [min(rect[k] + rect[k + 2], size[k]) - max(rect[k], 0) for k in (0, 1)]
     cut = seen[0] < rect[2] / 2 or seen[1] < rect[3] / 2
-    return rect[2] / len(words) < LETTER or rect[3] < FAR_LINE or cut or front_face(snap) is not None
+    small = rect[2] / len(words) < LETTER or rect[3] < FAR_LINE
+    return small or cut or behind_a_plane(snap, nodes, output, box, letters(rect)) or front_face(snap) is not None
 
 
 def letters(rect):
