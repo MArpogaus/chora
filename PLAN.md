@@ -4,15 +4,15 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, 07:35 UTC)
-- dev = 06c5cc70e (green on the session branch and in dev's own run). 144063505 (six dots on the grip of tiling) in CI.
+## State (12-27, 08:20 UTC)
+- dev = 06c5cc70e, green there. 0afce5efe (dots on the grip of tiling, check of words in the space) in CI.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks). No crash so far, no leak over
-  the bound of 4 MB for 1000 acts. **Only xp has a green long run** (seed 31, 187 rounds). Red runs before: xp 11, 12; tiling 21, 22;
+  the bound of 4 MB for 1000 acts. **Green: xp 31** (187 rounds) and **tiling 52** (204 rounds, 06c5cc70e). Red runs before: xp 11, 12; tiling 21, 22;
   mc 11, 21; construct 6, 32. Most reds were faults of the check. **Bugs of the product:** mc 11 round 148 (key list stays open),
   construct 6 (window list beside the chat), construct 32 (no keyboard at all once a clicked window ends), and those below.
-  construct 41 and tiling 42 are void: I deleted their programs mid-run. Now: construct 51 and tiling 52 on 06c5cc70e, from copies that
-  no build touches (`/tmp/xr/frozen-*`, `hsoak5.sh`), then mc and xp on the same commit.
+  Void (my error): construct 41, tiling 42. construct 51: 1 red of 172 rounds, a fault of the check, fixed. Now all four on 0afce5efe, two at a time: construct 61 and mc 62, then xp 63 and tiling 64, from copies that
+  no build touches (`/tmp/xr/frozen-*`, `hsoak6.sh`).
   xp grows by one step of 14 MB, then stays level; the cause is not known.
 - Found so and fixed: a hidden window with the keyboard in mc, keyboard lost after the chat, clicks swallowed for 10 s after the
   launcher of tiling, a chat opened right after login without its look, no keyboard after a program ended while construct flew to it.
