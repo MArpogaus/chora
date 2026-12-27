@@ -290,6 +290,37 @@ mod tests {
         Script::new(&core, NAME).run(&mut Driven(&mut construct), "test");
     }
 
+    /// A program that ends while the camera flies into its window, as a
+    /// terminal that quits at once, or in its pane: the walk has the keys
+    /// again. One that types into the chat keeps them.
+    #[test]
+    fn the_walk_has_the_keys_after_a_window_flown_into_closed() {
+        for (typing, landed) in [(false, false), (false, true), (true, false), (true, true)] {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, &format!("dies-{typing}-{landed}"));
+            surface(&core.model(), "s1");
+            construct.event(created("s1", None)).unwrap();
+            construct.fly_in(0).unwrap();
+            construct.event(focus_changed(Some("s1"))).unwrap();
+            if landed {
+                let into = construct.glide.take().and_then(|g| g.into).unwrap();
+                construct.snap(into).unwrap();
+            }
+            construct.chat_types = typing;
+            let walk = format!(r#""focus_node":{{"node":"{}"}}"#, crate::LOOK);
+            let gave = core
+                .record(move |_, params| (params.to_string().contains(&walk)).then(String::new));
+            construct
+                .event(Event::SurfaceDestroyed {
+                    surface: "s1".into(),
+                })
+                .unwrap();
+            let gave = !gave.lock().unwrap().is_empty();
+            assert_eq!(gave, !typing, "typing {typing}, landed {landed}");
+            assert!(!construct.in_pane(), "the camera is back");
+        }
+    }
+
     /// The open window list shows the windows that are there: a row of one
     /// that closed would fly nowhere.
     #[test]

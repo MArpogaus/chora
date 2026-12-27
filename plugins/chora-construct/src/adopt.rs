@@ -437,9 +437,10 @@ impl Construct {
         self.forget_with(surface, true)
     }
 
-    /// Removes the pane of a window; the camera in it goes back, and the
-    /// keyboard to the walk when `walk` is set. A window given away
-    /// leaves the keyboard to its new owner.
+    /// Removes the pane of a window; the camera in it, or on the way into
+    /// it, goes back, and the keyboard to the walk when `walk` is set and
+    /// nobody types into the chat. A window given away leaves the keyboard
+    /// to its new owner.
     pub(crate) fn forget_with(&mut self, surface: &str, walk: bool) -> Result<(), ClientError> {
         let Some(i) = (self.panes.iter()).position(|p| p.window() == Some(surface)) else {
             return Ok(());
@@ -450,16 +451,13 @@ impl Construct {
         self.own_sizes.remove(surface);
         self.pulled.remove(surface);
         self.rt.conn.apply(pane.remove().into())?;
-        if let Some(flown) = self.flown.take_if(|f| f.surface == surface) {
-            self.unsnap(None, walk)?;
-            self.pose = flown.back;
-        }
-        if let Some(into) = (self
-            .glide
-            .take_if(|g| g.into.as_ref().is_some_and(|f| f.surface == surface)))
-        .and_then(|g| g.into)
-        {
-            self.pose = into.back;
+        let flight = (self.glide)
+            .take_if(|g| g.into.as_ref().is_some_and(|f| f.surface == surface))
+            .and_then(|g| g.into);
+        let flown = self.flown.take_if(|f| f.surface == surface);
+        if let Some(left) = flown.or(flight) {
+            self.unsnap(None, walk && !self.chat_types)?;
+            self.pose = left.back;
         }
         self.frame()
     }
