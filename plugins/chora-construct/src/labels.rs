@@ -420,20 +420,15 @@ impl Construct {
     /// Hides the names, or shows them again, and saves the choice; hiding
     /// tells the key that brings them back.
     pub(crate) fn toggle_labels(&mut self) -> Result<Value, RpcError> {
-        use crate::config::{Action, Own};
-        use chora_kit::words::{Language, Word, say};
+        use crate::config::Own;
+        use chora_kit::words::Word;
         let shown = !self.settings.value.labels;
         runtime::set_settings(self, serde_json::json!({ "labels": shown }))?;
         if !shown {
-            let key = (self.settings.value.common.bindings.iter())
-                .find(|(_, action)| **action == Action::Look(Own::Labels))
-                .map(|(key, _)| chora_kit::keysheet::chord(key));
-            let language = Language::of_session();
-            let words = key.map_or_else(
-                || Word::NamesHiddenBare.text(language).to_owned(),
-                |key| say(language, Word::NamesHidden, &[("key", &key)]),
+            self.tell_with_key(
+                Some(Own::Labels),
+                [Word::NamesHidden, Word::NamesHiddenBare],
             );
-            self.tell(&words);
         }
         Ok(serde_json::json!({ "shown": shown }))
     }

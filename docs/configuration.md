@@ -1031,8 +1031,8 @@ fly-in goes in front of its face. A new pane goes ahead at `pane_distance` when 
 Else it goes a little to the side, nearer or farther, but only to a spot
 where its whole face shows in the view and covers no other pane. When no
 spot in the view is free, the window becomes no pane: it waits in the
-window list, and the HUD shows "No room in view: in the window list
-(Tab)". Turn, then choose it with `Tab` or `window.show`. A window that another
+window list, and the HUD shows "No room in view. Tab lists the window.",
+with the key that the settings name. Turn, then choose it with `Tab` or `window.show`. A window that another
 window manager gives to the construct follows the same rule. A window
 that the person opens with `Super+t`, `Super+space` or the launcher, a
 pane of a construct file and a choice in the window list come also when

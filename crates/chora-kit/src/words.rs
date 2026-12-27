@@ -192,6 +192,11 @@ pub enum Word {
     NamesHidden,
     /// The same as [`Self::NamesHidden`] while no key does it.
     NamesHiddenBare,
+    /// A window that finds no room in the view of the construct; `{key}`
+    /// shows the window list.
+    NoRoom,
+    /// The same as [`Self::NoRoom`] where no key shows the list.
+    NoRoomBare,
     /// A chord that tiling swallows because nothing is bound to it: `{chord}`
     /// does nothing, `{key}` shows the keys.
     KeyUnbound,
@@ -256,7 +261,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 101] = [
+pub const ALL: [Word; 103] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -329,6 +334,8 @@ pub const ALL: [Word; 101] = [
     Word::DropHere,
     Word::NamesHidden,
     Word::NamesHiddenBare,
+    Word::NoRoom,
+    Word::NoRoomBare,
     Word::KeyUnbound,
     Word::KeyUnboundBare,
     Word::MoveThisWindowTo,
@@ -453,6 +460,8 @@ impl Word {
             Self::DropHere => "Drop a window here",
             Self::NamesHidden => "The names are hidden. {key} shows them.",
             Self::NamesHiddenBare => "The names are hidden.",
+            Self::NoRoom => "No room in view. {key} lists the window.",
+            Self::NoRoomBare => "No room in view. The window list has the window.",
             Self::KeyUnbound => "{chord} does nothing here. {key} shows all keys.",
             Self::KeyUnboundBare => "{chord} does nothing here.",
             Self::MoveThisWindowTo => "Move this window to ",
@@ -570,6 +579,8 @@ impl Word {
             Self::DropHere => "Fenster hier ablegen",
             Self::NamesHidden => "Die Namen sind ausgeblendet. {key} zeigt sie.",
             Self::NamesHiddenBare => "Die Namen sind ausgeblendet.",
+            Self::NoRoom => "Kein Platz in der Ansicht. {key} zeigt die Liste der Fenster.",
+            Self::NoRoomBare => "Kein Platz in der Ansicht. Das Fenster steht in der Fensterliste.",
             Self::KeyUnbound => "{chord} ist hier nicht belegt. {key} zeigt alle Tasten.",
             Self::KeyUnboundBare => "{chord} ist hier nicht belegt.",
             Self::MoveThisWindowTo => "Dieses Fenster verschieben nach ",

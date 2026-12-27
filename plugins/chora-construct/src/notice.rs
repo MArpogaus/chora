@@ -52,6 +52,28 @@ mod tests {
         assert_eq!(calls[0]["params"]["expire_ms"], 4000);
     }
 
+    /// A window that waits in the window list tells the key of the list
+    /// that the settings name; without one it names no key.
+    #[test]
+    fn a_window_without_room_tells_the_key_of_the_list() {
+        use crate::config::{Action, Own};
+        let (mut c, core) = construct("notice-room", false);
+        core.answer_with(notice::SHOW, json!({"id": 3}));
+        c.tell_no_room();
+        let bindings = &mut c.settings.value.common.bindings;
+        bindings.retain(|_, act| *act != Action::Look(Own::Windows));
+        c.tell_no_room();
+        let bindings = &mut c.settings.value.common.bindings;
+        bindings.insert("Super+w".into(), Action::Look(Own::Windows));
+        c.tell_no_room();
+        let calls = shown(&core);
+        let said: Vec<_> = calls.iter().map(|c| &c["params"]["summary"]).collect();
+        let bare = "No room in view. The window list has the window.";
+        assert_eq!(said[0], "No room in view. Tab lists the window.");
+        assert_eq!(said[1], bare);
+        assert_eq!(said[2], "No room in view. Super+W lists the window.");
+    }
+
     /// A give with no window to give is a call of `notify.show`; the next
     /// replaces it, so that notices do not pile up.
     #[test]

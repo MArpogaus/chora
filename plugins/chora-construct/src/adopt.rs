@@ -2,10 +2,11 @@
 //! found, resize and forget, and the launcher pid check.
 
 use super::{
-    ClientError, Command, Construct, Content, Hold, Instant, LAUNCHED, NAME, NO_ROOM, Pane,
-    PaneFile, PropsUpdate, Transform, WINDOWS, Waiting, configure, update,
+    ClientError, Command, Construct, Content, Hold, Instant, LAUNCHED, NAME, Pane, PaneFile,
+    PropsUpdate, Transform, WINDOWS, Waiting, configure, update,
 };
-use chora_kit::wm::focus;
+use crate::config::Own;
+use chora_kit::{wm::focus, words::Word};
 
 /// Whether a window with the token of the launcher is the launcher's own:
 /// a launcher without a window, such as fuzzel, may pass its token on to
@@ -78,6 +79,13 @@ impl Construct {
         Ok(())
     }
 
+    /// Says that a new window waits in the window list, with the key of the
+    /// list where that works: not in a face of the cube.
+    pub(crate) fn tell_no_room(&mut self) {
+        let list = (!self.in_a_face()).then_some(Own::Windows);
+        self.tell_with_key(list, [Word::NoRoom, Word::NoRoomBare]);
+    }
+
     /// A new window becomes a pane, ahead of the camera or where its file
     /// puts it. The construct puts its own window into the pane, where it
     /// takes the input through the ray of the core; the pane shows the
@@ -96,7 +104,7 @@ impl Construct {
         }
         let size = (file.and_then(|f| f.size)).unwrap_or([self.lens.w, self.lens.h]);
         let Some(at) = self.place(file.and_then(|f| f.at), size, force) else {
-            self.tell(NO_ROOM);
+            self.tell_no_room();
             if hold == Hold::Own {
                 self.attach_hidden(surface)?;
             }

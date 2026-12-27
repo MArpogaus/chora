@@ -161,8 +161,8 @@ const GLOW_SHADER: &str = include_str!("../glow.frag");
 const SHADOW_SHADER: &str = include_str!("../shadow.frag");
 /// The thumbnail of a window in the window list.
 const THUMB_SHADER: &str = include_str!("../thumb.frag");
-/// The notice of a window that finds no room in the view.
-const NO_ROOM: &str = "No room in view: in the window list (Tab)";
+/// The refusal of a note that finds no room in the view.
+const NO_ROOM: &str = "no room in view";
 /// How long the notice of a typed key that does nothing waits before it
 /// shows again.
 const KEYS_WALK_AGAIN: Duration = Duration::from_secs(10);

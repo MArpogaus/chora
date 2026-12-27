@@ -121,6 +121,22 @@ impl Construct {
         Ok(())
     }
 
+    /// Tells the first words with the key of `act`, or the second where no
+    /// key does it.
+    pub(crate) fn tell_with_key(&mut self, act: Option<Own>, [named, bare]: [Word; 2]) {
+        let key = act.and_then(|act| {
+            (self.settings.value.common.bindings.iter())
+                .find(|(_, action)| **action == Action::Look(act))
+                .map(|(key, _)| chora_kit::keysheet::chord(key))
+        });
+        let language = Language::of_session();
+        let words = key.map_or_else(
+            || bare.text(language).to_owned(),
+            |key| say(language, named, &[("key", &key)]),
+        );
+        self.tell(&words);
+    }
+
     /// A typed key did nothing: the HUD says that the keys walk and which
     /// key shows them, at most once in [`KEYS_WALK_AGAIN`].
     pub(crate) fn keys_walk(&mut self) {
