@@ -223,7 +223,7 @@ class Soak:
             self.press(keys)
         self.end_programs()
         self.session.dismiss_notices()
-        self.wait_until(lambda: not self.left() and not self.checker.session.state(self.look).get("busy"))
+        self.wait_until(lambda: not self.left() and not self.state().get("busy"))
 
     def press(self, keys):
         self.core.call("input.inject", {"events": [{"shortcut": {"keys": keys}}]})
@@ -239,7 +239,7 @@ class Soak:
     def end_programs(self):
         self.programs.end_others()
         self.probes = []
-        self.wait_until(lambda: not self.checker.session.state(self.look).get("windows"))
+        self.wait_until(lambda: not self.state().get("windows"))
 
     @staticmethod
     def wait_until(done, seconds=8):
@@ -247,8 +247,16 @@ class Soak:
         while time.monotonic() < end and not done():
             time.sleep(0.3)
 
+    def state(self):
+        """What the look tells of itself; a busy look answers late on a slow machine, and one that never does is a fault."""
+        told = []
+        self.wait_until(lambda: told.append(self.checker.session.state(self.look)) or told[-1] is not None, 30)
+        if told[-1] is None:
+            raise RuntimeError(f"{self.look} does not answer state.get")
+        return told[-1]
+
     def left(self):
-        state = self.checker.session.state(self.look)
+        state = self.state()
         chat = ["open: the chat"] if self.core.call("scene.query", {"selector": "id:hud-chat"}) else []
         return chat + [f"open: {o.get('id')}" for o in state.get("open") or []] + [f"window: {json.dumps(w)}" for w in state.get("windows") or []]
 
@@ -275,7 +283,7 @@ class Soak:
         if wrong:
             return wrong
         wrong += [f"at rest stays {what}" for what in self.left()]
-        holder = (self.checker.session.state(self.look).get("focus") or {}).get("holder")
+        holder = (self.state().get("focus") or {}).get("holder")
         wrong += lost_keys(self.look, holder, self.focused())
         with open(self.log, encoding="utf-8", errors="replace") as log:
             log.seek(self.read)
@@ -302,7 +310,7 @@ class Soak:
 
     def evidence(self, name):
         """What a red round looks like: its state, its programs, the picture that was judged and its acts."""
-        state = self.checker.session.state(self.look)
+        state = self.state()
         words = {k: v for k, v in state.items() if k != "texts"}
         picture = pathlib.Path(tempfile.gettempdir()) / f"soak-{self.look}-{name}.png"
         picture.write_bytes(self.picture or self.capture())
