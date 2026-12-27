@@ -1685,6 +1685,7 @@ mod tests {
         ));
         assert_eq!(mc.keys, crate::keys::List::All);
         assert!(mc.held_page().is_some(), "Escape reaches the page");
+        assert!(!mc.keys_plain.get(), "it names the keys of the program");
         press_key(&mut mc, "Escape", &[]);
         assert_eq!(mc.keys, crate::keys::List::Six);
         assert_eq!(mc.focus.surface.as_deref(), Some("s1"));

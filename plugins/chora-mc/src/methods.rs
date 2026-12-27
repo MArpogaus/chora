@@ -360,12 +360,14 @@ impl Mc {
         Ok(())
     }
 
-    /// Whether the plain keys of the page turn it now: the page of a window
-    /// holds them only while the page has the keyboard.
+    /// Whether the plain keys turn the page: the page of a window holds
+    /// them only while the page has the keyboard, and not for a key list
+    /// that borrows it.
     pub(crate) fn page_keys_work(&self) -> bool {
         let page = (self.current.as_deref()).is_some_and(|scene| !self.is_app(scene));
         let holds_page = matches!(self.focus.holder(NAME, |_| false), Holder::Node(_));
-        self.page_keys == keys::PageKeys::Plain && (page || holds_page)
+        let borrowed = self.sheet_window.is_some();
+        self.page_keys == keys::PageKeys::Plain && !borrowed && (page || holds_page)
     }
 
     /// Return on a page that stands over a window gives the window the
