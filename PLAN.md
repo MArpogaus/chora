@@ -4,16 +4,16 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, 12:20 UTC)
-- dev = 774999a48, green in its own run too.
+## State (12-27, 13:10 UTC)
+- dev = 2c0b7e9ab, green in its own run too.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks). No crash so far, no leak over
   the bound of 4 MB for 1000 acts. **Green so far: xp 31, tiling 52 and 64, mc 62**, on several commits. Most red
   rounds were faults of the check. **Bugs of the product:** mc 11 round 148 (key list stays open),
   construct 6 (window list beside the chat), construct 32 (no keyboard at all once a clicked window ends), and those below.
   Construct 61 round 15: nobody
-  had the keys after a click closed the chat; xp 63 round 5 the same: fixed in the core (3f1bd9c00). On it construct 71 (181 rounds), xp 72 (190) and tiling 74 (204) are green. mc 73: 3 reds of 167, all one
-  fault of the check (a word under a notice, 2c0b7e9ab); it runs again on the same programs and seed with the check fixed.
+  had the keys after a click closed the chat; xp 63 round 5 the same: fixed in the core (3f1bd9c00). **All four green on its programs:** construct 71 (181 rounds),
+  xp 72 (190), tiling 74 (204), mc 73 (166; its first run had 3 reds, a fault of the check, 2c0b7e9ab).
   xp grows by one step of 14 MB, then stays level; the cause is not known.
 - Found so and fixed: a hidden window with the keyboard in mc, keyboard lost after the chat, clicks swallowed for 10 s after the
   launcher of tiling, a chat opened right after login without its look, no keyboard after a program ended while construct flew to it.
@@ -24,7 +24,7 @@ notes tight. Push back on contradictions.
 - **Questions to the owner:** a second screen is wholly black in construct and mc (as documented): fine for the ZBook? The font of mc pulls
   330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a cube face nothing says how to get out: since 12-05
   no hint may stand over a look; four seconds on entering, as in a window (your word of 12-25)?
-- **Step 7** waits for the green long runs. Users of 12-27: Lena (tiling), Marek (construct), Ines (xp), Paul (mc); all goals but the time
+- **Step 7** is next. Users of 12-27: Lena (tiling), Marek (construct), Ines (xp), Paul (mc); all goals but the time
   (the helper is a stand-in) and, in mc, windows side by side. First findings fixed, the rest is in the open list.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 20 GB free after the cleanup of 12-27.
 
