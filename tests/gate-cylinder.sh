@@ -33,7 +33,6 @@ export CHORA_FRAME_BUDGET_US=${CHORA_FRAME_BUDGET_US:-500000}
 call() { ctl call construct "$@"; }
 nodes() { ctl query "id:$1" | jq length; }
 box() { ctl query "id:$1" | jq -c '.[0].rects["HEADLESS-1"] // empty | map(round)'; }
-centre_of() { box "$1" | jq -r '"\(.[0] + .[2] / 2 | round) \(.[1] + .[3] / 2 | round)"'; }
 cube() { call cube.list 2>/dev/null; }
 all_up() { cube | jq -e '(.faces | length) == 4 and all(.faces[]; .health == "up")' >/dev/null; }
 spaces() { call construct.list; }
@@ -114,12 +113,12 @@ until_ok "rests && sits $name $node" 60 || fail "seat: $name does not lie on its
 shot seat
 ok "seat: geometry.seat puts the window on the front seat, in the size of the seat"
 
-read -r x y <<<"$(centre_of "$node")"
+read -r x y <<<"$(centre_of "id:$node")"
 drag "$x" "$y" 40 700
 until_ok "[ \"\$(seat_of $name)\" = null ] && rests" 60 || fail "drag: the window did not leave its seat: $(cylinder)"
 [ "$(size "$name")" = "$was" ] || fail "drag: put down it is $(size "$name"), before the seat it was $was"
-read -r x y <<<"$(centre_of "$node")"
-read -r tx ty <<<"$(centre_of "construct-cylinder-cylinder-$(front)")"
+read -r x y <<<"$(centre_of "id:$node")"
+read -r tx ty <<<"$(centre_of "id:construct-cylinder-cylinder-$(front)")"
 drag "$x" "$y" "$tx" "$ty"
 until_ok "rests && sits $name $node" 60 || fail "drag: the window did not take the seat: $(box "$node") $(cylinder)"
 shot drag
@@ -145,7 +144,7 @@ done
 sits "$note" "construct-note-$note" || fail "turn: the note left its seat"
 card=construct-cylinder-cylinder-$(((at + 7) % 8))
 [ "$(seat_of "$name")" != $(((at + 7) % 8)) ] || card=construct-cylinder-cylinder-$(((at + 1) % 8))
-read -r x y <<<"$(centre_of "$card")"
+read -r x y <<<"$(centre_of "id:$card")"
 inject "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"click\": {}}]"
 until_ok "[ \"\$(front)\" = ${card##*-} ] && rests" 40 || fail "turn: a click on $card did not turn it: $(cylinder)"
 ok "turn: the turn keys turn the cylinder ahead and not the cube, a click turns a card to the front"

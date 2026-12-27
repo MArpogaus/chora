@@ -94,7 +94,7 @@ the motion of the windows and the terminal, one of the installed programs that
 chora knows (`chora_kit::terminal`). The rows are the same (`chora_kit::rows`), each
 look draws them in its own style: tiling on a card, the construct on a glass
 card, mc in its margin column. `Up` and `Down` choose a row, `Left` and
-`Right` change it, `Return` takes the other word or the next program or
+`Right` change it, `Enter` takes the other word or the next program or
 mutes, `Esc` or the same
 key closes them; the pointer takes a word or a place on the track of the
 volume. A change is saved in `settings.yaml` and every look follows at once.
@@ -761,9 +761,9 @@ with `settings.reload`:
   typing, so mc takes no plain key from it: after `Super+Right`,
   `Super+Left` or a start of the program the window has the keyboard, and
   only the bindings with Super act. A program that a remote starts at the
-  Programs door, with arrows and Return, leaves it to its page. A page that you reach with a plain key
+  Programs door, with arrows and Enter, leaves it to its page. A page that you reach with a plain key
   of a remote (Right, Left, Escape, Home) keeps the keyboard, so Right,
-  Left and Escape still turn it and go back; Return gives the window the
+  Left and Escape still turn it and go back; Enter gives the window the
   keyboard, and a click on the window does too. The key list beside the
   window names the plain arrows while the page has the keyboard, and the
   arrows with Super while the window has it. A remote without Super
