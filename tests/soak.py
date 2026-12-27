@@ -181,12 +181,12 @@ class Soak:
             time.sleep(0.4)
         self.end_programs()
         self.session.dismiss_notices()
-        self.wait_until(lambda: not self.left())
+        self.wait_until(lambda: not self.left() and not self.checker.session.state(self.look).get("busy"))
 
     def end_programs(self):
         self.programs.end_others()
         self.probes = []
-        self.wait_until(lambda: not self.session.call(self.look, "state.get").get("windows"))
+        self.wait_until(lambda: not self.checker.session.state(self.look).get("windows"))
 
     @staticmethod
     def wait_until(done, seconds=8):
@@ -195,8 +195,12 @@ class Soak:
             time.sleep(0.3)
 
     def left(self):
-        state = self.session.call(self.look, "state.get")
+        state = self.checker.session.state(self.look)
         return [f"open: {o.get('id')}" for o in state.get("open") or []] + [f"window: {json.dumps(w)}" for w in state.get("windows") or []]
+
+    def looks_now(self):
+        """The look of the run first, then those that joined it, as the desktop in a face of the construct."""
+        return [self.look, *sorted(LOOKS.keys() & self.checker.session.clients() - {self.look})]
 
     def judge(self):
         """What is wrong at rest, as lines."""
@@ -210,6 +214,7 @@ class Soak:
             text = log.read()
             self.read = log.tell()
         wrong += sorted({f"log: {line.strip()[:300]}" for line in text.splitlines() if " ERROR " in line or "panicked at" in line})
+        self.checker.session.looks = self.looks_now()
         shot = self.checker.snapshot()
         wrong += self.checker.judge({"description": "rest"}, None, shot, shot)
         for pid in self.first:
@@ -218,7 +223,7 @@ class Soak:
 
     def evidence(self, name):
         """What a red round looks like: its state, its programs, its picture and its acts."""
-        state = self.session.call(self.look, "state.get")
+        state = self.checker.session.state(self.look)
         words = {k: v for k, v in state.items() if k != "texts"}
         _, png = self.checker.session.capture(self.checker.session.outputs()[0]["name"], SIZE[0])
         picture = pathlib.Path(tempfile.gettempdir()) / f"soak-{self.look}-{name}.png"
