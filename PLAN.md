@@ -4,8 +4,9 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, 13:20 UTC)
-- dev = 2c0b7e9ab, green in its own run too.
+## State (12-27, 13:45 UTC)
+- dev = 2c0b7e9ab. In CI: 2433ebab3, zbus 6.9 (RUSTSEC-2026-0724, published 12-26: one odd message ended the notices for the session, seen
+  on Fedora; CI's `deny` is red on every older commit, dev too). Goes to dev when green.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks): all runs with their red rounds
   and causes in `reports/long-runs.md`. **All four looks green on the programs of 3f1bd9c00**, 55 minutes each: construct 71, xp 72,
