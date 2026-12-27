@@ -1015,7 +1015,8 @@ impl State {
     /// the owner of the smallest such claim, unless it has the keyboard
     /// focus anyway. The press takes the keyboard from the window or node
     /// that had it, so that no key typed next strays into another look
-    /// (sh-23), unless it lands on an input node, which takes the press
+    /// (sh-23), also from the one that waits under a layer surface, unless
+    /// it lands on an input node, which takes the press
     /// for itself; the keys go to the manager chosen. Any other press of
     /// the user ends the choice, and so does every press while the session
     /// is locked: no claim is shown then.
@@ -1033,14 +1034,15 @@ impl State {
             .is_some_and(|spot| crate::render::surface_under(self, spot).is_none());
         let point = spot.map_or([f64::NAN; 2], |s| [s.scene.x, s.scene.y]);
         let scene = &self.scene;
-        let focused = scene.focused_node_owner().or_else(|| {
-            let surface = scene.node(self.focused_surface()?)?;
-            surface.owner.as_deref()
-        });
+        let holder = (self.node_under_layer.as_deref()).or_else(|| self.focused_surface());
+        let focused = scene
+            .focused_node_owner()
+            .or_else(|| scene.node(holder?)?.owner.as_deref());
         let claimant = chora_scene::claimant_at(scene.nodes(), point, |n| self.ipc.live(n))
             .filter(|manager| empty && Some(*manager) != focused)
             .map(String::from);
         if claimant.is_some() && !on_input {
+            self.node_under_layer = None;
             self.scene.unfocus_node();
             if self.focused_surface().is_some() {
                 self.focus(None);
@@ -1215,7 +1217,8 @@ impl State {
     /// back. A click on a layer surface that takes the keyboard on demand
     /// ends the focus of a node, as a click on a toplevel does; the node
     /// gets the keyboard back when the layer surface goes or a click beside
-    /// it takes the keyboard from it, as the focused surface does.
+    /// it takes the keyboard from it, as the focused surface does. The
+    /// window manager that this click chose stays the one chosen.
     pub fn set_layer_focus(&mut self, layer: Option<WlSurface>) {
         let on_demand = layer.as_ref().is_some_and(|l| self.on_demand_layer(l));
         let node = on_demand && self.scene.focused_node().is_some();
@@ -1223,7 +1226,12 @@ impl State {
             self.node_under_layer = self.scene.focused_node().map(String::from);
             self.scene.unfocus_node();
         } else if !on_demand {
+            let chosen = self.chosen_manager().is_some();
             self.node_gets_keyboard_back();
+            let now = self.focus_now();
+            if let Some((_, focus, _)) = self.chosen_manager.as_mut().filter(|_| chosen) {
+                *focus = now;
+            }
         }
         if node || self.layer_focus != layer {
             self.layer_focus = layer;

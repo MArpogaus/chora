@@ -3163,6 +3163,57 @@ pub(crate) mod tests {
         super_e_after_the_screens_chord(true);
     }
 
+    /// The field of the chat has the keyboard over a node of the manager of
+    /// a face, and the person clicks what belongs to the manager on the
+    /// screen: the next new window is that one's. Its empty claim takes the
+    /// keyboard from the look of the face, and its panel gives it back. A
+    /// node of its own that had the keyboard has it again.
+    #[test]
+    fn a_click_beside_the_chat_chooses_the_look_under_it() {
+        use smithay::reexports::wayland_protocols_wlr::layer_shell::v1::client::{
+            zwlr_layer_shell_v1::Layer, zwlr_layer_surface_v1::KeyboardInteractivity,
+        };
+        for (chat_over, panel, holder, chosen) in [
+            ("desk", false, None, Some("space")),
+            ("desk", true, Some("desk"), Some("space")),
+            ("ground", false, Some("ground"), None),
+        ] {
+            let (mut core, mut face, mut space) = manager_of_a_face_and_one_under_the_pointer();
+            let mut wayland = Wayland::connect(&mut core);
+            let node = |id: &str, parent: &str, size: i32| {
+                json!([{"create": {"id": id, "kind": "rect", "parent": parent,
+                    "props": {"size": [size, size], "color": [1, 1, 1, 1], "input": "accept"}}}])
+            };
+            apply(&mut face, &mut core, &node("desk", "face", 1));
+            apply(&mut face, &mut core, &focus_node(Some("desk")));
+            if chat_over == "ground" {
+                let ground = json!([{"create": {"id": "ground", "kind": "group", "parent": "space"}},
+                    {"focus_node": {"node": "ground"}}]);
+                apply(&mut space, &mut core, &ground);
+            }
+            if panel {
+                apply(&mut space, &mut core, &node("panel", "space", 60));
+            }
+            wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::OnDemand);
+            let field = core.state.all_outputs().iter().find_map(|output| {
+                let map = smithay::desktop::layer_map_for_output(output);
+                map.layers().next().map(|l| l.wl_surface().clone())
+            });
+            core.state.set_layer_focus(field);
+            assert_eq!(core.state.key_node(), None, "the field has the keyboard");
+            move_to(&mut core, 50.0, 40.0);
+            click(&mut core, true);
+            click(&mut core, false);
+            let has = core.state.key_node().map(|(node, _)| node);
+            assert_eq!(has.as_deref(), holder, "{chat_over}, panel {panel}");
+            assert_eq!(
+                core.state.chosen_manager(),
+                chosen,
+                "{chat_over}, panel {panel}"
+            );
+        }
+    }
+
     /// sh-23: the window of the manager of a face has the keyboard, and
     /// the person clicks the empty claim of the manager on the screen.
     /// The click takes the keyboard from the window of the face: a typed
