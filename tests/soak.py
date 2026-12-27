@@ -10,11 +10,15 @@ what is open and ends the programs that it started. Then it measures the memory 
 
 Red (exit 1): a program of chora ended; the core or a look logged an error or a panic; a window, a menu or a dialog that
 stays at rest; an invariant of tests/acts that breaks at rest; memory that grows by more than GROWTH_KB for each
-thousand acts, or files by more than one for each round. A red prints the seed and the last acts.
+thousand acts, or files by more than one for each round. A red prints the seed and the last acts. The heap of the core
+moves up and down by 10 MB and more, so each growth comes with its error; a run whose error is too large to tell a leak
+from that is no pass either (exit 2): it needs more minutes, about 45.
 """
 
 import argparse
+import atexit
 import json
+import math
 import os
 import pathlib
 import random
@@ -29,6 +33,7 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "demo" / "tour"))
 sys.path.insert(0, str(REPO / "tests" / "acts"))
 HOME = os.environ["DEMO_HOME"] = tempfile.mkdtemp(prefix="soak-home.")
+atexit.register(shutil.rmtree, HOME, ignore_errors=True)
 
 import launch  # noqa: E402
 import tour  # noqa: E402
@@ -36,7 +41,6 @@ import tour  # noqa: E402
 ROUND = 60
 GROWTH_KB = 4096
 WARM_ROUNDS = 3
-JUDGED_ROUNDS = 20
 SIZE = (1280, 720)
 HOME_KEYS = {"mc": ["Super+Home"]}
 PLAIN = ["Escape", "Up", "Down", "Left", "Right", "Tab", "Return"]
@@ -81,14 +85,23 @@ def next_act(rng, keys, windows):
 
 
 def growth(samples, acts_a_round=ROUND):
-    """The growth of a series for each thousand acts: the median step from a third of the rounds to the last third, so that one
-    bounded jump of the heap counts little."""
+    """The growth of a series for each thousand acts and its error (one standard deviation): the step from the median of the first
+    third of the rounds to that of the last third, so that one bounded jump of the heap counts little."""
     kept = samples[WARM_ROUNDS:]
     third = len(kept) // 3
-    if third < 1:
-        return 0.0
-    rounds = len(kept) - third
-    return (statistics.median(kept[-third:]) - statistics.median(kept[:third])) / (rounds * acts_a_round) * 1000
+    if third < 2:
+        return 0.0, math.inf
+    first, last = kept[:third], kept[-third:]
+    acts = (len(kept) - third) * acts_a_round / 1000
+    error = 1.25 * math.sqrt((statistics.variance(first) + statistics.variance(last)) / third)
+    return (statistics.median(last) - statistics.median(first)) / acts, error / acts
+
+
+def grows(per_1000, error):
+    """Whether a growth is above the bound: True, False, or None when the error is too large to tell."""
+    if per_1000 - 2 * error > GROWTH_KB:
+        return True
+    return False if per_1000 + 2 * error <= GROWTH_KB else None
 
 
 class Programs:
@@ -155,6 +168,7 @@ class Soak:
         self.probes = []
         self.series = {pid: [] for pid in self.first}
         self.red = []
+        self.open = []
 
     def do(self):
         words, events = next_act(self.rng, self.keys, len(self.probes))
@@ -235,10 +249,13 @@ class Soak:
         """The table of the programs and what grows."""
         for pid, name in self.first.items():
             kb, files = zip(*self.series[pid]) if self.series[pid] else ((0,), (0,))
-            per_1000 = growth(list(kb))
-            print(f"{name:16} {kb[0] / 1024:7.1f} MB at first, {kb[-1] / 1024:7.1f} MB at last, {per_1000:+8.0f} kB for each 1000 acts, files {files[0]} -> {files[-1]}")
-            if len(kb) >= JUDGED_ROUNDS and per_1000 > GROWTH_KB:
+            per_1000, error = growth(list(kb))
+            print(f"{name:16} {kb[0] / 1024:7.1f} MB at first, {kb[-1] / 1024:7.1f} MB at last, {per_1000:+8.0f} kB for each 1000 acts (error {error:.0f}), files {files[0]} -> {files[-1]}")
+            verdict = grows(per_1000, error)
+            if verdict:
                 self.red.append(f"the memory of {name} grows: {[round(k / 1024, 1) for k in kb]} MB")
+            elif verdict is None:
+                self.open.append(f"the run is too short to judge the memory of {name}")
             if files[-1] - files[min(WARM_ROUNDS, len(files) - 1)] > len(files):
                 self.red.append(f"the files of {name} grow: {list(files)}")
 
@@ -249,6 +266,7 @@ def main():
     parser.add_argument("--minutes", type=float, default=10)
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("ended from outside"))
     soak = Soak(args.look, args.seed)
     end = time.monotonic() + args.minutes * 60
     rounds = 0
@@ -273,11 +291,12 @@ def main():
         soak.verdict()
         for line in soak.red[before:]:
             print(f"RED {line}")
+        for line in soak.open:
+            print(f"OPEN {line}")
     finally:
         soak.launcher.stop()
-        shutil.rmtree(HOME, ignore_errors=True)
-    print(json.dumps({"look": args.look, "seed": args.seed, "rounds": rounds, "acts": len(soak.acts), "red": len(soak.red)}))
-    return 1 if soak.red else 0
+    print(json.dumps({"look": args.look, "seed": args.seed, "rounds": rounds, "acts": len(soak.acts), "red": len(soak.red), "open": len(soak.open)}))
+    return 1 if soak.red else 2 if soak.open else 0
 
 
 if __name__ == "__main__":
