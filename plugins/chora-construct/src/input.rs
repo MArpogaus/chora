@@ -334,12 +334,12 @@ impl Construct {
     /// walk gets it back, also beside a cube that stands in the room. In a
     /// pane the window of the pane gets it from the core, and in a face of
     /// the cube the window there: the one noted, when the chat took the
-    /// place of the key list or of the settings. In a face where nobody has
-    /// it then, as on an empty desktop, the look gets it as at a step in.
+    /// place of the key list or of the settings.
     pub(crate) fn keyboard_back(&mut self) -> Result<(), ClientError> {
-        let given = self.cube_in_use() && self.give_the_keyboard_back();
-        let taken = given || self.core_focus.is_some() || self.focus.taken_by_other(NAME);
-        if !self.active || self.in_pane() || (self.in_a_face() && taken) {
+        if self.cube_in_use() {
+            self.give_the_keyboard_back();
+        }
+        if !self.active || self.in_pane() || self.in_a_face() {
             return Ok(());
         }
         let walk = self.keys_to_the_walk();
