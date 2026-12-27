@@ -2455,7 +2455,7 @@ the keyboard with <code>focus_node</code> while it shows: <code>Esc</code>, <cod
 click outside closes it, and the window that had the keys gets them back.</p>
 <p>In tiling, mc and the construct the key list and the settings also close when
 a window takes the keyboard, such as a terminal that you start while they
-show. In mc a window lends them its keyboard and has it back when they close.
+show, or another look, such as the desktop in a face that you click. In mc a window lends them its keyboard and has it back when they close.
 In a face of the cube the sheet of the construct keeps the keyboard instead.</p>
 <p><code>MOD+Shift+space</code> goes to the next layout, <code>MOD+Ctrl+Shift+space</code> to the
 previous one, and each shows the layout chip, a glass chip low on the
@@ -3077,7 +3077,7 @@ row of a page makes mc emit <code>mc.row.chosen {scene, panel, index}</code>.</p
 </tr>
 <tr>
 <td><code>screencast</code></td>
-<td>the task card Record a chora screencast in a side: its title, the state (<code>Not recording</code> or <code>Recording the screen</code>) and the door <code>Start</code> or <code>Stop</code>. No rule puts it on the screen; add one such as <code>{content: screencast, region: right, slot: -3}</code> or call <code>region.put</code>. <code>Start</code> asks the first helper to record; the helper asks you first, through the question card of the HUD host, and starts the recording with <code>screencast.start</code> of mc (privileged, as every call that records the screen). <code>Stop</code>, the key <code>Super+Shift+Print</code> and <code>screencast.stop</code> (by voice too) end it at once. The shared script <code>screencast.sh</code> records the whole output into <code>Screencasts</code> in the videos folder with wf-recorder (a package that a look needs for it) and keeps a critical notice "Recording the screen" on the screen, in every look, until the stop; without chora-notify or notify-send, and without wf-recorder, nothing records. The key has no row in the key list, which holds 21 rows at 720 pixels</td>
+<td>the task card Record a chora screencast in a side: its title, the state (<code>Not recording</code> or <code>Recording the screen</code>) and the door <code>Start</code> or <code>Stop</code>. No rule puts it on the screen; add one such as <code>{content: screencast, region: right, slot: -3}</code> or call <code>region.put</code>. <code>Start</code> asks the first helper to record; the helper asks you first, through the question card of the HUD host, and starts the recording with <code>screencast.start</code> of mc (privileged, as every call that records the screen). <code>Stop</code>, the key <code>Super+Shift+Print</code> and <code>screencast.stop</code> (by voice too) end it at once. The shared script <code>screencast.sh</code> records the screen with the keyboard (<code>choractl outputs --screen</code>) into <code>Screencasts</code> in the videos folder with wf-recorder (a package that a look needs for it) and keeps a critical notice "Recording the screen" on the screen, in every look, until the stop; without chora-notify or notify-send, and without wf-recorder, nothing records. The key has no row in the key list, which holds 21 rows at 720 pixels</td>
 </tr>
 <tr>
 <td><code>app</code></td>
