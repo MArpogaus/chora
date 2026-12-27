@@ -1,14 +1,26 @@
 #!/bin/sh
 # The layout word of the panel: prints the layout of the current tag as the
 # JSON of a custom module of waybar, a word of a person such as "Tile" or
-# "Fair", never the internal name. The tooltip names the key that goes to
-# the next layout. German with a German locale. jq is needed.
+# "Fair", never the internal name, and how many windows of the tag are
+# hidden, so that nobody takes them for closed. The tooltip names the key
+# that goes to the next layout, or the one that shows a hidden window
+# again. German with a German locale. jq is needed.
 # Usage: sh layout.sh
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
-de*) tip="Nächste Anordnung (Super+Umschalt+Leertaste)" ;;
-*) tip="Next layout (Super+Shift+Space)" ;;
+de*)
+    tip="Nächste Anordnung (Super+Umschalt+Leertaste)"
+    hidden="verborgen"
+    tip_hidden="Fenster wieder zeigen (Super+Strg+N)"
+    ;;
+*)
+    tip="Next layout (Super+Shift+Space)"
+    hidden="hidden"
+    tip_hidden="Show the window again (Super+Ctrl+N)"
+    ;;
 esac
-layout=$(choractl call tiling get_layout 2>/dev/null | jq -r '.layout // empty' 2>/dev/null)
+state=$(choractl call tiling get_layout 2>/dev/null)
+layout=$(printf '%s' "$state" | jq -r '.layout // empty' 2>/dev/null)
+minimized=$(printf '%s' "$state" | jq -r '.minimized // 0' 2>/dev/null)
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
 de*)
     case $layout in
@@ -45,4 +57,8 @@ de*)
     esac
     ;;
 esac
+if [ "${minimized:-0}" -gt 0 ]; then
+    word="$word · $minimized $hidden"
+    tip=$tip_hidden
+fi
 printf '{"text": "%s", "tooltip": "%s"}\n' "$word" "$tip"

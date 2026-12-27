@@ -155,6 +155,8 @@ struct LayoutInfo {
     columns: usize,
     /// The windows that show on the current output, in their order.
     windows: Vec<String>,
+    /// How many windows of the current tags are minimized.
+    minimized: usize,
 }
 
 struct Tiling {
@@ -218,7 +220,7 @@ struct Tiling {
     /// placed, to know the direction of a tag switch.
     last_tag: usize,
     /// What the panel was last told: the layout and the tags.
-    bar: Option<(Option<Layout>, Vec<OutputTags>)>,
+    bar: Option<(Option<Layout>, usize, Vec<OutputTags>)>,
     /// The pid of the panel and whether it was told to hide for a
     /// fullscreen window.
     bar_hidden: Option<(u32, bool)>,
@@ -1220,6 +1222,7 @@ impl Tiling {
             masters: params.masters,
             columns: params.columns,
             windows: self.wm.shown_windows(),
+            minimized: self.wm.minimized(),
         };
         #[allow(clippy::expect_used, reason = "a layout has string keys only")]
         let value = serde_json::to_value(info).expect("layouts always serialize");
@@ -3386,11 +3389,16 @@ mod panel {
         if !has_jq() {
             return;
         }
-        let said = |layout: &str, lang: &str| {
-            let fake = format!("echo '{{\"layout\": \"{layout}\"}}'");
+        let said_with = |layout: &str, minimized: u32, lang: &str| {
+            let fake = format!("echo '{{\"layout\": \"{layout}\", \"minimized\": {minimized}}}'");
             let bin = bin("layout", true, &[("choractl", &fake)]);
             said(&printed(&run(&bin, "layout.sh", &[], lang)))
         };
+        let said = |layout: &str, lang: &str| said_with(layout, 0, lang);
+        let [word, tip] = said_with("tile", 1, "C");
+        assert_eq!(word, "Tile · 1 hidden");
+        assert!(tip.contains("Super+Ctrl+N"), "{tip}");
+        assert_eq!(said_with("max", 2, "de_DE.UTF-8")[0], "Voll · 2 verborgen");
         let [word, tip] = said("fair_horizontal", "C");
         assert_eq!(word, "Fair rows");
         assert!(tip.contains("Super+Shift+Space"), "{tip}");

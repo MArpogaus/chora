@@ -569,7 +569,7 @@ and German (`keys` is "All keys", `lock` "Lock the screen", `power` "Power menu"
 `screenshot` "Take a screenshot", `chat` "Chat with a helper", `launcher` and `run: fuzzel`
 "Start a program or run a command", `close` "Close window", `volume` "Volume up",
 "Volume down" and "Mute sound", `give: NAME` "Give window to NAME"). A key is spelled
-as its cap, `keysheet::caps` and `keysheet::chord`: `Esc`, `Return`, `Space`, `/`, `.`,
+as its cap, `keysheet::caps` and `keysheet::chord`: `Esc`, `Enter`, `Space`, `/`, `.`,
 `←`, `→`, `Vol+`, `Vol-`, `Mute`, `drag`, a letter in capital, and a thin space
 between the plus and an arrow. A look names its own actions and may give one binding
 its own words (the `labels` of tiling), and draws the rows in its own costume: its
@@ -1649,7 +1649,7 @@ lists all of its methods:
 
 | Method | Parameters | Result |
 |--------|------------|--------|
-| `set_layout` | `layout` of the current tag: `tile`, `tile_left`, `tile_bottom`, `tile_top`, `fair`, `fair_horizontal`, `spiral`, `dwindle`, `max`, `fullscreen`, `magnifier` or `floating`; `gap` in logical pixels, which stays when the settings change; a missing field keeps its value | the layout, the gap, the gaps in use (`gap_outer` to the edge, `gap_inner` between tiles), `master_width`, `masters` and `columns` of the current tag, and the windows that show on the current output |
+| `set_layout` | `layout` of the current tag: `tile`, `tile_left`, `tile_bottom`, `tile_top`, `fair`, `fair_horizontal`, `spiral`, `dwindle`, `max`, `fullscreen`, `magnifier` or `floating`; `gap` in logical pixels, which stays when the settings change; a missing field keeps its value | the layout, the gap, the gaps in use (`gap_outer` to the edge, `gap_inner` between tiles), `master_width`, `masters` and `columns` of the current tag, the windows that show on the current output, and how many of the current tags are `minimized` |
 | `get_layout` | none | the same |
 | `get_tags` | none | `outputs`: for each output its `name`, `focused` when it has the focus, and `tags`: for each tag its number `tag`, `shown`, `focused` (shown on the focused output), `occupied` (a window of the output is on it) and `urgent` (such a window asked for attention) |
 | `window.give` | `surface`, `to`: a client name, and optionally `grab` with `point`, `velocity` and `wobble` | hands the window to `to` with a `remove` with `to`, and answers with its surface id; with `grab` the drag goes too (see [A give during a drag](#a-give-during-a-drag)) |

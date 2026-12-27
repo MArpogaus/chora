@@ -1103,7 +1103,7 @@ mod tests {
             let text = std::fs::read_to_string(flavor.join(file)).unwrap();
             for line in text
                 .lines()
-                .filter(|l| l.contains("tip") && !l.contains("de*"))
+                .filter(|l| l.contains("tip") && !l.contains("Umschalt") && !l.contains("Strg"))
             {
                 for word in line
                     .split(['(', ')', '"', '\\'])
@@ -1117,7 +1117,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(named, 1);
+        assert_eq!(named, 2);
     }
 
     #[test]

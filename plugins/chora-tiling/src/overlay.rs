@@ -221,7 +221,7 @@ impl Tiling {
     /// told; takes the new state.
     pub(super) fn bar_changed(&mut self) -> bool {
         let layout = self.wm.current().map(|(layout, _)| layout);
-        let state = (layout, self.wm.tags());
+        let state = (layout, self.wm.minimized(), self.wm.tags());
         if self.bar.as_ref() == Some(&state) {
             return false;
         }

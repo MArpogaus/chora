@@ -930,21 +930,27 @@ impl Wm {
         self.focus(&id);
     }
 
+    /// Whether the window is minimized on the current tags, so that
+    /// `restore_minimized` brings it back.
+    fn restores(&self, window: &Window) -> bool {
+        (self.outputs.get(self.current)).is_some_and(|output| {
+            window.minimized && window.output == output.name && window.tags & output.selected != 0
+        })
+    }
+
+    /// How many windows of the current tags are minimized.
+    pub fn minimized(&self) -> usize {
+        self.windows.iter().filter(|w| self.restores(w)).count()
+    }
+
     /// Shows the most recently minimized window of the current tags.
     fn restore_minimized(&mut self) {
-        let Some(output) = self.outputs.get(self.current) else {
-            return;
-        };
-        let (name, selected) = (output.name.clone(), output.selected);
         let restored = self
             .history
             .iter()
             .rev()
             .chain(self.windows.iter().map(|w| &w.id))
-            .find(|id| {
-                self.window(id)
-                    .is_some_and(|w| w.minimized && w.output == name && w.tags & selected != 0)
-            })
+            .find(|id| self.window(id).is_some_and(|w| self.restores(w)))
             .cloned();
         if let Some(id) = restored
             && let Some(window) = self.window_mut(&id)
@@ -1756,6 +1762,19 @@ mod tests {
         let top = wm.arrange().pop().unwrap();
         assert!(top.states.maximized);
         assert_eq!((top.border, top.radius), (0, 0));
+    }
+
+    #[test]
+    fn the_minimized_windows_of_the_current_tags_count() {
+        let mut wm = wm(&["a", "b"]);
+        assert_eq!(wm.minimized(), 0);
+        wm.act(&Own::Minimize);
+        assert_eq!(wm.minimized(), 1);
+        wm.view_tag(2);
+        assert_eq!(wm.minimized(), 0, "tag 2 has none");
+        wm.view_tag(1);
+        wm.act(&Own::RestoreMinimized);
+        assert_eq!(wm.minimized(), 0);
     }
 
     #[test]

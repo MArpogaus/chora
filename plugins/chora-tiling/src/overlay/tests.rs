@@ -50,6 +50,10 @@ fn the_bar_state_changes_only_with_the_tags_or_the_layout() {
     tiling.wm.view_tag(2);
     assert!(tiling.bar_changed(), "a shown tag is a change");
     assert!(!tiling.bar_changed());
+    tiling.wm.view_tag(1);
+    assert!(tiling.bar_changed());
+    tiling.wm.act(&crate::config::Own::Minimize);
+    assert!(tiling.bar_changed(), "a window that hides is a change");
 }
 
 /// Pushing the bar records the state once; nothing is fullscreen, so
