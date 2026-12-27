@@ -4,35 +4,27 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, morning)
-- dev = 38a1dd175, green there. ba2dfb787 (session branch) wholly green too; 316ca981e follows after its own run.
-- **Step 5 done:** each tour shows all that its look can do; gaps: `demo/tour/unshown.toml`. Films sent on 12-27; new takes
-  only in step 8. Weak spot: empty terminals in construct.
-- **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, rest after 60, checks). No crash of chora. Bound 4 MB.
-
-  | Look, seed | Acts | Red rounds | Core, each 1000 acts | Look, each 1000 acts |
-  |---|---|---|---|---|
-  | xp 11 | 13,320 | 30: 24 text behind the chat was measured, 6 rest too short | +0.5 MB | **+1.6 MB** |
-  | mc 11 | 11,820 | 6: 5 text under a notice was measured, 1 rest too short | +0.5 MB | 0 |
-  | construct 6 | 9,300 | 1: the window list | -0.2 MB | +0.3 MB |
-  | tiling 22 | 12,120 | 1: asked while a window opened | -0.6 MB | 0 |
-
-  All but the window list were faults of the check, fixed since (457f75ced, 6fbcfc5f3).
-
-  The core stays under the bound in all four looks. **`chora-xp`** (seed 31, a sample each minute, still running): 28 MB, one step of
-  14 MB within a minute, then level for ten minutes: a step, no steady growth; what makes it is not known.
+## State (12-27, 06:30 UTC)
+- dev = da4895b10, green there. c2f568059 (session branch) in CI.
+- **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
+- **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks). No crash so far, no leak over
+  the bound of 4 MB for 1000 acts. **Only xp has a green long run** (seed 31, 187 rounds). Red runs before: xp 11, 12; tiling 21, 22;
+  mc 11, 21; construct 6, 32. Most reds were faults of the check. **Bugs of the product:** mc 11 round 148 (key list stays open),
+  construct 6 (window list beside the chat), construct 32 (no keyboard at all once a clicked window ends), and those below.
+  Now: construct 41 and tiling 42 on the frozen commit c2f568059, then mc and xp on the same one.
+  xp grows by one step of 14 MB, then stays level; the cause is not known.
 - Found so and fixed: a hidden window with the keyboard in mc, keyboard lost after the chat, clicks swallowed for 10 s after the
-  launcher of tiling, a chat opened right after login without its look, the window list of construct beside an open chat (ba2dfb787), and no keyboard at all after
-  a program ended while construct flew to it (8dfc2db27). The last two probably were the red of construct 6; it was not replayed.
-- **Package** on a clean Fedora 44: no look started where no keyboard layout is set (fixed, 5d1f60265); now all four start as from the login
-  screen, with a gate (`tests/gate-package-starts.sh`). **Hotplug** in all four looks: windows of xp stood off the edge (fixed, 897824761).
+  launcher of tiling, a chat opened right after login without its look, no keyboard after a program ended while construct flew to it.
+- **Package** on a clean Fedora 44: no look started without a keyboard layout set (fixed, 5d1f60265). `gate-package-starts.sh` runs only in
+  `packages.yaml` (pull requests, releases): so far only by hand here, never in CI. Before step 8 once more on the final package.
+- **Hotplug:** `tests/hotplug.py` in all four looks, in CI. Found so and fixed: windows of xp off the edge (897824761); in tiling the bar of the
+  second screen changed the first one, and no window opened on an empty second screen (c4be049cc).
 - **Questions to the owner:** a second screen is wholly black in construct and mc (as documented): fine for the ZBook? The font of mc pulls
-  330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a cube face nothing says how to get out: since 12-05 no hint may stand over a look; four
-  seconds on entering, as in a window (your word of 12-25)?
-- **Step 7 started.** Users of 12-27 on tiling and construct: all goals but the time (the helper is a stand-in) and, on tiling, the
-  screenshot (a stand-in as well). Fixed: Foot is not found as a terminal, hidden windows left no trace, Super+X silent without a marked
-  window, Return against Enter, "Look" beside "Looks", the notice without room named a wrong key. Users for xp and mc at work.
-- **Test here in Fedora:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker).
+  330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a cube face nothing says how to get out: since 12-05
+  no hint may stand over a look; four seconds on entering, as in a window (your word of 12-25)?
+- **Step 7** waits for the green long runs. Users of 12-27: Lena (tiling), Marek (construct), Ines (xp), Paul (mc); all goals but the time
+  (the helper is a stand-in) and, in mc, windows side by side. First findings fixed, the rest is in the open list.
+- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 20 GB free after the cleanup of 12-27.
 
 ## Why the way of working changes
 | Seen | Consequence |
@@ -88,11 +80,13 @@ After 3 January: the seam in xp, `window.set`, the folder of the kit. Panel and 
 Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window, render on demand, a theme system, the repository split, new voice models.
 
 ## Open list
-- **All:** a program name shows three ways (Terminal, foot, Foot), 24 h row against XP's 12 h clock.
-- **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** layout names, open terminals stay dark after Light, "tags" wording,
+- **All:** window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
+- **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown; Print alone tells nothing.
+- **tiling:** layout names, open terminals stay dark after Light, "tags" wording, "=" does nothing,
   bar and borders change colour at different speeds.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
-- **mc:** a dropped window shows after 673 ms (492 on 11-19), the Morning page speaks to engineers, "The day" twice, no arrow up, bold Inter in the question.
+- **mc:** a dropped window shows after 673 ms (492 on 11-19), the Morning page speaks to engineers, "The day" twice, closing a window on the
+  terminal page brings it back, the key list names keys that need Super inside a program, search ranks "Viewer" before "Web", side by
+  side not findable, no arrow up, bold Inter in the question.
 - **Tests:** One `clock.step` over 10 s in round 96, cause unknown.

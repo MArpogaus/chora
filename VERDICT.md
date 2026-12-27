@@ -19,8 +19,12 @@ Verdict: CORRECT
 6. **Pace.** Three of seven finished gate runs on the session branch were red, one of three on dev. Eight commits only adjust the soak
    and its invariants. Stop starting long runs on checks still being changed.
 
-- [ ] 2026-12-27 Correct PLAN State: mc round 148 as a product bug, the omitted red runs, where the package gate runs; tell the owner.
+- [x] 2026-12-27 Correct PLAN State: mc round 148 as a product bug, the omitted red runs, where the package gate runs; tell the owner.
+      Done 06:30 UTC.
 - [ ] 2026-12-27 Finish step 6 before more of step 7: one green long run per look on one unchanged commit.
-- [ ] 2026-12-27 Window opened during the flight into the cube: fix with a red test, or put it on the open list with the reason.
-- [ ] 2026-12-27 Put the unplug check of the four looks into `tests/`, or limit the claim in PLAN to what a test covers.
-- [ ] 2026-12-27 Free the disk: clear this session's finished files in `/tmp/xr` and unused build folders; note the free space.
+- [x] 2026-12-27 Window opened during the flight into the cube: fix with a red test, or put it on the open list with the reason.
+      Fixed with a red test, 0edf153a9.
+- [x] 2026-12-27 Put the unplug check of the four looks into `tests/`, or limit the claim in PLAN to what a test covers.
+      `tests/hotplug.py`, 76de07a55 and c2f568059; with the xp fix of 12-27 taken out it is red.
+- [x] 2026-12-27 Free the disk: clear this session's finished files in `/tmp/xr` and unused build folders; note the free space.
+      From 4 to 20 GB free.
