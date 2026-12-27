@@ -2488,12 +2488,12 @@ the clear square <code>txd-ID</code> of 24 px that takes the click, the disc <co
 and the two strokes <code>txa-ID</code> and <code>txb-ID</code> of the cross. <code>tests/gate-tiling-close.sh</code> and
 <code>tests/gate-tiling-close-full.sh</code> check it.</p>
 <p>Left of the close button the focused window wears a grip, a pill of 36 by 20
-px in the same colours with two bars in it, so that the mouse moves a tile
+px in the same colours with six dots in it, so that the mouse moves a tile
 as the keys that swap a window do: press on the grip, move over another
 tile and let go, and the two swap their places. A drag in the window itself
 is the client's (a terminal selects text). The grip is the
 clear <code>txg-ID</code>, 24 px high, over the pill <code>txp-ID</code> with the
-bars <code>txh-ID</code> and <code>txi-ID</code>; <code>tests/gate-tiling-drag.sh</code> checks it.</p>
+dots <code>txh0-ID</code> to <code>txh5-ID</code>; <code>tests/gate-tiling-drag.sh</code> checks it.</p>
 <p>With <code>look.animations</code> (on by default) every motion of a window and every change
 of its colours takes 220 ms.
 A new window grows out of the centre of its tile, opaque so that it is never
