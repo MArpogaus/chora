@@ -569,12 +569,13 @@ def text_sizes(snap):
 
 def session_look(snap):
     """The look on the screen, whose style the cards wear: the only one of the session, or the manager of the face of the cube
-    that the person stands in; None else."""
+    that the person stands in; None else, as for a face that no window manager took yet."""
     looks = set(looks_with_state(snap))
     if len(looks) == 1:
         return looks.pop()
     cube = snap.cube or {}
-    return cube["faces"][cube["front"]].get("manager") if cube.get("mode") == "use" else None
+    front = (cube.get("faces") or [])[cube.get("front") or 0:][:1]
+    return front[0].get("manager") if front and cube.get("mode") == "use" else None
 
 
 def least_px(owner, look):

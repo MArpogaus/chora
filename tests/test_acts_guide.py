@@ -391,7 +391,8 @@ class GuideSize(unittest.TestCase):
 
         faces = [{"manager": "xp"}, {"manager": "tiling"}]
         self.assertFalse(small({"mode": "use", "front": 0, "faces": faces}))
-        for cube in (None, {"mode": "navigate", "front": 0, "faces": faces}, {"mode": "use", "front": 1, "faces": faces}):
+        bare = {"mode": "use", "front": 0, "faces": []}
+        for cube in (None, bare, {"mode": "navigate", "front": 0, "faces": faces}, {"mode": "use", "front": 1, "faces": faces}):
             self.assertTrue(small(cube), cube)
 
     def test_the_other_looks_keep_fourteen(self):
