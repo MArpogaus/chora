@@ -194,17 +194,23 @@ class Soak:
         time.sleep(self.rng.choice([0.02, 0.08, 0.2, 0.5]))
 
     def rest(self):
-        """Ends the programs of the round and closes what is open, as a person does: the chat with its button, for it stays
-        when a click beside it took the keyboard, and the rest with Escape. Escape may turn a page of mc back to one that
-        starts its program again, so the programs end twice."""
+        """Ends the programs of the round and closes what is open, as a person does: five times Escape, and again while a
+        dialog is open, for many may lie on each other. Then the chat with its button: it stays when a click beside it took the
+        keyboard. Escape may turn a page of mc back to one that starts its program again, so the programs end twice."""
         self.end_programs()
+        for more in range(10):
+            if more < 5 or self.left():
+                self.press("Escape")
         self.close_chat()
-        for keys in ["Escape"] * 5 + HOME_KEYS.get(self.look, []):
-            self.core.call("input.inject", {"events": [{"shortcut": {"keys": keys}}]})
-            time.sleep(0.4)
+        for keys in HOME_KEYS.get(self.look, []):
+            self.press(keys)
         self.end_programs()
         self.session.dismiss_notices()
         self.wait_until(lambda: not self.left() and not self.checker.session.state(self.look).get("busy"))
+
+    def press(self, keys):
+        self.core.call("input.inject", {"events": [{"shortcut": {"keys": keys}}]})
+        time.sleep(0.4)
 
     def close_chat(self):
         boxes = [box for screen in self.core.call("scene.boxes", {}).values() for box in screen["boxes"]]

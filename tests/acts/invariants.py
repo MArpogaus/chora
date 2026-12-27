@@ -511,10 +511,11 @@ def hides(box, size, shown, dialogs=()):
     a picture of the whole output that belongs to that look. The boxes
     report no opacity, so a picture of another look (mc drawn over xp while
     xp is shown) is no cover and an overlap under it stays a breach. The glass
-    of the chat is clear, but its blur leaves no letter under it."""
+    of the chat is clear, but its blur leaves no letter under it; the card of a
+    notice is a picture with a filled ground."""
     return (
         bool(box.get("opaque"))
-        or box.get("node") == "hud-chat-glass"
+        or box.get("node") in ("hud-chat-glass", "notify-card")
         or title_bar(box)
         or dialog_picture(box, dialogs)
         or (is_whole(box, size) and box.get("owner") == shown)
