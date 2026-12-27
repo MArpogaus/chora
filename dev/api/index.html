@@ -2399,7 +2399,7 @@ and German (<code>keys</code> is "All keys", <code>lock</code> "Lock the screen"
 <code>screenshot</code> "Take a screenshot", <code>chat</code> "Chat with a helper", <code>launcher</code> and <code>run: fuzzel</code>
 "Start a program or run a command", <code>close</code> "Close window", <code>volume</code> "Volume up",
 "Volume down" and "Mute sound", <code>give: NAME</code> "Give window to NAME"). A key is spelled
-as its cap, <code>keysheet::caps</code> and <code>keysheet::chord</code>: <code>Esc</code>, <code>Return</code>, <code>Space</code>, <code>/</code>, <code>.</code>,
+as its cap, <code>keysheet::caps</code> and <code>keysheet::chord</code>: <code>Esc</code>, <code>Enter</code>, <code>Space</code>, <code>/</code>, <code>.</code>,
 <code>←</code>, <code>→</code>, <code>Vol+</code>, <code>Vol-</code>, <code>Mute</code>, <code>drag</code>, a letter in capital, and a thin space
 between the plus and an arrow. A look names its own actions and may give one binding
 its own words (the <code>labels</code> of tiling), and draws the rows in its own costume: its
@@ -3692,7 +3692,7 @@ lists all of its methods:</p>
 <tr>
 <td><code>set_layout</code></td>
 <td><code>layout</code> of the current tag: <code>tile</code>, <code>tile_left</code>, <code>tile_bottom</code>, <code>tile_top</code>, <code>fair</code>, <code>fair_horizontal</code>, <code>spiral</code>, <code>dwindle</code>, <code>max</code>, <code>fullscreen</code>, <code>magnifier</code> or <code>floating</code>; <code>gap</code> in logical pixels, which stays when the settings change; a missing field keeps its value</td>
-<td>the layout, the gap, the gaps in use (<code>gap_outer</code> to the edge, <code>gap_inner</code> between tiles), <code>master_width</code>, <code>masters</code> and <code>columns</code> of the current tag, and the windows that show on the current output</td>
+<td>the layout, the gap, the gaps in use (<code>gap_outer</code> to the edge, <code>gap_inner</code> between tiles), <code>master_width</code>, <code>masters</code> and <code>columns</code> of the current tag, the windows that show on the current output, and how many of the current tags are <code>minimized</code></td>
 </tr>
 <tr>
 <td><code>get_layout</code></td>
