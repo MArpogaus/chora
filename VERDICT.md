@@ -20,8 +20,10 @@ Verdict: CORRECT
    the core or a look's focus code changes.
 
 - [ ] 2026-12-27 Ask the owner the three questions of PLAN in one dialog; stop repeating one at the end of messages.
-- [ ] 2026-12-27 Build the package from dev's head, run `gate-package-starts.sh` on it, note commit and result in PLAN; tell the
+- [x] 2026-12-27 Build the package from dev's head, run `gate-package-starts.sh` on it, note commit and result in PLAN; tell the
       owner step 6 lacked this.
+      Built from 2c0b7e9ab, installed on a clean Fedora 44, 13:30 UTC: all four looks start; a login session per look gives a
+      picture, programs, screenshot; the second bar of tiling acts on its own screen. The owner told at 13:20 UTC.
 - [x] 2026-12-27 Record why the core has `output.pressed`, in PLAN or `docs/decisions.md`, and tell the owner.
       D122 in `docs/decisions.md`, 9d09a98f8; the owner told in the message of 12-27, 13:20 UTC.
 - [x] 2026-12-27 Correct PLAN: red runs by seed, the mc terminal line.

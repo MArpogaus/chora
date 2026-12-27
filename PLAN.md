@@ -14,8 +14,10 @@ notes tight. Push back on contradictions.
   xp grows by one step of 14 MB, then stays level; the cause is not known.
 - Found so and fixed: a hidden window with the keyboard in mc, keyboard lost after the chat, clicks swallowed for 10 s after the
   launcher of tiling, a chat opened right after login without its look, no keyboard after a program ended while construct flew to it.
-- **Package** on a clean Fedora 44: no look started without a keyboard layout set (fixed, 5d1f60265). `gate-package-starts.sh` runs only in
-  `packages.yaml` (pull requests, releases): so far only by hand here, never in CI. Before step 8 once more on the final package.
+- **Package** built from 2c0b7e9ab (12-27, 13:30 UTC) and installed on a clean Fedora 44: `gate-package-starts.sh` ok in all four looks; a
+  login session per look shows itself, opens programs, takes a screenshot; a tag on the second bar of tiling changes that screen only.
+  The gate runs only in `packages.yaml` (pull requests, releases) and leaves a waybar running when no systemd ends it. Before step 8 once
+  more on the final package.
 - **Hotplug:** `tests/hotplug.py` in all four looks, in CI. Found so and fixed: windows of xp off the edge (897824761); in tiling the bar of the
   second screen changed the first one, and no window opened on an empty second screen (c4be049cc).
 - **Questions to the owner:** a second screen is wholly black in construct and mc (as documented): fine for the ZBook? The font of mc pulls
