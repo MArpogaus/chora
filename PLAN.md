@@ -9,14 +9,25 @@ notes tight. Push back on contradictions.
   the launcher (176d2cc7d on the session branch, which waits for its run).
 - **Step 5 done.** Each tour shows all that its look can do, no gap, no red: xp 95 acts, tiling 116, construct 97, mc 77. Reasons
   for what is left out: `demo/tour/unshown.toml`. `demo/tour/film.py` cuts a film per look from its tour: mc 1:10, construct 1:27,
-  tiling 1:50, xp 3:09, handover 0:40. Weak spot: empty terminals in the second half of construct.
-- **Step 6 runs.** `tests/soak.py LOOK --minutes N --seed N`: random acts of a person, rest after 60, then checks. About 9,500 acts:
-  no crash; the core levels off (tiling, 45 minutes: -155 kB for each 1000 acts). Found and fixed: with the cube open every
-  screenshot and recording failed, and every tour was green, because it looked for a notice and not for the picture (cbc0be2c8);
-  sheets and the window list stayed when something else took the keyboard, and Escape did not reach them (c637f95a2, 1b7d53fbf);
-  a second screenshot in one second replaced the first (f870d4d63); mc said that nobody held the focus after the launcher closed.
-  Open: the memory of construct (45 minutes run now); notices of construct in the style of xp have 11 px where 14 are wanted;
-  install from the package; hotplug in the looks other than tiling.
+  tiling 1:50 (from a take with 2 red acts), xp 3:09, handover 0:40. Weak spot: empty terminals in construct. New takes only in step 8.
+- **Step 6 runs.** `tests/soak.py LOOK --minutes N --seed N`: random acts of a person, rest after 60, then checks. 12,300 acts, no crash
+  of chora. Result of each run, reds counted (most were faults of the script, which changed between the runs):
+
+  | Look, seed | Acts | Red | Core, for each 1000 acts |
+  |---|---|---|---|
+  | mc 1, 2, 3 | 1080, 1020, 1140 | 5, 9, 0 | +4, +9, +33 MB |
+  | tiling 1, 2, 7 | 660, 600, 3840 | 4, 1, 1 (my script broke the session) | -5, +5, -0.2 MB |
+  | xp 1 | 1380 | 1: memory | +5 MB |
+  | construct 1, 2 | 1380, 1200 | 5, 1: memory | +21, +8 MB |
+
+  Only tiling 7 was long enough to judge memory (the heap swings by 10 MB and more): there the core is level. **Open: xp, mc and
+  construct**, one long run each; a run that is too short now says so (79afb1a60).
+- Found by these runs and fixed: with the cube open every screenshot and recording failed, and every tour was green, because it
+  looked for a notice and not for the picture (cbc0be2c8); the stricter check then turned tours 1 and 2 red on 1b7d53fbf, because a
+  second screenshot in one second replaced the first (f870d4d63); sheets and the window list stayed when something else took the
+  keyboard, and Escape did not reach them (c637f95a2, 1b7d53fbf); mc said that nobody held the focus after the launcher closed.
+  Open besides memory: notices of construct in the style of xp have 11 px where 14 are wanted; install from the package (runs);
+  hotplug in the looks other than tiling.
 - mc: a window dropped on it shows after 673 ms (debug build), 492 on 11-19; 100 ms won on 12-26, the rest probably the full column.
 - **Test here in Fedora:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker).
 
@@ -48,7 +59,7 @@ notes tight. Push back on contradictions.
    (a) take the stacking commit off the line (done, archived), words, `cut-check` guards the links of core and kit;
    (b) kit diet: `stack`, `kept`, `give`, `geometry`, `modes` go to their only user, two traits go;
    (c) xp's keyboard onto the kit's `Focus`, alone, red tests first, only with green tours of xp (both judges: highest risk).
-4. **Then the bugs:** built, see State.
+4. **Then the bugs:** done, on dev (12-26).
 5. **Tours complete.** xp first: its planted bug passed everything. Keys, settings, methods and dialogs come from the product (`settings.get`, schemas, `clients.list`, a list
    per look); shown means the runtime logged the act. Gaps first in xp and tiling, then construct and mc (all four done). From the same acts:
    the full tour as a check and a short film to show. Doors keep the cells that test absence.
@@ -57,7 +68,7 @@ notes tight. Push back on contradictions.
 7. **Simulated users**, a fresh one per look that changed. Findings: reproduce, red test, fix.
 8. **Hand-over on 3 January.** Nothing new on the last day: dev green, films, open list, steps for the ZBook.
 
-Dropped first if time runs short, in this order: gap-free tours of construct and mc, 3 (c).
+Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
 After 3 January: the seam in xp, `window.set`, the folder of the kit. Panel and desktop turn neutral when a second look needs them.
 
 ## Decided by the session, to be told
