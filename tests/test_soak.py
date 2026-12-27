@@ -12,6 +12,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 
+import hotplug  # noqa: E402
 import soak  # noqa: E402
 
 KEYS = ["Super+Return", "Super+BTN_LEFT", "Super+wheel_up"]
@@ -65,6 +66,19 @@ class TestSoak(unittest.TestCase):
         own, other = {"id": "look", "owner": "construct"}, {"id": "s1", "owner": "mc"}
         for holder, focused, red in (("construct", [own], False), ("construct", [], True), ("construct", [other], True), (None, [], False)):
             self.assertEqual(bool(soak.lost_keys("construct", holder, focused)), red, (holder, focused))
+
+    def test_a_window_stays_on_a_screen_that_is_there(self):
+        screens = {"A": [1280, 720]}
+        for look, owner, rects, red in (
+            ("xp", "xp", {"A": [100, 50, 200, 200]}, False),
+            ("xp", "xp", {"A": [1216, 50, 200, 200]}, True),
+            ("xp", "xp", {}, True),
+            ("mc", "mc", {}, False),
+            ("mc", "mc", {"B": [0, 0, 200, 200]}, True),
+            ("mc", None, {"A": [0, 0, 200, 200]}, True),
+        ):
+            windows = [{"id": "s1", "owner": owner, "rects": rects}]
+            self.assertEqual(bool(hotplug.wrong_windows(look, windows, screens)), red, (look, owner, rects))
 
 
 if __name__ == "__main__":

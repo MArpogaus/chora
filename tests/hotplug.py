@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""A second screen comes and goes in a look, and then the first one, as when the lid of a laptop closes.
+
+    hotplug.py LOOK...      LOOK: xp tiling mc construct
+
+After each change every window belongs to the look and lies on a screen that is there, a window with the keyboard shows, no
+program of chora ended and no error is in the log. In xp and tiling a window lies on the second screen before it goes, in xp
+in its far corner, and every window shows whole all the time. mc and the construct show their windows on the first screen
+only. A window that opens with the lid closed shows. Red is exit 1, with the state at the red step.
+"""
+
+import json
+import pathlib
+import signal
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import soak  # noqa: E402
+
+SECOND = "2560x1440@1.5+1280+0"
+FIRST = "1280x720+0+0"
+ALL_SHOW = {"xp", "tiling"}
+
+
+def over_the_edge(rect, size):
+    x, y, w, h = rect
+    return size is not None and (min(x, y) < 0 or x + w > size[0] or y + h > size[1])
+
+
+def wrong_windows(look, windows, screens):
+    """The lines about windows that nobody owns, that lie on a screen that went, or that a look with every window up hides or
+    lets stand over the edge. `screens` has the size of each screen by its name."""
+    wrong = [f"{w['id']} belongs to nobody" for w in windows if not w.get("owner")]
+    wrong += [f"{w['id']} lies on {name}, which is gone" for w in windows for name in (w.get("rects") or {}) if name not in screens]
+    if look in ALL_SHOW:
+        wrong += [f"{w['id']} shows on no screen" for w in windows if not w.get("rects")]
+        wrong += [f"{w['id']} stands over the edge of {name}" for w in windows for name, rect in (w.get("rects") or {}).items() if over_the_edge(rect, screens.get(name))]
+    return wrong
+
+
+class Plugged(soak.Soak):
+    """A session of one look whose screens come and go."""
+
+    def screens(self):
+        """The size of each screen by its name, in the units of the windows."""
+        return {screen["name"]: screen["size"] for screen in self.checker.session.outputs()}
+
+    def windows(self):
+        return self.core.call("scene.query", {"selector": "app_id:chora-probe kind:surface"})
+
+    def opens(self):
+        """Opens a window and gives its id."""
+        before = {w["id"] for w in self.windows()}
+        self.session.ctl("run", f"{soak.launch.BIN}/chora-probe", "window", "90", "120", "200", "--server-deco")
+        self.wait_until(lambda: {w["id"] for w in self.windows() if w.get("owner")} - before)
+        new = {w["id"] for w in self.windows()} - before
+        if not new:
+            raise RuntimeError("no window opened")
+        return new.pop()
+
+    def goes_to_the_second(self, window, second):
+        """In tiling the key for the next screen, where the next window opens; in xp that is the first one, so a drag."""
+        if self.look == "tiling":
+            self.press("Super+Ctrl+j")
+        if self.look == "xp":
+            x, y, w, _ = next(w["rects"] for w in self.windows() if w["id"] == window).popitem()[1]
+            path = [{"position": [x + w / 2, y - 12]}, *({"position": [250 * k, 130 * k], "output": second} for k in range(1, 7))]
+            press, *moves = [{"pointer_move": at} for at in path]
+            self.core.call("input.inject", {"events": [press, {"button": {"state": "pressed"}}, *moves, {"button": {"state": "released"}}]})
+
+    def shows_on(self, screen):
+        return any(screen in (w.get("rects") or {}) for w in self.windows())
+
+    def plug(self, mode):
+        self.session.ctl("add-output", mode)
+
+    def unplug(self, name):
+        self.session.ctl("remove-output", name)
+
+    def faults(self):
+        alive = self.programs.of_chora()
+        ended = [f"{name} ended" for pid, name in self.first.items() if pid not in alive]
+        return ended or wrong_windows(self.look, self.windows(), self.screens()) + self.unseen()
+
+    def holds(self, step, count):
+        """Whether the look has `count` windows and no fault soon after a step; says so."""
+        self.wait_until(lambda: len(self.windows()) == count and not self.faults())
+        faults = self.faults()
+        if len(self.windows()) != count:
+            faults.append(f"{len(self.windows())} windows, not {count}")
+        print(f"{'RED' if faults else 'ok'}: {self.look}: {step}", *faults, sep="\n  " if faults else "", flush=True)
+        if faults:
+            print(f"  screens: {self.screens()}\n  windows: {json.dumps(self.windows())[:1500]}")
+        return not faults
+
+
+def run(look):
+    """The steps in one look; gives whether every one held."""
+    session = Plugged(look, 1)
+    try:
+        held = []
+        [first] = session.screens()
+        window = session.opens()
+        session.plug(SECOND)
+        second = next(name for name in session.screens() if name != first)
+        session.goes_to_the_second(window, second)
+        session.opens()
+        held.append(session.holds("a second screen comes", 2))
+        if look in ALL_SHOW:
+            session.wait_until(lambda: session.shows_on(second))
+            held.append(session.shows_on(second))
+            print(f"{'ok' if held[-1] else 'RED'}: {look}: a window lies on it")
+        session.unplug(second)
+        held.append(session.holds("the second screen goes", 2))
+        session.plug(SECOND)
+        held.append(session.holds("the second screen comes again", 2))
+        session.unplug(first)
+        held.append(session.holds("the lid closes", 2))
+        new = session.opens()
+        held.append(session.holds("a window opens with the lid closed", 3))
+        shown = any(w["id"] == new and w.get("rects") for w in session.windows())
+        print(f"{'ok' if shown else 'RED'}: {look}: that window shows")
+        session.plug(FIRST)
+        held.append(session.holds("the lid opens", 3))
+        session.rest()
+        left = session.broken()
+        print(*([f"RED: {look}: at rest"] + left if left else [f"ok: {look}: at rest"]), sep="\n  ", flush=True)
+        return all(held) and shown and not left
+    finally:
+        session.launcher.stop()
+
+
+def main():
+    looks = sys.argv[1:]
+    if not looks or not set(looks) <= soak.LOOKS.keys():
+        sys.exit(__doc__)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("ended from outside"))
+    return 0 if all([run(look) for look in looks]) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

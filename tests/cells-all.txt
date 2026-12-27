@@ -201,6 +201,7 @@ tests/gate-xp-run.sh
 tests/gate-xp-volume.sh
 tests/grab-gap-check-selftest.sh
 tests/grab-gap-check.py
+tests/hotplug.py xp tiling mc construct
 tests/known-red-selftest.sh
 tests/last-words.sh
 tests/leak-verdict-selftest.sh

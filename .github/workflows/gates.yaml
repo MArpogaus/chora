@@ -92,7 +92,7 @@ jobs:
         - name: tours 3
           steps: tour-mc
         - name: endurance
-          steps: leak,live-check,watchdog-starved,gate-lib,selftests,identity,package-deps,package-lists
+          steps: leak,hotplug,live-check,watchdog-starved,gate-lib,selftests,identity,package-deps,package-lists
     steps:
     # Without git, the checkout is an archive without a history.
     - run: dnf install -y git

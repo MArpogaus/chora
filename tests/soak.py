@@ -258,8 +258,8 @@ class Soak:
     def focused(self):
         return self.core.call("scene.query", {"selector": "*", "filter": {"focused": True}})
 
-    def judge(self):
-        """What is wrong at rest, as lines."""
+    def broken(self):
+        """What ended, stays open, lost the keyboard or stands in the log at rest, as lines."""
         alive = self.programs.of_chora()
         wrong = [f"{name} ({pid}) ended" for pid, name in self.first.items() if pid not in alive]
         if wrong:
@@ -272,6 +272,13 @@ class Soak:
             text = log.read()
             self.read = log.tell()
         wrong += sorted({f"log: {line.strip()[:300]}" for line in text.splitlines() if " ERROR " in line or "panicked at" in line})
+        return wrong
+
+    def judge(self):
+        """What is wrong at rest, the invariants of the picture included, as lines; measures the programs."""
+        wrong = self.broken()
+        if any(" ended" in line for line in wrong):
+            return wrong
         self.checker.session.looks = self.looks_now()
         shot = self.checker.snapshot()
         wrong += self.checker.judge({"description": "rest"}, None, shot, shot)
