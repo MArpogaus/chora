@@ -4,14 +4,15 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, 06:30 UTC)
-- dev = da4895b10, green there. c2f568059 (session branch) in CI.
+## State (12-27, 07:05 UTC)
+- dev = da4895b10, green there. 06c5cc70e (session branch) in CI; c2f568059 before it was red in two steps (a slow runner, both repaired).
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks). No crash so far, no leak over
   the bound of 4 MB for 1000 acts. **Only xp has a green long run** (seed 31, 187 rounds). Red runs before: xp 11, 12; tiling 21, 22;
   mc 11, 21; construct 6, 32. Most reds were faults of the check. **Bugs of the product:** mc 11 round 148 (key list stays open),
   construct 6 (window list beside the chat), construct 32 (no keyboard at all once a clicked window ends), and those below.
-  Now: construct 41 and tiling 42 on the frozen commit c2f568059, then mc and xp on the same one.
+  construct 41 and tiling 42 are void: I deleted their programs mid-run. Now: construct 51 and tiling 52 on 06c5cc70e, from copies that
+  no build touches (`/tmp/xr/frozen-*`, `hsoak5.sh`), then mc and xp on the same commit.
   xp grows by one step of 14 MB, then stays level; the cause is not known.
 - Found so and fixed: a hidden window with the keyboard in mc, keyboard lost after the chat, clicks swallowed for 10 s after the
   launcher of tiling, a chat opened right after login without its look, no keyboard after a program ended while construct flew to it.
@@ -86,7 +87,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
   bar and borders change colour at different speeds.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
-- **mc:** a dropped window shows after 673 ms (492 on 11-19), the Morning page speaks to engineers, "The day" twice, closing a window on the
-  terminal page brings it back, the key list names keys that need Super inside a program, search ranks "Viewer" before "Web", side by
+- **mc:** a dropped window shows after 673 ms (492 on 11-19), the Morning page speaks to engineers, "The day" twice, a closed terminal is
+  back when its page shows again, side by
   side not findable, no arrow up, bold Inter in the question.
 - **Tests:** One `clock.step` over 10 s in round 96, cause unknown.
