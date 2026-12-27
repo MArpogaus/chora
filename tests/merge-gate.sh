@@ -771,7 +771,7 @@ wait_step() {
     fi
 }
 
-serial_steps=",red-first,identity,ratchets,gate-lib,build,test,clippy,2d-guard,"
+serial_steps=",red-first,identity,ratchets,gate-lib,build,test,clippy,2d-guard,launcher-click,"
 for i in "${!step_names[@]}"; do
     selected "${step_names[$i]}" || continue
     if [ "$jobs_max" = 1 ] || [[ $serial_steps == *",${step_names[$i]},"* ]]; then

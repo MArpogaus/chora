@@ -91,8 +91,9 @@ class Plugged(soak.Soak):
         return ended or wrong_windows(self.look, self.windows(), self.screens()) + self.unseen()
 
     def holds(self, step, count):
-        """Whether the look has `count` windows and no fault soon after a step; says so."""
-        self.wait_until(lambda: len(self.windows()) == count and not self.faults())
+        """Whether the look has `count` windows and no fault after a step; says so. A new window of xp waits behind the
+        wallpaper of a new screen, which a debug build decodes for seconds, and a release build at once."""
+        self.wait_until(lambda: len(self.windows()) == count and not self.faults(), 40)
         faults = self.faults()
         if len(self.windows()) != count:
             faults.append(f"{len(self.windows())} windows, not {count}")
