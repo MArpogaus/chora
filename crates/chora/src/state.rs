@@ -1181,6 +1181,9 @@ impl State {
     /// first which surface lost the focus, because some expect one active
     /// toplevel at a time.
     pub fn focus(&mut self, surface: Option<&str>) {
+        if surface.is_some() {
+            self.scene.unfocus_node();
+        }
         self.scene.set_focused(surface);
         self.focus_of_scene(surface);
     }
@@ -1211,8 +1214,8 @@ impl State {
     /// Gives the keyboard to a layer surface after a click, or takes it
     /// back. A click on a layer surface that takes the keyboard on demand
     /// ends the focus of a node, as a click on a toplevel does; the node
-    /// gets the keyboard back when the layer surface goes, as the focused
-    /// surface does.
+    /// gets the keyboard back when the layer surface goes or a click beside
+    /// it takes the keyboard from it, as the focused surface does.
     pub fn set_layer_focus(&mut self, layer: Option<WlSurface>) {
         let on_demand = layer.as_ref().is_some_and(|l| self.on_demand_layer(l));
         let node = on_demand && self.scene.focused_node().is_some();
@@ -1220,7 +1223,7 @@ impl State {
             self.node_under_layer = self.scene.focused_node().map(String::from);
             self.scene.unfocus_node();
         } else if !on_demand {
-            self.node_under_layer = None;
+            self.node_gets_keyboard_back();
         }
         if node || self.layer_focus != layer {
             self.layer_focus = layer;
@@ -1255,8 +1258,8 @@ impl State {
         Some((self.scene.focused_node()?.into(), owner.into()))
     }
 
-    /// The layer surface with the keyboard went: the node that had it before
-    /// gets it again, unless another node took it meanwhile, the node went
+    /// The layer surface with the keyboard went or lost it to a click: the
+    /// node that had it before gets it again, unless another node took it meanwhile, the node went
     /// or its client did.
     fn node_gets_keyboard_back(&mut self) {
         let Some(id) = self.node_under_layer.take() else {
@@ -1604,6 +1607,39 @@ mod tests {
         wm.ok(&mut core, "scene.apply", focus(Some("s2")));
         wayland.destroy_layer(&mut core, &field);
         assert_eq!(holder(&core), None, "the window has the keyboard");
+    }
+
+    /// A click beside the field of the chat takes the keyboard from it: the
+    /// node that had it before has it again, also when the press reaches no
+    /// client that asks for the keys; a window that a click focuses keeps it.
+    #[test]
+    fn a_node_gets_the_keyboard_back_after_a_click_beside_the_layer_surface() {
+        for (focuses, back) in [("nobody", Some("desk")), ("manager", None), ("core", None)] {
+            let window = focuses != "nobody";
+            let (mut core, mut wayland, mut wm, first, _second) = two_windows();
+            let output = core.add_output("HDMI-1", (800, 600));
+            wayland.roundtrip(&mut core);
+            if window {
+                wayland.attach(&mut core, &first, (800, 600));
+                wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+            }
+            let desk = json!([
+                {"create": {"id": "desk", "kind": "rect", "parent": "root", "props": {"size": [1, 1]}}},
+                {"focus_node": {"node": "desk"}},
+            ]);
+            wm.ok(&mut core, "scene.apply", apply(&desk));
+            let _field = click_layer(&mut core, &mut wayland, &output);
+            assert_eq!(core.state.key_node(), None, "the field has it");
+            click(&mut core, (400.0, 300.0));
+            match focuses {
+                "manager" => drop(wm.ok(&mut core, "scene.apply", focus(Some("s1")))),
+                "core" => core.state.focus(Some("s1")),
+                _ => {}
+            }
+            let holder = core.state.key_node().map(|(node, _)| node);
+            assert_eq!(holder.as_deref(), back, "{focuses}");
+            assert_eq!(keyboard(&core), window.then(|| id(&first)));
+        }
     }
 
     /// `focus.node` tells the node that has the keys (`key_node`): an
