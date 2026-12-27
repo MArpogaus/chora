@@ -79,7 +79,8 @@ pub fn from_person(event: &Event, accepts_injected: bool) -> bool {
         | Event::PointerEntered { injected, .. }
         | Event::PointerScroll { injected, .. }
         | Event::InputButton { injected, .. }
-        | Event::InputMoved { injected, .. } => *injected,
+        | Event::InputMoved { injected, .. }
+        | Event::OutputPressed { injected, .. } => *injected,
         _ => false,
     };
     accepts_injected || !injected
@@ -95,7 +96,8 @@ pub fn hears_pointer(event: &Event, accepts_injected: bool) -> bool {
         Event::InputButton { injected, .. }
         | Event::InputMoved { injected, .. }
         | Event::PointerEntered { injected, .. }
-        | Event::PointerScroll { injected, .. } => accepts_injected || !injected,
+        | Event::PointerScroll { injected, .. }
+        | Event::OutputPressed { injected, .. } => accepts_injected || !injected,
         _ => true,
     }
 }
@@ -711,6 +713,7 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientErr
         }
         Event::OutputChanged { output } if !rt.manages(&output.name) => Ok(()),
         Event::OutputRemoved { name } if !rt.manages(&name) => Ok(()),
+        Event::OutputPressed { output, .. } if !rt.manages(&output) => Ok(()), // injected: of no output of the plugin
         Event::InputKey { injected: true, .. } if !rt.inject_ok => Ok(()),
         event => {
             rt.regrab_give_keys()?;
@@ -1454,7 +1457,7 @@ mod tests {
                 names += 1;
             }
         }
-        assert_eq!(names, 9);
+        assert_eq!(names, 10);
     }
 
     #[test]
@@ -1486,7 +1489,7 @@ mod tests {
                 flagged += 1;
             }
         }
-        assert_eq!(flagged, 9);
+        assert_eq!(flagged, 10);
     }
 
     #[test]
@@ -1744,6 +1747,9 @@ mod tests {
             plugin.seen.is_empty(),
             "an output of another is left to others"
         );
+        let pressed = json!({"event": "output.pressed", "output": "HDMI-1"});
+        dispatch(&mut plugin, serde_json::from_value(pressed).unwrap()).unwrap();
+        assert!(plugin.seen.is_empty(), "and a press on it");
         let kept: Event =
             serde_json::from_value(json!({"event": "output.removed", "name": "DP-1"})).unwrap();
         dispatch(&mut plugin, kept).unwrap();

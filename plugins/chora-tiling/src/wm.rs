@@ -906,6 +906,15 @@ impl Wm {
         shown.iter().position(|&i| self.windows[i].id == focused)
     }
 
+    /// The person pressed a button on an output: the next window opens
+    /// there. Whether another output was current.
+    pub fn press_output(&mut self, name: &str) -> bool {
+        let pressed = self.outputs.iter().position(|o| o.name == name);
+        let changed = pressed.is_some_and(|index| index != self.current);
+        self.current = pressed.unwrap_or(self.current);
+        changed
+    }
+
     fn focus_output(&mut self, step: isize) {
         if self.outputs.is_empty() {
             return;

@@ -1,5 +1,6 @@
 #!/bin/sh
-# The layout word of the panel: prints the layout of the current tag as the
+# The layout word of the panel: prints the layout of the tag that the screen
+# of the bar (WAYBAR_OUTPUT_NAME, else the current one) shows as the
 # JSON of a custom module of waybar, a word of a person such as "Tile" or
 # "Fair", never the internal name, and how many windows of the tag are
 # hidden, so that nobody takes them for closed. The tooltip names the key
@@ -18,7 +19,8 @@ de*)
     tip_hidden="Show the window again"
     ;;
 esac
-state=$(choractl call tiling get_layout 2>/dev/null)
+output=$(jq -nc --arg output "${WAYBAR_OUTPUT_NAME:-}" '{$output}')
+state=$(choractl call tiling get_layout "$output" 2>/dev/null)
 layout=$(printf '%s' "$state" | jq -r '.layout // empty' 2>/dev/null)
 key=$(printf '%s' "$state" | jq -r '.keys.next_layout // empty' 2>/dev/null)
 minimized=$(printf '%s' "$state" | jq -r '.minimized // 0' 2>/dev/null)

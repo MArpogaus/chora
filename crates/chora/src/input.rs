@@ -759,6 +759,9 @@ pub fn press_button(
             .last_real_button
             .take_if(|(_, button)| *button == code);
     }
+    if button_state == ButtonState::Pressed {
+        tell_output(state, injected);
+    }
     if grab_button(state, code, button_state, time) {
         return;
     }
@@ -785,6 +788,20 @@ pub fn press_button(
     pointer.frame(state);
     if button_state == ButtonState::Pressed {
         start_plane_grab(state, &pointer, code, serial);
+    }
+}
+
+/// Tells the plugins on which output a button went down; the lock screen
+/// keeps its presses.
+fn tell_output(state: &mut State, injected: bool) {
+    if state.lock.is_some() {
+        return;
+    }
+    if let Some(spot) = state.spot(state.pointer_layout) {
+        state.emit(&SceneEvent::OutputPressed {
+            output: spot.output.name(),
+            injected: !state.is_real(injected),
+        });
     }
 }
 
@@ -1861,6 +1878,27 @@ pub(crate) mod tests {
         click(&mut core, false);
         let pressed = named(&events(&mut wm, &mut core), "pointer.pressed");
         assert_eq!(pressed[0]["node"], "s1");
+    }
+
+    /// A press beside every node tells its output too, and none tells it on
+    /// the lock screen.
+    #[test]
+    fn a_press_anywhere_names_its_output() {
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        core.add_output("DP-1", (800, 600));
+        let mut wm = core.named("wm");
+        let wanted = json!({"events": ["output.pressed"]});
+        wm.ok(&mut core, "events.subscribe", wanted);
+        for x in [50.0, 850.0] {
+            move_to(&mut core, x, 50.0);
+            click(&mut core, true);
+            click(&mut core, false);
+        }
+        let told: Vec<_> = (events(&mut wm, &mut core).iter())
+            .map(|e| e["output"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(told, ["HDMI-1", "DP-1"]);
     }
 
     /// The events of a client of one of the kinds, each with its `injected`

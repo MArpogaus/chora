@@ -820,6 +820,7 @@ node; a plugin reports such runs in the `texts` of its `state.get`.
 | `effects.dropped` | the watchdog removed the effects, the meshes, the backdrops and the shaders of shader nodes of `client`, so a glass rect shows its plain tint; a perspective stays, because frames were slow for two seconds and its visible nodes cost the most; if frames stay slow and that client's own load reaches the owner budget (D57), the core disconnects it and removes its nodes, also with `keep_nodes` or `resume`; below the budget the slowdown is shared, the effects of all clients go and none is disconnected |
 | `output.changed` | output name, layout position and size, scale, camera, and the work area: the scene area that the output shows without panels and reserves; `default_work_area` is the same area as the default camera shows it, the place for windows that a camera move should not move |
 | `output.removed` | output name |
+| `output.pressed` | a button went down on an output, over whatever is there, a window, a panel or nothing: `output`, the virtual one under a pane, and `injected: true` when the press came from `input.inject`. A window manager picks the output for the next window from it. The lock screen keeps its presses |
 | `client.connected`, `client.disconnected` | client name |
 | `method.called` | another client calls a method that this connection exported: `call` id, `caller`, `method` and `params`, `confined: true` when the connection of the caller is confined (the field is absent otherwise), and `connection`, the number of the connection of the caller, unique while the core runs; only the exporting connection gets it, subscribed or not |
 | `NAME.something` | a client emitted it with `events.emit`, for example `voice.state`: `client`, the name of the emitter, and its `data`; only to the connections that name the event or a pattern of it (D65) |
@@ -1650,7 +1651,7 @@ lists all of its methods:
 | Method | Parameters | Result |
 |--------|------------|--------|
 | `set_layout` | `layout` of the current tag: `tile`, `tile_left`, `tile_bottom`, `tile_top`, `fair`, `fair_horizontal`, `spiral`, `dwindle`, `max`, `fullscreen`, `magnifier` or `floating`; `gap` in logical pixels, which stays when the settings change; a missing field keeps its value | the layout, the gap, the gaps in use (`gap_outer` to the edge, `gap_inner` between tiles), `master_width`, `masters` and `columns` of the current tag, the windows that show on the current output, how many of the current tags are `minimized`, and the `keys` of `next_layout` and `restore_minimized` as the key list spells them |
-| `get_layout` | none | the same |
+| `get_layout` | `output`, the current one by default | the same |
 | `get_tags` | none | `outputs`: for each output its `name`, `focused` when it has the focus, and `tags`: for each tag its number `tag`, `shown`, `focused` (shown on the focused output), `occupied` (a window of the output is on it) and `urgent` (such a window asked for attention) |
 | `window.give` | `surface`, `to`: a client name, and optionally `grab` with `point`, `velocity` and `wobble` | hands the window to `to` with a `remove` with `to`, and answers with its surface id; with `grab` the drag goes too (see [A give during a drag](#a-give-during-a-drag)) |
 

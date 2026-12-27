@@ -180,7 +180,6 @@ fn the_methods_without_parameters_take_nothing() {
         "show_settings",
         "hide_keys",
         "next_layout",
-        "get_layout",
         "get_tags",
         "focus_next",
         "focus_prev",

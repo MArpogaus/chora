@@ -36,6 +36,16 @@ struct BarKeys {
 }
 
 impl Tiling {
+    /// The answer of `get_layout` about an output, the current one if none
+    /// has the name.
+    pub(super) fn layout_on(&mut self, output: Option<&str>) -> Result<Value, RpcError> {
+        let current = self.wm.current_output().map(|(name, _)| name);
+        self.wm.press_output(output.unwrap_or_default());
+        let answer = self.layout_info();
+        self.wm.press_output(&current.unwrap_or_default());
+        answer
+    }
+
     /// The answer of `set_layout` and `get_layout`.
     pub(super) fn layout_info(&self) -> Result<Value, RpcError> {
         let (layout, params) = self
@@ -144,7 +154,7 @@ pub(super) fn layout_methods() -> Vec<ExportMethod> {
         runtime::method(
             "get_layout",
             "Answers the layout of the current tag.",
-            json!({}),
+            json!({"output": field("string", "The output; the current one by default.")}),
             &[],
         ),
         runtime::method(

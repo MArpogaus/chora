@@ -678,7 +678,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
 }
 
 /// The events that tiling handles.
-const EVENTS: [&str; 26] = [
+const EVENTS: [&str; 27] = [
     chora_kit::system::EVENT,
     "voice.state",
     "voice.say",
@@ -696,6 +696,7 @@ const EVENTS: [&str; 26] = [
     "node.requested",
     "output.changed",
     "output.removed",
+    "output.pressed",
     "pointer.entered",
     "pointer.pressed",
     "pointer.moved",
@@ -1044,6 +1045,9 @@ impl Tiling {
         if focus || matches!(event, Event::FocusNode { .. }) {
             return Ok(());
         }
+        if let Some(changed) = self.follow_pointer(&event) {
+            return if changed { self.relayout() } else { Ok(()) };
+        }
         match event {
             event if Book::hears(&event) => return self.lifecycle(&event),
             Event::SurfaceChanged {
@@ -1075,18 +1079,6 @@ impl Tiling {
             Event::InputMoved {
                 binding, position, .. // injected: hears drops an injected event unless tiling accepts them
             } if self.drag_to(&binding, position) => {}
-            Event::PointerEntered { node, moved, .. } => {
-            // injected: hears drops an injected entry unless tiling accepts them
-                if !self.pointer_focus(&node, false, moved) {
-                    return Ok(());
-                }
-            }
-            Event::PointerPressed { node, .. } => {
-            // injected: hears drops an injected press unless tiling accepts them
-                if !self.pointer_focus(&node, true, true) {
-                    return Ok(());
-                }
-            }
             Event::SurfaceRequested { surface, request } => {
                 return self.answer_surface(&surface, request);
             }
@@ -1174,21 +1166,22 @@ impl Tiling {
             Host::run(self, chora_kit::launcher::HELPER_PROGRAM).map_err(RpcError::rejected)?;
             return Ok(Value::Null);
         }
-        if method != "get_layout" {
-            let before = self.wm.focused().map(String::from);
-            let focuses = self.tune(method, params)?;
-            if focuses || self.wm.focused() != before.as_deref() {
-                self.focus.take();
-            }
-            let shown = self.relayout().and_then(|()| {
-                if method == "next_layout" {
-                    self.show_chip()
-                } else {
-                    Ok(())
-                }
-            });
-            shown.map_err(RpcError::rejected)?;
+        if method == "get_layout" {
+            return self.layout_on(params["output"].as_str());
         }
+        let before = self.wm.focused().map(String::from);
+        let focuses = self.tune(method, params)?;
+        if focuses || self.wm.focused() != before.as_deref() {
+            self.focus.take();
+        }
+        let shown = self.relayout().and_then(|()| {
+            if method == "next_layout" {
+                self.show_chip()
+            } else {
+                Ok(())
+            }
+        });
+        shown.map_err(RpcError::rejected)?;
         self.layout_info()
     }
 
@@ -1371,6 +1364,18 @@ impl Tiling {
         };
         let hit = |id: &&String| rect(id).is_some_and(|r| inside(r, [px, py]));
         self.order.iter().rev().find(hit).cloned()
+    }
+
+    /// The pointer came over a window or pressed one, or pressed anywhere
+    /// on an output: whether that changes what is current. None for any
+    /// other event.
+    fn follow_pointer(&mut self, event: &Event) -> Option<bool> {
+        Some(match event {
+            Event::PointerEntered { node, moved, .. } => self.pointer_focus(node, false, *moved), // injected: hears drops it
+            Event::PointerPressed { node, .. } => self.pointer_focus(node, true, true), // injected: hears drops it
+            Event::OutputPressed { output, .. } => self.wm.press_output(output), // injected: hears drops it
+            _ => return None,
+        })
     }
 
     /// Focuses a window under the pointer. While another window manager
@@ -2589,6 +2594,56 @@ mod tests {
             Some("s2"),
             "an injected entry in a test"
         );
+    }
+
+    /// Tiling with two monitors, X and Y to the right of it.
+    fn on_two_outputs(tag: &str) -> Tiling {
+        let (mut tiling, _methods) = on_fake_core(tag);
+        for (name, x) in [("X", 0), ("Y", 400)] {
+            let area = [x, 0, 400, 300];
+            tiling.wm.set_output(name, area, area);
+        }
+        tiling.rt.pin_accepts_injected(false);
+        tiling
+    }
+
+    fn press_on(tiling: &mut Tiling, output: &str, injected: bool) {
+        let event = json!({"event": "output.pressed", "output": output, "injected": injected});
+        tiling.event(wire(event)).unwrap();
+    }
+
+    /// A click on the empty desktop of a monitor or on its bar.
+    #[test]
+    fn a_press_on_an_output_makes_it_the_current_one() {
+        let mut tiling = on_two_outputs("press-output");
+        for (output, injected, current) in [
+            ("Y", true, 0),
+            ("Y", false, 1),
+            ("Z", false, 1),
+            ("X", false, 0),
+        ] {
+            press_on(&mut tiling, output, injected);
+            let tags = tiling.wm.tags();
+            assert!(tags[current].focused, "{output} {injected}");
+        }
+    }
+
+    #[test]
+    fn a_tag_a_layout_and_a_window_go_to_the_output_of_the_press() {
+        let mut tiling = on_two_outputs("press-window");
+        press_on(&mut tiling, "Y", false);
+        tiling.run("view_tag", json!({"tag": 2})).unwrap();
+        tiling.run("set_layout", json!({"layout": "max"})).unwrap();
+        tiling.wm.add_window("s2");
+        let tags = tiling.wm.tags();
+        assert_eq!([tags[0].tags[0].shown, tags[1].tags[1].shown], [true; 2]);
+        let placed = tiling.wm.arrange().into_iter().find(|p| p.id == "s2");
+        assert!(placed.and_then(|p| p.at).unwrap()[0] >= 400);
+        for (output, layout) in [("X", "tile"), ("Y", "max"), ("Z", "max")] {
+            let answer = tiling.run("get_layout", json!({"output": output}));
+            assert_eq!(answer.unwrap()["layout"], layout, "{output}");
+        }
+        assert!(tiling.wm.tags()[1].focused, "a question moves nothing");
     }
 
     #[test]

@@ -392,6 +392,18 @@ pub enum Event {
         /// The output name.
         name: String,
     },
+    /// A button went down on an output, over whatever is there: a window, a
+    /// panel or nothing. A window manager picks the output for the next
+    /// window from it.
+    #[serde(rename = "output.pressed")]
+    OutputPressed {
+        /// The connector name; the virtual output under a pane.
+        output: String,
+        /// The press came from `input.inject`, not from a pointer. A client
+        /// that takes a press for the user must ignore it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        injected: bool,
+    },
     /// A client named itself.
     #[serde(rename = "client.connected")]
     ClientConnected {
@@ -551,6 +563,7 @@ pub const NAMES: &[&str] = &[
     "animation.done",
     "output.changed",
     "output.removed",
+    "output.pressed",
     "client.connected",
     "client.disconnected",
     "method.called",
