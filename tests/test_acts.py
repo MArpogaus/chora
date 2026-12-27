@@ -1535,7 +1535,7 @@ class GuideContrast(unittest.TestCase):
         """The line box holds leading, which may stick out below a card that covers the letters."""
         node = text_node("mc-line", "Show column", (100, 100, 80, 28)) | {"font_size": 16}
         for bottom, red in ((122, False), (112, True)):
-            card = panel("notify-card", (90, 40, 200, bottom - 40), owner="notify")
+            card = panel("notify-card-body", (90, 40, 200, bottom - 40), owner="notify")
             after = snap(nodes=[*snap().nodes, node, card], shots=shot(ink=(200, 200, 200), at=(100, 108, 80, 12)))
             self.assertEqual(any("contrast" in b for b in breaches("I6", snap(), after)), red, bottom)
 

@@ -516,7 +516,7 @@ def hides(box, size, shown, dialogs=()):
     notice is a picture with a filled ground."""
     return (
         bool(box.get("opaque"))
-        or box.get("node") in ("hud-chat-glass", "notify-card")
+        or box.get("node") in ("hud-chat-glass", "notify-card-body")
         or title_bar(box)
         or dialog_picture(box, dialogs)
         or (is_whole(box, size) and box.get("owner") == shown)
