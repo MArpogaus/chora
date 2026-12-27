@@ -104,6 +104,13 @@ def unseen_window(focused, shown):
     return [f"the window {focused[0]['id']} has the keyboard and shows on no screen"]
 
 
+def lost_keys(look, holder, focused):
+    """The line about a look that says it has the keyboard while the core gives the keys to nothing of it."""
+    if holder != look or any(node.get("owner") == look for node in focused):
+        return []
+    return [f"{look} says that it has the keyboard, and the core gives the keys to {[node['id'] for node in focused] or 'nobody'}"]
+
+
 def grows(per_1000, error):
     """Whether a growth is above the bound: True, False, or None when the error is too large to tell."""
     if per_1000 - 2 * error > GROWTH_KB:
@@ -244,9 +251,12 @@ class Soak:
         The camera of the construct may look away from its window, and a node or the chat takes the keys before a window."""
         if self.look == "construct" or self.core.call("scene.query", {"selector": "id:hud-chat"}):
             return []
-        nodes = self.core.call("scene.query", {"selector": "*", "filter": {"focused": True}})
+        nodes = self.focused()
         shown = {box.get("node") for screen in self.core.call("scene.boxes", {}).values() for box in screen["boxes"]}
         return unseen_window(nodes, shown)
+
+    def focused(self):
+        return self.core.call("scene.query", {"selector": "*", "filter": {"focused": True}})
 
     def judge(self):
         """What is wrong at rest, as lines."""
@@ -255,6 +265,8 @@ class Soak:
         if wrong:
             return wrong
         wrong += [f"at rest stays {what}" for what in self.left()]
+        holder = (self.checker.session.state(self.look).get("focus") or {}).get("holder")
+        wrong += lost_keys(self.look, holder, self.focused())
         with open(self.log, encoding="utf-8", errors="replace") as log:
             log.seek(self.read)
             text = log.read()

@@ -61,6 +61,11 @@ class TestSoak(unittest.TestCase):
         for focused, shown, red in (([window], {"page"}, True), ([window], {"s1"}, False), ([window, page], {"page"}, False), ([], set(), False)):
             self.assertEqual(bool(soak.unseen_window(focused, shown)), red, (focused, shown))
 
+    def test_a_look_that_says_it_has_the_keyboard_has_it(self):
+        own, other = {"id": "look", "owner": "construct"}, {"id": "s1", "owner": "mc"}
+        for holder, focused, red in (("construct", [own], False), ("construct", [], True), ("construct", [other], True), (None, [], False)):
+            self.assertEqual(bool(soak.lost_keys("construct", holder, focused)), red, (holder, focused))
+
 
 if __name__ == "__main__":
     unittest.main()
