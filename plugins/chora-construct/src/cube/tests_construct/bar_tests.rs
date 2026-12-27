@@ -75,7 +75,7 @@ fn the_bar_drops_the_keys_that_type_into_the_chat() {
             .collect::<Vec<String>>()
     };
     let walking = told(&mut construct, false);
-    assert!(walking.contains(&"Return".to_owned()), "{walking:?}");
+    assert!(walking.contains(&"Enter".to_owned()), "{walking:?}");
     let typing = told(&mut construct, true);
     assert_eq!(typing, ["Ctrl+Alt+←", "Ctrl+Alt+→", "Click"]);
     let words = |core: &chora_kit::testing::FakeCore| {

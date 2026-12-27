@@ -373,7 +373,7 @@ are 24 px apart with caps of 20 px, or 22 px with caps of 18 px, or 20 px
 with caps of 18 px when the output is low, so the keys and their
 descenders sit in the cap on the baseline of the words; every keycap has
 6 px of padding on both sides, and the words of a column start at one x. The keys are
-spelled as the key list of every look spells them (`chora_kit::keysheet`): `Super+drag`, `Super+/`, `Super+Return`, `Super+Esc`, a letter in capital as in `Super+J`.
+spelled as the key list of every look spells them (`chora_kit::keysheet`): `Super+drag`, `Super+/`, `Super+Enter`, `Super+Esc`, a letter in capital as in `Super+J`.
 The option `labels` names a binding in its own words, by the binding as the
 file spells it, for example `MOD+Return: Open a terminal`. The tags 1 to 9 take
 one row, a binding with the words of another joins its row, and the

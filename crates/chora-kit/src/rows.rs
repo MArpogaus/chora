@@ -71,7 +71,7 @@ impl Row {
     #[must_use]
     pub const fn name(self, language: Language) -> &'static str {
         match (self, language) {
-            (Self::Look, Language::En) => "Look",
+            (Self::Look, Language::En) => "Theme",
             (Self::Look, Language::De) => "Aussehen",
             (Self::Sound, Language::En) => "Sound",
             (Self::Sound, Language::De) => "Ton",

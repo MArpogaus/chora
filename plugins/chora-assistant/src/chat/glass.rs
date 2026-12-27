@@ -594,7 +594,7 @@ mod tests {
     #[test]
     fn the_key_line_names_return_ctrl_period_and_esc() {
         let line = key_line(Language::En);
-        assert_eq!(line[0].0, ["Return"]);
+        assert_eq!(line[0].0, ["Enter"]);
         assert_eq!(line[1].0, ["Ctrl", "."]);
         assert_eq!(line[2].0, ["Esc"]);
         assert_eq!((line[1].2, line[2].2), (Some(STOP), Some(CLOSE)));

@@ -43,7 +43,7 @@ pub fn apps(
     terminal: &str,
     on_path: impl Fn(&str) -> bool,
 ) -> Vec<App> {
-    let mut apps: Vec<App> = entries
+    let mut apps: Vec<(App, String)> = entries
         .into_iter()
         .filter(|e| !e.hidden && !is_a_part(&e.exec) && e.installed(&on_path))
         .map(|e| {
@@ -52,17 +52,34 @@ pub fn apps(
             let mut words: Vec<String> = e.keywords.iter().map(|k| k.to_lowercase()).collect();
             words.extend([e.generic.to_lowercase(), program.to_lowercase()]);
             words.retain(|w| !w.is_empty());
-            App {
+            let app = App {
                 name: e.name,
                 command: desktop_entry::command(e.exec, e.terminal, terminal),
                 icon: e.icon,
                 words,
-            }
+            };
+            (app, e.generic)
         })
         .collect();
-    apps.sort_by_cached_key(|a| a.name.to_lowercase());
-    apps.dedup_by(|b, a| a.name == b.name);
-    apps
+    apps.sort_by_cached_key(|(app, _)| app.name.to_lowercase());
+    apps.dedup_by(|(b, _), (a, _)| a.name == b.name);
+    (apps.into_iter())
+        .map(|(app, generic)| App {
+            name: with_kind(app.name, &generic),
+            ..app
+        })
+        .collect()
+}
+
+/// The name of a program with what it is, `Foot (Terminal)`, so that a
+/// person who does not know the name sees and finds it; the name alone
+/// when it says so itself.
+fn with_kind(name: String, generic: &str) -> String {
+    if generic.is_empty() || name.to_lowercase().contains(&generic.to_lowercase()) {
+        name
+    } else {
+        format!("{name} ({generic})")
+    }
 }
 
 /// Whether a command starts nothing that a person can use alone: none, the
@@ -690,6 +707,27 @@ mod tests {
         )
     }
 
+    /// A person who looks for a terminal does not know the name Foot. Of two
+    /// entries with one name the first counts, whatever the other is.
+    #[test]
+    fn a_row_says_what_the_program_is() {
+        let of = |name: &str, generic: &str| Entry {
+            generic: generic.into(),
+            ..entry(name, "foot")
+        };
+        let entries = [
+            of("Foot", "Terminal"),
+            of("Foot", ""),
+            of("Web Browser", "Browser"),
+            of("Pad", ""),
+        ];
+        let rows = apps(entries, "foot", on_path);
+        let names: Vec<_> = rows.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["Foot (Terminal)", "Pad", "Web Browser"]);
+        let chosen = answer(&rows, "Foot (Terminal)", None, on_path);
+        assert_eq!(chosen, Answer::Run("foot".into()));
+    }
+
     /// The review of 12-24: the list offered the server and the client of
     /// foot and the picture viewer of `ImageMagick`, which open nothing.
     #[test]
@@ -720,7 +758,7 @@ mod tests {
                 "Dark theme",
                 "Light theme",
                 "Monitor",
-                "Notes",
+                "Notes (Text Editor)",
                 "Screenshot",
                 "terminal"
             ]

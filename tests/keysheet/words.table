@@ -28,8 +28,8 @@ words	desk:previous	Previous desk	Voriger Desktop
 words	cube:left	Turn the cube to the left	Würfel nach links drehen
 words	cube:right	Turn the cube to the right	Würfel nach rechts drehen
 cap	Escape	Esc
-cap	Return	Return
-cap	KP_Enter	Return
+cap	Return	Enter
+cap	KP_Enter	Enter
 cap	space	Space
 cap	slash	/
 cap	period	.

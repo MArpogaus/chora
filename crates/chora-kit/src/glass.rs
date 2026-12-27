@@ -450,7 +450,7 @@ pub fn cap(key: &str) -> String {
         "Next" | "Page_Down" => "Page Down".into(),
         "BackSpace" => "Backspace".into(),
         "space" => "Space".into(),
-        "Return" | "KP_Enter" => "Return".into(),
+        "Return" | "KP_Enter" => "Enter".into(),
         "XF86AudioRaiseVolume" => "Vol+".into(),
         "XF86AudioLowerVolume" => "Vol-".into(),
         "XF86AudioMute" => "Mute".into(),

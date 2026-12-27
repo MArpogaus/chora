@@ -75,7 +75,7 @@ impl Construct {
                 Word::Choose.text(language).to_owned(),
             ),
             (
-                vec!["Return".to_owned()],
+                vec!["Enter".to_owned()],
                 Word::FlyTo.text(language).to_owned(),
             ),
             (vec!["Esc".to_owned()], close_word(&query, language)),
