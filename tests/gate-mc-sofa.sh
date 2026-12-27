@@ -525,9 +525,8 @@ cell_keylist_click() {
     until_ok 'jq -e ".[1] > 100" <<<"$(text_rect "Show overview")" >/dev/null' 20 || fail "the full list places no row Show overview"
     click_rect "$(text_rect "Show overview")"
     until_ok '[ "$(current)" = overview ]' 20 || fail "a click on the row Show overview of the full list does not show the overview: $(current)"
+    until_ok '! has_text "Show overview"' 20 || fail "a click on a row does not close the full list"
     shot keylist-click
-    key Super+F1
-    until_ok '! has_text "Show overview"' 20 || fail "Super+F1 does not close the full list"
     key Super+Home
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda after the click: $(current)"
 }
@@ -872,6 +871,10 @@ cell_reset() {
     if ctl query id:hud-chat | jq -e 'length > 0' >/dev/null 2>&1; then
         key Escape
         until_ok '! ctl query id:hud-chat | jq -e "length > 0" >/dev/null' 20
+    fi
+    if has_text "Show overview"; then
+        key Super+F1
+        until_ok '! has_text "Show overview"' 20
     fi
     column_shows || key Super+n
     until_ok 'column_shows' 20
