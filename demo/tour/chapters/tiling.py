@@ -9,7 +9,7 @@ from human import Quick
 from tour import Session, checker_for
 from harness import Expect
 from slides import slide
-from chapters.checks import Diff, shown, gone, both, logged, notice_is_new, moved, fuzzel_log, box_says, rows_have, volume_is, first_rows, menu_row, accepted, wait_for_notice
+from chapters.checks import Diff, shown, gone, both, logged, notice_is_new, picture_is_saved, moved, fuzzel_log, box_says, rows_have, volume_is, first_rows, menu_row, accepted, wait_for_notice
 
 O = "HEADLESS-1"
 
@@ -276,7 +276,7 @@ def run(ctx):
         t.key("Super+slash"); t.done()
         t.act("key", "Escape closes it", "The list closes", scene="t6", still=None, settle=0.2, lead=0.05, contract="T2", cells=["act: Escape shuts the key list of the keys alias"], capture="Q", closes=["tiling-keys"], expect=Expect(open=[]))
         t.tap("Escape", 0.2); t.done()
-        t.act("key", "Super+Print: a screenshot", "A notice says the screenshot is saved (or says why not)", scene="t7", still="02-25-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["doors screenshot-key", "gate-tiling-print-notice.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new))
+        t.act("key", "Super+Print: a screenshot", "A notice says the screenshot is saved", scene="t7", still="02-25-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["doors screenshot-key", "gate-tiling-print-notice.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new, verify=picture_is_saved(S)))
         t.key("Super+Print"); t.wait(1.2); t.done()
         t.flush("shot")
         S.dismiss_notices()
@@ -295,7 +295,7 @@ def run(ctx):
         t.act("pointer", "Clicks the power icon at the right end of the bar", "A menu opens: Lock, Log out, Restart, Shut down, Screenshot", scene="t10", still="02-30-power-menu", settle=1.0, lead=0.05, contract="T4:power", cells=["doors power-door", "gate-tiling-power.sh"], capture="Q", expect=Expect(verify=rows_have(L.dir, ["Lock", "Log out", "Restart", "Shut down", "Screenshot"])))
         t.reach(1247, 24); t.click(); t.wait(0.8); t.done()
         row = menu_row(S, L.dir, "Screenshot", 700)
-        t.act("pointer", "Clicks the row Screenshot", "The menu closes; a notice says the screenshot is saved", scene="t10", still="02-31-power-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["gate-tiling-print-notice.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new))
+        t.act("pointer", "Clicks the row Screenshot", "The menu closes; a notice says the screenshot is saved", scene="t10", still="02-31-power-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["gate-tiling-print-notice.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new, verify=picture_is_saved(S)))
         known = accepted(S)
         t.reach(*row); t.click(); t.wait(1.6); t.flush("notice"); wait_for_notice(S, known); t.done()
         tiling_windows.run(t, S, L)

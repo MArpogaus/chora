@@ -1,5 +1,6 @@
 #!/bin/sh
-# A screenshot in every look: the whole output, or with `area` the
+# A screenshot in every look: all screens, without the virtual outputs of
+# the cube, which grim cannot copy, or with `area` the
 # part that slurp lets you select. The file goes to Screenshots in the
 # pictures folder (`xdg-user-dir PICTURES` when that is installed, else
 # XDG_PICTURES_DIR, else ~/Pictures), a copy goes to the clipboard when wl-copy is there, and
@@ -42,7 +43,8 @@ if [ "${1:-full}" = area ]; then
     geometry=$(slurp) || exit 0
     reason=$(grim -g "$geometry" "$file" 2>&1)
 else
-    reason=$(grim "$file" 2>&1)
+    screens=$(choractl outputs --area 2>/dev/null)
+    reason=$(grim ${screens:+-g "$screens"} "$file" 2>&1)
 fi || {
     rm -f "$file"
     say "$failed" "${reason:-grim failed}"

@@ -13,6 +13,7 @@ mod look;
 mod mcp;
 mod record;
 mod schema;
+mod screens;
 #[cfg(test)]
 mod testing;
 mod view;
@@ -82,8 +83,8 @@ enum Cmd {
         /// `voice.*`; every core event if none.
         names: Vec<String>,
     },
-    /// Print the outputs.
-    Outputs,
+    /// Print the outputs, or what a script needs to know of the screens.
+    Outputs(#[command(flatten)] screens::Screens),
     /// Print what rendering did for each output since it came: frames,
     /// frames with damage and offscreen passes. The counters only grow;
     /// compare two prints, for example to see that a still scene draws
@@ -484,7 +485,7 @@ fn run(args: Args) -> Result<(), String> {
             .call::<_, Value>("scene.apply", Apply { commands })
             .map(|answer| print_warnings(&answer)),
         Cmd::Events { names } => events(&mut client, names),
-        Cmd::Outputs => show(&mut client, "output.list", Value::Null),
+        Cmd::Outputs(which) => screens::print(&mut client, which),
         Cmd::RenderStats => show(&mut client, "render.stats", Value::Null),
         Cmd::Quit => client
             .call::<_, Value>("session.quit", Value::Null)

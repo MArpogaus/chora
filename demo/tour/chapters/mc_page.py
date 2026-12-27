@@ -81,7 +81,7 @@ def dialogs(S, key, stub):
     key("Escape", "shuts it", "The page is back", scene="m13", wait=1.0, disconnects=["launcher"], expect=Expect(open=[]))
     key("Super+a", "the chat of the helper", "The chat opens in the column", scene="m13", wait=1.2, expect=Expect(verify=shown("hud-chat")))
     key("Escape", "shuts it", "The page is back", scene="m13", expect=Expect(verify=gone("hud-chat")))
-    key("Super+Print", "a screenshot", "A notice names the file", scene="m13", wait=2.0, expect=Diff(delta=notice_is_new))
+    key("Super+Print", "a screenshot", "A notice names the file", scene="m13", wait=2.0, expect=Diff(delta=notice_is_new, verify=picture_is_saved(S)))
     S.dismiss_notices()
     before = level(stub)
     key("XF86AudioLowerVolume", "softer", "The level shows for a moment", scene="m13", expect=Expect(verify=lambda after: [] if level(stub) < before else ["it is not softer"]))

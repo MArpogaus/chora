@@ -2,7 +2,7 @@
 `expect=` or `verify=`). A check on a log file or on the rows of fuzzel judges what its act added: it
 is made when the row is declared, which is before the act runs, and skips what the files held then."""
 
-import dataclasses, os, shutil, subprocess, sys, time
+import dataclasses, os, pathlib, shutil, struct, subprocess, sys, time
 
 import launch
 from harness import Expect
@@ -111,6 +111,21 @@ def notice_is_new(before, after):
         return {n.get("id") if isinstance(n, dict) else n for key in ("shown", "closed", "accepted", "waiting") for n in block.get(key) or []}
 
     return [] if ids(after) - ids(before) else ["no new notice in chora-notify"]
+
+
+def picture_is_saved(session, size=(1280, 720)):
+    """A check: the act saved one new screenshot, as large as the screen. A notice alone may say that it failed: with the cube
+    of the construct open no screenshot worked, and every tour was green (12-27)."""
+    env = session.env
+    folder = pathlib.Path(env.get("XDG_PICTURES_DIR") or f"{env['HOME']}/Pictures") / "Screenshots"
+    before = set(folder.glob("*.png"))
+
+    def check(_after):
+        new = sorted(set(folder.glob("*.png")) - before)
+        sizes = [struct.unpack(">II", png.read_bytes()[16:24]) for png in new]
+        return [] if sizes == [size] else [f"the new screenshots have the sizes {sizes}, not one of {size}"]
+
+    return check
 
 
 def accepted(session):

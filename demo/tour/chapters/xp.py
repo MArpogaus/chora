@@ -186,7 +186,7 @@ def run(ctx):
         t.key("Escape"); t.wait(0.4); t.done()
         t.act("pointer", "The pointer rests on the speaker: the tray says 75%", "The tooltip reads Volume 75%", scene="x7", still="01-10-volume-75", settle=1.4, lead=0.1, contract="T4:volume", cells=["act: the tooltip of the speaker says the level that the popup set"], capture="Q", expect=Expect(verify=tooltip_says("Volume 75%")))
         t.reach(spx, spy); t.wait(1.2); t.done()
-        t.act("key", "Murat presses Print Screen (Super+Print)", "A notice says the screenshot is saved, or says why not", scene="x8", still="01-10b-screenshot", settle=1.0, lead=0.1, contract="T4:screenshot", cells=["doors screenshot-key"], capture="Q+0.5", expect=Diff(delta=notice_is_new))
+        t.act("key", "Murat presses Print Screen (Super+Print)", "A notice says the screenshot is saved", scene="x8", still="01-10b-screenshot", settle=1.0, lead=0.1, contract="T4:screenshot", cells=["doors screenshot-key"], capture="Q+0.5", expect=Diff(delta=notice_is_new, verify=picture_is_saved(S)))
         t.key("Super+Print"); t.wait(1.2); t.done()
         t.flush("shot")
         S.dismiss_notices()

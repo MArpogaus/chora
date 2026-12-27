@@ -144,7 +144,7 @@ def dialogs(t, S, key, wpctl_state):
     key("Escape", "shuts it", "The space is back", scene="c7", wait=1.0, disconnects=["launcher"], expect=Expect(open=[]))
     key("Super+a", "the chat of the helper", "The chat opens", scene="c7", wait=1.2, expect=Expect(verify=shown("hud-chat-close")))
     key("Escape", "shuts it", "The space is back", scene="c7", expect=Expect(verify=gone("hud-chat-close")))
-    key("Super+Print", "a screenshot", "A notice names the file", scene="c7", wait=2.0, expect=Diff(delta=notice_is_new))
+    key("Super+Print", "a screenshot", "A notice names the file", scene="c7", wait=2.0, expect=Diff(delta=notice_is_new, verify=picture_is_saved(S)))
     S.dismiss_notices()
     before = level(wpctl_state)
     key("XF86AudioRaiseVolume", "louder", "The level shows for a moment", scene="c7", expect=Expect(verify=lambda after: [] if level(wpctl_state) > before else ["it is not louder"]))

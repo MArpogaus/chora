@@ -1,5 +1,6 @@
 #!/bin/sh
-# A screencast in every look: `start` records the whole output into
+# A screencast in every look: `start` records the screen with the keyboard
+# (with two outputs wf-recorder would ask which one) into
 # Screencasts in the videos folder (`xdg-user-dir VIDEOS` when that is
 # installed, else XDG_VIDEOS_DIR, else ~/Videos) as an MP4 with wf-recorder;
 # `stop` ends it, so that the file is whole; `state` says `recording FILE`
@@ -96,7 +97,8 @@ start)
         echo "screencast.sh: no notice server to show the sign; no recording" >&2
         exit 1
     }
-    setsid wf-recorder -f "$file" >/dev/null 2>"$runtime/screencast.log" &
+    screen=$(choractl outputs --screen 2>/dev/null)
+    setsid wf-recorder ${screen:+-o "$screen"} -f "$file" >/dev/null 2>"$runtime/screencast.log" &
     echo $! >"$pidfile"
     echo "$file" >"$filefile"
     sleep 0.3

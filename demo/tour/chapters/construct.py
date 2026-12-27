@@ -4,6 +4,7 @@ import sys, time, os, json, subprocess
 from launch import *
 import gaps
 from chapters import construct_space
+from chapters.checks import picture_is_saved
 import launch
 from human import Quick
 from tour import NO_METHOD, Session, checker_for
@@ -147,6 +148,8 @@ def cube(ctx):
         plain(t, "Return"); t.cut(0.8); t.wait(0.5); t.done()
         t.act("key", "Alt+Escape: steps back out", "The whole cube again", scene="c2", still="04-15-out", settle=0.4, lead=0.1, contract="C1", cells=["act: the key of the step back stands back"], capture="Q", expect=cube_is(faces=4, mode="navigate"))
         t.key("Alt+Escape"); t.cut(0.8); t.wait(0.6); t.done()
+        t.act("key", "Super+Print: a screenshot of the cube", "The picture shows the whole screen, without the faces that lie elsewhere", scene="c2", still=None, settle=0.2, lead=0.1, contract="T4:screenshot", capture="Q", expect=Expect(verify=picture_is_saved(S)))
+        t.key("Super+Print"); t.wait(1.5); t.done()
         t.flush("drag-prep")
         front_before = front_now(S)
         t.act("pointer", "Drags the cube itself to turn it by hand", "The cube follows the pointer and turns to the third face", scene="c3", still=None, settle=0.1, lead=0.1, cells=["act: a drag on a face turns the cube"], capture="H50", expect=Expect(cube={"mode": "navigate", "turning": False}, verify=lambda after: [] if (after.cube or {}).get("front") != front_before else [f"the cube is still on face {front_before}"]))
