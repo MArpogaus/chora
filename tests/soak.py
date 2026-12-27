@@ -194,15 +194,24 @@ class Soak:
         time.sleep(self.rng.choice([0.02, 0.08, 0.2, 0.5]))
 
     def rest(self):
-        """Ends the programs of the round and closes what is open, as a person does with Escape. Escape may turn a page of mc
-        back to one that starts its program again, so the programs end twice."""
+        """Ends the programs of the round and closes what is open, as a person does: the chat with its button, for it stays
+        when a click beside it took the keyboard, and the rest with Escape. Escape may turn a page of mc back to one that
+        starts its program again, so the programs end twice."""
         self.end_programs()
+        self.close_chat()
         for keys in ["Escape"] * 5 + HOME_KEYS.get(self.look, []):
             self.core.call("input.inject", {"events": [{"shortcut": {"keys": keys}}]})
             time.sleep(0.4)
         self.end_programs()
         self.session.dismiss_notices()
         self.wait_until(lambda: not self.left() and not self.checker.session.state(self.look).get("busy"))
+
+    def close_chat(self):
+        boxes = [box for screen in self.core.call("scene.boxes", {}).values() for box in screen["boxes"]]
+        for x, y, w, h in [box["rect"] for box in boxes if str(box.get("node")).endswith("chat-close")][:1]:
+            press = [{"pointer_move": {"position": [x + w / 2, y + h / 2]}}, {"click": {"button": 272}}]
+            self.core.call("input.inject", {"events": press})
+            self.wait_until(lambda: not self.core.call("scene.query", {"selector": "id:hud-chat"}))
 
     def end_programs(self):
         self.programs.end_others()
@@ -217,7 +226,8 @@ class Soak:
 
     def left(self):
         state = self.checker.session.state(self.look)
-        return [f"open: {o.get('id')}" for o in state.get("open") or []] + [f"window: {json.dumps(w)}" for w in state.get("windows") or []]
+        chat = ["open: the chat"] if self.core.call("scene.query", {"selector": "id:hud-chat"}) else []
+        return chat + [f"open: {o.get('id')}" for o in state.get("open") or []] + [f"window: {json.dumps(w)}" for w in state.get("windows") or []]
 
     def looks_now(self):
         """The look of the run first, then those that joined it, as the desktop in a face of the construct."""
