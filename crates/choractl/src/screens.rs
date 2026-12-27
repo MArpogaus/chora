@@ -98,8 +98,8 @@ mod tests {
         .unwrap()
     }
 
-    /// The cube of the construct: each face is an output 262144 pixels away.
-    /// A picture of all of them failed, so no screenshot worked (12-27).
+    /// Each face of the cube of the construct is an output 262144 pixels
+    /// away, more than a picture can span.
     #[test]
     fn the_faces_of_the_cube_are_no_screens() {
         let cube = [

@@ -437,7 +437,7 @@ pub(crate) mod tests {
     }
 
     /// A click beside the window list hits the desktop in the face, which
-    /// takes the keyboard: the list goes (12-27).
+    /// takes the keyboard: the list goes.
     #[test]
     fn the_window_list_goes_when_another_look_takes_the_keyboard() {
         let (mut c, _core) = construct("state-list-goes", false);

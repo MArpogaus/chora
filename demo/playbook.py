@@ -32,6 +32,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "tour"))
 
 import yaml  # noqa: E402
+from encode import h264  # noqa: E402
 from services import Services  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
@@ -2210,7 +2211,7 @@ def caption_video(path, spans, said, work, closing=()):
     if not graph:
         return
     tmp = path + ".captions.mp4"
-    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-vf", graph, "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", tmp], check=True)
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", path, "-vf", graph, *h264("slow", 26), "-movflags", "+faststart", tmp], check=True)
     os.replace(tmp, path)
 
 

@@ -373,7 +373,7 @@ fn a_window_and_a_node_of_another_client_take_the_keyboard() {
 
 /// A layer that takes the keyboard, as the launcher, makes the look drop its
 /// node; when the layer goes, the core tells that the node has the keyboard
-/// again. The look then holds it, and says so (soak of mc, 12-26).
+/// again. The look then holds it, and says so.
 #[test]
 fn a_node_that_gets_the_keyboard_back_holds_it() {
     let mut mc = Look::new("mc", &["s1"]);

@@ -304,8 +304,8 @@ mod tests {
         }
     }
 
-    /// The tour of the construct took a desktop away while a recording ran:
-    /// its panel ended, and the recording with it (12-26).
+    /// The panel of a desktop that leaves the construct ends; what the
+    /// recording asks it next has no answer.
     #[test]
     fn a_plugin_that_ends_does_not_end_the_recording() {
         use std::io::{BufRead, BufReader, Write};
