@@ -379,12 +379,20 @@ class GuideSize(unittest.TestCase):
     def test_a_card_of_the_notice_in_xp_is_xp_size(self):
         self.assertEqual([b for b in breaches("I6", snap(), self.sized(11, "notify-card-body", "notify")) if " px" in b], [])
 
-    def test_a_card_in_a_construct_session_keeps_fourteen(self):
-        """The xp that holds the focus on a face of the cube is no xp session: the card there is the plain one."""
+    def test_a_card_in_the_construct_has_the_size_of_the_look_on_the_screen(self):
+        """The cards wear the look on the screen (docs/configuration.md): the one of xp while the person stands in a desktop of
+        xp on the cube, the plain one in the space and before the cube."""
         states = snap().states | {"construct": {"windows": [], "focus": {"holder": None}, "open": [], "busy": []}}
         node = text_node("notify-card-body", "Hello", (100, 100, 80, 20), owner="notify") | {"font_size": 11}
-        after = snap(states=states, nodes=snap().nodes + [node], shots=shot(at=(100, 104, 70, 10)), clients={"xp", "construct", "acts"})
-        self.assertTrue(any("is 11 px, the guide wants 14 px" in b for b in breaches("I6", snap(), after)))
+
+        def small(cube):
+            after = snap(states=states, nodes=snap().nodes + [node], shots=shot(at=(100, 104, 70, 10)), clients={"xp", "construct", "acts"}, cube=cube)
+            return any("is 11 px, the guide wants 14 px" in b for b in breaches("I6", snap(), after))
+
+        faces = [{"manager": "xp"}, {"manager": "tiling"}]
+        self.assertFalse(small({"mode": "use", "front": 0, "faces": faces}))
+        for cube in (None, {"mode": "navigate", "front": 0, "faces": faces}, {"mode": "use", "front": 1, "faces": faces}):
+            self.assertTrue(small(cube), cube)
 
     def test_the_other_looks_keep_fourteen(self):
         for owner in ("mc", "tiling", "construct"):

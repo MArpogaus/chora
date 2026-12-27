@@ -567,11 +567,21 @@ def text_sizes(snap):
     return sizes
 
 
-def least_px(owner, looks):
+def session_look(snap):
+    """The look on the screen, whose style the cards wear: the only one of the session, or the manager of the face of the cube
+    that the person stands in; None else."""
+    looks = set(looks_with_state(snap))
+    if len(looks) == 1:
+        return looks.pop()
+    cube = snap.cube or {}
+    return cube["faces"][cube["front"]].get("manager") if cube.get("mode") == "use" else None
+
+
+def least_px(owner, look):
     """The least size of text: 14 px, and for xp 11 px (design/product-briefs.md: 8 pt Tahoma at 96 DPI
     is the replica and replaces the floor for xp). A text is xp's when its node is of xp or of one of
-    its programs or, a card of chora-notify, when xp is the only look of the session (the xp on the faces of a cube is not)."""
-    return XP_PX if owner in XP_PARTS or (owner == "notify" and looks == {"xp"}) else LEAST_PX
+    its programs or, a card of chora-notify, when `session_look` is xp."""
+    return XP_PX if owner in XP_PARTS or (owner == "notify" and look == "xp") else LEAST_PX
 
 
 def turned_away(snap, nodes, output, box, words, rect):
@@ -586,7 +596,7 @@ def guide_breaches(snap):
     out = []
     sizes = text_sizes(snap)
     nodes = snap.by_id()
-    looks = set(looks_with_state(snap))
+    look = session_look(snap)
     contrast = tool("png-contrast")
     boxes = boxes_on(snap)
     sizes_out = sizes_of(snap)
@@ -603,7 +613,7 @@ def guide_breaches(snap):
                 boxes[output], index, len(boxes[output]) - 1, rect, sizes_out[output], shown, dialogs
             )
             px = sizes.get((label, words))
-            least = least_px((nodes.get(label) or {}).get("owner"), looks)
+            least = least_px((nodes.get(label) or {}).get("owner"), look)
             if px is None:
                 out.append(f"on {output} {words!r} ({label}) has no font size, its size cannot be checked")
             elif px < least and not STATE_WORD.search(label):
