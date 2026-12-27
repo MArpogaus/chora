@@ -51,7 +51,7 @@ max = 1
 [[known]]
 check = "reads"
 crate = "chora-tiling"
-max = 11
+max = 10
 
 [[known]]
 check = "reads"

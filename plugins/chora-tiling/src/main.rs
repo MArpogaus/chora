@@ -66,7 +66,7 @@ use chora_scene::{
 };
 
 use clap::Parser;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 /// The client name, and the group that holds the windows.
@@ -138,25 +138,6 @@ struct MoveToTag {
 #[serde(deny_unknown_fields)]
 struct ForSurface {
     surface: String,
-}
-
-/// The answer of `tiling.set_layout` and `tiling.get_layout`.
-#[derive(Serialize)]
-struct LayoutInfo {
-    layout: Layout,
-    /// The gap of the old look, as `set_layout` sets it.
-    gap: u16,
-    /// The gap to the edge of the work area that the tiles have.
-    gap_outer: i32,
-    /// The gap between two tiles that they have.
-    gap_inner: i32,
-    master_width: f64,
-    masters: usize,
-    columns: usize,
-    /// The windows that show on the current output, in their order.
-    windows: Vec<String>,
-    /// How many windows of the current tags are minimized.
-    minimized: usize,
 }
 
 struct Tiling {
@@ -1208,25 +1189,7 @@ impl Tiling {
             });
             shown.map_err(RpcError::rejected)?;
         }
-        let (layout, params) = self
-            .wm
-            .current()
-            .ok_or_else(|| RpcError::rejected("no output"))?;
-        let (gap_outer, gap_inner) = self.wm.config.gaps();
-        let info = LayoutInfo {
-            layout,
-            gap: self.wm.config.gap,
-            gap_outer,
-            gap_inner,
-            master_width: params.master_width,
-            masters: params.masters,
-            columns: params.columns,
-            windows: self.wm.shown_windows(),
-            minimized: self.wm.minimized(),
-        };
-        #[allow(clippy::expect_used, reason = "a layout has string keys only")]
-        let value = serde_json::to_value(info).expect("layouts always serialize");
-        Ok(value)
+        self.layout_info()
     }
 
     /// Changes what a method other than `window.give` and `get_layout` names.
@@ -1715,6 +1678,22 @@ mod tests {
     }
 
     const WOBBLY: [chora_kit::effects::Kind; 1] = [chora_kit::effects::Kind::Wobbly];
+
+    #[test]
+    fn get_layout_names_the_keys_as_the_key_list_does() {
+        let (mut tiling, _) = on_fake_core("layout-keys");
+        tiling
+            .wm
+            .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+        let keys = tiling.run("get_layout", json!({})).unwrap()["keys"].clone();
+        let wanted =
+            json!({"next_layout": "Super+Shift+Space", "restore_minimized": "Super+Ctrl+N"});
+        assert_eq!(keys, wanted);
+        let bindings = &mut tiling.wm.config.common.bindings;
+        bindings.retain(|_, act| *act != Action::Look(Own::NextLayout));
+        let keys = tiling.run("get_layout", json!({})).unwrap()["keys"].clone();
+        assert_eq!(keys["next_layout"], Value::Null);
+    }
 
     #[test]
     fn get_layout_answers_the_gaps_in_use() {
@@ -3390,18 +3369,20 @@ mod panel {
             return;
         }
         let said_with = |layout: &str, minimized: u32, lang: &str| {
-            let fake = format!("echo '{{\"layout\": \"{layout}\", \"minimized\": {minimized}}}'");
+            let keys = r#""keys": {"next_layout": "Super+L", "restore_minimized": null}"#;
+            let state = format!(r#""layout": "{layout}", "minimized": {minimized}, {keys}"#);
+            let fake = format!("echo '{{{state}}}'");
             let bin = bin("layout", true, &[("choractl", &fake)]);
             said(&printed(&run(&bin, "layout.sh", &[], lang)))
         };
         let said = |layout: &str, lang: &str| said_with(layout, 0, lang);
         let [word, tip] = said_with("tile", 1, "C");
         assert_eq!(word, "Tile · 1 hidden");
-        assert!(tip.contains("Super+Ctrl+N"), "{tip}");
+        assert_eq!(tip, "Show the window again", "the action has no key");
         assert_eq!(said_with("max", 2, "de_DE.UTF-8")[0], "Voll · 2 verborgen");
         let [word, tip] = said("fair_horizontal", "C");
         assert_eq!(word, "Fair rows");
-        assert!(tip.contains("Super+Shift+Space"), "{tip}");
+        assert_eq!(tip, "Next layout (Super+L)");
         assert_eq!(said("tile", "de_DE.UTF-8")[0], "Kacheln");
         assert_eq!(said("nonsense", "C")[0], "");
     }

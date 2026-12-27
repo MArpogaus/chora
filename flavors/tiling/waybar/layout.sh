@@ -8,18 +8,19 @@
 # Usage: sh layout.sh
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
 de*)
-    tip="Nächste Anordnung (Super+Umschalt+Leertaste)"
+    tip="Nächste Anordnung"
     hidden="verborgen"
-    tip_hidden="Fenster wieder zeigen (Super+Strg+N)"
+    tip_hidden="Fenster wieder zeigen"
     ;;
 *)
-    tip="Next layout (Super+Shift+Space)"
+    tip="Next layout"
     hidden="hidden"
-    tip_hidden="Show the window again (Super+Ctrl+N)"
+    tip_hidden="Show the window again"
     ;;
 esac
 state=$(choractl call tiling get_layout 2>/dev/null)
 layout=$(printf '%s' "$state" | jq -r '.layout // empty' 2>/dev/null)
+key=$(printf '%s' "$state" | jq -r '.keys.next_layout // empty' 2>/dev/null)
 minimized=$(printf '%s' "$state" | jq -r '.minimized // 0' 2>/dev/null)
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
 de*)
@@ -60,5 +61,6 @@ esac
 if [ "${minimized:-0}" -gt 0 ]; then
     word="$word · $minimized $hidden"
     tip=$tip_hidden
+    key=$(printf '%s' "$state" | jq -r '.keys.restore_minimized // empty' 2>/dev/null)
 fi
-printf '{"text": "%s", "tooltip": "%s"}\n' "$word" "$tip"
+jq -nc --arg text "$word" --arg tooltip "$tip${key:+ ($key)}" '{$text, $tooltip}'

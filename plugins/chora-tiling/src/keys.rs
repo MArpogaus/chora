@@ -1090,37 +1090,6 @@ mod tests {
     }
 
     #[test]
-    fn the_tooltips_of_the_bar_spell_keys_as_the_key_list_does() {
-        let flavor =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/tiling/waybar");
-        let list: Vec<String> = groups()
-            .iter()
-            .flat_map(|(_, rows)| rows.iter().flat_map(|(keys, _)| keys.split(" / ")))
-            .map(str::to_owned)
-            .collect();
-        let mut named = 0;
-        for file in ["config.jsonc", "layout.sh"] {
-            let text = std::fs::read_to_string(flavor.join(file)).unwrap();
-            for line in text
-                .lines()
-                .filter(|l| l.contains("tip") && !l.contains("Umschalt") && !l.contains("Strg"))
-            {
-                for word in line
-                    .split(['(', ')', '"', '\\'])
-                    .filter(|w| w.starts_with("Super+"))
-                {
-                    named += 1;
-                    assert!(
-                        list.iter().any(|keys| keys == word),
-                        "{file}: {word} is not spelled like the key list:\n{list:?}"
-                    );
-                }
-            }
-        }
-        assert_eq!(named, 2);
-    }
-
-    #[test]
     fn the_doors_of_the_bar_have_no_tooltip() {
         let flavor =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/tiling/waybar");

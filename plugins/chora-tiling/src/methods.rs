@@ -1,9 +1,77 @@
 //! The methods tiling exports to other clients, as `methods.list` answers them.
 
+use crate::{Action, Tiling, config::Own, layout::Layout};
 use chora_kit::{give, runtime};
-use chora_scene::ipc::ExportMethod;
+use chora_scene::ipc::{ExportMethod, RpcError};
 
+use serde::Serialize;
 use serde_json::{Value, json};
+
+/// The answer of `tiling.set_layout` and `tiling.get_layout`.
+#[derive(Serialize)]
+struct LayoutInfo {
+    layout: Layout,
+    /// The gap of the old look, as `set_layout` sets it.
+    gap: u16,
+    /// The gap to the edge of the work area that the tiles have.
+    gap_outer: i32,
+    /// The gap between two tiles that they have.
+    gap_inner: i32,
+    master_width: f64,
+    masters: usize,
+    columns: usize,
+    /// The windows that show on the current output, in their order.
+    windows: Vec<String>,
+    /// How many windows of the current tags are minimized.
+    minimized: usize,
+    keys: BarKeys,
+}
+
+/// The keys that the tooltip of the layout word names, spelled as in the
+/// key list; none for an action without a key.
+#[derive(Serialize)]
+struct BarKeys {
+    next_layout: Option<String>,
+    restore_minimized: Option<String>,
+}
+
+impl Tiling {
+    /// The answer of `set_layout` and `get_layout`.
+    pub(super) fn layout_info(&self) -> Result<Value, RpcError> {
+        let (layout, params) = self
+            .wm
+            .current()
+            .ok_or_else(|| RpcError::rejected("no output"))?;
+        let (gap_outer, gap_inner) = self.wm.config.gaps();
+        let info = LayoutInfo {
+            layout,
+            gap: self.wm.config.gap,
+            gap_outer,
+            gap_inner,
+            master_width: params.master_width,
+            masters: params.masters,
+            columns: params.columns,
+            windows: self.wm.shown_windows(),
+            minimized: self.wm.minimized(),
+            keys: BarKeys {
+                next_layout: self.key_of(&Own::NextLayout),
+                restore_minimized: self.key_of(&Own::RestoreMinimized),
+            },
+        };
+        #[allow(clippy::expect_used, reason = "a layout has string keys only")]
+        let value = serde_json::to_value(info).expect("layouts always serialize");
+        Ok(value)
+    }
+
+    /// The first key of an action of tiling, spelled as in the key list.
+    fn key_of(&self, own: &Own) -> Option<String> {
+        (self.wm.config.common.bindings.iter())
+            .find(|(_, action)| matches!(action, Action::Look(bound) if bound == own))
+            .map(|(key, _)| {
+                chora_kit::keysheet::chord(&key.replace("MOD", &self.wm.config.modifier))
+            })
+    }
+}
 
 /// The layout values that `set_layout` accepts.
 pub(super) fn layout_schema() -> Value {
