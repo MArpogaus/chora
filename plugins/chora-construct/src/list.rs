@@ -170,6 +170,7 @@ impl Construct {
             return self.close_list();
         }
         let _ = chora_kit::menu::dismiss();
+        self.close_chat();
         self.close_sheet()?;
         self.list = Some(ListState {
             sel: 0,
@@ -179,6 +180,14 @@ impl Construct {
             opened: std::time::Instant::now(),
         });
         self.draw_list(true)
+    }
+
+    /// A window came or went: the open list shows it.
+    pub(crate) fn list_follows(&mut self) -> Result<(), ClientError> {
+        if self.list.is_none() {
+            return Ok(());
+        }
+        self.draw_list(false)
     }
 
     pub(crate) fn select(&mut self, sel: usize) -> Result<(), ClientError> {

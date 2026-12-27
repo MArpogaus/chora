@@ -259,6 +259,26 @@ fn a_chat_over_the_settings_keeps_the_keyboard() {
     assert!(!gave_keys(&core));
 }
 
+/// The window list asks the open chat to close, as the key list does: a
+/// chat beside it could take the keyboard, and Escape would not reach the
+/// list.
+#[test]
+fn the_window_list_closes_the_open_chat() {
+    let (mut construct, core) = stepped_out_beside_the_cube("list-chat");
+    core.answer_call("assistant", "chat.hide", json!(null));
+    let asked = core.record(|method, params| {
+        (method == "methods.call" && params["method"] == "chat.hide").then(String::new)
+    });
+    construct.open_list().unwrap();
+    construct.close_list().unwrap();
+    assert!(asked.lock().unwrap().is_empty(), "no chat shows");
+    let opened = json!({"open": true, "rect": [900, 0, 380, 800]});
+    construct.chat_told(&opened).unwrap();
+    construct.open_list().unwrap();
+    assert_eq!(asked.lock().unwrap().len(), 1);
+    assert!(construct.list.is_some());
+}
+
 /// The same user read `not in view` in the window list for a program that
 /// they saw on the cube before them.
 #[test]

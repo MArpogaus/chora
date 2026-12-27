@@ -332,8 +332,8 @@ impl Construct {
     }
 
     /// Asks the HUD host to close the chat that shows, which would take the
-    /// keyboard of the sheet with it as it closes.
-    fn close_chat(&mut self) {
+    /// keyboard of the sheet or the list with it as it closes.
+    pub(crate) fn close_chat(&mut self) {
         if self.chat.is_none() {
             return;
         }

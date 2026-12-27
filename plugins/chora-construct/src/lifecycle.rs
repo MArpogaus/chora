@@ -26,7 +26,8 @@ impl Construct {
         let done = self.created(created, free);
         self.settle_plain(changes)?;
         done?;
-        self.keys_for_new(created)
+        self.keys_for_new(created)?;
+        self.list_follows()
     }
 
     /// A new window came as a pane and the camera is in no window, while
@@ -90,12 +91,11 @@ impl Construct {
         let owned = self.book.has(surface);
         let changes = self.book.apply(event);
         self.settle_plain(changes)?;
-        if owned {
-            Ok(())
-        } else {
+        if !owned {
             self.forget_window(surface)?;
-            self.walk_gets_keys_after(surface)
+            self.walk_gets_keys_after(surface)?;
         }
+        self.list_follows()
     }
 
     /// Does what the book says, in order. `take` attaches the window of
@@ -288,6 +288,33 @@ mod tests {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "script");
         Script::new(&core, NAME).run(&mut Driven(&mut construct), "test");
+    }
+
+    /// The open window list shows the windows that are there: a row of one
+    /// that closed would fly nowhere.
+    #[test]
+    fn the_open_window_list_follows_the_windows() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "list-follows");
+        let rows = || {
+            let model = core.model();
+            let scene = &model.lock().unwrap().scene;
+            let row = |k: usize| scene.node(&format!("{}{k}", crate::LIST_ROW)).is_some();
+            (0..4).filter(|k| row(*k)).count()
+        };
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.open_list().unwrap();
+        assert_eq!(rows(), 1);
+        surface(&core.model(), "s2");
+        construct.event(created("s2", None)).unwrap();
+        assert_eq!(rows(), 2, "a window came");
+        construct
+            .event(Event::SurfaceDestroyed {
+                surface: "s1".into(),
+            })
+            .unwrap();
+        assert_eq!(rows(), 1, "a window went");
     }
 
     /// The state tells where a window came from, and no token.
