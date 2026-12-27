@@ -240,8 +240,8 @@ class Soak:
         return [self.look, *sorted(LOOKS.keys() & self.checker.session.clients() - {self.look})]
 
     def unseen(self):
-        """The window that has the keyboard and shows on no screen, before the rest. The camera of the construct may look away from
-        its window, and a node or the chat takes the keys before a window."""
+        """The window that has the keyboard and shows on no screen, before the rest; one that opens or closes has it for a moment.
+        The camera of the construct may look away from its window, and a node or the chat takes the keys before a window."""
         if self.look == "construct" or self.core.call("scene.query", {"selector": "id:hud-chat"}):
             return []
         nodes = self.core.call("scene.query", {"selector": "*", "filter": {"focused": True}})
@@ -308,6 +308,7 @@ def main():
                 for _ in range(ROUND):
                     soak.do()
                 time.sleep(0.6)
+                soak.wait_until(lambda: not soak.unseen(), 2)
                 unseen = soak.unseen()
                 soak.rest()
                 wrong = unseen + soak.judge()
