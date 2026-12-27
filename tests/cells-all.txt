@@ -71,6 +71,7 @@ tests/gate-0.8-5.sh
 tests/gate-0.8-8.sh
 tests/gate-0.8-plugin-runtime.sh
 tests/gate-chat-keys.sh
+tests/gate-chat.sh
 tests/gate-click-routes.sh
 tests/gate-construct-3d.sh
 tests/gate-construct-close.sh

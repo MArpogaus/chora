@@ -64,7 +64,7 @@ jobs:
         - name: xp
           steps: acts-xp,xp-readable,xp-fields,xp-notepad,xp-helper,xp-faces,xp-run,xp-chat-idle,xp-question,xp-paperclip,xp-drop
         - name: tiling 1
-          steps: tiling-look-1,tiling-look-2,tiling-theme,tiling-empty,chat-keys
+          steps: tiling-look-1,tiling-look-2,tiling-theme,tiling-empty,chat-keys,chat-lines
         - name: tiling 2
           steps: tiling-audit,tiling-windows,tiling-keys-more,tiling-system
         - name: tiling 3

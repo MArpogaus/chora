@@ -7,7 +7,7 @@
 # of tests/gate-lock.sh, and a second one prints a line and waits.
 #
 # Steps: red-first, identity, ratchets, pre-commit, gate-lib, selftests, ci-check, build, test, clippy, 2d-guard, package-deps, package-lists, xp, matrix, virtual, xp-faces, xp-paperclip, xp-fields, xp-question, hud,
-# layout, tiling-audit, tiling-look, tiling-empty, chat-keys, doors, acts, last-words, cube, one-cube, cylinder, playbook-tiling, pull, placed, construct-hud, construct-extra, out, winit, wm-pane, pane-keys, walk, keys, pixels, mc-paths, mc-sofa, mc-column, mc-handover, launcher-click, launcher-mc, mc-remote, voice-acp, voice-events, voice-look, agent, e2e. `layout` audits
+# layout, tiling-audit, tiling-look, tiling-empty, chat-keys, chat-lines, doors, acts, last-words, cube, one-cube, cylinder, playbook-tiling, pull, placed, construct-hud, construct-extra, out, winit, wm-pane, pane-keys, walk, keys, pixels, mc-paths, mc-sofa, mc-column, mc-handover, launcher-click, launcher-mc, mc-remote, voice-acp, voice-events, voice-look, agent, e2e. `layout` audits
 # the layout of the construct HUD in each state. `tiling-empty` shows that an output and a pane of tiling with no window have the bar and the wallpaper. `chat-keys` opens the
 # chat in tiling with Super+a and types into its field. `doors` asks every
 # look for the shared keys and one visible door per action. `acts` runs the act contracts of
@@ -341,6 +341,7 @@ tiling-look-2|BIN=$repo/target/debug tests/gate-tiling-bar-spec.sh && BIN=$repo/
 tiling-look-3|BIN=$repo/target/debug tests/gate-tiling-power.sh && BIN=$repo/target/debug tests/gate-tiling-print-notice.sh
 tiling-empty|BIN=$repo/target/debug tests/gate-tiling-empty-output.sh
 chat-keys|BIN=$repo/target/debug tests/gate-chat-keys.sh
+chat-lines|BIN=$repo/target/debug tests/gate-chat.sh
 acts-tiling|BIN=$repo/target/debug tests/gate-acts.sh tiling
 acts-xp|BIN=$repo/target/debug tests/gate-acts.sh --no-unit --no-selftest xp
 acts-mc|BIN=$repo/target/debug tests/gate-acts.sh --no-unit --no-selftest mc

@@ -1,16 +1,17 @@
 #!/bin/bash
 # Gate of the chat view (design/hud-sprint.md, step H7): one event script
 # plays against each HUD folder in a headless session of 1280x720, and the
-# visible lines of the chat must be the same in all of them. A look
-# changes colours, fonts, shapes and place, never words, order or what a
-# click does, so the lines are one fixed text.
+# lines of its transcript must be the same in all of them. A look changes
+# colours, fonts, shapes, place, names and header, never what was said nor the
+# order, so the lines are one fixed text.
 #
 # The script opens the chat with the helper Atlas on the fake voice agent
 # (tests/fake-voice.py with FAKE_VOICE_ENTRIES), whose transcript holds a
 # message with an ESC, a BEL and a right-to-left override. It reads the
-# header and the lines of the node hud-chat, asks a question and reads the
-# hint of the node hud-chat-hint, closes the chat and checks that voice saw
-# chat.open and chat.close.
+# lines of the node hud-chat without the names, asks a question, waits for its
+# card, closes the chat and checks that voice saw chat.open and
+# chat.close. The header and the hint of a question are each look's own:
+# gate-hud.sh, gate-mc-host.sh, gate-xp-question.sh.
 #
 # Usage: tests/gate-chat.sh [FOLDER...]   (default: every folder that
 #   chora-assistant --list-huds names)
@@ -23,16 +24,11 @@ set -uo pipefail
 
 expected_lines() {
     cat <<'LINES'
-header: Atlas · working · Write file (2/2)
-You
 Please write notes.txt
-Atlas
 I will write the file now.
 Write notes.txt
 Write notes.txt?
-Atlas
 Done.evil
-hint: Typing does not answer. Press Alt+Y or Alt+N, or click Yes or No.
 LINES
 }
 
@@ -87,14 +83,9 @@ run_folder() {
         [[ $text == *"Done.evil"* ]] && break
         sleep 0.2
     done
-    {
-        echo "header: $(sed -n 1p <<<"$text")"
-        sed -n '2,$p' <<<"$text"
-    } >"$lines"
+    sed -n '/Please write notes.txt/,$p' <<<"$text" | grep -viE '^(You|Atlas)$' >"$lines"
     emit voice.state '{"name": "Atlas", "state": "question", "task": "Write file", "seq": 5}'
     emit voice.confirm '{"id": "51", "prompt": "Atlas wants to write the file notes.txt.", "physical": true, "keys": {"yes": "Alt+y", "no": "Alt+n"}, "buttons": true}'
-    ctl wait id:hud-chat-hint --timeout 10 >/dev/null || fail "$folder: no hint while a question waits"
-    echo "hint: $(ctl query id:hud-chat-hint | jq -r '.[0].meta.text // empty')" >>"$lines"
     ctl wait id:hud-card --timeout 10 >/dev/null || fail "$folder: the question shows no card"
     ctl capture "$out/$folder.png" --output HEADLESS-1 >/dev/null || fail "$folder: no capture"
     emit voice.confirm '{"id": "51", "done": true}'
