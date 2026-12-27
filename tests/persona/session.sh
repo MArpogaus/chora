@@ -9,7 +9,8 @@
 # The programs that a click can run on the host are stand-ins in the PATH of
 # the session: systemctl (xp Stand By runs `systemctl suspend`), loginctl,
 # wpctl, grim and notify-send write `NAME ARGS` to PERSONA_CALLS, and never
-# reach the host.
+# reach the host; grim then takes the real picture of the private session,
+# where it is installed.
 #
 # Usage: tests/persona/session.sh FLAVOR[+FLAVOR] [WxH]
 #        tests/persona/session.sh --stop ENV_FILE
@@ -225,8 +226,9 @@ esac
 EOF
     chmod +x "$fakes/fuzzel"
 fi
+grim=$(command -v grim || true)
 # shellcheck disable=SC2016 # the stand-in expands its own arguments
-printf '#!/bin/sh\necho grim "$@" >>"%s"\nfor last; do :; done\n: >"$last"\n' "$marks" >"$fakes/grim"
+printf '#!/bin/sh\necho grim "$@" >>"%s"\nfor last; do :; done\n[ -x "%s" ] && exec "%s" "$@"\n: >"$last"\n' "$marks" "$grim" "$grim" >"$fakes/grim"
 mkdir -p "$dir/pictures"
 printf '#!/bin/sh\necho "%s"\n' "$dir/pictures" >"$fakes/xdg-user-dir"
 chmod +x "$fakes/xdg-user-dir"
@@ -277,6 +279,12 @@ fi
 startup_of "$flavor"
 
 companions=()
+notify=$repo/plugins/chora-notify
+notify_looks=()
+for f in "$notify"/looks/*/values.yaml; do
+    f=${f%/values.yaml}
+    notify_looks+=("${f##*/}=$f")
+done
 for f in "${flavors[@]}"; do
     case $f in
     tiling)
@@ -302,7 +310,7 @@ for f in "${flavors[@]}"; do
     construct) companions+=("construct chora-assistant") ;;
     esac
 done
-[[ " ${flavors[*]} " == *" xp "* ]] || companions+=("$flavor chora-notify")
+[[ " ${flavors[*]} " == *" xp "* ]] || companions+=("$flavor chora-notify --assets $notify/assets $(printf -- "--look %s " "${notify_looks[@]}")")
 
 if ((${#companions[@]})); then
     for tool in jq setsid dbus-daemon dbus-run-session; do
@@ -406,8 +414,9 @@ CHORA_SOCKET=$socket XDG_RUNTIME_DIR=$runtime "$bin/choractl" grant persona scre
 CHORA_SOCKET=$socket XDG_RUNTIME_DIR=$runtime "$bin/choractl" grant persona-check screen.capture methods.call >/dev/null
 
 mkfifo "$dir/voice/in"
+answer="This is the stand-in of the helper. It gives this answer to every question."
 exec 4<>"$dir/voice/in"
-CHORA_SOCKET=$socket XDG_RUNTIME_DIR=$runtime FAKE_VOICE_ENTRIES=$dir/voice/entries.json FAKE_VOICE_ANSWER=Hello \
+CHORA_SOCKET=$socket XDG_RUNTIME_DIR=$runtime FAKE_VOICE_ENTRIES=$dir/voice/entries.json FAKE_VOICE_ANSWER="$answer" \
     python3 -I "$repo/tests/fake-voice.py" "$dir/voice/claims" <&4 >"$dir/voice/voice.log" 2>&1 &
 voice_pid=$!
 echo 'voice.state {"state": "listening", "task": "", "said": ""}' >&4

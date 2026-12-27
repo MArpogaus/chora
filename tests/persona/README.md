@@ -30,7 +30,7 @@ driver here gives it exactly that.
   (a window `Probe window` with a frame that the look draws, so that a drag
   moves it, and the report of `chora-probe window --report` appended to
   `PERSONA_PROBE`, the file that `check.py end --probe` reads for T5) and a
-  helper `atlas` that answers `agent_say` with `Hello` after 3 seconds of
+  helper `atlas` that answers `agent_say` with a line that says it is a stand-in after 3 seconds of
   `working`. Start the window of T5 with `persona-probe`, not with a bare
   `chora-probe window`, which has no title bar to drag.
 - The programs that a click can run on the host are stand-ins in the PATH
