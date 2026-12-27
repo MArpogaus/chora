@@ -90,4 +90,4 @@ COSMETIC
 - sh-21: the task cut is per character and can leave a space before the ellipsis; a long task hides the step count.
 
 DEFERRED DEPENDENCIES
-- zbus 6 (#96) and serde-saphyr 2 (#87) are major bumps, deferred past rc 7.
+- serde-saphyr 2 (#87) is a major bump, deferred past rc 7.

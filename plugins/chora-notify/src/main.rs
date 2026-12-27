@@ -769,6 +769,7 @@ fn load_assets(dir: &Path, cache: &Path) -> Result<(Theme, Values), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bus::tests::{KillOnDrop, connect, private_bus};
 
     fn cache(test: &str) -> chora_kit::testing::TempDir {
         chora_kit::testing::TempDir::new(&format!("chora-notify-{test}"))
@@ -808,38 +809,6 @@ mod tests {
         let (_, values) = load_assets(&dir, &cache).expect("the XP folder loads");
         assert!(values.card.tail > 0, "the tail of XP's balloon");
         let _ = std::fs::remove_dir_all(cache);
-    }
-
-    struct KillOnDrop(std::process::Child);
-
-    impl Drop for KillOnDrop {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
-    }
-
-    /// A private session bus: its address and the daemon. `None` without
-    /// a `dbus-daemon` to start.
-    fn private_bus() -> Option<(String, KillOnDrop)> {
-        use std::io::{BufRead as _, BufReader};
-        let daemon = std::process::Command::new("dbus-daemon")
-            .args(["--session", "--nofork", "--print-address"])
-            .stdout(std::process::Stdio::piped())
-            .spawn()
-            .ok()?;
-        let mut daemon = KillOnDrop(daemon);
-        let mut address = String::new();
-        let stdout = daemon.0.stdout.take().unwrap();
-        BufReader::new(stdout).read_line(&mut address).unwrap();
-        Some((address.trim().to_owned(), daemon))
-    }
-
-    fn connect(address: &str) -> zbus::blocking::Connection {
-        zbus::blocking::connection::Builder::address(address)
-            .unwrap()
-            .build()
-            .unwrap()
     }
 
     /// A notify with the outcome of taking the bus name, on a fake core

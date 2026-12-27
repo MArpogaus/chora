@@ -1,7 +1,8 @@
 //! The notification server of the freedesktop specification on the
 //! session bus, so that `notify-send` and programs show their notifications.
-//! zbus serves the bus on its own thread; the calls reach the main loop
-//! through a channel, and the main loop sends the signals.
+//! zbus serves the bus on its own thread while the main loop does not call
+//! it; the calls reach the main loop through a channel, and the main loop
+//! sends the signals.
 
 use std::{
     collections::HashMap,
@@ -13,9 +14,8 @@ use std::{
 };
 
 use zbus::{
-    blocking::Connection,
+    Connection, OwnedVariant, block_on,
     fdo::{RequestNameFlags, RequestNameReply},
-    zvariant::OwnedValue,
 };
 
 const NAME: &str = "org.freedesktop.Notifications";
@@ -114,7 +114,7 @@ pub enum Signal {
 
 /// The icon of a notification: the `image-path` hint before `app_icon`,
 /// as the specification orders them.
-fn icon(app_icon: &str, hints: &HashMap<String, OwnedValue>) -> String {
+fn icon(app_icon: &str, hints: &HashMap<String, OwnedVariant>) -> String {
     ["image-path", "image_path"]
         .iter()
         .find_map(|key| {
@@ -154,7 +154,7 @@ impl Server {
         summary: String,
         body: String,
         actions: Vec<String>,
-        hints: HashMap<String, OwnedValue>,
+        hints: HashMap<String, OwnedVariant>,
         expire_timeout: i32,
     ) -> u32 {
         let _ = app_name;
@@ -224,7 +224,7 @@ impl Bus {
     /// The bus fails, or another server owns the name.
     pub fn start(ids: Ids) -> Result<Self, StartError> {
         Self::on(
-            Connection::session().map_err(|e| StartError::Failed(e.to_string()))?,
+            block_on(Connection::session()).map_err(|e| StartError::Failed(e.to_string()))?,
             ids,
         )
     }
@@ -238,30 +238,37 @@ impl Bus {
         let failed = |e: zbus::Error| StartError::Failed(e.to_string());
         let (tx, requests) = channel();
         let server = Server { requests: tx, ids };
-        conn.object_server().at(PATH, server).map_err(failed)?;
-        match conn.request_name_with_flags(NAME, RequestNameFlags::DoNotQueue.into()) {
+        let reply = block_on(async {
+            conn.object_server().at(PATH, server).await?;
+            conn.request_name_with_flags(NAME, RequestNameFlags::DO_NOT_QUEUE)
+                .await
+        });
+        match reply {
             Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => {
                 Ok(Self { conn, requests })
             }
             Ok(_) | Err(zbus::Error::NameTaken) => Err(StartError::Taken),
-            Err(err) => Err(StartError::Failed(err.to_string())),
+            Err(err) => Err(failed(err)),
         }
     }
 
     /// Sends a signal to the clients.
     pub fn emit(&self, signal: &Signal) {
         let sent = match signal {
-            Signal::Closed(id, reason) => self.conn.emit_signal(
+            Signal::Closed(id, reason) => block_on(self.conn.emit_signal(
                 None::<()>,
                 PATH,
                 NAME,
                 "NotificationClosed",
                 &(*id, *reason as u32),
-            ),
-            Signal::Action(id, key) => {
-                self.conn
-                    .emit_signal(None::<()>, PATH, NAME, "ActionInvoked", &(*id, key))
-            }
+            )),
+            Signal::Action(id, key) => block_on(self.conn.emit_signal(
+                None::<()>,
+                PATH,
+                NAME,
+                "ActionInvoked",
+                &(*id, key),
+            )),
         };
         if let Err(err) = sent {
             crate::log::log_warn!("{err}");
@@ -270,37 +277,60 @@ impl Bus {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    #[test]
-    fn a_second_server_finds_the_name_taken() {
-        let Ok(daemon) = std::process::Command::new("dbus-daemon")
+    /// A private session bus: its address and the daemon. `None` without
+    /// a `dbus-daemon` to start.
+    pub(crate) fn private_bus() -> Option<(String, KillOnDrop)> {
+        let daemon = std::process::Command::new("dbus-daemon")
             .args(["--session", "--nofork", "--print-address"])
             .stdout(std::process::Stdio::piped())
             .spawn()
-        else {
-            return;
-        };
+            .ok()?;
         let mut daemon = KillOnDrop(daemon);
         let mut address = String::new();
         let stdout = daemon.0.stdout.take().unwrap();
         std::io::BufRead::read_line(&mut std::io::BufReader::new(stdout), &mut address).unwrap();
-        let connect = || {
-            zbus::blocking::connection::Builder::address(address.trim())
-                .unwrap()
-                .build()
-                .unwrap()
+        Some((address.trim().to_owned(), daemon))
+    }
+
+    pub(crate) fn connect(address: &str) -> Connection {
+        block_on(zbus::connection::Builder::address(address).build()).unwrap()
+    }
+
+    #[test]
+    fn a_second_server_finds_the_name_taken() {
+        let Some((address, _daemon)) = private_bus() else {
+            return;
         };
-        let first = Bus::on(connect(), Ids::default()).expect("the name is free");
+        let first = Bus::on(connect(&address), Ids::default()).expect("the name is free");
         assert_eq!(
-            Bus::on(connect(), Ids::default()).err(),
+            Bus::on(connect(&address), Ids::default()).err(),
             Some(StartError::Taken)
         );
         drop(first);
     }
 
-    struct KillOnDrop(std::process::Child);
+    #[test]
+    fn a_client_is_answered_while_the_main_loop_does_not_call_the_bus() {
+        let Some((address, _daemon)) = private_bus() else {
+            return;
+        };
+        let bus = Bus::on(connect(&address), Ids::default()).expect("the name is free");
+        let (tx, answers) = channel();
+        std::thread::spawn(move || {
+            let client = connect(&address);
+            let close =
+                client.call_method(Some(NAME), PATH, Some(NAME), "CloseNotification", &7_u32);
+            tx.send(block_on(close).is_ok()).unwrap();
+        });
+        let wait = std::time::Duration::from_secs(10);
+        assert_eq!(answers.recv_timeout(wait), Ok(true));
+        assert_eq!(bus.requests.try_recv(), Ok(Request::Close(7)));
+    }
+
+    pub(crate) struct KillOnDrop(std::process::Child);
 
     impl Drop for KillOnDrop {
         fn drop(&mut self) {
@@ -321,7 +351,7 @@ mod tests {
         assert_eq!(icon("mail", &hints), "mail");
         hints.insert(
             "image-path".into(),
-            OwnedValue::try_from(zbus::zvariant::Value::from("file:///tmp/a.png")).unwrap(),
+            OwnedVariant::try_from(zbus::Variant::from("file:///tmp/a.png")).unwrap(),
         );
         assert_eq!(icon("mail", &hints), "/tmp/a.png");
     }

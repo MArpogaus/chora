@@ -35,7 +35,7 @@ check of each choice. [Decisions](decisions.md) records the result.
 | fontdb, harfrust, skrifa | text of `chora-xp` through usvg: the bundled Tahoma and the system fonts | fontdb and harfrust MIT; skrifa and read-fonts MIT OR Apache-2.0 |
 | zune-jpeg | `chora-xp` decodes JPEG wallpapers, such as XP's Bliss, into its PNG cache | MIT OR Apache-2.0 OR Zlib; Rust 1.75; with zune-core; resvg has it only behind `raster-images`, which also brings GIF and WebP |
 | chrono | the clock of the taskbar of `chora-xp`, in local time | MIT OR Apache-2.0; with iana-time-zone (MIT OR Apache-2.0) |
-| [zbus](https://github.com/z-galaxy/zbus) | the notification server of `chora-xp` on the session bus, through its blocking API | MIT; 5.19, because 6.0 has no blocking API; brings zvariant (MIT) and the smol crates (Apache-2.0 OR MIT) |
+| [zbus](https://github.com/z-galaxy/zbus) | the notification server `chora-notify` on the session bus, through `block_on` | MIT; at least 6.9, because a message with an unknown header field cuts an older one off from the bus (RUSTSEC-2026-0724); brings zruntime and zocket of the same project (MIT) |
 
 The theme of the XP flavor is artwork, not code: SVG files of Exposé and of
 the Windows XP pack of `kde-plasma-winxp-launcher`, two fonts, a wallpaper
