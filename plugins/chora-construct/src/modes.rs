@@ -425,11 +425,13 @@ impl Construct {
     /// again, through its window manager, when the person steps in and
     /// the face of then is at the front again. After a turn to another
     /// face it stays without. A step in by a method moves no keyboard.
-    pub(crate) fn give_the_keyboard_back(&mut self) {
-        let Some(surface) = self.cube.as_mut().and_then(cube::Host::take_focus) else {
-            return;
-        };
-        self.activate_in_face(&surface);
+    /// Whether there was such a window.
+    pub(crate) fn give_the_keyboard_back(&mut self) -> bool {
+        let window = self.cube.as_mut().and_then(cube::Host::take_focus);
+        if let Some(surface) = &window {
+            self.activate_in_face(surface);
+        }
+        window.is_some()
     }
 
     /// The window of a face gets the keyboard, through the window manager

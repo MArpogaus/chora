@@ -2,7 +2,7 @@
 //! on the fake core of `tests_construct`.
 
 use crate::view::Act;
-use chora_kit::testing::has;
+use chora_kit::testing::{focus_changed, has};
 
 use super::with_hint_bar;
 
@@ -119,15 +119,23 @@ fn the_bar_keeps_clear_of_the_open_chat() {
     assert_eq!(spans(serde_json::json!(null)), free);
 }
 
-/// A simulated user, 12-25: with a cube in the room every key of the walk was dead
-/// after the chat closed. The walk gets the keyboard back while the cube
-/// stands in the room; in a face its window has it.
+/// The walk gets the keyboard back from the chat while the cube stands in
+/// the room, and in a face too when nobody has it there, for Escape and the
+/// keys of the look; a window of the face, or a node of its manager as the
+/// desktop icons, keeps it.
 #[test]
 fn the_walk_has_the_keys_again_when_the_chat_closes_at_a_cube() {
     let (mut construct, _core, lines) = with_hint_bar("chat-keys-back");
     construct.active = true;
-    let mut walks = |act: Act| {
+    let node = |owner: Option<&str>| chora_scene::Event::FocusNode {
+        node: owner.map(|name| format!("{name}-keys")),
+        owner: owner.map(String::from),
+    };
+    let mut walks = |act: Act, window: Option<&str>, owner: Option<&str>| {
         let _ = construct.cube.as_mut().unwrap().view.act(act);
+        for event in [focus_changed(window), node(owner)] {
+            chora_kit::runtime::Plugin::event(&mut construct, event).unwrap();
+        }
         lines.lock().unwrap().clear();
         let event = chora_scene::Event::Emitted {
             event: "assistant.chat".into(),
@@ -138,8 +146,10 @@ fn the_walk_has_the_keys_again_when_the_chat_closes_at_a_cube() {
         let look = |line: &String| line.contains("focus_node") && line.contains(crate::LOOK);
         lines.lock().unwrap().iter().any(look)
     };
-    assert!(walks(Act::StepBack), "the cube stands in the room");
-    assert!(!walks(Act::StepIn), "the person is in a face");
+    assert!(walks(Act::StepBack, None, None), "the cube stands back");
+    assert!(walks(Act::StepIn, None, None), "nobody has it in the face");
+    assert!(!walks(Act::StepIn, Some("s2"), None), "a window has it");
+    assert!(!walks(Act::StepIn, None, Some("xp")), "the desktop has it");
 }
 
 /// Round 2 of the simulated users (12-25): the open chat covered the end
