@@ -2262,7 +2262,9 @@ again when the layer goes, so a look that holds the keyboard with a node
 asks <code>scene.query</code> with the filter <code>focused</code> before it says that it lost
 it (kit <code>Focus::refresh_node</code>, I3). Some layer surfaces take the
 keyboard on demand, for example the search field of a panel. A click on
-such a surface ends the focus of the node and gives it the keyboard.</p>
+such a surface ends the focus of the node and gives it the keyboard. When
+the surface goes, the node gets the keyboard back, as a focused surface
+does, unless another node or surface took it meanwhile.</p>
 <h2 id="window-managers">Window managers<a class="headerlink" href="#window-managers" title="Permanent link">&para;</a></h2>
 <p>Several window managers share the scene (D55). A window manager sets
 <code>claim</code> on a node, for example on its root group. At the first commit of
