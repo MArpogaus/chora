@@ -248,7 +248,7 @@ fi
 if [ "$HANDOVER_CELL" = co88 ]; then
     until_ok 'ctl query "id:construct-start-row-0" | jq -e ".[0].visible" >/dev/null' 40 || fail "co-88: no start card"
     settle
-    read -r rx ry < <(ctl query "id:construct-start-row-0" | jq -r '.[0].rects | to_entries[0].value | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"')
+    read -r rx ry < <(centre_of id:construct-start-row-0)
     echo "[{\"pointer_move\": {\"position\": [$rx, $ry]}}, {\"button\": {\"state\": \"pressed\"}}, {\"button\": {\"state\": \"released\"}}]" | ctl inject >/dev/null
     until_ok 'test "$(terms)" = 1' 80 || fail "co-88: a click on the row Terminal of the start card at $rx,$ry started no terminal: $(windows)"
     settle

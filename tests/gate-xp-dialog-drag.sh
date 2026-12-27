@@ -19,8 +19,6 @@ mkdir -p "$HOME"
 session_start "${SIZE:-1280x800@1}" -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 grant screen.capture input.inject
 rect() { ctl query "id:$1" | jq -r '(.[0].rects // {}) | to_entries[0].value // [] | map(floor) | join(" ")'; }
-centre() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | [.[0] + .[2] / 2, .[1] + .[3] / 2] | map(floor) | join(",")'; }
-click_node() { inject "[{\"pointer_move\": {\"position\": [$(centre "$1")]}}, {\"click\": {}}]"; }
 out=${SHOTS_OUT:-$shots}
 read -r w h <<<"$(ctl outputs | jq -r '.[0].size | map(floor) | join(" ")')"
 taskbar_ready() { [ -n "$(rect xp-panel-HEADLESS-1)" ]; }
@@ -28,7 +26,7 @@ until_ok taskbar_ready 60 || fail "no taskbar"
 read -r _ by _ _ <<<"$(rect xp-panel-HEADLESS-1)"
 drag() {
     local x y
-    IFS=, read -r x y <<<"$(centre "$1")"
+    read -r x y < <(centre_of "id:$1")
     inject "[{\"pointer_move\": {\"position\": [$x, $y]}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((x + $2 / 2)), $((y + $3 / 2))]}}]"
     inject "[{\"pointer_move\": {\"position\": [$((x + $2)), $((y + $3))]}}]"
 }

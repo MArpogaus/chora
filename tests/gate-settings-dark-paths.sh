@@ -68,16 +68,6 @@ shade() {
     if [ "$(luma "$@")" -lt 90 ]; then echo dark; else echo light; fi
 }
 dark_is() { [ "$(ctl get appearance.dark 2>/dev/null)" = "$1" ]; }
-centre() {
-    ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | "\((.[0] + .[2] / 2) | floor) \((.[1] + .[3] / 2) | floor)"'
-}
-click_at() { echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {}}]" | ctl inject - >/dev/null; }
-click_node() {
-    local c
-    until_ok "[ -n \"\$(ctl query 'id:$1' | jq -r '.[0].id // empty')\" ]" 40 || fail "no node $1"
-    c=$(centre "$1")
-    click_at "${c% *}" "${c#* }"
-}
 xp_item() {
     until_ok "ctl query kind:image | jq -e --arg t '$1' 'any(.[]; .meta.text == \$t)' >/dev/null" 40
     ctl query kind:image | jq -r --arg t "$1" 'first(.[] | select((.id | test("^xp-(item|menu-row)-")) and .meta.text == $t)).id'

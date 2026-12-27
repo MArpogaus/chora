@@ -134,9 +134,7 @@ red() {
     echo "RED: $*"
     reds+=("$*")
 }
-centre() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | [.[0] + .[2] / 2, .[1] + .[3] / 2] | map(floor) | join(",")'; }
 rect() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | map(floor) | join(" ")'; }
-click_node() { inject "[{\"pointer_move\": {\"position\": [$(centre "$1")]}}, {\"click\": {}}]"; }
 taskbar_stands() { [ "$(ctl query owner:panel | jq length)" -gt 0 ]; }
 dialog_cell() {
     local scale=$1 w h x y fw out

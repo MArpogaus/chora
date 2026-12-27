@@ -95,7 +95,7 @@ click() {
 holder_of() { ctl state "$1" | jq -r '.focus.holder // "none"'; }
 ctl capture "$shots/before.png" >/dev/null || fail "capture before"
 [ "$(holder_of xp)" = none ] || fail "xp joined and took the keyboard: $(ctl state xp | jq -c .focus)"
-icon=$(ctl query id:xp-icon-1 | jq -r '.[0].rects | to_entries[0].value | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"') ||
+icon=$(centre_of id:xp-icon-1) ||
     fail "xp shows no second desktop icon"
 read -r ix iy <<<"$icon"
 click "$ix" "$iy"
@@ -224,7 +224,7 @@ drop_focus() {
     until_ok '! focused 1' 8 || fail "$1: the core still focuses $w"
 }
 drop_focus mc-back
-rect=$(ctl query "id:$w" | jq -r '.[0].rects | to_entries[0].value | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"')
+rect=$(centre_of "id:$w")
 read -r wx wy <<<"$rect"
 click "$wx" "$wy"
 typed "mc c1"

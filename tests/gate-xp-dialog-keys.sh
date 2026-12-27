@@ -21,8 +21,6 @@ mkdir -p "$HOME"
 typed=$HOME/typed
 session_start 1280x800@1 -- "$bin/chora-xp" --theme "$repo/flavors/xp/theme"
 grant screen.capture input.inject
-centre() { ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | [.[0] + .[2] / 2, .[1] + .[3] / 2] | map(floor) | join(",")'; }
-click_node() { inject "[{\"pointer_move\": {\"position\": [$(centre "$1")]}}, {\"click\": {}}]"; }
 type_line() {
     inject "[{\"text\": {\"text\": \"$1\"}}]"
     key Return

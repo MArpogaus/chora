@@ -259,11 +259,16 @@ xp_stands() {
     until_ok "ctl query 'id:xp-panel-$1' | jq -e '.[0].rects | length > 0' >/dev/null" 80 || fail "xp shows no taskbar on $1"
 }
 wait_exported() { until_ok "ctl call '$1' state.get >/dev/null 2>&1" "${2:-120}"; }
-tile_spot() {
+centre_of() {
     local spot
-    # shellcheck disable=SC2016
-    until_ok 'spot=$(ctl query kind:surface | jq -er ".[0].rects | to_entries[0].value | \"\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)\"" 2>/dev/null)' 40 || return 1
+    until_ok "spot=\$(ctl query '$1' | jq -er '.[0].rects | to_entries[0].value | \"\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)\"' 2>/dev/null)" 40 || return 1
     echo "$spot"
+}
+tile_spot() { centre_of kind:surface; }
+click_node() {
+    local x y
+    read -r x y < <(centre_of "id:$1") || fail "no node $1 on a screen"
+    click_xy "$x" "$y"
 }
 grant() { "$bin/choractl" grant agent "$@" || fail "the grant $*"; }
 holds() {

@@ -103,10 +103,8 @@ click_share() {
 there() { ctl query "id:$1" | jq -e 'any(.[]; (.rects | length) > 0)' >/dev/null; }
 gone() { ! there "$1"; }
 click_id() {
-    local x y
     until_ok "there $1" 60 || fail "xp: no node $1"
-    read -r x y < <(ctl query "id:$1" | jq -r '.[0].rects | to_entries[0].value | "\(.[0] + .[2] / 2 | round) \(.[1] + .[3] / 2 | round)"')
-    click_xy "$x" "$y"
+    click_node "$1"
 }
 xp_effects() {
     key Super+comma
