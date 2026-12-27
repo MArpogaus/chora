@@ -765,6 +765,34 @@ mod output {
         );
     }
 
+    /// The windows of a large monitor that goes show whole on the screen of
+    /// the laptop, also one that is minimized; one larger than the screen
+    /// takes its size.
+    #[test]
+    fn the_windows_of_a_monitor_that_goes_show_whole() {
+        let (mut wm, _methods) = wm_on_fake_core("output-whole");
+        wm.event(Event::OutputChanged {
+            output: output_named("Y", [1280, 0], [2560, 1440]),
+        })
+        .unwrap();
+        placed(&mut wm, "far", [3316, 1088], [368, 268]);
+        placed(&mut wm, "minimized", [3316, 1088], [368, 268]);
+        wm.windows[1].shown = false;
+        placed(&mut wm, "large", [1300, 20], [2000, 1200]);
+        wm.event(Event::OutputRemoved { name: "Y".into() }).unwrap();
+        let [ax, ay, aw, ah] = wm.work_area();
+        for window in &wm.windows {
+            let [x, y, w, h] = window.rect();
+            assert!(x >= ax && y >= ay, "{}: {x} {y}", window.surface);
+            assert!(
+                x + w <= ax + aw && y + h <= ay + ah,
+                "{}: {:?}",
+                window.surface,
+                window.rect()
+            );
+        }
+    }
+
     /// The windows of a removed output go to the output that remains, to
     /// the same place as far as it fits; a maximized one fills it. The
     /// menu of the removed output closes.

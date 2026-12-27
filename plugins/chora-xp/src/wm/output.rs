@@ -25,7 +25,7 @@ impl Wm {
 
     /// Moves windows into the new area of their output: a maximized one
     /// fills it, another keeps its size where it fits, else it shrinks
-    /// to the area.
+    /// to the area. A minimized one only moves.
     pub(super) fn keep_inside(&mut self, windows: &[usize], area: Rect) -> Vec<Command> {
         let mut commands = Vec::new();
         for &i in windows {
@@ -37,11 +37,8 @@ impl Wm {
                 commands.extend(w.style(&mut self.theme, active));
                 continue;
             }
-            if !w.shown {
-                continue;
-            }
             let [x, y, fw, fh] = window::inside(w.rect(), area);
-            if [fw, fh] != w.outer() {
+            if w.shown && [fw, fh] != w.outer() {
                 commands.push(w.fit([x, y, fw, fh], active));
                 commands.extend(w.style(&mut self.theme, active));
             } else if [x, y] != w.pos {
@@ -65,6 +62,7 @@ impl Wm {
         if let Some(screen) = self.screens.remove(name) {
             if let Some(target) = self.screens.first().map(Screen::usable) {
                 commands.extend(self.move_windows(&mine, screen.usable(), target));
+                commands.extend(self.keep_inside(&mine, target));
             }
             commands.extend(self.claim());
             if self.screens.is_empty() && self.host.is_some() {
@@ -76,7 +74,7 @@ impl Wm {
     }
 
     /// Moves the windows of a removed output to the area of another one, to
-    /// the same place, as far as it fits.
+    /// the same place, as far as their title bars fit.
     fn move_windows(&mut self, windows: &[usize], from: Rect, target: Rect) -> Vec<Command> {
         (windows.iter())
             .flat_map(|&i| self.move_window(i, from, target))
