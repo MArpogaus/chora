@@ -1228,6 +1228,13 @@ impl Scene {
         self.focused_node = None;
     }
 
+    /// Gives the keyboard back to a node that a client focused before.
+    pub fn refocus_node(&mut self, id: &str) {
+        if self.nodes.contains_key(id) {
+            self.focused_node = Some(id.into());
+        }
+    }
+
     /// Whether a node is `ancestor` or below it.
     #[must_use]
     pub fn is_within(&self, id: &str, ancestor: &str) -> bool {

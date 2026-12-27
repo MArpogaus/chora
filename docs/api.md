@@ -422,7 +422,9 @@ again when the layer goes, so a look that holds the keyboard with a node
 asks `scene.query` with the filter `focused` before it says that it lost
 it (kit `Focus::refresh_node`, I3). Some layer surfaces take the
 keyboard on demand, for example the search field of a panel. A click on
-such a surface ends the focus of the node and gives it the keyboard.
+such a surface ends the focus of the node and gives it the keyboard. When
+the surface goes, the node gets the keyboard back, as a focused surface
+does, unless another node or surface took it meanwhile.
 
 ## Window managers
 
