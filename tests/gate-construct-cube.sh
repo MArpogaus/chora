@@ -1003,7 +1003,6 @@ until_ok 'test -z "$(virtuals)"' || fail "cube.close after the key left $(virtua
 until_ok "call cube.open '{}' >/dev/null 2>&1" || fail "cube.open before the kill: $(call cube.open '{}' 2>&1)"
 until_ok 'test "$(virtuals | wc -w)" = 4' || fail "no outputs before the kill"
 until_ok 'test "$(bars)" = 4' 80 || fail "no xp taskbars before the kill: $(bars)"
-until_ok "call state.get | jq -e '.busy == []' >/dev/null" 40 || fail "the flight into the cube does not end before the kill: $(call state.get | jq -c .busy)"
 known=" $(probe | awk '{print $1}' | tr '\n' ' ') "
 mine() { probe | awk -v known="$known" 'index(known, " " $1 " ") == 0'; }
 "$bin/chora-probe" window 60 160 120 >"$work/probe6.log" 2>&1 &

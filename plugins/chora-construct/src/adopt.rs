@@ -242,6 +242,9 @@ impl Construct {
         let launched =
             pane.is_none() && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
         let force = pane.is_some() || launched;
+        if free && !force && !self.overlay && self.face_takes() {
+            return self.hand_to_the_faces(surface);
+        }
         let shown_not_owned = self.overlay && pane.is_some();
         if shown_not_owned || free && (pane.is_some() || launched || !self.overlay) {
             self.adopt(surface, label, pane.as_ref(), self.started(), force)?;
@@ -256,6 +259,13 @@ impl Construct {
             }
         }
         Ok(())
+    }
+
+    /// Whether the person is in a face, or on the way there, and its
+    /// manager works: a window that the core gave to nobody goes to it, as
+    /// a pane would open out of sight.
+    fn face_takes(&self) -> bool {
+        self.in_a_face() && self.cube.as_ref().is_some_and(crate::cube::Host::works)
     }
 
     /// Whether the person looks at a cube that stands back: a program

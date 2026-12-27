@@ -23,6 +23,29 @@ fn super_t_with_the_key_sheet_over_a_face_starts_no_pane() {
     );
 }
 
+/// While the camera still flies into the cube the core gives a new window to
+/// nobody: it goes to the manager of the faces, and is no pane out of sight.
+/// A face that does not work yet takes none.
+#[test]
+fn a_window_that_opens_on_the_way_into_the_cube_goes_onto_the_face() {
+    use crate::cube::Health;
+    for (health, tag, panes) in [
+        (Health::Up, "flight-window", 1),
+        (Health::Starting, "flight-early", 2),
+    ] {
+        let (mut construct, core, lines) = in_a_face_beside_a_pane(tag, false);
+        construct.cube.as_mut().unwrap().health.fill(health);
+        let info = chora_scene::SurfaceInfo::default();
+        core.model().lock().unwrap().scene.add_surface("s7", info);
+        let created = super::free_window("s7", "foot");
+        construct.window_created(&created).unwrap();
+        assert_eq!(construct.panes.len(), panes, "{tag}");
+        let to = format!(r#""id":"s7","to":"{}""#, construct.face_manager());
+        let given = lines.lock().unwrap().join("\n").contains(&to);
+        assert_eq!(given, panes == 1, "{tag}");
+    }
+}
+
 /// co-78 (rc 2, MINOR): a window that opens in the face while the key
 /// sheet is open takes the keyboard from the sheet; the construct takes it
 /// back, so that Escape reaches the sheet, and notes the window, so that
