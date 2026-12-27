@@ -270,6 +270,7 @@ impl Mc {
         self.door_focus = None;
         self.level_close();
         self.rows = None;
+        self.keys = crate::keys::List::Six;
         self.sheet_window = None;
         self.previous = self.current.replace(name.into());
         self.trail.extend(self.previous.clone());

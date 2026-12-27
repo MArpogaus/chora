@@ -9,10 +9,10 @@ end or change the machine are stand-ins, and HOME is a new folder. After each RO
 what is open and ends the programs that it started. Then it measures the memory and the files of each program of chora.
 
 Red (exit 1): a program of chora ended; the core or a look logged an error or a panic; a window, a menu or a dialog that
-stays at rest; an invariant of tests/acts that breaks at rest; memory that grows by more than GROWTH_KB for each
-thousand acts, or files by more than one for each round. A red prints the seed and the last acts. The heap of the core
-moves up and down by 10 MB and more, so each growth comes with its error; a run whose error is too large to tell a leak
-from that is no pass either (exit 2): it needs more minutes, about 45.
+stays at rest; a window that has the keyboard and shows on no screen; an invariant of tests/acts that breaks at rest;
+memory that grows by more than GROWTH_KB for each thousand acts, or files by more than one for each round. A red prints
+the seed and the last acts. The heap of the core moves up and down by 10 MB and more, so each growth comes with its
+error; a run whose error is too large to tell a leak from that is no pass either (exit 2): it needs more minutes, about 45.
 """
 
 import argparse
@@ -95,6 +95,13 @@ def growth(samples, acts_a_round=ROUND):
     acts = (len(kept) - third) * acts_a_round / 1000
     error = 1.25 * math.sqrt((statistics.variance(first) + statistics.variance(last)) / third)
     return (statistics.median(last) - statistics.median(first)) / acts, error / acts
+
+
+def unseen_window(focused, shown):
+    """The line about a window that has the keyboard, with no node before it, and is not among the nodes shown."""
+    if len(focused) != 1 or focused[0].get("kind") != "surface" or focused[0]["id"] in shown:
+        return []
+    return [f"the window {focused[0]['id']} has the keyboard and shows on no screen"]
 
 
 def grows(per_1000, error):
@@ -216,6 +223,15 @@ class Soak:
         """The look of the run first, then those that joined it, as the desktop in a face of the construct."""
         return [self.look, *sorted(LOOKS.keys() & self.checker.session.clients() - {self.look})]
 
+    def unseen(self):
+        """The window that has the keyboard and shows on no screen, before the rest. The camera of the construct may look away from
+        its window, and a node or the chat takes the keys before a window."""
+        if self.look == "construct" or self.core.call("scene.query", {"selector": "id:hud-chat"}):
+            return []
+        nodes = self.core.call("scene.query", {"selector": "*", "filter": {"focused": True}})
+        shown = {box.get("node") for screen in self.core.call("scene.boxes", {}).values() for box in screen["boxes"]}
+        return unseen_window(nodes, shown)
+
     def judge(self):
         """What is wrong at rest, as lines."""
         alive = self.programs.of_chora()
@@ -275,8 +291,10 @@ def main():
             try:
                 for _ in range(ROUND):
                     soak.do()
+                time.sleep(0.6)
+                unseen = soak.unseen()
                 soak.rest()
-                wrong = soak.judge()
+                wrong = unseen + soak.judge()
             except (RuntimeError, OSError, ValueError) as err:
                 wrong = [f"the session broke: {type(err).__name__}: {str(err)[:300]}"]
             rounds += 1

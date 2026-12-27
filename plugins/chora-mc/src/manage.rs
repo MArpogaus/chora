@@ -263,8 +263,9 @@ impl Mc {
         self.renumber()
     }
 
-    /// A click of the user: on a window or a docked app it gives that the
-    /// keyboard, on a line of the overview it shows that scene, on the mark
+    /// A click of the user: on the window of the page that shows or a
+    /// docked app it gives that the keyboard, on the window of a page that
+    /// still fades out it does nothing, on a line of the overview it shows that scene, on the mark
     /// of a page that goes on it scrolls to the next screen. A press of
     /// `input.inject` does neither, unless the plugin accepts injected
     /// input.
@@ -272,8 +273,12 @@ impl Mc {
         if injected && !self.rt.accepts_injected() {
             return Ok(());
         }
-        let mut ours = self.windows.values().chain(self.docks.values());
-        if ours.any(|s| s == node) {
+        let shown = self.current.as_ref().and_then(|c| self.windows.get(c));
+        if shown
+            .into_iter()
+            .chain(self.docks.values())
+            .any(|s| s == node)
+        {
             if self.focus.lost_to_other(crate::NAME) {
                 self.focus.reclaim();
             }
@@ -574,7 +579,7 @@ mod tests {
         let wheel = crate::wheel_id(super::OVERVIEW);
         mc.click(&wheel, on_line, true).unwrap();
         assert_eq!(mc.current.as_deref(), Some(super::OVERVIEW), "a scene");
-        mc.windows.insert("terminal".into(), "s1".into());
+        mc.windows.insert(super::OVERVIEW.into(), "s1".into());
         let focuses = || model.lock().unwrap().focuses.len();
         let before = focuses();
         mc.click("s1", on_line, true).unwrap();
@@ -596,7 +601,8 @@ mod tests {
     #[test]
     fn a_click_reclaims_the_keyboard_from_a_foreign_node() {
         let (mut mc, model) = testing::mc("reclaim", [1920, 1080]);
-        mc.windows.insert("terminal".into(), "s1".into());
+        mc.show("agenda", true).unwrap();
+        mc.windows.insert("agenda".into(), "s1".into());
         mc.click("s1", [0.0, 0.0], false).unwrap();
         let focuses = || model.lock().unwrap().focuses.len();
         let sent = focuses();

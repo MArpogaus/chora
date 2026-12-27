@@ -1705,6 +1705,34 @@ mod tests {
         assert_eq!(mc.keys, crate::keys::List::Six);
     }
 
+    /// A page turn ends the full key list, as it ends the settings: the
+    /// window of the next page has the keyboard, and Escape would not
+    /// reach the list.
+    #[test]
+    fn the_full_key_list_goes_with_a_page_turn() {
+        let (mut mc, _model) = crate::testing::mc("keys-turn", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        mc.windows.insert("morning".into(), "s1".into());
+        mc.keys = crate::keys::List::All;
+        mc.show("morning", true).unwrap();
+        assert_eq!(mc.focus.surface.as_deref(), Some("s1"));
+        assert_eq!(mc.keys, crate::keys::List::Six);
+    }
+
+    /// A click right after a page turn hits the window of the page before,
+    /// which still fades out: it stays without the keyboard, for nobody
+    /// sees what a person types into it.
+    #[test]
+    fn a_click_on_the_window_of_a_page_that_fades_out_leaves_the_keyboard() {
+        let (mut mc, _model) = crate::testing::mc("click-fading", [1280, 800]);
+        mc.windows.insert("agenda".into(), "s1".into());
+        mc.show("agenda", true).unwrap();
+        mc.show("morning", true).unwrap();
+        assert!(mc.held_page().is_some());
+        mc.click("s1", [0.0, 0.0], false).unwrap();
+        assert!(mc.held_page().is_some(), "the page keeps the keyboard");
+    }
+
     /// A page that the user shows takes the keyboard with its node, so
     /// that its plain keys arrive.
     #[test]

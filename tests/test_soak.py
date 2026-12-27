@@ -56,6 +56,11 @@ class TestSoak(unittest.TestCase):
     def test_a_start_that_fills_its_caches_is_no_leak(self):
         self.assertEqual(soak.growth([100000, 140000, 155000] + [160000] * 60), (0, 0))
 
+    def test_a_window_with_the_keyboard_shows_on_a_screen(self):
+        window, page = {"id": "s1", "kind": "surface"}, {"id": "page", "kind": "group"}
+        for focused, shown, red in (([window], {"page"}, True), ([window], {"s1"}, False), ([window, page], {"page"}, False), ([], set(), False)):
+            self.assertEqual(bool(soak.unseen_window(focused, shown)), red, (focused, shown))
+
 
 if __name__ == "__main__":
     unittest.main()
