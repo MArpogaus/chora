@@ -1055,11 +1055,13 @@ impl Tiling {
     /// A window that follows the pointer.
     ///
     fn handle_scene(&mut self, event: Event) -> Result<(), ClientError> {
-        match self.focus.hear(&event) {
-            Some(Some(_window)) => return self.hide_sheets(),
-            Some(None) => return Ok(()),
-            None if matches!(event, Event::FocusNode { .. }) => return Ok(()),
-            None => {}
+        let focus = self.focus.hear(&event).is_some();
+        if chora_kit::wm::focus::taken(&event, NAME) {
+            self.focus.drop_node();
+            return self.hide_sheets();
+        }
+        if focus || matches!(event, Event::FocusNode { .. }) {
+            return Ok(());
         }
         match event {
             event if Book::hears(&event) => return self.lifecycle(&event),
@@ -2791,6 +2793,10 @@ mod tests {
             .event(chora_kit::testing::focus_changed(Some("s1")))
             .unwrap();
         assert!(!tiling.sheet_open());
+        tiling.toggle_keys().unwrap();
+        let (node, owner) = (Some("xp-keys".into()), Some("xp".into()));
+        tiling.event(Event::FocusNode { node, owner }).unwrap();
+        assert!(!tiling.sheet_open(), "another look took it");
     }
 
     #[test]

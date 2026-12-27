@@ -359,6 +359,18 @@ fn a_destroyed_window_does_not_hold_the_focus() {
     assert_eq!(focus.core(), None);
 }
 
+/// A sheet goes when a window or a node of another client takes the
+/// keyboard, and stays when nobody or a layer does.
+#[test]
+fn a_window_and_a_node_of_another_client_take_the_keyboard() {
+    let taken = |event: &Event| chora_kit::wm::focus::taken(event, "mc");
+    assert!(taken(&changed(Some("s1"))));
+    assert!(!taken(&changed(None)));
+    assert!(taken(&node_event(Some("xp-keys"), Some("xp"))));
+    assert!(!taken(&node_event(Some("mc-page"), Some("mc"))));
+    assert!(!taken(&node_event(None, None)), "a layer over the page");
+}
+
 /// A layer that takes the keyboard, as the launcher, makes the look drop its
 /// node; when the layer goes, the core tells that the node has the keyboard
 /// again. The look then holds it, and says so (soak of mc, 12-26).

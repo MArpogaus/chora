@@ -456,13 +456,14 @@ impl Mc {
         if chora_kit::wm::Book::hears(event) {
             self.lifecycle(event)?;
         }
-        let Some(surface) = self.focus.hear(event) else {
+        let focus = self.focus.hear(event);
+        if chora_kit::wm::focus::taken(event, NAME) {
+            self.sheet_goes()?;
+        }
+        let Some(surface) = focus else {
             return Ok(false);
         };
         self.core_focus = surface.map(String::from);
-        if surface.is_some() {
-            self.sheet_goes()?;
-        }
         self.sync_keys().map(|()| true)
     }
 

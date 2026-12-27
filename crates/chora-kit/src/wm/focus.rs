@@ -44,6 +44,21 @@ pub fn changed(event: &Event) -> Option<Option<&str>> {
     }
 }
 
+/// Whether the event says that the look `name` has no keyboard any more: a
+/// window took it, such as a terminal that its key started, or a node of
+/// another client, such as the desktop that a click beside a list hit. A
+/// sheet or a list that needs the keyboard then goes, as Escape reaches it
+/// no more. A layer that takes the keyboard for a moment, as a launcher,
+/// gives it back and is no loss.
+#[must_use]
+pub fn taken(event: &Event, name: &str) -> bool {
+    match event {
+        Event::FocusChanged { surface } => surface.is_some(),
+        Event::FocusNode { owner, .. } => owner.as_ref().is_some_and(|owner| owner != name),
+        _ => false,
+    }
+}
+
 /// Who holds the keyboard, seen from one look.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Holder {

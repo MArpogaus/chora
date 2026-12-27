@@ -349,6 +349,9 @@ impl Construct {
         } = event
         {
             self.walk_had_keys = owner == crate::NAME;
+            if chora_kit::wm::focus::taken(event, crate::NAME) {
+                self.sheet_goes()?;
+            }
         }
         let Some(surface) = self.focus.hear(event) else {
             return Ok(false);

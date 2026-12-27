@@ -385,7 +385,7 @@ click outside closes it, and the window that had the keys gets them back.
 
 In tiling, mc and the construct the key list and the settings also close when
 a window takes the keyboard, such as a terminal that you start while they
-show. In mc a window lends them its keyboard and has it back when they close.
+show, or another look, such as the desktop in a face that you click. In mc a window lends them its keyboard and has it back when they close.
 In a face of the cube the sheet of the construct keeps the keyboard instead.
 
 `MOD+Shift+space` goes to the next layout, `MOD+Ctrl+Shift+space` to the

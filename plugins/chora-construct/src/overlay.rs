@@ -386,10 +386,11 @@ impl Construct {
         self.draw_modes()
     }
 
-    /// A window took the keyboard, such as a terminal that its key started:
-    /// the key list or the settings go, as Escape reaches them no more, and
-    /// the window keeps the keyboard.
+    /// A window or another look took the keyboard: the window list, the key
+    /// list or the settings go, as Escape reaches them no more, and leave
+    /// the keyboard where it is.
     pub(crate) fn sheet_goes(&mut self) -> Result<(), ClientError> {
+        self.close_list()?;
         if !self.help {
             return Ok(());
         }

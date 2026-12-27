@@ -436,6 +436,23 @@ pub(crate) mod tests {
         }
     }
 
+    /// A click beside the window list hits the desktop in the face, which
+    /// takes the keyboard: the list goes (12-27).
+    #[test]
+    fn the_window_list_goes_when_another_look_takes_the_keyboard() {
+        let (mut c, _core) = construct("state-list-goes", false);
+        c.active = true;
+        let took = |owner: &str| chora_scene::Event::FocusNode {
+            node: Some("keys".into()),
+            owner: Some(owner.into()),
+        };
+        c.open_list().unwrap();
+        c.event(took(crate::NAME)).unwrap();
+        assert!(c.list.is_some(), "the construct has the keyboard");
+        c.event(took("xp")).unwrap();
+        assert!(c.list.is_none());
+    }
+
     /// The help is open while it shows.
     #[test]
     fn the_help_is_open_while_it_shows() {

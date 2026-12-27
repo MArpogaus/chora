@@ -421,9 +421,8 @@ impl Tiling {
 
     /// Hides the key list and the shared settings and gives the keyboard
     /// back: to the focused window, or to the desktop of tiling when it
-    /// held the keyboard before (D119). Does nothing when none shows. A
-    /// window that takes the keyboard, such as a terminal that its key
-    /// started, hides them too: Escape reaches them no more.
+    /// held the keyboard before (D119). Does nothing when none shows. So
+    /// does a window or another look that takes the keyboard.
     pub(super) fn hide_sheets(&mut self) -> Result<(), ClientError> {
         self.card = None;
         for id in [keys::KEYS, CARD] {

@@ -253,8 +253,8 @@ impl Mc {
         }
     }
 
-    /// A window took the keyboard, such as a terminal that its key started:
-    /// the sheet that had it goes, as Escape reaches it no more.
+    /// A window or another look took the keyboard: the sheet that had it
+    /// goes, as Escape reaches it no more.
     pub(crate) fn sheet_goes(&mut self) -> Result<(), ClientError> {
         self.sheet_window = None;
         if self.keys == keys::List::All {
