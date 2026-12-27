@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Compare two tour captures per act and capture (design/tour-v9.md section 6).
+"""Compare two tour captures per act and capture (archive/design/tour-v9.md section 6).
 
 Usage: tests/tour-diff.py BASE CAND [--intended demo/tour/intended.toml] [--json]
 

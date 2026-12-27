@@ -425,7 +425,7 @@ class CaptureDumps(unittest.TestCase):
 
 
 class SceneIds(unittest.TestCase):
-    """rw-2: dumps and intended.toml name an act by the scene id of design/tour-v9.md (`scene=` of the
+    """rw-2: dumps and intended.toml name an act by the scene id of archive/design/tour-v9.md (`scene=` of the
     act), not by its number in the chapter; a later act of the same scene takes a letter (`h1b`)."""
 
     CHAPTERS = ("xp", "tiling", "mc", "construct", "handover")
@@ -449,18 +449,18 @@ class SceneIds(unittest.TestCase):
 
     @staticmethod
     def design_scenes():
-        """The scene ids of the tables of design/tour-v9.md: the file of the checkout, else the one of
+        """The scene ids of the tables of archive/design/tour-v9.md: the file of the checkout, else the one of
         origin/claude/session-log (the design lives on that branch)."""
         import re
         import subprocess
 
-        path = ROOT / "design" / "tour-v9.md"
+        path = ROOT / "archive" / "design" / "tour-v9.md"
         if path.exists():
             text = path.read_text()
         else:
-            run = subprocess.run(["git", "show", "origin/claude/session-log:design/tour-v9.md"], cwd=ROOT, capture_output=True, text=True)
+            run = subprocess.run(["git", "show", "origin/claude/session-log:archive/design/tour-v9.md"], cwd=ROOT, capture_output=True, text=True)
             if run.returncode:
-                raise unittest.SkipTest("design/tour-v9.md is neither in the checkout nor on origin/claude/session-log")
+                raise unittest.SkipTest("archive/design/tour-v9.md is neither in the checkout nor on origin/claude/session-log")
             text = run.stdout
         return set(re.findall(r"^\| ([xtmch]\d+) \|", text, re.M))
 
@@ -469,7 +469,7 @@ class SceneIds(unittest.TestCase):
         self.assertTrue({"x1", "t1", "m1", "c1", "h1"} <= known, known)
         for chapter in self.CHAPTERS:
             odd = sorted({scene for d, scene in self.acts(chapter) if scene not in known and scene not in self.OFF_DESIGN.get(chapter, ())})
-            self.assertEqual(odd, [], f"{chapter}: scene ids that design/tour-v9.md does not name")
+            self.assertEqual(odd, [], f"{chapter}: scene ids that archive/design/tour-v9.md does not name")
 
     OFF_DESIGN = {"xp": ("x12",)}
     """rv-1: the three cube acts of xp (Ctrl+Alt+Right, Ctrl+Alt+Left, Super drag) keep `x12`, an id the design
@@ -479,7 +479,7 @@ class SceneIds(unittest.TestCase):
 
     def test_the_off_design_ids_are_three_acts_of_xp_and_the_design_has_not_caught_up(self):
         known = self.design_scenes()
-        self.assertEqual(known & {"x12"}, set(), "design/tour-v9.md names x12 now: empty OFF_DESIGN")
+        self.assertEqual(known & {"x12"}, set(), "archive/design/tour-v9.md names x12 now: empty OFF_DESIGN")
         self.assertEqual([d[:20] for d, scene in self.acts("xp") if scene == "x12"], ["'Ctrl+Alt+Right: tur", "'Ctrl+Alt+Left: back", "'Super held, drags o"])
 
     def test_the_send_to_act_is_h2_and_start_is_h1(self):
@@ -529,7 +529,7 @@ class SceneIds(unittest.TestCase):
 
 class OldBuild(unittest.TestCase):
     """F7 r1: the v9 harness replays on 733967aa, which has no `scene.boxes` and no `state.get` of
-    chora-notify (design/tour-v9.md section 6): it degrades, it does not break."""
+    chora-notify (archive/design/tour-v9.md section 6): it degrades, it does not break."""
 
     class Core:
         def __init__(self, error=None):
@@ -790,7 +790,7 @@ def act_calls(chapter):
 
 
 def check_of(chapter, name):
-    """A check function that a chapter exports (design/tour-v9.md: the rows of the chapter use it)."""
+    """A check function that a chapter exports (archive/design/tour-v9.md: the rows of the chapter use it)."""
     module = importlib.import_module(f"chapters.{chapter}")
     fn = getattr(module, name, None)
     assert fn is not None, f"chapters/{chapter}.py has no check `{name}`"
@@ -798,7 +798,7 @@ def check_of(chapter, name):
 
 
 class ChaptersARows(unittest.TestCase):
-    """F7 (design/tour-v9.md sections 1, 2, 5; lane CHAPTERS-A): every act row of xp, tiling and
+    """F7 (archive/design/tour-v9.md sections 1, 2, 5; lane CHAPTERS-A): every act row of xp, tiling and
     handover has an `expect` (no bare `inv` row) and a `contract` or `cells`, and an `expect` turns
     red on a wrong state."""
 
@@ -921,7 +921,7 @@ CHAPTERS_B = ("mc", "construct")
 
 
 class ChaptersB(unittest.TestCase):
-    """F7 (design/tour-v9.md section 8, lane 5): every act row of mc and construct says what it
+    """F7 (archive/design/tour-v9.md section 8, lane 5): every act row of mc and construct says what it
     expects, so `run.py --check` counts no `inv` row for these chapters."""
 
     def test_every_row_has_an_expect(self):

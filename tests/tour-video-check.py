@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Check a chapter video of the tour (design/tour-v9.md section 6, "Video checker").
+"""Check a chapter video of the tour (archive/design/tour-v9.md section 6, "Video checker").
 
 Usage: tests/tour-video-check.py VIDEO.mp4 [--cut START,END]... [--samples samples.json]
 

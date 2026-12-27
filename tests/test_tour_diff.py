@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Selftest of the tour comparison tools (design/tour-v9.md section 6): each planted case is
+"""Selftest of the tour comparison tools (archive/design/tour-v9.md section 6): each planted case is
 flagged by the tool (a moved node, a changed blob, a flicker frame, a freeze, a black stretch,
 a screen-fixed node that moves in a camera move) and a clean case is not.
 

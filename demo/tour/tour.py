@@ -86,7 +86,7 @@ CAPTURES = "captures"
 
 
 def act_id(slug, number, scene=None, seen=None):
-    """The id of an act in the files of a take: the scene id of design/tour-v9.md that the act names
+    """The id of an act in the files of a take: the scene id of archive/design/tour-v9.md that the act names
     with `scene=` (`h2` is the Send To act of the handover), and for a later act of the same scene
     the scene id and a letter (`h1`, `h1b`, `h1c`); `seen` counts the acts of each scene so far. An
     act without a scene is the letter of its look and its number in the chapter (`x3`; `md4` in the
@@ -518,10 +518,10 @@ class Tour:
     def act(self, kind, description, expected, still=None, settle=0.8, lead=None, tail=None, *, expect=None, contract=None, cells=(), capture=None, todo=False, known=None, opens=(), closes=(), disconnects=(), scene=None):
         """Open an act: pause, mark its start. Use with a following `done`.
 
-        An act is a row of design/tour-v9.md: `expect` (an `Expect` of tests/acts/harness.py,
+        An act is a row of archive/design/tour-v9.md: `expect` (an `Expect` of tests/acts/harness.py,
         judged with every invariant at the next read of the session after `done`), `contract`
         (a persona contract, T1..M2), `cells` (the gate cells the act repeats on screen),
-        `capture` (Q, Q+t, H50), `scene` (the scene id of design/tour-v9.md, `h2`; it names the act in the dumps
+        `capture` (Q, Q+t, H50), `scene` (the scene id of archive/design/tour-v9.md, `h2`; it names the act in the dumps
         and in intended.toml), `todo` (a stub for an act that waits for xp-give: no
         check, a `todo` row) and `known` (`"I4: why"`: the invariant that is red today and why,
         the way a row of tests/acts/known-red.toml does; only a red of that invariant is shown

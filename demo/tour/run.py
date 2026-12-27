@@ -6,7 +6,7 @@
 Without `--check` each chapter is recorded (MP4, stills, rows) in TOUR_OUT and the timeline table
 is assembled. With `--check` the same rows run without video and pace work: no chunks, no stills,
 nothing encoded; the rows go to a scratch folder. Either way every act with an `expect` is judged
-by the act harness (design/tour-v9.md section 0): `green` when its `expect` held, `inv` when it has
+by the act harness (archive/design/tour-v9.md section 0): `green` when its `expect` held, `inv` when it has
 none and only the invariants held. Prints one line per chapter and a `RED` line per red act; `todo` rows (stubs that wait for xp-give) are counted, not judged. Exit 1 when a row is red.
 """
 
@@ -71,7 +71,7 @@ def clear_captures(out, names):
 def main(argv):
     """With TOUR_BASELINE set (the replay on 733967aa) a chapter that stops at an act the old build
     cannot do, a RuntimeError that says the method is missing (`tour.NO_METHOD`), is `baseline: none`
-    from there on, with its reason (design/tour-v9.md section 6), and no BROKE; any other error is
+    from there on, with its reason (archive/design/tour-v9.md section 6), and no BROKE; any other error is
     BROKE as on the candidate. `baseline-none.json` in the folder of the take lists, per chapter, its
     reason and the `<act>.<capture>` names that the chapter planned and did not take: the
     `baseline_none` of intended.toml."""

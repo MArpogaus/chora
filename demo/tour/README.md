@@ -2,7 +2,7 @@
 
 One set of scripts records a scripted tour of the four looks (xp, tiling, mc, construct) with
 `choractl record`: 30 fps, 1280x720 (handover 1920x1080), `--pointer arrow`, one MP4 per chapter and
-one joined MP4, a still per act, a timeline table. Design: `design/tour-v9.md` (on `claude/session-log`).
+one joined MP4, a still per act, a timeline table. Design: `archive/design/tour-v9.md` (on `claude/session-log`).
 
 | File | What |
 |------|------|
