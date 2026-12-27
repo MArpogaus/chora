@@ -246,6 +246,7 @@ XP_PARTS = {"xp", "desk", "panel"}
 STATE_WORD = re.compile(r"-state$")
 KEY_LINE = re.compile(r"(?:^|[-_])(?:keys?|keycap|button|btn)(?:[-_]|$)|-k$|^construct-mode-")
 LETTER = 3.0
+FAR_LINE = 12.0
 READ = 4.5
 READ_KEY = 7.0
 LEADING = 0.25
@@ -607,11 +608,11 @@ def least_px(owner, look):
 
 def turned_away(snap, nodes, output, box, words, rect):
     """Whether nobody reads a text on a plane in the space: it is squeezed below LETTER pixels a letter, as on a seat of a
-    cylinder seen from its edge, whose strokes mix with their ground whatever their colour is, or the person stands in a face
-    of the cube, which hides the space."""
+    cylinder seen from its edge, or so far away that its line is lower than FAR_LINE, so that its strokes mix with their
+    ground whatever their colour is, or the person stands in a face of the cube, which hides the space."""
     if placement(snap, nodes, output, box) is not None:
         return False
-    return rect[2] / len(words) < LETTER or front_face(snap) is not None
+    return rect[2] / len(words) < LETTER or rect[3] < FAR_LINE or front_face(snap) is not None
 
 
 def letters(rect):

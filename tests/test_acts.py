@@ -1508,6 +1508,17 @@ class GuideContrast(unittest.TestCase):
             found = breaches("I6", snap(), snap(nodes=[*snap().nodes, node], shots=shots))
             self.assertEqual(any("contrast" in b for b in found), red, (width, bool(matrix), found))
 
+    def test_a_word_far_away_in_the_space_has_no_contrast_to_measure(self):
+        """The far seat of a cylinder: letters seven pixels high; the same word near is measured."""
+        turned = [1.0 if i % 5 == 0 else 0.0 for i in range(16)]
+        turned[2] = 0.5
+        for height, red in ((10, False), (20, True)):
+            node = text_node("mc-line", "Next step", (100, 100, 80, height)) | {"font_size": 16}
+            node["transform"] = {"matrix": turned}
+            shots = shot(ink=(200, 200, 200), at=(100, 102, 80, height // 2))
+            found = breaches("I6", snap(), snap(nodes=[*snap().nodes, node], shots=shots))
+            self.assertEqual(any("contrast" in b for b in found), red, (height, found))
+
     def test_a_line_whose_letters_lie_under_a_card_is_not_measured(self):
         """The line box holds leading, which may stick out below a card that covers the letters."""
         node = text_node("mc-line", "Show column", (100, 100, 80, 28)) | {"font_size": 16}
