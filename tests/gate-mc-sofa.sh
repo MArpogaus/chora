@@ -59,6 +59,9 @@
 #   more        a page that does not fit shows a mark at its foot that more
 #               follows, and none at its end or when it fits (rmm1-4)
 #
+#   (After a red cell its menu closes and the real fuzzel goes, or the next
+#   two that open the launcher are red as well.)
+#
 #   launcher-theme  the launcher (Super+Space) and the power menu
 #               (Super+Shift+E) take the theme of mc: the box has the colour
 #               of the page and its text at least 4.5 to 1 on it (rpx1-10)
@@ -573,6 +576,9 @@ menu_theme() {
     [ "$red $green $blue" = "$want" ] || fail "the $name has the box $red $green $blue, not the page background $want of the $theme theme (rpx1-10)"
     jq -ne --arg r "$ratio" '($r | tonumber) >= 4.5' >/dev/null || fail "the text of the $name has the contrast $ratio to its box, under 4.5 (rpx1-10)"
 }
+menu_place_is_bare() {
+    until_ok '[ "$(menu_look "'"$1"'" | cut -d" " -f1)" = 1.00 ]' 40 || fail "the page shows something where the $2 comes: $(menu_look "$1")"
+}
 menu_gone() { until_ok '! session_pids -x fuzzel >/dev/null' 40 || fail "a menu stays open"; }
 cell_launcher_theme() {
     local left
@@ -580,11 +586,13 @@ cell_launcher_theme() {
     until_ok '[ "$(current)" = agenda ]' 20 || fail "no agenda: $(current)"
     : >"$work/fake/real"
     left=$(text_rect "Dinner with the family" | jq '.[0] | floor')
+    menu_place_is_bare "$left 284 200 80" "launcher"
     key Super+space
     menu_theme "launcher" "$left" 284 200 80
     shot launcher-theme
     key Escape
     menu_gone
+    menu_place_is_bare "$left 340 140 40" "power menu"
     key Super+Shift+e
     menu_theme "power menu" "$left" 340 140 40
     shot power-theme
@@ -856,6 +864,11 @@ cell_rooms_pill_status() {
 }
 
 cell_reset() {
+    if session_pids -x fuzzel >/dev/null; then
+        key Escape
+        menu_gone
+    fi
+    rm -f "$work/fake/real" "$work/fake/pick"
     if ctl query id:hud-chat | jq -e 'length > 0' >/dev/null 2>&1; then
         key Escape
         until_ok '! ctl query id:hud-chat | jq -e "length > 0" >/dev/null' 20
