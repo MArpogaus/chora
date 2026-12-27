@@ -4,15 +4,15 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, 08:20 UTC)
-- dev = 06c5cc70e, green there. 0afce5efe (dots on the grip of tiling, check of words in the space) in CI.
+## State (12-27, 09:05 UTC)
+- dev = 06c5cc70e, green there. dd2535d1e in CI.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks). No crash so far, no leak over
   the bound of 4 MB for 1000 acts. **Green: xp 31** (187 rounds) and **tiling 52** (204 rounds, 06c5cc70e). Red runs before: xp 11, 12; tiling 21, 22;
   mc 11, 21; construct 6, 32. Most reds were faults of the check. **Bugs of the product:** mc 11 round 148 (key list stays open),
   construct 6 (window list beside the chat), construct 32 (no keyboard at all once a clicked window ends), and those below.
-  Void (my error): construct 41, tiling 42. construct 51: 1 red of 172 rounds, a fault of the check, fixed. Now all four on 0afce5efe, two at a time: construct 61 and mc 62, then xp 63 and tiling 64, from copies that
-  no build touches (`/tmp/xr/frozen-*`, `hsoak6.sh`).
+  Void (my error): construct 41, tiling 42. construct 51: 1 red of 172 rounds, a fault of the check. construct 61 round 15: **a bug**, nobody
+  had the keys once the chat closed in an empty face (b6bf0ac5a). Now all four on dd2535d1e: xp 63 and tiling 64, then construct and mc.
   xp grows by one step of 14 MB, then stays level; the cause is not known.
 - Found so and fixed: a hidden window with the keyboard in mc, keyboard lost after the chat, clicks swallowed for 10 s after the
   launcher of tiling, a chat opened right after login without its look, no keyboard after a program ended while construct flew to it.
