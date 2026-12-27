@@ -1127,7 +1127,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::context::Switcher;
+    use crate::context::{Place, Switcher};
 
     #[test]
     fn the_last_helper_reopens_when_it_is_the_only_one() {
@@ -1616,6 +1616,11 @@ mod tests {
         assert!(session.keyboard());
         let start = Instant::now();
         let mut switcher = Switcher::new();
+        let tiling = Place {
+            space: "tiling".into(),
+            ..Place::default()
+        };
+        switcher.resolve(Some(tiling), start);
         switcher.hold_field(session.keyboard(), start);
         switcher.touch(start);
         assert_eq!(switcher.due(), None);

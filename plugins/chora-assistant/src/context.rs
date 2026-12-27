@@ -452,11 +452,13 @@ impl Switcher {
     ///
     /// The one change that the field does not hold is the theme: a look
     /// that names its theme late (a slow start) would stay in the wrong
-    /// one until the chat closes (sh-126), so the theme moves alone.
+    /// one until the chat closes (sh-126), so the theme moves alone. Before
+    /// the first look the field holds nothing: a chat opened right after
+    /// the login would keep the neutral folder.
     #[must_use]
     pub fn due(&self) -> Option<Instant> {
         self.due
-            .filter(|_| !self.question && (!self.field || self.theme_pending()))
+            .filter(|_| !self.question && (!self.theme_only() || self.theme_pending()))
     }
 
     /// The theme that is wanted is not the one that shows.
@@ -472,9 +474,10 @@ impl Switcher {
     }
 
     /// The field has the keyboard and no question waits: only the theme
-    /// is evaluated, the rest of the context waits for the field.
+    /// is evaluated, the rest of the context waits for the field, once a
+    /// look shows.
     fn theme_only(&self) -> bool {
-        self.field && !self.question
+        self.field && !self.question && !self.applied.space.is_empty()
     }
 
     /// Ends a burst with the place of the focus, when it was read. The new
@@ -1112,6 +1115,29 @@ mod tests {
         assert_eq!(place_of(None, &[], &[]), Place::default());
     }
 
+    /// The chat opened before a window manager claimed the screen, right
+    /// after the login: it takes the look when that comes, and the field
+    /// holds only from then on.
+    #[test]
+    fn a_chat_open_before_the_first_look_takes_it() {
+        let start = Instant::now();
+        let mut switcher = Switcher::new();
+        switcher.resolve(Some(Place::default()), start);
+        switcher.hold_field(true, start);
+        let due = switcher.due().expect("the place is read again");
+        assert!(switcher.wants_place());
+        let claimed = |look: &str| Place {
+            wm: look.into(),
+            space: look.into(),
+            ..Place::default()
+        };
+        let mc = switcher.resolve(Some(claimed("mc")), due);
+        assert_eq!(mc.map(|context| context.wm), Some("mc".into()));
+        switcher.touch(due);
+        assert_eq!(switcher.due(), None, "the field holds the look");
+        assert!(switcher.resolve(Some(claimed("xp")), due).is_none());
+    }
+
     #[test]
     fn a_burst_of_focus_changes_switches_once() {
         let start = Instant::now();
@@ -1171,10 +1197,22 @@ mod tests {
         );
     }
 
+    /// A switcher that shows the look of tiling.
+    fn on_a_look(now: Instant) -> Switcher {
+        let mut switcher = Switcher::new();
+        let tiling = Place {
+            wm: "tiling".into(),
+            space: "tiling".into(),
+            ..Place::default()
+        };
+        switcher.resolve(Some(tiling), now);
+        switcher
+    }
+
     #[test]
     fn the_context_stays_while_the_field_has_the_keyboard() {
         let start = Instant::now();
-        let mut switcher = Switcher::new();
+        let mut switcher = on_a_look(start);
         switcher.hold_field(true, start);
         switcher.touch(start);
         assert_eq!(switcher.due(), None);
