@@ -79,11 +79,13 @@ class Plugged(soak.Soak):
     def plug(self, mode):
         """Connects a screen; xp and tiling put a bar on it, and a person drags nothing there before."""
         self.session.ctl("add-output", mode)
+        self.paints = self.look == "xp"
         if self.look in ALL_SHOW:
             self.wait_until(lambda: all(o["work_area"][3] < o["size"][1] for o in self.checker.session.outputs()))
 
     def unplug(self, name):
         self.session.ctl("remove-output", name)
+        self.paints = False
 
     def faults(self):
         alive = self.programs.of_chora()
@@ -93,7 +95,7 @@ class Plugged(soak.Soak):
     def holds(self, step, count):
         """Whether the look has `count` windows and no fault after a step; says so. A new window of xp waits behind the
         wallpaper of a new screen, which a debug build decodes for seconds, and a release build at once."""
-        self.wait_until(lambda: len(self.windows()) == count and not self.faults(), 40)
+        self.wait_until(lambda: len(self.windows()) == count and not self.faults(), 40 if self.paints else 8)
         faults = self.faults()
         if len(self.windows()) != count:
             faults.append(f"{len(self.windows())} windows, not {count}")
