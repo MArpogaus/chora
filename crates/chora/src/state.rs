@@ -395,11 +395,25 @@ fn new_assets(loop_handle: &LoopHandle<'static, State>) -> Assets {
     assets
 }
 
-/// The one seat, with a keyboard of the default keymap and a pointer.
+/// The US layout, whatever the environment names.
+fn us_layout() -> smithay::input::keyboard::XkbConfig<'static> {
+    smithay::input::keyboard::XkbConfig {
+        rules: "evdev",
+        model: "pc105",
+        layout: "us",
+        variant: "",
+        options: Some(String::new()),
+    }
+}
+
+/// The one seat, with a keyboard of the keymap that the `XKB_DEFAULT_*`
+/// variables name and a pointer. A name that xkbcommon does not know, as of
+/// a mistyped layout, gives the US layout: a session with other keys can be
+/// put right, one that does not start cannot.
 ///
 /// The core itself acts as the input method, so that `input.inject`
 /// can commit texts into the focused text inputs (D33).
-#[allow(clippy::expect_used, reason = "the default keymap is built in")]
+#[allow(clippy::expect_used, reason = "the US keymap comes with xkbcommon")]
 fn new_seat(dh: &DisplayHandle) -> (SeatState<State>, Seat<State>) {
     let mut seat_state = SeatState::new();
     let mut seat = seat_state.new_wl_seat(dh, "seat0");
@@ -409,8 +423,12 @@ fn new_seat(dh: &DisplayHandle) -> (SeatState<State>, Seat<State>) {
         reason = "small"
     )]
     let (delay, rate) = (REPEAT_DELAY as i32, REPEAT_RATE as i32);
-    seat.add_keyboard(smithay::input::keyboard::XkbConfig::default(), delay, rate)
-        .expect("the default keymap compiles");
+    let named = smithay::input::keyboard::XkbConfig::default();
+    if let Err(err) = seat.add_keyboard(named, delay, rate) {
+        tracing::error!("the keyboard layout of XKB_DEFAULT_LAYOUT: {err}; the US layout serves");
+        seat.add_keyboard(us_layout(), delay, rate)
+            .expect("the US keymap compiles");
+    }
     seat.add_pointer();
     seat.text_input().set_compositor_input_method(true);
     (seat_state, seat)

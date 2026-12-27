@@ -3,6 +3,8 @@
 #
 # Starts a chora session from a display manager: chora runs as the systemd
 # user service chora@FLAVOR.service, and this script waits until it ends.
+# The user manager may outlive a login: it forgets the keyboard layout of the
+# login before, whose variant would not fit another layout.
 # Usage: chora-session [FLAVOR]   (default: tiling)
 set -eu
 
@@ -21,6 +23,7 @@ fi
 
 # The units of the session get the environment of the login.
 systemctl --user reset-failed
+systemctl --user unset-environment XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT XKB_DEFAULT_OPTIONS
 systemctl --user import-environment
 if command -v dbus-update-activation-environment >/dev/null; then
     dbus-update-activation-environment --all

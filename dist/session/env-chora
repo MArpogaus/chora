@@ -6,11 +6,12 @@
 #
 # chora reads no configuration (D35); the keyboard layout comes from the
 # variables of xkbcommon. Without them, take the layout of the system.
+# localectl says "(unset)" or "n/a" where the system has none: no name.
 if [ -z "${XKB_DEFAULT_LAYOUT:-}" ] && command -v localectl >/dev/null; then
     settings=$(localectl status 2>/dev/null || true)
-    layout=$(printf '%s\n' "$settings" | sed -n 's/^ *X11 Layout: //p')
-    variant=$(printf '%s\n' "$settings" | sed -n 's/^ *X11 Variant: //p')
-    options=$(printf '%s\n' "$settings" | sed -n 's/^ *X11 Options: //p')
+    layout=$(printf '%s\n' "$settings" | sed -n 's/^ *X11 Layout: \([A-Za-z0-9_,:-]*\)$/\1/p')
+    variant=$(printf '%s\n' "$settings" | sed -n 's/^ *X11 Variant: \([A-Za-z0-9_,:-]*\)$/\1/p')
+    options=$(printf '%s\n' "$settings" | sed -n 's/^ *X11 Options: \([A-Za-z0-9_,:-]*\)$/\1/p')
     if [ -n "$layout" ]; then export XKB_DEFAULT_LAYOUT="$layout"; fi
     if [ -n "$variant" ]; then export XKB_DEFAULT_VARIANT="$variant"; fi
     if [ -n "$options" ]; then export XKB_DEFAULT_OPTIONS="$options"; fi
