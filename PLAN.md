@@ -4,28 +4,20 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-26, evening)
-- dev = 493ea97f1 (steps 3 to 5, the tours). Green on the session branch; dev's own run had one red: a test of voice that read the
-  number of a process before the shell had written it. Fixed on the session branch (e7cbc6d05), which waits for its run.
-- Step 5, first half: each tour shows all that its look can do, no gap, no red (12-26): xp 95 acts, tiling 116, construct 96, mc 77.
-  Reasons for what is left out: `demo/tour/unshown.toml`. Found on the way and fixed: construct's settings were grey over a dark window
-  and lit the window behind; a window that a helper pulls stayed on its face; mc's settings opened under the drawer.
-- Three reds of the first push, all in tests: two gates raced a slow runner; the new chapter of construct did not end programs that
-  `choractl run` had started, which belong to no session.
-- Step 5, second half: `demo/tour/film.py` cuts a film per look from its tour. The first take of construct broke: `choractl record`
-  ended when a plugin ended during a recording (fixed). The films are recorded again.
-- Step 6 begun: `tests/soak.py LOOK --minutes N --seed N`, random acts of a person, rest after 60, then checks. About 7,000 acts
-  so far: no crash. Found and fixed: the key list and the settings stayed when a terminal took the keyboard, and
-  Escape did not reach them (tiling, mc, construct); mc said that nobody held the focus after the launcher closed.
-  Open: does the memory of the core level off (it swings by 15 MB); a pale "Show column" in mc, seen once.
+## State (12-27, early)
+- dev = c637f95a2. Green on the session branch, one red in dev's own run: the sofa gate of mc took text of the leaving page for
+  the launcher (176d2cc7d on the session branch, which waits for its run).
+- **Step 5 done.** Each tour shows all that its look can do, no gap, no red: xp 95 acts, tiling 116, construct 97, mc 77. Reasons
+  for what is left out: `demo/tour/unshown.toml`. `demo/tour/film.py` cuts a film per look from its tour: mc 1:10, construct 1:27,
+  tiling 1:50, xp 3:09, handover 0:40. Weak spot: empty terminals in the second half of construct.
+- **Step 6 runs.** `tests/soak.py LOOK --minutes N --seed N`: random acts of a person, rest after 60, then checks. About 9,500 acts:
+  no crash; the core levels off (tiling, 45 minutes: -155 kB for each 1000 acts). Found and fixed: with the cube open every
+  screenshot and recording failed, and every tour was green, because it looked for a notice and not for the picture (cbc0be2c8);
+  sheets and the window list stayed when something else took the keyboard, and Escape did not reach them (c637f95a2, 1b7d53fbf);
+  a second screenshot in one second replaced the first (f870d4d63); mc said that nobody held the focus after the launcher closed.
+  Open: the memory of construct (45 minutes run now); notices of construct in the style of xp have 11 px where 14 are wanted;
+  install from the package; hotplug in the looks other than tiling.
 - mc: a window dropped on it shows after 673 ms (debug build), 492 on 11-19; 100 ms won on 12-26, the rest probably the full column.
-- Step 4, causes: menus of xp took no click on a second screen (output against scene coordinates); construct's tour pulled a window
-  the way the owner gave up on 12-08; the mc gate and tour took a door before mc had placed it. All five tours are green and run
-  in CI on each push. Tiling resizes a floating window with Super and the right button.
-- Found by `mc-scale`, which was no slow runner: the core counted a layer's pixels for each command and mc the rows for each panel; a
-  save of 300 panels takes 0.6 s instead of 3.4 s (debug), and the gate has 2.5 s for it.
-- Found by a red `settings-dark` in CI: a click on "12 hours" took the whole look of mc down for a moment, and the next click was lost
-  (a1286655b). The handover tour took 14 to 19 minutes for pictures that nobody reads, now 4 (e58fac37b).
 - **Test here in Fedora:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker).
 
 ## Why the way of working changes
