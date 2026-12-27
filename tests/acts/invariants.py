@@ -792,7 +792,7 @@ def bars_over_fullscreen(after, look, window, state):
         if box is None:
             continue
         for b in boxes_on(after)[output][i + 1 :]:
-            button = re.fullmatch(rf"tx[a-z]-{re.escape(str(window.get('surface')))}", str(b.get("node")))
+            button = re.fullmatch(rf"tx[a-z][0-9]?-{re.escape(str(window.get('surface')))}", str(b.get("node")))
             if b.get("kind") == "surface" or b.get("node") in own or button:
                 continue
             bar = b.get("layer") in ("top", "shell_overlay") or b.get("owner") in looks

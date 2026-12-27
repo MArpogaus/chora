@@ -844,6 +844,8 @@ class I12(unittest.TestCase):
         cross = lambda sid: panel(f"txc-{sid}", (1244, 4, 20, 20))
         self.assertEqual(breaches("I12", snap(), self.fullscreen(cross("s1"))), [])
         self.assertTrue(breaches("I12", snap(), self.fullscreen(cross("s2"))))
+        dot = panel("txh5-s1", (1210, 4, 3, 3))
+        self.assertEqual(breaches("I12", snap(), self.fullscreen(dot)), [])
 
     def test_a_dialog_surface_above_its_fullscreen_parent_is_no_bar(self):
         dialog = surface("s2", "xp", rect=(400, 300, 300, 200))
