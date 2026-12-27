@@ -1508,6 +1508,36 @@ class GuideContrast(unittest.TestCase):
             found = breaches("I6", snap(), snap(nodes=[*snap().nodes, node], shots=shots))
             self.assertEqual(any("contrast" in b for b in found), red, (width, bool(matrix), found))
 
+    def test_a_line_whose_letters_lie_under_a_card_is_not_measured(self):
+        """The line box holds leading, which may stick out below a card that covers the letters."""
+        node = text_node("mc-line", "Show column", (100, 100, 80, 28)) | {"font_size": 16}
+        for bottom, red in ((122, False), (112, True)):
+            card = panel("notify-card", (90, 40, 200, bottom - 40), owner="notify", kind="surface")
+            after = snap(nodes=[*snap().nodes, node, card], shots=shot(ink=(200, 200, 200), at=(100, 108, 80, 12)))
+            self.assertEqual(any("contrast" in b for b in breaches("I6", snap(), after)), red, bottom)
+
+    def test_the_space_behind_a_face_of_the_cube_is_not_measured(self):
+        """The seats of the cylinder lie behind the face that the person stands in; before the cube they are in sight."""
+        turned = [1.0 if i % 5 == 0 else 0.0 for i in range(16)]
+        turned[2] = 0.5
+        node = text_node("mc-line", "Next step", (100, 100, 80, 20)) | {"font_size": 16, "transform": {"matrix": turned}}
+        for mode, faces, red in (("use", [{"manager": "xp"}], False), ("navigate", [{"manager": "xp"}], True), ("use", [], True)):
+            shots = shot(ink=(200, 200, 200), at=(100, 104, 80, 10))
+            after = snap(nodes=[*snap().nodes, node], shots=shots, cube={"mode": mode, "front": 0, "faces": faces})
+            self.assertEqual(any("contrast" in b for b in breaches("I6", snap(), after)), red, (mode, faces))
+
+    def test_text_of_two_planes_in_the_space_may_pass_each_other(self):
+        """A seat of the cylinder before another and behind the clock of the bar; two lines of one seat still overlap."""
+        turned = [1.0 if i % 5 == 0 else 0.0 for i in range(16)]
+        turned[2] = 0.5
+        seat = {"id": "seat", "kind": "group", "parent": "root", "transform": {"matrix": turned}}
+        one = text_node("mc-one", "Drop a window", (100, 100, 80, 20))
+        two = text_node("mc-two", "Drop a window", (110, 104, 80, 20))
+        for parents, red in (((None, "seat"), False), (("seat", "seat"), True), ((None, None), True)):
+            nodes = [n | ({"parent": p} if p else {}) for n, p in zip((one, two), parents)]
+            found = breaches("I5", snap(), snap(nodes=[*snap().nodes, seat, *nodes]))
+            self.assertEqual(any("mc-one" in b and "mc-two" in b for b in found), red, (parents, found))
+
     def test_ink_of_the_colour_of_the_back_fails(self):
         found = breaches("I6", snap(), self.after((255, 255, 255)))
         self.assertTrue(any("1.00:1" in b for b in found), found)

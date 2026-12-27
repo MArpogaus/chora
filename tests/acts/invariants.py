@@ -340,6 +340,23 @@ def placement(snap, nodes, output, box):
     return matrix if plain(matrix) else None
 
 
+def plane(snap, nodes, output, box):
+    """The tilted plane in the space that a box lies on, by the node that tilts it; None for a box flat on the screen."""
+    if placement(snap, nodes, output, box) is not None:
+        return None
+    node = nodes.get(box.get("node"))
+    while node is not None and plain(matrix_of(node)):
+        node = nodes.get(node.get("parent"))
+    return (node or {}).get("id") or "the camera"
+
+
+def front_face(snap):
+    """The face of the cube that the person stands in; None outside of it and without a cube."""
+    cube = snap.cube or {}
+    front = (cube.get("faces") or [])[cube.get("front") or 0:][:1]
+    return front[0] if front and cube.get("mode") == "use" else None
+
+
 def clipped(rect, box):
     """A rect cut to a box; None when nothing is left."""
     return overlap(rect, box, 0.0)
@@ -533,16 +550,20 @@ def covered(boxes, low, high, rect, size, shown, dialogs=()):
 def i5(_before, after, _act):
     """No two text boxes overlap on one output without an opaque node
     between. The line box of a text node holds its leading, so lines
-    whose boxes share a quarter of the smaller height or less pass."""
+    whose boxes share a quarter of the smaller height or less pass. A
+    plane in the space passes before another and behind the bar as the
+    camera moves, so only text on the same plane is compared."""
     out = []
     boxes = boxes_on(after)
+    nodes = after.by_id()
     sizes = sizes_of(after)
     dialogs = {o.get("id") for s in looks_with_state(after).values() for o in s.get("open") or []}
     for output, items in sorted(screen_texts(after).items()):
         shown = shown_look(after, output, boxes[output])
+        planes = [i if i is None else plane(after, nodes, output, boxes[output][i]) for i, *_ in items]
         for n, (ia, la, ta, ra) in enumerate(items):
-            for ib, lb, tb, rb in items[n + 1 :]:
-                where = overlap(ra, rb)
+            for m, (ib, lb, tb, rb) in enumerate(items[n + 1 :], n + 1):
+                where = overlap(ra, rb) if planes[n] == planes[m] else None
                 if where is None or where[3] <= LEADING * min(ra[3], rb[3]):
                     continue
                 low, high = sorted((ia, ib))
@@ -573,9 +594,7 @@ def session_look(snap):
     looks = set(looks_with_state(snap))
     if len(looks) == 1:
         return looks.pop()
-    cube = snap.cube or {}
-    front = (cube.get("faces") or [])[cube.get("front") or 0:][:1]
-    return front[0].get("manager") if front and cube.get("mode") == "use" else None
+    return (front_face(snap) or {}).get("manager")
 
 
 def least_px(owner, look):
@@ -586,10 +605,18 @@ def least_px(owner, look):
 
 
 def turned_away(snap, nodes, output, box, words, rect):
-    """Whether a text on a plane in the space is squeezed below LETTER pixels a letter, as on a
-    seat of a cylinder seen from its edge: nobody reads it there, and its strokes, thinner than a
-    pixel, mix with their ground whatever their colour is."""
-    return rect[2] / len(words) < LETTER and placement(snap, nodes, output, box) is None
+    """Whether nobody reads a text on a plane in the space: it is squeezed below LETTER pixels a letter, as on a seat of a
+    cylinder seen from its edge, whose strokes mix with their ground whatever their colour is, or the person stands in a face
+    of the cube, which hides the space."""
+    if placement(snap, nodes, output, box) is not None:
+        return False
+    return rect[2] / len(words) < LETTER or front_face(snap) is not None
+
+
+def letters(rect):
+    """The part of a line box that holds its letters, without the leading above and below them."""
+    x, y, w, h = rect
+    return [x, y + LEADING * h, w, (1 - 2 * LEADING) * h]
 
 
 def guide_breaches(snap):
@@ -611,7 +638,7 @@ def guide_breaches(snap):
             if not words.strip():
                 continue
             hidden = index is not None and covered(
-                boxes[output], index, len(boxes[output]) - 1, rect, sizes_out[output], shown, dialogs
+                boxes[output], index, len(boxes[output]) - 1, letters(rect), sizes_out[output], shown, dialogs
             )
             px = sizes.get((label, words))
             least = least_px((nodes.get(label) or {}).get("owner"), look)
