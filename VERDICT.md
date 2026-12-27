@@ -20,7 +20,7 @@ Verdict: CORRECT
    of the tours and turned two jobs red. Stop recording films again before step 8.
 
 - [x] 2026-12-27 Correct PLAN State: each long run with its result, the memory of xp and mc as open, the red tours; tell the owner. → done.
-- [ ] 2026-12-27 Settle the memory of the core in xp, mc and construct with a judged run each; a run too short to judge says so and does not pass.
-- [ ] 2026-12-27 Get a wholly green run of the session branch, then dev, before more of step 6.
+- [x] 2026-12-27 Settle the memory of the core in xp, mc and construct with a judged run each; a run too short to judge says so and does not pass. → xp 11, mc 11, construct 6 under the bound of 4 MB (table in PLAN), 79afb1a60.
+- [x] 2026-12-27 Get a wholly green run of the session branch, then dev, before more of step 6. → b294036e3, then 38a1dd175. The long runs went on beside it.
 - [x] 2026-12-27 One choice of encoder for the Python film tools, used by `playbook.py`; take the history out of the four tests. → dc5a6c1d6
 - [x] 2026-12-27 `soak.py` removes its HOME on every exit; clear its folders and `tmp.*`; correct PLAN step 4 and line 60; archive the unused designs. → done.

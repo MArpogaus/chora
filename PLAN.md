@@ -4,30 +4,31 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, early)
-- dev = c637f95a2. Green on the session branch, one red in dev's own run: the sofa gate of mc took text of the leaving page for
-  the launcher (176d2cc7d on the session branch, which waits for its run).
-- **Step 5 done.** Each tour shows all that its look can do, no gap, no red: xp 95 acts, tiling 116, construct 97, mc 77. Reasons
-  for what is left out: `demo/tour/unshown.toml`. `demo/tour/film.py` cuts a film per look from its tour: mc 1:10, construct 1:27,
-  tiling 1:50 (from a take with 2 red acts), xp 3:09, handover 0:40. Weak spot: empty terminals in construct. New takes only in step 8.
-- **Step 6 runs.** `tests/soak.py LOOK --minutes N --seed N`: random acts of a person, rest after 60, then checks. 12,300 acts, no crash
-  of chora. Result of each run, reds counted (most were faults of the script, which changed between the runs):
+## State (12-27, morning)
+- dev = 38a1dd175, green on the session branch and in dev's own run.
+- **Step 5 done:** each tour shows all that its look can do; reasons for gaps in `demo/tour/unshown.toml`. Films sent on 12-27; new takes
+  only in step 8. Weak spot: empty terminals in construct.
+- **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, rest after 60, checks). No crash of chora. Bound 4 MB.
 
-  | Look, seed | Acts | Red | Core, for each 1000 acts |
-  |---|---|---|---|
-  | mc 1, 2, 3 | 1080, 1020, 1140 | 5, 9, 0 | +4, +9, +33 MB |
-  | tiling 1, 2, 7 | 660, 600, 3840 | 4, 1, 1 (my script broke the session) | -5, +5, -0.2 MB |
-  | xp 1 | 1380 | 1: memory | +5 MB |
-  | construct 1, 2 | 1380, 1200 | 5, 1: memory | +21, +8 MB |
+  | Look, seed | Acts | Red rounds | Core, each 1000 acts | Look, each 1000 acts |
+  |---|---|---|---|---|
+  | xp 11 | 13,320 | 30: 24 text behind the chat was measured, 6 rest too short | +0.5 MB | **+1.6 MB** |
+  | mc 11 | 11,820 | 6: 5 text under a notice was measured, 1 rest too short | +0.5 MB | 0 |
+  | construct 6 | 9,300 | 1: the window list | -0.2 MB | +0.3 MB |
+  | tiling 22 | 12,120 | 1: asked while a window opened | -0.6 MB | 0 |
 
-  Only tiling 7 was long enough to judge memory (the heap swings by 10 MB and more): there the core is level. **Open: xp, mc and
-  construct**, one long run each; a run that is too short now says so (79afb1a60).
-- Found by these runs and fixed: with the cube open every screenshot and recording failed, and every tour was green, because it
-  looked for a notice and not for the picture (cbc0be2c8); the stricter check then turned tours 1 and 2 red on 1b7d53fbf, because a
-  second screenshot in one second replaced the first (f870d4d63); sheets and the window list stayed when something else took the
-  keyboard, and Escape did not reach them (c637f95a2, 1b7d53fbf); mc said that nobody held the focus after the launcher closed.
-  Open besides memory: notices of construct in the style of xp have 11 px where 14 are wanted; install from the package (runs);
-  hotplug in the looks other than tiling.
+  All but the window list were faults of the check, fixed since (457f75ced, 6fbcfc5f3). The shorter runs before are in git.
+
+  The core stays under the bound in all four looks (xp and mc still gain 0.5 MB). **Open: `chora-xp`** went from 26 to 41 MB; no single act does it (each measured), so
+  the next run of xp takes a sample each minute.
+- Found by these runs and by CI, and fixed: a hidden window with the keyboard in mc, keyboard lost after the chat, clicks swallowed for 10 s after the
+  launcher of tiling, a chat opened right after login without its look, the window list of construct beside an open chat (ba2dfb787).
+  **Not explained:** construct 6, one round of 155: ten times Escape did not close the window list.
+- **Package** on a clean Fedora 44: no look started where no keyboard layout is set (fixed, 5d1f60265); now all four start as from the login
+  screen, with a gate (`tests/gate-package-starts.sh`). **Hotplug** in all four looks: windows of xp stood off the edge (fixed, 897824761).
+- **Questions to the owner:** a second screen is wholly black in construct and mc (as documented): fine for the ZBook? The font of mc pulls
+  330 MB of texlive, ruby and perl into the package: ship the font, or take another?
+- Small, open: notices of construct in the style of xp have 11 px where 14 are wanted.
 - mc: a window dropped on it shows after 673 ms (debug build), 492 on 11-19; 100 ms won on 12-26, the rest probably the full column.
 - **Test here in Fedora:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker).
 
