@@ -570,12 +570,7 @@ pub fn field_place_for(frame: &Frame, token: Option<&str>, to: Option<&str>) -> 
         return glass_field_place(frame, token);
     }
     let [x, y, w, h] = frame.rect();
-    let rounded = frame.look.radius.is_some_and(|r| r > 0);
-    let inset = if frame.tail().is_some() || rounded {
-        view::PAD
-    } else {
-        0
-    };
+    let inset = view::field_inset(frame);
     let [x, w, h] = [x + inset, w - 2 * inset, h - inset];
     let colours = colours(&frame.look);
     let mut look = json!({

@@ -129,11 +129,23 @@ fn card_inset(frame: &Frame) -> i32 {
     if frame.tail().is_some() { PAD } else { 0 }
 }
 
+/// The gap between the field and the edges of a view that is a balloon or
+/// has round corners.
+#[must_use]
+pub fn field_inset(frame: &Frame) -> i32 {
+    let rounded = frame.look.radius.is_some_and(|r| r > 0);
+    if frame.tail().is_some() || rounded {
+        PAD
+    } else {
+        0
+    }
+}
+
 /// The room at the bottom of the view that the field takes, with its
-/// inset in a balloon and a gap above it.
+/// inset and a gap above it.
 fn field_room(frame: &Frame) -> i32 {
     let gap = if in_margin(frame) { 0 } else { GAP };
-    frame.field + card_inset(frame) + gap
+    frame.field + field_inset(frame) + gap
 }
 
 /// The widest card inside the view.
@@ -1726,6 +1738,27 @@ mod tests {
             parts.rect
         );
         let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// The card stands above the field where the field really is, also in a
+    /// view with round corners, whose field keeps clear of its edges.
+    #[test]
+    fn the_card_of_a_question_covers_no_field() {
+        let balloon = xp_frame(36);
+        for (radius, tip) in [(None, None), (Some(8), None), (Some(8), balloon.tip)] {
+            let mut frame = balloon.clone();
+            frame.look.radius = radius;
+            frame.tip = tip;
+            let origin = card_origin(&frame, [336, 170], 0);
+            let place = crate::chat::field_place_for(&frame, None, None);
+            let below = i32::try_from(place["margin"][2].as_i64().unwrap()).unwrap();
+            let field_top = frame.size[1] - below - frame.field;
+            let gap = field_top - (origin[1] + 170);
+            assert!(
+                (GAP..=2 * GAP).contains(&gap),
+                "{gap} at {radius:?}, {tip:?}"
+            );
+        }
     }
 
     #[test]
