@@ -9,7 +9,8 @@
 # Super+F1 shows over the open launcher takes its place (ti-72, swarm-8 r1
 # wave 2): fuzzel holds the keyboard, so the Escape that the list says closes
 # it went to the picker and the list stayed; now the launcher leaves when the
-# list opens and one Escape closes the list.
+# list opens and one Escape closes the list. The clear rect that the launcher
+# holds over the screen goes with it at once, for it takes every click.
 #
 # Usage: tests/gate-tiling-launcher-leaves.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016
@@ -41,7 +42,7 @@ picker() { pgrep -P "$launcher" fuzzel >/dev/null 2>&1; }
 gone() { ! picker; }
 scrim_gone() { [ "$(ctl query id:picker-scrim-HEADLESS-1 | jq length)" = 0 ]; }
 open_apps() {
-    until_ok scrim_gone 80 || fail "the scrim of the last picker stays"
+    until_ok scrim_gone 4 || fail "the scrim of the last picker stays: it takes every click"
     "$bin/chora-tiling" --launch fuzzel >/dev/null 2>&1 &
     launcher=$!
     pids+=("$launcher")
@@ -78,6 +79,8 @@ ok "the next Apps launcher opens with an empty field"
 
 echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject - >/dev/null || fail "inject Escape"
 until_ok gone 20 || fail "Escape did not close the launcher of the cell before"
+until_ok scrim_gone 4 || fail "the launcher closed and its scrim stays: it takes every click"
+ok "the scrim of the launcher goes with it"
 keys_open() { ctl query id:tiling-keys 2>/dev/null | jq -e '.[0] | .visible and .opacity == 1' >/dev/null; }
 keys_gone() { ! keys_open; }
 open_apps

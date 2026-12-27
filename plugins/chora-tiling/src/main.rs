@@ -314,14 +314,12 @@ fn tell(title: &str, text: &str, urgency: notice::Urgency) {
     }
 }
 
-/// The connection of a launch: it only shows one notice or asks tiling to
-/// close the key list, and ends, so it is no plugin.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "a launch is no plugin: it only shows one notice or asks one thing and ends"
-)]
+/// The connection of a launch: it only shows one notice, asks tiling to
+/// close the key list or holds the scrim of a picker, and ends, so it is no
+/// plugin. Its nodes go with it: a scrim that the core kept for a restart
+/// took every click for ten seconds after the launcher.
 fn launch_conn() -> Result<Conn, chora_scene::ipc::ClientError> {
-    Conn::connect(&launch_name(std::process::id()))
+    Conn::visit(&launch_name(std::process::id()))
 }
 
 /// The client name of a launch. It carries the process id: the word of the
