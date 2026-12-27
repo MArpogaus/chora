@@ -2723,6 +2723,10 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 <td>output name</td>
 </tr>
 <tr>
+<td><code>output.pressed</code></td>
+<td>a button went down on an output, over whatever is there, a window, a panel or nothing: <code>output</code>, the virtual one under a pane, and <code>injected: true</code> when the press came from <code>input.inject</code>. A window manager picks the output for the next window from it. The lock screen keeps its presses</td>
+</tr>
+<tr>
 <td><code>client.connected</code>, <code>client.disconnected</code></td>
 <td>client name</td>
 </tr>
@@ -3692,11 +3696,11 @@ lists all of its methods:</p>
 <tr>
 <td><code>set_layout</code></td>
 <td><code>layout</code> of the current tag: <code>tile</code>, <code>tile_left</code>, <code>tile_bottom</code>, <code>tile_top</code>, <code>fair</code>, <code>fair_horizontal</code>, <code>spiral</code>, <code>dwindle</code>, <code>max</code>, <code>fullscreen</code>, <code>magnifier</code> or <code>floating</code>; <code>gap</code> in logical pixels, which stays when the settings change; a missing field keeps its value</td>
-<td>the layout, the gap, the gaps in use (<code>gap_outer</code> to the edge, <code>gap_inner</code> between tiles), <code>master_width</code>, <code>masters</code> and <code>columns</code> of the current tag, the windows that show on the current output, and how many of the current tags are <code>minimized</code></td>
+<td>the layout, the gap, the gaps in use (<code>gap_outer</code> to the edge, <code>gap_inner</code> between tiles), <code>master_width</code>, <code>masters</code> and <code>columns</code> of the current tag, the windows that show on the current output, how many of the current tags are <code>minimized</code>, and the <code>keys</code> of <code>next_layout</code> and <code>restore_minimized</code> as the key list spells them</td>
 </tr>
 <tr>
 <td><code>get_layout</code></td>
-<td>none</td>
+<td><code>output</code>, the current one by default</td>
 <td>the same</td>
 </tr>
 <tr>
