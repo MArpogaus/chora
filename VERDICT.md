@@ -22,6 +22,9 @@ Verdict: CORRECT
 - [ ] 2026-12-27 Ask the owner the three questions of PLAN in one dialog; stop repeating one at the end of messages.
 - [ ] 2026-12-27 Build the package from dev's head, run `gate-package-starts.sh` on it, note commit and result in PLAN; tell the
       owner step 6 lacked this.
-- [ ] 2026-12-27 Record why the core has `output.pressed`, in PLAN or `docs/decisions.md`, and tell the owner.
-- [ ] 2026-12-27 Correct PLAN: red runs by seed, the mc terminal line.
-- [ ] 2026-12-27 Limit the 40 s in `hotplug.py` to xp's new screen; other steps back to 8 s.
+- [x] 2026-12-27 Record why the core has `output.pressed`, in PLAN or `docs/decisions.md`, and tell the owner.
+      D122 in `docs/decisions.md`, 9d09a98f8; the owner told in the message of 12-27, 13:45 UTC.
+- [x] 2026-12-27 Correct PLAN: red runs by seed, the mc terminal line.
+      `reports/long-runs.md` has every run with its red rounds and causes; the line on the mc terminal is gone.
+- [x] 2026-12-27 Limit the 40 s in `hotplug.py` to xp's new screen; other steps back to 8 s.
+      df0ac883c, all four looks hold.
