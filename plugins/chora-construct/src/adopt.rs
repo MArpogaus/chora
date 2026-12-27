@@ -6,7 +6,10 @@ use super::{
     PropsUpdate, Transform, WINDOWS, Waiting, configure, update,
 };
 use crate::config::Own;
-use chora_kit::{wm::focus, words::Word};
+use chora_kit::{
+    wm::focus,
+    words::{Language, Word},
+};
 
 /// Whether a window with the token of the launcher is the launcher's own:
 /// a launcher without a window, such as fuzzel, may pass its token on to
@@ -392,13 +395,15 @@ impl Construct {
     /// button does (co-75): in a face of the cube the window of the face
     /// with the keyboard, else the pane with the focus ring (`focus`); a
     /// pane flown into always closes. A window out of view never closes,
-    /// so in a face no pane does, and with no window focused nothing does. A pane goes when its window
-    /// does; a plugin pane goes at once.
+    /// so in a face no pane does, and with no window focused nothing does
+    /// and a notice says so. A pane goes when its window does; a plugin
+    /// pane goes at once.
     pub(crate) fn close_focused(&mut self) -> Result<(), ClientError> {
         if self.in_a_face() {
             let Some(surface) = (self.core_focus.clone())
                 .filter(|s| !(self.panes.iter()).any(|p| p.window() == Some(s)))
             else {
+                self.tell_nothing_to_close();
                 return Ok(());
             };
             if let Some(err) = self.rt.conn.try_apply(vec![Command::Close { surface }])? {
@@ -406,10 +411,15 @@ impl Construct {
             }
             return Ok(());
         }
-        match self.focus() {
-            Some(i) => self.remove_pane(i),
-            None => Ok(()),
-        }
+        let Some(i) = self.focus() else {
+            self.tell_nothing_to_close();
+            return Ok(());
+        };
+        self.remove_pane(i)
+    }
+
+    fn tell_nothing_to_close(&mut self) {
+        self.tell(Word::NoWindowToClose.text(Language::of_session()));
     }
 
     pub(crate) fn resize(&mut self, surface: &str, size: [f64; 2]) -> Result<(), ClientError> {

@@ -216,6 +216,8 @@ pub enum Word {
     NewHelper,
     /// A give key with no window to give.
     NoWindowToGive,
+    /// The close key where no window is marked.
+    NoWindowToClose,
     /// A window manager `{manager}` did not take a window.
     GiveRefused,
     /// The step of a task: `{step}` of `{steps}`.
@@ -261,7 +263,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 103] = [
+pub const ALL: [Word; 104] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -344,6 +346,7 @@ pub const ALL: [Word; 103] = [
     Word::PickFirst,
     Word::NewHelper,
     Word::NoWindowToGive,
+    Word::NoWindowToClose,
     Word::GiveRefused,
     Word::Step,
     Word::Send,
@@ -470,6 +473,7 @@ impl Word {
             Self::PickFirst => "Pick a helper first: type its number and press Enter, or click it.",
             Self::NewHelper => "New helper for {project}",
             Self::NoWindowToGive => "No window to give.",
+            Self::NoWindowToClose => "No window is marked to close.",
             Self::GiveRefused => "{manager} did not take the window.",
             Self::Step => "{step} of {steps}",
             Self::Send => "Send",
@@ -591,6 +595,7 @@ impl Word {
             }
             Self::NewHelper => "Neuer Helfer für {project}",
             Self::NoWindowToGive => "Kein Fenster zum Weitergeben.",
+            Self::NoWindowToClose => "Kein Fenster ist zum Schließen markiert.",
             Self::GiveRefused => "{manager} hat das Fenster nicht genommen.",
             Self::Step => "{step} von {steps}",
             Self::Send => "Senden",

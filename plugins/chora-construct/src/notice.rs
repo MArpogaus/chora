@@ -74,6 +74,20 @@ mod tests {
         assert_eq!(said[2], "No room in view. Super+W lists the window.");
     }
 
+    /// The close key with a face of the cube ahead has no window: only the
+    /// marked one closes, and here none is.
+    #[test]
+    fn a_close_without_a_marked_window_gives_a_notice() {
+        let (mut c, core) = construct("notice-close", false);
+        core.answer_with(notice::SHOW, json!({"id": 3}));
+        assert_eq!(c.focus(), None);
+        c.close_focused().unwrap();
+        let calls = shown(&core);
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        let said = &calls[0]["params"]["summary"];
+        assert_eq!(said, "No window is marked to close.");
+    }
+
     /// A give with no window to give is a call of `notify.show`; the next
     /// replaces it, so that notices do not pile up.
     #[test]
