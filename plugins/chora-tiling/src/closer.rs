@@ -8,7 +8,7 @@
 //! which shows, hides and fades the button, and in it the clear square
 //! `txd-ID`, which takes the click, over the disc `txc-ID` and the strokes
 //! `txa-ID` and `txb-ID` of the cross. Left of the button sits the grip: the
-//! clear `txg-ID` over a pill `txp-ID` with two bars `txh-ID` and `txi-ID`.
+//! clear `txg-ID` over a pill `txp-ID` with six dots `txh0-ID` to `txh5-ID`.
 //! A drag from it onto another tile swaps the two (ti-60, the mouse's way to
 //! move a tile). The clear parts are 24 pixels high, the least size of a
 //! target of the pointer, and what is drawn stays smaller.
@@ -30,9 +30,11 @@ const GRIP: &str = "txg-";
 const GRIP_SIZE: [f64; 2] = [36.0, 20.0];
 const GRIP_GAP: f64 = 4.0;
 
-/// The length and the thickness of a bar of the grip, which sit one over
-/// the other in its middle.
-const BARS: [f64; 2] = [14.0, 2.0];
+/// The dots of the grip: how many there are in its two rows, the diameter
+/// of one, and how far the middles of two are apart.
+const DOTS: u8 = 6;
+const DOT: f64 = 3.0;
+const DOT_STEP: f64 = 6.0;
 
 /// The diameter of the button, on the grid of 4.
 const SIZE: f64 = 20.0;
@@ -102,16 +104,17 @@ pub fn grip_window_of(node: &str) -> Option<&str> {
     node.strip_prefix(GRIP)
 }
 
-fn bar_of(surface: &str, second: bool) -> String {
-    format!("tx{}-{surface}", if second { 'i' } else { 'h' })
+fn dot_of(surface: &str, dot: u8) -> String {
+    format!("txh{dot}-{surface}")
 }
 
-/// The place of a bar of the grip, relative to the button.
-fn bar_at(second: bool) -> Transform {
-    let middle = GRIP_SIZE[1] / 2.0;
+/// The place of a dot of the grip, relative to the button: three in a row,
+/// about the middle of the pill.
+fn dot_at(dot: u8) -> Transform {
+    let [column, row] = [f64::from(dot % 3) - 1.0, f64::from(dot / 3) - 0.5];
     Transform::translate(
-        -GRIP_GAP - GRIP_SIZE[0] / 2.0 - BARS[0] / 2.0,
-        middle + if second { 2.0 } else { -4.0 },
+        -GRIP_GAP - GRIP_SIZE[0] / 2.0 + column * DOT_STEP - DOT / 2.0,
+        GRIP_SIZE[1] / 2.0 + row * DOT_STEP - DOT / 2.0,
         0.0,
     )
 }
@@ -190,7 +193,7 @@ pub fn nodes(surface: &str, parent: &str) -> Vec<Command> {
 }
 
 /// The drawn nodes of the grip in the group of the button: the pill and its
-/// two bars.
+/// dots.
 fn grip_nodes(surface: &str, button: &str) -> Vec<Command> {
     let create = |id: String, props: PropsUpdate| Command::Create {
         id,
@@ -208,18 +211,16 @@ fn grip_nodes(surface: &str, button: &str) -> Vec<Command> {
             ..PropsUpdate::default()
         },
     )];
-    for second in [false, true] {
-        commands.push(create(
-            bar_of(surface, second),
-            PropsUpdate {
-                size: Some(BARS),
-                radius: Some(BARS[1] / 2.0),
-                input: Some(InputMode::Pass),
-                transform: Some(bar_at(second)),
-                ..PropsUpdate::default()
-            },
-        ));
-    }
+    commands.extend((0..DOTS).map(|dot| {
+        let props = PropsUpdate {
+            size: Some([DOT; 2]),
+            radius: Some(DOT / 2.0),
+            input: Some(InputMode::Pass),
+            transform: Some(dot_at(dot)),
+            ..PropsUpdate::default()
+        };
+        create(dot_of(surface, dot), props)
+    }));
     commands
 }
 
@@ -313,8 +314,8 @@ fn colours(surface: &str, look: &Look) -> Vec<Command> {
             ..PropsUpdate::default()
         },
     };
-    let bars = [false, true].map(|second| Command::Update {
-        id: bar_of(surface, second),
+    let dots = (0..DOTS).map(|dot| Command::Update {
+        id: dot_of(surface, dot),
         props: PropsUpdate {
             color: Some(rgba(look.cross)),
             ..PropsUpdate::default()
@@ -322,7 +323,7 @@ fn colours(surface: &str, look: &Look) -> Vec<Command> {
     });
     let mut commands = vec![pill(disc_of(surface)), pill(pill_of(surface))];
     commands.extend(strokes(surface, look.cross));
-    commands.extend(bars);
+    commands.extend(dots);
     commands
 }
 
@@ -348,152 +349,4 @@ pub fn hover(surface: &str, look: &Look, over: bool) -> Vec<Command> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::wm::States;
-
-    const LOOK: Look = Look {
-        fill: [0.1; 3],
-        line: [0.2; 3],
-        cross: [0.5; 3],
-        hot: [0.9, 0.2, 0.2],
-    };
-
-    fn placed(mark: Mark) -> Placement {
-        Placement {
-            id: "s1".into(),
-            at: Some([20, 20]),
-            size: Some([300, 200]),
-            states: States::default(),
-            radius: 10,
-            frame: [300, 200],
-            border: 2,
-            mark,
-        }
-    }
-
-    fn visible(commands: &[Command]) -> Option<bool> {
-        commands.iter().find_map(|c| match c {
-            Command::Update { id, props } if id == "tx-s1" => props.visible,
-            _ => None,
-        })
-    }
-
-    #[test]
-    fn only_the_focused_tile_shows_the_button() {
-        let line = placed(Mark::Line);
-        assert_eq!(visible(&updates(None, &line, &LOOK, true)), Some(false));
-        assert_eq!(updates(Some(&line), &line, &LOOK, true), []);
-        let focus = placed(Mark::Focus);
-        assert_eq!(visible(&updates(None, &focus, &LOOK, true)), Some(true));
-        assert_eq!(
-            visible(&updates(Some(&focus), &line, &LOOK, true)),
-            Some(false)
-        );
-        assert_eq!(updates(Some(&focus), &focus, &LOOK, true), []);
-    }
-
-    #[test]
-    fn the_button_sits_on_the_top_edge_near_the_right_corner() {
-        let commands = updates(None, &placed(Mark::Focus), &LOOK, true);
-        let Command::Update { props, .. } = &commands[0] else {
-            panic!("{commands:?}")
-        };
-        let at = props.transform.as_ref().expect("a place").translation_2d();
-        assert_eq!(at, (300.0 - 20.0 - 16.0, -10.0));
-    }
-
-    #[test]
-    fn a_window_has_a_grip_that_is_named_by_its_node_ti_60() {
-        let ids: Vec<_> = nodes("s1", "g")
-            .into_iter()
-            .filter_map(|c| match c {
-                Command::Create { id, .. } => Some(id),
-                _ => None,
-            })
-            .collect();
-        assert!(ids.contains(&"txg-s1".to_owned()), "{ids:?}");
-        assert_eq!(grip_window_of("txg-s1"), Some("s1"));
-        assert_eq!(grip_window_of("txd-s1"), None);
-    }
-
-    /// The button was 20 pixels wide and high for the pointer, the grip 20
-    /// high (12-24); a target has 24 at least and keeps to itself.
-    #[test]
-    fn the_targets_of_the_pointer_have_24_pixels() {
-        let boxes: Vec<_> = nodes("s1", "g")
-            .into_iter()
-            .filter_map(|c| match c {
-                Command::Create { id, props, .. } if props.input != Some(InputMode::Pass) => {
-                    let (x, y) = props.transform?.translation_2d();
-                    Some((id, [x, y], props.size?))
-                }
-                _ => None,
-            })
-            .collect();
-        let ids: Vec<_> = boxes.iter().map(|(id, ..)| id.as_str()).collect();
-        assert_eq!(ids, ["txg-s1", "txd-s1"]);
-        assert!(boxes.iter().all(|(.., [w, h])| *w >= 24.0 && *h >= 24.0));
-        let [grip, close] = [&boxes[0], &boxes[1]];
-        assert!(grip.1[0] + grip.2[0] <= close.1[0], "{boxes:?}");
-    }
-
-    #[test]
-    fn a_tile_without_a_border_has_the_button_inside_its_corner_ti_64() {
-        let mut full = placed(Mark::Focus);
-        (full.border, full.radius) = (0, 0);
-        let commands = updates(None, &full, &LOOK, true);
-        let Command::Update { props, .. } = &commands[0] else {
-            panic!("{commands:?}")
-        };
-        let at = props.transform.as_ref().expect("a place").translation_2d();
-        assert_eq!(at, (300.0 - 20.0 - 16.0, 8.0));
-        assert_eq!(props.visible, Some(true));
-    }
-
-    #[test]
-    fn the_focus_fades_the_button_in_only_on_a_tile_that_showed_before() {
-        let line = placed(Mark::Line);
-        let focus = placed(Mark::Focus);
-        let fades = |sent| {
-            updates(sent, &focus, &LOOK, true)
-                .iter()
-                .any(|c| matches!(c, Command::Animate { id, .. } if id == "tx-s1"))
-        };
-        assert!(fades(Some(&line)));
-        assert!(!fades(None));
-    }
-
-    #[test]
-    fn a_reshaped_focused_tile_moves_the_button() {
-        let focus = placed(Mark::Focus);
-        let mut wide = focus.clone();
-        wide.frame = [600, 200];
-        assert_eq!(
-            visible(&updates(Some(&focus), &wide, &LOOK, true)),
-            Some(true)
-        );
-    }
-
-    #[test]
-    fn the_cross_turns_urgent_under_the_pointer_and_back() {
-        let colors = |over| -> Vec<Option<[f64; 4]>> {
-            hover("s1", &LOOK, over)
-                .iter()
-                .map(|c| match c {
-                    Command::Update { props, .. } => props.color,
-                    _ => None,
-                })
-                .collect()
-        };
-        assert_eq!(colors(true), [Some(rgba(LOOK.hot)); 2]);
-        assert_eq!(colors(false), [Some(rgba(LOOK.cross)); 2]);
-    }
-
-    #[test]
-    fn the_button_is_found_by_its_id() {
-        assert_eq!(window_of("txd-s7"), Some("s7"));
-        assert_eq!(window_of(&button_of("s7")), None);
-        assert_eq!(window_of(&disc_of("s7")), None);
-    }
-}
+mod tests;
