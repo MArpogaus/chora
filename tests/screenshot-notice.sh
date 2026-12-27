@@ -3,7 +3,8 @@
 # session bus (rw-7 of kit5): notify-send reaches no server there, so the
 # script shows the notice through `choractl call notify notify.show`, the
 # live API of chora-notify, and names the file. grim and choractl are
-# fakes in a folder of the test; no session runs.
+# fakes in a folder of the test; no session runs. The clock stands still, so
+# the second screenshot has the second of the first and must not replace it.
 #
 # Usage: tests/screenshot-notice.sh
 set -u
@@ -16,11 +17,12 @@ cat >"$work/bin/grim" <<'SH'
 for last; do :; done
 printf png >"$last"
 SH
+printf '#!/bin/sh\necho 2026-12-27_08-00-00\n' >"$work/bin/date"
 cat >"$work/bin/choractl" <<SH
 #!/bin/sh
 printf '%s\n' "\$*" >>"$work/calls"
 SH
-chmod +x "$work/bin/grim" "$work/bin/choractl"
+chmod +x "$work/bin/grim" "$work/bin/date" "$work/bin/choractl"
 env -u DBUS_SESSION_BUS_ADDRESS -u CHORA_NOTIFIER HOME="$work/home" \
     XDG_RUNTIME_DIR="$work/run" XDG_PICTURES_DIR="$work/home/Pictures" \
     PATH="$work/bin:$PATH" LC_ALL=C sh "$repo/flavors/shared/screenshot.sh" 2>"$work/err" ||
@@ -45,4 +47,7 @@ env -u CHORA_NOTIFIER HOME="$work/home" XDG_RUNTIME_DIR="$work/run" \
     { echo "FAIL: screenshot.sh failed: $(cat "$work/err")"; exit 1; }
 grep -q '"expire_ms": 6000' "$work/calls" 2>/dev/null ||
     { echo "FAIL: a notify-send that answers is no balloon of chora-notify; calls $(cat "$work/calls" 2>/dev/null)"; exit 1; }
+saved=$(find "$work/home" -name '*.png' | wc -l)
+[ "$saved" = 2 ] || { echo "FAIL: two screenshots in one second leave $saved file"; exit 1; }
+echo "ok: two screenshots in one second are two files"
 echo "ok: the screenshot notice goes through choractl to chora-notify, a short balloon"

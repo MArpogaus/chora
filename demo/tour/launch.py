@@ -281,6 +281,7 @@ class Launcher:
         env["XDG_CONFIG_HOME"] = f"{self.dir}/config"
         env["XDG_DATA_HOME"] = f"{self.dir}/data"
         env["XDG_STATE_HOME"] = f"{self.dir}/state"
+        env["XDG_PICTURES_DIR"] = f"{self.dir}/pictures"
         env["GALLIUM_DRIVER"] = "llvmpipe"
         env["LIBGL_ALWAYS_SOFTWARE"] = "1"
         egl = os.path.expanduser("~/.local/opt/mesa-egl")

@@ -1,9 +1,10 @@
 #!/bin/sh
 # A screenshot in every look: all screens, without the virtual outputs of
-# the cube, which grim cannot copy, or with `area` the
-# part that slurp lets you select. The file goes to Screenshots in the
-# pictures folder (`xdg-user-dir PICTURES` when that is installed, else
-# XDG_PICTURES_DIR, else ~/Pictures), a copy goes to the clipboard when wl-copy is there, and
+# the cube, which grim cannot copy, or with `area` the part that slurp lets
+# you select. The file goes to Screenshots in the pictures folder
+# (`xdg-user-dir PICTURES` when that is installed, else XDG_PICTURES_DIR,
+# else ~/Pictures) and has the time as its name; a second one in the same
+# second gets a number. A copy goes to the clipboard when wl-copy is there, and
 # a notice names the file, or the reason when grim fails. German with a German locale. grim is needed,
 # and slurp for an area. The notice is a short balloon through `choractl call notify
 # notify.show` to chora-notify on the live API; when that fails, through
@@ -38,7 +39,13 @@ fi
 dir=${pictures:-${XDG_PICTURES_DIR:-$HOME/Pictures}}/Screenshots
 # mkdir-ok: the Screenshots folder of the user pictures, not a runtime directory
 mkdir -p "$dir" || exit 1
-file=$dir/$(date +%Y-%m-%d_%H-%M-%S).png
+name=$dir/$(date +%Y-%m-%d_%H-%M-%S)
+file=$name.png
+n=2
+while [ -e "$file" ]; do
+    file=${name}_$n.png
+    n=$((n + 1))
+done
 if [ "${1:-full}" = area ]; then
     geometry=$(slurp) || exit 0
     reason=$(grim -g "$geometry" "$file" 2>&1)
