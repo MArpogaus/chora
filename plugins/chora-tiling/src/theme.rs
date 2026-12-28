@@ -1073,9 +1073,9 @@ mod tests {
         let entry =
             std::fs::read_to_string(flavors.join("tiling/applications/chora-settings.desktop"))
                 .unwrap();
-        assert!(entry.contains("\nName=Edit settings\n"), "{entry}");
+        assert!(entry.contains("\nName=Settings\n"), "{entry}");
         assert!(
-            entry.contains("\nExec=chora-tiling --launch settings\n"),
+            entry.contains("\nExec=chora-tiling --launch settings card\n"),
             "{entry}"
         );
     }

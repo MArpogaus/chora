@@ -242,7 +242,7 @@ check_launcher_order() {
     first=$(rows_of | head -n 1)
     [ -z "${CAPTURE_DIR:-}" ] || rows_of >"$CAPTURE_DIR/launcher-rows-${CAPTURE_SHA:-x}.txt"
     [[ $first =~ ^Chat\ with\ a\ helper ]] || why "the first row is \"$first\", not the helper" || return 1
-    local flavor='(Dark theme|Edit settings|Light theme|Move window to .*|System theme)' first_flavor
+    local flavor='(Dark theme|Light theme|Move window to .*|Settings|System theme)' first_flavor
     first_flavor=$(rows_of | grep -nxE "$flavor" | head -n 1 | cut -d: -f1)
     [ -n "$first_flavor" ] || why "no flavor row in $(rows_of | tr "\n" "|")" || return 1
     [ "$(rows_of | tail -n +"$first_flavor" | grep -cvxE "$flavor")" = 0 ] ||

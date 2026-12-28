@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Edit settings
-Name[de]=Einstellungen bearbeiten
-Comment=Open chora-tiling.yaml in the editor; Super+Ctrl+r reads it again
-Comment[de]=chora-tiling.yaml im Editor öffnen; Super+Ctrl+r liest sie neu
-Exec=chora-tiling --launch settings
+Name=Settings
+Name[de]=Einstellungen
+Comment=Show the settings of every view
+Comment[de]=Die Einstellungen aller Ansichten zeigen
+Exec=chora-tiling --launch settings card
 Icon=preferences-system
 Terminal=false
 Categories=Settings;
-Keywords=settings;config;configuration;preferences;gap;yaml;edit;
+Keywords=settings;config;configuration;preferences;control;panel;gap;

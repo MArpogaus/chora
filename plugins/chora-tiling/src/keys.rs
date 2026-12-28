@@ -159,8 +159,8 @@ type Words = [&'static str; 2];
 fn window_words(action: &Action) -> Option<Words> {
     Some(match action {
         Action::Look(Own::FocusNext | Own::FocusPrevious) => ["Move focus", "Fokus bewegen"],
-        Action::Look(Own::FocusBack) => ["Window before", "Fenster davor"],
-        Action::Look(Own::FocusUrgent) => ["Window that asks", "Fenster, das ruft"],
+        Action::Look(Own::FocusBack) => ["Last used window", "Zuletzt benutztes Fenster"],
+        Action::Look(Own::FocusUrgent) => ["Window that calls for you", "Fenster, das dich ruft"],
         Action::Look(Own::SwapNext | Own::SwapPrevious) => ["Swap window", "Fenster tauschen"],
         Action::Look(Own::MoveToMaster) => ["Make window main", "Fenster zum Hauptfenster"],
         Action::Look(Own::ToggleFloating) => ["Float window", "Fenster schweben lassen"],
@@ -203,19 +203,20 @@ fn tag_words(action: &Action) -> Option<Words> {
         Action::Look(Own::ViewTag(_)) => ["Show tag {}", "Tag {} zeigen"],
         Action::Look(Own::ToggleTagView(_)) => ["Add or remove tag {}", "Tag {} dazu oder weg"],
         Action::Look(Own::MoveToTag(_)) => ["Window to tag {}", "Fenster auf Tag {}"],
-        Action::Look(Own::ToggleWindowTag(_)) => {
-            ["Window also on tag {}", "Fenster auch auf Tag {}"]
-        }
+        Action::Look(Own::ToggleWindowTag(_)) => [
+            "Show window on tag {} too",
+            "Fenster auch auf Tag {} zeigen",
+        ],
         Action::Look(Own::ViewNext) => ["Next tag", "Nächster Tag"],
         Action::Look(Own::ViewPrevious) => ["Previous tag", "Voriger Tag"],
-        Action::Look(Own::ViewBack) => ["Tag before", "Tag davor"],
+        Action::Look(Own::ViewBack) => ["Last used tag", "Zuletzt benutzter Tag"],
         _ => return None,
     })
 }
 
 fn own_words(action: &Action) -> Option<Words> {
     Some(match action {
-        Action::Look(Own::Reload) => ["Read the settings again", "Einstellungen neu lesen"],
+        Action::Look(Own::Reload) => ["Reload the settings file", "Einstellungsdatei neu laden"],
         _ => return None,
     })
 }
@@ -259,8 +260,8 @@ type Entry = (usize, String, String);
 /// them, by group; a row that is not here follows the others, by its keys.
 const ORDER: [&str; 46] = [
     "Move focus",
-    "Window before",
-    "Window that asks",
+    "Last used window",
+    "Window that calls for you",
     "Swap window",
     "Make window main",
     "Close window",
@@ -287,10 +288,10 @@ const ORDER: [&str; 46] = [
     "Show tag {}",
     "Add or remove tag {}",
     "Window to tag {}",
-    "Window also on tag {}",
+    "Show window on tag {} too",
     "Next tag",
     "Previous tag",
-    "Tag before",
+    "Last used tag",
     "Open a terminal",
     "Start a program or run a command",
     "Chat with a helper",
@@ -302,7 +303,7 @@ const ORDER: [&str; 46] = [
     "Volume down",
     "Mute sound",
     "Settings",
-    "Read the settings again",
+    "Reload the settings file",
     "All keys",
 ];
 
@@ -1141,7 +1142,7 @@ mod tests {
         assert_eq!(first(2), "Next layout");
         assert_eq!(first(3), "Show tag 1-9");
         assert_eq!(first(4), "Open a terminal");
-        assert_eq!(groups[1].1[1].1, "Window before");
+        assert_eq!(groups[1].1[1].1, "Last used window");
     }
 
     #[test]
@@ -1167,7 +1168,7 @@ mod tests {
             system[at + 1],
             (
                 "Super+Ctrl+R".to_owned(),
-                "Read the settings again".to_owned()
+                "Reload the settings file".to_owned()
             )
         );
     }

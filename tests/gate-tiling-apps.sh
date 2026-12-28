@@ -115,7 +115,7 @@ n=0
 while IFS= read -r row; do
     n=$((n + 1))
     case $row in
-    "Dark theme" | "Light theme" | "System theme" | "Edit settings" | "Move window to "*) [ "$first_flavor" -le "$n" ] || first_flavor=$n ;;
+    "Dark theme" | "Light theme" | "System theme" | "Settings" | "Move window to "*) [ "$first_flavor" -le "$n" ] || first_flavor=$n ;;
     "Chat with a helper"*) ;;
     *) last_program=$n ;;
     esac

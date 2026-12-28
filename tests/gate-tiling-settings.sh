@@ -1,8 +1,8 @@
 #!/bin/bash
-# The door to the file of tiling: the last line of the settings (Super+S;
-# tests/gate-settings-rows.sh has the rows above it), and the entry Edit
-# settings of the launcher, open chora-tiling.yaml in the terminal editor
-# (persona round 5, L2): $EDITOR, else vi, in foot. The key list shows the
+# The doors to the settings of tiling: the entry Settings of the launcher
+# opens the card, as Super+S does, so the mouse reaches it. The last line
+# of the card (tests/gate-settings-rows.sh has the rows above it) opens
+# chora-tiling.yaml in the terminal editor: $EDITOR, else vi, in foot. The key list shows the
 # settings above MOD+Ctrl+r, which reads the file again. The card is in the
 # scene, unseen, before it has the keyboard: a key waits for the keyboard.
 #
@@ -16,9 +16,7 @@ export CHORA_FLAVOR_DIR=$repo/flavors/tiling
 temp_config
 
 entry=$repo/flavors/tiling/applications/chora-settings.desktop
-grep -qx 'Name=Edit settings' "$entry" || fail "$entry has no Name=Edit settings"
-grep -qx 'Exec=chora-tiling --launch settings' "$entry" || fail "$entry has no Exec=chora-tiling --launch settings"
-ok "the launcher entry names Edit settings and its command line"
+grep -qx 'Name=Settings' "$entry" || fail "$entry has no Name=Settings"
 
 fakes=$XDG_CONFIG_HOME/fakes
 mkdir -p "$fakes"
@@ -38,6 +36,12 @@ session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 grant input.inject
 edited() { cat "$XDG_CONFIG_HOME/edited" 2>/dev/null; }
 card() { ctl query id:tiling-settings | jq -e '.[0].focused' >/dev/null; }
+line=$(sed -n 's/^Exec=//p' "$entry")
+PATH=$bin:$PATH timeout 10 sh -c "$line" >/dev/null || fail "the entry Settings ends with an error: $line"
+until_ok card 60 || fail "the entry Settings opens no card"
+key Escape
+until_ok '! card' 60 || fail "Escape leaves the card open"
+ok "the entry Settings of the launcher opens the card of the settings"
 key Super+s
 until_ok card 60 || fail "Super+s opens no card"
 key e
@@ -69,7 +73,7 @@ if card is None:
 if key_of(card) != "Super+, / Super+S":
     sys.exit("Settings has the keys %r" % key_of(card))
 after = "tiling-keys-body-%d-l" % (int(card.split("-")[-2]) + 2)
-if labels.get(after) != "Read the settings again" or key_of(after) != "Super+Ctrl+R":
+if labels.get(after) != "Reload the settings file" or key_of(after) != "Super+Ctrl+R":
     sys.exit("the row after Settings is %r" % labels.get(after))
 ' <<<"$(ctl query 'kind:text' 2>/dev/null)" || fail "the key list does not show Settings beside the reload key"
-ok "the key list shows Settings and then Read the settings again (Super+Ctrl+R)"
+ok "the key list shows Settings and then Reload the settings file (Super+Ctrl+R)"
