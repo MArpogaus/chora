@@ -574,6 +574,22 @@ unsafe fn info_log(gl: &ffi::Gles2, object: u32, shader: bool) -> String {
     String::from_utf8_lossy(&buffer).trim().to_string()
 }
 
+/// A name that GL has free for a framebuffer, given back at once: it grows
+/// with the framebuffers that exist.
+#[cfg(test)]
+pub fn free_framebuffer(gles: &mut smithay::backend::renderer::gles::GlesRenderer) -> u32 {
+    let mut name = 0;
+    let done = gles.with_context(|gl| {
+        // SAFETY: GL writes one name to a u32 and reads it back.
+        unsafe {
+            gl.GenFramebuffers(1, &raw mut name);
+            gl.DeleteFramebuffers(1, &raw const name);
+        }
+    });
+    done.expect("a context");
+    name
+}
+
 #[cfg(test)]
 mod tests {
     use super::{MAX_SOURCE, read_source, with_derivatives};

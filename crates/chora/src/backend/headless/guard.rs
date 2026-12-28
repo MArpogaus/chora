@@ -151,6 +151,26 @@ fn a_static_2d_scene_renders_once() {
     assert_eq!(after.offscreen(), before.offscreen());
 }
 
+fn free_framebuffer(core: &mut Core) -> u32 {
+    let Some(Backend::Headless(headless)) = &mut core.state.backend else {
+        panic!("a headless backend");
+    };
+    crate::gl::free_framebuffer(headless.gles())
+}
+
+/// Frames without a change left a framebuffer each until the next change,
+/// 290 MB an hour for a session at rest.
+#[test]
+fn a_session_at_rest_keeps_no_framebuffers() {
+    let (mut core, mut wm, _output) = core_with_output();
+    let (_wayland, _) = flat_scene(&mut core, &mut wm);
+    render_frames(&mut core, 2);
+    let before = free_framebuffer(&mut core);
+    render_frames(&mut core, 60);
+    let after = free_framebuffer(&mut core);
+    assert!(after <= before + 1, "{before} before, {after} after");
+}
+
 #[test]
 fn a_rounded_rect_takes_two_offscreen_passes_once_and_none_while_it_stays() {
     let (mut core, mut wm, output) = core_with_output();

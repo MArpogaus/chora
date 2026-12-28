@@ -41,7 +41,7 @@ use smithay::{
         input::InputEvent,
         libinput::{LibinputInputBackend, LibinputSessionInterface},
         renderer::{
-            ImportDma, ImportMemWl, RendererSuper,
+            ImportDma, ImportMemWl, Renderer, RendererSuper,
             gles::{GlesError, GlesFrame, GlesRenderer},
             multigpu::{Error as MultiError, GpuManager, MultiRenderer, gbm::GbmGlesBackend},
         },
@@ -839,7 +839,8 @@ fn draw(
 
 /// Renders the elements. Returns whether the frame has damage. A frame
 /// with a backdrop scans out only the cursor, so that the frame behind
-/// the backdrop holds every element that it blurs.
+/// the backdrop holds every element that it blurs. The elements bind
+/// textures also for a frame without damage, which only the clean-up frees.
 ///
 /// Another session can leave the CRTCs bound otherwise, for
 /// example after a VT switch; a fresh state recovers.
@@ -869,7 +870,15 @@ fn present<'a>(
             return Err(format!("{err:?}"));
         }
     };
-    Ok(!frame.is_empty)
+    let drew = !frame.is_empty;
+    drop(frame);
+    if !drew {
+        log_error(
+            "the clean-up of the renderer failed",
+            renderer.gles().cleanup_texture_cache(),
+        );
+    }
+    Ok(drew)
 }
 
 /// Queues a rendered frame with the presentation feedback of the surfaces

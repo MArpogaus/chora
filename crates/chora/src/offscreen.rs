@@ -24,7 +24,7 @@ use smithay::{
     backend::{
         allocator::Fourcc,
         renderer::{
-            Bind, Offscreen, Texture,
+            Bind, Offscreen, Renderer, Texture,
             damage::OutputDamageTracker,
             gles::{GlesRenderer, GlesTexture},
         },
@@ -588,7 +588,9 @@ impl OutputTexture {
     /// Renders the damaged parts of the output into the texture. Returns
     /// whether the frame had damage. A mode change makes a new texture,
     /// which redraws in full. The render waits for the GPU, so that the
-    /// watchdog measures the work of the renderer, as on a screen.
+    /// watchdog measures the work of the renderer, as on a screen. A frame
+    /// without damage draws nothing, so nothing frees the framebuffer that
+    /// it bound but the clean-up here.
     pub fn render(
         &mut self,
         gles: &mut GlesRenderer,
@@ -624,6 +626,10 @@ impl OutputTexture {
             self.damage = result.damage.cloned().unwrap_or_default();
         }
         parts.assets.stats.frame(&self.output.name(), damaged);
+        drop(framebuffer);
+        if !damaged {
+            gles.cleanup_texture_cache().map_err(|e| e.to_string())?;
+        }
         Ok(damaged)
     }
 }
