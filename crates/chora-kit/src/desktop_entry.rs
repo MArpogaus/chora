@@ -2,7 +2,7 @@
 //! menu or a launcher shows them.
 
 use std::{
-    collections::HashMap,
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -51,23 +51,25 @@ pub fn installed_at() -> Vec<Option<std::time::SystemTime>> {
 }
 
 /// As [`applications`], for the desktop files below `applications` of
-/// these data directories.
+/// these data directories, in their order and by ID within one: an entry
+/// of a directory in front comes before those behind it.
 #[must_use]
 pub fn applications_in(dirs: &[PathBuf]) -> Vec<Entry> {
     let desktops = current_desktops();
     let desktops: Vec<&str> = desktops.iter().map(String::as_str).collect();
-    let mut entries = HashMap::new();
+    let mut seen = HashSet::new();
+    let mut entries = Vec::new();
     for dir in dirs {
         let dir = dir.join("applications");
-        for (id, path) in desktop_files(&dir, &dir) {
-            entries.entry(id).or_insert_with(|| {
-                crate::read_text(&path, crate::MAX_TEXT)
-                    .ok()
-                    .and_then(|text| parse(&text, &desktops))
-            });
-        }
+        let mut files = desktop_files(&dir, &dir);
+        files.sort();
+        files.retain(|(id, _)| seen.insert(id.clone()));
+        entries.extend(files.into_iter().filter_map(|(_, path)| {
+            let text = crate::read_text(&path, crate::MAX_TEXT).ok()?;
+            parse(&text, &desktops)
+        }));
     }
-    entries.into_values().flatten().collect()
+    entries
 }
 
 /// The names of the current desktop, from `$XDG_CURRENT_DESKTOP`, for
@@ -218,11 +220,16 @@ pub fn installed(command: &str, on_path: impl Fn(&str) -> bool) -> bool {
     on_path(word)
 }
 
-/// The command of a program, in the terminal if it needs one.
+/// The command of a program, in the terminal if it needs one. The entry of
+/// the terminal itself starts `terminal`, with the letters and the margins
+/// that the look gives it, as its key does.
 #[must_use]
 pub fn command(exec: String, in_terminal: bool, terminal: &str) -> String {
+    let alone = exec.split_whitespace().nth(1).is_none();
     if in_terminal {
         crate::terminal::running(terminal, &exec)
+    } else if alone && crate::terminal::program(&exec) == crate::terminal::program(terminal) {
+        terminal.to_owned()
     } else {
         exec
     }
@@ -340,5 +347,50 @@ Exec=gedit --other
         assert_eq!(strip_field_codes("app %f %F %u %U %i %c %k"), "app");
         assert_eq!(strip_field_codes("app --x=%u 100%%"), "app --x= 100%");
         assert_eq!(strip_field_codes("sh -c \"a %F\""), "sh -c \"a \"");
+    }
+
+    /// Foot from the list of programs has the letters and the margins of
+    /// the look, as the one of the terminal key.
+    #[test]
+    fn the_entry_of_the_terminal_starts_the_one_of_the_look() {
+        let look = "foot -o pad=12x12";
+        let line = |exec: &str, inside| command(exec.into(), inside, look);
+        assert_eq!(line("foot", false), look);
+        assert_eq!(line("/usr/bin/foot", false), look);
+        assert_eq!(line("foot --server", false), "foot --server");
+        assert_eq!(line("kitty", false), "kitty");
+        assert_eq!(line("htop", true), "foot -o pad=12x12 -e htop");
+    }
+
+    /// A look puts its own Foot in front of the one of the system, whose
+    /// file has another name on some systems.
+    #[test]
+    fn the_entries_keep_the_order_of_their_folders() {
+        let dir = chora_scene::testing::TempDir::new("chora-entries");
+        let entry = |at: &str, name: &str, exec: &str| {
+            let file = dir.join(at);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            let text = format!("[Desktop Entry]\nType=Application\nName={name}\nExec={exec}\n");
+            fs::write(file, text).unwrap();
+        };
+        for id in ["foot", "htop", "zed", "atom"] {
+            entry(&format!("look/applications/{id}.desktop"), id, "look");
+            entry(
+                &format!("system/applications/org.{id}.desktop"),
+                id,
+                "system",
+            );
+        }
+        entry(
+            "system/applications/zed.desktop",
+            "hidden by its ID",
+            "system",
+        );
+        let entries = applications_in(&[dir.join("look"), dir.join("system")]);
+        let names: Vec<_> = (entries.iter())
+            .map(|e| (e.exec.as_str(), e.name.as_str()))
+            .collect();
+        let of = |exec| ["atom", "foot", "htop", "zed"].map(|name| (exec, name));
+        assert_eq!(names, [of("look"), of("system")].concat());
     }
 }

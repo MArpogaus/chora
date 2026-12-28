@@ -355,6 +355,15 @@ pub fn app_command(config: &crate::config::Config, content: &Content) -> String 
     config.common.system.programs.shell(&own)
 }
 
+/// The terminal of mc: the command of the first content that starts one,
+/// with its letters and colors, else the one that the person chose.
+pub fn terminal(config: &crate::config::Config) -> String {
+    let apps = config.contents.values().filter(|c| c.kind == Kind::App);
+    (apps.map(|content| app_command(config, content)))
+        .find(|command| chora_kit::terminal::of(command).is_some())
+        .unwrap_or_else(|| config.common.system.programs.terminal("foot"))
+}
+
 /// The milliseconds to the next full minute, and a little more, never
 /// above the longest duration of the core.
 pub fn to_next_minute() -> f64 {
@@ -1921,8 +1930,11 @@ mod tests {
     fn the_chosen_terminal_takes_the_place_of_foot() {
         let (mut mc, _model) = crate::testing::mc("chosen-terminal", [1280, 720]);
         let config = &mut mc.settings.value;
+        let own = terminal(config);
+        assert!(own.starts_with("foot -o pad=0x0"), "of the look: {own}");
         config.common.system.programs.terminal = Some("kitty".into());
         assert_eq!(app_command(config, &config.contents["shell"]), "kitty");
+        assert_eq!(terminal(config), "kitty");
         let mut news = config.contents["shell"].clone();
         news.command = "news --all".into();
         assert_eq!(app_command(config, &news), "news --all");

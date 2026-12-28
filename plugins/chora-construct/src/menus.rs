@@ -40,7 +40,8 @@ impl Construct {
     /// shows now ([`menu::themed`]).
     pub(crate) fn themed_menu(&self, command: &str) -> String {
         let file = style(self.settings.value.theme()).write(PROGRAM);
-        menu::themed(PROGRAM, file.as_deref(), command)
+        let terminal = self.settings.value.terminal();
+        menu::themed(PROGRAM, file.as_deref(), &terminal, command)
     }
 }
 

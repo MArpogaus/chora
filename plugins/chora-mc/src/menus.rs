@@ -37,7 +37,8 @@ impl Mc {
             ..style
         });
         let file = style.and_then(|s| s.write(PROGRAM));
-        menu::themed(PROGRAM, file.as_deref(), command)
+        let terminal = crate::region::terminal(&self.settings.value);
+        menu::themed(PROGRAM, file.as_deref(), &terminal, command)
     }
 }
 

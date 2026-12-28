@@ -1,7 +1,7 @@
 //! The launcher and the power menu in the style of a look: fuzzel with a
 //! config file that the look writes from its colors. The launcher is
-//! `PROGRAM --launch fuzzel --config FILE`, the Apps list of
-//! [`crate::launcher`]; the power menu is `power.sh` with `CHORA_MENU` set
+//! `PROGRAM --launch fuzzel --config FILE --terminal COMMAND`, the Apps
+//! list of [`crate::launcher`]; the power menu is `power.sh` with `CHORA_MENU` set
 //! to the same fuzzel. The type, the row and the hairline are one for
 //! every look; the colors, the radius and the pads are of the look.
 
@@ -122,14 +122,19 @@ impl Style {
 }
 
 /// A command in the style of the look `program` with its config `file`:
-/// `fuzzel` alone is the Apps list with it, and the power script gets the
-/// same fuzzel as its menu. Another command stays as it is.
+/// `fuzzel` alone is the Apps list with it, which starts the `terminal` of
+/// the look, and the power script gets the same fuzzel as its menu. Another
+/// command stays as it is.
 #[must_use]
-pub fn themed(program: &str, file: Option<&Path>, command: &str) -> String {
+pub fn themed(program: &str, file: Option<&Path>, terminal: &str, command: &str) -> String {
     let file = file.map(Path::to_string_lossy);
+    let list = || {
+        let terminal = crate::shared::quote(terminal);
+        format!("{program} --launch fuzzel --terminal {terminal}")
+    };
     match (command.trim(), file) {
-        ("fuzzel", Some(file)) => format!("{program} --launch fuzzel --config {file}"),
-        ("fuzzel", None) => format!("{program} --launch fuzzel"),
+        ("fuzzel", Some(file)) => format!("{} --config {file}", list()),
+        ("fuzzel", None) => list(),
         (other, Some(file)) if other.contains("power.sh") => {
             format!("CHORA_MENU='fuzzel --config {file}' {other}")
         }
@@ -137,8 +142,8 @@ pub fn themed(program: &str, file: Option<&Path>, command: &str) -> String {
     }
 }
 
-/// The start of a look with these menus: `--launch fuzzel [--config
-/// FILE]` shows the Apps list, the installed programs and those of the
+/// The start of a look with these menus: `--launch fuzzel [--terminal
+/// COMMAND] [--config FILE]` shows the Apps list, the installed programs and those of the
 /// shared entries, so that text that finds nothing shows the list again
 /// under the row "Nothing found" and the launcher never closes without a
 /// word (mc-44). Any other command line starts the look.
@@ -151,23 +156,31 @@ pub fn or_launch(program: &str, look: impl FnOnce() -> ExitCode) -> ExitCode {
     if words.next().as_deref() != Some("--launch") {
         return look();
     }
-    let fuzzel: Vec<String> = words.collect();
-    if !is_the_list(&fuzzel) {
-        eprintln!("usage: {program} --launch fuzzel [--config FILE]");
+    let words: Vec<String> = words.collect();
+    let Some((fuzzel, terminal)) = the_list(&words) else {
+        eprintln!("usage: {program} --launch fuzzel [--terminal COMMAND] [--config FILE]");
         return ExitCode::from(2);
-    }
-    let terminal = crate::system::load().programs.terminal("foot");
+    };
+    let terminal = terminal.unwrap_or_else(|| crate::system::load().programs.terminal("foot"));
     crate::launcher::run(&fuzzel, &terminal, None);
     ExitCode::SUCCESS
 }
 
-/// Whether the words are fuzzel alone or with one config file.
-fn is_the_list(words: &[String]) -> bool {
-    match words {
-        [fuzzel] => fuzzel == "fuzzel",
-        [fuzzel, flag, _] => fuzzel == "fuzzel" && flag == "--config",
+/// The command line of fuzzel, alone or with one config file, and the
+/// terminal of the look, if the words name one; none for other words.
+fn the_list(words: &[String]) -> Option<(Vec<String>, Option<String>)> {
+    let (fuzzel, rest) = words.split_first()?;
+    let (terminal, rest) = match rest {
+        [flag, terminal, rest @ ..] if flag == "--terminal" => (Some(terminal.clone()), rest),
+        _ => (None, rest),
+    };
+    let config = match rest {
+        [] => true,
+        [flag, _] => flag == "--config",
         _ => false,
-    }
+    };
+    let line = std::iter::once(fuzzel).chain(rest).cloned().collect();
+    (fuzzel == MENU && config).then_some((line, terminal))
 }
 
 /// The program that shows the menus.
@@ -320,28 +333,44 @@ mod tests {
     #[test]
     fn the_commands_get_the_config_of_the_menus() {
         let file = Path::new("/run/look/fuzzel.ini");
-        let line = |file, command| themed("chora-look", file, command);
+        let line = |file, command| themed("chora-look", file, "foot -o a=b", command);
+        let list = "chora-look --launch fuzzel --terminal 'foot -o a=b'";
         assert_eq!(
             line(Some(file), "fuzzel"),
-            "chora-look --launch fuzzel --config /run/look/fuzzel.ini"
+            format!("{list} --config /run/look/fuzzel.ini")
         );
         assert_eq!(
             line(Some(file), "sh '/s/power.sh'"),
             "CHORA_MENU='fuzzel --config /run/look/fuzzel.ini' sh '/s/power.sh'"
         );
         assert_eq!(line(Some(file), "foot"), "foot");
-        assert_eq!(line(None, "fuzzel"), "chora-look --launch fuzzel");
+        assert_eq!(line(None, "fuzzel"), list);
         assert_eq!(line(None, "sh '/s/power.sh'"), "sh '/s/power.sh'");
     }
 
-    /// `--launch` shows the Apps list and nothing else.
+    /// `--launch` shows the Apps list and nothing else, with the terminal
+    /// that the look names.
     #[test]
     fn only_fuzzel_with_one_config_is_the_list() {
-        let is = |line: &str| {
-            let words: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
-            is_the_list(&words)
+        let list = |words: &[&str]| {
+            let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+            the_list(&words).map(|(line, terminal)| (line.join(" "), terminal))
         };
-        assert!(is("fuzzel") && is("fuzzel --config /x.ini"));
-        assert!(!is("") && !is("foot") && !is("fuzzel --dmenu") && !is("foot --config /x"));
+        let plain = |line: &str| Some((line.to_owned(), None));
+        assert_eq!(list(&["fuzzel"]), plain("fuzzel"));
+        let config = "fuzzel --config /x.ini";
+        assert_eq!(list(&["fuzzel", "--config", "/x.ini"]), plain(config));
+        assert_eq!(
+            list(&["fuzzel", "--terminal", "foot -o a=b", "--config", "/x.ini"]),
+            Some((config.to_owned(), Some("foot -o a=b".to_owned())))
+        );
+        for other in [
+            &[][..],
+            &["foot"],
+            &["fuzzel", "--dmenu"],
+            &["foot", "--config", "/x"],
+        ] {
+            assert_eq!(list(other), None, "{other:?}");
+        }
     }
 }
