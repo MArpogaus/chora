@@ -51,7 +51,7 @@
 #
 #   card-size   while the column hides, the text of the card of chora-notify
 #               is at least as high as the body of the page, and its ink is
-#               no grey: 7 to 1 (mc-40)
+#               no grey: 7 to 1 (mc-40); it covers no word of the bottom line
 #
 #   keylist-click  a click on the row Show overview of the full key list
 #               (Super+F1) runs its action: the overview shows (rmm1-3)
@@ -397,6 +397,8 @@ cell_card_size() {
     shot card-size
     card=$(ctl call notify state.get '{}' | jq -c '.shown[0].rect')
     page=$(text_rect "Dinner with the family")
+    jq -ne --argjson c "$card" --argjson f "$(text_rect "Show column")" '$c[1] + $c[3] <= $f[1]' >/dev/null ||
+        fail "the card $card covers the bottom line at $(text_rect "Show column")"
     ctl capture "$work/card.png" >/dev/null || fail "capture card"
     # shellcheck disable=SC2046 # four words, one for each number of the rect
     heights=$(python3 -I "$repo/tests/png-ink.py" "$work/card.png" \
