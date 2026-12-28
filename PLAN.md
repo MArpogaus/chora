@@ -17,7 +17,8 @@ notes tight. Push back on contradictions.
   74802c0f1 and c4a3a3de8: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
   tests leave no folders.
   The notice "Starting ..." stays until the window
-  shows, the words of tiling's bar stay in place with the volume, the bar speaks German. In CI: 61b03b2e7, mc without the key for the empty
+  shows, the words of tiling's bar stay in place with the volume, the bar speaks German. A window given to another look shows after 230 ms instead of 400 (6448768b5, release build): foot and the core waited for
+  each other until the deadline; committed only. In CI: 61b03b2e7, mc without the key for the empty
   test sheet (Super+F12; tell the owner). Then step 8.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after
   `/tmp/claude-0/ct3` was emptied; its links `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
@@ -67,6 +68,6 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **tiling:** no mouse way to float or to send to a tag, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
-- **mc:** small writing from a sofa; a dropped window shows after 673 ms (492 on 11-19), no arrow up, bold Inter in the question,
+- **mc:** small writing from a sofa; no arrow up, bold Inter in the question,
 - **After 3 January:** a click on a row of the key list acts in tiling and construct too, as in mc (shared code). Owner's word: two windows on one page in mc (its design is one).
 - **Tests:** One `clock.step` over 10 s in round 96, cause unknown.
