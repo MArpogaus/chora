@@ -9,7 +9,7 @@ from human import Quick
 from tour import Session, checker_for
 from harness import Expect
 from slides import slide
-from chapters.checks import Diff, shown, gone, both, logged, notice_is_new, picture_is_saved, moved, fuzzel_log, box_says, rows_have, volume_is, first_rows, menu_row, accepted, wait_for_notice
+from chapters.checks import Diff, shown, gone, both, logged, notice_is_new, picture_is_saved, moved, fuzzel_log, box_says, rows_have, volume_is, first_rows, accepted, wait_for_notice
 
 O = "HEADLESS-1"
 
@@ -292,12 +292,14 @@ def run(ctx):
         t.flush("volume")
         t.act("pointer", "Scrolls on the volume word of the bar", "The volume goes up by one step (40 to 45 percent)", scene="t10", still="02-29-volume", settle=1.0, lead=0.05, contract="T4:volume", cells=["doors volume-door"], capture="Q", expect=Expect(verify=volume_is(45, wpctl_state)))
         t.reach(1018, 24); t.wait(0.5); t.inject([{"scroll": {"dy": -15}}]); t.wait(0.8); t.done()
-        t.act("pointer", "Clicks the power icon at the right end of the bar", "A menu opens: Lock, Log out, Restart, Shut down, Screenshot", scene="t10", still="02-30-power-menu", settle=1.0, lead=0.05, contract="T4:power", cells=["doors power-door", "gate-tiling-power.sh"], capture="Q", expect=Expect(verify=rows_have(L.dir, ["Lock", "Log out", "Restart", "Shut down", "Screenshot"])))
+        t.act("pointer", "Clicks the power icon at the right end of the bar", "A menu opens: Lock, Log out, Restart, Shut down", scene="t10", still="02-30-power-menu", settle=1.0, lead=0.05, contract="T4:power", cells=["doors power-door", "gate-tiling-power.sh"], capture="Q", expect=Expect(verify=rows_have(L.dir, ["Lock", "Log out", "Restart", "Shut down"])))
         t.reach(1247, 24); t.click(); t.wait(0.8); t.done()
-        row = menu_row(S, L.dir, "Screenshot", 700)
-        t.act("pointer", "Clicks the row Screenshot", "The menu closes; a notice says the screenshot is saved", scene="t10", still="02-31-power-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["gate-tiling-print-notice.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new, verify=picture_is_saved(S)))
+        t.act("key", "Escape closes the menu", "The menu closes", scene="t10", still=None, settle=0.4, lead=0.05, contract="T4:power", cells=["gate-tiling-power.sh"], capture="Q", disconnects=["launcher"], expect=Expect())
+        t.tap("Escape", 0.4); t.done()
+        t.act("pointer", "Clicks Apps, types Screenshot and starts it", "The launcher closes; a notice says the screenshot is saved", scene="t10", still="02-31-apps-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["gate-tiling-power.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new, verify=picture_is_saved(S)))
         known = accepted(S)
-        t.reach(*row); t.click(); t.wait(1.6); t.flush("notice"); wait_for_notice(S, known); t.done()
+        t.reach(28, 12); t.click(); t.wait(1.0)
+        t.type_quick("Screenshot"); t.tap("Return", 1.6); t.flush("notice"); wait_for_notice(S, known); t.done()
         tiling_windows.run(t, S, L)
         slide(f"{L.dir}/slide.png", 2, "tiling: a project in tiles", ["A hacker opens a shell and three windows,", "re-tiles, uses tags, floats a window and keeps a screenshot."], accent=(158, 206, 106))
         gaps.note(t, "tiling", f"{L.dir}/chora.log")

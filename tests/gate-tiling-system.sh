@@ -3,8 +3,7 @@
 # writes a screenshot of the output to Screenshots in the pictures folder
 # and a notice names the file; Super+Shift+e opens the power menu; each of
 # its four words does its thing (stand-ins of loginctl, systemctl and
-# swaylock leave a marker), and a lock that does not start says so. Print
-# alone needs a grant that the core does not give yet.
+# swaylock leave a marker), and a lock that does not start says so.
 #
 # Usage: tests/gate-tiling-system.sh   BIN: directory with the binaries
 set -u

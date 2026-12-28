@@ -2,9 +2,8 @@
 `expect=` or `verify=`). A check on a log file or on the rows of fuzzel judges what its act added: it
 is made when the row is declared, which is before the act runs, and skips what the files held then."""
 
-import dataclasses, os, pathlib, shutil, struct, subprocess, sys, time
+import dataclasses, os, pathlib, shutil, struct, time
 
-import launch
 from harness import Expect
 
 DEMO_HOME = os.environ.get("DEMO_HOME", "/home/user")
@@ -156,19 +155,6 @@ def calls_of(directory, skip=0):
     """The rows that each call of fuzzel got, from the call after `skip`."""
     names = sorted((n for n in os.listdir(directory) if n.startswith("fuzzel.rows.")), key=lambda n: int(n.rsplit(".", 1)[1]))
     return [open(os.path.join(directory, n)).read().splitlines() for n in names[skip:]]
-
-
-def menu_row(session, directory, label, x):
-    """The point of a row of the menu that shows, in column x beside the words: the rows are as high as
-    the chosen first one, which a capture gives, so that another font or fuzzel moves no click. Its
-    color comes from the flavor: the bar has boxes in the same column."""
-    path = os.path.join(directory, "menu.png")
-    session.capture(path)
-    probe = os.path.join(launch.REPO, "tests", "png-pixel.py")
-    with open(os.path.join(launch.REPO, "flavors", "tiling", "fuzzel.ini"), encoding="utf-8") as f:
-        chosen = next(line.split("=")[1][:6] for line in f if line.startswith("selection="))
-    top, height = map(int, subprocess.check_output([sys.executable, "-I", probe, "--band", path, str(x), chosen], text=True).split())
-    return x, top + height * (calls_of(directory)[-1].index(label) + 0.5)
 
 
 def rows_have(directory, labels):

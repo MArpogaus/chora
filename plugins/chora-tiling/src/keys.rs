@@ -776,7 +776,7 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
             "Super+F1 zeigt diese Liste wieder. Esc schließt sie.",
             "Maus",
             "Apps startet Programme · Tag anklicken zeigt ihn · × schließt ein Fenster · \
-             Super+ziehen verschiebt · Ein/Aus: Sitzung, Bildschirmfoto",
+             Super+ziehen verschiebt · Ein/Aus: sperren, ausschalten",
         )
     } else {
         (
@@ -784,7 +784,7 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
             "Super+F1 shows this list again. Esc closes it.",
             "Mouse",
             "Apps starts a program · click a tag to show it · × closes a window · \
-             Super+drag moves it · power icon: lock, log out, screenshot",
+             Super+drag moves it · power icon: lock, log out, shut down",
         )
     };
     let muted = channels(&colors.text);

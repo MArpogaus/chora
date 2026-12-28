@@ -1412,7 +1412,7 @@ is a silent alias), `Super+Space` starts the launcher, `Super+a` opens
 the chat with a helper (it runs `chora-chat`), `Super+Shift+Escape`
 locks the screen, `Super+comma` shows the
 [settings](#the-settings-on-the-screen), `Super+Shift+e` opens the power menu
-(Lock, Log out, Restart, Shut down, Screenshot), `Print` or `Super+Print` takes a screenshot,
+(Lock, Log out, Restart, Shut down), `Print` or `Super+Print` takes a screenshot,
 `Super+Shift+Print` stops a screencast or asks a helper to record one, and
 `XF86AudioRaiseVolume`, `XF86AudioLowerVolume` and `XF86AudioMute`
 change the volume. The key list of every look shows these three keys as
@@ -1994,7 +1994,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   with a helper.
 - **The power menu and screenshots**: `MOD+Shift+e` and the power icon of
   the panel open the menu of `power.sh`, the launcher in menu mode with the
-  prompt "Power" and five words: Lock, Log out, Restart, Shut down and Screenshot, the way to a screenshot for a person with a mouse (swaylock in the palette, with a notice when it does not start,
+  prompt "Power" and four words: Lock, Log out, Restart and Shut down (swaylock in the palette, with a notice when it does not start,
   `loginctl terminate-session "$XDG_SESSION_ID"`, or `loginctl terminate-user "$USER"` when
   that is not set, `systemctl reboot`, `systemctl poweroff`).
   A session with no session bus shows no notice: the line goes to stderr.

@@ -169,10 +169,14 @@ shown_notices | grep -q '^Power menu' || fail "a missing power.sh showed no noti
 ok "a missing script is an error and a notice"
 
 stub=$(mktemp -d "$fake/stub.XXXXXX")
-printf '#!/bin/sh\necho "$@" >"%s/args"\ncat >/dev/null\n' "$stub" >"$stub/fuzzel"
+printf '#!/bin/sh\necho "$@" >"%s/args"\ncat >"%s/rows"\n' "$stub" "$stub" >"$stub/fuzzel"
 chmod +x "$stub/fuzzel"
 PATH=$stub:$PATH sh "$repo/flavors/shared/power.sh" >/dev/null 2>&1
 grep -q -- '--prompt Power' "$stub/args" || fail "the power menu has no prompt: $(cat "$stub/args" 2>/dev/null)"
 LANG=de_DE.UTF-8 PATH=$stub:$PATH sh "$repo/flavors/shared/power.sh" >/dev/null 2>&1
 grep -q -- '--prompt Ausschalten' "$stub/args" || fail "the German power menu has no prompt: $(cat "$stub/args" 2>/dev/null)"
 ok "the power menu shows a prompt, in German too"
+LC_ALL=C PATH=$stub:$PATH sh "$repo/flavors/shared/power.sh" >/dev/null 2>&1
+rows=$(tr '\n' ' ' <"$stub/rows")
+[ "$rows" = "Lock Log out Restart Shut down " ] || fail "the power menu has the rows $rows, not the four of the session"
+ok "the power menu has the four rows of the session and nothing beside Shut down"
