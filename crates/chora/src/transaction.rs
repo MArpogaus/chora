@@ -14,6 +14,9 @@
 //! meanwhile, and the later transactions of the same connection wait
 //! behind it. A file that fails to decode rejects the transaction.
 //!
+//! A surface that a transaction waits for and that no output shows gets its
+//! frame callbacks at once: some clients draw only after them.
+//!
 //! A surface that misses a deadline is late. No transaction waits for it
 //! until it commits a buffer for its newest configure, so a hung client
 //! delays the queue once, not once per transaction.
@@ -318,6 +321,7 @@ impl State {
             {
                 self.transactions
                     .configured(&mut head.waiting, surface, serial);
+                self.frame_if_hidden(surface);
             }
         }
         let deadline = self.time.now() + DEADLINE;
@@ -415,6 +419,33 @@ impl State {
         if complete {
             self.loop_handle.insert_idle(Self::complete_transactions);
         }
+    }
+
+    /// Lets a hidden surface draw when the transaction at the head of the
+    /// queue waits for it. Runs after Smithay applied a commit.
+    pub fn frame_if_awaited(&self, id: &str) {
+        let head = self.transactions.queue.front();
+        if head.is_some_and(|h| h.waiting.contains_key(id)) {
+            self.frame_if_hidden(id);
+        }
+    }
+
+    /// Sends the frame callbacks of a surface that no output shows. A
+    /// client may draw its new size only after the callback of its last
+    /// frame; without it, client and transaction wait for each other until
+    /// the deadline.
+    fn frame_if_hidden(&self, id: &str) {
+        let shown = |output| crate::render::shown_surfaces(self, output).contains(id);
+        let (Some(window), Some(output)) = (self.windows.get(id), self.outputs.first()) else {
+            return;
+        };
+        if self.outputs.iter().any(shown) {
+            return;
+        }
+        let time = self.time.now().saturating_duration_since(self.start_time);
+        window.send_frame(output, time, Some(Duration::ZERO), |_, _| {
+            Some(output.clone())
+        });
     }
 
     /// Applies the commits that a transaction held.
@@ -743,6 +774,45 @@ mod tests {
             (node.to.as_deref(), node.owner.as_deref()),
             (None, Some("wm"))
         );
+    }
+
+    /// A client that draws only after its frame callback, as foot does,
+    /// answers a configure at once even when no output shows its window,
+    /// whether it asks for the callback before the configure or after it.
+    #[test]
+    fn a_hidden_window_that_a_transaction_waits_for_gets_its_frame() {
+        for asks_first in [true, false] {
+            let mut core = Core::new();
+            core.add_output("HDMI-1", (800, 600));
+            let mut wayland = Wayland::connect(&mut core);
+            let window = wayland.toplevel(&mut core, "foot");
+            wayland.attach(&mut core, &window, (100, 100));
+            let mut wm = core.named("wm");
+            if asks_first {
+                wayland.frame(&mut core, &window);
+            }
+            let id = wm.send("scene.apply", shown_at("s1", [300, 200]));
+            assert_eq!(wm.answer(&mut core, id), None, "waits for the client");
+            if !asks_first {
+                wayland.frame(&mut core, &window);
+            }
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.configures(&window).frames, 1, "{asks_first}");
+            wayland.attach(&mut core, &window, (300, 200));
+            assert_eq!(
+                wm.answer(&mut core, id),
+                Some(Ok(json!({"warnings": []}))),
+                "before the deadline"
+            );
+        }
+    }
+
+    /// A transaction that shows a surface with a size.
+    fn shown_at(surface: &str, size: [i32; 2]) -> Value {
+        json!({"commands": [
+            {"attach": {"surface": surface, "parent": "root"}},
+            {"configure": {"surface": surface, "size": size}},
+        ]})
     }
 
     /// The codes and nodes of the warnings in the answer of a transaction.

@@ -90,6 +90,7 @@ impl CompositorHandler for State {
             if let Some(id) = self.surface_id(&root) {
                 self.windows[&id].on_commit();
                 self.toplevel_committed(&id);
+                self.frame_if_awaited(&id);
             } else {
                 self.layer_committed(&root);
             }
