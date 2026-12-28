@@ -1,5 +1,5 @@
 font: TeX Gyre Pagella, DejaVu Serif
-margin: [56, 58]
+margin: [56, 55]
 least: 28
 card:
   fill: [247, 245, 237]

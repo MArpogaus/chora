@@ -962,17 +962,19 @@ mod tests {
         }
     }
 
-    /// The film of 12-24, 19 s: the card of mc cut through the doors at
-    /// the foot of the margin column, "Volume 40%" half under it. It
-    /// covers both lines of the doors whole. The column of mc is 12 to 16
-    /// lines of 28 pixels wide, 56 from the edge, and its last line ends
-    /// 27 pixels over the lower edge.
+    /// The card of mc shows only while the margin column hides: the column
+    /// prints the notices itself. The words of the bottom line begin 44
+    /// pixels over the lower edge, and the card ends above them on a line
+    /// of the grid, whose last line ends 27 pixels over the edge. It is
+    /// wider than the column, which has 12 to 16 lines of 28 pixels.
     #[test]
-    fn the_card_of_mc_covers_whole_lines_of_the_column() {
+    fn the_card_of_mc_stands_on_the_grid_above_the_bottom_line() {
         let looks = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("looks");
         for name in ["mc", "mc-dark"] {
             let values: Values = chora_draw::assets::values(&looks.join(name)).unwrap();
-            assert!(values.margin[0] <= 56 && values.margin[1] <= 27, "{name}");
+            let [side, foot] = values.margin;
+            assert!(side <= 56 && foot >= 44, "{name}: {foot}");
+            assert_eq!((foot - 27) % 28, 0, "{name}: {foot}");
             for (output, column) in [(1280, 336), (1440, 364), (1920, 448)] {
                 let metrics = Metrics::on(&values, values.card.size, output);
                 let card = layout(false, 40.0, &[100.0], (metrics, true));
@@ -981,7 +983,7 @@ mod tests {
                     "{name}: {} at {output}",
                     card.size[0]
                 );
-                assert!(card.size[1] >= 2 * 28, "both lines of the doors");
+                assert!(card.size[1] >= 2 * 28, "two lines of the grid");
             }
         }
     }
