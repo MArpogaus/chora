@@ -3,10 +3,11 @@
 
     reach.py [BASE]      in a worktree of chora; BASE: default origin/dev
 
-A crate is reached by a file in its folder. A gate is reached by itself, or when it names the folder of a changed asset
+A crate is reached by a file in its folder, or when it depends on a reached crate. A gate is reached by itself, when it sources a changed *-lib.sh, or when it names the folder of a changed asset
 or script. For a change in Rust only the crates are named: choose its gates by what it does.
 """
 
+import json
 import pathlib
 import re
 import subprocess
@@ -27,14 +28,24 @@ def main():
                 break
         if file.match("tests/*.sh"):
             gates.add(file.name)
+            if file.name.endswith("-lib.sh"):
+                words.add(file.name)
         elif file.parts[0] in ("plugins", "flavors", "services") and len(file.parts) > 2:
             if file.suffix != ".rs":
                 look = "looks" in file.parts
                 words.add("/".join(file.parent.parts[-2:]) if look else file.name if len(file.parts) == 3 else file.parent.name)
+    meta = json.loads(subprocess.run(
+        ["cargo", "metadata", "--offline", "--no-deps", "--format-version=1", f"--manifest-path={root}/Cargo.toml"],
+        capture_output=True, text=True, check=True).stdout)
+    needs = {p["name"]: {d["name"] for d in p["dependencies"] if d["kind"] != "dev"} for p in meta["packages"]}
+    changed = sorted(crates)
+    while more := {c for c, deps in needs.items() if deps & crates} - crates:
+        crates |= more
     for gate in (root / "tests").glob("gate-*.sh"):
         text = gate.read_text()
         if any(re.search(rf"[/ ]{re.escape(w)}\b", text) for w in words):
             gates.add(gate.name)
+    print("changed crates:", *changed)
     print("cargo test --all-features", *(f"-p {c}" for c in sorted(crates)))
     print(len(gates), "gates:", *sorted(gates), sep="\n  ")
 

@@ -1,29 +1,30 @@
 # Verdict of the judge (JUDGE.md; only the last one, older ones are in git)
 
-Given: 2026-12-28T08:30Z
-Since: 2026-12-28T04:45Z
+Given: 2026-12-28T12:30Z
+Since: 2026-12-28T08:30Z
 Verdict: CORRECT
 
-1. **Target.** All commits serve goal 1 (step 7, or the last verdict's points). None left the plan.
-2. **Repeated.** No words of the owner since. Nothing repeated.
-3. **Truth.** "First round: all bugs fixed" is not borne out: Jonas 7 and 10, Nora 4, Mara 4, Theo 5 and 6 have no outcome, Nora 8 is open.
-   67504f03a is "on its way to CI" but not pushed. The owner was told to start from cf56a3289 while dev's own run was still going.
-4. **Code.** `seam.rs` adds `relayout_still`; `resize.rs:37-39` keeps the same lines inline. After 0177fc578 `gate-tiling-print-notice.sh`
-   mostly repeats other gates; only "stays 3 s" is its own, and it needs fuzzel for nothing.
-5. **Workspace.** `/tmp` holds 28 GB, `ct3` alone 17. Free space fell from 23 to 17 GB. Gates still leave `gate-env.*`, `chora-hl.*`,
-   `gate-config.*`. `/home/user/notes` is a leftover. PLAN has 8,981 of 9,000 bytes, much of it finished steps.
-6. **Pace.** CI takes about 15 minutes, as planned. Nothing to stop.
+Judged up to 6448768b5 (code) and cd8b65cd4 (notes).
 
-- [x] 2026-12-28 Run `soak.py` for mc and tiling on the final code: 2563f3663 changed mc's keyboard code, dbda3ffb0 tiling's pointer.
-      Done: on 3e3029cc0, 55 minutes each, tiling 84 none red of 199 rounds, mc 83 none of 160 (`reports/long-runs.md`).
-- [x] 2026-12-28 Give every finding in `users-12-28.md` an outcome: fixed, no bug, or in PLAN's open list. Correct "all bugs fixed".
-      Shorten PLAN's finished steps for room.
-      Done: a table for each round; Jonas 7 was a real bug (02d8f6400, 74802c0f1); PLAN 6.4 KB.
-- [x] 2026-12-28 Read dev's own run of cf56a3289 to its end and tell the owner the result; push 67504f03a and read its CI.
-      Done: dev 51 of 51, told at 08:55; 67504f03a went in with 74802c0f1, CI 25 of 25.
-- [x] 2026-12-28 Move the "stays 3 s" check into `gate-tiling-notice.sh`, remove `gate-tiling-print-notice.sh`; use `relayout_still` in
-      `resize.rs`.
-      Done: c9f84df31 and e9d0915c8, their gates green in CI.
-- [x] 2026-12-28 Empty `ct3`, make the gates remove their temporary folders, remove `/home/user/notes` if this session made it, note the
-      measured free space.
-      Done: 31 GB free (was 17); gates and tour tests leave no folder (c9f84df31); `/home/user/notes` was ours and is gone.
+1. **Target.** All 13 code commits serve goal 1. None left the plan. But PLAN names no work between today and step 8, although
+   the owner gave the holidays for development. What two users each reported has no date: no mouse way to float or tag (Nora 11,
+   Mara 2), "Listening" (Jonas 11, Theo 5).
+2. **Repeated.** No words of the owner since. Nothing repeated.
+3. **Truth.** "Steps 1 to 7 are done": all four users said "Not yet", and none saw the later fixes. `long-runs.md` asks for new runs
+   when the core changed; 6448768b5 changed it. "Gates and tests leave no folders": the green `gate-mc-remote.sh` left 26 files
+   (line 90). "31 GB free": 23. The owner heard that `gate-tiling-audit` fails on the terminal colour; its log also shows red bar,
+   key list and fullscreen checks. CI is green.
+4. **Code.** 61b03b2e7 left "Super+F12" in the sheet's title (`collectors/tests.py:118`). `gate-tiling-notice.sh:13` says the card
+   shows 10 s; `notice.sh:17` says 6.
+5. **Workspace.** `/tmp/xr` has 690 entries. PLAN tells step 7 twice. `reach.py` names only the changed crate, not the looks that
+   use it, yet RULES.md relies on it.
+6. **Pace.** 17 commits to the notes beside 13 to the code in four hours, many only moving a hash or a CI state. Stop that: note the
+   state when dev moves.
+
+- [ ] 2026-12-28 Run `soak.py` in all four looks on 6448768b5 or later; enter the results in `long-runs.md`.
+- [x] 2026-12-28 Write into PLAN what is done on each day until 2 January, films early enough to fix what they show, and give the
+  two findings of point 1 a date or a reason. (Table of days in PLAN; "Listening" 12-29, float and tag 12-30, first films 12-29.)
+- [ ] 2026-12-28 Let one fresh user each try tiling and mc on the current dev; until then step 7 is not "done".
+- [ ] 2026-12-28 Correct `tests.py:118` and `gate-tiling-notice.sh:13`; make `gate-mc-remote.sh` remove its `.out` and `.err`.
+- [x] 2026-12-28 Correct PLAN (free space, "leave no folders", step 7 once) and make `reach.py` name the crates that depend on a
+  changed one. (Done; it also names the gates that source a changed helper.)

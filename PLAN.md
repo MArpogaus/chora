@@ -4,24 +4,18 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 12:13 UTC)
+## State (12-28, 12:45 UTC)
 - dev = 6448768b5 (12-28), CI and its own run green (51 of 51). The owner's live check starts from dev.
-- **Steps 1 to 7 are done.** Weak spot of the tours: empty terminals in construct. New films only in step 8.
-- **Long runs** (`reports/long-runs.md`): all four looks green on 3f1bd9c00, tiling and mc again on 3e3029cc0.
+- **Steps 1 to 6 are done, 7 runs:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`; all four said
+  "Not yet", so one more fresh user each tries tiling and mc on the current dev.
+- **Long runs** (`reports/long-runs.md`): all four looks green on 3f1bd9c00; the core changed since (6448768b5), so all four again.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
   once more from the final code (source and build cache in `wt/fix/target/pkgsrc`).
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
   mc: fine for the ZBook? The font of mc pulls 330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a
   cube face nothing says how to get out: four seconds of a hint on entering, as in a window?
-- **Step 7, done 12-28:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`. New on dev with
-  74802c0f1, c4a3a3de8 and 6448768b5: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
-  tests leave no folders.
-  The notice "Starting ..." stays until the window
-  shows, the words of tiling's bar stay in place with the volume, the bar speaks German. A window given to another look shows after 230 ms instead of 400 (6448768b5, release build): foot and the core waited for
-  each other until the deadline. mc without the key for the empty
-  test sheet (Super+F12; tell the owner). Then step 8.
-- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after
-  `/tmp/claude-0/ct3` was emptied; its links `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
+- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 23 GB free
+  on 12-28 (`df`, not this line, before a big build). The links of `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix`, must exist, else gates find no art.
 
 ## Why the way of working changes
 | Seen | Consequence |
@@ -44,6 +38,16 @@ notes tight. Push back on contradictions.
 7. **Simulated users**, a fresh one per look that changed. Findings: reproduce, red test, fix.
 8. **Hand-over on 3 January.** Nothing new on the last day: dev green, films, open list, steps for the ZBook.
 
+| Day | Work |
+|---|---|
+| 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
+| 12-29 | what the users and long runs found; "Listening" (two users: it sounds as if the microphone were on); **first takes of all four films**, looked through |
+| 12-30 | what the films show; tiling: a way with the mouse to float a window and to send it to a tag (two users missed it) |
+| 12-31 | the same, with a fresh user in the look that changed most; tidy workspace and `/tmp/xr` |
+| 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
+| 01-02 | final takes; only repairs of what is red. Hand-over written |
+| 01-03 | hand-over |
+
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
 After 3 January: the seam in xp, `window.set`, the folder of the kit. Panel and desktop turn neutral when a second look needs them.
 
@@ -63,9 +67,9 @@ After 3 January: the seam in xp, `window.set`, the folder of the kit. Panel and 
 Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window, render on demand, a theme system, the repository split, new voice models.
 
 ## Open list
-- **All:** "Listening" always on, helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
+- **All:** "Listening" always on (12-29), helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** no mouse way to float or to send to a tag, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
+- **tiling:** no mouse way to float or to send to a tag (12-30), buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **mc:** small writing from a sofa; no arrow up, bold Inter in the question,
