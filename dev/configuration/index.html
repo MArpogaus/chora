@@ -2938,7 +2938,7 @@ with <code>settings.reload</code>:</p>
   program, Right and Left alone turn the page as well, Home and
   XF86HomePage alone go to the first page, and Escape goes
   back one step: it closes the full key list or the content that shows
-  alone in a region (<code>Super+F12</code>), else it shows the page that
+  alone in a region (<code>region.solo</code>), else it shows the page that
   showed before. The page of a window (a program that mc adopted, or the
   window of an app scene) shows the column beside the window, with its
   doors and the key list. A window gets every key that it needs in normal
@@ -2964,8 +2964,9 @@ with <code>settings.reload</code>:</p>
   <code>previous_scene</code>, <code>back</code>, <code>scene: NAME</code>, <code>run: COMMAND</code>, <code>give: NAME</code>, <code>drag</code>,
   <code>keys</code>, <code>chat</code>, <code>lock</code>, <code>power</code>, <code>screenshot</code>, <code>volume: up|down|mute</code>,
   <code>toggle: REGION</code> and <code>solo: {content: NAME, region: REGION}</code> (as
-  <code>region.solo</code>; the default <code>Super+F12</code> shows the test overlay in the
-  drawer). <code>give: NAME</code> gives the focused window to the window manager
+  <code>region.solo</code>; no key has it by default. For the test sheet of
+  <code>tests.py</code>: <code>Super+F12: {solo: {content: overlay, region: drawer}}</code>).
+  <code>give: NAME</code> gives the focused window to the window manager
   <code>NAME</code> (D55), as the
   <a href="#the-keys-and-doors-of-every-look">give keys</a> do. <code>drag</code> is for a pointer button
   (the default <code>Super+BTN_LEFT</code>) and works with <code>--manage-windows</code>: a
@@ -3109,8 +3110,7 @@ preset or a scene shows starts its app when the settings load.</p>
 scene, <code>Super+x</code> to close the window of the page, as <code>Close window</code> in the
 footer does, <code>Super+n</code> for the right side, <code>Super+Up</code> and <code>Super+Down</code> for the
 header and the footer, <code>Super+Right</code> and <code>Super+Left</code> for the next and the
-previous page, <code>Super+o</code> for the overview and <code>Super+F12</code> for the test sheet
-in the drawer. <code>order</code> above has the plain keys of a page and of a remote.
+previous page, and <code>Super+o</code> for the overview. <code>order</code> above has the plain keys of a page and of a remote.
 <code>Super</code> with the left mouse button drags a window (only with
 <code>--manage-windows</code>). The other keys are <a href="#the-keys-and-doors-of-every-look">those of every
 look</a>: the settings show in the column, the
@@ -3210,7 +3210,7 @@ show the JSON without chora:</p>
 </tr>
 <tr>
 <td><code>tests.py [--every S]</code></td>
-<td>the text <code>overlay</code>, the test sheet of <code>Super+F12</code></td>
+<td>the text <code>overlay</code>, the test sheet, which shows with <code>region.solo</code> or a key of its own</td>
 <td><code>gh run list</code> in <code>MC_REPO</code> (the repository of the script by default); gate results in <code>MC_GATES</code> (default <code>MC_REPO/target/gates</code>), one file per gate whose last <code>ok:</code>, <code>SKIP:</code> or <code>FAIL:</code> line counts; <code>choractl query '*'</code> for the nodes by owner; the memory of the chora processes</td>
 </tr>
 </tbody>
