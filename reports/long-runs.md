@@ -39,4 +39,10 @@ into `target/` of a worktree.
 Void by an error of the session, which
 deleted or overwrote the programs in use: construct 41 (round 89), tiling 42 (round 108).
 
+**Correction, 12-28.** "None red" said more than the check could see. Two faults were there in the runs of a2e990989:
+- **The core grew at rest,** by about 5 MB a minute (52eed80a4). A run never rests, and each change freed what had piled up. The run
+  ends with 90 seconds at rest now.
+- **mc drew its pages wrong beside open windows:** the core refused 300 to 400 drawings a run, and nobody read the log (d0e0e577b).
+  A refused drawing is red now, in the tours too.
+
 New runs only when the core or the focus code of a look changed (judge, 12-27).

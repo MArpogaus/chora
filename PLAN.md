@@ -8,7 +8,8 @@ notes tight. Push back on contradictions.
 - dev = 6f448da74 (12-28), CI green (25 of 25). The owner's live check starts from dev.
 - **Steps 1 to 6 are done, 7 runs:** four rounds, eight users, each finding with its outcome in `reports/users-12-28.md`. The last two
   (Lena, Omar) said "not yet" for faults that are fixed since; a fresh user each looks again on 12-29.
-- **Long runs** (`reports/long-runs.md`): all four looks on a2e990989 without a fault of chora. The core changed since: again on 01-01.
+- **Long runs** (`reports/long-runs.md`): on a2e990989 no red, but two faults that the check could not see (12-28: memory at rest, refused
+  drawings of mc). Both are fixed and checked for now. One short run per look follows, the long ones again on 01-01.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
   once more from the final code (source and build cache in `wt/fix/target/pkgsrc`).
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
