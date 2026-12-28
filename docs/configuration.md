@@ -431,6 +431,13 @@ is the client's (a terminal selects text). The grip is the
 clear `txg-ID`, 24 px high, over the pill `txp-ID` with the
 dots `txh0-ID` to `txh5-ID`; `tests/gate-tiling-drag.sh` checks it.
 
+The space between the masters and the stack takes a drag too: the share of
+the masters follows the pointer, as with `inc_master_width`, in the four
+tile layouts. Under the pointer a pill of 56 by 4 px in `muted` shows in its
+middle. It is the group `tsg-OUTPUT` below the windows, with the clear
+`tse-OUTPUT` that takes the drag and the pill `tsm-OUTPUT`. Without an inner
+gap there is no space to drag.
+
 With `look.animations` (on by default) every motion of a window and every change
 of its colours takes 220 ms.
 A new window grows out of the centre of its tile, opaque so that it is never

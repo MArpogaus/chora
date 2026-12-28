@@ -4,6 +4,8 @@
 # tile swaps the two. Two probe windows open, the second, focused, is
 # the master; the pointer takes its grip, moves over the other tile in steps
 # and lets go: the two have changed places.
+# A drag of the space between the two moves it with the pointer: one tile gets
+# wider by what the other loses, and the space keeps its width.
 # Then the focused tile floats. A drag from its grip moves it with the pointer,
 # and it stays where the button goes up. Super and the right button take its
 # left top corner: it follows the pointer, and the right bottom corner stays.
@@ -45,6 +47,16 @@ echo "[{\"pointer_move\": {\"position\": [$gx, $gy]}}, {\"button\": {\"state\": 
 want=$(jq -c 'reverse' <<<"$before")
 until_ok '[ "$(lefts)" = "$want" ]' 40 || fail "the drag from the grip to the left tile did not swap them: before $before, after $(lefts)"
 ok "a drag from the grip to another tile swaps the two tiles"
+
+sides() { ctl query 'app_id:chora-probe kind:surface' | jq -c '[.[].rects["HEADLESS-1"] | map(round) | [.[0], .[2]]] | sort'; }
+settled sides
+parted=$(sides)
+read -r sx sy want < <(jq -r '. as [$l, $r] | ($l[0] + $l[1]) as $end | [(($end + $r[0]) / 2 | floor), 400,
+    ([[$l[0], $l[1] + 160], [$r[0] + 160, $r[1] - 160]] | tojson)] | join(" ")' <<<"$parted")
+echo "[{\"pointer_move\": {\"position\": [$sx, $sy]}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((sx + 70)), $sy]}}, {\"pointer_move\": {\"position\": [$((sx + 160)), $((sy + 30))]}}, {\"button\": {\"state\": \"released\"}}]" |
+    ctl inject - >/dev/null || fail "inject the drag of the space between the tiles"
+until_ok '[ "$(sides)" = "$want" ]' 40 || fail "the space between the tiles does not follow the pointer from $parted to $want: $(sides)"
+ok "a drag of the space between two tiles shares the width anew"
 
 box() { ctl query 'app_id:chora-probe kind:surface' | jq -c '[.[] | select(.focused)][0].rects["HEADLESS-1"] | map(round)'; }
 key Super+Ctrl+space

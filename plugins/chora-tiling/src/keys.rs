@@ -775,16 +775,16 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
             "Tasten",
             "Super+F1 zeigt diese Liste wieder. Esc schließt sie.",
             "Maus",
-            "Apps startet Programme · Tag anklicken zeigt ihn · × schließt ein Fenster · \
-             Super+ziehen verschiebt · Ein/Aus: sperren, ausschalten",
+            "Apps startet Programme · Tag anklicken zeigt ihn · × schließt ein Fenster, \
+             die Punkte daneben ziehen es · Lücke ziehen teilt neu · Ein/Aus: ausschalten",
         )
     } else {
         (
             "Keys",
             "Super+F1 shows this list again. Esc closes it.",
             "Mouse",
-            "Apps starts a program · click a tag to show it · × closes a window · \
-             Super+drag moves it · power icon: lock, log out, shut down",
+            "Apps starts a program · click a tag to show it · × closes a window, \
+             the dots beside it drag it · drag the gap to resize · power icon: shut down",
         )
     };
     let muted = channels(&colors.text);
@@ -1264,7 +1264,8 @@ mod tests {
             "Apps",
             "click a tag",
             "× closes a window",
-            "Super+drag",
+            "the dots beside it",
+            "drag the gap",
             "power icon",
         ] {
             assert!(line.contains(part), "{part} in {line}");

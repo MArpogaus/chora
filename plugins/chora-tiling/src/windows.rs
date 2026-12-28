@@ -124,6 +124,11 @@ impl Tiling {
     }
 
     pub(super) fn relayout_at(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
+        self.place_windows(now)?;
+        self.place_seams()
+    }
+
+    fn place_windows(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
         let placements = self.wm.arrange();
         let mut commands = self.cover(&placements, now);
         let settling = self.snapshots.settling(now);
@@ -135,7 +140,7 @@ impl Tiling {
             commands.extend(order.iter().enumerate().map(|(index, id)| Command::Move {
                 id: group_of(id),
                 parent: None,
-                index: Some(index),
+                index: Some(index + self.seams.len()),
             }));
         }
         let focus = self.wm.focused().map(String::from);
@@ -552,6 +557,7 @@ impl Tiling {
         self.saved.clear();
         self.claimed = None;
         self.order.clear();
+        self.seams.forget();
         self.focus.sent = false;
     }
 

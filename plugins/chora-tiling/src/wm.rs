@@ -83,6 +83,13 @@ pub struct Output {
     tags: Vec<Tag>,
 }
 
+impl Output {
+    /// The area that the tiles share, beside the open helper panel.
+    fn tiles(&self, edge: [i32; 2]) -> Rect {
+        layout::shrink(layout::beside(self.area, self.panel), edge)
+    }
+}
+
 /// The tags of an output, as `tiling.get_tags` answers them.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct OutputTags {
@@ -146,12 +153,13 @@ pub enum Mark {
 /// How the tiles of a layout look: how far the work area shrinks at its
 /// start (left, top) and its end (right, bottom) to reach the outer gap,
 /// the same for the inset of a cell, which is half the inner gap plus the
-/// border (the odd pixel of an odd gap goes to the end), the radius and
-/// the border.
+/// border (the odd pixel of an odd gap goes to the end), the two halves of
+/// the inner gap alone, the radius and the border.
 #[derive(Default)]
 struct TileLook {
     edge: [i32; 2],
     half: [i32; 2],
+    space: [i32; 2],
     radius: u16,
     border: u16,
 }
@@ -721,10 +729,7 @@ impl Wm {
         let top = self.last_on(index, &self.raised);
         let shown = self.shown_on(index).into_iter();
         let windows: Vec<&Window> = shown.map(|i| &self.windows[i]).collect();
-        let covers = |w: &Window| w.fullscreen && Some(&*w.id) == top;
-        let tiled: Vec<&Window> = (windows.iter().copied())
-            .filter(|w| self.fits_tiles(w) && (!w.fullscreen || covers(w)))
-            .collect();
+        let tiled = self.tiled_on(index);
         let top_at = self.raised_among(&tiled);
         let stacks = matches!(
             tag.layout,
@@ -735,14 +740,12 @@ impl Wm {
             half,
             radius,
             border,
+            ..
         } = self.look_of(tag.layout);
         let cells = layout::arrange(
             tag.layout,
             tiled.len(),
-            (
-                layout::shrink(layout::beside(output.area, output.panel), edge),
-                output.full,
-            ),
+            (output.tiles(edge), output.full),
             Some(top_at),
             tag.params,
         );
@@ -774,6 +777,64 @@ impl Wm {
         placed
     }
 
+    /// The windows of an output that take a tile. A fullscreen window that
+    /// covers the others keeps its own.
+    fn tiled_on(&self, index: usize) -> Vec<&Window> {
+        let top = self.last_on(index, &self.raised);
+        let covers = |w: &Window| w.fullscreen && Some(&*w.id) == top;
+        let shown = self.shown_on(index).into_iter();
+        shown
+            .map(|i| &self.windows[i])
+            .filter(|w| self.fits_tiles(w) && (!w.fullscreen || covers(w)))
+            .collect()
+    }
+
+    /// The space between the masters and the stack of each output, by the
+    /// name of the output. `None` where the layout has no such space.
+    pub fn seams(&self) -> Vec<(String, Option<Rect>)> {
+        let outputs = self.outputs.iter().enumerate();
+        outputs
+            .map(|(index, output)| (output.name.clone(), self.seam_of(index)))
+            .collect()
+    }
+
+    fn seam_of(&self, index: usize) -> Option<Rect> {
+        let output = &self.outputs[index];
+        let tag = output.tags[first_tag(output.selected)];
+        let look = self.look_of(tag.layout);
+        let [first, last] = look.space;
+        let count = self.tiled_on(index).len();
+        let area = output.tiles(look.edge);
+        let [x, y, w, h] = layout::seam(tag.layout, count, area, tag.params)?;
+        let space = first + last;
+        let rect = if w == 0 {
+            [x - last, y + first, space, h - space]
+        } else {
+            [x + first, y - last, w - space, space]
+        };
+        (rect[2] > 0 && rect[3] > 0).then_some(rect)
+    }
+
+    /// Brings the middle of the space between the masters and the stack of
+    /// an output to a point. True when the share changed.
+    pub fn move_seam(&mut self, name: &str, point: [f64; 2]) -> bool {
+        let Some(index) = self.outputs.iter().position(|o| o.name == name) else {
+            return false;
+        };
+        let output = &self.outputs[index];
+        let first = first_tag(output.selected);
+        let layout = output.tags[first].layout;
+        let area = output.tiles(self.look_of(layout).edge);
+        let Some(share) = layout::share_at(layout, area, point) else {
+            return false;
+        };
+        let share = share.clamp(*SHARE.start(), *SHARE.end());
+        let params = &mut self.outputs[index].tags[first].params;
+        let moved = (params.master_width - share).abs() > f64::EPSILON;
+        params.master_width = share;
+        moved
+    }
+
     /// The gaps, the radius and the border of the tiles of a layout: the
     /// max and fullscreen layouts have none.
     fn look_of(&self, layout: Layout) -> TileLook {
@@ -786,6 +847,7 @@ impl Wm {
         TileLook {
             edge: [outer - first, outer - last],
             half: [first + border, last + border],
+            space: [first, last],
             radius: self.config.look.radius,
             border: self.config.look.border,
         }

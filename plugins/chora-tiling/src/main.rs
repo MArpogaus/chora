@@ -27,6 +27,7 @@ mod overlay;
 mod picker;
 mod reload;
 mod resize;
+mod seam;
 mod snapshots;
 mod state;
 mod terminal;
@@ -170,6 +171,8 @@ struct Tiling {
     /// The window whose grip is held down: it swaps with the tile under the
     /// pointer where the button goes up (ti-60).
     gripped: Option<String>,
+    /// The space between the masters and the stack of each output.
+    seams: seam::Seams,
     /// The springs of a window that came with its drag from another
     /// window manager, until its first move bends it.
     springs: Option<(String, Value)>,
@@ -560,6 +563,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         dragged: None,
         resize: None,
         gripped: None,
+        seams: seam::Seams::default(),
         springs: None,
         bent: HashMap::new(),
         meshes: Vec::new(),
@@ -900,6 +904,7 @@ impl Tiling {
         for node in nodes {
             let surface = node["id"].as_str().and_then(|id| id.strip_prefix(GROUP));
             self.groups.extend(surface.map(str::to_owned));
+            self.seams.keep(node["id"].as_str().unwrap_or_default());
         }
         self.wm.restore(&kept.root, &windows);
         for (id, _) in &windows {
@@ -1003,6 +1008,7 @@ impl Tiling {
         }
         let done = (self.overlay_event(&event))
             .or_else(|| self.button_event(&event))
+            .or_else(|| self.seam_event(&event))
             .or_else(|| self.resize_event(&event));
         match done {
             Some(done) => done,
@@ -1551,6 +1557,7 @@ mod tests {
             dragged: None,
             resize: None,
             gripped: None,
+            seams: seam::Seams::default(),
             springs: None,
             effects: Driver::new(effects),
             bent: HashMap::new(),

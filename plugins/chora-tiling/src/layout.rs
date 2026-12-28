@@ -53,11 +53,10 @@ pub fn arrange(
     focused: Option<usize>,
     params: Params,
 ) -> Vec<Rect> {
+    if let Some((mirror, turn)) = side(layout) {
+        return tile(n, area, params, mirror, turn);
+    }
     match layout {
-        Layout::Tile => tile(n, area, params, false, false),
-        Layout::TileLeft => tile(n, area, params, true, false),
-        Layout::TileBottom => tile(n, area, params, false, true),
-        Layout::TileTop => tile(n, area, params, true, true),
         Layout::Fair => fair(n, area),
         Layout::FairHorizontal => fair(n, transpose(area))
             .into_iter()
@@ -68,8 +67,50 @@ pub fn arrange(
         Layout::Max => vec![area; n],
         Layout::Fullscreen => vec![output; n],
         Layout::Magnifier => magnifier(n, area, focused, params.master_width),
-        Layout::Floating => Vec::new(),
+        _ => Vec::new(),
     }
+}
+
+/// Where a tile layout has its masters: mirrored to the far side, and
+/// turned from the left and the right to the top and the bottom. `None`
+/// for a layout that shares the area in another way.
+fn side(layout: Layout) -> Option<(bool, bool)> {
+    match layout {
+        Layout::Tile => Some((false, false)),
+        Layout::TileLeft => Some((true, false)),
+        Layout::TileBottom => Some((false, true)),
+        Layout::TileTop => Some((true, true)),
+        _ => None,
+    }
+}
+
+/// The line between the masters and the stack of `count` tiles, a rect without
+/// a width or without a height. `None` where nothing parts the two.
+pub fn seam(layout: Layout, count: usize, area: Rect, params: Params) -> Option<Rect> {
+    let (mirror, turn) = side(layout)?;
+    if params.masters == 0 || count <= params.masters {
+        return None;
+    }
+    let frame = if turn { transpose(area) } else { area };
+    let [x, y, w, h] = frame;
+    let line = [x + masters_side(w, params), y, 0, h];
+    let line = if mirror { mirrored(line, frame) } else { line };
+    Some(if turn { transpose(line) } else { line })
+}
+
+/// The share of the masters that brings the line between them and the
+/// stack to a point.
+pub fn share_at(layout: Layout, area: Rect, [px, py]: [f64; 2]) -> Option<f64> {
+    let (mirror, turn) = side(layout)?;
+    let [x, _, w, _] = if turn { transpose(area) } else { area };
+    let share = (if turn { py } else { px } - f64::from(x)) / f64::from(w.max(1));
+    Some(if mirror { 1.0 - share } else { share })
+}
+
+/// The width of the masters beside a stack.
+#[allow(clippy::cast_possible_truncation, reason = "a share of an i32")]
+fn masters_side(w: i32, params: Params) -> i32 {
+    (f64::from(w) * params.master_width).round() as i32
 }
 
 /// How far a side panel may stand from the edge and the top and bottom of
@@ -115,8 +156,7 @@ fn tile_right(count: usize, [x, y, w, h]: Rect, params: Params) -> Vec<Rect> {
     let master_width = match (masters, stack) {
         (0, _) => 0,
         (_, 0) => w,
-        #[allow(clippy::cast_possible_truncation, reason = "a share of an i32")]
-        _ => (f64::from(w) * params.master_width).round() as i32,
+        _ => masters_side(w, params),
     };
     let mut cells = split(masters, [x, y, master_width, h], false);
     let columns = params.columns.clamp(1, stack.max(1));
@@ -321,6 +361,40 @@ mod tests {
                 [80, 0, 20, 60]
             ]
         );
+    }
+
+    #[test]
+    fn the_seam_lies_between_the_masters_and_the_stack() {
+        let params = Params {
+            master_width: 0.6,
+            ..ONE
+        };
+        let line = |layout| seam(layout, 2, AREA, params);
+        assert_eq!(line(Layout::Tile), Some([60, 0, 0, 60]));
+        assert_eq!(line(Layout::TileLeft), Some([40, 0, 0, 60]));
+        assert_eq!(line(Layout::TileBottom), Some([0, 36, 100, 0]));
+        assert_eq!(line(Layout::TileTop), Some([0, 24, 100, 0]));
+        assert_eq!(line(Layout::Fair), None);
+        assert_eq!(seam(Layout::Tile, 1, AREA, params), None, "no stack");
+    }
+
+    #[test]
+    fn the_share_brings_the_seam_to_the_point() {
+        for layout in [
+            Layout::Tile,
+            Layout::TileLeft,
+            Layout::TileBottom,
+            Layout::TileTop,
+        ] {
+            let master_width = share_at(layout, AREA, [30.0, 24.0]).unwrap();
+            let params = Params {
+                master_width,
+                ..ONE
+            };
+            let [x, y, w, _] = seam(layout, 2, AREA, params).unwrap();
+            assert!(if w == 0 { x == 30 } else { y == 24 }, "{layout:?}");
+        }
+        assert_eq!(share_at(Layout::Fair, AREA, [30.0, 24.0]), None);
     }
 
     #[test]
