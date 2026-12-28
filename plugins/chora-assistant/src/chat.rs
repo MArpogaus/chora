@@ -714,6 +714,12 @@ impl Session {
         self.is_open() && self.place.go(steps)
     }
 
+    /// A click on the words that there are `older` messages, or newer ones.
+    /// Whether the view changes.
+    pub fn turned(&mut self, older: bool) -> bool {
+        self.is_open() && self.place.turn(older)
+    }
+
     /// The helper of the chat, if one is open.
     #[must_use]
     pub fn helper(&self) -> Option<&str> {
@@ -797,9 +803,13 @@ impl Session {
         self.place_field(out, frame, token)
     }
 
-    /// Opens the chat with `name`. Another helper than the last one gets
-    /// an empty field, unless a pick brings the draft (`keep`).
+    /// Opens the chat with `name`, at its newest message. Another helper
+    /// than the last one gets an empty field, unless a pick brings the
+    /// draft (`keep`).
     fn open_chat(&mut self, out: &mut dyn Outside, name: &str, keep: bool) {
+        if !self.is_open() {
+            self.place.newest();
+        }
         let same = self
             .last
             .as_deref()

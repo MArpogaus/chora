@@ -11,8 +11,8 @@ use std::{
 use super::{
     Frame, Link, Outside, client_box, colours, held_box, rgba, slot_box,
     view::{
-        CHAT, CLOSE, GAP, LINE, PAD, ROW, SEND, STOP, create, image, pick_of, refuses_injected,
-        style_of,
+        CHAT, CLOSE, GAP, LINE, NEWER, OLDER, PAD, ROW, SEND, STOP, create, image, pick_of,
+        refuses_injected, style_of,
     },
 };
 use crate::{
@@ -499,6 +499,13 @@ impl Agent {
             }
             SEND => {
                 self.chat.send_draft();
+                self.chat_refocus();
+                Ok(true)
+            }
+            OLDER | NEWER => {
+                if self.chat.turned(node == OLDER) {
+                    self.chat_draw()?;
+                }
                 self.chat_refocus();
                 Ok(true)
             }

@@ -23,7 +23,10 @@ use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
 use super::{
     Frame, Mode, Session,
     place::Place,
-    view::{CHAT, CLOSE, HEADER_LINES, HINT, PICK, STOP, VIEW, capped, create, image, newest},
+    view::{
+        CHAT, CLOSE, HEADER_LINES, HINT, NEWER, OLDER, PICK, STOP, VIEW, capped, create, image,
+        newest,
+    },
 };
 use crate::glass::{Line, keycaps, paint, rect, shadow, surface};
 
@@ -275,6 +278,25 @@ impl Column<'_> {
         words + &strip(laid, (seen.bottom - shown).min(seen.top), (seen, self.w))
     }
 
+    /// The nodes that take the clicks on those words.
+    fn turns(&self, hidden: [bool; 2], language: Language, hint: bool) -> Vec<Hit> {
+        let [top, bottom] = self.room();
+        let bottom = if hint { bottom - 28.0 } else { bottom };
+        let words = [
+            (OLDER, Word::OlderMessages, top),
+            (NEWER, Word::NewerMessages, bottom - WORDS),
+        ];
+        let shown = words.into_iter().zip(hidden).filter(|(_, hidden)| *hidden);
+        shown
+            .map(|((id, word, y), _)| {
+                let text = word.text(language);
+                let width = Line::new(text, Type::Small, self.m.muted).width(self.theme);
+                let rect = hit([self.w - PAD - width, y, width]);
+                (id, rect, text.to_owned())
+            })
+            .collect()
+    }
+
     /// The words that messages are hidden above and below, at the tops `at`.
     fn words(&self, [older, newer]: [bool; 2], at: [f64; 2], language: Language) -> String {
         [
@@ -487,7 +509,8 @@ impl Session {
             let top = room_top + 40.0 * f64::from(n);
             body += &Line::new(entry, Type::Text, column.m.text).at([PAD, top + 8.0], false);
         }
-        let (keys, hits) = glass_keys(&column, language);
+        let (keys, mut hits) = glass_keys(&column, language);
+        hits.extend(column.turns(self.place.hides(), language, hint));
         body += &keys;
         let mut picture = Picture::new(w, h).svg(body);
         if let Some((sheet, id)) = ring {

@@ -1,5 +1,5 @@
-//! Where the person reads in the transcript of a plain view: at its end,
-//! or further up after the wheel went there.
+//! Where the person reads in the transcript: at its end, or further up
+//! after the wheel or a click on "Older messages" went there.
 
 use chora_kit::wheel::Wheel;
 
@@ -14,6 +14,8 @@ pub struct Place {
     end: Option<usize>,
     /// The rows up to the last one that showed.
     last: usize,
+    /// How many rows showed.
+    shown: usize,
     /// Whether the view hides rows above the first one that shows.
     older: bool,
     /// The steps of the wheel over the view.
@@ -39,6 +41,7 @@ impl Place {
 
     /// `rows` of the transcript show.
     pub fn drawn(&mut self, rows: usize) {
+        self.shown = rows;
         self.older = rows < self.last;
     }
 
@@ -60,6 +63,18 @@ impl Place {
             return true;
         }
         false
+    }
+
+    /// A click on the words that there are more messages: a view back to
+    /// the `older` ones, of which one row stays, or to the newest; whether
+    /// the view changes.
+    pub fn turn(&mut self, older: bool) -> bool {
+        if older && self.older {
+            let first = self.last.saturating_sub(self.shown);
+            self.end = Some(first + 1);
+            return true;
+        }
+        !older && self.end.take().is_some()
     }
 
     /// Back to the newest rows: the person sent something, or the chat is
@@ -123,6 +138,20 @@ mod tests {
         assert_eq!(rows, [0, 1, 2]);
         place.drawn(rows.len());
         assert_eq!(place.hides(), [false, true]);
+    }
+
+    #[test]
+    fn a_click_turns_a_view_back_and_goes_to_the_newest() {
+        let mut place = Place::default();
+        assert_eq!(shown(&mut place, 10, 4), [6, 7, 8, 9]);
+        assert!(!place.turn(false), "the newest show");
+        assert!(place.turn(true));
+        assert_eq!(shown(&mut place, 10, 4), [3, 4, 5, 6]);
+        assert!(place.turn(true));
+        assert_eq!(shown(&mut place, 10, 4), [0, 1, 2, 3]);
+        assert!(!place.turn(true), "the first row shows");
+        assert!(place.turn(false));
+        assert_eq!(shown(&mut place, 10, 4), [6, 7, 8, 9]);
     }
 
     #[test]

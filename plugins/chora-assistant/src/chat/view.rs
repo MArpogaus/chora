@@ -42,6 +42,10 @@ pub const STOP: &str = "hud-chat-stop";
 pub const CLOSE: &str = "hud-chat-close";
 /// The Send button of the XP form, right of the field.
 pub const SEND: &str = "hud-chat-send";
+/// The words that there are older messages above; a click shows them.
+pub const OLDER: &str = "hud-chat-older";
+/// The words that there are newer messages below; a click goes to the end.
+pub const NEWER: &str = "hud-chat-newer";
 /// The prefix of the entries of the list: `hud-chat-pick-1`, ...
 pub const PICK: &str = "hud-chat-pick-";
 
@@ -931,25 +935,38 @@ fn hidden_words(
     })
 }
 
-/// The words that the transcript goes on: at the right end of the first
-/// row, which holds a name, and in the row under the last one.
-fn hidden_picture(mut picture: Picture, parts: &Parts, w: i32, colours: Colours) -> Picture {
+/// Where the words stand that the transcript goes on, with the node of
+/// their click: at the right end of the first row, which holds a name, and
+/// in the row under the last one.
+fn hidden_places(parts: &Parts) -> Vec<(&'static str, &'static str, [i32; 4])> {
     let after = i32::try_from(parts.rows.len()).unwrap_or(0);
-    for ((text, wide), n) in parts
-        .hidden
-        .iter()
-        .zip([0, after])
-        .filter_map(|(h, n)| Some((h.as_ref()?, n)))
-    {
-        let at = [
-            w - parts.inset - wide,
-            parts.body_top + n * parts.row_h,
-            *wide,
-            parts.row_h,
-        ];
-        picture = picture.text(Text::new(text, Font::Body, rgba(colours.name), at));
-    }
-    picture
+    let place = |(hidden, (id, n)): (&Option<(&'static str, i32)>, (&'static str, i32))| {
+        let (text, wide) = (*hidden)?;
+        let left = parts.rect[2] - parts.inset - wide;
+        let top = parts.body_top + n * parts.row_h;
+        Some((id, text, [left, top, wide, parts.row_h]))
+    };
+    let nodes = [(OLDER, 0), (NEWER, after)];
+    parts.hidden.iter().zip(nodes).filter_map(place).collect()
+}
+
+/// The words that the transcript goes on, on the picture of the view.
+fn hidden_picture(picture: Picture, parts: &Parts, colours: Colours) -> Picture {
+    let places = hidden_places(parts).into_iter();
+    places.fold(picture, |picture, (_, text, at)| {
+        picture.text(Text::new(text, Font::Body, rgba(colours.name), at))
+    })
+}
+
+/// The clear nodes over those words that take their clicks.
+fn hidden_commands(theme: &mut Theme, parts: &Parts) -> Vec<Command> {
+    let places = hidden_places(parts).into_iter();
+    places
+        .map(|(id, text, [x, y, w, h])| {
+            let blank = theme.render(&Picture::new(w, h));
+            create(id, VIEW, image(blank, [x, y], text, InputMode::Accept))
+        })
+        .collect()
 }
 
 /// The rows of the list of helpers on the picture of the view: the number
@@ -1206,7 +1223,7 @@ fn panel(theme: &mut Theme, frame: &Frame, parts: &Parts, colours: Colours) -> V
         }
     }
     picture = rows_picture(picture, parts, w);
-    picture = hidden_picture(picture, parts, w, colours);
+    picture = hidden_picture(picture, parts, colours);
     picture = list_picture(picture, parts, (w, colours));
     let shown = shown_lines(theme, parts, w);
     let rendered = theme.render(&picture);
@@ -1330,6 +1347,7 @@ fn extras(theme: &mut Theme, parts: &Parts, colours: Colours, language: Language
         None => plain_buttons(theme, parts, colours, language),
     });
     commands.extend(list_commands(theme, parts, colours));
+    commands.extend(hidden_commands(theme, parts));
     commands
 }
 
@@ -1971,6 +1989,54 @@ mod tests {
                     parts.top_row
                 );
             }
+        }
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// Whether the words of older and of newer messages take a click.
+    fn turns(session: &mut Session, theme: &mut Theme, frame: &Frame) -> [bool; 2] {
+        let commands = session.commands(theme, frame, (Language::En, false));
+        [OLDER, NEWER].map(|node| {
+            commands.iter().any(|command| match command {
+                Command::Create { id, props, .. } => {
+                    id == node && props.input == Some(InputMode::Accept)
+                }
+                _ => false,
+            })
+        })
+    }
+
+    /// The words that messages are hidden above and below look like
+    /// buttons, and are: older messages, view by view, and the newest at
+    /// once.
+    #[test]
+    fn the_words_of_hidden_messages_take_a_click_in_every_style() {
+        let (mut theme, _, cache) = crate::tests::loaded("hidden-words");
+        let mut frames = plain_frames();
+        frames.extend(frames.clone().into_iter().map(|mut frame| {
+            frame.look.style = ChatStyle::Glass;
+            frame
+        }));
+        frames.push(xp_frame(28));
+        let entries: Vec<serde_json::Value> = (1..=80)
+            .map(|n| serde_json::json!({"seq": n, "role": "agent", "text": format!("no {n}")}))
+            .collect();
+        for frame in frames {
+            let case = format!("{:?} {:?}", frame.look.style, frame.look.width);
+            let mut session = chat_session("x");
+            (session.transcript).apply(&serde_json::json!({"seq": 80, "entries": entries}));
+            assert_eq!(
+                turns(&mut session, &mut theme, &frame),
+                [true, false],
+                "{case}"
+            );
+            assert!(session.turned(true), "{case}");
+            assert_eq!(
+                turns(&mut session, &mut theme, &frame),
+                [true, true],
+                "{case}"
+            );
+            assert!(session.turned(false), "{case}");
         }
         let _ = std::fs::remove_dir_all(cache);
     }
