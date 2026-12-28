@@ -289,9 +289,10 @@ def reading():
 def agenda(lines):
     """Answer the calls that fill the scene `agenda`: its entries, and the next one for the footer."""
     clock = time.strftime("%H:%M", now())
-    coming = [f"{t}  {x}" for t, x in split(lines)[0] if t >= clock]
+    coming = [f"{t}  {x}" for t, x in split(lines or [])[0] if t >= clock]
+    shown = day_lines(None) if lines is None else lines
     return [
-        ("panel.set", {"scene": "agenda", "panel": "today", "lines": lines}),
+        ("panel.set", {"scene": "agenda", "panel": "today", "lines": shown}),
         ("content.set", {"content": "next", "lines": coming[:1]}),
     ]
 
@@ -314,7 +315,7 @@ def main():
         ("overnight", "Overnight" if done else "", done or []),
         ("reading", "To read", reading()),
     ]
-    calls = agenda(lines or []) if "--agenda" in options else []
+    calls = agenda(lines) if "--agenda" in options else []
     for panel, title, words in panels:
         calls.append(("panel.set", {"scene": "morning", "panel": panel, "title": title, "lines": words}))
     for method, params in calls:

@@ -87,6 +87,13 @@ class Org(unittest.TestCase):
         self.assertEqual(calls[0], ("panel.set", {"scene": "agenda", "panel": "today", "lines": lines}))
         self.assertEqual(calls[1], ("content.set", {"content": "next", "lines": ["15:00  Review"]}))
 
+    def test_the_agenda_page_without_a_file_says_what_the_morning_says(self):
+        """"Nothing planned today" would be no truth: nobody looked."""
+        [page, footer] = morning.agenda(None)
+        self.assertEqual(page[1]["lines"], morning.day_lines(None))
+        self.assertEqual(footer[1]["lines"], [])
+        self.assertEqual(morning.agenda([])[0][1]["lines"], [], "a file with nothing today")
+
     def test_a_file_that_is_not_there_is_no_agenda(self):
         self.assertIsNone(morning.org_day(["/nonexistent.org"]))
 
