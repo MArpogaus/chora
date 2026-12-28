@@ -11,12 +11,13 @@
 # recording with the key or the word that calls `stop` (Super+Shift+Print,
 # "stop recording"). Without chora-notify, notify-send tries, and
 # without either, the script refuses to start: no recording without the
-# sign.
+# sign. A press on the notice of the saved file opens it (notice.sh).
 # The state is two files in the runtime directory: `screencast.pid` (the
 # process of wf-recorder) and `screencast.file`, the notice id in
 # `screencast.notice`.
 # Usage: sh screencast.sh start|stop|state
 . "$(dirname "$0")/runtime.sh"
+. "$(dirname "$0")/notice.sh"
 pidfile=$runtime/screencast.pid
 filefile=$runtime/screencast.file
 noticefile=$runtime/screencast.notice
@@ -32,9 +33,6 @@ de*)
     failed="Screencast failed"
     ;;
 esac
-json() {
-    printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
-}
 running() {
     pid=$(cat "$pidfile" 2>/dev/null) || return 1
     [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
@@ -48,17 +46,6 @@ sign() {
     fi
     command -v notify-send >/dev/null 2>&1 &&
         notify-send -u critical -a Screencast "$title" "$(basename "$1")" 2>/dev/null
-}
-say() {
-    if command -v choractl >/dev/null 2>&1 &&
-        choractl call notify notify.show \
-            "{\"app\": \"Screencast\", \"summary\": $(json "$1"), \"body\": $(json "$2"), \"expire_ms\": 6000}" \
-            >/dev/null 2>&1; then
-        return 0
-    fi
-    command -v notify-send >/dev/null 2>&1 && notify-send -a Screencast "$1" "$2" 2>/dev/null && return 0
-    echo "screencast.sh: $1 $2" >&2
-    return 0
 }
 shown() {
     case $1 in
@@ -81,7 +68,7 @@ start)
     fi
     command -v wf-recorder >/dev/null 2>&1 || {
         echo "screencast.sh: wf-recorder is not installed" >&2
-        say "$failed" "wf-recorder is not installed"
+        notice Screencast "$failed" "wf-recorder is not installed"
         exit 1
     }
     videos=""
@@ -106,7 +93,7 @@ start)
         reason=$(tail -n 1 "$runtime/screencast.log" 2>/dev/null)
         rm -f "$pidfile" "$filefile" "$file"
         unsign
-        say "$failed" "${reason:-wf-recorder stopped}"
+        notice Screencast "$failed" "${reason:-wf-recorder stopped}"
         exit 1
     }
     echo "recording $file"
@@ -128,7 +115,8 @@ stop)
     kill -0 "$pid" 2>/dev/null && kill -KILL "$pid"
     rm -f "$pidfile" "$filefile"
     unsign
-    say "$saved" "$(shown "$file")"
+    notice Screencast "$saved" "$(shown "$file")"
+    opens_when_pressed "$file" >/dev/null 2>&1 &
     echo "saved $file"
     ;;
 state)

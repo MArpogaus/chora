@@ -4,7 +4,8 @@
 # (chora-tiling --launch screenshot) saves a file, chora-notify lists a
 # notice that names it (`state.get` of notify), and the card stands at the
 # bottom right: the pixel there differs from the one before. Both run on
-# one session bus of their own, in a home of the gate.
+# one session bus of their own, in a home of the gate. A press on the card
+# (notify.press) opens the picture with xdg-open, a stand-in here.
 # A launch whose script is missing ends with failure and chora-notify shows
 # the reason (`chora-tiling --launch power` from a copy of the binary that
 # finds no flavor folder). chora-notify shows one card at a time and the
@@ -20,9 +21,13 @@ need grim
 need jq
 need dbus-run-session
 need_bins chora choractl chora-tiling
-export PATH=$bin:$PATH
-export CHORA_FLAVOR_DIR=$repo/flavors/tiling
 temp_config
+fakes=$XDG_CONFIG_HOME/fakes
+mkdir -p "$fakes"
+printf '#!/bin/sh\necho "$@" >>"%s"\n' "$XDG_CONFIG_HOME/opened" >"$fakes/xdg-open"
+chmod +x "$fakes/xdg-open"
+export PATH=$fakes:$bin:$PATH
+export CHORA_FLAVOR_DIR=$repo/flavors/tiling
 home=$XDG_CONFIG_HOME/home
 mkdir -p "$home"
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
@@ -55,6 +60,11 @@ done
 [ -n "$seen" ] || fail "no notice at the bottom right: the pixel 1000,700 is $(pixel "$shot" 1000 700), before $before; $(tail -n 3 "$XDG_CONFIG_HOME/notice.log")"
 [ -z "${SHOTS:-}" ] || cp "$shot" "$SHOTS/tiling-screenshot-notice.png"
 ok "a notice of chora-notify names the file and stands at the bottom right after the screenshot"
+
+id=$(ctl call notify state.get '{}' | jq '.shown[0].id')
+ctl call notify notify.press "{\"id\": $id}" >/dev/null || fail "notify.press of $id"
+until_ok "grep -qxF '$file' '$XDG_CONFIG_HOME/opened' 2>/dev/null" 40 || fail "a press on the notice opens no picture: $(tail -n 3 "$XDG_CONFIG_HOME/notice.log")"
+ok "a press on the notice opens the picture"
 
 dismiss_notices
 lone=$(mktemp -d "${TMPDIR:-/tmp}/gate-launch.XXXXXX")

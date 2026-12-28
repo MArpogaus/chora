@@ -11,7 +11,7 @@ use std::{
 };
 
 use crate::{
-    bus::{Life, Note, Reason, Signal},
+    bus::{DEFAULT, Life, Note, Reason, Signal},
     config::Config,
 };
 use chora_draw::{
@@ -380,8 +380,8 @@ impl Queue {
             return Vec::new();
         };
         let mut signals = Vec::new();
-        if note.actions.iter().any(|a| a == "default") {
-            signals.push(Signal::Action(id, "default".into()));
+        if note.actions.iter().any(|a| a == DEFAULT) {
+            signals.push(Signal::Action(id, DEFAULT.into()));
         }
         signals.extend(self.close(id, Reason::Dismissed, now));
         signals

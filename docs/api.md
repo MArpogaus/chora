@@ -1814,6 +1814,12 @@ there is no session bus) the two methods still serve the plugins.
 | `notify.print` | `view`, the client name and look of a view, and `on` | null; while `on`, no card shows as long as the look of the view is on the screen, and the view hears `notify.changed` with `view` and `notices`, each with `id`, `summary`, `body` and `stays` (until a click). It ends when the view goes |
 | `clock.step` | `ms`, `hold` | null; privileged: `choractl record` calls it for each frame, and a card goes in the time of the recording |
 
+The event `notify.closed` tells the end of each notice: its `id`, and
+`pressed`, whether a person clicked the card or `notify.press` stood for it. A
+script that shows a notice opens what the notice names itself, so a notice
+gives no client a right that it does not have
+(`flavors/shared/notice.sh`).
+
 ```console
 $ choractl call notify notify.show '{"app": "me", "summary": "Saved", "body": "notes.md"}'
 {"id": 3}

@@ -1,0 +1,47 @@
+# shellcheck shell=sh
+# Sourced by the flavor scripts that save a file for the person:
+# `notice APP SUMMARY BODY` shows a short balloon through `choractl call
+# notify notify.show` to chora-notify on the live API; when that fails,
+# through notify-send to the notification server of the session bus.
+# Without either, the words go to stderr. `opens_when_pressed FILE` waits
+# until that balloon ends, a minute at most, and opens the file with
+# xdg-open when the person pressed it. A script that somebody waits for
+# puts it in the background.
+json() {
+    printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+}
+notice() {
+    noticed=""
+    if command -v choractl >/dev/null 2>&1 &&
+        reply=$(choractl call notify notify.show \
+            "{\"app\": $(json "$1"), \"summary\": $(json "$2"), \"body\": $(json "$3"), \"expire_ms\": 6000}" \
+            2>/dev/null); then
+        noticed=$(printf '%s' "$reply" | sed -n 's/.*"id": *\([0-9][0-9]*\).*/\1/p')
+        return 0
+    fi
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "$1" "$2" "$3" 2>/dev/null && return 0
+    echo "$(basename "$0"): $2 $3" >&2
+    return 0
+}
+opens_when_pressed() {
+    [ -n "$noticed" ] || return 0
+    command -v xdg-open >/dev/null 2>&1 || return 0
+    {
+        timeout 60 choractl events notify.closed 2>/dev/null &
+        echo "$!"
+        wait
+    } | {
+        read -r events
+        while read -r event; do
+            case $event in
+            *"\"id\":$noticed,\"pressed\":true"*)
+                choractl run -- xdg-open "$1" >/dev/null 2>&1
+                break
+                ;;
+            *"\"id\":$noticed,"*) break ;;
+            esac
+        done
+        kill "$events" 2>/dev/null
+    }
+    return 0
+}

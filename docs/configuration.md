@@ -2016,14 +2016,13 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   area that slurp lets you select: `screenshot.sh` writes it to
   `Screenshots` in the folder that `xdg-user-dir PICTURES` names (else
   `$XDG_PICTURES_DIR`, else `~/Pictures`), copies it with `wl-copy` when that is there and
-  names the file in a notice (`notify-send`, shown by `chora-notify`; without a session
-  bus, `choractl call notify notify.show`). grim is needed,
-  and slurp for an area. `Print` alone needs a grant that the core does not
-  give yet, so the keys have `MOD`. Both scripts are found like the config
+  names the file in a notice of `chora-notify` (`notify.show`, else `notify-send`). A click on
+  the notice opens the picture with `xdg-open`, in every look. grim is needed,
+  and slurp for an area. Both scripts are found like the config
   files, `chora/tiling/` of the config directory first, then the flavor, and
   last the folder `shared` beside the flavors
   (`/usr/share/chora/flavors/shared`, or `$CHORA_SHARED_DIR`), which every
-  look uses: it holds `power.sh`, `screenshot.sh` and `applications/` with
+  look uses: it holds `power.sh`, `screenshot.sh`, `screencast.sh` and `applications/` with
   the entries Chat with a helper, Screenshot and Screenshot of an area.
   A script that is in none of them is an error on stderr and a notice of
   `chora-notify` ("Power menu not installed", "Screenshot not installed";

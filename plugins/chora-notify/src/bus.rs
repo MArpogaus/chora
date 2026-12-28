@@ -103,6 +103,9 @@ pub enum Reason {
     Closed = 3,
 }
 
+/// The action of a click on the notice itself.
+pub const DEFAULT: &str = "default";
+
 /// A signal for the clients.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Signal {

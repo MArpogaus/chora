@@ -27,7 +27,7 @@ use std::{
 };
 
 use crate::{
-    bus::{Bus, Ids, Life, Note, Reason, Request, Signal, StartError, next_id},
+    bus::{Bus, DEFAULT, Ids, Life, Note, Reason, Request, Signal, StartError, next_id},
     card::{Card, Queue, Values},
     config::Config,
     printer::Printer,
@@ -112,6 +112,21 @@ struct Show {
     expire_ms: i32,
     #[serde(default)]
     urgency: kit_notice::Urgency,
+}
+
+/// The event that tells the end of a notice.
+const CLOSED: &str = "notify.closed";
+
+/// The data of [`CLOSED`] for each notice that ended: whether a person
+/// pressed it, so that its caller can open what it names.
+fn ends(signals: &[Signal]) -> impl Iterator<Item = Value> + '_ {
+    signals.iter().filter_map(move |signal| {
+        let Signal::Closed(id, _) = signal else {
+            return None;
+        };
+        let press = Signal::Action(*id, DEFAULT.into());
+        Some(json!({"id": id, "pressed": signals.contains(&press)}))
+    })
 }
 
 const fn default_expire() -> i32 {
@@ -283,7 +298,7 @@ impl Plugin for Notify {
                     icon: call.icon,
                     summary: call.summary,
                     body: call.body,
-                    actions: Vec::new(),
+                    actions: vec![DEFAULT.into()],
                     life: if critical {
                         Life::UntilClosed
                     } else {
@@ -562,6 +577,10 @@ impl Notify {
             for signal in signals {
                 bus.emit(signal);
             }
+        }
+        for end in ends(signals) {
+            let emit = json!({"event": CLOSED, "data": end});
+            self.rt.conn.call::<_, Value>("events.emit", emit)?;
         }
         if let Some(news) = self.printer.news(self.queue.all()) {
             let emit = json!({"event": printer::CHANGED, "data": news});
@@ -862,6 +881,30 @@ mod tests {
         notify.step(Instant::now()).unwrap();
         assert_eq!(notify.queue.current(), None);
         drop(owner);
+    }
+
+    #[test]
+    fn the_end_of_a_notice_tells_whether_it_was_pressed() {
+        let ends = |signals: &[Signal]| ends(signals).collect::<Vec<_>>();
+        let pressed = [
+            Signal::Action(4, "default".into()),
+            Signal::Closed(4, Reason::Dismissed),
+        ];
+        assert_eq!(ends(&pressed), [json!({"id": 4, "pressed": true})]);
+        let expired = [Signal::Closed(5, Reason::Expired)];
+        assert_eq!(ends(&expired), [json!({"id": 5, "pressed": false})]);
+    }
+
+    /// A caller of the live API hears a click, so that its notice can open
+    /// what it names.
+    #[test]
+    fn a_click_on_a_notice_of_the_live_api_is_an_action() {
+        let mut notify = on_fake_core("pressed", Err(StartError::Taken), Ids::default());
+        let shown = (notify.method(kit_notice::SHOW, json!({"summary": "Saved"}))).expect("an id");
+        notify.step(Instant::now()).unwrap();
+        let signals = notify.queue.click(Instant::now());
+        let end = json!({"id": shown["id"], "pressed": true});
+        assert_eq!(ends(&signals).collect::<Vec<_>>(), [end]);
     }
 
     /// The film of 12-24, 22.3 s: a take lasts longer than its film, and the card of the saved

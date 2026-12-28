@@ -5,6 +5,8 @@
 # live API of chora-notify, and names the file. grim and choractl are
 # fakes in a folder of the test; no session runs. The clock stands still, so
 # the second screenshot has the second of the first and must not replace it.
+# A press on the notice opens the file of that notice; one that ends by
+# itself, or the press of another notice, opens nothing.
 #
 # Usage: tests/screenshot-notice.sh
 set -u
@@ -51,3 +53,24 @@ saved=$(find "$work/home" -name '*.png' | wc -l)
 [ "$saved" = 2 ] || { echo "FAIL: two screenshots in one second leave $saved file"; exit 1; }
 echo "ok: two screenshots in one second are two files"
 echo "ok: the screenshot notice goes through choractl to chora-notify, a short balloon"
+presses() {
+    rm -f "$work/calls"
+    cat >"$work/bin/choractl" <<SH
+#!/bin/sh
+printf '%s\\n' "\$*" >>"$work/calls"
+case \$1 in
+call) echo '{"id":7}' ;;
+events) printf '%s\\n' '{"event":"notify.closed","data":{"id":6,"pressed":true}}' '{"event":"notify.closed","data":{"id":7,"pressed":$1}}'; exec tail -f /dev/null ;;
+esac
+SH
+    printf '#!/bin/sh\n' >"$work/bin/xdg-open"
+    chmod +x "$work/bin/xdg-open"
+    HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_PICTURES_DIR="$work/home/Pictures" \
+        PATH="$work/bin:$PATH" LC_ALL=C timeout 10 sh "$repo/flavors/shared/screenshot.sh" 2>"$work/err" ||
+        { echo "FAIL: screenshot.sh does not end with its notice: $(cat "$work/err")"; exit 1; }
+    newest=$(find "$work/home" -name '*.png' | sort -V | tail -n 1)
+    grep -c "^run -- xdg-open $newest$" "$work/calls"
+}
+[ "$(presses true)" = 1 ] || { echo "FAIL: a press on the notice does not open the picture: $(cat "$work/calls")"; exit 1; }
+[ "$(presses false)" = 0 ] || { echo "FAIL: a notice that ends by itself opens the picture: $(cat "$work/calls")"; exit 1; }
+echo "ok: a press on the notice opens the picture, and nothing else does"
