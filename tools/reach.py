@@ -29,7 +29,8 @@ def main():
             gates.add(file.name)
         elif file.parts[0] in ("plugins", "flavors", "services") and len(file.parts) > 2:
             if file.suffix != ".rs":
-                words.add("/".join(file.parent.parts[-2:]) if "looks" in file.parts else file.parent.name)
+                look = "looks" in file.parts
+                words.add("/".join(file.parent.parts[-2:]) if look else file.name if len(file.parts) == 3 else file.parent.name)
     for gate in (root / "tests").glob("gate-*.sh"):
         text = gate.read_text()
         if any(re.search(rf"[/ ]{re.escape(w)}\b", text) for w in words):

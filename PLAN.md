@@ -15,7 +15,8 @@ notes tight. Push back on contradictions.
 - **Step 7:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`. New on dev with
   74802c0f1: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
   tests leave no folders. For the session branch: c4a3a3de8, CI running: the notice "Starting ..." stays until the window
-  shows, the words of tiling's bar stay in place with the volume, the bar speaks German. Then step 8.
+  shows, the words of tiling's bar stay in place with the volume, the bar speaks German. After it, committed only: 61b03b2e7, mc without the key for the empty
+  test sheet (Super+F12; tell the owner). Then step 8.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after
   `/tmp/claude-0/ct3` was emptied; its links `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
 
@@ -64,6 +65,6 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **tiling:** no mouse way to float or to send to a tag, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
-- **mc:** two screenshots, one notice; the overlay shows only "TESTS"; small writing from a sofa; a dropped window shows after 673 ms (492 on 11-19), no arrow up, bold Inter in the question,
+- **mc:** two screenshots, one notice; small writing from a sofa; a dropped window shows after 673 ms (492 on 11-19), no arrow up, bold Inter in the question,
 - **After 3 January, owner's word:** two windows on one page in mc (its design is one).
 - **Tests:** One `clock.step` over 10 s in round 96, cause unknown.
