@@ -61,3 +61,5 @@ Liked: calm, every key on the screen, "Close window" in plain words.
 ## What came of it (12-28)
 Fixed: Mara 1 (a gear in the bar); Theo 1 and 2 (the key rows tell who has the keyboard: "Enter Type in the window"). Found on the way
 and fixed: seven rows of tiling's key list stayed English in a German session. No finding lost work beyond Theo 1.
+Also: a click on the notice of a screenshot opens it, in every look (Mara 3, Theo 3, Nora 13). Tried and taken back: the bright border
+beside the chat (Mara 6, Nora 8); the core sends no event when a layer takes the keyboard, so tiling cannot know.

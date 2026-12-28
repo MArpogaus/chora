@@ -11,7 +11,7 @@ notes tight. Push back on contradictions.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks): all runs with their red rounds
   and causes in `reports/long-runs.md`. **All four looks green on the programs of 3f1bd9c00**, 55 minutes each: construct 71, xp 72,
   tiling 74, mc 73. No crash, no leak over the bound of 4 MB for 1000 acts. Five bugs of the
-  product found so. New runs only when the core or the focus code of a look changed.
+  product found so. New runs only when the core or focus code changed.
 - **Package** built from 2c0b7e9ab (12-27, 13:30 UTC) and installed on a clean Fedora 44: `gate-package-starts.sh` ok in all four looks; a
   login session per look shows itself, opens programs, takes a screenshot; a tag on the second bar of tiling changes that screen only.
   The gate runs only in `packages.yaml` (pull requests, releases) and leaves a waybar running when no systemd ends it. Before step 8 once
@@ -23,7 +23,7 @@ notes tight. Push back on contradictions.
   no hint may stand over a look; four seconds on entering, as in a window (your word of 12-25)?
 - **Step 7** runs: `reports/users-12-28.md`. First round (Nora, Jonas): all bugs fixed, on dev. Second round (Mara, Theo): nothing
   blocks; fixed on the session branch cf56a3289, CI running: a gear in tiling's bar, mc's key rows tell who has the keyboard, German key
-  list. Next: a click on the notice of a screenshot opens the picture (three of four asked), then a judge.
+  list. Then 67504f03a: a click on the notice of a screenshot opens the picture, in every look (three of four asked). Next a judge.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 16 GB free on 12-28.
 
 ## Why the way of working changes
@@ -82,7 +82,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 ## Open list
 - **All:** window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** no mouse way to float or to send to a tag, buttons over those of Document Viewer, layout names, "tags" and "Looks" wording, bar and borders change colour at different speeds, bright border while the chat has the keys, words of the bar move with the level.
+- **tiling:** no mouse way to float or to send to a tag, buttons over those of Document Viewer, layout names, "tags" and "Looks" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January), words of the bar move with the level.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **mc:** two screenshots, one notice; the overlay shows only "TESTS"; small writing from a sofa; a dropped window shows after 673 ms (492 on 11-19), no arrow up, bold Inter in the question,
