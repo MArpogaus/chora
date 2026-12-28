@@ -72,6 +72,7 @@ Liked: calm, every key on the screen, "Close window" in plain words.
 | Mara 1 (gear in the bar), 3; Theo 1, 2 (key rows tell who has the keyboard), 3 (open the picture) | fixed |
 | Mara 6 | tried and taken back: the core sends no event when a layer takes the keyboard; open list |
 | Mara 4 | fixed in fd6e63cb4: the notice of a program from the list stays until its window shows or it fails |
-| Mara 2, 5, 7; Theo 3 (two pictures, one notice), 5, 6, 7 | open list of PLAN |
+| Theo 3 (two pictures, one notice) | by design: the notice of the second picture takes the place of the first (Nora 7) |
+| Mara 2, 5, 7; Theo 5, 6, 7 | open list of PLAN |
 
 Found on the way and fixed: eight rows of tiling's key list stayed English in a German session. Theo 1 lost typed words; nothing else did.

@@ -8,7 +8,8 @@ notes tight. Push back on contradictions.
 - dev = c4a3a3de8 (12-28), CI 25 of 25, its own run going; 74802c0f1 before it was green to the end (51 of 51). The owner's live check starts from dev.
 - **Steps 1 to 6 are done.** Weak spot of the tours: empty terminals in construct. New films only in step 8.
 - **Long runs** (`reports/long-runs.md`): all four looks green on 3f1bd9c00, tiling and mc again on 3e3029cc0.
-- **Package:** the one of 2c0b7e9ab (12-27) was good on a clean Fedora 44 in all four looks. Before step 8 once more on the final code.
+- **Package:** the one of 2c0b7e9ab (12-27) was good on a clean Fedora 44 in all four looks. An early build of
+  61b03b2e7 runs, since `notice.sh` and `words-de.json` were in none yet; before step 8 once more on the final code.
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
   mc: fine for the ZBook? The font of mc pulls 330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a
   cube face nothing says how to get out: four seconds of a hint on entering, as in a window?
@@ -65,7 +66,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
 - **tiling:** no mouse way to float or to send to a tag, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
-  windows, key list rows take no click, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
-- **mc:** two screenshots, one notice; small writing from a sofa; a dropped window shows after 673 ms (492 on 11-19), no arrow up, bold Inter in the question,
-- **After 3 January, owner's word:** two windows on one page in mc (its design is one).
+  windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
+- **mc:** small writing from a sofa; a dropped window shows after 673 ms (492 on 11-19), no arrow up, bold Inter in the question,
+- **After 3 January:** a click on a row of the key list acts in tiling and construct too, as in mc (shared code). Owner's word: two windows on one page in mc (its design is one).
 - **Tests:** One `clock.step` over 10 s in round 96, cause unknown.
