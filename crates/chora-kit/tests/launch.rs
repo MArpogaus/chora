@@ -239,9 +239,38 @@ fn a_program_of_the_list_that_ends_without_a_window_did_not_open() {
     assert_eq!(said("true", true, Some("org.example.True")), [""; 0]);
 }
 
+/// A program of the list still starts for as long as its window waits, so
+/// its message has no end of its own; the one that it did not open takes
+/// its place and ends. A typed command may never show a window, and its
+/// message ends by itself.
+#[test]
+fn the_message_of_a_row_stays_until_its_program_shows_or_ends() {
+    let ends = |row| -> Vec<(serde_json::Value, serde_json::Value)> {
+        let calls = calls("sleep 2.3; exit 3", row, None);
+        let two = |call: &serde_json::Value| {
+            let params = &call["params"];
+            (params["replaces"].clone(), params["expire_ms"].clone())
+        };
+        calls.iter().map(two).collect()
+    };
+    let [fresh, shown] = [serde_json::Value::Null, 7.into()];
+    let failed = (shown, (-1).into());
+    assert_eq!(ends(true), [(fresh.clone(), 0.into()), failed.clone()]);
+    assert_eq!(ends(false), [(fresh, (-1).into()), failed]);
+}
+
 /// What the list tells about a start of `command`, as a row of the list or
 /// as a typed command, while a window of the app `open` shows.
 fn said(command: &str, row: bool, open: Option<&str>) -> Vec<String> {
+    let line = |call: &serde_json::Value| {
+        let summary = call["params"]["summary"].as_str().unwrap_or("closed");
+        summary.to_owned()
+    };
+    calls(command, row, open).iter().map(line).collect()
+}
+
+/// The calls of the notification server for such a start.
+fn calls(command: &str, row: bool, open: Option<&str>) -> Vec<serde_json::Value> {
     let core = FakeCore::start().selecting();
     core.answer_with(chora_kit::notice::SHOW, serde_json::json!({"id": 7}));
     if let Some(app_id) = open {
@@ -257,10 +286,5 @@ fn said(command: &str, row: bool, open: Option<&str>) -> Vec<String> {
     let mut launches = look.launches.with_hand_over(Duration::from_millis(300));
     launch::follow(&mut conn, &mut launches, command, start, row).unwrap();
     let model = core.model();
-    let calls = model.lock().unwrap().called.clone();
-    let line = |call: &serde_json::Value| {
-        let summary = call["params"]["summary"].as_str().unwrap_or("closed");
-        summary.to_owned()
-    };
-    calls.iter().map(line).collect()
+    model.lock().unwrap().called.clone()
 }

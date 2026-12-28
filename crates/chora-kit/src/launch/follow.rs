@@ -41,7 +41,7 @@ pub fn follow(
         changes.extend(launches.collect());
         changes.extend(launches.check(Instant::now()));
         for change in changes.drain(..) {
-            say(conn, &mut note, &change);
+            say(conn, &mut note, (&change, row));
         }
         let ended = !launches.waits();
         if ended && !(row && launches.open()) {
@@ -72,19 +72,22 @@ fn has_window(conn: &mut Conn, command: &str) -> bool {
 }
 
 /// Shows a change in the place of the message before it, `note`. The one
-/// that says that a program did not open stays when the follower goes.
-fn say(conn: &mut Conn, note: &mut Option<u32>, change: &Change) {
+/// that says that a program did not open stays when the follower goes. The
+/// one that a `row` starts has no end: its window or its own end takes it
+/// away. A typed command may never show a window, so its message ends.
+fn say(conn: &mut Conn, note: &mut Option<u32>, (change, row): (&Change, bool)) {
     let failed = matches!(change, Change::Failed { .. });
     if matches!(change, Change::Done { .. }) {
         return clear(conn, note);
     }
+    let waits = row && matches!(change, Change::Starting { .. });
     let (summary, body) = change.text();
     let shown = Notice {
         app: "launcher",
         icon: if failed { "dialog-error" } else { "" },
         summary: &summary,
         body: &body,
-        expire_ms: -1,
+        expire_ms: if waits { 0 } else { -1 },
         urgency: Urgency::Normal,
     };
     let id = notice::show_or_log(conn, note.take(), &shown);
