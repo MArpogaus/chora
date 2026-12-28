@@ -4,8 +4,9 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 08:47 UTC)
-- dev = cf56a3289 (12-28), its own run green (51 of 51). The owner's live check starts from here.
+## State (12-28, 09:16 UTC)
+- dev = 74802c0f1 (12-28, 09:15), CI 25 of 25, its own run going. cf56a3289 before it was green to the end (51 of 51): the owner was told
+  to start the live check from there.
 - **Steps 1 to 6 are done.** Weak spot of the tours: empty terminals in construct. New films only in step 8.
 - **Long runs** (`reports/long-runs.md`): all four looks green on 3f1bd9c00. Now again tiling 84 and mc 83 on 3e3029cc0, 55 minutes,
   because the keyboard code of mc and the pointer code of tiling changed (judge).
@@ -13,7 +14,7 @@ notes tight. Push back on contradictions.
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
   mc: fine for the ZBook? The font of mc pulls 330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a
   cube face nothing says how to get out: four seconds of a hint on entering, as in a window?
-- **Step 7:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`. On the session branch, CI running,
+- **Step 7:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`. New on dev with
   74802c0f1: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
   tests leave no folders. Then step 8.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after

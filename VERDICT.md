@@ -18,7 +18,8 @@ Verdict: CORRECT
 - [x] 2026-12-28 Give every finding in `users-12-28.md` an outcome: fixed, no bug, or in PLAN's open list. Correct "all bugs fixed".
       Shorten PLAN's finished steps for room.
       Done: a table for each round; Jonas 7 was a real bug (02d8f6400, 74802c0f1); PLAN 6.4 KB.
-- [ ] 2026-12-28 Read dev's own run of cf56a3289 to its end and tell the owner the result; push 67504f03a and read its CI.
+- [x] 2026-12-28 Read dev's own run of cf56a3289 to its end and tell the owner the result; push 67504f03a and read its CI.
+      Done: dev 51 of 51, told at 08:55; 67504f03a went in with 74802c0f1, CI 25 of 25.
 - [x] 2026-12-28 Move the "stays 3 s" check into `gate-tiling-notice.sh`, remove `gate-tiling-print-notice.sh`; use `relayout_still` in
       `resize.rs`.
       Done: c9f84df31 and e9d0915c8, their gates green in CI.
