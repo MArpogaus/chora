@@ -24,7 +24,7 @@ list() { ctl query 'kind:text' 2>/dev/null; }
 
 mkdir -p "$XDG_CONFIG_HOME/chora"
 "$bin/chora-tiling" --print-config |
-    sed 's|^  MOD+Return: {run: [^}]*}|&\n  MOD+x: {run: "echo hi"}|; s|^  MOD+a: Chat with a helper|  MOD+a: Chat with a helper\n  MOD+x: Say hello|' >"$XDG_CONFIG_HOME/chora/chora-tiling.yaml"
+    sed 's|^  MOD+Return: {run: [^}]*}|&\n  MOD+x: {run: "echo hi"}|; s|^labels: {}|labels:\n  MOD+x: Say hello|' >"$XDG_CONFIG_HOME/chora/chora-tiling.yaml"
 ctl call tiling settings.reload >/dev/null || fail "settings.reload"
 
 key Super+slash

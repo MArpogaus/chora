@@ -297,16 +297,19 @@ pub fn files(palette: &Palette, scheme: Scheme) -> Vec<(&'static str, String)> {
         ("icons/apps@2.svg", icon(&colors.text, APPS, 32)),
         ("icons/keys.svg", icon(&colors.text, KEYS_ICON, 16)),
         ("icons/keys@2.svg", icon(&colors.text, KEYS_ICON, 32)),
+        ("icons/settings.svg", icon(&colors.text, GEAR, 16)),
+        ("icons/settings@2.svg", icon(&colors.text, GEAR, 32)),
         ("icons/power.svg", icon(&colors.text, POWER, 16)),
         ("icons/power@2.svg", icon(&colors.text, POWER, 32)),
     ]
 }
 
 /// The shapes of the icons of the panel on a 16 px grid: a 2 x 2 grid of
-/// tiles, a keyboard and a power sign. The panel draws them as
+/// tiles, a keyboard, a gear and a power sign. The panel draws them as
 /// backgrounds, so they carry their colour, which changes with the theme.
 const APPS: &str = r#"<g fill="C"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.5"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1.5"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1.5"/><rect x="9" y="9" width="5.5" height="5.5" rx="1.5"/></g>"#;
 const KEYS_ICON: &str = r#"<rect x="1" y="3.5" width="14" height="9" rx="2.5" fill="none" stroke="C" stroke-width="1.5"/><g fill="C"><rect x="3.5" y="6" width="1.5" height="1.5" rx=".4"/><rect x="7.25" y="6" width="1.5" height="1.5" rx=".4"/><rect x="11" y="6" width="1.5" height="1.5" rx=".4"/><rect x="4.5" y="9" width="7" height="1.5" rx=".5"/></g>"#;
+const GEAR: &str = r#"<g fill="none" stroke="C"><circle cx="8" cy="8" r="3.7" stroke-width="2.6"/><path d="M8 1v2.6M8 12.4V15M1 8h2.6M12.4 8H15M3.05 3.05l1.84 1.84M11.11 11.11l1.84 1.84M3.05 12.95l1.84-1.84M11.11 4.89l1.84-1.84" stroke-width="2.4"/></g>"#;
 const POWER: &str = r#"<path d="M4.6 4.2a5.5 5.5 0 1 0 6.8 0M8 1.5v6" fill="none" stroke="C" stroke-width="1.5" stroke-linecap="round"/>"#;
 
 /// An icon drawn at `size` pixels of its 16 px grid: the panel takes the
@@ -1140,6 +1143,8 @@ mod tests {
                 "icons/apps@2.svg",
                 "icons/keys.svg",
                 "icons/keys@2.svg",
+                "icons/settings.svg",
+                "icons/settings@2.svg",
                 "icons/power.svg",
                 "icons/power@2.svg",
             ]

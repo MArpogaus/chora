@@ -18,8 +18,8 @@ words	volume:set	Set the volume to {}%	Lautstärke auf {} %
 words	close	Close window	Fenster schließen
 words	drag	Drag window	Fenster ziehen
 words	terminal	Open a terminal	Terminal öffnen
-words	launcher	Start a program or run a command	Programm starten oder Befehl ausführen
-words	run:fuzzel	Start a program or run a command	Programm starten oder Befehl ausführen
+words	launcher	Start a program or run a command	Programm oder Befehl starten
+words	run:fuzzel	Start a program or run a command	Programm oder Befehl starten
 words	run	Run {}	{} ausführen
 words	give	Give window to {}	Fenster geben an {}
 giverow	Give window to a look	Fenster geben an einen Fenstermanager

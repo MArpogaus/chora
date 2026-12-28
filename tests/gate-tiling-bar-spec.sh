@@ -150,12 +150,15 @@ def ink_box(x0, x1, y0, y1):
     return (max(xs) - min(xs) + 1) / s, cov / (s * s)
 
 apps = ink_box(45, 92, 14, 34)
-keys = ink_box(1190, 1232, 14, 34)
+keys = ink_box(1162, 1204, 14, 34)
+gear = ink_box(1208, 1232, 14, 34)
 power = ink_box(1236, 1262, 14, 34)
 if apps is None or apps[1] < 20:
     die("bar-words", "the word Apps is not in the bar")
 if keys is None or keys[1] < 20:
     die("bar-words", "the word Keys is not in the bar")
+if gear is None or gear[1] < 8:
+    die("bar-words", "the gear of the settings is not in the bar")
 if power is None or power[1] < 8:
     die("bar-words", "the power icon is not in the bar")
 for word, found, (w_lo, w_hi, i_lo, i_hi) in (("Apps", apps, (32, 36, 122, 144)),

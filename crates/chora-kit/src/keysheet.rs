@@ -117,7 +117,7 @@ pub fn words(system: &System, language: Language) -> Option<String> {
 /// The words of the launcher.
 fn launch(de: bool) -> String {
     if de {
-        "Programm starten oder Befehl ausführen"
+        "Programm oder Befehl starten"
     } else {
         "Start a program or run a command"
     }

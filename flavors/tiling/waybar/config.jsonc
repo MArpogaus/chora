@@ -22,7 +22,7 @@
   "margin-right": 12,
   "modules-left": ["custom/apps", "custom/looks", "custom/sep1", "custom/tag1", "custom/tag2", "custom/tag3", "custom/tag4", "custom/tag5", "custom/tag6", "custom/tag7", "custom/tag8", "custom/tag9", "custom/sep2", "custom/layout"],
   "modules-center": ["clock"],
-  "modules-right": ["custom/helper", "custom/volume", "network", "battery", "tray", "custom/sep3", "custom/keys", "custom/power"],
+  "modules-right": ["custom/helper", "custom/volume", "network", "battery", "tray", "custom/sep3", "custom/keys", "custom/settings", "custom/power"],
   "custom/tag1": {
     "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tag.sh\" 1",
     "return-type": "json",
@@ -134,6 +134,13 @@
     "interval": "once",
     "tooltip": false,
     "on-click": "choractl call tiling show_keys"
+  },
+  "custom/settings": {
+    "exec": "echo '{\"text\": \" \"}'",
+    "return-type": "json",
+    "interval": "once",
+    "tooltip": false,
+    "on-click": "choractl call tiling show_settings"
   },
   "custom/power": {
     "exec": "echo '{\"text\": \" \"}'",

@@ -291,7 +291,7 @@ def run(ctx):
         t.tap("Escape", 0.3); t.done()
         t.flush("volume")
         t.act("pointer", "Scrolls on the volume word of the bar", "The volume goes up by one step (40 to 45 percent)", scene="t10", still="02-29-volume", settle=1.0, lead=0.05, contract="T4:volume", cells=["doors volume-door"], capture="Q", expect=Expect(verify=volume_is(45, wpctl_state)))
-        t.reach(1018, 24); t.wait(0.5); t.inject([{"scroll": {"dy": -15}}]); t.wait(0.8); t.done()
+        t.reach(990, 24); t.wait(0.5); t.inject([{"scroll": {"dy": -15}}]); t.wait(0.8); t.done()
         t.act("pointer", "Clicks the power icon at the right end of the bar", "A menu opens: Lock, Log out, Restart, Shut down", scene="t10", still="02-30-power-menu", settle=1.0, lead=0.05, contract="T4:power", cells=["doors power-door", "gate-tiling-power.sh"], capture="Q", expect=Expect(verify=rows_have(L.dir, ["Lock", "Log out", "Restart", "Shut down"])))
         t.reach(1247, 24); t.click(); t.wait(0.8); t.done()
         t.act("pointer", "Leaves the menu with Escape, clicks Apps and starts Screenshot", "The launcher closes; a notice says the screenshot is saved", scene="t10", still="02-31-apps-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["gate-tiling-power.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new, verify=picture_is_saved(S)))

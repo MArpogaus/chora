@@ -362,7 +362,7 @@ margin is 24 px left of the keycaps and right of the words, and as high as
 its rows and 24 px more, centred on the current output, with the heading "Keys", the line
 "Super+F1 shows this list again. Esc closes it.", a line **Mouse** with the
 basics of the pointer (the Apps button starts a program, a click on a tag shows it,
-the cross on the top edge of a window closes it, `Super+drag` moves a window, the power icon locks or ends the session) and the rows of every
+the cross on the top edge of a window closes it, `Super+drag` moves a window, the gear opens the settings, the power icon locks or ends the session) and the rows of every
 binding of the file in the groups Windows (the first row is Move focus:
 `Super+J`, `Super+K` and `Alt+Tab`), Other looks (titled "Other looks: xp, media center, construct"; the give keys in one row, `Super+Alt+2-4` Move window to another look), Layouts, Tags,
 Programs and System: the keys on a keycap in JetBrains Mono, then the words of the
@@ -375,7 +375,8 @@ descenders sit in the cap on the baseline of the words; every keycap has
 6 px of padding on both sides, and the words of a column start at one x. The keys are
 spelled as the key list of every look spells them (`chora_kit::keysheet`): `Super+drag`, `Super+/`, `Super+Enter`, `Super+Esc`, a letter in capital as in `Super+J`.
 The option `labels` names a binding in its own words, by the binding as the
-file spells it, for example `MOD+Return: Open a terminal`. The tags 1 to 9 take
+file spells it, for example `MOD+Return: Open a terminal`. Without it the row has the
+words of its action in the language of the session (English or German). The tags 1 to 9 take
 one row, a binding with the words of another joins its row, and the
 media keys of the volume take one row, `Vol+ / Vol- / Mute` with the words
 "Volume up / Volume down / Mute". The list is built each time it opens and again when the
@@ -1908,9 +1909,9 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   layout word is centred in its chip, which starts 6 px after the separator and
   keeps a least width of 100 px, so the left island keeps its width through the
   layouts.
-  The icons of **Apps**, **Keys** and the power sign are pictures in `waybar/icons/`, drawn as backgrounds, in the
+  The icons of **Apps**, **Keys**, the gear and the power sign are pictures in `waybar/icons/`, drawn as backgrounds, in the
   colours of the theme; **Apps** and **Keys** are drawn alike, in the colour
-  of the text. The doors (**Apps**, **Looks**, the helper word, **Keys** and the power
+  of the text. The doors (**Apps**, **Looks**, the helper word, **Keys**, the gear and the power
   icon) have no tooltip: a click shows what they open, and a tooltip under a
   pointer at rest would stand over a tile when the launcher or a new window
   takes the focus; the key list names their keys. The month of the clock
@@ -1938,7 +1939,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   tag (`view_tag`), and the layout word, such as "Tile" or "Fair", goes to
   the next layout (`next_layout`); `waybar/layout.sh` turns the layout into
   the word, in German with a German locale. Right island: **Keys**, which
-  shows the key list (the method `show_keys`), and the power icon, which opens the power
+  shows the key list (the method `show_keys`), the gear, which opens the settings (the method `show_settings`), and the power icon, which opens the power
   menu. Change the commands in `on-click` of `config.jsonc`.
   The bar follows the tags and the layout at once: after each event
   `chora-tiling` compares the tags and the layout with what it last

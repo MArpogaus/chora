@@ -105,7 +105,7 @@ cell_tooltip() {
     move 300 500
     settle
     shoot "$base" || fail "$theme tooltip: the capture"
-    for door in "Apps 42 25 14 400" "Helper 955 24 700 1262" "Keys 1190 24 700 1262" "Power 1247 24 700 1262"; do
+    for door in "Apps 42 25 14 400" "Helper 927 24 700 1262" "Keys 1162 24 700 1262" "Settings 1219 24 700 1262" "Power 1247 24 700 1262"; do
         read -r name x y x0 x1 <<<"$door"
         move 300 500
         sleep 0.5

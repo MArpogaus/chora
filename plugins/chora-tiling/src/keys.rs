@@ -147,6 +147,9 @@ fn named(config: &Config, binding: &str, action: &Action, de: bool) -> Option<St
     {
         return Some(label.clone());
     }
+    if let Some(words) = program_words(action, de) {
+        return Some(words);
+    }
     let [en, german] = window_words(action)
         .or_else(|| layout_words(action))
         .or_else(|| tag_words(action))
@@ -155,6 +158,29 @@ fn named(config: &Config, binding: &str, action: &Action, de: bool) -> Option<St
 }
 
 type Words = [&'static str; 2];
+
+/// The words of the programs that the default file runs: those of the
+/// action of kit that each stands for.
+fn program_words(action: &Action, de: bool) -> Option<String> {
+    let Action::System(System::Run(command)) = action else {
+        return None;
+    };
+    let language = if de { Language::De } else { Language::En };
+    let system = match command.as_str() {
+        "chora-tiling --launch foot" => System::Terminal,
+        "chora-tiling --launch fuzzel" => System::Launcher,
+        "chora-chat" => System::Chat,
+        "loginctl lock-session" => System::Lock,
+        "chora-tiling --launch power" => System::Power,
+        "chora-tiling --launch screenshot" => System::Screenshot,
+        "chora-tiling --launch screenshot area" => {
+            let words = ["Screenshot of an area", "Bildschirmfoto eines Bereichs"];
+            return Some(words[usize::from(de)].to_owned());
+        }
+        _ => return None,
+    };
+    keysheet::words(&system, language)
+}
 
 fn window_words(action: &Action) -> Option<Words> {
     Some(match action {
@@ -776,8 +802,8 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
             "Tasten",
             "Super+F1 zeigt diese Liste wieder. Esc schließt sie.",
             "Maus",
-            "Apps startet Programme · Tag anklicken zeigt ihn · × schließt ein Fenster, \
-             die Punkte daneben ziehen es · Lücke ziehen teilt neu · Ein/Aus: ausschalten",
+            "Apps startet Programme · Klick zeigt einen Tag · × schließt, Punkte ziehen \
+             Fenster · Lücke ziehen teilt neu · Zahnrad: Einstellungen",
         )
     } else {
         (
@@ -785,7 +811,7 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
             "Super+F1 shows this list again. Esc closes it.",
             "Mouse",
             "Apps starts a program · click a tag to show it · × closes a window, \
-             the dots beside it drag it · drag the gap to resize · power icon: shut down",
+             the dots drag it · drag the gap to resize · gear: settings · power icon",
         )
     };
     let muted = channels(&colors.text);
@@ -1095,7 +1121,7 @@ mod tests {
         let flavor =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/tiling/waybar");
         let text = std::fs::read_to_string(flavor.join("config.jsonc")).unwrap();
-        for door in ["apps", "helper", "keys", "power"] {
+        for door in ["apps", "helper", "keys", "settings", "power"] {
             let from = text
                 .find(&format!("\"custom/{door}\": {{"))
                 .unwrap_or_else(|| panic!("no module custom/{door}"));
@@ -1196,6 +1222,20 @@ mod tests {
     }
 
     #[test]
+    fn the_german_key_list_shares_no_words_with_the_english_one() {
+        let words = |language| {
+            let groups = rows(&parse::<Config>(DEFAULT).unwrap(), language).into_iter();
+            groups
+                .flat_map(|(_, rows)| rows.into_iter().map(|(_, words)| words))
+                .collect::<Vec<_>>()
+        };
+        let english = words(Language::En);
+        let german = words(Language::De);
+        let same: Vec<_> = german.iter().filter(|w| english.contains(w)).collect();
+        assert!(same.is_empty(), "{same:?}");
+    }
+
+    #[test]
     fn the_key_list_has_no_desktop_beside_its_tags() {
         for language in [Language::En, Language::De] {
             for (title, rows) in rows(&parse::<Config>(DEFAULT).unwrap(), language) {
@@ -1265,8 +1305,9 @@ mod tests {
             "Apps",
             "click a tag",
             "× closes a window",
-            "the dots beside it",
+            "the dots drag it",
             "drag the gap",
+            "gear",
             "power icon",
         ] {
             assert!(line.contains(part), "{part} in {line}");

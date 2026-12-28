@@ -54,6 +54,7 @@ tooltip label {
 #custom-looks,
 #custom-layout,
 #custom-keys,
+#custom-settings,
 #custom-helper,
 #custom-power,
 #custom-volume,
@@ -74,6 +75,7 @@ tooltip label {
 
 #custom-apps,
 #custom-keys,
+#custom-settings,
 #custom-power {
   background-repeat: no-repeat;
   background-size: 16px 16px;
@@ -90,8 +92,16 @@ tooltip label {
   background-image: -gtk-scaled(url("icons/keys.svg"), url("icons/keys@2.svg"));
 }
 
+#custom-settings {
+  background-image: -gtk-scaled(url("icons/settings.svg"), url("icons/settings@2.svg"));
+}
+
 #custom-power {
   background-image: -gtk-scaled(url("icons/power.svg"), url("icons/power@2.svg"));
+}
+
+#custom-settings,
+#custom-power {
   background-position: center;
   min-width: 16px;
   padding: 0 6px;
@@ -121,6 +131,7 @@ tooltip label {
 #custom-looks:hover,
 #custom-layout:hover,
 #custom-keys:hover,
+#custom-settings:hover,
 #custom-helper:hover,
 #custom-power:hover,
 #custom-volume:hover {

@@ -1,14 +1,15 @@
 #!/bin/bash
 # The cells of the doors gate (tests/gate-doors.sh) for tiling: the keys
 # are the bindings of tiling.yaml, the doors are the modules of the bar
-# (Apps, the helper word, the clock, the volume word, Keys and the power
-# icon), clicked at their place in a bar of 1280 pixels, and the key list
+# (Apps, the helper word, the clock, the volume word, Keys, the gear and the
+# power icon), clicked at their place in a bar of 1280 pixels, and the key list
 # is the panel tiling-keys. The key list is open once it shows: tiling
 # makes it with opacity 0, measures it, and gives it the opacity 1 and
 # the keyboard in one step; an Escape before that step goes to the
 # window and the list stays. waybar, jq and the binaries are needed.
 #
-# Checks beside the cells: launcher-order (ti-50: the helper row is the first
+# Checks beside the cells: settings-door (the gear of the bar opens the
+# card of the settings), launcher-order (ti-50: the helper row is the first
 # row, the rows of the flavor stand last), stray-hint (ti-56: Super+q is
 # bound to nothing, is swallowed and the chip names Super+F1, and the window
 # hears no key), looks-none and looks-door (ti-55: the bar word Looks lists
@@ -53,10 +54,11 @@ until_ok bar_shows 80 ||
 bar_y=24
 apps_x=55
 looks_x=116
-helper_x=929
+helper_x=901
 clock_x=640
-volume_x=1018
-keys_x=1209
+volume_x=990
+keys_x=1181
+settings_x=1219
 power_x=1247
 
 keys_open() { ctl query id:tiling-keys 2>/dev/null | jq -e '.[0] | .visible and .opacity == 1' >/dev/null; }
@@ -248,6 +250,13 @@ check_launcher_order() {
     [ "$(rows_of | tail -n +"$first_flavor" | grep -cvxE "$flavor")" = 0 ] ||
         why "a program stands after a flavor row: $(rows_of | tr "\n" "|")" || return 1
 }
+settings_open() { ctl query id:tiling-settings | jq -e '.[0].focused' >/dev/null; }
+check_settings_door() {
+    click "$settings_x" "$bar_y"
+    until_ok settings_open 20 || why "the gear opens no settings" || return 1
+    key Escape
+    until_ok '! settings_open' 20 || why "Escape leaves the settings open"
+}
 tile_rects() { ctl query kind:surface | jq -c '[.[] | select(.owner == null or .owner == "tiling") | .rects | to_entries[0].value]'; }
 panel_rect() { ctl query id:hud-chat | jq -c '.[0].rects | to_entries[0].value'; }
 check_helper_beside_tiles() {
@@ -273,6 +282,7 @@ check_helper_beside_tiles() {
     wide=$(tile_rects | jq '[.[] | .[0] + .[2]] | max')
     [ "$wide" -gt "$narrow" ] || why "closing the chat gave no width back: $narrow -> $wide" || return 1
 }
+check settings-door check_settings_door
 check launcher-order check_launcher_order
 check helper-beside-tiles check_helper_beside_tiles
 layout_audit "tiling doors" >/dev/null
