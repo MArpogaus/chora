@@ -5,7 +5,7 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-28, 23:40 UTC)
-- dev = 094ef751c (12-28); chat, tiling and construct repairs of the evening wait on the session branch for CI. First takes sent to the owner. The owner's live check starts from dev.
+- dev = a06868b36 (12-28), session branch green (25 of 25). First takes sent to the owner. The owner's live check starts from dev.
 - **Steps 1 to 6 are done, 7 runs:** six rounds, eleven users, each finding with its outcome in `reports/users-12-28.md`. The last
   (Rosa, tiling with eight windows, by key) said "not yet": a window opened where she was, not where she asked. Fixed.
 - **Long runs** (`reports/long-runs.md`): one short run per look with the stricter check is done; it found one fault in tiling (chat
