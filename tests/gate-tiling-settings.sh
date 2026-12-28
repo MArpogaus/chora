@@ -60,7 +60,7 @@ until_ok "grep -q '^editor ' '$XDG_CONFIG_HOME/edited' 2>/dev/null" 60 || fail "
 ok "the script writes $file and opens it in \$EDITOR when it is set"
 
 key Super+slash
-until_ok "ctl query id:tiling-keys | grep -q '\"id\"'" 60 || fail "Super+slash shows no key list"
+until_ok "ctl query id:tiling-keys | jq -e '.[0] | .visible and .opacity == 1' >/dev/null" 60 || fail "Super+slash shows no key list"
 python3 -I -c '
 import json, sys
 words = {n["id"]: n["text"] for n in json.load(sys.stdin) if n["id"].startswith("tiling-keys") and n.get("text")}
