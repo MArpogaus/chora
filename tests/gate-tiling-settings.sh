@@ -5,6 +5,8 @@
 # chora-tiling.yaml in the terminal editor: $EDITOR, else vi, in foot. The key list shows the
 # settings above MOD+Ctrl+r, which reads the file again. The card is in the
 # scene, unseen, before it has the keyboard: a key waits for the keyboard.
+# A new window closes the key list, so the list waits for the windows of both
+# editors, which map after the editors start.
 #
 # Usage: tests/gate-tiling-settings.sh   BIN: directory with the binaries
 set -u
@@ -59,6 +61,7 @@ until_ok "grep -q '^editor ' '$XDG_CONFIG_HOME/edited' 2>/dev/null" 60 || fail "
 [ -s "$file" ] || fail "the editor was started before $file existed"
 ok "the script writes $file and opens it in \$EDITOR when it is set"
 
+until_ok "ctl query kind:surface | jq -e 'length == 2' >/dev/null" 60 || fail "the two editors have not two windows"
 key Super+slash
 until_ok "ctl query id:tiling-keys | jq -e '.[0] | .visible and .opacity == 1' >/dev/null" 60 || fail "Super+slash shows no key list"
 python3 -I -c '
