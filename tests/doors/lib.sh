@@ -49,7 +49,8 @@
 #                   systemctl, notify-send and wpctl write a line
 #                   `NAME ARGS` to $marks, and whose grim writes an empty
 #                   file where its last argument says; wpctl answers
-#                   `Volume: 0.50` to get-volume
+#                   `Volume: ` and what $fakes/level holds (0.50)
+#                   to get-volume
 #   marked PATTERN  a stand-in wrote a line that matches, within 5 s
 #   unmark          empties $marks
 #   until_ok COMMAND [TRIES]  the command succeeds within TRIES quarters
@@ -105,7 +106,9 @@ doors_fakes() {
     for what in swaylock loginctl systemctl notify-send; do
         printf '#!/bin/sh\necho %s "$@" >>"%s"\n' "$what" "$marks" >"$fakes/$what"
     done
-    printf '#!/bin/sh\necho wpctl "$@" >>"%s"\ncase " $* " in *" get-volume "*) echo "Volume: 0.50" ;; esac\n' "$marks" >"$fakes/wpctl"
+    # shellcheck disable=SC2016 # the stand-in reads the level itself
+    printf '#!/bin/sh\necho wpctl "$@" >>"%s"\ncase " $* " in *" get-volume "*) echo "Volume: $(cat "%s")" ;; esac\n' "$marks" "$fakes/level" >"$fakes/wpctl"
+    echo 0.50 >"$fakes/level"
     # shellcheck disable=SC2016 # the stand-in expands its own arguments
     printf '#!/bin/sh\necho grim "$@" >>"%s"\nfor last; do :; done\n: >"$last"\n' "$marks" >"$fakes/grim"
     chmod +x "$fakes"/*

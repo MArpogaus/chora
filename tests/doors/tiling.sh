@@ -9,7 +9,8 @@
 # window and the list stays. waybar, jq and the binaries are needed.
 #
 # Checks beside the cells: settings-door (the gear of the bar opens the
-# card of the settings), launcher-order (ti-50: the helper row is the first
+# card of the settings), bar-still (the words left of the volume stay in
+# their place at 5 %, at 100 % and muted), launcher-order (ti-50: the helper row is the first
 # row, the rows of the flavor stand last), stray-hint (ti-56: Super+q is
 # bound to nothing, is swallowed and the chip names Super+F1, and the window
 # hears no key), looks-none and looks-door (ti-55: the bar word Looks lists
@@ -257,6 +258,30 @@ check_settings_door() {
     key Escape
     until_ok '! settings_open' 20 || why "Escape leaves the settings open"
 }
+island_left() {
+    local colour
+    ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 || return 1
+    read -r -a colour < <(pixel "$shot" "$keys_x" 12)
+    python3 -I "$repo/tests/png-find.py" "$shot" 760 "$keys_x" 12 "${colour[@]:0:3}" | head -n 1
+}
+bar_words() {
+    local left
+    left=$(island_left) && [ -n "$left" ] &&
+        python3 -I "$repo/tests/png-runs.py" "$shot" $((left + 5)) 18 $((keys_x - 60 - left)) 12 9
+}
+level_shows() { [ "$(bar_words)" != "$words_before" ]; }
+check_bar_still() {
+    local level first now
+    first=$(island_left)
+    [ -n "$first" ] && [ "$(bar_words | wc -l)" -ge 2 ] || why "no words in the right of the bar" || return 1
+    for level in 0.05 1.00 "0.50 [MUTED]" 0.50; do
+        words_before=$(bar_words)
+        echo "$level" >"$fakes/level"
+        until_ok level_shows 20 || why "the bar does not show the volume $level" || return 1
+        now=$(island_left)
+        [ "$now" = "$first" ] || why "at the volume $level the bar begins at $now, not at $first" || return 1
+    done
+}
 tile_rects() { ctl query kind:surface | jq -c '[.[] | select(.owner == null or .owner == "tiling") | .rects | to_entries[0].value]'; }
 panel_rect() { ctl query id:hud-chat | jq -c '.[0].rects | to_entries[0].value'; }
 check_helper_beside_tiles() {
@@ -283,6 +308,7 @@ check_helper_beside_tiles() {
     [ "$wide" -gt "$narrow" ] || why "closing the chat gave no width back: $narrow -> $wide" || return 1
 }
 check settings-door check_settings_door
+check bar-still check_bar_still
 check launcher-order check_launcher_order
 check helper-beside-tiles check_helper_beside_tiles
 layout_audit "tiling doors" >/dev/null

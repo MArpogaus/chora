@@ -119,6 +119,16 @@ tooltip label {
   background: @line;
 }
 
+/* The width of "Volume 100%" and "Lautstärke 100%", so that no word of the
+   bar moves with the level. */
+#custom-volume {
+  min-width: 90px;
+}
+
+#custom-volume.de {
+  min-width: 114px;
+}
+
 #custom-layout {
   background-color: @surface-2;
   border-radius: 6px;

@@ -5,19 +5,22 @@
 # which would say the word again and stand over the key list and the tiles
 # under a pointer at rest, or "No sound" with the reason in the tooltip:
 # "wpctl not found", "No output device" or "No answer". German with a
-# German locale.
+# German locale. The class is the language, "en" or "de", for which
+# style.css keeps the width of the longest word.
 # Usage: sh volume.sh
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
 de*)
+    language=de
     volume="Lautstärke" muted="Stumm" unavailable="Kein Ton"
     missing="wpctl nicht gefunden" none="Kein Ausgabegerät" hung="Keine Antwort"
     ;;
 *)
+    language=en
     volume="Volume" muted="Muted" unavailable="No sound"
     missing="wpctl not found" none="No output device" hung="No answer"
     ;;
 esac
-say() { printf '{"text": "%s", "tooltip": "%s"}\n' "$1" "$2"; }
+say() { printf '{"text": "%s", "tooltip": "%s", "class": "%s"}\n' "$1" "$2" "$language"; }
 command -v wpctl >/dev/null 2>&1 || {
     say "$unavailable" "$missing"
     exit 0

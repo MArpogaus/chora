@@ -1951,7 +1951,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   `wpctl` of WirePlumber for at most 2 seconds and prints `Volume 40%`,
   `Muted` or `No sound`; the tooltip of `No sound` says
   why: `wpctl not found`, `No output device` or `No answer`, in German
-  with a German locale. A click mutes or unmutes, and the wheel changes
+  with a German locale. Its width stays the same at each level, so no
+  other word moves. A click mutes or unmutes, and the wheel changes
   the volume.
   The helper module runs `waybar/helper.sh` every 2 seconds, which prints
   the word of `chora-chat --door`: `No helper`, or the name and the state
