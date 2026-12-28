@@ -288,6 +288,11 @@ def box_nodes(boxes):
     return {(o, b.get("node")) for o, shown in (boxes or {}).items() for b in shown.get("boxes") or []}
 
 
+def cards(block):
+    """What a `state.get` of chora-notify says is on the screen. Two notices have the same node names."""
+    return [(n.get("id"), n.get("rect")) for n in (block or {}).get("shown") or []]
+
+
 def fault(breach):
     """A breach without its quoted texts and evidence: the clock and the
     counts of a label change from act to act, the fault does not."""
@@ -851,8 +856,11 @@ class Session:
     def snapshot(self, states=None, events=()):
         """Read the session; the states when the caller has them. The boxes
         are read last, after the answers of the clients: a held cube read
-        straight after its nodes showed one face alone in 2 of 5 runs."""
+        straight after its nodes showed one face alone in 2 of 5 runs.
+        A notice that comes, goes or gives way to the next one meanwhile
+        makes the scene and the answers two moments: both are read again."""
         outputs = self.outputs()
+        told = cards(self.state("notify"))
         nodes, settled, shots = self.settled_scene(outputs)
         wallpaper = self.wallpaper
         if wallpaper is None:
@@ -863,11 +871,13 @@ class Session:
         cube, blocks = self.cube(), self.blocks(clients)
         boxes = self.core.call("scene.boxes")
         for _ in range(SNAPSHOT_TRIES):
-            if box_nodes(boxes) == box_nodes(settled):
+            if box_nodes(boxes) == box_nodes(settled) and cards(blocks.get("notify")) == told:
                 break
+            told = cards(blocks.get("notify"))
             nodes, settled, shots = self.settled_scene(outputs)
+            blocks = self.blocks(clients)
             boxes = self.core.call("scene.boxes")
-        if box_nodes(boxes) != box_nodes(settled):
+        if box_nodes(boxes) != box_nodes(settled) or cards(blocks.get("notify")) != told:
             print(f"harness: the boxes of {self.label} changed while the snapshot was read: the nodes, the pixels and the boxes may be of two moments", file=sys.stderr, flush=True)
         return Snapshot(
             states=states,

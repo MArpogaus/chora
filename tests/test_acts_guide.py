@@ -176,7 +176,7 @@ class KnownRed(unittest.TestCase):
             return {}
 
         s.core = type("C", (), {"call": staticmethod(call)})()
-        s.label, s.looks, s.wallpaper = "xp", ["xp"], set()
+        s.label, s.looks, s.wallpaper, s.state_filter = "xp", ["xp"], set(), None
         s.outputs = lambda: []
         s.shots = lambda outputs: {"O": (1, [b"card" if card[0] else b"wallpaper"])}
         s.clients = clients
@@ -189,6 +189,37 @@ class KnownRed(unittest.TestCase):
         self.assertEqual([n["id"] for n in shot.nodes], ["notify-card-body"])
         self.assertEqual(shot.shots["O"][1], [b"card"])
         self.assertEqual(shot.boxes["O"]["boxes"][0]["node"], "notify-card-body")
+
+    def test_a_notice_that_gives_way_to_the_next_one_is_read_in_one_moment(self):
+        """The nodes and pixels of one notice with the words of the next: both have the same node
+        names, and the words seemed to leave their picture and to lie on the wallpaper."""
+        s = object.__new__(harness.Session)
+        turn = [1]
+        rect = lambda: [0, 0, 100 * turn[0], 50]
+
+        def call(method, _params=None):
+            if method == "scene.boxes":
+                return {"O": {"boxes": [{"node": "notify-card-body", "rect": rect()}]}}
+            if method == "scene.query":
+                return [{"id": "notify-card-body", "text": f"notice {turn[0]}", "size": rect()[2:]}]
+            return {"shown": [{"id": turn[0], "rect": rect()}]} if method == "methods.call" else {}
+
+        def cube():
+            turn[0] = 2
+            return {}
+
+        s.core = type("C", (), {"call": staticmethod(call)})()
+        s.label, s.looks, s.wallpaper, s.state_filter = "xp", ["xp"], set(), None
+        s.outputs = lambda: []
+        s.shots = lambda outputs: {"O": (1, [turn[0]])}
+        s.clients = lambda: {"notify": {}}
+        s.cube = cube
+        s.new_log_text = lambda: {}
+        s.exits = lambda: {}
+        shot = s.snapshot(states={})
+        self.assertEqual(shot.blocks["notify"]["shown"][0]["id"], 2)
+        self.assertEqual(shot.nodes[0]["text"], "notice 2")
+        self.assertEqual(shot.shots["O"][1], [2])
 
     def test_a_scene_that_settles_logs_nothing(self):
         import contextlib
@@ -228,7 +259,7 @@ class KnownRed(unittest.TestCase):
         s = object.__new__(harness.Session)
         order = []
         s.core = type("C", (), {"call": staticmethod(lambda m, _p=None: order.append(m) or {})})()
-        s.label, s.looks, s.wallpaper = "construct", ["construct"], set()
+        s.label, s.looks, s.wallpaper, s.state_filter = "construct", ["construct"], set(), None
         s.outputs = lambda: []
         s.settled_scene = lambda outputs: order.append("settled") or ([], {}, None)
         s.clients = lambda: order.append("clients") or {}
