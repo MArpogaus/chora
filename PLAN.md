@@ -8,8 +8,8 @@ notes tight. Push back on contradictions.
 - dev = c4a3a3de8 (12-28), CI 25 of 25, its own run going; 74802c0f1 before it was green to the end (51 of 51). The owner's live check starts from dev.
 - **Steps 1 to 6 are done.** Weak spot of the tours: empty terminals in construct. New films only in step 8.
 - **Long runs** (`reports/long-runs.md`): all four looks green on 3f1bd9c00, tiling and mc again on 3e3029cc0.
-- **Package:** the one of 2c0b7e9ab (12-27) was good on a clean Fedora 44 in all four looks. An early build of
-  61b03b2e7 runs, since `notice.sh` and `words-de.json` were in none yet; before step 8 once more on the final code.
+- **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
+  once more from the final code (source and build cache in `wt/fix/target/pkgsrc`).
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
   mc: fine for the ZBook? The font of mc pulls 330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a
   cube face nothing says how to get out: four seconds of a hint on entering, as in a window?
