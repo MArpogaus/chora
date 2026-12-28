@@ -146,3 +146,18 @@ shifts on the Agenda page itself.
 | Anton: "Screenshot saved" gone after the chat | open list |
 | Anton: it listened from the start, unasked (third user) | question to the owner |
 | Both: words (tag, main area, Looks, Units, gtd.org, kernel, idle) | open list |
+
+# Sixth round, 12-28 (programs of 6f11c720c, 1920x1200, headless)
+
+## Rosa, tiling, five to eight windows, by key: 5 of 8 goals. "Not yet"
+| Finding | Outcome |
+|---|---|
+| Ten keys without a look: new windows open on the tag where she is later, not where she asked | fixed: tiling knows the tag of each start by its activation token; the program list still opens where the person is |
+| A window opened over a fullscreen one: every tile over it, no bar, two lines sticking out | fixed: a tile raised over it ends the fullscreen; a dialog stands over it |
+| No way to another look; Super+Alt+2 says nothing | the notice says "log out and choose it at login"; the give key without its look opens the Looks door |
+| Yellow square beside the pointer | the mark of injected input, only here |
+| Tooltip "Next layout" over a title, again after full screen | the tooltip of the bar under a pointer that rests there |
+| A window kept on top has no mark; a search without a match is an empty box; two crosses side by side in the viewer | open list |
+| Terminals stay dark in the light theme | the old foot of this machine |
+
+Liked: the key list, the glow of the active window, underlines on used numbers, a layout per number, quick answers.

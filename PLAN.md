@@ -4,10 +4,10 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 20:00 UTC)
-- dev = 094ef751c (12-28), session branch green (25 of 25). First takes sent to the owner. The owner's live check starts from dev.
-- **Steps 1 to 6 are done, 7 runs:** five rounds, ten users, each finding with its outcome in `reports/users-12-28.md`. The last two
-  (Petra, Anton) said "not yet" for faults that are fixed since; in mc no click reached a program after the column showed or went.
+## State (12-28, 23:40 UTC)
+- dev = 094ef751c (12-28); chat, tiling and construct repairs of the evening wait on the session branch for CI. First takes sent to the owner. The owner's live check starts from dev.
+- **Steps 1 to 6 are done, 7 runs:** six rounds, eleven users, each finding with its outcome in `reports/users-12-28.md`. The last
+  (Rosa, tiling with eight windows, by key) said "not yet": a window opened where she was, not where she asked. Fixed.
 - **Long runs** (`reports/long-runs.md`): one short run per look with the stricter check is done; it found one fault in tiling (chat
   under the bar), fixed in 0ff11758a. The long ones again on 01-01 with the last code.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
@@ -72,7 +72,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 ## Open list
 - **All:** the notice of a screenshot is gone after 6 to 10 s; helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
+- **tiling:** the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, no mark on a window kept on top, a start from the program list opens where the person is by then, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **tiling, chat (Petra):** the notice covers a corner of a window.
