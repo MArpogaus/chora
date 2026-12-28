@@ -11,6 +11,7 @@ import re
 from chapters.checks import *
 from harness import Expect
 from invariants import reported_texts
+from launch import CONTENT
 
 O = "HEADLESS-1"
 APPS = ["Letters", "Pictures"]
@@ -81,11 +82,11 @@ def setting_is(session, key, want):
     return check
 
 
-def program(folder, name, app, color="ffffff"):
-    """A stand-in program of the session: a plain window with the name of the app."""
+def program(folder, name, app, kind="page"):
+    """A stand-in program of the session: a window with the name of the app that draws `kind` of demo/content.py."""
     path = os.path.join(folder, name)
     with open(path, "w", encoding="utf-8") as f:
-        f.write(f"#!/bin/sh\nexec foot --app-id={app} --title={app} --window-size-pixels=420x240 -o colors-dark.background={color} -o colors-dark.foreground=202020 -e sleep 600\n")
+        f.write(f"#!/bin/sh\nexec foot --app-id={app} --title={app} --window-size-pixels=420x240 -o colors-dark.background=1a1b26 -o pad=8x6 -e python3 -I {CONTENT} --follow {kind}\n")
     os.chmod(path, 0o755)
 
 
@@ -113,8 +114,8 @@ def run(t, S, L):
         t.wait(wait)
         t.done()
 
-    for app, color in zip(APPS, ("e8eef8", "f8eee0")):
-        program(stub, app.lower(), app, color)
+    for app, kind in zip(APPS, ("notes", "mosaic 5")):
+        program(stub, app.lower(), app, kind)
         act("look", f"The window {app} opens", "It opens in front, with its button in the taskbar", lambda: S.ctl("run", app.lower()), wait=2.5,
             scene="x13", still=f"01-21-{app.lower()}", expect=Expect(new_window={"app_id": app, "owner": "xp", "focused": True}))
     letters, pictures = map(surface, APPS)

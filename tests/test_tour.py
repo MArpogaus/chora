@@ -1063,8 +1063,9 @@ class HandoverCompanions(unittest.TestCase):
         tiling = (ROOT / "demo" / "tour" / "chapters" / "tiling.py").read_text()
         wallpaper = [c for c in commands if c[0] == "swaybg"]
         self.assertEqual(len(wallpaper), 1, commands)
-        self.assertEqual(wallpaper[0][: len(launch.WALLPAPER)], launch.WALLPAPER)
-        self.assertTrue(pathlib.Path(launch.WALLPAPER[-1]).is_file(), launch.WALLPAPER)
+        self.assertEqual(wallpaper[0][: len(launch.PAPER)], launch.PAPER)
+        for picture in (launch.WALLPAPER[-1], launch.PAPER[-1]):
+            self.assertTrue(pathlib.Path(picture).is_file(), picture)
         self.assertIn("companions=[WALLPAPER,", tiling)
         bar = [c for c in commands if any(a.endswith("flavors/tiling/waybar/waybar.sh") for a in c)]
         self.assertEqual(len(bar), 1, commands)
@@ -1183,6 +1184,14 @@ class StubTerminal(unittest.TestCase):
     def test_a_content_window_waits_for_its_tile(self):
         text = self.script()
         self.assertRegex(text, r"sleep \d+(\.\d+)?; exec python3 -I \S+ --follow ")
+
+    def test_each_new_pane_draws_the_next_kind_and_then_the_last(self):
+        with tempfile.TemporaryDirectory() as folder:
+            stub = pathlib.Path(folder, "foot")
+            stub.write_text(launch.pane_stub(["page", "picture 5"]).replace("exec /usr/bin/foot", "echo"))
+            drawn = [subprocess.run(["sh", str(stub)], capture_output=True, text=True, check=True).stdout for _ in range(3)]
+        self.assertEqual([line.split("--follow ")[1].strip() for line in drawn], ["page", "picture 5", "picture 5"])
+        self.assertNotIn("--app-id", drawn[0])
 
     def test_the_tiling_chapter_uses_the_stub(self):
         text = (ROOT / "demo" / "tour" / "chapters" / "tiling.py").read_text()

@@ -22,6 +22,8 @@ SCRATCH = os.environ.get("TOUR_SCRATCH") or os.path.join(tempfile.gettempdir(), 
 CONTENT = f"{REPO}/demo/content.py"
 WALLPAPER = ["swaybg", "-m", "fill", "-i", f"{REPO}/flavors/tiling/wallpaper.png"]
 """The wallpaper of the tiling look, as `chora-tiling --launch swaybg` starts it for the dark theme."""
+PAPER = [*WALLPAPER[:-1], f"{REPO}/flavors/tiling/wallpaper-paper.png"]
+"""The wallpaper of tiling in the light theme."""
 SAMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample.rs")
 
 ENTRIES = [
@@ -90,16 +92,30 @@ TILE_WAIT = 3
 """Seconds a content window waits for its tile before it draws; it draws again at each new size."""
 
 
+FOOT = "/usr/bin/foot -o colors-dark.background=1a1b26 -o colors-dark.foreground=c0caf5 -o pad=14x12 -o cursor.blink=no"
+"""The real terminal in the colors of the drawn programs."""
+
+
+def pane_stub(kinds):
+    """The `foot` of a chapter with panes: each new window draws the next of `kinds` of demo/content.py and
+    the last one from then on. The app stays foot, so a pane has the name that a person sees."""
+    cases = " ".join(f"{n}) k='{kind}' ;;" for n, kind in enumerate(kinds[:-1]))
+    return f"""#!/bin/sh
+c=$0.count; n=$(cat "$c" 2>/dev/null || echo 0); echo $((n+1)) >"$c"
+case $n in {cases} *) k='{kinds[-1]}' ;; esac
+exec {FOOT} -o 'font=DejaVu Sans Mono:size=13' -e sh -c "exec python3 -I {CONTENT} --follow $k"
+"""
+
+
 def foot_stub(directory, history, sample):
     """The `foot` of the tiling chapter: the first terminal is a shell with a fixed prompt in the
     notes folder, the others show code, notes and page of the tour once their tile is in place."""
     return f"""#!/bin/sh
 c={directory}/count; n=$(cat $c 2>/dev/null || echo 0); echo $((n+1)) >$c
-colors="-o colors-dark.background=1a1b26 -o colors-dark.foreground=c0caf5 -o pad=14x12 -o cursor.blink=no"
-if [ $n = 0 ]; then exec env HISTFILE={history} PS1='$ ' PROMPT_COMMAND='history -a' /usr/bin/foot --app-id=shell --title=shell $colors -o 'font=DejaVu Sans Mono:size=10' sh -c 'cd {NOTES}; exec bash --norc --noprofile -i'; fi
+if [ $n = 0 ]; then echo "PS1='$ '" >$c.rc; exec env HISTFILE={history} PROMPT_COMMAND='history -a' {FOOT} --app-id=shell --title=shell -o 'font=DejaVu Sans Mono:size=10' sh -c 'cd {NOTES}; exec bash --rcfile {directory}/count.rc -i'; fi
 case $((n % 3)) in 1) k=code;; 2) k=notes;; 0) k=page;; esac
 args=""; [ $k = code ] && args={sample}
-exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size=13' -e sh -c "sleep {TILE_WAIT}; exec python3 -I {CONTENT} --follow $k $args"
+exec {FOOT} --app-id=$k --title=$k -o 'font=DejaVu Sans Mono:size=13' -e sh -c "sleep {TILE_WAIT}; exec python3 -I {CONTENT} --follow $k $args"
 """
 
 

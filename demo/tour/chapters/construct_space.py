@@ -26,6 +26,9 @@ def run(ctx):
     finally:
         del os.environ["DEMO_SPACE"]
     try:
+        with open(f"{L.dir}/stub/foot", "w", encoding="utf-8") as f:
+            f.write(pane_stub(["page", "picture 5", "bars"]))
+        os.chmod(f"{L.dir}/stub/foot", 0o755)
         S = Session(L.env, L.pids, BIN)
         for program in ("chora-notify", "chora-assistant"):
             L.companion([f"{BIN}/{program}"])

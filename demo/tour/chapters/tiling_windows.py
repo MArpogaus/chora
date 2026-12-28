@@ -8,8 +8,11 @@ import os
 
 from chapters.checks import *
 from harness import Expect
+from launch import CONTENT
 
-APPS = ["one", "two", "three"]
+KINDS = {"one": "palette", "two": "picture 5", "three": "bars"}
+"""What demo/content.py draws in the window of each app."""
+APPS = list(KINDS)
 TAG = 5
 O = "HEADLESS-1"
 HELPER = (930, 24)
@@ -125,9 +128,9 @@ def run(t, S, L):
         f.write("#!/bin/sh\necho 200,150 400x300\n")
     os.chmod(f"{stub}/slurp", 0o755)
     key(f"Super+{TAG}", "an empty tag", "The tag shows no window", expect=Expect(verify=tags_are(TAG)))
-    for app, color in zip(APPS, ("2e3440", "3b4252", "434c5e")):
+    for app, kind in KINDS.items():
         with open(f"{stub}/{app}", "w", encoding="utf-8") as f:
-            f.write(f"#!/bin/sh\nexec /usr/bin/foot --app-id={app} --title={app} -o colors-dark.background={color} -e sleep 600\n")
+            f.write(f"#!/bin/sh\nexec /usr/bin/foot --app-id={app} --title={app} -o colors-dark.background=1a1b26 -o pad=14x12 -o 'font=DejaVu Sans Mono:size=13' -e python3 -I {CONTENT} --follow {kind}\n")
         os.chmod(f"{stub}/{app}", 0o755)
         act("look", f"The window {app} opens", "It opens on this tag and has the keyboard", lambda: S.ctl("run", app), wait=2.0,
             expect=Expect(new_window={"app_id": app, "owner": "tiling", "focused": True}))

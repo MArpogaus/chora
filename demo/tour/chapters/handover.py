@@ -71,7 +71,7 @@ def tiling_companions(output):
     """The wallpaper and the bar of the tiling look, as the tiling chapter starts them. The chapter passes
     `--no-companions` to chora-tiling (tiling_argv), so the screen of the act "tiling desktop empty" needs them
     from here (rv9j-4). The wallpaper covers the tiling output only: the other looks draw their own desktops."""
-    return [[*WALLPAPER, "-o", output], ["dbus-run-session", "--", "sh", f"{REPO}/flavors/tiling/waybar/waybar.sh", f"{REPO}/flavors/tiling/waybar"]]
+    return [[*PAPER, "-o", output], ["dbus-run-session", "--", "sh", f"{REPO}/flavors/tiling/waybar/waybar.sh", f"{REPO}/flavors/tiling/waybar"]]
 
 
 def alive(pattern):
