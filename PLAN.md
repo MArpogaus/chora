@@ -4,11 +4,11 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 12:45 UTC)
-- dev = 6448768b5 (12-28), CI and its own run green (51 of 51). The owner's live check starts from dev.
-- **Steps 1 to 6 are done, 7 runs:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`; all four said
-  "Not yet", so one more fresh user each tries tiling and mc on the current dev.
-- **Long runs** (`reports/long-runs.md`): all four looks green on 3f1bd9c00; the core changed since (6448768b5), so all four again.
+## State (12-28, 15:45 UTC)
+- dev = 6f448da74 (12-28), CI green (25 of 25). The owner's live check starts from dev.
+- **Steps 1 to 6 are done, 7 runs:** four rounds, eight users, each finding with its outcome in `reports/users-12-28.md`. The last two
+  (Lena, Omar) said "not yet" for faults that are fixed since; a fresh user each looks again on 12-29.
+- **Long runs** (`reports/long-runs.md`): all four looks on a2e990989 without a fault of chora. The core changed since: again on 01-01.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
   once more from the final code (source and build cache in `wt/fix/target/pkgsrc`).
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
@@ -42,8 +42,8 @@ notes tight. Push back on contradictions.
 | Day | Work |
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
-| 12-29 | a new user in mc and tiling (the round of 12-28 had a wrong set-up); "Listening": each look needs a way with the mouse to switch the microphone off; **first takes of all four films**, looked through |
-| 12-30 | what the films show; tiling: a way with the mouse to float a window and to send it to a tag (two users missed it) |
+| 12-29 | a new user in mc and tiling; the microphone: a way with the mouse in xp, the microphone key in every look; the glass chat of construct scrolls; **first takes of all four films**, looked through |
+| 12-30 | what the films show (floating and tags by mouse in tiling: done on 12-28) |
 | 12-31 | the same, with a fresh user in the look that changed most; tidy workspace and `/tmp/xr` |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
 | 01-02 | final takes; only repairs of what is red. Hand-over written |
@@ -68,9 +68,9 @@ After 3 January: the seam in xp, `window.set`, the folder of the kit. Panel and 
 Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window, render on demand, a theme system, the repository split, new voice models.
 
 ## Open list
-- **All:** "Listening" always on (12-29), helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
+- **All:** the notice of a screenshot is gone after 6 to 10 s; helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** no mouse way to float or to send to a tag (12-30), buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
+- **tiling:** "Open Document" becomes the largest tile, the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **mc:** small writing from a sofa; no arrow up, bold Inter in the question,

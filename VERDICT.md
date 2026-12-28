@@ -21,10 +21,12 @@ Judged up to 6448768b5 (code) and cd8b65cd4 (notes).
 6. **Pace.** 17 commits to the notes beside 13 to the code in four hours, many only moving a hash or a CI state. Stop that: note the
    state when dev moves.
 
-- [ ] 2026-12-28 Run `soak.py` in all four looks on 6448768b5 or later; enter the results in `long-runs.md`.
+- [x] 2026-12-28 Run `soak.py` in all four looks on 6448768b5 or later; enter the results in `long-runs.md`. (On a2e990989: no red
+  round by chora.)
 - [x] 2026-12-28 Write into PLAN what is done on each day until 2 January, films early enough to fix what they show, and give the
   two findings of point 1 a date or a reason. (Table of days in PLAN; "Listening" 12-29, float and tag 12-30, first films 12-29.)
-- [ ] 2026-12-28 Let one fresh user each try tiling and mc on the current dev; until then step 7 is not "done".
+- [x] 2026-12-28 Let one fresh user each try tiling and mc on the current dev; until then step 7 is not "done".
+  (Lena and Omar on 43506a7d2, both "not yet"; findings with outcomes in `reports/users-12-28.md`.)
 - [x] 2026-12-28 Correct `tests.py:118` and `gate-tiling-notice.sh:13`; make `gate-mc-remote.sh` remove its `.out` and `.err`. (a2e990989, for
   all six gates that leave them.)
 - [x] 2026-12-28 Correct PLAN (free space, "leave no folders", step 7 once) and make `reach.py` name the crates that depend on a

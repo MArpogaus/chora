@@ -28,6 +28,10 @@ the early runs was not written down. The four looks on one commit: the last bloc
 | mc 73, second | 3f1bd9c00 | none of 166 | the check fixed, programs and seed the same |
 | tiling 84 | 3e3029cc0 | none of 199 | |
 | mc 83 | 3e3029cc0 | none of 160 | chora-mc grows by 95 kB for each 1000 acts (57 to 101 before; the limit is 4096) |
+| construct 91 | a2e990989 | 24, 153 of 170 | the check: a snapshot read the screen of one notice and the words of the next (df906190f) |
+| xp 92 | a2e990989 | 81 of 191 | the same |
+| tiling 94 | a2e990989 | none of 191 | |
+| mc 93 | a2e990989 | none of 159 | chora-mc grows by 122 kB for each 1000 acts, chora by 40 MB in all with a wide error (339 kB) |
 
 The first start of 84 and 83 was void: the programs lay outside a source tree and found no art. Copies for a long run belong
 into `target/` of a worktree.

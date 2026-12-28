@@ -98,3 +98,24 @@ Since eaba5564b the session sets the flag itself.
 | Ines: files cannot be opened by a click (no file manager, no picture viewer in the list) | the package brings none; for the owner |
 | Both: "Listening" nobody asked for | 12-29 |
 | Terminals stay dark in the light look | the old foot of this machine |
+
+## Fourth round (43506a7d2, set-up right): Lena (tiling, 6 of 7 goals), Omar (mc, 6 of 7). Both "not yet"
+What decides it. Lena: the bar must always say whether the microphone is on. Omar: a click must do what it says.
+Both chats took the typing, closed by mouse and kept the talk: the faults of round 3 there were the set-up.
+
+| Finding | Outcome |
+|---|---|
+| Both: a click on the round mark beside "Click to turn it on" does not turn the microphone on | 7a3dc6716: the mark switches it |
+| Lena: the bar says "atlas · idle" with the microphone on (chat open) and off | 7a3dc6716: "listening" or "mic off" in the bar and in the title of the chat |
+| Lena: an empty pill and the old badge stay under the opened chat | 7a3dc6716: the badge goes with the figure |
+| Lena: "Microphone on." touches "Listening"; Omar: "Microphone off" stands inside the talk | 7a3dc6716: said once, where the badge is not |
+| Lena: a window dropped on number 3 of the bar does nothing (fourth user) | a929ab89f: a strip with the numbers and "Floating" while a window is dragged |
+| Omar: a terminal started while the chat is open does not get the keyboard | 64b20b784, 445f3cb5f: measured six times, six right (four before) |
+| Omar: on Overview a click in the empty right column opens the page at that height | 94debeaa4 |
+| Omar: the wheel over the chat turns the page behind it, older messages stay hidden | 6f448da74: the wheel reads back, "Older messages" says that there are some; not in the glass chat of construct yet |
+| Omar: "Close window" does not close the picture | the stand-in of the set-up ignored a close, chora asked it; it obeys now (5fd9f4202) |
+| Omar: the notice of the screenshot is gone after 10 s | open list |
+| Lena: "Close" stands on a line of its own under the title of the chat | ad022e6c8 |
+| Lena: bright border on the terminal while the chat has the keys | needs an event of the core, January |
+| Lena: a part of the screen: "slurp is not installed" | this machine; the package brings it |
+| Both: words (tag, Tile, Looks, main area, Units, look, Foot, Super) | open list |
