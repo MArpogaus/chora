@@ -91,6 +91,7 @@ const EVENTS: &[&str] = &[
     "pointer.pressed",
     "pointer.entered",
     "pointer.left",
+    "pointer.scroll",
     "output.changed",
     "output.removed",
     "look.theme",
@@ -292,15 +293,17 @@ impl Plugin for Agent {
             Event::PointerPressed { node, injected, .. } => self.pressed(&node, injected)?,
             Event::PointerEntered { node, .. } => self.hover(&node, true), // injected: Plugin::event drops an injected pointer event first
             Event::PointerLeft { node } => self.hover(&node, false),
-            Event::OutputChanged { .. } | Event::OutputRemoved { .. } => {
-                self.switcher.touch(clock::now());
-                if self.card.is_some() {
-                    self.deferred.push("outputs");
-                    Vec::new()
-                } else {
-                    self.replace_assistant()?
-                }
+            Event::PointerScroll {
+                node,
+                dy,
+                discrete,
+                source,
+                .. // injected: Plugin::event drops an injected pointer event first
+            } => {
+                self.chat_scrolled(&node, (dy, discrete, source))?;
+                Vec::new()
             }
+            Event::OutputChanged { .. } | Event::OutputRemoved { .. } => self.outputs_changed()?,
             Event::SurfaceChanged {
                 surface, app_id, ..
             } => {
@@ -331,13 +334,7 @@ impl Plugin for Agent {
             }
             _ => Vec::new(),
         };
-        let mut commands = commands;
-        commands.extend(self.shown_figure());
-        let applied = self.apply(commands);
-        self.announce_word()?;
-        self.announce_door()?;
-        self.announce_card()?;
-        applied
+        self.tell(commands)
     }
 
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
@@ -402,6 +399,27 @@ impl Plugin for Agent {
 }
 
 impl Agent {
+    /// The outputs changed: the figure is built again, with a card on the
+    /// screen only when that is gone.
+    fn outputs_changed(&mut self) -> Result<Vec<Command>, ClientError> {
+        self.switcher.touch(clock::now());
+        if self.card.is_some() {
+            self.deferred.push("outputs");
+            return Ok(Vec::new());
+        }
+        self.replace_assistant()
+    }
+
+    /// Applies what an event led to, and tells the others what they read.
+    fn tell(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
+        commands.extend(self.shown_figure());
+        let applied = self.apply(commands);
+        self.announce_word()?;
+        self.announce_door()?;
+        self.announce_card()?;
+        applied
+    }
+
     /// Takes dark mode of the settings of the system as the theme of
     /// every look.
     fn follow_system(&mut self) {
@@ -1996,7 +2014,7 @@ mod tests {
         let figure = agent.assistant.as_mut().unwrap();
         let [x, y, w, h] = figure.rect();
         let panel = [x - 40, y - 200, w + 40, h + 200];
-        assert!(figure.clear_of(Some(panel), &[]).is_some());
+        assert!(figure.clear_of(Some(panel), &[], None).is_some());
         assert_ne!(before, places(&mut agent), "the badge moves with it");
     }
 

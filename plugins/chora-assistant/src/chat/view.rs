@@ -456,6 +456,8 @@ struct Parts {
     header: String,
     hint: Vec<String>,
     rows: Vec<Row>,
+    /// The words that rows are hidden above and below, with their widths.
+    hidden: [Option<(&'static str, i32)>; 2],
     list: Vec<String>,
     buttons: &'static [(&'static str, Word)],
     running: bool,
@@ -676,28 +678,28 @@ impl Session {
         let buttons = buttons(&self.mode, margin);
         let xp =
             (frame.look.form == ChatForm::Xp && !margin).then(|| self.xp_parts(frame, language));
-        let header = match (&xp, margin) {
-            (Some(xp), _) => xp.head.clone(),
-            (None, true) => String::new(),
-            (None, false) => header_lines(theme, &self.header(language), rect[2] - 2 * PAD),
+        let header = match &xp {
+            Some(xp) => xp.head.clone(),
+            None if margin => String::new(),
+            None => header_lines(theme, &self.header(language), rect[2] - 2 * PAD),
         };
         let (top_row, body_top) = tops(margin, xp.is_some());
         let below = self.room_below(frame, &hint);
         let listed = list_row(margin) * i32::try_from(list.len()).unwrap_or(0);
         let room = usize::try_from((rect[3] - body_top - listed - below) / row_h).unwrap_or(0);
         let mut rows = rows_of(&lines, colours, xp.is_some());
-        keep_newest(&mut rows, room);
+        (self.place).cut(&mut rows, room.saturating_sub(1), |row| row.starts);
+        let more = usize::from(self.place.hides()[1]);
+        keep_newest(&mut rows, room.saturating_sub(more));
         let content =
-            body_top + listed + row_h * i32::try_from(rows.len()).unwrap_or(0) + GAP + below;
+            body_top + listed + row_h * i32::try_from(rows.len() + more).unwrap_or(0) + GAP + below;
         let rect = fitted(frame, rect, content);
         let gap = if margin { HALF_ROW } else { GAP };
-        let above = rows_above(
-            self.card_top(),
-            rect[1] + body_top + listed,
-            (rows.len(), row_h),
-            gap,
-        );
-        keep_newest(&mut rows, above);
+        let first = rect[1] + body_top + listed;
+        let above = rows_above(self.card_top(), first, (rows.len() + more, row_h), gap);
+        keep_newest(&mut rows, above.saturating_sub(more));
+        self.place.drawn(rows.len());
+        let hidden = hidden_words(theme, self.place.hides(), language);
         Parts {
             rect,
             face: face.clone(),
@@ -707,6 +709,7 @@ impl Session {
             header,
             hint,
             rows,
+            hidden,
             list,
             buttons,
             running: self.running(),
@@ -889,6 +892,39 @@ fn rows_picture(mut picture: Picture, parts: &Parts, w: i32) -> Picture {
             ];
             picture.text(Text::new(&row.text, row.font, rgba(row.colour), at))
         };
+    }
+    picture
+}
+
+/// The words that messages are hidden above and below, with their widths.
+fn hidden_words(
+    theme: &Theme,
+    [older, newer]: [bool; 2],
+    language: Language,
+) -> [Option<(&'static str, i32)>; 2] {
+    [(older, Word::OlderMessages), (newer, Word::NewerMessages)].map(|(on, word)| {
+        let text = word.text(language);
+        on.then(|| (text, theme.text_pixels(text, Font::Body)))
+    })
+}
+
+/// The words that the transcript goes on: at the right end of the first
+/// row, which holds a name, and in the row under the last one.
+fn hidden_picture(mut picture: Picture, parts: &Parts, w: i32, colours: Colours) -> Picture {
+    let after = i32::try_from(parts.rows.len()).unwrap_or(0);
+    for ((text, wide), n) in parts
+        .hidden
+        .iter()
+        .zip([0, after])
+        .filter_map(|(h, n)| Some((h.as_ref()?, n)))
+    {
+        let at = [
+            w - parts.inset - wide,
+            parts.body_top + n * parts.row_h,
+            *wide,
+            parts.row_h,
+        ];
+        picture = picture.text(Text::new(text, Font::Body, rgba(colours.name), at));
     }
     picture
 }
@@ -1098,6 +1134,13 @@ fn shown_lines(theme: &Theme, parts: &Parts, w: i32) -> Vec<String> {
         .filter(|s| !s.is_empty());
     head.chain(sub)
         .chain(parts.rows.iter().map(|row| row.text.clone()))
+        .chain(
+            parts
+                .hidden
+                .iter()
+                .flatten()
+                .map(|(text, _)| (*text).to_owned()),
+        )
         .collect()
 }
 
@@ -1130,6 +1173,7 @@ fn panel(theme: &mut Theme, frame: &Frame, parts: &Parts, colours: Colours) -> V
         }
     }
     picture = rows_picture(picture, parts, w);
+    picture = hidden_picture(picture, parts, w, colours);
     picture = list_picture(picture, parts, (w, colours));
     let shown = shown_lines(theme, parts, w);
     let rendered = theme.render(&picture);

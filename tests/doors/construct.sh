@@ -170,7 +170,7 @@ cell_helper_door() {
     ! island_floats || return 1
     click_door construct-door-helper
     until_ok chat_open 20 || return 1
-    until_ok 'chat_says coder Idle' 20
+    until_ok 'chat_says coder Listening' 20
     local status=$?
     chat_close
     return "$status"

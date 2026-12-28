@@ -1040,7 +1040,7 @@ fn overlap([ax, ay, aw, ah]: [i32; 4], [bx, by, bw, bh]: [i32; 4]) -> bool {
 }
 
 /// The size of the badge in the work area of an output.
-fn badge_size(theme: &Theme, language: Language, area: [i32; 4]) -> [i32; 2] {
+pub fn badge_size(theme: &Theme, language: Language, area: [i32; 4]) -> [i32; 2] {
     let width = theme
         .text_width(Word::Muted.text(language), Font::Body)
         .ceil();

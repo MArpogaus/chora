@@ -403,7 +403,11 @@ until `chora-chat` paints a plain field at the scale, as it does a glass one.
 A transcript that does not fit scrolls by whole messages: the oldest
 lines go with the line of their speaker, and the end of a message that fills
 the view alone stands under its speaker's line, so that no reply shows
-without who said it.
+without who said it. In a plain chat the wheel over it goes back by three
+lines for each notch and forward again; the first line says that older
+messages are above, and a line under the last one that newer ones are below.
+What comes meanwhile does not move the view; what the person sends brings it
+back to the end.
 
 A `glass` chat is the glass column of the construct style (rules 18 to
 25, the tokens of `chora_kit::glass`, light or dark after the theme): 28

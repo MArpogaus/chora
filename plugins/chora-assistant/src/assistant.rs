@@ -728,8 +728,13 @@ impl Assistant {
     /// place when there is none; the move, if the place changed. Where
     /// that puts it over one of the `texts` of the other servers (the
     /// header of a page), it stands below the lowest of them instead
-    /// (rmmr2-1).
-    pub fn clear_of(&mut self, panel: Option<[i32; 4]>, texts: &[[i32; 4]]) -> Option<Command> {
+    /// (rmmr2-1), with the badge of that size that goes beside it.
+    pub fn clear_of(
+        &mut self,
+        panel: Option<[i32; 4]>,
+        texts: &[[i32; 4]],
+        badge: Option<[i32; 2]>,
+    ) -> Option<Command> {
         let before = self.origin;
         self.origin = self.home;
         let mut origin = self.home;
@@ -744,7 +749,14 @@ impl Assistant {
                     px + pw + PANEL_GAP - x
                 };
                 self.origin = origin;
-                origin[1] += below(self.with_word(), texts);
+                let mut whole = self.with_word();
+                if let Some(size) = badge {
+                    let [x, _] = beside(size, self.rect(), self.area);
+                    let right = (whole[0] + whole[2]).max(x + size[0]);
+                    whole[0] = whole[0].min(x);
+                    whole[2] = right - whole[0];
+                }
+                origin[1] += below(whole, texts);
             }
         }
         self.origin = origin;
@@ -889,6 +901,11 @@ impl Assistant {
     pub fn tip(&self) -> [i32; 2] {
         let [x, y, w, _] = self.rect();
         [x + w / 2, y]
+    }
+
+    /// The area of the output that the figure stands in.
+    pub fn area(&self) -> [i32; 4] {
+        self.area
     }
 
     /// The rectangle of the figure on the output: x, y, width, height.
@@ -1450,17 +1467,27 @@ mod tests {
             before[0] + before[2] > panel[0],
             "the panel covers it: {before:?}"
         );
-        let moved = figure.clear_of(Some(panel), &[]);
+        let moved = figure.clear_of(Some(panel), &[], None);
         assert!(moved.is_some());
         let [x, _, w, _] = figure.with_word();
         assert_eq!(x + w, panel[0] - PANEL_GAP, "beside the panel, 12 away");
         assert_eq!(figure.origin[1], 740, "at its height");
         assert!(
-            figure.clear_of(Some(panel), &[]).is_none(),
+            figure.clear_of(Some(panel), &[], None).is_none(),
             "nothing moved again"
         );
-        assert!(figure.clear_of(None, &[]).is_some());
+        assert!(figure.clear_of(None, &[], None).is_some());
         assert_eq!(figure.origin, [976, 740], "home again");
+        let clock = [300, 735, 60, 40];
+        let _ = figure.clear_of(Some(panel), &[clock], None);
+        assert_eq!(figure.origin[1], 740, "the clock is far from the word");
+        let _ = figure.clear_of(None, &[], None);
+        let _ = figure.clear_of(Some(panel), &[clock], Some([250, 32]));
+        assert_eq!(
+            figure.with_word()[1],
+            735 + 40 + PANEL_GAP,
+            "the badge beside it would cover the clock"
+        );
     }
 
     /// Whether two rectangles, x, y, width and height, share no pixel.
@@ -1483,13 +1510,13 @@ mod tests {
             figure.area = [0, 0, w, h];
             let panel = [w - 400, 0, 400, h];
             let header = [[160, 28, 103, 28], [panel[0] - 100 - 310, 28, 310, 28]];
-            assert!(figure.clear_of(Some(panel), &header).is_some());
+            assert!(figure.clear_of(Some(panel), &header, None).is_some());
             let pill = figure.with_word();
             assert_eq!(pill[0] + pill[2], panel[0] - PANEL_GAP, "beside: {w}x{h}");
             for t in header {
                 assert!(apart(pill, t), "{pill:?} covers {t:?} at {w}x{h}");
             }
-            assert!(figure.clear_of(Some(panel), &[]).is_some());
+            assert!(figure.clear_of(Some(panel), &[], None).is_some());
             assert_eq!(figure.origin[1], figure.home[1], "no text, no drop");
         }
     }

@@ -367,7 +367,12 @@ impl Agent {
         } else {
             Vec::new()
         };
-        let moved = (self.assistant.as_mut()).and_then(|a| a.clear_of(panel, &texts));
+        let (theme, language) = (&self.card_theme, self.language);
+        let moved = self.assistant.as_mut().and_then(|figure| {
+            let area = figure.area();
+            let badge = (self.badge).then(|| crate::card::badge_size(theme, language, area));
+            figure.clear_of(panel, &texts, badge)
+        });
         if moved.is_some() {
             commands.extend(moved);
             commands.extend(self.badge_follows()?);
@@ -446,6 +451,20 @@ impl Agent {
         };
         self.chat.hide(&mut bridge);
         self.chat_draw()
+    }
+
+    /// The wheel over the view scrolls the transcript.
+    pub fn chat_scrolled(
+        &mut self,
+        node: &str,
+        (dy, discrete, source): (f64, [f64; 2], chora_scene::ScrollSource),
+    ) -> Result<(), ClientError> {
+        let now = chora_kit::clock::now();
+        let over = node == CHAT;
+        if over && (self.chat).scrolled(|wheel| wheel.steps(dy, discrete, source, now)) {
+            self.chat_draw()?;
+        }
+        Ok(())
     }
 
     /// A press on a node of the chat: the row, an entry of the list, Stop

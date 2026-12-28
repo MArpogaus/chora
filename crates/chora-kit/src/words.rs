@@ -69,6 +69,10 @@ pub enum Word {
     Muted,
     /// The state of a helper at rest while the microphone is muted.
     MicOff,
+    /// The transcript goes on above what shows.
+    OlderMessages,
+    /// The transcript goes on below what shows.
+    NewerMessages,
     /// The microphone was switched on.
     MicOn,
     /// The microphone did not switch.
@@ -265,7 +269,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 105] = [
+pub const ALL: [Word; 107] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -278,6 +282,8 @@ pub const ALL: [Word; 105] = [
     Word::VoiceOff,
     Word::Muted,
     Word::MicOff,
+    Word::OlderMessages,
+    Word::NewerMessages,
     Word::MicOn,
     Word::MicError,
     Word::ChatRow,
@@ -398,6 +404,8 @@ impl Word {
             Self::VoiceOff => "Voice off",
             Self::Muted => "Microphone off. Click here to turn it on.",
             Self::MicOff => "mic off",
+            Self::OlderMessages => "\u{2191} Older messages",
+            Self::NewerMessages => "\u{2193} Newer messages",
             Self::MicOn => "Microphone on.",
             Self::MicError => "I could not switch the microphone.",
             Self::ChatRow => "Chat ...",
@@ -517,6 +525,8 @@ impl Word {
             Self::VoiceOff => "Sprache aus",
             Self::Muted => "Mikrofon aus. Zum Einschalten hier klicken.",
             Self::MicOff => "Mikro aus",
+            Self::OlderMessages => "\u{2191} Ältere Nachrichten",
+            Self::NewerMessages => "\u{2193} Neuere Nachrichten",
             Self::MicOn => "Mikrofon an.",
             Self::MicError => "Ich konnte das Mikrofon nicht schalten.",
             Self::ChatRow => "Chat ...",
@@ -657,7 +667,7 @@ pub fn state(name: &str) -> Option<Word> {
 }
 
 /// A row of the agents list: `Atlas · working · Write file (2/2)`; no
-/// task, no last part.
+/// task, no last part, and no state, no word of it.
 #[must_use]
 pub fn row(language: Language, name: &str, state_name: &str, task: &str) -> String {
     let state_text = state(state_name).map_or_else(
@@ -667,11 +677,11 @@ pub fn row(language: Language, name: &str, state_name: &str, task: &str) -> Stri
             _ => word.text(language).to_lowercase(),
         },
     );
-    if task.is_empty() {
-        format!("{name} · {state_text}")
-    } else {
-        format!("{name} · {state_text} · {task}")
-    }
+    let parts = [name, &state_text, task].into_iter();
+    parts
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 /// The text in at most `most` characters: a longer one ends at a whole

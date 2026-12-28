@@ -33,6 +33,7 @@ mod dialogue;
 mod face;
 mod glass;
 mod host;
+mod place;
 mod view;
 
 pub use face::Face;
@@ -446,6 +447,8 @@ pub struct Session {
     /// What the person sent that the transcript does not hold yet, with the
     /// `seq` it was sent after: it shows at once and goes when voice has it.
     sent: Vec<(String, u64)>,
+    /// Where the person reads in the transcript.
+    place: place::Place,
 }
 
 /// Whether the question that the state of the helper still names was
@@ -704,6 +707,13 @@ impl Session {
         self.mode != Mode::Closed
     }
 
+    /// The wheel over the view: a step up shows older rows, a step down
+    /// newer ones. Whether the view changes.
+    pub fn scrolled(&mut self, steps: impl FnOnce(&mut chora_kit::wheel::Wheel) -> i32) -> bool {
+        let steps = steps(&mut self.place.wheel);
+        self.is_open() && self.place.go(steps)
+    }
+
     /// The helper of the chat, if one is open.
     #[must_use]
     pub fn helper(&self) -> Option<&str> {
@@ -797,6 +807,7 @@ impl Session {
         if !same {
             self.close_chat(out);
             self.transcript = Transcript::default();
+            self.place.newest();
             self.sent.clear();
             self.status = Status::default();
             self.head = 0;
@@ -1070,6 +1081,7 @@ impl Session {
                 }
                 if !refused {
                     self.sent.push((sanitize(text), self.transcript.after()));
+                    self.place.newest();
                     self.busy_until_the_helper_says();
                 }
                 self.pull(out);
@@ -2199,7 +2211,7 @@ mod tests {
         log.borrow_mut().down = false;
         assert!(session.retry(&mut out));
         assert_eq!(calls(&log, "chat.open").len(), 2);
-        assert_eq!(session.header(Language::En), "atlas · ");
+        assert_eq!(session.header(Language::En), "atlas");
     }
 
     #[test]
