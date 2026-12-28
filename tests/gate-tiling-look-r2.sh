@@ -1,7 +1,7 @@
 #!/bin/bash
 # Three honest states of the tiling flavor (ti-22, ti-23, ti-24), in Ink
 # and Paper, on a session bus where no notification server was started:
-#   notice   Super+Print says "Screenshot saved" with the path, or
+#   notice   Super+Print says "Screenshot saved" with name and folder, or
 #            "Screenshot failed" when grim fails: chora-notify, started in
 #            the cell as its unit starts it, lists the notice (`state.get`
 #            of notify), and it stands at the bottom right
@@ -195,7 +195,7 @@ cell_notice() {
     [ -s "$file" ] || fail "$theme notice: Super+Print wrote no file"
     listed=$(listed_after "Screenshot saved")
     grep -q "Screenshot saved" <<<"$listed" || fail "$theme notice: no notice \"Screenshot saved\": $listed"
-    grep -q "$file" <<<"$listed" || fail "$theme notice: the notice does not name the file $file: $listed"
+    grep -q "$(basename "$file") in " <<<"$listed" || fail "$theme notice: the notice does not name the file $file: $listed"
     shoot "$shot" || fail "$theme notice: the capture"
     changed=$(differing "$base" "$shot" 900 650 1250 735)
     [ -z "${SHOTS:-}" ] || cp "$shot" "$SHOTS/tiling-screenshot-saved-$theme.png"

@@ -47,12 +47,6 @@ sign() {
     command -v notify-send >/dev/null 2>&1 &&
         notify-send -u critical -a Screencast "$title" "$(basename "$1")" 2>/dev/null
 }
-shown() {
-    case $1 in
-    "$HOME"/*) printf '%s/%s' '~' "${1#"$HOME"/}" ;;
-    *) printf '%s' "$1" ;;
-    esac
-}
 unsign() {
     id=$(cat "$noticefile" 2>/dev/null)
     rm -f "$noticefile"
@@ -115,7 +109,7 @@ stop)
     kill -0 "$pid" 2>/dev/null && kill -KILL "$pid"
     rm -f "$pidfile" "$filefile"
     unsign
-    notice Screencast "$saved" "$(shown "$file")"
+    notice Screencast "$saved" "$(place "$file")"
     opens_when_pressed "$file" >/dev/null 2>&1 &
     echo "saved $file"
     ;;

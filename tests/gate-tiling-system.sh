@@ -31,7 +31,7 @@ sleep 3
 shot=$(find "$home/Pictures/Screenshots" -name "*.png" 2>/dev/null | head -n 1)
 [ -n "$shot" ] || fail "Super+Print wrote no screenshot"
 [ "$(python3 -I -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print(*struct.unpack(">II", d[16:24]))' "$shot")" = "1280 800" ] || fail "the screenshot is not 1280x800"
-grep -q "^notify-send.*$shot" "$marks" || fail "no notice names $shot: $(cat "$marks")"
+grep -qF " $(basename "$shot") in ~/Pictures/Screenshots" "$marks" || fail "no notice names $shot: $(cat "$marks")"
 ok "Super+Print writes a screenshot of the output, and a notice names the file"
 
 : >"$marks"

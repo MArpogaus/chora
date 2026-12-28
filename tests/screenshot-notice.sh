@@ -35,6 +35,8 @@ file=$(find "$work/home" -name '*.png' | head -n 1)
 [ -n "$file" ] || { echo "FAIL: no screenshot saved"; exit 1; }
 grep -q "^call notify notify.show .*Screenshot saved.*$(basename "$file")" "$work/calls" 2>/dev/null ||
     { echo "FAIL: no notify.show through choractl: calls $(cat "$work/calls" 2>/dev/null), stderr $(cat "$work/err")"; exit 1; }
+grep -qF "\"body\": \"$(basename "$file") in ~/Pictures/Screenshots\"" "$work/calls" ||
+    { echo "FAIL: the notice does not name the file first and then its folder: $(cat "$work/calls")"; exit 1; }
 if grep -q CHORA_NOTIFIER "$repo/flavors/shared/screenshot.sh"; then
     echo "FAIL: screenshot.sh still reads CHORA_NOTIFIER, which no flavor sets"
     exit 1

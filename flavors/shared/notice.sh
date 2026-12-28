@@ -9,6 +9,13 @@
 # puts it in the background. `flash APP SUMMARY` shows a line for 1.5
 # seconds that the next one of the same APP replaces, for a key that is
 # pressed again and again; it needs `runtime` of runtime.sh.
+# `place FILE` prints the name of a file and then its folder, with ~ for the
+# home of the person, so that a balloon keeps the name in one piece.
+place() {
+    folder=$(dirname "$1")
+    case $folder in "$HOME"/*) folder="~${folder#"$HOME"}" ;; esac
+    printf '%s in %s' "$(basename "$1")" "$folder"
+}
 json() {
     printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
 }

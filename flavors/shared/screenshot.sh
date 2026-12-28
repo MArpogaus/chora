@@ -5,9 +5,10 @@
 # (`xdg-user-dir PICTURES` when that is installed, else XDG_PICTURES_DIR,
 # else ~/Pictures) and has the time as its name; a second one in the same
 # second gets a number. A copy goes to the clipboard when wl-copy is there, and
-# a notice names the file, or the reason when grim fails or slurp is missing. German with a German locale. grim is needed,
-# and slurp for an area. A press on the notice opens the picture; the
-# script waits for that as long as the notice shows (notice.sh).
+# a notice names the file and its folder, or the reason when grim fails or
+# slurp is missing. German with a German locale. grim is needed, and slurp for
+# an area. A press on the notice opens the picture; the script waits for that
+# as long as the notice shows (notice.sh).
 # Usage: sh screenshot.sh [full|area]
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
 de*) saved="Bildschirmfoto gespeichert" failed="Bildschirmfoto fehlgeschlagen" missing="slurp ist nicht installiert" ;;
@@ -47,5 +48,5 @@ fi || {
 if command -v wl-copy >/dev/null 2>&1; then
     wl-copy <"$file" 2>/dev/null
 fi
-notice Screenshot "$saved" "$file"
+notice Screenshot "$saved" "$(place "$file")"
 opens_when_pressed "$file"
