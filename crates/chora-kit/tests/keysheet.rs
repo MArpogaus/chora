@@ -2,7 +2,7 @@
 //! language, one spelling per key, and the spec table that the acts of
 //! the four looks read too (`tests/keysheet/words.table`).
 
-use chora_kit::actions::{Action, Step, System, Turn};
+use chora_kit::actions::{Action, Level, Step, System, Turn};
 use chora_kit::keysheet::{self, Row};
 use chora_kit::volume::Change;
 use chora_kit::words::Language;
@@ -186,17 +186,24 @@ fn rows_of_the_system_come_first_in_the_order_of_the_actions_then_those_of_the_l
     );
 }
 
-/// The key with the picture of a microphone needs no words; another key
-/// that does the same has a row.
+/// The key with the picture of a brighter screen needs no words; another
+/// key that does the same has a row. The key of the microphone has one:
+/// two people looked for it in the list (12-28).
 #[test]
 fn a_key_with_its_own_picture_has_no_row_and_another_one_has() {
-    let mic = Action::System(System::Microphone);
-    let list = [("XF86AudioMicMute", mic.clone()), ("Super+m", mic)];
+    let brighter = Action::System(System::Brightness(Level::Up));
+    let list = [
+        ("XF86MonBrightnessUp", brighter.clone()),
+        ("Super+b", brighter),
+        ("XF86AudioMicMute", Action::System(System::Microphone)),
+    ];
     assert_eq!(bound(&list[..1]).len(), 0);
     let rows = bound(&list);
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].words, "Microphone on or off");
-    assert_eq!(rows[0].chords, ["Super+M"]);
+    let told: Vec<_> = (rows.iter())
+        .map(|row| (row.words.as_str(), row.chords.join(" ")))
+        .collect();
+    let mic = ("Microphone on or off", "Mic".to_owned());
+    assert_eq!(told, [mic, ("Screen brighter", "Super+B".to_owned())]);
 }
 
 #[test]

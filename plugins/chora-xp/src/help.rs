@@ -138,12 +138,22 @@ const fn place(action: &KeyAction) -> (&'static str, u8) {
     }
 }
 
+/// Whether the table leaves a key out: one whose picture on the keyboard
+/// tells enough, here also the key of the microphone. The table fills its
+/// window, and the notification area has the switch too.
+fn pictured(binding: &str, action: &KeyAction) -> bool {
+    let mic = matches!(action, KeyAction::System(System::Microphone));
+    keysheet::is_pictured(binding, action) || (mic && binding.starts_with("XF86"))
+}
+
 /// The rows of the table in their order: the rows of `kit::keysheet` for
 /// the bindings of the settings that the plugin holds, in the groups of
 /// xp. `held` tells whether a binding is held; a binding of the cube that
-/// another client holds shows its stand-in.
+/// another client holds shows its stand-in. A key that the keyboard itself
+/// pictures ([`pictured`]) has no row.
 pub fn rows(bindings: &BTreeMap<String, KeyAction>, held: impl Fn(&str) -> bool) -> Vec<Row> {
-    let shown = bindings.iter().filter_map(|(binding, action)| {
+    let told = (bindings.iter()).filter(|(binding, action)| !pictured(binding, action));
+    let shown = told.filter_map(|(binding, action)| {
         let shown = [Some(binding.as_str()), fallback(binding, action)]
             .into_iter()
             .flatten()
@@ -680,7 +690,7 @@ mod tests {
         for (binding, action) in defaults() {
             let has_row = match &action {
                 KeyAction::Look(look) => own_words(*look).is_some(),
-                KeyAction::System(_) => !keysheet::is_pictured(&binding, &action),
+                KeyAction::System(_) => !pictured(&binding, &action),
             };
             if has_row {
                 assert!(
@@ -756,7 +766,7 @@ mod tests {
             let KeyAction::System(system) = action else {
                 continue;
             };
-            if keysheet::is_pictured(binding, action) {
+            if pictured(binding, action) {
                 continue;
             }
             let words = keysheet::words(system, Language::En).expect("words");

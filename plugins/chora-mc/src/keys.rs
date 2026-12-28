@@ -339,6 +339,7 @@ mod tests {
             "Settings",
             "Volume up or down",
             "Mute sound",
+            "Microphone on or off",
             "Back one step",
         ];
         assert_eq!(words, want);

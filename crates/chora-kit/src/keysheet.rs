@@ -159,15 +159,12 @@ const fn rank(system: &System) -> u8 {
 }
 
 /// Whether the keyboard itself shows what a binding does: the keys of the
-/// microphone and of the brightness carry their picture, and a key list
-/// tells only the other keys that do the same.
+/// brightness carry their picture, and a key list tells only the other
+/// keys that do the same. The key of the microphone has a row: people
+/// look for it in the list.
 #[must_use]
 pub fn is_pictured<L>(binding: &str, action: &Action<L>) -> bool {
-    let pictured = matches!(
-        action,
-        Action::System(System::Microphone | System::Brightness(_))
-    );
-    pictured && binding.starts_with("XF86")
+    matches!(action, Action::System(System::Brightness(_))) && binding.starts_with("XF86")
 }
 
 /// The rows of `bindings`, one per wording: the actions of the system
