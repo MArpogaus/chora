@@ -31,10 +31,16 @@ Liked: the key list, the notice with the path, the chat beside the windows.
 Liked: the chat, the keys at the right, the light theme. Seen and fine: volume and Muted with the column hidden, the key list closes on a click.
 
 ## What came of it (12-28)
-Fixed: Nora 1, 2, 7, 9; Jonas 1, 2 (Escape). Nora 3: no bug, a terminal with bash takes "Escape, e" as Alt+e; she had pressed
-Escape before. Nora 5: not reproduced, float and back keeps the place in four tries. Open: the rest, in PLAN where it matters.
-Also fixed: Nora 11 (Settings by mouse), 12 (words); Jonas 4 (words of The Morning), 9 (chart and lines). No bug: Jonas 6 (the notice stays
-its 6 s, with the settings open too), 8 (the mark goes with the pointer), 5 (the list names the key once a window has the keyboard).
+| Finding | Outcome |
+|---|---|
+| Nora 1, 2, 7, 9, 11 (settings), 12; Jonas 1, 2 (Escape), 4, 9 | fixed, on dev |
+| Nora 13 (open the picture), Jonas 3 (who has the keyboard), 7 (the volume card covered the bottom line) | fixed, 7 with a check that was red before |
+| Nora 3 | no bug: Escape, then e is Alt+e in bash |
+| Nora 4 | no bug: the tool gives a text as one piece, as a paste, and there a line break is one; the Enter key sends |
+| Nora 5 | not reproduced in four tries |
+| Jonas 5, 6, 8 | no bug: the close key shows once a window has the keyboard; the notice stays its 6 s; the mark goes with the pointer |
+| Jonas 10 | no bug: the page shown before comes back, by design; with the program shown before, the program comes back |
+| Nora 6, 8, 10, 11 (float, hide by mouse); Jonas 2 ("TESTS"), 11 | open list of PLAN |
 
 # Second round, 12-28 (programs of e38b201ce, 1920x1200, headless)
 
@@ -59,7 +65,10 @@ Liked: resizing by the gap, the settings card, the key list, notices that say pl
 Liked: calm, every key on the screen, "Close window" in plain words.
 
 ## What came of it (12-28)
-Fixed: Mara 1 (a gear in the bar); Theo 1 and 2 (the key rows tell who has the keyboard: "Enter Type in the window"). Found on the way
-and fixed: seven rows of tiling's key list stayed English in a German session. No finding lost work beyond Theo 1.
-Also: a click on the notice of a screenshot opens it, in every look (Mara 3, Theo 3, Nora 13). Tried and taken back: the bright border
-beside the chat (Mara 6, Nora 8); the core sends no event when a layer takes the keyboard, so tiling cannot know.
+| Finding | Outcome |
+|---|---|
+| Mara 1 (gear in the bar), 3; Theo 1, 2 (key rows tell who has the keyboard), 3 (open the picture) | fixed |
+| Mara 6 | tried and taken back: the core sends no event when a layer takes the keyboard; open list |
+| Mara 2, 4, 5, 7; Theo 3 (two pictures, one notice), 4, 5, 6, 7 | open list of PLAN |
+
+Found on the way and fixed: eight rows of tiling's key list stayed English in a German session. Theo 1 lost typed words; nothing else did.

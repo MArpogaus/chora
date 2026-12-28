@@ -15,10 +15,13 @@ Verdict: CORRECT
 6. **Pace.** CI takes about 15 minutes, as planned. Nothing to stop.
 
 - [ ] 2026-12-28 Run `soak.py` for mc and tiling on the final code: 2563f3663 changed mc's keyboard code, dbda3ffb0 tiling's pointer.
-- [ ] 2026-12-28 Give every finding in `users-12-28.md` an outcome: fixed, no bug, or in PLAN's open list. Correct "all bugs fixed".
+- [x] 2026-12-28 Give every finding in `users-12-28.md` an outcome: fixed, no bug, or in PLAN's open list. Correct "all bugs fixed".
       Shorten PLAN's finished steps for room.
+      Done: a table for each round; Jonas 7 was a real bug (02d8f6400, 74802c0f1); PLAN 6.4 KB.
 - [ ] 2026-12-28 Read dev's own run of cf56a3289 to its end and tell the owner the result; push 67504f03a and read its CI.
-- [ ] 2026-12-28 Move the "stays 3 s" check into `gate-tiling-notice.sh`, remove `gate-tiling-print-notice.sh`; use `relayout_still` in
+- [x] 2026-12-28 Move the "stays 3 s" check into `gate-tiling-notice.sh`, remove `gate-tiling-print-notice.sh`; use `relayout_still` in
       `resize.rs`.
-- [ ] 2026-12-28 Empty `ct3`, make the gates remove their temporary folders, remove `/home/user/notes` if this session made it, note the
+- [x] 2026-12-28 Empty `ct3`, make the gates remove their temporary folders, remove `/home/user/notes` if this session made it, note the
       measured free space.
+      Done: 31 GB free (was 17); gates and tour tests leave no folder (c9f84df31); `/home/user/notes` was ours and is gone.
+      Done: c9f84df31 and e9d0915c8, their gates green in CI.
