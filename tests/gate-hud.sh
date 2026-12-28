@@ -57,8 +57,8 @@
 #                           1800 and then 3600 characters with line breaks:
 #                           the header keeps two lines that start with
 #                           `atlas · working` and end in `…`, and Close and
-#                           Stop stay in their place, under the header, also
-#                           for a short task and for no task (sh-19)
+#                           Stop stay in their place, beside the two lines,
+#                           also for a short task and for no task (sh-19)
 #   construct-chat-long-task  the same in the glass chat of construct: the
 #                           state word and one line beside it, ending in `…`
 #   voice-state-rate, layers-dropped-empty, host-idle-cpu   100 voice.state
@@ -703,15 +703,15 @@ header_capped() {
     local text second
     text=$(chat_text)
     second=$(sed -n 2p <<<"$text")
-    [[ $text == "$1"* ]] && [[ $second == *… ]] && ! sed -n '3,$p' <<<"$text" | grep -qF "Please tidy"
+    [[ ${text//$'\n'/ } == "$1"* ]] && [[ $second == *… ]] && ! sed -n '3,$p' <<<"$text" | grep -qF "Please tidy"
 }
 chat_buttons() {
     ctl query owner:assistant |
         jq -c '[.[] | select(.id == "hud-chat-close" or .id == "hud-chat-stop") | [.id, (.rects | to_entries[0].value)]] | sort'
 }
-two_lines_and_buttons=88
-buttons_under_header() {
-    jq -ne --argjson b "$1" --argjson c "$(node_rect hud-chat)" --argjson most "$two_lines_and_buttons" \
+two_lines=56
+buttons_beside_header() {
+    jq -ne --argjson b "$1" --argjson c "$(node_rect hud-chat)" --argjson most "$two_lines" \
         '($c | to_entries[0].value) as $v | ($b | length) > 0 and
          all($b[]; .[1][1] >= $v[1] and .[1][1] + .[1][3] <= $v[1] + $most)' >/dev/null
 }
@@ -759,13 +759,13 @@ with_chat_voice() {
 }
 plain_long_task() {
     long_task_shown "atlas · working · Read this first." chat-long-task || return 1
-    buttons_under_header "$(chat_buttons)"
+    buttons_beside_header "$(chat_buttons)"
 }
 glass_long_task() {
     local shown
     use_folder construct || return 1
     start_construct || return 1
-    long_task_shown $'Working\natlas · Read this first.' construct-chat-long-task
+    long_task_shown "Working atlas · Read this first." construct-chat-long-task
     shown=$?
     stop_construct
     use_folder neutral
