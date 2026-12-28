@@ -5,8 +5,8 @@ use chora_scene::Event;
 const DOOR_START: std::time::Duration = std::time::Duration::from_secs(60);
 
 use super::{
-    ClientError, Command, Easing, FIT_MS, Mc, NAME, NodeKind, PARKED, PropsUpdate, Query, Scene,
-    Target, ToplevelState, Value, create, name_of, regions_on_top, scene_id, wait,
+    ClientError, Command, Easing, FIT_MS, Mc, NAME, PARKED, PropsUpdate, Query, Scene, Target,
+    ToplevelState, Value, name_of, regions_on_top, wait,
 };
 
 /// What mc knows of the app of a surface that the book proposes.
@@ -181,16 +181,7 @@ impl Mc {
                 }
                 self.add_scene(&name, Scene::default());
                 self.transient.insert(name.clone());
-                commands.push(create(
-                    &scene_id(&name),
-                    NodeKind::Group,
-                    NAME,
-                    PropsUpdate {
-                        visible: Some(false),
-                        opacity: Some(0.0),
-                        ..PropsUpdate::default()
-                    },
-                ));
+                commands.extend(self.scene_commands(&name));
                 commands.push(regions_on_top());
                 name
             }
@@ -689,5 +680,26 @@ mod tests {
             (first.len() + 2).to_string(),
             "the place of firefox is free"
         );
+    }
+
+    /// A side of the page that opens beside open windows moves the text of
+    /// every page: the core refused the whole step, since the page of a
+    /// window had no node to build anew.
+    #[test]
+    fn the_pages_make_room_for_a_side_while_windows_are_open() {
+        let core = FakeCore::start();
+        let mut mc = testing::mc_on(&core, "room-beside-windows", [1920, 1080]);
+        surface(&core.model(), "s1");
+        mc.event(created_by("s1", "foot", None, None)).unwrap();
+        let model = core.model();
+        let has = |id: &str| model.lock().unwrap().scene.node(id).is_some();
+        let page = crate::page_id("morning");
+        let kind = chora_scene::NodeKind::Group;
+        let props = chora_scene::PropsUpdate::default();
+        mc.apply(vec![crate::create("probe", kind, &page, props)])
+            .unwrap();
+        assert!(has("probe"));
+        mc.rebuild_pages().unwrap();
+        assert!(!has("probe") && has(&page), "the page is a new one");
     }
 }
