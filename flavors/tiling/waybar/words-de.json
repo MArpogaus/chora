@@ -1,0 +1,11 @@
+{
+  "network": {
+    "format-ethernet": "Verbunden"
+  },
+  "battery": {
+    "format": "Akku {capacity}%"
+  },
+  "custom/keys": {
+    "exec": "echo '{\"text\": \"Tasten\"}'"
+  }
+}

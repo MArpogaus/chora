@@ -90,7 +90,7 @@ package() {
     -t "$pkgdir/usr/share/chora/flavors/shared/applications/"
   install -Dm644 flavors/tiling/applications/* \
     -t "$pkgdir/usr/share/chora/flavors/tiling/applications/"
-  install -Dm644 flavors/tiling/waybar/*.css flavors/tiling/waybar/*.jsonc flavors/tiling/waybar/*.jq \
+  install -Dm644 flavors/tiling/waybar/*.css flavors/tiling/waybar/*.json* flavors/tiling/waybar/*.jq \
     -t "$pkgdir/usr/share/chora/flavors/tiling/waybar/"
   install -Dm755 flavors/tiling/waybar/*.sh -t "$pkgdir/usr/share/chora/flavors/tiling/waybar/"
   install -Dm644 flavors/tiling/waybar/icons/* \

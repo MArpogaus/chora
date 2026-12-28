@@ -3495,6 +3495,44 @@ esac"#;
         assert_eq!(config["include"], serde_json::json!([include.to_str()]));
     }
 
+    /// The configuration that waybar gets with the hours `hours` of the
+    /// system settings in a session of the language `lang`.
+    fn panel_config(name: &str, hours: &str, lang: &str) -> serde_json::Value {
+        let waybar = r#"while [ $# -gt 0 ]; do [ "$1" = --config ] && cat "$2"; shift; done"#;
+        let choractl = CHORACTL.replace(
+            "*) exit 1 ;;",
+            &format!("\"get clock.hours \") echo {hours} ;;\n*) exit 1 ;;"),
+        );
+        let tools = [("choractl", choractl.as_str()), ("waybar", waybar)];
+        let bin = bin(name, true, &tools);
+        outputs(&bin, &["A"], &["A"]);
+        let dir = waybar_dir();
+        let config = printed(&run(
+            &bin,
+            "waybar.sh",
+            &[dir.to_str().expect("a path")],
+            lang,
+        ));
+        serde_json::from_str(&config).expect(&config)
+    }
+
+    /// The fixed words of the panel are German in a German session, as
+    /// those that its scripts print.
+    #[test]
+    fn the_panel_speaks_german_in_a_german_session() {
+        if !has_jq() {
+            return;
+        }
+        let config = panel_config("words-de", "12", "de_DE.UTF-8");
+        assert_eq!(config["network"]["format-ethernet"], "Verbunden");
+        assert_eq!(config["battery"]["format"], "Akku {capacity}%");
+        let keys = config["custom/keys"]["exec"].as_str().unwrap_or_default();
+        assert!(keys.contains("Tasten"), "{config}");
+        assert_eq!(config["clock"]["format"], "{:%a %d %b %I:%M %p}");
+        let english = panel_config("words-en", "24", "C");
+        assert!(english["network"].is_null() && english["custom/keys"].is_null());
+    }
+
     /// The clock of the panel has the hours of the system settings, unless
     /// the person's own waybar.json has a format for it.
     #[test]
@@ -3502,21 +3540,7 @@ esac"#;
         if !has_jq() {
             return;
         }
-        let waybar = r#"while [ $# -gt 0 ]; do [ "$1" = --config ] && cat "$2"; shift; done"#;
-        let format = |hours: &str| {
-            let choractl = CHORACTL.replace(
-                "*) exit 1 ;;",
-                &format!("\"get clock.hours \") echo {hours} ;;\n*) exit 1 ;;"),
-            );
-            let tools = [("choractl", choractl.as_str()), ("waybar", waybar)];
-            let bin = bin("hours", true, &tools);
-            outputs(&bin, &["A"], &["A"]);
-            let dir = waybar_dir();
-            let out = run(&bin, "waybar.sh", &[dir.to_str().expect("a path")], "C");
-            let config = printed(&out);
-            let config: serde_json::Value = serde_json::from_str(&config).expect(&config);
-            config["clock"]["format"].clone()
-        };
+        let format = |hours: &str| panel_config("hours", hours, "C")["clock"]["format"].clone();
         assert_eq!(format("12"), "{:%a %d %b %I:%M %p}");
         assert!(format("24").is_null(), "the format of the flavor has 24");
         assert!(format("null").is_null());

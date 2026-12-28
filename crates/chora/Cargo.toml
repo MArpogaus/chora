@@ -104,6 +104,7 @@ assets = [
   { source = "../../flavors/shared/applications/*", dest = "/usr/share/chora/flavors/shared/applications/", mode = "644" },
   { source = "../../flavors/tiling/waybar/*.css", dest = "/usr/share/chora/flavors/tiling/waybar/", mode = "644" },
   { source = "../../flavors/tiling/waybar/*.jsonc", dest = "/usr/share/chora/flavors/tiling/waybar/", mode = "644" },
+  { source = "../../flavors/tiling/waybar/*.json", dest = "/usr/share/chora/flavors/tiling/waybar/", mode = "644" },
   { source = "../../flavors/tiling/waybar/*.jq", dest = "/usr/share/chora/flavors/tiling/waybar/", mode = "644" },
   { source = "../../flavors/tiling/waybar/*.sh", dest = "/usr/share/chora/flavors/tiling/waybar/", mode = "755" },
   { source = "../../flavors/tiling/waybar/icons/*", dest = "/usr/share/chora/flavors/tiling/waybar/icons/", mode = "644" },

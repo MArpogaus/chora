@@ -1886,7 +1886,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   modules that need no IPC of sway, in the words of a person: the tags of
   the output, the clock, the volume, the network (`Connected`, the name of
   a wireless network or `Offline`, with the address in its tooltip), the
-  battery and the tray. Each of the nine tag modules runs `waybar/tag.sh N`,
+  battery and the tray. In a session with a German locale
+  `waybar/words-de.json` gives its fixed words. Each of the nine tag modules runs `waybar/tag.sh N`,
   which asks `choractl call tiling get_tags` and lets `jq` with
   `waybar/tags.jq` turn the answer into the number and a class: `current` for a shown tag, also when empty,
   `occupied`, `empty`, and `urgent` besides. The classes carry no markup;
