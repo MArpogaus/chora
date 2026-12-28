@@ -45,4 +45,16 @@ deleted or overwrote the programs in use: construct 41 (round 89), tiling 42 (ro
 - **mc drew its pages wrong beside open windows:** the core refused 300 to 400 drawings a run, and nobody read the log (d0e0e577b).
   A refused drawing is red now, in the tours too.
 
+**Short runs with the stricter check, 12-28** (094ef751c, 12 minutes each, seed 1228, in Fedora):
+
+| Look | Rounds | Red | |
+|---|---|---|---|
+| tiling | 43 | 41 | **a bug: the chat, opened over a window that fills the screen, kept its place when the bar came back; its Close lay under the bar** (0ff11758a) |
+| mc | 34 | none | |
+| construct | 39 | none | |
+| xp | 41 | none | |
+
+No refused drawing, no growth at rest. Twelve minutes are too short to judge the memory of the core over the acts (the error is
+larger than the growth); the long runs of 01-01 do that.
+
 New runs only when the core or the focus code of a look changed (judge, 12-27).
