@@ -333,6 +333,8 @@ struct Mc {
     /// The scenes that go when their app ends: those of `app.open` and of
     /// a window that no scene started.
     transient: BTreeSet<String>,
+    /// The data directories whose desktop files name the pages of programs.
+    programs: Vec<PathBuf>,
     /// The process of the app of a scene, if it is known.
     pids: HashMap<String, Option<u32>>,
     /// Where an app that starts goes, by its activation token.
@@ -554,6 +556,7 @@ impl Mc {
             windows: HashMap::new(),
             book: chora_kit::wm::Book::new(NAME, false),
             transient: BTreeSet::new(),
+            programs: chora_kit::xdg::data_dirs(),
             pids: HashMap::new(),
             starting: HashMap::new(),
             launched: Vec::new(),

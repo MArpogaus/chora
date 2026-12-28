@@ -179,7 +179,7 @@ impl Mc {
                 if self.scenes.contains_key(&name) {
                     name = format!("{name}-{surface}");
                 }
-                self.add_scene(&name, Scene::default());
+                self.add_scene(&name, self.program_scene(app_id));
                 self.transient.insert(name.clone());
                 commands.extend(self.scene_commands(&name));
                 commands.push(regions_on_top());
@@ -208,6 +208,18 @@ impl Mc {
             self.renumber()?;
         }
         Ok(true)
+    }
+
+    /// The scene of a window that no scene started. Its page has the name
+    /// that the list of programs shows, else the application id, also when
+    /// the scene needs a longer name since another window has that one.
+    fn program_scene(&self, app_id: Option<&str>) -> Scene {
+        let app_id = app_id.unwrap_or("app");
+        let title = chora_kit::desktop_entry::app_name(&self.programs, app_id)
+            .unwrap_or_else(|| crate::title_of(&name_of(app_id)));
+        let mut scene = Scene::default();
+        scene.chapter.title = Some(title);
+        scene
     }
 
     /// Scene `name` has its window: an app that a restart counted as
@@ -680,6 +692,29 @@ mod tests {
             (first.len() + 2).to_string(),
             "the place of firefox is free"
         );
+    }
+
+    /// The second window of a program, such as a dialog, had the page
+    /// "Evince-s4", and the list of programs says Document Viewer (12-28).
+    #[test]
+    fn a_page_has_the_name_of_its_program_in_the_list() {
+        let core = FakeCore::start();
+        let mut mc = testing::mc_on(&core, "names", [800, 600]);
+        let data = chora_kit::testing::TempDir::new("names-data");
+        let entries = data.path().join("applications");
+        std::fs::create_dir_all(&entries).unwrap();
+        let viewer = "[Desktop Entry]\nType=Application\nName=Document Viewer\nExec=evince\n";
+        std::fs::write(entries.join("evince.desktop"), viewer).unwrap();
+        mc.programs = vec![data.path().to_owned()];
+        for (id, app_id) in [("s1", "evince"), ("s2", "evince"), ("s3", "xeyes")] {
+            surface(&core.model(), id);
+            mc.event(created_by(id, app_id, None, None)).unwrap();
+        }
+        let titles = ["evince", "evince-s2", "xeyes"].map(|name| {
+            let title = &mc.scenes[name].chapter.title;
+            title.clone().unwrap_or_default()
+        });
+        assert_eq!(titles, ["Document Viewer", "Document Viewer", "Xeyes"]);
     }
 
     /// A side of the page that opens beside open windows moves the text of

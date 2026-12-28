@@ -40,6 +40,21 @@ pub fn applications() -> Vec<Entry> {
     applications_in(&xdg::data_dirs())
 }
 
+/// The name of the program with this application id in the menus: that of
+/// the desktop file of the same name in the first of these data
+/// directories that has one. The id comes from the program, so one with a
+/// `/` names nothing.
+#[must_use]
+pub fn app_name(dirs: &[PathBuf], app_id: &str) -> Option<String> {
+    if app_id.contains('/') {
+        return None;
+    }
+    let file = format!("applications/{app_id}.desktop");
+    let path = (dirs.iter().map(|dir| dir.join(&file))).find(|path| path.is_file())?;
+    let entry = parse(&crate::read_text(&path, crate::MAX_TEXT).ok()?, &[])?;
+    Some(entry.name).filter(|name| !name.is_empty())
+}
+
 /// When something was last installed or removed: the times of the folders
 /// that [`applications`] reads.
 #[must_use]
@@ -290,6 +305,20 @@ Exec=gedit --other
         assert_eq!(entry.categories, ["GNOME", "GTK", "Utility", "TextEditor"]);
         assert!(!entry.hidden && !entry.terminal);
         assert_eq!(parse("Name=x\n", &[]), None);
+    }
+
+    #[test]
+    fn a_program_has_the_name_of_its_desktop_file() {
+        let dir = crate::testing::TempDir::new("app-name");
+        let data = dir.path().join("data");
+        std::fs::create_dir_all(data.join("applications")).unwrap();
+        std::fs::write(data.join("applications/org.gedit.desktop"), FILE).unwrap();
+        std::fs::write(dir.path().join("outside.desktop"), FILE).unwrap();
+        let dirs = [dir.path().join("none"), data];
+        let name = app_name(&dirs, "org.gedit");
+        assert_eq!(name.as_deref(), Some("Text Editor"));
+        assert_eq!(app_name(&dirs, "gedit"), None);
+        assert_eq!(app_name(&dirs, "../../outside"), None);
     }
 
     #[test]
