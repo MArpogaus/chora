@@ -76,16 +76,21 @@ class Plugged(soak.Soak):
     def shows(self, window):
         return any(w["id"] == window and w.get("rects") for w in self.windows())
 
+    def has_wallpapers(self):
+        nodes = {node["id"] for node in self.core.call("scene.query", {"selector": "*"})}
+        return all(f"xp-wall-{name}" in nodes for name in self.screens())
+
     def plug(self, mode):
-        """Connects a screen; xp and tiling put a bar on it, and a person drags nothing there before."""
+        """Connects a screen; xp and tiling put a bar on it, and a person drags nothing there before. A new window of xp waits
+        behind the wallpaper of the screen, which a debug build decodes for seconds, and a release build at once."""
         self.session.ctl("add-output", mode)
-        self.paints = self.look == "xp"
         if self.look in ALL_SHOW:
             self.wait_until(lambda: all(o["work_area"][3] < o["size"][1] for o in self.checker.session.outputs()))
+        if self.look == "xp":
+            self.wait_until(self.has_wallpapers, 40)
 
     def unplug(self, name):
         self.session.ctl("remove-output", name)
-        self.paints = False
 
     def faults(self):
         alive = self.programs.of_chora()
@@ -93,9 +98,8 @@ class Plugged(soak.Soak):
         return ended or wrong_windows(self.look, self.windows(), self.screens()) + self.unseen()
 
     def holds(self, step, count):
-        """Whether the look has `count` windows and no fault after a step; says so. A new window of xp waits behind the
-        wallpaper of a new screen, which a debug build decodes for seconds, and a release build at once."""
-        self.wait_until(lambda: len(self.windows()) == count and not self.faults(), 40 if self.paints else 8)
+        """Whether the look has `count` windows and no fault after a step; says so."""
+        self.wait_until(lambda: len(self.windows()) == count and not self.faults())
         faults = self.faults()
         if len(self.windows()) != count:
             faults.append(f"{len(self.windows())} windows, not {count}")
