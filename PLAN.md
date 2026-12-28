@@ -6,8 +6,8 @@ notes tight. Push back on contradictions.
 
 ## State (12-28, 17:15 UTC)
 - dev = 2fc4a2470 (12-28), the session branch green (25 of 25), the own run of dev to be read to its end. The owner's live check starts from dev.
-- **Steps 1 to 6 are done, 7 runs:** four rounds, eight users, each finding with its outcome in `reports/users-12-28.md`. The last two
-  (Lena, Omar) said "not yet" for faults that are fixed since; a fresh user each looks again on 12-29.
+- **Steps 1 to 6 are done, 7 runs:** five rounds, ten users, each finding with its outcome in `reports/users-12-28.md`. The last two
+  (Petra, Anton) said "not yet" for faults that are fixed since; in mc no click reached a program after the column showed or went.
 - **Long runs** (`reports/long-runs.md`): on a2e990989 no red, but two faults that the check could not see (12-28: memory at rest, refused
   drawings of mc). Both are fixed and checked for now. One short run per look follows, the long ones again on 01-01.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
@@ -44,7 +44,7 @@ notes tight. Push back on contradictions.
 | Day | Work |
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
-| 12-29 | done early on 12-28: the microphone (mouse in xp, key in every look), the glass chat scrolls. A new user in mc and tiling (Petra, Anton: running); **first takes of all four films**, looked through |
+| 12-29 | done early on 12-28: the microphone (mouse in xp, key in every look), the glass chat scrolls. A new user in mc and tiling (Petra, Anton: done, fixed); **first takes of all four films**, looked through |
 | 12-30 | what the films show (floating and tags by mouse in tiling: done on 12-28) |
 | 12-31 | the same, with a fresh user in the look that changed most; tidy workspace and `/tmp/xr` |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
@@ -75,7 +75,8 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **tiling:** the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
-- **mc:** small writing from a sofa; no arrow up, bold Inter in the question,
+- **tiling, chat (Petra):** a click on the word "atlas · listening" could switch the microphone, Super+A does not close the chat, the notice covers a corner.
+- **mc:** small writing from a sofa; no arrow up, bold Inter in the question, the saved notice breaks its date, "Stop" stands lower than "Esc Close", enter shifts on the Agenda page (Anton).
 - **After 3 January:** a click on a row of the key list acts in tiling and construct too, as in mc (shared code). Owner's word: two windows on one page in mc (its design is one).
 - **Tests:** One `clock.step` over 10 s as a burn began (film of round 96, disk full then; not again in round 97; cause not proven). Only films
   and tests call it. Watch the takes of step 8.

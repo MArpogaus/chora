@@ -119,3 +119,26 @@ Both chats took the typing, closed by mouse and kept the talk: the faults of rou
 | Lena: bright border on the terminal while the chat has the keys | needs an event of the core, January |
 | Lena: a part of the screen: "slurp is not installed" | this machine; the package brings it |
 | Both: words (tag, Tile, Looks, main area, Units, look, Foot, Super) | open list |
+
+## Fifth round (2fc4a2470): Petra (tiling, daily use), Anton (mc, shifts on the agenda). Both "not yet"
+What decides it. Petra: see at one glance, everywhere, whether the microphone listens, and switch it there with one click. Anton: enter
+shifts on the Agenda page itself.
+
+| Finding | Outcome |
+|---|---|
+| Anton: after the column showed or went, no click reaches a program any more (in mc since 11-16) | 071e1b32d: the page stays under its window; the doors gate clicks into the window of every look |
+| Petra: Settings say Off while the bar says "listening" | 2927406c7: open settings follow in all three looks |
+| Petra: "Older messages", "Newer messages" do nothing on a click | c7b3a9672 |
+| Anton: the chat opens again far from the newest message | c7b3a9672 |
+| Both: no key for the microphone in the key list | 7d92b139e: a row in tiling, mc and construct; the Help window of xp is full |
+| Petra: the round mark beside "Microphone off" opens the chat | 730bf7d93: it switches the microphone (Lena, round 4, saw the same in another look) |
+| Petra: the file dialog is higher than the screen | b1838d112 |
+| Petra: a window dropped on a number of the bar | the strip shows only while a drag is held for a moment; her drags of 0.3 s ended before it |
+| Anton: closing page 7 went to page 1 | so built: back to the page one came from |
+| Petra: a right click on "atlas · listening" does nothing; the notice covers the corner of a window; Super+A does not close the chat | open list |
+| Petra: the terminal keeps its coloured border while the chat has the keys; a click on Volume moves typing to the terminal | January (event of the core) |
+| Petra: a long message stays in the field for seconds, four lines of it to see | to look at in the films |
+| Anton: a dialog became the page "EVINCE-S4"; list says "Document Viewer", page "Evince" | 181b4dd0a: the page has the name of the list |
+| Anton: "Screenshot saved" gone after the chat; its date breaks in the middle; "Stop" lower than "Esc Close" | open list |
+| Anton: it listened from the start, unasked (third user) | question to the owner |
+| Both: words (tag, main area, Looks, Units, gtd.org, kernel, idle) | open list |
