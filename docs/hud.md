@@ -403,7 +403,7 @@ until `chora-chat` paints a plain field at the scale, as it does a glass one.
 A transcript that does not fit scrolls by whole messages: the oldest
 lines go with the line of their speaker, and the end of a message that fills
 the view alone stands under its speaker's line, so that no reply shows
-without who said it. The glass chat fills its room from the bottom instead:
+without who said it. The glass chat then fills its room from the bottom instead:
 the side of the column tells who said it, and a line of text shows whole or
 not at all.
 The wheel over the transcript goes back by three lines for each notch and

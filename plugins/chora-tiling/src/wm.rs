@@ -1344,7 +1344,7 @@ fn float(
             (ax + x).min(ax + aw - w).max(ax),
             (ay + y).min(ay + ah - h).max(ay),
         ],
-        _ => [ax + (aw - w) / 2, ay + (ah - h) / 2],
+        _ => [ax + (aw - w).max(0) / 2, ay + (ah - h).max(0) / 2],
     };
     let states = States {
         maximized: mx && my,
@@ -1787,6 +1787,15 @@ mod tests {
         assert!(wm.set_size("a", [40, 20]));
         let placed = wm.arrange().pop().unwrap();
         assert_eq!((placed.at, placed.size), (Some([30, 20]), None));
+    }
+
+    /// A dialog larger than the screen shows its title and its left edge.
+    #[test]
+    fn a_floating_window_larger_than_the_screen_starts_at_its_corner() {
+        let mut wm = wm(&["a"]);
+        wm.act(&Own::ToggleFloating);
+        assert!(wm.set_size("a", [400, 300]));
+        assert_eq!(wm.arrange().pop().unwrap().at, Some([0, 0]));
     }
 
     #[test]
