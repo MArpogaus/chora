@@ -839,8 +839,8 @@ fn draw(
 
 /// Renders the elements. Returns whether the frame has damage. A frame
 /// with a backdrop scans out only the cursor, so that the frame behind
-/// the backdrop holds every element that it blurs. The elements bind
-/// textures also for a frame without damage, which only the clean-up frees.
+/// the backdrop holds every element that it blurs. A frame
+/// without damage gives back what the renderer bound for it.
 ///
 /// Another session can leave the CRTCs bound otherwise, for
 /// example after a VT switch; a fresh state recovers.

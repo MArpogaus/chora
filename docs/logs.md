@@ -63,7 +63,8 @@ library `rmcp` of the voice agent logs warnings and errors only, at any
 `RUST_LOG`: its info lines carry the payload of a notification.
 
 A refused IPC request logs its client and its error code (see
-[API](api.md)). The codes 2 (gone surface) and 5 (unknown node) are
+[API](api.md)), and `command=N` with the place of the command that failed
+when it is a transaction: a look then drew something that does not show. The codes 2 (gone surface) and 5 (unknown node) are
 races of every client and log at debug.
 
 ## What a log holds

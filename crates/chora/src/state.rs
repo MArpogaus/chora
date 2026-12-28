@@ -31,6 +31,7 @@ use chora_scene::{
 };
 
 use smithay::wayland::security_context::{SecurityContext, SecurityContextState};
+use smithay::wayland::xdg_foreign::XdgForeignState;
 use smithay::{
     backend::input::InputTime,
     desktop::{PopupManager, Window},
@@ -351,6 +352,8 @@ pub struct State {
     pub methods: Methods,
     /// `ext-image-copy-capture` and its sources.
     pub image_capture: ImageCapture,
+    /// The windows that a client names for the dialogs of another one.
+    pub xdg_foreign: XdgForeignState,
     /// The screencopy frames that wait for the next tick.
     pub copies: Copies,
     /// The keys and the key grabs that are down.
@@ -542,6 +545,7 @@ impl State {
             grants: Grants::default(),
             methods: Methods::default(),
             image_capture: ImageCapture::new(&dh),
+            xdg_foreign: XdgForeignState::new::<Self>(&dh),
             copies: Copies::default(),
             held: Held::default(),
             input_settings: crate::devices::defaults(),

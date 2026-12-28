@@ -391,7 +391,7 @@ impl Ipc {
             return;
         };
         if let Some(error) = &message.error {
-            refused(conn, c.name.as_deref(), error.code);
+            refused(conn, c.name.as_deref(), error);
         }
         let mut bytes = line(message);
         if message.result.is_some() && c.output.len() + bytes.len() > MAX_OUTPUT {
@@ -1176,25 +1176,27 @@ fn is_safety_key(sym: xkb::Keysym) -> bool {
         || (Keysym::F1.raw()..=Keysym::F12.raw()).contains(&sym.raw())
 }
 
-/// One line per refused request: the client and the code, never the
-/// message or the parameters, which can carry typed text. A node or
-/// surface that went meanwhile is a race of every client and logs at
-/// debug.
-fn refused(conn: u64, client: Option<&str>, code: i64) {
+/// One line per refused request: the client, the code and, of a
+/// transaction, the place of the command that failed; never the message
+/// or the parameters, which can carry typed text. A node or surface that
+/// went meanwhile is a race of every client and logs at debug.
+fn refused(conn: u64, client: Option<&str>, error: &RpcError) {
     let client = client.unwrap_or("-");
+    let command = (error.data.as_ref()).and_then(|data| data["command"].as_u64());
+    let code = error.code;
     if matches!(code, RpcError::GONE_SURFACE | RpcError::UNKNOWN_NODE) {
-        refused_in_a_race(conn, client, code);
+        refused_in_a_race(conn, client, code, command);
     } else {
-        refused_at_info(conn, client, code);
+        refused_at_info(conn, client, code, command);
     }
 }
 
-fn refused_in_a_race(conn: u64, client: &str, code: i64) {
-    tracing::debug!(conn, client, code, "refused");
+fn refused_in_a_race(conn: u64, client: &str, code: i64, command: Option<u64>) {
+    tracing::debug!(conn, client, code, command, "refused");
 }
 
-fn refused_at_info(conn: u64, client: &str, code: i64) {
-    tracing::info!(conn, client, code, "refused");
+fn refused_at_info(conn: u64, client: &str, code: i64, command: Option<u64>) {
+    tracing::info!(conn, client, code, command, "refused");
 }
 
 /// Where a press of a button grab happens: the point in the scene and the
@@ -2054,6 +2056,23 @@ mod tests {
         assert!(message.contains("only on the admin socket"), "{message}");
     }
 
+    /// A refused transaction says which of its commands failed.
+    #[test]
+    fn a_refused_transaction_logs_the_place_of_the_command() {
+        let log = logged(|| {
+            let mut core = Core::new();
+            let mut agent = core.named("agent");
+            let group = json!({"create": {"id": "g", "kind": "group", "parent": "root"}});
+            agent.fails(
+                &mut core,
+                "scene.apply",
+                json!({"commands": [group, group]}),
+            );
+        });
+        let line = log.lines().find(|l| l.contains("refused")).expect(&log);
+        assert!(line.contains("code=1 command=1"), "{line}");
+    }
+
     /// A refused request leaves a line at info with the client and the
     /// code, and nothing of its parameters, which can carry typed text.
     #[test]
@@ -2073,6 +2092,7 @@ mod tests {
             line.contains("INFO") && line.contains("client=\"agent\"") && line.contains("code=4"),
             "{line}"
         );
+        assert!(!line.contains("command="), "no transaction: {line}");
         assert!(!log.contains("hunter2"), "{log}");
     }
 
@@ -4528,6 +4548,27 @@ mod tests {
             after.is_empty(),
             "a later set_parent sends no event: {after:?}"
         );
+    }
+
+    /// The dialog that another client opens for a window, as the desktop
+    /// portal does for a file, has that window as its parent.
+    #[test]
+    fn the_dialog_of_another_client_carries_its_parent() {
+        let mut core = Core::new();
+        core.add_output("A", (800, 600));
+        let mut wm = core.named("wm");
+        let mut app = Wayland::connect(&mut core);
+        let mut portal = Wayland::connect(&mut core);
+        let window = app.toplevel(&mut core, "app");
+        let handle = app.export(&mut core, &window);
+        let events = json!({"events": ["surface.created"]});
+        wm.ok(&mut core, "events.subscribe", events);
+        portal.dialog_of(&mut core, handle);
+        let created = (wm.events_now(&mut core).into_iter())
+            .map(|e| e["params"].clone())
+            .find(|e| e["event"] == "surface.created" && e["surface"] == "s2")
+            .expect("the dialog");
+        assert_eq!(created["parent"], "s1");
     }
 
     /// A dialog goes to the window manager of its parent, not by the pointer.

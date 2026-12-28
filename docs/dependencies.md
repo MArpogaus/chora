@@ -68,7 +68,8 @@ says how to mark copied code.
 
 The core speaks these protocols, so existing tools work unchanged:
 
-- **Base:** `xdg-shell`, `xdg-decoration`, `viewporter`, `fractional-scale`,
+- **Base:** `xdg-shell`, `xdg-decoration`, `xdg-foreign` (the dialog of the
+  desktop portal over the window that asks), `viewporter`, `fractional-scale`,
   `linux-dmabuf`, `presentation-time`, `xdg-output`, `cursor-shape`, data
   device, `primary-selection`.
 - **Shells and widgets:** `wlr-layer-shell`, `ext-foreign-toplevel-list`,

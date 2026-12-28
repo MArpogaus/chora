@@ -57,6 +57,12 @@ use wayland_protocols::wp::text_input::zv3::client::{
     zwp_text_input_v3::{self, ZwpTextInputV3},
 };
 use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1;
+use wayland_protocols::xdg::foreign::zv2::client::{
+    zxdg_exported_v2::{self, ZxdgExportedV2},
+    zxdg_exporter_v2::ZxdgExporterV2,
+    zxdg_imported_v2::ZxdgImportedV2,
+    zxdg_importer_v2::ZxdgImporterV2,
+};
 use wayland_protocols::xdg::shell::client::{
     xdg_popup::{self, XdgPopup},
     xdg_positioner::{self, XdgPositioner},
@@ -86,6 +92,9 @@ struct App {
     compositor: Option<WlCompositor>,
     wm_base: Option<XdgWmBase>,
     activation: Option<XdgActivationV1>,
+    exporter: Option<ZxdgExporterV2>,
+    importer: Option<ZxdgImporterV2>,
+    exported: Option<String>,
     layer_shell: Option<ZwlrLayerShellV1>,
     lock_manager: Option<ExtSessionLockManagerV1>,
     idle_notifier: Option<ExtIdleNotifierV1>,
@@ -375,8 +384,29 @@ impl Wayland {
         self.roundtrip(core);
     }
 
+    /// The handle of a toplevel, by which another client opens a dialog of
+    /// it.
+    pub fn export(&mut self, core: &mut Core, toplevel: &Toplevel) -> String {
+        let exporter = self.app.exporter.as_ref().expect("zxdg_exporter_v2");
+        exporter.export_toplevel(&toplevel.surface, &self.queue.handle(), ());
+        self.roundtrip(core);
+        self.app.exported.take().expect("a handle")
+    }
+
+    /// A dialog of the toplevel of another client after its first commit,
+    /// as the desktop portal opens one that asks for a file.
+    pub fn dialog_of(&mut self, core: &mut Core, handle: String) -> Toplevel {
+        let importer = self.app.importer.clone().expect("zxdg_importer_v2");
+        let owner = importer.import_toplevel(handle, &self.queue.handle(), ());
+        self.child_by(core, |child| owner.set_parent_of(&child.surface))
+    }
+
     /// A child toplevel of `parent` after its first commit, for dialogs.
     pub fn child(&mut self, core: &mut Core, parent: &Toplevel) -> Toplevel {
+        self.child_by(core, |child| child.role.set_parent(Some(&parent.role)))
+    }
+
+    fn child_by(&mut self, core: &mut Core, adopt: impl FnOnce(&Toplevel)) -> Toplevel {
         let qh = self.queue.handle();
         let index = self.app.surfaces.len();
         self.app.surfaces.push(Configures::default());
@@ -385,15 +415,16 @@ impl Wayland {
         let wm_base = self.app.wm_base.as_ref().expect("xdg_wm_base");
         let xdg = wm_base.get_xdg_surface(&surface, &qh, index);
         let role = xdg.get_toplevel(&qh, index);
-        role.set_parent(Some(&parent.role));
-        surface.commit();
-        self.roundtrip(core);
-        Toplevel {
+        let child = Toplevel {
             surface,
             xdg,
             role,
             index,
-        }
+        };
+        adopt(&child);
+        child.surface.commit();
+        self.roundtrip(core);
+        child
     }
 
     /// Sets the xdg parent of a toplevel after its first commit and
@@ -915,6 +946,8 @@ impl Dispatch<WlRegistry, ()> for App {
             "wl_compositor" => app.compositor = Some(registry.bind(name, version, qh, ())),
             "xdg_wm_base" => app.wm_base = Some(registry.bind(name, version, qh, ())),
             "xdg_activation_v1" => app.activation = Some(registry.bind(name, version, qh, ())),
+            "zxdg_exporter_v2" => app.exporter = Some(registry.bind(name, version, qh, ())),
+            "zxdg_importer_v2" => app.importer = Some(registry.bind(name, version, qh, ())),
             "zwlr_layer_shell_v1" => app.layer_shell = Some(registry.bind(name, version, qh, ())),
             "ext_session_lock_manager_v1" => {
                 app.lock_manager = Some(registry.bind(name, version, qh, ()));
@@ -1012,6 +1045,24 @@ impl Dispatch<XdgSurface, usize> for App {
 }
 
 delegate_noop!(App: XdgActivationV1);
+delegate_noop!(App: ZxdgExporterV2);
+delegate_noop!(App: ZxdgImporterV2);
+delegate_noop!(App: ignore ZxdgImportedV2);
+
+impl Dispatch<ZxdgExportedV2, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &ZxdgExportedV2,
+        event: zxdg_exported_v2::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let zxdg_exported_v2::Event::Handle { handle } = event {
+            app.exported = Some(handle);
+        }
+    }
+}
 
 impl Dispatch<XdgToplevel, usize> for App {
     fn event(
