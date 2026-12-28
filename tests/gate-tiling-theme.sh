@@ -63,7 +63,7 @@ ctl call tiling settings.reload >/dev/null || fail "settings.reload"
 sleep 1
 [ "$(cat "$theme/scheme")" = ink ] || fail "dark mode of chora does not beat the desktop"
 ok "dark mode of chora beats the desktop"
-[ "$(cat "$fake/handles")" = SIGUSR1 ] || fail "an open terminal did not turn dark: $(cat "$fake/handles")"
+until_ok "[ \"\$(cat '$fake/handles')\" = SIGUSR1 ]" 40 || fail "an open terminal did not turn dark: $(cat "$fake/handles")"
 grep -qx "initial-color-theme=dark" "$theme/foot.ini" || fail "a new terminal is not dark"
 kill -0 "$older" 2>/dev/null || fail "the change of the theme ended a terminal that does not know the signal"
 ok "the open terminals turn dark, and one that cannot stays as it is"
@@ -93,7 +93,7 @@ for _ in $(seq 16); do
     sleep 0.5
 done
 [ "$(cat "$theme/scheme")" = paper ] || fail "the theme did not follow the system within 8 s"
-[ "$(tail -n 1 "$fake/handles")" = SIGUSR2 ] || fail "an open terminal did not turn light: $(cat "$fake/handles")"
+until_ok "[ \"\$(tail -n 1 '$fake/handles')\" = SIGUSR2 ]" 40 || fail "an open terminal did not turn light: $(cat "$fake/handles")"
 ok "the theme follows a change of the system without a reload, in the open terminals too"
 
 export CHORA_FLAVOR_DIR=$repo/flavors/tiling

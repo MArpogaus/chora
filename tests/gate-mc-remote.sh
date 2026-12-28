@@ -81,7 +81,7 @@ texts() { admin query "owner:mc kind:text" | jq -r '.[] | select(.visible and (.
 start_session() {
     persona_dir mc-remote
     mkdir -p "$dir/data/applications" "$dir/config/chora"
-    printf 'theme: dark\ntest_accept_injected_keys: true\n' >"$dir/config/chora/chora-mc.yaml"
+    printf 'test_accept_injected_keys: true\n' >"$dir/config/chora/chora-mc.yaml"
 }
 run_session() {
     local size=$1 what=$2
@@ -92,6 +92,7 @@ run_session() {
     persona_up "$what: the session"
     admin grant choractl screen.capture >/dev/null || fail "$what: grant of the capture"
     until_ok 'door doors-programs >/dev/null' 120 || fail "$what: the column shows no Programs door"
+    until_ok '[ "$(admin call mc state.get "{}" | jq -r .focus.holder)" = mc ]' 120 || fail "$what: the page does not take the keyboard"
 }
 
 door() {
