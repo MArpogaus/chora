@@ -46,6 +46,9 @@
 #                   wpctl off, and the voice agent with it; the next press
 #                   both on, and so does voice.mute, the mark of the helper
 #   clock-door      a clock is visible
+#   window-mouse    a click in the middle of the window reaches its
+#                   program, after all the doors opened and closed: no
+#                   node of the look lies over it
 #
 # Helpers:
 #   doors_fakes     a folder in front of PATH whose swaylock, loginctl,
@@ -99,7 +102,7 @@
 # shellcheck source=../gate-lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../gate-lib.sh"
 
-doors_cells="keys-key keys-alias keys-names keys-door f1-free launcher-key launcher-door launcher-chat helper-key helper-door helper-none lock-key lock-door power-key power-door screenshot-key screenshot-door volume-key volume-door mic-key clock-door"
+doors_cells="keys-key keys-alias keys-names keys-door f1-free launcher-key launcher-door launcher-chat helper-key helper-door helper-none lock-key lock-door power-key power-door screenshot-key screenshot-door volume-key volume-door mic-key clock-door window-mouse"
 
 doors_fakes() {
     fakes=$(mktemp -d "${TMPDIR:-/tmp}/gate-doors.XXXXXX")
@@ -246,6 +249,19 @@ cell_mic_key() {
     ctl call voice mute '{"mic": false}' >/dev/null
     until_ok source_hears 20
 }
+window_presses() { grep -c "^press " "$work/window"; }
+window_mouse() {
+    local before at
+    before=$(window_presses)
+    while read -r at; do
+        # shellcheck disable=SC2086 # two words, X and Y
+        click $at
+        until_ok "[ \"\$(window_presses)\" -gt $before ]" 8 && return 0
+    done < <(ctl query kind:surface | jq -r '.[] | select(.visible and (.rects | length) > 0) | .rects | to_entries[0].value | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"')
+    echo "window-mouse: no press reaches the window; surfaces: $(ctl query kind:surface | jq -c '[.[] | {id, visible, rects}]')" >&2
+    return 1
+}
+cell_window_mouse() { window_mouse; }
 check_power_key() {
     unmark
     key Super+Shift+e

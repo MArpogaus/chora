@@ -41,12 +41,7 @@ impl Mc {
             if let Some(scroll) = self.scroll.get_mut(name) {
                 *scroll = scroll.min(most);
             }
-            commands.push(Command::Remove {
-                id: page_id(name),
-                to: None,
-            });
-            commands.extend(self.panels(name));
-            commands.extend(self.align_commands(name, &before));
+            commands.extend(self.page_anew(name, self.align_commands(name, &before)));
         }
         self.apply(commands)?;
         if let Some(name) = self.current.clone() {

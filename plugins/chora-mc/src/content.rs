@@ -94,11 +94,18 @@ impl Mc {
     }
 
     /// Builds the page of a scene anew, in one transaction: so the core
-    /// leaves it the keyboard, if it has it.
-    fn page_anew(&self, scene: &str, written: Vec<Command>) -> Vec<Command> {
+    /// leaves it the keyboard, if it has it. The page goes under the window
+    /// of the scene, where it was: above it, it would take the clicks.
+    pub(crate) fn page_anew(&self, scene: &str, written: Vec<Command>) -> Vec<Command> {
         let id = page_id(scene);
+        let lowest = Command::Move {
+            id: id.clone(),
+            parent: None,
+            index: Some(0),
+        };
         std::iter::once(Command::Remove { id, to: None })
             .chain(self.panels(scene))
+            .chain([lowest])
             .chain(written)
             .collect()
     }

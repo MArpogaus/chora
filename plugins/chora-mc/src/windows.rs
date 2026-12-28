@@ -701,5 +701,12 @@ mod tests {
         assert!(has("probe"));
         mc.rebuild_pages().unwrap();
         assert!(!has("probe") && has(&page), "the page is a new one");
+        let model = model.lock().unwrap();
+        let scene = model.scene.node(&crate::scene_id("foot")).unwrap();
+        assert_eq!(
+            scene.children,
+            [crate::page_id("foot"), "s1".into()],
+            "a page over the window would take its clicks"
+        );
     }
 }

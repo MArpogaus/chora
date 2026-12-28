@@ -208,6 +208,11 @@ cell_volume_door() {
     click_door construct-door-volume
     marked '^wpctl set-mute'
 }
+cell_window_mouse() {
+    into_pane && window_mouse
+    local status=$?
+    out_of_pane && return "$status"
+}
 cell_clock_door() {
     local shown now before
     shown=$(node_text construct-door-clock-text)
