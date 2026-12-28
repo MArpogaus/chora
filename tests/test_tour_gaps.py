@@ -64,10 +64,16 @@ class Gaps(unittest.TestCase):
 mc: command 52: node "mc-s-foot-s7-page" does not exist (code 5)
 mc: rebuilt; command 3: node "a" exists already (code 1); the theme builds anew
 2026-12-28T13:43:04.4Z TRACE chora_kit::acts: mc key Super+n
+2026-12-28T13:43:05.4Z  WARN chora_tiling: chora-tiling: command 3: node "tw-s4" does not exist (code 5)
+2026-12-28T13:43:05.4Z  WARN chora_tiling: chora-tiling: s4: command 2: node "s4" does not exist (code 2)
+2026-12-28T13:43:05.4Z  INFO chora::ipc: refused conn=0 client="xp" code=1 command=12
+2026-12-28T13:43:05.4Z  INFO chora::ipc: refused conn=0 client="xp" code=1
 '''
         page = 'refused: mc: node "mc-s-foot-sN-page" does not exist (code N)'
         found = gaps.refused(log)
-        self.assertEqual((len(found), page in found), (2, True), found)
+        self.assertEqual((len(found), page in found), (4, True), found)
+        self.assertIn("refused: xp: code=1", found)
+        self.assertIn('refused: chora_tiling: node "tw-sN" does not exist (code N)', found)
 
     def test_every_row_of_the_list_has_a_reason(self):
         listed = gaps.listed()

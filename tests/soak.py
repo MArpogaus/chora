@@ -193,7 +193,6 @@ class Soak:
         self.keys = bindings(self.session.call(look, "settings.get"))
         log = f"{self.launcher.dir}/chora.log"
         self.read = {log: 0, launch.beside(log): 0}
-        self.news()
         self.acts = []
         self.picture = None
         self.probes = []
@@ -374,6 +373,7 @@ def main():
     soak = Soak(args.look, args.seed)
     end = time.monotonic() + args.minutes * 60
     rounds = 0
+    over = False
     try:
         while time.monotonic() < end:
             try:
@@ -395,7 +395,8 @@ def main():
                 if over:
                     break
         before = len(soak.red)
-        soak.red += soak.idle()
+        if not over:
+            soak.red += soak.idle() + soak.broken()
         soak.verdict()
         for line in soak.red[before:]:
             print(f"RED {line}")

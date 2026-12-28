@@ -17,7 +17,8 @@ import tomllib
 import launch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REFUSED = re.compile(r"^([\w-]+): (?:.*; )?command \d+: (.+)$", re.M)
+REFUSED = re.compile(r"^(?:\S+Z +(?:INFO|WARN|ERROR) )?([\w:-]+): (?:.*[;:] )?command \d+: (?!.*\(code 2\))(.+)$", re.M)
+CORE_REFUSED = re.compile(r"chora::ipc: refused conn=\d+ client=\"([^\"]*)\" (code=\d+) command=\d+", re.M)
 ACT = re.compile(r"chora_kit::acts: (\S+) (key|press|method) (.+)$")
 
 
@@ -58,8 +59,11 @@ def acts(log, look):
 
 
 def refused(log):
-    """The drawings of the programs of chora that the core refused, by its answer without the numbers."""
-    return sorted({f"refused: {who}: {re.sub(chr(92) + 'd+', 'N', why)}" for who, why in REFUSED.findall(log)})
+    """The drawings of the programs of chora that the core refused, without the numbers: by the line of the look,
+    which has the reason, and by that of the core, which leaves out a node that is gone, a race of every client. A
+    window that is gone (code 2) is one in the line of the look too."""
+    found = [(who, re.sub(r"\d+", "N", why)) for who, why in REFUSED.findall(log)]
+    return sorted({f"refused: {who}: {why}" for who, why in found + CORE_REFUSED.findall(log)})
 
 
 def gaps(can, done, meant):
