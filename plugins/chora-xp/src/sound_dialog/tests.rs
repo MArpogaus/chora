@@ -67,6 +67,28 @@ fn a_mixer_without_a_level_grays_the_volume() {
     let _ = std::fs::remove_dir_all(cache);
 }
 
+/// The box on Voice switches the helper at once, and is gray without a
+/// voice agent.
+#[test]
+fn the_voice_tab_lets_the_helper_listen_or_not() {
+    let (theme, cache) = theme("sound-voice");
+    let mut panel = open(LEVEL);
+    assert_eq!(click(&mut panel, "tab-2"), Click::Redraw);
+    let enabled = |panel: &SoundDialog| {
+        let page = panel.page(&theme);
+        (page.controls.iter()).any(|c| c.name == "listens" && c.enabled)
+    };
+    assert!(!enabled(&panel));
+    assert_eq!(click(&mut panel, "listens"), Click::Redraw);
+    assert!(panel.listens(Some(true)) && enabled(&panel));
+    let off = Click::Own(Ask::Listen(false));
+    assert_eq!(click(&mut panel, "listens"), off);
+    assert!(panel.listens(Some(false)));
+    let on = Click::Own(Ask::Listen(true));
+    assert_eq!(click(&mut panel, "listens"), on);
+    let _ = std::fs::remove_dir_all(cache);
+}
+
 /// The arrow plays the chosen event, if the session has its sound and the
 /// scheme has sounds.
 #[test]

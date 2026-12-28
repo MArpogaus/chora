@@ -297,7 +297,11 @@ impl Change {
 const VOICE: &str = "voice";
 
 /// Has the voice agent hear the microphone or not.
-fn hear(conn: &mut Conn, on: bool) -> Result<(), String> {
+///
+/// # Errors
+///
+/// The voice agent does not switch it, which a notice says.
+pub fn hear(conn: &mut Conn, on: bool) -> Result<(), String> {
     let done = conn.call_agent::<Value>(VOICE, "mute", json!({"mic": !on}));
     done.map(drop).map_err(|err| {
         let shown = Notice {

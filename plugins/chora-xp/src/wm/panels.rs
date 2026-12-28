@@ -207,7 +207,8 @@ impl Wm {
                 let mut playable = Sound::ALL.to_vec();
                 playable.retain(|event| sound::found(*event).is_some());
                 let reading = self.volume.unwrap_or(volume::Reading::Failed);
-                let panel = SoundDialog::new(choice, reading, (icon, playable), area);
+                let mut panel = SoundDialog::new(choice, reading, (icon, playable), area);
+                panel.listens(self.helper.hears());
                 self.open_panel(Panel::Sound(panel))
             })
     }
@@ -223,6 +224,12 @@ impl Wm {
                 sound::play(event);
                 Vec::new()
             }
+            sound_dialog::Ask::Listen(on) => {
+                if let Err(err) = chora_kit::rows::hear(&mut self.rt.conn, on) {
+                    crate::log::log_warn!("the microphone of the helper: {err}");
+                }
+                self.redraw_panel(i)
+            }
             sound_dialog::Ask::Apply(choice, close) => {
                 let mut commands = if close {
                     self.close_panel(i)
@@ -233,6 +240,17 @@ impl Wm {
                 commands
             }
         }
+    }
+
+    /// Shows in the open dialog whether the helper listens, which its own
+    /// box, the microphone key or the mark of the helper may have changed.
+    pub(super) fn show_microphone(&mut self) -> Vec<Command> {
+        let hears = self.helper.hears();
+        let mut dialogs = self.panels.iter_mut().filter_map(Panel::sound);
+        if !dialogs.any(|dialog| dialog.listens(hears)) {
+            return Vec::new();
+        }
+        self.with_panel(Panel::sound, |_| {})
     }
 
     /// Takes the sound scheme and the speaker of the taskbar.

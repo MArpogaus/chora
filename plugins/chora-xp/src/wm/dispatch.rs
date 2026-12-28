@@ -33,7 +33,10 @@ impl Wm {
         reason = "one match over every event kind, in dispatch order"
     )]
     pub(super) fn handle(&mut self, event: Event) -> Result<(), ClientError> {
-        self.helper.hear_asking(&event, &mut self.rt.conn);
+        if self.helper.hear_asking(&event, &mut self.rt.conn) {
+            let commands = self.show_microphone();
+            self.apply(commands)?;
+        }
         if let Some(created) = Created::of(&event) {
             return self.window_created(&created);
         }

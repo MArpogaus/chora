@@ -104,10 +104,10 @@ the microphone is not in that file, which a helper can change.
 xp keeps the dialogs of XP: there `Super+comma` opens the Control Panel, and
 closes it. Display, Appearance, Effects has the check
 boxes for the motion of the windows and for dark mode, Sounds and Audio
-Devices has the volume, and Set Program Access and Defaults the terminal. XP
+Devices has the volume and, under Voice, whether the helper listens to the
+microphone, and Set Program Access and Defaults the terminal. XP
 has no choice of 12 or 24 hours in Date and
-Time, so xp has none yet; its clock follows `clock.hours`. It has no switch
-for the microphone yet either.
+Time, so xp has none yet; its clock follows `clock.hours`.
 
 ## Views
 

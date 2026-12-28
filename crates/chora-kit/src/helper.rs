@@ -245,6 +245,13 @@ impl Helper {
         }
     }
 
+    /// Whether the voice agent hears the microphone; none without an agent.
+    #[must_use]
+    pub fn hears(&self) -> Option<bool> {
+        let agent = self.seen.iter().any(|(name, ..)| name.is_empty());
+        agent.then_some(!self.mic_off)
+    }
+
     /// Whether the microphone of voice is off.
     #[must_use]
     pub fn mic_off(&self) -> bool {
@@ -263,12 +270,15 @@ mod tests {
     #[test]
     fn a_late_reader_seeds_the_machine_from_the_state_of_voice() {
         let mut h = Helper::default();
+        assert_eq!(h.hears(), None, "nobody is there to hear");
         h.seed(&json!({"state": "listening", "agents": []}));
+        assert_eq!(h.hears(), Some(true));
         assert_eq!(h.state(), State::NoHelper);
         let answer = json!({"state": "listening", "muted": {"mic": true},
             "agents": [{"name": "coder", "state": "idle"}]});
         h.seed(&answer);
         assert_eq!((h.state(), h.mic_off()), (State::Listening, true));
+        assert_eq!(h.hears(), Some(false));
         assert_eq!(h.door(Language::En, false), "coder · idle");
     }
 

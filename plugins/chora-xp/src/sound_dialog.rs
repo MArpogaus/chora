@@ -1,10 +1,11 @@
 //! Sounds and Audio Devices Properties, 404 by 455 pixels as on XP, with
-//! two of its tabs:
+//! three of its tabs:
 //!
 //! - Volume: the level of the output, which the sound follows while the
 //!   thumb moves, Mute, and the speaker of the taskbar;
 //! - Sounds: the sound scheme, which is XP's or none, and the events with
-//!   a sound, each of which plays.
+//!   a sound, each of which plays;
+//! - Voice: whether the helper listens to the microphone, at once.
 //!
 //! What chora-xp lacks is gray: the volume of each speaker and source,
 //! other schemes and other sounds for an event. OK and Apply take the
@@ -30,7 +31,7 @@ use crate::{
 const SIZE: [i32; 2] = [398, 423];
 /// The white page below the tabs.
 const PAGE: Rect = [6, 27, 384, 358];
-const TABS: [&str; 2] = ["Volume", "Sounds"];
+const TABS: [&str; 3] = ["Volume", "Sounds", "Voice"];
 /// The slider of the volume, with a tick for each tenth.
 const SLIDER: Rect = [78, 116, 190, 26];
 const TICKS: i32 = 11;
@@ -62,6 +63,8 @@ pub enum Ask {
     Volume(Change),
     /// Play the sound of an event.
     Play(Sound),
+    /// Have the helper listen to the microphone or not.
+    Listen(bool),
     /// Take the choice, and close the dialog or not.
     Apply(Choice, bool),
 }
@@ -84,6 +87,9 @@ pub struct SoundDialog {
     playable: Vec<Sound>,
     /// The icon of the output.
     icon: Option<PathBuf>,
+    /// Whether the helper listens to the microphone; none without a voice
+    /// agent.
+    hears: Option<bool>,
 }
 
 impl SoundDialog {
@@ -105,6 +111,7 @@ impl SoundDialog {
             event: None,
             playable,
             icon,
+            hears: None,
         };
         panel.told(reading);
         panel
@@ -123,6 +130,12 @@ impl SoundDialog {
         true
     }
 
+    /// The voice agent hears the microphone, does not, or is not there.
+    /// Whether the page changes.
+    pub fn listens(&mut self, hears: Option<bool>) -> bool {
+        std::mem::replace(&mut self.hears, hears) != hears
+    }
+
     /// The settings took the choice.
     pub const fn applied(&mut self) {
         self.applied = self.shown;
@@ -137,10 +150,10 @@ impl SoundDialog {
     pub fn page(&self, theme: &Theme) -> Page {
         let body = dialog::face(SIZE).svg(dialog::tab_page(PAGE));
         let mut controls = dialog::tabs(theme, [PAGE[0], PAGE[1]], &TABS, self.tab);
-        let body = if self.tab == 0 {
-            self.volume(theme, body, &mut controls)
-        } else {
-            self.sounds(theme, body, &mut controls)
+        let body = match self.tab {
+            0 => self.volume(theme, body, &mut controls),
+            1 => self.sounds(theme, body, &mut controls),
+            _ => self.voice(theme, body, &mut controls),
         };
         controls.extend(dialog::footer(
             [SIZE[0] - 6, SIZE[1] - 30],
@@ -236,6 +249,28 @@ impl SoundDialog {
         body
     }
 
+    fn voice(&self, theme: &Theme, body: Picture, controls: &mut Vec<Control>) -> Picture {
+        let mut body = dialog::lines(
+            body,
+            [21, 38, 360],
+            &["These settings control the microphone for the helper."],
+        );
+        body = dialog::group_box(theme, body, [16, 72, 366, 116], "Voice recording");
+        body = dialog::lines(
+            body,
+            [46, 126, 320],
+            &[
+                "Other programs keep the microphone. The microphone key",
+                "of the keyboard switches it off for every program.",
+            ],
+        );
+        let listens = self.hears == Some(true);
+        let word = "Let the helper listen to the microphone";
+        let check = Control::check("listens", word, [46, 98, 290, ROW], listens);
+        controls.push(check.enabled(self.hears.is_some()));
+        body
+    }
+
     /// The sound that the arrow plays: that of the chosen event, if the
     /// scheme has sounds and the session can play it.
     fn playing(&self) -> Option<Sound> {
@@ -280,6 +315,11 @@ impl SoundDialog {
         match name {
             "tab-0" => self.tab = 0,
             "tab-1" => self.tab = 1,
+            "tab-2" => self.tab = 2,
+            "listens" => {
+                let hears = self.hears;
+                return hears.map_or(Click::Redraw, |on| Click::Own(Ask::Listen(!on)));
+            }
             "volume" => {
                 return self.set(percent_at(dialog::along(x, SLIDER[2])));
             }
