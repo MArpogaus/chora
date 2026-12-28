@@ -4,7 +4,7 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 09:41 UTC)
+## State (12-28, 10:29 UTC)
 - dev = 74802c0f1 (12-28), CI and its own run green (51 of 51). The owner's live check starts from dev.
 - **Steps 1 to 6 are done.** Weak spot of the tours: empty terminals in construct. New films only in step 8.
 - **Long runs** (`reports/long-runs.md`): all four looks green on 3f1bd9c00, tiling and mc again on 3e3029cc0.
@@ -14,8 +14,8 @@ notes tight. Push back on contradictions.
   cube face nothing says how to get out: four seconds of a hint on entering, as in a window?
 - **Step 7:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`. New on dev with
   74802c0f1: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
-  tests leave no folders. For the session branch: a23c2441a, CI running: the notice "Starting ..." stays until the window shows, the words
-  of tiling's bar stay in place with the volume. After it, committed only: 88fa700f7, the German words of the bar. Then step 8.
+  tests leave no folders. For the session branch: 17fab927a, CI running: the notice "Starting ..." stays until the window
+  shows, the words of tiling's bar stay in place with the volume, the bar speaks German. Then step 8.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after
   `/tmp/claude-0/ct3` was emptied; its links `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
 

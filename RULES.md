@@ -9,7 +9,9 @@ Sources: `archive/pm/STRATEGY.md` (log of rounds, verbatim orders), `archive/pm/
 - **Loop per change:** reproduce on the real path, red test, fix the cause (no visual tuning, no fixed wait, no workaround),
   the tests of the area, commit, push the session branch. One logical change per commit, paths staged by name.
 - **Test levels (12-26).**
-  1. Each change: the unit tests, lints and gates that the change can reach. Nothing else locally.
+  1. Each change: the unit tests, lints and gates that the change can reach. Nothing else locally. `tools/reach.py`, run in
+     the worktree of the code, names them; run them before the push (12-28: two reds in CI that it would have named). Gates share
+     a lock: one after the other, with nothing beside them, after a full `cargo build` (`cargo test` renews only some programs).
   2. Each push: CI runs every check in parallel. Work goes on meanwhile; a red is fixed before the next feature.
   3. A part or a look is ready: its tour, one fresh simulated user, a look at the pictures. Then dev.
   4. A milestone: every tour, the joined film, all gates.
