@@ -5,7 +5,8 @@
 # the master; the pointer takes its grip, moves over the other tile in steps
 # and lets go: the two have changed places.
 # A drag of the space between the two moves it with the pointer: one tile gets
-# wider by what the other loses, and the space keeps its width.
+# wider by what the other loses, and the space keeps its width. Its pill shows
+# while the pointer is over it, and goes with the pointer.
 # Then the focused tile floats. A drag from its grip moves it with the pointer,
 # and it stays where the button goes up. Super and the right button take its
 # left top corner: it follows the pointer, and the right bottom corner stays.
@@ -57,6 +58,11 @@ echo "[{\"pointer_move\": {\"position\": [$sx, $sy]}}, {\"button\": {\"state\": 
     ctl inject - >/dev/null || fail "inject the drag of the space between the tiles"
 until_ok '[ "$(sides)" = "$want" ]' 40 || fail "the space between the tiles does not follow the pointer from $parted to $want: $(sides)"
 ok "a drag of the space between two tiles shares the width anew"
+pill() { ctl query 'id:tsm-HEADLESS-1' | jq -c '.[0].rects != {}'; }
+until_ok '[ "$(pill)" = true ]' 40 || fail "no pill shows under the pointer"
+echo "[{\"pointer_move\": {\"position\": [200, 500]}}]" | ctl inject - >/dev/null || fail "move off the space"
+until_ok '[ "$(pill)" = false ]' 40 || fail "the pill stays when the pointer has left"
+ok "the pill of the space shows under the pointer only"
 
 box() { ctl query 'app_id:chora-probe kind:surface' | jq -c '[.[] | select(.focused)][0].rects["HEADLESS-1"] | map(round)'; }
 key Super+Ctrl+space

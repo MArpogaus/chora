@@ -682,7 +682,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
 }
 
 /// The events that tiling handles.
-const EVENTS: [&str; 27] = [
+const EVENTS: [&str; 29] = [
     chora_kit::system::EVENT,
     "voice.state",
     "voice.say",
@@ -702,6 +702,7 @@ const EVENTS: [&str; 27] = [
     "output.removed",
     "output.pressed",
     "pointer.entered",
+    "pointer.left",
     "pointer.pressed",
     "pointer.moved",
     "pointer.released",
@@ -710,6 +711,7 @@ const EVENTS: [&str; 27] = [
     "input.button",
     "input.ungrabbed",
     "node.key",
+    "effects.dropped",
 ];
 
 /// Whether tiling acts on an event: not for a key, a press, a drag or a
@@ -1852,6 +1854,7 @@ mod tests {
     fn the_watchdog_of_the_core_ends_the_wobble() {
         let (mut tiling, methods) = on_fake_core_with("dropped", &WOBBLY);
         drag_a_floating_window(&mut tiling, &methods);
+        assert!(super::EVENTS.contains(&"effects.dropped"));
         let dropped = Event::EffectsDropped {
             client: NAME.into(),
         };
