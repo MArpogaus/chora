@@ -4,8 +4,8 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 17:15 UTC)
-- dev = 2fc4a2470 (12-28), the session branch green (25 of 25), the own run of dev to be read to its end. The owner's live check starts from dev.
+## State (12-28, 20:00 UTC)
+- dev = 952525cb9 (12-28): session branch and dev's own run green. The owner's live check starts from dev.
 - **Steps 1 to 6 are done, 7 runs:** five rounds, ten users, each finding with its outcome in `reports/users-12-28.md`. The last two
   (Petra, Anton) said "not yet" for faults that are fixed since; in mc no click reached a program after the column showed or went.
 - **Long runs** (`reports/long-runs.md`): on a2e990989 no red, but two faults that the check could not see (12-28: memory at rest, refused
@@ -45,14 +45,14 @@ notes tight. Push back on contradictions.
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
 | 12-29 | done early on 12-28: the microphone (mouse in xp, key in every look), the glass chat scrolls. A new user in mc and tiling (Petra, Anton: done, fixed); **first takes of all four films**, looked through |
-| 12-30 | what the films show (floating and tags by mouse in tiling: done on 12-28) |
+| 12-30 | what the films show: done early on 12-28 (first takes: no red act; the faults seen were of the stage, two of the product: the gap at the clock in the bar, the date of a saved picture) (floating and tags by mouse in tiling: done on 12-28) |
 | 12-31 | the same, with a fresh user in the look that changed most; tidy workspace and `/tmp/xr` |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
 | 01-02 | final takes; only repairs of what is red. Hand-over written |
 | 01-03 | hand-over |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
-After 3 January: the seam in xp, `window.set`, the folder of the kit. Panel and desktop turn neutral when a second look needs them.
+After 3 January: the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. Panel and desktop turn neutral when a second look needs them.
 
 ## Decided by the session, to be told
 - "Structure first" covers what the owner gave no date; what the owner dated January stays there. Told on 12-26.

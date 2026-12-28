@@ -130,15 +130,19 @@ shifts on the Agenda page itself.
 | Petra: Settings say Off while the bar says "listening" | 2927406c7: open settings follow in all three looks |
 | Petra: "Older messages", "Newer messages" do nothing on a click | c7b3a9672 |
 | Anton: the chat opens again far from the newest message | c7b3a9672 |
-| Both: no key for the microphone in the key list | 7d92b139e: a row in tiling, mc and construct; the Help window of xp is full |
+| Both: no key for the microphone in the key list | 7d92b139e and a8925be5c: a row in tiling, mc and construct; the Help window of xp is full |
 | Petra: the round mark beside "Microphone off" opens the chat | 730bf7d93: it switches the microphone (Lena, round 4, saw the same in another look) |
 | Petra: the file dialog is higher than the screen | b1838d112 |
 | Petra: a window dropped on a number of the bar | the strip shows only while a drag is held for a moment; her drags of 0.3 s ended before it |
 | Anton: closing page 7 went to page 1 | so built: back to the page one came from |
-| Petra: a right click on "atlas · listening" does nothing; the notice covers the corner of a window; Super+A does not close the chat | open list |
+| Petra: a right click on "atlas · listening" does nothing | e01865ac2: it switches the microphone |
+| Petra: Super+A does not close the chat | so built: the key brings the person to the chat, Esc closes it |
+| Petra: the notice covers the corner of a window | open list |
 | Petra: the terminal keeps its coloured border while the chat has the keys; a click on Volume moves typing to the terminal | January (event of the core) |
 | Petra: a long message stays in the field for seconds, four lines of it to see | to look at in the films |
 | Anton: a dialog became the page "EVINCE-S4"; list says "Document Viewer", page "Evince" | 181b4dd0a: the page has the name of the list |
-| Anton: "Screenshot saved" gone after the chat; its date breaks in the middle; "Stop" lower than "Esc Close" | open list |
+| Anton: the date of the saved picture breaks in the middle | the balloon names the file, then its folder (0990f6ec3) |
+| Anton: "Stop" lower than "Esc Close" | measured in the film: less than one pixel; left |
+| Anton: "Screenshot saved" gone after the chat | open list |
 | Anton: it listened from the start, unasked (third user) | question to the owner |
 | Both: words (tag, main area, Looks, Units, gtd.org, kernel, idle) | open list |
