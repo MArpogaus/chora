@@ -45,7 +45,7 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 - `runtime`: the plugin runtime: connect, subscribe, export methods, grab bindings, `settings.*`, reconnect; also `runtime_file` and `report(name, err)`, the one log line of a failed request that a look keeps running through.
 - `screencast`: the methods `screencast.*` that a look exports for the recorder.
 - `settings`: the typed YAML settings of a plugin and `settings::Common` (D62, D98).
-- `shared`: the files every look shares in the folder `shared` (`power.sh`, `screenshot.sh`, launcher entries).
+- `shared`: the files every look shares in the folder `shared` (`power.sh`, `screenshot.sh`, `mic.sh`, `brightness.sh`, launcher entries).
 - `swallow`: the Super chords that a face or pane manager binds no action for; use `Runtime::grab_swallowed` after the manager's own grabs and before `end_grabs`, so that a window gets no `Super+q` or `Super+Tab` (D118).
 - `system`: the settings that hold for every look, in `settings.yaml`, and their one door `set`.
 - `terminal`: the terminal programs that chora knows, which are installed, and how each takes a command.

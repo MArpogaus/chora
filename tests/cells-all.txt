@@ -222,6 +222,7 @@ tests/shard-selftest.sh
 tests/size-ratchet-selftest.sh
 tests/sleep-ratchet-selftest.sh
 tests/style-ratchet-selftest.sh
+tests/test_media_keys.py
 tests/tiling-scripts-selftest.sh
 tests/under-load-selftest.sh
 tests/unit.sh

@@ -11,6 +11,7 @@ use std::{
 };
 
 use crate::{
+    audio,
     config::Config,
     core::{Call, Input},
 };
@@ -960,6 +961,9 @@ impl Plugin for Client {
             }
             "mute" => {
                 let Mute { mic, speaker } = runtime::params(params)?;
+                if mic == Some(false) {
+                    audio::open_source();
+                }
                 Call::Mute { mic, speaker }
             }
             _ => return Err(RpcError::method_not_found(method)),

@@ -186,6 +186,19 @@ fn rows_of_the_system_come_first_in_the_order_of_the_actions_then_those_of_the_l
     );
 }
 
+/// The key with the picture of a microphone needs no words; another key
+/// that does the same has a row.
+#[test]
+fn a_key_with_its_own_picture_has_no_row_and_another_one_has() {
+    let mic = Action::System(System::Microphone);
+    let list = [("XF86AudioMicMute", mic.clone()), ("Super+m", mic)];
+    assert_eq!(bound(&list[..1]).len(), 0);
+    let rows = bound(&list);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].words, "Microphone on or off");
+    assert_eq!(rows[0].chords, ["Super+M"]);
+}
+
 #[test]
 fn the_give_keys_are_one_row_in_both_languages() {
     assert_eq!(

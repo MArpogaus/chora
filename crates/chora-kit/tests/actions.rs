@@ -2,7 +2,7 @@
 //! the shared actions are the same in every look, and a look's own names
 //! go to the look.
 
-use chora_kit::actions::{Action, Step, System, Turn};
+use chora_kit::actions::{Action, Level, Step, System, Turn};
 use chora_kit::settings::Common;
 use chora_kit::volume::Change;
 
@@ -28,7 +28,7 @@ fn one(binding: &str) -> Bound {
 
 #[test]
 fn one_binding_gives_one_system_action() {
-    let table: [(&str, System); 15] = [
+    let table: [(&str, System); 17] = [
         ("lock", System::Lock),
         ("power", System::Power),
         ("screenshot", System::Screenshot),
@@ -42,6 +42,8 @@ fn one_binding_gives_one_system_action() {
         ("{give: xp}", System::Give("xp".into())),
         ("{volume: up}", System::Volume(Change::Up)),
         ("{volume: {set: 30}}", System::Volume(Change::Set(30))),
+        ("microphone", System::Microphone),
+        ("{brightness: up}", System::Brightness(Level::Up)),
         ("{desk: next}", System::Desk(Step::Next)),
         ("{cube: left}", System::Cube(Turn::Left)),
     ];
@@ -94,7 +96,10 @@ fn the_common_settings_default_off() {
 }
 
 #[test]
-fn the_shared_scripts_run_lock_power_and_screenshot() {
+fn the_shared_scripts_run_lock_power_screenshot_microphone_and_brightness() {
+    let darker = System::Brightness(Level::Down);
+    assert_eq!(darker.script(), Some(("brightness", &["down"][..])));
+    assert_eq!(System::Microphone.script(), Some(("mic", &[][..])));
     assert_eq!(System::Lock.script(), Some(("power", &["lock"][..])));
     assert_eq!(System::Power.script(), Some(("power", &[][..])));
     assert_eq!(System::Screenshot.script(), Some(("screenshot", &[][..])));

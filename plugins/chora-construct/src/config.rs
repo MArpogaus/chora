@@ -1,7 +1,7 @@
 //! The settings of the plugin (D62). The file `construct.yaml` next to
 //! the crate is the default and the reference.
 
-use chora_kit::actions::System;
+use chora_kit::actions::{Level, System};
 use chora_kit::settings::{Common, Settings};
 use chora_kit::volume::Change;
 use chora_kit::wcag::contrast;
@@ -693,6 +693,9 @@ impl Config {
                     system(System::Volume(Change::Up)),
                     system(System::Volume(Change::Down)),
                     system(System::Volume(Change::Mute)),
+                    system(System::Microphone),
+                    system(System::Brightness(Level::Up)),
+                    system(System::Brightness(Level::Down)),
                 ]
                 .into_iter()
                 .chain(sheet.iter().filter_map(|r| match r.action {
@@ -1273,6 +1276,7 @@ mod tests {
             "Super+v".into(),
             Action::System(System::Volume(Change::Set(30))),
         );
+        (config.common.bindings).insert("Super+m".into(), Action::System(System::Microphone));
         let rows: Vec<_> = (config.help_groups(&Now::default()).into_iter())
             .flat_map(|g| g.rows)
             .collect();
@@ -1280,6 +1284,9 @@ mod tests {
             let Action::System(system) = action else {
                 continue;
             };
+            if chora_kit::keysheet::is_pictured(binding, action) {
+                continue;
+            }
             let words =
                 chora_kit::keysheet::words(system, chora_kit::words::Language::En).expect("words");
             let keys: Vec<Vec<String>> = (config.common.bindings.iter())

@@ -191,6 +191,9 @@ bindings:
   XF86AudioRaiseVolume: {volume: up}
   XF86AudioLowerVolume: {volume: down}
   XF86AudioMute: {volume: mute}
+  XF86AudioMicMute: microphone
+  XF86MonBrightnessUp: {brightness: up}
+  XF86MonBrightnessDown: {brightness: down}
   XF86Back: back
   XF86HomePage: {scene: agenda}
   Super+BTN_LEFT: drag

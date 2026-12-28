@@ -178,6 +178,9 @@ bindings:
   XF86AudioRaiseVolume: {volume: up}
   XF86AudioLowerVolume: {volume: down}
   XF86AudioMute: {volume: mute}
+  XF86AudioMicMute: microphone
+  XF86MonBrightnessUp: {brightness: up}
+  XF86MonBrightnessDown: {brightness: down}
   # The plugin
   # The settings of every view: light or dark, sound, clock, motion. Its
   # last line opens this file in the terminal editor ($EDITOR, else vi);

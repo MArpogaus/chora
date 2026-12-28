@@ -42,6 +42,9 @@
 #   volume-key      XF86AudioRaiseVolume changes the volume (the stand-in
 #                   wpctl)
 #   volume-door     a visible door shows or changes the volume
+#   mic-key         XF86AudioMicMute switches the source of the stand-in
+#                   wpctl off, and the voice agent with it; the next press
+#                   both on, and so does voice.mute, the mark of the helper
 #   clock-door      a clock is visible
 #
 # Helpers:
@@ -96,7 +99,7 @@
 # shellcheck source=../gate-lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../gate-lib.sh"
 
-doors_cells="keys-key keys-alias keys-names keys-door f1-free launcher-key launcher-door launcher-chat helper-key helper-door helper-none lock-key lock-door power-key power-door screenshot-key screenshot-door volume-key volume-door clock-door"
+doors_cells="keys-key keys-alias keys-names keys-door f1-free launcher-key launcher-door launcher-chat helper-key helper-door helper-none lock-key lock-door power-key power-door screenshot-key screenshot-door volume-key volume-door mic-key clock-door"
 
 doors_fakes() {
     fakes=$(mktemp -d "${TMPDIR:-/tmp}/gate-doors.XXXXXX")
@@ -108,7 +111,8 @@ doors_fakes() {
         printf '#!/bin/sh\necho %s "$@" >>"%s"\n' "$what" "$marks" >"$fakes/$what"
     done
     # shellcheck disable=SC2016 # the stand-in reads the level itself
-    printf '#!/bin/sh\necho wpctl "$@" >>"%s"\ncase " $* " in *" get-volume "*) echo "Volume: $(cat "%s")" ;; esac\n' "$marks" "$fakes/level" >"$fakes/wpctl"
+    printf '#!/bin/sh\necho wpctl "$@" >>"%s"\ncase " $* " in *" get-volume @DEFAULT_AUDIO_SOURCE@ "*) echo "Volume: 0.50$(cat "%s")" ;; *" get-volume "*) echo "Volume: $(cat "%s")" ;; *" set-mute @DEFAULT_AUDIO_SOURCE@ 1 "*) echo " [MUTED]" >"%s" ;; *" set-mute @DEFAULT_AUDIO_SOURCE@ 0 "*) : >"%s" ;; esac\n' "$marks" "$fakes/source" "$fakes/level" "$fakes/source" "$fakes/source" >"$fakes/wpctl"
+    : >"$fakes/source"
     echo 0.50 >"$fakes/level"
     # shellcheck disable=SC2016 # the stand-in expands its own arguments
     printf '#!/bin/sh\necho grim "$@" >>"%s"\nfor last; do :; done\n: >"$last"\n' "$marks" >"$fakes/grim"
@@ -228,6 +232,19 @@ check_launcher_key() {
     unmark
     key Super+space
     marked '^fuzzel'
+}
+source_hears() { [ ! -s "$fakes/source" ]; }
+voice_hears() { ctl call voice state | jq -e ".muted.mic == ($1 | not)" >/dev/null; }
+cell_mic_key() {
+    source_hears || return 1
+    key XF86AudioMicMute
+    until_ok 'voice_hears false' 20 && ! source_hears || return 1
+    key XF86AudioMicMute
+    until_ok 'voice_hears true' 20 && source_hears || return 1
+    key XF86AudioMicMute
+    until_ok 'voice_hears false' 20 || return 1
+    ctl call voice mute '{"mic": false}' >/dev/null
+    until_ok source_hears 20
 }
 check_power_key() {
     unmark

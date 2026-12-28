@@ -216,6 +216,11 @@ pub fn perform<H: Host>(host: &mut H, system: &System) -> Result<(), H::Error> {
         System::Desk(step) => host.desk(*step),
         System::Cube(turn) => host.cube(*turn),
         System::Screencast => host.screencast(),
-        System::Drag | System::Lock | System::Power | System::Screenshot => Ok(()),
+        System::Drag
+        | System::Lock
+        | System::Power
+        | System::Screenshot
+        | System::Microphone
+        | System::Brightness(_) => Ok(()),
     }
 }

@@ -29,6 +29,16 @@ pub enum Turn {
     Right,
 }
 
+/// A way to go of a level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Level {
+    /// More.
+    Up,
+    /// Less.
+    Down,
+}
+
 /// What a binding does in every look.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -58,6 +68,10 @@ pub enum System {
     Screencast,
     /// Changes the volume of the default sound output.
     Volume(Change),
+    /// Switches the microphone off for every program, or on again.
+    Microphone,
+    /// Makes the screen of a laptop brighter or darker.
+    Brightness(Level),
     /// Asks the focused window to close.
     Close,
     /// Gives the focused window to the window manager of this name (D55).
@@ -85,7 +99,8 @@ impl System {
 
     /// Whether the action is one of the keys that every look has: it works
     /// in the walk and as a grab in a pane, the launcher, the key list, the
-    /// settings, the chat, lock, power, the screenshot and the volume.
+    /// settings, the chat, lock, power, the screenshot, the volume, the
+    /// microphone and the brightness.
     #[must_use]
     pub const fn in_every_look(&self) -> bool {
         matches!(
@@ -99,18 +114,23 @@ impl System {
                 | Self::Screenshot
                 | Self::Screencast
                 | Self::Volume(_)
+                | Self::Microphone
+                | Self::Brightness(_)
         )
     }
 
     /// The shared script that runs the action and its arguments, for
-    /// [`crate::shared::command`]: the locker, the power menu and the
-    /// screenshot.
+    /// [`crate::shared::command`]: the locker, the power menu, the
+    /// screenshot, the microphone and the brightness.
     #[must_use]
     pub fn script(&self) -> Option<(&'static str, &'static [&'static str])> {
         match self {
             Self::Lock => Some(("power", &["lock"])),
             Self::Power => Some(("power", &[])),
             Self::Screenshot => Some(("screenshot", &[])),
+            Self::Microphone => Some(("mic", &[])),
+            Self::Brightness(Level::Up) => Some(("brightness", &["up"])),
+            Self::Brightness(Level::Down) => Some(("brightness", &["down"])),
             _ => None,
         }
     }
@@ -128,7 +148,7 @@ pub enum Action<L> {
 
 /// The actions of the system that a binding spells as a plain name; `help`
 /// and `show_keys` are old spellings of `keys`.
-const NAMES: [&str; 13] = [
+const NAMES: [&str; 14] = [
     "terminal",
     "launcher",
     "keys",
@@ -140,12 +160,13 @@ const NAMES: [&str; 13] = [
     "power",
     "screenshot",
     "screencast",
+    "microphone",
     "close",
     "drag",
 ];
 
 /// The actions of the system that a binding spells as a map with one key.
-const WORDS: [&str; 5] = ["run", "volume", "give", "desk", "cube"];
+const WORDS: [&str; 6] = ["run", "volume", "brightness", "give", "desk", "cube"];
 
 /// The old spellings of the three volume keys of the construct, read for
 /// one release: the plain name and the change that it stands for.

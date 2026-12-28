@@ -215,7 +215,9 @@ with up to 400 characters of the result. It goes into the history as a
 marked note (a message of the user that quotes it), neither an answer of
 the LLM nor an instruction; so do the words and questions of the ACP agents.
 
-Mute: `voice.mute` has two separate switches. A muted mic starts no turn
+Mute: `voice.mute` has two separate switches. `mic: false`
+also switches the microphone of the machine on (`wpctl`), which the key
+`XF86AudioMicMute` may have switched off. A muted mic starts no turn
 by VAD, and no barge-in; PTT still records, because the key is an
 explicit request. A muted speaker plays no TTS and no earcons; the reply
 text still goes to `last_reply` and to the HUD.

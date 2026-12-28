@@ -72,6 +72,9 @@ bindings:
   XF86AudioRaiseVolume: {volume: up}
   XF86AudioLowerVolume: {volume: down}
   XF86AudioMute: {volume: mute}
+  XF86AudioMicMute: microphone
+  XF86MonBrightnessUp: {brightness: up}
+  XF86MonBrightnessDown: {brightness: down}
 # The shell command of the key terminal; its window becomes a pane in
 # the view direction.
 # For tests only: take the keys of input.inject as keys of the user. Off,

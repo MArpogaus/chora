@@ -46,6 +46,9 @@ bindings:
   XF86AudioRaiseVolume: {volume: up}
   XF86AudioLowerVolume: {volume: down}
   XF86AudioMute: {volume: mute}
+  XF86AudioMicMute: microphone
+  XF86MonBrightnessUp: {brightness: up}
+  XF86MonBrightnessDown: {brightness: down}
   Ctrl+Alt+Left: {cube: left}
   Ctrl+Alt+Right: {cube: right}
   Ctrl+Alt+Shift+Left: {carry: left}

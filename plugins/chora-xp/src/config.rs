@@ -378,7 +378,7 @@ mod tests {
     /// Every key that xp handles, with the action that the default
     /// `bindings` give it (F2). A key of a
     /// `System` action has the same spelling as in every other look.
-    const HANDLED: [(&str, &str); 26] = [
+    const HANDLED: [(&str, &str); 29] = [
         ("Super+Super_L", r#""tap""#),
         ("Super+Super_R", r#""tap""#),
         ("Ctrl+Escape", r#""start""#),
@@ -401,6 +401,9 @@ mod tests {
         ("XF86AudioRaiseVolume", r#"{"volume":"up"}"#),
         ("XF86AudioLowerVolume", r#"{"volume":"down"}"#),
         ("XF86AudioMute", r#"{"volume":"mute"}"#),
+        ("XF86AudioMicMute", r#""microphone""#),
+        ("XF86MonBrightnessUp", r#"{"brightness":"up"}"#),
+        ("XF86MonBrightnessDown", r#"{"brightness":"down"}"#),
         ("Ctrl+Alt+Left", r#"{"cube":"left"}"#),
         ("Ctrl+Alt+Right", r#"{"cube":"right"}"#),
         ("Ctrl+Alt+Shift+Left", r#"{"carry":"left"}"#),

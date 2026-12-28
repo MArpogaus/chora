@@ -129,9 +129,12 @@ const fn place(action: &KeyAction) -> (&'static str, u8) {
         KeyAction::System(System::Volume(volume::Change::Up)) => (GROUPS[3], 12),
         KeyAction::System(System::Volume(volume::Change::Down)) => (GROUPS[3], 13),
         KeyAction::System(System::Volume(volume::Change::Mute)) => (GROUPS[3], 14),
-        KeyAction::System(System::Screencast | System::Volume(volume::Change::Set(_))) => {
-            (GROUPS[3], 20)
-        }
+        KeyAction::System(
+            System::Screencast
+            | System::Volume(volume::Change::Set(_))
+            | System::Microphone
+            | System::Brightness(_),
+        ) => (GROUPS[3], 20),
     }
 }
 
@@ -677,7 +680,7 @@ mod tests {
         for (binding, action) in defaults() {
             let has_row = match &action {
                 KeyAction::Look(look) => own_words(*look).is_some(),
-                KeyAction::System(_) => true,
+                KeyAction::System(_) => !keysheet::is_pictured(&binding, &action),
             };
             if has_row {
                 assert!(
@@ -747,11 +750,15 @@ mod tests {
             "Super+v".into(),
             KeyAction::System(System::Volume(volume::Change::Set(30))),
         );
+        bindings.insert("Super+m".into(), KeyAction::System(System::Microphone));
         let rows = rows(&bindings, all);
         for (binding, action) in &bindings {
             let KeyAction::System(system) = action else {
                 continue;
             };
+            if keysheet::is_pictured(binding, action) {
+                continue;
+            }
             let words = keysheet::words(system, Language::En).expect("words");
             assert!(
                 rows.iter()

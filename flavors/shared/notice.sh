@@ -6,7 +6,9 @@
 # Without either, the words go to stderr. `opens_when_pressed FILE` waits
 # until that balloon ends, a minute at most, and opens the file with
 # open.sh when the person pressed it. A script that somebody waits for
-# puts it in the background.
+# puts it in the background. `flash APP SUMMARY` shows a line for 1.5
+# seconds that the next one of the same APP replaces, for a key that is
+# pressed again and again; it needs `runtime` of runtime.sh.
 json() {
     printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
 }
@@ -22,6 +24,17 @@ notice() {
     command -v notify-send >/dev/null 2>&1 && notify-send -a "$1" "$2" "$3" 2>/dev/null && return 0
     echo "$(basename "$0"): $2 $3" >&2
     return 0
+}
+flash() {
+    flashed=${runtime:?}/chora-flash.$1
+    before=$(cat "$flashed" 2>/dev/null)
+    reply=$(choractl call notify notify.show \
+        "{\"app\": $(json "$1"), \"summary\": $(json "$2"), \"replaces\": ${before:-null}, \"expire_ms\": 1500}" \
+        2>/dev/null) || {
+        notify-send -a "$1" -t 1500 "$2" 2>/dev/null
+        return 0
+    }
+    printf '%s' "$reply" | sed -n 's/.*"id": *\([0-9][0-9]*\).*/\1/p' >"$flashed"
 }
 opens_when_pressed() {
     [ -n "$noticed" ] || return 0

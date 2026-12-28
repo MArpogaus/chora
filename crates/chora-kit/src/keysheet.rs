@@ -4,7 +4,7 @@
 //! one look are named by the look. A look draws its own costume around
 //! the rows: its groups, its caps, its order.
 
-use crate::actions::{Action, Step, System, Turn};
+use crate::actions::{Action, Level, Step, System, Turn};
 use crate::volume::Change;
 use crate::words::Language;
 
@@ -99,6 +99,9 @@ pub fn words(system: &System, language: Language) -> Option<String> {
             &format!("Set the volume to {percent}%"),
             &format!("Lautstärke auf {percent} %"),
         ),
+        System::Microphone => pick("Microphone on or off", "Mikrofon an oder aus"),
+        System::Brightness(Level::Up) => pick("Screen brighter", "Bildschirm heller"),
+        System::Brightness(Level::Down) => pick("Screen darker", "Bildschirm dunkler"),
         System::Close => pick("Close window", "Fenster schließen"),
         System::Give(to) => pick(
             &format!("Give window to {to}"),
@@ -125,7 +128,7 @@ fn launch(de: bool) -> String {
 }
 
 /// The place of an action of the system in a key list: the order of
-/// [`System`], the three volume keys in the order of the keys.
+/// [`System`], the volume keys in the order of the keys.
 const fn rank(system: &System) -> u8 {
     match system {
         System::Run(_) => 0,
@@ -142,14 +145,29 @@ const fn rank(system: &System) -> u8 {
         System::Volume(Change::Down) => 11,
         System::Volume(Change::Mute) => 12,
         System::Volume(Change::Set(_)) => 13,
-        System::Close => 14,
-        System::Give(_) => 15,
-        System::Drag => 16,
-        System::Desk(Step::Next) => 17,
-        System::Desk(Step::Previous) => 18,
-        System::Cube(Turn::Left) => 19,
-        System::Cube(Turn::Right) => 20,
+        System::Microphone => 14,
+        System::Brightness(Level::Up) => 15,
+        System::Brightness(Level::Down) => 16,
+        System::Close => 17,
+        System::Give(_) => 18,
+        System::Drag => 19,
+        System::Desk(Step::Next) => 20,
+        System::Desk(Step::Previous) => 21,
+        System::Cube(Turn::Left) => 22,
+        System::Cube(Turn::Right) => 23,
     }
+}
+
+/// Whether the keyboard itself shows what a binding does: the keys of the
+/// microphone and of the brightness carry their picture, and a key list
+/// tells only the other keys that do the same.
+#[must_use]
+pub fn is_pictured<L>(binding: &str, action: &Action<L>) -> bool {
+    let pictured = matches!(
+        action,
+        Action::System(System::Microphone | System::Brightness(_))
+    );
+    pictured && binding.starts_with("XF86")
 }
 
 /// The rows of `bindings`, one per wording: the actions of the system
@@ -158,7 +176,7 @@ const fn rank(system: &System) -> u8 {
 /// the words that the look gives it: for an action of the look they are
 /// the only words (none: no row), for an action of the system they
 /// replace the words of kit (none: those words). Bindings of one wording
-/// share a row.
+/// share a row; one that [`is_pictured`] has none.
 pub fn rows<'a, L: Clone + 'a>(
     bindings: impl IntoIterator<Item = (String, &'a Action<L>)>,
     language: Language,
@@ -166,6 +184,9 @@ pub fn rows<'a, L: Clone + 'a>(
 ) -> Vec<Row<L>> {
     let mut found: Vec<(Option<u8>, Row<L>)> = Vec::new();
     for (binding, action) in bindings {
+        if is_pictured(&binding, action) {
+            continue;
+        }
         let (place, words) = match action {
             Action::System(system) => (
                 Some(rank(system)),

@@ -265,6 +265,7 @@ fn the_keys_of_every_look_are_the_shared_ones() {
         System::Power,
         System::Screenshot,
         System::Volume(Change::Mute),
+        System::Microphone,
     ];
     assert!(shared.iter().all(System::in_every_look));
     let own = [

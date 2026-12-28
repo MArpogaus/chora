@@ -454,6 +454,9 @@ pub fn cap(key: &str) -> String {
         "XF86AudioRaiseVolume" => "Vol+".into(),
         "XF86AudioLowerVolume" => "Vol-".into(),
         "XF86AudioMute" => "Mute".into(),
+        "XF86AudioMicMute" => "Mic".into(),
+        "XF86MonBrightnessUp" => "Light+".into(),
+        "XF86MonBrightnessDown" => "Light-".into(),
         key if key.chars().count() == 1 => key.to_uppercase(),
         key => {
             let mut chars = key.chars();
@@ -558,6 +561,8 @@ mod tests {
         assert_eq!(cap("XF86AudioRaiseVolume"), "Vol+");
         assert_eq!(cap("XF86AudioLowerVolume"), "Vol-");
         assert_eq!(cap("XF86AudioMute"), "Mute");
+        assert_eq!(cap("XF86AudioMicMute"), "Mic");
+        assert_eq!(cap("XF86MonBrightnessUp"), "Light+");
     }
 
     #[test]

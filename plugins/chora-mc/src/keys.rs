@@ -214,6 +214,7 @@ pub fn all(config: &Config, holder: Holder) -> Vec<Row> {
             Action::System(System::Screenshot) => (9, 2),
             Action::System(System::Settings) => (9, 3),
             Action::System(System::Volume(Change::Up | Change::Mute)) => (9, 4 + place),
+            Action::System(System::Microphone | System::Brightness(_)) => (9, usize::MAX),
             Action::Look(Look::PreviousScene | Look::Back | Look::Swallow)
             | Action::System(
                 System::Keys
@@ -294,7 +295,9 @@ mod tests {
      {
         let config = config();
         let rows = all(&config, Holder::Window);
-        assert_eq!(rows.len(), config.common.bindings.len() - 7, "{rows:?}");
+        let told = (config.common.bindings.iter())
+            .filter(|(binding, action)| !chora_kit::keysheet::is_pictured(binding, action));
+        assert_eq!(rows.len(), told.count() - 7, "{rows:?}");
     }
 
     #[test]

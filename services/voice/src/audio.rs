@@ -34,6 +34,21 @@ fn spawn(cmd: &[String], stdin: Stdio, stdout: Stdio) -> io::Result<Child> {
         .spawn()
 }
 
+/// Switches the microphone of the machine on, which the key
+/// `XF86AudioMicMute` may have switched off for every program: an agent that
+/// says that it listens must hear. A machine without `wpctl` has no such
+/// switch.
+pub fn open_source() {
+    thread::spawn(|| {
+        let _ = Command::new("wpctl")
+            .args(["set-mute", "@DEFAULT_AUDIO_SOURCE@", "0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    });
+}
+
 /// The VAD hears the mic with a gain that lifts its recent peak level
 /// to `VAD_PEAK`; the gain is at most `VAD_PEAK / VAD_MIN_PEAK`. The
 /// peak halves in about 30 s without louder sound.
