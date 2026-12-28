@@ -4,8 +4,8 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 07:00 UTC)
-- dev = 6689440d5 (12-28), its own run green. The owner's live check starts from here: zbus 6.9 (notices survive an odd message), Print
+## State (12-28, 08:15 UTC)
+- dev = b6e6c1955 (12-28), its own run green. The owner's live check starts from here: zbus 6.9 (notices survive an odd message), Print
   alone takes a screenshot (D123, told), open terminals of tiling take the new theme, the grip moves a floating window.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks): all runs with their red rounds
@@ -21,10 +21,10 @@ notes tight. Push back on contradictions.
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and mc (as documented): fine for the ZBook? The font of mc pulls
   330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a cube face nothing says how to get out: since 12-05
   no hint may stand over a look; four seconds on entering, as in a window (your word of 12-25)?
-- **Step 7** runs. Nora (tiling), Jonas (mc), 12-28: `reports/users-12-28.md`, all bugs fixed. On the session branch, CI running: b6e6c1955
-  (e38b201ce on top): drag the space between tiles, notices, "pointer left" and "effects dropped" in tiling, words of The Morning, the
-  chart of Mission Control, keyboard kept over a rebuilt page in mc, Settings in the program list. Now Mara (tiling) and Theo (mc).
-- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 23 GB free on 12-28.
+- **Step 7** runs: `reports/users-12-28.md`. First round (Nora, Jonas): all bugs fixed, on dev. Second round (Mara, Theo): nothing
+  blocks; fixed on the session branch cf56a3289, CI running: a gear in tiling's bar, mc's key rows tell who has the keyboard, German key
+  list. Next: a click on the notice of a screenshot opens the picture (three of four asked), then a judge.
+- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 16 GB free on 12-28.
 
 ## Why the way of working changes
 | Seen | Consequence |
@@ -82,9 +82,9 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 ## Open list
 - **All:** window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** layout names, "tags" and "Looks" wording, bar and borders change colour at different speeds, bright border while the chat has the keys, words of the bar move with the level.
+- **tiling:** no mouse way to float or to send to a tag, buttons over those of Document Viewer, layout names, "tags" and "Looks" wording, bar and borders change colour at different speeds, bright border while the chat has the keys, words of the bar move with the level.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
-- **mc:** a dropped window shows after 673 ms (492 on 11-19), no arrow up, bold Inter in the question,
+- **mc:** two screenshots, one notice; the overlay shows only "TESTS"; small writing from a sofa; a dropped window shows after 673 ms (492 on 11-19), no arrow up, bold Inter in the question,
 - **After 3 January, owner's word:** two windows on one page in mc (its design is one).
 - **Tests:** One `clock.step` over 10 s in round 96, cause unknown.
