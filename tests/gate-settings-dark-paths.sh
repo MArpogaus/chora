@@ -164,7 +164,7 @@ cell_mouse_xp() {
 launcher_cell() {
     local look=$1 door_x=$2 door_y=$3 row_x=$4 dir spid _ row_y before
     dir=$(mktemp -d "${TMPDIR:-/tmp}/settings-dark-paths.XXXXXX")
-    tmp_dirs+=("$dir")
+    tmp_dirs+=("$dir" "$dir.out" "$dir.err")
     (
         mkdir -m 700 "$dir/none"
         [ ! -d /usr/share/glib-2.0 ] || ln -s /usr/share/glib-2.0 "$dir/none/glib-2.0"

@@ -10,7 +10,7 @@
 # A launch whose script is missing ends with failure and chora-notify shows
 # the reason (`chora-tiling --launch power` from a copy of the binary that
 # finds no flavor folder). chora-notify shows one card at a time and the
-# card of the screenshot shows 10 s while the failure notice waits in the
+# card of the screenshot shows 6 s while the failure notice waits in the
 # queue (`waiting` of state.get), so the gate dismisses that card first.
 #
 # Usage: tests/gate-tiling-notice.sh   BIN: directory with the binaries

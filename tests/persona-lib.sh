@@ -14,7 +14,7 @@ spid=
 dir=
 persona_dir() {
     dir=$(mktemp -d "${TMPDIR:-/tmp}/$1.XXXXXX")
-    tmp_dirs+=("$dir")
+    tmp_dirs+=("$dir" "$dir.out" "$dir.err")
 }
 persona_up() {
     spid=$!

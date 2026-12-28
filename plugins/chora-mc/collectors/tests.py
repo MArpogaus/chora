@@ -115,7 +115,7 @@ def main():
         params = json.dumps(
             {
                 "content": "overlay",
-                "title": f"Tests  ·  {time.strftime('%H:%M')}  ·  Super+F12",
+                "title": f"Tests  ·  {time.strftime('%H:%M')}",
                 "lines": lines or ["nothing to show: no gh, gates or chora here"],
             },
             ensure_ascii=False,

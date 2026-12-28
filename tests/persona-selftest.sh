@@ -4,7 +4,8 @@
 # stand-ins in the PATH of the session and write `NAME ARGS` to
 # PERSONA_CALLS, so a persona that picks Stand By never suspends the host;
 # a session can have a second look (FLAVOR+FLAVOR); the client persona-check
-# has the grants that tests/persona/check.py needs.
+# has the grants that tests/persona/check.py needs. A green gate leaves
+# nothing of its session behind.
 #
 # Usage: tests/persona-selftest.sh   BIN: the binaries (default target/debug)
 set -u
@@ -20,6 +21,18 @@ out=$(python3 -I "$repo/tests/persona/test_act_wait.py" 2>&1) || fail "the selft
 ok "act.py: a slow check does not hold the persona, every check runs, an input waits for the checks before it"
 
 persona_dir persona-selftest
+
+kept=$dir/kept
+mkdir "$kept"
+(
+    tmp_dirs=()
+    TMPDIR=$kept persona_dir gate
+    : >"$dir.out"
+    : >"$dir.err"
+    gate_cleanup 0
+)
+[ -z "$(ls -A "$kept")" ] || fail "a green gate leaves files of its persona session: $(ls -A "$kept")"
+ok "a green gate leaves nothing of its persona session"
 
 start() {
     PERSONA_DIR=$dir CHORA_BIN=$bin "$repo/tests/persona/session.sh" "$@" >"$dir.out" 2>"$dir.err" &
@@ -280,8 +293,8 @@ echo "$out" | grep -q '^task C2 pass' || fail "construct: C2 is red with a windo
 echo "$out" | grep -E '^breach I[13] ' >/dev/null &&
     fail "construct: the checker reads no state of the xp child: $(echo "$out" | grep -E '^breach I[13] ' | head -n 3)"
 ok "the checker counts the windows of the xp child of a cube as shown (no I1, no I3)"
-python3 -I "$repo/tests/test_acts.py" WithChildren >/dev/null 2>"$dir.unit" ||
-    fail "the checker reads a child that is no face manager, or shows a face behind the front: $(tail -n 5 "$dir.unit")"
+python3 -I "$repo/tests/test_acts.py" WithChildren >/dev/null 2>"$dir/unit" ||
+    fail "the checker reads a child that is no face manager, or shows a face behind the front: $(tail -n 5 "$dir/unit")"
 ok "the checker reads a child only as a face manager, and shows only the front face (negative cases)"
 
 stop_session
