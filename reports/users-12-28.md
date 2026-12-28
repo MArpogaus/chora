@@ -29,3 +29,7 @@ Liked: the key list, the notice with the path, the chat beside the windows.
 10. After the terminal closed, the page before showed, not the program still open.
 11. "Listening" from the start makes a person uneasy.
 Liked: the chat, the keys at the right, the light theme. Seen and fine: volume and Muted with the column hidden, the key list closes on a click.
+
+## What came of it (12-28)
+Fixed: Nora 1, 2, 7, 9; Jonas 1, 2 (Escape). Nora 3: no bug, a terminal with bash takes "Escape, e" as Alt+e; she had pressed
+Escape before. Nora 5: not reproduced, float and back keeps the place in four tries. Open: the rest, in PLAN where it matters.

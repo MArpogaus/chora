@@ -4,17 +4,14 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 06:10 UTC)
-- dev = 4327d9c46 (12-28, 05:22): zbus 6.9 (RUSTSEC-2026-0724: one odd message ended the notices for the session, seen on Fedora), two
-  fixes of checks. The owner's live check starts from here.
+## State (12-28, 07:00 UTC)
+- dev = 6689440d5 (12-28), its own run green. The owner's live check starts from here: zbus 6.9 (notices survive an odd message), Print
+  alone takes a screenshot (D123, told), open terminals of tiling take the new theme, the grip moves a floating window.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks): all runs with their red rounds
   and causes in `reports/long-runs.md`. **All four looks green on the programs of 3f1bd9c00**, 55 minutes each: construct 71, xp 72,
-  tiling 74, mc 73 (its first run had 3 reds, a fault of the check). No crash, no leak over the bound of 4 MB for 1000 acts. Five bugs of the
+  tiling 74, mc 73. No crash, no leak over the bound of 4 MB for 1000 acts. Five bugs of the
   product found so. New runs only when the core or the focus code of a look changed.
-  xp grows once by 14 MB, then stays level; cause unknown.
-- Found so and fixed: a hidden window with the keyboard in mc, keyboard lost after the chat, clicks swallowed for 10 s after the
-  launcher of tiling, a chat opened right after login without its look, no keyboard after a program ended while construct flew to it.
 - **Package** built from 2c0b7e9ab (12-27, 13:30 UTC) and installed on a clean Fedora 44: `gate-package-starts.sh` ok in all four looks; a
   login session per look shows itself, opens programs, takes a screenshot; a tag on the second bar of tiling changes that screen only.
   The gate runs only in `packages.yaml` (pull requests, releases) and leaves a waybar running when no systemd ends it. Before step 8 once
@@ -24,9 +21,9 @@ notes tight. Push back on contradictions.
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and mc (as documented): fine for the ZBook? The font of mc pulls
   330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a cube face nothing says how to get out: since 12-05
   no hint may stand over a look; four seconds on entering, as in a window (your word of 12-25)?
-- **Step 7** runs. On the session branch, CI running: 548ccc4af. Print alone takes a screenshot (D123: a key more in the core's list, tell
-  the owner), nothing beside Shut down in the power menu, a click in mc's key list closes it, open terminals of tiling take the new theme
-  (seen with foot 1.27). Users of 12-28: Nora (tiling), Jonas (mc).
+- **Step 7** runs. Nora (tiling) and Jonas (mc), 12-28, both "not yet": `reports/users-12-28.md`. On the session branch, CI running:
+  d5c7341bb. Drag the space between tiles, a program that opens no window says so, Escape closes the overlay of mc, a second screenshot
+  ends the first notice, tiling hears "pointer left" and "effects dropped" (it never asked for either). Then fresh users for tiling, mc.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 23 GB free on 12-28.
 
 ## Why the way of working changes
@@ -85,10 +82,11 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 ## Open list
 - **All:** window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** layout names, "tags" wording,
-  bar and borders change colour at different speeds.
+- **tiling:** layout names, "tags" and "Looks" wording, bar and borders change colour at different speeds, no door to the settings for the
+  mouse, bright border while the chat has the keys, words of the bar move with the level.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
-- **mc:** a dropped window shows after 673 ms (492 on 11-19), the Morning page speaks to engineers, "The day" twice, no arrow up, bold Inter in the question.
+- **mc:** a dropped window shows after 673 ms (492 on 11-19), the Morning page speaks to engineers, "The day" twice, no arrow up, bold Inter in the question,
+  no key for "Close window", "Evince" for Document Viewer, the CPU chart breaks its line.
 - **After 3 January, owner's word:** two windows on one page in mc (its design is one).
 - **Tests:** One `clock.step` over 10 s in round 96, cause unknown.
