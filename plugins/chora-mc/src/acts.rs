@@ -93,45 +93,7 @@ impl Mc {
     }
 }
 
-/// The scroll of a finger or a roll that makes one step of the volume, in
-/// logical pixels.
-const NOTCH: f64 = 40.0;
-/// A pause after which a scroll event starts a new gesture and drops the
-/// rest of the last one.
-const GESTURE_GAP: std::time::Duration = std::time::Duration::from_millis(300);
-
 impl Mc {
-    /// How many steps of the volume a scroll event makes, positive down
-    /// (rmm2-3): a wheel makes one per notch (`discrete`), a finger or a
-    /// roll adds its `dy` up to one per [`NOTCH`] pixels, so that a swipe
-    /// of a touchpad never goes from the middle to the end in one gesture.
-    /// `now` is the time of the event.
-    pub(crate) fn wheel_steps(
-        &mut self,
-        dy: f64,
-        discrete: [f64; 2],
-        source: chora_scene::ScrollSource,
-        now: std::time::Instant,
-    ) -> i32 {
-        let notches = match source {
-            chora_scene::ScrollSource::Wheel if discrete[1] != 0.0 => discrete[1],
-            _ => dy / NOTCH,
-        };
-        let fresh = self.wheel_at.is_none_or(|at| now - at > GESTURE_GAP);
-        self.wheel_at = Some(now);
-        if fresh || notches * self.wheel_acc < 0.0 {
-            self.wheel_acc = 0.0;
-        }
-        self.wheel_acc += notches;
-        let mut steps = 0;
-        while self.wheel_acc.abs() >= 1.0 {
-            let sign = self.wheel_acc.signum();
-            steps += if sign < 0.0 { -1 } else { 1 };
-            self.wheel_acc -= sign;
-        }
-        steps
-    }
-
     /// The hit token of the door that the keys reached.
     pub(crate) fn door_hit(&self) -> Option<String> {
         self.door_focus.map(|i| format!("door:{}", DOORS[i]))
@@ -229,7 +191,7 @@ impl Mc {
         if !node.ends_with("-doors-volume-hit") && !node.starts_with(crate::level::LEVEL) {
             return self.scroll_page(node, dy);
         }
-        let steps = self.wheel_steps(dy, discrete, source, std::time::Instant::now());
+        let steps = (self.wheel).steps(dy, discrete, source, std::time::Instant::now());
         let change = if steps < 0 {
             chora_kit::volume::Change::Up
         } else {
@@ -338,7 +300,7 @@ impl Host for Mc {
         } else if let Err(err) = self.sheet_takes_keyboard() {
             crate::log::log_warn!("keys: {err}");
         }
-        if self.keys == crate::keys::List::All && self.chat == crate::Chat::Open {
+        if self.keys == crate::keys::List::All && self.chat.open {
             self.chat_close();
         }
         if let Err(err) = self.render() {

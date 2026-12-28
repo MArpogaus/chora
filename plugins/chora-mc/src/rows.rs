@@ -14,7 +14,7 @@ use chora_kit::{
 use chora_scene::ipc::ClientError;
 
 use crate::{
-    Chat, Mc, config, keys,
+    Mc, config, keys,
     level::Bar,
     region::{Content, FULL_LIST_WORDS, Item, Put, Region},
 };
@@ -217,7 +217,7 @@ impl Mc {
             return Ok(());
         }
         self.level_close();
-        if self.chat == Chat::Open {
+        if self.chat.open {
             self.chat_close();
         }
         let column = self.column_box().is_none();

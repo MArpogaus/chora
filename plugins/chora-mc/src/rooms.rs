@@ -99,22 +99,20 @@ impl Mc {
     }
 
     /// The left edge of the pill. While the chat is open the host moves
-    /// the word of the pill into it for a moment (Super+a): the edge read
-    /// before stays, and only the badge of a muted mic, which may appear
-    /// meanwhile, moves it to the left (rmmr1-1). The chat counts as open
+    /// the word of the pill into it for a moment (Super+a), and puts the
+    /// pill and the badge of a muted mic where they cover no text of the
+    /// page: the edge read before stays (rmmr1-1). The chat counts as open
     /// when the event has not come yet but its node stands: the node is
     /// asked before and after the read, so a word that moved between the
     /// two asks is never taken (sh-50).
     fn read_pill(&mut self) -> Result<Option<f64>, ClientError> {
-        if self.chat != crate::Chat::Open && !self.chat_drawn()? {
+        if !self.chat.open && !self.chat_drawn()? {
             let left = leftmost(|id| self.rect(id))?;
             if !self.chat_drawn()? {
                 return Ok(left);
             }
         }
-        let badge = leftmost(|id| if id == BADGE { self.rect(id) } else { Ok(None) })?;
-        let kept = self.rooms.pill_left;
-        Ok(kept.map_or(badge, |kept| Some(badge.map_or(kept, |b| b.min(kept)))))
+        Ok(self.rooms.pill_left)
     }
 
     /// What the pill and the card take now. A card counts only when it

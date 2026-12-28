@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
-    Chat, ClientError, Mc, NAME,
+    ClientError, Mc, NAME,
     region::{Content, Item, Kind, Put, Region},
 };
 
@@ -154,7 +154,7 @@ impl Mc {
     /// the newest: the title and the time, and the text under them.
     pub(crate) fn notice_items(&self, slot: i32, id: &str, content: &Content) -> Vec<Item> {
         let mut list: Vec<&Notice> = self.printed.notices.iter().collect();
-        if list.is_empty() || self.chat == Chat::Open {
+        if list.is_empty() || self.chat.open {
             return Vec::new();
         }
         list.sort_by_key(|n| (!n.urgent, std::cmp::Reverse(n.id)));

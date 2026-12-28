@@ -650,8 +650,7 @@ impl Mc {
     /// The box of the chat in the margin column, while it is open, or of
     /// the card of a question, and the column shows.
     pub fn chat_slot(&self) -> Option<[f64; 4]> {
-        self.slot
-            .filter(|_| self.chat == crate::Chat::Open || self.asked.is_some())
+        self.slot.filter(|_| self.chat.open || self.asked.is_some())
     }
 
     /// Tells the HUD host where the chat goes, when the box or the output
@@ -1761,8 +1760,8 @@ mod tests {
     /// into the chat for a moment, and the header end and the date stay
     /// where they are, with the column shown and hidden (Super+n), the
     /// pill alone and with the badge of a muted mic, at 1280x720 and
-    /// 1024x768 (rmmr1-1, rpm2-5 a); a badge that appears while the chat
-    /// is open may still move the end to the left.
+    /// 1024x768 (rmmr1-1, rpm2-5 a); also as the badge goes with the pill
+    /// or appears there, where the host lets it cover no text.
     #[test]
     fn the_header_end_stays_while_the_chat_opens_over_the_pill() {
         let cases = [[1280, 720], [1024, 768]]
@@ -1781,15 +1780,15 @@ mod tests {
             mc.toggled.insert(Region::Right, shown);
             let case = format!("{size:?} badge {badge} column shown {shown}");
             let before = mc.boxes_of("agenda")[&Region::Header];
-            mc.chat = crate::Chat::Open;
+            mc.chat.open = true;
             pill.lock().unwrap().insert("hud-word".into(), 764.0);
             mc.learn_rooms().unwrap();
             let open = mc.boxes_of("agenda")[&Region::Header];
             assert_eq!(open, before, "Super+a moves the date: {case}");
             pill.lock().unwrap().insert("hud-badge".into(), 300.0);
             mc.learn_rooms().unwrap();
-            let moved = mc.boxes_of("agenda")[&Region::Header][2];
-            assert!(moved < before[2], "the badge may move it left: {case}");
+            let open = mc.boxes_of("agenda")[&Region::Header];
+            assert_eq!(open, before, "the badge moves the date: {case}");
         }
     }
 
@@ -1806,7 +1805,7 @@ mod tests {
         let mut mc = mc_with_pill([1280, 720], &pill);
         mc.learn_rooms().unwrap();
         let before = mc.boxes_of("agenda")[&Region::Header];
-        assert_eq!(mc.chat, crate::Chat::Closed, "no event has come");
+        assert!(!mc.chat.open, "no event has come");
         pill.lock().unwrap().insert("hud-chat".into(), 860.0);
         pill.lock().unwrap().insert("hud-word".into(), 764.0);
         mc.learn_rooms().unwrap();

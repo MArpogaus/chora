@@ -271,9 +271,7 @@ impl Mc {
                 .cloned();
             let keys = |c: &String| contents[c].kind == Kind::Keys;
             let whole = self.keys == crate::keys::List::All && slots.iter().any(|(_, c)| keys(c));
-            let asked = self.asked.is_some()
-                && self.chat == crate::Chat::Closed
-                && self.holds_chat(region, name);
+            let asked = self.asked.is_some() && !self.chat.open && self.holds_chat(region, name);
             let stays = |c: &String| {
                 let kind = contents[c].kind;
                 if asked {
@@ -408,7 +406,7 @@ impl Mc {
         let (title, text) = self.content_text(name, content, scene);
         let (mut text, hit) = self.filled(region, (name, scene), &text);
         let id = format!("{}-{name}", self.region_id(region));
-        if content.folds && self.chat == crate::Chat::Open && !region.is_line() {
+        if content.folds && self.chat.open && !region.is_line() {
             return self.folded_items(slot, &id, content, (&title, &text));
         }
         let quiet = content.empty && text.is_empty() && !region.is_line();
@@ -456,7 +454,7 @@ impl Mc {
     fn chat_items(&self, slot: i32, name: &str, content: &Content, region: Region) -> Vec<Item> {
         let id = format!("{}-{name}", self.region_id(region));
         let margin = self.ty("margin", None);
-        let open = self.chat == crate::Chat::Open;
+        let open = self.chat.open;
         let place = Item {
             put: Put::Slot,
             ..Item::text(format!("{id}-slot"), slot, margin.props(" "), !open)
@@ -587,7 +585,7 @@ impl Mc {
     /// rows of the short list give way, but not the first, which opens the
     /// whole list.
     fn key_items(&self, slot: i32, name: &str, content: &Content, region: Region) -> Vec<Item> {
-        if self.chat == crate::Chat::Open {
+        if self.chat.open {
             return Vec::new();
         }
         if let Some(open) = self.rows {

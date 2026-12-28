@@ -87,7 +87,7 @@ fn an_open_chat_folds_the_notices_into_a_line() {
     let mut mc = testing::mc_on(&core, "printed-chat", [1280, 720]);
     mc.show("agenda", false).unwrap();
     show(&mut mc, &[(1, "Mail", false), (3, "Rain", false)]);
-    mc.chat = crate::Chat::Open;
+    mc.chat.open = true;
     assert_eq!(words(&mc, "-notices"), ["2 notices", "Show"]);
 }
 

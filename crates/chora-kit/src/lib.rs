@@ -42,6 +42,7 @@ pub mod terminal;
 pub mod testing;
 pub mod volume;
 pub mod wcag;
+pub mod wheel;
 pub mod wm;
 pub mod wobbly;
 pub mod words;

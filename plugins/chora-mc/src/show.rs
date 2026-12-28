@@ -1,5 +1,5 @@
 use super::{
-    Chat, ClientError, Command, Easing, FADE, Kind, Mc, Panel, PropsUpdate, RpcError, Scene,
+    ClientError, Command, Easing, FADE, Kind, Mc, Panel, PropsUpdate, RpcError, Scene,
     ShaderEffect, Shaders, TRAIL, Target, Uniform, keys, launch, name_of, page_id, pane_tag_update,
     panel_id, region, regions_on_top, scene_id, wait,
 };
@@ -220,10 +220,10 @@ impl Mc {
     }
 
     /// The keyboard for a scene that the user shows: to its window, or to
-    /// the node of a page, so that the plain keys of the page arrive. An
-    /// open chat keeps the keyboard.
+    /// the node of a page, so that the plain keys of the page arrive. The
+    /// field of the chat keeps the keyboard while it has it.
     pub(crate) fn keyboard_to(&mut self, name: &str, window: Option<String>) -> Vec<Command> {
-        if self.chat == Chat::Open {
+        if self.chat.keys {
             self.focus.surface.clone_from(&window);
             return Vec::new();
         }

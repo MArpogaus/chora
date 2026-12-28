@@ -468,7 +468,7 @@ mod tests {
                 helper(&mut mc);
             }
             if state == "chat" {
-                mc.chat = crate::Chat::Open;
+                mc.chat.open = true;
             }
             if state == "keys" {
                 mc.keys = List::All;

@@ -261,13 +261,13 @@ struct SoloParams {
     shown: Option<bool>,
 }
 
-/// Whether the HUD host shows the chat in the margin column.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Chat {
-    /// The column shows the door.
-    Closed,
-    /// The column holds the box of the chat.
-    Open,
+/// The chat that the HUD host shows in the margin column.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Chat {
+    /// The column holds the box of the chat; else it shows the door.
+    open: bool,
+    /// The field of the chat has the keyboard.
+    keys: bool,
 }
 
 /// A content alone in a region, and whether the region showed by a
@@ -462,10 +462,8 @@ struct Mc {
     printed: notices::Printed,
     /// How far the page of a scene scrolled down, by scene.
     scroll: BTreeMap<String, f64>,
-    /// The wheel that a touchpad or a roll has not yet made a step of.
-    wheel_acc: f64,
-    /// When the last scroll event came.
-    wheel_at: Option<std::time::Instant>,
+    /// The steps of the wheel over the volume door.
+    wheel: chora_kit::wheel::Wheel,
 }
 
 fn main() -> ExitCode {
@@ -609,15 +607,14 @@ impl Mc {
             rows: None,
             sheet_window: None,
             keys_plain: std::cell::Cell::new(false),
-            chat: Chat::Closed,
+            chat: Chat::default(),
             slot: None,
             slot_sent: None,
             line_sent: None,
             asked: None,
             printed: notices::Printed::default(),
             scroll: BTreeMap::new(),
-            wheel_acc: 0.0,
-            wheel_at: None,
+            wheel: chora_kit::wheel::Wheel::default(),
         };
         mc.keep_texts();
         mc
@@ -1575,7 +1572,7 @@ mod tests {
         let (mut mc, model) = crate::testing::mc("chat-escape", [1280, 800]);
         mc.show("agenda", true).unwrap();
         mc.show("morning", true).unwrap();
-        mc.chat = super::Chat::Open;
+        mc.chat.open = true;
         mc.press(&super::page_id("morning"), [[100.0, 100.0]; 2], false)
             .unwrap();
         let focused = model
@@ -1786,9 +1783,12 @@ mod tests {
     fn the_keyboard_waits_for_the_chat_and_goes_to_the_page_after() {
         let (mut mc, _) = crate::testing::mc("keyboard-chat", [1280, 800]);
         mc.show("agenda", false).unwrap();
-        mc.chat = crate::Chat::Open;
+        mc.chat = crate::Chat {
+            open: true,
+            keys: true,
+        };
         assert_eq!(mc.keyboard_to("agenda", None).len(), 0);
-        mc.chat = crate::Chat::Closed;
+        mc.chat = crate::Chat::default();
         assert_eq!(mc.keyboard_back().len(), 2);
         mc.windows.insert("agenda".into(), "s1".into());
         let back = mc.keyboard_back();
@@ -1821,7 +1821,7 @@ mod tests {
     fn the_open_chat_leaves_the_words_of_no_helper_to_the_host() {
         let (mut mc, _) = crate::testing::mc("chat-none", [1280, 800]);
         mc.show("agenda", false).unwrap();
-        mc.chat = crate::Chat::Open;
+        mc.chat.open = true;
         let items = right_items(&mc);
         assert!(items.iter().any(|i| i.id.ends_with("-chat-slot")));
         assert_eq!(text_of(&items, "-chat-none"), None);
@@ -2629,6 +2629,37 @@ mod tests {
         };
         mc.event(keyboard).unwrap();
         assert_eq!(mc.state().unwrap()["focus"], json!({"holder": null}));
+    }
+
+    /// The program list took the keyboard from the field of the open chat:
+    /// the program that the person starts there gets it. While they type
+    /// in the field, a window that comes leaves them the keyboard.
+    #[test]
+    fn a_window_waits_for_the_field_of_the_chat_and_not_for_the_chat() {
+        use chora_kit::runtime::Plugin as _;
+        let (mut mc, _model) = crate::testing::mc("chat-window", [1280, 800]);
+        mc.show("agenda", false).unwrap();
+        mc.event(chat_event("assistant", true, "test")).unwrap();
+        let keyboard = |on: bool| chora_scene::Event::Emitted {
+            event: "assistant.chat.keyboard".into(),
+            client: "assistant".into(),
+            data: json!({"on": on}),
+        };
+        let window = || Some("s1".to_owned());
+        mc.event(keyboard(true)).unwrap();
+        assert_eq!(mc.keyboard_to("agenda", window()), [], "they type");
+        mc.event(keyboard(false)).unwrap();
+        let given = mc.keyboard_to("agenda", window());
+        assert_eq!(given.first(), Some(&chora_kit::wm::focus::give("s1")));
+        mc.event(keyboard(true)).unwrap();
+        let asked = chora_kit::testing::created_asked("s1", Some("mc"));
+        mc.lifecycle(&asked).unwrap();
+        let given = mc.keyboard_to("agenda", window());
+        assert_eq!(
+            given.first(),
+            Some(&chora_kit::wm::focus::give("s1")),
+            "the field got the keyboard back as the list closed"
+        );
     }
 
     /// A docked app that had the keyboard before the chat opened gets it

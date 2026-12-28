@@ -52,6 +52,7 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 - `testing`: `FakeCore` and the script of a test over it (D96); use it in every plugin test.
 - `volume`: the volume of the default output through `wpctl`, on a thread of its own.
 - `wcag`: the contrast of two colours; use it for a colour that text stands on.
+- `wheel`: a wheel, a finger or a roll in whole steps; use it for what moves by steps, as the volume or the lines of a chat.
 - `wobbly`: the model of wobbly windows, a spring grid.
 - `words`: the word tables and `Language` (D102, D105); use them for every word on the screen.
 - `xdg`: the XDG base directories, where empty and relative values do not count; the runtime and cache directories are `chora_scene::paths` (D101).

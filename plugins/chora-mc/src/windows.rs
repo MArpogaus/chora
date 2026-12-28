@@ -30,9 +30,15 @@ impl Mc {
     }
 
     /// An event of the life of a window: the book decides which windows
-    /// are mc's, and mc settles what it proposes.
+    /// are mc's, and mc settles what it proposes. A window that the person
+    /// asked for takes the keyboard also from the field of the chat, which
+    /// gets it back in between as the program list closes.
     pub(crate) fn lifecycle(&mut self, event: &Event) -> Result<(), ClientError> {
-        let token = Created::of(event).and_then(|created| created.token);
+        let created = Created::of(event);
+        if created.as_ref().is_some_and(|created| created.asked) {
+            self.chat.keys = false;
+        }
+        let token = created.and_then(|created| created.token);
         let named = Book::announced_app(event).map_or(Named::Ask, |app_id| Named::Is {
             app_id: app_id.map(str::to_owned),
             token,

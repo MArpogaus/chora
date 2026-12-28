@@ -3,8 +3,8 @@
 
 use crate::notices::SERVER;
 use crate::{
-    ASSISTANT, AddLine, Chat, Holder, Look, Mc, NAME, Put, Query, SetContent, Show, SoloParams,
-    Toggle, VOICE, agent, config, keys, mic, page_id, region, region::MAX_LINES,
+    ASSISTANT, AddLine, Holder, Look, Mc, NAME, Put, Query, SetContent, Show, SoloParams, Toggle,
+    VOICE, agent, config, keys, mic, page_id, region, region::MAX_LINES,
 };
 use chora_kit::runtime;
 use chora_scene::ipc::{ClientError, RpcError};
@@ -141,7 +141,8 @@ impl Mc {
             VOICE => self.follow(event, client, data),
             ASSISTANT if event == "assistant.chat" => self.chat_drawer(&data),
             ASSISTANT if event == "assistant.chat.keyboard" => {
-                if data["on"] == true {
+                self.chat.keys = data["on"] == true;
+                if self.chat.keys {
                     self.focus.lose();
                 }
                 Ok(())
@@ -226,10 +227,11 @@ impl Mc {
         };
         let here = data.get("output").and_then(Value::as_str) == Some(output.as_str());
         let open = here && data.get("open").and_then(Value::as_bool) == Some(true);
-        if open == (self.chat == Chat::Open) {
+        if open == self.chat.open {
             return Ok(());
         }
-        self.chat = if open { Chat::Open } else { Chat::Closed };
+        self.chat.open = open;
+        self.chat.keys &= open;
         if open {
             self.rows = None;
             self.keys = crate::keys::List::Six;
@@ -255,7 +257,7 @@ impl Mc {
     fn keys_to_page_over_chat(&mut self, node: &str) -> Result<(), ClientError> {
         let ours = self.windows.values().chain(self.docks.values());
         let Some(name) = (self.current.clone())
-            .filter(|_| self.chat == Chat::Open && !ours.into_iter().any(|s| s == node))
+            .filter(|_| self.chat.open && !ours.into_iter().any(|s| s == node))
         else {
             return Ok(());
         };
@@ -311,7 +313,7 @@ impl Mc {
             "Home" | "XF86HomePage" => Look::Scene(self.settings.value.default_scene.clone()),
             "Right" => Look::NextScene,
             "Left" => Look::PreviousScene,
-            "Escape" if self.chat == Chat::Open => return self.chat_close(),
+            "Escape" if self.chat.open => return self.chat_close(),
             "Escape" => {
                 self.plain_turn = true;
                 self.back();
@@ -353,7 +355,7 @@ impl Mc {
     /// ended to work, as when the keyboard moves between a window and its
     /// page.
     pub(crate) fn sync_keys(&mut self) -> Result<(), ClientError> {
-        let named = self.chat == Chat::Closed && self.built && self.current.is_some();
+        let named = !self.chat.open && self.built && self.current.is_some();
         if named && self.page_keys_work() != self.keys_plain.get() {
             self.render()?;
         }
@@ -380,7 +382,7 @@ impl Mc {
             .and_then(|c| self.windows.get(c))
             .cloned();
         if let Some(window) = window
-            && self.chat == Chat::Closed
+            && !self.chat.open
         {
             let focus = self.focus.to(Some(window));
             if let Err(err) = self.apply(vec![focus]).and_then(|()| self.sync_keys()) {
@@ -396,8 +398,7 @@ impl Mc {
         let current = self.current.clone();
         let window = current.as_ref().and_then(|c| self.windows.get(c)).cloned();
         let holds = window.as_ref().is_some_and(|w| {
-            matches!(self.focus.holder(NAME, |s| s == w), Holder::Window(_))
-                && self.chat == Chat::Closed
+            matches!(self.focus.holder(NAME, |s| s == w), Holder::Window(_)) && !self.chat.open
         });
         self.plain_turn = true;
         match current {
