@@ -58,6 +58,18 @@ pub struct Row {
     pub binding: Option<String>,
 }
 
+/// Who has the keyboard on the page that shows: its keys differ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Holder {
+    /// The page, and it has no window.
+    Page,
+    /// The page of a window, as after a plain turn: Enter gives the window
+    /// the keyboard.
+    PageOfWindow,
+    /// The window: every plain key is its own, Escape too.
+    Window,
+}
+
 impl Row {
     fn new(key: &str, words: &str, binding: Option<&str>) -> Self {
         Self {
@@ -135,9 +147,24 @@ fn row_of(row: &keysheet::Row<Look>) -> Row {
     Row::new(&key, &row.words, Some(&row.binding))
 }
 
-/// The rows that always show; `plain` on a page, where the arrows alone
-/// turn it.
-pub fn short(config: &Config, plain: bool) -> Vec<Row> {
+/// The last row: a page goes back with Escape, which a window takes itself;
+/// it has the key that closes it.
+fn last(config: &Config, holder: Holder) -> Option<Row> {
+    if holder != Holder::Window {
+        return Some(back(config));
+    }
+    let close = |row: &&keysheet::Row<Look>| row.action == Action::System(System::Close);
+    sheet(config).iter().find(close).map(row_of)
+}
+
+/// Enter gives the window of the page the keyboard.
+fn enter(holder: Holder) -> Option<Row> {
+    (holder == Holder::PageOfWindow).then(|| Row::new("Enter", "Type in the window", None))
+}
+
+/// The rows that always show: on a page the arrows alone turn it.
+pub fn short(config: &Config, holder: Holder) -> Vec<Row> {
+    let plain = holder != Holder::Window;
     let sheet = sheet(config);
     let find = |want: &dyn Fn(&Bound<Look>) -> bool| sheet.iter().find(|row| want(&row.action));
     let mut rows = Vec::new();
@@ -145,12 +172,13 @@ pub fn short(config: &Config, plain: bool) -> Vec<Row> {
     rows.extend(
         find(&|a| *a == Action::Look(Look::NextScene)).and_then(|n| page_row(config, n, plain)),
     );
+    rows.extend(enter(holder));
     rows.extend(find(&|a| matches!(a, Action::System(System::Run(_)))).map(row_of));
     rows.extend(find(&|a| *a == Action::System(System::Chat)).map(row_of));
     rows.extend(
         find(&|a| *a == Action::Look(Look::Toggle(crate::region::Region::Right))).map(row_of),
     );
-    rows.push(back(config));
+    rows.extend(last(config, holder));
     rows
 }
 
@@ -163,7 +191,9 @@ pub fn short(config: &Config, plain: bool) -> Vec<Row> {
 /// one row: `Super+Alt+1-4`, and the drag follows it. The key of the
 /// screencast has no row, since the list holds 21 rows at 720 pixels: the
 /// task card and the notice of the recording name it.
-pub fn all(config: &Config, plain: bool) -> Vec<Row> {
+/// The page of a window has nothing to scroll, but a window to type in.
+pub fn all(config: &Config, holder: Holder) -> Vec<Row> {
+    let plain = holder != Holder::Window;
     let scene_at = |name: &str| config.order.iter().position(|n| n == name);
     let mut found: Vec<(u8, usize, Row)> = Vec::new();
     for (place, row) in sheet(config).into_iter().enumerate() {
@@ -177,7 +207,6 @@ pub fn all(config: &Config, plain: bool) -> Vec<Row> {
                 (6, usize::from(*region != crate::region::Region::Header))
             }
             Action::Look(Look::Solo { .. }) => (7, 0),
-            Action::System(System::Close) if !plain => (3, 1),
             Action::System(System::Give(_)) => (8, 0),
             Action::System(System::Drag) => (8, usize::MAX),
             Action::System(System::Lock) => (9, 0),
@@ -209,15 +238,15 @@ pub fn all(config: &Config, plain: bool) -> Vec<Row> {
             let binding = binding.map(|r| r.binding);
             let home = Row::new("Home", "First page", binding.as_deref());
             found.push((rank, 1, home));
-            let scroll = Row::new("\u{2191}\u{2009}\u{2193}", "Scroll the page", None);
-            found.push((rank, 2, scroll));
+            let scroll = || Row::new("\u{2191}\u{2009}\u{2193}", "Scroll the page", None);
+            found.push((rank, 2, enter(holder).unwrap_or_else(scroll)));
         }
     }
     let (give, words) = keysheet::give_row(Language::En);
     found.push((8, usize::MAX - 1, Row::new(&give, &words, None)));
     found.sort_by_key(|(rank, at, _)| (*rank, *at));
     let mut rows: Vec<Row> = found.into_iter().map(|(_, _, row)| row).collect();
-    rows.push(back(config));
+    rows.extend(last(config, holder));
     rows
 }
 
@@ -249,11 +278,11 @@ mod tests {
 
     #[test]
     fn six_rows_name_the_keys_of_the_bindings() {
-        let rows = short(&config(), false);
+        let rows = short(&config(), Holder::Page);
         assert_eq!(rows.len(), 6, "{rows:?}");
         assert_eq!(rows[0].key, "Super+F1");
         assert_eq!(rows[0].words, "All keys");
-        assert_eq!(rows[1].key, "Super+←\u{2009}→");
+        assert_eq!(rows[1].key, "←\u{2009}→");
         assert_eq!(rows[1].binding.as_deref(), Some("Super+Right"));
         assert_eq!(rows[2].key, "Super+Space");
         assert_eq!(rows[5].key, "Esc");
@@ -264,26 +293,29 @@ mod tests {
     fn the_full_list_has_a_row_for_each_task_but_the_keys_the_aliases_and_one_for_the_page_and_the_give_keys()
      {
         let config = config();
-        let rows = all(&config, false);
-        assert_eq!(rows.len(), config.common.bindings.len() - 6, "{rows:?}");
+        let rows = all(&config, Holder::Window);
+        assert_eq!(rows.len(), config.common.bindings.len() - 7, "{rows:?}");
     }
 
     #[test]
     fn the_full_list_has_no_more_rows_than_the_column_holds_at_720() {
-        let rows = all(&config(), true);
+        let rows = all(&config(), Holder::Page);
         assert!(rows.len() <= 21, "{} rows: {rows:?}", rows.len());
     }
 
     #[test]
     fn the_full_list_names_the_drag_beside_the_give_keys() {
-        let rows = all(&config(), false);
+        let rows = all(&config(), Holder::Window);
         let drag = rows.iter().find(|r| r.words == "Drag window");
         assert_eq!(drag.map(|r| r.key.as_str()), Some("Super+drag"), "{rows:?}");
     }
 
     #[test]
     fn the_full_list_goes_by_task_in_the_words_of_the_short_list() {
-        let words: Vec<String> = all(&config(), true).into_iter().map(|r| r.words).collect();
+        let words: Vec<String> = all(&config(), Holder::Page)
+            .into_iter()
+            .map(|r| r.words)
+            .collect();
         let want = [
             "Turn the page",
             "First page",
@@ -314,22 +346,38 @@ mod tests {
     /// the window of a page.
     #[test]
     fn a_page_with_a_window_names_the_key_that_closes_it() {
-        let close = |plain| {
-            let rows = all(&config(), plain).into_iter();
+        let close = |holder| {
+            let rows = all(&config(), holder).into_iter();
             rows.filter(|r| r.words == "Close window").count()
         };
-        assert_eq!([close(false), close(true)], [1, 0]);
+        assert_eq!([close(Holder::Window), close(Holder::Page)], [1, 0]);
+    }
+
+    /// Escape goes to the window that has the keyboard, so no row says that
+    /// it goes back; and a page that has it over its window names the key
+    /// that lets the person type. A simulated user typed into nothing.
+    #[test]
+    fn the_rows_tell_who_has_the_keyboard() {
+        let config = config();
+        for rows in [short, all] {
+            let has = |holder, key: &str| rows(&config, holder).iter().any(|r| r.key == key);
+            let of = |holder| [has(holder, "Enter"), has(holder, "Esc")];
+            assert_eq!(of(Holder::Page), [false, true]);
+            assert_eq!(of(Holder::PageOfWindow), [true, true]);
+            assert_eq!(of(Holder::Window), [false, false]);
+            assert!(rows(&config, Holder::PageOfWindow).len() <= 21);
+        }
     }
 
     #[test]
     fn a_page_names_the_plain_arrows_and_keeps_the_binding_of_the_click() {
         let page = |rows: &[Row]| rows.iter().position(|r| r.words == "Turn the page");
-        for rows in [short(&config(), true), all(&config(), true)] {
+        for rows in [short(&config(), Holder::Page), all(&config(), Holder::Page)] {
             let at = page(&rows).unwrap();
             assert_eq!(rows[at].key, "←\u{2009}→", "{rows:?}");
             assert_eq!(rows[at].binding.as_deref(), Some("Super+Right"));
         }
-        let rows = all(&config(), true);
+        let rows = all(&config(), Holder::Page);
         let at = page(&rows).unwrap();
         assert_eq!(rows[at + 1].key, "Home");
         assert_eq!(rows[at + 1].words, "First page");
@@ -338,11 +386,11 @@ mod tests {
 
     #[test]
     fn a_page_names_the_scroll_keys_beside_home() {
-        let rows = all(&config(), true);
+        let rows = all(&config(), Holder::Page);
         assert_eq!(rows[2].key, "↑\u{2009}↓", "{rows:?}");
         assert_eq!(rows[2].words, "Scroll the page");
         assert_eq!(rows[2].binding, None);
-        let rows = all(&config(), false);
+        let rows = all(&config(), Holder::Window);
         assert!(rows.iter().all(|r| r.words != "Scroll the page"));
     }
 }

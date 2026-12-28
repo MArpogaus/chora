@@ -178,7 +178,7 @@ fn mc_14_the_chat_body_is_19_and_the_arrow_keys_have_no_space_after_the_plus() {
     let hud = include_str!("../hud/hud.yaml");
     assert!(hud.contains("chat:\n  style: plain\n  font: TeX Gyre Pagella\n  size: 19"));
     let (mc, _) = crate::testing::mc("minor-keys", [1280, 800]);
-    let rows = crate::keys::short(&mc.settings.value, false);
+    let rows = crate::keys::short(&mc.settings.value, crate::keys::Holder::Window);
     assert_eq!(rows[1].key, "Super+←\u{2009}→", "{rows:?}");
 }
 

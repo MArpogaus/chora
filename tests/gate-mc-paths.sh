@@ -409,7 +409,8 @@ cell_terminal_chat() {
     until_ok '[ "$(current)" = terminal ]' 20 || fail "no terminal page: $(current)"
     sleep 2
     has_text "Chat with a helper ..." || fail "the terminal page has no door of the chat"
-    has_text "Back one step" || fail "the terminal page has no key list"
+    has_text "Hide this column" || fail "the terminal page has no key list"
+    has_text "Back one step" && fail "the list promises Esc while the terminal has the keyboard"
     [ "$(rect_of right-edge)" = "[860.0,37.0,1.0,738.0]" ] || fail "the terminal page has no hairline of the column: $(rect_of right-edge)"
     wait_exported assistant || fail "the assistant exports no methods"
     ctl call assistant chat.show '{"name": "atlas"}' >/dev/null || fail "chat.show"
@@ -427,7 +428,7 @@ cell_terminal_chat() {
         in_column "$chat" || fail "after the page turn the chat is not in the column: $chat"
         has_text "Esc  Close" || fail "after the page turn the chat has no head"
     else
-        has_text "Back one step" || fail "the chat closed with the page turn, but the key list is not back"
+        has_text "Hide this column" || fail "the chat closed with the page turn, but the key list is not back"
     fi
     [ "$(rect_of right-edge)" = "[860.0,37.0,1.0,738.0]" ] || fail "after the page turn the hairline of the column is gone"
     ctl call assistant chat.hide '{}' >/dev/null || fail "chat.hide"

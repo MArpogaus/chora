@@ -597,10 +597,16 @@ impl Mc {
         let full = self.keys == crate::keys::List::All;
         let plain = self.page_keys_work();
         self.keys_plain.set(plain);
+        let window = (self.current.as_ref()).is_some_and(|c| self.windows.contains_key(c));
+        let holder = match (plain, window) {
+            (false, _) => crate::keys::Holder::Window,
+            (true, true) => crate::keys::Holder::PageOfWindow,
+            (true, false) => crate::keys::Holder::Page,
+        };
         let rows = if full {
-            crate::keys::all(config, plain)
+            crate::keys::all(config, holder)
         } else {
-            crate::keys::short(config, plain)
+            crate::keys::short(config, holder)
         };
         let id = format!("{}-{name}", self.region_id(region));
         let title = if full { "All keys" } else { "Keys" };

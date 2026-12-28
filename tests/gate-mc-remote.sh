@@ -179,6 +179,7 @@ cell_foot_keys() {
     [ ! -s "$keys" ] || fail "$what: Escape reached the program (mc-65): $(od -An -c "$keys" | tr -s ' ')"
     act key Right >/dev/null
     until_ok '[ "$(current)" = keycat ]' 40 || fail "$what: no page of the program for Return: $(current)"
+    until_ok 'texts | grep -qx "Type in the window"' 40 || fail "$what: no row says that Enter lets the person type"
     act key Return >/dev/null
     pace 1
     act type x >/dev/null
