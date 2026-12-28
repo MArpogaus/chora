@@ -340,7 +340,7 @@ pub struct State {
     pub windows: HashMap<String, Window>,
     /// Activations of surfaces before their `surface.created`: the token
     /// travels with that event.
-    pub pending_activations: Vec<(WlSurface, String)>,
+    pub pending_activations: Vec<(WlSurface, crate::protocols::Activation)>,
     pub assets: Assets,
     next_surface: u64,
     pub ipc: Ipc,
@@ -2108,6 +2108,35 @@ mod tests {
         tap(&mut core, TYPED, false);
         wayland.activate_layer(&mut core, &field, &token);
         field_has_no_keyboard(&core, &first, "the person kept typing");
+    }
+
+    /// `surface.created` says whether the person asked for the window, so
+    /// that a look gives it the keyboard over what they type in.
+    #[test]
+    fn a_new_window_says_whether_the_person_asked_for_it() {
+        let asked = |after: &dyn Fn(&mut Core) -> String| {
+            let (mut core, mut wayland, mut wm, _first, _second) = two_windows();
+            wm.ok(
+                &mut core,
+                "events.subscribe",
+                json!({"events": ["surface.created"]}),
+            );
+            let token = after(&mut core);
+            wayland.activated_toplevel(&mut core, "new", &token, true);
+            let events = wm.events_now(&mut core);
+            let created = events
+                .iter()
+                .find(|e| e["params"]["event"] == "surface.created");
+            created.expect("a window")["params"]["asked"] == true
+        };
+        assert!(asked(&act_token), "their key started it");
+        assert!(!asked(&token), "a start without a press");
+        let typed = |core: &mut Core| {
+            let token = act_token(core);
+            tap(core, TYPED, false);
+            token
+        };
+        assert!(!asked(&typed), "they went on typing");
     }
 
     #[test]

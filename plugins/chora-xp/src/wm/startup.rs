@@ -200,6 +200,7 @@ impl Wm {
                 to: node.to.clone(),
                 pid: None,
                 token: None,
+                asked: false,
                 parent: None,
             };
             let changes = self.book.claim(&node.id, node.to.as_deref(), None);

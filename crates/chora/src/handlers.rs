@@ -145,19 +145,22 @@ impl State {
 
     /// The process of the surface's client and the activation token that
     /// mapped it, for `surface.created`.
-    fn created_origin(&mut self, surface: &WlSurface) -> (Option<u32>, Option<String>) {
+    fn created_origin(
+        &mut self,
+        surface: &WlSurface,
+    ) -> (Option<u32>, Option<crate::protocols::Activation>) {
         let pid = self
             .display_handle
             .get_client(surface.id())
             .ok()
             .and_then(|c| c.get_credentials(&self.display_handle).ok())
             .map(|c| c.pid.cast_unsigned());
-        let token = self
+        let activation = self
             .pending_activations
             .iter()
             .position(|(s, _)| s == surface)
             .map(|i| self.pending_activations.remove(i).1);
-        (pid, token)
+        (pid, activation)
     }
 
     /// The window manager of a new toplevel when the pointer is over a
@@ -191,7 +194,8 @@ impl State {
                 continue;
             };
             let info = self.surface_info(&id);
-            let (pid, token) = self.created_origin(toplevel.wl_surface());
+            let (pid, activation) = self.created_origin(toplevel.wl_surface());
+            let asked = activation.as_ref().is_some_and(|a| a.asked);
             let parent = toplevel.parent().and_then(|p| self.surface_id(&p));
             self.emit(&Event::SurfaceCreated {
                 surface: id.clone(),
@@ -200,7 +204,8 @@ impl State {
                 decoration: info.decoration,
                 to,
                 pid,
-                token,
+                token: activation.map(|a| a.token),
+                asked,
                 parent,
             });
             self.send_early_requests(&id);

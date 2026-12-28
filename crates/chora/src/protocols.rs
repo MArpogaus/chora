@@ -292,8 +292,12 @@ impl XdgActivationHandler for State {
             return;
         }
         self.pending_activations.retain(|(s, _)| *s != surface);
-        self.pending_activations
-            .push((surface.clone(), token.as_str().to_owned()));
+        let asked = self.last_press_of_the_person(&token_data);
+        let activation = Activation {
+            token: token.as_str().to_owned(),
+            asked,
+        };
+        self.pending_activations.push((surface, activation));
     }
 }
 
@@ -312,6 +316,14 @@ fn token_allowed(
 
 /// How old the last real press may be when a token takes it as its act.
 pub(crate) const ACT_AGE: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// The activation of a toplevel that no plugin knows yet.
+pub(crate) struct Activation {
+    /// The token that the client activated with.
+    pub token: String,
+    /// Whether the token carries the last press of the person.
+    pub asked: bool,
+}
 
 /// The act that a token carries: the serial of the press and the time of
 /// the mint.
@@ -362,22 +374,26 @@ fn token_focused_and_fresh(focused: bool, age: std::time::Duration) -> bool {
 
 impl State {
     /// Whether a token with an act may give the keyboard to an on-demand
-    /// layer surface: the client is unnamed, the session is not locked, the
-    /// token is at most `MAX_TOKEN_AGE` old, and its act is unused and
-    /// still the last real press, because a later press means that the
-    /// person moved on.
+    /// layer surface: the client is unnamed, the session is not locked, and
+    /// the token carries the last press of the person, unused.
     fn layer_may_take_keyboard(&self, data: &XdgActivationTokenData, surface: &WlSurface) -> bool {
+        let unused = self.last_act.as_ref().is_some_and(|act| !act.used);
+        self.lock.is_none()
+            && !crate::security::named(&self.display_handle, surface)
+            && unused
+            && self.last_press_of_the_person(data)
+    }
+
+    /// Whether a token carries an act of the person that is at most
+    /// `MAX_TOKEN_AGE` old and still their last real press: a later press
+    /// means that they moved on.
+    fn last_press_of_the_person(&self, data: &XdgActivationTokenData) -> bool {
         let Some(stamp) = data.user_data.get::<ActStamp>() else {
             return false;
         };
-        let act = self
-            .last_act
-            .as_ref()
-            .filter(|a| !a.used && u32::from(a.serial) == stamp.serial);
-        self.lock.is_none()
-            && !crate::security::named(&self.display_handle, surface)
-            && self.time.now().saturating_duration_since(stamp.at) <= MAX_TOKEN_AGE
-            && act.is_some()
+        let act = self.last_act.as_ref().map(|act| u32::from(act.serial));
+        self.time.now().saturating_duration_since(stamp.at) <= MAX_TOKEN_AGE
+            && act == Some(stamp.serial)
             && self.last_real_press.map(u32::from) == Some(stamp.serial)
     }
 

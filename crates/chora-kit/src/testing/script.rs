@@ -224,8 +224,20 @@ pub fn created_by(id: &str, app_id: &str, to: Option<&str>, token: Option<&str>)
         to: to.map(Into::into),
         pid: None,
         token: token.map(Into::into),
+        asked: false,
         parent: None,
     }
+}
+
+/// The event `surface.created` of a surface that the person asked for with
+/// their last press, as [`created`] makes it otherwise.
+#[must_use]
+pub fn created_asked(id: &str, to: Option<&str>) -> Event {
+    let mut event = created(id, to);
+    if let Event::SurfaceCreated { asked, .. } = &mut event {
+        *asked = true;
+    }
+    event
 }
 
 /// The event `surface.created` of a surface that is a child of `parent` in
@@ -241,6 +253,7 @@ pub fn created_child(id: &str, parent: &str) -> Event {
             to,
             pid,
             token,
+            asked,
             ..
         } => Event::SurfaceCreated {
             surface,
@@ -250,6 +263,7 @@ pub fn created_child(id: &str, parent: &str) -> Event {
             to,
             pid,
             token,
+            asked,
             parent: Some(parent.into()),
         },
         other => other,

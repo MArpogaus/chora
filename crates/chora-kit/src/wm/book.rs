@@ -112,6 +112,8 @@ pub struct Created {
     pub pid: Option<u32>,
     /// The activation token that mapped it.
     pub token: Option<String>,
+    /// Whether the person asked for it with their last press.
+    pub asked: bool,
     /// The surface of its xdg parent (a dialog, or a window that the app
     /// of another window opened as its child).
     pub parent: Option<String>,
@@ -129,6 +131,7 @@ impl Created {
                 to,
                 pid,
                 token,
+                asked,
                 parent,
                 ..
             } => Some(Self {
@@ -138,6 +141,7 @@ impl Created {
                 to: to.clone(),
                 pid: *pid,
                 token: token.clone(),
+                asked: *asked,
                 parent: parent.clone(),
             }),
             _ => None,

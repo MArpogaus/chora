@@ -419,6 +419,7 @@ fn a_created_surface_tells_its_facts_and_its_label() {
         to: Some(NAME.into()),
         pid: Some(7),
         token: Some("t1".into()),
+        asked: false,
         parent: Some("s0".into()),
     };
     let created = Created::of(&event).unwrap();

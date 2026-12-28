@@ -33,6 +33,10 @@ pub enum Event {
         /// The activation token that mapped the surface, when one did.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         token: Option<String>,
+        /// Whether the person asked for the window: `token` carries their
+        /// last press, and they pressed nothing since.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        asked: bool,
         /// The surface of the xdg parent, for a dialog or a window that
         /// the app of another window opened as its child.
         #[serde(default, skip_serializing_if = "Option::is_none")]
