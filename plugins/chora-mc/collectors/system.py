@@ -8,7 +8,7 @@ missing here leaves a short note instead. Everything is only read.
 
 Usage: system.py [--print] [--once] [--every SECONDS]   (default 5)
 Without --once it runs until it is stopped; the sparkline keeps the cpu
-of the last 24 rounds.
+of the last 12 rounds, so that it stays on its line.
 """
 
 import argparse
@@ -24,6 +24,7 @@ import time
 BARS = "▁▂▃▄▅▆▇█"
 TOP = 6  # processes
 MARGIN = 11
+ROUNDS = 12
 
 
 def run(*args):
@@ -185,7 +186,7 @@ def main():
     for rounds in itertools.count():
         cpu2, net2 = cpu_times(), net_bytes()
         busy, total = cpu2[0] - cpu[0], cpu2[1] - cpu[1]
-        history = (history + [100 * busy / max(total, 1)])[-24:]
+        history = (history + [100 * busy / max(total, 1)])[-ROUNDS:]
         traffic = (net2[0] - net[0], net2[1] - net[1])
         cpu, net = cpu2, net2
         send("load", load(history, traffic, every), args.print)

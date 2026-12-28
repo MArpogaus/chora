@@ -142,11 +142,13 @@ impl Mc {
                 commands.extend(written);
                 commands
             });
-            commands.push(Command::Remove {
-                id: format!("{}-rule", panel_id(&scene, &new.id)),
-                to: None,
-            });
-            commands.extend(self.rule(&scene, new));
+            for panel in self.under_each_other(&scene, new) {
+                commands.push(Command::Remove {
+                    id: format!("{}-rule", panel_id(&scene, &panel.id)),
+                    to: None,
+                });
+                commands.extend(self.rule(&scene, panel));
+            }
             commands
         };
         self.apply(commands)

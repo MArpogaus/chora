@@ -356,7 +356,8 @@ impl Mc {
             .and_then(|c| self.settings.value.colors().get(c))
             .copied()
             .unwrap_or_default();
-        let before = if panel.columns().is_some() {
+        let notes = (self.under_each_other(name, panel).iter()).any(|p| p.columns().is_some());
+        let before = if notes {
             geo.note + 1.5 * geo.gap
         } else {
             f64::midpoint(geo.note, 2.0 * geo.gap)
@@ -364,6 +365,18 @@ impl Mc {
         let line = [(x - before).round(), y, 1.0, h];
         let id = format!("{}-rule", panel_id(name, &panel.id));
         Some(region::rect(&id, &panels_id(name), line, color))
+    }
+
+    /// A panel of the page, with or without a rule, and those with a rule
+    /// in the same column. Their rules stand under each other: a note in the margin
+    /// of one moves them all.
+    pub(crate) fn under_each_other(&self, name: &str, panel: &Panel) -> Vec<&Panel> {
+        let left = |p: &Panel| self.place(name, p).map(|[x, ..]| x.to_bits());
+        let at = left(panel);
+        let panels = self.scenes.get(name).into_iter().flat_map(|s| &s.panels);
+        panels
+            .filter(|p| p.id == panel.id || (p.rule.is_some() && left(p) == at))
+            .collect()
     }
 
     /// A style of the settings, changed by a scene; a change that fails

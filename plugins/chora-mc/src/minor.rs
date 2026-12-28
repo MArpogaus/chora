@@ -81,6 +81,47 @@ fn mc_13_the_divider_stands_midway_between_the_texts() {
     );
 }
 
+/// A panel of the page `mission`.
+fn on_mission(mc: &crate::Mc, id: &str) -> crate::scene::Panel {
+    let mut panels = mc.scenes["mission"].panels.iter();
+    panels.find(|p| p.id == id).unwrap().clone()
+}
+
+/// Where the line left of a panel of the page `mission` stands.
+fn line_of(mc: &crate::Mc, id: &str) -> f64 {
+    let Some(Command::Create { props, .. }) = mc.rule("mission", &on_mission(mc, id)) else {
+        panic!("the rule of {id}");
+    };
+    props.transform.unwrap().translation_2d().0
+}
+
+#[test]
+fn the_lines_of_panels_in_one_column_stand_under_each_other() {
+    let (mut mc, model) = crate::testing::mc("minor-lines", [1920, 1080]);
+    mc.show("mission", false).unwrap();
+    let shown = |id: &str| {
+        let rule = format!("{}-rule", crate::panel_id("mission", id));
+        let model = model.lock().unwrap();
+        model.scene.node(&rule).unwrap().props.clone()
+    };
+    let mut host = on_mission(&mc, "host");
+    for line in ["name\tbox", "box"] {
+        host.lines = vec![line.into()];
+        mc.replace_panel("mission", &host, false).unwrap();
+        let [above, below] = ["host", "read"].map(|id| shown(id).transform.translation_2d().0);
+        assert_eq!(above.to_bits(), below.to_bits(), "{line}");
+        assert_eq!(below.to_bits(), line_of(&mc, "read").to_bits(), "{line}");
+    }
+    host.rule = None;
+    mc.replace_panel("mission", &host, false).unwrap();
+    let color = shown("host").color;
+    assert_eq!(
+        color.map(|c| c[3]),
+        Some(0.0),
+        "the rule goes with its word"
+    );
+}
+
 #[test]
 fn mc_41_the_hit_of_a_wrapped_key_row_covers_every_line() {
     let core = FakeCore::start();
