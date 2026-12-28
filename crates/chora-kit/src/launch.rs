@@ -291,6 +291,7 @@ pub struct Launches {
     heard: Receiver<Heard>,
     sender: Sender<Heard>,
     start: Starter,
+    hand_over: Duration,
 }
 
 impl Default for Launches {
@@ -320,7 +321,14 @@ impl Launches {
             heard,
             sender,
             start,
+            hand_over: HAND_OVER,
         }
+    }
+
+    /// As [`Self::with_starter`], with another wait than [`HAND_OVER`].
+    #[must_use]
+    pub fn with_hand_over(self, hand_over: Duration) -> Self {
+        Self { hand_over, ..self }
     }
 
     /// Starts a shell command as an app. The wait for `choractl run` is
@@ -548,6 +556,14 @@ impl Launches {
         self.asked > 0 || self.entries.iter().any(|e| !e.gone || crashed(e))
     }
 
+    /// Whether a start may still show its window or fail: beside those of
+    /// [`Self::waits`] a program that ended without a failure, within
+    /// [`HAND_OVER`] of its end.
+    #[must_use]
+    pub fn open(&self) -> bool {
+        self.asked > 0 || !self.entries.is_empty()
+    }
+
     /// Keeps the id of the message that says a program starts.
     pub fn noted(&mut self, token: &str, id: u32) {
         if let Some(entry) = self.entries.iter_mut().find(|e| e.token == token) {
@@ -575,7 +591,7 @@ impl Launches {
     pub fn check(&mut self, now: Instant) -> Vec<Change> {
         let mut changes = Vec::new();
         let mut failed = Vec::new();
-        let (windows, bare) = (self.windows, self.bare);
+        let (windows, bare, hand_over) = (self.windows, self.bare, self.hand_over);
         self.entries.retain_mut(|entry| {
             let age = now.saturating_duration_since(entry.since);
             let silent = entry.windows_before == windows;
@@ -584,7 +600,7 @@ impl Launches {
                 failed.push((entry.take(), Why::Exited));
                 return false;
             }
-            if let Some(why) = entry.over(now) {
+            if let Some(why) = entry.over(now, hand_over) {
                 if silent {
                     failed.push((entry.take(), why));
                 } else if let Some(note) = entry.note {
@@ -616,9 +632,9 @@ impl Launches {
 
 impl Entry {
     /// Why the wait is over at `now`, if it is: the program ended
-    /// [`HAND_OVER`] ago, or nobody can see its end and it started that
+    /// `hand_over` ago, or nobody can see its end and it started that
     /// long ago.
-    fn over(&mut self, now: Instant) -> Option<Why> {
+    fn over(&mut self, now: Instant, hand_over: Duration) -> Option<Why> {
         let (since, why) = if !self.watched {
             (self.since, Why::Slow)
         } else if self.gone {
@@ -626,7 +642,7 @@ impl Entry {
         } else {
             return None;
         };
-        (now.saturating_duration_since(since) >= HAND_OVER).then_some(why)
+        (now.saturating_duration_since(since) >= hand_over).then_some(why)
     }
 
     fn take(&mut self) -> (String, Option<u32>, Next) {

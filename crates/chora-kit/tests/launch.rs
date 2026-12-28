@@ -15,6 +15,7 @@ use chora_kit::{
     launch::{self, Answer, Candidate, Change, Launches, Starter, Why},
     testing::FakeCore,
 };
+use chora_scene::SurfaceInfo;
 
 /// The processes that the starter of the look started.
 #[derive(Default)]
@@ -213,24 +214,53 @@ fn a_program_that_exits_after_its_window_is_no_failure() {
 /// Round 2 of the simulated users (12-25): a program from the list that
 /// did not open said nothing, and a slow one looked the same. The list
 /// follows what it starts: a failure is a notice that stays, a slow start
-/// one that goes, and a command that needs no window says nothing.
+/// one that goes, and a command that a person typed and that needs no
+/// window says nothing.
 #[test]
 fn the_list_says_that_a_program_is_slow_or_did_not_open() {
-    let said = |command: &str| {
-        let core = FakeCore::start();
-        core.answer_with(chora_kit::notice::SHOW, serde_json::json!({"id": 7}));
-        let mut look = Look::new(&core);
-        let start = ("Writer".to_owned(), None);
-        launch::follow(&mut look.conn, &mut look.launches, command, start).unwrap();
-        let model = core.model();
-        let calls = model.lock().unwrap().called.clone();
-        let line = |call: &serde_json::Value| {
-            let summary = call["params"]["summary"].as_str().unwrap_or("closed");
-            summary.to_owned()
+    assert_eq!(said("exit 3", false, None), ["Cannot open Writer"]);
+    assert_eq!(said("true", false, None), [""; 0]);
+    assert_eq!(
+        said("sleep 2.3", false, None),
+        ["Starting Writer", "closed"]
+    );
+}
+
+/// A program of the list has a window: one that ends without a failure and
+/// without a window did not open (an X11 program without an X server).
+/// Where the program has a window already, it has handed its work to that.
+#[test]
+fn a_program_of_the_list_that_ends_without_a_window_did_not_open() {
+    assert_eq!(said("true", true, None), ["Cannot open Writer"]);
+    assert_eq!(
+        said("true", true, Some("org.example.Other")),
+        ["Cannot open Writer"]
+    );
+    assert_eq!(said("true", true, Some("org.example.True")), [""; 0]);
+}
+
+/// What the list tells about a start of `command`, as a row of the list or
+/// as a typed command, while a window of the app `open` shows.
+fn said(command: &str, row: bool, open: Option<&str>) -> Vec<String> {
+    let core = FakeCore::start().selecting();
+    core.answer_with(chora_kit::notice::SHOW, serde_json::json!({"id": 7}));
+    if let Some(app_id) = open {
+        let info = SurfaceInfo {
+            app_id: Some(app_id.into()),
+            ..SurfaceInfo::default()
         };
-        calls.iter().map(line).collect::<Vec<_>>()
+        core.model().lock().unwrap().scene.add_surface("s1", info);
+    }
+    let look = Look::new(&core);
+    let start = ("Writer".to_owned(), None);
+    let mut conn = look.conn;
+    let mut launches = look.launches.with_hand_over(Duration::from_millis(300));
+    launch::follow(&mut conn, &mut launches, command, start, row).unwrap();
+    let model = core.model();
+    let calls = model.lock().unwrap().called.clone();
+    let line = |call: &serde_json::Value| {
+        let summary = call["params"]["summary"].as_str().unwrap_or("closed");
+        summary.to_owned()
     };
-    assert_eq!(said("exit 3"), ["Cannot open Writer"]);
-    assert_eq!(said("true"), [""; 0]);
-    assert_eq!(said("sleep 2.3"), ["Starting Writer", "closed"]);
+    calls.iter().map(line).collect()
 }

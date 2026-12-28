@@ -17,9 +17,11 @@ use crate::{
 const LOOK: Duration = Duration::from_millis(200);
 
 /// Starts `command` as the app `name` with the activation `token` and
-/// follows it until its window shows or it ends. A program that ends
-/// without a failure and without a window is no error here: it may be a
-/// command that needs none, or it handed its work to a running instance.
+/// follows it until its window shows or it ends. A typed command that ends
+/// without a failure and without a window is no error: it may need none.
+/// A `row` of the list is a program with a window, so it did not open when
+/// none shows within [`super::HAND_OVER`], unless it has one already, to
+/// which it handed its work.
 ///
 /// # Errors
 ///
@@ -29,9 +31,11 @@ pub fn follow(
     launches: &mut Launches,
     command: &str,
     (name, token): (String, Option<String>),
+    row: bool,
 ) -> Result<(), ClientError> {
     conn.listen(&["surface.created"])?;
     let mut note = None;
+    let mut handed = None;
     let mut changes = Vec::from_iter(launches.run(command, (name, token), Instant::now()));
     loop {
         changes.extend(launches.collect());
@@ -39,7 +43,11 @@ pub fn follow(
         for change in changes.drain(..) {
             say(conn, &mut note, &change);
         }
-        if !launches.waits() {
+        let ended = !launches.waits();
+        if ended && !(row && launches.open()) {
+            break;
+        }
+        if ended && *handed.get_or_insert_with(|| has_window(conn, command)) {
             break;
         }
         if let Some(created) = (conn.next_event_timeout(LOOK)?).and_then(|e| Created::of(&e)) {
@@ -48,6 +56,19 @@ pub fn follow(
     }
     clear(conn, &mut note);
     Ok(())
+}
+
+/// Whether a window of the program of `command` shows: its app id holds
+/// the name of the program, or the command holds the app id.
+fn has_window(conn: &mut Conn, command: &str) -> bool {
+    let program = super::program_name(command).to_lowercase();
+    let command = command.to_lowercase();
+    let windows = conn.query("kind:surface").unwrap_or_default();
+    let mut ids = (windows.iter()).filter_map(|w| w.surface.as_ref()?.app_id.as_deref());
+    ids.any(|id| {
+        let id = id.to_lowercase();
+        !id.is_empty() && (id.contains(&program) || command.contains(&id))
+    })
 }
 
 /// Shows a change in the place of the message before it, `note`. The one

@@ -2166,6 +2166,9 @@ a notification server it writes the same words to its log:
   one. The end is checked once a second, so a message can come up to a
   second late.
 - For a file of the desktop, NAME is the name of the file, not `xdg-open`.
+- The program list of every look says the same of a program that a person
+  picks from it. One that has a window already says nothing: it handed its
+  work to that. A command typed into the list may end without a window.
 
 The balloon of the start needs `chora-notify`, which the unit
 `chora-xp-notify.service` starts. A program that needs X11, as the

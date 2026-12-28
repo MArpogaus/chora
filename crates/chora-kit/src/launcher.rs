@@ -528,7 +528,8 @@ pub fn run_ordered(
         Some(mut conn) => {
             let start = (name_of(&apps, &command), token);
             let mut launches = Launches::new();
-            if let Err(err) = launch::follow(&mut conn, &mut launches, &command, start) {
+            let row = apps.iter().any(|app| app.command == command);
+            if let Err(err) = launch::follow(&mut conn, &mut launches, &command, start, row) {
                 eprintln!("launcher: cannot follow {command:?}: {err}");
             }
         }
