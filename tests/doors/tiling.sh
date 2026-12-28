@@ -172,6 +172,11 @@ cell_helper_door() {
     [ "$(grep -c '^key ' "$work/window")" = "$keys_before" ] || why "typed text reached the window after the click" || return 1
     click_node hud-chat-close
     until_ok '! chat_open' || why "Close did not close the chat"
+    local heard
+    for heard in false true; do
+        click "$helper_x" "$bar_y" 273
+        until_ok "voice_hears $heard" 20 || why "a right click did not switch the microphone to $heard" || return 1
+    done
     : >"$FAKE_ACP_ASK_AFTER"
     until_ok 'ctl query id:hud-card | jq -e "length > 0" >/dev/null' 40 || why "the question of the helper did not show on the figure" || return 1
 }

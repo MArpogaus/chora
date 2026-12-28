@@ -11,7 +11,8 @@
 // there is no sound (and only then); custom/helper shows the word of the
 // helper door (helper.sh), at once when the assistant tells that it changed
 // (SIGRTMIN+2) and every 2 seconds in case a signal is lost, and a click
-// opens the chat. waybar.sh starts waybar with this file on the
+// opens the chat and a right click switches the microphone, as its key does.
+// waybar.sh starts waybar with this file on the
 // outputs of chora-tiling only.
 {
   "layer": "top",
@@ -126,7 +127,8 @@
     "interval": 2,
     "signal": 2,
     "tooltip": false,
-    "on-click": "choractl call tiling show_helper"
+    "on-click": "choractl call tiling show_helper",
+    "on-click-right": "sh \"$CHORA_FLAVOR_DIR/../shared/mic.sh\""
   },
   "custom/keys": {
     "exec": "echo '{\"text\": \"Keys\"}'",

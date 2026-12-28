@@ -127,7 +127,7 @@ marked() {
 }
 unmark() { : >"$marks"; }
 click() {
-    echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": 272}}]" | ctl inject - >/dev/null
+    echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": ${3:-272}}}]" | ctl inject - >/dev/null
 }
 has_text() { ctl query '*' 2>/dev/null | grep -Fq -- "$1"; }
 says_whole() {

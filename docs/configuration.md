@@ -1935,7 +1935,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   The icons of **Apps**, **Keys**, the gear and the power sign are pictures in `waybar/icons/`, drawn as backgrounds, in the
   colours of the theme; **Apps** and **Keys** are drawn alike, in the colour
   of the text. The doors (**Apps**, **Looks**, the helper word, **Keys**, the gear and the power
-  icon) have no tooltip: a click shows what they open, and a tooltip under a
+  icon) have no tooltip: a click shows what they open (a right click on the helper
+  word switches the microphone, as its key does), and a tooltip under a
   pointer at rest would stand over a tile when the launcher or a new window
   takes the focus; the key list names their keys. The month of the clock
   marks today in bold and underlined.
