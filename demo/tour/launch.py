@@ -20,6 +20,8 @@ DEMO_HOME = os.environ.get("DEMO_HOME", "/home/user")
 NOTES = f"{DEMO_HOME}/notes"
 SCRATCH = os.environ.get("TOUR_SCRATCH") or os.path.join(tempfile.gettempdir(), "tour")
 CONTENT = f"{REPO}/demo/content.py"
+WALLPAPER = ["swaybg", "-m", "fill", "-i", f"{REPO}/flavors/tiling/wallpaper.png"]
+"""The wallpaper of the tiling look, as `chora-tiling --launch swaybg` starts it for the dark theme."""
 SAMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample.rs")
 
 ENTRIES = [
@@ -85,8 +87,7 @@ def tiling_argv(binary, *args):
 
 
 TILE_WAIT = 3
-"""Seconds a content window waits for its tile: it reads its size at the start, and a tile that still
-animates to its place gave the baseline and the candidate another size (and scroll) of one window."""
+"""Seconds a content window waits for its tile before it draws; it draws again at each new size."""
 
 
 def foot_stub(directory, history, sample):
@@ -98,7 +99,7 @@ colors="-o colors-dark.background=1a1b26 -o colors-dark.foreground=c0caf5 -o pad
 if [ $n = 0 ]; then exec env HISTFILE={history} PS1='$ ' PROMPT_COMMAND='history -a' /usr/bin/foot --app-id=shell --title=shell $colors -o 'font=DejaVu Sans Mono:size=10' sh -c 'cd {NOTES}; exec bash --norc --noprofile -i'; fi
 case $((n % 3)) in 1) k=code;; 2) k=notes;; 0) k=page;; esac
 args=""; [ $k = code ] && args={sample}
-exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size=13' -e sh -c "sleep {TILE_WAIT}; python3 -I {CONTENT} $k $args; exec sleep infinity"
+exec /usr/bin/foot --app-id=$k --title=$k $colors -o 'font=DejaVu Sans Mono:size=13' -e sh -c "sleep {TILE_WAIT}; exec python3 -I {CONTENT} --follow $k $args"
 """
 
 

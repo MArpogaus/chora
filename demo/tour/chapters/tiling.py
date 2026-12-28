@@ -145,11 +145,11 @@ def chat_beside(after, look="tiling"):
 
 
 def content_pending():
-    """The sh and python3 processes of the tiles that still wait to print their text (`sleep N; python3
-    content.py KIND`); the foot that holds them and the `sleep infinity` after the print do not count."""
+    """The sh processes of the tiles that still wait to draw their text (`sleep N; exec python3 content.py --follow
+    KIND`); the foot that holds them and the python3 that draws again at each new size do not count."""
     out = subprocess.run(["ps", "-eo", "pid=,comm=,args="], capture_output=True, text=True).stdout
     rows = [line.split(None, 2) for line in out.splitlines()]
-    return [" ".join(r) for r in rows if len(r) == 3 and r[1] in ("sh", "python3") and re.search(r"content\.py (code|notes|page)", r[2])]
+    return [" ".join(r) for r in rows if len(r) == 3 and r[1] == "sh" and re.search(r"content\.py --follow (code|notes|page)", r[2])]
 
 
 def content_started():
@@ -205,7 +205,7 @@ def run(ctx):
     os.chmod(f"{stub}/foot", 0o755)
     env = L.start(tiling_argv(f"{BIN}/chora-tiling"), flavor="tiling",
       extra_config={"chora-tiling.yaml": "effects: [wobbly]\n"},
-      companions=[["swaybg", "--color", "#2e3440"], ["dbus-run-session", "--", "sh", f"{REPO}/flavors/tiling/waybar/waybar.sh", f"{REPO}/flavors/tiling/waybar"], [f"{BIN}/chora-assistant"], [f"{BIN}/chora-notify"]])
+      companions=[WALLPAPER, ["dbus-run-session", "--", "sh", f"{REPO}/flavors/tiling/waybar/waybar.sh", f"{REPO}/flavors/tiling/waybar"], [f"{BIN}/chora-assistant"], [f"{BIN}/chora-notify"]])
     S = Session(env, L.pids, BIN)
     time.sleep(8)
     L.emit("voice.state", {"name": "Atlas", "state": "idle", "task": "", "seq": 0})
@@ -240,7 +240,7 @@ def run(ctx):
             t.act("key", f"Super+Return: window {i}", f"A window opens and the windows re-tile ({i} windows)", scene="t3", still=f"02-0{i + 1}-window-{i}", settle=0.5, lead=0.05, contract="T1", cells=["act: a window opens"], capture="Q", expect=Expect(new_window={"owner": "tiling", "focused": True}, verify=both(windows_are(i), tiles_hold(i))))
             t.key("Super+Return"); t.cut(0.5); t.flush("tile text")
             wait_for_text(i)
-            t.wait(0.3); t.done()
+            t.wait(1.0); t.done()
         t.act("key", "Super+j moves focus down the stack, Super+Ctrl+Return makes it the master", "The focus mark moves; the window becomes the master", scene="t3", still="02-19-master", settle=0.6, lead=0.05, contract="L2", cells=["gate-tiling-gaps.sh"], capture="Q", expect=Diff(focus="tiling", verify=both(master_is_focused, tiles_hold(4)), delta=layout_changed))
         t.key("Super+j"); t.wait(0.5); t.key("Super+j"); t.wait(0.5); t.key("Super+Ctrl+Return"); t.wait(0.5); t.done()
         t.act("key", "Super+l widens the master", "The master area grows", scene="t3", still="02-20-wider", settle=0.6, lead=0.05, contract="L2", cells=["tiling-audit.py"], capture="Q", expect=Diff(verify=tiles_hold(4), delta=master_wider))
@@ -262,7 +262,7 @@ def run(ctx):
         t.act("key", "Moves onto a window, Super+Ctrl+space floats it", "The window floats on top of the tiles", scene="t5", still="02-22-floating", settle=0.5, lead=0.05, contract="L2", cells=["gate-tiling-wobbly.sh"], capture="Q", expect=Expect(verify=floating_on_top))
         t.reach(cx, cy); t.key("Super+Ctrl+space"); t.wait(0.6); t.done()
         t.act("pointer", "Super+drag moves the floating window", "The window bends like jelly while it moves", scene="t5", still=None, settle=0.2, lead=0.05, contract="L2", cells=["gate-tiling-wobbly.sh"], capture="H50", expect=Diff(verify=floating_on_top, delta=moved("tiling")))
-        t.drag(cx, cy, cx + 300, cy + 120, seconds=1.0, mods=("Super_L",), hold=0.1, mid_still="02-23-wobble")
+        t.drag(cx, cy, cx + 160, cy + 90, seconds=1.0, mods=("Super_L",), hold=0.1, mid_still="02-23-wobble")
         t.wait(0.4); t.done()
         t.act("pointer", "Super and a right drag near the corner make the floating window smaller", "The near corner follows the pointer; the far corner stays", scene="t5", still="02-23b-resized", settle=0.4, lead=0.05, contract="L2", cells=["gate-tiling-drag.sh"], capture="Q", expect=Diff(verify=floating_on_top, delta=far_corner_stays("tiling")))
         x, y, w, h = next(f["rect"] for f in S.call("tiling", "state.get")["windows"] if f.get("floating"))

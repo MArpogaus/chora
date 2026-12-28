@@ -71,7 +71,7 @@ def tiling_companions(output):
     """The wallpaper and the bar of the tiling look, as the tiling chapter starts them. The chapter passes
     `--no-companions` to chora-tiling (tiling_argv), so the screen of the act "tiling desktop empty" needs them
     from here (rv9j-4). The wallpaper covers the tiling output only: the other looks draw their own desktops."""
-    return [["swaybg", "-o", output, "--color", "#2e3440"], ["dbus-run-session", "--", "sh", f"{REPO}/flavors/tiling/waybar/waybar.sh", f"{REPO}/flavors/tiling/waybar"]]
+    return [[*WALLPAPER, "-o", output], ["dbus-run-session", "--", "sh", f"{REPO}/flavors/tiling/waybar/waybar.sh", f"{REPO}/flavors/tiling/waybar"]]
 
 
 def alive(pattern):
@@ -90,7 +90,7 @@ def alive(pattern):
 def companions_missing(output, alive=alive):
     """The companions of the tiling output that do not run, as text: `choractl run setsid` returns before the process is
     up and its failure is not shown (rtb5-3), so the chapter looks for the processes themselves."""
-    wallpaper = f"swaybg -o {output} --color"
+    wallpaper = f"swaybg .* -o {output}"
     bar = re.escape(f"{REPO}/flavors/tiling/waybar/waybar.sh")
     lost = {"swaybg for " + output: wallpaper, "waybar (waybar.sh of the tiling flavor)": bar}
     return [f"{name} does not run" for name, pattern in lost.items() if not alive(pattern)]

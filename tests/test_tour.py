@@ -1063,8 +1063,9 @@ class HandoverCompanions(unittest.TestCase):
         tiling = (ROOT / "demo" / "tour" / "chapters" / "tiling.py").read_text()
         wallpaper = [c for c in commands if c[0] == "swaybg"]
         self.assertEqual(len(wallpaper), 1, commands)
-        self.assertIn("#2e3440", wallpaper[0])
-        self.assertIn('["swaybg", "--color", "#2e3440"]', tiling)
+        self.assertEqual(wallpaper[0][: len(launch.WALLPAPER)], launch.WALLPAPER)
+        self.assertTrue(pathlib.Path(launch.WALLPAPER[-1]).is_file(), launch.WALLPAPER)
+        self.assertIn("companions=[WALLPAPER,", tiling)
         bar = [c for c in commands if any(a.endswith("flavors/tiling/waybar/waybar.sh") for a in c)]
         self.assertEqual(len(bar), 1, commands)
         self.assertEqual(bar[0][:3], ["dbus-run-session", "--", "sh"], bar)
@@ -1181,7 +1182,7 @@ class StubTerminal(unittest.TestCase):
 
     def test_a_content_window_waits_for_its_tile(self):
         text = self.script()
-        self.assertRegex(text, r"sleep \d+(\.\d+)?; python3 -I")
+        self.assertRegex(text, r"sleep \d+(\.\d+)?; exec python3 -I \S+ --follow ")
 
     def test_the_tiling_chapter_uses_the_stub(self):
         text = (ROOT / "demo" / "tour" / "chapters" / "tiling.py").read_text()
@@ -1380,11 +1381,11 @@ class TilingWaitsForText(unittest.TestCase):
         self.assertEqual(len(str(err.exception).splitlines()), 1)
         self.assertIn("tile 3", str(err.exception))
 
-    def test_content_pending_counts_the_sh_and_python_not_the_foot(self):
-        ps = "1 foot foot -e sh -c sleep 3; python3 -I content.py page\n2 sh sh -c sleep 3; python3 -I content.py page\n3 sleep sleep infinity\n4 python3 python3 -I content.py notes x\n"
+    def test_content_pending_counts_the_sh_not_the_foot_nor_what_follows(self):
+        ps = "1 foot foot -e sh -c sleep 3; exec python3 -I content.py --follow page\n2 sh sh -c sleep 3; exec python3 -I content.py --follow page\n4 python3 python3 -I content.py --follow notes x\n"
         with mock.patch.object(subprocess, "run", return_value=mock.Mock(stdout=ps)):
             got = self.tiling().content_pending()
-        self.assertEqual([line.split()[0] for line in got], ["2", "4"])
+        self.assertEqual([line.split()[0] for line in got], ["2"])
 
     def test_wait_for_text_waits_for_the_window(self):
         wait = self.tiling().wait_for_text
