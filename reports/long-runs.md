@@ -26,6 +26,11 @@ the early runs was not written down. The four looks on one commit: the last bloc
 | tiling 74 | 3f1bd9c00 | none of 204 | |
 | mc 73, first | 3f1bd9c00 | 50, 62, 156 of 167 | the check: a word under a notice (2c0b7e9ab) |
 | mc 73, second | 3f1bd9c00 | none of 166 | the check fixed, programs and seed the same |
+| tiling 84 | 3e3029cc0 | none of 199 | |
+| mc 83 | 3e3029cc0 | none of 160 | chora-mc grows by 95 kB for each 1000 acts (57 to 101 before; the limit is 4096) |
+
+The first start of 84 and 83 was void: the programs lay outside a source tree and found no art. Copies for a long run belong
+into `target/` of a worktree.
 
 Void by an error of the session, which
 deleted or overwrote the programs in use: construct 41 (round 89), tiling 42 (round 108).

@@ -14,7 +14,8 @@ Verdict: CORRECT
    `gate-config.*`. `/home/user/notes` is a leftover. PLAN has 8,981 of 9,000 bytes, much of it finished steps.
 6. **Pace.** CI takes about 15 minutes, as planned. Nothing to stop.
 
-- [ ] 2026-12-28 Run `soak.py` for mc and tiling on the final code: 2563f3663 changed mc's keyboard code, dbda3ffb0 tiling's pointer.
+- [x] 2026-12-28 Run `soak.py` for mc and tiling on the final code: 2563f3663 changed mc's keyboard code, dbda3ffb0 tiling's pointer.
+      Done: on 3e3029cc0, 55 minutes each, tiling 84 none red of 199 rounds, mc 83 none of 160 (`reports/long-runs.md`).
 - [x] 2026-12-28 Give every finding in `users-12-28.md` an outcome: fixed, no bug, or in PLAN's open list. Correct "all bugs fixed".
       Shorten PLAN's finished steps for room.
       Done: a table for each round; Jonas 7 was a real bug (02d8f6400, 74802c0f1); PLAN 6.4 KB.

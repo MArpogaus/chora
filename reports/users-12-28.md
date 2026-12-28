@@ -40,7 +40,8 @@ Liked: the chat, the keys at the right, the light theme. Seen and fine: volume a
 | Nora 5 | not reproduced in four tries |
 | Jonas 5, 6, 8 | no bug: the close key shows once a window has the keyboard; the notice stays its 6 s; the mark goes with the pointer |
 | Jonas 10 | no bug: the page shown before comes back, by design; with the program shown before, the program comes back |
-| Nora 6, 8, 10, 11 (float, hide by mouse); Jonas 2 ("TESTS"), 11 | open list of PLAN |
+| Nora 10 | the words stay in place with the volume, fixed in a23c2441a; "Muted" stays a plain word |
+| Nora 6, 8, 11 (float, hide by mouse); Jonas 2 ("TESTS"), 11 | open list of PLAN |
 
 # Second round, 12-28 (programs of e38b201ce, 1920x1200, headless)
 
