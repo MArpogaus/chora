@@ -4,8 +4,8 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 10:29 UTC)
-- dev = 74802c0f1 (12-28), CI and its own run green (51 of 51). The owner's live check starts from dev.
+## State (12-28, 11:03 UTC)
+- dev = c4a3a3de8 (12-28), CI 25 of 25, its own run going; 74802c0f1 before it was green to the end (51 of 51). The owner's live check starts from dev.
 - **Steps 1 to 6 are done.** Weak spot of the tours: empty terminals in construct. New films only in step 8.
 - **Long runs** (`reports/long-runs.md`): all four looks green on 3f1bd9c00, tiling and mc again on 3e3029cc0.
 - **Package:** the one of 2c0b7e9ab (12-27) was good on a clean Fedora 44 in all four looks. Before step 8 once more on the final code.
@@ -13,8 +13,9 @@ notes tight. Push back on contradictions.
   mc: fine for the ZBook? The font of mc pulls 330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a
   cube face nothing says how to get out: four seconds of a hint on entering, as in a window?
 - **Step 7:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`. New on dev with
-  74802c0f1: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
-  tests leave no folders. For the session branch: c4a3a3de8, CI running: the notice "Starting ..." stays until the window
+  74802c0f1 and c4a3a3de8: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
+  tests leave no folders.
+  The notice "Starting ..." stays until the window
   shows, the words of tiling's bar stay in place with the volume, the bar speaks German. After it, committed only: 61b03b2e7, mc without the key for the empty
   test sheet (Super+F12; tell the owner). Then step 8.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after
