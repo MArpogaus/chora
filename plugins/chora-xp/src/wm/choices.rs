@@ -57,8 +57,12 @@ impl Wm {
     }
 
     /// Shows a dialog in the middle of the output of the start menu, and
-    /// lets the desktop behind it fade to gray.
+    /// lets the desktop behind it fade to gray. The dialog that is open
+    /// stays: it holds the whole screen until it gets its answer.
     pub(super) fn open_dialog(&mut self, mode: Mode, output: Option<&str>) -> Vec<Command> {
+        if self.dialog.is_some() {
+            return Vec::new();
+        }
         let bar = self.screens.on(output);
         let Some(bar) = bar else {
             return Vec::new();

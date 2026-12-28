@@ -188,6 +188,18 @@ mod run {
         );
     }
 
+    /// The power key while the dialog of the session is open changes
+    /// nothing: the core would refuse a second dialog of the same name.
+    #[test]
+    fn a_second_session_dialog_leaves_the_open_one() {
+        let (mut wm, _methods) = wm_on_fake_core("session-twice");
+        let first = wm.open_dialog(crate::session::Mode::LogOff, None);
+        assert_ne!(first, []);
+        let second = wm.open_dialog(crate::session::Mode::TurnOff, None);
+        assert_eq!(second, []);
+        assert!(wm.dialog.is_some());
+    }
+
     /// A second Help raises the open help window: no second one opens.
     #[test]
     fn a_second_help_raises_the_open_window() {
