@@ -4,7 +4,7 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 09:00 UTC)
+## State (12-28, 08:25 UTC)
 - dev = cf56a3289 (12-28), its CI green, its own run going. The owner's live check starts from here: zbus 6.9 (notices survive an odd message), Print
   alone takes a screenshot (D123, told), open terminals of tiling take the new theme, the grip moves a floating window.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
