@@ -13,7 +13,8 @@ notes tight. Push back on contradictions.
   once more from the final code (source and build cache in `wt/fix/target/pkgsrc`).
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
   mc: fine for the ZBook? The font of mc pulls 330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a
-  cube face nothing says how to get out: four seconds of a hint on entering, as in a window?
+  cube face nothing says how to get out: four seconds of a hint on entering, as in a window? The voice agent starts awake: from login on
+  every sentence is a request. Or asleep, until its name or the key?
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 23 GB free
   on 12-28 (`df`, not this line, before a big build). The links of `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix`, must exist, else gates find no art.
 
@@ -41,7 +42,7 @@ notes tight. Push back on contradictions.
 | Day | Work |
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
-| 12-29 | what the users and long runs found; "Listening" (two users: it sounds as if the microphone were on); **first takes of all four films**, looked through |
+| 12-29 | **mc and construct take the launcher of the kit** (they call fuzzel themselves: a plain terminal, no word when nothing is found); a new user in mc and tiling (the round of 12-28 had a wrong set-up); "Listening": each look needs a way with the mouse to switch the microphone off; **first takes of all four films**, looked through |
 | 12-30 | what the films show; tiling: a way with the mouse to float a window and to send it to a tag (two users missed it) |
 | 12-31 | the same, with a fresh user in the look that changed most; tidy workspace and `/tmp/xr` |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |

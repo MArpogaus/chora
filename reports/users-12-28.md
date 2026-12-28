@@ -76,3 +76,25 @@ Liked: calm, every key on the screen, "Close window" in plain words.
 | Mara 2, 5, 7; Theo 5, 6, 7 | open list of PLAN |
 
 Found on the way and fixed: eight rows of tiling's key list stayed English in a German session. Theo 1 lost typed words; nothing else did.
+
+## Third round (a2e990989): Ines (tiling, 8 of 10 goals), Karl (mc, 7 of 9). Both "not yet"
+**The set-up was wrong:** both sessions ran without `--test-injected-press-is-real`, so the core did not take their clicks as acts of a
+person. Hence, not faults of the product (all tried again with the flag): the chat did not take the typing, its Close did nothing, Esc
+after opening from the list. This decided Karl's "not yet". The parts about the chat need a new round.
+Since eaba5564b the session sets the flag itself.
+
+| Finding | Outcome |
+|---|---|
+| Both: a click on the notice of a screenshot opens nothing; Ines: Super+Shift+S does nothing | this machine has no xdg-open and no slurp; chora said nothing then, now a notice does (41b1b0ab7) |
+| Both: a terminal from the list of programs has tiny letters and no margin, the one from Super+Enter not | tiling: only here, where the entry of foot has another name than on Fedora. mc: real, it calls fuzzel itself; 12-29 |
+| Karl: a search in the list that finds nothing shows an empty box | the same cause: mc and construct do not use the launcher of the kit; 12-29 |
+| Karl: "Starting" is red like an alarm, the failure plain | to look at |
+| Karl: "Nothing planned today" beside "There is no calendar yet" | to look at |
+| Ines: dragging a window onto a number in the bar does nothing; no mouse way to free a window (third user) | 12-30 |
+| Ines: "Open Document" becomes the largest tile instead of a small box on top | to look at: a dialog of a program must float |
+| Karl: words typed right after Super+Space go to the terminal | the list needs a moment to open; known (Theo 1) |
+| Karl: Morning, scrolled: no title, no sign that there is more above | open list (no arrow up) |
+| Ines: dots and cross lie over the buttons of a program; the hint of the layout word covers them and stays | open list; the hint is new |
+| Ines: files cannot be opened by a click (no file manager, no picture viewer in the list) | the package brings none; for the owner |
+| Both: "Listening" nobody asked for | 12-29 |
+| Terminals stay dark in the light look | the old foot of this machine |
