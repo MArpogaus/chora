@@ -5,7 +5,7 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-28, 20:00 UTC)
-- dev = 952525cb9 (12-28): session branch and dev's own run green. The owner's live check starts from dev.
+- dev = 094ef751c (12-28), session branch green (25 of 25). First takes sent to the owner. The owner's live check starts from dev.
 - **Steps 1 to 6 are done, 7 runs:** five rounds, ten users, each finding with its outcome in `reports/users-12-28.md`. The last two
   (Petra, Anton) said "not yet" for faults that are fixed since; in mc no click reached a program after the column showed or went.
 - **Long runs** (`reports/long-runs.md`): on a2e990989 no red, but two faults that the check could not see (12-28: memory at rest, refused
@@ -75,8 +75,8 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **tiling:** the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
-- **tiling, chat (Petra):** a click on the word "atlas · listening" could switch the microphone, Super+A does not close the chat, the notice covers a corner.
-- **mc:** small writing from a sofa; no arrow up, bold Inter in the question, the saved notice breaks its date, "Stop" stands lower than "Esc Close", enter shifts on the Agenda page (Anton).
+- **tiling, chat (Petra):** the notice covers a corner of a window.
+- **mc:** small writing from a sofa; no arrow up, bold Inter in the question, enter shifts on the Agenda page (Anton).
 - **After 3 January:** a click on a row of the key list acts in tiling and construct too, as in mc (shared code). Owner's word: two windows on one page in mc (its design is one).
 - **Tests:** One `clock.step` over 10 s as a burn began (film of round 96, disk full then; not again in round 97; cause not proven). Only films
   and tests call it. Watch the takes of step 8.
