@@ -4,7 +4,7 @@
 Lines: the last runs of CI (`gh run list`), the results of the gates
 (files of tests/gate-*.sh output), the nodes of the scene by owner, and
 the memory of the chora processes. A source that is missing here is left
-out. Super+F12 or `region.solo` shows the sheet in the drawer.
+out. `region.solo` shows the sheet in the drawer; no key does by default.
 
 Usage: tests.py [--print] [--every SECONDS]   (one round without it)
 

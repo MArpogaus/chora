@@ -67,8 +67,6 @@ def regions(S, key):
     for name, what in (("Super+Up", "header"), ("Super+Down", "footer")):
         key(name, f"hides the {what}", "The page has one line more", scene="m12", expect=Expect(verify=region(what, False)))
         key(name, "and back", f"The {what} shows again", scene="m12", expect=Expect(verify=region(what, True)))
-    key("Super+F12", "the drawer with the tests", "A list from below", scene="m12", still="03-22-drawer", expect=Expect(verify=region("drawer", True)))
-    key("Super+F12", "shuts it", "The page is as before", scene="m12", expect=Expect(verify=region("drawer", False)))
 
 
 def dialogs(S, key, stub):

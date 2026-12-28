@@ -764,7 +764,7 @@ with `settings.reload`:
   program, Right and Left alone turn the page as well, Home and
   XF86HomePage alone go to the first page, and Escape goes
   back one step: it closes the full key list or the content that shows
-  alone in a region (`Super+F12`), else it shows the page that
+  alone in a region (`region.solo`), else it shows the page that
   showed before. The page of a window (a program that mc adopted, or the
   window of an app scene) shows the column beside the window, with its
   doors and the key list. A window gets every key that it needs in normal
@@ -790,8 +790,9 @@ with `settings.reload`:
   `previous_scene`, `back`, `scene: NAME`, `run: COMMAND`, `give: NAME`, `drag`,
   `keys`, `chat`, `lock`, `power`, `screenshot`, `volume: up|down|mute`,
   `toggle: REGION` and `solo: {content: NAME, region: REGION}` (as
-  `region.solo`; the default `Super+F12` shows the test overlay in the
-  drawer). `give: NAME` gives the focused window to the window manager
+  `region.solo`; no key has it by default. For the test sheet of
+  `tests.py`: `Super+F12: {solo: {content: overlay, region: drawer}}`).
+  `give: NAME` gives the focused window to the window manager
   `NAME` (D55), as the
   [give keys](#the-keys-and-doors-of-every-look) do. `drag` is for a pointer button
   (the default `Super+BTN_LEFT`) and works with `--manage-windows`: a
@@ -900,8 +901,7 @@ The default bindings are `Super+Home` for the agenda, `Super+Return` for the ter
 scene, `Super+x` to close the window of the page, as `Close window` in the
 footer does, `Super+n` for the right side, `Super+Up` and `Super+Down` for the
 header and the footer, `Super+Right` and `Super+Left` for the next and the
-previous page, `Super+o` for the overview and `Super+F12` for the test sheet
-in the drawer. `order` above has the plain keys of a page and of a remote.
+previous page, and `Super+o` for the overview. `order` above has the plain keys of a page and of a remote.
 `Super` with the left mouse button drags a window (only with
 `--manage-windows`). The other keys are [those of every
 look](#the-keys-and-doors-of-every-look): the settings show in the column, the
@@ -975,7 +975,7 @@ show the JSON without chora:
 |-----------|-------|---------|
 | `morning.py [--agenda] [ORG_FILE...]` | the scene `morning`, and with `--agenda` the scene `agenda` as well, also without Emacs: the lead (the first task due today, else the next entry), the weather, the day, the mail, overnight and the reading list | `agenda.sh`, and without emacs a plain reader of the org files (see below); [wttr.in](https://wttr.in) for the place `MC_WEATHER` (by IP without it; `off` asks nobody), cached for an hour in `$XDG_CACHE_HOME/chora-mc`, nothing when offline; `notmuch` (unread mail in the inbox), or the Maildir or mbox file of `MC_MAIL` instead of it (without notmuch `~/Maildir`), a hint without any of them; the agents of `agent.list` that are `done`, nothing without them; the reading list `MC_READING` (default `~/Notes/reading.md`): items of markdown or org, the done ones left out |
 | `system.py [--every S] [--once]` | the scene `mission`, every 5 seconds: load with a cpu sparkline of the last 12 rounds, the busy processes, the errors of the journal today, the failed units, host facts | `/proc/stat`, `/proc/meminfo`, `/proc/net/dev`, `/sys/class/thermal`, `ps`; once a minute `journalctl -p err -b --since today -o json`, `systemctl --failed` and `systemctl --user --failed` |
-| `tests.py [--every S]` | the text `overlay`, the test sheet of `Super+F12` | `gh run list` in `MC_REPO` (the repository of the script by default); gate results in `MC_GATES` (default `MC_REPO/target/gates`), one file per gate whose last `ok:`, `SKIP:` or `FAIL:` line counts; `choractl query '*'` for the nodes by owner; the memory of the chora processes |
+| `tests.py [--every S]` | the text `overlay`, the test sheet, which shows with `region.solo` or a key of its own | `gh run list` in `MC_REPO` (the repository of the script by default); gate results in `MC_GATES` (default `MC_REPO/target/gates`), one file per gate whose last `ok:`, `SKIP:` or `FAIL:` line counts; `choractl query '*'` for the nodes by owner; the memory of the chora processes |
 
 A machine without emacs or notmuch still gets a morning page from
 plain files. Without emacs, `morning.py` reads the org files itself

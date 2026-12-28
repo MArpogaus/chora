@@ -424,7 +424,7 @@ fn a_click_in_the_full_key_list_closes_it_and_acts() {
 }
 
 /// Escape puts a content away that shows alone in a region, such as the
-/// test overlay of Super+F12, and leaves the page where it is.
+/// test overlay in the drawer, and leaves the page where it is.
 #[test]
 fn escape_puts_the_overlay_away_before_it_turns_the_page() {
     let (mut mc, _model) = crate::testing::mc("escape-overlay", [1280, 720]);

@@ -328,7 +328,6 @@ mod tests {
             "Hide this column",
             "Show or hide the header",
             "Show or hide the footer",
-            "Show the overlay",
             "Give window to a look",
             "Drag window",
             "Lock the screen",
