@@ -30,6 +30,7 @@ mod resize;
 mod seam;
 mod snapshots;
 mod state;
+mod strip;
 mod terminal;
 mod theme;
 mod windows;
@@ -168,9 +169,8 @@ struct Tiling {
     dragged: Option<(String, [f64; 2])>,
     /// The floating window that the binding of `resize` resizes.
     resize: Option<Resize>,
-    /// The window whose grip is held down: it swaps with the tile under the
-    /// pointer where the button goes up (ti-60).
-    gripped: Option<String>,
+    /// The window whose grip is held down (ti-60).
+    gripped: Option<strip::Held>,
     /// The space between the masters and the stack of each output.
     seams: seam::Seams,
     /// The springs of a window that came with its drag from another

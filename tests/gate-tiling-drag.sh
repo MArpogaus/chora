@@ -10,6 +10,9 @@
 # Then the focused tile floats. A drag from its grip moves it with the pointer,
 # and it stays where the button goes up. Super and the right button take its
 # left top corner: it follows the pointer, and the right bottom corner stays.
+# While a window is held by its grip, a strip with the tags shows at the bottom
+# of the screen: let go on its last cell the floating window tiles again, and
+# let go on a number it goes to that tag. The strip goes with the button.
 #
 # Usage: tests/gate-tiling-drag.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016,SC2034
@@ -57,6 +60,7 @@ read -r sx sy want < <(jq -r '. as [$l, $r] | ($l[0] + $l[1]) as $end | [(($end 
 echo "[{\"pointer_move\": {\"position\": [$sx, $sy]}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}}, {\"pointer_move\": {\"position\": [$((sx + 70)), $sy]}}, {\"pointer_move\": {\"position\": [$((sx + 160)), $((sy + 30))]}}, {\"button\": {\"state\": \"released\"}}]" |
     ctl inject - >/dev/null || fail "inject the drag of the space between the tiles"
 until_ok '[ "$(sides)" = "$want" ]' 40 || fail "the space between the tiles does not follow the pointer from $parted to $want: $(sides)"
+shared=$want
 ok "a drag of the space between two tiles shares the width anew"
 pill() { ctl query 'id:tsm-HEADLESS-1' | jq -c '.[0].rects != {}'; }
 until_ok '[ "$(pill)" = true ]' 40 || fail "no pill shows under the pointer"
@@ -84,3 +88,28 @@ inject "[{\"pointer_move\": {\"position\": [$((x + 20)), $((y + 20))]}}, {\"key\
 want="[$((x + 60)),$((y + 40)),$((w - 60)),$((h - 40))]"
 until_ok '[ "$(box)" = "$want" ]' 40 || fail "Super and the right button do not resize the floating window from $floats to $want: $(box)"
 ok "Super and the right button resize a floating window from its near corner"
+
+strip() { ctl query "id:tiling-strip-$1" | jq -c '.[0].rects["HEADLESS-1"] // empty'; }
+carry() {
+    cell=$1
+    settled grips
+    read -r gx gy < <(jq -r '.[0] | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"' <<<"$(grips)")
+    inject "[{\"pointer_move\": {\"position\": [$gx, $gy]}}, {\"button\": {\"state\": \"pressed\", \"hold\": true}},
+        {\"pointer_move\": {\"position\": [$((gx - 20)), $((gy + 20))]}}]"
+    until_ok '[ -n "$(strip "$cell")" ]' 40 || fail "no cell $cell shows while the grip is held"
+    read -r cx cy < <(jq -r '"\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"' <<<"$(strip "$cell")")
+    inject "[{\"pointer_move\": {\"position\": [$cx, $cy]}}]"
+    [ -z "${SHOTS:-}" ] || ctl capture "$SHOTS/strip-$cell.png" >/dev/null
+    inject "[{\"button\": {\"state\": \"released\"}}]"
+    until_ok '[ -z "$(strip "$cell")" ]' 40 || fail "the strip stays after the button went up"
+}
+carry float
+until_ok '[ "$(sides)" = "$shared" ]' 40 || fail "the window does not tile again as $shared: $(sides)"
+ok "let go on the last cell of the strip, a floating window tiles again"
+held=$(ctl query 'app_id:chora-probe kind:surface' | jq -r '.[] | select(.focused).id')
+carry 3
+shown() { ctl query 'app_id:chora-probe kind:surface' | jq -c '[.[] | select(.rects["HEADLESS-1"] != null).id]'; }
+until_ok '[ "$(shown | jq length)" = 1 ]' 40 || fail "two windows still show on tag 1: $(shown)"
+key Super+3
+until_ok '[ "$(shown)" = "[\"$held\"]" ]' 40 || fail "tag 3 does not show the window $held: $(shown)"
+ok "let go on a number of the strip, a window goes to that tag"

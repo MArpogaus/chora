@@ -172,7 +172,7 @@ impl Tiling {
         };
         if let Err(err) = given {
             crate::log::log_warn!("chora-tiling: {surface} stays: {}", err.message);
-            self.wm.unplace(&surface);
+            self.wm.put_at(&surface, None);
         }
     }
 

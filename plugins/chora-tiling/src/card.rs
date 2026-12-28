@@ -473,7 +473,7 @@ impl Tiling {
     }
 
     /// The width that the renderer gave each text node, by its id.
-    fn text_widths(&mut self) -> HashMap<String, f64> {
+    pub(super) fn text_widths(&mut self) -> HashMap<String, f64> {
         let nodes = self.query("kind:text").unwrap_or_default();
         let width = |n: &serde_json::Value| {
             let rect = n["rects"].as_object()?.values().next()?;

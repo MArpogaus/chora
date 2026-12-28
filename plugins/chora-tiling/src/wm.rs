@@ -373,12 +373,34 @@ impl Wm {
         true
     }
 
-    /// Centers a window that a drag put somewhere, for example after a
-    /// hand-over that failed.
-    pub fn unplace(&mut self, id: &str) {
+    /// The place that a drag gave a window in the work area; none for one in
+    /// the centre.
+    pub fn spot(&self, id: &str) -> Option<[i32; 2]> {
+        self.window(id)?.at
+    }
+
+    /// Puts a window that a drag moved back to a [`Wm::spot`].
+    pub fn put_at(&mut self, id: &str, spot: Option<[i32; 2]>) {
         if let Some(window) = self.window_mut(id) {
-            window.at = None;
+            window.at = spot;
         }
+    }
+
+    /// Whether a window floats by itself; none where that changes nothing:
+    /// on the floating layout, in fullscreen and maximized.
+    pub fn floats(&self, id: &str) -> Option<bool> {
+        let window = self.window(id)?;
+        let fills = window.fullscreen || window.maximized != (false, false);
+        let free = self.layout_of(window) == Some(Layout::Floating);
+        (!fills && !free).then_some(window.floating)
+    }
+
+    /// Takes a window out of the tiles, or puts it back into them.
+    pub fn set_floating(&mut self, id: &str, floating: bool) {
+        if let Some(window) = self.window_mut(id) {
+            window.floating = floating;
+        }
+        self.focus(id);
     }
 
     /// Hides a window that another client asked to hide with the opacity 0,
@@ -859,14 +881,16 @@ impl Wm {
 
     /// Whether a window tiles as soon as it is no longer fullscreen.
     fn fits_tiles(&self, window: &Window) -> bool {
-        let layout = self
-            .outputs
-            .iter()
-            .find(|o| o.name == window.output)
-            .map(|o| o.tags[first_tag(o.selected)].layout);
-        layout.is_some_and(|l| l != Layout::Floating)
+        self.layout_of(window)
+            .is_some_and(|l| l != Layout::Floating)
             && !window.floating
             && window.maximized == (false, false)
+    }
+
+    /// The layout of the output of a window.
+    fn layout_of(&self, window: &Window) -> Option<Layout> {
+        let output = self.outputs.iter().find(|o| o.name == window.output)?;
+        Some(output.tags[first_tag(output.selected)].layout)
     }
 
     /// Whether a window shows on its output.
@@ -1090,9 +1114,25 @@ impl Wm {
 
     /// The whole box of the output of a window, in scene coordinates.
     pub fn output_box_of(&self, id: &str) -> Option<[f64; 4]> {
+        self.output_of(id).map(|(_, area)| area)
+    }
+
+    /// The name of the output of a window, and its whole box in scene
+    /// coordinates.
+    pub fn output_of(&self, id: &str) -> Option<(String, [f64; 4])> {
         let name = &self.window(id)?.output;
         let output = self.outputs.iter().find(|o| &o.name == name)?;
-        Some(output.full.map(f64::from))
+        Some((name.clone(), output.full.map(f64::from)))
+    }
+
+    /// The tags of an output, and whether each one shows.
+    pub fn tags_of(&self, output: &str) -> Vec<(usize, bool)> {
+        let shown = (self.outputs.iter())
+            .find(|o| o.name == output)
+            .map_or(0, |o| o.selected);
+        (1..=self.config.tags)
+            .map(|tag| (tag, shown & bit(tag) != 0))
+            .collect()
     }
 
     /// The work area around a window that keeps the size of its client:
@@ -1780,7 +1820,7 @@ mod tests {
         wm.remove_output("B");
         assert_eq!(at(&wm), Some([1025, 15]), "centered on A");
         wm.place("a", [1060, 6], [1070.0, 10.0]);
-        wm.unplace("a");
+        wm.put_at("a", None);
         assert_eq!(at(&wm), Some([1025, 15]));
     }
 
