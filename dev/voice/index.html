@@ -1951,7 +1951,9 @@ spoken result is "The coding task in NAME-N is done|failed|was cancelled."
 with up to 400 characters of the result. It goes into the history as a
 marked note (a message of the user that quotes it), neither an answer of
 the LLM nor an instruction; so do the words and questions of the ACP agents.</p>
-<p>Mute: <code>voice.mute</code> has two separate switches. A muted mic starts no turn
+<p>Mute: <code>voice.mute</code> has two separate switches. <code>mic: false</code>
+also switches the microphone of the machine on (<code>wpctl</code>), which the key
+<code>XF86AudioMicMute</code> may have switched off. A muted mic starts no turn
 by VAD, and no barge-in; PTT still records, because the key is an
 explicit request. A muted speaker plays no TTS and no earcons; the reply
 text still goes to <code>last_reply</code> and to the HUD.</p>

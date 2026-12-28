@@ -2188,9 +2188,12 @@ until <code>chora-chat</code> paints a plain field at the scale, as it does a gl
 <p>A transcript that does not fit scrolls by whole messages: the oldest
 lines go with the line of their speaker, and the end of a message that fills
 the view alone stands under its speaker's line, so that no reply shows
-without who said it. In a plain chat the wheel over it goes back by three
-lines for each notch and forward again; the first line says that older
-messages are above, and a line under the last one that newer ones are below.
+without who said it. The glass chat then fills its room from the bottom instead:
+the side of the column tells who said it, and a line of text shows whole or
+not at all.
+The wheel over the transcript goes back by three lines for each notch and
+forward again; the first line says that older messages are above, and a line
+under the last one that newer ones are below.
 What comes meanwhile does not move the view; what the person sends brings it
 back to the end.</p>
 <p>A <code>glass</code> chat is the glass column of the construct style (rules 18 to
@@ -2213,9 +2216,9 @@ state word take one line. A question card in the chat keeps its place,
 and the transcript flows under it. The text of a glass chat is checked
 against its <code>fill</code> over a black and over a white pane.</p>
 <p>The header of a plain view wraps at its words into at most two lines
-and always keeps the room of two; the buttons and the transcript stand
-under it, so that they do not move when a run starts, its step count
-appears or the task changes. In every look the header keeps to its
+and always keeps the room of two, so that nothing under it moves when a
+run starts, its step count appears or the task changes. Stop and Close
+stand at the end of its first line, in a narrow chat in a row under it. In every look the header keeps to its
 lines: line breaks of a task count as spaces, and text that is longer
 ends in <code>…</code>. The meta <code>text</code> of the node <code>hud-chat</code> holds the header
 and the rows a line each, as drawn: a line that does not fit its width

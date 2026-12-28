@@ -2124,10 +2124,10 @@ the microphone is not in that file, which a helper can change.</p>
 <p>xp keeps the dialogs of XP: there <code>Super+comma</code> opens the Control Panel, and
 closes it. Display, Appearance, Effects has the check
 boxes for the motion of the windows and for dark mode, Sounds and Audio
-Devices has the volume, and Set Program Access and Defaults the terminal. XP
+Devices has the volume and, under Voice, whether the helper listens to the
+microphone, and Set Program Access and Defaults the terminal. XP
 has no choice of 12 or 24 hours in Date and
-Time, so xp has none yet; its clock follows <code>clock.hours</code>. It has no switch
-for the microphone yet either.</p>
+Time, so xp has none yet; its clock follows <code>clock.hours</code>.</p>
 <h2 id="views">Views<a class="headerlink" href="#views" title="Permanent link">&para;</a></h2>
 <p>A view is a part of the scene and the plugins that drive it (D35):</p>
 <!-- parses: view -->
@@ -2402,7 +2402,7 @@ default map:</p>
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td>a binding with <code>MOD</code>, and its action; the default file uses every action of tiling at least once; the actions that every look has are spelled as in mc: <code>run: CMD</code> starts a shell command with <code>choractl run</code>, <code>close</code>, <code>give: NAME</code>, <code>drag</code>, <code>settings</code> (the settings of every view: light or dark, sound, clock, window motion; the arrows, Return and the pointer change them) and <code>keys</code> (the key list; <code>show_keys</code> of earlier versions still loads for one release) and <code>screencast</code> (<code>MOD+Shift+Print</code>: stops the screencast while one records, else asks a helper to record, which asks you first; <code>screencast.start</code> (privileged), <code>screencast.stop</code> and <code>screencast.state</code> are exported by tiling, xp, the construct and mc alike); tiling does not act on <code>terminal</code>, <code>launcher</code>, <code>chat</code>, <code>lock</code>, <code>power</code>, <code>screenshot</code>, <code>desk</code> or <code>cube</code> as a turn: such a binding is dropped with one warning that names its key, and the rest of the file loads, so that a command is a <code>run</code>; the same <code>bindings</code> and <code>test_accept_injected_keys</code> are the settings of every look; <code>volume: up</code>, <code>down</code>, <code>mute</code> or <code>{set: PERCENT}</code> changes the volume of the default sound output through <code>wpctl</code>, on a thread of its own and at most 2 seconds a call, and shows the volume, or why there is none, for 1.5 seconds as a notification that the next press replaces; the media keys <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code> and <code>XF86AudioMute</code> need no <code>MOD</code></td>
+<td>a binding with <code>MOD</code>, and its action; the default file uses every action of tiling at least once; the actions that every look has are spelled as in mc: <code>run: CMD</code> starts a shell command with <code>choractl run</code>, <code>close</code>, <code>give: NAME</code>, <code>drag</code>, <code>settings</code> (the settings of every view: light or dark, sound, clock, window motion; the arrows, Return and the pointer change them) and <code>keys</code> (the key list; <code>show_keys</code> of earlier versions still loads for one release) and <code>screencast</code> (<code>MOD+Shift+Print</code>: stops the screencast while one records, else asks a helper to record, which asks you first; <code>screencast.start</code> (privileged), <code>screencast.stop</code> and <code>screencast.state</code> are exported by tiling, xp, the construct and mc alike); tiling does not act on <code>terminal</code>, <code>launcher</code>, <code>chat</code>, <code>lock</code>, <code>power</code>, <code>screenshot</code>, <code>desk</code> or <code>cube</code> as a turn: such a binding is dropped with one warning that names its key, and the rest of the file loads, so that a command is a <code>run</code>; the same <code>bindings</code> and <code>test_accept_injected_keys</code> are the settings of every look; <code>volume: up</code>, <code>down</code>, <code>mute</code> or <code>{set: PERCENT}</code> changes the volume of the default sound output through <code>wpctl</code>, on a thread of its own and at most 2 seconds a call, and shows the volume, or why there is none, for 1.5 seconds as a notification that the next press replaces; the media keys <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code>, <code>XF86AudioMicMute</code> (<code>microphone</code>), <code>XF86MonBrightnessUp</code> and <code>XF86MonBrightnessDown</code> (<code>brightness: up</code>, <code>down</code>) need no <code>MOD</code></td>
 </tr>
 </tbody>
 </table>
@@ -2410,7 +2410,8 @@ default map:</p>
 Each output has its own tags, and each tag its own layout and parameters.
 A window can be on several tags, and an output can show several tags. A
 floating, maximized or fullscreen window leaves the tiles. A floating
-window stays above the tiles, also when one of them has the focus. A click or a
+window stays above the tiles, also when one of them has the focus. The dialog
+of a window, as the one that asks for a file, floats from the start. A click or a
 binding raises the window that it focuses; the focus that follows the
 pointer raises nothing. The binding
 <code>MOD+Ctrl+r</code> reads the file again. <code>give: NAME</code> gives the focused window
@@ -3374,8 +3375,8 @@ closes. The pane goes when the window closes.
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code>, <code>Super+Shift+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
-<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>screencast</code>, <code>settings</code>, <code>volume: up</code>, <code>volume: down</code>, or <code>volume: mute</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
+<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code>, <code>Super+Shift+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code>, <code>XF86AudioMicMute</code>, <code>XF86MonBrightnessUp</code>, <code>XF86MonBrightnessDown</code></td>
+<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>screencast</code>, <code>settings</code>, <code>volume: up</code>, <code>volume: down</code>, <code>volume: mute</code>, <code>microphone</code>, <code>brightness: up</code>, or <code>brightness: down</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
 </tr>
 <tr>
 <td><code>terminal</code></td>
@@ -3798,7 +3799,17 @@ locks the screen, <code>Super+comma</code> shows the
 change the volume. The key list of every look shows these three keys as
 the caps <code>Vol+</code>, <code>Vol-</code> and <code>Mute</code> (the rule of <code>chora_kit::glass::cap</code>)
 with the words "Volume up", "Volume down" and "Mute sound", mc the first two in
-one row. <code>F1</code> alone reaches the program; the construct binds it too, for the walk.
+one row. <code>XF86AudioMicMute</code> (<code>microphone</code>) switches the microphone of the
+machine off for every program, and the voice agent with it, so that the bar and
+the chat say so; the next press switches both on again, but not a helper that
+was off before. A click on the mark of the helper stops only the helper; the
+click that lets it listen again also switches the microphone of the machine on.
+<code>XF86MonBrightnessUp</code> and <code>XF86MonBrightnessDown</code> (<code>{brightness: up}</code>,
+<code>{brightness: down}</code>) change the brightness of the screen of a laptop by 5 %,
+below 5 % by 1 %, never to dark, through logind. Each shows a notice for 1.5
+seconds that the next press replaces. The keyboard shows what these three do, so
+no key list names them; another key that is bound to the same action has its row.
+<code>F1</code> alone reaches the program; the construct binds it too, for the walk.
 The power menu, the lock and the screenshot are the scripts of
 <code>flavors/shared</code>, and the launcher lists the entries of that folder,
 among them Chat with a helper. These keys are grabs, so they work
@@ -4521,7 +4532,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   files, <code>chora/tiling/</code> of the config directory first, then the flavor, and
   last the folder <code>shared</code> beside the flavors
   (<code>/usr/share/chora/flavors/shared</code>, or <code>$CHORA_SHARED_DIR</code>), which every
-  look uses: it holds <code>power.sh</code>, <code>screenshot.sh</code>, <code>screencast.sh</code>, <code>open.sh</code> and <code>applications/</code> with
+  look uses: it holds <code>power.sh</code>, <code>screenshot.sh</code>, <code>screencast.sh</code>, <code>mic.sh</code>,
+  <code>brightness.sh</code>, <code>open.sh</code> and <code>applications/</code> with
   the entries Chat with a helper, Screenshot and Screenshot of an area.
   A script that is in none of them is an error on stderr and a notice of
   <code>chora-notify</code> ("Power menu not installed", "Screenshot not installed";
@@ -5135,6 +5147,11 @@ of another client changes nothing.</p>
 <td><code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
 <td><code>{volume: up}</code>, <code>{volume: down}</code>, <code>{volume: mute}</code></td>
 <td>change the volume of the default sound output by 5% or mute it, through <code>wpctl</code>, and show the volume for 1.5 seconds as a notification that the next press replaces; the same keys work in tiling</td>
+</tr>
+<tr>
+<td><code>XF86AudioMicMute</code>, <code>XF86MonBrightnessUp</code>, <code>XF86MonBrightnessDown</code></td>
+<td><code>microphone</code>, <code>{brightness: up}</code>, <code>{brightness: down}</code></td>
+<td>switch the microphone of the machine off or on, and change the brightness of the screen, as in every look</td>
 </tr>
 <tr>
 <td><code>Super+Alt+1</code> to <code>Super+Alt+4</code></td>

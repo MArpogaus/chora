@@ -1395,7 +1395,8 @@ log: a dependency can write the payload of a request at debug. The MCP
 library <code>rmcp</code> of the voice agent logs warnings and errors only, at any
 <code>RUST_LOG</code>: its info lines carry the payload of a notification.</p>
 <p>A refused IPC request logs its client and its error code (see
-<a href="../api/">API</a>). The codes 2 (gone surface) and 5 (unknown node) are
+<a href="../api/">API</a>), and <code>command=N</code> with the place of the command that failed
+when it is a transaction: a look then drew something that does not show. The codes 2 (gone surface) and 5 (unknown node) are
 races of every client and log at debug.</p>
 <h2 id="what-a-log-holds">What a log holds<a class="headerlink" href="#what-a-log-holds" title="Permanent link">&para;</a></h2>
 <p>No level logs the text that the person types or says, a reply of the
