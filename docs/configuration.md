@@ -90,21 +90,24 @@ Start, Control Panel, Display, Appearance, Effects.
 
 `Super+comma` shows the settings of every look in tiling, in mc and in the
 construct: the look (light or dark), the sound, the clock (24 or 12 hours),
-the motion of the windows and the terminal, one of the installed programs that
-chora knows (`chora_kit::terminal`). The rows are the same (`chora_kit::rows`), each
+the motion of the windows, the terminal, one of the installed programs that
+chora knows (`chora_kit::terminal`), and whether the voice agent hears the
+microphone, as its method `mute` says ([The mic](hud.md#the-mic)). The rows are the same (`chora_kit::rows`), each
 look draws them in its own style: tiling on a card, the construct on a glass
 card, mc in its margin column. `Up` and `Down` choose a row, `Left` and
 `Right` change it, `Enter` takes the other word or the next program or
 mutes, `Esc` or the same
 key closes them; the pointer takes a word or a place on the track of the
-volume. A change is saved in `settings.yaml` and every look follows at once.
+volume. A change is saved in `settings.yaml` and every look follows at once;
+the microphone is not in that file, which a helper can change.
 
 xp keeps the dialogs of XP: there `Super+comma` opens the Control Panel, and
 closes it. Display, Appearance, Effects has the check
 boxes for the motion of the windows and for dark mode, Sounds and Audio
 Devices has the volume, and Set Program Access and Defaults the terminal. XP
 has no choice of 12 or 24 hours in Date and
-Time, so xp has none yet; its clock follows `clock.hours`.
+Time, so xp has none yet; its clock follows `clock.hours`. It has no switch
+for the microphone yet either.
 
 ## Views
 

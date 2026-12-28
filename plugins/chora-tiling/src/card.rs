@@ -414,7 +414,8 @@ impl Tiling {
         let system = &self.settings.value.common.system;
         let sound = self.card.as_ref().and_then(|card| card.sound);
         let dark = (system.appearance.dark).unwrap_or(self.scheme == Scheme::Ink);
-        Now::of(system, dark, sound, "foot")
+        let list = self.card.as_ref().map(|card| card.list);
+        Now::of(system, dark, sound, ("foot", list.unwrap_or_default()))
     }
 
     /// What the card shows, if it is open.
@@ -444,7 +445,7 @@ impl Tiling {
         };
         self.volume.refresh();
         self.card = Some(Card {
-            list: List::default(),
+            list: List::open(&mut self.rt.conn),
             sound: None,
             check: Instant::now(),
             terminal: String::new(),
@@ -567,6 +568,9 @@ impl Tiling {
             Some(Act::Change(change)) => {
                 if let Err(why) = change.apply(self, |look| &look.volume) {
                     crate::log::log_warn!("chora-tiling: the setting: {why}");
+                }
+                if let Some(card) = self.card.as_mut() {
+                    card.list = card.list.listen(&mut self.rt.conn);
                 }
                 self.take_sound()?;
                 self.paint_card()

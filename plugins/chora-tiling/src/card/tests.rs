@@ -101,6 +101,7 @@ fn a_change_of_the_theme_recolours_every_node() {
                 muted: false,
             })),
             terminal: terminals("foot"),
+            microphone: chora_kit::rows::Microphone::On,
         },
         marked: Row::Look,
         colors: &Colors::of(Scheme::Paper),
@@ -157,6 +158,7 @@ fn the_thumbs_and_the_knob_stand_where_the_state_is() {
         motion: true,
         sound: sound(100, false),
         terminal: terminals("foot"),
+        microphone: chora_kit::rows::Microphone::On,
     };
     assert_eq!(
         x(&now, part(Row::Look, "thumb")),
@@ -191,6 +193,7 @@ fn the_terminal_row_shows_its_name_and_the_steps_that_there_are() {
                 motion: true,
                 sound: None,
                 terminal: terminals(program),
+                microphone: chora_kit::rows::Microphone::On,
             },
             marked: Row::Terminal,
             colors: &colors,

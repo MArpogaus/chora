@@ -353,7 +353,7 @@ impl Construct {
             self.toggle_sheet(!rows, window)?;
         }
         self.help = !self.help;
-        self.rows = (self.help && rows).then(chora_kit::rows::List::default);
+        self.rows = (self.help && rows).then(|| chora_kit::rows::List::open(&mut self.rt.conn));
         self.help_query.clear();
         self.help_sel = 0;
         if self.help {

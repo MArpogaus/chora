@@ -354,7 +354,7 @@ impl Construct {
         let system = &self.settings.value.common.system;
         let terminal = &self.settings.value.terminal;
         Shown {
-            now: Now::of(system, dark, self.doors.reading(), terminal),
+            now: Now::of(system, dark, self.doors.reading(), (terminal, list)),
             marked: list.marked(),
             language: Language::of_session(),
         }
@@ -452,6 +452,7 @@ impl Construct {
                 if let Err(why) = change.apply(self, |look| &look.mixer) {
                     crate::log::log_warn!("chora-construct: the setting: {why}");
                 }
+                self.rows = self.rows.map(|list| list.listen(&mut self.rt.conn));
                 self.doors.changed(&self.mixer, std::time::Instant::now());
                 self.paint_card()
             }

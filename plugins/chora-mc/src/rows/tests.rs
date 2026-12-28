@@ -174,7 +174,7 @@ fn only_the_row_of_the_keys_is_bold() {
         .filter(|i| i.id.ends_with("-name"))
         .map(|i| i.props.weight)
         .collect();
-    assert_eq!(names, [400, 400, 500, 400, 400].map(Some));
+    assert_eq!(names, [400, 400, 500, 400, 400, 400].map(Some));
 }
 
 /// A build made the page anew and nobody had the keyboard after it, so

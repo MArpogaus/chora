@@ -53,7 +53,13 @@ impl Mc {
     fn rows_now(&self) -> Now {
         let config = &self.settings.value;
         let dark = config.theme() == config::Theme::Dark;
-        Now::of(&config.common.system, dark, self.volume_reading, "foot")
+        let list = self.rows.unwrap_or_default().list;
+        Now::of(
+            &config.common.system,
+            dark,
+            self.volume_reading,
+            ("foot", list),
+        )
     }
 
     /// The hit token of the row that the keys act on.
@@ -218,7 +224,7 @@ impl Mc {
         self.sheet_takes_keyboard()?;
         self.keys = keys::List::Six;
         self.rows = Some(Rows {
-            list: List::default(),
+            list: List::open(&mut self.rt.conn),
             column,
         });
         if column {
@@ -338,6 +344,9 @@ impl Mc {
             Some(Act::Change(change)) => {
                 if let Err(why) = change.apply(self, |look| &look.volume) {
                     crate::log::log_warn!("the setting: {why}");
+                }
+                if let Some(open) = self.rows.as_mut() {
+                    open.list = open.list.listen(&mut self.rt.conn);
                 }
                 self.rows_marks()
             }

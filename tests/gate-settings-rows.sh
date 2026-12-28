@@ -6,8 +6,9 @@
 # 2. Left and Right switch between light and dark, live.
 # 3. A click takes the word 12 hours, one on the track of the volume sets
 #    the level, and a change of the volume by its key shows.
-# 4. The last row steps to the next installed terminal, and names it.
-# 5. Escape closes them, and the key of the terminal starts that one.
+# 4. The row of the terminal steps to the next installed one, and names it.
+# 5. The last row has the voice agent, here a stand-in, mute the microphone.
+# 6. Escape closes them, and the key of the terminal starts that one.
 #
 # xp keeps the dialogs of XP: Super+comma opens the Control Panel and closes
 # it, the arrows and Return go through a category to Display Properties, and
@@ -55,6 +56,14 @@ SH
 fake_kitty() {
     printf '#!/bin/sh\necho kitty >>%s\n' "$XDG_CONFIG_HOME/started" >"$XDG_CONFIG_HOME/fakes/kitty"
     chmod +x "$XDG_CONFIG_HOME/fakes/kitty"
+}
+fake_agent() {
+    mkfifo "$XDG_CONFIG_HOME/voice"
+    exec 3<>"$XDG_CONFIG_HOME/voice"
+    python3 -I "$repo/tests/fake-voice.py" "$XDG_CONFIG_HOME/claims" <&3 >/dev/null 2>&1 &
+    pids=("$!" "${pids[@]}")
+    until_ok "ctl call voice state >/dev/null 2>&1" 60 || fail "the stand-in of the voice agent exports no methods"
+    echo 'voice.state {"state": "listening"}' >&3
 }
 start() {
     mkdir -p "$XDG_CONFIG_HOME/chora"
@@ -158,6 +167,7 @@ for look in "${looks[@]}"; do
         stop
         continue
     fi
+    fake_agent
     key Super+comma
     until_ok "opened $look" 60 || fail "$look: Super+comma opens no settings"
     until_ok "sound_says $look 40%" 60 || fail "$look: the settings do not say 40%"
@@ -191,6 +201,13 @@ for look in "${looks[@]}"; do
     until_ok "terminal_is $look Kitty" 60 || fail "$look: the settings do not name kitty"
     shot "$look" terminal
     ok "$look: the pointer steps to the next terminal"
+
+    hears=(hears-track 0.75)
+    [ "$look" != mc ] || hears=(hears-1-hit 0.5)
+    click_share "$look" "${hears[@]}"
+    until_ok "grep -qs '\"mic\": true' '$XDG_CONFIG_HOME/claims.mute'" 60 || fail "$look: the voice agent still hears"
+    shot "$look" mute
+    ok "$look: the pointer switches the microphone of the helper off"
 
     key Escape
     until_ok "closed $look" 60 || fail "$look: Escape leaves the settings open"
