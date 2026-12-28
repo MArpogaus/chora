@@ -33,3 +33,5 @@ Liked: the chat, the keys at the right, the light theme. Seen and fine: volume a
 ## What came of it (12-28)
 Fixed: Nora 1, 2, 7, 9; Jonas 1, 2 (Escape). Nora 3: no bug, a terminal with bash takes "Escape, e" as Alt+e; she had pressed
 Escape before. Nora 5: not reproduced, float and back keeps the place in four tries. Open: the rest, in PLAN where it matters.
+Also fixed: Nora 11 (Settings by mouse), 12 (words); Jonas 4 (words of The Morning), 9 (chart and lines). No bug: Jonas 6 (the notice stays
+its 6 s, with the settings open too), 8 (the mark goes with the pointer), 5 (the list names the key once a window has the keyboard).

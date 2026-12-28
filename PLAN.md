@@ -21,9 +21,9 @@ notes tight. Push back on contradictions.
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and mc (as documented): fine for the ZBook? The font of mc pulls
   330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a cube face nothing says how to get out: since 12-05
   no hint may stand over a look; four seconds on entering, as in a window (your word of 12-25)?
-- **Step 7** runs. Nora (tiling) and Jonas (mc), 12-28, both "not yet": `reports/users-12-28.md`. On the session branch, CI running:
-  d5c7341bb. Drag the space between tiles, a program that opens no window says so, Escape closes the overlay of mc, a second screenshot
-  ends the first notice, tiling hears "pointer left" and "effects dropped" (it never asked for either). Then fresh users for tiling, mc.
+- **Step 7** runs. Nora (tiling), Jonas (mc), 12-28: `reports/users-12-28.md`, all bugs fixed. On the session branch, CI running: b6e6c1955
+  (e38b201ce on top): drag the space between tiles, notices, "pointer left" and "effects dropped" in tiling, words of The Morning, the
+  chart of Mission Control, keyboard kept over a rebuilt page in mc, Settings in the program list. Now Mara (tiling) and Theo (mc).
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 23 GB free on 12-28.
 
 ## Why the way of working changes
@@ -82,11 +82,9 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 ## Open list
 - **All:** window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** layout names, "tags" and "Looks" wording, bar and borders change colour at different speeds, no door to the settings for the
-  mouse, bright border while the chat has the keys, words of the bar move with the level.
+- **tiling:** layout names, "tags" and "Looks" wording, bar and borders change colour at different speeds, bright border while the chat has the keys, words of the bar move with the level.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
-- **mc:** a dropped window shows after 673 ms (492 on 11-19), the Morning page speaks to engineers, "The day" twice, no arrow up, bold Inter in the question,
-  no key for "Close window", "Evince" for Document Viewer, the CPU chart breaks its line.
+- **mc:** a dropped window shows after 673 ms (492 on 11-19), no arrow up, bold Inter in the question,
 - **After 3 January, owner's word:** two windows on one page in mc (its design is one).
 - **Tests:** One `clock.step` over 10 s in round 96, cause unknown.
