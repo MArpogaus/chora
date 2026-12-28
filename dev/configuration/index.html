@@ -2111,20 +2111,23 @@ Start, Control Panel, Display, Appearance, Effects.</p>
 <h3 id="the-settings-on-the-screen">The settings on the screen<a class="headerlink" href="#the-settings-on-the-screen" title="Permanent link">&para;</a></h3>
 <p><code>Super+comma</code> shows the settings of every look in tiling, in mc and in the
 construct: the look (light or dark), the sound, the clock (24 or 12 hours),
-the motion of the windows and the terminal, one of the installed programs that
-chora knows (<code>chora_kit::terminal</code>). The rows are the same (<code>chora_kit::rows</code>), each
+the motion of the windows, the terminal, one of the installed programs that
+chora knows (<code>chora_kit::terminal</code>), and whether the voice agent hears the
+microphone, as its method <code>mute</code> says (<a href="../hud/#the-mic">The mic</a>). The rows are the same (<code>chora_kit::rows</code>), each
 look draws them in its own style: tiling on a card, the construct on a glass
 card, mc in its margin column. <code>Up</code> and <code>Down</code> choose a row, <code>Left</code> and
 <code>Right</code> change it, <code>Enter</code> takes the other word or the next program or
 mutes, <code>Esc</code> or the same
 key closes them; the pointer takes a word or a place on the track of the
-volume. A change is saved in <code>settings.yaml</code> and every look follows at once.</p>
+volume. A change is saved in <code>settings.yaml</code> and every look follows at once;
+the microphone is not in that file, which a helper can change.</p>
 <p>xp keeps the dialogs of XP: there <code>Super+comma</code> opens the Control Panel, and
 closes it. Display, Appearance, Effects has the check
 boxes for the motion of the windows and for dark mode, Sounds and Audio
 Devices has the volume, and Set Program Access and Defaults the terminal. XP
 has no choice of 12 or 24 hours in Date and
-Time, so xp has none yet; its clock follows <code>clock.hours</code>.</p>
+Time, so xp has none yet; its clock follows <code>clock.hours</code>. It has no switch
+for the microphone yet either.</p>
 <h2 id="views">Views<a class="headerlink" href="#views" title="Permanent link">&para;</a></h2>
 <p>A view is a part of the scene and the plugins that drive it (D35):</p>
 <!-- parses: view -->
@@ -2496,6 +2499,13 @@ the pointer from its grip, as with <code>Super+drag</code>. A drag in the window
 is the client's (a terminal selects text). The grip is the
 clear <code>txg-ID</code>, 24 px high, over the pill <code>txp-ID</code> with the
 dots <code>txh0-ID</code> to <code>txh5-ID</code>; <code>tests/gate-tiling-drag.sh</code> checks it.</p>
+<p>While the grip is held and the pointer moves, a strip shows at the bottom of
+the screen: a cell for each tag, and one with the word of the floating layout,
+or of the tiles when the window floats already. The window goes to the tag, or
+floats or tiles, when the button goes up on a cell, as with <code>move_to_tag</code> and
+<code>toggle_floating</code>. A window that fills the screen or lies on the floating
+layout has the numbers only. The nodes are <code>tiling-strip</code>, <code>tiling-strip-1</code> to
+<code>tiling-strip-9</code> and <code>tiling-strip-float</code>; the same gate checks them.</p>
 <p>The space between the masters and the stack takes a drag too: the share of
 the masters follows the pointer, as with <code>inc_master_width</code>, in the four
 tile layouts. Under the pointer a pill of 56 by 4 px in <code>muted</code> shows in its
@@ -4210,7 +4220,7 @@ on Yes or No calls <code>voice.confirm.answer {id, yes}</code>.</p>
 <p>While the assistant is enabled, <code>chora-assistant</code> calls <code>indicator.claim</code>
 of the agent at its start and after the agent connects. A click on the
 figure mutes the mic of the agent through its method <code>mute</code>, and a click on
-the badge of a muted mic turns it on (<a href="../hud/#the-mic">The mic</a>). The figure
+the badge of a muted mic, or on the figure again, turns it on (<a href="../hud/#the-mic">The mic</a>). The figure
 goes when the agent disconnects, and <code>enabled: false</code> turns it off.</p>
 <p>A flavor names its look with <code>--assets DIR</code>. A <code>DIR</code> with a <code>hud.yaml</code>
 is a <a href="../hud/">HUD folder</a>, as <code>flavors/xp/assets/assistant</code>, whose
@@ -4506,12 +4516,12 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   <code>Screenshots</code> in the folder that <code>xdg-user-dir PICTURES</code> names (else
   <code>$XDG_PICTURES_DIR</code>, else <code>~/Pictures</code>), copies it with <code>wl-copy</code> when that is there and
   names the file in a notice of <code>chora-notify</code> (<code>notify.show</code>, else <code>notify-send</code>). A click on
-  the notice opens the picture with <code>xdg-open</code>, in every look. grim is needed,
-  and slurp for an area. Both scripts are found like the config
+  the notice opens the picture with <code>xdg-open</code>, in every look, and a notice says so when no
+  program opens it (<code>open.sh</code>). grim is needed, and slurp for an area. Both scripts are found like the config
   files, <code>chora/tiling/</code> of the config directory first, then the flavor, and
   last the folder <code>shared</code> beside the flavors
   (<code>/usr/share/chora/flavors/shared</code>, or <code>$CHORA_SHARED_DIR</code>), which every
-  look uses: it holds <code>power.sh</code>, <code>screenshot.sh</code>, <code>screencast.sh</code> and <code>applications/</code> with
+  look uses: it holds <code>power.sh</code>, <code>screenshot.sh</code>, <code>screencast.sh</code>, <code>open.sh</code> and <code>applications/</code> with
   the entries Chat with a helper, Screenshot and Screenshot of an area.
   A script that is in none of them is an error on stderr and a notice of
   <code>chora-notify</code> ("Power menu not installed", "Screenshot not installed";

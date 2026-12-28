@@ -1948,7 +1948,8 @@ a sentence, a question or the badge of the muted mic. At rest nothing
 floats over a window, and the look says the state at its helper door, as
 the bar of tiling and the capsule of the construct do. The word of that
 door (<code>chora-chat --door</code>, the event <code>assistant.door</code>) then says the state
-of the voice agent while the helper rests, <code>atlas · listening</code>, and
+of the voice agent while the helper rests, <code>atlas · listening</code> or
+<code>atlas · mic off</code>, as the header of an open chat does, and
 without a helper <code>No helper</code> at rest and else the state alone.</p>
 <p>While the camera of the construct is in a pane, which it tells with its
 event <code>construct.view {pane: true}</code>, the island has the strong tint of the
@@ -2187,7 +2188,11 @@ until <code>chora-chat</code> paints a plain field at the scale, as it does a gl
 <p>A transcript that does not fit scrolls by whole messages: the oldest
 lines go with the line of their speaker, and the end of a message that fills
 the view alone stands under its speaker's line, so that no reply shows
-without who said it.</p>
+without who said it. In a plain chat the wheel over it goes back by three
+lines for each notch and forward again; the first line says that older
+messages are above, and a line under the last one that newer ones are below.
+What comes meanwhile does not move the view; what the person sends brings it
+back to the end.</p>
 <p>A <code>glass</code> chat is the glass column of the construct style (rules 18 to
 25, the tokens of <code>chora_kit::glass</code>, light or dark after the theme): 28
 hundredths of the work area wide, from 400 to its <code>width</code>, corners of
@@ -2342,13 +2347,13 @@ figure, and in an open chat 48 px below the top of the view. A question
 that names its helper (<code>name</code>) has the title "Question from NAME".</p>
 <h3 id="the-mic">The mic<a class="headerlink" href="#the-mic" title="Permanent link">&para;</a></h3>
 <p>A panel with <code>source: voice</code> and <code>action: mute</code> mutes the mic on a
-click and never unmutes it. While the mic is muted, the host draws a
-badge, "Microphone off. Click to turn it on.", beside the figure, above
+click, and turns it on again on the next one. While the mic is muted, the host draws a
+badge, "Microphone off. Click here to turn it on.", beside the figure, above
 the card and in the colours of the card (on the page of a look with a
 <code>slot</code> the words stand without a box); a click on it that a person made turns the mic on. An injected
 click on the badge or the figure does not; it shows the line "Please use your own mouse or
 keyboard.". A folder whose voice panel has no <code>mute</code>
-action has a figure that takes no click, and the badge is still there.</p>
+action has a figure that does not switch the mic, and the badge is still there.</p>
 
 
 
