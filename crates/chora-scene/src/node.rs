@@ -680,6 +680,27 @@ impl PropsUpdate {
     }
 }
 
+/// The longest key or value of the meta data of a node, in bytes.
+pub const MAX_META_VALUE: usize = 1024;
+
+/// The words that a node shows as its meta data `text`, for readers of the
+/// scene. Longer words end in `…` at the limit, since the core refuses the
+/// whole call with a longer value.
+#[must_use]
+pub fn text_meta(words: impl Into<String>) -> BTreeMap<String, String> {
+    const MORE: char = '\u{2026}';
+    let mut words = words.into();
+    if words.len() > MAX_META_VALUE {
+        let mut end = MAX_META_VALUE - MORE.len_utf8();
+        while !words.is_char_boundary(end) {
+            end -= 1;
+        }
+        words.truncate(end);
+        words.push(MORE);
+    }
+    [("text".to_owned(), words)].into()
+}
+
 /// Sets the keys of an update of `meta`; an empty value removes its key.
 pub(crate) fn apply_meta(meta: &mut BTreeMap<String, String>, update: &BTreeMap<String, String>) {
     for (k, v) in update {

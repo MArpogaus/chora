@@ -15,7 +15,7 @@ use chora_kit::{
 };
 
 use crate::{
-    card::{Layout, MAX_TEXT_META, SIDES, Shown, floor_boundary},
+    card::{Layout, SIDES, Shown},
     glass::{Line, keycaps, keycaps_width, rect, surface},
 };
 
@@ -144,8 +144,7 @@ pub fn layout(
         &sheet.m,
         true,
     );
-    let mut text = sheet.texts.join("\n");
-    text.truncate(floor_boundary(&text, MAX_TEXT_META));
+    let text = sheet.texts.join("\n");
     Layout {
         picture: Picture::new(width, height).svg(glass + &sheet.body),
         buttons,

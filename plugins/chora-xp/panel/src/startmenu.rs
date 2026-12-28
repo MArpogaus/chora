@@ -20,7 +20,7 @@ use crate::{
 };
 use chora_draw::menu::{Key, wrap};
 use chora_kit::{clock, icons::Icons, launcher::HELPER_PROGRAM};
-use chora_scene::{Command, NodeKind, PropsUpdate};
+use chora_scene::{Command, NodeKind, PropsUpdate, text_meta};
 use serde::{Deserialize, Serialize};
 
 const WIDTH: i32 = 380;
@@ -256,7 +256,7 @@ impl Menu {
                 parent: GROUP.into(),
                 props: PropsUpdate {
                     image: Some(theme.render(&picture(theme, entry, false))),
-                    meta: Some([("text".to_owned(), entry.title.clone())].into()),
+                    meta: Some(text_meta(entry.title.clone())),
                     ..PropsUpdate::at([entry.rect[0], entry.rect[1]])
                 },
             });

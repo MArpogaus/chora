@@ -11,7 +11,7 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
-use chora_scene::{Command, NodeKind, PropsUpdate};
+use chora_scene::{Command, NodeKind, PropsUpdate, text_meta};
 
 /// The number of desktops, one per button of the pager.
 pub const DESKTOPS: usize = 4;
@@ -584,7 +584,7 @@ impl Strip {
                 "tray",
                 PropsUpdate {
                     image: Some(theme.render(&picture)),
-                    meta: Some([("text".to_owned(), text)].into()),
+                    meta: Some(text_meta(text)),
                     ..PropsUpdate::at([left, 0])
                 },
             ),

@@ -1591,6 +1591,25 @@ fn set_meta(id: &str, meta: &[(&str, String)]) -> Command {
     }
 }
 
+/// The core takes the words of a node however long they are: a question or a
+/// chat of more than 1024 bytes was refused with its whole drawing.
+#[test]
+fn long_words_of_a_node_are_cut_to_the_limit() {
+    let mut scene = Scene::default();
+    scene.apply("c", &[group("g", ROOT)]).unwrap();
+    for (words, whole) in [("ab".repeat(512), true), ("\u{e4}b".repeat(400), false)] {
+        let meta = crate::text_meta(words.clone());
+        assert_eq!(meta["text"] == words, whole);
+        assert_eq!(meta["text"].ends_with('\u{2026}'), !whole);
+        let props = PropsUpdate {
+            meta: Some(meta),
+            ..PropsUpdate::default()
+        };
+        let id = "g".into();
+        scene.apply("c", &[Command::Update { id, props }]).unwrap();
+    }
+}
+
 /// An empty value removes a key and makes room.
 #[test]
 fn the_meta_data_of_a_node_has_limits() {

@@ -10,7 +10,7 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
-use chora_scene::{Command, NodeKind, PropsUpdate};
+use chora_scene::{Command, NodeKind, PropsUpdate, text_meta};
 
 /// The height of a row.
 pub const ROW: i32 = 23;
@@ -159,7 +159,7 @@ impl Cascade {
                 parent: group_id(self.level),
                 props: PropsUpdate {
                     image: Some(theme.render(&self.picture(theme, row, self.lit(i)))),
-                    meta: Some([("text".into(), row.title.into())].into()),
+                    meta: Some(text_meta(row.title)),
                     ..PropsUpdate::at([rx - x, ry - y])
                 },
             });

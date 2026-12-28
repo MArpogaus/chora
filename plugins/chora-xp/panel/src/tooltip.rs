@@ -8,7 +8,7 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
-use chora_scene::{Command, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, NodeKind, PropsUpdate, Transform, text_meta};
 
 /// The id of the node of the tooltip.
 pub const ID: &str = "xp-tooltip";
@@ -119,7 +119,7 @@ impl Tooltip {
                 parent: parent.into(),
                 props: PropsUpdate {
                     image: Some(image),
-                    meta: Some([("text".to_owned(), pending.text.clone())].into()),
+                    meta: Some(text_meta(pending.text.clone())),
                     transform: Some(Transform::translate(f64::from(x), f64::from(y), 0.0)),
                     ..PropsUpdate::default()
                 },

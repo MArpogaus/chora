@@ -4,7 +4,7 @@
 //! clear shield that takes the clicks outside. The measurements follow the
 //! XP screenshots and `SessionDialogView.qml` of the reference.
 
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, text_meta};
 
 use crate::{
     decoration::TITLE_SHADOW,
@@ -225,7 +225,7 @@ impl Dialog {
             parent: DIALOG.into(),
             props: PropsUpdate {
                 image: Some(self.render(theme, i)),
-                meta: Some([("text".to_owned(), button.title.to_owned())].into()),
+                meta: Some(text_meta(button.title)),
                 ..PropsUpdate::at([button.rect[0], button.rect[1]])
             },
         }

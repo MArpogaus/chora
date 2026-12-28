@@ -14,7 +14,7 @@ pub(super) const MAX_TEXT: usize = 4096;
 /// The most keys in the meta data of a node.
 pub(super) const MAX_META_KEYS: usize = 32;
 /// The longest key or value of the meta data, in bytes.
-pub(super) const MAX_META_VALUE: usize = 1024;
+pub(super) use crate::node::MAX_META_VALUE;
 /// The most bytes of all keys and values of the meta data of a node.
 pub(super) const MAX_META_BYTES: usize = 4096;
 

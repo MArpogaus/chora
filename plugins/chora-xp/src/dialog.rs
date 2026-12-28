@@ -26,7 +26,7 @@ use crate::{
     theme::{Picture, Rect, Theme},
 };
 use chora_draw::theme::Layer;
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
+use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, text_meta};
 
 /// The face of dialogs.
 pub const FACE: &str = "#ECE9D8";
@@ -1365,7 +1365,7 @@ fn spoken(body: &Picture) -> std::collections::BTreeMap<String, String> {
             _ => None,
         })
         .collect();
-    [("text".to_owned(), lines.join("\n"))].into()
+    text_meta(lines.join("\n"))
 }
 
 fn update(id: String, image: String) -> Command {

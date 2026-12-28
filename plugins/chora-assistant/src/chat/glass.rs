@@ -22,7 +22,8 @@ use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
 
 use super::{
     Frame, Mode, Session,
-    view::{CHAT, CLOSE, HEADER_LINES, HINT, PICK, STOP, VIEW, capped, create, image},
+    place::Place,
+    view::{CHAT, CLOSE, HEADER_LINES, HINT, PICK, STOP, VIEW, capped, create, image, newest},
 };
 use crate::glass::{Line, keycaps, paint, rect, shadow, surface};
 
@@ -46,6 +47,10 @@ const BUBBLE_PAD: [f64; 2] = [16.0, 8.0];
 /// The gap between messages, and between a message and its steps.
 const GAP: f64 = 16.0;
 const STEP_GAP: f64 = 4.0;
+/// A line of a message, the step of the wheel.
+const LINE: f64 = 24.0;
+/// The line of the words that there are more messages.
+const WORDS: f64 = 24.0;
 
 /// A message of the transcript: its role, its name and its text.
 struct Message {
@@ -77,11 +82,32 @@ fn messages(lines: Vec<Said>) -> Vec<Message> {
     out
 }
 
-/// A message laid out: its height, the gap above it and its SVG at a top.
+/// A message laid out: its height, the gap above it and its SVG at a top,
+/// with the lines that show between two heights.
 struct Laid {
     height: f64,
     gap: f64,
-    draw: Box<dyn Fn(f64) -> String>,
+    draw: Box<dyn Fn(f64, Seen) -> String>,
+}
+
+/// The part of the column where the transcript shows.
+#[derive(Clone, Copy)]
+struct Seen {
+    top: f64,
+    bottom: f64,
+}
+
+impl Seen {
+    /// Whether a part of a message from `y` on shows.
+    fn shows(self, y: f64, height: f64) -> bool {
+        y + height > self.top && y < self.bottom
+    }
+
+    /// Whether a line of text from `y` on shows whole; one that is cut does
+    /// not show.
+    fn holds(self, y: f64, height: f64) -> bool {
+        y >= self.top && y + height <= self.bottom
+    }
 }
 
 /// The parts of the view that a frame and the session give.
@@ -106,18 +132,19 @@ impl Column<'_> {
             .map(|l| Line::new(l, Type::Text, self.m.text).width(self.theme))
             .fold(0.0, f64::max);
         let bw = (ink + 2.0 * BUBBLE_PAD[0]).ceil();
-        #[allow(clippy::cast_precision_loss, reason = "lines of a message")]
-        let bh = 24.0 * lines.len() as f64 + 2.0 * BUBBLE_PAD[1];
+        let bh = 24.0 * count(lines.len()) + 2.0 * BUBBLE_PAD[1];
         let (m, w) = (self.m, self.w);
         Laid {
             height: bh,
             gap: GAP,
-            draw: Box::new(move |top| {
+            draw: Box::new(move |top, seen| {
                 let x = w - PAD - bw;
                 let mut svg = corners([x, top, bw, bh], [20.0, 20.0, 6.0, 20.0], m.bubble);
                 for (k, line) in lines.iter().enumerate() {
-                    #[allow(clippy::cast_precision_loss, reason = "lines of a message")]
-                    let y = top + BUBBLE_PAD[1] + 24.0 * k as f64;
+                    let y = top + BUBBLE_PAD[1] + 24.0 * count(k);
+                    if !seen.holds(y, 24.0) {
+                        continue;
+                    }
                     svg += &Line::new(line, Type::Text, m.text).at([x + BUBBLE_PAD[0], y], false);
                 }
                 svg
@@ -128,20 +155,22 @@ impl Column<'_> {
     fn helper(&self, label: Option<&str>, text: &str, role: Role) -> Laid {
         let lines = self.wrapped(text, Type::Text, self.w - 2.0 * PAD);
         let head = if label.is_some() { 20.0 } else { 0.0 };
-        #[allow(clippy::cast_precision_loss, reason = "lines of a message")]
-        let height = head + 24.0 * lines.len() as f64;
+        let height = head + 24.0 * count(lines.len());
         let (m, label) = (self.m, label.map(str::to_owned));
         let weight = if role == Role::Question { 500 } else { 400 };
         Laid {
             height,
             gap: GAP,
-            draw: Box::new(move |top| {
-                let mut svg = label.as_deref().map_or_else(String::new, |name| {
+            draw: Box::new(move |top, seen| {
+                let named = label.as_deref().filter(|_| seen.holds(top, head));
+                let mut svg = named.map_or_else(String::new, |name| {
                     Line::new(name, Type::Label, m.muted).at([PAD, top], false)
                 });
                 for (k, line) in lines.iter().enumerate() {
-                    #[allow(clippy::cast_precision_loss, reason = "lines of a message")]
-                    let y = top + head + 24.0 * k as f64;
+                    let y = top + head + 24.0 * count(k);
+                    if !seen.holds(y, 24.0) {
+                        continue;
+                    }
                     let text = Line::new(line, Type::Text, m.text).weight(weight);
                     svg += &text.at([PAD, y], false);
                 }
@@ -160,7 +189,10 @@ impl Column<'_> {
         Laid {
             height: 20.0,
             gap: STEP_GAP,
-            draw: Box::new(move |top| {
+            draw: Box::new(move |top, seen| {
+                if !seen.holds(top, 20.0) {
+                    return String::new();
+                }
                 let (x, y) = (PAD, top + 4.0);
                 let icon = if running {
                     format!(
@@ -184,17 +216,18 @@ impl Column<'_> {
 
     fn note(&self, text: &str) -> Laid {
         let lines = self.wrapped(text, Type::Small, self.w - 2.0 * PAD);
-        #[allow(clippy::cast_precision_loss, reason = "lines of a note")]
-        let height = 20.0 * lines.len() as f64;
+        let height = 20.0 * count(lines.len());
         let m = self.m;
         Laid {
             height,
             gap: GAP,
-            draw: Box::new(move |top| {
+            draw: Box::new(move |top, seen| {
                 let mut svg = String::new();
                 for (k, line) in lines.iter().enumerate() {
-                    #[allow(clippy::cast_precision_loss, reason = "lines of a note")]
-                    let y = top + 20.0 * k as f64;
+                    let y = top + 20.0 * count(k);
+                    if !seen.holds(y, 20.0) {
+                        continue;
+                    }
                     svg += &Line::new(line, Type::Small, m.muted).at([PAD, y], false);
                 }
                 svg
@@ -205,37 +238,99 @@ impl Column<'_> {
     /// The top and the bottom of the transcript.
     fn room(&self) -> [f64; 2] {
         let top = self.under.map_or(HEADER + 1.0 + 8.0, |bottom| bottom + GAP);
-        [top, self.h - KEY_LINE - FIELD - 8.0 - 8.0]
+        [top, self.h - KEY_LINE - FIELD - 8.0 - GAP]
     }
 
-    /// The newest messages that fit the room, top down.
-    fn transcript(&self, laid: &[Laid], hint: bool) -> String {
-        let [top, mut bottom] = self.room();
-        if hint {
-            bottom -= 28.0;
+    /// The transcript in its room: from the top while it fits, else its end,
+    /// and the wheel moves it by lines. Words at the right say that there are
+    /// older messages above and newer ones below.
+    fn transcript(
+        &self,
+        laid: &[Laid],
+        (place, language): (&mut Place, Language),
+        hint: bool,
+    ) -> String {
+        let [top, bottom] = self.room();
+        let bottom = if hint { bottom - 28.0 } else { bottom };
+        let total = height_of(laid);
+        let mut lines = vec![(); lines_of(total, f64::ceil)];
+        let fits = total <= bottom - top;
+        let room = if fits {
+            lines.len()
+        } else {
+            lines_of(bottom - top - 2.0 * WORDS, f64::floor).max(1)
+        };
+        place.cut(&mut lines, room, |()| false);
+        place.drawn(room.min(lines.len()));
+        if fits {
+            return strip(laid, top, (Seen { top, bottom }, self.w));
         }
-        let mut used = 0.0;
-        let mut first = laid.len();
-        for (k, item) in laid.iter().enumerate().rev() {
-            let below = laid.get(first).map_or(0.0, |next| next.gap);
-            let need = item.height + below;
-            if used + need > bottom - top {
-                break;
-            }
-            used += need;
-            first = k;
-        }
-        let mut svg = String::new();
-        let mut y = top;
-        for (k, item) in laid.iter().enumerate().skip(first) {
-            if k > first {
-                y += item.gap;
-            }
-            svg += &(item.draw)(y);
-            y += item.height;
-        }
-        svg
+        let [older, newer] = place.hides();
+        let words = self.words([older, newer], [top, bottom - WORDS], language);
+        let seen = Seen {
+            top: top + WORDS,
+            bottom: if newer { bottom - WORDS } else { bottom },
+        };
+        let shown = (count(lines.len()) * LINE).min(total);
+        words + &strip(laid, (seen.bottom - shown).min(seen.top), (seen, self.w))
     }
+
+    /// The words that messages are hidden above and below, at the tops `at`.
+    fn words(&self, [older, newer]: [bool; 2], at: [f64; 2], language: Language) -> String {
+        [
+            (older, Word::OlderMessages, at[0]),
+            (newer, Word::NewerMessages, at[1]),
+        ]
+        .into_iter()
+        .filter(|(hidden, ..)| *hidden)
+        .map(|(_, word, y)| {
+            Line::new(word.text(language), Type::Small, self.m.muted).at([self.w - PAD, y], true)
+        })
+        .collect()
+    }
+}
+
+/// The height of messages one under the other, without the gap above the
+/// first.
+fn height_of(laid: &[Laid]) -> f64 {
+    let gaps: f64 = laid.iter().skip(1).map(|item| item.gap).sum();
+    gaps + laid.iter().map(|item| item.height).sum::<f64>()
+}
+
+/// A number of lines, for a height.
+#[allow(clippy::cast_precision_loss, reason = "the lines of a chat")]
+fn count(lines: usize) -> f64 {
+    lines as f64
+}
+
+/// The lines of the transcript in a height, rounded by `round`.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the height of a transcript, never below 0"
+)]
+fn lines_of(height: f64, round: fn(f64) -> f64) -> usize {
+    round(height.max(0.0) / LINE) as usize
+}
+
+/// The messages under each other from `y` on, as far as they show in a
+/// column of width `w`.
+fn strip(laid: &[Laid], mut y: f64, (seen, w): (Seen, f64)) -> String {
+    let mut svg = String::new();
+    for (k, item) in laid.iter().enumerate() {
+        if k > 0 {
+            y += item.gap;
+        }
+        if seen.shows(y, item.height) {
+            svg += &(item.draw)(y, seen);
+        }
+        y += item.height;
+    }
+    let Seen { top, bottom } = seen;
+    let high = bottom - top;
+    format!(
+        r#"<defs><clipPath id="room"><rect y="{top}" width="{w}" height="{high}"/></clipPath></defs><g clip-path="url(#room)">{svg}</g>"#
+    )
 }
 
 /// A rounded rect with its own corners: top left, top right, bottom right,
@@ -343,7 +438,7 @@ impl Session {
         commands.push(create(
             CHAT,
             VIEW,
-            image(path, [0, 0], &shown, InputMode::Pass),
+            image(path, [0, 0], &shown, InputMode::Accept),
         ));
         commands.extend(hint.map(|hint| hint_node(theme, &hint, size, &m)));
         commands.extend(click_nodes(theme, hits, &entries, w));
@@ -386,7 +481,7 @@ impl Session {
         let mut body = surface([column.w, column.h], PANEL_RADIUS, &column.m, true);
         let (header, ring, who) = self.glass_header(&column, frame, language);
         body += &header;
-        body += &column.transcript(&laid, hint);
+        body += &column.transcript(&laid, (&mut self.place, language), hint);
         let [room_top, _] = column.room();
         for (n, entry) in (0..).zip(&self.entries(language)) {
             let top = room_top + 40.0 * f64::from(n);
@@ -401,12 +496,14 @@ impl Session {
             picture = picture.element(sheet, id, [16, top, 24, 24]);
         }
         let (word, _) = self.glass_head(language);
-        let shown = std::iter::once(word)
-            .chain(who)
-            .chain(said.iter().map(|m| m.text.clone()))
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n");
+        let said = said.into_iter().map(|m| m.text);
+        let shown = newest(
+            std::iter::once(word)
+                .chain(who)
+                .filter(|part| !part.is_empty())
+                .collect(),
+            said.filter(|part| !part.is_empty()).collect(),
+        );
         (picture, hits, shown)
     }
 
@@ -651,6 +748,82 @@ mod tests {
             }
         }
         let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// The words of a transcript in a room of ten lines, after steps of the
+    /// wheel.
+    fn shows(place: &mut Place, texts: &[String], steps: &[i32]) -> String {
+        let (theme, _, cache) = crate::tests::loaded("glass-room");
+        let column = Column {
+            theme: &theme,
+            m: Material::of(false),
+            w: 480.0,
+            h: HEADER + 25.0 + 10.0 * LINE + KEY_LINE + FIELD + 8.0,
+            under: None,
+        };
+        let laid: Vec<Laid> = (texts.iter())
+            .map(|text| column.helper(None, text, Role::Agent))
+            .collect();
+        let mut svg = column.transcript(&laid, (place, Language::En), false);
+        for step in steps {
+            place.go(*step);
+            svg = column.transcript(&laid, (place, Language::En), false);
+        }
+        let _ = std::fs::remove_dir_all(cache);
+        svg
+    }
+
+    fn numbered(lines: usize) -> String {
+        let lines: Vec<String> = (1..=lines).map(|n| format!("line-{n}.")).collect();
+        lines.join("\n")
+    }
+
+    /// An answer taller than the room showed nothing at all: it shows its
+    /// end, and the wheel goes to its start and back.
+    #[test]
+    fn a_long_answer_shows_its_end_and_the_wheel_goes_to_its_start() {
+        let texts = [numbered(40)];
+        let mut place = Place::default();
+        let end = shows(&mut place, &texts, &[]);
+        assert!(
+            end.contains("line-40.") && !end.contains("line-9."),
+            "{end}"
+        );
+        assert!(end.contains("Older messages") && !end.contains("Newer messages"));
+        let start = shows(&mut place, &texts, &[-1; 20]);
+        assert!(start.contains("line-1.") && !start.contains("line-40."));
+        assert!(!start.contains("Older messages") && start.contains("Newer messages"));
+        let back = shows(&mut place, &texts, &[1; 20]);
+        assert_eq!(back, end);
+    }
+
+    /// The core refuses a drawing whose words are longer than the meta data
+    /// of a node takes: a chat of more than a thousand characters stood
+    /// still. The head and the newest messages stay.
+    #[test]
+    fn the_words_of_a_long_chat_fit_the_meta_data() {
+        let head = vec!["LISTENING".to_owned(), "atlas".to_owned()];
+        let said = |n: usize| -> Vec<String> { (0..n).map(|k| format!("message {k}")).collect() };
+        assert_eq!(newest(head.clone(), said(1)), "LISTENING\natlas\nmessage 0");
+        let words = newest(head.clone(), said(500));
+        assert!(words.len() <= chora_scene::MAX_META_VALUE && words.len() > 1000);
+        assert!(words.starts_with("LISTENING\natlas\n") && words.ends_with("message 499"));
+        let one = newest(head, vec!["old".into(), "\u{e4}".repeat(3000)]);
+        assert!(!one.contains("old"));
+        let kept = &chora_scene::text_meta(one)["text"];
+        assert!(kept.contains("\u{e4}") && kept.len() <= chora_scene::MAX_META_VALUE);
+    }
+
+    /// The end of the transcript fills its room; without older messages it
+    /// stands at the top and the wheel does nothing.
+    #[test]
+    fn the_end_of_the_transcript_fills_the_room() {
+        let texts = [numbered(20), "last".into()];
+        let shown = shows(&mut Place::default(), &texts, &[]);
+        assert!(shown.contains("line-20.") && shown.contains("last"));
+        assert!(!shown.contains("line-9.") && shown.contains("Older messages"));
+        let short = shows(&mut Place::default(), &[numbered(4), "last".into()], &[-3]);
+        assert!(short.contains("line-1.") && !short.contains("messages"));
     }
 
     fn glass_frame(area: [i32; 4], width: u32) -> Frame {

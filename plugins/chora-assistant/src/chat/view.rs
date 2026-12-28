@@ -22,7 +22,9 @@ use chora_kit::{
     hud::{Chat as Look, ChatForm, ChatStyle, IdleStop},
     words::{Language, Word},
 };
-use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
+use chora_scene::{
+    Command, InputMode, MAX_META_VALUE, NodeKind, PropsUpdate, Transform, text_meta,
+};
 
 /// The group of the view under `screen:OUTPUT`.
 pub const VIEW: &str = "hud-chat-view";
@@ -63,7 +65,6 @@ const STOP_GAP: i32 = 14;
 /// Half a line of the grid: the gap between a card and the hint under it.
 const HALF_ROW: i32 = MARGIN_ROW / 2;
 const INDENT: i32 = 12;
-const MAX_META: usize = 4000;
 
 /// The XP form: the rows of the header, the rule under it, the top of the
 /// transcript and the sizes of the push buttons and the close box.
@@ -284,13 +285,6 @@ fn button(theme: &mut Theme, label: &str, colours: Colours) -> String {
 /// The props of an image at a point, with the words that it shows in its
 /// meta `text`.
 pub fn image(path: String, at: [i32; 2], meta: &str, input: InputMode) -> PropsUpdate {
-    let mut text = meta.to_owned();
-    text.truncate(
-        (0..=MAX_META.min(text.len()))
-            .rev()
-            .find(|n| text.is_char_boundary(*n))
-            .unwrap_or(0),
-    );
     PropsUpdate {
         image: Some(path),
         transform: Some(Transform::translate(
@@ -301,7 +295,7 @@ pub fn image(path: String, at: [i32; 2], meta: &str, input: InputMode) -> PropsU
         opacity: Some(1.0),
         visible: Some(true),
         input: Some(input),
-        meta: Some([("text".to_owned(), text)].into()),
+        meta: Some(text_meta(meta)),
         ..PropsUpdate::default()
     }
 }
@@ -1147,8 +1141,24 @@ fn xp_extras(theme: &mut Theme, parts: &Parts, xp: &XpParts, language: Language)
     commands
 }
 
+/// The words of a chat for its meta data: its head, and as many of the
+/// newest lines or messages as the meta data takes, but at least one.
+pub fn newest(head: Vec<String>, mut said: Vec<String>) -> String {
+    let head_bytes: usize = head.iter().map(|line| line.len() + 1).sum();
+    let mut room = MAX_META_VALUE.saturating_sub(head_bytes);
+    let fits = said.iter().rev().take_while(|line| {
+        let left = room.checked_sub(line.len() + 1);
+        room = left.unwrap_or(0);
+        left.is_some()
+    });
+    let kept = fits.count().max(1).min(said.len());
+    let mut lines = head;
+    lines.extend(said.split_off(said.len() - kept));
+    lines.join("\n")
+}
+
 /// The words that the panel shows, a line each, as its meta names them.
-fn shown_lines(theme: &Theme, parts: &Parts, w: i32) -> Vec<String> {
+fn shown_lines(theme: &Theme, parts: &Parts, w: i32) -> String {
     let room = f64::from(w - 2 * PAD);
     let head = (1..).zip(parts.header.lines()).map(|(n, line)| {
         if parts.xp.is_some() {
@@ -1161,16 +1171,10 @@ fn shown_lines(theme: &Theme, parts: &Parts, w: i32) -> Vec<String> {
     let sub = (parts.xp.as_ref())
         .map(|xp| xp.sub.clone())
         .filter(|s| !s.is_empty());
-    head.chain(sub)
-        .chain(parts.rows.iter().map(|row| row.text.clone()))
-        .chain(
-            parts
-                .hidden
-                .iter()
-                .flatten()
-                .map(|(text, _)| (*text).to_owned()),
-        )
-        .collect()
+    let rows = parts.rows.iter().map(|row| row.text.clone());
+    let hidden = parts.hidden.iter().flatten();
+    let hidden = hidden.map(|(text, _)| (*text).to_owned());
+    newest(head.chain(sub).collect(), rows.chain(hidden).collect())
 }
 
 fn panel(theme: &mut Theme, frame: &Frame, parts: &Parts, colours: Colours) -> Vec<Command> {
@@ -1220,7 +1224,7 @@ fn panel(theme: &mut Theme, frame: &Frame, parts: &Parts, colours: Colours) -> V
     let chat = create(
         CHAT,
         VIEW,
-        image(rendered, [0, 0], &shown.join("\n"), InputMode::Accept),
+        image(rendered, [0, 0], &shown, InputMode::Accept),
     );
     let lean = (!parts.margin)
         .then(|| lean_node(theme, frame, [w, h], colours))
@@ -2133,6 +2137,7 @@ mod tests {
         assert_eq!(lines.len(), 2);
         parts.rect[3] = PAD + LINE + LINE / 2;
         let shown = shown_lines(&theme, &parts, parts.rect[2]);
+        let shown: Vec<&str> = shown.lines().collect();
         assert_eq!(shown[0], lines[0]);
         assert_ne!(
             shown[1], lines[1],

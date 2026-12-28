@@ -19,7 +19,7 @@ use chora_kit::{
     ask::{Button, Card, Press},
     words::{Language, Word},
 };
-use chora_scene::{Command, Easing, InputMode, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Command, Easing, InputMode, NodeKind, PropsUpdate, Transform, text_meta};
 
 use serde_json::{Value, json};
 
@@ -48,7 +48,6 @@ const GAP: i32 = 6;
 const BUTTON: [i32; 2] = [88, 32];
 const BUTTON_GAP: i32 = 8;
 const EDGE: i32 = 8;
-pub const MAX_TEXT_META: usize = 4000;
 
 /// The colours of the card and the badge. Dark text on a light fill, far
 /// above the 7:1 that the key line and the buttons need.
@@ -311,15 +310,16 @@ fn layout(theme: &Theme, shown: &Shown, language: Language, screen: [i32; 2]) ->
             picture = picture.text(Text::new(line, Font::BodyBold, ink, rect));
         }
     }
-    let mut text = rows
+    let text = rows
         .iter()
         .map(|(_, line)| line.as_str())
         .collect::<Vec<_>>()
         .join("\n");
-    if buttons_shown && shown.notice {
-        text = format!("{text}\n{injected}");
-    }
-    text.truncate(floor_boundary(&text, MAX_TEXT_META));
+    let text = if buttons_shown && shown.notice {
+        format!("{text}\n{injected}")
+    } else {
+        text
+    };
     Layout {
         picture,
         buttons,
@@ -586,8 +586,7 @@ fn page_layout(
     let picture = Picture::new(width, height)
         .svg(shown.ink.card().shape([width, height], 0))
         .svg(body);
-    let mut text = card_text(&rows, &hints, noted.then_some(injected));
-    text.truncate(floor_boundary(&text, MAX_TEXT_META));
+    let text = card_text(&rows, &hints, noted.then_some(injected));
     Layout {
         picture,
         buttons: buttons_shown.then_some([[pad, top], [pad + button[0] + BUTTON_GAP, top]]),
@@ -668,13 +667,6 @@ pub fn fits(theme: &Theme, shown: &Shown, language: Language, screen: [i32; 2]) 
     !layout(theme, &whole, language, screen).too_long
 }
 
-pub fn floor_boundary(text: &str, at: usize) -> usize {
-    (0..=at.min(text.len()))
-        .rev()
-        .find(|n| text.is_char_boundary(*n))
-        .unwrap_or(0)
-}
-
 /// The top-left corner of a new card: above the figure with its right edge
 /// at the figure's, below it where there is no room above, and inside the
 /// work area of the output.
@@ -712,7 +704,7 @@ fn image(path: String, at: [i32; 2], text: &str, input: InputMode) -> PropsUpdat
         opacity: Some(1.0),
         visible: Some(true),
         input: Some(input),
-        meta: Some([("text".to_owned(), text.to_owned())].into()),
+        meta: Some(text_meta(text)),
         ..PropsUpdate::default()
     }
 }

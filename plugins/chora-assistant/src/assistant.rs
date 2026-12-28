@@ -18,7 +18,7 @@ use chora_draw::{
 };
 use chora_kit::hud::{Anchor, render};
 use chora_scene::{
-    Command, Easing, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform, Uniform,
+    Command, Easing, InputMode, NodeKind, OutputInfo, PropsUpdate, Transform, Uniform, text_meta,
 };
 
 /// The group of the HUD folder under `screen:OUTPUT`.
@@ -516,7 +516,7 @@ impl Assistant {
                 kind: NodeKind::Group,
                 parent: GROUP.into(),
                 props: PropsUpdate {
-                    meta: Some([("text".to_owned(), label.to_owned())].into()),
+                    meta: Some(text_meta(label)),
                     ..PropsUpdate::default()
                 },
             },
@@ -652,7 +652,7 @@ impl Assistant {
             .filter(|words| !words.is_empty())
             .collect::<Vec<_>>()
             .join("\n");
-        Some([("text".to_owned(), words)].into())
+        Some(text_meta(words))
     }
 
     /// The opacity of the figure: the island stays clear while it sleeps.
@@ -854,7 +854,7 @@ impl Assistant {
             )),
             input: Some(InputMode::Pass),
             visible: Some(says),
-            meta: Some([("text".to_owned(), text)].into()),
+            meta: Some(text_meta(text)),
             ..PropsUpdate::default()
         })
     }
@@ -963,7 +963,7 @@ impl Assistant {
             commands.push(Command::Update {
                 id: STATE.into(),
                 props: PropsUpdate {
-                    meta: Some([("text".to_owned(), label.to_owned())].into()),
+                    meta: Some(text_meta(label)),
                     ..PropsUpdate::default()
                 },
             });
@@ -979,7 +979,7 @@ impl Assistant {
             Command::Update {
                 id: STATE.into(),
                 props: PropsUpdate {
-                    meta: Some([("text".to_owned(), label.to_owned())].into()),
+                    meta: Some(text_meta(label)),
                     ..PropsUpdate::default()
                 },
             },
@@ -1245,7 +1245,7 @@ impl Assistant {
         }
         let props = PropsUpdate {
             image: Some(theme.render(picture)),
-            meta: Some([("text".to_owned(), text.to_owned())].into()),
+            meta: Some(text_meta(text)),
             transform: Some(Transform::translate(f64::from(bx), f64::from(by), 0.0)),
             opacity: Some(1.0),
             visible: Some(true),
