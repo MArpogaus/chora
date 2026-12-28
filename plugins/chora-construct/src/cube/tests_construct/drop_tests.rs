@@ -294,6 +294,25 @@ fn a_put_that_xp_places_steps_in_with_the_window() {
     );
 }
 
+/// The window of a pane goes into the face through a cube that stands
+/// back, where the step back has no key: a key that the person pressed as
+/// the window landed reached nobody. It is held before the window goes, so
+/// that the step back follows the step in.
+#[test]
+fn the_step_back_is_held_before_a_put_moves_the_window() {
+    let (mut construct, _core, lines) = dragging_stood_back("put-holds-key");
+    construct.moving = None;
+    lines.lock().unwrap().clear();
+    construct.put_in_face("s1", "xp").unwrap();
+    let lines = lines.lock().unwrap();
+    let at = |what: &str, of: &str| {
+        (lines.iter()).position(|line| line.starts_with(what) && line.contains(of))
+    };
+    let held = at("input.grab ", "Alt+Escape").expect("the key is held");
+    assert!(held < at("scene.apply ", "\"to\":\"xp\"").unwrap());
+    assert_eq!(at("input.ungrab ", "Alt+Escape"), None, "and stays held");
+}
+
 /// rcdr1-1: with three faces, the window noted at the step back on face 0
 /// is dropped onto face 2 from face 1 and the cube turns back to face 0:
 /// `Return` (the step in) gives the keyboard to no window, for the dropped

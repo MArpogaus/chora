@@ -304,6 +304,21 @@ impl Construct {
         }
     }
 
+    /// Holds the binding of the step back, which a cube that stands back
+    /// has no use for, ahead of a step in: a press in between waits for it.
+    pub(crate) fn hold_step_back(&mut self) {
+        let held = (self
+            .settings
+            .value
+            .fly_out
+            .parse()
+            .map_err(|e| format!("{e}")))
+        .and_then(|b| self.rt.grab(b, Grab::StepBack).map_err(|e| e.to_string()));
+        if let Err(err) = held {
+            crate::log::log_warn!("chora-construct: the step back: {err}");
+        }
+    }
+
     /// The turn keys while a cylinder stands and no cube has them.
     pub(crate) fn grab_cylinder_keys(&mut self) {
         if self.cube.is_some() || self.cylinders.is_empty() {

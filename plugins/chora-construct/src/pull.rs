@@ -662,11 +662,13 @@ impl Construct {
     /// person steps into that face, and the window has the keyboard
     /// there. A refusal is a notice, and the pane stays; a window that
     /// the face manager could not place is told, and the cube stays
-    /// stood back with the keyboard (rcr5-1).
+    /// stood back with the keyboard (rcr5-1). The step back is held before
+    /// the window goes: pressed as it lands, it follows the step in.
     pub(crate) fn put_in_face(&mut self, surface: &str, to: &str) -> Result<(), ClientError> {
         let Some(output) = self.cube.as_ref().map(cube::Host::front_output) else {
             return Ok(());
         };
+        self.hold_step_back();
         if let Err(err) = self.give(surface, to) {
             crate::log::log_warn!("chora-construct: {surface} stays a pane: {err}");
             let language = chora_kit::words::Language::of_session();
