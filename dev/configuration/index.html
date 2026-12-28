@@ -4373,7 +4373,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   modules that need no IPC of sway, in the words of a person: the tags of
   the output, the clock, the volume, the network (<code>Connected</code>, the name of
   a wireless network or <code>Offline</code>, with the address in its tooltip), the
-  battery and the tray. Each of the nine tag modules runs <code>waybar/tag.sh N</code>,
+  battery and the tray. In a session with a German locale
+  <code>waybar/words-de.json</code> gives its fixed words. Each of the nine tag modules runs <code>waybar/tag.sh N</code>,
   which asks <code>choractl call tiling get_tags</code> and lets <code>jq</code> with
   <code>waybar/tags.jq</code> turn the answer into the number and a class: <code>current</code> for a shown tag, also when empty,
   <code>occupied</code>, <code>empty</code>, and <code>urgent</code> besides. The classes carry no markup;
@@ -4438,7 +4439,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   <code>wpctl</code> of WirePlumber for at most 2 seconds and prints <code>Volume 40%</code>,
   <code>Muted</code> or <code>No sound</code>; the tooltip of <code>No sound</code> says
   why: <code>wpctl not found</code>, <code>No output device</code> or <code>No answer</code>, in German
-  with a German locale. A click mutes or unmutes, and the wheel changes
+  with a German locale. Its width stays the same at each level, so no
+  other word moves. A click mutes or unmutes, and the wheel changes
   the volume.
   The helper module runs <code>waybar/helper.sh</code> every 2 seconds, which prints
   the word of <code>chora-chat --door</code>: <code>No helper</code>, or the name and the state
