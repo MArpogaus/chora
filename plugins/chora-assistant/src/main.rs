@@ -635,6 +635,12 @@ impl Agent {
         Vec::new()
     }
 
+    /// Whether a node is the mark beside the badge: a quiet figure, which
+    /// stands there for the badge alone.
+    fn marks_badge(&self, node: &str) -> bool {
+        self.badge && self.values.quiet && Assistant::owns(node)
+    }
+
     /// A press on the figure mutes the mic or opens the chat, as the
     /// folder says, one on the badge turns it on, and one on a button of
     /// the question answers it.
@@ -646,8 +652,10 @@ impl Agent {
             self.chat_refocus();
             return Ok(commands);
         }
-        if node == card::BADGE {
-            return Ok(self.press_badge(injected));
+        if node == card::BADGE || self.marks_badge(node) {
+            let commands = self.press_badge(injected);
+            self.chat_refocus();
+            return Ok(commands);
         }
         if self.chat_pressed(node, injected)? {
             return Ok(Vec::new());
@@ -1987,6 +1995,22 @@ mod tests {
             agent.press_assistant(false);
         }
         assert_eq!(*calls.lock().unwrap(), ["true", "false"]);
+    }
+
+    /// The mark of a quiet figure stands there for the badge alone: a click
+    /// on it turns the mic on, also where the figure opens the chat at
+    /// other times.
+    #[test]
+    fn a_click_on_the_mark_of_the_badge_turns_the_mic_on_and_opens_no_chat() {
+        let (mut agent, _dirs, core) = quiet("mark-of-the-badge");
+        agent.values.chats = true;
+        let calls = core.record(|_, params| {
+            (params["method"] == "mute").then(|| params["params"]["mic"].to_string())
+        });
+        hears(&mut agent, "voice.state", own("listening", true));
+        agent.pressed(crate::assistant::CLIP, false).unwrap();
+        assert_eq!(*calls.lock().unwrap(), ["false"]);
+        assert!(!agent.chat.is_open());
     }
 
     /// The badge says that the mic is off, so no sentence says it again,
