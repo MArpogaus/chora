@@ -146,7 +146,7 @@ impl Frame {
         let left = (right - w).max(ax);
         let bottom = (tip_y - balloon_style().drop(w, tip_x - left)).max(ay + 1);
         let top = (bottom - ah * 6 / 10).max(ay);
-        let need = self.card_need();
+        let need = self.card_need(w);
         if need <= bottom - top {
             return [left, top, w, bottom - top];
         }
@@ -159,12 +159,12 @@ impl Frame {
     /// The height that a balloon needs for the card of a question under
     /// its header with a few rows of the transcript above, 0 without a
     /// card.
-    fn card_need(&self) -> i32 {
+    fn card_need(&self, width: i32) -> i32 {
         if self.lift == 0 {
             return 0;
         }
         let xp = self.look.form == chora_kit::hud::ChatForm::Xp;
-        let (_, body_top) = view::tops(false, xp);
+        let (_, body_top) = view::tops(false, xp, width);
         let row = Face::of(&self.look).as_ref().map_or(view::LINE, Face::line);
         body_top
             + view::GAP

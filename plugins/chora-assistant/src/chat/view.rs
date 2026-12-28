@@ -440,6 +440,15 @@ fn buttons(mode: &Mode, column: bool) -> &'static [(&'static str, Word)] {
     }
 }
 
+/// The buttons of the view that show: Stop only as `stops` says, which is
+/// while something runs or where a grey one stands at rest.
+fn shown_buttons(
+    buttons: &'static [(&'static str, Word)],
+    stops: bool,
+) -> impl Iterator<Item = &'static (&'static str, Word)> {
+    buttons.iter().filter(move |(id, _)| *id != STOP || stops)
+}
+
 /// Whether the view stands in the margin of a client: a plain view in a
 /// slot, which has no header of its own, since the client names the helper.
 fn in_margin(frame: &Frame) -> bool {
@@ -461,7 +470,8 @@ struct Parts {
     list: Vec<String>,
     buttons: &'static [(&'static str, Word)],
     running: bool,
-    grey_stop: bool,
+    /// Whether Stop shows, at rest a grey one.
+    stops: bool,
     top_row: i32,
     body_top: i32,
     field_room: i32,
@@ -553,17 +563,35 @@ pub(super) const CARD_ROWS: i32 = 3;
 
 /// The top of the row of buttons and the top of the transcript, under a
 /// header that always has the room of [`HEADER_LINES`], so that neither
-/// moves when the header changes.
-pub(super) fn tops(margin: bool, xp: bool) -> (i32, i32) {
+/// moves when the header changes. The buttons stand at the end of its first
+/// line, in a narrow chat ([`beside_buttons`]) in a row under it.
+pub(super) fn tops(margin: bool, xp: bool, width: i32) -> (i32, i32) {
+    let under = PAD + LINE * i32::try_from(HEADER_LINES).unwrap_or(2) + GAP;
     match (margin, xp) {
         (true, _) => (0, 0),
         (false, true) => (XP_HEAD_Y, XP_BODY_TOP),
-        (false, false) => {
-            let head = i32::try_from(HEADER_LINES).unwrap_or(2);
-            let row = PAD + LINE * head + GAP;
-            (row, row + BUTTON[1] + GAP)
+        (false, false) if beside_buttons(width, 2) >= HEADER_ROOM => {
+            (PAD + (LINE - BUTTON[1]) / 2, under)
         }
+        (false, false) => (under, under + BUTTON[1] + GAP),
     }
+}
+
+/// The least width of a header that has its buttons beside it.
+const HEADER_ROOM: i32 = 140;
+
+/// The width that `buttons` leave the header in their line.
+fn beside_buttons(width: i32, buttons: i32) -> i32 {
+    width - 2 * PAD - buttons * (BUTTON[0] + GAP)
+}
+
+/// The width of the header of a chat: the whole one, or what the buttons in
+/// its line leave.
+fn header_room(top_row: i32, width: i32, buttons: usize) -> i32 {
+    if top_row > PAD {
+        return width - 2 * PAD;
+    }
+    beside_buttons(width, i32::try_from(buttons).unwrap_or(2))
 }
 
 /// The most lines that the header of a chat takes in any look.
@@ -664,26 +692,27 @@ impl Session {
         let rect = frame.rect();
         let face = Face::of(&frame.look);
         let row_h = face.as_ref().map_or(LINE, Face::line);
-        let width_of = measured(theme, face.as_ref());
         let margin = in_margin(frame);
         let inset = if margin { 0 } else { PAD };
         let measure = Measure {
             max: f32::from(u16::try_from(rect[2] - 2 * inset).unwrap_or(0)),
             font: look_id(&frame.look),
-            width: &width_of,
+            width: &measured(theme, face.as_ref()),
         };
         let lines = self.lines(language, &measure);
         let hint = self.hint_of(theme, (language, margin), rect[2] - 2 * inset);
         let list = self.entries(language);
         let buttons = buttons(&self.mode, margin);
+        let stops = self.running() || frame.look.idle_stop == IdleStop::Grey;
         let xp =
             (frame.look.form == ChatForm::Xp && !margin).then(|| self.xp_parts(frame, language));
+        let (top_row, body_top) = tops(margin, xp.is_some(), rect[2]);
+        let room = header_room(top_row, rect[2], shown_buttons(buttons, stops).count());
         let header = match &xp {
             Some(xp) => xp.head.clone(),
             None if margin => String::new(),
-            None => header_lines(theme, &self.header(language), rect[2] - 2 * PAD),
+            None => header_lines(theme, &self.header(language), room),
         };
-        let (top_row, body_top) = tops(margin, xp.is_some());
         let below = self.room_below(frame, &hint);
         let listed = list_row(margin) * i32::try_from(list.len()).unwrap_or(0);
         let room = usize::try_from((rect[3] - body_top - listed - below) / row_h).unwrap_or(0);
@@ -713,7 +742,7 @@ impl Session {
             list,
             buttons,
             running: self.running(),
-            grey_stop: frame.look.idle_stop == IdleStop::Grey,
+            stops,
             top_row,
             body_top,
             field_room: field_room(frame),
@@ -1102,7 +1131,7 @@ fn xp_extras(theme: &mut Theme, parts: &Parts, xp: &XpParts, language: Language)
         true,
     );
     let answers = parts.buttons.iter().any(|(id, _)| *id == STOP);
-    if answers && (parts.running || parts.grey_stop) {
+    if answers && parts.stops {
         let live = parts.running;
         let at = [close_at[0] - XP_GAP - XP_STOP[0], parts.top_row];
         let path = xp_push(theme, Word::Stop.text(language), XP_STOP, (live, xp.dark));
@@ -1258,11 +1287,7 @@ fn plain_buttons(
     let w = parts.rect[2];
     let close = theme.text_pixels(CLOSE_LABEL, Font::Body);
     let mut commands = Vec::new();
-    let shown: Vec<_> = parts
-        .buttons
-        .iter()
-        .filter(|(id, _)| *id != STOP || parts.running || parts.grey_stop)
-        .collect();
+    let shown: Vec<_> = shown_buttons(parts.buttons, parts.stops).collect();
     for (n, (id, word)) in (0..).zip(&shown) {
         let idle = *id == STOP && !parts.running;
         let colours = if idle { dimmed(colours) } else { colours };
@@ -1932,8 +1957,15 @@ mod tests {
                     let width = theme.text_width(line, Font::BodyBold);
                     assert!(width <= room, "{line} is {width} wide in {room}");
                 }
+                let end = f64::from(frame.rect()[2] - PAD - BUTTON[0] - GAP - PAD);
+                let widest = lines.iter().map(|l| theme.text_width(l, Font::BodyBold));
+                let widest = widest.fold(0.0, f64::max);
                 let below = PAD + LINE * i32::try_from(lines.len()).unwrap_or(1) + GAP;
-                assert!(parts.top_row >= below, "{} under {below}", parts.top_row);
+                assert!(
+                    parts.top_row >= below || widest <= end,
+                    "{lines:?} lies under Close at {}",
+                    parts.top_row
+                );
             }
         }
         let _ = std::fs::remove_dir_all(cache);
@@ -2036,6 +2068,27 @@ mod tests {
         assert_eq!(lines.len(), HEADER_LINES);
         assert!(lines[1].ends_with('\u{2026}'), "{lines:?}");
         assert!(calls.get() < 500, "{} width calls", calls.get());
+    }
+
+    /// Close stands in the line of the title, and no title runs under it or
+    /// under Stop; a narrow chat keeps the buttons in a row of their own.
+    #[test]
+    fn the_buttons_stand_in_the_line_of_the_title_and_cover_none_of_it() {
+        let (theme, _, cache) = crate::tests::loaded("plain-title-line");
+        for frame in plain_frames() {
+            let width = frame.rect()[2];
+            let parts = chat_session(&long_prompt()).parts(&theme, &frame, Language::En);
+            let widest = parts
+                .header
+                .lines()
+                .map(|l| theme.text_width(l, Font::BodyBold));
+            let end = f64::from(PAD) + widest.fold(0.0, f64::max);
+            let stop = f64::from(width - PAD - 2 * BUTTON[0] - GAP);
+            let narrow = width < 300;
+            assert_eq!(parts.top_row > PAD, narrow, "{width} wide");
+            assert!(narrow || end <= stop, "{end} runs under Stop at {stop}");
+        }
+        let _ = std::fs::remove_dir_all(cache);
     }
 
     /// Stop, Close and the transcript stand still when a run starts or
