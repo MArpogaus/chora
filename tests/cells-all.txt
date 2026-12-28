@@ -169,7 +169,6 @@ tests/gate-tiling-notice.sh
 tests/gate-tiling-one-bar.sh
 tests/gate-tiling-picker.sh
 tests/gate-tiling-power.sh
-tests/gate-tiling-print-notice.sh
 tests/gate-tiling-programs.sh
 tests/gate-tiling-reload-notice.sh
 tests/gate-tiling-reload.sh

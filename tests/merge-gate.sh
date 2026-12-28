@@ -338,7 +338,7 @@ layout-dark-l|THEMES=dark SIZES=2560x1440@2 BIN=$repo/target/debug tests/gate-co
 tiling-audit|BIN=$repo/target/debug tests/gate-tiling-audit.sh
 tiling-look-1|BIN=$repo/target/debug tests/gate-tiling-wobbly.sh && BIN=$repo/target/debug tests/gate-tiling-bar-palette.sh
 tiling-look-2|BIN=$repo/target/debug tests/gate-tiling-bar-spec.sh && BIN=$repo/target/debug tests/gate-tiling-look-r2.sh
-tiling-look-3|BIN=$repo/target/debug tests/gate-tiling-power.sh && BIN=$repo/target/debug tests/gate-tiling-print-notice.sh
+tiling-look-3|BIN=$repo/target/debug tests/gate-tiling-power.sh
 tiling-empty|BIN=$repo/target/debug tests/gate-tiling-empty-output.sh
 chat-keys|BIN=$repo/target/debug tests/gate-chat-keys.sh
 chat-lines|BIN=$repo/target/debug tests/gate-chat.sh

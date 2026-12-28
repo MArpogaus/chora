@@ -199,7 +199,8 @@ write_dark() {
 }
 session_start() {
     local env_file=${env_file:-}
-    [ -n "$env_file" ] || { env_file=$(mktemp "${TMPDIR:-/tmp}/gate-env.XXXXXX") && tmp_dirs+=("$env_file"); }
+    [ -n "$env_file" ] || { env_file=$(mktemp "${TMPDIR:-/tmp}/gate-env.XXXXXX"); }
+    tmp_dirs+=("$env_file" "$env_file.notify")
     # shellcheck disable=SC2034 # read by the gate scripts that source this file
     GATE_ENV=$env_file
     : >"$env_file"

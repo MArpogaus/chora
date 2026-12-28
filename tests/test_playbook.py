@@ -27,6 +27,8 @@ import types
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+DEMO_HOME = tempfile.TemporaryDirectory(prefix="chora-test-home-")
+os.environ["DEMO_HOME"] = DEMO_HOME.name
 sys.path.insert(0, str(ROOT / "demo"))
 sys.path.insert(0, str(ROOT / "demo" / "tour"))
 sys.path.insert(0, str(ROOT / "tests" / "acts"))

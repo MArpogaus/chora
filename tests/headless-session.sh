@@ -65,6 +65,7 @@ cleanup() {
         done
         kill -KILL -- "-$pid" 2>/dev/null || true
     fi
+    fusermount3 -uzq "$runtime/doc" 2>/dev/null || true
     rm -rf "$runtime"
 }
 trap cleanup EXIT
@@ -90,6 +91,7 @@ wait -n
 kill -TERM -- "-$2" 2>/dev/null
 for _ in $(seq 50); do kill -0 "$2" 2>/dev/null || break; sleep 0.1; done
 kill -KILL -- "-$2" 2>/dev/null
+fusermount3 -uzq "$3/doc" 2>/dev/null
 rm -rf "$3"' watcher $$ "$pid" "$runtime" "$PPID" >/dev/null 2>&1 </dev/null &
 watcher=$!
 

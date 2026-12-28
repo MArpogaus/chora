@@ -4,7 +4,8 @@
 # (chora-tiling --launch screenshot) saves a file, chora-notify lists a
 # notice that names it (`state.get` of notify), and the card stands at the
 # bottom right: the pixel there differs from the one before. Both run on
-# one session bus of their own, in a home of the gate. A press on the card
+# one session bus of their own, in a home of the gate. The card stays at
+# least 3 s. A press on the card
 # (notify.press) opens the picture with xdg-open, a stand-in here.
 # A launch whose script is missing ends with failure and chora-notify shows
 # the reason (`chora-tiling --launch power` from a copy of the binary that
@@ -59,7 +60,12 @@ for _ in $(seq 20); do
 done
 [ -n "$seen" ] || fail "no notice at the bottom right: the pixel 1000,700 is $(pixel "$shot" 1000 700), before $before; $(tail -n 3 "$XDG_CONFIG_HOME/notice.log")"
 [ -z "${SHOTS:-}" ] || cp "$shot" "$SHOTS/tiling-screenshot-notice.png"
-ok "a notice of chora-notify names the file and stands at the bottom right after the screenshot"
+until=$((SECONDS + 3))
+stays() { ctl capture --output HEADLESS-1 "$shot" >/dev/null && [ "$(pixel "$shot" 1000 700)" != "$before" ]; }
+while [ $SECONDS -lt $until ]; do
+    stays || fail "the notice was gone within 3 s"
+done
+ok "a notice of chora-notify names the file and stands at the bottom right for 3 s after the screenshot"
 
 id=$(ctl call notify state.get '{}' | jq '.shown[0].id')
 ctl call notify notify.press "{\"id\": $id}" >/dev/null || fail "notify.press of $id"

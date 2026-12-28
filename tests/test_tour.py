@@ -14,6 +14,8 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+DEMO_HOME = tempfile.TemporaryDirectory(prefix="chora-test-home-")
+os.environ["DEMO_HOME"] = DEMO_HOME.name
 sys.path.insert(0, str(ROOT / "demo" / "tour"))
 sys.path.insert(0, str(ROOT / "tests" / "acts"))
 sys.path.insert(0, str(ROOT / "tests"))
@@ -1175,7 +1177,7 @@ class StubTerminal(unittest.TestCase):
     def test_the_shell_has_a_fixed_prompt_and_directory(self):
         text = self.script()
         self.assertIn("PS1='$ '", text)
-        self.assertIn("cd /home/user/notes", text)
+        self.assertIn(f"cd {launch.NOTES}", text)
 
     def test_a_content_window_waits_for_its_tile(self):
         text = self.script()

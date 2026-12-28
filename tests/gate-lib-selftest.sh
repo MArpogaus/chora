@@ -8,7 +8,8 @@
 # same name (gate-construct-pull.sh runs `pull behind` twice): with the
 # new session held 1 s before its redirect truncates the file, as on a
 # busy machine (F21), it takes the socket of the new session, not the
-# gone one of the old file.
+# gone one of the old file. A gate that passed leaves no env file, also not one
+# that it named itself.
 #
 # A cell that ends in any way leaves no compositor of its run: it fails,
 # it fails in a subshell, the timeout ends it, SIGKILL ends it, the group of
@@ -212,6 +213,10 @@ trap - DEBUG
 echo "$CHORA_SOCKET"' gate "$fake" "$work/again.env" 2>&1 | tail -n 1)
 if [ "$again" != /new/chora/wayland-1.sock ]; then
     echo "FAIL: session_start took the socket ${again:-none} of an old env file, not the one of its new session"
+    failures=$((failures + 1))
+fi
+if [ -e "$work/again.env" ]; then
+    echo "FAIL: a gate that passed leaves the env file that it named itself"
     failures=$((failures + 1))
 fi
 leak=$work/leak
