@@ -165,16 +165,16 @@ if command -v foot >/dev/null; then
     exec foot --title "Untitled - Notepad" sh -c 'exec tee -a "@NOTEPAD@"'
 fi
 echo "mousepad stand-in probe" >>"@MARKS@"
-exec "@BIN@/chora-probe" window 240 240 240 --title "Untitled - Notepad" --server-deco
+exec "@BIN@/chora-probe" window 240 240 240 --title "Untitled - Notepad" --server-deco --exit-on-close
 EOF
 cat >"$fakes/xdg-open" <<'EOF'
 #!/bin/sh
 echo xdg-open "$@" >>"@MARKS@"
-exec "@BIN@/chora-probe" window 90 120 160 --title "$(basename "$1")" --server-deco
+exec "@BIN@/chora-probe" window 90 120 160 --title "$(basename "$1")" --server-deco --exit-on-close
 EOF
 cat >"$fakes/persona-probe" <<'EOF'
 #!/bin/sh
-exec "@BIN@/chora-probe" window 200 200 200 --title "Probe window" --server-deco --report "$@" >>"@PROBE@"
+exec "@BIN@/chora-probe" window 200 200 200 --title "Probe window" --server-deco --exit-on-close --report "$@" >>"@PROBE@"
 EOF
 shared=$dir/share/chora/flavors/shared
 mkdir -p "$shared"
