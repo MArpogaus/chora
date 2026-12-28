@@ -399,15 +399,19 @@ impl Plugin for Agent {
 }
 
 impl Agent {
-    /// The outputs changed: the figure is built again, with a card on the
-    /// screen only when that is gone.
+    /// The outputs changed, or the room that the bars leave on them: the
+    /// figure is built again, with a card on the screen only when that is
+    /// gone, and an open chat takes its place anew.
     fn outputs_changed(&mut self) -> Result<Vec<Command>, ClientError> {
         self.switcher.touch(clock::now());
         if self.card.is_some() {
             self.deferred.push("outputs");
-            return Ok(Vec::new());
+        } else {
+            let commands = self.replace_assistant()?;
+            self.apply(commands)?;
         }
-        self.replace_assistant()
+        self.chat_restyle()?;
+        Ok(Vec::new())
     }
 
     /// Applies what an event led to, and tells the others what they read.
@@ -1975,6 +1979,34 @@ mod tests {
             let door = hears(&mut agent, "voice.state", own("listening", muted));
             assert_eq!(door, "atlas \u{b7} ".to_owned() + said);
             assert_eq!(agent.chat.header(Language::En), door);
+        }
+    }
+
+    /// The bar of tiling goes while a window fills the screen: a chat that
+    /// was opened then stands below the bar when that comes back, with its
+    /// Close in reach.
+    #[test]
+    fn an_open_chat_follows_the_work_area() {
+        let (mut agent, _dirs) = on_fake_core("chat-below-the-bar", true);
+        let bar = std::sync::Arc::new(std::sync::atomic::AtomicI32::new(0));
+        let high = std::sync::Arc::clone(&bar);
+        let core = chora_kit::testing::FakeCore::start();
+        core.respond(move |method, _| {
+            let y = high.load(std::sync::atomic::Ordering::SeqCst);
+            let mut output = screen("DP-1", [1280, 800]);
+            output["work_area"] = serde_json::json!([0, y, 1280, 800 - y]);
+            (method == "output.list").then(|| serde_json::json!([output]))
+        });
+        agent.rt = core.runtime(NAME);
+        agent.values.quiet = true;
+        let _ = agent.chat_show(Some("atlas"), None);
+        agent.chat_draw().unwrap();
+        let top = |agent: &Agent| agent.announced.as_ref().unwrap().3.unwrap()[1];
+        let whole = top(&agent);
+        for y in [40, 0] {
+            bar.store(y, std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(agent.outputs_changed().unwrap(), []);
+            assert_eq!(top(&agent), whole + y);
         }
     }
 
