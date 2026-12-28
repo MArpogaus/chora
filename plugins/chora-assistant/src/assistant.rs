@@ -796,7 +796,7 @@ impl Assistant {
     /// The picture of the state word on the backing of the sentence,
     /// beside the figure, toward the middle of the area: a plain sentence has
     /// no hairline, so its word has none (rpx1-16); none for a folder
-    /// without a word.
+    /// without a word. A state without words shows no empty backing.
     fn word(&mut self, theme: &mut Theme, label: &str) -> Option<PropsUpdate> {
         if self.island.is_some() {
             return None;
@@ -808,7 +808,8 @@ impl Assistant {
             theme.text_pixels(&text, font) + 2 * WORD_PAD,
             WORD_LINE + 2 * BACKING,
         ];
-        self.word = size;
+        let says = !text.trim().is_empty();
+        self.word = if says { size } else { [0, 0] };
         let [x, y, ..] = self.word_at(size);
         let [red, green, blue] = self.values.speech.fill;
         let [w, h] = size;
@@ -840,6 +841,7 @@ impl Assistant {
                 0.0,
             )),
             input: Some(InputMode::Pass),
+            visible: Some(says),
             meta: Some([("text".to_owned(), text)].into()),
             ..PropsUpdate::default()
         })
@@ -1668,6 +1670,17 @@ mod tests {
         assert!(top >= fy - 8 && top + height <= fy + fh + 8, "beside it");
         let thinking = figure.set_state(&mut theme, ("thinking", "Thinking"), now);
         assert!(word(&thinking, "Thinking"), "{thinking:?}");
+        let shows = |commands: &[Command]| {
+            let props = commands.iter().find_map(|c| match c {
+                Command::Update { id, props } if id == WORD => Some(props),
+                _ => None,
+            });
+            props.and_then(|p| p.visible)
+        };
+        assert_eq!(shows(&thinking), Some(true));
+        let still = figure.set_state(&mut theme, ("asleep", ""), now);
+        assert_eq!(shows(&still), Some(false), "no empty pill");
+        assert_eq!(figure.word_rect(), [0; 4]);
     }
 
     /// The state word stands on the backing of its sentence: a plain

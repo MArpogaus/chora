@@ -283,8 +283,8 @@ impl Session {
         if !matches!(self.mode, Mode::Chat(_)) || self.offline {
             return (String::new(), self.header(language));
         }
-        let word = words::state(&self.status.state).map_or_else(
-            || self.status.state.clone(),
+        let word = words::state(self.state_said()).map_or_else(
+            || self.state_said().to_owned(),
             |w| w.text(language).to_owned(),
         );
         let mut parts = vec![self.label()];

@@ -425,6 +425,8 @@ pub struct Session {
     offline: bool,
     drawn: Option<String>,
     dirty: bool,
+    /// What the voice agent does, said for a helper at rest.
+    voice: Option<&'static str>,
     states: BTreeMap<String, Value>,
     epoch: Option<u64>,
     last: Option<String>,

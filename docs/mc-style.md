@@ -174,7 +174,7 @@ change it there, not here.
     line of the column holds the words `Mute mic` in the style `margin`: at
     the left edge beside the state word of the HUD host, right after a
     state word of `hud.set`. A click of the person mutes the microphone.
-    While it is muted the badge of the host turns it on. When the agent
+    While it is muted the badge of the host or its figure turns it on. When the agent
     does not switch, or the press was injected, the line says so.
 18. **One focus mark.** What a click acts on shows a bar of 2 by 20
     pixels in `text`, 12 pixels left of it, while the pointer is over it:

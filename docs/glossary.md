@@ -53,7 +53,7 @@ terms and no synonyms.
 | **Bubble** | The rounded rectangle with an optional tail that `chora-assistant` draws around a sentence of the voice agent. `chora-draw` draws its outline for the card and the bubble. |
 | **Figure** | What `chora-assistant` shows for the voice agent: the dot of the neutral HUD folder, or the paperclip of the XP flavor. |
 | **Question card** | What `chora-assistant` draws for `voice.confirm`: prompt, detail, key line and the buttons Yes and No. The host draws it with its own fonts, on top of every panel; no HUD folder styles, moves or hides it. See `hud.md`. |
-| **Muted badge** | The label "Microphone off. Click to turn it on." that `chora-assistant` shows while the mic is muted. A click of a person on it turns the mic on. |
+| **Muted badge** | The label "Microphone off. Click here to turn it on." that `chora-assistant` shows while the mic is muted. A click of a person on it turns the mic on. |
 | **HUD folder** | A folder with `hud.yaml` (version 1), SVG pictures and optional fonts that `chora-assistant` draws as the look of the voice agent and of the chat. It holds data only and runs no code. See `hud.md`. |
 | **HUD context** | The fields that decide which HUD folder and which panels show: `wm`, `space`, `app`, `state`, `agents`, `chat`, `output` and `theme`. The setting `huds` maps it to folders; it stays while a question waits or the chat field has the keyboard. See `hud.md`. |
 | **Helper row** | A row that `chora-assistant` draws for a helper of the voice agent: its name, its state word and its task, as `Atlas · working · Write file (2/2)`. A click opens the chat with the helper. See `hud.md`. |

@@ -249,7 +249,8 @@ a sentence, a question or the badge of the muted mic. At rest nothing
 floats over a window, and the look says the state at its helper door, as
 the bar of tiling and the capsule of the construct do. The word of that
 door (`chora-chat --door`, the event `assistant.door`) then says the state
-of the voice agent while the helper rests, `atlas · listening`, and
+of the voice agent while the helper rests, `atlas · listening` or
+`atlas · mic off`, as the header of an open chat does, and
 without a helper `No helper` at rest and else the state alone.
 
 While the camera of the construct is in a pane, which it tells with its
@@ -575,10 +576,10 @@ that names its helper (`name`) has the title "Question from NAME".
 ### The mic
 
 A panel with `source: voice` and `action: mute` mutes the mic on a
-click and never unmutes it. While the mic is muted, the host draws a
-badge, "Microphone off. Click to turn it on.", beside the figure, above
+click, and turns it on again on the next one. While the mic is muted, the host draws a
+badge, "Microphone off. Click here to turn it on.", beside the figure, above
 the card and in the colours of the card (on the page of a look with a
 `slot` the words stand without a box); a click on it that a person made turns the mic on. An injected
 click on the badge or the figure does not; it shows the line "Please use your own mouse or
 keyboard.". A folder whose voice panel has no `mute`
-action has a figure that takes no click, and the badge is still there.
+action has a figure that does not switch the mic, and the badge is still there.

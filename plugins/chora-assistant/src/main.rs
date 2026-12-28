@@ -1938,6 +1938,68 @@ mod tests {
         }
     }
 
+    /// An open chat hides no microphone: its header and the door say both
+    /// that it is on or off while the helper rests.
+    #[test]
+    fn an_open_chat_beside_a_quiet_figure_says_whether_the_mic_is_on() {
+        let (mut agent, _dirs, _core) = quiet("quiet-chat");
+        hears(&mut agent, "voice.state", atlas("idle"));
+        let _ = agent.chat_show(Some("atlas"), None);
+        for (muted, said) in [(false, "listening"), (true, "mic off")] {
+            let door = hears(&mut agent, "voice.state", own("listening", muted));
+            assert_eq!(door, "atlas \u{b7} ".to_owned() + said);
+            assert_eq!(agent.chat.header(Language::En), door);
+        }
+    }
+
+    /// A click on the figure that muted the mic turns it on again while
+    /// the badge beside it asks for a click.
+    #[test]
+    fn a_click_on_the_figure_beside_the_badge_turns_the_mic_on() {
+        let (mut agent, _dirs, core) = on_core("figure-toggles", true);
+        agent.values.chats = false;
+        agent.values.mutes = true;
+        agent.voice_connected("voice");
+        let calls = core.record(|_, params| {
+            (params["method"] == "mute").then(|| params["params"]["mic"].to_string())
+        });
+        for muted in [false, true] {
+            hears(&mut agent, "voice.state", own("listening", muted));
+            assert_eq!(agent.badge, muted);
+            agent.press_assistant(false);
+        }
+        assert_eq!(*calls.lock().unwrap(), ["true", "false"]);
+    }
+
+    /// The badge says that the mic is off, so no sentence says it again,
+    /// neither in a balloon nor in the talk of an open chat; and the badge
+    /// goes with the figure when the chat moves it.
+    #[test]
+    fn a_muted_mic_is_said_once_and_beside_the_figure() {
+        let (mut agent, _dirs, core) = quiet("muted-once");
+        hears(&mut agent, "voice.state", atlas("idle"));
+        let _ = agent.chat_show(Some("atlas"), None);
+        core.respond(|method, _| (method == "methods.call").then(|| serde_json::json!({})));
+        hears(&mut agent, "voice.state", own("listening", false));
+        let commands = agent.press_assistant(false);
+        agent.apply(commands).unwrap();
+        assert!(!transcript_text(&mut agent).contains("Microphone"));
+        hears(&mut agent, "voice.state", own("listening", true));
+        let places = |agent: &mut Agent| {
+            let moved = agent.badge_follows().unwrap();
+            moved
+                .into_iter()
+                .map(|c| serde_json::to_string(&c).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let before = places(&mut agent);
+        let figure = agent.assistant.as_mut().unwrap();
+        let [x, y, w, h] = figure.rect();
+        let panel = [x - 40, y - 200, w + 40, h + 200];
+        assert!(figure.clear_of(Some(panel), &[]).is_some());
+        assert_ne!(before, places(&mut agent), "the badge moves with it");
+    }
+
     /// The door beside a quiet figure says the state that the figure said:
     /// that the microphone is open, before all. A busy helper comes first.
     #[test]
@@ -1950,7 +2012,9 @@ mod tests {
             (own("listening", false), "atlas \u{b7} listening"),
             (atlas("working"), "atlas \u{b7} working"),
             (atlas("idle"), "atlas \u{b7} listening"),
-            (own("listening", true), "atlas \u{b7} idle"),
+            (own("listening", true), "atlas \u{b7} mic off"),
+            (atlas("working"), "atlas \u{b7} working"),
+            (atlas("idle"), "atlas \u{b7} mic off"),
             (own("sleeping", false), "atlas \u{b7} idle"),
         ];
         for (told, door) in steps {

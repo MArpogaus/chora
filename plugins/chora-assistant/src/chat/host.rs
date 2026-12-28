@@ -367,7 +367,11 @@ impl Agent {
         } else {
             Vec::new()
         };
-        commands.extend((self.assistant.as_mut()).and_then(|a| a.clear_of(panel, &texts)));
+        let moved = (self.assistant.as_mut()).and_then(|a| a.clear_of(panel, &texts));
+        if moved.is_some() {
+            commands.extend(moved);
+            commands.extend(self.badge_follows()?);
+        }
         commands.extend(self.card_follows()?);
         commands.extend(self.card_clears(panel)?);
         self.apply(commands)?;

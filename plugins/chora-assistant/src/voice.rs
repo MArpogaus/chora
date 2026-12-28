@@ -613,7 +613,7 @@ impl Agent {
                 &self.card_theme,
                 language,
                 (figure, assistant::work_area(&output)),
-                rect,
+                Some(rect),
             ));
         }
         if shown.too_long {
@@ -893,6 +893,21 @@ impl Agent {
         Ok(commands)
     }
 
+    /// The badge goes with the figure when an open chat moves it.
+    pub fn badge_follows(&mut self) -> Result<Vec<Command>, ClientError> {
+        let figure = self.assistant.as_ref().map(Assistant::rect);
+        let Some(figure) = figure.filter(|_| self.badge) else {
+            return Ok(Vec::new());
+        };
+        let Some((output, _)) = self.output()? else {
+            return Ok(Vec::new());
+        };
+        let (theme, language) = (&self.card_theme, self.language);
+        let avoid = (self.card.as_ref()).map(|s| card::rect(theme, s, language, output.size));
+        let place = (figure, assistant::work_area(&output));
+        Ok(vec![card::badge_move(theme, language, place, avoid)])
+    }
+
     /// The voice agent connected: it shows its own state indicator until
     /// a claim.
     pub fn voice_connected(&mut self, name: &str) {
@@ -963,15 +978,23 @@ impl Agent {
         json!({"helper": self.machine.word(), "door": door, "shown": shown})
     }
 
-    /// The words of the helper door. Beside a `quiet` figure, which shows no
-    /// state of its own, they say the state of the voice agent while the
-    /// helper rests: `atlas · listening` as long as the microphone is open.
+    /// What the voice agent does, for the words of a helper at rest beside a
+    /// `quiet` figure, which shows no state of its own: `listening` as long
+    /// as the microphone is open, `muted` while it is off.
+    fn heard(&self) -> Option<&'static str> {
+        let (_, state) = self.voice.as_ref().filter(|_| self.values.quiet)?;
+        if self.muted {
+            return Some("muted");
+        }
+        Some(*state).filter(|s| !matches!(*s, "asleep" | "idle"))
+    }
+
+    /// The words of the helper door: the state of the helper, and at rest
+    /// what the voice agent does ([`Self::heard`]).
     fn door(&self) -> String {
         use chora_kit::helper::State;
         let said = self.machine.door(self.language, false);
-        let quiet = self.values.quiet && !self.muted;
-        let voice = self.voice.as_ref().map(|(_, state)| *state);
-        let Some(state) = voice.filter(|s| quiet && !matches!(*s, "asleep" | "idle")) else {
+        let Some(state) = self.heard() else {
             return said;
         };
         match self.machine.named() {
@@ -997,6 +1020,7 @@ impl Agent {
     /// listen: it sleeps without a word, and the badge says why. Without the
     /// figure there is no card and no badge.
     pub fn sync_assistant(&mut self, now: Instant) -> Result<Vec<Command>, ClientError> {
+        self.chat.voice_does(self.heard());
         let enabled = self.settings.value.enabled;
         let heard = self.voice.as_ref().map(|(_, s)| *s);
         self.switcher
@@ -1170,11 +1194,15 @@ impl Agent {
         self.apply(commands)
     }
 
-    /// A click on the figure mutes the mic, if the folder says so; the
-    /// badge that follows turns it on again. A click never unmutes here.
+    /// A click on the figure mutes the mic, if the folder says so. While the
+    /// badge of the muted mic stands beside it, a click on either turns the
+    /// mic on again.
     pub fn press_assistant(&mut self, injected: bool) -> Vec<Command> {
         if !self.assistant.as_ref().is_some_and(Assistant::mutes) {
             return Vec::new();
+        }
+        if self.badge {
+            return self.press_badge(injected);
         }
         if injected {
             let text = Word::Injected.text(self.language);
@@ -1197,8 +1225,10 @@ impl Agent {
         self.mic_says(result.as_ref().ok().copied(), &result)
     }
 
-    /// The balloon and the badge after a try to switch the mic: `now` is
-    /// the state of the mic after it, `None` after an error.
+    /// The badge and the balloon after a try to switch the mic: `now` is
+    /// the state of the mic after it, `None` after an error. A sentence
+    /// comes only where nothing else says it: not beside the badge, nor
+    /// where the state word or an open chat says that the mic is on.
     fn mic_says(
         &mut self,
         now_muted: Option<bool>,
@@ -1214,10 +1244,18 @@ impl Agent {
         };
         if let Some(muted) = now_muted {
             self.muted = muted;
+            self.chat.voice_does(self.heard());
         }
-        let text = word.text(self.language);
-        let mut commands = self.say(text, Duration::ZERO, chora_kit::clock::now());
-        commands.extend(self.sync_badge().unwrap_or_default());
+        let mut commands = self.sync_badge().unwrap_or_default();
+        let shown = match now_muted {
+            Some(true) => self.badge,
+            Some(false) => self.values.word.is_some() || self.chat.is_open(),
+            None => false,
+        };
+        if !shown {
+            let text = word.text(self.language);
+            commands.extend(self.say(text, Duration::ZERO, chora_kit::clock::now()));
+        }
         commands
     }
 
@@ -1281,7 +1319,7 @@ impl Agent {
 /// runs and the agent rests, the word says so, as the helper door of
 /// every look does.
 fn door_label(language: Language, state: &str, no_helper: bool) -> String {
-    if no_helper && matches!(state, "asleep" | "listening" | "idle") {
+    if no_helper && matches!(state, "asleep" | "listening" | "idle" | "muted") {
         return Word::NoHelperDoor.text(language).to_owned();
     }
     words::state(state)

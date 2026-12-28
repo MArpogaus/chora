@@ -1113,16 +1113,17 @@ pub fn badge(
     }]
 }
 
-/// The command that moves the badge clear of the card.
+/// The command that moves the badge beside the figure, clear of the card
+/// if there is one.
 #[must_use]
 pub fn badge_move(
     theme: &Theme,
     language: Language,
     (figure, area): ([i32; 4], [i32; 4]),
-    avoid: [i32; 4],
+    avoid: Option<[i32; 4]>,
 ) -> Command {
     let size = badge_size(theme, language, area);
-    let [x, y] = badge_place(size, figure, area, Some(avoid));
+    let [x, y] = badge_place(size, figure, area, avoid);
     Command::Update {
         id: BADGE.into(),
         props: PropsUpdate::at([x, y]),

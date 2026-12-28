@@ -67,6 +67,8 @@ pub enum Word {
     VoiceOff,
     /// The badge of a muted microphone.
     Muted,
+    /// The state of a helper at rest while the microphone is muted.
+    MicOff,
     /// The microphone was switched on.
     MicOn,
     /// The microphone did not switch.
@@ -263,7 +265,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 104] = [
+pub const ALL: [Word; 105] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -275,6 +277,7 @@ pub const ALL: [Word; 104] = [
     Word::Blocked,
     Word::VoiceOff,
     Word::Muted,
+    Word::MicOff,
     Word::MicOn,
     Word::MicError,
     Word::ChatRow,
@@ -393,7 +396,8 @@ impl Word {
             Self::Done => "Done",
             Self::Blocked => "Blocked",
             Self::VoiceOff => "Voice off",
-            Self::Muted => "Microphone off. Click to turn it on.",
+            Self::Muted => "Microphone off. Click here to turn it on.",
+            Self::MicOff => "mic off",
             Self::MicOn => "Microphone on.",
             Self::MicError => "I could not switch the microphone.",
             Self::ChatRow => "Chat ...",
@@ -511,7 +515,8 @@ impl Word {
             Self::Done => "Fertig",
             Self::Blocked => "Blockiert",
             Self::VoiceOff => "Sprache aus",
-            Self::Muted => "Mikrofon aus. Zum Einschalten klicken.",
+            Self::Muted => "Mikrofon aus. Zum Einschalten hier klicken.",
+            Self::MicOff => "Mikro aus",
             Self::MicOn => "Mikrofon an.",
             Self::MicError => "Ich konnte das Mikrofon nicht schalten.",
             Self::ChatRow => "Chat ...",
@@ -633,7 +638,7 @@ pub fn say(language: Language, word: Word, fields: &[(&str, &str)]) -> String {
 }
 
 /// The word of a state such as `working`, if it is one: the states of
-/// `voice.state` and of a helper.
+/// `voice.state` and of a helper, and `muted` for a microphone that is off.
 #[must_use]
 pub fn state(name: &str) -> Option<Word> {
     Some(match name {
@@ -646,6 +651,7 @@ pub fn state(name: &str) -> Option<Word> {
         "idle" => Word::Idle,
         "done" => Word::Done,
         "blocked" => Word::Blocked,
+        "muted" => Word::MicOff,
         _ => return None,
     })
 }
@@ -656,7 +662,10 @@ pub fn state(name: &str) -> Option<Word> {
 pub fn row(language: Language, name: &str, state_name: &str, task: &str) -> String {
     let state_text = state(state_name).map_or_else(
         || state_name.to_owned(),
-        |word| word.text(language).to_lowercase(),
+        |word| match word {
+            Word::MicOff => word.text(language).to_owned(),
+            _ => word.text(language).to_lowercase(),
+        },
     );
     if task.is_empty() {
         format!("{name} · {state_text}")

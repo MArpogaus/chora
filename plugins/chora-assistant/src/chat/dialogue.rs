@@ -153,7 +153,21 @@ impl Session {
     #[must_use]
     pub fn shown_state(&self) -> Option<(String, &str)> {
         let chat = matches!(self.mode, Mode::Chat(_)) && !self.offline;
-        (chat && !self.status.state.is_empty()).then(|| (self.label(), self.status.state.as_str()))
+        (chat && !self.status.state.is_empty()).then(|| (self.label(), self.state_said()))
+    }
+
+    /// The state that the words say: the one of the helper, and at rest
+    /// what the voice agent does, so that an open chat tells too whether the
+    /// microphone is on.
+    pub(super) fn state_said(&self) -> &str {
+        let state = self.status.state.as_str();
+        self.voice.filter(|_| state == "idle").unwrap_or(state)
+    }
+
+    /// Takes what the voice agent does; the view is marked for drawing if
+    /// that changed.
+    pub fn voice_does(&mut self, voice: Option<&'static str>) {
+        self.dirty |= std::mem::replace(&mut self.voice, voice) != voice;
     }
 
     /// The header line of the view.
@@ -169,7 +183,7 @@ impl Session {
                 let row = words::row(
                     language,
                     &self.label(),
-                    &self.status.state,
+                    self.state_said(),
                     &self.status.task,
                 );
                 match self.status.steps {
@@ -194,8 +208,8 @@ impl Session {
                 None => (words, String::new()),
             };
         };
-        let state = words::state(&self.status.state).map_or_else(
-            || self.status.state.clone(),
+        let state = words::state(self.state_said()).map_or_else(
+            || self.state_said().to_owned(),
             |word| word.text(language).to_owned(),
         );
         let head = if state.is_empty() {

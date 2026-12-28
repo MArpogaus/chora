@@ -1746,7 +1746,7 @@ on Yes or No calls `voice.confirm.answer {id, yes}`.
 While the assistant is enabled, `chora-assistant` calls `indicator.claim`
 of the agent at its start and after the agent connects. A click on the
 figure mutes the mic of the agent through its method `mute`, and a click on
-the badge of a muted mic turns it on ([The mic](hud.md#the-mic)). The figure
+the badge of a muted mic, or on the figure again, turns it on ([The mic](hud.md#the-mic)). The figure
 goes when the agent disconnects, and `enabled: false` turns it off.
 
 A flavor names its look with `--assets DIR`. A `DIR` with a `hud.yaml`
