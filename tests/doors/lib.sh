@@ -76,7 +76,8 @@
 #   doors_window    shows a window that writes `key CODE` for each key it
 #                   gets to $work/window; got_key CODE reads it;
 #                   wait_for_field waits until the chat is open and the
-#                   keyboard is neither in the window nor on a node of the
+#                   keyboard is neither in that window or a further one
+#                   (its report in $work/window2) nor on a node of the
 #                   scene (a surface keeps its mark under the field), so
 #                   the chat field holds it,
 #                   which an Escape needs
@@ -191,7 +192,13 @@ doors_window() {
     until_ok "grep -qx enter \"$work/window\"" 20 || echo "the probe window has no keyboard yet" >&2
 }
 got_key() { until_ok "grep -qx 'key $1' \"$work/window\"" 12; }
-window_has_keyboard() { [ "$(grep -E '^(enter|leave)$' "$work/window" | tail -n 1)" = enter ]; }
+window_has_keyboard() {
+    local log
+    for log in "$work"/window "$work"/window[0-9]; do
+        [ "$(grep -sE '^(enter|leave)$' "$log" | tail -n 1)" != enter ] || return 0
+    done
+    return 1
+}
 focus_held() { ctl query '*' 2>/dev/null | jq -e 'any(.[]; .focused == true and .kind != "surface")' >/dev/null; }
 field_has_keyboard() { chat_open && ! window_has_keyboard && ! focus_held; }
 field_state() {
