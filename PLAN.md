@@ -4,7 +4,7 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 09:16 UTC)
+## State (12-28, 09:18 UTC)
 - dev = 74802c0f1 (12-28, 09:15), CI 25 of 25, its own run going. cf56a3289 before it was green to the end (51 of 51): the owner was told
   to start the live check from there.
 - **Steps 1 to 6 are done.** Weak spot of the tours: empty terminals in construct. New films only in step 8.
@@ -16,7 +16,7 @@ notes tight. Push back on contradictions.
   cube face nothing says how to get out: four seconds of a hint on entering, as in a window?
 - **Step 7:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`. New on dev with
   74802c0f1: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
-  tests leave no folders. Then step 8.
+  tests leave no folders. For the session branch: fd6e63cb4, the notice "Starting ..." stays until the window shows. Then step 8.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after
   `/tmp/claude-0/ct3` was emptied; its links `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
 
@@ -60,7 +60,7 @@ After 3 January: the seam in xp, `window.set`, the folder of the kit. Panel and 
 Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window, render on demand, a theme system, the repository split, new voice models.
 
 ## Open list
-- **All:** "Listening" always on, helper words (atlas, idle); an appointment needs a file; "Please wait" goes while a program still starts; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
+- **All:** "Listening" always on, helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
 - **tiling:** no mouse way to float or to send to a tag, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January), words of the bar move with the level.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
