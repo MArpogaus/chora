@@ -8,7 +8,7 @@ Tab, Return, Escape), clicks, drags and the wheel anywhere, windows that open an
 end or change the machine are stand-ins, and HOME is a new folder. After each ROUND acts the run comes to rest: it closes
 what is open and ends the programs that it started. Then it measures the memory and the files of each program of chora.
 
-Red (exit 1): a program of chora ended; the core or a look logged an error or a panic; a window, a menu or a dialog that
+Red (exit 1): a program of chora ended; the core or a look logged an error or a panic; the core refused a drawing; a window, a menu or a dialog that
 stays at rest; a window that has the keyboard and shows on no screen; an invariant of tests/acts that breaks at rest;
 memory that grows by more than GROWTH_KB for each thousand acts, or files by more than one for each round. A red prints
 the seed and the last acts. The heap of the core moves up and down by 10 MB and more, so each growth comes with its
@@ -36,6 +36,7 @@ sys.path.insert(0, str(REPO / "tests" / "acts"))
 HOME = os.environ["DEMO_HOME"] = tempfile.mkdtemp(prefix="soak-home.")
 atexit.register(shutil.rmtree, HOME, ignore_errors=True)
 
+import gaps  # noqa: E402
 import launch  # noqa: E402
 import tour  # noqa: E402
 
@@ -177,8 +178,9 @@ class Soak:
         self.programs = Programs(env["XDG_RUNTIME_DIR"])
         self.first = self.programs.of_chora()
         self.keys = bindings(self.session.call(look, "settings.get"))
-        self.log = pathlib.Path(self.launcher.dir) / "chora.log"
-        self.read = self.log.stat().st_size
+        log = f"{self.launcher.dir}/chora.log"
+        self.read = {log: 0, launch.beside(log): 0}
+        self.news()
         self.acts = []
         self.picture = None
         self.probes = []
@@ -285,12 +287,20 @@ class Soak:
         wrong += [f"at rest stays {what}" for what in self.left()]
         holder = (self.state().get("focus") or {}).get("holder")
         wrong += lost_keys(self.look, holder, self.focused())
-        with open(self.log, encoding="utf-8", errors="replace") as log:
-            log.seek(self.read)
-            text = log.read()
-            self.read = log.tell()
+        text = self.news()
+        wrong += gaps.refused(text)
         wrong += sorted({f"log: {line.strip()[:300]}" for line in text.splitlines() if " ERROR " in line or "panicked at" in line})
         return wrong
+
+    def news(self):
+        """What the look and the programs beside it wrote since the last round."""
+        text = ""
+        for path in self.read:
+            with contextlib.suppress(FileNotFoundError), open(path, encoding="utf-8", errors="replace") as log:
+                log.seek(self.read[path])
+                text += log.read()
+                self.read[path] = log.tell()
+        return text
 
     def judge(self):
         """What is wrong at rest, the invariants of the picture included, as lines; measures the programs."""

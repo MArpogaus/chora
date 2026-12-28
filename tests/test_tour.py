@@ -1315,7 +1315,7 @@ class LauncherSupported(unittest.TestCase):
         calls, fake_run = self._notify_run(3)
         with tempfile.TemporaryDirectory() as scratch, mock.patch.object(launch, "SCRATCH", scratch), mock.patch.object(launch.subprocess, "run", fake_run), \
              mock.patch.object(launch.time, "sleep", lambda s: None):
-            launch.Launcher("t").ensure_notify({})
+            launch.Launcher("t").ensure_notify({"CHORA_LOG": f"{scratch}/chora.log"})
         self.assertGreaterEqual(len([c for c in calls if "state.get" in c]), 4, "returned before notify answered")
 
     def test_ensure_notify_stops_with_one_line_when_notify_never_answers(self):
@@ -1324,7 +1324,7 @@ class LauncherSupported(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch, mock.patch.object(launch, "SCRATCH", scratch), mock.patch.object(launch.subprocess, "run", fake_run), \
              mock.patch.object(launch.time, "sleep", lambda s: None), mock.patch.object(launch.time, "monotonic", lambda: next(clock)):
             with self.assertRaises(RuntimeError) as ctx:
-                launch.Launcher("t").ensure_notify({})
+                launch.Launcher("t").ensure_notify({"CHORA_LOG": f"{scratch}/chora.log"})
         self.assertEqual(len(str(ctx.exception).splitlines()), 1)
         self.assertIn("chora-notify", str(ctx.exception))
 

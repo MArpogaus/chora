@@ -59,6 +59,16 @@ class Gaps(unittest.TestCase):
         self.assertEqual(len(done), 1)
         self.assertEqual(gaps.gaps(gaps.able({"bindings": {"Super+Shift+e": "power"}}, [], "xp"), done, {}), [])
 
+    def test_a_drawing_that_the_core_refused_is_named_once(self):
+        log = '''mc: command 46: node "mc-s-foot-s2-page" does not exist (code 5)
+mc: command 52: node "mc-s-foot-s7-page" does not exist (code 5)
+mc: rebuilt; command 3: node "a" exists already (code 1); the theme builds anew
+2026-12-28T13:43:04.4Z TRACE chora_kit::acts: mc key Super+n
+'''
+        page = 'refused: mc: node "mc-s-foot-sN-page" does not exist (code N)'
+        found = gaps.refused(log)
+        self.assertEqual((len(found), page in found), (2, True), found)
+
     def test_every_row_of_the_list_has_a_reason(self):
         listed = gaps.listed()
         opens = listed.pop("opens")

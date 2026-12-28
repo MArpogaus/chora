@@ -242,11 +242,17 @@ def started_pids(answer):
     return [pid] if pid else []
 
 
+def beside(log):
+    """The log of the programs that stand beside the look of a session with this log."""
+    return os.path.join(os.path.dirname(log), "companions.log")
+
+
 def companion_pids(argv, env):
     """Starts a program beside a look, and what a session has to end of it: a program of chora waits on its own
     30 s for a core that comes back (COME_BACK of chora_kit::runtime), and the next step would find it. Any other
     program goes with the core; a `dbus-run-session` that a signal ends would leave its daemon."""
-    started = subprocess.run([f"{BIN}/choractl", "run", "setsid", *argv], env=env, check=False, capture_output=True, text=True)
+    said = ["sh", "-c", 'log=$1; shift; exec "$@" >>"$log" 2>&1', "sh", beside(env["CHORA_LOG"])]
+    started = subprocess.run([f"{BIN}/choractl", "run", "setsid", *said, *argv], env=env, check=False, capture_output=True, text=True)
     return started_pids(started.stdout) if argv[0].startswith(f"{BIN}/") else []
 
 

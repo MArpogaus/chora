@@ -5,14 +5,19 @@ and its exported methods (`methods.list`). Shown is what the log of the runtime 
 (`chora_kit::acts`, crates/chora-kit/src/runtime.rs): the look got the key or the call. The menus and
 dialogs of a look (`[opens]` of `unshown.toml`) are shown when an act opened them. A gap that is meant
 stands in `unshown.toml` with its reason; one that is not is red, and so is a row there that the tour
-shows after all."""
+shows after all.
+
+A drawing that the core refuses is red too: the look goes on as if it showed (`refused`)."""
 
 import json
 import os
 import re
 import tomllib
 
+import launch
+
 HERE = os.path.dirname(os.path.abspath(__file__))
+REFUSED = re.compile(r"^([\w-]+): (?:.*; )?command \d+: (.+)$", re.M)
 ACT = re.compile(r"chora_kit::acts: (\S+) (key|press|method) (.+)$")
 
 
@@ -52,6 +57,11 @@ def acts(log, look):
     return {f"key {spelled(act[3])}" if act[2] == "key" else f"{act[2]} {act[3]}" for act in found if act and act[1] == look}
 
 
+def refused(log):
+    """The drawings of the programs of chora that the core refused, by its answer without the numbers."""
+    return sorted({f"refused: {who}: {re.sub(chr(92) + 'd+', 'N', why)}" for who, why in REFUSED.findall(log)})
+
+
 def gaps(can, done, meant):
     """The lines of what is wrong: a thing that is not shown and has no reason, a reason without need."""
     unshown = {name for name, ways in can.items() if not ways & done}
@@ -74,8 +84,10 @@ def note(tour, look, log):
     path = os.path.join(tour.out, f"gaps-{look}.json")
     old = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {"can": {}, "done": []}
     old["can"].update({name: sorted(ways) for name, ways in can.items()})
+    text = "".join(open(name, encoding="utf-8", errors="replace").read() for name in (log, launch.beside(log)) if os.path.exists(name))
+    old["refused"] = sorted({*old.get("refused", []), *refused(text)})
     opened = {f"open {node}" for row in tour.rows if row["status"] == "green" for node in row["opens"]}
-    old["done"] = sorted({*old["done"], *opened, *acts(open(log, encoding="utf-8", errors="replace").read(), look)})
+    old["done"] = sorted({*old["done"], *opened, *acts(text, look)})
     with open(path, "w", encoding="utf-8") as f:
         json.dump(old, f, indent=1)
 
@@ -86,4 +98,4 @@ def of_run(look, out):
     if not os.path.exists(path):
         return []
     noted = json.load(open(path, encoding="utf-8"))
-    return gaps({name: set(ways) for name, ways in noted["can"].items()}, set(noted["done"]), listed().get(look, {}))
+    return gaps({name: set(ways) for name, ways in noted["can"].items()}, set(noted["done"]), listed().get(look, {})) + noted.get("refused", [])
