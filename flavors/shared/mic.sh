@@ -47,6 +47,10 @@ on)
     ;;
 off)
     timeout 2 wpctl set-mute "$source" 1
+    case $level in
+    *MUTED*) ;;
+    *) rm -f "$helper" ;;
+    esac
     if hears; then
         : >"$helper"
         choractl call voice mute '{"mic": true}' >/dev/null 2>&1

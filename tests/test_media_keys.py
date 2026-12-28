@@ -81,6 +81,14 @@ class Keys(unittest.TestCase):
         self.press("mic.sh")
         self.assertEqual(self.hears(), (True, False))
 
+    def test_a_helper_that_the_person_switched_off_after_the_key_stays_off(self):
+        self.microphone(helper=True)
+        self.press("mic.sh")
+        self.microphone(helper=False)
+        self.press("mic.sh")
+        self.press("mic.sh")
+        self.assertEqual(self.hears(), (True, False))
+
     def test_the_key_works_without_a_voice_agent_and_says_when_there_is_no_microphone(self):
         (self.fakes / "source").write_text("")
         self.assertIn("Microphone off", self.press("mic.sh"))
