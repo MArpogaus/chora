@@ -296,21 +296,26 @@ impl Mc {
         Ok(())
     }
 
-    /// A click on a line of the overview shows that scene.
+    /// A click on a line of the overview, or on the margin before it, shows
+    /// that scene.
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "a row of a screen"
     )]
-    fn click_overview(&mut self, node: &str, [_, y]: [f64; 2]) {
+    fn click_overview(&mut self, node: &str, [x, y]: [f64; 2]) {
         let on = self.current.as_deref() == Some(OVERVIEW) && node == wheel_id(OVERVIEW);
         let (Some(panel), true) = (self.overview_panel(), on) else {
             return;
         };
-        let (Some([_, top, _, _]), Some(output)) = (self.place(OVERVIEW, &panel), &self.output)
+        let (Some([left, top, width, _]), Some(output)) =
+            (self.place(OVERVIEW, &panel), &self.output)
         else {
             return;
         };
+        if x - f64::from(output.position[0]) > left + width {
+            return;
+        }
         let scroll = self.scroll.get(OVERVIEW).copied().unwrap_or_default();
         let line = self.ty("body", panel.style.as_ref()).line;
         let at = y - f64::from(output.position[1]) + scroll - top - self.lines_top(&panel);
@@ -563,6 +568,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(mc.current.as_deref(), Some("agenda"));
+        mc.show(super::OVERVIEW, true).unwrap();
+        let [left, _, width, _] = mc.place(super::OVERVIEW, &panel).unwrap();
+        let beside = [left + width + 1.0, top + 1.5 * line];
+        mc.click(&crate::wheel_id(super::OVERVIEW), beside, false)
+            .unwrap();
+        assert_eq!(
+            mc.current.as_deref(),
+            Some(super::OVERVIEW),
+            "the empty column beside the list is no line of it"
+        );
     }
 
     /// A press of `input.inject` on a line of the overview showed a scene
