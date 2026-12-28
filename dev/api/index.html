@@ -3886,6 +3886,11 @@ there is no session bus) the two methods still serve the plugins.</p>
 </tr>
 </tbody>
 </table>
+<p>The event <code>notify.closed</code> tells the end of each notice: its <code>id</code>, and
+<code>pressed</code>, whether a person clicked the card or <code>notify.press</code> stood for it. A
+script that shows a notice opens what the notice names itself, so a notice
+gives no client a right that it does not have
+(<code>flavors/shared/notice.sh</code>).</p>
 <div class="highlight"><pre><span></span><code><span class="gp">$ </span>choractl<span class="w"> </span>call<span class="w"> </span>notify<span class="w"> </span>notify.show<span class="w"> </span><span class="s1">'{"app": "me", "summary": "Saved", "body": "notes.md"}'</span>
 <span class="go">{"id": 3}</span>
 <span class="gp">$ </span>choractl<span class="w"> </span>call<span class="w"> </span>notify<span class="w"> </span>notify.close<span class="w"> </span><span class="s1">'{"id": 3}'</span>
