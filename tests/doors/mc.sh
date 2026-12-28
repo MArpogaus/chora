@@ -146,7 +146,7 @@ cell_keys_names() {
     key Super+F1
     until_ok keys_open 20 || return 1
     [ -z "${KEYS_LATE:-}" ] || until_ok '! shows "All keys"' 40
-    for chord in Super+Space Super+A Super+Shift+Esc Super+Shift+E Super+Print Super+Alt+1-4 "Vol+ Vol-" Mute "Volume up or down"; do
+    for chord in Super+Space Super+A Super+Shift+Esc Super+Shift+E Print Super+Alt+1-4 "Vol+ Vol-" Mute "Volume up or down"; do
         until_ok "shows \"\$chord\"" 20 || { echo "keys-names: the list does not show $chord: $(texts | tr '\n' '|')"; bad=1; }
     done
     ! shows "Mute or unmute" || bad=1
@@ -206,10 +206,14 @@ cell_power_door() {
     marked '^row Shut down'
 }
 cell_screenshot_key() {
-    rm -rf "$XDG_PICTURES_DIR/Screenshots"
-    unmark
-    key Super+Print
-    marked '^grim' && until_ok shots 20
+    local chord
+    for chord in Super+Print Print; do
+        rm -rf "$XDG_PICTURES_DIR/Screenshots"
+        unmark
+        key "$chord"
+        marked '^grim' || return 1
+        until_ok shots 20 || return 1
+    done
 }
 cell_screenshot_door() {
     rm -rf "$XDG_PICTURES_DIR/Screenshots"

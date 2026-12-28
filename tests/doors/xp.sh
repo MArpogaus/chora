@@ -247,9 +247,12 @@ cell_power_door() {
 }
 cell_screenshot_key() {
     settle
-    rm -rf "$XDG_PICTURES_DIR/Screenshots"
-    key Super+Print
-    until_ok shots
+    local chord
+    for chord in Super+Print Print; do
+        rm -rf "$XDG_PICTURES_DIR/Screenshots"
+        key "$chord"
+        until_ok shots || return 1
+    done
 }
 cell_screenshot_door() {
     settle

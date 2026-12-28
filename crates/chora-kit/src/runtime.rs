@@ -34,7 +34,7 @@ const BUTTONS: [&str; 7] = [
 
 /// The media keys that the core grants a window manager without a modifier
 /// (`MEDIA_KEYS` of the core).
-const MEDIA_KEYS: [&str; 11] = [
+const MEDIA_KEYS: [&str; 12] = [
     "XF86AudioRaiseVolume",
     "XF86AudioLowerVolume",
     "XF86AudioMute",
@@ -46,6 +46,7 @@ const MEDIA_KEYS: [&str; 11] = [
     "XF86MonBrightnessDown",
     "XF86Back",
     "XF86HomePage",
+    "Print",
 ];
 
 /// Whether the core grabs a binding only for a client that holds a claim
@@ -1039,7 +1040,13 @@ mod tests {
     /// rfxr1-2: a media key without a modifier needs the claim.
     #[test]
     fn a_plain_media_key_needs_the_claim() {
-        for key in ["XF86AudioMute", "xf86audioplay", "XF86Back", "XF86HomePage"] {
+        for key in [
+            "XF86AudioMute",
+            "xf86audioplay",
+            "XF86Back",
+            "XF86HomePage",
+            "Print",
+        ] {
             assert!(super::needs_claim(key), "{key}");
         }
     }

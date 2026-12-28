@@ -3,10 +3,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+use chora_kit::runtime::needs_claim;
+
 use super::{
     Action, CLOCK, ClientError, Command, EVENTS, ExportMethod, HUD, Mc, NAME, PARKED, PropsUpdate,
-    Query, Shaders, TICK, Target, VOLUME, VOLUME_AGAIN, Value, WAIT, launch, needs_claim, panel_id,
-    scene_id, volume_wait,
+    Query, Shaders, TICK, Target, VOLUME, VOLUME_AGAIN, Value, WAIT, launch, panel_id, scene_id,
+    volume_wait,
 };
 use crate::{Look, windows::Named};
 
@@ -357,7 +359,7 @@ impl Mc {
     /// Grabs the bindings of the settings; one that another client holds
     /// only logs.
     pub(crate) fn grab_all(&mut self) -> Result<(), ClientError> {
-        self.grab_some(|key, action| !needs_claim(key, action))?;
+        self.grab_some(|key| !needs_claim(key))?;
         if self.built {
             self.grab_claimed()?;
         }
@@ -381,21 +383,18 @@ impl Mc {
             .grab_swallowed("Super", &Action::Look(Look::Swallow))
     }
 
-    /// Grabs the bindings whose action `wanted` accepts.
+    /// Grabs the bindings that `wanted` accepts.
     #[allow(clippy::expect_used, reason = "the settings check their bindings")]
-    pub(crate) fn grab_some(
-        &mut self,
-        wanted: impl Fn(&str, &Action) -> bool,
-    ) -> Result<(), ClientError> {
+    pub(crate) fn grab_some(&mut self, wanted: impl Fn(&str) -> bool) -> Result<(), ClientError> {
         let bindings = self.settings.value.common.bindings.clone();
-        for (text, action) in bindings.into_iter().filter(|(k, a)| wanted(k, a)) {
+        for (text, action) in bindings.into_iter().filter(|(key, _)| wanted(key)) {
             let binding = text.parse().expect("the settings check their bindings");
             self.rt.grab(binding, action)?;
         }
         Ok(())
     }
 
-    /// Grabs the `drag` and `volume` bindings, after the build that sets
+    /// Grabs the pointer buttons and the media keys, after the build that sets
     /// the claim: only window managers with a claim share a pointer button
     /// (D55) and grab a media key without a grant, so mc grabs none unless
     /// it manages windows.

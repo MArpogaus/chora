@@ -265,7 +265,7 @@ mod tests {
      {
         let config = config();
         let rows = all(&config, false);
-        assert_eq!(rows.len(), config.common.bindings.len() - 5, "{rows:?}");
+        assert_eq!(rows.len(), config.common.bindings.len() - 6, "{rows:?}");
     }
 
     #[test]

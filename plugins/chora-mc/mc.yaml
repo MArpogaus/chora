@@ -185,6 +185,7 @@ bindings:
   Super+Shift+Escape: lock
   Super+Shift+e: power
   Super+Print: screenshot
+  Print: screenshot
   # Stops the screencast; while none runs, asks a helper to start one.
   Super+Shift+Print: screencast
   XF86AudioRaiseVolume: {volume: up}

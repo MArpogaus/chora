@@ -169,8 +169,9 @@ fn trigger(binding: &Binding) -> Result<Trigger, RpcError> {
 
 /// The media keys that a window manager grabs without a modifier: they
 /// type no text, and a person expects the session to answer them. The
-/// Back and Home keys of a remote are among them: a remote has no Super.
-const MEDIA_KEYS: [Keysym; 11] = [
+/// Back and Home keys of a remote are among them, as a remote has no Super,
+/// and Print, the key of a screenshot.
+const MEDIA_KEYS: [Keysym; 12] = [
     Keysym::XF86_AudioRaiseVolume,
     Keysym::XF86_AudioLowerVolume,
     Keysym::XF86_AudioMute,
@@ -182,6 +183,7 @@ const MEDIA_KEYS: [Keysym; 11] = [
     Keysym::XF86_MonBrightnessDown,
     Keysym::XF86_Back,
     Keysym::XF86_HomePage,
+    Keysym::Print,
 ];
 
 /// Whether a key is one of [`MEDIA_KEYS`].
@@ -3734,6 +3736,7 @@ mod tests {
             "XF86AudioPrev",
             "XF86MonBrightnessUp",
             "XF86MonBrightnessDown",
+            "Print",
             "XF86Back",
             "XF86HomePage",
         ] {

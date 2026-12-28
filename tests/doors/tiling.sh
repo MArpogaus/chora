@@ -201,9 +201,12 @@ cell_power_door() {
     marked '^row Shut down'
 }
 cell_screenshot_key() {
-    rm -rf "$XDG_PICTURES_DIR/Screenshots"
-    key Super+Print
-    until_ok shots 20
+    local chord
+    for chord in Super+Print Print; do
+        rm -rf "$XDG_PICTURES_DIR/Screenshots"
+        key "$chord"
+        until_ok shots 20 || return 1
+    done
 }
 cell_screenshot_door() {
     grep -q '^Exec=chora-tiling --launch screenshot$' "$repo/flavors/shared/applications/chora-screenshot.desktop" || return 1

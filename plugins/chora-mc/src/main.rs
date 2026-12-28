@@ -1101,18 +1101,6 @@ impl Mc {
     }
 }
 
-/// The keys of a remote without Super: the core lets a window manager with
-/// a claim grab them without a modifier (mc-46).
-const REMOTE_KEYS: [&str; 2] = ["XF86Back", "XF86HomePage"];
-
-/// Whether a binding is grabbed only with the claim of a window manager.
-fn needs_claim(key: &str, action: &Action) -> bool {
-    matches!(
-        action,
-        Action::System(chora_kit::actions::System::Drag | chora_kit::actions::System::Volume(_))
-    ) || REMOTE_KEYS.iter().any(|k| k.eq_ignore_ascii_case(key))
-}
-
 /// Keeps the regions over a scene group that was just created.
 fn regions_on_top() -> Command {
     Command::Move {
@@ -1624,10 +1612,9 @@ mod tests {
         assert_eq!(mc.door_hit(), None, "a new page leaves the doors");
     }
 
-    /// The default file binds the keys of a remote, and mc grabs them
-    /// only with a claim, as the media keys.
+    /// The default file binds the keys of a remote.
     #[test]
-    fn the_keys_of_a_remote_are_bound_and_need_a_claim() {
+    fn the_keys_of_a_remote_are_bound() {
         let config =
             chora_kit::settings::parse::<crate::config::Config>(crate::config::DEFAULT).unwrap();
         let keys = &config.common.bindings;
@@ -1636,10 +1623,6 @@ mod tests {
             keys["XF86HomePage"],
             Action::Look(Look::Scene("agenda".into()))
         );
-        for key in ["XF86Back", "XF86HomePage"] {
-            assert!(super::needs_claim(key, &keys[key]), "{key}");
-        }
-        assert!(!super::needs_claim("Super+Home", &keys["Super+Home"]));
     }
 
     /// On a page the arrows alone turn it, Escape goes back along the

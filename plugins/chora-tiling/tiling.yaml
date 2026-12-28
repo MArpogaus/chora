@@ -169,9 +169,9 @@ bindings:
   # The power menu: Lock, Log out, Restart, Shut down.
   MOD+Shift+e: {run: chora-tiling --launch power}
   # A screenshot of the output, or of an area, in ~/Pictures/Screenshots and
-  # on the clipboard. Print alone needs a grant that the core does not give
-  # yet, so these are the keys with MOD.
+  # on the clipboard.
   MOD+Print: {run: chora-tiling --launch screenshot}
+  Print: {run: chora-tiling --launch screenshot}
   MOD+Shift+Print: screencast
   MOD+Shift+s: {run: chora-tiling --launch screenshot area}
   # Sound: the media keys need no modifier, as they type nothing.

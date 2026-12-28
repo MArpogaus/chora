@@ -33,7 +33,7 @@
 #   power-key       Super+Shift+e opens the power menu: Lock, Log out,
 #                   Restart, Shut down
 #   power-door      a visible door opens the power menu by a click
-#   screenshot-key  Super+Print takes a screenshot (the stand-in grim)
+#   screenshot-key  Super+Print and Print alone take a screenshot (the stand-in grim)
 #   screenshot-door a visible door takes a screenshot by a click
 #                   (a look that has no such door by the owner's call
 #                   answers `return "$doors_none"` after it checked that the

@@ -104,9 +104,12 @@ check_lock_key() {
     marked '^(swaylock|loginctl lock-session)'
 }
 check_screenshot_key() {
-    rm -rf "$XDG_PICTURES_DIR/Screenshots"
-    key Super+Print
-    until_ok shots 20
+    local chord
+    for chord in Super+Print Print; do
+        rm -rf "$XDG_PICTURES_DIR/Screenshots"
+        key "$chord"
+        until_ok shots 20 || return 1
+    done
 }
 check_volume_key() {
     unmark
@@ -127,7 +130,7 @@ cell_keys_names() {
     key Super+F1
     until_ok keys_open 20 || return 1
     seen=$(chords)
-    for chord in Super+F1 Super+Space Super+A Super+Shift+Esc Super+Shift+E Super+Print Vol+ Vol- Mute; do
+    for chord in Super+F1 Super+Space Super+A Super+Shift+Esc Super+Shift+E Print Vol+ Vol- Mute; do
         grep -qx -- "$chord" <<<"$seen" || bad=1
     done
     ! grep -q -- "Super+Alt+" <<<"$seen" || bad=1

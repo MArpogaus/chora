@@ -375,10 +375,10 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// Every key that xp handles on 1d1aa5fd (its hard-coded `KEYS`), with
-    /// the action that the default `bindings` give it (F2). A key of a
+    /// Every key that xp handles, with the action that the default
+    /// `bindings` give it (F2). A key of a
     /// `System` action has the same spelling as in every other look.
-    const HANDLED: [(&str, &str); 25] = [
+    const HANDLED: [(&str, &str); 26] = [
         ("Super+Super_L", r#""tap""#),
         ("Super+Super_R", r#""tap""#),
         ("Ctrl+Escape", r#""start""#),
@@ -390,6 +390,7 @@ mod tests {
         ("Super+Shift+Escape", r#""lock""#),
         ("Super+Shift+e", r#""power""#),
         ("Super+Print", r#""screenshot""#),
+        ("Print", r#""screenshot""#),
         ("Super+Shift+Print", r#""screencast""#),
         ("Super+BTN_LEFT", r#""cube""#),
         ("Alt+F4", r#""close""#),
@@ -406,10 +407,9 @@ mod tests {
         ("Ctrl+Alt+Shift+Right", r#"{"carry":"right"}"#),
     ];
 
-    /// The default file binds exactly the keys that xp handled before it
-    /// had `bindings`, each to the action of its hard-coded key.
+    /// The default file binds exactly the keys that xp handles.
     #[test]
-    fn the_default_binds_every_key_that_xp_handled_on_1d1aa5fd() {
+    fn the_default_binds_every_key_that_xp_handles() {
         let file: serde_json::Value = serde_saphyr::from_str(DEFAULT).unwrap();
         let table: std::collections::BTreeMap<String, String> = file
             .get("bindings")

@@ -747,11 +747,11 @@ impl Config {
 
 /// Whether a key works while a window has the keyboard, which is the one
 /// rule of the key sheet and of the grabs: a chord with a modifier, a
-/// media key and `F1`, which the construct grabs for the window; a bare key
-/// types into it.
+/// media key, `Print` and `F1`, which the construct grabs for the window; a
+/// bare key types into it.
 #[must_use]
 pub fn works_in_window(key: &str) -> bool {
-    key.contains('+') || key.starts_with("XF86") || key == "F1"
+    key.contains('+') || key.starts_with("XF86") || matches!(key, "F1" | "Print")
 }
 
 /// Logs the [`Config::warnings`] of a configuration, one line each.
@@ -1239,12 +1239,26 @@ mod tests {
             "Super+A",
             "Super+Shift+Esc",
             "Super+Shift+E",
-            "Super+Print",
+            "Print",
             "Vol+",
             "Vol-",
             "Mute",
         ] {
             assert!(shared.contains(&chord.to_owned()), "{chord} in {shared:?}");
+        }
+    }
+
+    /// While a window has the keyboard, the keys that type nothing still work,
+    /// and the letters of the walk type into it.
+    #[test]
+    fn a_screenshot_and_the_sound_work_over_a_window_and_the_walk_does_not() {
+        let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
+        let works = |key: &str| config.common.bindings.contains_key(key) && works_in_window(key);
+        for key in ["Print", "Super+Print", "XF86AudioMute", "F1"] {
+            assert!(works(key), "{key}");
+        }
+        for key in ["w", "h", "Tab"] {
+            assert!(!works(key), "{key}");
         }
     }
 
