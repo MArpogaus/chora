@@ -2409,8 +2409,12 @@ default map:</p>
 <p>The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
 A window can be on several tags, and an output can show several tags. A
+program that a binding starts opens its window on the tag that showed at
+the press, also when the person goes on to another tag before it comes. A
 floating, maximized or fullscreen window leaves the tiles. A floating
-window stays above the tiles, also when one of them has the focus. The dialog
+window stays above the tiles, also when one of them has the focus, and
+above a fullscreen window when it was raised after it. A tile that is
+raised over a fullscreen window ends the fullscreen. The dialog
 of a window, as the one that asks for a file, floats from the start. A click or a
 binding raises the window that it focuses; the focus that follows the
 pointer raises nothing. The binding
