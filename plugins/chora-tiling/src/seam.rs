@@ -220,7 +220,7 @@ impl Tiling {
     }
 
     /// A layout that follows the pointer: nothing slides or fades.
-    fn relayout_still(&mut self) -> Result<(), ClientError> {
+    pub(crate) fn relayout_still(&mut self) -> Result<(), ClientError> {
         let still = std::mem::replace(&mut self.still, true);
         let done = self.relayout();
         self.still = still;

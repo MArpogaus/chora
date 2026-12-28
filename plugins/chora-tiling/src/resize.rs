@@ -34,10 +34,7 @@ impl Tiling {
                 size: Some(size),
                 ..
             } if self.follow_resize(surface, *size) => {
-                let still = std::mem::replace(&mut self.still, true);
-                let done = self.relayout();
-                self.still = still;
-                Some(done)
+                Some(self.relayout_still())
             }
             _ => None,
         }
