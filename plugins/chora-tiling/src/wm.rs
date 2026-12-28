@@ -793,7 +793,11 @@ impl Wm {
                 output,
                 id == top,
                 id == focused,
-                (self.config.look.radius, self.config.look.border),
+                (
+                    self.config.gaps().0,
+                    self.config.look.radius,
+                    self.config.look.border,
+                ),
             ));
         }
         placed
@@ -1302,13 +1306,15 @@ fn tiled_rank(window: &Window, top: bool, shown: bool) -> u8 {
     }
 }
 
-/// Inside the work area; a window larger than it at its top left.
+/// Inside the work area; a window as large as the room of the tiles or
+/// larger is asked to fit there, and one that does not obey is at the top
+/// left of that room.
 fn float(
     window: &Window,
     output: &Output,
     top: bool,
     activated: bool,
-    (radius, border): (u16, u16),
+    (gap, radius, border): (i32, u16, u16),
 ) -> (u8, Placement) {
     let rank = match (window.on_top, top) {
         (true, _) => ON_TOP,
@@ -1338,20 +1344,25 @@ fn float(
     let [ax, ay, aw, ah] = output.area;
     let [sw, sh] = window.size.unwrap_or([aw / 2, ah / 2]);
     let (mx, my) = window.maximized;
-    let (w, h) = (if mx { aw } else { sw }, if my { ah } else { sh });
+    let (rw, rh) = (aw - 2 * gap, ah - 2 * gap);
+    let fills = mx || my || sw >= rw || sh >= rh;
+    let (w, h) = (
+        if mx { aw } else { sw.min(rw) },
+        if my { ah } else { sh.min(rh) },
+    );
     let at = match window.at {
         Some([x, y]) if !(mx || my) => [
             (ax + x).min(ax + aw - w).max(ax),
             (ay + y).min(ay + ah - h).max(ay),
         ],
-        _ => [ax + (aw - w).max(0) / 2, ay + (ah - h).max(0) / 2],
+        _ => [ax + (aw - w) / 2, ay + (ah - h) / 2],
     };
     let states = States {
         maximized: mx && my,
         activated,
         ..States::default()
     };
-    let mut placed = placement(window, at, (mx || my).then_some([w, h]), states);
+    let mut placed = placement(window, at, fills.then_some([w, h]), states);
     placed.radius = radius;
     placed.border = border;
     (rank, placed)
@@ -1789,13 +1800,25 @@ mod tests {
         assert_eq!((placed.at, placed.size), (Some([30, 20]), None));
     }
 
-    /// A dialog larger than the screen shows its title and its left edge.
+    /// A dialog larger than the screen is asked to fit and stays asked
+    /// once it does, else it would grow again; the one that does not obey
+    /// shows its title and its left edge.
     #[test]
-    fn a_floating_window_larger_than_the_screen_starts_at_its_corner() {
+    fn a_floating_window_larger_than_the_screen_is_asked_to_fit() {
         let mut wm = wm(&["a"]);
         wm.act(&Own::ToggleFloating);
-        assert!(wm.set_size("a", [400, 300]));
-        assert_eq!(wm.arrange().pop().unwrap().at, Some([0, 0]));
+        let asked = |wm: &Wm| {
+            let placed = wm.arrange().pop().unwrap();
+            (placed.at.unwrap(), placed.size)
+        };
+        wm.set_size("a", [40, 300]);
+        assert_eq!(asked(&wm), ([30, 0], Some([40, 60])));
+        wm.set_size("a", [40, 60]);
+        assert_eq!(asked(&wm), ([30, 0], Some([40, 60])));
+        wm.set_size("a", [400, 300]);
+        assert_eq!(asked(&wm), ([0, 0], Some([100, 60])));
+        wm.set_gap(5);
+        assert_eq!(asked(&wm), ([5, 5], Some([90, 50])), "as the tiles");
     }
 
     #[test]
