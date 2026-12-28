@@ -338,7 +338,8 @@ The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
 A window can be on several tags, and an output can show several tags. A
 floating, maximized or fullscreen window leaves the tiles. A floating
-window stays above the tiles, also when one of them has the focus. A click or a
+window stays above the tiles, also when one of them has the focus. The dialog
+of a window, as the one that asks for a file, floats from the start. A click or a
 binding raises the window that it focuses; the focus that follows the
 pointer raises nothing. The binding
 `MOD+Ctrl+r` reads the file again. `give: NAME` gives the focused window

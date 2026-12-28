@@ -30,15 +30,36 @@ fn on_kit_core(core: &FakeCore, tag: &str) -> Tiling {
 }
 
 fn open(core: &FakeCore, tiling: &mut Tiling, id: &str) {
+    open_from(core, tiling, id, None);
+}
+
+/// Opens a window whose xdg parent is `parent`.
+fn open_from(core: &FakeCore, tiling: &mut Tiling, id: &str, parent: Option<&str>) {
     let info = SurfaceInfo {
         app_id: Some("probe".into()),
         ..SurfaceInfo::default()
     };
     core.model().lock().unwrap().scene.add_surface(id, info);
     let created = serde_json::from_value(json!({"event": "surface.created",
-        "surface": id, "app_id": "probe", "title": null}))
+        "surface": id, "app_id": "probe", "title": null, "parent": parent}))
     .unwrap();
     tiling.handle(created).unwrap();
+}
+
+/// A dialog, as the one that asks for a file, floats over the window that
+/// opened it, and that window keeps its tile.
+#[test]
+fn the_dialog_of_a_window_floats() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "dialog");
+    open(&core, &mut tiling, "s1");
+    let tile = tiling.sent["s1"].size;
+    open_from(&core, &mut tiling, "s2", Some("s1"));
+    assert_eq!(tiling.wm.floats("s2"), Some(true));
+    assert_eq!(tiling.sent["s1"].size, tile, "the tile stays");
+    assert_eq!(tiling.wm.focused(), Some("s2"));
+    open_from(&core, &mut tiling, "s3", Some("s9"));
+    assert_eq!(tiling.wm.floats("s3"), Some(false), "no such parent");
 }
 
 fn phases(model: &Model) -> Vec<Value> {

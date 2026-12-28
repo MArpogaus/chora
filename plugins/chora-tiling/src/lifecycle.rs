@@ -3,7 +3,7 @@
 //! proposals and keeps where and how the windows show.
 
 use crate::{NAME, Tiling, commands::GROUP, wm};
-use chora_kit::wm::{Book, Change, Origin, Phase, Why};
+use chora_kit::wm::{Book, Change, Created, Origin, Phase, Why};
 use chora_scene::{Event, ipc::ClientError};
 
 use serde_json::Value;
@@ -39,7 +39,21 @@ impl Tiling {
         }
         let changes = self.book.apply(event);
         self.settle(changes)?;
+        self.float_dialog(event);
         self.relayout()
+    }
+
+    /// A new window that a window of tiling opened as its child, as the
+    /// one that asks for a file, floats: it would take the place of what
+    /// it asks about.
+    fn float_dialog(&mut self, event: &Event) {
+        let Some(new) = Created::of(event) else {
+            return;
+        };
+        let asks = new.parent.is_some_and(|p| self.wm.has(&p));
+        if asks && self.wm.has(&new.surface) {
+            self.wm.set_floating(&new.surface, true);
+        }
     }
 
     /// Does what the book says, in order. A detached window of tiling
