@@ -171,7 +171,7 @@ dialog_cell() {
     [ "$height" = 21.0 ] || red "${scale}x: the month box is $height px high, not 21"
     [ "$thick" = 1.0 ] || red "${scale}x: the border of the month box is $thick px, not 1"
     click_node xp-dlg-datetime-content-c-tab-1
-    ctl wait id:xp-dlg-datetime-content-c-ok --timeout 10 >/dev/null || fail "${scale}x: no Time Zone page"
+    ctl wait id:xp-dlg-datetime-content-c-year --gone --timeout 10 >/dev/null || fail "${scale}x: no Time Zone page"
     sleep 1
     ctl capture "$shots/timezone-${scale}x.png" >/dev/null || fail "the capture failed"
     read -r x y _ _ <<<"$(rect xp-dlg-datetime-content-c-ok)"
