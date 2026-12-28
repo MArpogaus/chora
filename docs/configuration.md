@@ -2019,12 +2019,12 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   `Screenshots` in the folder that `xdg-user-dir PICTURES` names (else
   `$XDG_PICTURES_DIR`, else `~/Pictures`), copies it with `wl-copy` when that is there and
   names the file in a notice of `chora-notify` (`notify.show`, else `notify-send`). A click on
-  the notice opens the picture with `xdg-open`, in every look. grim is needed,
-  and slurp for an area. Both scripts are found like the config
+  the notice opens the picture with `xdg-open`, in every look, and a notice says so when no
+  program opens it (`open.sh`). grim is needed, and slurp for an area. Both scripts are found like the config
   files, `chora/tiling/` of the config directory first, then the flavor, and
   last the folder `shared` beside the flavors
   (`/usr/share/chora/flavors/shared`, or `$CHORA_SHARED_DIR`), which every
-  look uses: it holds `power.sh`, `screenshot.sh`, `screencast.sh` and `applications/` with
+  look uses: it holds `power.sh`, `screenshot.sh`, `screencast.sh`, `open.sh` and `applications/` with
   the entries Chat with a helper, Screenshot and Screenshot of an area.
   A script that is in none of them is an error on stderr and a notice of
   `chora-notify` ("Power menu not installed", "Screenshot not installed";

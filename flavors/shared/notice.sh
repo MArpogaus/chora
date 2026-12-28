@@ -5,7 +5,7 @@
 # through notify-send to the notification server of the session bus.
 # Without either, the words go to stderr. `opens_when_pressed FILE` waits
 # until that balloon ends, a minute at most, and opens the file with
-# xdg-open when the person pressed it. A script that somebody waits for
+# open.sh when the person pressed it. A script that somebody waits for
 # puts it in the background.
 json() {
     printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
@@ -25,7 +25,7 @@ notice() {
 }
 opens_when_pressed() {
     [ -n "$noticed" ] || return 0
-    command -v xdg-open >/dev/null 2>&1 || return 0
+    opener=$(cd "$(dirname "$0")" && pwd)/open.sh
     {
         timeout 60 choractl events notify.closed 2>/dev/null &
         echo "$!"
@@ -35,7 +35,7 @@ opens_when_pressed() {
         while read -r event; do
             case $event in
             *"\"id\":$noticed,\"pressed\":true"*)
-                choractl run -- xdg-open "$1" >/dev/null 2>&1
+                choractl run -- sh "$opener" "$1" >/dev/null 2>&1
                 break
                 ;;
             *"\"id\":$noticed,"*) break ;;

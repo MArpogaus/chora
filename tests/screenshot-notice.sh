@@ -6,7 +6,9 @@
 # fakes in a folder of the test; no session runs. The clock stands still, so
 # the second screenshot has the second of the first and must not replace it.
 # A press on the notice opens the file of that notice; one that ends by
-# itself, or the press of another notice, opens nothing.
+# itself, or the press of another notice, opens nothing. open.sh, which the
+# press runs, says so when no program opens the file; an area without slurp
+# says so too.
 #
 # Usage: tests/screenshot-notice.sh
 set -u
@@ -63,14 +65,38 @@ call) echo '{"id":7}' ;;
 events) printf '%s\\n' '{"event":"notify.closed","data":{"id":6,"pressed":true}}' '{"event":"notify.closed","data":{"id":7,"pressed":$1}}'; exec tail -f /dev/null ;;
 esac
 SH
-    printf '#!/bin/sh\n' >"$work/bin/xdg-open"
-    chmod +x "$work/bin/xdg-open"
     HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_PICTURES_DIR="$work/home/Pictures" \
         PATH="$work/bin:$PATH" LC_ALL=C timeout 10 sh "$repo/flavors/shared/screenshot.sh" 2>"$work/err" ||
         { echo "FAIL: screenshot.sh does not end with its notice: $(cat "$work/err")"; exit 1; }
     newest=$(find "$work/home" -name '*.png' | sort -V | tail -n 1)
-    grep -c "^run -- xdg-open $newest$" "$work/calls"
+    grep -c "^run -- sh $repo/flavors/shared/open.sh $newest$" "$work/calls"
 }
 [ "$(presses true)" = 1 ] || { echo "FAIL: a press on the notice does not open the picture: $(cat "$work/calls")"; exit 1; }
 [ "$(presses false)" = 0 ] || { echo "FAIL: a notice that ends by itself opens the picture: $(cat "$work/calls")"; exit 1; }
 echo "ok: a press on the notice opens the picture, and nothing else does"
+
+opens() {
+    : >"$work/calls"
+    printf '#!/bin/sh\nexit %s\n' "$1" >"$work/bin/xdg-open"
+    chmod +x "$work/bin/xdg-open"
+    PATH="$work/bin:$PATH" LC_ALL=C sh "$repo/flavors/shared/open.sh" "$work/a.png" 2>"$work/err"
+    grep -c "^call notify notify.show .*No program opens this file.*$work/a.png" "$work/calls"
+}
+[ "$(opens 0)" = 0 ] || { echo "FAIL: a file that opens gives a notice: $(cat "$work/calls")"; exit 1; }
+for code in 3 4 127; do
+    [ "$(opens "$code")" = 1 ] || { echo "FAIL: no notice when xdg-open ends with $code: $(cat "$work/calls" "$work/err" 2>&1)"; exit 1; }
+done
+echo "ok: a file that no program opens gives a notice that says so"
+
+mkdir "$work/few"
+for tool in sh dirname basename mkdir sed rm; do ln -s "$(command -v "$tool")" "$work/few/$tool"; done
+cp "$work/bin/date" "$work/bin/choractl" "$work/bin/grim" "$work/few/"
+rm -f "$work/calls"
+if HOME="$work/home" XDG_PICTURES_DIR="$work/home/Pictures" PATH="$work/few" LC_ALL=C \
+    sh "$repo/flavors/shared/screenshot.sh" area 2>"$work/err"; then
+    echo "FAIL: the picture of an area without slurp ends with success"
+    exit 1
+fi
+grep -q "^call notify notify.show .*Screenshot failed.*slurp is not installed" "$work/calls" ||
+    { echo "FAIL: no notice names the missing slurp: $(cat "$work/calls" "$work/err" 2>&1)"; exit 1; }
+echo "ok: the picture of an area names slurp when it is missing"
