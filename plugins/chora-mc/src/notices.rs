@@ -200,6 +200,7 @@ impl Mc {
         let mut items = vec![
             Item {
                 before: if shed { baseline } else { 0.0 },
+                end: margin.width(&notice.at) + baseline,
                 hit: hit.clone(),
                 ..row("name", name.props(&cut(&notice.summary)))
             },

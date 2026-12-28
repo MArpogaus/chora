@@ -762,7 +762,8 @@ with `settings.reload`:
   scene file may set its own `chapter.number`. On a page, which has no
   program, Right and Left alone turn the page as well, Home and
   XF86HomePage alone go to the first page, and Escape goes
-  back one step: it closes the full key list, else it shows the page that
+  back one step: it closes the full key list or the content that shows
+  alone in a region (`Super+F12`), else it shows the page that
   showed before. The page of a window (a program that mc adopted, or the
   window of an app scene) shows the column beside the window, with its
   doors and the key list. A window gets every key that it needs in normal

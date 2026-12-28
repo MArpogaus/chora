@@ -272,6 +272,7 @@ pub enum Chat {
 
 /// A content alone in a region, and whether the region showed by a
 /// toggle before it.
+#[derive(Clone)]
 pub struct Solo {
     content: String,
     region: Region,

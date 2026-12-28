@@ -425,10 +425,17 @@ impl Mc {
         true
     }
 
-    /// One step back: the full key list closes; else the page that showed
-    /// before shows again, and at the end of that trail the first page.
+    /// One step back: the full key list closes, or the content that shows
+    /// alone in a region goes; else the page that showed before shows
+    /// again, and at the end of that trail the first page.
     fn back(&mut self) {
         if self.fold_keys() {
+            return;
+        }
+        if let Some(solo) = self.solo.clone() {
+            if let Err(err) = self.solo(&solo.content, solo.region, Some(false), true) {
+                crate::log::log_warn!("back: {err}");
+            }
             return;
         }
         let current = self.current.clone();

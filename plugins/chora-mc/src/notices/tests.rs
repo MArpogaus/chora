@@ -110,3 +110,31 @@ fn a_long_text_ends_after_about_two_lines() {
     assert!(text.chars().count() <= super::LETTERS + 1 && text.ends_with('…'));
     assert_eq!(super::cut("one\n two"), "one two");
 }
+
+/// A long title wraps before the time at the right end of its line.
+#[test]
+fn a_long_title_leaves_room_for_its_time() {
+    let core = FakeCore::start();
+    let mut mc = testing::mc_on(&core, "title-room", [1280, 720]);
+    mc.show("agenda", false).unwrap();
+    show(
+        &mut mc,
+        &[(1, "Starting LibreOffice Writer (Word Processor)", false)],
+    );
+    let (items, _) = mc.items("agenda").remove(&Region::Right).unwrap();
+    let of = |part: &str| items.iter().find(|i| i.id.ends_with(part)).unwrap();
+    let column = mc.boxes_of("agenda")[&Region::Right][2];
+    let time = mc.ty("margin", None).width("00:00");
+    let wraps = |id: &str| {
+        let model = core.model();
+        let core = model.lock().unwrap();
+        core.scene.node(id).and_then(|n| n.props.max_width)
+    };
+    let title = wraps(&of("-name").id).expect("the title wraps");
+    assert!(title + time < column, "{title} and {time} in {column}");
+    assert_eq!(
+        wraps(&of("-0-text").id),
+        Some(column),
+        "the text has it all"
+    );
+}

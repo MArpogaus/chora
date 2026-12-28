@@ -23,6 +23,7 @@ fn item(mark: bool, put: Put, x: f64) -> Item {
         x,
         put,
         before: 0.0,
+        end: 0.0,
         hit: None,
         mark,
         shed: false,

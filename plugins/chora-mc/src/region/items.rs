@@ -48,6 +48,9 @@ pub struct Item {
     pub put: Put,
     /// Space before the item in a stack, in pixels.
     pub before: f64,
+    /// The width at the right end of its line that a text put there
+    /// ([`Put::End`]) takes: the item wraps before it.
+    pub end: f64,
     /// What a click on it does: a binding as `key:Super+n`, a helper as
     /// `agent:NAME`; it also shows the focus mark under the pointer.
     pub hit: Option<String>,
@@ -118,6 +121,7 @@ impl Item {
             x: 0.0,
             put: Put::Stack,
             before: 0.0,
+            end: 0.0,
             hit: None,
             mark: false,
             shed: false,

@@ -53,9 +53,10 @@ pub fn probe(id: &str) -> String {
 }
 
 /// The width that a text of a side wraps at: what is left of the side
-/// right of the item, as for the item and for its probe alike.
+/// right of the item and before what ends its line, as for the item and for
+/// its probe alike.
 fn room(item: &Item, width: f64) -> f64 {
-    (width - item.x - lead(item)).max(1.0)
+    (width - item.x - item.end - lead(item)).max(1.0)
 }
 
 /// How long a new docked app waits for a size that fits, in milliseconds.
