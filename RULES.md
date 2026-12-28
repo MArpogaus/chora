@@ -23,6 +23,8 @@ Sources: `archive/pm/STRATEGY.md` (log of rounds, verbatim orders), `archive/pm/
   one yes until 2027-01-03, with a list to the owner afterwards (12-26); other old files go only with the owner's word (12-23).
 - **When stuck:** a short read-only consult of Fable (12-10, 12-23). No Haiku for code (12-07).
 - **Contradictions:** say so and push back. Questions to the owner go into a dialog, short and in plain words.
+  A dialog holds everything up: it opens only when the owner has just written, or no other work is left. Until then the question waits in
+  PLAN.md and work goes on (judge, 12-28: a dialog stood open for 15 hours).
 - **Budget:** think before spending. sensible models and effort, workflows of agents where needed (12-24). Session: Opus high to judge,
   Sonnet medium to search, simulated users on Opus medium, two of them at a time, under ten agents.
 

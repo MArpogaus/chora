@@ -4,15 +4,15 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-27, 13:45 UTC)
-- dev = 2c0b7e9ab. In CI: 2433ebab3, zbus 6.9 (RUSTSEC-2026-0724, published 12-26: one odd message ended the notices for the session, seen
-  on Fedora; CI's `deny` is red on every older commit, dev too). Goes to dev when green.
+## State (12-28, 05:05 UTC)
+- dev = 2c0b7e9ab. 2433ebab3 (zbus 6.9, RUSTSEC-2026-0724: one odd message ended the notices for the session, seen on Fedora; `deny` is red on
+  every older commit) had a red `gates xp`: a fault of the check, 5c7aa990d. That commit is in CI, goes to dev when green.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks): all runs with their red rounds
   and causes in `reports/long-runs.md`. **All four looks green on the programs of 3f1bd9c00**, 55 minutes each: construct 71, xp 72,
-  tiling 74, mc 73 (its first run had 3 reds, a fault of the check). No crash, no leak over the bound of 4 MB for 1000 acts. Four bugs of the
+  tiling 74, mc 73 (its first run had 3 reds, a fault of the check). No crash, no leak over the bound of 4 MB for 1000 acts. Five bugs of the
   product found so. New runs only when the core or the focus code of a look changed.
-  xp grows by one step of 14 MB, then stays level; the cause is not known.
+  xp grows once by 14 MB, then stays level; cause unknown.
 - Found so and fixed: a hidden window with the keyboard in mc, keyboard lost after the chat, clicks swallowed for 10 s after the
   launcher of tiling, a chat opened right after login without its look, no keyboard after a program ended while construct flew to it.
 - **Package** built from 2c0b7e9ab (12-27, 13:30 UTC) and installed on a clean Fedora 44: `gate-package-starts.sh` ok in all four looks; a
@@ -21,12 +21,12 @@ notes tight. Push back on contradictions.
   more on the final package.
 - **Hotplug:** `tests/hotplug.py` in all four looks, in CI. Found so and fixed: windows of xp off the edge (897824761); in tiling the bar of the
   second screen changed the first one, and no window opened on an empty second screen (c4be049cc).
-- **Questions to the owner:** a second screen is wholly black in construct and mc (as documented): fine for the ZBook? The font of mc pulls
+- **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and mc (as documented): fine for the ZBook? The font of mc pulls
   330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a cube face nothing says how to get out: since 12-05
   no hint may stand over a look; four seconds on entering, as in a window (your word of 12-25)?
-- **Step 7** waits for the open points of the judge. Users of 12-27: Lena (tiling), Marek (construct), Ines (xp), Paul (mc); all goals but the time
+- **Step 7** is next once the points of the judge are done. Users of 12-27: Lena (tiling), Marek (construct), Ines (xp), Paul (mc); all goals but the time
   (the helper is a stand-in) and, in mc, windows side by side. First findings fixed, the rest is in the open list.
-- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 20 GB free after the cleanup of 12-27.
+- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 23 GB free on 12-28.
 
 ## Why the way of working changes
 | Seen | Consequence |

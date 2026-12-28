@@ -1,17 +1,20 @@
-# Long runs of `tests/soak.py` (12-26 to 12-27)
+# Long runs of `tests/soak.py` (12-27)
 
-One line per run of 30 minutes or more, by look and seed; a round is 60 random acts and the checks at rest. Runs of the four looks on
-one commit: the last block.
+One line per run, by look and seed; a round is 60 random acts and the checks at rest. The start is UTC, from the log files; the commit of
+the early runs was not written down. The four looks on one commit: the last block. The runs found **five bugs of the product**.
 
-| Look, seed | Commit | Red rounds of all | Cause |
+| Look, seed | Start or commit | Red rounds of all | Cause |
 |---|---|---|---|
-| construct 5 | before 12-27 | 36, 56, 67, 82, 83, 88, 92, 96, 97 of 97 | words on far or covered seats of a cylinder were measured, the check |
-| xp 11 | before 12-27 | 28 of 222, from 60 on | 24 text behind the chat was measured, the rest came too short; the check |
-| mc 11 | before 12-27 | 47, 62, 128, 148, 190, 194 of 197 | **148 a bug: the key list stays open** (9c6690692); the others the check |
-| tiling 22 | before 12-27 | 78 of 202 | asked while a window opened, the check |
-| construct 6 | before 12-27 | 148 of 155 | **a bug: the window list beside the chat** |
-| construct 32 | before 06c5cc70e | 36, 125, 126, 152, 165 of 168 | **a bug: no keyboard once a clicked window ends** |
-| xp 31 | before 06c5cc70e | none of 187 | |
+| construct 5 | 00:48 | 36, 56, 67, 82, 83, 88, 92, 96, 97 of 97 | words on far or covered seats of a cylinder were measured, the check |
+| xp 11 | 00:58 | 28 of 222, from 60 on | 24 text behind the chat was measured, the rest came too short; the check |
+| mc 11 | 00:58 | 47, 62, 128, 148, 190, 194 of 197 | **148 a bug: a hidden window has the keyboard, the key list stays open** (9c6690692); the others the check |
+| xp 12 | 02:14, ended early | 20, 23, 30 | the check: the rest pressed Escape too few times (457f75ced) |
+| tiling 21 | 02:32, 9 minutes | 13 of 14 | **a bug: clicks go nowhere for 10 s after the launcher** (cd08e82c8) |
+| mc 21 | 02:32, 9 minutes | 10 of 13 | the check: a word under a notice (457f75ced, the rest of it 2c0b7e9ab) |
+| tiling 22 | 02:58 | 78 of 202 | asked while a window opened, the check |
+| construct 6 | 02:14 | 148 of 155 | **a bug: the window list beside the chat** (ba2dfb787) |
+| construct 32 | 04:51 | 36, 125, 126, 152, 165 of 168 | **a bug: no keyboard once a clicked window ends** (8814d7e98) |
+| xp 31 | 04:51 | none of 187 | |
 | construct 51 | 06c5cc70e | 154 of 172 | the check: a word behind a nearer plane |
 | tiling 52 | 06c5cc70e | none of 204 | |
 | construct 61 | 0afce5efe | 15 of 160 | **a bug: no keyboard once a click closes the chat** (3f1bd9c00) |
@@ -24,7 +27,7 @@ one commit: the last block.
 | mc 73, first | 3f1bd9c00 | 50, 62, 156 of 167 | the check: a word under a notice (2c0b7e9ab) |
 | mc 73, second | 3f1bd9c00 | none of 166 | the check fixed, programs and seed the same |
 
-Ended early: xp 12 (red 20, 23, 30), tiling 21 (red 13 of 14), mc 21 (red 10 of 13). Void by an error of the session, which
+Void by an error of the session, which
 deleted or overwrote the programs in use: construct 41 (round 89), tiling 42 (round 108).
 
 New runs only when the core or the focus code of a look changed (judge, 12-27).
