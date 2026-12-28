@@ -121,11 +121,11 @@ tooltip label {
 
 /* The width of "Volume 100%" and "Lautstärke 100%", so that no word of the
    bar moves with the level. */
-#custom-volume {
+#custom-volume.level-en {
   min-width: 90px;
 }
 
-#custom-volume.de {
+#custom-volume.level-de {
   min-width: 114px;
 }
 
