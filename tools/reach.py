@@ -45,6 +45,11 @@ def main():
         text = gate.read_text()
         if any(re.search(rf"[/ ]{re.escape(w)}\b", text) for w in words):
             gates.add(gate.name)
+    drawn = {str(f) for f in files}
+    if any(f.endswith("/actions.rs") or re.match(r"(flavors|plugins)/.+\.yaml$", f) for f in drawn):
+        gates.add("the four tours (a film shows every action): demo/tour/run.py --check LOOK")
+    if any(f.startswith("plugins/chora-assistant/src/c") for f in drawn):
+        gates |= {"gate-hud.sh", "gate-chat.sh", "gate-chat-keys.sh", "gate-construct-hud.sh"}
     print("changed crates:", *changed)
     print("cargo test --all-features", *(f"-p {c}" for c in sorted(crates)))
     print(len(gates), "gates:", *sorted(gates), sep="\n  ")
