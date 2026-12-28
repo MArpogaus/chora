@@ -4,9 +4,9 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 05:15 UTC)
-- dev = 2c0b7e9ab. 2433ebab3 (zbus 6.9, RUSTSEC-2026-0724: one odd message ended the notices for the session, seen on Fedora; `deny` is red
-  on every older commit) and two fixes of checks (`xp-fields`, `hotplug`): 4327d9c46 in CI, to dev when green.
+## State (12-28, 05:25 UTC)
+- dev = 4327d9c46 (12-28, 05:22): zbus 6.9 (RUSTSEC-2026-0724: one odd message ended the notices for the session, seen on Fedora), two
+  fixes of checks. The owner's live check starts from here.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
 - **Step 6, long runs** (`tests/soak.py LOOK --minutes N --seed N`: random acts, at rest after 60, checks): all runs with their red rounds
   and causes in `reports/long-runs.md`. **All four looks green on the programs of 3f1bd9c00**, 55 minutes each: construct 71, xp 72,
