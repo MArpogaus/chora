@@ -151,6 +151,9 @@ def dialogs(t, S, key, wpctl_state):
     key("XF86AudioLowerVolume", "softer", "The level from before", scene="c7", expect=Expect(verify=volume_is(before, wpctl_state)))
     key("XF86AudioMute", "mute", "No sound", scene="c7", expect=Expect(verify=muted(wpctl_state, True)))
     key("XF86AudioMute", "and sound again", "The level shows", scene="c7", expect=Expect(verify=muted(wpctl_state, False)))
+    key("XF86AudioMicMute", "the microphone off", "A notice says that no program hears it", scene="c7", wait=1.0, expect=Expect(verify=microphone_is(wpctl_state, False)))
+    key("XF86AudioMicMute", "and on again", "The notice says that it is on", scene="c7", wait=1.0, expect=Expect(verify=microphone_is(wpctl_state, True)))
+    S.dismiss_notices()
 
 
 def helper(t, S, act, key, asks, space, camera, pane, panes_are, cylinders_are, holds):

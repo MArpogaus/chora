@@ -64,6 +64,11 @@ def muted(state_file, want):
     return check
 
 
+def microphone_is(state_file, want):
+    """A check: the microphone of the session (the stand-in wpctl keeps it beside the volume) hears, or it does not."""
+    return muted(f"{state_file}.mic", not want)
+
+
 def recording(session, look, want):
     """A check: a look says that the screen is recorded, or that it is not."""
     return lambda after: [] if session.call(look, "screencast.state")["recording"] is want else [f"recording is not {want}"]

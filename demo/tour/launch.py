@@ -131,10 +131,13 @@ def wpctl_stub(directory):
     state = os.path.join(directory, "wpctl.state")
     with open(state, "w") as f:
         f.write("0.40 0\n")
+    with open(f"{state}.mic", "w") as f:
+        f.write("1.00 0\n")
     with open(path, "w") as f:
         f.write(
             """#!/bin/bash
 state=%s
+case "$*" in *SOURCE*) state=$state.mic ;; esac
 read -r vol mute <"$state"
 case "$1" in
 get-volume)

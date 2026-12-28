@@ -202,6 +202,10 @@ def keys(t, act, wpctl_state):
     ]:
         act("key", description, "The sound follows and the level shows", lambda: t.key(key), wait=1.0,
             scene="x19", expect=Expect(verify=check))
+    for description, hears in [("The key Microphone", False), ("The key Microphone again", True)]:
+        act("key", description, "A notice says what holds now", lambda: t.key("XF86AudioMicMute"), wait=1.0,
+            scene="x19", expect=Expect(verify=microphone_is(wpctl_state, hears)))
+    t.s.dismiss_notices()
 
 
 PANEL = "xp-dlg-control"

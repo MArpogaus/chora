@@ -1,11 +1,15 @@
 # What a look can do and its tour does not show, each with the reason (demo/tour/gaps.py).
 
 [construct]
+"action brightness down" = "the screen of a tour has no brightness: tests/test_media_keys.py"
+"action brightness up" = "the screen of a tour has no brightness: tests/test_media_keys.py"
 "action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
 "method construct.leave" = "leaves a space that lies over another look, here it is the look: tests/gate-construct-k2a.sh"
 "method window.give" = "a window goes to another look: chapter handover"
 
 [mc]
+"action brightness down" = "the screen of a tour has no brightness: tests/test_media_keys.py"
+"action brightness up" = "the screen of a tour has no brightness: tests/test_media_keys.py"
 "action drag" = "a window goes to another look: tests/gate-handover-matrix.sh"
 "action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
 "method window.give" = "a window goes to another look: chapter handover"
@@ -31,10 +35,14 @@ xp = [
 ]
 
 [tiling]
+"action brightness down" = "the screen of a tour has no brightness: tests/test_media_keys.py"
+"action brightness up" = "the screen of a tour has no brightness: tests/test_media_keys.py"
 "action run loginctl lock-session" = "nobody can unlock the session of a tour: tests/doors, lock-key"
 "method window.give" = "a window goes to another look: chapter handover"
 
 [xp]
+"action brightness down" = "the screen of a tour has no brightness: tests/test_media_keys.py"
+"action brightness up" = "the screen of a tour has no brightness: tests/test_media_keys.py"
 "action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
 "method restart" = "ends the program that the tour runs: tests/gate-xp-faces.sh"
 "method turn_to" = "the construct calls it for the desktops on its cube: chapter construct"

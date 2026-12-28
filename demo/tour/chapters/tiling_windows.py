@@ -212,6 +212,9 @@ def parts(t, S, key, wpctl_state):
     key("XF86AudioLowerVolume", "softer", "The level from before", scene="t15", expect=Expect(verify=volume_is(before, wpctl_state)))
     key("XF86AudioMute", "mute", "The bar shows no sound", scene="t15", expect=Expect(verify=muted(wpctl_state, True)))
     key("XF86AudioMute", "and sound again", "The bar shows the level", scene="t15", expect=Expect(verify=muted(wpctl_state, False)))
+    key("XF86AudioMicMute", "the microphone off", "A notice says that no program hears it", scene="t15", wait=1.0, expect=Expect(verify=microphone_is(wpctl_state, False)))
+    key("XF86AudioMicMute", "and on again", "The notice says that it is on", scene="t15", wait=1.0, expect=Expect(verify=microphone_is(wpctl_state, True)))
+    S.dismiss_notices()
 
 
 def helper(t, S, act, surface, click, click_at):

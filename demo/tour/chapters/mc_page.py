@@ -86,6 +86,9 @@ def dialogs(S, key, stub):
     key("XF86AudioRaiseVolume", "louder", "The level from before", scene="m13", expect=Expect(verify=volume_is(before, stub)))
     key("XF86AudioMute", "mute", "No sound", scene="m13", expect=Expect(verify=muted(stub, True)))
     key("XF86AudioMute", "and sound again", "The level shows", scene="m13", expect=Expect(verify=muted(stub, False)))
+    key("XF86AudioMicMute", "the microphone off", "A notice says that no program hears it", scene="m13", wait=1.0, expect=Expect(verify=microphone_is(stub, False)))
+    key("XF86AudioMicMute", "and on again", "The notice says that it is on", scene="m13", wait=1.0, expect=Expect(verify=microphone_is(stub, True)))
+    S.dismiss_notices()
 
 
 def says(S, text, want=True):
