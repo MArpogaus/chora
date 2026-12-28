@@ -54,7 +54,7 @@ deleted or overwrote the programs in use: construct 41 (round 89), tiling 42 (ro
 | construct | 39 | none | |
 | xp | 41 | none | |
 
-No refused drawing, no growth at rest. Twelve minutes are too short to judge the memory of the core over the acts (the error is
+Tiling again with the repair, same seed, 14 minutes: 51 rounds, none red. No refused drawing, no growth at rest. Twelve minutes are too short to judge the memory of the core over the acts (the error is
 larger than the growth); the long runs of 01-01 do that.
 
 New runs only when the core or the focus code of a look changed (judge, 12-27).

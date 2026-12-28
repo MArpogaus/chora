@@ -4,7 +4,8 @@
     reach.py [BASE]      in a worktree of chora; BASE: default origin/dev
 
 A crate is reached by a file in its folder, or when it depends on a reached crate. A gate is reached by itself, when it sources a changed *-lib.sh, or when it names the folder of a changed asset
-or script. For a change in Rust only the crates are named: choose its gates by what it does.
+or script. For a change in Rust
+the crates and the gates that read only text (under a second together) are named: choose the others by what it does.
 """
 
 import json
@@ -48,7 +49,9 @@ def main():
     drawn = {str(f) for f in files}
     if any(f.endswith("/actions.rs") or re.match(r"(flavors|plugins)/.+\.yaml$", f) for f in drawn):
         gates.add("the four tours (a film shows every action): demo/tour/run.py --check LOOK")
-    if any(f.startswith("plugins/chora-assistant/src/c") for f in drawn):
+    if crates:
+        gates |= {"gate-0.8-plugin-runtime.sh", "gate-package-deps.sh", "gate-package-lists.sh"}
+    if any(f.startswith("plugins/chora-assistant/src/") for f in drawn):
         gates |= {"gate-hud.sh", "gate-chat.sh", "gate-chat-keys.sh", "gate-construct-hud.sh"}
     print("changed crates:", *changed)
     print("cargo test --all-features", *(f"-p {c}" for c in sorted(crates)))
