@@ -139,18 +139,25 @@ impl Tiling {
             if let Some((old, _)) = self.dragged.take() {
                 self.effects.release(&old);
             }
-            let grabbed = taken(asked, |id| self.wm.has(id), || self.window_at(point));
-            if let Some(id) = &grabbed {
-                self.wm.focus(id);
+            if let Some(id) = taken(asked, |id| self.wm.has(id), || self.window_at(point)) {
+                self.hold(id, point);
             }
-            self.dragged = grabbed.map(|id| {
-                let [x, y] = (self.sent.get(&id))
-                    .and_then(|p| p.at)
-                    .map_or(point, |at| at.map(f64::from));
-                (id, [point[0] - x, point[1] - y])
-            });
             return;
         }
+        self.let_go(point);
+    }
+
+    /// A drag of a window starts at a point of it, and it gets the focus.
+    pub(super) fn hold(&mut self, id: String, point: [f64; 2]) {
+        self.wm.focus(&id);
+        let [x, y] = (self.sent.get(&id))
+            .and_then(|p| p.at)
+            .map_or(point, |at| at.map(f64::from));
+        self.dragged = Some((id, [point[0] - x, point[1] - y]));
+    }
+
+    /// The button of a drag goes up at a point.
+    pub(super) fn let_go(&mut self, point: [f64; 2]) {
         let Some((surface, _)) = self.dragged.take() else {
             return;
         };
@@ -171,9 +178,14 @@ impl Tiling {
 
     /// A move of a drag: a window that does not tile follows the pointer.
     /// True when it moved.
+    pub(super) fn drag_to(&mut self, binding: &str, point: [f64; 2]) -> bool {
+        self.drags(binding) && self.pull(point)
+    }
+
+    /// The dragged window follows the pointer. True when it moved.
     #[allow(clippy::cast_possible_truncation, reason = "scene coordinates")]
-    pub(super) fn drag_to(&mut self, binding: &str, [px, py]: [f64; 2]) -> bool {
-        let Some((id, [dx, dy])) = self.dragged.clone().filter(|_| self.drags(binding)) else {
+    pub(super) fn pull(&mut self, [px, py]: [f64; 2]) -> bool {
+        let Some((id, [dx, dy])) = self.dragged.clone() else {
             return false;
         };
         let at = [(px - dx).round() as i32, (py - dy).round() as i32];

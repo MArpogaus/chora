@@ -460,17 +460,32 @@ impl Tiling {
 
     /// The events of the grip beside the close button: a press of the left
     /// button on it holds the window, and where the button goes up over
-    /// another tile the two swap places (ti-60). `None` for any other event.
+    /// another tile the two swap places (ti-60). A window that does not tile
+    /// follows the pointer instead, as with the binding of `drag`. `None`
+    /// for any other event.
     ///
     /// injected: hears drops an injected press unless tiling accepts them
     fn grip_event(&mut self, event: &Event) -> Option<Result<(), ClientError>> {
         match event {
             Event::PointerPressed {
-                node, button: 272, .. // injected: hears drops an injected press unless tiling accepts them
+                node,
+                button: 272,
+                position,
+                .. // injected: hears drops an injected press unless tiling accepts them
             } => {
                 let surface = closer::grip_window_of(node).filter(|id| self.wm.has(id))?;
+                if self.wm.free_area(surface).is_some() {
+                    self.hold(surface.into(), *position);
+                    return Some(self.relayout());
+                }
                 self.gripped = Some(surface.into());
                 Some(Ok(()))
+            }
+            Event::PointerMoved {
+                node, position, .. // injected: hears drops an injected move unless tiling accepts them
+            } if closer::grip_window_of(node).is_some() => {
+                let moved = self.pull(*position);
+                Some(if moved { self.relayout() } else { Ok(()) })
             }
             Event::PointerReleased {
                 node,
@@ -478,6 +493,10 @@ impl Tiling {
                 position,
                 .. // injected: hears drops an injected release unless tiling accepts them
             } if closer::grip_window_of(node).is_some() => {
+                if self.dragged.is_some() {
+                    self.let_go(*position);
+                    return Some(self.relayout());
+                }
                 let held = self.gripped.take()?;
                 let under = self.window_at(*position).filter(|id| *id != held)?;
                 if !self.wm.swap_windows(&held, &under) {

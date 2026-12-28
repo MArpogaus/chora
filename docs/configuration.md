@@ -425,7 +425,8 @@ and the two strokes `txa-ID` and `txb-ID` of the cross. `tests/gate-tiling-close
 Left of the close button the focused window wears a grip, a pill of 36 by 20
 px in the same colours with six dots in it, so that the mouse moves a tile
 as the keys that swap a window do: press on the grip, move over another
-tile and let go, and the two swap their places. A drag in the window itself
+tile and let go, and the two swap their places. A floating window follows
+the pointer from its grip, as with `Super+drag`. A drag in the window itself
 is the client's (a terminal selects text). The grip is the
 clear `txg-ID`, 24 px high, over the pill `txp-ID` with the
 dots `txh0-ID` to `txh5-ID`; `tests/gate-tiling-drag.sh` checks it.
