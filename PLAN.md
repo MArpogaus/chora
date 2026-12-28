@@ -5,7 +5,7 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-28, 11:03 UTC)
-- dev = c4a3a3de8 (12-28), CI 25 of 25, its own run going; 74802c0f1 before it was green to the end (51 of 51). The owner's live check starts from dev.
+- dev = c4a3a3de8 (12-28), CI and its own run green (51 of 51). The owner's live check starts from dev.
 - **Steps 1 to 6 are done.** Weak spot of the tours: empty terminals in construct. New films only in step 8.
 - **Long runs** (`reports/long-runs.md`): all four looks green on 3f1bd9c00, tiling and mc again on 3e3029cc0.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
@@ -17,7 +17,7 @@ notes tight. Push back on contradictions.
   74802c0f1 and c4a3a3de8: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
   tests leave no folders.
   The notice "Starting ..." stays until the window
-  shows, the words of tiling's bar stay in place with the volume, the bar speaks German. After it, committed only: 61b03b2e7, mc without the key for the empty
+  shows, the words of tiling's bar stay in place with the volume, the bar speaks German. In CI: 61b03b2e7, mc without the key for the empty
   test sheet (Super+F12; tell the owner). Then step 8.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after
   `/tmp/claude-0/ct3` was emptied; its links `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
