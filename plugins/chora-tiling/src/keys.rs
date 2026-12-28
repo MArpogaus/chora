@@ -284,7 +284,7 @@ type Entry = (usize, String, String);
 
 /// The English words of the rows in the order that the key list shows
 /// them, by group; a row that is not here follows the others, by its keys.
-const ORDER: [&str; 46] = [
+const ORDER: [&str; 47] = [
     "Move focus",
     "Last used window",
     "Window that calls for you",
@@ -328,6 +328,7 @@ const ORDER: [&str; 46] = [
     "Volume up",
     "Volume down",
     "Mute sound",
+    "Microphone on or off",
     "Settings",
     "Reload the settings file",
     "All keys",
@@ -380,18 +381,30 @@ fn entry(config: &Config, row: &keysheet::Row<Own>) -> Entry {
     (rank, keys, words)
 }
 
+/// Whether the row of an action holds those of its group that belong to it:
+/// the keys of the volume, and the steps between the tags.
+fn shares_row(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::System(System::Volume(Change::Up | Change::Down | Change::Mute))
+            | Action::Look(Own::ViewNext | Own::ViewPrevious)
+    )
+}
+
 /// The rows of the key list by group: the keys as kit spells them, with the
 /// modifier of the file for `MOD`, and the words. The bindings of the tags
 /// 1 to 9 take one row, a binding with the words of another joins its row,
-/// the media keys of the volume take one, and the give keys, which no
-/// file binds, another.
+/// the media keys of the volume take one, the steps to the next and the
+/// previous tag one, and the give keys, which no file binds, another. The key of the microphone needs no modifier either.
 #[must_use]
 pub fn rows(config: &Config, lang: Language) -> Vec<(&'static str, Vec<(String, String)>)> {
     let de = lang == Language::De;
     let media = |action: &Action| {
         matches!(
             action,
-            Action::System(System::Volume(Change::Up | Change::Down | Change::Mute))
+            Action::System(
+                System::Microphone | System::Volume(Change::Up | Change::Down | Change::Mute)
+            )
         )
     };
     let resolved = (config.common.bindings.iter())
@@ -401,25 +414,22 @@ pub fn rows(config: &Config, lang: Language) -> Vec<(&'static str, Vec<(String, 
         named(config, binding, action, de)
     });
     let mut groups: Vec<Vec<Entry>> = vec![Vec::new(); SYSTEM + 1];
-    let mut volume_keys: Vec<Entry> = Vec::new();
+    let mut shared: BTreeMap<usize, Vec<Entry>> = BTreeMap::new();
     for row in &sheet {
         let entry = entry(config, row);
-        let volume = matches!(
-            row.action,
-            Action::System(System::Volume(Change::Up | Change::Down | Change::Mute))
-        );
-        if volume {
-            volume_keys.push(entry);
+        let group = group_of(&row.action);
+        if shares_row(&row.action) {
+            shared.entry(group).or_default().push(entry);
         } else {
-            groups[group_of(&row.action)].push(entry);
+            groups[group].push(entry);
         }
     }
-    if let Some((rank, _, _)) = volume_keys.first() {
-        let rank = *rank;
+    for (group, mut entries) in shared {
+        entries.sort();
         let join =
-            |part: fn(&Entry) -> &str| volume_keys.iter().map(part).collect::<Vec<_>>().join(" / ");
-        let row = (rank, join(|e| &e.1), join(|e| &e.2));
-        groups[SYSTEM].push(row);
+            |part: fn(&Entry) -> &str| entries.iter().map(part).collect::<Vec<_>>().join(" / ");
+        let row = (entries[0].0, join(|e| &e.1), join(|e| &e.2));
+        groups[group].push(row);
     }
     let (keys, words) = keysheet::move_row(NAME, lang);
     groups[LOOKS].push((ORDER.len(), keys, words));
@@ -1349,6 +1359,8 @@ mod tests {
             "Volume up / Volume down / Mute sound".to_owned(),
         );
         assert!(rows.contains(&row), "{row:?} is no row of {rows:?}");
+        let mic = ("Mic".to_owned(), "Microphone on or off".to_owned());
+        assert!(rows.contains(&mic), "{mic:?} is no row of {rows:?}");
     }
 
     #[test]
