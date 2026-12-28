@@ -3,7 +3,10 @@
 # follows the colour scheme of the system and is Ink when the system says
 # nothing; Paper is the light palette; one change of accent in the yaml
 # recolours the focus border, the panel colours, the launcher and the lock
-# screen after one reload. The system is a stand-in of busctl.
+# screen after one reload. The system is a stand-in of busctl. The open
+# terminals are stand-ins too: a process with the command line of foot that
+# writes down the signals that it gets, and one that handles none, as an
+# older foot, which the change of the theme must leave alive.
 #
 # Usage: tests/gate-tiling-theme.sh   BIN: directory with the binaries
 set -u
@@ -37,11 +40,33 @@ grep -q "background=ffffffff" "$theme/fuzzel.ini" || fail "fuzzel.ini is not Pap
 grep -q 'stroke="#1b1e27"' "$theme/icons/keys.svg" || fail "the icons are not Paper"
 ok "the system asks for light: Paper, in the panel, launcher and icons"
 
+cat >"$fake/terminal.py" <<'STAND_IN'
+import pathlib, signal, sys
+
+seen = pathlib.Path(sys.argv[1])
+if sys.argv[2] == "handles":
+    for name in ("SIGUSR1", "SIGUSR2"):
+        signal.signal(getattr(signal, name), lambda _, __, name=name: seen.open("a").write(name + "\n"))
+seen.write_text("")
+while True:
+    signal.pause()
+STAND_IN
+for kind in handles older; do
+    (exec -a foot python3 -I "$fake/terminal.py" "$fake/$kind" "$kind" -c "$theme/foot.ini") &
+    pids+=($!)
+    older=$!
+    until_ok "[ -e '$fake/$kind' ]" 40 || fail "the stand-in of an open terminal does not run"
+done
+
 write_dark "$XDG_CONFIG_HOME/chora" ink
 ctl call tiling settings.reload >/dev/null || fail "settings.reload"
 sleep 1
 [ "$(cat "$theme/scheme")" = ink ] || fail "dark mode of chora does not beat the desktop"
 ok "dark mode of chora beats the desktop"
+[ "$(cat "$fake/handles")" = SIGUSR1 ] || fail "an open terminal did not turn dark: $(cat "$fake/handles")"
+grep -qx "initial-color-theme=dark" "$theme/foot.ini" || fail "a new terminal is not dark"
+kill -0 "$older" 2>/dev/null || fail "the change of the theme ended a terminal that does not know the signal"
+ok "the open terminals turn dark, and one that cannot stays as it is"
 
 sed -i "s/^  shadows: true/  shadows: false/;s/^  palette: {}/  palette:\n    accent: '#f59e0b'\n    accent_2: '#f59e0b'/" "$XDG_CONFIG_HOME/chora/chora-tiling.yaml"
 started=$(ctl run "$bin/chora-probe" window 0 0 0) || fail "the run of a window"
@@ -68,7 +93,8 @@ for _ in $(seq 16); do
     sleep 0.5
 done
 [ "$(cat "$theme/scheme")" = paper ] || fail "the theme did not follow the system within 8 s"
-ok "the theme follows a change of the system without a reload"
+[ "$(tail -n 1 "$fake/handles")" = SIGUSR2 ] || fail "an open terminal did not turn light: $(cat "$fake/handles")"
+ok "the theme follows a change of the system without a reload, in the open terminals too"
 
 export CHORA_FLAVOR_DIR=$repo/flavors/tiling
 "$bin/chora-tiling" --launch look dark || fail "launch look dark"

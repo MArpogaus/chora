@@ -29,6 +29,7 @@ mod reload;
 mod resize;
 mod snapshots;
 mod state;
+mod terminal;
 mod theme;
 mod windows;
 mod wm;
@@ -525,7 +526,7 @@ fn apply_theme(args: &Args) -> ExitCode {
             let scheme = theme::scheme(dark, dark.is_none().then(theme::desktop_scheme).flatten());
             let dir = args.theme_dir.clone().or_else(theme::default_dir);
             let dir = dir.ok_or("no directory: give --theme-dir")?;
-            theme::apply(&dir, &look.palette.over(scheme), scheme).map_err(|e| e.to_string())
+            theme::apply(&dir, &look.palette, scheme).map_err(|e| e.to_string())
         });
     match result {
         Ok(()) => ExitCode::SUCCESS,

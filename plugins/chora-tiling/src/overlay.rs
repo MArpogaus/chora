@@ -49,7 +49,7 @@ impl Tiling {
     /// to start again when the scheme changed. A panel or wallpaper that
     /// `waybar.sh` or `wallpaper.sh` runs gets `SIGUSR2`, else the unit is
     /// reloaded or restarted; without a user manager there is nothing
-    /// to do.
+    /// to do. The open terminals take the new scheme.
     pub(super) fn apply_theme(&mut self, reload: bool) {
         let dark = self.settings.value.common.system.appearance.dark;
         let scheme = theme::scheme(dark, self.system);
@@ -67,7 +67,7 @@ impl Tiling {
         let Some(dir) = theme::default_dir() else {
             return;
         };
-        if let Err(err) = theme::apply(&dir, &self.colors, scheme) {
+        if let Err(err) = theme::apply(&dir, &self.settings.value.look.palette, scheme) {
             crate::log::log_warn!("chora-tiling: the files of the theme: {err}");
             return;
         }
@@ -87,6 +87,7 @@ impl Tiling {
             }
         }
         if reload && new_scheme {
+            crate::terminal::switch(&dir.join("foot.ini"), scheme);
             match theme::companion("wallpaper", "wallpaper.sh") {
                 Some(pid) => theme::signal(pid, "USR2"),
                 None => user_unit("restart", WALLPAPER_UNIT),

@@ -1971,8 +1971,10 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   replaces it, so a reader never sees half a file.
   `chora-tiling --apply-theme [--theme-dir DIR]` writes the same files by
   hand. Paper is `base` `#e9ebf1`, `surface` `#ffffff`, `text` `#1b1e27`,
-  `accent` `#6d4aff`. Running programs keep the palette that they started
-  with. `chora-assistant` draws the chat panel in the theme that tiling
+  `accent` `#6d4aff`. `foot.ini` has both palettes and names the
+  one of now, and a change of the scheme sends the open terminals of the flavor
+  `SIGUSR1` (dark) or `SIGUSR2` (light), when they handle it. Other running
+  programs keep the palette that they started with. `chora-assistant` draws the chat panel in the theme that tiling
   names with `look.theme`.
 - **The launcher**: `MOD+space` starts fuzzel in every look (fuzzel 1.11 or later: from 1.11 a left click selects and starts an entry and the wheel scrolls; 1.9.2 and older ignore the pointer, so the Apps button opens a list that answers keys only; 1.15 also fixes a click that started the wrong entry), and `MOD+r`
   does too, as the default bindings of `chora-tiling` say. The bindings
