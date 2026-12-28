@@ -12,6 +12,7 @@ pub mod places;
 use crate::{
     conn::Conn,
     desktop_entry,
+    helper::Helper,
     notice::{self, Notice, Urgency},
     runtime::{Plugin, follow_system},
     system,
@@ -355,6 +356,16 @@ impl List {
             Microphone::Off
         };
         Self { microphone, ..self }
+    }
+
+    /// Follows what the look `heard` of the microphone, whoever switched
+    /// it; whether the list changes.
+    pub fn follow(&mut self, heard: &Helper) -> bool {
+        let microphone = match heard.hears() {
+            Some(true) => Microphone::On,
+            _ => Microphone::Off,
+        };
+        std::mem::replace(&mut self.microphone, microphone) != microphone
     }
 
     /// The row that the keys act on.

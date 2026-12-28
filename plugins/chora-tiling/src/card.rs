@@ -559,6 +559,15 @@ impl Tiling {
         self.card_acts(act.or(Some(Act::Moved)))
     }
 
+    /// The open card shows what became of the microphone.
+    pub(super) fn card_follows(&mut self) -> Result<(), ClientError> {
+        let card = self.card.as_mut();
+        if card.is_some_and(|card| card.list.follow(&self.helper)) {
+            return self.paint_card();
+        }
+        Ok(())
+    }
+
     /// Does what a key or a press asked for and shows it.
     fn card_acts(&mut self, act: Option<Act>) -> Result<(), ClientError> {
         match act {

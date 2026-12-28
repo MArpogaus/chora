@@ -70,6 +70,32 @@ pub fn the_helper_is_seeded_from_voice(look: &mut impl Plugin, core: &FakeCore, 
     assert_eq!(word(look), "answered");
 }
 
+/// The settings that `open` shows follow the microphone when another door
+/// switches it: the look draws the row of the microphone again.
+pub fn the_open_settings_follow_the_microphone<P: Plugin>(
+    look: &mut P,
+    core: &FakeCore,
+    open: impl Fn(&mut P),
+) {
+    let mic = |off: bool| {
+        let state = json!({"state": "listening", "muted": {"mic": off, "speaker": false}});
+        core.answer_call("voice", "state", state.clone());
+        said("voice.state", state)
+    };
+    look.event(mic(false)).unwrap();
+    open(look);
+    let row = crate::rows::Row::Hears.id();
+    let drawn = core.record(move |method, params| {
+        let text = params.to_string();
+        (method == "scene.apply" && text.contains(row)).then_some(text)
+    });
+    for off in [true, false] {
+        look.event(mic(off)).unwrap();
+        let seen = std::mem::take(&mut *drawn.lock().unwrap());
+        assert!(!seen.is_empty(), "the microphone is off: {off}");
+    }
+}
+
 /// A line per row: the key, a tab and the action.
 #[must_use]
 pub fn table(rows: impl IntoIterator<Item = (impl Display, impl Display)>) -> String {

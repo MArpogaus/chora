@@ -470,7 +470,9 @@ impl Mc {
         if !chora_kit::runtime::hears_pointer(event, self.rt.accepts_injected()) {
             return Ok(true);
         }
-        self.helper.hear_asking(event, &mut self.rt.conn);
+        if self.helper.hear_asking(event, &mut self.rt.conn) {
+            self.rows_hear()?;
+        }
         if chora_kit::wm::Book::hears(event) {
             self.lifecycle(event)?;
         }

@@ -497,4 +497,11 @@ pub(crate) mod tests {
         let (mut x, core) = construct("state-seed", false);
         look::the_helper_is_seeded_from_voice(&mut x, &core, &crate::EVENTS);
     }
+
+    #[test]
+    fn the_open_settings_follow_the_microphone() {
+        let (mut x, core) = construct("state-microphone", false);
+        x.active = true;
+        look::the_open_settings_follow_the_microphone(&mut x, &core, |x| x.toggle_card().unwrap());
+    }
 }

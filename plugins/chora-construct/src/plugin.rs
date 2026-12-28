@@ -369,8 +369,7 @@ impl Construct {
         if !chora_kit::runtime::hears_pointer(&event, self.rt.accepts_injected()) {
             return Ok(());
         }
-        self.helper.hear_asking(&event, &mut self.rt.conn);
-        self.hear_helper_word(&event)?;
+        self.hear_helper(&event)?;
         let Some(event) = self.pulled(event)? else {
             return Ok(());
         };

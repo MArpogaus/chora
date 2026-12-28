@@ -191,4 +191,12 @@ mod tests {
         let mut x = testing::mc_on(&core, "state-seed", [1280, 800]);
         look::the_helper_is_seeded_from_voice(&mut x, &core, &crate::EVENTS);
     }
+
+    #[test]
+    fn the_open_settings_follow_the_microphone() {
+        let core = chora_kit::testing::FakeCore::start();
+        let mut x = testing::mc_on(&core, "state-microphone", [1280, 800]);
+        x.show("agenda", true).unwrap();
+        look::the_open_settings_follow_the_microphone(&mut x, &core, |x| x.rows_toggle().unwrap());
+    }
 }

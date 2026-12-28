@@ -428,8 +428,17 @@ impl Construct {
         self.doors.helper = answer.ok().and_then(|now| helper_word(&now));
     }
 
+    /// What voice and the host say of the helper: the open settings show
+    /// its microphone, and the door its word.
+    pub(crate) fn hear_helper(&mut self, event: &Event) -> Result<(), ClientError> {
+        if self.helper.hear_asking(event, &mut self.rt.conn) {
+            self.card_follows()?;
+        }
+        self.hear_helper_word(event)
+    }
+
     /// The helper word of the host changed, or the host went.
-    pub(crate) fn hear_helper_word(&mut self, event: &Event) -> Result<(), ClientError> {
+    fn hear_helper_word(&mut self, event: &Event) -> Result<(), ClientError> {
         match event {
             Event::Emitted {
                 event,

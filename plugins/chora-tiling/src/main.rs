@@ -984,7 +984,9 @@ impl Tiling {
     }
 
     fn handle(&mut self, event: Event) -> Result<(), ClientError> {
-        self.helper.hear_asking(&event, &mut self.rt.conn);
+        if self.helper.hear_asking(&event, &mut self.rt.conn) {
+            self.card_follows()?;
+        }
         if matches!(&event, Event::Emitted { event, client, .. } if event == "assistant.ready" && client == "assistant")
         {
             self.clear_panel()?;

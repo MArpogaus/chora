@@ -442,6 +442,15 @@ impl Construct {
         self.settings.value.action(key, modifiers) == Some(&own)
     }
 
+    /// The open settings show what became of the microphone.
+    pub(crate) fn card_follows(&mut self) -> Result<(), ClientError> {
+        let list = self.rows.as_mut();
+        if list.is_some_and(|list| list.follow(&self.helper)) {
+            return self.paint_card();
+        }
+        Ok(())
+    }
+
     /// Does what a key or a press asked for and shows it.
     fn card_acts(&mut self, act: Option<Act>) -> Result<(), ClientError> {
         match act {

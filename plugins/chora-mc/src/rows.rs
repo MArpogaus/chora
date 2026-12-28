@@ -356,6 +356,15 @@ impl Mc {
         }
     }
 
+    /// The open rows show what became of the microphone.
+    pub(crate) fn rows_hear(&mut self) -> Result<(), ClientError> {
+        let open = self.rows.as_mut();
+        if open.is_some_and(|open| open.list.follow(&self.helper)) {
+            return self.rows_marks();
+        }
+        Ok(())
+    }
+
     /// Draws the open rows again after a change of the settings that alters
     /// no page.
     pub(crate) fn rows_follow(&mut self) -> Result<(), ClientError> {

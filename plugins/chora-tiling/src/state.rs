@@ -160,4 +160,15 @@ mod tests {
         let mut x = crate::tests::tiling_on(core.runtime(crate::NAME), &dir, &[]);
         look::the_helper_is_seeded_from_voice(&mut x, &core, &crate::EVENTS);
     }
+
+    #[test]
+    fn the_open_settings_follow_the_microphone() {
+        let core = chora_kit::testing::FakeCore::start();
+        let dir = chora_kit::testing::TempDir::new("chora-tiling-microphone");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut x = crate::tests::tiling_on(core.runtime(crate::NAME), &dir, &[]);
+        let area = [0, 0, 1280, 720];
+        x.wm.set_output("X", area, area);
+        look::the_open_settings_follow_the_microphone(&mut x, &core, |x| x.toggle_card().unwrap());
+    }
 }
