@@ -2490,7 +2490,8 @@ and the two strokes <code>txa-ID</code> and <code>txb-ID</code> of the cross. <c
 <p>Left of the close button the focused window wears a grip, a pill of 36 by 20
 px in the same colours with six dots in it, so that the mouse moves a tile
 as the keys that swap a window do: press on the grip, move over another
-tile and let go, and the two swap their places. A drag in the window itself
+tile and let go, and the two swap their places. A floating window follows
+the pointer from its grip, as with <code>Super+drag</code>. A drag in the window itself
 is the client's (a terminal selects text). The grip is the
 clear <code>txg-ID</code>, 24 px high, over the pill <code>txp-ID</code> with the
 dots <code>txh0-ID</code> to <code>txh5-ID</code>; <code>tests/gate-tiling-drag.sh</code> checks it.</p>
@@ -3354,7 +3355,7 @@ closes. The pane goes when the window closes.
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Super+Shift+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
+<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code>, <code>Super+Shift+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code></td>
 <td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>screencast</code>, <code>settings</code>, <code>volume: up</code>, <code>volume: down</code>, or <code>volume: mute</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
 </tr>
 <tr>
@@ -3705,7 +3706,7 @@ groups: Walk, Panes, Cube while a cube is open, and the groups that
 every look shares (Helper and chat, Give a window, Everywhere). The
 columns are cut between groups where the taller one is the least tall.
 Everywhere names <code>Super+Space</code>, <code>Super+F1</code>, <code>Super+Shift+Escape</code>,
-<code>Super+Shift+e</code>, <code>Super+Print</code> and the three volume keys, and Helper and
+<code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code> and the three volume keys, and Helper and
 chat names <code>Super+a</code>. Each key is a keycap. The keys come from the
 settings, so a change, for example <code>modifier: Alt</code>, shows at once, and a
 key that is not bound has no row. The row of <code>Super+F1</code> stands in Everywhere; <code>Super+/</code> is a silent alias. Typing searches the words and the key
@@ -3772,7 +3773,7 @@ is a silent alias), <code>Super+Space</code> starts the launcher, <code>Super+a<
 the chat with a helper (it runs <code>chora-chat</code>), <code>Super+Shift+Escape</code>
 locks the screen, <code>Super+comma</code> shows the
 <a href="#the-settings-on-the-screen">settings</a>, <code>Super+Shift+e</code> opens the power menu
-(Lock, Log out, Restart, Shut down, Screenshot), <code>Super+Print</code> takes a screenshot,
+(Lock, Log out, Restart, Shut down), <code>Print</code> or <code>Super+Print</code> takes a screenshot,
 <code>Super+Shift+Print</code> stops a screencast or asks a helper to record one, and
 <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code> and <code>XF86AudioMute</code>
 change the volume. The key list of every look shows these three keys as
@@ -4459,8 +4460,10 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   replaces it, so a reader never sees half a file.
   <code>chora-tiling --apply-theme [--theme-dir DIR]</code> writes the same files by
   hand. Paper is <code>base</code> <code>#e9ebf1</code>, <code>surface</code> <code>#ffffff</code>, <code>text</code> <code>#1b1e27</code>,
-  <code>accent</code> <code>#6d4aff</code>. Running programs keep the palette that they started
-  with. <code>chora-assistant</code> draws the chat panel in the theme that tiling
+  <code>accent</code> <code>#6d4aff</code>. <code>foot.ini</code> has both palettes and names the
+  one of now, and a change of the scheme sends the open terminals of the flavor
+  <code>SIGUSR1</code> (dark) or <code>SIGUSR2</code> (light), when they handle it. Other running
+  programs keep the palette that they started with. <code>chora-assistant</code> draws the chat panel in the theme that tiling
   names with <code>look.theme</code>.</li>
 <li><strong>The launcher</strong>: <code>MOD+space</code> starts fuzzel in every look (fuzzel 1.11 or later: from 1.11 a left click selects and starts an entry and the wheel scrolls; 1.9.2 and older ignore the pointer, so the Apps button opens a list that answers keys only; 1.15 also fixes a click that started the wrong entry), and <code>MOD+r</code>
   does too, as the default bindings of <code>chora-tiling</code> say. The bindings
@@ -4482,11 +4485,11 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   with a helper.</li>
 <li><strong>The power menu and screenshots</strong>: <code>MOD+Shift+e</code> and the power icon of
   the panel open the menu of <code>power.sh</code>, the launcher in menu mode with the
-  prompt "Power" and five words: Lock, Log out, Restart, Shut down and Screenshot, the way to a screenshot for a person with a mouse (swaylock in the palette, with a notice when it does not start,
+  prompt "Power" and four words: Lock, Log out, Restart and Shut down (swaylock in the palette, with a notice when it does not start,
   <code>loginctl terminate-session "$XDG_SESSION_ID"</code>, or <code>loginctl terminate-user "$USER"</code> when
   that is not set, <code>systemctl reboot</code>, <code>systemctl poweroff</code>).
   A session with no session bus shows no notice: the line goes to stderr.
-  <code>MOD+Print</code> takes a screenshot of the output and <code>MOD+Shift+s</code> of an
+  <code>Print</code> or <code>MOD+Print</code> takes a screenshot of the output and <code>MOD+Shift+s</code> of an
   area that slurp lets you select: <code>screenshot.sh</code> writes it to
   <code>Screenshots</code> in the folder that <code>xdg-user-dir PICTURES</code> names (else
   <code>$XDG_PICTURES_DIR</code>, else <code>~/Pictures</code>), copies it with <code>wl-copy</code> when that is there and
@@ -5090,7 +5093,7 @@ of another client changes nothing.</p>
 <td>opens the Turn Off dialog with Stand By, Turn Off and Restart</td>
 </tr>
 <tr>
-<td><code>Super+Print</code></td>
+<td><code>Super+Print</code>, <code>Print</code></td>
 <td><code>screenshot</code></td>
 <td>takes a screenshot with the shared script <code>screenshot.sh</code>; a notice names the file. The entry Screenshot of the start menu does the same</td>
 </tr>

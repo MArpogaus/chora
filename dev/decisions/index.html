@@ -2245,6 +2245,11 @@ that the code does not implement yet.</p>
 <td>Core event <code>output.pressed</code>: the core tells each button press with its output (<code>output</code>, <code>injected</code>), over whatever is there. The core decides nothing with it (D121): the window manager picks the output for the next window. Only <code>chora-tiling</code> listens today; <code>chora-kit</code> passes the event through and holds no code for it. Built (c4be049cc), put forward by the session on 2026-12-27; the owner may revert it</td>
 <td>A press on a bar that is a program of its own, as <code>waybar</code>, reaches no window manager, and <code>waybar</code> tells its <code>on-click</code> no output, so a tag on the second screen changed the first one; only the core sees such a press. <code>pointer.moved</code> would do it too and wakes the look with each move. Cost: one more public event for one look; if no second look uses it by 1.0, it is looked at again</td>
 </tr>
+<tr>
+<td>D123</td>
+<td><code>Print</code> without a modifier: it joins the keys that the core grants a window manager with a claim (<code>MEDIA_KEYS</code>), and each look takes a screenshot with it. It keeps the rule of that list: the key types no text, and a person expects the session to answer it. Built and put forward by the session on 2026-12-28; the owner may revert it</td>
+<td>Print is the key that a person presses first for a screenshot, and it did nothing in any look. Cost: a program that wants <code>Print</code> for itself no longer gets it, unless the person takes the binding out of the settings of the look</td>
+</tr>
 </tbody>
 </table>
 <h2 id="designs">Designs<a class="headerlink" href="#designs" title="Permanent link">&para;</a></h2>
