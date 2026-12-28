@@ -49,11 +49,11 @@ impl Mc {
             commands.extend(self.panels(name));
             commands.extend(self.align_commands(name, &before));
         }
+        commands.extend(held.map(|page| self.focus.to_node(Some(page))));
         self.apply(commands)?;
         if let Some(name) = self.current.clone() {
             self.align(&name)?;
         }
-        self.hold_page(held)?;
         self.take_free_keyboard()
     }
 

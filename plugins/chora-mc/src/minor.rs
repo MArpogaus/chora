@@ -181,3 +181,29 @@ fn mc_14_the_chat_body_is_19_and_the_arrow_keys_have_no_space_after_the_plus() {
     let rows = crate::keys::short(&mc.settings.value, false);
     assert_eq!(rows[1].key, "Super+←\u{2009}→", "{rows:?}");
 }
+
+/// A page that is built anew keeps the keyboard in the same transaction:
+/// a key between two of them would reach nobody.
+#[test]
+fn a_page_built_anew_never_leaves_the_keyboard_free() {
+    let core = FakeCore::start();
+    let page = crate::page_id("mission");
+    let builds = core.record(move |method, params| {
+        let commands = params["commands"].as_array()?;
+        let removes = commands.iter().any(|c| c["remove"]["id"] == page.as_str());
+        let takes = commands
+            .iter()
+            .any(|c| c["focus_node"]["node"] == page.as_str());
+        (method == "scene.apply" && removes).then(|| takes.to_string())
+    });
+    let mut mc = crate::testing::mc_on(&core, "minor-keyboard", [1920, 1080]);
+    mc.show("mission", false).unwrap();
+    mc.take_free_keyboard().unwrap();
+    let mut read = on_mission(&mc, "read");
+    read.lines.clear();
+    read.title.clear();
+    mc.replace_panel("mission", &read, false).unwrap();
+    assert_eq!(*builds.lock().unwrap(), ["true"], "a panel went empty");
+    mc.rebuild_pages().unwrap();
+    assert_eq!(*builds.lock().unwrap(), ["true", "true"], "a side opened");
+}

@@ -93,6 +93,19 @@ impl Mc {
         self.replace_panel(&scene, &new, true)
     }
 
+    /// Builds the page of a scene anew. It keeps the keyboard that it had:
+    /// a key between two transactions would reach nobody.
+    fn page_anew(&mut self, scene: &str, written: Vec<Command>) -> Vec<Command> {
+        let page = page_id(scene);
+        let held = self.held_page().filter(|held| *held == page);
+        let remove = Command::Remove { id: page, to: None };
+        std::iter::once(remove)
+            .chain(self.panels(scene))
+            .chain(written)
+            .chain(held.map(|page| self.focus.to_node(Some(page))))
+            .collect()
+    }
+
     /// Puts a changed panel into its scene, by its id; its new rows write
     /// themselves when the scene shows, and the others stay as they are.
     /// Without `write` the panel changes in place when it keeps its nodes,
@@ -121,13 +134,7 @@ impl Mc {
             Vec::new()
         };
         let commands = if moved {
-            let mut commands = vec![Command::Remove {
-                id: page_id(&scene),
-                to: None,
-            }];
-            commands.extend(self.panels(&scene));
-            commands.extend(written);
-            commands
+            self.page_anew(&scene, written)
         } else {
             let created = self.panel(&scene, new);
             let updates = (!write)
