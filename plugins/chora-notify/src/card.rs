@@ -810,6 +810,7 @@ mod tests {
             body: String::new(),
             actions: Vec::new(),
             life: Life::of(expire_ms, Life::Asked),
+            urgent: false,
         }
     }
 

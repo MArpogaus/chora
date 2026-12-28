@@ -304,6 +304,7 @@ impl Plugin for Notify {
                     } else {
                         Life::of(call.expire_ms, Life::Own)
                     },
+                    urgent: critical,
                 }));
                 Ok(json!({"id": id}))
             }
@@ -968,6 +969,7 @@ mod tests {
             body: "text".into(),
             actions: Vec::new(),
             life: Life::UntilClosed,
+            urgent: false,
         };
         notify.queue.push(note.clone(), Instant::now());
         let press = |injected| {
@@ -1022,8 +1024,8 @@ mod tests {
         notify.step(Instant::now()).unwrap();
         assert_eq!(summary(&notify).as_deref(), Some("Two"));
         assert_eq!(
-            notify.queue.current().map(|n| n.life),
-            Some(Life::UntilClosed)
+            notify.queue.current().map(|n| (n.life, n.urgent)),
+            Some((Life::UntilClosed, true))
         );
         call(&mut notify, kit_notice::CLOSE, json!({"id": 1}));
         notify.step(Instant::now()).unwrap();
@@ -1042,6 +1044,7 @@ mod tests {
             body: "text".into(),
             actions: Vec::new(),
             life: Life::UntilClosed,
+            urgent: false,
         }
     }
 

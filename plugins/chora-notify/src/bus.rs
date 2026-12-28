@@ -52,6 +52,9 @@ pub struct Note {
     pub actions: Vec<String>,
     /// How long it shows.
     pub life: Life,
+    /// Whether it calls for the person at once. One that only stays until
+    /// something closes it, as `Starting ...`, does not.
+    pub urgent: bool,
 }
 
 /// How long a notification shows.
@@ -130,6 +133,12 @@ fn icon(app_icon: &str, hints: &HashMap<String, OwnedVariant>) -> String {
         .into()
 }
 
+/// Whether the hint `urgency` is 2, critical.
+fn urgent(hints: &HashMap<String, OwnedVariant>) -> bool {
+    let level = hints.get("urgency").and_then(|v| v.try_clone().ok());
+    level.and_then(|v| u8::try_from(v).ok()) == Some(2)
+}
+
 /// The keys of an action list, which alternates keys and labels.
 fn action_keys(actions: &[String]) -> Vec<String> {
     let (pairs, _) = actions.as_chunks::<2>();
@@ -169,6 +178,7 @@ impl Server {
             body,
             actions: action_keys(&actions),
             life: Life::of(expire_timeout, Life::Asked),
+            urgent: urgent(&hints),
         }));
         id
     }

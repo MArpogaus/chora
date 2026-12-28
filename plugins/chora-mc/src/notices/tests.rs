@@ -16,8 +16,8 @@ fn hear(mc: &mut Mc, event: &str, data: Value) {
 fn show(mc: &mut Mc, notices: &[(u32, &str, bool)]) {
     let notices: Vec<Value> = notices
         .iter()
-        .map(|(id, summary, stays)| {
-            json!({"id": id, "summary": summary, "body": "the text", "stays": stays})
+        .map(|(id, summary, urgent)| {
+            json!({"id": id, "summary": summary, "body": "the text", "urgent": urgent})
         })
         .collect();
     hear(

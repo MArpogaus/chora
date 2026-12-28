@@ -25,7 +25,7 @@ struct Notice {
     id: u32,
     summary: String,
     body: String,
-    stays: bool,
+    urgent: bool,
     #[serde(default)]
     at: String,
 }
@@ -150,14 +150,14 @@ impl Mc {
         ]
     }
 
-    /// The notices of a side, those that stay until a click first, then
+    /// The notices of a side, the urgent ones first, then
     /// the newest: the title and the time, and the text under them.
     pub(crate) fn notice_items(&self, slot: i32, id: &str, content: &Content) -> Vec<Item> {
         let mut list: Vec<&Notice> = self.printed.notices.iter().collect();
         if list.is_empty() || self.chat == Chat::Open {
             return Vec::new();
         }
-        list.sort_by_key(|n| (!n.stays, std::cmp::Reverse(n.id)));
+        list.sort_by_key(|n| (!n.urgent, std::cmp::Reverse(n.id)));
         let title = if content.title.is_empty() {
             "Notices"
         } else {
@@ -187,7 +187,7 @@ impl Mc {
     fn notice_rows(&self, slot: i32, id: &str, notice: &Notice, shed: bool) -> Vec<Item> {
         let margin = self.ty("margin", None);
         let mut name = self.ty("body", None);
-        if notice.stays {
+        if notice.urgent {
             let red = self.settings.value.colors().get("red").copied();
             name.color = red.unwrap_or(name.color);
         }

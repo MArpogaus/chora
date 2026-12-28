@@ -6,7 +6,7 @@
 
 use serde_json::{Value, json};
 
-use crate::bus::{Life, Note};
+use crate::bus::Note;
 
 /// The method with which a view says whether it prints the notices.
 pub const PRINT: &str = "notify.print";
@@ -68,7 +68,7 @@ impl Printer {
 
 fn entry(note: &Note) -> Value {
     json!({"id": note.id, "summary": short(&note.summary), "body": short(&note.body),
-        "stays": note.life == Life::UntilClosed})
+        "urgent": note.urgent})
 }
 
 fn short(text: &str) -> String {
@@ -82,6 +82,7 @@ fn short(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bus::Life;
 
     fn note(id: u32) -> Note {
         Note {
@@ -91,6 +92,7 @@ mod tests {
             body: "x".repeat(1000),
             actions: Vec::new(),
             life: Life::Standard,
+            urgent: false,
         }
     }
 
@@ -105,6 +107,25 @@ mod tests {
         assert!(printer.prints("mc"), "another view says nothing for it");
         printer.gone("mc");
         assert!(!printer.prints("mc"), "a card shows when the view is gone");
+    }
+
+    /// `Starting ...` stays until the window of the program shows, and is
+    /// no alarm.
+    #[test]
+    fn a_notice_that_stays_is_urgent_only_when_it_says_so() {
+        let mut printer = Printer::default();
+        printer.set("mc", true);
+        let starting = Note {
+            life: Life::UntilClosed,
+            ..note(1)
+        };
+        let alarm = Note {
+            urgent: true,
+            ..note(2)
+        };
+        let data = printer.news([&starting, &alarm].into_iter()).unwrap();
+        let urgent = |i: usize| data["notices"][i]["urgent"].clone();
+        assert_eq!([urgent(0), urgent(1)], [json!(false), json!(true)]);
     }
 
     #[test]
