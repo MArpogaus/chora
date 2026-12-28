@@ -184,6 +184,7 @@ cat >"$fakes/wpctl" <<'EOF'
 #!/bin/sh
 echo wpctl "$@" >>"@MARKS@"
 state="@STATE@"
+case " $* " in *" @DEFAULT_AUDIO_SOURCE@ "*) state="$state.source" ;; esac
 [ -f "$state" ] || echo "0.50 0" >"$state"
 read -r volume mute <"$state"
 case "$1" in

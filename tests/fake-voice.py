@@ -37,7 +37,8 @@ hear it, and is in `agents` of the answer of `state`.
 
 The agent exports `state` too: it answers the data of the last
 `voice.state` without a name that it emitted, or FAKE_VOICE_STATE (a
-JSON object) before the first, or `{}`. It exports `mute` as well: a call
+JSON object) before the first, or `{}`; a state says `muted` as that of
+the real agent does, both on where nothing else is known. It exports `mute` as well: a call
 sets `muted` of that state, goes as a line of JSON to the file of the
 first argument plus `.mute`, and the state goes out again as
 `voice.state`. FAKE_VOICE_STATE_DELAY (seconds)
@@ -180,6 +181,8 @@ def serve():
                 if os.environ.get("FAKE_VOICE_HANG_STATE") == "1":
                     continue
                 result = dict(state, agents=[{"name": n, "state": v} for n, v in agents.items()])
+                if "state" in state:
+                    result.setdefault("muted", {"mic": False, "speaker": False})
             if entries_file and params.get("method") in CHAT_METHODS:
                 result = chat_answer(params["method"], params.get("params") or {})
             send("methods.return", {"call": params["call"], "result": result})
