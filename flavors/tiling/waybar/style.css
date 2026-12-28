@@ -33,6 +33,10 @@ window#waybar {
   padding: 0 6px;
 }
 
+.modules-center {
+  margin: 0 8px;
+}
+
 tooltip {
   background: transparent;
   border: none;
