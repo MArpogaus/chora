@@ -4,6 +4,7 @@
 use super::{
     ClientError, Command, Ink, Item, Mc, NodeKind, PropsUpdate, Put, Transform, move_to, rect,
 };
+use crate::{Look, config::Action};
 
 /// The id of the focus mark of a hit.
 pub fn mark_id(base: &str) -> String {
@@ -175,7 +176,7 @@ impl Mc {
         }
         let token = self.hit_token(node);
         match token.as_deref().and_then(|t| t.split_once(':')) {
-            Some(("key", binding)) => self.act(binding),
+            Some(("key", binding)) => self.click_key(binding),
             Some(("agent", agent)) => self.chat_with(Some(agent)),
             Some(("notice", what)) => self.click_notice(what),
             Some(("chat", "open")) => self.chat_with(None),
@@ -185,6 +186,16 @@ impl Mc {
             _ => return self.click_row(base),
         }
         true
+    }
+
+    /// A click on a line of a key: the full key list closes, as a menu
+    /// does, and the action follows, so that the column shows what it did.
+    /// The step back has then happened.
+    pub(crate) fn click_key(&mut self, binding: &str) {
+        let back = matches!(self.rt.action(binding), Some(Action::Look(Look::Back)));
+        if !(self.fold_keys() && back) {
+            self.act(binding);
+        }
     }
 
     /// Shows the page list, as a click on the head of a page does.

@@ -412,15 +412,23 @@ impl Mc {
         self.plain_turn = false;
     }
 
+    /// Closes the full key list and answers whether it was open.
+    pub(crate) fn fold_keys(&mut self) -> bool {
+        if self.keys != keys::List::All {
+            return false;
+        }
+        self.keys = keys::List::Six;
+        self.sheet_gives_keyboard();
+        if let Err(err) = self.render() {
+            crate::log::log_warn!("keys: {err}");
+        }
+        true
+    }
+
     /// One step back: the full key list closes; else the page that showed
     /// before shows again, and at the end of that trail the first page.
     fn back(&mut self) {
-        if self.keys == keys::List::All {
-            self.keys = keys::List::Six;
-            self.sheet_gives_keyboard();
-            if let Err(err) = self.render() {
-                crate::log::log_warn!("keys: {err}");
-            }
+        if self.fold_keys() {
             return;
         }
         let current = self.current.clone();

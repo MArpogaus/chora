@@ -399,3 +399,26 @@ fn a_rest_under_one_notch_does_not_outlive_its_gesture() {
         "from zero"
     );
 }
+
+/// A click on a line of the full key list closes the list, as a menu does,
+/// and then acts: the door of the column shows what a line did to the
+/// volume. The line of Escape does no more than close it.
+#[test]
+fn a_click_in_the_full_key_list_closes_it_and_acts() {
+    let (mut mc, _) = testing::mc("acts-click-list", [1280, 800]);
+    mc.manage_windows = true;
+    mc.built = true;
+    mc.grab_all().unwrap();
+    mc.show("agenda", false).unwrap();
+    mc.show("morning", true).unwrap();
+    for (binding, page) in [
+        ("XF86AudioMute", "morning"),
+        ("XF86Back", "morning"),
+        ("Super+Home", "agenda"),
+    ] {
+        mc.keys = crate::keys::List::All;
+        mc.click_key(binding);
+        assert_eq!(mc.keys, crate::keys::List::Six, "{binding}");
+        assert_eq!(mc.current.as_deref(), Some(page), "{binding}");
+    }
+}

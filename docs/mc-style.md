@@ -132,7 +132,8 @@ change it there, not here.
     While the full list
     shows, the column holds only the state line above it, so that the
     list fits a screen of 1024x768. The left side and the drawer keep
-    their content.
+    their content. A click on one of its lines closes the list, as a menu
+    does, and does what the line says.
     `Super+,` and the door `Settings` put the settings of every look in
     the place of the list: the row of the keys in weight 500 with the
     mark before it, the word that holds in `text` with weight 500, the
