@@ -14,7 +14,7 @@ notes tight. Push back on contradictions.
   cube face nothing says how to get out: four seconds of a hint on entering, as in a window?
 - **Step 7:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`. New on dev with
   74802c0f1: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
-  tests leave no folders. For the session branch: 17fab927a, CI running: the notice "Starting ..." stays until the window
+  tests leave no folders. For the session branch: c4a3a3de8, CI running: the notice "Starting ..." stays until the window
   shows, the words of tiling's bar stay in place with the volume, the bar speaks German. Then step 8.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after
   `/tmp/claude-0/ct3` was emptied; its links `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
