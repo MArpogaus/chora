@@ -13,6 +13,7 @@ stays at rest; a window that has the keyboard and shows on no screen; an invaria
 memory that grows by more than GROWTH_KB for each thousand acts, or files by more than one for each round. A red prints
 the seed and the last acts. The heap of the core moves up and down by 10 MB and more, so each growth comes with its
 error; a run whose error is too large to tell a leak from that is no pass either (exit 2): it needs more minutes, about 45.
+At the end nobody touches the session for REST_SECONDS: a program that grows by more than REST_KB in that time is red.
 """
 
 import argparse
@@ -42,6 +43,8 @@ import tour  # noqa: E402
 
 ROUND = 60
 GROWTH_KB = 4096
+REST_SECONDS = 90
+REST_KB = 2048
 WARM_ROUNDS = 3
 SIZE = (1280, 720)
 HOME_KEYS = {"mc": ["Super+Home"]}
@@ -111,6 +114,16 @@ def lost_keys(look, holder, focused):
     if holder != look or any(node.get("owner") == look for node in focused):
         return []
     return [f"{look} says that it has the keyboard, and the core gives the keys to {[node['id'] for node in focused] or 'nobody'}"]
+
+
+def grown_at_rest(name, samples):
+    """The line about a program whose memory grows while nobody touches the session; a heap that settles may jump
+    once, so each half of the time has to add its part."""
+    half = len(samples) // 2
+    steps = [samples[half] - samples[0], samples[-1] - samples[half]]
+    if min(steps) <= REST_KB / 2:
+        return []
+    return [f"the memory of {name} grows at rest: {sum(steps)} kB in {REST_SECONDS} s"]
 
 
 def grows(per_1000, error):
@@ -327,6 +340,15 @@ class Soak:
         programs = ", ".join(sorted(self.programs.all().values()))
         return [f"picture: {picture}", f"programs: {programs}", f"state: {json.dumps(words)[:600]}", "acts: " + "; ".join(self.acts[-ROUND:])]
 
+    def idle(self):
+        """What grows while nobody touches the session, as lines."""
+        kb = {pid: [] for pid in self.first}
+        for _ in range(7):
+            for pid, series in kb.items():
+                series.append((measure(pid) or (0, 0))[0])
+            time.sleep(REST_SECONDS / 6)
+        return [line for pid, name in self.first.items() for line in grown_at_rest(name, kb[pid])]
+
     def verdict(self):
         """The table of the programs and what grows."""
         for pid, name in self.first.items():
@@ -373,6 +395,7 @@ def main():
                 if over:
                     break
         before = len(soak.red)
+        soak.red += soak.idle()
         soak.verdict()
         for line in soak.red[before:]:
             print(f"RED {line}")

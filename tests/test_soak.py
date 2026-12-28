@@ -49,6 +49,11 @@ class TestSoak(unittest.TestCase):
         self.assertIs(soak.grows(*soak.growth(swings)), False)
         self.assertIs(soak.grows(*soak.growth(leaks)), True)
 
+    def test_what_grows_at_rest_is_a_leak_and_one_jump_is_not(self):
+        leaks, settles = [160000 + 900 * k for k in range(7)], [160000, 160000, 166000, 166000, 166000, 166000, 166000]
+        self.assertEqual(len(soak.grown_at_rest("chora", leaks)), 1)
+        self.assertEqual(soak.grown_at_rest("chora", settles) + soak.grown_at_rest("chora", [160000] * 7), [])
+
     def test_a_short_run_cannot_tell(self):
         megabytes = [181, 171, 187, 185, 171, 193, 192, 191, 175, 175, 188, 190, 200, 170, 185, 183, 197, 198, 198, 195]
         for rounds in (2, 8, 20):
