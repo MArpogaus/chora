@@ -40,6 +40,9 @@ start() {
 }
 
 start mc
+grep -qzx -- --test-injected-press-is-real "/proc/$(env_of CHORA_CORE_PID)/cmdline" ||
+    fail "the core does not take the input of a persona as the act of a person: the chat would get no key"
+ok "the input of a persona counts as the act of a person"
 calls=$(env_of PERSONA_CALLS)
 session_path=$(env_of PATH)
 display=$(basename "$(env_of CHORA_SOCKET)" .sock)
@@ -224,6 +227,10 @@ until_ok "grep -q 'a note for Erika' '$dir/notepad.txt'" 40 ||
     fail "the Notepad stand-in took no typed text: $(cat "$dir/notepad.txt" 2>&1)"
 ok "mousepad stand-in takes the text that is typed"
 
+run_in_session xdg-open "$dir/a picture.png"
+until_ok "state | jq -e 'any(.windows[]; .title == \"a picture.png\")' >/dev/null" 40 ||
+    fail "xdg-open shows no window for the file: $(state | jq -c '[.windows[].title]')"
+ok "xdg-open stand-in shows a window with the name of the file"
 run_in_session persona-probe
 until_ok "state | jq -e 'any(.windows[]; .title == \"Probe window\")' >/dev/null" 40 ||
     fail "persona-probe shows no window titled Probe window: $(state | jq -c '[.windows[].title]')"

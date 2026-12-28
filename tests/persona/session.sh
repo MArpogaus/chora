@@ -10,7 +10,8 @@
 # the session: systemctl (xp Stand By runs `systemctl suspend`), loginctl,
 # wpctl, grim and notify-send write `NAME ARGS` to PERSONA_CALLS, and never
 # reach the host; grim then takes the real picture of the private session,
-# where it is installed.
+# where it is installed. xdg-open shows a plain window with the name of the
+# file.
 #
 # Usage: tests/persona/session.sh FLAVOR[+FLAVOR] [WxH]
 #        tests/persona/session.sh --stop ENV_FILE
@@ -41,8 +42,9 @@
 #                snapshot is fine, the session gives chora-xp its theme
 #                (CHORA_XP_THEME) for the xp of a cube too
 #   CHORA_TEST_FLAGS  flags of the core, as tests/headless-session.sh
-#                takes them; --test-injected-press-is-real lets the
-#                injected keys of a persona reach the chat field
+#                takes them. Default: --test-injected-press-is-real, so that
+#                the input of a persona counts as the act of a person, as the
+#                chat asks it before it takes the keyboard or closes
 #
 # The panel of tiling must live: after the companions start, the script waits
 # until the bar holds its place in the work area of an output, and ends with
@@ -165,6 +167,11 @@ fi
 echo "mousepad stand-in probe" >>"@MARKS@"
 exec "@BIN@/chora-probe" window 240 240 240 --title "Untitled - Notepad" --server-deco
 EOF
+cat >"$fakes/xdg-open" <<'EOF'
+#!/bin/sh
+echo xdg-open "$@" >>"@MARKS@"
+exec "@BIN@/chora-probe" window 90 120 160 --title "$(basename "$1")" --server-deco
+EOF
 cat >"$fakes/persona-probe" <<'EOF'
 #!/bin/sh
 exec "@BIN@/chora-probe" window 200 200 200 --title "Probe window" --server-deco --report "$@" >>"@PROBE@"
@@ -197,7 +204,7 @@ esac
 EOF
 sed -i -e "s|@MARKS@|$marks|g" -e "s|@BIN@|$bin|g" -e "s|@NOTEPAD@|$dir/notepad.txt|g" \
     -e "s|@PROBE@|$dir/probe.report|g" -e "s|@STATE@|$fakes/wpctl.state|g" \
-    "$fakes/swaylock" "$fakes/mousepad" "$fakes/persona-probe" "$fakes/wpctl"
+    "$fakes/swaylock" "$fakes/mousepad" "$fakes/persona-probe" "$fakes/wpctl" "$fakes/xdg-open"
 real_fuzzel=$(command -v fuzzel || true)
 if [[ -n $real_fuzzel ]]; then
     cat >"$fakes/fuzzel" <<EOF
@@ -232,7 +239,7 @@ printf '#!/bin/sh\necho grim "$@" >>"%s"\nfor last; do :; done\n[ -x "%s" ] && e
 mkdir -p "$dir/pictures"
 printf '#!/bin/sh\necho "%s"\n' "$dir/pictures" >"$fakes/xdg-user-dir"
 chmod +x "$fakes/xdg-user-dir"
-chmod +x "$fakes/swaylock" "$fakes/mousepad" "$fakes/persona-probe" "$fakes/notify-send" "$fakes/loginctl" "$fakes/systemctl" "$fakes/wpctl" "$fakes/grim"
+chmod +x "$fakes/xdg-open" "$fakes/swaylock" "$fakes/mousepad" "$fakes/persona-probe" "$fakes/notify-send" "$fakes/loginctl" "$fakes/systemctl" "$fakes/wpctl" "$fakes/grim"
 while read -r name hud; do
     ln -sfn "$hud" "$dir/data/chora/huds/$name"
 done < <("$repo/tests/hud-folders.sh")
@@ -378,6 +385,7 @@ if has_flavor xp; then
     bus_pid=$!
 fi
 
+export CHORA_TEST_FLAGS=${CHORA_TEST_FLAGS---test-injected-press-is-real}
 CHORA_LOG=$dir/chora.log "$repo/tests/headless-session.sh" "$outputs" -- "${startup[@]}" \
     >"$out" 2>"$out.err" &
 session=$!

@@ -60,7 +60,6 @@ start() {
         for s in 1 2; do
             setsid bash -c "exec 9>$dir/run/slot$s.lock; flock -n 9 || exit 75
                 exec env CHORA_BIN=$dir/bin PERSONA_KEEP=$keep/$name PERSONA_CHECK=1 \\
-                    CHORA_TEST_FLAGS=--test-injected-press-is-real \\
                     $repo/tests/persona/session.sh $flavor $size" >"$out" 2>&1 </dev/null &
             pid=$!
             sleep 2
