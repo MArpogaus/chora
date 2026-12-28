@@ -169,7 +169,7 @@ fn program_words(action: &Action, de: bool) -> Option<String> {
     let system = match command.as_str() {
         "chora-tiling --launch foot" => System::Terminal,
         "chora-tiling --launch fuzzel" => System::Launcher,
-        "chora-chat" => System::Chat,
+        chora_kit::launcher::HELPER_PROGRAM => System::Chat,
         "loginctl lock-session" => System::Lock,
         "chora-tiling --launch power" => System::Power,
         "chora-tiling --launch screenshot" => System::Screenshot,
