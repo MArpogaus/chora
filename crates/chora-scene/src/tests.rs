@@ -1555,6 +1555,32 @@ fn a_client_gives_the_keyboard_to_its_own_node_until_a_surface_takes_it() {
     assert_eq!(scene.focused_node(), None);
 }
 
+/// A page that its client builds anew: who has the keyboard keeps it, and
+/// a client that does not know yet that it lost it takes it from nobody.
+#[test]
+fn a_node_built_anew_in_one_transaction_keeps_the_keyboard_it_has() {
+    let mut scene = scene_with_surface();
+    let focus_node = |node: Option<&str>| Command::FocusNode {
+        node: node.map(Into::into),
+    };
+    let remove = || Command::Remove {
+        id: "page".into(),
+        to: None,
+    };
+    scene.apply("mc", &[group("page", ROOT)]).unwrap();
+    scene.apply("mc", &[focus_node(Some("page"))]).unwrap();
+    let anew = [remove(), group("page", ROOT)];
+    scene.apply("mc", &anew).unwrap();
+    assert_eq!(scene.focused_node(), Some("page"));
+    scene.unfocus_node();
+    scene.apply("mc", &anew).unwrap();
+    assert_eq!(scene.focused_node(), None, "another one took it");
+    scene.apply("mc", &[focus_node(Some("page"))]).unwrap();
+    let dropped = [remove(), group("page", ROOT), focus_node(None)];
+    scene.apply("mc", &dropped).unwrap();
+    assert_eq!(scene.focused_node(), None, "its client gives it up");
+}
+
 fn set_meta(id: &str, meta: &[(&str, String)]) -> Command {
     Command::Update {
         id: id.into(),

@@ -93,16 +93,13 @@ impl Mc {
         self.replace_panel(&scene, &new, true)
     }
 
-    /// Builds the page of a scene anew. It keeps the keyboard that it had:
-    /// a key between two transactions would reach nobody.
-    fn page_anew(&mut self, scene: &str, written: Vec<Command>) -> Vec<Command> {
-        let page = page_id(scene);
-        let held = self.held_page().filter(|held| *held == page);
-        let remove = Command::Remove { id: page, to: None };
-        std::iter::once(remove)
+    /// Builds the page of a scene anew, in one transaction: so the core
+    /// leaves it the keyboard, if it has it.
+    fn page_anew(&self, scene: &str, written: Vec<Command>) -> Vec<Command> {
+        let id = page_id(scene);
+        std::iter::once(Command::Remove { id, to: None })
             .chain(self.panels(scene))
             .chain(written)
-            .chain(held.map(|page| self.focus.to_node(Some(page))))
             .collect()
     }
 
@@ -160,13 +157,6 @@ impl Mc {
         };
         self.apply(commands)
             .and_then(|()| self.align(&scene))
-            .and_then(|()| {
-                if moved && shown {
-                    self.take_free_keyboard()
-                } else {
-                    Ok(())
-                }
-            })
             .map_err(RpcError::rejected)
     }
 

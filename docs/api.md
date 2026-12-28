@@ -406,6 +406,10 @@ carries the text that it types:
   down, or when the node loses the focus.
 - The safety layer and the grabs come first, also for injected keys.
 
+A node that goes and comes back under its id in one transaction, as a page
+that its client draws anew, keeps the keyboard if it has it. So a client
+does not ask for it again: it may not know yet that another one took it.
+
 The focus returns to the focused surface, which gets an enter, in these
 cases:
 

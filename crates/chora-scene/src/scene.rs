@@ -449,9 +449,14 @@ impl Scene {
 
     /// Runs the commands in place; a failure leaves a partial change.
     /// A window manager that gave up its last claim frees the surfaces
-    /// reserved for it.
+    /// reserved for it. A node with the keyboard that goes and comes back
+    /// under its id keeps it, so its client need not ask for it again with
+    /// what it knew of the keyboard when it wrote the transaction.
     fn run(&mut self, owner: &str, commands: &[Command]) -> Result<Vec<Effect>, TransactionError> {
         let mut effects = Vec::new();
+        let asks = |c: &Command| matches!(c, Command::Focus { .. } | Command::FocusNode { .. });
+        let kept = self.focused_node.clone();
+        let kept = kept.filter(|_| !commands.iter().any(asks));
         let had = self.holds_claim(owner);
         let mut thinned = BTreeSet::new();
         for (index, command) in commands.iter().enumerate() {
@@ -462,6 +467,11 @@ impl Scene {
                 .map_err(|error| TransactionError { index, error })?;
         }
         self.thin(&mut thinned);
+        if self.focused_node.is_none()
+            && let Some(id) = kept
+        {
+            self.refocus_node(&id);
+        }
         if had && !self.holds_claim(owner) {
             effects.extend(self.unreserve(owner));
         }

@@ -182,28 +182,31 @@ fn mc_14_the_chat_body_is_19_and_the_arrow_keys_have_no_space_after_the_plus() {
     assert_eq!(rows[1].key, "Super+←\u{2009}→", "{rows:?}");
 }
 
-/// A page that is built anew keeps the keyboard in the same transaction:
-/// a key between two of them would reach nobody.
+/// A page that is built anew keeps the keyboard that it has, and takes it
+/// from nobody: the field of the chat may have it before mc hears of it.
 #[test]
-fn a_page_built_anew_never_leaves_the_keyboard_free() {
+fn a_page_built_anew_neither_loses_nor_takes_the_keyboard() {
     let core = FakeCore::start();
-    let page = crate::page_id("mission");
-    let builds = core.record(move |method, params| {
-        let commands = params["commands"].as_array()?;
-        let removes = commands.iter().any(|c| c["remove"]["id"] == page.as_str());
-        let takes = commands
-            .iter()
-            .any(|c| c["focus_node"]["node"] == page.as_str());
-        (method == "scene.apply" && removes).then(|| takes.to_string())
-    });
     let mut mc = crate::testing::mc_on(&core, "minor-keyboard", [1920, 1080]);
+    let model = core.model();
+    let holder = || {
+        let model = model.lock().unwrap();
+        model.scene.focused_node().map(str::to_owned)
+    };
     mc.show("mission", false).unwrap();
     mc.take_free_keyboard().unwrap();
-    let mut read = on_mission(&mc, "read");
-    read.lines.clear();
-    read.title.clear();
-    mc.replace_panel("mission", &read, false).unwrap();
-    assert_eq!(*builds.lock().unwrap(), ["true"], "a panel went empty");
+    let page = holder();
+    assert_eq!(page.as_deref(), Some(crate::page_id("mission").as_str()));
+    let full = on_mission(&mc, "read");
+    let mut empty = full.clone();
+    empty.lines.clear();
+    empty.title.clear();
+    mc.replace_panel("mission", &empty, false).unwrap();
+    assert_eq!(holder(), page, "a panel went empty");
     mc.rebuild_pages().unwrap();
-    assert_eq!(*builds.lock().unwrap(), ["true", "true"], "a side opened");
+    assert_eq!(holder(), page, "a side opened");
+    model.lock().unwrap().scene.unfocus_node();
+    mc.replace_panel("mission", &full, false).unwrap();
+    mc.rebuild_pages().unwrap();
+    assert_eq!(holder(), None, "the chat has it");
 }

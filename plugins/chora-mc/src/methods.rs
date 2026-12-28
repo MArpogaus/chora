@@ -264,9 +264,9 @@ impl Mc {
     }
 
     /// Gives the keyboard to the page that shows, when no window and no
-    /// node has it: at the start, after the chat of the host closed and
-    /// after a panel built the page anew, so that the plain keys of a page
-    /// work without a click.
+    /// node has it: at the start, so that the plain keys of a page work
+    /// without a click. The scene knows no layer surface, so nobody asks
+    /// this while the chat of the host or a launcher may have the keyboard.
     pub(crate) fn take_free_keyboard(&mut self) -> Result<(), ClientError> {
         let Some(name) = self.current.clone() else {
             return Ok(());

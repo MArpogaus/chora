@@ -35,7 +35,6 @@ impl Mc {
     pub(crate) fn rebuild_pages(&mut self) -> Result<(), ClientError> {
         let names: Vec<String> = self.scenes.keys().cloned().collect();
         let before = self.text_rects()?;
-        let held = self.held_page();
         let mut commands = Vec::new();
         for name in &names {
             let most = self.scroll_most(name);
@@ -49,12 +48,11 @@ impl Mc {
             commands.extend(self.panels(name));
             commands.extend(self.align_commands(name, &before));
         }
-        commands.extend(held.map(|page| self.focus.to_node(Some(page))));
         self.apply(commands)?;
         if let Some(name) = self.current.clone() {
             self.align(&name)?;
         }
-        self.take_free_keyboard()
+        Ok(())
     }
 
     /// Where the page ends: over the footer line, or over the card of the
