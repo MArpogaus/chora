@@ -15,7 +15,7 @@ notes tight. Push back on contradictions.
 - **Step 7:** two rounds, four users, each finding with its outcome in `reports/users-12-28.md`. New on dev with
   74802c0f1: a click on the notice of a screenshot opens the picture in every look, mc's volume card above the bottom line, gates and
   tests leave no folders. For the session branch: a23c2441a, CI running: the notice "Starting ..." stays until the window shows, the words
-  of tiling's bar stay in place with the volume. Then step 8.
+  of tiling's bar stay in place with the volume. After it, committed only: 88fa700f7, the German words of the bar. Then step 8.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after
   `/tmp/claude-0/ct3` was emptied; its links `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
 
@@ -61,7 +61,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 ## Open list
 - **All:** "Listening" always on, helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** no mouse way to float or to send to a tag, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January); in a German session "Connected" and "Keys" stay English.
+- **tiling:** no mouse way to float or to send to a tag, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, key list rows take no click, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **mc:** two screenshots, one notice; the overlay shows only "TESTS"; small writing from a sofa; a dropped window shows after 673 ms (492 on 11-19), no arrow up, bold Inter in the question,
