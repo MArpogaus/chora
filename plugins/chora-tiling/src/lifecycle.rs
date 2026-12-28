@@ -40,6 +40,7 @@ impl Tiling {
         let changes = self.book.apply(event);
         self.settle(changes)?;
         self.float_dialog(event);
+        self.bring_home(event);
         self.relayout()
     }
 

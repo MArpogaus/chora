@@ -29,6 +29,7 @@ mod reload;
 mod resize;
 mod seam;
 mod snapshots;
+mod starts;
 mod state;
 mod strip;
 mod terminal;
@@ -204,6 +205,8 @@ struct Tiling {
     /// The first tag of the current output when the windows were last
     /// placed, to know the direction of a tag switch.
     last_tag: usize,
+    /// Where the person started the programs whose window has not come.
+    starts: starts::Starts,
     /// What the panel was last told: the layout and the tags.
     bar: Option<(Option<Layout>, usize, Vec<OutputTags>)>,
     /// The pid of the panel and whether it was told to hide for a
@@ -546,12 +549,11 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
     let methods = [exported_methods(), settings::File::<Config>::methods()].concat();
     let rt = Runtime::start(NAME, args.outputs.clone(), &EVENTS, methods)?;
-    let book = lifecycle::book(rt.filters());
     let mut tiling = Tiling {
+        book: lifecycle::book(rt.filters()),
         rt,
         wm: Wm::new(settings.value.clone()),
         effects: Driver::new(settings.value.kinds()),
-        book,
         settings,
         ignore: args.ignore.clone(),
         sent: HashMap::new(),
@@ -576,6 +578,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         shadow: runtime_shader("shadow.frag", dress::SHADOW_SHADER),
         dropped: false,
         last_tag: 0,
+        starts: starts::Starts::default(),
         bar: None,
         bar_hidden: None,
         bar_check: None,
@@ -626,6 +629,10 @@ const THEME_CHECK: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// How often the loop looks for the answer of a question to the system.
 const ANSWER_CHECK: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// The Looks door of the bar, which moves a window to a look that runs or
+/// says that none does; a give key that finds no look opens it too.
+const LOOKS_DOOR: &str = "chora-tiling --launch looks";
 
 /// The units of the panel and of the wallpaper of the flavor.
 const PANEL_UNIT: &str = "chora-tiling-waybar.service";
@@ -822,7 +829,7 @@ impl Host for Tiling {
     }
 
     fn run(&mut self, command: &str) -> Result<(), ClientError> {
-        chora_kit::launch::run(command, self.rt.conn.activation_token().as_deref());
+        self.launch(command);
         Ok(())
     }
 
@@ -840,6 +847,7 @@ impl Host for Tiling {
             }
             Failure::NotGiven { to, why } => {
                 crate::log::log_warn!("chora-tiling: give to {to}: {why}");
+                self.launch(LOOKS_DOOR);
             }
         }
         Ok(())
@@ -1575,6 +1583,7 @@ mod tests {
             shadow: None,
             dropped: false,
             last_tag: 0,
+            starts: starts::Starts::default(),
             bar: None,
             bar_hidden: None,
             bar_check: None,

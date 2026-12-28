@@ -129,6 +129,7 @@ impl Tiling {
     }
 
     fn place_windows(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
+        self.wm.end_covered();
         let placements = self.wm.arrange();
         let mut commands = self.cover(&placements, now);
         let settling = self.snapshots.settling(now);

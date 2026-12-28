@@ -40,8 +40,14 @@ pub fn nothing_to_move(
         (false, true) => return None,
     };
     let help = match language {
-        Language::De => "Looks verschiebt ein Fenster zu einem anderen Look, der läuft.",
-        Language::En => "Looks moves a window to another look that runs.",
+        Language::De => {
+            "Looks verschiebt ein Fenster zu einem anderen Look, der läuft. \
+             Einen anderen Look startet man bei der Anmeldung."
+        }
+        Language::En => {
+            "Looks moves a window to another look that runs. \
+             To start another look, log out and choose it at login."
+        }
     };
     Some((word.text(language), help))
 }
@@ -197,6 +203,8 @@ mod tests {
             says(&[], true, Language::En),
             Some("No other look is running")
         );
+        let (_, help) = nothing_to_move(&[], true, Language::En).unwrap();
+        assert!(help.ends_with("choose it at login."), "{help}");
         assert_eq!(
             says(&[], false, Language::De),
             Some("Kein anderer Look läuft")

@@ -35,15 +35,49 @@ fn open(core: &FakeCore, tiling: &mut Tiling, id: &str) {
 
 /// Opens a window whose xdg parent is `parent`.
 fn open_from(core: &FakeCore, tiling: &mut Tiling, id: &str, parent: Option<&str>) {
+    open_with(core, tiling, id, &json!({ "parent": parent }));
+}
+
+/// Opens a window with these facts of `surface.created`.
+fn open_with(core: &FakeCore, tiling: &mut Tiling, id: &str, facts: &Value) {
     let info = SurfaceInfo {
         app_id: Some("probe".into()),
         ..SurfaceInfo::default()
     };
     core.model().lock().unwrap().scene.add_surface(id, info);
-    let created = serde_json::from_value(json!({"event": "surface.created",
-        "surface": id, "app_id": "probe", "title": null, "parent": parent}))
-    .unwrap();
-    tiling.handle(created).unwrap();
+    let mut created = json!({"event": "surface.created",
+        "surface": id, "app_id": "probe", "title": null});
+    for (key, value) in facts.as_object().unwrap() {
+        created[key] = value.clone();
+    }
+    tiling
+        .handle(serde_json::from_value(created).unwrap())
+        .unwrap();
+}
+
+/// A window opens on the tag where the person started its program, and the
+/// keyboard stays where they are now; one that tiling did not start opens
+/// there.
+#[test]
+fn a_window_opens_on_the_tag_where_it_was_started() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "home");
+    let minted =
+        core.record(|method, params| (method == "activation.token").then(|| params.to_string()));
+    core.respond(|method, _| (method == "activation.token").then(|| json!({"token": "t-1"})));
+    open(&core, &mut tiling, "s1");
+    tiling.wm.act(&crate::config::Own::ViewTag(2));
+    tiling.launch("true");
+    assert_eq!(minted.lock().unwrap().len(), 1);
+    tiling.wm.act(&crate::config::Own::ViewTag(1));
+    open_with(&core, &mut tiling, "s2", &json!({"token": "t-1"}));
+    assert_eq!(tiling.wm.shown_windows(), ["s1"]);
+    assert_eq!(tiling.wm.focused(), Some("s1"));
+    open_with(&core, &mut tiling, "s3", &json!({"token": "other"}));
+    assert_eq!(tiling.wm.focused(), Some("s3"));
+    tiling.wm.act(&crate::config::Own::ViewTag(2));
+    assert_eq!(tiling.wm.shown_windows(), ["s2"]);
+    assert_eq!(tiling.wm.focused(), Some("s2"));
 }
 
 /// A dialog, as the one that asks for a file, floats over the window that
@@ -60,6 +94,21 @@ fn the_dialog_of_a_window_floats() {
     assert_eq!(tiling.wm.focused(), Some("s2"));
     open_from(&core, &mut tiling, "s3", Some("s9"));
     assert_eq!(tiling.wm.floats("s3"), Some(false), "no such parent");
+}
+
+/// Super+Alt+2 with no media center: the key is answered by the Looks door,
+/// a program of the person, not by the log alone.
+#[test]
+fn a_give_key_without_its_look_opens_the_looks_door() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "no-look");
+    let started = core.record(|method, _| (method == "activation.token").then(String::new));
+    let failure = chora_kit::actions::perform::Failure::NotGiven {
+        to: "mc".into(),
+        why: "no such client".into(),
+    };
+    chora_kit::actions::perform::Host::failed(&mut tiling, failure).unwrap();
+    assert_eq!(started.lock().unwrap().len(), 1);
 }
 
 fn phases(model: &Model) -> Vec<Value> {

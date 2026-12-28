@@ -12,9 +12,11 @@ use chora_scene::SurfaceRequest;
 
 use serde::{Deserialize, Serialize};
 
+mod cover;
+
 /// The stacking ranks, from the bottom. As in awesome, the last raised
-/// window of an output covers the others; a fullscreen window lies below
-/// them otherwise; only windows on top cover it.
+/// window of an output covers the others, and only windows on top cover a
+/// fullscreen one; what it covers and what floats over it: `wm/cover.rs`.
 const FULLSCREEN: u8 = 0;
 const TILED: u8 = 1;
 const MAXIMIZED: u8 = 2;
@@ -23,9 +25,20 @@ const MAXIMIZED: u8 = 2;
 /// for good, as no key and no list brings them back.
 const TILED_TOP: u8 = 3;
 const FLOATING: u8 = 4;
-const TOP: u8 = 5;
-const FULLSCREEN_TOP: u8 = 6;
-const ON_TOP: u8 = 7;
+/// A fullscreen window that a floating one was raised over, and those over
+/// it.
+const FULLSCREEN_COVER: u8 = 5;
+const OVER_COVER: u8 = 6;
+const TOP: u8 = 7;
+const FULLSCREEN_TOP: u8 = 8;
+const ON_TOP: u8 = 9;
+
+/// An output and the tags of it that a window opens on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Home {
+    output: String,
+    tags: u16,
+}
 
 /// A tiled or floating window.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -295,9 +308,8 @@ impl Wm {
     /// focuses it.
     pub fn add_window(&mut self, id: &str) {
         let (output, tags) = self
-            .outputs
-            .get(self.current)
-            .map_or((String::new(), 1), |o| (o.name.clone(), o.selected.max(1)));
+            .home()
+            .map_or((String::new(), 1), |home| (home.output, home.tags));
         let window = Window {
             id: id.into(),
             output,
@@ -317,6 +329,23 @@ impl Wm {
             NewWindow::Stack => self.windows.push(window),
         }
         self.focus(id);
+    }
+
+    /// Where a window that opens now belongs.
+    pub fn home(&self) -> Option<Home> {
+        self.outputs.get(self.current).map(|o| Home {
+            output: o.name.clone(),
+            tags: o.selected.max(1),
+        })
+    }
+
+    /// Puts a window where it belongs, if that output is still there.
+    pub fn send_home(&mut self, id: &str, home: Home) {
+        let there = self.outputs.iter().any(|o| o.name == home.output);
+        if let Some(window) = self.window_mut(id).filter(|_| there) {
+            window.output = home.output;
+            window.tags = home.tags;
+        }
     }
 
     pub fn remove_window(&mut self, id: &str) {
@@ -484,7 +513,11 @@ impl Wm {
             return;
         };
         match request {
-            SurfaceRequest::Fullscreen => window.fullscreen = true,
+            SurfaceRequest::Fullscreen => {
+                window.fullscreen = true;
+                self.raised.retain(|h| h != id);
+                self.raised.push(id.into());
+            }
             SurfaceRequest::Unfullscreen => window.fullscreen = false,
             SurfaceRequest::Maximize => window.maximized = (true, true),
             SurfaceRequest::Unmaximize => window.maximized = (false, false),
@@ -515,7 +548,12 @@ impl Wm {
                     self.focus(&id);
                 }
             }
-            Own::ToggleFullscreen => self.toggle(|w| &mut w.fullscreen),
+            Own::ToggleFullscreen => {
+                self.toggle(|w| &mut w.fullscreen);
+                if let Some(id) = self.focused().map(String::from) {
+                    self.focus(&id);
+                }
+            }
             Own::ToggleMaximized => self.with_focused(toggle_maximized),
             Own::ToggleMaximizedHorizontal => self.toggle(|w| &mut w.maximized.0),
             Own::ToggleMaximizedVertical => self.toggle(|w| &mut w.maximized.1),
@@ -749,6 +787,7 @@ impl Wm {
         let tag = output.tags[first_tag(output.selected)];
         let focused = self.focused();
         let top = self.last_on(index, &self.raised);
+        let cover = self.cover_on(index);
         let shown = self.shown_on(index).into_iter();
         let windows: Vec<&Window> = shown.map(|i| &self.windows[i]).collect();
         let tiled = self.tiled_on(index);
@@ -788,17 +827,18 @@ impl Wm {
         }
         for window in windows.iter().filter(|w| !self.tiles(w)) {
             let id = Some(&*window.id);
-            placed.push(float(
-                window,
-                output,
-                id == top,
-                id == focused,
-                (
-                    self.config.gaps().0,
-                    self.config.look.radius,
-                    self.config.look.border,
-                ),
-            ));
+            let rank = if window.fullscreen {
+                cover::full_rank(window, id == top, id == cover)
+            } else {
+                let over = cover.is_some_and(|c| self.raised_after(&window.id, c));
+                cover::float_rank(window, id == top, over)
+            };
+            let look = (
+                self.config.gaps().0,
+                self.config.look.radius,
+                self.config.look.border,
+            );
+            placed.push((rank, float(window, output, id == focused, look)));
         }
         placed
     }
@@ -807,7 +847,8 @@ impl Wm {
     /// covers the others keeps its own.
     fn tiled_on(&self, index: usize) -> Vec<&Window> {
         let top = self.last_on(index, &self.raised);
-        let covers = |w: &Window| w.fullscreen && Some(&*w.id) == top;
+        let cover = self.cover_on(index);
+        let covers = |w: &Window| w.fullscreen && [top, cover].contains(&Some(&*w.id));
         let shown = self.shown_on(index).into_iter();
         shown
             .map(|i| &self.windows[i])
@@ -1293,7 +1334,6 @@ fn json(value: &impl Serialize) -> String {
     serde_json::to_string(value).expect("the model always serializes")
 }
 
-/// The placement and the rank of a window that does not tile.
 /// The stacking rank of a tiled window: `top` is the last raised window,
 /// `shown` the one that a stacking layout shows.
 fn tiled_rank(window: &Window, top: bool, shown: bool) -> u8 {
@@ -1306,22 +1346,16 @@ fn tiled_rank(window: &Window, top: bool, shown: bool) -> u8 {
     }
 }
 
-/// Inside the work area; a window as large as the room of the tiles or
+/// The placement of a window that does not tile: the whole output for a
+/// fullscreen one, else inside the work area; a window as large as the room of the tiles or
 /// larger is asked to fit there, and one that does not obey is at the top
 /// left of that room.
 fn float(
     window: &Window,
     output: &Output,
-    top: bool,
     activated: bool,
     (gap, radius, border): (i32, u16, u16),
-) -> (u8, Placement) {
-    let rank = match (window.on_top, top) {
-        (true, _) => ON_TOP,
-        (false, true) => TOP,
-        (false, false) if window.maximized == (true, true) => MAXIMIZED,
-        (false, false) => FLOATING,
-    };
+) -> Placement {
     if window.fullscreen {
         let [x, y, w, h] = output.full;
         let states = States {
@@ -1329,12 +1363,7 @@ fn float(
             activated,
             ..States::default()
         };
-        let rank = match (window.on_top, top) {
-            (true, _) => ON_TOP,
-            (false, true) => FULLSCREEN_TOP,
-            (false, false) => FULLSCREEN,
-        };
-        return (rank, placement(window, [x, y], Some([w, h]), states));
+        return placement(window, [x, y], Some([w, h]), states);
     }
     let (radius, border) = if window.maximized == (true, true) {
         (0, 0)
@@ -1365,7 +1394,7 @@ fn float(
     let mut placed = placement(window, at, fills.then_some([w, h]), states);
     placed.radius = radius;
     placed.border = border;
-    (rank, placed)
+    placed
 }
 
 /// Adds or removes a tag of a window, but keeps its last tag.
@@ -1456,7 +1485,7 @@ mod tests {
         assert_eq!(wrap(1, 5, 3), 0);
     }
 
-    fn wm(windows: &[&str]) -> Wm {
+    pub(super) fn wm(windows: &[&str]) -> Wm {
         let mut wm = Wm::new(chora_kit::settings::parse::<Config>(DEFAULT).unwrap());
         wm.config.look = crate::config::Look {
             gap_outer: Some(0),
