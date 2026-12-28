@@ -563,20 +563,11 @@ impl State {
     }
 }
 
-/// The answer to a transaction that the scene rejected. A surface that is
-/// gone gets its own code, at the check as at the end of a wait, so that a
-/// plugin can tell a closed window from its own mistake.
+/// The answer to a transaction that the scene rejected, at the check as at
+/// the end of a wait.
 fn transaction_error(error: &TransactionError) -> RpcError {
-    let code = if error.is_gone_surface() {
-        RpcError::GONE_SURFACE
-    } else if matches!(error.error, SceneError::Missing(_)) {
-        RpcError::UNKNOWN_NODE
-    } else if matches!(error.error, SceneError::Limit(_)) {
-        RpcError::LIMIT_REACHED
-    } else {
-        RpcError::REJECTED
-    };
-    RpcError::new(code, error.to_string()).with_data(serde_json::json!({"command": error.index}))
+    RpcError::new(error.code(), error.to_string())
+        .with_data(serde_json::json!({"command": error.index}))
 }
 
 #[cfg(test)]

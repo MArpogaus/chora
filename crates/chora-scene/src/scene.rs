@@ -7,6 +7,7 @@ use crate::{
     MAX_NODE_TEXTURES, MAX_UNIFORMS, Node, NodeKind, Order, Props, PropsUpdate, ROOT, Selector,
     ShaderEffect, SurfaceInfo, ToplevelState, Transform, Uniform,
     animation::{Animation, CameraMove},
+    ipc::RpcError,
     node::apply_meta,
 };
 
@@ -68,6 +69,19 @@ impl TransactionError {
     #[must_use]
     pub fn is_gone_surface(&self) -> bool {
         matches!(&self.error, SceneError::Missing(id) if is_surface_id(id))
+    }
+
+    /// The code of the answer to the client. A surface that is gone gets
+    /// its own, so that a client can tell a closed window from its own
+    /// mistake.
+    #[must_use]
+    pub fn code(&self) -> i64 {
+        match &self.error {
+            _ if self.is_gone_surface() => RpcError::GONE_SURFACE,
+            SceneError::Missing(_) => RpcError::UNKNOWN_NODE,
+            SceneError::Limit(_) => RpcError::LIMIT_REACHED,
+            _ => RpcError::REJECTED,
+        }
     }
 }
 

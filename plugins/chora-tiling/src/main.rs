@@ -2179,6 +2179,15 @@ mod tests {
         (tiling, methods)
     }
 
+    /// The core knows the windows `ids`.
+    fn with_surfaces(core: &FakeCore, ids: &[&str]) {
+        let model = core.model();
+        for id in ids {
+            let info = chora_scene::SurfaceInfo::default();
+            model.lock().unwrap().scene.add_surface(id, info);
+        }
+    }
+
     /// [`beside_xp`], and whether the scene of the core focuses the
     /// desktop of tiling, its root node, as `scene.query` of `id:tiling`
     /// with the filter `focused` answers it; at first it does not.
@@ -2194,6 +2203,7 @@ mod tests {
         let dir = chora_kit::testing::TempDir::new(&format!("chora-tiling-{tag}")).keep();
         std::fs::create_dir_all(&dir).unwrap();
         let core = FakeCore::start();
+        with_surfaces(&core, ids);
         core.respond(|method, params| {
             let refused = params.to_string().contains(r#""to":"gone""#);
             (method == "scene.apply" && !refused).then_some(Value::Null)

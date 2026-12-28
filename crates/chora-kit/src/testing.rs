@@ -361,10 +361,7 @@ fn answer(model: &Model, owner: &str, request: &Value) -> Result<Value, (i64, St
             add_overlays(&mut core.scene, &commands);
             match core.scene.apply(owner, &commands) {
                 Ok(_) => Ok(Value::Null),
-                Err(e) => Err((
-                    RpcError::REJECTED,
-                    format!("command {}: {}", e.index, e.error),
-                )),
+                Err(e) => Err((e.code(), e.to_string())),
             }
         }
         "activation.token" if model.lock().unwrap().mints_tokens => Ok(activation_token()),
