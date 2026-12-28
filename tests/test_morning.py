@@ -35,6 +35,29 @@ ORG = """#+TODO: TODO WAIT | DONE
 """
 
 
+class Empty(unittest.TestCase):
+    """The page of a machine without any of the sources speaks to a person."""
+
+    def page(self):
+        with tempfile.TemporaryDirectory() as home:
+            env = {"HOME": home, "PATH": home}
+            with unittest.mock.patch.dict(morning.os.environ, env, clear=True):
+                title, text = morning.lead(None)
+                mail_title, mail = morning.mail()
+                return [title, mail_title], text + morning.day_lines(None) + mail + morning.reading()
+
+    def test_no_line_names_a_program_or_a_variable(self):
+        words = " ".join(self.page()[1])
+        for word in ("notmuch", "MC_", "org file", "mc reads", "digest"):
+            self.assertNotIn(word, words)
+
+    def test_the_lead_has_another_title_than_the_day(self):
+        self.assertNotIn("The day", self.page()[0])
+
+    def test_the_file_of_the_reading_list_is_named_from_the_home(self):
+        self.assertIn("~/Notes/reading.md", " ".join(self.page()[1]))
+
+
 class Org(unittest.TestCase):
     def test_the_entries_of_today_without_the_done_and_the_other_days(self):
         got = morning.org_entries(ORG, "2026-12-04")

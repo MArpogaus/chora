@@ -135,7 +135,7 @@ def split(lines):
 def day_lines(lines):
     """Set the day as the agenda does: each start in the margin of its entry, then the tasks."""
     if lines is None:
-        return ["mc reads the org file ~/Notes/agenda/gtd.org."]
+        return ["Your appointments show here once they are in ~/Notes/agenda/gtd.org."]
     timed, due = split(lines)
     out = [f"{t}\t{x}" for t, x in timed]
     if due:
@@ -146,7 +146,7 @@ def day_lines(lines):
 def lead(lines):
     """Pick the one thing that matters: a task due today, else the next entry."""
     if lines is None:
-        return "The day", ["No agenda yet."]
+        return "A new day", ["There is no calendar yet."]
     timed, due = split(lines)
     clock = time.strftime("%H:%M", now())
     coming = [(t, x) for t, x in timed if t >= clock]
@@ -247,7 +247,7 @@ def mail():
     query = "tag:inbox and tag:unread"
     count = run("notmuch", "count", query)
     if count is None:
-        return "Mail", ["notmuch is not installed: no digest."]
+        return "Mail", ["No mailbox is set up yet."]
     found = json.loads(run("notmuch", "search", "--format=json", "--limit=6", query) or "[]")
     n = int(count)
     lines = [f"{m['authors'].split(',')[0].split('|')[0]}: {m['subject']}" for m in found]
@@ -272,7 +272,8 @@ def reading():
     """Up to five open entries of the reading list."""
     path = Path(os.environ.get("MC_READING", Path.home() / "Notes/reading.md"))
     if not path.exists():
-        return [f"No reading list: {path} (set MC_READING)."]
+        name = f"~/{path.relative_to(Path.home())}" if path.is_relative_to(Path.home()) else path
+        return [f"What you want to read shows here, one line each in {name}."]
     items = []
     for line in path.read_text().splitlines():
         if re.search(r"\[[xX]\]|^\*+ (DONE|KILL) ", line):
