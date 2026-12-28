@@ -18,8 +18,10 @@ Verdict: CORRECT
 - [x] 2026-12-28 Write into RULES 1: a dialog opens only when the owner has just written or no other work is left. Until then the
       three questions wait in PLAN and work goes on.
       Done, RULES 1.
-- [ ] 2026-12-28 Find the cause of the red `gates xp` ("2x: no time zone box in Date and Time"), get every job green, bring 2433ebab3
+- [x] 2026-12-28 Find the cause of the red `gates xp` ("2x: no time zone box in Date and Time"), get every job green, bring 2433ebab3
       to dev before the owner's live check, and read dev's own run.
+      Done: the check waited for a button that both pages have (5c7aa990d), then for a wallpaper too short (4327d9c46). 25 of 25 jobs
+      green, dev = 4327d9c46 since 05:22, all four runs of dev green.
 - [x] 2026-12-28 Correct PLAN's State: the CI result of 2433ebab3, and that step 7 does not wait for the owner's answers.
       Done.
 - [x] 2026-12-28 Correct `long-runs.md` and PLAN: causes of xp 12, tiling 21 and mc 21, the start times, the number of bugs.

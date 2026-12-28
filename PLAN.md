@@ -4,7 +4,7 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 05:25 UTC)
+## State (12-28, 05:50 UTC)
 - dev = 4327d9c46 (12-28, 05:22): zbus 6.9 (RUSTSEC-2026-0724: one odd message ended the notices for the session, seen on Fedora), two
   fixes of checks. The owner's live check starts from here.
 - **Step 5 done:** gaps in `demo/tour/unshown.toml`; new films only in step 8. Weak spot: empty terminals in construct.
@@ -24,7 +24,7 @@ notes tight. Push back on contradictions.
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and mc (as documented): fine for the ZBook? The font of mc pulls
   330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a cube face nothing says how to get out: since 12-05
   no hint may stand over a look; four seconds on entering, as in a window (your word of 12-25)?
-- **Step 7** is next once the points of the judge are done. Users of 12-27: Lena (tiling), Marek (construct), Ines (xp), Paul (mc); all goals but the time
+- **Step 7** runs. In CI: 3270b218e, Print alone takes a screenshot (D123, a key more in the core's list: tell the owner). Users of 12-27: Lena (tiling), Marek (construct), Ines (xp), Paul (mc); all goals but the time
   (the helper is a stand-in) and, in mc, windows side by side. First findings fixed, the rest is in the open list.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 23 GB free on 12-28.
 
@@ -83,7 +83,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 
 ## Open list
 - **All:** window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
-- **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown; Print alone tells nothing.
+- **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
 - **tiling:** layout names, open terminals stay dark after Light, "tags" wording,
   bar and borders change colour at different speeds.
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
