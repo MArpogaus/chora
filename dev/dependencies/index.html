@@ -1508,8 +1508,8 @@ check of each choice. <a href="../decisions/">Decisions</a> records the result.<
 </tr>
 <tr>
 <td><a href="https://github.com/z-galaxy/zbus">zbus</a></td>
-<td>the notification server of <code>chora-xp</code> on the session bus, through its blocking API</td>
-<td>MIT; 5.19, because 6.0 has no blocking API; brings zvariant (MIT) and the smol crates (Apache-2.0 OR MIT)</td>
+<td>the notification server <code>chora-notify</code> on the session bus, through <code>block_on</code></td>
+<td>MIT; at least 6.9, because a message with an unknown header field cuts an older one off from the bus (RUSTSEC-2026-0724); brings zruntime and zocket of the same project (MIT)</td>
 </tr>
 </tbody>
 </table>

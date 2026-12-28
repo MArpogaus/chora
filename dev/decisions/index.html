@@ -2240,6 +2240,11 @@ that the code does not implement yet.</p>
 <td>The core decides nothing about windows. "Core" means the program <code>chora</code> and its API <code>chora-scene</code>; <code>tools/cut-check</code> refuses a link from them to anything else of the workspace. Code that chooses the place, size, order, visibility or next focus of a window lies in a look, or in the kit when two looks use it. There is no stacking window manager as a program or as a library for all looks: its logic is parted from Luna inside <code>chora-xp</code>. At the cut after 1.0 the kit goes with the plugins. Accepted (owner, 2026-12-26; amends D73 and D95)</td>
 <td>The word "core" also stood for the kit and for a planned library, so the rule could not be checked. Of the geometry of stacking windows in xp, tiling can use the arithmetic of a resize and little more. Since November about six of ten commits to the kit also changed a plugin, a service or a flavor, one of ten the core or the API. Cost: a new stacking look builds on the library of xp, not on the kit</td>
 </tr>
+<tr>
+<td>D122</td>
+<td>Core event <code>output.pressed</code>: the core tells each button press with its output (<code>output</code>, <code>injected</code>), over whatever is there. The core decides nothing with it (D121): the window manager picks the output for the next window. Only <code>chora-tiling</code> listens today; <code>chora-kit</code> passes the event through and holds no code for it. Built (c4be049cc), put forward by the session on 2026-12-27; the owner may revert it</td>
+<td>A press on a bar that is a program of its own, as <code>waybar</code>, reaches no window manager, and <code>waybar</code> tells its <code>on-click</code> no output, so a tag on the second screen changed the first one; only the core sees such a press. <code>pointer.moved</code> would do it too and wakes the look with each move. Cost: one more public event for one look; if no second look uses it by 1.0, it is looked at again</td>
+</tr>
 </tbody>
 </table>
 <h2 id="designs">Designs<a class="headerlink" href="#designs" title="Permanent link">&para;</a></h2>
