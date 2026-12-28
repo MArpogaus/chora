@@ -4,8 +4,8 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-28, 15:45 UTC)
-- dev = 6f448da74 (12-28), CI green (25 of 25). The owner's live check starts from dev.
+## State (12-28, 17:15 UTC)
+- dev = 2fc4a2470 (12-28), the session branch green (25 of 25), the own run of dev to be read to its end. The owner's live check starts from dev.
 - **Steps 1 to 6 are done, 7 runs:** four rounds, eight users, each finding with its outcome in `reports/users-12-28.md`. The last two
   (Lena, Omar) said "not yet" for faults that are fixed since; a fresh user each looks again on 12-29.
 - **Long runs** (`reports/long-runs.md`): on a2e990989 no red, but two faults that the check could not see (12-28: memory at rest, refused
@@ -35,6 +35,7 @@ notes tight. Push back on contradictions.
    12-25; it is not from this repository); in a Fedora 44 toolbox on secureblue
    `sudo dnf install $(grep -vxE 'cargo|clippy|rust' dist/fedora-build-requires.txt)` (brings libudev by systemd-devel);
    `cargo build --release`; then in each look, hands off: `tests/live-check.py`. The tables come back to the session.
+   By hand, since nothing here has them: the microphone key and both brightness keys in each look; "Open" in a program (does it float?).
 3. **Structure first** (owner, 12-26 evening; design `STRUCTURE.md`), 4. **the bugs**, 5. **tours complete**, 6. **daily driver without the
    ZBook** (long runs, package, hotplug): done.
 7. **Simulated users**, a fresh one per look that changed. Findings: reproduce, red test, fix.
@@ -43,7 +44,7 @@ notes tight. Push back on contradictions.
 | Day | Work |
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
-| 12-29 | a new user in mc and tiling; the microphone: a way with the mouse in xp, the microphone key in every look; the glass chat of construct scrolls; **first takes of all four films**, looked through |
+| 12-29 | done early on 12-28: the microphone (mouse in xp, key in every look), the glass chat scrolls. A new user in mc and tiling (Petra, Anton: running); **first takes of all four films**, looked through |
 | 12-30 | what the films show (floating and tags by mouse in tiling: done on 12-28) |
 | 12-31 | the same, with a fresh user in the look that changed most; tidy workspace and `/tmp/xr` |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
@@ -71,7 +72,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 ## Open list
 - **All:** the notice of a screenshot is gone after 6 to 10 s; helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
-- **tiling:** "Open Document" becomes the largest tile, the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
+- **tiling:** the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **mc:** small writing from a sofa; no arrow up, bold Inter in the question,
