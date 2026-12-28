@@ -1991,11 +1991,11 @@ mod tests {
         let bar = std::sync::Arc::new(std::sync::atomic::AtomicI32::new(0));
         let high = std::sync::Arc::clone(&bar);
         let core = chora_kit::testing::FakeCore::start();
-        core.respond(move |method, _| {
+        core.outputs_by(move || {
             let y = high.load(std::sync::atomic::Ordering::SeqCst);
             let mut output = screen("DP-1", [1280, 800]);
             output["work_area"] = serde_json::json!([0, y, 1280, 800 - y]);
-            (method == "output.list").then(|| serde_json::json!([output]))
+            serde_json::json!([output])
         });
         agent.rt = core.runtime(NAME);
         agent.values.quiet = true;
