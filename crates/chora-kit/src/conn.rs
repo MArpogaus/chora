@@ -263,6 +263,24 @@ impl Conn {
         Ok(())
     }
 
+    /// Applies a change of nodes that may be gone, as a mark under the
+    /// pointer that leaves because its button went; whether the change
+    /// was made. Any other refusal logs.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails.
+    pub fn apply_if_there(&mut self, commands: Vec<Command>) -> Result<bool, ClientError> {
+        let refused = self.try_apply(commands)?;
+        if let Some(err) = &refused
+            && err.code != RpcError::UNKNOWN_NODE
+            && !err.is_gone_surface()
+        {
+            eprintln!("{}: {err}", self.name);
+        }
+        Ok(refused.is_none())
+    }
+
     /// The nodes that match a selector.
     ///
     /// # Errors

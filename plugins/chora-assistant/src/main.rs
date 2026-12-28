@@ -631,7 +631,7 @@ impl Agent {
         } else if self.hovered.as_deref() == Some(node) {
             self.hovered = None;
         }
-        let _ = self.apply(vec![chat::show_mark(&mark, over)]);
+        let _ = (self.rt.conn).apply_if_there(vec![chat::show_mark(&mark, over)]);
         Vec::new()
     }
 

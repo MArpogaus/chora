@@ -65,11 +65,35 @@ fn a_rejected_transaction_is_returned_or_logged_not_failed() {
         }]
     };
     let err = conn.try_apply(attach()).unwrap();
-    assert_eq!(err.map(|e| e.code), Some(RpcError::REJECTED));
+    assert_eq!(err.map(|e| e.code), Some(RpcError::UNKNOWN_NODE));
     assert!(
         conn.apply(attach()).is_ok(),
         "apply only logs the rejection"
     );
+}
+
+/// A change of a node that may be gone tells whether the node was there.
+#[test]
+fn a_change_of_a_node_that_is_gone_is_no_error() {
+    let core = FakeCore::start();
+    let mut conn = core.connect("probe");
+    let change = |id: &str| {
+        vec![Command::Update {
+            id: id.into(),
+            props: chora_scene::PropsUpdate::default(),
+        }]
+    };
+    let gone = conn.try_apply(change("mark")).unwrap();
+    assert_eq!(gone.map(|e| e.code), Some(RpcError::UNKNOWN_NODE));
+    assert!(!conn.apply_if_there(change("mark")).unwrap());
+    let made = Command::Create {
+        id: "mark".into(),
+        parent: ROOT.into(),
+        kind: chora_scene::NodeKind::Group,
+        props: chora_scene::PropsUpdate::default(),
+    };
+    conn.apply(vec![made]).unwrap();
+    assert!(conn.apply_if_there(change("mark")).unwrap());
 }
 
 /// A call answers within its time, and the answer is the one of the core.

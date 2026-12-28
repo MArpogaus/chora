@@ -160,7 +160,9 @@ impl Mc {
         else {
             return Ok(());
         };
-        self.apply(vec![mark_shown(base, on)])
+        let mark = vec![mark_shown(base, on)];
+        self.note_writes(&mark);
+        self.rt.conn.apply_if_there(mark).map(drop)
     }
 
     /// What a click on a hit does: a key row acts as its key, a helper
