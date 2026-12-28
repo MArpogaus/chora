@@ -21,7 +21,7 @@ Verdict: CORRECT
 - [ ] 2026-12-28 Read dev's own run of cf56a3289 to its end and tell the owner the result; push 67504f03a and read its CI.
 - [x] 2026-12-28 Move the "stays 3 s" check into `gate-tiling-notice.sh`, remove `gate-tiling-print-notice.sh`; use `relayout_still` in
       `resize.rs`.
+      Done: c9f84df31 and e9d0915c8, their gates green in CI.
 - [x] 2026-12-28 Empty `ct3`, make the gates remove their temporary folders, remove `/home/user/notes` if this session made it, note the
       measured free space.
       Done: 31 GB free (was 17); gates and tour tests leave no folder (c9f84df31); `/home/user/notes` was ours and is gone.
-      Done: c9f84df31 and e9d0915c8, their gates green in CI.
