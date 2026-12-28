@@ -2495,6 +2495,12 @@ the pointer from its grip, as with <code>Super+drag</code>. A drag in the window
 is the client's (a terminal selects text). The grip is the
 clear <code>txg-ID</code>, 24 px high, over the pill <code>txp-ID</code> with the
 dots <code>txh0-ID</code> to <code>txh5-ID</code>; <code>tests/gate-tiling-drag.sh</code> checks it.</p>
+<p>The space between the masters and the stack takes a drag too: the share of
+the masters follows the pointer, as with <code>inc_master_width</code>, in the four
+tile layouts. Under the pointer a pill of 56 by 4 px in <code>muted</code> shows in its
+middle. It is the group <code>tsg-OUTPUT</code> below the windows, with the clear
+<code>tse-OUTPUT</code> that takes the drag and the pill <code>tsm-OUTPUT</code>. Without an inner
+gap there is no space to drag.</p>
 <p>With <code>look.animations</code> (on by default) every motion of a window and every change
 of its colours takes 220 ms.
 A new window grows out of the centre of its tile, opaque so that it is never
@@ -2930,7 +2936,8 @@ with <code>settings.reload</code>:</p>
   scene file may set its own <code>chapter.number</code>. On a page, which has no
   program, Right and Left alone turn the page as well, Home and
   XF86HomePage alone go to the first page, and Escape goes
-  back one step: it closes the full key list, else it shows the page that
+  back one step: it closes the full key list or the content that shows
+  alone in a region (<code>Super+F12</code>), else it shows the page that
   showed before. The page of a window (a program that mc adopted, or the
   window of an app scene) shows the column beside the window, with its
   doors and the key list. A window gets every key that it needs in normal
@@ -3196,7 +3203,7 @@ show the JSON without chora:</p>
 </tr>
 <tr>
 <td><code>system.py [--every S] [--once]</code></td>
-<td>the scene <code>mission</code>, every 5 seconds: load with a cpu sparkline of the last 24 rounds, the busy processes, the errors of the journal today, the failed units, host facts</td>
+<td>the scene <code>mission</code>, every 5 seconds: load with a cpu sparkline of the last 12 rounds, the busy processes, the errors of the journal today, the failed units, host facts</td>
 <td><code>/proc/stat</code>, <code>/proc/meminfo</code>, <code>/proc/net/dev</code>, <code>/sys/class/thermal</code>, <code>ps</code>; once a minute <code>journalctl -p err -b --since today -o json</code>, <code>systemctl --failed</code> and <code>systemctl --user --failed</code></td>
 </tr>
 <tr>
@@ -3954,7 +3961,8 @@ card closes after its time: the shortest time by default, a time of the
 client between the shortest and the longest time, and never for a time
 of 0, until a click. The time that a plugin names in <code>notify.show</code> is
 kept as it is, and that card shows at once: it answers what you just
-did, such as a key for the volume. A card that ends by itself shows
+did, such as a key for the volume. Such a card ends the one before it with
+the same title, as of the screenshot before. A card that ends by itself shows
 before one that stays until a click, which comes back after it. A click
 on the close button dismisses the card; a
 click on the card invokes the action <code>default</code> of the notification, if
@@ -4635,6 +4643,9 @@ a notification server it writes the same words to its log:</p>
   one. The end is checked once a second, so a message can come up to a
   second late.</li>
 <li>For a file of the desktop, NAME is the name of the file, not <code>xdg-open</code>.</li>
+<li>The program list of every look says the same of a program that a person
+  picks from it. One that has a window already says nothing: it handed its
+  work to that. A command typed into the list may end without a window.</li>
 </ul>
 <p>The balloon of the start needs <code>chora-notify</code>, which the unit
 <code>chora-xp-notify.service</code> starts. A program that needs X11, as the
