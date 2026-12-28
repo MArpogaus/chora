@@ -238,6 +238,14 @@ fn remember(list: &mut VecDeque<u32>, id: u32) {
     }
 }
 
+/// Whether a notification takes the place of the one on screen for good:
+/// both answer what the person did, with the same title, as two screenshots
+/// one after the other do.
+fn succeeds(note: &Note, shown: &Note) -> bool {
+    let answers = |n: &Note| matches!(n.life, Life::Own(_));
+    answers(note) && answers(shown) && note.summary == shown.summary
+}
+
 impl Queue {
     /// An empty queue; the settings give the times of the notifications.
     pub fn new(times: Config) -> Self {
@@ -309,9 +317,13 @@ impl Queue {
             self.show(note, now);
         } else if self.goes_first(&note) {
             self.waiting.retain(|n| n.id != note.id);
-            let shown = self.shown.take().map(|(shown, _)| shown);
-            self.waiting.extend(shown);
-            self.waiting.rotate_right(1);
+            if let Some((shown, _)) = self.shown.take() {
+                if succeeds(&note, &shown) {
+                    remember(&mut self.closed, shown.id);
+                } else {
+                    self.waiting.push_front(shown);
+                }
+            }
             self.show(note, now);
         } else if let Some(old) = self.waiting.iter_mut().find(|n| n.id == note.id) {
             *old = note;
@@ -1121,6 +1133,25 @@ mod tests {
         queue.expire(now + Duration::from_millis(2500));
         assert_eq!(queue.current().map(|n| n.id), Some(1));
         assert_eq!(queue.waiting_ids().len(), 0);
+    }
+
+    /// The notice of a screenshot came back after that of the next one.
+    #[test]
+    fn a_second_answer_of_the_same_kind_ends_the_first() {
+        let now = Instant::now();
+        let mut queue = queue();
+        let saved = |id, file: &str| Note {
+            life: Life::Own(6000),
+            summary: "Screenshot saved".into(),
+            body: file.into(),
+            ..note(id, 0)
+        };
+        queue.push(saved(1, "one.png"), now);
+        queue.push(saved(2, "two.png"), now);
+        assert_eq!(queue.waiting_ids().len(), 0);
+        assert_eq!(queue.closed_ids(), [1]);
+        queue.expire(now + Duration::from_secs(6));
+        assert_eq!(queue.current().map(|n| n.id), None);
     }
 
     #[test]
