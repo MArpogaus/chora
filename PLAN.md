@@ -18,7 +18,7 @@ notes tight. Push back on contradictions.
   tests leave no folders.
   The notice "Starting ..." stays until the window
   shows, the words of tiling's bar stay in place with the volume, the bar speaks German. A window given to another look shows after 230 ms instead of 400 (6448768b5, release build): foot and the core waited for
-  each other until the deadline; committed only. In CI: 61b03b2e7, mc without the key for the empty
+  each other until the deadline; 14 gates of handing over green in Fedora, in CI. Goes to dev with it, CI green: 61b03b2e7, mc without the key for the empty
   test sheet (Super+F12; tell the owner). Then step 8.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 31 GB free on 12-28, after
   `/tmp/claude-0/ct3` was emptied; its links `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
@@ -70,4 +70,5 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **mc:** small writing from a sofa; no arrow up, bold Inter in the question,
 - **After 3 January:** a click on a row of the key list acts in tiling and construct too, as in mc (shared code). Owner's word: two windows on one page in mc (its design is one).
-- **Tests:** One `clock.step` over 10 s in round 96, cause unknown.
+- **Tests:** One `clock.step` over 10 s as a burn began (film of round 96, disk full then; not again in round 97; cause not proven). Only films
+  and tests call it. Watch the takes of step 8.
