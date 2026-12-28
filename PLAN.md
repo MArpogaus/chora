@@ -42,7 +42,7 @@ notes tight. Push back on contradictions.
 | Day | Work |
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
-| 12-29 | **mc and construct take the launcher of the kit** (they call fuzzel themselves: a plain terminal, no word when nothing is found); a new user in mc and tiling (the round of 12-28 had a wrong set-up); "Listening": each look needs a way with the mouse to switch the microphone off; **first takes of all four films**, looked through |
+| 12-29 | a new user in mc and tiling (the round of 12-28 had a wrong set-up); "Listening": each look needs a way with the mouse to switch the microphone off; **first takes of all four films**, looked through |
 | 12-30 | what the films show; tiling: a way with the mouse to float a window and to send it to a tag (two users missed it) |
 | 12-31 | the same, with a fresh user in the look that changed most; tidy workspace and `/tmp/xr` |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |

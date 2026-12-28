@@ -86,9 +86,9 @@ Since eaba5564b the session sets the flag itself.
 | Finding | Outcome |
 |---|---|
 | Both: a click on the notice of a screenshot opens nothing; Ines: Super+Shift+S does nothing | this machine has no xdg-open and no slurp; chora said nothing then, now a notice does (41b1b0ab7) |
-| Both: a terminal from the list of programs has tiny letters and no margin, the one from Super+Enter not | tiling: only here, where the entry of foot has another name than on Fedora. mc: real, it calls fuzzel itself; 12-29 |
-| Karl: a search in the list that finds nothing shows an empty box | the same cause: mc and construct do not use the launcher of the kit; 12-29 |
-| Karl: "Starting" is red like an alarm, the failure plain | to look at |
+| Both: a terminal from the list of programs has tiny letters and no margin, the one from Super+Enter not | fixed: the list started a plain foot in mc and construct; in tiling chance chose between two entries named Foot |
+| Karl: a search in the list that finds nothing shows an empty box | the box of fuzzel while typing; Enter then says "Nothing found" |
+| Karl: "Starting" is red like an alarm, the failure plain | fixed (fede71179): red is only for an urgent notice |
 | Karl: "Nothing planned today" beside "There is no calendar yet" | to look at |
 | Ines: dragging a window onto a number in the bar does nothing; no mouse way to free a window (third user) | 12-30 |
 | Ines: "Open Document" becomes the largest tile instead of a small box on top | to look at: a dialog of a program must float |
