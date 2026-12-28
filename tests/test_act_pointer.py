@@ -26,6 +26,9 @@ import sys
 import tempfile
 import unittest
 
+TEMPORARY = tempfile.TemporaryDirectory(prefix="chora-test-")
+tempfile.tempdir = TEMPORARY.name
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ACT = os.path.join(HERE, "persona", "act.py")
 MIN_MOVES = 3

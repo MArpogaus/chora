@@ -33,6 +33,9 @@ sys.path.insert(0, str(ROOT / "tests" / "acts"))
 
 import playbook  # noqa: E402
 
+TEMPORARY = tempfile.TemporaryDirectory(prefix="chora-test-")
+tempfile.tempdir = os.environ["TMPDIR"] = TEMPORARY.name
+
 
 def snap(toplevels=(), nodes=(), cube=None, boxes=None):
     nodes = list(nodes)

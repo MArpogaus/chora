@@ -26,6 +26,9 @@ import harness  # noqa: E402
 import invariants  # noqa: E402
 from harness import Act, Expect, Snapshot  # noqa: E402
 
+TEMPORARY = tempfile.TemporaryDirectory(prefix="chora-test-")
+tempfile.tempdir = TEMPORARY.name
+
 
 def surface(sid, owner, output="HEADLESS-1", focused=False, rect=(10, 10, 300, 200)):
     node = {

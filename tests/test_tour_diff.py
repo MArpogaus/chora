@@ -19,6 +19,9 @@ import tempfile
 import unittest
 import zlib
 
+TEMPORARY = tempfile.TemporaryDirectory(prefix="chora-test-")
+tempfile.tempdir = TEMPORARY.name
+
 HERE = pathlib.Path(__file__).resolve().parent
 
 

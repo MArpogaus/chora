@@ -34,6 +34,9 @@ import test_acts  # noqa: E402
 import tour  # noqa: E402
 from harness import Expect  # noqa: E402
 
+TEMPORARY = tempfile.TemporaryDirectory(prefix="chora-test-")
+tempfile.tempdir = TEMPORARY.name
+
 _spec = importlib.util.spec_from_file_location("tour_run", ROOT / "demo" / "tour" / "run.py")
 run = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(run)
