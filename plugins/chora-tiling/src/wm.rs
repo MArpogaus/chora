@@ -461,6 +461,13 @@ impl Wm {
         self.focus_only(id);
     }
 
+    /// The mark of a window that asks for the person goes once they are
+    /// there: on a tag that they come to, the focused window has it no
+    /// more.
+    pub fn answer_urgent(&mut self) {
+        self.with_focused(|window| window.urgent = false);
+    }
+
     /// Focuses a window and its output, without a raise.
     fn focus_only(&mut self, id: &str) {
         let Some(window) = self.window_mut(id) else {
@@ -1957,6 +1964,19 @@ mod tests {
         wm.act(&Own::FocusUrgent);
         assert_eq!(wm.focused(), Some("b"));
         assert_eq!(wm.shown_windows(), ["b", "a"]);
+    }
+
+    #[test]
+    fn a_window_that_asks_loses_its_mark_when_the_person_comes_to_its_tag() {
+        let mut wm = wm(&["a"]);
+        wm.act(&Own::ViewTag(2));
+        wm.request("a", SurfaceRequest::Activate);
+        wm.answer_urgent();
+        assert!(wm.tags()[0].tags[0].urgent, "nobody saw it");
+        wm.act(&Own::ViewTag(1));
+        wm.answer_urgent();
+        assert!(!wm.tags()[0].tags[0].urgent);
+        assert_eq!(wm.arrange()[0].mark, Mark::Focus);
     }
 
     #[test]
