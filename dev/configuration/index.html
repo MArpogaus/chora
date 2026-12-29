@@ -2409,8 +2409,8 @@ default map:</p>
 <p>The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
 A window can be on several tags, and an output can show several tags. A
-program that a binding starts opens its window on the tag that showed at
-the press, also when the person goes on to another tag before it comes. A
+program that a binding or the program list starts opens its window on the
+tag that showed at that moment, also when the person goes on to another tag before it comes. A
 floating, maximized or fullscreen window leaves the tiles. A floating
 window stays above the tiles, also when one of them has the focus, and
 above a fullscreen window when it was raised after it. A tile that is
@@ -2598,6 +2598,11 @@ later <code>settings.set</code> or <code>settings.reload</code> leaves it as it 
 <td><code>window.give</code></td>
 <td><code>surface</code>, and <code>to</code>: a client name</td>
 <td><code>MOD+BTN_LEFT</code> with a drop on another window manager: hands the window to <code>to</code> (D55), and answers with its id</td>
+</tr>
+<tr>
+<td><code>starts_here</code></td>
+<td><code>token</code>: the activation token of a start</td>
+<td>nothing by hand: the program list calls it, so that the window with that token opens on the tag that shows now</td>
 </tr>
 <tr>
 <td><code>view_tag</code></td>
