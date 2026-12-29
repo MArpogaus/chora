@@ -196,7 +196,7 @@ Emil's round holds: windows stand left, right and ahead, and the words say where
 | The list always marks its first row | fixed: it marks the window before the last one (822f41615) |
 | Room white when standing far out before a window | open list, looks only |
 | "Into face": black for 1.5 s while XP starts; the new cylinder stands in front of the window in use | known, open list |
-| A pane dropped above the cylinder vanished behind it; after a turn back to a desktop no window had the keyboard | open, to repeat |
+| A pane dropped above the cylinder vanished behind it; after a turn back to a desktop no window had the keyboard | the first repeated and fixed on 12-29: a window let go behind a cylinder rests before it; the second not seen again (ninth round) |
 | Esc on the cube takes it away without a word; "Fly in" names no key; far windows pale and without a name; jagged top edge of the cube | open list |
 | No way out shown inside a desktop (second user) | question 1 to the owner |
 
@@ -223,3 +223,17 @@ it: no program to write in and no file manager on this machine. Goals 6 and 7 (p
 | Greta: no way by mouse to bring a window to another desktop | open list (new detail in xp needs the owner's word); by key it is `Ctrl+Alt+Shift+Left` and `Right` |
 | Greta: "Move" and "Size" grey in the window menu; the clip lies over a maximised window; slow openings without an hourglass | open list; xp is frozen but for bugs |
 | Vera's window without the keyboard after a turn back | not seen again: with a program on each desktop, the turn back gives the keyboard to the one used there last |
+
+**Karl** (knows Windows XP well), the half of xp that Greta did not reach, on 429cab3ac: all seven goals reached, two of them in part. "Not yet":
+no folder opens, and the Start menu offered to log off when a program's name was typed.
+
+| Finding | Outcome |
+| --- | --- |
+| Karl: a letter does nothing in the Start menu, and "l" opens Log Off although LibreOffice stands there | **a bug**, fixed (e06a483ee): a letter goes to the next entry that begins with it, as on XP; L and U only where nothing begins with them |
+| Karl, Greta: My Computer opens nothing, no file manager | question to the owner: which file manager comes with the package |
+| Karl: Cascade, then the minimised Notepad comes back exactly over another window | as on XP: Cascade leaves minimised windows out, and one comes back to its own place |
+| Karl: the clip gives the same answer to everything | the stand-in of the test |
+| Karl: grey rows without a reason (Power on the Screen Saver tab, Properties, Task Manager), "HEADLESS-1 on chora", no "New" on the desktop | xp is frozen; "HEADLESS-1" is this machine |
+| Karl: no hourglass while a window opens; names of the icons hard to read on the hills; "foot" for Terminal | open list |
+
+Liked by Karl: Windows key, Print, Escape and arrows as known; the notice names file and folder; both dialogs cancel cleanly.
