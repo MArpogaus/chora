@@ -174,11 +174,17 @@ impl Construct {
         self.tell(&words);
     }
 
+    /// Whether a program that the person started has no window yet: what
+    /// they type meanwhile is meant for it.
+    fn starts_one(&self) -> bool {
+        self.waiting.iter().any(|w| w.key && !w.stale())
+    }
+
     /// A typed key did nothing: the HUD says that the keys walk and which
     /// key shows them, at most once in [`KEYS_WALK_AGAIN`].
     pub(crate) fn keys_walk(&mut self) {
         let now = Instant::now();
-        if !keys_walk_due(self.keys_walked, now) {
+        if self.starts_one() || !keys_walk_due(self.keys_walked, now) {
             return;
         }
         self.keys_walked = Some(now);

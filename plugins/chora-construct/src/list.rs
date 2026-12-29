@@ -2,8 +2,8 @@
 //! choice, and giving a window to a manager.
 
 use super::{
-    ClientError, Construct, Entry, Filter, Hold, ListState, NAME, PaneFile, Query, Row, RpcError,
-    Value, give, handed_over, hud, json, space, takes_the_camera, unique,
+    ClientError, Construct, Entry, Filter, Hold, ListState, NAME, PaneFile, Pose, Query, Row,
+    RpcError, Value, give, handed_over, hud, json, space, takes_the_camera, unique,
 };
 use chora_scene::ipc::MethodCall;
 
@@ -39,6 +39,11 @@ impl Construct {
     /// owner that have no pane, but not the launcher's own window. A pane
     /// behind the resting front face of the cube is `covered`.
     pub(crate) fn windows(&mut self) -> Result<Vec<Entry>, ClientError> {
+        self.windows_from(&self.pose.clone())
+    }
+
+    /// The windows as [`Self::windows`] has them, in sight or not from `pose`.
+    pub(crate) fn windows_from(&mut self, pose: &Pose) -> Result<Vec<Entry>, ClientError> {
         let nodes = self.rt.conn.query("kind:surface")?;
         let far = self.radius();
         let mut out: Vec<Entry> = (self.panes.iter())
@@ -49,14 +54,10 @@ impl Construct {
                     name: p.name.clone(),
                     surface: surface.into(),
                     owner: node.and_then(|n| n.owner.clone()),
-                    pane: if self
-                        .cube
-                        .as_ref()
-                        .is_some_and(|c| c.covers(&self.pose, p.at))
-                    {
+                    pane: if self.cube.as_ref().is_some_and(|c| c.covers(pose, p.at)) {
                         "covered"
                     } else {
-                        space::sight(&self.lens, &self.pose, p.spot(), far)
+                        space::sight(&self.lens, pose, p.spot(), far)
                     },
                     size: None,
                 })

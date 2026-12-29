@@ -382,6 +382,57 @@ mod tests {
         assert_eq!(rows(), 1, "a window went");
     }
 
+    /// A search of the window list that finds nothing says so, counts
+    /// nothing and offers no window to fly to.
+    #[test]
+    fn a_search_of_the_window_list_without_a_window_says_so() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "list-empty");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.open_list().unwrap();
+        let shown = |id: &str| {
+            let id = format!("{}-{id}", crate::command::LIST_BODY);
+            core.model().lock().unwrap().scene.node(&id).is_some()
+        };
+        assert!(!shown("empty") && shown("foot-2-word"));
+        construct.list.as_mut().unwrap().query = "zzqq".into();
+        construct.draw_list(false).unwrap();
+        assert!(shown("empty"), "the words in place of the rows");
+        assert!(shown("foot-0-word") && !shown("foot-1-word"), "Esc alone");
+    }
+
+    /// The window list tells where a window is from the place that the
+    /// camera flies to, so that no row is wrong when it gets there.
+    #[test]
+    fn the_window_list_tells_the_side_from_the_end_of_the_flight() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "list-side");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.glide = None;
+        let at = construct.panes[0].at;
+        let mut behind = construct.pose;
+        (behind.x, behind.z) = (at[0], at[1] + 3000.0);
+        let mut before = construct.pose;
+        (before.x, before.z) = (at[0], at[1] - 3000.0);
+        let note = |construct: &mut Construct| construct.window_rows().unwrap()[0].note.clone();
+        construct.pose = behind;
+        let from_behind = note(&mut construct);
+        construct.pose = before;
+        let from_before = note(&mut construct);
+        assert_eq!(
+            [from_behind.as_str(), &from_before],
+            ["behind you", "ahead"]
+        );
+        construct.glide_to(behind, 500.0, None);
+        assert_eq!(note(&mut construct), from_behind);
+        construct.glide = None;
+        let far = 2.0 * construct.radius();
+        construct.pose.z = at[1] + (before.z - at[1]) * far / 3000.0;
+        assert_eq!(note(&mut construct), from_before, "far, not behind");
+    }
+
     /// The state tells where a window came from, and no token.
     #[test]
     fn the_state_tells_the_origin_of_a_window() {

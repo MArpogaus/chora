@@ -63,7 +63,9 @@ pub struct ListModel<'a> {
     pub query: &'a str,
     pub count: String,
     pub placeholder: String,
-    pub footer: [(Vec<String>, String); 3],
+    /// The words in place of the rows when there are none.
+    pub empty: &'a str,
+    pub footer: &'a [(Vec<String>, String)],
     pub thumb_shader: Option<&'a str>,
 }
 
@@ -284,10 +286,20 @@ pub fn list(look: &Look, model: &ListModel<'_>, parent: &str, out: [f64; 2]) -> 
         let ry = top + k as f64 * (ROW + 2.0);
         commands.extend(window_row(look, model, (k, row), ry));
     }
+    if model.rows.is_empty() {
+        commands.push(text(
+            look,
+            &format!("{LIST_BODY}-empty"),
+            LIST_BODY,
+            (face(Type::Text, 400), model.empty),
+            [2.0 * UNIT, top + 16.0],
+            m.muted,
+        ));
+    }
     commands.extend(footer(
         look,
         LIST_BODY,
-        &model.footer,
+        model.footer,
         top + rows_h,
         (LIST_WIDTH, false),
     ));
@@ -1293,7 +1305,8 @@ mod tests {
             query: "",
             count: String::new(),
             placeholder: String::new(),
-            footer: [close(), close(), close()],
+            empty: "",
+            footer: &[close(), close(), close()],
             thumb_shader: None,
         };
         let windows = list(&look, &model, "root", [1280.0, 720.0]);

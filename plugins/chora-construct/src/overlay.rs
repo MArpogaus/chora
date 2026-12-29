@@ -37,11 +37,12 @@ impl Construct {
         if let Some(list) = self.list.as_mut() {
             list.sel = sel;
         }
+        let found = rows.len();
         let first = (sel + 1).saturating_sub(LIST_ROWS);
         let shown: Vec<crate::command::WindowRow> =
             rows.into_iter().skip(first).take(LIST_ROWS).collect();
         let language = Language::of_session();
-        let count = rows_count(self.windows()?.len(), language, giving);
+        let count = rows_count(found, language, giving);
         let out = [self.lens.w, self.lens.h];
         let thumb = self.thumb_shader.clone();
         let mut commands = Vec::new();
@@ -69,7 +70,7 @@ impl Construct {
                 ..PropsUpdate::default()
             },
         ));
-        let footer = [
+        let mut footer = vec![
             (
                 vec!["↑".to_owned(), "↓".to_owned()],
                 Word::Choose.text(language).to_owned(),
@@ -80,6 +81,9 @@ impl Construct {
             ),
             (vec!["Esc".to_owned()], close_word(&query, language)),
         ];
+        if found == 0 {
+            footer.drain(..2);
+        }
         let placeholder = Word::FindWindow.text(language).to_owned();
         commands.extend(self.fitted(|s| {
             let model = crate::command::ListModel {
@@ -89,7 +93,8 @@ impl Construct {
                 query: &query,
                 count: count.clone(),
                 placeholder: placeholder.clone(),
-                footer: footer.clone(),
+                empty: Word::NoWindowFound.text(language),
+                footer: &footer,
                 thumb_shader: Some(&thumb),
             };
             crate::command::list(&s.styled(), &model, LIST, out)
@@ -117,7 +122,7 @@ impl Construct {
     /// person; the window managers while it gives a window.
     pub(crate) fn window_rows(&mut self) -> Result<Vec<crate::command::WindowRow>, ClientError> {
         let rows = self.rows()?;
-        let entries = self.windows()?;
+        let entries = self.windows_from(&self.target())?;
         Ok(rows
             .into_iter()
             .map(|row| {
@@ -141,19 +146,16 @@ impl Construct {
             .map(|p| p.size)
     }
 
-    /// Where a window is from the camera: ahead, left, right, behind, on
-    /// the cube or not in view.
+    /// Where a window is from the place that the camera is at or on its way
+    /// to: ahead, left, right, behind, on the cube or not in view. A
+    /// window far away or past the edge of the screen has its side too.
     pub(crate) fn bearing(&self, entry: &crate::Entry) -> String {
         let faces = self.cube.as_ref().map(|_| self.face_manager());
         if entry.pane == "none" && faces.is_some() && entry.owner == faces {
             return "on the cube".into();
         }
-        if entry.pane != "shown" {
-            return if entry.pane == "none" || entry.pane == "covered" {
-                "not in view".into()
-            } else {
-                "behind you".into()
-            };
+        if entry.pane == "none" || entry.pane == "covered" {
+            return "not in view".into();
         }
         let Some(pane) = self
             .panes
@@ -162,11 +164,8 @@ impl Construct {
         else {
             return String::new();
         };
-        side(
-            self.pose.forward(),
-            [pane.at[0] - self.pose.x, pane.at[1] - self.pose.z],
-        )
-        .into()
+        let pose = self.target();
+        side(pose.forward(), [pane.at[0] - pose.x, pane.at[1] - pose.z]).into()
     }
 
     /// The glass of the elements over the space: the one of the theme of the

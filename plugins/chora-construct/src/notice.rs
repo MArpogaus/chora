@@ -113,6 +113,21 @@ mod tests {
         assert_eq!(shown(&core).len(), 1);
     }
 
+    /// What the person types while the terminal that they started has no
+    /// window yet is meant for it: no notice says that the keys walk.
+    #[test]
+    fn typed_text_gives_no_notice_while_a_terminal_starts() {
+        let (mut c, core) = construct("notice-start", false);
+        core.answer_with(notice::SHOW, json!({"id": 3}));
+        c.settings.value.common.system.programs.terminal = Some("true".into());
+        c.start_terminal();
+        c.keys_walk();
+        assert_eq!(shown(&core).len(), 0, "the terminal is on its way");
+        c.waiting.clear();
+        c.keys_walk();
+        assert_eq!(shown(&core).len(), 1);
+    }
+
     /// A notice that finds no server is logged, and the construct goes on.
     #[test]
     fn a_notice_without_a_server_does_not_stop_the_construct() {
