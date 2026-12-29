@@ -1882,7 +1882,7 @@ group deeper in the tree has no effect.</p>
 <tr>
 <td><code>border</code></td>
 <td>rect, shader</td>
-<td><code>{"width": w, "color": [r, g, b, a]}</code>: a line of <code>w</code> logical pixels along the inner edge; the rect becomes a layer; <code>null</code> removes it. A shader node keeps its <code>color</code>, <code>radius</code> and <code>border</code> as its plain form: they show once the watchdog took its shader (<code>effects.dropped</code>)</td>
+<td><code>{"width": w, "color": [r, g, b, a]}</code>: a line of <code>w</code> logical pixels along the inner edge; the rect becomes a layer; <code>null</code> removes it. A shader node keeps its <code>color</code>, <code>radius</code> and <code>border</code> as its plain form: they show once the watchdog took its shader (<code>effects.dropped</code>), under the node texture that it reads, if its <code>uniforms</code> name exactly one</td>
 </tr>
 <tr>
 <td><code>backdrop</code></td>
@@ -2715,7 +2715,7 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 </tr>
 <tr>
 <td><code>effects.dropped</code></td>
-<td>the watchdog removed the effects, the meshes, the backdrops and the shaders of shader nodes of <code>client</code>, so a glass rect shows its plain tint; a perspective stays, because frames were slow for two seconds and its visible nodes cost the most; if frames stay slow and that client's own load reaches the owner budget (D57), the core disconnects it and removes its nodes, also with <code>keep_nodes</code> or <code>resume</code>; below the budget the slowdown is shared, the effects of all clients go and none is disconnected</td>
+<td>the watchdog removed the effects, the meshes, the backdrops and the shaders of shader nodes of <code>client</code>, so a glass rect shows its plain tint and a shader node that reads one node texture shows it as it is; a perspective stays, because frames were slow for two seconds and its visible nodes cost the most; if frames stay slow and that client's own load reaches the owner budget (D57), the core disconnects it and removes its nodes, also with <code>keep_nodes</code> or <code>resume</code>; below the budget the slowdown is shared, the effects of all clients go and none is disconnected</td>
 </tr>
 <tr>
 <td><code>output.changed</code></td>

@@ -3301,7 +3301,8 @@ with the key that the settings name. Turn, then choose it with <code>Tab</code> 
 window manager gives to the construct follows the same rule. A window
 that the person opens with <code>Super+t</code>, <code>Super+space</code> or the launcher, a
 pane of a construct file and a choice in the window list come also when
-the view is full, beside the panes in the way. The camera flies into the
+the view is full: beside the panes in the way or, with no room there,
+round the person at <code>pane_distance</code>. The camera flies into the
 pane of a window that the person opened, so that it shows at 1:1 and
 has the keyboard; the fly-out key leaves it. The space lies on
 the screen root of the output (<code>screen:NAME</code>), not under <code>root</code>, so it
@@ -3337,7 +3338,7 @@ flies into that pane. The frame of a pane is the buffer of its window: the
 pane takes the size of every new buffer, so no strip of the frame shows
 beside the window. At the end of the fly-in, the window itself shows
 at 1:1 pixels and takes the keyboard and the pointer. <code>Alt+Escape</code>
-flies back to the pose before. <code>tests/gate-construct-3d.sh</code> checks the
+flies back to the pose before, turned to the pane when it does not show from there. <code>tests/gate-construct-3d.sh</code> checks the
 direct input.</p>
 <p><code>Super+t</code> starts the terminal, and its window becomes a pane in the view
 direction. <code>Super+space</code> starts the launcher. The launcher itself is no pane:
@@ -3375,12 +3376,12 @@ closes. The pane goes when the window closes.
 <tr>
 <td><code>radius</code></td>
 <td><code>6000</code></td>
-<td>the leash radius R around the start point, in logical pixels, for a construct without its own</td>
+<td>the leash radius R around the start point, in logical pixels, for a construct without its own; a wider output than 1280 scales it with its width</td>
 </tr>
 <tr>
 <td><code>pane_distance</code></td>
 <td><code>2000</code></td>
-<td>how far ahead a new pane appears, in logical pixels</td>
+<td>how far ahead a new pane appears, in logical pixels; a wider output than 1280 scales it with its width, so that a pane takes the same part of every view</td>
 </tr>
 <tr>
 <td><code>bindings</code></td>
@@ -3916,7 +3917,8 @@ where the pointer last pressed or let go, else the pane ahead. It shows
 clear, without the fog of its distance, with an accent hairline and a soft glow under it.</p>
 <p>The glow of the panels is one shader, <code>glass.frag</code>. When the watchdog
 takes the shaders (<code>effects.dropped</code>), the panels and their labels stay,
-plain, until the settings change. <code>tests/gate-construct-hud.sh</code> checks
+plain, until the settings change; so do the windows and the desktops of
+the cube, on an empty floor without images. <code>tests/gate-construct-hud.sh</code> checks
 the list, the labels, the notices and the help in both themes.</p>
 <h2 id="chora-notify">chora-notify<a class="headerlink" href="#chora-notify" title="Permanent link">&para;</a></h2>
 <p><code>chora-notify</code> is the notification server of the freedesktop specification
