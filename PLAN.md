@@ -4,10 +4,12 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-29, 00:15 UTC)
-- dev = ffdd2d8f1 (12-29); its own gates run was red once: tiling took the left button before its claim, xp beside it lost its drag. Fixed. First takes sent to the owner. The owner's live check starts from dev.
-- **Steps 1 to 6 are done, 7 runs:** seven rounds, twelve users, each finding with its outcome in `reports/users-12-28.md`. The last
-  (Emil, construct at 1920x1200, by mouse) said "not yet": from the second window on they stood far outside the room. Fixed.
+## State (12-29, 05:15 UTC)
+- dev = 72dc3d9b2 (12-29), all of its own runs green. The red run before it had a real cause: tiling took the left button before its
+  claim, xp beside it lost its drag. The owner's live check starts from dev.
+- **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
+- **Steps 1 to 6 are done, 7 runs:** eight rounds, thirteen users, each finding with its outcome in `reports/users-12-28.md`. The last
+  (Vera, construct, by key) said "not yet": Alt+Tab was missing and letters typed at once were lost. Built and fixed; next a fresh user.
 - **Long runs** (`reports/long-runs.md`): one short run per look with the stricter check is done; it found one fault in tiling (chat
   under the bar), fixed in 0ff11758a. The long ones again on 01-01 with the last code.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
@@ -73,7 +75,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **All:** the notice of a screenshot is gone after 6 to 10 s; helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
 - **tiling:** the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, no mark on a window kept on top, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
-- **construct:** a drag of a window's corner does nothing (Emil); words "pane", "face"; no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
+- **construct:** a drag of a window's corner does nothing (Emil); the room turns white far out, no keyboard after a turn back to a desktop, a pane behind a cylinder (Vera); words "pane", "face"; no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **tiling, chat (Petra):** the notice covers a corner of a window.
 - **mc:** small writing from a sofa; no arrow up, bold Inter in the question, enter shifts on the Agenda page (Anton).

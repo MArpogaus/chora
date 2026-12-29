@@ -58,3 +58,6 @@ Tiling again with the repair, same seed, 14 minutes: 51 rounds, none red. No ref
 larger than the growth); the long runs of 01-01 do that.
 
 New runs only when the core or the focus code of a look changed (judge, 12-27).
+
+**At the size of the ZBook, 12-29** (72dc3d9b2, 1920x1200, 14 minutes each, seed 1229, in Fedora): construct 36 rounds, 2160 acts, none
+red (memory of the core open: too short); tiling 48 rounds, 2880 acts, none red, memory level.

@@ -182,3 +182,22 @@ three windows. What decides it for Emil: a view of all windows, and a step back 
 | Tiny letters in the terminal, small labels of the desktop | terminal: known; labels: XP, frozen |
 | "Pane", "face", "Add a cylinder" say nothing | open, words |
 | Resize by the corner does nothing; the way (Super+drag) stands only in the key list | open |
+
+## Eighth round, 12-29 (72dc3d9b2): Vera, construct at 1920x1200, by key. "Not yet"
+
+What decides it for Vera: "Alt+Tab between my last two windows, with typing that always lands in the window I chose." The room of
+Emil's round holds: windows stand left, right and ahead, and the words say where.
+
+| Finding | Outcome |
+| --- | --- |
+| Window chosen in the list, typed at once: `a` and `s` walked, the view hung crooked, the word was lost | **a bug**, fixed (822f41615): the window has the keyboard before anything is drawn, and a letter on the way walks nowhere. Measured: 150 to 200 ms of letters lost before, none after Alt+Tab now, one letter within 50 ms after the list |
+| Alt+Tab and Super+Tab do nothing in the room (second user in a row) | built: Alt+Tab goes through the windows by last use, in the room and over a face (822f41615) |
+| The list always marks its first row | fixed: it marks the window before the last one (822f41615) |
+| Room white when standing far out before a window | open list, looks only |
+| "Into face": black for 1.5 s while XP starts; the new cylinder stands in front of the window in use | known, open list |
+| A pane dropped above the cylinder vanished behind it; after a turn back to a desktop no window had the keyboard | open, to repeat |
+| Esc on the cube takes it away without a word; "Fly in" names no key; far windows pale and without a name; jagged top edge of the cube | open list |
+| No way out shown inside a desktop (second user) | question 1 to the owner |
+
+Liked: the start card, the hints at the bottom, the blue frame, "behind you, left, ahead", H for home, the keyboard comes back after
+the helper and a screenshot.
