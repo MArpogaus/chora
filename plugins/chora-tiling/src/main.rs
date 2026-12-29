@@ -878,7 +878,7 @@ impl Tiling {
                 .set_output(&output.name, output.layout_area(), full_area(&output));
             self.book.set_output(&output.name);
         }
-        self.grab_without_claim()?;
+        self.grab_all()?;
         let kept = self.query(&format!("owner:{NAME}"))?;
         if kept.iter().any(|n| n["id"] == NAME) {
             self.restore(&kept);
@@ -897,11 +897,7 @@ impl Tiling {
                 self.settle(changes)?;
             }
         }
-        self.relayout()?;
-        if self.claimed.is_none() {
-            self.grab_all()?;
-        }
-        Ok(())
+        self.relayout()
     }
 
     /// Rebuilds the model from the meta of the kept nodes
@@ -926,38 +922,32 @@ impl Tiling {
         }
     }
 
-    /// Grabs every binding of the configuration. A binding that another
-    /// client holds only logs.
-    fn grab_all(&mut self) -> Result<(), ClientError> {
-        self.grab_bindings(|_| true)
-    }
-
-    /// Grabs the bindings that need no claim, as [`Self::grab_all`], before
-    /// the first node exists. The pointer buttons and the media keys wait
-    /// for the claim, which the relayout sets and grabs for. Tiling swallows
-    /// at once too: a window manager that came earlier lets its swallow go
-    /// only when it hears that tiling swallows (D118), so a chord of a look
-    /// that joins is never free in between.
-    fn grab_without_claim(&mut self) -> Result<(), ClientError> {
-        self.grab_bindings(|key| !chora_kit::runtime::needs_claim(key))
-    }
-
-    /// Grabs the bindings of the configuration that `wanted` accepts, the
-    /// give keys, the drag of the title bars and the swallowed chords.
+    /// Grabs the bindings of the configuration, the give keys, the drag of
+    /// the title bars and the swallowed chords. A binding that another
+    /// client holds only logs. The pointer buttons and the media keys wait
+    /// for the claim, which the relayout sets and grabs for: a button that
+    /// tiling held without one would be refused to every other window
+    /// manager, for good. Tiling swallows at once, before its first node
+    /// exists: a window manager that came earlier lets its swallow go only
+    /// when it hears that tiling swallows (D118), so a chord of a look that
+    /// joins is never free in between.
     #[allow(clippy::expect_used, reason = "the configuration checks its bindings")]
-    fn grab_bindings(&mut self, wanted: impl Fn(&str) -> bool) -> Result<(), ClientError> {
+    fn grab_all(&mut self) -> Result<(), ClientError> {
+        let claimed = self.claimed.is_some();
         let bindings = self.wm.config.common.bindings.clone();
         self.rt
             .give_keys(Some(|to| Action::System(System::Give(to.into()))));
         self.rt
             .accept_injected(self.wm.config.common.test_accept_injected_keys);
-        for (text, action) in bindings.into_iter().filter(|(text, _)| wanted(text)) {
+        for (text, action) in bindings {
             let binding = self
                 .wm
                 .config
                 .binding(&text)
                 .expect("the configuration checks its bindings");
-            self.rt.grab(binding, action)?;
+            if claimed || !chora_kit::runtime::needs_claim(&binding.to_string()) {
+                self.rt.grab(binding, action)?;
+            }
         }
         self.rt.grab_give_keys()?;
         let moves = MOVE.parse().expect("move is a binding");
@@ -2113,6 +2103,20 @@ mod tests {
         let before = grabs();
         tiling.relayout().unwrap();
         assert_eq!(grabs(), before, "only when the claim appears");
+    }
+
+    /// The core shares a pointer button only between window managers with a
+    /// claim: one that tiling took before its own was refused to xp beside
+    /// it, which then had no drag for the whole session.
+    #[test]
+    fn tiling_takes_no_pointer_button_before_its_claim() {
+        let (mut tiling, _methods) = on_fake_core("button-claim");
+        tiling.grab_all().unwrap();
+        assert!(tiling.rt.action("Super+Return").is_some());
+        assert!(tiling.rt.action("Super+BTN_LEFT").is_none(), "no claim yet");
+        tiling.wm.set_output("X", [0, 0, 100, 60], [0, 0, 100, 80]);
+        tiling.relayout().unwrap();
+        assert!(tiling.rt.action("Super+BTN_LEFT").is_some());
     }
 
     /// New settings and a new claim change the grabs. A binding that
