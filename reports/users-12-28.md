@@ -152,7 +152,7 @@ shifts on the Agenda page itself.
 ## Rosa, tiling, five to eight windows, by key: 5 of 8 goals. "Not yet"
 | Finding | Outcome |
 |---|---|
-| Ten keys without a look: new windows open on the tag where she is later, not where she asked | fixed: tiling knows the tag of each start by its activation token; the program list still opens where the person is |
+| Ten keys without a look: new windows open on the tag where she is later, not where she asked | fixed: tiling knows the tag of each start by its activation token, by key, bar and program list |
 | A window opened over a fullscreen one: every tile over it, no bar, two lines sticking out | fixed: a tile raised over it ends the fullscreen; a dialog stands over it |
 | No way to another look; Super+Alt+2 says nothing | the notice says "log out and choose it at login"; the give key without its look opens the Looks door |
 | Yellow square beside the pointer | the mark of injected input, only here |
