@@ -317,6 +317,17 @@ impl Node {
             || (self.kind == NodeKind::Shader && self.props.shader.is_none())
     }
 
+    /// Whether the node shows the node texture that it reads as it is: a
+    /// shader node whose shader the watchdog took and that reads exactly
+    /// one.
+    #[must_use]
+    pub fn shows_picture(&self) -> bool {
+        let read = |u: &&Uniform| matches!(u, Uniform::Texture(_) | Uniform::Output(_));
+        self.kind == NodeKind::Shader
+            && self.props.shader.is_none()
+            && self.props.uniforms.values().filter(read).count() == 1
+    }
+
     /// Whether the node renders into a texture of its size first: a node
     /// with a size and a mesh, or with a transform that is not a 2D
     /// translation with a positive scale, for example a rotation, a mirror

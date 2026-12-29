@@ -10,7 +10,7 @@
 use std::{
     collections::{BTreeMap, HashMap},
     ffi::CString,
-    sync::{Mutex, OnceLock},
+    sync::{Mutex, OnceLock, PoisonError},
     time::{Instant, SystemTime},
 };
 
@@ -166,6 +166,20 @@ void main() {
         color = mix(border_color, color, clamp(0.5 - (d + border_width), 0.0, 1.0));
     }
     gl_FragColor = color * clamp(0.5 - d, 0.0, 1.0) * alpha;
+}
+";
+
+/// The built-in pass of a shader node without its shader that reads one
+/// node texture: the texture over the color of the node.
+const PICTURE: &str = "
+precision mediump float;
+uniform sampler2D tex;
+uniform sampler2D picture;
+uniform float alpha;
+varying vec2 v_uv;
+void main() {
+    vec4 over = texture2D(picture, v_uv);
+    gl_FragColor = (over + texture2D(tex, v_uv) * (1.0 - over.a)) * alpha;
 }
 ";
 
@@ -366,23 +380,41 @@ pub fn plain_program(frame: &mut GlesFrame<'_, '_>) -> Result<Program, GlesError
     Ok(program)
 }
 
-/// The built-in program of shapes of an EGL context.
-#[derive(Clone, Copy)]
-struct ShapeProgram(Program);
+/// The built-in programs of passes of an EGL context, by their source.
+type BuiltIn = Mutex<HashMap<&'static str, Program>>;
 
-/// The built-in program of rounded corners, borders and clips, compiled on
-/// first use.
-pub fn shape_program(gles: &mut GlesRenderer) -> Result<Program, String> {
-    if let Some(ShapeProgram(program)) = gles.egl_context().user_data().get::<ShapeProgram>() {
-        return Ok(*program);
+/// The program of the built-in shader `source`, compiled on first use.
+fn built_in(gles: &mut GlesRenderer, source: &'static str) -> Result<Program, String> {
+    let known = |gles: &GlesRenderer, new: Option<Program>| {
+        let context = gles.egl_context().user_data();
+        let programs = context.get_or_insert_threadsafe(BuiltIn::default);
+        let mut programs = programs.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(program) = new {
+            programs.insert(source, program);
+        }
+        programs.get(source).copied()
+    };
+    if let Some(program) = known(gles, None) {
+        return Ok(program);
     }
-    let program = gles
-        .with_context(|gl| unsafe { compile(gl, SHAPE) })
-        .map_err(|e| e.to_string())??;
-    gles.egl_context()
-        .user_data()
-        .insert_if_missing_threadsafe(|| ShapeProgram(program));
+    let built = gles.with_context(|gl| {
+        // SAFETY: the renderer made its context current for this call.
+        unsafe { compile(gl, source) }
+    });
+    let program = built.map_err(|e| e.to_string())??;
+    known(gles, Some(program));
     Ok(program)
+}
+
+/// The built-in program of rounded corners, borders and clips.
+pub fn shape_program(gles: &mut GlesRenderer) -> Result<Program, String> {
+    built_in(gles, SHAPE)
+}
+
+/// The built-in program of the picture of a shader node without its
+/// shader.
+pub fn picture_program(gles: &mut GlesRenderer) -> Result<Program, String> {
+    built_in(gles, PICTURE)
 }
 
 /// The programs of effects of an EGL context by path, with the time of

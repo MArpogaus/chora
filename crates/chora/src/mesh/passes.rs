@@ -17,6 +17,9 @@ use smithay::{
 /// One pass of a layer texture through a shader.
 #[derive(Debug)]
 pub enum Pass<'a> {
+    /// The one node texture of a shader node without its shader, over the
+    /// color of the node.
+    Picture,
     /// The built-in shape: rounded corners and a border, in pixels of the
     /// texture, the border color premultiplied.
     Shape {
@@ -32,14 +35,17 @@ pub enum Pass<'a> {
     },
 }
 
-/// The passes of a layer, in order: the shape of a rounded rect, or of a
-/// shader node without its shader, the
+/// The passes of a layer, in order: the picture of a shader node without
+/// its shader, the shape of a rounded rect or of such a node, the
 /// shader of a shader node, the effects, and the clip, so that nothing
 /// shows outside the clip. `scale` is the number of texture pixels per
 /// logical pixel.
 pub fn passes(node: &Node, scale: f64) -> Vec<Pass<'_>> {
     let props = &node.props;
     let mut out = Vec::new();
+    if node.shows_picture() {
+        out.push(Pass::Picture);
+    }
     if node.draws_rect() && (props.radius > 0.0 || props.border.is_some()) {
         let border = props
             .border
@@ -234,6 +240,12 @@ fn program_of(
     errors: &mut Vec<String>,
 ) -> Option<Compiled> {
     match pass {
+        Pass::Picture => {
+            let (_, picture, _) = sources.first()?;
+            let program = gl::picture_program(gles).map_err(|e| errors.push(e)).ok()?;
+            let extra = vec![("picture".to_string(), picture.tex_id())];
+            Some((program, BTreeMap::new(), extra))
+        }
         Pass::Shape { radius, border } => {
             let program = gl::shape_program(gles).map_err(|e| errors.push(e)).ok()?;
             let (width, color) = border.unwrap_or((0.0, [0.0; 4]));

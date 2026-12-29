@@ -3,7 +3,7 @@
 //! under a ray from the eye takes the input (D75).
 
 use super::planes::{click, close, decode, local, motions, move_to, node_events};
-use crate::testing::{Core, wayland::Wayland};
+use crate::testing::{Client, Core, wayland::Wayland};
 
 use serde_json::{Value, json};
 
@@ -708,20 +708,26 @@ fn a_context_keeps_its_perspective_when_the_watchdog_drops_the_effects() {
     );
 }
 
+/// A core with a screen, a window manager that may capture it, and a
+/// shader that paints all green.
+fn shaded(name: &str) -> (Core, Client, std::path::PathBuf) {
+    let green = crate::testing::scratch_dir(name).join("green.frag");
+    let body = "precision mediump float; void main() { gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }";
+    std::fs::write(&green, body).unwrap();
+    let mut core = Core::with_renderer();
+    core.add_output("test-1", (640, 480));
+    let wm = core.named("wm");
+    let grant = json!({"client": "wm", "capabilities": ["screen.capture"]});
+    core.admin().ok(&mut core, "grants.set", grant);
+    (core, wm, green)
+}
+
 /// Tiling on a slow machine lost every sign of the focus: the watchdog took
 /// the shaders of its borders and nothing was left (round 1 of the
 /// simulated users, 12-24).
 #[test]
 fn a_shader_node_without_its_shader_draws_its_plain_border() {
-    let dir = crate::testing::scratch_dir("chora-plain");
-    let green = dir.join("green.frag");
-    let body = "precision mediump float; void main() { gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }";
-    std::fs::write(&green, body).unwrap();
-    let mut core = Core::with_renderer();
-    core.add_output("test-1", (640, 480));
-    let mut wm = core.named("wm");
-    let grant = json!({"client": "wm", "capabilities": ["screen.capture"]});
-    core.admin().ok(&mut core, "grants.set", grant);
+    let (mut core, mut wm, green) = shaded("chora-plain");
     let props = json!({"size": [200.0, 100.0], "shader": green,
         "transform": {"translate": [100.0, 100.0]},
         "radius": 4.0, "border": {"width": 10.0, "color": [1.0, 0.0, 0.0, 1.0]}});
@@ -737,4 +743,35 @@ fn a_shader_node_without_its_shader_draws_its_plain_border() {
     let pixel = capture(&mut core, &mut wm);
     assert_eq!(pixel(105.0, 150.0), RED, "the border along the edge");
     assert_ne!(pixel(200.0, 150.0), RED, "nothing inside it");
+}
+
+/// A desktop on a face of the cube and the picture of a window in a list
+/// are shader nodes too: without the shader they show what they read, and
+/// not an empty place.
+#[test]
+fn a_shader_node_without_its_shader_shows_the_node_that_it_reads() {
+    let (mut core, mut wm, green) = shaded("chora-picture");
+    let shows = |id: &str, x: f64, uniforms: serde_json::Value| {
+        json!({"create": {"id": id, "kind": "shader", "parent": "root",
+            "props": {"size": [100.0, 100.0], "shader": green, "uniforms": uniforms,
+                "transform": {"translate": [x, 100.0]}}}})
+    };
+    let hidden = |id: &str, color: [f64; 4]| {
+        json!({"create": {"id": id, "kind": "rect", "parent": "root",
+            "props": {"size": [50.0, 50.0], "color": color, "opacity": 0.0}}})
+    };
+    let commands = json!({"commands": [
+        hidden("red", [1.0, 0.0, 0.0, 1.0]),
+        hidden("blue", [0.0, 0.0, 1.0, 1.0]),
+        shows("one", 100.0, json!({"win": {"node": "red"}, "glow": 1.0})),
+        shows("two", 300.0, json!({"from": {"node": "red"}, "to": {"node": "blue"}})),
+    ]});
+    wm.ok(&mut core, "scene.apply", commands);
+    let pixel = capture(&mut core, &mut wm);
+    assert_eq!(pixel(150.0, 150.0), [0, 255, 0, 255], "the shader draws");
+    assert!(core.state.scene.drop_effects("wm"));
+    let pixel = capture(&mut core, &mut wm);
+    assert_eq!(pixel(150.0, 150.0), RED, "the node that it reads");
+    let bare = pixel(20.0, 20.0);
+    assert_eq!(pixel(350.0, 150.0), bare, "of two, none is the picture");
 }
