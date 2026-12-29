@@ -20,7 +20,8 @@ Judged up to 822f41615 (code) and d646d421b (notes).
 
 - [x] 2026-12-29 Push to dev only after reading all session-branch runs of that commit as completed and green; make a script refuse
   otherwise. Tell the owner about 72dc3d9b2. (`tools/to_dev.sh`: refused 822f41615 while its gates ran. Told on 12-29.)
-- [ ] 2026-12-29 Give xp a fresh user, and construct one on 822f41615 or later; put both, and the work until 12-31, into the day table.
+- [x] 2026-12-29 Give xp a fresh user, and construct one on 822f41615 or later; put both, and the work until 12-31, into the day table.
+  (Greta and Ivo on 497b34ae1: ninth round in `reports/users-12-28.md`.)
 - [x] 2026-12-29 Give Emil's "one view of all my windows" an outcome: a date, or a reason in PLAN. (PLAN, "After 3 January".)
 - [x] 2026-12-29 Correct `users-12-28.md:194` and PLAN (lost letter into the open list, time, disk). Make Alt+Tab in tiling go by last
   use, or record why not. (497b34ae1: one walk by last use in the kit, for the construct and tiling.)

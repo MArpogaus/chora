@@ -8,8 +8,8 @@ notes tight. Push back on contradictions.
 - dev = 497b34ae1 (12-29): Alt+Tab by last use in every look with windows side by side. The red run on 12-28 had a real cause: tiling took the left button before its
   claim, xp beside it lost its drag. The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
-- **Steps 1 to 6 are done, 7 runs:** eight rounds, thirteen users, each finding with its outcome in `reports/users-12-28.md`. The last
-  (Vera, construct, by key) said "not yet": Alt+Tab was missing and letters typed at once were lost. Built and repaired; next a fresh user.
+- **Steps 1 to 6 are done, 7 runs:** nine rounds, fifteen users, each finding with its outcome in `reports/users-12-28.md`. The last
+  two (Greta, xp; Ivo, construct) said "not yet". Alt+Tab held; Ivo misses text typed before a new window is there (January).
 - **Long runs** (`reports/long-runs.md`): one short run per look with the stricter check is done; it found one fault in tiling (chat
   under the bar), fixed in 0ff11758a. The long ones again on 01-01 with the last code.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
@@ -47,15 +47,15 @@ notes tight. Push back on contradictions.
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
 | 12-29 | done early on 12-28: the microphone (mouse in xp, key in every look), the glass chat scrolls. A new user in mc and tiling (Petra, Anton: done, fixed); **first takes of all four films**, looked through |
-| 12-29, second half | Alt+Tab by last use in tiling too; own leftovers cleared; a fresh user in xp (none yet) and one in construct |
+| 12-29, second half | done: Alt+Tab by last use in tiling too; own leftovers cleared; Greta in xp, Ivo in construct |
 | 12-30 | what these two find, bugs only; no new feature in construct from here on |
-| 12-31 | the open "to repeat" points of Vera; tours of all looks again, pictures looked through |
+| 12-31 | the pane above the cylinder that vanished (Vera); tours of all looks again, pictures looked through |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
 | 01-02 | final takes; only repairs of what is red. Hand-over written |
 | 01-03 | hand-over |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
-After 3 January: the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. A view of all windows at once in construct (Emil): a new feature, needs a design and the owner's word. Panel and desktop turn neutral when a second look needs them.
+After 3 January: text typed while a program starts goes to its window (construct); the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. A view of all windows at once in construct (Emil): a new feature, needs a design and the owner's word. Panel and desktop turn neutral when a second look needs them.
 
 ## Decided by the session, to be told
 - "Structure first" covers what the owner gave no date; what the owner dated January stays there. Told on 12-26.
@@ -74,9 +74,9 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 
 ## Open list
 - **All:** the notice of a screenshot is gone after 6 to 10 s; helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
-- **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
+- **xp:** no way by mouse to another desktop, "libreoffice" in the notice of a start (Greta); "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
 - **tiling:** the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, no mark on a window kept on top, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
-- **construct:** a drag of a window's corner does nothing (Emil); the room turns white far out, a letter typed within 50 ms after a choice in the list is lost (software rendering here), no keyboard after a turn back to a desktop, a pane behind a cylinder (Vera); words "pane", "face"; no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
+- **construct:** a drag of a window's corner does nothing (Emil); the room turns white far out, a letter typed within 50 ms after a choice in the list is lost (software rendering here), a pane behind a cylinder (Vera); "Fly in" without a key in the bar; words "pane", "face"; no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **tiling, chat (Petra):** the notice covers a corner of a window.
 - **mc:** small writing from a sofa; no arrow up, bold Inter in the question, enter shifts on the Agenda page (Anton).

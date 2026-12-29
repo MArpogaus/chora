@@ -202,3 +202,24 @@ Emil's round holds: windows stand left, right and ahead, and the words say where
 
 Liked: the start card, the hints at the bottom, the blue frame, "behind you, left, ahead", H for home, the keyboard comes back after
 the helper and a screenshot.
+
+## Ninth round, 12-29 (497b34ae1): Greta in xp by mouse, Ivo in construct by key and mouse, both at 1920x1200. Twice "not yet"
+
+**Ivo** (goes between three programs all day): Alt+Tab with typing at once put every word into the right window, in the room and on the
+cube. What decides it for Ivo: text typed right after opening a program is gone, and Return went into a program that had got the keyboard
+by a press. **Greta** (office, first user of xp in these rounds): windows, taskbar, sound, clock, Alt+Tab "as I know them". What decides
+it: no program to write in and no file manager on this machine. Goals 6 and 7 (paper clip, screenshot, shut down) not tried: out of actions.
+
+| Finding | Outcome |
+| --- | --- |
+| Ivo: the list says "behind you" of windows in plain sight | **a bug**, fixed: every window that was far away or past the edge got that word; each has its side now |
+| Ivo: a search without a hit is an empty box, counts 5 and offers "Fly to it" | fixed: "No window found", 0 windows, Esc alone |
+| Ivo: "The keys walk here" over the new terminal | fixed: no such notice while a started program has no window yet |
+| Ivo: text typed right after Super+T is lost (2 of 2, repeated here) | open, January: no window is there yet to take it; keeping it would be a new feature |
+| Ivo: after a pull at the corner Return went into the program | as built: a press in a window gives it the keyboard. The bar then offers "Fly in" without a key: words, open list |
+| Ivo: a corner does not resize; no way out shown on the cube; "Into face", "Turn right" before its keys | known, open list; way out: question 1 to the owner (third user) |
+| Greta: LibreOffice Writer does not start; Notepad is black and shows the first line twice; no file manager | this machine: Writer ends without a window, the editor is a stand-in, no file manager is installed. In the package: open question |
+| Greta: the notice says "libreoffice", the menu "LibreOffice Writer" | open list |
+| Greta: no way by mouse to bring a window to another desktop | open list (new detail in xp needs the owner's word); by key it is `Ctrl+Alt+Shift+Left` and `Right` |
+| Greta: "Move" and "Size" grey in the window menu; the clip lies over a maximised window; slow openings without an hourglass | open list; xp is frozen but for bugs |
+| Vera's window without the keyboard after a turn back | not seen again: with a program on each desktop, the turn back gives the keyboard to the one used there last |
