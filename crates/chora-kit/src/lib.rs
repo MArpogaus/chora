@@ -36,6 +36,7 @@ pub mod screencast;
 pub mod settings;
 pub mod shared;
 pub mod swallow;
+pub mod switch;
 pub mod system;
 pub mod terminal;
 #[cfg(any(test, feature = "testing"))]

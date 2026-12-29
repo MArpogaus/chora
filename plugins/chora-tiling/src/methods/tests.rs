@@ -90,6 +90,7 @@ fn the_exported_methods_are_named_once_each() {
             "focus",
             "focus_next",
             "focus_prev",
+            "switch",
             "swap_master",
             "screencast.start",
             "screencast.stop",

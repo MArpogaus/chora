@@ -84,9 +84,6 @@ impl Construct {
     /// client as a pane at its own size first (F30). Answers the pane.
     pub(crate) fn show(&mut self, entry: &Entry) -> Result<String, ClientError> {
         let i = self.pane_of(entry)?;
-        if self.flown.is_some() {
-            self.fly_out()?;
-        }
         self.fly_in(i)?;
         Ok(self.panes[i].name.clone())
     }
@@ -179,7 +176,21 @@ impl Construct {
             hovered: None,
             opened: std::time::Instant::now(),
         });
+        self.mark_the_window_before()?;
         self.draw_list(true)
+    }
+
+    /// The list marks the window used before the one that the person is in
+    /// or just left, so that `Tab` and `Return` go back to it.
+    fn mark_the_window_before(&mut self) -> Result<(), ClientError> {
+        let Some(before) = self.recent.before().map(str::to_owned) else {
+            return Ok(());
+        };
+        let row = (self.rows()?.iter()).position(|row| row.target == before);
+        if let (Some(row), Some(list)) = (row, self.list.as_mut()) {
+            list.sel = row;
+        }
+        Ok(())
     }
 
     /// A window came or went: the open list shows it.
@@ -209,19 +220,26 @@ impl Construct {
                 })
                 .collect());
         }
+        Ok((self.found()?.into_iter())
+            .map(|(entry, label)| Row {
+                label,
+                ..row_of(entry)
+            })
+            .collect())
+    }
+
+    /// The windows that the search of the list finds, with their names.
+    fn found(&mut self) -> Result<Vec<(Entry, String)>, ClientError> {
         let query = (self.list.as_ref()).map_or_else(String::new, |l| l.query.to_lowercase());
-        let mut rows = Vec::new();
+        let mut windows = Vec::new();
         for entry in self.windows()? {
             let label = self.list_label(&entry);
             let found = |name: &str| name.to_lowercase().contains(&query);
             if found(&entry.name) || found(&label) {
-                rows.push(Row {
-                    label,
-                    ..row_of(entry)
-                });
+                windows.push((entry, label));
             }
         }
-        Ok(rows)
+        Ok(windows)
     }
 
     /// The name of a window in the list: the one on the label of its pane,
@@ -244,29 +262,25 @@ impl Construct {
     }
 
     /// Closes the list and shows the window of row `k`, or gives the
-    /// window to the window manager of row `k`.
+    /// window to the window manager of row `k`. The window has the keyboard
+    /// before the list is taken off the screen, so that no key typed right
+    /// after the choice is lost.
     pub(crate) fn choose(&mut self, k: usize) -> Result<(), ClientError> {
-        let rows = self.rows()?;
         let give = self.list.as_ref().and_then(|l| l.give.clone());
-        self.close_list()?;
-        let Some(row) = rows.into_iter().nth(k) else {
-            return Ok(());
-        };
-        let done = match give {
-            Some(surface) => self.give(&surface, &row.target).map(drop),
-            None => match self
-                .windows()?
-                .into_iter()
-                .find(|e| e.surface == row.target)
-            {
-                Some(entry) => self.show(&entry).map(|_| self.step_back_before_it()),
+        let done = if let Some(surface) = give {
+            let manager = self.rows()?.into_iter().nth(k);
+            self.close_list()?;
+            manager.map_or(Ok(()), |to| self.give(&surface, &to.target).map(drop))
+        } else {
+            match self.found()?.into_iter().nth(k) {
+                Some((entry, _)) => self.show(&entry).map(|_| self.step_back_before_it()),
                 None => Ok(()),
-            },
+            }
         };
         if let Err(err) = done {
             crate::log::log_warn!("chora-construct: window list: {err}");
         }
-        Ok(())
+        self.close_list()
     }
 
     /// The other window managers: the clients with a claim (D55).

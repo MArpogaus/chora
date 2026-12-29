@@ -320,7 +320,12 @@ impl Construct {
                 self.stride = None;
                 return self.glide_to(home, FLY_MS, None);
             }
-            Own::Windows | Own::Cube | Own::Cylinder | Own::Labels => return,
+            Own::Windows
+            | Own::NextWindow
+            | Own::PreviousWindow
+            | Own::Cube
+            | Own::Cylinder
+            | Own::Labels => return,
             Own::FlyIn => {
                 if let Some(i) = self.pane_ahead()
                     && let Err(err) = self.fly_in(i)
@@ -540,8 +545,8 @@ impl Construct {
     /// keeps the pose of the first to go back to, and the window of the
     /// pane left goes back into its pane first, so that no window stays
     /// flat in front of the space (co-86). The window of a window pane
-    /// takes the keyboard at the start, so that no key typed during the
-    /// flight is lost, after the chords of the construct are held, so that
+    /// takes the keyboard at the start, before anything is drawn, so that
+    /// no key typed during the flight is lost, after the chords of the construct are held, so that
     /// none reaches it (co-83).
     pub(crate) fn fly_in(&mut self, i: usize) -> Result<(), ClientError> {
         self.fly_in_for(i, FLY_MS)
@@ -551,14 +556,11 @@ impl Construct {
     pub(crate) fn fly_in_for(&mut self, i: usize, ms: f64) -> Result<(), ClientError> {
         self.seen_aside(&self.panes[i].source.clone());
         let left = self.flown.take().or_else(|| take_flight(&mut self.glide));
-        if let Some(left) = &left {
-            self.unsnap(left.attached.then_some(&left.surface), false)?;
-        }
         let pane = &self.panes[i];
         let seat = self.seat_at_rest(&pane.name);
         let (at, yaw) = seat.unwrap_or((pane.at, pane.yaw));
         let to = space::fly_in(&self.lens, at, yaw);
-        let back = left.map_or_else(|| self.target(), |f| f.back);
+        let back = (left.as_ref()).map_or_else(|| self.target(), |f| f.back);
         let into = match &pane.content {
             Content::Window { .. } => Some(Flown {
                 surface: pane.source.clone(),
@@ -579,14 +581,17 @@ impl Construct {
                 plugin: None,
             }),
         };
-        let window = matches!(pane.content, Content::Window { .. }).then(|| pane.source.clone());
+        let window = pane.window().map(focus::give);
         self.glide_to(to, ms, into);
         self.shape_flight(true);
         self.regrab()?;
-        match window {
-            Some(surface) => self.rt.conn.apply(vec![focus::give(surface)]),
-            None => Ok(()),
+        if let Some(give) = window {
+            self.rt.conn.apply(vec![give])?;
         }
+        if let Some(left) = left {
+            self.unsnap(left.attached.then_some(&left.surface), false)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn step_glide(&mut self) -> Result<(), ClientError> {
@@ -940,9 +945,14 @@ impl Construct {
                 {
                     Some((key.clone(), Grab::Key(system.clone())))
                 }
-                Action::Look(own @ (Own::Cube | Own::Cylinder | Own::Labels | Own::Windows)) => {
-                    Some((key.clone(), Grab::Own(*own)))
-                }
+                Action::Look(
+                    own @ (Own::Cube
+                    | Own::Cylinder
+                    | Own::Labels
+                    | Own::Windows
+                    | Own::NextWindow
+                    | Own::PreviousWindow),
+                ) => Some((key.clone(), Grab::Own(*own))),
                 Action::System(_) | Action::Look(_) => None,
             })
             .collect()

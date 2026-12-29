@@ -677,6 +677,8 @@ enum Call {
         /// The desktop, from 0 to 3.
         desktop: usize,
     },
+    /// Alt+Tab, for a client that holds the key over a face of xp.
+    Switch(chora_kit::switch::Step),
     /// Lets the windows of a virtual output float, or land.
     Float(chora_kit::float::Float),
     /// Moves a window to another output of the plugin, like a drag of
@@ -759,6 +761,7 @@ fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
         }
         give::METHOD => Call::Give(parse(params)?),
         chora_kit::float::METHOD => Call::Float(parse(params)?),
+        chora_kit::switch::METHOD => Call::Switch(parse::<chora_kit::switch::Switch>(params)?.step),
         "turn_to" => {
             let TurnTo { desktop } = parse(params)?;
             if desktop >= DESKTOPS {

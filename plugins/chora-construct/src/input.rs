@@ -96,6 +96,38 @@ impl Construct {
         node == LOOK || self.texture_pane(node).is_some()
     }
 
+    /// A letter that reached the look just before the window which the
+    /// camera flies into got the keyboard: it was typed for the window, so
+    /// it walks nowhere and the flight goes on.
+    fn typed_ahead(&self, event: &Event) -> bool {
+        let key = walk_key(event, self.rt.accepts_injected());
+        self.flying_into() && key.is_some_and(|(_, held, _)| held.iter().all(|m| m == "Shift"))
+    }
+
+    fn switch_by(&mut self, own: Own) -> Result<(), ClientError> {
+        self.switch_window(if own == Own::NextWindow { 1 } else { -1 })
+    }
+
+    /// Whether the event is the end of the chord of a switch.
+    fn switch_released(&mut self, event: &Event) -> bool {
+        let Event::InputKey {
+            binding,
+            state: PressState::Released,
+            .. // injected: the runtime drops an injected binding key unless it accepts them
+        } = event
+        else {
+            return false;
+        };
+        let ends = matches!(
+            self.rt.action(binding),
+            Some(Grab::Own(Own::NextWindow | Own::PreviousWindow))
+        );
+        if ends {
+            self.switch_done();
+        }
+        ends
+    }
+
     /// The act of a key press of the walk: the terminal, the close key, the
     /// windows, the cube, the stride keys and the rest of the actions.
     fn walk_press(
@@ -107,6 +139,11 @@ impl Construct {
         match self.settings.value.action(key, modifiers).cloned() {
             Some(Action::System(system)) => return perform(self, &system),
             Some(Action::Look(Own::Windows)) => return self.open_list(),
+            Some(Action::Look(own @ (Own::NextWindow | Own::PreviousWindow))) => {
+                let done = self.switch_by(own);
+                self.switch_done();
+                return done;
+            }
             Some(Action::Look(Own::Cube)) => self.cube_key(),
             Some(Action::Look(Own::Cylinder)) => self.cylinder_key(),
             Some(Action::Look(Own::Labels)) => self.labels_key(),
@@ -353,6 +390,9 @@ impl Construct {
         {
             self.stride_release(key);
         }
+        if self.switch_released(&event) {
+            return Ok(());
+        }
         if let Some(done) = self.plane_drag(&event) {
             return done;
         }
@@ -364,6 +404,7 @@ impl Construct {
             || self.help_input(&event)?
             || self.list_input(&event)?
             || self.cylinder_input(&event)?
+            || self.typed_ahead(&event)
             || self.modes_input(&event)?
         {
             return Ok(());
@@ -382,6 +423,9 @@ impl Construct {
                     Some(Grab::Give(to)) => self.give_key(to),
                     Some(Grab::Swallow) => Ok(()),
                     Some(Grab::Own(Own::Windows)) => self.open_list(),
+                    Some(Grab::Own(own @ (Own::NextWindow | Own::PreviousWindow))) => {
+                        self.switch_by(own)
+                    }
                     Some(Grab::Own(Own::Cylinder)) => {
                         self.cylinder_key();
                         Ok(())

@@ -1235,6 +1235,15 @@ impl Tiling {
                 self.wm.focus_prev();
                 false
             }
+            chora_kit::switch::METHOD => {
+                let chora_kit::switch::Switch { step } = runtime::params(params)?;
+                match step {
+                    chora_kit::switch::Step::Next => self.wm.focus_next(),
+                    chora_kit::switch::Step::Previous => self.wm.focus_prev(),
+                    chora_kit::switch::Step::Choose => {}
+                }
+                false
+            }
             "swap_master" => {
                 let ForSurface { surface } = runtime::params(params)?;
                 only(self.wm.swap_master(&surface), || {

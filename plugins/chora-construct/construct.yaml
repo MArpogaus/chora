@@ -56,6 +56,8 @@ bindings:
   Super+space: launcher
   Super+x: close
   Tab: windows
+  Alt+Tab: next_window
+  Alt+Shift+Tab: previous_window
   Super+F1: keys
   F1: keys
   Super+slash: keys

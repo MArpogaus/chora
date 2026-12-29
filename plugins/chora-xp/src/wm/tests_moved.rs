@@ -497,6 +497,22 @@ mod keys {
         assert!(chosen.is_some(), "a window was chosen");
     }
 
+    /// The construct holds Alt+Tab over a face of its cube and asks for the
+    /// same switcher with `xp.switch`.
+    #[test]
+    fn the_method_switch_does_what_the_key_does() {
+        let (mut wm, _methods) = wm_on_fake_core("switch-method");
+        own_window(&mut wm, "s1");
+        own_window(&mut wm, "s2");
+        let step = |step: &str| serde_json::json!({"step": step});
+        wm.call(super::parse_call("switch", step("next")).unwrap())
+            .unwrap();
+        assert!(wm.switcher.is_some(), "the switcher opened");
+        wm.call(super::parse_call("switch", step("choose")).unwrap())
+            .unwrap();
+        assert!(wm.switcher.is_none(), "a window was chosen");
+    }
+
     /// Alt+Shift+Tab goes back, and a switch with no window opens nothing.
     #[test]
     fn switching_back_and_with_no_window() {

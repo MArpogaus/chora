@@ -65,6 +65,7 @@ mod panes;
 mod plugin;
 mod pull;
 mod put;
+mod recent;
 mod ring;
 mod scene;
 mod shaders;
@@ -820,6 +821,7 @@ struct Construct {
     /// The surface with the keyboard as `focus.changed` last told: read by
     /// `state.get`, and by `regrab` for a pane whose window has it.
     core_focus: Option<String>,
+    recent: recent::Recent,
     /// The node of another client with the keyboard, as `focus.node` told.
     focus: chora_kit::wm::focus::Focus,
     /// Whether the walk took the keyboard with `focus_node` since a window
@@ -957,6 +959,7 @@ impl Construct {
             clients: std::collections::BTreeSet::new(),
             socket: std::env::var_os(chora_scene::ipc::SOCKET_ENV).map(Into::into),
             core_focus: None,
+            recent: recent::Recent::default(),
             focus: chora_kit::wm::focus::Focus::default(),
             walk_keys: true,
             walk_had_keys: false,

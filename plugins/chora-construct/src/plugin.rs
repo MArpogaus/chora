@@ -270,6 +270,7 @@ impl Construct {
         let own = self.own_window(surface);
         if own {
             self.walk_keys = false;
+            self.recent.noted(surface);
         }
         self.keys_manager = if own { None } else { self.manager_of(surface)? };
         Ok(())
@@ -392,6 +393,7 @@ impl Construct {
             } => self.node_request(&node, &action, &args),
             Event::SurfaceDetached { surface } => self.window_detached(&surface),
             Event::SurfaceDestroyed { ref surface } => {
+                self.recent.gone(surface);
                 let surface = surface.clone();
                 self.window_destroyed(&event, &surface)
             }

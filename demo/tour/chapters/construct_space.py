@@ -100,6 +100,10 @@ def play(t, S, L):
 
         return check
 
+    def types_into(surface):
+        """A check: this window has the keyboard."""
+        return lambda after: [] if (got := after.states["construct"]["focus"].get("surface")) == surface else [f"{got} has the keyboard, expected {surface}"]
+
     def pane(name):
         return next(p for p in space()["panes"] if p["name"] == name)
 
@@ -118,6 +122,9 @@ def play(t, S, L):
     key("h", "home again", "The place and the look of the start", wait=1.2, expect=Expect(verify=at_home))
     key("Return", "flies into the window ahead", "The window fills the screen", wait=1.5, expect=Expect(verify=holds(True)))
     key("Super+t", "a second terminal", "It opens and the person is in it", wait=2.5, expect=Expect(new_window={"app_id": "foot", "owner": "construct"}, verify=both(panes_are(2), holds(True))))
+    first, second = (p["surface"] for p in sorted(space()["panes"], key=lambda p: int(p["surface"][1:])))
+    key("Alt+Tab", "back to the first terminal", "It fills the screen", wait=1.5, expect=Expect(verify=types_into(first)))
+    key("Alt+Shift+Tab", "and to the second again", "It fills the screen", wait=1.5, expect=Expect(verify=types_into(second)))
     key("Alt+Escape", "steps out", "Both windows stand in the space", wait=1.2, still="04-33-two-windows", expect=Expect(verify=holds(False)))
     dialogs(t, S, key, wpctl_state)
     key("Super+Shift+n", "hides the names", "No name stands under a window", scene="c7", expect=Expect(verify=lambda after: [] if S.call("construct", "settings.get")["labels"] is False else ["the names still show"]))

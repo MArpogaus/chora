@@ -88,6 +88,7 @@ rows = [w['name'] for w in json.load(sys.stdin)['windows']]
 print(rows.index('$1'))") || fail "$1 is not in the window list"
     key Tab
     ctl wait --timeout 5 "id:construct-list meta:state=open" >/dev/null || fail "Tab opened no list"
+    for _ in $(seq 12); do key Up; done
     for _ in $(seq "$row"); do key Down; done
 }
 # The geometry and the props of the surfaces, by app id.
@@ -349,6 +350,18 @@ key Alt+Escape
 settled camera
 no_lost "flavor show"
 ok "flavor: f1 far behind the camera is in the list; Return and window.show flew to it, and text arrived"
+call window.show '{"name": "f2"}' >/dev/null || fail "window.show f2"
+settled camera
+call window.show '{"name": "f1"}' >/dev/null || fail "window.show f1 after f2"
+settled camera
+key Alt+Tab
+until_ok 'test "$(focused "id:$(surface f2)")" = True' || fail "Alt+Tab did not go back to f2"
+type_text "on the way"
+until_ok 'test "$(cat "$work/f2.typed" 2>/dev/null)" = "on the way"' || fail "f2 got: $(cat "$work/f2.typed" 2>/dev/null)"
+key Alt+Escape
+settled camera
+no_lost "flavor alt tab"
+ok "flavor: Alt+Tab flew from f1 back to f2, which got what was typed on the way"
 
 call pane.remove '{"name": "f2"}' >/dev/null || fail "pane.remove f2"
 until_ok '! panes | grep -qw f2' || fail "f2 did not close"

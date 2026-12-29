@@ -2,6 +2,7 @@
 
 use chora_kit::{
     clock,
+    switch::Step,
     wm::{Created, focus},
 };
 
@@ -160,6 +161,9 @@ impl Wm {
                 self.keep_for_restart()
             }
             Call::TurnTo { desktop } => self.turn_to(desktop),
+            Call::Switch(Step::Next) => self.switch(1),
+            Call::Switch(Step::Previous) => self.switch(-1),
+            Call::Switch(Step::Choose) => self.choose_switched(),
             Call::Move {
                 surface,
                 output,

@@ -2101,6 +2101,8 @@ mod place_tests;
 #[cfg(test)]
 mod reach_tests;
 #[cfg(test)]
+mod switch_tests;
+#[cfg(test)]
 mod view_tests;
 
 /// A pane shows only with its first buffer (owner 12-14, 1:05): a window

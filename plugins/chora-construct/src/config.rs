@@ -31,6 +31,11 @@ pub enum Own {
     FlyIn,
     /// Opens or closes the window list (F29).
     Windows,
+    /// Goes to the window used before this one, and with the modifier held
+    /// one further for each press.
+    NextWindow,
+    /// The same the other way round.
+    PreviousWindow,
     /// Opens the cube of the setting `cube_manager`.
     Cube,
     /// Puts a new cylinder into the space, two steps ahead.
@@ -55,6 +60,8 @@ impl Own {
             Self::Home => "Back to the start",
             Self::FlyIn => "Fly into the marked pane",
             Self::Windows => "Show the windows",
+            Self::NextWindow => "Back to the last window",
+            Self::PreviousWindow => "The same, the other way round",
             Self::Cube => "Open the cube",
             Self::Cylinder => "Add a cylinder",
             Self::Labels => "Hide or show the names",
@@ -567,6 +574,11 @@ impl Config {
                 row(
                     Own::Windows.words(),
                     one(Action::Look(Own::Windows)),
+                    Vec::new(),
+                ),
+                row(
+                    Own::NextWindow.words(),
+                    one(Action::Look(Own::NextWindow)),
                     Vec::new(),
                 ),
                 row(

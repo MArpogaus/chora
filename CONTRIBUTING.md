@@ -47,6 +47,7 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 - `settings`: the typed YAML settings of a plugin and `settings::Common` (D62, D98).
 - `shared`: the files every look shares in the folder `shared` (`power.sh`, `screenshot.sh`, `mic.sh`, `brightness.sh`, launcher entries).
 - `swallow`: the Super chords that a face or pane manager binds no action for; use `Runtime::grab_swallowed` after the manager's own grabs and before `end_grabs`, so that a window gets no `Super+q` or `Super+Tab` (D118).
+- `switch`: Alt+Tab for the client that holds the key, the method `switch` of a window manager on a face.
 - `system`: the settings that hold for every look, in `settings.yaml`, and their one door `set`.
 - `terminal`: the terminal programs that chora knows, which are installed, and how each takes a command.
 - `testing`: `FakeCore` and the script of a test over it (D96); use it in every plugin test.

@@ -460,6 +460,11 @@ impl Wm {
                 _ => Vec::new(),
             };
         }
+        self.choose_switched()
+    }
+
+    /// Activates the window that the switcher marks, and closes it.
+    pub(super) fn choose_switched(&mut self) -> Vec<Command> {
         let Some(switcher) = self.end_switch() else {
             return Vec::new();
         };

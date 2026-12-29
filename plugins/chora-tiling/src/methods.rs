@@ -201,6 +201,7 @@ pub(super) fn window_methods() -> Vec<ExportMethod> {
         ),
         runtime::method("focus_next", "Focuses the next window.", json!({}), &[]),
         runtime::method("focus_prev", "Focuses the previous window.", json!({}), &[]),
+        chora_kit::switch::method(),
         runtime::method(
             "swap_master",
             "Swaps a window into the master slot.",

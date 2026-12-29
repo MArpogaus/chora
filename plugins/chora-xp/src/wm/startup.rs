@@ -67,6 +67,7 @@ impl Wm {
         methods.push(give::method());
         methods.push(move_method());
         methods.push(chora_kit::float::method());
+        methods.push(chora_kit::switch::method());
         methods.push(chora_kit::runtime::state_method());
         methods.push(chora_kit::clock::method());
         methods.extend(chora_kit::screencast::methods());
