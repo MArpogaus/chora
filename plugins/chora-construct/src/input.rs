@@ -286,18 +286,7 @@ impl Construct {
             {
                 self.manager_client(&event)
             }
-            Event::EffectsDropped { client } if client == NAME => {
-                if !self.glass.plain {
-                    crate::log::log_info!(
-                        "chora-construct: the watchdog took the shaders; the panels stay \
-                         plain until the settings change"
-                    );
-                }
-                self.glass.plain = true;
-                self.effects.dropped();
-                self.bends_dropped();
-                Ok(())
-            }
+            Event::EffectsDropped { client } if client == NAME => self.shaders_gone(),
             Event::LayersDropped { nodes, .. } => {
                 if !nodes.is_empty() {
                     crate::log::log_info!("chora-construct: layers stay out: {}", nodes.join(" "));

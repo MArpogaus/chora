@@ -222,7 +222,7 @@ impl Plugin for Construct {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
-        self.glass.plain = false;
+        self.shaders_back().map_err(RpcError::rejected)?;
         crate::config::log_warnings(&self.settings.value);
         self.effects.set(self.settings.value.kinds());
         self.doors.reads_the_clock();

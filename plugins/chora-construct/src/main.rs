@@ -67,6 +67,7 @@ mod pull;
 mod put;
 mod ring;
 mod scene;
+mod shaders;
 mod space;
 mod stand;
 mod start;

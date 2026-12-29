@@ -1570,7 +1570,8 @@ clear, without the fog of its distance, with an accent hairline and a soft glow 
 
 The glow of the panels is one shader, `glass.frag`. When the watchdog
 takes the shaders (`effects.dropped`), the panels and their labels stay,
-plain, until the settings change. `tests/gate-construct-hud.sh` checks
+plain, until the settings change; so do the windows and the desktops of
+the cube, on an empty floor without images. `tests/gate-construct-hud.sh` checks
 the list, the labels, the notices and the help in both themes.
 
 ## chora-notify

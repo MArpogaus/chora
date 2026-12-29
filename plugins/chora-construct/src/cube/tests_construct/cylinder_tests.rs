@@ -806,6 +806,38 @@ fn a_program_on_a_seat_with_the_keys_has_the_bar_of_a_window() {
     assert_eq!(shown, Some(crate::hints::Set::Window));
 }
 
+/// Without its shader an image in the floor is the bright picture of what
+/// stands there: the watchdog takes the images with the shaders, and a
+/// change of the settings brings both back.
+#[test]
+fn the_floor_shows_no_image_without_shaders() {
+    let (mut construct, core, _lines) = seated_alone("cylinder-plain");
+    let props = |id: &str| {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        model.scene.node(id).unwrap().props.clone()
+    };
+    let model = core.model();
+    let image = model
+        .lock()
+        .unwrap()
+        .scene
+        .node(crate::MIRRORS)
+        .unwrap()
+        .children[0]
+        .clone();
+    assert!(props(&image).shader.is_some());
+    model.lock().unwrap().scene.drop_effects(crate::NAME);
+    let dropped = Event::EffectsDropped {
+        client: crate::NAME.into(),
+    };
+    construct.event(dropped).unwrap();
+    assert!(!props(crate::MIRRORS).visible);
+    construct.settings_changed().unwrap();
+    assert!(props(crate::MIRRORS).visible);
+    assert!(props(&image).shader.is_some());
+}
+
 /// With a cube in the room a press on a program on a seat went to the card
 /// under it: the cylinder turned, and neither a click nor a drag reached
 /// the program.
