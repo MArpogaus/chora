@@ -605,7 +605,8 @@ impl Menu {
 
     /// A key while the menu is open, as on XP: Up and Down move the
     /// highlight in a column or a cascade, Left and Right go between the
-    /// columns and into and out of the cascades, Return acts, and Escape
+    /// columns and into and out of the cascades, a letter goes to the next
+    /// entry that begins with it, Return acts, and Escape
     /// closes the innermost cascade, then the menu.
     /// Back to the entry of the cascade.
     pub fn key(&mut self, theme: &mut Theme, icons: &mut Icons, key: &str) -> Key<Action> {
@@ -644,13 +645,19 @@ impl Menu {
                 }
                 Key::Commands(commands)
             }
-            _ => Key::Commands(Vec::new()),
+            _ => {
+                let titles = self.nodes(level).iter().map(|n| n.title.as_str());
+                let next = begins(titles, key, Some(current));
+                let light = |row| self.relight(theme, level, |c| c.hovered = Some(row));
+                Key::Commands(next.map(light).unwrap_or_default())
+            }
         }
     }
 
     /// A key on the entries of the two columns.
     /// A cascade that the pointer opened closes first.
-    /// &Log Off and T&urn Off Computer, as on XP.
+    /// &Log Off and T&urn Off Computer, as on XP: where an entry begins
+    /// with the letter, the letter goes there.
     /// The entry of the other column nearest in height.
     fn entry_key(&mut self, theme: &mut Theme, icons: &mut Icons, key: &str) -> Key<Action> {
         let target = match (key, self.hovered) {
@@ -660,8 +667,6 @@ impl Menu {
                     None => Key::Close,
                 };
             }
-            ("l" | "L", _) => return Key::Act(Action::LogOff),
-            ("u" | "U", _) => return Key::Act(Action::TurnOff),
             ("Down" | "Up", None) => self.column(true).first().copied(),
             ("Home" | "End", Some(i)) => {
                 let column = self.column(self.entries[i].rect[0] < LEFT);
@@ -691,7 +696,11 @@ impl Menu {
                     .into_iter()
                     .min_by_key(|&j| (self.entries[j].rect[1] - y).abs())
             }
-            _ => None,
+            _ => match (self.entry_that_begins(key), key) {
+                (None, "l" | "L") => return Key::Act(Action::LogOff),
+                (None, "u" | "U") => return Key::Act(Action::TurnOff),
+                (found, _) => found,
+            },
         };
         let Some(target) = target else {
             return Key::Commands(Vec::new());
@@ -700,6 +709,15 @@ impl Menu {
         let mut commands: Vec<Command> = old.map(|i| self.look(theme, i)).into_iter().collect();
         commands.push(self.look(theme, target));
         Key::Commands(commands)
+    }
+
+    /// The next entry after the highlight, down the left column and then
+    /// the right one, that begins with the letter `key`.
+    fn entry_that_begins(&self, key: &str) -> Option<usize> {
+        let both = [self.column(true), self.column(false)].concat();
+        let current = both.iter().position(|&i| Some(i) == self.hovered);
+        let titles = both.iter().map(|&i| self.entries[i].title.as_str());
+        begins(titles, key, current).map(|k| both[k])
     }
 
     /// The entries of the left or the right column, from the top, that the
@@ -1375,6 +1393,25 @@ fn item_index(node: &str) -> Option<usize> {
     node.strip_prefix("xp-item-")?.parse().ok()
 }
 
+/// The next of `titles` after `current`, round to the first again, that
+/// begins with the letter `key`; none for a key that is no letter.
+fn begins<'a>(
+    titles: impl Iterator<Item = &'a str>,
+    key: &str,
+    current: Option<usize>,
+) -> Option<usize> {
+    let mut letters = key.chars().flat_map(char::to_lowercase);
+    let (letter, None) = (letters.next()?, letters.next()) else {
+        return None;
+    };
+    let begin = |title: &str| title.chars().flat_map(char::to_lowercase).next() == Some(letter);
+    let found: Vec<usize> = (titles.enumerate())
+        .filter_map(|(i, title)| begin(title).then_some(i))
+        .collect();
+    let after = |i: &&usize| current.is_some_and(|c| **i > c);
+    (found.iter().find(after)).or(found.first()).copied()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1929,6 +1966,58 @@ mod tests {
         key(&mut menu, "Escape");
         assert!(menu.cascades.is_empty());
         assert!(matches!(key(&mut menu, "Escape"), Key::Close));
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// The menu with one group, Office, of the programs `titles`.
+    fn with_office(titles: &[&str], theme: &Theme, icons: &mut Icons) -> Menu {
+        let run = |title: &&str| Node {
+            title: (*title).into(),
+            icon: String::new(),
+            kind: apps::Kind::Run((*title).into()),
+        };
+        let office = Node {
+            title: "Office".into(),
+            icon: String::new(),
+            kind: apps::Kind::Group(titles.iter().map(run).collect()),
+        };
+        Menu::new(&config(), vec![office], theme, icons, 770)
+    }
+
+    /// A letter goes to the next entry that begins with it. Log Off has the
+    /// letter L only while no entry begins with it.
+    #[test]
+    fn a_letter_goes_to_the_entry_that_begins_with_it() {
+        let (mut theme, cache) = crate::sheets::tests::theme("startletters");
+        let mut icons = sheets::tests::icons();
+        let mut menu = with_office(&["Writer"], &theme, &mut icons);
+        let mut press = |menu: &mut Menu, k: &str| menu.key(&mut theme, &mut icons, k);
+        let lit = |menu: &Menu| menu.entries[menu.hovered.unwrap()].title.clone();
+        press(&mut menu, "m");
+        let first = lit(&menu);
+        press(&mut menu, "M");
+        let next = lit(&menu);
+        assert!(first.starts_with("My ") && next.starts_with("My ") && first != next);
+        assert!(matches!(press(&mut menu, "l"), Key::Act(Action::LogOff)));
+        menu.entries[menu.hovered.unwrap()].title = "LibreOffice".into();
+        assert!(matches!(press(&mut menu, "l"), Key::Commands(_)));
+        assert_eq!(lit(&menu), "LibreOffice");
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// In a cascade a letter goes round its rows.
+    #[test]
+    fn a_letter_goes_round_the_rows_of_a_cascade() {
+        let (mut theme, cache) = crate::sheets::tests::theme("startrows");
+        let mut icons = sheets::tests::icons();
+        let mut menu = with_office(&["Writer", "Calc", "Chart"], &theme, &mut icons);
+        let mut row_after = |k: &str| {
+            menu.key(&mut theme, &mut icons, k);
+            menu.cascades.get(1).and_then(|c| c.hovered)
+        };
+        let rows = ["a", "Right", "Right", "c", "c", "c", "Tab"].map(&mut row_after);
+        let wanted = [None, None, Some(0), Some(1), Some(2), Some(1), Some(1)];
+        assert_eq!(rows, wanted);
         let _ = std::fs::remove_dir_all(cache);
     }
 

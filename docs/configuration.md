@@ -2286,6 +2286,8 @@ on its arrow, or on a click. A click on a program
 starts it and closes the menu; a click outside closes the menu. The open
 menu takes the keyboard. Up and Down move in a column or a cascade. Left
 and Right go between the columns and into and out of the cascades.
+A letter goes to the next entry that begins with it; `L` and `U` open
+Log Off and Turn Off Computer where no entry begins with them.
 Return starts the entry. Escape closes the innermost cascade, then the
 menu.
 
