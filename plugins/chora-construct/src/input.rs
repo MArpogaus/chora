@@ -742,12 +742,13 @@ impl Construct {
         } else if let Some(seat) = self.seat_under(&moving.name, at).filter(|_| inside) {
             return self.take_seat(i, seat);
         } else if inside && let Some(was) = self.stand_up(&moving.name) {
-            let rests = (moving.rests, self.panes[i].yaw);
+            let rests = (self.before_cylinders(moving.rests, was), self.panes[i].yaw);
             self.glide_sized(i, rests, was)?;
         } else if inside {
             let shows = self.shows_at(i);
-            let rests = (moving.rests, self.panes[i].yaw);
-            let held = std::mem::replace(&mut self.panes[i].at, moving.rests);
+            let to = self.before_cylinders(moving.rests, self.panes[i].size);
+            let rests = (to, self.panes[i].yaw);
+            let held = std::mem::replace(&mut self.panes[i].at, to);
             let nearer = (held[0] - rests.0[0]).hypot(held[1] - rests.0[1]) > 0.5;
             if !self.make_room(i, Some(shows.clone()))? && nearer {
                 self.glide_pane(i, rests, shows.0)?;
@@ -1050,6 +1051,23 @@ impl Construct {
         let [fx, fz] = pose.forward();
         let leans = size[0] / 2.0 * (rx * fx + rz * fz).abs();
         (corner * crate::PASSING - leans).max(self.lens.focal * 0.25)
+    }
+
+    /// Where a pane of `size` rests that is let go at `to`: there, or
+    /// before the cylinder that would hide it, behind it or inside its ring,
+    /// on the same line of sight, so that no window is lost behind one.
+    fn before_cylinders(&self, to: [f64; 2], size: [f64; 2]) -> [f64; 2] {
+        let yaw = space::facing([self.pose.x, self.pose.z], to);
+        let Some(shows) = space::screen_box(&self.lens, &self.pose, to, size, yaw) else {
+            return to;
+        };
+        let middle = f64::midpoint(shows[0], shows[2]);
+        (self.cylinder_bounds().into_iter())
+            .filter(|(ring, _)| (ring[0]..=ring[2]).contains(&middle))
+            .map(|(_, corner)| self.before_corner(&self.pose, corner, (to, size)))
+            .filter(|&depth| depth < space::depth(&self.pose, to))
+            .reduce(f64::min)
+            .map_or(to, |depth| self.at_depth(to, depth))
     }
 
     /// `to` moved along the line of sight to the depth `depth`.

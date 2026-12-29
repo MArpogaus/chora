@@ -390,6 +390,38 @@ fn a_window_sits_down_and_stands_up_by_hand() {
     assert_eq!(construct.panes[0].at, [-1500.0, 900.0]);
 }
 
+/// A pane that is let go behind the cylinder or inside its ring, from a seat or from the
+/// floor, comes to rest before it: the person sees every window they drop.
+#[test]
+fn a_pane_let_go_behind_a_cylinder_rests_before_it() {
+    for (seated, far) in [(true, 2.0), (true, 0.95), (false, 2.0), (false, 0.95)] {
+        let (mut construct, _core, _lines) = with_a_window("cylinder-drop-behind");
+        let ring = spawned(&mut construct);
+        if seated {
+            call(&mut construct, "geometry.seat", json!({"pane": "foot"}));
+        }
+        rest(&mut construct, 10_000.0);
+        let [x, z] = [0, 1].map(|k| ring["at"][k].as_f64().unwrap());
+        let stands = construct.pose;
+        let pane = &construct.panes[0];
+        let edge = [2.0, construct.lens.h - 2.0];
+        let mut moving = Moving::starting("foot", edge, pane.at, pane.yaw);
+        moving.rests = [
+            stands.x + (x - stands.x) * far,
+            stands.z + (z - stands.z) * far,
+        ];
+        construct.drop_pane(&moving, edge).unwrap();
+        rest(&mut construct, 20_000.0);
+        assert!(!construct.seated("foot"));
+        let depth = crate::space::depth(&construct.pose, construct.panes[0].at);
+        let (_, corner) = construct.cylinder_bounds()[0];
+        assert!(
+            0.0 < depth && depth < corner,
+            "seated {seated}, dropped at {far}: {depth} before {corner}"
+        );
+    }
+}
+
 /// A pane let go off the output goes back to its seat, wherever that has
 /// turned in the meantime.
 #[test]
