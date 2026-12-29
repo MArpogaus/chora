@@ -17,6 +17,16 @@ import time
 REPO = os.environ.get("TOUR_REPO") or str(pathlib.Path(__file__).resolve().parents[2])
 BIN = os.environ.get("CHORA_BIN") or f"{REPO}/target/debug"
 DEMO_HOME = os.environ.get("DEMO_HOME", "/home/user")
+SIZE = os.environ.get("DEMO_SIZE", "1280x720")
+"""The output of a session, the name that the scripts of the construct film read too."""
+WIDTH, HEIGHT = map(int, SIZE.split("x"))
+
+
+def at(x, y):
+    """The point of the output that lies where `x, y` lies on one of 1280x720."""
+    return x * WIDTH / 1280, y * HEIGHT / 720
+
+
 NOTES = f"{DEMO_HOME}/notes"
 SCRATCH = os.environ.get("TOUR_SCRATCH") or os.path.join(tempfile.gettempdir(), "tour")
 CONTENT = f"{REPO}/demo/content.py"
@@ -274,7 +284,7 @@ def companion_pids(argv, env):
 
 
 class Launcher:
-    def __init__(self, name, size="1280x720", entries=None):
+    def __init__(self, name, size=SIZE, entries=None):
         """`entries`: the transcript of the fake voice agent, `ENTRIES` unless the chapter says another (rtr7-1:
         a chapter never changes the list itself, `run.py` runs them in one process)."""
         self.entries = ENTRIES if entries is None else entries

@@ -5,6 +5,7 @@ is made when the row is declared, which is before the act runs, and skips what t
 import dataclasses, os, pathlib, shutil, struct, time
 
 from harness import Expect
+from launch import HEIGHT, WIDTH
 
 DEMO_HOME = os.environ.get("DEMO_HOME", "/home/user")
 LETTER = f"{DEMO_HOME}/notes/letter.txt"
@@ -117,7 +118,7 @@ def notice_is_new(before, after):
     return [] if ids(after) - ids(before) else ["no new notice in chora-notify"]
 
 
-def picture_is_saved(session, size=(1280, 720)):
+def picture_is_saved(session, size=(WIDTH, HEIGHT)):
     """A check: the act saved one new screenshot, as large as the screen. A notice alone may say that it failed: with the cube
     of the construct open no screenshot worked, and every tour was green (12-27)."""
     env = session.env

@@ -199,7 +199,7 @@ panels:
     t = Quick(S, OUT, f"{L.dir}/work", checker=checker_for(S, ["mc"], L.dir))
     t.begin(f"3 mc: a hands-busy kitchen ({THEME})", f"03-mc-{THEME}")
     try:
-        t.jump(640, 360)
+        t.jump(*at(640, 360))
         t.act("look", "The cook has the recipe on the page, hands in the dough", "The recipe page: the lead, the list, a tip; the column with keys at the right", scene="m1", still=f"03-01-recipe-{THEME}", lead=0.1, settle=1.2, expect=Expect(verify=page_is(S, "ingredients")), capture="Q")
         t.done()
         t.flush("say")
@@ -280,7 +280,7 @@ def dark(ctx):
     t = Quick(S, OUT, f"{L.dir}/work", checker=checker_for(S, ["mc"], L.dir))
     t.begin("3b mc: the sofa, evening, dark", "03b-mc-dark")
     try:
-        t.jump(640, 360)
+        t.jump(*at(640, 360))
         t.act("look", "Evening on the sofa, the remote in hand: today's plan, large print, dark", "The agenda in the dark theme; the column with keys", scene="m7", still="03-10-evening-dark", lead=0.1, settle=1.2, cells=["act: mc turns dark"], capture="Q", expect=Expect(verify=page_is(S, "agenda")))
         t.done()
         t.act("key", "Remote: Right turns the page twice", "The third page, the agents", scene="m7", still="03-11-tomorrow-dark", settle=0.8, lead=0.1, contract="M1", cells=["act: Right of a remote turns the page in dark mc"], capture="Q", expect=Expect(verify=page_is(S, "agents")))

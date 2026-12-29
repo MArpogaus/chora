@@ -773,11 +773,12 @@ class Session:
 
     def shots(self, outputs):
         """{output: (scale, rows)}: a capture of each output, for the
-        contrast of the text boxes (I6); an output that does not answer is left out."""
+        contrast of the text boxes (I6); an output that does not answer is left out.
+        It has every pixel of the output: letters of a smaller picture are paler than on the screen."""
         out = {}
         for o in outputs:
             with contextlib.suppress(RuntimeError, OSError, KeyError):
-                shot, png = self.capture(o["name"], 1280)
+                shot, png = self.capture(o["name"], max(o["size"]))
                 out[o["name"]] = (shot["width"] / o["size"][0], pixel_rows(png))
         return out
 

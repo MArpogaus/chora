@@ -213,7 +213,7 @@ def run(ctx):
     t.begin("2 tiling: a hacker builds a project", "02-tiling")
     wpctl_state = f"{stub}/wpctl.state"
     try:
-        t.jump(640, 360)
+        t.jump(*at(640, 360))
         t.act("look", "The hacker looks at the empty tiling desktop", "Dark desktop and the bar: layout, tags, clock, volume, Keys", scene="t1", still="02-01-empty", lead=0.1, settle=1.0, contract="L2", cells=["gate-tiling-gaps.sh"], capture="Q", expect=Expect(verify=windows_are(0)))
         t.done()
         t.act("key", "Super+Return: a shell", "A terminal fills the screen", scene="t1", still="02-02-shell", settle=0.5, contract="T1", cells=["act: a window opens"], capture="Q", expect=Expect(new_window={"owner": "tiling", "focused": True}, focus="tiling", verify=tiles_hold(1)))
@@ -261,6 +261,8 @@ def run(ctx):
         cx, cy = r[0] + r[2] / 2, r[1] + r[3] / 2
         t.act("key", "Moves onto a window, Super+Ctrl+space floats it", "The window floats on top of the tiles", scene="t5", still="02-22-floating", settle=0.5, lead=0.05, contract="L2", cells=["gate-tiling-wobbly.sh"], capture="Q", expect=Expect(verify=floating_on_top))
         t.reach(cx, cy); t.key("Super+Ctrl+space"); t.wait(0.6); t.done()
+        x, y, w, h = next(f["rect"] for f in S.call("tiling", "state.get")["windows"] if f.get("floating"))
+        cx, cy = x + w / 2, y + h / 2
         t.act("pointer", "Super+drag moves the floating window", "The window bends like jelly while it moves", scene="t5", still=None, settle=0.2, lead=0.05, contract="L2", cells=["gate-tiling-wobbly.sh"], capture="H50", expect=Diff(verify=floating_on_top, delta=moved("tiling")))
         t.drag(cx, cy, cx + 160, cy + 90, seconds=1.0, mods=("Super_L",), hold=0.1, mid_still="02-23-wobble")
         t.wait(0.4); t.done()
@@ -291,9 +293,9 @@ def run(ctx):
         t.tap("Escape", 0.3); t.done()
         t.flush("volume")
         t.act("pointer", "Scrolls on the volume word of the bar", "The volume goes up by one step (40 to 45 percent)", scene="t10", still="02-29-volume", settle=1.0, lead=0.05, contract="T4:volume", cells=["doors volume-door"], capture="Q", expect=Expect(verify=volume_is(45, wpctl_state)))
-        t.reach(990, 24); t.wait(0.5); t.inject([{"scroll": {"dy": -15}}]); t.wait(0.8); t.done()
+        t.reach(WIDTH - 290, 24); t.wait(0.5); t.inject([{"scroll": {"dy": -15}}]); t.wait(0.8); t.done()
         t.act("pointer", "Clicks the power icon at the right end of the bar", "A menu opens: Lock, Log out, Restart, Shut down", scene="t10", still="02-30-power-menu", settle=1.0, lead=0.05, contract="T4:power", cells=["doors power-door", "gate-tiling-power.sh"], capture="Q", expect=Expect(verify=rows_have(L.dir, ["Lock", "Log out", "Restart", "Shut down"])))
-        t.reach(1247, 24); t.click(); t.wait(0.8); t.done()
+        t.reach(WIDTH - 33, 24); t.click(); t.wait(0.8); t.done()
         t.act("pointer", "Leaves the menu with Escape, clicks Apps and starts Screenshot", "The launcher closes; a notice says the screenshot is saved", scene="t10", still="02-31-apps-screenshot", settle=1.4, lead=0.05, contract="T4:screenshot", cells=["gate-tiling-power.sh"], capture="Q+0.5", expect=Diff(delta=notice_is_new, verify=picture_is_saved(S)))
         known = accepted(S)
         t.tap("Escape", 0.4); t.reach(28, 12); t.click(); t.wait(1.0)

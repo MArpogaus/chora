@@ -42,7 +42,8 @@ Each act is judged alone: after `done()` the tour records what is pending and re
 ## Run
 
 `TOUR_REPO=/path/to/checkout` with built binaries (`cargo build --workspace`), `TOUR_OUT` the output
-folder (default `tour-out` in the temporary folder), `TOUR_MOVE`, `TOUR_CPS` and `TOUR_LEAD` the pace (`env.sh`).
+folder (default `tour-out` in the temporary folder), `DEMO_SIZE` the screen (default 1280x720, as the films; the gate
+checks at 1920x1200, where more windows stand side by side), `TOUR_MOVE`, `TOUR_CPS` and `TOUR_LEAD` the pace (`env.sh`).
 Needs foot, ffmpeg, Pillow, dbus-daemon, swaybg and waybar (tiling), `CHORA_FRAME_BUDGET_US=500000`
 (set by `launch.py`). `tests/test_tour.py` is the selftest without a session (a failing `expect` is a
 red row); `tools/copies.toml` holds the row that keeps `v*_`, `tourN`, `assembleN` and `chN` copies out.

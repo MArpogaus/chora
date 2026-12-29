@@ -34,7 +34,7 @@ def run(ctx):
             L.companion([f"{BIN}/{program}"])
         t = Quick(S, ctx.out, f"{L.dir}/work", checker=checker_for(S, ["construct"], L.dir, wallpaper={O}))
         t.begin("4b construct: a space of one's own", "04b-construct-space")
-        t.jump(640, 360)
+        t.jump(*at(640, 360))
         play(t, S, L)
         slide(f"{L.dir}/slide.png", 4, "construct: the space", ["A person walks through the space and fills it", "with windows, a cylinder and a cube."], accent=(187, 154, 247))
         gaps.note(t, "construct", f"{L.dir}/chora.log")

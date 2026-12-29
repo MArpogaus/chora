@@ -8,14 +8,14 @@ import os
 
 from chapters.checks import *
 from harness import Expect
-from launch import CONTENT
+from launch import CONTENT, HEIGHT, WIDTH
 
 KINDS = {"one": "palette", "two": "picture 5", "three": "bars"}
 """What demo/content.py draws in the window of each app."""
 APPS = list(KINDS)
 TAG = 5
 O = "HEADLESS-1"
-HELPER = (930, 24)
+HELPER = (WIDTH - 350, 24)
 """The word of the helper in the bar, which waybar draws: it is no node of the scene."""
 
 
@@ -277,7 +277,7 @@ def two_screens(t, S, act, key):
 
     def plug():
         t.flush("plug")
-        S.ctl("add-output", "1280x720+1280+0")
+        S.ctl("add-output", f"{WIDTH}x{HEIGHT}+{WIDTH}+0")
 
     act("look", "A second screen is plugged in", "It shows its own tags; the windows stay where they are", plug, scene="t18", wait=2.0, expect=Expect(verify=both(screens_are(2), on("three", O))))
     other = next(name for name in outputs() if name != O)

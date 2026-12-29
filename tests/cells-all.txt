@@ -1,3 +1,8 @@
+DEMO_SIZE=1920x1200 python3 demo/tour/run.py --check construct
+DEMO_SIZE=1920x1200 python3 demo/tour/run.py --check handover
+DEMO_SIZE=1920x1200 python3 demo/tour/run.py --check mc
+DEMO_SIZE=1920x1200 python3 demo/tour/run.py --check tiling
+DEMO_SIZE=1920x1200 python3 demo/tour/run.py --check xp
 [ $b = 0 ]
 acts construct:cube
 acts construct:keys
@@ -53,11 +58,6 @@ layout light 1280x720
 layout light 2560x1440@2
 mkdocs build --strict --quiet --site-dir "$site"; rc=$?; rm -rf "$site"; exit $rc
 out=$(mktemp -d "${TMPDIR:-/tmp}/chora-agent-gate.XXXXXX")
-python3 demo/tour/run.py --check construct
-python3 demo/tour/run.py --check handover
-python3 demo/tour/run.py --check mc
-python3 demo/tour/run.py --check tiling
-python3 demo/tour/run.py --check xp
 rm -rf "$out"
 tests/2d-guard.sh 8742dee
 tests/agent-sandbox.sh

@@ -55,7 +55,7 @@ expand() {
 }
 
 cells_of() {
-    local cell=$1 assign name value script words
+    local cell=$1 assign="" name value script words
     THEMES="" SIZES=""
     while [[ $cell =~ ^([A-Z_]+)=([^\ ]*)\ +(.*)$ ]]; do
         name=${BASH_REMATCH[1]}
@@ -64,7 +64,7 @@ cells_of() {
         case $name in
         THEMES | SIZES) printf -v "$name" %s "$value" ;;
         BIN | CHORA_BIN) ;;
-        *) assign="$assign $name=$value" ;;
+        *) assign="${assign:+$assign }$name=$value" ;;
         esac
     done
     cell=${cell%"${cell##*[! ]}"}

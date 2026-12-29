@@ -121,8 +121,8 @@ def start_multi():
     })
     S = Session(env, L.pids, BIN)
     S.ctl("grant", "tourrec", "input.inject", "methods.call", "methods.privileged", "screen.capture")
-    for x in (1280, 2560, 3840):
-        S.ctl("add-output", f"1280x720+{x}+0")
+    for i in (1, 2, 3):
+        S.ctl("add-output", f"{SIZE}+{i * WIDTH}+0")
     outs = sorted(json.loads(S.ctl("outputs")), key=lambda o: o["position"][0])
     names = [o["name"] for o in outs]
     assert len(names) == 4, names
@@ -231,12 +231,12 @@ def run(ctx):
         both_lines = LINE1 + "\n" + LINE2
         t.pair = [XP, TI]
         t.pointer_output = XP
-        t.jump(640, 360)
+        t.jump(*at(640, 360))
         t.wait(0.3)
         t.act("look", "Two screens: xp on the left, tiling on the right", "xp desktop with taskbar; tiling desktop empty", scene="h1", still="05-01-two-screens", contract="X1", cells=["gate-handover-matrix.sh"], capture="Q", expect=Expect(verify=both(windows_only(), companions_running(TI))))
         t.done()
         t.act("pointer", "Click Start", "The Start menu opens on the xp screen", scene="h1", still="05-02-start", opens=["xp-menu"], contract="T1", cells=["doors launcher-door"], capture="Q", expect=Expect(open=["xp-menu"]))
-        goto(50, 705, XP, 1.0); t.click(); t.done()
+        goto(50, HEIGHT - 15, XP, 1.0); t.click(); t.done()
         ex, ey = find_item("Notepad", XP)
         t.act("pointer", "Click Notepad", "A text editor opens on the xp screen", scene="h1", settle=1.0, still="05-03-editor-open", contract="T1", cells=["doors launcher-door"], capture="Q", closes=["xp-menu"], expect=Expect(new_window={"owner": "xp", "focused": True}, open=[]))
         goto(ex, ey, XP, 1.0); t.click(); t.done()
@@ -257,7 +257,7 @@ def run(ctx):
         t.type_quick(LINE2, typo_at=9, typo_char="q"); t.tap("Return", 0.3); t.done()
         t.act("key", "Super+Alt+3 gives the window to mc", "The window leaves tiling and shows in mc as a page", scene="h3", settle=1.0, still="05-06-give-key-mc", contract="T7", cells=["gate-handover-matrix.sh tiling-mc"], capture="Q", expect=Expect(verify=both(owner_is("s1", "mc"), shown_in("mc", "s1"), windows_only("s1"))))
         t.key("Super+Alt+3"); t.done()
-        goto(640, 360, MC); t.click(); t.wait(0.5)
+        goto(*at(640, 360), MC); t.click(); t.wait(0.5)
         t.pair = [MC, CO]
         t.act("key", "Super+Alt+4 gives the window to the construct", "The window leaves mc and is a pane in the construct", scene="h4", settle=1.0, still="05-07-give-key-construct", contract="C2", cells=["gate-handover-matrix.sh mc-construct", "gate-give-holders.sh"], capture="Q", expect=Expect(verify=both(owner_is("s1", "construct"), windows_only("s1"))))
         t.key("Super+Alt+4"); t.done()
