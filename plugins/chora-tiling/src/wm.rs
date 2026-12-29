@@ -8,11 +8,13 @@ use crate::{
     config::{Config, Focus, NewWindow, Own, SHARE},
     layout::{self, Layout, Params, Rect},
 };
+use chora_kit::switch::Walk;
 use chora_scene::SurfaceRequest;
 
 use serde::{Deserialize, Serialize};
 
 mod cover;
+mod switch;
 
 /// The stacking ranks, from the bottom. As in awesome, the last raised
 /// window of an output covers the others, and only windows on top cover a
@@ -223,6 +225,8 @@ pub struct Wm {
     current: usize,
     /// Window ids, the most recent focus last.
     history: Vec<String>,
+    /// Alt+Tab through the shown windows.
+    walk: Walk,
     /// Window ids, the last raised one last. A click or a binding raises
     /// the window that it focuses; the focus that follows the pointer does
     /// not.
@@ -241,6 +245,7 @@ impl Wm {
             outputs: Vec::new(),
             current: 0,
             history: Vec::new(),
+            walk: Walk::default(),
             raised: Vec::new(),
         }
     }
@@ -351,6 +356,7 @@ impl Wm {
     pub fn remove_window(&mut self, id: &str) {
         self.windows.retain(|w| w.id != id);
         self.history.retain(|h| h != id);
+        self.walk.gone(id);
         self.raised.retain(|h| h != id);
     }
 
@@ -475,11 +481,18 @@ impl Wm {
         };
         window.urgent = false;
         let output = window.output.clone();
-        self.history.retain(|h| h != id);
-        self.history.push(id.into());
+        if self.walk.chosen() != Some(id) {
+            self.switched();
+        }
+        self.focused_last(id);
         if let Some(index) = self.outputs.iter().position(|o| o.name == output) {
             self.current = index;
         }
+    }
+
+    fn focused_last(&mut self, id: &str) {
+        self.history.retain(|h| h != id);
+        self.history.push(id.into());
     }
 
     /// Focuses a window under the pointer, as the configuration says. A
@@ -540,7 +553,8 @@ impl Wm {
             Own::Swallow | Own::Resize => return None,
             Own::FocusNext => self.focus_next(),
             Own::FocusPrevious => self.focus_prev(),
-            Own::FocusBack => self.focus_back(),
+            Own::FocusBack => self.switch_window(1),
+            Own::FocusForward => self.switch_window(-1),
             Own::FocusUrgent => self.focus_urgent(),
             Own::SwapNext => self.swap(1),
             Own::SwapPrevious => self.swap(-1),
@@ -996,20 +1010,6 @@ impl Wm {
         let at = self.focused_position(&shown).unwrap_or(0);
         let id = self.windows[shown[wrap(at, step, shown.len())]].id.clone();
         self.focus(&id);
-    }
-
-    fn focus_back(&mut self) {
-        let focused = self.focused().map(String::from);
-        let back = self
-            .history
-            .iter()
-            .rev()
-            .filter(|id| Some(*id) != focused.as_ref())
-            .find(|id| self.window(id).is_some_and(|w| self.shows(w)))
-            .cloned();
-        if let Some(id) = back {
-            self.focus(&id);
-        }
     }
 
     /// Shows a window that asked for attention, with its tag, and focuses
@@ -1632,12 +1632,40 @@ mod tests {
         wm.act(&Own::FocusNext);
         assert_eq!(wm.focused(), Some("b"));
         wm.act(&Own::FocusBack);
+        wm.switched();
         assert_eq!(wm.focused(), Some("c"));
         wm.act(&Own::SwapNext);
         assert_eq!(wm.shown_windows(), ["b", "c", "a"]);
         wm.act(&Own::FocusNext);
         wm.act(&Own::MoveToMaster);
         assert_eq!(wm.shown_windows(), ["a", "c", "b"]);
+    }
+
+    /// Alt+Tab goes by the last use, as in the other looks: between the
+    /// last two windows, and with Alt held further back. A window that the
+    /// person takes otherwise ends the walk.
+    #[test]
+    fn alt_tab_goes_through_the_windows_by_last_use() {
+        let mut wm = wm(&["a", "b", "c"]);
+        for id in ["c", "a", "b"] {
+            wm.focus(id);
+        }
+        for wanted in ["a", "b"] {
+            wm.act(&Own::FocusBack);
+            wm.switched();
+            assert_eq!(wm.focused(), Some(wanted));
+        }
+        for wanted in ["a", "c", "b"] {
+            wm.act(&Own::FocusBack);
+            assert_eq!(wm.focused(), Some(wanted));
+        }
+        wm.act(&Own::FocusForward);
+        wm.switched();
+        assert_eq!(wm.history, ["a", "b", "c"]);
+        wm.act(&Own::FocusBack);
+        wm.focus("a");
+        assert_eq!(wm.walk.chosen(), None);
+        assert_eq!(wm.history, ["c", "b", "a"]);
     }
 
     #[test]

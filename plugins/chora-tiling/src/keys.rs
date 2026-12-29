@@ -185,7 +185,9 @@ fn program_words(action: &Action, de: bool) -> Option<String> {
 fn window_words(action: &Action) -> Option<Words> {
     Some(match action {
         Action::Look(Own::FocusNext | Own::FocusPrevious) => ["Move focus", "Fokus bewegen"],
-        Action::Look(Own::FocusBack) => ["Last used window", "Zuletzt benutztes Fenster"],
+        Action::Look(Own::FocusBack | Own::FocusForward) => {
+            ["Last used window", "Zuletzt benutztes Fenster"]
+        }
         Action::Look(Own::FocusUrgent) => ["Window that calls for you", "Fenster, das dich ruft"],
         Action::Look(Own::SwapNext | Own::SwapPrevious) => ["Swap window", "Fenster tauschen"],
         Action::Look(Own::MoveToMaster) => ["Make window main", "Fenster zum Hauptfenster"],
@@ -276,7 +278,10 @@ fn number(action: &Action) -> Option<usize> {
 /// Whether an action moves the focus to another window: its key shows in
 /// the list without `MOD`, as Alt+Tab does.
 fn moves_focus(action: &Action) -> bool {
-    matches!(action, Action::Look(Own::FocusNext | Own::FocusPrevious))
+    matches!(
+        action,
+        Action::Look(Own::FocusNext | Own::FocusPrevious | Own::FocusBack)
+    )
 }
 
 /// A row before it is sorted: its rank, its keys and its words.
@@ -1186,9 +1191,12 @@ mod tests {
         let groups = groups();
         let (keys, words) = &groups[1].1[0];
         assert_eq!(words, "Move focus");
-        for key in ["Super+J", "Super+K", "Alt+Tab"] {
+        for key in ["Super+J", "Super+K"] {
             assert!(keys.split(" / ").any(|k| k == key), "{key} in {keys}");
         }
+        let (keys, words) = &groups[1].1[1];
+        assert_eq!(words, "Last used window");
+        assert!(keys.split(" / ").any(|k| k == "Alt+Tab"), "{keys}");
     }
 
     #[test]

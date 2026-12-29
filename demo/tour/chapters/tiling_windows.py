@@ -135,10 +135,11 @@ def run(t, S, L):
         act("look", f"The window {app} opens", "It opens on this tag and has the keyboard", lambda: S.ctl("run", app), wait=2.0,
             expect=Expect(new_window={"app_id": app, "owner": "tiling", "focused": True}))
 
-    key("Super+k", "the window before", "The mark of the keyboard goes back by one", expect=Diff(delta=other_focus))
+    key("Super+k", "the window before", "The mark of the keyboard goes back by one", expect=Expect(verify=in_front("one")))
     key("Super+Tab", "back to the window that had the keyboard", "That window has it again", expect=Expect(verify=in_front("three")))
-    key("Alt+Tab", "the next window", "The next window has the keyboard", expect=Diff(delta=other_focus))
-    key("Super+Tab", "and back", "The keyboard is back", expect=Expect(verify=in_front("three")))
+    key("Alt+Tab", "to the window used before", "That window has the keyboard", expect=Expect(verify=in_front("one")))
+    key("Alt+Shift+Tab", "the other way round, to the one used longest ago", "That window has it", expect=Expect(verify=in_front("two")))
+    key("Alt+Shift+Tab", "and once more", "The window from the start has it again", expect=Expect(verify=in_front("three")))
     there_and_back("Super+Shift+j", "Super+Shift+k", "changes places with the next window", "t11")
     there_and_back("Super+h", "Super+l", "a narrower master", "t12")
     there_and_back("Super+Shift+h", "Super+Shift+l", "one more master", "t12", "02-32-two-masters")
@@ -240,6 +241,8 @@ def helper(t, S, act, surface, click, click_at):
     asks("focus", "The helper picks the first window", "It has the keyboard", surface=one, expect=Expect(verify=in_front("one")))
     asks("focus_next", "The helper picks the next window", "Another window has the keyboard", expect=Diff(delta=other_focus))
     asks("focus_prev", "The helper goes back by one", "The first window has it again", expect=Expect(verify=in_front("one")))
+    asks("switch", "The construct asks for Alt+Tab over a face of its cube", "Another window has the keyboard", step="next", expect=Diff(delta=other_focus))
+    asks("switch", "It lets go of Alt", "That window keeps it", step="choose", expect=Expect())
     asks("swap_master", "The helper gives the second window the large place", "The tiles change places", surface=two, expect=Diff(delta=retiled))
     asks("set_layout", "The helper sets the windows side by side", "The tiles share the screen evenly", layout="fair", gap=24, still="02-36-fair",
          expect=Diff(delta=retiled, verify=layout_is(S, "fair")))

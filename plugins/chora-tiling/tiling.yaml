@@ -80,9 +80,11 @@ bindings:
   # Windows
   MOD+j: focus_next
   MOD+k: focus_previous
-  # Alt+Tab as in other desktops. With `modifier: Alt` this key is MOD+Tab
-  # and the line is ignored.
-  Alt+Tab: focus_next
+  # The windows by last use, as in the other looks: with the key held each
+  # Tab goes one further. With `modifier: Alt` this key is MOD+Tab and the
+  # two lines with Alt are ignored.
+  Alt+Tab: focus_back
+  Alt+Shift+Tab: focus_forward
   MOD+Tab: focus_back
   MOD+u: focus_urgent
   MOD+Shift+j: swap_next

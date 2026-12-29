@@ -59,8 +59,11 @@ pub enum Focus {
 pub enum Own {
     FocusNext,
     FocusPrevious,
-    /// Focuses the window that had the focus before.
+    /// Goes to the window used before this one, and with the modifier held
+    /// one further for each press.
     FocusBack,
+    /// The same the other way round.
+    FocusForward,
     /// Shows and focuses a window that asked for attention.
     FocusUrgent,
     SwapNext,
@@ -332,10 +335,11 @@ pub struct Config {
 
 impl Config {
     /// With `modifier: Alt` the key `MOD+Tab` is Alt+Tab, and one key has
-    /// one binding: the extra binding of the default file is dropped.
+    /// one binding: the extra bindings of the default file are dropped.
     fn drop_alt_tab_under_alt(&mut self) {
         if self.modifier == "Alt" {
             self.common.bindings.remove("Alt+Tab");
+            self.common.bindings.remove("Alt+Shift+Tab");
         }
     }
 }
@@ -458,12 +462,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn alt_tab_moves_the_focus_and_gives_way_to_mod_tab_under_alt() {
+    fn alt_tab_goes_by_last_use_and_gives_way_to_mod_tab_under_alt() {
         use chora_kit::settings::Settings;
         let config = parse::<Config>(DEFAULT).unwrap();
         assert_eq!(
             config.common.bindings["Alt+Tab"],
-            Action::Look(Own::FocusNext)
+            Action::Look(Own::FocusBack)
         );
         let mut config = parse::<Config>(DEFAULT).unwrap();
         config.modifier = "Alt".into();

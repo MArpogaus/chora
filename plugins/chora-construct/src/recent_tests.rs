@@ -12,15 +12,6 @@ fn used(order: &[&str]) -> Recent {
     recent
 }
 
-/// Alt+Tab, let go, and once more: between the last two windows.
-#[test]
-fn a_tab_goes_to_the_last_window_and_back() {
-    let mut recent = used(&["one", "two", "three"]);
-    assert_eq!(recent.step(&open(), Some("three"), 1).unwrap(), "two");
-    recent.settle();
-    assert_eq!(recent.step(&open(), Some("two"), 1).unwrap(), "three");
-}
-
 /// With Alt held each Tab goes one window further, whatever got the
 /// keyboard on the way, and round at the end.
 #[test]

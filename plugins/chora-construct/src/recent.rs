@@ -3,7 +3,7 @@
 //! face switches between its own.
 
 use chora_kit::{
-    switch::{self, Step, Switch},
+    switch::{self, Step, Switch, Walk},
     wm::focus,
 };
 use chora_scene::ipc::ClientError;
@@ -11,20 +11,20 @@ use serde_json::Value;
 
 use super::Construct;
 
-/// The windows that had the keyboard, the latest first.
+/// The windows that had the keyboard, the latest first, and the walk of
+/// Alt+Tab through them.
 #[derive(Default)]
 pub(crate) struct Recent {
     order: Vec<String>,
-    /// The window that Tab chose while Alt is still down: the order stays
-    /// until the release, so that each Tab goes one window further back.
-    chosen: Option<String>,
+    walk: Walk,
 }
 
 impl Recent {
-    /// `surface` got the keyboard.
+    /// `surface` got the keyboard; during a walk only its end counts.
     pub(crate) fn noted(&mut self, surface: &str) {
-        if self.chosen.is_none() {
-            self.front(surface.to_owned());
+        if self.walk.chosen().is_none() {
+            self.order.retain(|s| s != surface);
+            self.order.insert(0, surface.to_owned());
         }
     }
 
@@ -36,36 +36,29 @@ impl Recent {
     /// The window `surface` closed.
     pub(crate) fn gone(&mut self, surface: &str) {
         self.order.retain(|s| s != surface);
-        self.chosen.take_if(|s| s == surface);
+        self.walk.gone(surface);
     }
 
-    fn front(&mut self, surface: String) {
-        self.order.retain(|s| *s != surface);
-        self.order.insert(0, surface);
-    }
-
-    /// The window `by` steps after the chosen one, else after `at`, the one
-    /// that the person is in, among the `open` ones. From outside of any
-    /// window the first step goes to the latest.
+    /// The window `by` steps after the one that the person is in, `at`, or
+    /// after the one of the last press. Those of the `open` ones that never
+    /// had the keyboard come last.
     fn step(&mut self, open: &[String], at: Option<&str>, by: isize) -> Option<String> {
-        self.order.retain(|s| open.contains(s));
-        let unseen = open.iter().filter(|s| !self.order.contains(s));
-        let all: Vec<&String> = self.order.iter().chain(unseen).collect();
-        let from = self.chosen.as_deref().or(at);
-        let place = from.and_then(|f| all.iter().position(|s| *s == f));
-        let count = isize::try_from(all.len()).ok().filter(|n| *n > 0)?;
-        let place = place.and_then(|p| isize::try_from(p).ok());
-        let outside = if by > 0 { -1 } else { 0 };
-        let next = (place.unwrap_or(outside) + by).rem_euclid(count);
-        let next = usize::try_from(next).ok().and_then(|i| all.get(i))?;
-        self.chosen = Some((*next).clone());
-        self.chosen.clone()
+        let latest = || {
+            let mut all: Vec<String> = at.map(str::to_owned).into_iter().collect();
+            for surface in self.order.iter().chain(open) {
+                if open.contains(surface) && !all.contains(surface) {
+                    all.push(surface.clone());
+                }
+            }
+            all
+        };
+        (self.walk.step(latest, at.is_some(), by)).map(str::to_owned)
     }
 
     /// Alt went up: the chosen window is the latest.
     fn settle(&mut self) {
-        if let Some(chosen) = self.chosen.take() {
-            self.front(chosen);
+        for surface in self.walk.settle().iter().rev() {
+            self.noted(surface);
         }
     }
 }

@@ -35,7 +35,7 @@ BLOCK
 
 MINOR
 - ti-11: after changing appearance.dark, running foreign programs keep the old palette (the protocol gives chora no way to tell them).
-- ti-12: there is no focus-left/right key; Super+Right switches the tag and Super+l widens the master (by design). Super+j and Super+k, and Alt+Tab, move the focus; the key list names them first (Move focus).
+- ti-12: there is no focus-left/right key; Super+Right switches the tag and Super+l widens the master (by design). Super+j and Super+k move the focus, Alt+Tab goes to the last used window; the key list names them first.
 - ti-14: the key list shows only keyboard chords, no mouse basics.
 - ti-31: the Apps launcher (fuzzel) shows an empty list, not "Nothing found", while the typed text matches no row; the row "Nothing found for ..." shows after Return. fuzzel (1.9.2 here, 1.11 for the mouse) has no option for a text of an empty list, and the list is drawn by fuzzel alone, so the shipped config cannot change it. Open: it needs a feature of fuzzel or a launcher of our own.
 - ti-25: stale or torn buffers after a re-tile; the launcher shows raw .desktop text; a floated window can land half off-screen.

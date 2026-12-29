@@ -157,6 +157,15 @@ def run(t, S, L):
         scene="x16", expect=Expect(verify=window_is("Letters", minimized=True)))
     act("look", "The helper brings it back", "The window shows again", lambda: by_an_agent("restore", "Letters", letters), wait=1.2,
         scene="x16", expect=Expect(verify=window_is("Letters", minimized=False)))
+    def switched(step):
+        t.call("xp", "switch", {"step": step})
+        t.wait(0.4)
+        t.call("xp", "switch", {"step": "choose"})
+
+    act("look", "The construct asks for Alt+Tab over a face of its cube", "The other window comes to the front and has the keyboard", lambda: switched("next"),
+        scene="x16", expect=Expect(verify=in_front("Pictures")))
+    act("look", "And the other way round", "The first window is in front again", lambda: switched("previous"),
+        scene="x16", expect=Expect(verify=in_front("Letters")))
     act("look", "The helper brings the other window to the front", "That window has the keyboard", lambda: by_an_agent("activate", "Pictures", pictures),
         scene="x16", expect=Expect(verify=in_front("Pictures")))
     act("key", "Alt+F4: closes the window in front", "The window goes; the other one has the keyboard", lambda: t.key("Alt+F4"), wait=1.0,

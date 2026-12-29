@@ -1,8 +1,9 @@
 #!/bin/bash
 # Moving the focus in tiling (persona round 5, L1): Alt+Tab moves the focus
-# to the next window, as Super+j does. Two foot windows; the text typed
+# to the window used before this one. Two foot windows; the text typed
 # after the key lands in the window that was not typed to before it. The
-# key list names the focus keys first, in the words "Move focus".
+# key list names the focus keys first, in the words "Move focus", and then
+# Alt+Tab at "Last used window".
 #
 # Usage: tests/gate-tiling-focus-key.sh   BIN: directory with the binaries
 set -u
@@ -53,12 +54,13 @@ nodes = json.load(sys.stdin)
 words = {n["id"]: n["text"] for n in nodes if n["id"].startswith("tiling-keys") and n.get("text")}
 labels = [t for i, t in words.items() if i.endswith("-l")]
 caps = [t for i, t in words.items() if i.endswith("-k")]
-if "Move focus" not in labels:
-    sys.exit("no row \"Move focus\": %r" % labels)
-label = next(i for i, t in words.items() if t == "Move focus")
-cap = words["tiling-keys-body-%d-k" % (int(label.split("-")[-2]) - 1)]
-for key in ("Super+J", "Super+K", "Alt+Tab"):
-    if key not in cap:
-        sys.exit("the row Move focus has the keys %r, not %s" % (cap, key))
+for row, keys in (("Move focus", ("Super+J", "Super+K")), ("Last used window", ("Super+Tab", "Alt+Tab"))):
+    if row not in labels:
+        sys.exit("no row %r: %r" % (row, labels))
+    label = next(i for i, t in words.items() if t == row)
+    cap = words["tiling-keys-body-%d-k" % (int(label.split("-")[-2]) - 1)]
+    for key in keys:
+        if key not in cap:
+            sys.exit("the row %s has the keys %r, not %s" % (row, cap, key))
 ' <<<"$shown" || fail "the key list does not show the focus keys in plain words"
-ok "the key list shows Move focus with Super+J, Super+K and Alt+Tab"
+ok "the key list shows Move focus with Super+J and Super+K, and Last used window with Alt+Tab"

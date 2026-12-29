@@ -1074,6 +1074,7 @@ impl Tiling {
                 state: PressState::Pressed,
                 .. // injected: the runtime drops an injected binding key unless it accepts them
             } => return self.act(&binding),
+            Event::InputKey { .. } => self.wm.switched(), // injected: as above
             Event::InputButton {
                 binding,
                 state,
@@ -1238,9 +1239,9 @@ impl Tiling {
             chora_kit::switch::METHOD => {
                 let chora_kit::switch::Switch { step } = runtime::params(params)?;
                 match step {
-                    chora_kit::switch::Step::Next => self.wm.focus_next(),
-                    chora_kit::switch::Step::Previous => self.wm.focus_prev(),
-                    chora_kit::switch::Step::Choose => {}
+                    chora_kit::switch::Step::Next => self.wm.switch_window(1),
+                    chora_kit::switch::Step::Previous => self.wm.switch_window(-1),
+                    chora_kit::switch::Step::Choose => self.wm.switched(),
                 }
                 false
             }
