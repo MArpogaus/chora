@@ -29,13 +29,28 @@ impl Starts {
     }
 }
 
+/// The parameters of `starts_here`.
+#[derive(serde::Deserialize)]
+pub(crate) struct StartsHere {
+    /// The activation token of the start.
+    pub(crate) token: String,
+}
+
 impl Tiling {
+    /// The window that comes with `token` belongs to the tag that shows
+    /// now.
+    pub(crate) fn starts_here(&mut self, token: &str) {
+        if let Some(home) = self.wm.home() {
+            self.starts.note(token, home);
+        }
+    }
+
     /// Starts a program for the person, whose window belongs to the tag
     /// that shows now.
     pub(crate) fn launch(&mut self, command: &str) {
         let token = self.rt.conn.activation_token();
-        if let (Some(token), Some(home)) = (&token, self.wm.home()) {
-            self.starts.note(token, home);
+        if let Some(token) = &token {
+            self.starts_here(token);
         }
         chora_kit::launch::run(command, token.as_deref());
     }

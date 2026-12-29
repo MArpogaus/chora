@@ -176,6 +176,12 @@ pub(super) fn window_methods() -> Vec<ExportMethod> {
     let on_surface = json!({"surface": window()});
     vec![
         runtime::method(
+            chora_kit::launcher::STARTS_HERE,
+            "The window that comes with this activation token opens on the tag that shows now. The program list calls it before it starts a program.",
+            json!({"token": field("string", "The activation token of the start.")}),
+            &["token"],
+        ),
+        runtime::method(
             "view_tag",
             "Shows a tag on the current output.",
             json!({"tag": tag()}),

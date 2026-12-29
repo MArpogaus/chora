@@ -9,6 +9,7 @@ use std::{
     io::Write as _,
     path::PathBuf,
     process::{Command, Stdio},
+    time::Duration,
 };
 
 use crate::{
@@ -17,6 +18,8 @@ use crate::{
     launch::{self, Launches},
     words::{Language, Word},
 };
+
+use chora_scene::ipc::MethodCall;
 
 /// How often the list shows again after text that found nothing.
 const ROUNDS: usize = 8;
@@ -484,6 +487,29 @@ pub struct Tiling<'a> {
     pub window: bool,
     /// The language of that row.
     pub language: Language,
+    /// The client that hears of a start with its method
+    /// [`STARTS_HERE`], so that the window opens where the person chose
+    /// the program, wherever they are when it comes.
+    pub client: &'a str,
+}
+
+/// The method of a look that takes the activation `token` of a start.
+pub const STARTS_HERE: &str = "starts_here";
+
+/// How long the look has to take the token; the program starts anyway.
+const TOLD_WITHIN: Duration = Duration::from_millis(500);
+
+/// Tells `client` that the program with this activation token starts.
+fn tell_start(conn: &mut Conn, client: &str, token: &str) {
+    let call = MethodCall {
+        client: client.to_owned(),
+        method: STARTS_HERE.to_owned(),
+        params: serde_json::json!({ "token": token }),
+    };
+    let told: Result<serde_json::Value, _> = conn.call_within("methods.call", call, TOLD_WITHIN);
+    if let Err(err) = told {
+        eprintln!("launcher: {client} does not know the start: {err}");
+    }
 }
 
 /// Like [`run`], and with `tiling` the list is in the order of
@@ -524,6 +550,9 @@ pub fn run_ordered(
     let chosen = choose_reporting(fuzzel, &apps, &mut |why| tell(conn.as_mut(), why));
     let Some(command) = chosen else { return };
     let token = conn.as_mut().and_then(Conn::activation_token);
+    if let (Some(conn), Some(token), Some(tiling)) = (&mut conn, &token, tiling) {
+        tell_start(conn, tiling.client, token);
+    }
     match conn.filter(|_| !own_row(&command)) {
         Some(mut conn) => {
             let start = (name_of(&apps, &command), token);
@@ -553,6 +582,19 @@ fn name_of(apps: &[App], command: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_start_is_told_to_the_look_with_its_token() {
+        let core = crate::testing::FakeCore::start();
+        let calls =
+            core.record(|method, params| (method == "methods.call").then(|| params.to_string()));
+        tell_start(&mut core.connect("launcher"), "tiling", "t-1");
+        let calls = calls.lock().unwrap();
+        let call: serde_json::Value = serde_json::from_str(&calls[0]).unwrap();
+        assert_eq!(call["client"], "tiling");
+        assert_eq!(call["method"], STARTS_HERE);
+        assert_eq!(call["params"]["token"], "t-1");
+    }
 
     fn entry(name: &str, exec: &str) -> Entry {
         Entry {

@@ -337,8 +337,8 @@ default map:
 The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
 A window can be on several tags, and an output can show several tags. A
-program that a binding starts opens its window on the tag that showed at
-the press, also when the person goes on to another tag before it comes. A
+program that a binding or the program list starts opens its window on the
+tag that showed at that moment, also when the person goes on to another tag before it comes. A
 floating, maximized or fullscreen window leaves the tiles. A floating
 window stays above the tiles, also when one of them has the focus, and
 above a fullscreen window when it was raised after it. A tile that is
@@ -501,6 +501,7 @@ later `settings.set` or `settings.reload` leaves it as it is.
 | `hide_keys` | none | hides the key list or the settings when they show, else nothing; the Apps list (`chora-tiling --launch fuzzel`) and the power menu call it before they open, so one overlay shows at a time |
 | `get_tags` | none, see [API](api.md#plugin-methods) | the tags of each output, for a panel |
 | `window.give` | `surface`, and `to`: a client name | `MOD+BTN_LEFT` with a drop on another window manager: hands the window to `to` (D55), and answers with its id |
+| `starts_here` | `token`: the activation token of a start | nothing by hand: the program list calls it, so that the window with that token opens on the tag that shows now |
 | `view_tag` | `tag`: a tag number | `MOD+1` to `MOD+9` |
 | `move_to_tag` | `surface`, `tag` | `MOD+Shift+1` to `MOD+Shift+9`, for this window |
 | `focus` | `surface` | a click: focuses and raises the window, and its output; a window that shows nowhere only gets the urgent mark |

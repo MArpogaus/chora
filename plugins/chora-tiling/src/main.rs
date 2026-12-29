@@ -377,6 +377,7 @@ fn launch(argv: &[String]) -> ExitCode {
                     helper: helper.as_deref(),
                     window,
                     language: chora_kit::words::Language::of_session(),
+                    client: NAME,
                 }),
             );
         });
@@ -1224,18 +1225,8 @@ impl Tiling {
                 self.change_layout(method, params)?;
                 false
             }
-            "view_tag" => {
-                let ViewTag { tag } = runtime::params(params)?;
-                self.check_tag(tag)?;
-                self.wm.view_tag(tag);
-                false
-            }
-            "move_to_tag" => {
-                let MoveToTag { surface, tag } = runtime::params(params)?;
-                self.check_tag(tag)?;
-                only(self.wm.move_to_tag(&surface, tag), || {
-                    format!("tiling has no window {surface}")
-                })?;
+            chora_kit::launcher::STARTS_HERE | "view_tag" | "move_to_tag" => {
+                self.tune_tags(method, params)?;
                 false
             }
             "focus" => {
@@ -1267,6 +1258,31 @@ impl Tiling {
                 )));
             }
         })
+    }
+
+    /// The methods about the tags: which one shows, and on which a window
+    /// is or will open.
+    fn tune_tags(&mut self, method: &str, params: Value) -> Result<(), RpcError> {
+        match method {
+            "view_tag" => {
+                let ViewTag { tag } = runtime::params(params)?;
+                self.check_tag(tag)?;
+                self.wm.view_tag(tag);
+                Ok(())
+            }
+            "move_to_tag" => {
+                let MoveToTag { surface, tag } = runtime::params(params)?;
+                self.check_tag(tag)?;
+                only(self.wm.move_to_tag(&surface, tag), || {
+                    format!("tiling has no window {surface}")
+                })
+            }
+            _ => {
+                let starts::StartsHere { token } = runtime::params(params)?;
+                self.starts_here(&token);
+                Ok(())
+            }
+        }
     }
 
     /// The events of the key list: `Esc` and a click outside hide it, and

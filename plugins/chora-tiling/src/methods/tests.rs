@@ -84,6 +84,7 @@ fn the_exported_methods_are_named_once_each() {
             "get_tags",
             "window.give",
             "state.get",
+            "starts_here",
             "view_tag",
             "move_to_tag",
             "focus",

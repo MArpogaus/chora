@@ -96,6 +96,23 @@ fn the_dialog_of_a_window_floats() {
     assert_eq!(tiling.wm.floats("s3"), Some(false), "no such parent");
 }
 
+/// The program list names the token of the program that it starts.
+#[test]
+fn a_program_of_the_list_opens_on_the_tag_where_it_was_chosen() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "list-home");
+    let told = tiling.run(
+        chora_kit::launcher::STARTS_HERE,
+        json!({"token": "from-the-list"}),
+    );
+    assert!(told.is_ok(), "{told:?}");
+    tiling.wm.act(&crate::config::Own::ViewTag(3));
+    open_with(&core, &mut tiling, "s1", &json!({"token": "from-the-list"}));
+    assert_eq!(tiling.wm.shown_windows(), Vec::<String>::new());
+    tiling.wm.act(&crate::config::Own::ViewTag(1));
+    assert_eq!(tiling.wm.shown_windows(), ["s1"]);
+}
+
 /// Super+Alt+2 with no media center: the key is answered by the Looks door,
 /// a program of the person, not by the log alone.
 #[test]
