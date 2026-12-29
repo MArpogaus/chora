@@ -34,7 +34,9 @@
 #   ROUNDS (default 12, at most 12), WINDOWS (default 8), WARMUP (default 2)
 #   LEAK_LOG: the per-round table (default: a temp file, printed at the end)
 # Helpers: fds (the fds of the core by kind), clients (clients.list but
-# the gate), look NAME and unlook NAME (start and end the look of a round).
+# the gate, the fewest of 20 looks within a second: a client that leaks is
+# in all of them, while the script of the panel of tiling, which outlives
+# the look here, asks the core with a short choractl every two seconds), look NAME and unlook NAME (start and end the look of a round).
 set -uo pipefail
 . "$(dirname "$0")/gate-lib.sh"
 need jq
@@ -70,12 +72,17 @@ split() {
 windows() { ctl query 'kind:surface' | jq 'length'; }
 clients() {
     timeout 10 python3 -I -c '
-import json, os, socket
+import json, os, socket, time
 s = socket.socket(socket.AF_UNIX); s.connect(os.environ["CHORA_SOCKET"]); f = s.makefile("r")
-for i, (m, p) in enumerate((("hello", {"name": "leak-gate"}), ("clients.list", None)), 1):
+def call(i, m, p):
     s.sendall((json.dumps({"jsonrpc": "2.0", "id": i, "method": m, "params": p}) + "\n").encode())
     while (a := json.loads(f.readline())).get("id") != i: pass
-print(sum(1 for c in a["result"] if c["name"] != "leak-gate"))'
+    return a["result"]
+call(0, "hello", {"name": "leak-gate"})
+def others(i):
+    time.sleep(0.05)
+    return sum(1 for c in call(i, "clients.list", None) if c["name"] != "leak-gate")
+print(min(others(i) for i in range(1, 21)))'
 }
 wait_windows() {
     until_ok "[ \"\$(windows)\" = $1 ]" "${2:-40}"
