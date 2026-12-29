@@ -113,21 +113,18 @@ impl Construct {
     }
 
     /// The windows of the list that its search leaves, with their notes
-    /// and thumbnails; the window managers while it gives a window.
-    fn window_rows(&mut self) -> Result<Vec<crate::command::WindowRow>, ClientError> {
+    /// and the picture of each that has a pane, also of one behind the
+    /// person; the window managers while it gives a window.
+    pub(crate) fn window_rows(&mut self) -> Result<Vec<crate::command::WindowRow>, ClientError> {
         let rows = self.rows()?;
         let entries = self.windows()?;
         Ok(rows
             .into_iter()
             .map(|row| {
                 let entry = entries.iter().find(|e| e.surface == row.target);
-                let shown = entry.is_some_and(|e| e.pane == "shown");
-                let thumb = (shown && !self.glass.plain)
-                    .then(|| {
-                        self.pane_size(&row.target)
-                            .map(|size| (row.target.clone(), size))
-                    })
-                    .flatten();
+                let thumb = (self.pane_size(&row.target))
+                    .filter(|_| !self.glass.plain)
+                    .map(|size| (row.target.clone(), size));
                 crate::command::WindowRow {
                     name: row.label,
                     note: entry.map_or_else(|| row.note.clone(), |e| self.bearing(e)),

@@ -136,7 +136,7 @@ pub(crate) mod tests {
     }
 
     /// A pane straight ahead of the camera.
-    fn pane(name: &str, source: &str, content: Content, attached: bool) -> Pane {
+    pub(crate) fn pane(name: &str, source: &str, content: Content, attached: bool) -> Pane {
         Pane {
             name: name.into(),
             source: source.into(),

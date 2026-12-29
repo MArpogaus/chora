@@ -227,13 +227,9 @@ impl Construct {
             }
             return Ok(());
         }
-        if let Some(at) = (self.face_tokens.iter()).position(|t| Some(t.as_str()) == token) {
-            self.face_tokens.remove(at);
-            return if free {
-                self.hand_to_the_faces(surface)
-            } else {
-                Ok(())
-            };
+        if let Some(at) = (self.face_tokens.iter()).position(|(t, _)| Some(t.as_str()) == token) {
+            let (_, output) = self.face_tokens.remove(at);
+            return self.onto_the_face(surface, free, &output);
         }
         let i = (self.waiting.iter()).position(|w| token.is_some() && w.token.as_deref() == token);
         let waited = i.map(|i| self.waiting.remove(i));
@@ -365,10 +361,36 @@ impl Construct {
         let command = self.settings.value.terminal();
         let mint = self.rt.conn.activation_token();
         if let Some((token, _)) = chora_kit::launch::start(&command, mint.as_deref()) {
-            self.face_tokens.push(token);
-            let kept = self.face_tokens.len().saturating_sub(FACE_TOKENS);
-            self.face_tokens.drain(..kept);
+            self.face_waits_for(token);
         }
+    }
+
+    /// The window that comes with `token` belongs to the face at the front,
+    /// which during a turn is the one that the cube turns to.
+    pub(crate) fn face_waits_for(&mut self, token: String) {
+        let output = (self.cube.as_ref()).map(crate::cube::Host::front_output);
+        self.face_tokens.push((token, output.unwrap_or_default()));
+        let kept = self.face_tokens.len().saturating_sub(FACE_TOKENS);
+        self.face_tokens.drain(..kept);
+    }
+
+    /// The window of a terminal that a face started goes onto that face,
+    /// `output`, also when the cube turned meanwhile or still turned to it
+    /// at the key: its manager alone puts it where the person was last.
+    fn onto_the_face(
+        &mut self,
+        surface: &str,
+        free: bool,
+        output: &str,
+    ) -> Result<(), ClientError> {
+        if free {
+            self.hand_to_the_faces(surface)?;
+        }
+        let to = self.face_manager();
+        if let Err(err) = self.place_on(surface, &to, output, None) {
+            crate::log::log_warn!("chora-construct: {surface} on its face: {err}");
+        }
+        Ok(())
     }
 
     /// The window of a terminal that a face started goes to the manager

@@ -726,6 +726,56 @@ fn the_fly_out_of_a_manager_pane_flies_back_to_where_the_fly_in_began() {
     assert_eq!(glide.ms, crate::FLY_OUT_MS);
 }
 
+/// The step out of the last of six windows brings the person before that
+/// one, on every output; each stands within the space.
+#[test]
+fn the_step_out_of_one_of_many_windows_turns_to_it() {
+    for size in [[1280.0, 800.0], [1920.0, 1200.0]] {
+        let (mut construct, core) = crate::state::tests::construct("reach-many", false);
+        the_pane_window(&mut construct, &core);
+        construct.panes.clear();
+        construct.lens = crate::space::Lens::new(size[0], size[1]);
+        for n in 0..6 {
+            let (at, yaw) = construct.beside_spot(construct.target());
+            let far = at[0].hypot(at[1]);
+            assert!(far < construct.radius(), "window {n} is {far} away");
+            let mut pane = crate::state::tests::pane(
+                &format!("w{n}"),
+                &format!("s{n}"),
+                crate::Content::Window { command: None },
+                false,
+            );
+            (pane.at, pane.yaw, pane.size) = (at, yaw, size);
+            construct.panes.push(pane);
+        }
+        let stood = construct.target();
+        construct.fly_in(0).unwrap();
+        construct.fly_in(5).unwrap();
+        construct.fly_out().unwrap();
+        let back = construct.target();
+        assert_eq!([back.x, back.z], [stood.x, stood.z], "at the same place");
+        assert_eq!(construct.pane_ahead(), Some(5), "before the window left");
+        construct.glide = None;
+        construct.pose = back;
+        assert!(construct.in_sight(&construct.panes[5]));
+    }
+}
+
+/// The list shows the picture of a window behind the person too: three
+/// terminals are told apart by nothing else.
+#[test]
+fn the_window_list_shows_the_picture_of_a_window_behind() {
+    let (mut construct, core) = crate::state::tests::construct("reach-thumb", false);
+    the_pane_window(&mut construct, &core);
+    let window = crate::Content::Window { command: None };
+    construct.panes = vec![crate::state::tests::pane("w", "s1", window, false)];
+    construct.glass.plain = false;
+    construct.open_list().unwrap();
+    construct.pose.yaw += std::f64::consts::PI;
+    let rows = construct.window_rows().unwrap();
+    assert_eq!(rows[0].thumb, Some(("s1".into(), [640.0, 400.0])));
+}
+
 /// I3 of beat 4 (beat0-flight r2): the window of a window manager had the
 /// core focus while the camera was in its pane; the fly-out gives the
 /// keyboard to the look node of the walk, so the construct holds the focus

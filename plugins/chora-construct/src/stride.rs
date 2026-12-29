@@ -69,7 +69,8 @@ pub struct Stride {
 }
 
 impl Stride {
-    /// A walk that begins at `from`, along the unit vector `dir`.
+    /// A walk that begins at `from`, along `dir`, whose length is that of
+    /// a step in [`PANE_STEP`].
     pub fn new(key: &str, dir: [f64; 2], from: [f64; 2], pressed: Instant) -> Self {
         Self {
             key: key.to_owned(),

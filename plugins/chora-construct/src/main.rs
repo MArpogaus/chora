@@ -641,9 +641,9 @@ struct Construct {
     current: Option<String>,
     radius: Option<f64>,
     waiting: Vec<Waiting>,
-    /// The tokens of terminals that a face waits for: their windows go to
-    /// the manager of the faces, no pane (rcr1-1).
-    face_tokens: Vec<String>,
+    /// The tokens of terminals that a face waits for, with its output:
+    /// their windows go to the manager of the faces, no pane (rcr1-1).
+    face_tokens: Vec<(String, String)>,
     /// Windows that found no room: attached and hidden, with no pane yet.
     hidden: Vec<String>,
     moving: Option<Moving>,

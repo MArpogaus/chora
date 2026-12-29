@@ -164,7 +164,21 @@ pub(crate) fn take_flight(glide: &mut Option<Glide>) -> Option<Flown> {
 impl Construct {
     /// The leash radius: the construct file's, or the settings'.
     pub(crate) fn radius(&self) -> f64 {
-        self.radius.unwrap_or(self.settings.value.radius)
+        self.radius
+            .unwrap_or(self.settings.value.radius * self.room_scale())
+    }
+
+    /// How far ahead of the person a new pane goes.
+    pub(crate) fn pane_distance(&self) -> f64 {
+        self.settings.value.pane_distance * self.room_scale()
+    }
+
+    /// The settings measure the space for an output of 1280; a pane is as
+    /// wide as the output, so a wider one has as much more room and as
+    /// much longer steps, and a pane there takes the same part of the
+    /// view.
+    fn room_scale(&self) -> f64 {
+        (self.lens.w / 1280.0).max(1.0)
     }
 
     /// Whether the camera is in a pane or on its way into one.
@@ -355,6 +369,7 @@ impl Construct {
             .map_or([self.pose.x, self.pose.z], |s| s.at(now).0);
         let [fx, fz] = self.pose.forward();
         let dir = [fx * ahead + fz * aside, fz * ahead - fx * aside];
+        let dir = dir.map(|part| part * self.room_scale());
         self.stride = Some(stride::Stride::new(key, dir, from, now));
     }
 
@@ -407,6 +422,7 @@ impl Construct {
         if self.flown.is_some() {
             return;
         }
+        let [ahead, aside] = [ahead, aside].map(|part| part * self.room_scale());
         let mut t = self.target();
         let [fx, fz] = t.forward();
         let step = [fx * ahead + fz * aside, fz * ahead - fx * aside];
@@ -857,7 +873,7 @@ impl Construct {
         if !covered && space::sight(&self.lens, &back, spot, self.radius()) == "shown" {
             return;
         }
-        let far = self.settings.value.pane_distance;
+        let far = self.pane_distance();
         let before = Pose {
             x: at[0] - yaw.sin() * far,
             z: at[1] - yaw.cos() * far,
@@ -871,7 +887,8 @@ impl Construct {
 
     /// Steps back out of the pane that the camera is in, or on its way
     /// into: the window goes back into its pane and the camera glides to
-    /// where the fly-in began. That pane stays the pane ahead while the
+    /// where the fly-in began, turned to the pane if it does not show from
+    /// there, as one of many that stand round the person. That pane stays the pane ahead while the
     /// person stands there (`stepped_out`), so that `Fly in` goes back
     /// into the window used before the step out (co-85).
     pub(crate) fn fly_out(&mut self) -> Result<(), ClientError> {
@@ -880,13 +897,33 @@ impl Construct {
             return Ok(());
         };
         self.unsnap(flown.attached.then_some(&flown.surface), true)?;
-        self.stepped_out = Some((flown.surface.clone(), flown.back));
-        self.glide_to(flown.back, FLY_OUT_MS, None);
+        let back = self.turned_to(&flown.surface, flown.back);
+        self.stepped_out = Some((flown.surface.clone(), back));
+        self.glide_to(back, FLY_OUT_MS, None);
         if let Some(glide) = self.glide.as_mut() {
             glide.smooth = true;
         }
         self.shape_flight(false);
         self.frame()
+    }
+
+    /// `back`, turned to the pane of `source` in the walk when that brings
+    /// it into sight; a cube and a cylinder turn to the person on their own.
+    fn turned_to(&self, source: &str, back: Pose) -> Pose {
+        let sees = |pose: &Pose, pane: &Pane| {
+            space::sight(&self.lens, pose, pane.spot(), self.radius()) == "shown"
+        };
+        let left = (self.panes.iter())
+            .find(|p| p.source == source)
+            .filter(|p| self.cube.is_none() && !self.seated(&p.name) && !sees(&back, p));
+        let turned = left.map(|p| Pose {
+            yaw: space::facing([back.x, back.z], p.at),
+            pitch: 0.0,
+            ..back
+        });
+        (turned.zip(left))
+            .filter(|(pose, pane)| sees(pose, pane))
+            .map_or(back, |(pose, _)| pose)
     }
 
     /// The chords that the construct binds with a modifier, the media
@@ -916,13 +953,7 @@ impl Construct {
     pub(crate) fn beside_spot(&self, from: Pose) -> ([f64; 2], f64) {
         let size = [self.lens.w, self.lens.h];
         let others: Vec<_> = self.panes.iter().map(|p| (p.at, p.size[0])).collect();
-        let at = space::beside(
-            &self.lens,
-            &from,
-            self.settings.value.pane_distance,
-            size[0],
-            &others,
-        );
+        let at = space::beside(&self.lens, &from, self.pane_distance(), size[0], &others);
         (at, space::facing([from.x, from.z], at))
     }
 

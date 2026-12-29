@@ -41,7 +41,9 @@
 # id, no label shows in use mode, and none is left 400 ms after the pane
 # closes. Flown into, the frame of the pane is the buffer of its window at
 # 1:1: the rect of the pane is the rect of the window, and as wide as its
-# buffer. A give to a window manager that does not run says so in a notice
+# buffer. The step back from the last of four terminals stands before it;
+# back at the start (H) it is out of sight, and the give key means the pane
+# ahead: a give to a window manager that does not run says so in a notice
 # with the reason, and loses no window.
 #
 # The walk hints show only what applies, at most five, centred and 32 from
@@ -366,9 +368,9 @@ hint_bar() {
 
 refused_give() {
     local tag=$1 t0
-    echo '[{"pointer_move": {"position": [24, 700]}}, {"click": {}}]' | ctl inject >/dev/null
-    until_ok '! hints_are "fly-in keys put-in terminal walk windows"' ||
-        { echo "FAIL: $tag: a press on the floor left the keyboard in the window of the pane: $(hint_ids)"; failed=1; }
+    key h
+    until_ok 'hints_are "fly-in keys terminal walk windows"' ||
+        { echo "FAIL: $tag: a look away from the window just left still puts it into a face: $(hint_ids)"; failed=1; }
     seen=""
     t0=$SECONDS
     key Super+Alt+2

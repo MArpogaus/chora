@@ -23,6 +23,26 @@ fn super_t_with_the_key_sheet_over_a_face_starts_no_pane() {
     );
 }
 
+/// A simulated user turned the cube and pressed Super+t at once: the
+/// terminal came onto the face that they had left. It belongs to the face
+/// that the cube turned to at the key, also when it turned on since.
+#[test]
+fn a_terminal_opens_on_the_face_that_the_person_turned_to() {
+    let (mut construct, core, lines) = in_a_face_beside_a_pane("face-of-the-key", false);
+    construct.turn_cube(1, None, true).unwrap();
+    let face = construct.cube.as_ref().unwrap().front_output();
+    construct.face_waits_for("t7".into());
+    construct.turn_cube(1, None, true).unwrap();
+    let info = chora_scene::SurfaceInfo::default();
+    core.model().lock().unwrap().scene.add_surface("s7", info);
+    let mut created = super::free_window("s7", "foot");
+    created.token = Some("t7".into());
+    construct.window_created(&created).unwrap();
+    let place = format!(r#""output":"{face}","surface":"s7""#);
+    let lines = lines.lock().unwrap().join("\n");
+    assert!(lines.contains(&place), "{lines}");
+}
+
 /// While the camera still flies into the cube the core gives a new window to
 /// nobody: it goes to the manager of the faces, and is no pane out of sight.
 /// A face that does not work yet takes none.

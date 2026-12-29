@@ -511,8 +511,8 @@ pub fn slot_beside(
 /// spot goes farther out along its line of sight until the whole pane
 /// is on the screen of `lens`, so that no pane stands cut by the edge.
 /// A fixed search of 16 slots, each moved out along the line of sight and
-/// toward or past the slot; a crowded space past them stacks the pane on
-/// the last slot.
+/// toward or past the slot. With no such spot the pane stands round the
+/// camera, out of the view ([`around`]), and never in another one.
 #[must_use]
 pub fn beside(
     lens: &Lens,
@@ -574,7 +574,46 @@ pub fn beside(
     };
     (0..16_i32)
         .find_map(|k| nearest(slot(k)))
-        .unwrap_or_else(|| slot(15))
+        .unwrap_or_else(|| around(pose, distance, (width, gap), others))
+}
+
+/// The free place round the camera nearest to its view: `distance` away,
+/// right first, then left, a tenth of a pane at a time, and clear of the
+/// panes `others`, also of those farther out in the line of sight. When
+/// none is left, panes stand behind others, a pane farther out.
+fn around(
+    pose: &Pose,
+    distance: f64,
+    (width, gap): (f64, f64),
+    others: &[([f64; 2], f64)],
+) -> [f64; 2] {
+    let from = [pose.x, pose.z];
+    let half = |p: [f64; 2], w: f64| (w / 2.0 / (p[0] - from[0]).hypot(p[1] - from[1])).atan();
+    let apart = |p: [f64; 2]| {
+        others
+            .iter()
+            .all(|(q, w)| (p[0] - q[0]).hypot(p[1] - q[1]) >= f64::midpoint(width, *w) + gap)
+    };
+    let clear = |p: [f64; 2]| {
+        others.iter().all(|(q, w)| {
+            let turn = (facing(from, p) - facing(from, *q)).rem_euclid(std::f64::consts::TAU);
+            turn.min(std::f64::consts::TAU - turn) >= half(p, width) + half(*q, *w)
+        })
+    };
+    let ring = |n: usize| {
+        let r = (0..n).fold(distance, |r, _| r + width + gap);
+        let step = width * 0.1 / r;
+        (std::iter::successors(Some(0.0), move |turn| Some(turn + step)))
+            .take_while(|turn| *turn <= std::f64::consts::PI)
+            .flat_map(|turn| [turn, -turn])
+            .map(move |turn| {
+                let (x, z) = (pose.yaw + turn).sin_cos();
+                [pose.x + x * r, pose.z + z * r]
+            })
+    };
+    (ring(0).find(|&p| apart(p) && clear(p)))
+        .or_else(|| (0..=others.len()).flat_map(ring).find(|&p| apart(p)))
+        .unwrap_or(from)
 }
 
 /// Where the ray through the screen point `p` hits a pane of `size` at
@@ -989,6 +1028,31 @@ mod tests {
         let b = Pose { yaw: -3.0, ..a };
         let mid = a.lerp(&b, 0.5);
         assert!((mid.yaw - (3.0 + (std::f64::consts::TAU - 6.0) / 2.0)).abs() < 1e-9);
+    }
+
+    /// Twenty windows on the outputs of a laptop: each stands where no
+    /// other one does, and so near that one can turn to it.
+    #[test]
+    fn a_pane_past_the_view_stands_round_the_camera_and_in_no_other() {
+        for (w, h) in [(1280.0, 800.0), (1920.0, 1200.0)] {
+            let lens = Lens::new(w, h);
+            let mut others: Vec<([f64; 2], f64)> = Vec::new();
+            for n in 0..20 {
+                let at = beside(&lens, &Pose::default(), 2000.0, w, &others);
+                for (q, _) in &others {
+                    let apart = (at[0] - q[0]).hypot(at[1] - q[1]);
+                    assert!(apart >= w, "pane {n} at {at:?} stands in {q:?}");
+                }
+                if n < 5 {
+                    let turn = |q: [f64; 2]| facing([0.0, 0.0], q);
+                    let hides = (others.iter()).any(|(q, _)| (turn(at) - turn(*q)).abs() < 0.3);
+                    assert!(!hides, "pane {n} at {at:?} hides another");
+                }
+                let far = at[0].hypot(at[1]);
+                assert!(n >= 5 || far < 6000.0, "pane {n} is {far} away");
+                others.push((at, w));
+            }
+        }
     }
 
     #[test]

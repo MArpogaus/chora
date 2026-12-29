@@ -458,7 +458,7 @@ impl Construct {
     /// A free place for a pane of `size` in the view, with `force` ahead
     /// also when the view is full: clear of the panes and the free seats.
     pub(crate) fn in_view(&self, size: [f64; 2], force: bool) -> Option<[f64; 2]> {
-        let distance = self.settings.value.pane_distance;
+        let distance = self.pane_distance();
         let mut others: Vec<_> = self.panes.iter().map(|p| (p.at, p.size, p.yaw)).collect();
         others.extend(self.free_seats());
         let stand = self.stand();

@@ -48,7 +48,7 @@ const KEY_ROW: f64 = 32.0;
 const THUMB: [f64; 2] = [64.0, 40.0];
 
 /// A window in the list: its name, its note, and its surface with its
-/// size for a thumbnail while its pane shows.
+/// size for a thumbnail when it has a pane.
 pub struct WindowRow {
     pub name: String,
     pub note: String,
@@ -345,7 +345,7 @@ fn window_row(
 }
 
 /// The thumbnail of a window: its picture, cut to 64 by 40 with corners of
-/// 8, while its pane shows; else a well with its first letter.
+/// 8, when it has a pane; else a well with its first letter.
 fn thumbnail(
     look: &Look,
     id: &str,
