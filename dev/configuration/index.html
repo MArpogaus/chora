@@ -941,6 +941,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-last-window" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The last window
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-pane-label" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1816,6 +1827,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-last-window" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The last window
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-pane-label" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2442,8 +2464,8 @@ its rows and 24 px more, centred on the current output, with the heading "Keys",
 "Super+F1 shows this list again. Esc closes it.", a line <strong>Mouse</strong> with the
 basics of the pointer (the Apps button starts a program, a click on a tag shows it,
 the cross on the top edge of a window closes it, <code>Super+drag</code> moves a window, the gear opens the settings, the power icon locks or ends the session) and the rows of every
-binding of the file in the groups Windows (the first row is Move focus:
-<code>Super+J</code>, <code>Super+K</code> and <code>Alt+Tab</code>), Other looks (titled "Other looks: xp, media center, construct"; the give keys in one row, <code>Super+Alt+2-4</code> Move window to another look), Layouts, Tags,
+binding of the file in the groups Windows (the first rows are Move focus,
+<code>Super+J</code> and <code>Super+K</code>, and Last used window, <code>Super+Tab</code> and <code>Alt+Tab</code>), Other looks (titled "Other looks: xp, media center, construct"; the give keys in one row, <code>Super+Alt+2-4</code> Move window to another look), Layouts, Tags,
 Programs and System: the keys on a keycap in JetBrains Mono, then the words of the
 action in Inter ("Move focus"; the actions that every look has are named as in the other looks, <code>run</code> shows its command unless a label names it). Each group is
 whole in one of two columns, and the columns are as even as they can be.
@@ -2622,7 +2644,12 @@ later <code>settings.set</code> or <code>settings.reload</code> leaves it as it 
 <tr>
 <td><code>focus_next</code>, <code>focus_prev</code></td>
 <td>none</td>
-<td><code>MOD+j</code> and <code>MOD+k</code>; <code>focus_next</code> also <code>Alt+Tab</code></td>
+<td><code>MOD+j</code> and <code>MOD+k</code></td>
+</tr>
+<tr>
+<td><code>switch</code></td>
+<td><code>step</code>: <code>next</code>, <code>previous</code> or <code>choose</code></td>
+<td><code>Alt+Tab</code>, <code>Alt+Shift+Tab</code> and the release of Alt: the windows by last use; for the construct, which holds the key over a face</td>
 </tr>
 <tr>
 <td><code>swap_master</code></td>
@@ -3385,8 +3412,8 @@ closes. The pane goes when the window closes.
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code>, <code>Super+Shift+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code>, <code>XF86AudioMicMute</code>, <code>XF86MonBrightnessUp</code>, <code>XF86MonBrightnessDown</code></td>
-<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>screencast</code>, <code>settings</code>, <code>volume: up</code>, <code>volume: down</code>, <code>volume: mute</code>, <code>microphone</code>, <code>brightness: up</code>, or <code>brightness: down</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
+<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Alt+Tab</code>, <code>Alt+Shift+Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code>, <code>Super+Shift+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code>, <code>XF86AudioMicMute</code>, <code>XF86MonBrightnessUp</code>, <code>XF86MonBrightnessDown</code></td>
+<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>next_window</code> and <code>previous_window</code> (see <a href="#the-last-window">the last window</a>), <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>screencast</code>, <code>settings</code>, <code>volume: up</code>, <code>volume: down</code>, <code>volume: mute</code>, <code>microphone</code>, <code>brightness: up</code>, or <code>brightness: down</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
 </tr>
 <tr>
 <td><code>terminal</code></td>
@@ -3846,6 +3873,18 @@ one of the helper with its state, <code>atlas · idle</code>, or <code>atlas · 
 while the microphone is open, or <code>No helper</code>. The island of the HUD host
 at the top right shows only with a sentence, a question or the muted mic,
 and a click on it opens the chat too.</p>
+<h3 id="the-last-window">The last window<a class="headerlink" href="#the-last-window" title="Permanent link">&para;</a></h3>
+<p><code>Alt+Tab</code> goes to the window that had the keyboard before this one, and
+<code>Alt+Tab</code> again, after Alt went up, comes back. With Alt held each Tab
+goes one window further back, and <code>Alt+Shift+Tab</code> one forward. From a
+window that fills the view the camera flies to the other one. Who
+stands in the room and types into a window stays there when the other
+window is in sight: only the keyboard moves. Who is in no window
+flies to the last one. In a face of the cube the key opens the switcher of the
+window manager of the face, through its method <code>switch</code>.</p>
+<p>The window list (<code>Tab</code>) marks the window before the last one, so <code>Tab</code>
+and <code>Return</code> go back too. A letter typed while the camera still flies
+to a window walks nowhere.</p>
 <h3 id="the-pane-label">The pane label<a class="headerlink" href="#the-pane-label" title="Permanent link">&para;</a></h3>
 <p>The pane label is the title of the window of the pane. While the title
 is empty or only names the program, as <code>foot</code> does, the terminal that
@@ -5225,6 +5264,11 @@ caller on a client socket needs <code>methods.privileged</code> besides
 <td><code>restart</code></td>
 <td>none</td>
 <td><code>chora-xp</code> runs again and reads its settings file</td>
+</tr>
+<tr>
+<td><code>switch</code></td>
+<td><code>step</code>: <code>next</code>, <code>previous</code> or <code>choose</code></td>
+<td><code>Alt+Tab</code>, <code>Alt+Shift+Tab</code> and the release of Alt; the construct, which holds the key, asks for it over a face</td>
 </tr>
 <tr>
 <td><code>turn_to</code></td>
