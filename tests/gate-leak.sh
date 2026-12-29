@@ -116,9 +116,8 @@ unlook() {
         fail "round $round: the nodes of $1 stay after it ended"
 }
 
-sleep 1
-base_windows=$(windows)
 base_clients=$(clients)
+base_windows=$(windows)
 read -ra looks <<<"${LOOKS:-tiling xp mc}"
 printf 'round\tlook\trss_kb\tfds\twindows\tclients\tfd_kinds\tmem_mb\n' >"$table"
 printf '0\t-\t%s\t%s\t%s\t%s\t%s\n' "$(rss)" "$(fds)" "$base_windows" "$base_clients" "$(split)" |
