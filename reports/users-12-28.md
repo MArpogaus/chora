@@ -161,3 +161,24 @@ shifts on the Agenda page itself.
 | Terminals stay dark in the light theme | the old foot of this machine |
 
 Liked: the key list, the glow of the active window, underlines on used numbers, a layout per number, quick answers.
+
+## Seventh round (ffdd2d8f1): Emil, construct at 1920x1200, a teacher with the mouse: 2 of 8 goals done, 1 mostly, 2 partly, 3 with trouble. "Not yet"
+
+The first user of construct in these rounds, and the first look at it wider than 1280: films, tours and gates run at 1280 with at most
+three windows. What decides it for Emil: a view of all windows, and a step back to the window just left.
+
+| Finding | Outcome |
+| --- | --- |
+| Every window after the first "behind you"; a step back stands before another window; a drag moves an empty frame; the room turns white | one cause: at 1920 no window fits beside the first, and the emergency spot (the same for all, 17,000 px away, outside the room of 6,000) took every one. At 1280 the step back from the fourth window faced the first. Fixed: windows stand round the person, none in or before another; the room grows with the output; the step back turns to the window left |
+| The window list tells three terminals apart by nothing | fixed: a picture for each, also for those behind |
+| Super+T right after a turn of the cube opens on the desktop just left | fixed: the terminal goes to the desktop that the cube turned to |
+| Start > Notepad: "Please wait", then nothing, no word | here only: LibreOffice Writer, first in the row, ends without a window on this machine; after 30 s the next editor opens |
+| (found while repeating it) Under load the whole desktop in the cube vanished: an empty screen | fixed: the watchdog of the core takes the shaders of slow frames, and the picture of the face went with its shader. The core now shows the picture without it; seen in all four looks with the watchdog on from the start |
+| No way out is shown inside a desktop | question 1 to the owner (hint for four seconds) |
+| Walk uneven: 18 taps of S little, 12 taps far | typed in one burst, faster than a hand; a tap is one step |
+| Wheel over a window in the room does nothing | the program in it gets the wheel, and an empty terminal has nothing to scroll; stays |
+| "Recent Documents" for the Document Viewer | the title that the program gives itself; stays |
+| Desktops stay bright in dark | XP has one look; stays |
+| Tiny letters in the terminal, small labels of the desktop | terminal: known; labels: XP, frozen |
+| "Pane", "face", "Add a cylinder" say nothing | open, words |
+| Resize by the corner does nothing; the way (Super+drag) stands only in the key list | open |
