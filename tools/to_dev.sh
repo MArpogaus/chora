@@ -16,5 +16,5 @@ git fetch -q origin dev
 git merge-base --is-ancestor origin/dev "$sha" || { echo "refused: dev has commits that ${sha:0:9} lacks"; exit 1; }
 git checkout -q --detach "$sha"
 out=$(CARGO_TARGET_DIR=/tmp/claude-0/ct/target CARGO_INCREMENTAL=0 pre-commit run --all-files 2>&1) ||
-    { grep -v "Passed\|Skipped" <<<"$out" | tail -30; echo "refused: pre-commit"; exit 1; }
+    { log=$(mktemp /tmp/to_dev.XXXXXX); echo "$out" >"$log"; grep -v "Passed\|Skipped" <<<"$out" | cut -c1-300 | head -30; echo "refused: pre-commit, all of it in $log"; exit 1; }
 git push origin "$sha:dev" 2>&1 | tail -1
