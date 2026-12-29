@@ -165,7 +165,8 @@ Liked: the key list, the glow of the active window, underlines on used numbers, 
 ## Seventh round (ffdd2d8f1): Emil, construct at 1920x1200, a teacher with the mouse: 2 of 8 goals done, 1 mostly, 2 partly, 3 with trouble. "Not yet"
 
 The first user of construct in these rounds, and the first look at it wider than 1280: films, tours and gates run at 1280 with at most
-three windows. What decides it for Emil: a view of all windows, and a step back to the window just left.
+three windows. What decides it for Emil: a view of all windows (after 3 January, see PLAN; until then `Tab` lists them with pictures), and
+a step back to the window just left (Alt+Tab, 822f41615).
 
 | Finding | Outcome |
 | --- | --- |
@@ -191,7 +192,7 @@ Emil's round holds: windows stand left, right and ahead, and the words say where
 | Finding | Outcome |
 | --- | --- |
 | Window chosen in the list, typed at once: `a` and `s` walked, the view hung crooked, the word was lost | **a bug**, fixed (822f41615): the window has the keyboard before anything is drawn, and a letter on the way walks nowhere. Measured: 150 to 200 ms of letters lost before, none after Alt+Tab now, one letter within 50 ms after the list |
-| Alt+Tab and Super+Tab do nothing in the room (second user in a row) | built: Alt+Tab goes through the windows by last use, in the room and over a face (822f41615) |
+| Alt+Tab and Super+Tab do nothing in the room (Emil missed a step back to the window just left, without naming a key) | built: Alt+Tab goes through the windows by last use in the room (822f41615); over a face its window manager answers |
 | The list always marks its first row | fixed: it marks the window before the last one (822f41615) |
 | Room white when standing far out before a window | open list, looks only |
 | "Into face": black for 1.5 s while XP starts; the new cylinder stands in front of the window in use | known, open list |

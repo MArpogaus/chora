@@ -4,12 +4,12 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-29, 05:15 UTC)
+## State (12-29)
 - dev = 72dc3d9b2 (12-29), all of its own runs green. The red run before it had a real cause: tiling took the left button before its
   claim, xp beside it lost its drag. The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
 - **Steps 1 to 6 are done, 7 runs:** eight rounds, thirteen users, each finding with its outcome in `reports/users-12-28.md`. The last
-  (Vera, construct, by key) said "not yet": Alt+Tab was missing and letters typed at once were lost. Built and fixed; next a fresh user.
+  (Vera, construct, by key) said "not yet": Alt+Tab was missing and letters typed at once were lost. Built and repaired; next a fresh user.
 - **Long runs** (`reports/long-runs.md`): one short run per look with the stricter check is done; it found one fault in tiling (chat
   under the bar), fixed in 0ff11758a. The long ones again on 01-01 with the last code.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
@@ -18,8 +18,8 @@ notes tight. Push back on contradictions.
   mc: fine for the ZBook? The font of mc pulls 330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a
   cube face nothing says how to get out: four seconds of a hint on entering, as in a window? The voice agent starts awake: from login on
   every sentence is a request. Or asleep, until its name or the key?
-- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: 23 GB free
-  on 12-28 (`df`, not this line, before a big build). The links of `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix`, must exist, else gates find no art.
+- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: look with
+  `df` before a big build (12 GB on 12-29). The links of `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix`, must exist, else gates find no art.
 
 ## Why the way of working changes
 | Seen | Consequence |
@@ -47,14 +47,15 @@ notes tight. Push back on contradictions.
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
 | 12-29 | done early on 12-28: the microphone (mouse in xp, key in every look), the glass chat scrolls. A new user in mc and tiling (Petra, Anton: done, fixed); **first takes of all four films**, looked through |
-| 12-30 | what the films show: done early on 12-28 (first takes: no red act; the faults seen were of the stage, two of the product: the gap at the clock in the bar, the date of a saved picture) (floating and tags by mouse in tiling: done on 12-28) |
-| 12-31 | the same, with a fresh user in the look that changed most; tidy workspace and `/tmp/xr` |
+| 12-29, second half | Alt+Tab by last use in tiling too; own leftovers cleared; a fresh user in xp (none yet) and one in construct |
+| 12-30 | what these two find, bugs only; no new feature in construct from here on |
+| 12-31 | the open "to repeat" points of Vera; tours of all looks again, pictures looked through |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
 | 01-02 | final takes; only repairs of what is red. Hand-over written |
 | 01-03 | hand-over |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
-After 3 January: the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. Panel and desktop turn neutral when a second look needs them.
+After 3 January: the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. A view of all windows at once in construct (Emil): a new feature, needs a design and the owner's word. Panel and desktop turn neutral when a second look needs them.
 
 ## Decided by the session, to be told
 - "Structure first" covers what the owner gave no date; what the owner dated January stays there. Told on 12-26.
@@ -75,7 +76,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **All:** the notice of a screenshot is gone after 6 to 10 s; helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
 - **xp:** "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
 - **tiling:** the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, no mark on a window kept on top, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
-- **construct:** a drag of a window's corner does nothing (Emil); the room turns white far out, no keyboard after a turn back to a desktop, a pane behind a cylinder (Vera); words "pane", "face"; no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
+- **construct:** a drag of a window's corner does nothing (Emil); the room turns white far out, a letter typed within 50 ms after a choice in the list is lost (software rendering here), no keyboard after a turn back to a desktop, a pane behind a cylinder (Vera); words "pane", "face"; no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **tiling, chat (Petra):** the notice covers a corner of a window.
 - **mc:** small writing from a sofa; no arrow up, bold Inter in the question, enter shifts on the Agenda page (Anton).

@@ -1,33 +1,28 @@
 # Verdict of the judge (JUDGE.md; only the last one, older ones are in git)
 
-Given: 2026-12-28T12:30Z
-Since: 2026-12-28T08:30Z
+Given: 2026-12-29T05:01Z
+Since: 2026-12-28T12:30Z
 Verdict: CORRECT
 
-Judged up to 6448768b5 (code) and cd8b65cd4 (notes).
+Judged up to 822f41615 (code) and d646d421b (notes).
 
-1. **Target.** All 13 code commits serve goal 1. None left the plan. But PLAN names no work between today and step 8, although
-   the owner gave the holidays for development. What two users each reported has no date: no mouse way to float or tag (Nora 11,
-   Mara 2), "Listening" (Jonas 11, Theo 5).
+1. **Target.** All code commits serve goal 1; none left the plan. The rows for 12-29 and 12-30 are "done early", so today has no dated
+   work.
 2. **Repeated.** No words of the owner since. Nothing repeated.
-3. **Truth.** "Steps 1 to 7 are done": all four users said "Not yet", and none saw the later fixes. `long-runs.md` asks for new runs
-   when the core changed; 6448768b5 changed it. "Gates and tests leave no folders": the green `gate-mc-remote.sh` left 26 files
-   (line 90). "31 GB free": 23. The owner heard that `gate-tiling-audit` fails on the terminal colour; its log also shows red bar,
-   key list and fullscreen checks. CI is green.
-4. **Code.** 61b03b2e7 left "Super+F12" in the sheet's title (`collectors/tests.py:118`). `gate-tiling-notice.sh:13` says the card
-   shows 10 s; `notice.sh:17` says 6.
-5. **Workspace.** `/tmp/xr` has 690 entries. PLAN tells step 7 twice. `reach.py` names only the changed crate, not the looks that
-   use it, yet RULES.md relies on it.
-6. **Pace.** 17 commits to the notes beside 13 to the code in four hours, many only moving a hash or a CI state. Stop that: note the
-   state when dev moves.
+3. **Truth.** 72dc3d9b2 went to dev at 04:01, the session branch's `gates` ended at 04:10: both turned green, but nobody was told.
+   822f41615 says "no letter is lost"; one within 50 ms after the list still is. It says two users wanted Alt+Tab; Emil's report never
+   names it. "By last use, over a face": over tiling it is window order. Emil's "one view of all my windows" has no outcome. PLAN's
+   state is stamped 05:15, committed at 04:58.
+4. **Code.** Alt+Tab means last use in construct and xp, window order in tiling. That breaks principle 8: behavior does not differ.
+5. **Workspace.** Disk fell to 3.2 GB at 03:55, now 12; PLAN says 23. `/tmp/claude-0/ct3` 18 GB, `/tmp/xr` 981 entries.
+6. **Pace.** Thirteen users, none in xp, though xp changed. A 592-line change in construct three days before "last code": stop adding
+   features there; prove what exists.
 
-- [x] 2026-12-28 Run `soak.py` in all four looks on 6448768b5 or later; enter the results in `long-runs.md`. (On a2e990989: no red
-  round by chora.)
-- [x] 2026-12-28 Write into PLAN what is done on each day until 2 January, films early enough to fix what they show, and give the
-  two findings of point 1 a date or a reason. (Table of days in PLAN; "Listening" 12-29, float and tag 12-30, first films 12-29.)
-- [x] 2026-12-28 Let one fresh user each try tiling and mc on the current dev; until then step 7 is not "done".
-  (Lena and Omar on 43506a7d2, both "not yet"; findings with outcomes in `reports/users-12-28.md`.)
-- [x] 2026-12-28 Correct `tests.py:118` and `gate-tiling-notice.sh:13`; make `gate-mc-remote.sh` remove its `.out` and `.err`. (a2e990989, for
-  all six gates that leave them.)
-- [x] 2026-12-28 Correct PLAN (free space, "leave no folders", step 7 once) and make `reach.py` name the crates that depend on a
-  changed one. (Done; it also names the gates that source a changed helper.)
+- [x] 2026-12-29 Push to dev only after reading all session-branch runs of that commit as completed and green; make a script refuse
+  otherwise. Tell the owner about 72dc3d9b2. (`tools/to_dev.sh`: refused 822f41615 while its gates ran. Told on 12-29.)
+- [ ] 2026-12-29 Give xp a fresh user, and construct one on 822f41615 or later; put both, and the work until 12-31, into the day table.
+- [x] 2026-12-29 Give Emil's "one view of all my windows" an outcome: a date, or a reason in PLAN. (PLAN, "After 3 January".)
+- [ ] 2026-12-29 Correct `users-12-28.md:194` and PLAN (lost letter into the open list, time, disk). Make Alt+Tab in tiling go by last
+  use, or record why not.
+- [ ] 2026-12-29 Once the running tests end, clear the session's own leftovers in `/tmp/xr` and `ct3/target`, not on 12-31; note free
+  space before the final package and takes.

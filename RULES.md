@@ -15,7 +15,7 @@ Sources: `archive/pm/STRATEGY.md` (log of rounds, verbatim orders), `archive/pm/
   2. Each push: CI runs every check in parallel. Work goes on meanwhile; a red is fixed before the next feature.
   3. A part or a look is ready: its tour, one fresh simulated user, a look at the pictures. Then dev.
   4. A milestone: every tour, the joined film, all gates.
-- **dev gets only proven commits**: every job of the session branch's CI green on that commit, then dev's own run of it read too; a red
+- **dev gets only proven commits**, by `tools/to_dev.sh SHA`, which refuses others: every job of the session branch's CI green on that commit, then dev's own run of it read too; a red
   there is worked off first (12-26). Level 3 decides when a look is called ready. A red check has a cause: never "a slow runner".
 - `main` is for stable releases only (12-08).
 - **A round is done** when it finds no new bug that loses work, blocks or shows a visible glitch (12-24).
