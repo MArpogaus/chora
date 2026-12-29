@@ -5,7 +5,7 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-29)
-- dev = 72dc3d9b2 (12-29), all of its own runs green. The red run before it had a real cause: tiling took the left button before its
+- dev = 497b34ae1 (12-29): Alt+Tab by last use in every look with windows side by side. The red run on 12-28 had a real cause: tiling took the left button before its
   claim, xp beside it lost its drag. The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
 - **Steps 1 to 6 are done, 7 runs:** eight rounds, thirteen users, each finding with its outcome in `reports/users-12-28.md`. The last

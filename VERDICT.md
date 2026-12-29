@@ -22,7 +22,8 @@ Judged up to 822f41615 (code) and d646d421b (notes).
   otherwise. Tell the owner about 72dc3d9b2. (`tools/to_dev.sh`: refused 822f41615 while its gates ran. Told on 12-29.)
 - [ ] 2026-12-29 Give xp a fresh user, and construct one on 822f41615 or later; put both, and the work until 12-31, into the day table.
 - [x] 2026-12-29 Give Emil's "one view of all my windows" an outcome: a date, or a reason in PLAN. (PLAN, "After 3 January".)
-- [ ] 2026-12-29 Correct `users-12-28.md:194` and PLAN (lost letter into the open list, time, disk). Make Alt+Tab in tiling go by last
-  use, or record why not.
-- [ ] 2026-12-29 Once the running tests end, clear the session's own leftovers in `/tmp/xr` and `ct3/target`, not on 12-31; note free
-  space before the final package and takes.
+- [x] 2026-12-29 Correct `users-12-28.md:194` and PLAN (lost letter into the open list, time, disk). Make Alt+Tab in tiling go by last
+  use, or record why not. (497b34ae1: one walk by last use in the kit, for the construct and tiling.)
+- [x] 2026-12-29 Once the running tests end, clear the session's own leftovers in `/tmp/xr` and `ct3/target`, not on 12-31; note free
+  space before the final package and takes. (About 900 entries of `/tmp/xr` and 500 test folders gone; 14 GB free; the
+  build cache below it follows once the two users are done.)
