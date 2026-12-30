@@ -497,6 +497,20 @@ impl Tiling {
         self.raise_sheet(CARD)
     }
 
+    /// Draws the open card anew in the middle of the output, with its mark
+    /// and its volume; does nothing without one.
+    pub(super) fn place_card(&mut self) -> Result<(), ClientError> {
+        let Some(old) = self.card.take() else {
+            return Ok(());
+        };
+        self.hide_sheets()?;
+        self.toggle_card()?;
+        if let Some(card) = self.card.as_mut() {
+            (card.list, card.sound) = (old.list, old.sound);
+        }
+        self.paint_card()
+    }
+
     /// The method `show_settings`: shows the shared settings or hides them.
     /// With a row they show with that row chosen, also when they show
     /// already.
