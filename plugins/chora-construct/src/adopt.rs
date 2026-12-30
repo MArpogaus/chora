@@ -503,6 +503,7 @@ impl Construct {
         self.unfilled.retain(|s| s != surface);
         self.comes.remove(surface);
         self.own_sizes.remove(surface);
+        self.full.remove(surface);
         self.pulled.remove(surface);
         self.rt.conn.apply(pane.remove().into())?;
         let opener = (self.dialogs.remove(surface))
