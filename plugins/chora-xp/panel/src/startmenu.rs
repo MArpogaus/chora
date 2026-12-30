@@ -1860,6 +1860,18 @@ mod tests {
         );
     }
 
+    /// The places were English beside a German balloon.
+    #[test]
+    fn the_places_have_the_names_of_a_german_xp() {
+        let names = Place::ALL.map(|place| place.title(Language::De));
+        assert_eq!(names[2..4], ["Arbeitsplatz", "Eigene Dateien"]);
+        assert!(
+            Place::ALL
+                .iter()
+                .all(|p| p.title(Language::De) != p.title(Language::En))
+        );
+    }
+
     /// The Control Panel is a link to its window, or a menu of the dialogs.
     #[test]
     fn the_control_panel_is_a_link_or_a_menu() {
