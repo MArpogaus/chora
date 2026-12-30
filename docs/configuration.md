@@ -1105,7 +1105,7 @@ flies into that pane. The frame of a pane is the buffer of its window: the
 pane takes the size of every new buffer, so no strip of the frame shows
 beside the window. At the end of the fly-in, the window itself shows
 at 1:1 pixels and takes the keyboard and the pointer. `Alt+Escape`
-flies back to the pose before, turned to the pane when it does not show from there. `tests/gate-construct-3d.sh` checks the
+flies back to the pose before, turned to the pane when it does not show whole from there. `tests/gate-construct-3d.sh` checks the
 direct input.
 
 `Super+t` starts the terminal, and its window becomes a pane in the view

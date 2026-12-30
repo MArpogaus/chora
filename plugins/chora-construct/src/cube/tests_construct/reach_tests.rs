@@ -739,14 +739,7 @@ fn the_step_out_of_one_of_many_windows_turns_to_it() {
             let (at, yaw) = construct.beside_spot(construct.target());
             let far = at[0].hypot(at[1]);
             assert!(far < construct.radius(), "window {n} is {far} away");
-            let mut pane = crate::state::tests::pane(
-                &format!("w{n}"),
-                &format!("s{n}"),
-                crate::Content::Window { command: None },
-                false,
-            );
-            (pane.at, pane.yaw, pane.size) = (at, yaw, size);
-            construct.panes.push(pane);
+            construct.panes.push(window_at(n, (at, yaw), size));
         }
         let stood = construct.target();
         construct.fly_in(0).unwrap();
@@ -759,6 +752,41 @@ fn the_step_out_of_one_of_many_windows_turns_to_it() {
         construct.pose = back;
         assert!(construct.in_sight(&construct.panes[5]));
     }
+}
+
+/// The window `n` of a test, at a place in the space.
+fn window_at(n: usize, (at, yaw): ([f64; 2], f64), size: [f64; 2]) -> crate::Pane {
+    let content = crate::Content::Window { command: None };
+    let (name, surface) = (format!("w{n}"), format!("s{n}"));
+    let mut pane = crate::state::tests::pane(&name, &surface, content, false);
+    (pane.at, pane.yaw, pane.size) = (at, yaw, size);
+    pane
+}
+
+/// The step out of a window that the edge of the screen would cut off turns
+/// to it: the window just used shows whole, not half with another one in
+/// the middle.
+#[test]
+fn the_step_out_shows_the_window_left_whole() {
+    let (mut construct, core) = crate::state::tests::construct("reach-whole", false);
+    the_pane_window(&mut construct, &core);
+    construct.panes.clear();
+    let size = [1920.0, 1200.0];
+    construct.lens = crate::space::Lens::new(size[0], size[1]);
+    let stood = construct.target();
+    let aside = crate::Pose {
+        yaw: stood.yaw - 0.62,
+        ..stood
+    };
+    let places = [stood, aside].map(|pose| construct.beside_spot(pose));
+    construct.panes = vec![window_at(0, places[0], size), window_at(1, places[1], size)];
+    let cut = construct.box_from(&stood, &construct.panes[1]);
+    assert!(cut[0] < 0.0 || cut[2] > size[0], "at the edge: {cut:?}");
+    construct.fly_in(0).unwrap();
+    construct.fly_in(1).unwrap();
+    construct.fly_out().unwrap();
+    let [left, _, right, _] = construct.box_from(&construct.target(), &construct.panes[1]);
+    assert!(left >= 0.0 && right <= size[0], "{left} to {right}");
 }
 
 /// The list shows the picture of a window behind the person too: three

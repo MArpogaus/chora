@@ -892,8 +892,8 @@ impl Construct {
 
     /// Steps back out of the pane that the camera is in, or on its way
     /// into: the window goes back into its pane and the camera glides to
-    /// where the fly-in began, turned to the pane if it does not show from
-    /// there, as one of many that stand round the person. That pane stays the pane ahead while the
+    /// where the fly-in began, turned to the pane if it does not show whole
+    /// from there, as one of many that stand round the person. That pane stays the pane ahead while the
     /// person stands there (`stepped_out`), so that `Fly in` goes back
     /// into the window used before the step out (co-85).
     pub(crate) fn fly_out(&mut self) -> Result<(), ClientError> {
@@ -912,22 +912,27 @@ impl Construct {
         self.frame()
     }
 
-    /// `back`, turned to the pane of `source` in the walk when that brings
-    /// it into sight; a cube and a cylinder turn to the person on their own.
+    /// `back`, turned to the pane of `source` in the walk when that shows
+    /// more of it: whole and not cut off at the edge of the screen, or at
+    /// all; a cube and a cylinder turn to the person on their own.
     fn turned_to(&self, source: &str, back: Pose) -> Pose {
         let sees = |pose: &Pose, pane: &Pane| {
             space::sight(&self.lens, pose, pane.spot(), self.radius()) == "shown"
         };
+        let whole = |pose: &Pose, pane: &Pane| {
+            let [left, _, right, _] = self.box_from(pose, pane);
+            sees(pose, pane) && left >= 0.0 && right <= self.lens.w
+        };
         let left = (self.panes.iter())
             .find(|p| p.source == source)
-            .filter(|p| self.cube.is_none() && !self.seated(&p.name) && !sees(&back, p));
+            .filter(|p| self.cube.is_none() && !self.seated(&p.name) && !whole(&back, p));
         let turned = left.map(|p| Pose {
             yaw: space::facing([back.x, back.z], p.at),
             pitch: 0.0,
             ..back
         });
         (turned.zip(left))
-            .filter(|(pose, pane)| sees(pose, pane))
+            .filter(|(pose, pane)| whole(pose, pane) || sees(pose, pane) && !sees(&back, pane))
             .map_or(back, |(pose, _)| pose)
     }
 
