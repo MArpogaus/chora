@@ -86,7 +86,7 @@ fn the_panel_hears_of_an_output_of_another_look() {
     tiling
         .hear(chora_scene::Event::OutputChanged { output })
         .unwrap();
-    assert!(tiling.screens.contains("Y"));
+    assert!(tiling.panel.screens.contains("Y"));
 }
 
 /// Pushing the bar records the state once; nothing is fullscreen, so
@@ -96,7 +96,7 @@ fn pushing_the_bar_takes_the_state_once() {
     let (mut tiling, _) = on_fake_core("overlay-push");
     one_window(&mut tiling);
     tiling.push_bar();
-    assert!(tiling.bar.is_some(), "the state is taken");
+    assert!(tiling.panel.bar.is_some(), "the state is taken");
     assert!(
         !tiling.bar_changed(),
         "the panel was told the state just pushed"
@@ -221,6 +221,58 @@ fn the_system_is_asked_only_when_the_check_is_due() {
     tiling.follow_system(now).unwrap();
     assert!(tiling.theme_query.is_some(), "a due check asks the system");
     assert_eq!(tiling.theme_check, Some(now + crate::ANSWER_CHECK));
+}
+
+/// The host is told of a scheme once: tiling sent `look.theme` every 5
+/// seconds.
+#[test]
+fn an_unchanged_theme_is_told_once() {
+    let (mut tiling, methods) = on_fake_core("overlay-rest");
+    tiling.system = Some(theme::Scheme::Paper);
+    for _ in 0..3 {
+        tiling.apply_theme(true);
+    }
+    assert_eq!(calls(&methods, "events.emit"), 1, "one scheme, told once");
+    tiling.system = Some(theme::Scheme::Ink);
+    tiling.apply_theme(true);
+    assert_eq!(calls(&methods, "events.emit"), 2, "the new scheme is told");
+}
+
+/// The system is asked rarely, and at the next look after the desktop told
+/// of a change: tiling started busctl and gsettings every 5 seconds.
+#[test]
+fn the_system_is_asked_after_a_change_and_else_rarely() {
+    let (mut tiling, _) = on_fake_core("overlay-asks");
+    let changed = std::sync::Arc::clone(&tiling.scheme_news.changed);
+    let start = Instant::now();
+    let mut asks = |seconds: u64| {
+        let now = start + Duration::from_secs(seconds);
+        tiling.theme_query = None;
+        tiling.theme_check = Some(now);
+        tiling.follow_system(now).unwrap();
+        tiling.theme_query.is_some()
+    };
+    assert!(asks(0), "the first question");
+    assert!(!asks(5) && !asks(25), "nothing changed");
+    assert!(asks(30), "the desktop may tell of no change");
+    assert!(!asks(35));
+    changed.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(asks(40), "the desktop told of a change");
+    assert!(!asks(45), "once");
+}
+
+/// Dark mode that follows the system again asks at the next turn, also
+/// right after another question.
+#[test]
+fn dark_mode_that_follows_the_system_again_asks_at_once() {
+    use chora_kit::runtime::Plugin as _;
+    let (mut tiling, _) = on_fake_core("overlay-unset");
+    tiling.theme_check = Some(Instant::now());
+    tiling.follow_system(Instant::now()).unwrap();
+    assert!(tiling.theme_query.is_some());
+    tiling.system_changed().unwrap();
+    tiling.follow_system(Instant::now()).unwrap();
+    assert!(tiling.theme_query.is_some(), "it asks again");
 }
 
 /// A change of dark mode takes effect at the next turn of the loop, and

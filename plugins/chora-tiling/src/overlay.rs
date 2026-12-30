@@ -16,7 +16,50 @@ use serde_json::Value;
 /// What the panel shows of tiling: the layout and the number of the hidden
 /// windows of each output, the keys that the tooltip of the layout names,
 /// and the tags.
-pub(super) type BarState = (Vec<(Layout, usize)>, [Option<String>; 2], Vec<OutputTags>);
+type BarState = (Vec<(Layout, usize)>, [Option<String>; 2], Vec<OutputTags>);
+
+/// What the panel was last told.
+#[derive(Default)]
+pub(super) struct PanelNews {
+    /// What it shows of tiling; none before the first time.
+    pub(super) bar: Option<BarState>,
+    /// The outputs of the core, of every look.
+    pub(super) screens: std::collections::HashSet<String>,
+}
+
+/// How long the system is not asked for its colour scheme while it tells of
+/// no change: a question starts up to two programs.
+const ASK_AGAIN: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// What tiling told the HUD host and asked the system about the scheme.
+#[derive(Default)]
+pub(super) struct SchemeNews {
+    /// The scheme that the host was last told.
+    told: Option<theme::Scheme>,
+    /// The desktop told of a change ([`theme::watch`]).
+    pub(super) changed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// When the system was last asked.
+    asked: Option<std::time::Instant>,
+}
+
+impl SchemeNews {
+    /// The next look asks the system, whenever it was asked before.
+    pub(super) fn ask_next(&mut self) {
+        self.asked = None;
+    }
+
+    /// Whether to ask the system now: after a change, or after a long time
+    /// in case the desktop tells of none.
+    fn due(&mut self, now: std::time::Instant) -> bool {
+        let told = std::sync::atomic::Ordering::Relaxed;
+        let changed = self.changed.swap(false, told);
+        let due = changed || self.asked.is_none_or(|at| now >= at + ASK_AGAIN);
+        if due {
+            self.asked = Some(now);
+        }
+        due
+    }
+}
 
 /// Sends a signal to the waybar of the panel, if one runs.
 fn push(signal: &str) {
@@ -66,7 +109,9 @@ impl Tiling {
             .then(|| std::time::Instant::now() + THEME_CHECK);
         self.scheme = scheme;
         self.colors = colors;
-        let _ = self.name_theme();
+        if self.scheme_news.told != Some(scheme) && self.name_theme().is_ok() {
+            self.scheme_news.told = Some(scheme);
+        }
         let Some(dir) = theme::default_dir() else {
             return;
         };
@@ -112,6 +157,10 @@ impl Tiling {
         }
         let Some(query) = &self.theme_query else {
             if self.theme_check.is_none_or(|at| now < at) {
+                return Ok(());
+            }
+            if !self.scheme_news.due(now) {
+                self.theme_check = Some(now + THEME_CHECK);
                 return Ok(());
             }
             let (send, receive) = std::sync::mpsc::channel();
@@ -181,8 +230,8 @@ impl Tiling {
     /// the outputs of tiling again.
     pub(super) fn tell_panel(&mut self, event: &Event) {
         let screens = match event {
-            Event::OutputChanged { output } => self.screens.insert(output.name.clone()),
-            Event::OutputRemoved { name } => self.screens.remove(name),
+            Event::OutputChanged { output } => self.panel.screens.insert(output.name.clone()),
+            Event::OutputRemoved { name } => self.panel.screens.remove(name),
             Event::Emitted { event, client, .. }
                 if event == "assistant.door" && client == "assistant" =>
             {
@@ -214,10 +263,10 @@ impl Tiling {
     pub(super) fn bar_changed(&mut self) -> bool {
         let keys = [&Own::NextLayout, &Own::RestoreMinimized].map(|act| self.key_of(act));
         let state = (self.wm.layouts(), keys, self.wm.tags());
-        if self.bar.as_ref() == Some(&state) {
+        if self.panel.bar.as_ref() == Some(&state) {
             return false;
         }
-        self.bar = Some(state);
+        self.panel.bar = Some(state);
         true
     }
 
