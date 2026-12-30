@@ -395,3 +395,29 @@ fn a_text_that_moves_while_the_theme_changes_ends_in_its_new_color() {
     mc.try_apply(&[update(tint), update(step())]).unwrap();
     assert_eq!(last_color().as_deref(), Some("null"), "the color stands");
 }
+
+/// An open dialog filled its page after a restart of mc, as mc did not know
+/// it for one any more.
+#[test]
+fn a_restart_knows_the_dialogs_again() {
+    use chora_kit::testing::{created_by, created_child, surface};
+    let (mut mc, core) = with_terminal("restart-dialog");
+    for (id, event) in [
+        ("s2", created_by("s2", "writer", None, None)),
+        ("s3", created_child("s3", "s2")),
+    ] {
+        surface(&core.model(), id);
+        chora_kit::runtime::Plugin::event(&mut mc, event).unwrap();
+    }
+    assert_eq!(mc.dialogs["s3"], "s2");
+    drop(mc);
+    for id in ["s1", "s2", "s3"] {
+        chora_kit::testing::detach(&core.model(), id);
+    }
+    let mut again = restarted(&core, "restart-dialog-2");
+    again.start(Vec::new()).unwrap();
+    assert_eq!(again.dialogs.get("s3").map(String::as_str), Some("s2"));
+    let page = again.windows.iter().find(|(_, s)| *s == "s3").unwrap().0;
+    let title = again.dialog_title("s3");
+    assert!(title.is_some() && again.scenes[page].chapter.title == title);
+}

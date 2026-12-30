@@ -126,6 +126,7 @@ tests/gate-mc-morning.sh
 tests/gate-mc-paths.sh
 tests/gate-mc-remote.sh
 tests/gate-mc-scale.sh
+tests/gate-mc-screens.sh
 tests/gate-mc-sofa.sh
 tests/gate-one-cube.sh
 tests/gate-package-deps.sh

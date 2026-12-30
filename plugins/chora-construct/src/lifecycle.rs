@@ -669,6 +669,7 @@ pub(crate) mod tests {
                 .event(Event::SurfaceRequested {
                     surface,
                     request,
+                    output: None,
                     asked: false,
                 })
                 .unwrap();

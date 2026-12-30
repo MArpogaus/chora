@@ -120,7 +120,8 @@ that fails to load keeps the look and is not asked for again.
 The look then changes for the folder and the panels of the new context,
 with the cross-fade of the figure, on the output of the focused window. It
 keeps its output while the focus moves; a chat that opens takes it to the
-output `in_use` of `output.list`.
+output `in_use` of `output.list`, or on the one where the look of that
+output keeps a place for it (`chat.slot`).
 The context stays as it is:
 
 * while a question waits. The card never moves and its style never

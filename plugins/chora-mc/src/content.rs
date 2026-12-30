@@ -130,7 +130,7 @@ impl Mc {
         let moved = found.cell != new.cell || found.is_empty() != new.is_empty();
         let old = std::mem::replace(found, new.clone());
         let scene = scene.to_owned();
-        let shown = self.current.as_deref() == Some(&scene);
+        let shown = self.shows(&scene);
         let written = if write && shown {
             let kept = self.kept(&scene, &old, new).map_err(RpcError::rejected)?;
             self.write_changed(&scene, new, kept)

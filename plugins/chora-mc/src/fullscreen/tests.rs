@@ -162,3 +162,74 @@ fn the_full_screen_follows_its_output_and_goes_with_its_window() {
     assert!(mc.full.is_empty());
     assert!(regions(&mc).contains(&Region::Header));
 }
+
+/// Every GTK program drew itself pale, as a window that is not in use: the
+/// state for the one with the keyboard was never sent.
+#[test]
+fn the_window_with_the_keyboard_is_told_so() {
+    let (mut mc, _core, said) = window("used");
+    let focus = |mc: &mut Mc, surface| {
+        mc.event(chora_kit::testing::focus_changed(surface))
+            .unwrap();
+    };
+    focus(&mut mc, Some("s1"));
+    assert_eq!(last(&said).1, json!(["tiled", "activated"]));
+    asks(&mut mc, SurfaceRequest::Fullscreen);
+    assert_eq!(last(&said).1, json!(["fullscreen", "activated"]));
+    asks(&mut mc, SurfaceRequest::Unfullscreen);
+    focus(&mut mc, Some("other"));
+    assert_eq!(last(&said).1, json!(["tiled"]));
+    focus(&mut mc, None);
+    let told = said.lock().unwrap().len();
+    focus(&mut mc, None);
+    assert_eq!(said.lock().unwrap().len(), told, "nothing new to say");
+}
+
+/// The key list follows the keyboard: the box of a window that is told of
+/// its new state was measured first, and the list counted as drawn.
+#[test]
+fn the_key_list_is_drawn_again_as_a_window_takes_the_keyboard() {
+    let (mut mc, core, _said) = window("used-keys");
+    let model = core.model();
+    let named = |mc: &Mc| {
+        let model = model.lock().unwrap();
+        let column = mc.region_id(Region::Right);
+        let keys = model.scene.nodes().filter(|n| n.id.starts_with(&column));
+        let texts = keys.filter_map(|n| n.props.text.clone());
+        let arrows: Vec<String> = texts.filter(|text| text.contains('←')).collect();
+        arrows
+    };
+    let node = mc.page_node("probe");
+    let to_page = mc.focus.to_node(Some(node));
+    mc.apply(vec![to_page]).unwrap();
+    mc.sync_keys().unwrap();
+    assert!(!named(&mc)[0].starts_with("Super"), "{:?}", named(&mc));
+    mc.focus.to(Some("s1".into()));
+    mc.event(chora_kit::testing::focus_changed(Some("s1")))
+        .unwrap();
+    assert!(named(&mc)[0].starts_with("Super"), "{:?}", named(&mc));
+}
+
+/// A program that is docked in a region waited for an answer that never
+/// came. It gets the state, and fills its region.
+#[test]
+fn a_docked_program_gets_its_answer_in_its_region() {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, "full-dock", [1280, 800]);
+    mc.show("agenda", true).unwrap();
+    mc.solo("shell", Region::Drawer, None, true).unwrap();
+    surface(&core.model(), "s1");
+    mc.adopt_dock("s1", "shell").unwrap();
+    mc.fit("s1").unwrap();
+    let region = mc.dock_size("shell").unwrap();
+    let said = core.record(|_, params| {
+        let commands = params["commands"].as_array()?;
+        let last = commands.iter().rev().find_map(|c| c.get("configure"))?;
+        (last["surface"] == "s1").then(|| last.to_string())
+    });
+    asks(&mut mc, SurfaceRequest::Fullscreen);
+    assert_eq!(last(&said), (json!(region), json!(["fullscreen"])));
+    assert!(regions(&mc).contains(&Region::Header), "the page stays");
+    asks(&mut mc, SurfaceRequest::Unfullscreen);
+    assert_eq!(last(&said), (json!(region), json!(["tiled"])));
+}
