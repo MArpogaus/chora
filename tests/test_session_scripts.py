@@ -78,8 +78,8 @@ class Scripts(unittest.TestCase):
         file = self.fakes / name
         return file.read_text().splitlines() if file.exists() else []
 
-    def run_script(self, script, *args, **more):
-        env = {
+    def env(self, **more):
+        return {
             "PATH": f"{self.fakes}:{os.environ['PATH']}",
             "FAKES": str(self.fakes),
             "HOME": str(self.fakes),
@@ -88,9 +88,11 @@ class Scripts(unittest.TestCase):
             "LC_ALL": "C",
             **more,
         }
+
+    def run_script(self, script, *args, **more):
         return subprocess.run(
             ["sh", script, *args],
-            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+            env=self.env(**more), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
         ).returncode
 
 
@@ -195,6 +197,21 @@ class Idle(Scripts):
         self.assertEqual(self.run_script("-c", second), 0)
         self.assertEqual(len(self.lines("locks")), 1)
         os.kill(int(self.lines("locks")[0]), signal.SIGUSR1)
+
+    def test_the_lock_stays_when_the_idle_program_dies(self):
+        """The unit of the idle program ends with each process in it."""
+        self.fake("systemd-run", '#!/bin/sh\nwhile [ "$1" != sh ]; do shift; done\nexec setsid "$@"\n')
+        self.fake("swayidle", """#!/bin/sh\nsh -c "$4" && touch "$FAKES/locked"\nexec sleep 20\n""")
+        idle = subprocess.Popen(
+            ["sh", SHARED / "idle.sh"], env=self.env(), start_new_session=True,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        until((self.fakes / "locked").exists, "the screen does not lock")
+        os.killpg(idle.pid, signal.SIGKILL)
+        idle.wait()
+        time.sleep(0.3)
+        [locker] = map(int, self.lines("locks"))
+        os.kill(locker, signal.SIGUSR1)
 
     def test_a_missing_program_is_a_notice_at_the_start(self):
         self.assertEqual(self.idle(**self.only()), 0)
