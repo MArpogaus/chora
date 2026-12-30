@@ -157,6 +157,19 @@ fn a_program_that_starts_maximized_gets_its_tile() {
     assert!(full(&wm, "c"));
 }
 
+/// The pointer goes from a tile onto the free half of a maximized window
+/// behind it, and the layout becomes one that shows a single tile.
+#[test]
+fn a_maximized_window_with_the_keyboard_shows_in_a_stacking_layout() {
+    let mut wm = wm(&["a", "c", "b"]);
+    wm.act(&Own::ToggleMaximized);
+    wm.focus("a");
+    wm.pointer_focus("b", false, true, false);
+    wm.set_layout(Layout::Max);
+    assert_eq!(wm.focused(), Some("b"));
+    assert_eq!(order(&mut wm).pop().as_deref(), Some("b"));
+}
+
 /// A client may name any window as the parent, also in a ring.
 #[test]
 fn windows_that_are_their_own_parents_end_no_tiling() {
