@@ -13,6 +13,12 @@ neighbour is crossed.
 
   click, drag   at least MIN_MOVES moves before the first press, the last one
                 on the target, all within NEAR pixels of it
+  drag          then at least MIN_CARRY equal steps to the end, each sent alone:
+                a word processor selects only up to the last motion that it saw;
+                MIN_MOVES small moves on the end follow, for a file manager takes
+                a drop only at a motion after it read what is dragged
+  double click  two clicks, each sent alone: a file manager does not open at two
+                clicks in one instant
   move          one move on the target
   scroll        no move: it acts where the pointer is, and takes no position
 
@@ -33,6 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ACT = os.path.join(HERE, "persona", "act.py")
 MIN_MOVES = 3
 NEAR = 8
+MIN_CARRY = 8
 
 
 class ActPointer(unittest.TestCase):
@@ -69,9 +76,9 @@ class ActPointer(unittest.TestCase):
         )
         self.assertEqual(p.returncode, 0, p.stderr)
         with open(self.sent, encoding="utf-8") as f:
-            events = [e for line in f.read().splitlines() if line for e in json.loads(line)]
+            self.calls = [json.loads(line) for line in f.read().splitlines() if line]
         os.remove(self.sent)
-        return events
+        return [e for call in self.calls for e in call]
 
     @staticmethod
     def kind(event):
@@ -109,6 +116,8 @@ class ActPointer(unittest.TestCase):
         events = self.act("click", "400", "300", "--double")
         self.assert_hand(self.moves_before_press(events, "click"), (400, 300))
         self.assertEqual([self.kind(e) for e in events].count("click"), 2)
+        clicks = [c for c in self.calls if any(self.kind(e) == "click" for e in c)]
+        self.assertEqual(len(clicks), 2, "a hand needs time between its two clicks")
 
     def test_right_click_keeps_its_button(self):
         events = self.act("click", "400", "300", "--button", "right")
@@ -121,6 +130,17 @@ class ActPointer(unittest.TestCase):
         self.assertEqual(events[kinds.index("button")]["button"]["state"], "pressed")
         self.assertEqual(events[-1]["button"]["state"], "released")
         self.assertEqual(events[-2]["pointer_move"]["position"], [500, 420])
+
+    def test_drag_carries_in_small_steps_each_sent_alone(self):
+        self.act("drag", "100", "120", "500", "420")
+        held = self.calls[[self.kind(c[0]) for c in self.calls].index("button") + 1 : -1]
+        self.assertTrue(all(len(c) == 1 for c in held), f"a step shares its call: {held}")
+        settle = [c[0]["pointer_move"]["position"] for c in held[-MIN_MOVES:]]
+        self.assert_hand(settle, (500, 420))
+        way = [100, *(c[0]["pointer_move"]["position"][0] for c in held[:-MIN_MOVES])]
+        steps = [b - a for a, b in zip(way, way[1:])]
+        self.assertGreaterEqual(len(steps), MIN_CARRY, f"{way}")
+        self.assertLess(max(steps) - min(steps), 1, f"a jump: {way}")
 
     def test_move_is_one_move_on_the_target(self):
         events = self.act("move", "250", "260")
