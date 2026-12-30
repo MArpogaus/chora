@@ -11,3 +11,4 @@
 | agents-api | "Browser left, terminal right" has no call in xp and mc | January: `window.set` |
 | agents-api | The capture example of docs/api.md is refused once `agent` has a client socket | ipc |
 | agents-api | A client can move a window of tiling for a second; can take the node id of another plugin | January |
+| faults | F1: with a full runtime directory the launcher takes the keyboard and ignores each key, also Escape (keymap file of Smithay for old wl_seat) | input F2 |
