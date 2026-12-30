@@ -3695,6 +3695,51 @@ exec sleep 30"#;
         assert_eq!(power(Some("")), "terminate-user zed\n");
     }
 
+    /// Two letters and Return on the menu shut the machine down: what ends
+    /// the session asks once, and Return alone keeps it.
+    #[test]
+    fn the_power_menu_asks_before_it_ends_the_session() {
+        let marks = "echo \"${0##*/}\" \"$@\" >>\"$(dirname \"$0\")/marks\"";
+        let menu = "n=$(cat \"$(dirname \"$0\")/n\" 2>/dev/null || echo 0)\n\
+                    echo $((n + 1)) >\"$(dirname \"$0\")/n\"\n\
+                    [ \"$n\" = 0 ] && { cat >/dev/null; echo \"$FIRST\"; exit; }\n\
+                    read -r safe; read -r act\n\
+                    [ \"$SECOND\" = yes ] && echo \"$act\" || echo \"$safe\"";
+        let fakes = [
+            ("loginctl", marks),
+            ("systemctl", marks),
+            ("swaylock", marks),
+            ("fuzzel", menu),
+            ("env", "exec \"$@\""),
+            ("basename", "echo \"${1##*/}\""),
+        ];
+        let done = |name: &str, first: &str, second: &str, lang: &str| {
+            let bin = bin(name, false, &fakes);
+            let mut run = command(&bin, "../../shared/power.sh", &[], lang);
+            run.env("FIRST", first).env("SECOND", second);
+            run.env("XDG_SESSION_ID", "7").output().expect("sh runs");
+            std::fs::read_to_string(bin.join("marks")).unwrap_or_default()
+        };
+        for (at, (en, de, does)) in [
+            ("Log out", "Abmelden", "loginctl terminate-session 7\n"),
+            ("Restart", "Neustart", "systemctl reboot\n"),
+            ("Shut down", "Herunterfahren", "systemctl poweroff\n"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(done(&format!("ask-no-{at}"), en, "no", "C"), "", "{en}");
+            let yes = done(&format!("ask-yes-{at}"), en, "yes", "C");
+            assert!(yes.ends_with(does), "{yes}");
+            let german = done(&format!("ask-de-{at}"), de, "yes", "de_DE.UTF-8");
+            assert!(german.ends_with(does), "{german}");
+        }
+        let locks = done("ask-lock", "Lock", "no", "C");
+        assert!(locks.ends_with("swaylock --ready-fd 1\n"), "{locks}");
+        let typed = done("ask-typed", "shutdown", "no", "de_DE.UTF-8");
+        assert_eq!(typed, "", "a word that is no row of the menu");
+    }
+
     #[test]
     fn the_screenshot_goes_where_xdg_user_dir_says() {
         let grim = "for last; do :; done; : >\"$last\"";
