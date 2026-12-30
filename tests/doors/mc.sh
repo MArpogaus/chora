@@ -10,8 +10,9 @@
 # and without the column, and at the end on the page of the agenda. The
 # date of the header is whole there: a weekday, a day and a month, with
 # the time after it or without, and no ellipsis. A state has 6 s to settle, since mc lays a line out over
-# two frames: settled is two equal readings of these words a quarter of
-# a second apart. After that every reading of one second counts, and one
+# two frames: settled is mc without a fade that runs, since a page that
+# turns shows both pages, and then two equal readings of these words a
+# quarter of a second apart. After that every reading of one second counts, and one
 # with an overlap or a cut date fails the check. The copies NAME-probe,
 # on which mc measures a text under a group of opacity 0, are no words
 # of the screen.
@@ -93,8 +94,13 @@ header_findings() {
         ($words[] | select((.id | test("-header-head$")) and (.text | contains("…")))
             | "the running head is cut: \(.text)")'
 }
+mc_quiet() { ctl call mc state.get '{}' | jq -e '.busy == []' >/dev/null; }
 header_clear() {
     local last='' now='' found _
+    until_ok mc_quiet 40 || {
+        echo "mc stays busy: $(ctl call mc state.get '{}' | jq -c .busy)" >&2
+        return 1
+    }
     for _ in $(seq 24); do
         now=$(header_words) || now=''
         [ -n "$now" ] && [ "$now" = "$last" ] && break
