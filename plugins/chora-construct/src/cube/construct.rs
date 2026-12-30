@@ -419,6 +419,9 @@ impl Construct {
             .map(|id| Command::Remove { id, to: None })
             .collect();
         self.rt.conn.try_apply(removed)?;
+        if !self.in_pane() {
+            self.hints.until = Some(Instant::now() + crate::hints::WALK);
+        }
         self.close_modes()?;
         self.frame()
     }
