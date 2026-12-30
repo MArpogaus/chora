@@ -37,9 +37,10 @@ Run the ratchets after each combination, before the push. What runs per frame is
 | text-size | design agreed: 100, 125, 150; no GSettings; scale on the root group, text sharp in the core (49 lines) | all |
 | space-two | steps 1 to 3 drafted, tip 7f42d7c8 | step 4 a window on each screen; merges swarm/construct when that is done; the burn on a change of screen is unproven |
 
-Tips after the final reports of 21:15: input bd30cc2c (plus Super+question), outputs aab03479, render 74464d11, ipc b6ca205a, session 843c556b, tiling 7483dd9b,
-xp b6e5fcb2, services 1b37541a, text-size 9f964e56 (merges after mc), clipboard fe395d1c, space-two 7f42d7c8; construct and mc still work.
-Taken into group 6 (branch hold/g6, local): services up to 67f51316, input up to 4f0367a7, outputs up to 8ce92698, session 3 of 14, xp up to 6d1f9e20, ipc 3.
-Next: after group 6 is pushed the sessions rebase the rest themselves into `swarm/AREA-2`; I read and take.
-On dev since 21:42: groups 1 to 5 = c32eefafa. Group 6 also holds outputs whole, render whole, rest 6cf49fe0 + c04e4dc3 (not xp b6e5fcb2: 4 % dearer per frame).
-Group 7, after group 6: session, services, input, ipc, clipboard-2. Group 8: tiling-2, xp, rest-2, desk-2. Group 9: construct-2, mc-2, text-size-2, space-two.
+On dev since 21:42: groups 1 to 5 = c32eefafa. **Group 6 = 65dab0a2f** (services, input, outputs and render whole, xp, ipc, session, the endless redraw), on
+the session branch, base of every `swarm/AREA-2`. **Group 7 = branch hold/g7, local, on it:** session whole, services whole, input F3 and M, xp to 0838ff80, ipc whole,
+clipboard to fe395d1c, programs-space whole; `client.rs` split off state.rs.
+Group 8, asked for rebased branches: tiling (22 commits read, all good; plus e857a80fb), input-2 139a40ec (Super+question), rest-2, desk (21 commits, fold the pairs),
+clipboard c4e8f22b. Group 9: construct (head 9932ad95, read up to 570a9e75), mc-2 (head 183602cc8), then text-size-2, space-two (merges construct-2).
+Some sessions may push only their first branch: they merge the base into it, without force.
+For the live check of the owner: two screens with printing windows (space-two: +71 % per frame against a black second screen; shaders went once with the normal frame limit).
