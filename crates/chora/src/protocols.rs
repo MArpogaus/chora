@@ -49,23 +49,36 @@ impl State {
     /// Tells plugins what a client asks for. A request before
     /// `surface.created` waits for it.
     pub fn request(&mut self, toplevel: &ToplevelSurface, request: SurfaceRequest) {
+        self.request_on(toplevel, request, None);
+    }
+
+    /// As [`Self::request`], with the output that the client names for its
+    /// full screen.
+    pub fn request_on(
+        &mut self,
+        toplevel: &ToplevelSurface,
+        request: SurfaceRequest,
+        output: Option<&smithay::reexports::wayland_server::protocol::wl_output::WlOutput>,
+    ) {
         let Some(surface) = self.surface_id(toplevel.wl_surface()) else {
             return;
         };
+        let output = output.and_then(Output::from_resource).map(|o| o.name());
+        let event = requested(surface.clone(), request, output);
         if self.announced(&surface) {
-            self.emit(&requested(surface, request));
+            self.emit(&event);
         } else {
             let queued = self.early_requests.entry(surface).or_default();
             if queued.len() < MAX_EARLY_REQUESTS {
-                queued.push(request);
+                queued.push(event);
             }
         }
     }
 
     /// Sends the requests that a client made before `surface.created`.
     pub fn send_early_requests(&mut self, surface: &str) {
-        for request in self.early_requests.remove(surface).unwrap_or_default() {
-            self.emit(&requested(surface.into(), request));
+        for event in self.early_requests.remove(surface).unwrap_or_default() {
+            self.emit(&event);
         }
     }
 
@@ -307,6 +320,7 @@ impl XdgActivationHandler for State {
             self.emit(&Event::SurfaceRequested {
                 surface: id,
                 request: SurfaceRequest::Activate,
+                output: None,
                 asked,
             });
             return;
@@ -359,10 +373,11 @@ pub(crate) struct PressStamp(pub Option<u32>);
 
 /// The event of a request that needs no token. A taskbar asks for the
 /// person who clicked it.
-fn requested(surface: String, request: SurfaceRequest) -> Event {
+fn requested(surface: String, request: SurfaceRequest, output: Option<String>) -> Event {
     Event::SurfaceRequested {
         surface,
         request,
+        output,
         asked: request == SurfaceRequest::Activate,
     }
 }
