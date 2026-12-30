@@ -30,17 +30,16 @@ pub const KEY: &str = "display.scales";
 pub fn start<P: Plugin>(look: &mut P) -> Result<(), ClientError> {
     let outputs = look.runtime().outputs()?;
     for output in outputs {
-        look.runtime().screens.insert(output.name.clone());
         scale(look, &output);
     }
     Ok(())
 }
 
-/// Scales a screen that came, or all of them after a choice.
+/// Scales a screen that came, or those with a new choice.
 pub(crate) fn follow<P: Plugin>(look: &mut P, event: &Event) -> Result<(), ClientError> {
     match event {
         Event::OutputChanged { output } => {
-            if look.runtime().screens.insert(output.name.clone()) {
+            if !look.runtime().screens.contains_key(&output.name) {
                 scale(look, output);
             }
         }
@@ -55,14 +54,18 @@ pub(crate) fn follow<P: Plugin>(look: &mut P, event: &Event) -> Result<(), Clien
     Ok(())
 }
 
-/// Gives a screen its scale, unless it has it or nobody chose one.
+/// Gives a screen the scale that the person chose for it, once for each
+/// choice.
 fn scale<P: Plugin>(look: &mut P, output: &OutputInfo) {
     let chosen = (look.settings().and_then(Store::system))
         .and_then(|system| system.display.scales.get(&output.name).copied());
+    let rt = look.runtime();
+    if rt.screens.insert(output.name.clone(), chosen) == Some(chosen) {
+        return;
+    }
     let Some(percent) = chosen.filter(|p| !is(output.scale, *p)) else {
         return;
     };
-    let rt = look.runtime();
     if let Err(err) = set(rt, Some(output.name.clone()), percent) {
         runtime::report(&rt.name, &err);
     }
@@ -200,6 +203,17 @@ mod tests {
         start(&mut look).unwrap();
         came(&mut look, "eDP-1", 2.0);
         assert_eq!(set.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_choice_for_one_screen_leaves_the_others_alone() {
+        let dir = TempDir::new("display-one");
+        let (mut look, set) = look(&dir);
+        start(&mut look).unwrap();
+        came(&mut look, "DP-1", 1.0);
+        set.lock().unwrap().clear();
+        set_system(&mut look, &dir.join("look.yaml"), KEY, json!({"DP-1": 200}));
+        assert!(set.lock().unwrap().is_empty(), "eDP-1 is as it was");
     }
 
     #[test]
