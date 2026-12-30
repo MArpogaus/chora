@@ -618,11 +618,11 @@ impl Menu {
         match key {
             "Home" | "End" => {
                 let row = if key == "Home" { 0 } else { count - 1 };
-                Key::Commands(self.relight(theme, level, |c| c.hovered = Some(row)))
+                Key::Commands(self.mark_row(theme, level, row))
             }
             "Down" | "Up" => {
                 let next = wrap(current, key == "Down", count);
-                Key::Commands(self.relight(theme, level, |c| c.hovered = Some(next)))
+                Key::Commands(self.mark_row(theme, level, next))
             }
             "Right" | "Return" | "KP_Enter" | "space" => match &self.nodes(level)[current].kind {
                 apps::Kind::Group(_) => {
@@ -648,10 +648,18 @@ impl Menu {
             _ => {
                 let titles = self.nodes(level).iter().map(|n| n.title.as_str());
                 let next = begins(titles, key, Some(current));
-                let light = |row| self.relight(theme, level, |c| c.hovered = Some(row));
-                Key::Commands(next.map(light).unwrap_or_default())
+                let mark = |row| self.mark_row(theme, level, row);
+                Key::Commands(next.map(mark).unwrap_or_default())
             }
         }
+    }
+
+    /// Marks a row by key. A cascade that the pointer opened beyond it
+    /// closes: it belongs to another row.
+    fn mark_row(&mut self, theme: &mut Theme, level: usize, row: usize) -> Vec<Command> {
+        let mut commands = self.close_from(theme, level + 1);
+        commands.extend(self.relight(theme, level, |c| c.hovered = Some(row)));
+        commands
     }
 
     /// A key on the entries of the two columns.
@@ -705,8 +713,9 @@ impl Menu {
         let Some(target) = target else {
             return Key::Commands(Vec::new());
         };
+        let mut commands = self.close_from(theme, 0);
         let old = self.hovered.replace(target);
-        let mut commands: Vec<Command> = old.map(|i| self.look(theme, i)).into_iter().collect();
+        commands.extend(old.map(|i| self.look(theme, i)));
         commands.push(self.look(theme, target));
         Key::Commands(commands)
     }
@@ -2018,6 +2027,29 @@ mod tests {
         let rows = ["a", "Right", "Right", "c", "c", "c", "Tab"].map(&mut row_after);
         let wanted = [None, None, Some(0), Some(1), Some(2), Some(1), Some(1)];
         assert_eq!(rows, wanted);
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// A cascade that the pointer opened goes when a key marks another
+    /// row or entry: the open cascade is always that of the mark.
+    #[test]
+    fn a_key_closes_the_cascade_of_another_row() {
+        let (mut theme, cache) = crate::sheets::tests::theme("startstale");
+        let mut icons = sheets::tests::icons();
+        let mut menu = with_office(&["Writer"], &theme, &mut icons);
+        let mut other = menu.programs[0].clone();
+        other.title = "System".into();
+        menu.programs.push(other);
+        menu.open_root(&mut theme, &mut icons, menu.root);
+        menu.hover(&mut theme, "xp-menu-row-0-0", true);
+        menu.open_row(&mut theme, &mut icons, 0, 0);
+        assert_eq!(menu.cascades.len(), 2, "Office is open by the pointer");
+        menu.key(&mut theme, &mut icons, "s");
+        assert_eq!(menu.cascades[0].hovered, Some(1), "System is marked");
+        assert_eq!(menu.cascades.len(), 1, "Office is closed");
+        menu.hover(&mut theme, "xp-menu-row-0-1", false);
+        menu.key(&mut theme, &mut icons, "Down");
+        assert!(menu.cascades.is_empty(), "the mark left All Programs");
         let _ = std::fs::remove_dir_all(cache);
     }
 
