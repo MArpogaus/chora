@@ -1416,7 +1416,8 @@ impl State {
     /// press that is still down when its client got that press, for the press
     /// brings the window into use. A client that starts a drag with the newest
     /// serial that it has, as GTK does, then names its press. Every other
-    /// enter has a serial of its own.
+    /// enter has a serial of its own, also that of a client on a client socket
+    /// whose window had no keyboard: such a client starts no drag.
     fn enter_serial(&self, target: Option<&WlSurface>) -> Serial {
         self.last_real_button
             .map(|(press, _)| press)

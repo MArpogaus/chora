@@ -546,7 +546,8 @@ fn a_drag_with_an_enter_from_before_the_press_is_refused() {
     let mut windows = two_windows_in_a_context();
     focus(&mut windows, "s1");
     let serial = windows.1.enter_serial();
-    press_on_source(&mut windows, false);
+    let press = press_on_source(&mut windows, false);
+    assert_ne!(serial, press, "the enter has a serial of its own");
     windows.1.start_drag(&mut windows.0, &windows.2, serial);
     assert!(!windows.0.state.client_drag, "the enter is older");
 }
@@ -554,10 +555,11 @@ fn a_drag_with_an_enter_from_before_the_press_is_refused() {
 #[test]
 fn a_drag_with_an_enter_after_the_release_is_refused() {
     let mut windows = two_windows_in_a_context();
-    press_on_source(&mut windows, false);
+    let press = press_on_source(&mut windows, false);
     release_on(&mut windows);
     focus(&mut windows, "s1");
     let serial = windows.1.enter_serial();
+    assert_ne!(serial, press, "the enter has a serial of its own");
     windows.1.start_drag(&mut windows.0, &windows.2, serial);
     assert!(!windows.0.state.client_drag, "no button is down");
 }
@@ -565,9 +567,10 @@ fn a_drag_with_an_enter_after_the_release_is_refused() {
 #[test]
 fn a_drag_with_the_enter_of_an_injected_press_is_refused() {
     let mut windows = two_windows_in_a_context();
-    press_on_source(&mut windows, true);
+    let press = press_on_source(&mut windows, true);
     focus(&mut windows, "s1");
     let serial = windows.1.enter_serial();
+    assert_ne!(serial, press, "the enter has a serial of its own");
     windows.1.start_drag(&mut windows.0, &windows.2, serial);
     assert!(!windows.0.state.client_drag, "nobody pressed");
 }
