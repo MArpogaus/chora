@@ -32,7 +32,7 @@ optdepends=(
   'swaylock: the lock screen of the tiling flavor'
   'kanshi: the output profiles of the tiling flavor'
   'jq: the tags module in the panel of the tiling flavor'
-  'xwayland-satellite: X11 programs'
+  'xwayland-satellite: X11 programs, 0.8.1 or later'
   'xdg-desktop-portal-wlr: screen sharing'
   'xdg-desktop-portal-gtk: the other portals, such as the file chooser'
   'tex-gyre-fonts: the text of chora-mc, TeX Gyre Pagella'

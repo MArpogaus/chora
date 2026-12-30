@@ -2,7 +2,7 @@
 # Test of dist/sandbox/agent-sandbox.sh, the sandbox of the coding agents:
 # the arguments reach the command, stdin and stdout pass through, the
 # project directory is writable, and the home directory, the runtime
-# directory, the socket of chora and the network are not there.
+# directory, the sockets of chora and X11 and the network are not there.
 #
 # Usage: tests/agent-sandbox.sh
 # Exit status: 0 all checks passed, 1 a check failed.
@@ -13,6 +13,9 @@ box=$repo/dist/sandbox/agent-sandbox.sh
 work=$(mktemp -d "${TMPDIR:-/tmp}/agent-sandbox.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/home/project" "$work/run" "$work/sockets"
+mkdir -p "$work/bin"
+printf '#!/bin/sh\necho "$@"\n' >"$work/bin/xwayland-satellite"
+chmod +x "$work/bin/xwayland-satellite"
 touch "$work/home/secret" "$work/run/wayland-0" "$work/sockets/chora.sock"
 export HOME=$work/home XDG_RUNTIME_DIR=$work/run CHORA_SOCKET=$work/sockets/chora.sock
 unset AGENT_SANDBOX_HOME
@@ -46,6 +49,8 @@ check "the home directory is another one" hidden seen "$HOME/secret"
 check "the runtime directory is empty" hidden seen "$XDG_RUNTIME_DIR/wayland-0"
 check "the socket of chora is not there" hidden seen "$CHORA_SOCKET"
 check "CHORA_SOCKET is unset" "" "$box" sh -c 'echo "${CHORA_SOCKET:-}"'
+check "the X display is unset" "|" env DISPLAY=:7 XAUTHORITY=/x "$box" --net sh -c 'echo "${DISPLAY:-}|${XAUTHORITY:-}"'
+check "the X server of the session has no abstract socket" ":7 -nolisten local" env PATH="$work/bin:$PATH" DISPLAY=:7 "$repo/dist/session/chora-xwayland"
 check "the variables of AGENT_SANDBOX_UNSET are unset" "|kept" env AGENT_SANDBOX_UNSET="API_KEY_A API_KEY_B" API_KEY_A=a API_KEY_B=b KEPT=kept "$box" sh -c 'echo "${API_KEY_A:-}${API_KEY_B:-}|${KEPT:-}"'
 check "there is no network" "lo" links
 check "--net keeps the network" "$(sed -n '3,$s/:.*//p' /proc/net/dev | sort | xargs)" links --net

@@ -425,8 +425,11 @@ home in `~/.config/sandbox-agent-home` (`AGENT_SANDBOX_HOME`). Configure
 the agent there, for example the model of opencode; an agent that is
 installed in your home directory is not there. `/tmp`, `/run` and the
 runtime directory are empty, so the agent reaches no socket of chora,
-Wayland or D-Bus. It has no network: an agent that calls its model over
-the network needs `sandbox_cmd: [agent-sandbox.sh, --net]`. It refuses
+Wayland, X11 or D-Bus. It has no network: an agent that calls its model over
+the network needs `sandbox_cmd: [agent-sandbox.sh, --net]`. It then
+reaches the abstract sockets of the host too, so `chora-xwayland` starts
+the X server without one. An X server of another desktop on the same host
+can still have one. The sandbox refuses
 the home directory as a project. `tests/agent-sandbox.sh` checks all
 that. `{dir}` and
 `{project}` in `agent_cmd` are replaced by the project. The projects

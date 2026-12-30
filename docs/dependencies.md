@@ -84,7 +84,7 @@ The core speaks these protocols, so existing tools work unchanged:
 
 | Tool | Role |
 |------|------|
-| `xwayland-satellite` | Xwayland as a separate process |
+| `xwayland-satellite` | Xwayland as a separate process, 0.8.1 or later for `-nolisten` |
 | `xdg-desktop-portal-wlr` | screen sharing |
 | Quickshell, waybar, eww, AGS/Astal | bars, panels, widgets |
 | fuzzel, wofi | launchers |
