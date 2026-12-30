@@ -370,7 +370,6 @@ where
     let passes_before = parts.assets.stats.offscreen();
     prune_assets(parts);
     begin_view(parts.assets, output, view);
-    let max = parts.assets.layers.max_side(renderer.gles());
     let scene = parts.scene;
     let screen = View {
         camera: Transform::IDENTITY,
@@ -384,17 +383,14 @@ where
         .overlay_layer_list(&output.name())
         .into_iter()
         .partition(|placed| placed.node.id == chora_scene::INJECTION);
-    let list = scene.layer_list(chora_scene::ROOT);
-    let content = reserve::content_pixels(parts, &overlay, &screen, max)
-        + reserve::content_pixels(parts, &list, view, max);
-    parts.assets.layers.reserve(content);
     let mut out = elements(parts, renderer, &mark, &screen);
     let marks = out.len();
     for part in [layers::FRONT, layers::POPUPS] {
         out.extend(layer_elements(renderer, output, part, view.scale));
     }
-    out.extend(elements(parts, renderer, &overlay, &screen));
-    out.extend(elements(parts, renderer, &list, view));
+    let list = scene.layer_list(chora_scene::ROOT);
+    let lists = [(&overlay[..], &screen), (&list[..], view)];
+    out.extend(fitted_elements(parts, renderer, output, lists));
     out.extend(layer_elements(renderer, output, layers::BACK, view.scale));
     settle_backdrops(parts.assets, &mut out, view.scale);
     let assets = &mut *parts.assets;
@@ -415,6 +411,37 @@ where
             .passes += passes;
     }
     out.splice(marks..marks, cursor);
+    out
+}
+
+/// The render elements of the lists of a screen, front first, each with
+/// its view. Where layers do not fit into the budget, the elements come
+/// again with the budget of the layers with content reserved, which takes
+/// a walk of its own; a view that was short starts with it.
+fn fitted_elements<R: MeshRenderer>(
+    parts: &mut Parts<'_>,
+    renderer: &mut R,
+    output: &Output,
+    lists: [(&[Placed<'_>], &View); 2],
+) -> Vec<SceneElement<R>> {
+    let mut out = Vec::new();
+    if !parts.assets.layers.was_short() {
+        for (list, view) in lists {
+            out.extend(elements(parts, renderer, list, view));
+        }
+        if parts.assets.layers.left_out.is_empty() {
+            return out;
+        }
+        out.clear();
+        begin_view(parts.assets, output, lists[1].1);
+    }
+    let max = parts.assets.layers.max_side(renderer.gles());
+    let content = lists.map(|(list, view)| reserve::content_pixels(parts, list, view, max));
+    parts.assets.layers.reserve(content.iter().sum());
+    for (list, view) in lists {
+        out.extend(elements(parts, renderer, list, view));
+    }
+    parts.assets.layers.note_short();
     out
 }
 

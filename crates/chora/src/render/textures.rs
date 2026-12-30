@@ -58,7 +58,7 @@ pub(super) fn node_texture(
     let scale = mesh::fit_scale(node.props.size?, scale, max);
     let size = mesh::texture_size(node, scale, max)?;
     let pixels = mesh::layer_pixels(node, size, scale);
-    let decoration = reserve::is_decoration(parts.scene, node);
+    let decoration = parts.assets.layers.reserves() && reserve::is_decoration(parts.scene, node);
     if !parts.assets.layers.spend(&node.id, pixels, decoration) {
         return None;
     }
