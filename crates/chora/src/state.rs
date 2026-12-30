@@ -63,6 +63,7 @@ use smithay::{
         input_method::InputMethodManagerState,
         output::OutputManagerState,
         pointer_constraints::PointerConstraintsState,
+        pointer_gestures::PointerGesturesState,
         presentation::PresentationState,
         relative_pointer::RelativePointerManagerState,
         selection::{data_device::DataDeviceState, primary_selection::PrimarySelectionState},
@@ -396,6 +397,7 @@ fn create_globals(dh: &DisplayHandle, clock: &Clock<Monotonic>) {
     CursorShapeManagerState::new::<State>(dh);
     RelativePointerManagerState::new::<State>(dh);
     PointerConstraintsState::new::<State>(dh);
+    PointerGesturesState::new::<State>(dh);
     PresentationState::new::<State>(dh, clock.id() as u32);
     crate::screencopy::create_global(dh);
     crate::xdg_foreign::create_globals(dh);

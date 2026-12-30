@@ -429,6 +429,8 @@ sequenceDiagram
 4. The focused surface gets each event that no plugin consumed. Pointer
    events go to the topmost node under the cursor that accepts input. The
    inverse of the camera maps the cursor to scene coordinates.
+   The pinch, the swipe and the hold of a touchpad go to that surface too;
+   no plugin gets them.
 
 Plugins set the focus. The core changes it in three cases only:
 
