@@ -58,6 +58,10 @@ pub enum Event {
         /// Who draws the frame of the window.
         #[serde(default)]
         decoration: Option<Decoration>,
+        /// The surface of the xdg parent now: a program, as the desktop
+        /// portal, may name or change it after `surface.created`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<String>,
     },
     /// The client destroyed or unmapped a surface.
     #[serde(rename = "surface.destroyed")]

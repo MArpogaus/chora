@@ -83,3 +83,40 @@ fn the_end_of_an_export_or_of_an_import_takes_the_parent_back() {
         assert_eq!(parent_of(&core, "s2"), None, "the export {the_export}");
     }
 }
+
+/// The parents of a window that `surface.changed` told, in order.
+fn told(wm: &mut crate::testing::Client, core: &mut Core) -> Vec<Option<String>> {
+    (wm.events_now(core).iter())
+        .map(|event| &event["params"])
+        .filter(|event| event["event"] == "surface.changed" && event["surface"] == "s2")
+        .map(|event| event["parent"].as_str().map(String::from))
+        .collect()
+}
+
+/// The desktop portal names the window that asks after the first commit of
+/// its dialog, when the looks know the dialog already. They hear of it, as
+/// of a parent that `xdg_toplevel` sets later, and of its end.
+#[test]
+fn the_looks_hear_of_a_parent_that_comes_or_goes_later() {
+    let mut core = Core::new();
+    let mut wm = core.named("wm");
+    wm.ok(
+        &mut core,
+        "events.subscribe",
+        serde_json::json!({"events": []}),
+    );
+    let mut app = Wayland::connect(&mut core);
+    let mut portal = Wayland::connect(&mut core);
+    let window = app.toplevel(&mut core, "app");
+    let dialog = portal.toplevel(&mut core, "dialog");
+    wm.events_now(&mut core);
+    let handle = app.export(&mut core, &window);
+    portal.adopt(&handle, &dialog);
+    portal.roundtrip(&mut core);
+    assert_eq!(told(&mut wm, &mut core), [Some("s1".into())]);
+    app.unexport(&mut core);
+    assert_eq!(told(&mut wm, &mut core), [None]);
+    let other = portal.toplevel(&mut core, "other");
+    portal.reparent(&mut core, &dialog, Some(&other));
+    assert_eq!(told(&mut wm, &mut core), [Some("s3".into())]);
+}

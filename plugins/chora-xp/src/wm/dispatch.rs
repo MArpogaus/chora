@@ -60,6 +60,7 @@ impl Wm {
                 title,
                 size,
                 decoration,
+                ..
             } => {
                 let mut commands = self.redecorate(&surface, decoration);
                 commands.extend(self.retitle(&surface, app_id, title.as_deref()));
