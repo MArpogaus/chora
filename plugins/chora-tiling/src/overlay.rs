@@ -61,6 +61,12 @@ impl SchemeNews {
     }
 }
 
+/// Has the bar ask for the volume after a key or the slider changed it, as
+/// its own wheel does. It asks only every 5 seconds without `pw-dump`.
+pub(super) fn push_volume() {
+    push("RTMIN+3");
+}
+
 /// Sends a signal to the waybar of the panel, if one runs.
 fn push(signal: &str) {
     if let Some(pid) = theme::companion("waybar", "waybar") {
