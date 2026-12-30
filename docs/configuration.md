@@ -368,9 +368,10 @@ above a fullscreen window when it was raised after it. A tile that is
 raised over a fullscreen window ends the fullscreen. The dialog
 of a window, as the one that asks for a file, floats from the start and
 stays above that window, also when a click raises the window. A click or a
-binding raises the window that it focuses, and so do `MOD+m` and a new
-layout for the window with the focus; the focus that follows the pointer
-raises nothing. The binding
+binding raises the window that it focuses, and so does `MOD+m` for the
+window with the focus; the focus that follows the pointer raises nothing.
+The max, fullscreen and magnifier layouts show the tile that had the focus
+last. The binding
 `MOD+Ctrl+r` reads the file again. `give: NAME` gives the focused window
 to the window manager `NAME` (D55), whoever owns it. The
 [give keys](#the-keys-and-doors-of-every-look) `Super+Alt+1` to
