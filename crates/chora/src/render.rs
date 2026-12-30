@@ -55,7 +55,7 @@ mod apart;
 mod picking;
 mod textures;
 
-pub use apart::apart;
+pub use apart::{apart, tracked_size};
 pub use picking::{
     Under, left_out, local_in, node_hit, node_under, surface_under, under_plane, window_origin,
 };

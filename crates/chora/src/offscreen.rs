@@ -612,7 +612,7 @@ impl OutputTexture {
             age = 0;
         }
         let elements = render::output_elements(parts, gles, &self.output, view);
-        let elements = render::apart(&elements, view.scale);
+        let elements = render::apart(&elements, view.scale, render::tracked_size(&self.output));
         let texture = self.texture.as_mut().ok_or("no texture")?;
         let mut framebuffer = gles.bind(texture).map_err(|e| e.to_string())?;
         let result = self
