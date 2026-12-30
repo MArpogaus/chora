@@ -166,6 +166,38 @@ fn a_dialog_that_gets_its_parent_before_it_shows_floats() {
     }
 }
 
+/// A new tile lay with half its width over a maximized window, and the
+/// other tiles stayed behind that one. Its dialog leaves it as it is.
+#[test]
+fn a_new_tile_brings_a_maximized_window_back_into_the_tiles() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "tile-over-max");
+    let shows = |tiling: &mut Tiling, id: &str| {
+        let event = json!({"event": "surface.changed", "surface": id,
+            "app_id": "probe", "title": null, "size": [300, 200]});
+        tiling
+            .handle(serde_json::from_value(event).unwrap())
+            .unwrap();
+    };
+    let maximized = |tiling: &Tiling| {
+        let placed = tiling.wm.arrange().into_iter().find(|p| p.id == "s2");
+        placed.unwrap().states.maximized
+    };
+    for id in ["s1", "s2"] {
+        open(&core, &mut tiling, id);
+        shows(&mut tiling, id);
+    }
+    tiling.wm.act(&crate::config::Own::ToggleMaximized);
+    open_from(&core, &mut tiling, "s3", Some("s2"));
+    shows(&mut tiling, "s3");
+    assert!(maximized(&tiling), "under its dialog");
+    open(&core, &mut tiling, "s4");
+    assert!(maximized(&tiling), "it may become a dialog");
+    shows(&mut tiling, "s4");
+    let tiles = tiling.wm.arrange().into_iter().filter(|p| p.states.tiled);
+    assert_eq!(tiles.count(), 3);
+}
+
 /// The program list names the token of the program that it starts.
 #[test]
 fn a_program_of_the_list_opens_on_the_tag_where_it_was_chosen() {

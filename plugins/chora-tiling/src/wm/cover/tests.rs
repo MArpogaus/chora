@@ -4,6 +4,7 @@ use super::super::{Layout, Own, SurfaceRequest, Wm, tests::wm};
 
 fn order(wm: &mut Wm) -> Vec<String> {
     wm.end_covered();
+    wm.make_room();
     wm.arrange().into_iter().map(|p| p.id).collect()
 }
 
@@ -168,6 +169,43 @@ fn a_maximized_window_with_the_keyboard_shows_in_a_stacking_layout() {
     wm.set_layout(Layout::Max);
     assert_eq!(wm.focused(), Some("b"));
     assert_eq!(order(&mut wm).pop().as_deref(), Some("b"));
+}
+
+/// The person went to another tag before the first picture came.
+#[test]
+fn a_new_tile_makes_room_on_its_tag_out_of_sight_too() {
+    let mut wm = wm(&["a", "b"]);
+    wm.act(&Own::ToggleMaximized);
+    wm.add_window("c");
+    wm.act(&Own::ViewTag(2));
+    wm.set_layout(Layout::Floating);
+    wm.set_size("c", [50, 60]);
+    order(&mut wm);
+    wm.act(&Own::ViewTag(1));
+    order(&mut wm);
+    assert!(wm.arrange().iter().all(|p| p.states.tiled));
+}
+
+/// A dialog may have its picture before tiling hears of it, and a program
+/// may start minimized or on another tag: the window in use stays large.
+#[test]
+fn a_new_window_that_is_no_tile_in_sight_makes_no_room() {
+    type Step = fn(&mut Wm);
+    let steps: [Step; 3] = [
+        |wm| wm.float_over("c", "b"),
+        |wm| wm.request("c", SurfaceRequest::Minimize),
+        |wm| assert!(wm.move_to_tag("c", 2)),
+    ];
+    let maximized = steps.map(|step| {
+        let mut wm = wm(&["a", "b"]);
+        wm.act(&Own::ToggleMaximized);
+        wm.add_window("c");
+        wm.set_size("c", [50, 60]);
+        step(&mut wm);
+        order(&mut wm);
+        wm.window("b").unwrap().maximized
+    });
+    assert_eq!(maximized, [(true, true); 3]);
 }
 
 /// A client may name any window as the parent, also in a ring.
