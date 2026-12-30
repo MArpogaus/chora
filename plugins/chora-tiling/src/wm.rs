@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 mod away;
 mod cover;
 mod drop;
+mod free;
 mod switch;
 
 /// The stacking ranks, from the bottom. As in awesome, the last raised
@@ -83,6 +84,9 @@ pub struct Window {
     /// Where the window goes back to when its output is there again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     away: Option<away::Away>,
+    /// The size that a window which fills the screen has afterwards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    free: Option<[i32; 2]>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -297,6 +301,7 @@ impl Wm {
             at: None,
             parent: None,
             away: None,
+            free: None,
         };
         match self.config.new_window {
             NewWindow::Master => self.windows.insert(0, window),
@@ -343,11 +348,15 @@ impl Wm {
     /// tile must move to keep its place.
     pub fn set_size(&mut self, id: &str, size: [i32; 2]) -> bool {
         let floats = self.window(id).is_some_and(|w| !self.tiles(w));
+        let fills = self.fills_area(id, size);
         let Some(window) = self.window_mut(id) else {
             return false;
         };
         let changed = window.size != Some(size);
         window.size = Some(size);
+        if changed && !fills && !window.fills() {
+            window.free = None;
+        }
         changed && floats
     }
 
@@ -368,7 +377,7 @@ impl Wm {
     /// on the floating layout, in fullscreen and maximized.
     pub fn floats(&self, id: &str) -> Option<bool> {
         let window = self.window(id)?;
-        let fills = window.fullscreen || window.maximized != (false, false);
+        let fills = window.fills();
         let free = self.layout_of(window) == Some(Layout::Floating);
         (!fills && !free).then_some(window.floating)
     }
@@ -491,22 +500,17 @@ impl Wm {
             self.focus(id);
             return;
         }
-        let Some(window) = self.window_mut(id) else {
-            return;
-        };
-        match request {
-            SurfaceRequest::Fullscreen => {
-                window.fullscreen = true;
-                self.raise(id);
-            }
+        self.change(id, |window| match request {
+            SurfaceRequest::Fullscreen => window.fullscreen = true,
             SurfaceRequest::Unfullscreen => window.fullscreen = false,
-            SurfaceRequest::Maximize => {
-                window.maximized = (true, true);
-                self.raise(id);
-            }
+            SurfaceRequest::Maximize => window.maximized = (true, true),
             SurfaceRequest::Unmaximize => window.maximized = (false, false),
             SurfaceRequest::Minimize => window.minimized = true,
             SurfaceRequest::Activate | SurfaceRequest::Close => {}
+        });
+        let fills = [SurfaceRequest::Fullscreen, SurfaceRequest::Maximize];
+        if fills.contains(&request) && self.has(id) {
+            self.raise(id);
         }
     }
 
@@ -1076,10 +1080,8 @@ impl Wm {
     }
 
     fn with_focused(&mut self, change: impl FnOnce(&mut Window)) {
-        if let Some(id) = self.focused().map(String::from)
-            && let Some(window) = self.window_mut(&id)
-        {
-            change(window);
+        if let Some(id) = self.focused().map(String::from) {
+            self.change(&id, change);
         }
     }
 
@@ -1161,7 +1163,7 @@ impl Wm {
     /// none for one that tiles, fills the screen or is maximized.
     pub fn free_area(&self, id: &str) -> Option<[i32; 4]> {
         let window = self.window(id)?;
-        let fills = window.fullscreen || window.maximized != (false, false);
+        let fills = window.fills();
         let output = self.outputs.iter().find(|o| o.name == window.output)?;
         (!fills && !self.tiles(window)).then_some(output.area)
     }
@@ -1348,10 +1350,10 @@ fn float(
         (radius, border)
     };
     let [ax, ay, aw, ah] = output.area;
-    let [sw, sh] = window.size.unwrap_or([aw / 2, ah / 2]);
+    let [sw, sh] = window.free.or(window.size).unwrap_or([aw / 2, ah / 2]);
     let (mx, my) = window.maximized;
     let (rw, rh) = (aw - 2 * gap, ah - 2 * gap);
-    let fills = mx || my || sw >= rw || sh >= rh;
+    let asks = mx || my || sw >= rw || sh >= rh || window.free.is_some();
     let (w, h) = (
         if mx { aw } else { sw.min(rw) },
         if my { ah } else { sh.min(rh) },
@@ -1368,7 +1370,7 @@ fn float(
         activated,
         ..States::default()
     };
-    let mut placed = placement(window, at, fills.then_some([w, h]), states);
+    let mut placed = placement(window, at, asks.then_some([w, h]), states);
     placed.radius = radius;
     placed.border = border;
     placed

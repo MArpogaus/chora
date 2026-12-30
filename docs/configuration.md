@@ -343,7 +343,8 @@ A window can be on several tags, and an output can show several tags. A
 program that a binding or the program list starts opens its window on the
 tag that showed at that moment, also when the person goes on to another tag before it comes. A
 floating, maximized or fullscreen window leaves the tiles. A floating
-window stays above the tiles, also when one of them has the focus, and
+window that filled the screen has its size and its place again afterwards. It
+stays above the tiles, also when one of them has the focus, and
 above a fullscreen window when it was raised after it. A tile that is
 raised over a fullscreen window ends the fullscreen. The dialog
 of a window, as the one that asks for a file, floats from the start and
