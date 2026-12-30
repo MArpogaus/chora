@@ -25,6 +25,8 @@ use smithay::{
     utils::{self, Logical, Physical, Point, Rectangle, Size},
 };
 
+mod lit;
+
 /// The scales that a client can give an output.
 const SCALES: RangeInclusive<f64> = 0.1..=10.0;
 
