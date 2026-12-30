@@ -26,6 +26,7 @@ impl Construct {
                 to: None,
             }])?;
         }
+        self.remove_left_rooms()?;
         self.output = (self.rt.outputs()?.into_iter()).find(|o| o.is_virtual != Some(true));
         let mut methods = exported_methods();
         methods.extend(settings::File::<Config>::methods());

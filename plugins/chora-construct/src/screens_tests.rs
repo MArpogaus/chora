@@ -191,3 +191,55 @@ fn the_room_keeps_its_size_when_the_screen_changes() {
     assert!((construct.radius() - before).abs() < 1e-9);
     assert!(has(&core.model(), ROOM_ONE));
 }
+
+/// What starts while the change waits does not come along half.
+#[test]
+fn a_hand_or_a_walk_that_starts_meanwhile_stays_on_its_screen() {
+    let (mut construct, _core, _, _) = started("change-meanwhile", true);
+    construct.glide_to(Pose::default(), 10_000.0, None);
+    construct.screen_key(Own::NextScreen).unwrap();
+    construct.drag = Some(Drag {
+        press: [0.0; 2],
+        last: [0.0; 2],
+        moved: false,
+    });
+    settle(&mut construct);
+    assert_eq!(used(&construct), "one", "the hand holds the space");
+    construct.drag = None;
+    settle(&mut construct);
+    assert_eq!(used(&construct), "one", "the wish is gone");
+
+    construct.glide_to(Pose::default(), 10_000.0, None);
+    construct.screen_key(Own::NextScreen).unwrap();
+    construct.stride_press("w", Own::Forward);
+    construct.toggle_help().unwrap();
+    settle(&mut construct);
+    assert_eq!(used(&construct), "two");
+    assert!(construct.stride.is_none() && !construct.help);
+}
+
+#[test]
+fn no_window_out_of_sight_keeps_the_keyboard_after_the_change() {
+    let (mut construct, core, _, _) = started("change-unseen", true);
+    with_window(&mut construct, &core);
+    construct
+        .event(chora_kit::testing::focus_changed(Some("s1")))
+        .unwrap();
+    assert!(construct.keys_with_pane());
+    construct.rests.turn("two", std::f64::consts::PI);
+    construct.screen_key(Own::NextScreen).unwrap();
+    assert!(construct.walk_keys && construct.core_focus.is_none());
+}
+
+/// The core tells of no focus when the window had it before.
+#[test]
+fn a_clicked_picture_holds_the_keys_of_a_window_at_once() {
+    let (mut construct, core, _, _) = started("change-grabs", true);
+    with_window(&mut construct, &core);
+    construct.glide_to(Pose::default(), 10_000.0, None);
+    click(&mut construct, PICTURE, 0.0);
+    settle(&mut construct);
+    assert!(construct.keys_with_pane());
+    let fly_out = construct.settings.value.fly_out.clone();
+    assert!(construct.rt.action(&fly_out).is_some(), "{fly_out} is held");
+}

@@ -34,21 +34,27 @@ pub(crate) fn started(tag: &str, two: bool) -> (Construct, FakeCore, Screens, Lo
     let screens: Screens = Arc::new(Mutex::new(list));
     let listed = screens.clone();
     core.outputs_by(move || json!(*listed.lock().unwrap()));
-    for name in ["one", "two"] {
+    for name in ["one", "two", "three"] {
         core.model().lock().unwrap().scene.add_overlay(name);
     }
     let applied =
         core.record(|method, params| (method == "scene.apply").then(|| params.to_string()));
+    let mut construct = on(&core, tag);
+    construct.start().unwrap();
+    (construct, core, screens, applied)
+}
+
+/// A construct on the core that did not start yet.
+fn on(core: &FakeCore, tag: &str) -> Construct {
     let mut rt = core.runtime(NAME);
     rt.pin_accepts_injected(false);
     let dir = chora_kit::testing::TempDir::unmade(&format!("chora-construct-{tag}")).keep();
     let file = dir.join("chora-construct.yaml");
     let settings = settings::File::load(file, config::DEFAULT).unwrap();
     let shaders = |name: &str, _: &str| Ok(dir.join(name).to_string_lossy().into_owned());
-    let mut construct = Construct::new(rt, settings, false, &shaders).unwrap();
-    construct.metrics.keep_estimates();
-    construct.start().unwrap();
-    (construct, core, screens, applied)
+    let built = Construct::new(rt, settings, false, &shaders).unwrap();
+    built.metrics.keep_estimates();
+    built
 }
 
 /// A window of the construct ahead of the start.
@@ -234,4 +240,63 @@ fn a_node_goes_with_its_parent() {
     assert_eq!(gone(changes(&had, &wanted)), children);
     assert_eq!(gone(changes(&had, &[])), ["construct-rest-two-a"]);
     assert_eq!(changes(&had, &had), []);
+}
+
+#[test]
+fn a_construct_that_starts_takes_away_every_room_that_one_left() {
+    let (construct, core, screens, _) = started("other-screen-left", true);
+    drop(construct);
+    let left = create(
+        "construct-rest-one-construct",
+        NodeKind::Group,
+        "screen:one",
+        PropsUpdate::default(),
+    );
+    core.connect(NAME).apply(vec![left]).unwrap();
+    let mut again = on(&core, "other-screen-again");
+    again.start().unwrap();
+    assert!(!has(&core.model(), "construct-rest-one-construct"));
+    assert!(has(&core.model(), ROOM));
+    drop(screens);
+}
+
+/// A look that has the screen since before claims it anew when it comes
+/// back, after the construct heard of it.
+#[test]
+fn a_look_that_was_there_gets_its_screen_back_after_a_replug() {
+    let (mut construct, core, screens, _) = started("other-screen-replug", false);
+    construct.clients.insert("xp".into());
+    plug(&mut construct, &screens, screen("two", 800));
+    assert!(has(&core.model(), ROOM), "no claim yet");
+    xp_claims(&core);
+    construct.after_event().unwrap();
+    assert!(!has(&core.model(), ROOM));
+}
+
+#[test]
+fn the_camera_in_use_goes_to_a_free_screen_before_a_claimed_one() {
+    let (mut construct, core, screens, _) = started("other-screen-free", true);
+    plug(&mut construct, &screens, screen("three", 1600));
+    construct.clients.insert("xp".into());
+    xp_claims(&core);
+    unplug(&mut construct, &screens, "one");
+    assert_eq!(construct.output.as_ref().unwrap().name, "three");
+    assert!(!has(&core.model(), ROOM));
+}
+
+#[test]
+fn the_rooms_lose_and_regain_their_shaders_with_the_space() {
+    let (mut construct, core, _, applied) = started("other-screen-plain", true);
+    with_window(&mut construct, &core);
+    let floor = "construct-rest-two-construct-mirrors";
+    construct.shaders_gone().unwrap();
+    assert!(!node(&core, floor).unwrap().props.visible);
+    applied.lock().unwrap().clear();
+    construct.shaders_back().unwrap();
+    construct.frame().unwrap();
+    assert!(node(&core, floor).unwrap().props.visible);
+    let lines = applied.lock().unwrap();
+    let shaded =
+        |l: &String| l.contains("construct-rest-two-construct-fog") && l.contains("fog.frag");
+    assert!(lines.iter().any(shaded), "the fog has its shader again");
 }

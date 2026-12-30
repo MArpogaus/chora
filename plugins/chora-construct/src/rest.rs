@@ -22,8 +22,7 @@ use super::{
 use crate::{panes::PaneLook, space::Pose};
 use chora_scene::overlay_id;
 
-/// How long the construct looks for the claim of a client that connected,
-/// and how often: no event tells of a claim.
+/// How long the construct looks for the claim of a client, and how often: no event tells of a claim.
 const COMES: Duration = Duration::from_secs(10);
 const LOOKS: Duration = Duration::from_millis(100);
 
@@ -52,7 +51,7 @@ pub(crate) struct Rests {
     list: Vec<Rest>,
     /// Where the camera of each screen stood, for a screen that comes back.
     places: BTreeMap<String, Pose>,
-    /// The clients that just connected, each with the end of the watch for
+    /// The clients that connected or were there as a camera came, each with the end of the watch for
     /// its claim, and when the construct looks again.
     comers: BTreeMap<String, Instant>,
     looks: Option<Instant>,
@@ -93,6 +92,13 @@ impl Rests {
         Some(rest.pose)
     }
 
+    /// Turns the camera of the screen `name`.
+    #[cfg(test)]
+    pub(crate) fn turn(&mut self, name: &str, yaw: f64) {
+        let rest = self.list.iter_mut().find(|rest| rest.output.name == name);
+        rest.unwrap().pose.yaw = yaw;
+    }
+
     /// The screen of the resting room that has the node `id`.
     pub(crate) fn screen_of(&self, id: &str) -> Option<String> {
         let rest = (self.list.iter()).find(|r| r.sent.iter().any(|twin| twin.id == id))?;
@@ -125,9 +131,12 @@ impl Rests {
     }
 }
 
+/// The start of the ids of all resting rooms.
+const ROOM: &str = "construct-rest-";
+
 /// The id of the node `id` in the room that rests on `output`.
 pub(crate) fn twin_id(output: &str, id: &str) -> String {
-    format!("construct-rest-{output}-{id}")
+    format!("{ROOM}{output}-{id}")
 }
 
 /// The nodes that `commands` make, in their order, in the room on `output`:
@@ -262,6 +271,7 @@ impl Construct {
                 self.end_rest(rest)?;
             }
         }
+        let mut new = false;
         for output in others {
             let [w, h] = output.size.map(f64::from);
             let known = (self.rests.list.iter_mut()).find(|r| r.output.name == output.name);
@@ -270,7 +280,7 @@ impl Construct {
                 rest.output = output;
                 continue;
             }
-            self.remove_left(&nodes, &output.name)?;
+            new = true;
             let back = Pose {
                 z: -self.pane_distance() / 2.0,
                 ..Pose::default()
@@ -282,6 +292,11 @@ impl Construct {
                 output,
                 sent: Vec::new(),
             });
+        }
+        if new {
+            let clients = self.clients.iter().filter(|name| *name != NAME);
+            let names: Vec<String> = clients.cloned().collect();
+            self.watch_claims(names);
         }
         if had != self.rests.any() {
             self.regrab()?;
@@ -307,11 +322,17 @@ impl Construct {
     }
 
     /// A screen went: when it was the one in use, the camera of the person
-    /// moves to another one with all that it shows.
+    /// moves to another one with all that it shows: to one where a camera
+    /// rests, or that no look claims, before any other.
     pub(crate) fn screen_removed(&mut self, name: &str) -> Result<(), ClientError> {
         if self.output.as_ref().is_some_and(|o| o.name == name) {
-            self.output = (self.rt.outputs()?.into_iter())
-                .find(|o| o.name != name && o.is_virtual != Some(true));
+            let mut others = self.rt.outputs()?;
+            others.retain(|o| o.name != name && o.is_virtual != Some(true));
+            let nodes = self.rt.conn.query("*")?;
+            let rank =
+                |o: &OutputInfo| (!self.rests.shows(&o.name), taken(&nodes, &self.clients, o));
+            others.sort_by_key(rank);
+            self.output = others.into_iter().next();
             if self.output.is_some() {
                 self.build()?;
             }
@@ -319,17 +340,32 @@ impl Construct {
         self.sync_rests()
     }
 
-    /// The room that an earlier construct left on a screen goes.
-    fn remove_left(
-        &mut self,
-        nodes: &[chora_scene::Node],
-        output: &str,
-    ) -> Result<(), ClientError> {
-        let root = twin_id(output, NAME);
-        if nodes.iter().any(|n| n.id == root) {
-            self.rt.conn.apply(vec![removed(root)])?;
+    /// The rooms that an earlier construct left go, on every screen: it may
+    /// have worked on another one than this one starts on.
+    pub(crate) fn remove_left_rooms(&mut self) -> Result<(), ClientError> {
+        let nodes = self.rt.conn.query(&format!("owner:{NAME}"))?;
+        let is_room = |n: &chora_scene::Node| {
+            let on_a_screen = n
+                .parent
+                .as_deref()
+                .is_some_and(|p| p.starts_with(&overlay_id("")));
+            on_a_screen && n.id.starts_with(ROOM)
+        };
+        let left: Vec<Command> = (nodes.into_iter().filter(is_room))
+            .map(|n| removed(n.id))
+            .collect();
+        if left.is_empty() {
+            return Ok(());
         }
-        Ok(())
+        self.rt.conn.apply(left)
+    }
+
+    /// The nodes of the rooms get their shaders again with the next frame,
+    /// after the watchdog of the core took them.
+    pub(crate) fn rests_shaded(&mut self) {
+        for twin in self.rests.list.iter_mut().flat_map(|r| &mut r.sent) {
+            twin.props = PropsUpdate::default();
+        }
     }
 
     /// The camera of a screen goes, and its place is kept.
@@ -349,33 +385,37 @@ impl Construct {
             self.rests.comers.remove(name);
             return self.sync_rests();
         }
-        if !self.rests.list.is_empty() {
-            let now = Instant::now();
-            self.rests.comers.insert(name.into(), now + COMES);
-            self.rests.looks = Some(now);
+        if self.rests.any() {
+            self.watch_claims(vec![name.into()]);
         }
         Ok(())
     }
 
-    /// Looks whether a client that connected claims a screen by now.
+    /// Looks for a while whether these clients claim a screen where a
+    /// camera rests.
+    fn watch_claims(&mut self, names: Vec<String>) {
+        let now = Instant::now();
+        let ends = names.into_iter().map(|name| (name, now + COMES));
+        self.rests.comers.extend(ends);
+        self.rests.looks = (!self.rests.comers.is_empty()).then_some(now);
+    }
+
+    /// Looks whether one of the watched clients claims a screen by now.
     pub(crate) fn watch_comers(&mut self) -> Result<(), ClientError> {
         let now = Instant::now();
         if self.rests.looks.is_none_or(|at| at > now) {
             return Ok(());
         }
-        let mut claims = false;
-        for name in self.rests.comers.keys().cloned().collect::<Vec<_>>() {
-            let nodes = self.rt.conn.query(&format!("owner:{name}"))?;
-            if nodes.iter().any(|n| n.props.claim.is_some()) {
-                self.rests.comers.remove(&name);
-                claims = true;
-            }
+        let mut nodes = Vec::new();
+        for name in self.rests.comers.keys() {
+            nodes.extend(self.rt.conn.query(&format!("owner:{name}"))?);
         }
-        if claims {
+        let claimed = |rest: &Rest| taken(&nodes, &self.clients, &rest.output);
+        if self.rests.list.iter().any(claimed) {
             self.sync_rests()?;
         }
         self.rests.comers.retain(|_, end| *end > now);
-        self.rests.looks = (!self.rests.comers.is_empty()).then(|| now + LOOKS);
+        self.rests.looks = (self.rests.any() && !self.rests.comers.is_empty()).then(|| now + LOOKS);
         Ok(())
     }
 
@@ -439,6 +479,7 @@ impl Construct {
         commands.extend(self.sized(output));
         commands.extend(self.space_frame(&self.near_panes()));
         commands.push(self.posed());
+        commands.push(crate::shaders::mirrors(!self.glass.plain));
         commands.extend(self.rest_cylinders());
         commands.extend(self.cube_picture(look));
         for pane in self.panes.iter().filter(|p| !self.vanished_at(p)) {

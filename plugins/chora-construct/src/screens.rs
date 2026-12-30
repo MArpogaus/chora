@@ -118,9 +118,14 @@ impl Construct {
         Ok(beside.map(|i| names.swap_remove(i)).filter(|n| *n != used))
     }
 
+    /// Whether the hand holds a pane, the space or the cube.
+    fn hand_holds(&self) -> bool {
+        let cube = (self.cube.as_ref()).is_some_and(crate::cube::Host::is_held);
+        self.drag.is_some() || self.moving.is_some() || cube
+    }
+
     fn use_screen(&mut self, wish: Wish) -> Result<(), ClientError> {
-        let holds = (self.cube.as_ref()).is_some_and(crate::cube::Host::is_held);
-        if self.drag.is_some() || self.moving.is_some() || holds {
+        if self.hand_holds() {
             return Ok(());
         }
         self.close_overlays()?;
@@ -142,9 +147,11 @@ impl Construct {
         if self.cube_in_use() {
             return self.mode_act(Act::StepBack, crate::modes::By::Person);
         }
-        let Some(wish) = self.rests.wish.take() else {
+        let Some(wish) = self.rests.wish.take().filter(|_| !self.hand_holds()) else {
             return Ok(());
         };
+        self.stride = None;
+        self.close_overlays()?;
         if !self.change_screens(&wish.output)? {
             return Ok(());
         }
@@ -163,7 +170,10 @@ impl Construct {
         }
         if self.own_window(source) {
             self.walk_keys = false;
-            return self.rt.conn.apply(vec![focus::give(source.clone())]);
+            self.core_focus = Some(source.clone());
+            self.rt.conn.apply(vec![focus::give(source.clone())])?;
+            self.regrab()?;
+            return self.frame();
         }
         Ok(())
     }
@@ -198,6 +208,7 @@ impl Construct {
             .conn
             .apply(vec![Command::Remove { id: left, to: None }])?;
         self.build()?;
+        self.unseen_focus_to_walk()?;
         self.regrab()?;
         self.draw_hints()?;
         Ok(true)
