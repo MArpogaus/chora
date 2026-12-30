@@ -926,9 +926,8 @@ impl Construct {
         (pane.at, pane.yaw, pane.size, pane.placed) = (at, yaw, size, true);
         let pane = &self.panes[i];
         let mut commands = self.placed(pane);
-        commands.extend(
-            (pane.window().filter(|_| pane.attached)).map(|s| crate::panes::configure(s, size)),
-        );
+        commands
+            .extend((pane.window().filter(|_| pane.attached)).map(|s| self.asks_to_fill(s, size)));
         commands.extend(self.note_words(Some(i))?);
         self.rt.conn.apply(commands)?;
         if kept.is_none() {

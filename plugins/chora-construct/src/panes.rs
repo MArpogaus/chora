@@ -285,15 +285,51 @@ impl Construct {
     /// back a pane that grows over the cube or another pane is placed
     /// again as a pane that moves is (sh-89).
     pub(crate) fn resize_pane(&mut self, i: usize, scale: f64) -> Result<(), ClientError> {
-        let pane = &mut self.panes[i];
-        let size = pane
-            .size
-            .map(|s| (s * scale).round().clamp(PANE_MIN, PANE_MAX));
-        pane.size = size;
+        let grown = |s: f64| (s * scale).round().clamp(PANE_MIN, PANE_MAX);
+        self.size_pane(i, self.panes[i].size.map(grown))
+    }
+
+    /// Answers a window of the construct that asks for full screen, or for
+    /// the end of it: its pane takes the size of the output, so that it
+    /// fills the screen when the camera is in it, and gets its size back. On
+    /// a seat of a cylinder it keeps the size of the seat.
+    pub(crate) fn full_screen(&mut self, surface: &str, on: bool) -> Result<(), ClientError> {
+        let own = |p: &Pane| p.attached && p.window() == Some(surface);
+        let Some(i) = self.panes.iter().position(own) else {
+            return Ok(());
+        };
+        let pane = &self.panes[i];
+        let size = if on {
+            self.full.entry(surface.into()).or_insert(pane.size);
+            [self.lens.w, self.lens.h]
+        } else {
+            self.full.remove(surface).unwrap_or(pane.size)
+        };
+        let kept = self.seated(&pane.name).then_some(pane.size);
+        self.size_pane(i, kept.unwrap_or(size))
+    }
+
+    /// Asks the window to fill its pane of `size`, in full screen where it
+    /// asked for that.
+    pub(crate) fn asks_to_fill(&self, surface: &str, size: [f64; 2]) -> Command {
+        let state = if self.full.contains_key(surface) {
+            ToplevelState::Fullscreen
+        } else {
+            ToplevelState::Maximized
+        };
+        sized(surface, size, vec![state])
+    }
+
+    /// Gives the pane `i` a size, and its window with it.
+    fn size_pane(&mut self, i: usize, size: [f64; 2]) -> Result<(), ClientError> {
+        self.panes[i].size = size;
         let pane = &self.panes[i];
         let mut commands = self.placed(pane);
         if let Some(surface) = pane.window().filter(|_| pane.attached) {
-            commands.push(configure(surface, size));
+            commands.push(self.asks_to_fill(surface, size));
+            if self.flown.as_ref().is_some_and(|f| f.surface == surface) {
+                commands.push(self.snap_place(size, surface));
+            }
         }
         commands.extend(self.note_words(Some(i))?);
         self.rt.conn.apply(commands)?;
@@ -441,14 +477,18 @@ impl Construct {
         if same(was, now) {
             return Vec::new();
         }
+        for before in self.full.values_mut().filter(|size| same(**size, was)) {
+            *before = now;
+        }
         let mut commands = Vec::new();
-        for pane in &mut self.panes {
+        for i in 0..self.panes.len() {
+            let pane = &self.panes[i];
             if let Some(surface) = pane.window()
                 && pane.attached
                 && same(pane.size, was)
             {
-                commands.push(configure(surface, now));
-                pane.size = now;
+                commands.push(self.asks_to_fill(surface, now));
+                self.panes[i].size = now;
             }
         }
         let inside = self.inside();

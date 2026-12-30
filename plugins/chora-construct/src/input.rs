@@ -11,6 +11,7 @@ use super::{
     give, space, window_flown_into,
 };
 use chora_kit::wm::focus;
+use chora_scene::SurfaceRequest;
 
 /// The notice of a window manager that did not take a window, with the
 /// reason from the error.
@@ -301,7 +302,8 @@ impl Construct {
         }
     }
 
-    /// The events of the voice agent and of the watchdog, then the input.
+    /// The events of the voice agent and of the watchdog, the requests of a
+    /// window, then the input.
     pub(crate) fn other(&mut self, event: Event) -> Result<(), ClientError> {
         self.count_client(&event)?;
         match event {
@@ -329,6 +331,10 @@ impl Construct {
             {
                 self.manager_client(&event)
             }
+            Event::SurfaceRequested {
+                surface,
+                request: request @ (SurfaceRequest::Fullscreen | SurfaceRequest::Unfullscreen),
+            } => self.full_screen(&surface, request == SurfaceRequest::Fullscreen),
             Event::EffectsDropped { client } if client == NAME => self.shaders_gone(),
             Event::LayersDropped { nodes, .. } => {
                 if !nodes.is_empty() {

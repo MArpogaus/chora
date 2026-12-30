@@ -770,6 +770,9 @@ struct Construct {
     /// The size that a window had before it filled its pane, by surface: a
     /// drop on a face asks for it.
     own_sizes: BTreeMap<String, [f64; 2]>,
+    /// The windows that asked for full screen, each with the size that its
+    /// pane had before.
+    full: BTreeMap<String, [f64; 2]>,
     /// The windows of a window manager that ended: they come back on their
     /// own, so the camera stays where the person is.
     returning: BTreeSet<String>,
@@ -945,6 +948,7 @@ impl Construct {
             unfilled: Vec::new(),
             comes: BTreeMap::new(),
             own_sizes: BTreeMap::new(),
+            full: BTreeMap::new(),
             returning: BTreeSet::new(),
             pulled: BTreeSet::new(),
             notice_id: None,
@@ -992,7 +996,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// The events of the plugin.
-const EVENTS: [&str; 29] = [
+const EVENTS: [&str; 30] = [
     chora_kit::system::EVENT,
     "voice.*",
     "assistant.ready",
@@ -1010,6 +1014,7 @@ const EVENTS: [&str; 29] = [
     "surface.changed",
     "surface.destroyed",
     "surface.detached",
+    "surface.requested",
     "node.requested",
     "focus.changed",
     "focus.node",

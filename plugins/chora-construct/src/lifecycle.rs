@@ -178,7 +178,7 @@ mod tests {
             surface,
         },
     };
-    use chora_scene::{Event, Node};
+    use chora_scene::{Event, Node, SurfaceRequest};
 
     use crate::{Construct, NAME, config};
 
@@ -552,6 +552,42 @@ mod tests {
             let last = core.model().lock().unwrap().focuses.last().cloned();
             assert_eq!(construct.inside().as_deref(), Some(lands), "goes: {goes}");
             assert_eq!(last, Some(Some(lands.into())), "goes: {goes}");
+        }
+    }
+
+    /// A program that asks for full screen, as a video or a presentation
+    /// does, is told so and fills the output when the camera is in it, also
+    /// from a pane of another size, which it gets back at the end.
+    #[test]
+    fn a_program_that_asks_for_full_screen_fills_the_output() {
+        assert!(crate::EVENTS.contains(&"surface.requested"));
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "full-screen");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.panes[0].size = [500.0, 400.0];
+        construct.fly_in(0).unwrap();
+        let into = construct.glide.take().and_then(|g| g.into).unwrap();
+        construct.snap(into).unwrap();
+        let said = core.record(|_, params| Some(params.to_string()));
+        for (request, size, state, x) in [
+            (SurfaceRequest::Fullscreen, [800, 600], "fullscreen", 0.0),
+            (SurfaceRequest::Unfullscreen, [500, 400], "maximized", 150.0),
+        ] {
+            said.lock().unwrap().clear();
+            let surface = "s1".to_owned();
+            construct
+                .event(Event::SurfaceRequested { surface, request })
+                .unwrap();
+            let asked = serde_json::json!({"configure":
+                {"size": size, "states": [state], "surface": "s1"}});
+            let said = said.lock().unwrap().join("\n");
+            assert!(said.contains(&asked.to_string()), "{state}: {said}");
+            assert_eq!(construct.panes[0].size, size.map(f64::from));
+            let model = core.model();
+            let model = model.lock().unwrap();
+            let at = *(model.scene.node("s1").unwrap().props.transform).matrix();
+            assert!((at[12] - x).abs() < 1e-9, "{state}: at {}", at[12]);
         }
     }
 

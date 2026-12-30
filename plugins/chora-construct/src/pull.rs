@@ -587,7 +587,7 @@ impl Construct {
         crate::log::log_warn!("chora-construct: {} stays a pane: {reason}", late.surface);
         if let Ok(i) = self.pane_named(name) {
             if self.panes[i].attached {
-                let filled = crate::panes::configure(&late.surface, late.pane);
+                let filled = self.asks_to_fill(&late.surface, late.pane);
                 let mut shows = self.lands_now(i).unwrap_or_default();
                 self.panes[i].size = late.pane;
                 refit(&mut shows, &self.placed_with(&self.panes[i], false));
@@ -1118,7 +1118,7 @@ impl Construct {
         let mut from = on_the_way.unwrap_or_else(|| self.placed_with(&self.panes[i], false));
         let mut commands = Vec::new();
         if let Some(surface) = self.panes[i].window().filter(|_| self.panes[i].attached) {
-            commands.push(crate::panes::configure(surface, size));
+            commands.push(self.asks_to_fill(surface, size));
         }
         self.panes[i].size = size;
         commands.extend(self.note_words(Some(i))?);
