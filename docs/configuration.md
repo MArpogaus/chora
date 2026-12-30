@@ -1846,6 +1846,19 @@ drops a `WAYLAND_DISPLAY` and a `DISPLAY` that another session left in
 the user manager, because chora would then run nested. When chora ends,
 `chora-session` stops the units of the graphical session.
 
+### The lock
+
+The screen of every look locks by itself: after 5 minutes without input,
+before the machine sleeps, as after a closed lid or Stand By, and on
+`loginctl lock-session`. The unit `chora-<flavor>-swayidle.service` runs
+`idle.sh` of the shared folder, which starts swayidle. swayidle holds the sleep
+back until `power.sh lock` has locked the screen with swaylock, through the
+session lock protocol of the core. When swaylock dies, the session stays
+locked and black, and `power.sh` starts it again after a second. When
+swayidle or swaylock is not installed, a notice says so at the login.
+`systemctl --user edit chora-<flavor>-swayidle.service` with another
+`ExecStart` changes the times.
+
 ### Screen sharing
 
 Browsers and video calls share the screen through `xdg-desktop-portal`,
@@ -1898,7 +1911,7 @@ The package installs the tiling flavor (D51):
 ├── chora-tiling-swaybg.service       # the wallpaper
 ├── wallpaper.png                     # Ink with two glows
 ├── wallpaper-paper.png               # the same in Paper
-├── chora-tiling-swayidle.service     # the idle lock with swaylock
+├── chora-tiling-swayidle.service     # the lock while nobody is there and before sleep
 ├── chora-tiling-kanshi.service       # the output profiles of the user
 ├── foot.ini                          # the terminal: JetBrains Mono, padding, the palette
 ├── fuzzel.ini                        # the launcher: opaque, the palette
@@ -2076,16 +2089,14 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   last the folder `shared` beside the flavors
   (`/usr/share/chora/flavors/shared`, or `$CHORA_SHARED_DIR`), which every
   look uses: it holds `power.sh`, `screenshot.sh`, `screencast.sh`, `mic.sh`,
-  `brightness.sh`, `open.sh` and `applications/` with
+  `brightness.sh`, `open.sh`, `idle.sh` and `applications/` with
   the entries Chat with a helper, Screenshot and Screenshot of an area.
   A script that is in none of them is an error on stderr and a notice of
   `chora-notify` ("Power menu not installed", "Screenshot not installed";
   the stderr line alone when `chora-notify` is not running), never a key
   that does nothing.
-- **The lock**: swayidle runs `chora-tiling --launch power lock` after 5 minutes without input,
-  before sleep, and on `loginctl lock-session`, which `MOD+Shift+Escape`
-  runs. swaylock locks through the session lock protocol of the core. When it
-  dies, the session stays locked and black, and `power.sh` starts it again after a second.
+- **The lock**: [the lock of every look](#the-lock), with swaylock in the palette.
+  `MOD+Shift+Escape` runs `loginctl lock-session`.
   The core has no protocol to turn outputs off yet, so the screens stay on.
 - **The wallpaper**: `chora-tiling --launch swaybg` shows `wallpaper.png`,
   Ink with a violet glow at the top left and a teal one at the bottom
@@ -2131,6 +2142,7 @@ the style of Windows XP and one of the four looks of the daily driver
 ├── chora-xp.target              # wants the units below
 ├── chora-xp.service             # chora-xp
 ├── chora-xp-notify.service      # chora-notify --assets .../assets/notify
+├── chora-xp-swayidle.service    # the lock while nobody is there and before sleep
 ├── chora-xp-assistant.service   # chora-assistant, the xp folder by the rules of huds
 ├── chora-xp-xwayland.service    # xwayland-satellite, if installed
 ├── assets/notify/               # the XP folder of chora-notify, with a link to the fonts
