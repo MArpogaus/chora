@@ -22,7 +22,10 @@ impl Tiling {
     pub(crate) fn lifecycle(&mut self, event: &Event) -> Result<(), ClientError> {
         match event {
             Event::OutputChanged { output } => self.take_area(output),
-            Event::OutputRemoved { name } => self.wm.remove_output(name),
+            Event::OutputRemoved { name } => {
+                self.bar_room.forget(name);
+                self.wm.remove_output(name);
+            }
             _ => {}
         }
         if let Event::NodeRequested {
