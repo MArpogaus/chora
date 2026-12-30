@@ -561,6 +561,26 @@ pub(crate) mod tests {
         }
     }
 
+    /// A dialog that opens while the person types into the chat takes
+    /// neither the camera nor the keyboard from it: a Return meant for the
+    /// chat would confirm it.
+    #[test]
+    fn a_dialog_waits_while_the_person_types_into_the_chat() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "dialog-chat");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.fly_in(0).unwrap();
+        construct.flown = crate::camera::take_flight(&mut construct.glide);
+        construct.chat_types = true;
+        let focuses = || core.model().lock().unwrap().focuses.len();
+        let before = focuses();
+        surface(&core.model(), "s2");
+        construct.event(created_child("s2", "s1")).unwrap();
+        assert_eq!(construct.inside().as_deref(), Some("s1"));
+        assert_eq!(focuses(), before);
+    }
+
     /// A program that asks for full screen, as a video or a presentation
     /// does, is told so and fills the output when the camera is in it, also
     /// from a pane of another size, which it gets back at the end.
@@ -987,6 +1007,8 @@ pub(crate) mod tests {
         construct.fly_out().unwrap();
         construct.pose = construct.target();
         for (moved, marked) in [(false, 1), (true, 0)] {
+            let node = "s1".to_owned();
+            construct.event(Event::PointerLeft { node }).unwrap();
             construct
                 .event(Event::PointerEntered {
                     node: "s1".into(),
