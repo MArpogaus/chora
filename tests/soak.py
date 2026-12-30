@@ -11,8 +11,10 @@ what is open and ends the programs that it started. Then it measures the memory 
 Red (exit 1): a program of chora ended; the core or a look logged an error or a panic; the core refused a drawing; a window, a menu or a dialog that
 stays at rest; a window that has the keyboard and shows on no screen; an invariant of tests/acts that breaks at rest;
 memory that grows by more than GROWTH_KB for each thousand acts, or files by more than one for each round. A red prints
-the seed and the last acts. The heap of the core moves up and down by 10 MB and more, so each growth comes with its
+the seed and the last acts. The memory of the core moves up and down by 10 MB and more, so each growth comes with its
 error; a run whose error is too large to tell a leak from that is no pass either (exit 2): it needs more minutes, about 45.
+The core tells what it holds (`render.stats`): what grows of that is named, and its memory in use without the textures of
+the picture, which come and go with what is in view, decides where the resident memory cannot tell.
 At the end nobody touches the session for REST_SECONDS: a program that grows by more than REST_KB in that time is red.
 """
 
@@ -100,6 +102,22 @@ def growth(samples, acts_a_round=ROUND):
     acts = (len(kept) - third) * acts_a_round / 1000
     error = 1.25 * math.sqrt((statistics.variance(first) + statistics.variance(last)) / third)
     return (statistics.median(last) - statistics.median(first)) / acts, error / acts
+
+
+def in_use(held):
+    """The memory in kB that the core uses and that is no texture of a layer, from its own count."""
+    return held["heap.in_use_kb"] + held["heap.mmap_kb"] - held["layers.texture_kb"]
+
+
+def growing(counts):
+    """The counts of the core that surely grow, as lines: `counts` has one dictionary for each round."""
+    lines = []
+    for name in sorted(set.intersection(*map(set, counts))) if counts else []:
+        series = [held[name] for held in counts]
+        per_1000, error = growth(series)
+        if per_1000 > max(1, 2 * error):
+            lines.append(f"{name}: {series[0]} -> {series[-1]}, {per_1000:+.0f} for each 1000 acts (error {error:.0f})")
+    return lines
 
 
 def unseen_window(focused, shown):
@@ -197,6 +215,7 @@ class Soak:
         self.picture = None
         self.probes = []
         self.series = {pid: [] for pid in self.first}
+        self.held = []
         self.red = []
         self.open = []
 
@@ -325,6 +344,7 @@ class Soak:
         wrong += self.checker.judge({"description": "rest"}, None, shot, shot)
         for pid in self.first:
             self.series[pid].append(measure(pid) or (0, 0))
+        self.held.append(self.core.call("render.stats")["held"])
         return wrong
 
     def capture(self):
@@ -355,12 +375,18 @@ class Soak:
             per_1000, error = growth(list(kb))
             print(f"{name:16} {kb[0] / 1024:7.1f} MB at first, {kb[-1] / 1024:7.1f} MB at last, {per_1000:+8.0f} kB for each 1000 acts (error {error:.0f}), files {files[0]} -> {files[-1]}")
             verdict = grows(per_1000, error)
+            if verdict is None and name == "chora":
+                verdict = grows(*growth([in_use(held) for held in self.held]))
             if verdict:
                 self.red.append(f"the memory of {name} grows: {[round(k / 1024, 1) for k in kb]} MB")
             elif verdict is None:
                 self.open.append(f"the run is too short to judge the memory of {name}")
             if files[-1] - files[min(WARM_ROUNDS, len(files) - 1)] > len(files):
                 self.red.append(f"the files of {name} grow: {list(files)}")
+        per_1000, error = growth([in_use(held) for held in self.held])
+        print(f"chora uses without textures {per_1000:+.0f} kB more for each 1000 acts (error {error:.0f}); what grows of what it holds:")
+        for line in growing(self.held):
+            print(f"  {line}")
 
 
 def main():

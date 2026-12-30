@@ -59,6 +59,18 @@ class TestSoak(unittest.TestCase):
         for rounds in (2, 8, 20):
             self.assertIsNone(soak.grows(*soak.growth([mb * 1024 for mb in megabytes[:rounds]])), rounds)
 
+    def test_the_core_names_what_grows_and_textures_do_not_count(self):
+        rng = random.Random(1)
+
+        def held(k):
+            textures = rng.randrange(40000)
+            return {"heap.in_use_kb": 90000, "heap.mmap_kb": 5000 + textures, "layers.texture_kb": textures, "ipc.conns": 4 + k, "images": rng.randrange(9)}
+
+        counts = [held(k) for k in range(60)]
+        self.assertEqual({soak.in_use(count) for count in counts}, {95000})
+        self.assertEqual([line.split(":")[0] for line in soak.growing(counts)], ["ipc.conns"])
+        self.assertEqual(soak.growing([]), [])
+
     def test_a_start_that_fills_its_caches_is_no_leak(self):
         self.assertEqual(soak.growth([100000, 140000, 155000] + [160000] * 60), (0, 0))
 
