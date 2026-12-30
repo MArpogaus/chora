@@ -135,64 +135,20 @@ assets = [
   { source = "../../plugins/chora-construct/hud/*", dest = "/usr/share/chora/huds/construct/", mode = "644" },
   { source = "../../plugins/chora-tiling/hud/*", dest = "/usr/share/chora/huds/tiling/", mode = "644" },
   # The cursors of the XP session, where XCURSOR_THEME=ModernXP finds them.
-  { source = "../../flavors/xp/theme/cursors/ModernXP/**/*", dest = "/usr/share/icons/ModernXP/", mode = "644" },
-  # The folders that only chora uses go with the package. The source of a
-  # folder gives nothing to it, but it must exist.
-  { source = "../../flavors", dest = "/usr/libexec/chora", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/construct", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/mc", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/shared", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/shared/applications", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/tiling", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/tiling/applications", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/tiling/waybar", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/tiling/waybar/icons", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/xp", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/xp/assets", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/xp/assets/notify", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/xp/assets/notify/fonts", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/xp/theme", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/xp/theme/expose", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/xp/theme/fonts", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/xp/theme/icons", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/xp/theme/wallpaper", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/flavors/xp/theme/winxp", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/huds", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/huds/construct", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/huds/mc", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/huds/neutral", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/huds/tiling", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/huds/xp", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/huds/xp/fonts", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/mc", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/mc/collectors", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/notify", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/notify/assets", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/notify/looks", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/notify/looks/construct", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/notify/looks/construct-dark", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/notify/looks/mc", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/notify/looks/mc-dark", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/notify/looks/tiling", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/notify/looks/tiling-dark", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/plugins", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/shaders", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/voice", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/voice/pipewire", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/chora/voice/quadlets", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/doc/chora", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/doc/chora/voice", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/icons/ModernXP", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/icons/ModernXP/cursors", dir = true, mode = "755" },
-  { source = "../../flavors", dest = "/usr/share/licenses/chora", dir = true, mode = "755" }
+  { source = "../../flavors/xp/theme/cursors/ModernXP/**/*", dest = "/usr/share/icons/ModernXP/", mode = "644" }
 ]
 auto-req = "auto"
 # The code is GPL-3.0-or-later; the theme of the XP flavor adds artwork,
 # fonts and a wallpaper under their own licenses (flavors/xp/theme/README.md),
 # chora-voice the MIT model of Silero VAD.
 license = "GPL-3.0-or-later AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.1-or-later AND MIT AND OFL-1.1 AND CC-BY-SA-4.0"
+# cargo-generate-rpm packs files and no folders (its `dir = true` fails), so
+# the folders that only chora uses go here once the last file is gone. A
+# folder with a file of the person stays.
+post_uninstall_script = """
+[ "$1" != 0 ] || find /usr/share/chora /usr/libexec/chora /usr/share/doc/chora /usr/share/licenses/chora \\
+  /usr/share/icons/ModernXP -depth -type d -empty -delete 2>/dev/null || :
+"""
 # uwsm for the sessions it manages (D50; not in Fedora 44 yet), the tools
 # of the tiling flavor (D51), X11 programs, and the portals for screen
 # sharing (D37) and the rest, the fonts of chora-mc, and pw-record,
