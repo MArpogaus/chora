@@ -13,7 +13,8 @@ among them the look, chora-notify, the one server of notices, the assistant,
 the lock before sleep (idle.sh), the question for the password of an
 administrator (polkit.sh) and X11 programs: chora-flavor gives every session a DISPLAY, which nothing
 serves without the last one. The collectors of chora-mc run in its session,
-as its pages stay empty without them. The start of mc in README.md, which is
+as its pages stay empty without them. The bar and the wallpaper of tiling
+have units, so the look must not start its own: each would be there twice. The start of mc in README.md, which is
 no session, runs chora-notify too.
 """
 import re
@@ -60,6 +61,8 @@ def gaps(look):
         for unit in (f"chora-{look}.service", f"chora-{look}-swayidle.service")
         if not COMES_BACK <= set((target.parent / unit).read_text().splitlines())
     ]
+    if look == "tiling" and "ExecStart=/usr/bin/chora-tiling --no-companions" not in lines:
+        bad.append("tiling: the bar and the wallpaper start twice")
     session = "chora" if look == "tiling" else f"chora-{look}"
     files = [ROOT / f"dist/session/{session}{kind}.desktop" for kind in ("", "-uwsm")]
     return bad + [f"{look}: no {file.name}" for file in files if not file.is_file()]
