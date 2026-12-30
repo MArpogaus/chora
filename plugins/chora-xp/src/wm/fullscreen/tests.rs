@@ -233,6 +233,24 @@ fn a_maximize_during_the_full_screen_counts_after_it() {
     assert_eq!(told(&wm), normal);
 }
 
+/// A video over an open dialog of xp, seen again after another desktop,
+/// and the dialog that a program opened over its own full screen: the
+/// taskbar stays away.
+#[test]
+fn the_taskbar_stays_away_over_dialogs_below_and_of_the_window() {
+    let (mut wm, _methods) = wm_on_fake_core("full-dialogs");
+    wm.open_help(0);
+    placed(&mut wm, "s1", [100, 100], [600, 400]);
+    placed(&mut wm, "s2", [200, 200], [100, 100]);
+    wm.windows[1].parent = Some("s1".into());
+    wm.request("s1", SurfaceRequest::Fullscreen);
+    assert!(wm.bars()[0].covered);
+    wm.show_desktop(1);
+    wm.open_date_dialog([0, 0, 1280, 770]);
+    wm.show_desktop(0);
+    assert!(wm.bars()[0].covered, "after another desktop");
+}
+
 /// Restore of the system menu ends the full screen, for a program that
 /// hangs on it; the frame of a drag or a resize is not there.
 #[test]
