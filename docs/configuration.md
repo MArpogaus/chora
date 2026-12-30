@@ -207,6 +207,11 @@ When the reload succeeds, the plugin applies the file and saves again. A
 `settings.reload` of a broken file keeps the running settings, returns
 the error and also stops the saves until the file is correct.
 
+A save also fails while the file has an edit that no `settings.reload`
+took, or one that the plugin could not apply. The change of the save
+applies, and the file keeps your edit. Call `settings.reload` to take the
+file as it is. Then make the change again, because it was not saved.
+
 A key name that the core does not know, such as `Super+Enter` for
 `Super+Return`, does not break the file. The plugin starts without this
 binding and writes its name to the log. A change that brings another such
