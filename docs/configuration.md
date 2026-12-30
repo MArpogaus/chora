@@ -2292,7 +2292,7 @@ taskbar of that output is away while nothing lies over the window. The start
 menu, another window or a dialog brings the taskbar back. The program ends the
 full screen, or Restore of the system menu does, and the window returns to its
 place. When an output changes, for example its mode or
-its scale, its shown windows move back into its work area. A window that
+its scale, its shown windows and dialogs move back into its work area. A window that
 does not fit shrinks to it. A click on a task button shows or minimizes its
 window. Buttons light up under the pointer, and so do the entries of the
 start menu. All Programs and its groups open their cascading menus when
