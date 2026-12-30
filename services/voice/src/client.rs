@@ -63,6 +63,8 @@ struct Client {
     claims: Claims,
     /// The keys of `confirm_keys` are grabbed.
     confirming: bool,
+    /// The keys of the question that waits are ours.
+    keys_held: bool,
     /// A change of a security key that waits for a key press.
     waiting: Option<(Waiting, oneshot::Receiver<bool>)>,
     /// The steps of a recording (`clock.step`).
@@ -351,6 +353,7 @@ fn session(
         tx: tx.clone(),
         claims: Claims::default(),
         confirming: false,
+        keys_held: true,
         waiting: None,
         scene: crate::scene_clock::SceneClock::default(),
     };
@@ -440,8 +443,8 @@ fn serve(
             None => {}
         }
         client.settle();
-        let new: Vec<crate::mc::Emit> = emits.try_iter().collect();
-        for (event, data) in &new {
+        let mut new: Vec<crate::mc::Emit> = emits.try_iter().collect();
+        for (event, data) in &mut new {
             if *event == "confirm" {
                 client.confirm_keys(data)?;
             }
@@ -754,20 +757,29 @@ impl Client {
     }
 
     /// Grabs the keys of `confirm_keys` while a question waits for them
-    /// (`physical`), and lets them go when a question ends.
-    fn confirm_keys(&mut self, data: &Value) -> Result<(), ClientError> {
+    /// (`physical`), and lets them go when a question ends. A question whose
+    /// keys another client holds names none: only the buttons answer it.
+    fn confirm_keys(&mut self, data: &mut Value) -> Result<(), ClientError> {
         if data["physical"] == true && !self.confirming {
             self.confirming = true;
+            self.keys_held = true;
             let keys = self.settings.value.confirm_keys.clone();
             for (key, yes) in [(&keys.yes, true), (&keys.no, false)] {
                 let binding = binding(key)?;
                 if !self.rt.grab(binding, Key::Confirm(yes))? {
-                    crate::log::warn(&format!("no confirm key {key}"));
+                    self.keys_held = false;
+                    crate::log::warn(&format!(
+                        "security: another client holds the confirm key {key}; only the \
+                         buttons answer the question"
+                    ));
                 }
             }
         } else if data["done"] == true && self.confirming {
             self.confirming = false;
             self.regrab()?;
+        }
+        if data["physical"] == true && !self.keys_held {
+            data["keys"] = json!({"yes": "", "no": ""});
         }
         Ok(())
     }
@@ -1262,10 +1274,32 @@ mod tests {
             tx,
             claims: Claims::default(),
             confirming: false,
+            keys_held: true,
             waiting: None,
             scene: crate::scene_clock::SceneClock::default(),
         };
         (client, rx, returned, dir)
+    }
+
+    /// Any client can hold the confirm keys before a question comes. The
+    /// card then named keys whose press went to that client.
+    #[test]
+    fn a_question_names_no_keys_that_another_client_holds() {
+        let core = chora_kit::testing::FakeCore::start();
+        let (mut client, _rx, _returned, _dir) = held_client(&core);
+        let ask = json!({"physical": true, "keys": {"yes": "Alt+y", "no": "Alt+n"}});
+        let mut told = ask.clone();
+        core.refuse_next("input.grab");
+        client.confirm_keys(&mut told).unwrap();
+        let none = json!({"yes": "", "no": ""});
+        assert_eq!(told["keys"], none, "another client holds a key");
+        let mut next = ask.clone();
+        client.confirm_keys(&mut next).unwrap();
+        assert_eq!(next["keys"], none, "the next question in the same wait");
+        client.confirm_keys(&mut json!({"done": true})).unwrap();
+        let mut free = ask.clone();
+        client.confirm_keys(&mut free).unwrap();
+        assert_eq!(free, ask, "the keys are free again");
     }
 
     /// The answer to the call, as the caller heard it: its code and text.
@@ -1521,6 +1555,7 @@ mod tests {
             tx,
             claims: Claims::default(),
             confirming: false,
+            keys_held: true,
             waiting: None,
             scene: crate::scene_clock::SceneClock::default(),
         };
@@ -1528,7 +1563,7 @@ mod tests {
         client.grab().unwrap();
         client.apply().unwrap();
         client.confirming = true;
-        client.confirm_keys(&json!({"done": true})).unwrap();
+        client.confirm_keys(&mut json!({"done": true})).unwrap();
         assert_eq!(
             *log.lock().unwrap(),
             [format!("input.grab {ptt}")],

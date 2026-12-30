@@ -415,7 +415,10 @@ the user agrees:
 
 - While such a question waits, the client `NAME` grabs the two keys of
   `confirm_keys` (default `{yes: Alt+y, no: Alt+n}`) with `input.grab`
-  on its own connection. It lets them go when the question ends.
+  on its own connection. It lets them go when the question ends. When
+  another client holds one of them, the agent logs a warning of security,
+  the event has `keys: {yes: "", no: ""}`, and the card says that only its
+  buttons answer.
 - Only these keys and the buttons of a HUD (`voice.confirm.answer`)
   answer it. A spoken yes, an always word and a yes of
   the method `voice.confirm` count as nothing. A spoken no, a new
