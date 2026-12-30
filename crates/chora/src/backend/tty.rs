@@ -60,7 +60,7 @@ use smithay::{
         input::{
             self, Libinput,
             event::{
-                DeviceEvent, EventTrait, SwitchEvent,
+                DeviceEvent, EventTrait, KeyboardEvent, PointerEvent, SwitchEvent,
                 switch::{Switch, SwitchState},
             },
         },
@@ -236,7 +236,8 @@ fn input_event(state: &mut State, event: InputEvent<LibinputInputBackend>) {
 
 /// Takes the devices that libinput found at the start or at a resume, and
 /// a lid that is closed. They wait in its queue, and the event loop reads
-/// the queue only after the next key or motion.
+/// the queue only after the next key or motion. The keys and buttons that
+/// a pause let go wait there too: Ctrl and Alt of the switch of the VT.
 fn found_devices(state: &mut State) {
     let Some(tty) = tty(state) else { return };
     let found = tty.libinput.by_ref().filter_map(|event| match event {
@@ -248,6 +249,10 @@ fn found_devices(state: &mut State) {
         }
         input::Event::Switch(SwitchEvent::Toggle(event)) => {
             Some(InputEvent::SwitchToggle { event })
+        }
+        input::Event::Keyboard(KeyboardEvent::Key(event)) => Some(InputEvent::Keyboard { event }),
+        input::Event::Pointer(PointerEvent::Button(event)) => {
+            Some(InputEvent::PointerButton { event })
         }
         _ => None,
     });
