@@ -65,8 +65,13 @@ class Session:
         self.core = core_pid(self.path)
 
     def ctl(self, *words):
-        """The answer of choractl as JSON; an error of the core raises Silent."""
-        done = subprocess.run([self.tools / "choractl", *words], capture_output=True, text=True)
+        """The answer of choractl as JSON; an error of the core raises Silent.
+
+        It has a name of its own, since the bar of a session from the package
+        holds the name `choractl` with the program of the package.
+        """
+        command = [self.tools / "choractl", "--name", "live-check", *words]
+        done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode != 0:
             raise Silent(f"choractl {' '.join(words)}: {done.stderr.strip().splitlines()[-1:]}")
         return json.loads(done.stdout) if done.stdout.strip() else None
