@@ -299,6 +299,7 @@ impl Wm {
     /// the output `to` onto its desktop when it is given.
     fn leave_output(&mut self, output: &str, to: Option<(&str, usize)>) -> Vec<Command> {
         let mine = self.windows_on(output);
+        let dialogs = self.dialogs_on(output);
         let Some(left) = self.screens.remove(output) else {
             return Vec::new();
         };
@@ -315,6 +316,7 @@ impl Wm {
             commands.extend(self.move_window(i, from, target));
             commands.extend(to.map(|(_, d)| self.put_on_desk(i, d)).unwrap_or_default());
         }
+        commands.extend(self.keep_dialogs_inside(&dialogs, target));
         commands
     }
 
@@ -789,6 +791,20 @@ mod tests {
             !commands.contains(&chora_kit::wm::focus::give("s0")),
             "{commands:?}"
         );
+    }
+
+    /// The construct ends with the Control Panel of xp open on a face: the
+    /// dialog goes to the output that is left, as the windows do.
+    #[test]
+    fn a_dialog_of_a_face_goes_with_its_windows() {
+        let core = construct_core(1, true);
+        let mut wm = super::super::tests::wm_on_kit_core(&core, "host-dialog");
+        let face = wm.screens.named("V-1").unwrap().usable();
+        wm.open_control_panel(face);
+        let _ = wm.leave_output("V-1", None);
+        let left = wm.screens.first().unwrap().usable();
+        let frame = wm.panels[0].window_ref().frame();
+        assert_eq!(crate::window::inside(frame, left), frame, "in {left:?}");
     }
 
     #[test]
