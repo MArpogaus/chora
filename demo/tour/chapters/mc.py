@@ -283,7 +283,7 @@ def dark(ctx):
         t.jump(*at(640, 360))
         t.act("look", "Evening on the sofa, the remote in hand: today's plan, large print, dark", "The agenda in the dark theme; the column with keys", scene="m7", still="03-10-evening-dark", lead=0.1, settle=1.2, cells=["act: mc turns dark"], capture="Q", expect=Expect(verify=page_is(S, "agenda")))
         t.done()
-        t.act("key", "Remote: Right turns the page twice", "The third page, the agents", scene="m7", still="03-11-tomorrow-dark", settle=0.8, lead=0.1, contract="M1", cells=["act: Right of a remote turns the page in dark mc"], capture="Q", expect=Expect(verify=page_is(S, "agents")))
+        t.act("key", "Remote: Right turns the page twice", "The third page, the agents", scene="m7", still="03-11-helpers-dark", settle=0.8, lead=0.1, contract="M1", cells=["act: Right of a remote turns the page in dark mc"], capture="Q", expect=Expect(verify=page_is(S, "agents")))
         t.key("Right"); t.wait(0.9); t.key("Right"); t.wait(0.9); t.done()
         t.act("key", "Remote: Home brings the plan back", "The plan", scene="m7", still=None, settle=0.4, lead=0.1, contract="M1", cells=["act: Home of a remote goes to the first page"], capture="Q", expect=Expect(verify=page_is(S, "agenda")))
         t.tap("Home"); t.wait(0.9); t.done()

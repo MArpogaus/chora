@@ -68,6 +68,27 @@ pub enum Holder {
     PageOfWindow,
     /// The window: every plain key is its own, Escape too.
     Window,
+    /// Nobody on this page, and it has no window, as beside another look
+    /// that has the keyboard: only the bindings with Super reach it.
+    Other,
+}
+
+impl Holder {
+    /// Who has the keyboard: `plain` tells that the page hears the plain
+    /// keys, `window` that it has a window.
+    pub const fn of(plain: bool, window: bool) -> Self {
+        match (plain, window) {
+            (true, false) => Self::Page,
+            (true, true) => Self::PageOfWindow,
+            (false, true) => Self::Window,
+            (false, false) => Self::Other,
+        }
+    }
+
+    /// Whether the plain keys turn the page.
+    const fn plain(self) -> bool {
+        matches!(self, Self::Page | Self::PageOfWindow)
+    }
 }
 
 impl Row {
@@ -148,13 +169,14 @@ fn row_of(row: &keysheet::Row<Look>) -> Row {
 }
 
 /// The last row: a page goes back with Escape, which a window takes itself;
-/// it has the key that closes it.
+/// it has the key that closes it. A page that nobody types in has neither.
 fn last(config: &Config, holder: Holder) -> Option<Row> {
-    if holder != Holder::Window {
-        return Some(back(config));
-    }
     let close = |row: &&keysheet::Row<Look>| row.action == Action::System(System::Close);
-    sheet(config).iter().find(close).map(row_of)
+    match holder {
+        Holder::Page | Holder::PageOfWindow => Some(back(config)),
+        Holder::Window => sheet(config).iter().find(close).map(row_of),
+        Holder::Other => None,
+    }
 }
 
 /// Enter gives the window of the page the keyboard.
@@ -164,7 +186,7 @@ fn enter(holder: Holder) -> Option<Row> {
 
 /// The rows that always show: on a page the arrows alone turn it.
 pub fn short(config: &Config, holder: Holder) -> Vec<Row> {
-    let plain = holder != Holder::Window;
+    let plain = holder.plain();
     let sheet = sheet(config);
     let find = |want: &dyn Fn(&Bound<Look>) -> bool| sheet.iter().find(|row| want(&row.action));
     let mut rows = Vec::new();
@@ -193,7 +215,7 @@ pub fn short(config: &Config, holder: Holder) -> Vec<Row> {
 /// task card and the notice of the recording name it.
 /// The page of a window has nothing to scroll, but a window to type in.
 pub fn all(config: &Config, holder: Holder) -> Vec<Row> {
-    let plain = holder != Holder::Window;
+    let plain = holder.plain();
     let scene_at = |name: &str| config.order.iter().position(|n| n == name);
     let mut found: Vec<(u8, usize, Row)> = Vec::new();
     for (place, row) in sheet(config).into_iter().enumerate() {
@@ -354,6 +376,19 @@ mod tests {
             rows.filter(|r| r.words == "Close window").count()
         };
         assert_eq!([close(Holder::Window), close(Holder::Page)], [1, 0]);
+    }
+
+    /// Beside another look that has the keyboard, the page has no window to
+    /// close and hears no plain key.
+    #[test]
+    fn a_page_without_a_window_names_no_key_that_closes_one() {
+        for rows in [short, all] {
+            let rows = rows(&config(), Holder::of(false, false));
+            let has = |key: &str| rows.iter().any(|r| r.key == key);
+            assert!(rows.iter().all(|r| r.words != "Close window"), "{rows:?}");
+            assert_eq!([has("Enter"), has("Esc"), has("Home")], [false; 3]);
+            assert!(has("Super+←\u{2009}→"), "{rows:?}");
+        }
     }
 
     /// Escape goes to the window that has the keyboard, so no row says that

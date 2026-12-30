@@ -596,11 +596,7 @@ impl Mc {
         let plain = self.page_keys_work();
         self.keys_plain.set(plain);
         let window = (self.current.as_ref()).is_some_and(|c| self.windows.contains_key(c));
-        let holder = match (plain, window) {
-            (false, _) => crate::keys::Holder::Window,
-            (true, true) => crate::keys::Holder::PageOfWindow,
-            (true, false) => crate::keys::Holder::Page,
-        };
+        let holder = crate::keys::Holder::of(plain, window);
         let rows = if full {
             crate::keys::all(config, holder)
         } else {
