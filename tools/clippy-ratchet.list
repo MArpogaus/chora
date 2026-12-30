@@ -9,6 +9,6 @@ clippy::mem_forget 1
 clippy::mod_module_files 2
 clippy::panic_in_result_fn 3
 clippy::rc_buffer 1
-clippy::undocumented_unsafe_blocks 9
+clippy::undocumented_unsafe_blocks 8
 clippy::unnecessary_safety_comment 1
 clippy::unwrap_in_result 24

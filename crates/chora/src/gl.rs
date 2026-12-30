@@ -10,7 +10,7 @@
 use std::{
     collections::{BTreeMap, HashMap},
     ffi::CString,
-    sync::{Mutex, OnceLock, PoisonError},
+    sync::{Arc, Mutex, OnceLock, PoisonError},
     time::{Instant, SystemTime},
 };
 
@@ -18,22 +18,136 @@ use chora_scene::Uniform;
 
 pub mod backdrop;
 use smithay::{
-    backend::renderer::{
-        Color32F, Frame,
-        gles::{Capability, GlesError, GlesFrame, GlesRenderer, ffi},
+    backend::{
+        egl::{
+            EGLContext, EGLDisplay, context::ContextPriority, display::EGLDisplayHandle, ffi::egl,
+            get_proc_address,
+        },
+        renderer::{
+            Color32F, Frame,
+            gles::{Capability, GlesError, GlesFrame, GlesRenderer, ffi},
+            multigpu::gbm::Error as GbmError,
+        },
     },
     utils::{Physical, Rectangle},
 };
 
+/// A renderer whose GL context tells of a reset of the GPU: with a plain
+/// context, Mesa ends the process at the first draw after a reset took it.
+/// A plain context where EGL has none that tells.
+pub fn renderer(display: &EGLDisplay, priority: ContextPriority) -> Result<GlesRenderer, GbmError> {
+    let context = if let Some(context) = telling_context(display, priority) {
+        context
+    } else {
+        tracing::warn!("a reset of the GPU ends the session: no GL context that tells of one");
+        EGLContext::new_with_priority(display, priority)?
+    };
+    // SAFETY: the renderer alone uses the context, on one thread.
+    Ok(unsafe { GlesRenderer::new(context) }?)
+}
+
+/// A context of [`telling_context`], which smithay does not destroy: it
+/// goes with the user data of its [`EGLContext`], when nothing uses it any
+/// more, and before the display closes.
+struct Owned(Arc<EGLDisplayHandle>, egl::types::EGLContext);
+
+impl Drop for Owned {
+    fn drop(&mut self) {
+        let (none, display) = (egl::NO_SURFACE, self.0.handle);
+        // SAFETY: the display is open, and nothing uses the context.
+        unsafe {
+            if egl::GetCurrentContext() == self.1 {
+                egl::MakeCurrent(display, none, none, egl::NO_CONTEXT);
+            }
+            egl::DestroyContext(display, self.1);
+        }
+    }
+}
+
+/// A GLES context that is lost on a reset of the GPU and tells it.
+/// `None` where EGL cannot make one. The config only describes the
+/// context for smithay, which makes no EGL surface with it.
+fn telling_context(display: &EGLDisplay, priority: ContextPriority) -> Option<EGLContext> {
+    let attributes = telling_attributes(display, priority)?;
+    let handle = display.get_display_handle();
+    let (open, any, unshared) = (handle.handle, egl::NO_CONFIG_KHR, egl::NO_CONTEXT);
+    let (mut config, mut count) = (std::ptr::null(), 0);
+    // SAFETY: the display is open, and `config` takes one config.
+    unsafe { egl::GetConfigs(open, &raw mut config, 1, &raw mut count) };
+    // SAFETY: the display is open, and NONE ends the attributes.
+    let raw = unsafe { egl::CreateContext(open, any, unshared, attributes.as_ptr()) };
+    if raw == egl::NO_CONTEXT {
+        return None;
+    }
+    let owned = Owned(handle.clone(), raw);
+    if count < 1 {
+        return None;
+    }
+    // SAFETY: the display, its config and its context are valid.
+    let context = unsafe { EGLContext::from_raw(open, config, raw) }.ok()?;
+    context.user_data().insert_if_missing(|| owned);
+    Some(context)
+}
+
+/// The attributes of [`telling_context`]; `None` where EGL lacks one that
+/// it needs.
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "EGL names its attributes with an unsigned type and takes them as signed ones"
+)]
+fn telling_attributes(display: &EGLDisplay, priority: ContextPriority) -> Option<Vec<i32>> {
+    let has = |name: &str| display.extensions().iter().any(|e| e == name);
+    if !has("EGL_EXT_create_context_robustness") || !has("EGL_KHR_no_config_context") {
+        return None;
+    }
+    let mut attributes = vec![
+        egl::CONTEXT_CLIENT_VERSION,
+        2,
+        egl::CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY_EXT,
+        egl::LOSE_CONTEXT_ON_RESET_EXT,
+    ];
+    if has("EGL_IMG_context_priority") {
+        attributes.extend([egl::CONTEXT_PRIORITY_LEVEL_IMG, priority.into()]);
+    }
+    attributes.push(egl::NONE);
+    Some(attributes.into_iter().map(|a| a as i32).collect())
+}
+
+/// Whether a reset of the GPU took the context of a renderer: nothing
+/// that it draws shows any more.
+pub fn is_lost(gles: &mut GlesRenderer) -> bool {
+    type Status = unsafe extern "system" fn() -> ffi::types::GLenum;
+    static STATUS: OnceLock<Option<Status>> = OnceLock::new();
+    let status = *STATUS.get_or_init(|| {
+        let named = ["glGetGraphicsResetStatusEXT", "glGetGraphicsResetStatusKHR"].map(|name| {
+            // SAFETY: EGL is loaded, since a renderer lives.
+            unsafe { get_proc_address(name) }
+        });
+        let found = named.into_iter().find(|address| !address.is_null())?;
+        // SAFETY: the address is that of a function of this type.
+        Some(unsafe { std::mem::transmute::<*const std::ffi::c_void, Status>(found) })
+    });
+    status.is_some_and(|status| {
+        // SAFETY: the renderer made its context current for this call.
+        let told = gles.with_context(|_| unsafe { status() });
+        told.is_ok_and(|told| told != ffi::NO_ERROR)
+    })
+}
+
 /// The largest side of a texture that the GL of a renderer takes.
 pub fn max_texture_size(gles: &mut GlesRenderer) -> Option<i32> {
-    let side = gles.with_context(|gl| {
-        let mut side = 0;
-        // SAFETY: MAX_TEXTURE_SIZE writes one integer into `side`.
-        unsafe { gl.GetIntegerv(ffi::MAX_TEXTURE_SIZE, &raw mut side) };
-        side
+    integer(gles, ffi::MAX_TEXTURE_SIZE).filter(|side| *side > 0)
+}
+
+/// A value of the GL of a renderer that is one integer.
+pub fn integer(gles: &mut GlesRenderer, name: ffi::types::GLenum) -> Option<i32> {
+    let value = gles.with_context(|gl| {
+        let mut value = 0;
+        // SAFETY: the callers name values of one integer.
+        unsafe { gl.GetIntegerv(name, &raw mut value) };
+        value
     });
-    side.ok().filter(|side| *side > 0)
+    value.ok()
 }
 
 /// Whether the GL of a renderer runs in software, as llvmpipe, softpipe,

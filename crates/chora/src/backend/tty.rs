@@ -110,6 +110,8 @@ pub struct Tty {
     /// The render node that renders all outputs and imports client buffers.
     primary_gpu: DrmNode,
     gpus: GpuManager<Gles>,
+    /// A reset took the GL contexts, and no new renderer came yet.
+    lost: bool,
     devices: HashMap<DrmNode, Device>,
     cursors: Cursors,
     /// For the globals of outputs that turn on again.
@@ -123,6 +125,8 @@ struct Device {
     manager: Manager,
     scanner: DrmScanner,
     render_node: DrmNode,
+    /// For a new renderer after a reset of the GPU.
+    gbm: GbmDevice<DrmDeviceFd>,
     surfaces: HashMap<crtc::Handle, Surface>,
     /// The outputs that output configuration turned off, with their
     /// connectors. The CRTC of each stays reserved for it.
@@ -161,7 +165,9 @@ pub fn init(state: &mut State) -> Result<(), Box<dyn std::error::Error>> {
     let seat = session.seat();
     let primary_gpu = find_primary_gpu(&seat).ok_or("no GPU found")?;
     tracing::info!(%primary_gpu, "the primary GPU");
-    let gpus = GpuManager::new(Gles::with_context_priority(ContextPriority::High))?;
+    let gpus = GpuManager::new(Gles::with_factory(|display| {
+        crate::gl::renderer(display, ContextPriority::High)
+    }))?;
     let mut libinput =
         Libinput::new_with_udev::<LibinputSessionInterface<LibSeatSession>>(session.clone().into());
     libinput
@@ -177,6 +183,7 @@ pub fn init(state: &mut State) -> Result<(), Box<dyn std::error::Error>> {
         libinput: libinput.clone(),
         primary_gpu,
         gpus,
+        lost: false,
         devices: HashMap::new(),
         cursors: Cursors::from_env(),
         display: state.display_handle.clone(),
@@ -253,6 +260,42 @@ impl Tty {
         self.gpus
             .single_renderer(&self.primary_gpu)
             .is_ok_and(|mut renderer| renderer.import_dmabuf(dmabuf, None).is_ok())
+    }
+
+    /// Whether a reset of a GPU took the GL context of a renderer.
+    fn is_lost(&mut self) -> bool {
+        let nodes: Vec<DrmNode> = self.devices.values().map(|d| d.render_node).collect();
+        self.lost = self.lost
+            || nodes.iter().any(|node| {
+                let renderer = self.gpus.single_renderer(node);
+                renderer.is_ok_and(|mut r| crate::gl::is_lost(r.as_mut()))
+            });
+        self.lost
+    }
+
+    /// Makes the renderers of all GPUs anew. The manager drops an old one
+    /// only when it looks at its devices without the node. The content of
+    /// the scan-out buffers went with the reset.
+    fn renew(&mut self) -> Result<(), String> {
+        let nodes = self
+            .devices
+            .values()
+            .map(|d| (d.render_node, d.gbm.clone()));
+        let nodes: Vec<_> = nodes.collect();
+        for (node, _) in &nodes {
+            self.gpus.as_mut().remove_node(node);
+        }
+        drop(self.gpus.devices().map_err(|e| e.to_string())?);
+        for (node, gbm) in nodes {
+            let added = self.gpus.as_mut().add_node(node, gbm);
+            added.map_err(|e| e.to_string())?;
+            let renderer = self.gpus.single_renderer(&node);
+            renderer.map_err(|e| format!("{e:?}"))?;
+        }
+        let surfaces = self.devices.values().flat_map(|d| d.surfaces.values());
+        surfaces.for_each(|s| s.compositor.reset_buffers());
+        self.lost = false;
+        Ok(())
     }
 
     /// Switches to another virtual terminal.
@@ -533,7 +576,7 @@ fn add_device(state: &mut State, id: u64, path: &Path) -> Result<(), String> {
             GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
         ),
         GbmFramebufferExporter::new(gbm.clone(), render_node.into()),
-        Some(gbm),
+        Some(gbm.clone()),
         COLOR_FORMATS,
         formats,
     );
@@ -547,6 +590,7 @@ fn add_device(state: &mut State, id: u64, path: &Path) -> Result<(), String> {
         manager,
         scanner: DrmScanner::new(),
         render_node,
+        gbm,
         surfaces: HashMap::new(),
         disabled: HashMap::new(),
         token,
@@ -748,6 +792,7 @@ fn render(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
     else {
         return;
     };
+    revive(state);
     let view = View::of(state, &output);
     let pointer = pointer_on(state, &output);
     let frame = state.watchdog.clock(&output.name());
@@ -768,6 +813,20 @@ fn render(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
         schedule(state, node, crtc, frame_duration(&output));
     }
     render::send_frames(state, &output);
+}
+
+/// Gives the session new renderers after a reset of a GPU, so that it goes
+/// on with its windows. The GPU may need a while: each frame tries again.
+fn revive(state: &mut State) {
+    let Some(tty) = tty(state) else { return };
+    if !tty.is_lost() {
+        return;
+    }
+    let renewed = tty.renew();
+    if renewed.is_ok() {
+        state.assets.renew();
+    }
+    tracing::warn!(?renewed, "a reset of the GPU took the renderer");
 }
 
 /// The pointer position on an output, in logical output coordinates.
