@@ -725,8 +725,9 @@ where
 {
     let size = Texture::size(texture);
     let mut target = gles.bind(texture).map_err(|e| e.to_string())?;
+    let apart = crate::render::apart(elements, scale);
     let drew = tracker
-        .render_output(gles, &mut target, age, elements, [0.0; 4])
+        .render_output(gles, &mut target, age, &apart, [0.0; 4])
         .map_err(|e| format!("{e:?}"))?
         .damage
         .is_some();
