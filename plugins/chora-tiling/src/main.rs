@@ -903,7 +903,7 @@ impl Tiling {
             .collect();
         for node in nodes {
             let surface = node["id"].as_str().and_then(|id| id.strip_prefix(GROUP));
-            self.groups.extend(surface.map(str::to_owned));
+            self.keep_frame(surface, &windows);
             self.seams.keep(node["id"].as_str().unwrap_or_default());
         }
         self.wm.restore(&kept.root, &windows);
