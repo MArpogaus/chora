@@ -3,7 +3,10 @@
 
 use super::*;
 use crate::tests::on_fake_core;
-use chora_kit::system::{System, load_beside};
+use chora_kit::{
+    system::{System, load_beside},
+    volume::{Reading, Volume},
+};
 use chora_scene::ipc::PressState;
 
 /// A construct with the open card.
@@ -165,7 +168,11 @@ fn the_glass_shows_in_the_text_size_of_the_person() {
     let file = construct.settings.file().to_owned();
     chora_kit::testing::set_system(&mut construct, &file, "appearance.text_size", 125);
     construct.draw_hints().unwrap();
-    assert_eq!(scale(doors), 1.25);
+    let grown = scale(doors);
+    assert!(
+        grown > 1.0 && grown <= 1.25,
+        "as far as the output has room"
+    );
     construct.chat = Some(300.0);
     construct.draw_hints().unwrap();
     assert_eq!(scale(doors), 1.0, "an open chat stands over no door");
@@ -193,4 +200,36 @@ fn a_click_on_the_volume_opens_the_settings_at_the_sound() {
     assert!(construct.door_input(&click).unwrap());
     let marked = construct.rows.map(List::marked);
     assert_eq!(marked, Some(Row::Sound));
+}
+
+/// The mute key had no place for the pointer: a button beside the slider
+/// mutes and unmutes, and shows only while there is a level.
+#[test]
+fn the_button_beside_the_slider_mutes() {
+    let construct = open_card("card-mute");
+    let word = |construct: &Construct, sound| {
+        let mut shown = construct.shown_rows(construct.rows.unwrap());
+        (shown.now.sound, shown.language) = (sound, Language::En);
+        let updates = slider(&construct.styled(), &shown);
+        let found = updates.into_iter().find_map(|command| match command {
+            Command::Update { id, props } if id == part(Row::Sound, "mute-word") => Some(props),
+            _ => None,
+        });
+        let props = found.expect("an update of the word");
+        (props.text.unwrap(), props.visible.unwrap())
+    };
+    let level = |muted| {
+        let percent = 40;
+        Some(Reading::Level(Volume { percent, muted }))
+    };
+    assert_eq!(word(&construct, level(false)), ("Mute".to_owned(), true));
+    assert_eq!(word(&construct, level(true)), ("Unmute".to_owned(), true));
+    assert!(!word(&construct, Some(Reading::NoOutput)).1);
+    let mut list = construct.rows.unwrap();
+    let mut now = construct.shown_rows(list).now;
+    now.sound = level(false);
+    let act = pressed(&mut list, &part(Row::Sound, "mute"), 3.0, &now);
+    let change = chora_kit::rows::Change::Sound(chora_kit::volume::Change::Mute);
+    assert_eq!(act, Some(Act::Change(change)));
+    assert_eq!(list.marked(), Row::Sound);
 }

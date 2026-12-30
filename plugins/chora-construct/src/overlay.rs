@@ -868,6 +868,7 @@ mod tests {
             z: 0.0,
             yaw: 0.0,
             pitch: 0.0,
+            y: 0.0,
         }
         .forward();
         assert_eq!(super::side(forward, [0.0, 1500.0]), "ahead");

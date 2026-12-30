@@ -327,6 +327,7 @@ mod tests {
                 z: -300.25,
                 yaw: 0.123_456_789_012_345_6,
                 pitch: -0.2,
+                y: 0.0,
             },
             radius: Some(4000.0),
             panes: vec![

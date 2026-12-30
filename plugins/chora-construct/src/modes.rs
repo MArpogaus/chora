@@ -818,7 +818,7 @@ impl Construct {
 
     /// Steps into a face: the cube turns to it first when another one is
     /// at the front.
-    fn step_into(&mut self, face: usize) -> Result<(), ClientError> {
+    pub(crate) fn step_into(&mut self, face: usize) -> Result<(), ClientError> {
         let by = self.cube.as_ref().map_or(0, |c| c.turns_to(face));
         if by != 0 {
             self.turn_cube(by, None, false)?;

@@ -148,6 +148,7 @@ impl Construct {
             Some(Action::Look(Own::Cube)) => self.cube_key(),
             Some(Action::Look(Own::Cylinder)) => self.cylinder_key(),
             Some(Action::Look(Own::Labels)) => self.labels_key(),
+            Some(Action::Look(Own::Overview)) => return self.toggle_overview(),
             Some(Action::Look(own @ (Own::Forward | Own::Back | Own::Left | Own::Right))) => {
                 self.stride_press(key, own);
             }
@@ -326,6 +327,13 @@ impl Construct {
                 self.hints.stale = true;
                 self.draw_hints()
             }
+            Event::Emitted { event, client, .. }
+                if client == chora_kit::launcher::CLIENT
+                    && event == chora_kit::launcher::NO_WINDOW =>
+            {
+                self.launched = None;
+                Ok(())
+            }
             Event::ClientConnected { ref name } | Event::ClientDisconnected { ref name }
                 if self.manages(name) =>
             {
@@ -349,8 +357,7 @@ impl Construct {
 
     /// A client connected or went: `clients` follows (co-79 r8). When it
     /// is the face manager, what the give key does changed, so the hints
-    /// are drawn anew (rcrr8-1). The program list goes after the window of
-    /// the chosen program, or without a choice: no later window is its.
+    /// are drawn anew (rcrr8-1).
     fn count_client(&mut self, event: &Event) -> Result<(), ClientError> {
         let name = match event {
             Event::ClientConnected { name } => {
@@ -359,8 +366,6 @@ impl Construct {
             }
             Event::ClientDisconnected { name } => {
                 self.clients.remove(name);
-                self.launched
-                    .take_if(|_| name == chora_kit::launcher::CLIENT);
                 name
             }
             _ => return Ok(()),
@@ -419,6 +424,7 @@ impl Construct {
             || self.card_input(&event)?
             || self.help_input(&event)?
             || self.list_input(&event)?
+            || self.overview_input(&event)?
             || self.cylinder_input(&event)?
             || self.typed_ahead(&event)
             || self.modes_input(&event)?
@@ -450,6 +456,7 @@ impl Construct {
                         self.labels_key();
                         Ok(())
                     }
+                    Some(Grab::Own(Own::Overview)) => self.toggle_overview(),
                     Some(Grab::Own(_)) => {
                         self.cube_key();
                         Ok(())
@@ -868,7 +875,8 @@ impl Construct {
             return;
         }
         let had = self.cube_window();
-        let opened = (self.open_cube(cube::FACES, true))
+        let opened = (self.leave_overview())
+            .and_then(|()| self.open_cube(cube::FACES, true))
             .and_then(|_| self.take_the_keyboard())
             .and_then(|()| self.regrab())
             .and_then(|()| self.draw_modes());

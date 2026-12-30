@@ -11,7 +11,7 @@ use chora_kit::{
         Act, Control, List, Now, Row,
         places::{Places, share, sounding},
     },
-    words::Language,
+    words::{Language, Word},
     zoom,
 };
 use chora_scene::{Border, Command, Easing, Event, InputMode, PropsUpdate, ipc::ClientError};
@@ -36,7 +36,7 @@ const PLACES: Places = Places {
     left: 216.0,
     control: 36.0,
     inset: 4.0,
-    line: [156.0, 4.0],
+    line: [100.0, 4.0],
     knob: 16.0,
 };
 /// The space from the card to its words, and to the fill of a row.
@@ -45,7 +45,11 @@ const FILL: [f64; 2] = [PAD - UNIT, 48.0];
 /// The height of the footer.
 const FOOTER: f64 = 64.0;
 /// The space between the line of the volume and its words.
-const AIR: f64 = 16.0;
+const AIR: f64 = 12.0;
+/// The button that mutes, and its word, in the ids of the nodes.
+const MUTE: [&str; 2] = ["mute", "mute-word"];
+/// The width of the button that mutes.
+const MUTE_WIDTH: f64 = 72.0;
 const TEXT: Role = face(Type::Text, 400);
 const SMALL: Role = face(Type::Small, 400);
 
@@ -82,6 +86,13 @@ fn grip(id: &str, place: [f64; 4], radius: f64, color: [f64; 4]) -> Command {
     command
 }
 
+/// The box of the button that mutes, at the end of the row of the volume.
+fn mute_button() -> [f64; 4] {
+    let [_, y, _, height] = PLACES.track(Row::Sound);
+    let x = PLACES.width - PLACES.side - MUTE_WIDTH;
+    [x, y, MUTE_WIDTH, height]
+}
+
 /// The nodes of the control of a row.
 fn control(look: &Look, row: Row, language: Language) -> Vec<Command> {
     let m = &look.glass;
@@ -101,6 +112,15 @@ fn control(look: &Look, row: Row, language: Language) -> Vec<Command> {
                 round("knob", PLACES.knob(None), m.accent),
                 grip(&track, PLACES.track(row), 0.0, [0.0; 4]),
                 text(look, &level, CARD, (TEXT, ""), [PLACES.left, y], m.text),
+                grip(&part(row, MUTE[0]), mute_button(), WELL_RADIUS, m.well),
+                text(
+                    look,
+                    &part(row, MUTE[1]),
+                    CARD,
+                    (TEXT, ""),
+                    [PLACES.left, y],
+                    m.text,
+                ),
             ];
         }
     };
@@ -302,19 +322,27 @@ fn paint(look: &Look, shown: &Shown, glide: Option<f64>) -> Vec<Command> {
 }
 
 /// The updates of the volume: its line up to the knob, grey while muted,
-/// and its words, alone while there is no sound.
+/// its words, alone while there is no sound, and the button that mutes.
 fn slider(look: &Look, shown: &Shown) -> Vec<Command> {
     let m = &look.glass;
     let volume = sounding(&shown.now);
-    let ink = if volume.is_some_and(|v| v.muted) {
-        m.muted
+    let (ink, mute) = if volume.is_some_and(|v| v.muted) {
+        (m.muted, Word::Unmute)
     } else {
-        m.accent
+        (m.accent, Word::Mute)
     };
     let words = (shown.now.sound).map_or_else(String::new, |r| r.words(shown.language));
     let seen = PropsUpdate {
         visible: Some(volume.is_some()),
         ..PropsUpdate::default()
+    };
+    let mute = mute.text(shown.language);
+    let [left, _, width, _] = mute_button();
+    let middle = (width - look.size(TEXT, mute, None)[0]).mul_add(0.5, left);
+    let mute = PropsUpdate {
+        text: Some(mute.to_owned()),
+        visible: seen.visible,
+        ..PropsUpdate::at([middle.round(), line_top(Row::Sound)])
     };
     let [_, _, length, thick] = PLACES.line(share(volume));
     let [x, y, ..] = PLACES.knob(volume);
@@ -333,13 +361,29 @@ fn slider(look: &Look, shown: &Shown) -> Vec<Command> {
         ..PropsUpdate::at([PLACES.level(volume, AIR), line_top(Row::Sound)])
     };
     [
-        ("line", seen),
+        ("line", seen.clone()),
         ("fill", fill),
         ("knob", knob),
         ("level", level),
+        (MUTE[0], seen),
+        (MUTE[1], mute),
     ]
     .map(|(name, props)| update(&part(Row::Sound, name), props))
     .into()
+}
+
+/// What a press on `node`, `x` from its left edge, asks for: one beside
+/// the card closes it.
+fn pressed(list: &mut List, node: &str, x: f64, now: &Now) -> Option<Act> {
+    if node == part(Row::Sound, MUTE[0]) {
+        list.point(Row::Sound);
+        return list.key("Return", now);
+    }
+    match (Row::ALL.into_iter()).find(|row| part(*row, "track") == node) {
+        Some(row) => (list.press(row, PLACES.share(row, x), now)).or(Some(Act::Moved)),
+        None if node.starts_with(CARD) => None,
+        None => Some(Act::Close),
+    }
 }
 
 impl Construct {
@@ -416,13 +460,7 @@ impl Construct {
                 local,
                 .. // injected: look_pointer in the guard drops an injected press
             } if crate::input::look_pointer(event, accepts) => {
-                match Row::ALL.into_iter().find(|r| part(*r, "track") == *node) {
-                    Some(row) => {
-                        (list.press(row, PLACES.share(row, local[0]), &now)).or(Some(Act::Moved))
-                    }
-                    None if node.starts_with(CARD) => None,
-                    None => Some(Act::Close),
-                }
+                pressed(&mut list, node, local[0], &now)
             }
             Event::PointerMoved { node, local, .. } // injected: as above
                 if *node == part(Row::Sound, "track")
