@@ -10,7 +10,8 @@ use super::{
 };
 
 /// The rank of a window that floats: `top` when it is the last raised
-/// window, `over` when it was raised after the fullscreen window below it.
+/// window, `over` when it was raised after the fullscreen window below it,
+/// or fills the area with the keyboard while one tile has all of it.
 pub(super) fn float_rank(window: &Window, top: bool, over: bool) -> u8 {
     match (window.on_top, top, over) {
         (true, ..) => ON_TOP,

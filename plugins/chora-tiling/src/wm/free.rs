@@ -39,13 +39,9 @@ impl Wm {
     /// The placement of a window that does not tile. One that floats and
     /// that nobody placed stands a step from the centre for each one that
     /// floated on its tags before, inside the work area.
-    pub(super) fn stepped(
-        &self,
-        window: &Window,
-        output: &Output,
-        activated: bool,
-        look: (i32, u16, u16),
-    ) -> Placement {
+    pub(super) fn stepped(&self, window: &Window, output: &Output, activated: bool) -> Placement {
+        let style = &self.config.look;
+        let look = (self.config.gaps().0, style.radius, style.border);
         let mut placed = float(window, output, activated, look);
         let Some([x, y]) = placed.at.filter(|_| window.at.is_none() && !window.fills()) else {
             return placed;
