@@ -52,6 +52,9 @@ const REACH: f64 = 2.0;
 /// border and takes 10 px of the gap, which is 12.
 const INSET: f64 = 16.0;
 
+/// The gap between two windows, which the button may fill.
+const GAP: f64 = 12.0;
+
 /// The length and the thickness of a stroke of the cross.
 const STROKE: [f64; 2] = [10.0, 2.0];
 
@@ -63,6 +66,9 @@ pub struct Look {
     pub line: [f64; 3],
     pub cross: [f64; 3],
     pub hot: [f64; 3],
+    /// How many times their own size the button and the grip show: the text
+    /// size of the person.
+    pub zoom: f64,
 }
 
 /// The id of the group of the button of a window.
@@ -240,14 +246,27 @@ fn cross(second: bool) -> Transform {
 
 /// Where the button sits in the frame of the window: at the top right, half
 /// over the top edge, or 8 px down in fullscreen, where the edge is the
-/// screen's.
-fn place(placement: &Placement) -> Transform {
+/// screen's. A large one grows into the window and stays in the gap above.
+fn place(placement: &Placement, zoom: f64) -> Transform {
     let top = if fills(placement) {
         INSET / 2.0
     } else {
-        -SIZE / 2.0
+        (-SIZE * zoom / 2.0).max(-GAP)
     };
-    Transform::translate(f64::from(placement.frame[0]) - SIZE - INSET, top, 0.0)
+    let left = f64::from(placement.frame[0]) - SIZE * zoom - INSET;
+    chora_kit::zoom::at([left, top], zoom)
+}
+
+/// The update that shows the button and the grip in the size of the look.
+#[must_use]
+pub fn resize(placement: &Placement, look: &Look) -> Command {
+    Command::Update {
+        id: button_of(&placement.id),
+        props: PropsUpdate {
+            transform: Some(place(placement, look.zoom)),
+            ..PropsUpdate::default()
+        },
+    }
 }
 
 /// The updates that bring the button from what was sent to the placement:
@@ -287,7 +306,7 @@ pub fn updates(
         props: PropsUpdate {
             visible: Some(true),
             opacity: Some(if fade { 0.0 } else { 1.0 }),
-            transform: Some(place(placement)),
+            transform: Some(place(placement, look.zoom)),
             ..PropsUpdate::default()
         },
     }];

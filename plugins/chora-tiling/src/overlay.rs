@@ -347,8 +347,9 @@ impl Tiling {
         self.redraw_card()
     }
 
-    /// Draws the open sheets anew in another text size than that of the
-    /// `old` settings of the system; another change only paints the card.
+    /// Draws the open sheets and the buttons of the windows anew in another
+    /// text size than that of the `old` settings of the system; another
+    /// change only paints the card.
     pub(super) fn follow_size(
         &mut self,
         old: &chora_kit::system::System,
@@ -356,6 +357,10 @@ impl Tiling {
         if old.appearance.percent() == self.wm.config.common.system.appearance.percent() {
             return self.paint_card();
         }
+        let look = self.close_look();
+        let buttons = self.sent.values().map(|p| crate::closer::resize(p, &look));
+        let buttons = buttons.collect();
+        self.apply(buttons)?;
         self.redraw_sheets()
     }
 
