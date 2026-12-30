@@ -13,6 +13,10 @@ sudo dnf install ./chora-*.rpm          # Fedora
 sudo pacman -U ./chora-*.pkg.tar.zst    # Arch Linux
 ```
 
+**Arch Linux must wait.** Arch has libdisplay-info 0.4, and the library
+Smithay, which chora is built on, takes only versions below 0.4. Until Smithay
+takes 0.4, pacman refuses the package, and a build from source fails.
+
 On an image-based system, layer the RPM and reboot:
 
 ```bash
@@ -26,11 +30,13 @@ the experiments `chora-mc` and `chora-construct`.
 
 ## Other programs
 
-The packages require two programs, which the package manager installs:
+The packages require these programs, which the package manager installs:
 
 - fuzzel 1.11 or later: the launcher of the tiling look; 1.11 is the
   first version with mouse selection.
 - fontconfig: chora-mc looks up its font faces with it.
+- on Arch Linux also foot, waybar and jq: without them the tiling look has no
+  terminal and no bar. The RPM recommends them.
 
 Every look locks the screen with swaylock, and by itself with swayidle: after
 5 minutes and before sleep. swaylock has to be 1.8 or later: older ones do
@@ -39,11 +45,18 @@ The tiling look also starts waybar, fuzzel, swaybg, kanshi and foot. The RPM
 recommends all but fuzzel.
 The terminal of the tiling look and of chora-mc needs foot 1.26 or later:
 older versions do not know the sections for the colors of the themes.
-On Arch Linux, install them as optional dependencies:
+
+`dnf` installs all that the RPM recommends. pacman installs no optional
+program by itself. This command installs them all:
 
 ```bash
-sudo pacman -S --asdeps uwsm foot waybar swaybg swayidle swaylock kanshi
+sudo pacman -S --asdeps uwsm swaybg swayidle swaylock kanshi \
+  grim slurp wf-recorder wl-clipboard libnotify xdg-utils xwayland-satellite \
+  xdg-desktop-portal-wlr xdg-desktop-portal-gtk inter-font ttf-dejavu \
+  ttf-jetbrains-mono python pipewire podman bubblewrap
 ```
+
+`pacman -Qi chora` says what each of them is for.
 
 [uwsm](https://github.com/Vladimir-csp/uwsm) is optional. The session
 "chora (uwsm)" shows on the login screen only when uwsm is installed.
