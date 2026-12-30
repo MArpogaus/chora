@@ -57,7 +57,13 @@ use smithay::{
             timer::{TimeoutAction, Timer},
         },
         drm::control::{self, ModeTypeFlags, connector, crtc},
-        input::Libinput,
+        input::{
+            self, Libinput,
+            event::{
+                DeviceEvent, EventTrait, SwitchEvent,
+                switch::{Switch, SwitchState},
+            },
+        },
         rustix::fs::OFlags,
         wayland_protocols::wp::presentation_time::server::wp_presentation_feedback::Kind,
         wayland_server::{DisplayHandle, backend::GlobalId},
@@ -189,12 +195,7 @@ pub fn init(state: &mut State) -> Result<(), Box<dyn std::error::Error>> {
     let handle = state.loop_handle.clone();
     handle
         .insert_source(LibinputInputBackend::new(libinput), |event, (), state| {
-            match &event {
-                InputEvent::DeviceAdded { device } => state.device_added(Box::new(device.clone())),
-                InputEvent::DeviceRemoved { device } => state.device_removed(device.sysname()),
-                _ => {}
-            }
-            crate::input::process(state, event);
+            input_event(state, event);
         })
         .map_err(|e| e.error)?;
     handle
@@ -203,7 +204,49 @@ pub fn init(state: &mut State) -> Result<(), Box<dyn std::error::Error>> {
     handle
         .insert_source(udev, |event, _, state| udev_event(state, event))
         .map_err(|e| e.error)?;
+    found_devices(state);
     Ok(())
+}
+
+/// The core keeps the devices and follows the lid; the input takes the
+/// rest.
+fn input_event(state: &mut State, event: InputEvent<LibinputInputBackend>) {
+    match &event {
+        InputEvent::DeviceAdded { device } => {
+            if device.switch_has_switch(Switch::Lid) == Ok(true) {
+                state.lid_found();
+            }
+            state.device_added(Box::new(device.clone()));
+        }
+        InputEvent::DeviceRemoved { device } => state.device_removed(device.sysname()),
+        InputEvent::SwitchToggle { event } if event.switch() == Some(Switch::Lid) => {
+            state.lid_moved(event.switch_state() == SwitchState::On);
+        }
+        _ => {}
+    }
+    crate::input::process(state, event);
+}
+
+/// Takes the devices that libinput found at the start or at a resume, and
+/// a lid that is closed. They wait in its queue, and the event loop reads
+/// the queue only after the next key or motion.
+fn found_devices(state: &mut State) {
+    let Some(tty) = tty(state) else { return };
+    let found = tty.libinput.by_ref().filter_map(|event| match event {
+        input::Event::Device(DeviceEvent::Added(e)) => {
+            Some(InputEvent::DeviceAdded { device: e.device() })
+        }
+        input::Event::Device(DeviceEvent::Removed(e)) => {
+            Some(InputEvent::DeviceRemoved { device: e.device() })
+        }
+        input::Event::Switch(SwitchEvent::Toggle(event)) => {
+            Some(InputEvent::SwitchToggle { event })
+        }
+        _ => None,
+    });
+    for event in found.collect::<Vec<_>>() {
+        input_event(state, event);
+    }
 }
 
 impl Tty {
@@ -1022,6 +1065,8 @@ fn session_event(state: &mut State, event: SessionEvent) {
                     outputs.push((*node, *crtc));
                 }
             }
+            found_devices(state);
+            state.settle_outputs();
             for (node, crtc) in outputs {
                 render(state, node, crtc);
             }

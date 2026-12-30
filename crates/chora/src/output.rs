@@ -26,6 +26,7 @@ use smithay::{
 };
 
 mod lit;
+pub use lit::Lid;
 
 /// The scales that a client can give an output.
 const SCALES: RangeInclusive<f64> = 0.1..=10.0;
@@ -103,16 +104,19 @@ enum Change {
 impl State {
     /// Adds an output right of the others and announces it.
     pub fn add_output(&mut self, output: Output) {
-        let right = self
-            .outputs
-            .iter()
-            .map(|o| output_area(o).loc.x + output_area(o).size.w)
-            .max()
-            .unwrap_or(0);
-        output.change_current_state(None, None, None, Some((right, 0).into()));
+        output.change_current_state(None, None, None, Some((self.right_edge(), 0).into()));
         self.output_management.add_head(&output, true);
         self.outputs.push(output);
         self.output_changed();
+    }
+
+    /// The x right of all outputs.
+    fn right_edge(&self) -> i32 {
+        self.outputs
+            .iter()
+            .map(|o| output_area(o).loc.x + output_area(o).size.w)
+            .max()
+            .unwrap_or(0)
     }
 
     /// Removes an output that went away and announces it.

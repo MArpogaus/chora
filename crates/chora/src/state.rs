@@ -252,6 +252,8 @@ pub struct State {
     /// The outputs as the clients last heard of them.
     pub(crate) told_outputs: Vec<chora_scene::OutputInfo>,
     pub output_management: OutputManagement,
+    /// Whether the lid of the laptop is closed, and what went out with it.
+    pub lid: crate::output::Lid,
     /// The pointer in layout coordinates. Smithay keeps it in scene
     /// coordinates; the two differ under a camera that is not the default.
     pub pointer_layout: Point<f64, Logical>,
@@ -514,6 +516,7 @@ impl State {
             dmabuf_state: DmabufState::new(),
             outputs: Vec::new(),
             told_outputs: Vec::new(),
+            lid: crate::output::Lid::default(),
             output_management: OutputManagement::new(&dh),
             pointer_layout: Point::default(),
             pointer_time: InputTime::now(),
