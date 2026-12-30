@@ -78,3 +78,9 @@ New runs only when the core or the focus code of a look changed (judge, 12-27).
 
 **At the size of the ZBook, 12-29** (72dc3d9b2, 1920x1200, 14 minutes each, seed 1229, in Fedora): construct 36 rounds, 2160 acts, none
 red (memory of the core open: too short); tiling 48 rounds, 2880 acts, none red, memory level.
+
+**Tiling with the focus code of 12-30** (197b7601f, release build, 40 minutes at 1920x1200, seed 3012, in Fedora): 140 rounds, 8400 acts,
+none red, no refused drawing. For 1000 acts: tiling +49 kB (error 8), notices +38 kB (3), helper +17 kB (18). The core +1499 kB (218), limit
+4096: large blocks that come and go (173 MB at first, 154 MB at last); its small blocks +60 kB (6).
+- The first run of the seed was red in round 5: a list of the bar that opened while another one closed had its clear area refused, for the
+  same name. Fixed (197b7601f), the gate launcher-leaves reads the refusals now.
