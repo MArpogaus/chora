@@ -163,6 +163,20 @@ impl Construct {
         labels.find_map(|(k, label)| hit(label).then_some(*k))
     }
 
+    /// The title of a window changed, as after a save: the name under its
+    /// pane and the open window list say the new one.
+    pub(crate) fn name_follows(&mut self, surface: &str) -> Result<(), ClientError> {
+        let named = |p: &crate::Pane| p.window() == Some(surface);
+        if let Some(k) = self.panes.iter().position(named) {
+            let before = self.labels.get(&k).map(|label| label.name.clone());
+            if before.is_some_and(|name| name != self.pane_title(k)) {
+                let commands = self.label_commands();
+                self.rt.conn.try_apply(commands)?;
+            }
+        }
+        self.list_follows()
+    }
+
     /// Takes the names away whose pane has gone or has another index.
     fn forget_labels(&mut self) -> Vec<Command> {
         let panes = &self.panes;
@@ -517,6 +531,41 @@ mod tests {
         assert_eq!([x, y], [250.0, 533.0], "under the edge at its right end");
         let [_, y] = under_edge([500.0, 540.0], [100.0, 500.0], 100.0, 1280.0);
         assert_eq!(y, 533.0, "a pane seen from its other side");
+    }
+
+    /// The name under a window stayed "Untitled 1" after a save, until the
+    /// camera moved.
+    #[test]
+    fn the_name_under_a_window_follows_its_title() {
+        let core = chora_kit::testing::FakeCore::start();
+        let mut construct = crate::lifecycle::tests::flavor(&core, "renamed");
+        let titled = |title: &str| {
+            let info = chora_scene::SurfaceInfo {
+                title: Some(title.into()),
+                ..Default::default()
+            };
+            let model = core.model();
+            model.lock().unwrap().scene.set_surface_info("s1", info);
+        };
+        chora_kit::testing::surface(&core.model(), "s1");
+        titled("Untitled 1");
+        let window = chora_kit::testing::created("s1", None);
+        chora_kit::runtime::Plugin::event(&mut construct, window).unwrap();
+        construct.settings.value.labels = true;
+        let changed = || chora_scene::Event::SurfaceChanged {
+            surface: "s1".into(),
+            app_id: None,
+            title: None,
+            size: Some([800, 600]),
+            decoration: None,
+        };
+        chora_kit::runtime::Plugin::event(&mut construct, changed()).unwrap();
+        construct.comes.clear();
+        construct.label_commands();
+        assert_eq!(construct.labels[&0].name, "Untitled 1");
+        titled("Letter");
+        chora_kit::runtime::Plugin::event(&mut construct, changed()).unwrap();
+        assert_eq!(construct.labels[&0].name, "Letter");
     }
 
     #[test]
