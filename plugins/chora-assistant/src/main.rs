@@ -1428,6 +1428,29 @@ mod tests {
         }
     }
 
+    /// The chat opens on the screen that the person works on, whatever
+    /// screen the HUD was on, and stays there while it is open.
+    #[test]
+    fn the_chat_opens_on_the_screen_in_use() {
+        let screen = |name: &str, x: i32, in_use: bool| {
+            serde_json::json!({"name": name, "position": [x, 0], "size": [1920, 1080], "scale": 1.0,
+                "camera": {}, "work_area": [x, 0, 1920, 1080], "in_use": in_use})
+        };
+        let screens = [screen("DP-1", 0, false), screen("DP-2", 1920, true)];
+        let (mut agent, _dirs, core) = on_outputs("chat-in-use", true, &screens);
+        agent.evaluate(Instant::now()).unwrap();
+        assert_eq!(agent.switcher.applied().output, "DP-1");
+        let _ = agent.chat_show(Some("atlas"), None);
+        assert_eq!(agent.switcher.applied().output, "DP-2");
+        assert!(agent.chat.is_open());
+        core.outputs(serde_json::json!([
+            screen("DP-1", 0, true),
+            screen("DP-2", 1920, false)
+        ]));
+        let _ = agent.chat_show(Some("atlas"), None);
+        assert_eq!(agent.switcher.applied().output, "DP-2", "it stays");
+    }
+
     /// On a busy host mc named the box after half a second: the card stood
     /// over the page and jumped into the margin (film of 12-24). A client
     /// that keeps a place on the page gets the time, until it leaves.
@@ -1906,6 +1929,7 @@ mod tests {
         chora_kit::testing::FakeCore,
     ) {
         let (mut agent, dirs, core) = on_core(tag, true);
+        agent.evaluate(Instant::now()).unwrap();
         agent.values.quiet = true;
         agent.voice_connected("voice");
         (agent, dirs, core)

@@ -118,7 +118,9 @@ it; a change of a field that a panel reads picks the panels again from the
 loaded folder, and the figure is built again only if they differ. A folder
 that fails to load keeps the look and is not asked for again.
 The look then changes for the folder and the panels of the new context,
-with the cross-fade of the figure, on the output of the focused window.
+with the cross-fade of the figure, on the output of the focused window. It
+keeps its output while the focus moves; a chat that opens takes it to the
+output `in_use` of `output.list`.
 The context stays as it is:
 
 * while a question waits. The card never moves and its style never

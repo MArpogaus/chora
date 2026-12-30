@@ -413,6 +413,7 @@ impl Agent {
     ///
     /// The field does not start or the socket fails.
     pub fn chat_show(&mut self, name: Option<&str>, token: Option<&str>) -> Result<(), String> {
+        self.go_to_the_person().map_err(|err| err.to_string())?;
         let frame = self
             .chat_frame()
             .map_err(|err| err.to_string())?
@@ -562,6 +563,7 @@ impl Agent {
     /// A click on the "Chat ..." row, or on a figure that opens the chat:
     /// the list.
     pub fn chat_row(&mut self) -> Result<(), ClientError> {
+        self.go_to_the_person()?;
         let Some(frame) = self.chat_frame()? else {
             return Ok(());
         };

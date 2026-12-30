@@ -307,6 +307,16 @@ impl Switcher {
         &self.applied
     }
 
+    /// The HUD goes to another screen. False when it is there.
+    fn go_to(&mut self, output: &str, now: Instant) -> bool {
+        if self.wanted.output == output {
+            return false;
+        }
+        output.clone_into(&mut self.wanted.output);
+        self.touch(now);
+        true
+    }
+
     /// Something of the scene changed: re-evaluate [`DEBOUNCE`] after the
     /// last change of the burst, at the latest [`MAX_WAIT`] after its first
     /// and [`DWELL`] after the last switch.
@@ -587,6 +597,26 @@ impl Agent {
             for old in std::mem::take(&mut self.stale) {
                 let _ = std::fs::remove_dir_all(old);
             }
+        }
+        Ok(())
+    }
+
+    /// The chat opens: the HUD goes to the screen that the person works on,
+    /// where an open chat and a question on the screen stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails.
+    pub fn go_to_the_person(&mut self) -> Result<(), ClientError> {
+        if self.chat.is_open() || self.card.is_some() {
+            return Ok(());
+        }
+        let outputs = self.rt.outputs_in_use_first()?;
+        let screen = outputs.into_iter().find(|o| o.is_virtual != Some(true));
+        let now = chora_kit::clock::now();
+        self.switcher.hold_field(false, now);
+        if screen.is_some_and(|o| self.switcher.go_to(&o.name, now)) {
+            self.evaluate(now)?;
         }
         Ok(())
     }
