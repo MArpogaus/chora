@@ -424,6 +424,7 @@ impl Construct {
         commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
         self.rt.conn.apply(commands)?;
         self.draw_modes()?;
+        self.draw_sheet(false)?;
         self.frame()
     }
 

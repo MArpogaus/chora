@@ -320,6 +320,16 @@ impl Tiling {
         Ok(())
     }
 
+    /// Draws the open sheet anew in the middle of an output that has another
+    /// size.
+    pub(super) fn place_sheets(&mut self) -> Result<(), ClientError> {
+        if self.keys_open() {
+            self.toggle_keys()?;
+            self.toggle_keys()?;
+        }
+        self.place_card()
+    }
+
     /// Draws the open sheet again in the colours and the words of now.
     pub(super) fn redraw_sheets(&mut self) -> Result<(), ClientError> {
         if self.keys_open() {

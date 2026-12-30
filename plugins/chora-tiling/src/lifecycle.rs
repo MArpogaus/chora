@@ -20,6 +20,7 @@ impl Tiling {
     /// An event of the life of a window: the outputs go to the model of
     /// tiling, then the book decides, and tiling settles and lays out.
     pub(crate) fn lifecycle(&mut self, event: &Event) -> Result<(), ClientError> {
+        let current = self.wm.current_output();
         match event {
             Event::OutputChanged { output } => self.take_area(output),
             Event::OutputRemoved { name } => self.wm.remove_output(name),
@@ -41,7 +42,11 @@ impl Tiling {
         self.settle(changes)?;
         self.float_dialog(event);
         self.bring_home(event);
-        self.relayout()
+        self.relayout()?;
+        if matches!(event, Event::OutputChanged { .. }) && self.wm.current_output() != current {
+            return self.place_sheets();
+        }
+        Ok(())
     }
 
     /// A new window that a window of tiling opened as its child, as the
