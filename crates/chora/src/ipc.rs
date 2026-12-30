@@ -206,6 +206,8 @@ struct Conn {
     output: Vec<u8>,
     /// The output passed `MAX_OUTPUT`; the connection closes.
     overflow: bool,
+    /// The event loop watches for room in the socket of the client.
+    awaits_room: bool,
     /// A line passed `MAX_LINE`: the core skips the rest of it, answers
     /// with an error and closes the connection.
     too_long: bool,
@@ -894,6 +896,7 @@ impl State {
             input: Vec::new(),
             output: Vec::new(),
             overflow: false,
+            awaits_room: false,
             too_long: false,
             name: None,
             hello_by,
@@ -4179,6 +4182,34 @@ mod tests {
         assert!(message.contains("does not fit in the output"), "{message}");
         assert!(!asker.closed(&mut core));
         assert_eq!(ids(&mut asker, &mut core, "id:g7"), ["g7"]);
+    }
+
+    /// A picture is larger than the buffer of a socket. On a still screen
+    /// nothing else wakes the event loop, so each room that the client
+    /// makes must.
+    #[test]
+    fn a_large_answer_needs_no_other_event_to_arrive() {
+        let mut core = Core::new();
+        let mut c = core.named("c");
+        let conn = core.state.ipc.conns_of("c")[0];
+        let answer = json!("x".repeat(3 << 20));
+        let message = Message::result(json!(99), answer.clone());
+        core.state.ipc.respond(conn, &message);
+        core.state.after_events();
+        let long = Duration::from_secs(5);
+        let start = Instant::now();
+        let mut messages = c.read().unwrap();
+        while messages.is_empty() {
+            core.event_loop
+                .dispatch(Some(long), &mut core.state)
+                .unwrap();
+            assert!(start.elapsed() < long, "nothing woke the event loop");
+            core.state.after_events();
+            messages = c.read().unwrap();
+        }
+        assert_eq!(messages[0]["result"], answer);
+        core.dispatch();
+        assert_eq!(ids(&mut c, &mut core, "id:none"), Vec::<String>::new());
     }
 
     #[test]
