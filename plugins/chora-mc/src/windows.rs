@@ -421,6 +421,27 @@ mod tests {
         }
     }
 
+    /// A dialog went and then the program behind it: the Agenda showed, not
+    /// the program of before, which looked lost.
+    #[test]
+    fn a_program_that_ends_after_its_dialog_shows_the_one_before() {
+        let core = FakeCore::start().selecting();
+        let mut mc = testing::mc_on(&core, "after-dialog", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        for (id, app) in [("s1", "letter"), ("s2", "sheet"), ("s3", "dialog")] {
+            surface(&core.model(), id);
+            mc.event(created_by(id, app, None, None)).unwrap();
+        }
+        let mut ends = |id: &str| {
+            mc.event(Event::SurfaceDestroyed { surface: id.into() })
+                .unwrap();
+            mc.current.clone().unwrap()
+        };
+        assert_eq!(ends("s3"), "sheet");
+        assert_eq!(ends("s2"), "letter");
+        assert_eq!(ends("s1"), "agenda");
+    }
+
     /// The script that every look runs: create, refused attach, reserved
     /// for another window manager, detach (mc puts the window back),
     /// destroy, output removed (the windows stay), give in, refused give

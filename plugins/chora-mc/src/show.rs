@@ -314,8 +314,7 @@ impl Mc {
             self.keys = crate::keys::List::Six;
             self.sheet_window = None;
         }
-        self.previous = self.current.replace(name.into());
-        self.trail.extend(self.previous.clone());
+        self.trail.extend(self.current.replace(name.into()));
         let extra = self.trail.len().saturating_sub(TRAIL);
         self.trail.drain(..extra);
     }
