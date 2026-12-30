@@ -75,7 +75,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **tiling, chat (Petra):** the notice covers a corner of a window.
 - **Two screens:** the tail of a notice of xp misses its button once the clock is hidden; no settings for screens; the glow of a window reaches over the edge of the other screen; paperclip over a maximised window.
 - **mc:** small writing from a sofa; no arrow up, bold Inter in the question, enter shifts on the Agenda page (Anton).
-- **After 3 January:** a click on a row of the key list acts in tiling and construct too, as in mc (shared code). Owner's word: two windows on one page in mc (its design is one).
+- **After 3 January:** the first size of a window waits for its look (the core sends none, the tile size follows 1 ms later). a click on a row of the key list acts in tiling and construct too, as in mc (shared code). Owner's word: two windows on one page in mc (its design is one).
 - **Tests:** pre-commit in `to_dev.sh` failed once (12-29, clippy-driver of chora-scene, exit 2) and was clean in six runs after it; cause not proven,
   the script keeps the whole output now. One `clock.step` over 10 s as a burn began (film of round 96, disk full then; not again in round 97; cause not proven). Only films
   and tests call it. Watch the takes of step 8.
