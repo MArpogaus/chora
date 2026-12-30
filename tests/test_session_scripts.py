@@ -169,8 +169,9 @@ class Idle(Scripts):
     def test_the_screen_locks_after_a_while_before_sleep_and_on_request(self):
         self.fake("swayidle", """#!/bin/sh\nprintf '%s\\n' "$@" >"$FAKES/idle"\n""")
         self.assertEqual(self.idle(), 0)
-        wait, timeout, seconds, first, sleep, second, lock, third = self.lines("idle")
+        config, empty, wait, timeout, seconds, first, sleep, second, lock, third = self.lines("idle")
         self.assertEqual((wait, timeout, seconds, sleep, lock), ("-w", "timeout", "300", "before-sleep", "lock"))
+        self.assertEqual((config, empty), ("-C", "/dev/null"))
         self.assertEqual((second, third), (first, first))
         self.assertEqual(self.run_script("-c", second), 0)
         self.assertEqual(len(self.lines("locks")), 1)
