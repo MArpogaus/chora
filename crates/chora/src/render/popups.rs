@@ -604,6 +604,29 @@ fn the_enter_of_another_client_does_not_carry_the_press() {
     assert!(!windows.0.state.client_drag);
 }
 
+/// The tests of drag and drop move the pointer with injected input.
+#[test]
+fn an_injected_drag_goes_on_when_injected_presses_are_real() {
+    let mut windows = two_windows_in_a_context();
+    windows.0.state.injected_press_is_real = true;
+    let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
+    windows.0.admin().ok(&mut windows.0, "grants.set", grant);
+    let mut agent = windows.0.named("agent");
+    let serial = press_on_source(&mut windows, true);
+    windows.1.start_drag(&mut windows.0, &windows.2, serial);
+    let over = (windows.5)(60.0, 40.0);
+    for step in [
+        json!({"pointer_move": {"position": [over.x, over.y]}}),
+        json!({"button": {"button": 272, "state": "released"}}),
+    ] {
+        agent.ok(&mut windows.0, "input.inject", json!({"events": [step]}));
+        windows.1.roundtrip(&mut windows.0);
+        windows.1.roundtrip(&mut windows.0);
+    }
+    let events = windows.1.take_dnd_events();
+    assert!(events.contains(&DndEvent::Drop), "{events:?}");
+}
+
 #[test]
 fn a_second_start_with_the_same_serial_keeps_the_drag() {
     let mut windows = two_windows_in_a_context();

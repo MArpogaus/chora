@@ -367,7 +367,7 @@ mc-sofa|BIN=$repo/target/debug tests/gate-mc-sofa.sh
 screencast|BIN=$repo/target/debug tests/gate-screencast.sh && BIN=$repo/target/debug tests/gate-screencast.sh tiling && BIN=$repo/target/debug tests/gate-screencast.sh xp && BIN=$repo/target/debug tests/gate-screencast.sh construct
 mc-column|BIN=$repo/target/debug tests/gate-mc-column.sh
 mc-handover|BIN=$repo/target/debug tests/gate-mc-handover.sh
-launcher-click|BIN=$repo/target/debug tests/gate-launcher-click.sh
+launcher-click|BIN=$repo/target/debug tests/gate-launcher-click.sh && BIN=$repo/target/debug tests/gate-drag-file.sh
 launcher-mc|BIN=$repo/target/debug tests/gate-launcher-mc.sh
 mc-remote|BIN=$repo/target/debug tests/gate-mc-remote.sh
 voice-acp|BIN=$repo/target/debug tests/voice-acp.sh

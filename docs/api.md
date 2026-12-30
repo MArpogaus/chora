@@ -723,7 +723,9 @@ the choice of the window manager of a new window (see
 [Window managers](#window-managers)), and as the act of the person that
 an activation token carries, so that a token minted after an injected
 `Super+a` gives the chat field the keyboard, and for a drag, which stays
-on the screen or behind the pane where it started. The `pointer.pressed` of
+on the screen or behind the pane where it started. Injected moves and
+releases also carry on a drag and drop of a program, which they cancel
+otherwise (`tests/gate-drag-file.sh`). The `pointer.pressed` of
 such a press on a node has no `injected`, so a gate can click the
 answer button of a question. It also turns off the rule that no input was injected
 since the press, as every input of a gate is injected. The core logs a
