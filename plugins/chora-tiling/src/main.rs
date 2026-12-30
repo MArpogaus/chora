@@ -1197,7 +1197,7 @@ impl Tiling {
                 false
             }
             "show_settings" => {
-                self.toggle_card().map_err(RpcError::rejected)?;
+                self.show_settings(params)?;
                 false
             }
             "hide_keys" => {
@@ -3456,7 +3456,15 @@ mod panel {
     #[test]
     fn the_panel_labels_the_volume() {
         let config = std::fs::read_to_string(waybar_dir().join("config.jsonc")).expect("config");
-        assert!(config.contains("\"custom/volume\""), "{config}");
+        let (_, module) = config
+            .split_once("\"custom/volume\": {")
+            .expect("the module");
+        let click = (module.lines()).find(|line| line.contains("\"on-click\""));
+        let click = click.expect("a click");
+        assert!(
+            click.contains("tiling show_settings '{\\\"row\\\": \\\"sound\\\"}'"),
+            "{click}"
+        );
         assert!(
             !config.contains("\"pulseaudio\""),
             "the unlabelled module is gone"
