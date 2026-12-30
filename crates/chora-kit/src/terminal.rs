@@ -90,34 +90,63 @@ pub fn sized(command: &str, percent: u16) -> String {
     let run = format!(" {} ", run_word(command));
     let (options, rest) = command.split_at(command.find(&run).unwrap_or(command.len()));
     let line = scaled_after(options, "line-height=", percent);
-    if options.contains("font=") {
+    if options.contains("font=") || options.contains(" -f") {
         return scaled_fonts(&line, percent) + rest;
     }
-    let config = foot_configs()
+    let config = named_config(options).map_or_else(foot_configs, |file| vec![file]);
+    let config = config.iter().find_map(|f| std::fs::read_to_string(f).ok());
+    let config = config.as_deref().unwrap_or_default();
+    let mut own = vec![font_option(config, percent)];
+    if let Some(height) =
+        in_main(config, "line-height").filter(|_| !options.contains("line-height="))
+    {
+        let height = format!("line-height={height}");
+        own.push(scaled_after(&height, "line-height=", percent));
+    }
+    let own = own
         .iter()
-        .find_map(|f| std::fs::read_to_string(f).ok());
-    let font = font_option(config.as_deref().unwrap_or_default(), percent);
-    let (own, others) = line.split_at(line.find(char::is_whitespace).unwrap_or(line.len()));
-    format!("{own} -o {}{others}{rest}", crate::shared::quote(&font))
+        .map(|o| format!(" -o {}", crate::shared::quote(o)));
+    let (foot, others) = line.split_at(line.find(char::is_whitespace).unwrap_or(line.len()));
+    format!("{foot}{}{others}{rest}", own.collect::<String>())
+}
+
+/// The configuration file that the options of foot name.
+fn named_config(options: &str) -> Option<PathBuf> {
+    let mut words = options.split_whitespace();
+    while let Some(word) = words.next() {
+        let file = match word {
+            "-c" | "--config" => words.next(),
+            word => word.strip_prefix("--config="),
+        };
+        if let Some(file) = file {
+            return Some(file.trim_matches(['\'', '"']).into());
+        }
+    }
+    None
+}
+
+/// The last value of a key in the main section of a configuration of foot.
+fn in_main<'a>(config: &'a str, key: &str) -> Option<&'a str> {
+    let mut main = true;
+    let mut found = None;
+    for line in config.lines().map(str::trim) {
+        if line.starts_with('[') {
+            main = line == "[main]";
+        } else if let Some((name, value)) = line.split_once('=')
+            && main
+            && name.trim() == key
+        {
+            found = Some(value.trim());
+        }
+    }
+    found.filter(|value| !value.is_empty())
 }
 
 /// The option of foot that gives the letters `percent` of the size that the
 /// text of its configuration file `config` gives them.
 #[must_use]
 pub fn font_option(config: &str, percent: u16) -> String {
-    let mut main = true;
-    let mut fonts = None;
-    for line in config.lines().map(str::trim) {
-        if line.starts_with('[') {
-            main = line == "[main]";
-        } else if let Some((key, value)) = line.split_once('=')
-            && main
-            && key.trim() == "font"
-        {
-            fonts = Some(value.trim());
-        }
-    }
-    let fonts = fonts.filter(|fonts| !fonts.is_empty()).unwrap_or(FOOT_FONT);
+    let fonts = in_main(config, "font").unwrap_or(FOOT_FONT);
     let fonts = fonts.split(',').map(|font| {
         if font.contains("size=") {
             font.to_owned()
@@ -194,6 +223,24 @@ mod tests {
         let line = sized("foot -o pad=1x1 -e top", 125);
         assert!(line.starts_with("foot -o 'font="), "{line}");
         assert!(line.ends_with("' -o pad=1x1 -e top"), "{line}");
+    }
+
+    /// The font of another configuration won over that of the file which
+    /// the line names, and the rows kept their height.
+    #[test]
+    fn the_file_and_the_font_that_the_line_names_count() {
+        let dir = chora_scene::testing::TempDir::new("chora-foot");
+        let file = dir.join("foot.ini");
+        std::fs::write(&file, "font=Hack:size=12\nline-height=20\n").unwrap();
+        for name in ["-c ", "--config="] {
+            let line = format!("foot {name}{} -e top", file.display());
+            let (_, options) = line.split_once(' ').unwrap();
+            assert_eq!(
+                sized(&line, 125),
+                format!("foot -o 'font=Hack:size=15' -o 'line-height=25' {options}")
+            );
+        }
+        assert_eq!(sized("foot -f Hack:size=12", 150), "foot -f Hack:size=18");
     }
 
     #[test]
