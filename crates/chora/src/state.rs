@@ -2281,6 +2281,51 @@ mod tests {
         assert_eq!(keyboard(&core), Some(id(&first)));
     }
 
+    /// A launcher that hangs holds the keyboard and answers nothing: it
+    /// never closes itself. The emergency reset takes the keyboard from it,
+    /// and from a panel that a click gave it to or the menu of a bar.
+    #[test]
+    fn the_emergency_reset_takes_the_keyboard_from_a_hung_layer() {
+        for holder in ["launcher", "clicked", "menu"] {
+            let (mut core, mut wayland, mut wm, first, _second) = two_windows();
+            core.add_output("HDMI-1", (800, 600));
+            wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+            let serial = menu_key(&mut core, &mut wayland);
+            match holder {
+                "launcher" => drop(wayland.launcher(&mut core)),
+                "clicked" => {
+                    let panel =
+                        wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::OnDemand);
+                    let layers = core.state.layer_shell_state.layer_surfaces();
+                    let surface = layers.last().map(|l| l.wl_surface().clone());
+                    core.state.set_layer_focus(surface);
+                    assert_eq!(keyboard(&core), Some(panel.surface.id().protocol_id()));
+                }
+                _ => {
+                    let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
+                    wayland.layer_popup(&mut core, &bar, Some(serial));
+                }
+            }
+            assert_ne!(keyboard(&core), Some(id(&first)), "{holder}");
+            core.state.reset();
+            assert_eq!(keyboard(&core), Some(id(&first)), "{holder}");
+        }
+    }
+
+    /// The reset never opens the session of a person who is away.
+    #[test]
+    fn the_emergency_reset_leaves_the_keyboard_to_the_lock_screen() {
+        let (mut core, _wayland, _wm, _first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        let mut locker = Wayland::connect(&mut core);
+        let lock = locker.lock(&mut core);
+        locker.lock_surface(&mut core, &lock);
+        let screen = core.state.lock_focus();
+        core.state.reset();
+        assert!(screen.is_some() && core.state.lock.is_some());
+        assert_eq!(core.state.keyboard().current_focus(), screen);
+    }
+
     #[test]
     fn a_configure_waits_for_the_commit_that_answers_it() {
         let (mut core, mut wayland, mut wm, first, _second) = two_windows();

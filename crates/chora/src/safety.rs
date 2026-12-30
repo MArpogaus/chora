@@ -475,8 +475,9 @@ impl State {
 
     /// The emergency reset: disconnects all clients of the IPC socket,
     /// revokes all grants, drops the unused activation tokens of no client,
-    /// puts all surfaces in a grid that fills the output and focuses the
-    /// first one.
+    /// closes the layer surfaces and the menus that hold the keyboard, puts
+    /// all surfaces in a grid that fills the output and focuses the first
+    /// one.
     /// The transactions of the clients end without effect, so that a
     /// close does not start the next one.
     pub fn reset(&mut self) {
@@ -505,6 +506,7 @@ impl State {
             smithay::backend::input::InputTime::now(),
         );
         self.held.grabs.clear();
+        self.free_keyboard();
         let effects = self.scene.reset(self.reset_area());
         self.send_configures(&effects);
         let first = self
