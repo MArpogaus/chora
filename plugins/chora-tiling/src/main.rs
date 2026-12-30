@@ -228,6 +228,8 @@ struct Tiling {
     chip_until: Option<std::time::Instant>,
     /// The open card of the shared settings.
     card: Option<card::Card>,
+    /// The output with the open key list or settings.
+    sheet_on: String,
     /// When the hint of an unbound chord showed last.
     hinted: Option<std::time::Instant>,
     /// The notice of the last failed reload, which the next one dismisses.
@@ -589,6 +591,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         helper: chora_kit::helper::Helper::default(),
         chip_until: None,
         card: None,
+        sheet_on: String::new(),
         hinted: None,
         reload_notice: None,
         colors: theme::Colors::of(theme::Scheme::Ink),
@@ -604,7 +607,6 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     chora_kit::display::start(&mut tiling)?;
     tiling.start()?;
     theme::start_companions(!args.no_companions);
-    tiling.still = false;
     Ok(serve(&mut tiling)?)
 }
 
@@ -895,7 +897,9 @@ impl Tiling {
                 self.settle(changes)?;
             }
         }
-        self.relayout()
+        self.relayout()?;
+        self.still = false;
+        Ok(())
     }
 
     /// Rebuilds the model from the meta of the kept nodes
@@ -1315,7 +1319,7 @@ impl Tiling {
             Event::PointerPressed { node, position, .. } // injected: as below
                 if overlay::is_beside(node) =>
             {
-                Some(self.press_beside(*position))
+                Some(self.press_beside(node, *position))
             }
             Event::PointerPressed { node, local, .. } // injected: as below
                 if self.card_open() && node.starts_with(card::CARD) =>
@@ -1580,6 +1584,7 @@ mod tests {
             helper: chora_kit::helper::Helper::default(),
             chip_until: None,
             card: None,
+            sheet_on: String::new(),
             hinted: None,
             reload_notice: None,
             colors: theme::Colors::of(theme::Scheme::Ink),
