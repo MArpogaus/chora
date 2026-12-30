@@ -723,11 +723,29 @@ pub fn shape(node: &Node, at: &Placing<'_>) -> Option<Shape> {
     } else {
         if !at.transform.is_plain() {
             at.transform.plane_inverse()?;
+        } else if at.transform.scale_2d() == Some((1.0, 1.0)) {
+            return on_pixels(size, at);
         }
         flat = Mesh::flat(1, 1, size);
         &flat
     };
     project(mesh, at)
+}
+
+/// The shape of a flat layer that only a translation places: its texture
+/// pixel for pixel, with its corner on the nearest pixel, as a surface
+/// outside of layers shows. Between two pixels every text in it blurs.
+fn on_pixels(size: [f64; 2], at: &Placing<'_>) -> Option<Shape> {
+    let (x, y) = at.transform.translation_2d();
+    let [x, y] = [x, y].map(|v| (v * at.scale).round());
+    let size = pixel_size(size, at.scale, f64::MAX)?;
+    let quad = Mesh::flat(1, 1, [f64::from(size.w), f64::from(size.h)]);
+    let placing = Placing {
+        transform: &Transform::translate(x, y, 0.0),
+        scale: 1.0,
+        near: at.near,
+    };
+    project(&quad, &placing)
 }
 
 impl MeshElement {
