@@ -463,6 +463,26 @@ mod keys {
         assert!(wm.windows.iter().all(|w| !w.minimized), "and back");
     }
 
+    /// Super+d on a second desktop shows that one, and each desktop brings
+    /// its own windows back.
+    #[test]
+    fn super_d_works_on_the_desktop_that_shows() {
+        let (mut wm, _methods) = wm_on_fake_core("keys-desktops");
+        own_window(&mut wm, "s1");
+        wm.key("Super+d");
+        wm.show_desktop(1);
+        own_window(&mut wm, "s2");
+        let away = |wm: &Wm| ["s1", "s2"].map(|s| wm.windows[wm.index(s).unwrap()].minimized);
+        wm.key("Super+d");
+        assert_eq!((wm.desktop, away(&wm)), (1, [true, true]));
+        wm.show_desktop(0);
+        wm.key("Super+d");
+        assert_eq!((wm.desktop, away(&wm)), (0, [false, true]));
+        wm.show_desktop(1);
+        wm.key("Super+d");
+        assert_eq!((wm.desktop, away(&wm)), (1, [false, false]));
+    }
+
     /// Alt+Tab opens the switcher with the windows of the desktop, moves
     /// its choice on each further press, and its release activates the
     /// choice.
