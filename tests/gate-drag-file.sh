@@ -1,9 +1,10 @@
 #!/bin/bash
-# A file dragged out of one GTK window into another one, in each look. The
-# window that gives the file is not the one in use, so the press focuses it
-# and GTK starts the drag with the serial of that focus. mc shows one window
-# at a time: there it is in use, and the person turns the page during the
-# drag.
+# A file dragged out of one GTK window into another one, in each look. In xp
+# and the construct the window that gives the file is not the one in use, so
+# the press focuses it and GTK starts the drag with the serial of that focus.
+# In tiling the focus follows the pointer, so the window is in use before the
+# press. mc shows one window at a time, and the person turns the page during
+# the drag.
 #
 # Usage: tests/gate-drag-file.sh [LOOK...]   BIN: directory with the binaries
 # shellcheck disable=SC2016 # until_ok evaluates its code later
@@ -47,13 +48,21 @@ starts take "$work/in"
 read -r x y _ h <<<"$(box give)"
 x=$((x + 40)) y=$((y + h - 45))
 moves "$x" "$y"
+focused() { window give | jq -e .focused >/dev/null; }
+case $look in
+tiling) until_ok focused 40 || fail "tiling does not focus the window under the pointer" ;;
+xp | construct) ! focused || fail "the window that gives the file is in use already" ;;
+esac
 inject '[{"button": {"button": 272, "state": "pressed", "hold": true}}]'
+until_ok focused 40 || fail "the press does not focus the window"
 for step in 8 16 24 32 40; do moves $((x + step)) "$y"; done
+until_ok 'grep -q begins "$work/windows.log"' 20 || fail "$look: no drag starts: $(cat "$work/windows.log")"
 [ "$look" != mc ] || key Super+Right
 until_ok 'test -n "$(box take)"' 40 || fail "the window that takes the file does not show"
 settled "box take" 40
 read -r x y w h <<<"$(box take)"
 for step in 30 20 10 0; do moves $((x + w - 36 - step)) $((y + h - 36)); done
+until_ok 'grep -q accepts "$work/windows.log"' 20 || fail "$look: the other window does not take the file: $(cat "$work/windows.log")"
 inject '[{"button": {"button": 272, "state": "released"}}]'
 until_ok 'cmp -s "$work/a.txt" "$work/in/a.txt"' 20 ||
     fail "$look: the file did not arrive: $(cat "$work/windows.log"; ls "$work/in")"
