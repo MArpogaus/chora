@@ -310,8 +310,7 @@ impl State {
             .map(|output| {
                 let area = output_area(output);
                 let camera = self.camera(output);
-                let zone = layer_map_for_output(output).non_exclusive_zone();
-                let zone = shrink(zone, self.ipc.reserved(&output.name()));
+                let zone = self.free_zone(output);
                 let owner = virtuals.iter().find(|v| v.output() == output);
                 OutputInfo {
                     is_virtual: owner.map(|_| true),
@@ -505,21 +504,31 @@ impl State {
         })
     }
 
-    /// The scene area of the output that shows a scene point, or of the
-    /// first output.
-    pub fn scene_area_at(&self, point: Point<f64, Logical>) -> Rectangle<i32, Logical> {
-        let areas: Vec<_> = self
-            .all_outputs()
-            .iter()
-            .map(|o| scene_area(&self.camera(o), Rectangle::from_size(output_area(o).size)))
-            .map(|[x, y, w, h]| Rectangle::new((x, y).into(), (w, h).into()))
-            .collect();
-        areas
-            .iter()
-            .find(|a| a.to_f64().contains(point))
-            .or(areas.first())
-            .copied()
-            .unwrap_or_default()
+    /// The output that shows a scene point, or the first one.
+    pub fn output_at(&self, point: Point<f64, Logical>) -> Option<Output> {
+        let shows = |o: &&Output| {
+            let area = Rectangle::from_size(output_area(o).size);
+            self.part_in_scene(o, area).to_f64().contains(point)
+        };
+        let all = self.all_outputs();
+        all.iter().find(shows).or(all.first()).cloned()
+    }
+
+    /// The part of an output that no panel and no plugin reserves, in the
+    /// logical coordinates of the output.
+    pub fn free_zone(&self, output: &Output) -> Rectangle<i32, Logical> {
+        let zone = layer_map_for_output(output).non_exclusive_zone();
+        shrink(zone, self.ipc.reserved(&output.name()))
+    }
+
+    /// A part of an output in scene coordinates.
+    pub fn part_in_scene(
+        &self,
+        output: &Output,
+        part: Rectangle<i32, Logical>,
+    ) -> Rectangle<i32, Logical> {
+        let [x, y, w, h] = scene_area(&self.camera(output), part);
+        Rectangle::new((x, y).into(), (w, h).into())
     }
 }
 

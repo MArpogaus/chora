@@ -1133,3 +1133,54 @@ fn a_menu_covers_a_layer_above_its_window_in_the_clip() {
     let (color, entered) = seen_and_entered(&mut menu, [285, 165]);
     assert_eq!((color, entered), (GREEN, vec![(5.0, 5.0)]));
 }
+
+/// The place of a menu of 40 by 30 across the lower right corner of a
+/// window of 100 by 80, whose group stands at `at` under a parent on a
+/// screen of 800 by 600 with a bar of 40 at the bottom.
+fn placed_menu(parent: &str, at: &serde_json::Value, fullscreen: bool) -> [i32; 4] {
+    let mut core = Core::new();
+    core.add_output("test-1", (800, 600));
+    let mut wayland = Wayland::connect(&mut core);
+    let window = wayland.toplevel(&mut core, "window");
+    let mut wm = core.named("wm");
+    let reserve = json!({"output": "test-1", "edges": {"bottom": 40}});
+    wm.ok(&mut core, "output.reserve", reserve);
+    let commands = json!({"commands": [
+        {"create": {"id": "frame", "kind": "group", "parent": parent,
+            "props": {"transform": at}}},
+        {"attach": {"surface": "s1", "parent": "frame"}},
+    ]});
+    wm.ok(&mut core, "scene.apply", commands);
+    if fullscreen {
+        let configure = json!({"commands": [{"configure": {"surface": "s1",
+            "size": [100, 80], "states": ["fullscreen"]}}]});
+        wm.send("scene.apply", configure);
+        core.dispatch();
+        wayland.roundtrip(&mut core);
+    }
+    wayland.attach(&mut core, &window, (100, 80));
+    let menu = wayland.menu(&mut core, &window, 0, ((80, 60), (40, 30)));
+    wayland.popup_geometry(&menu).expect("a place")
+}
+
+#[test]
+fn a_menu_stays_inside_the_work_area() {
+    let corner = json!({"translate": [700, 480]});
+    assert_eq!(placed_menu("root", &corner, false), [60, 50, 40, 30]);
+}
+
+#[test]
+fn a_menu_of_a_fullscreen_window_uses_the_whole_output() {
+    let low = json!({"translate": [700, 520]});
+    assert_eq!(placed_menu("root", &low, true), [60, 50, 40, 30]);
+}
+
+#[test]
+fn a_menu_of_a_window_on_the_overlay_stays_on_the_screen() {
+    let corner = json!({"translate": [700, 480]});
+    let placed = placed_menu("screen:test-1", &corner, false);
+    assert_eq!(placed, [60, 50, 40, 30]);
+    let turned = json!({"translate": [400, 200], "rotate": 30});
+    let placed = placed_menu("screen:test-1", &turned, false);
+    assert_eq!(placed, [60, 50, 40, 30], "the geometry of the window");
+}
