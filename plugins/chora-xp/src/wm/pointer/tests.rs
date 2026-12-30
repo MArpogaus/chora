@@ -333,6 +333,30 @@ mod parts {
         assert_eq!(wm.windows[0].pos[0], 1400);
     }
 
+    /// A browser that was maximized when it closed asks for it before its
+    /// first size: it opens on the screen of the pointer, and Restore finds
+    /// a place for it there, right of the icons, as for any new window.
+    #[test]
+    fn a_window_that_starts_maximized_opens_where_the_pointer_is() {
+        let (mut wm, _methods) = wm_on_fake_core("pointer-starts-maximized");
+        wm.screens = two_screens();
+        wm.pointer_output = Some("Y".into());
+        own_window(&mut wm, "s1");
+        wm.windows[0].shown = false;
+        wm.request("s1", SurfaceRequest::Maximize);
+        let size = wm.windows[0].size.expect("the size to take");
+        wm.resized("s1", size);
+        assert_eq!(wm.windows[0].rect(), [1400, 0, 1280, 770]);
+        wm.request("s1", SurfaceRequest::Unmaximize);
+        wm.pointer_output = Some("X".into());
+        wm.resized("s1", [900, 600]);
+        let area = [1400, 0, 1280, 770];
+        let frame = wm.windows[0].rect();
+        assert_eq!(crate::window::inside(frame, area), frame, "in {area:?}");
+        let icons = wm.icon_strip(area);
+        assert!(frame[0] > 1400 + icons && frame[1] > 0, "{frame:?}");
+    }
+
     /// A window that hangs over the left edge of an output is one of its
     /// windows: it moves to the output that is left when that one goes.
     #[test]

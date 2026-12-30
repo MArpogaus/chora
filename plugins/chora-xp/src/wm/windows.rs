@@ -300,12 +300,24 @@ impl Wm {
         if self.windows[i].maximized() {
             commands.extend(self.windows[i].unmaximize(active));
         } else {
+            self.start_at_home(i);
             let area = screen::usable(self.screens.at(self.windows[i].rect()));
             self.windows[i].maximize(area);
             commands.push(self.windows[i].configure(active));
         }
-        commands.extend(self.windows[i].style(&mut self.theme, active));
+        if self.windows[i].size.is_some() {
+            commands.extend(self.windows[i].style(&mut self.theme, active));
+        }
         commands
+    }
+
+    /// Puts a window that does not show yet on the output for a new window,
+    /// for a client that asks to fill it before its first size.
+    pub(super) fn start_at_home(&mut self, i: usize) {
+        if !self.windows[i].shown {
+            let [x, y, ..] = self.home();
+            self.windows[i].pos = [x, y];
+        }
     }
 
     /// Forgets a window that closed or that another client took.
