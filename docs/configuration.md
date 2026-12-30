@@ -42,6 +42,7 @@ Its settings:
 |---------|--------|--------|
 | `appearance.dark` | `true`, `false`, `null` (default) | dark mode: `true` shows the dark variant of every look and `false` the light one, at once; `null` leaves each look to its default, see below |
 | `clock.hours` | `12`, `24`, `null` (default) | the clocks of every look read `3:05 PM` or `15:05`, at once; `null` leaves each look to its own format: xp 12 hours, the others 24 |
+| `display.scales` | the scale of a screen in percent, from 10 to 1000, by its name; `{}` (default) | each look gives a screen its scale at the start and when its cable comes back; a screen without one keeps the scale that it has. A kanshi profile that names a scale sets it too, so use one of the two |
 | `effects.motion` | `true`, `false`, `null` (default) | `false`: no window wobbles, pours into its button, glides to its place or fades, and no text of mc writes itself; `true` and `null` leave each look its own `effects` |
 | `programs.terminal` | a command, `null` (default) | the terminal that every look starts, such as `kitty`; `null` leaves each look its own (foot with the colours and the margins of the look), which also stays when the command is only its program. The command goes before the `-e` (or what the terminal takes instead) of a program that needs a terminal |
 
@@ -51,6 +52,9 @@ appearance:
   dark: true
 clock:
   hours: 24
+display:
+  scales:
+    eDP-1: 150
 ```
 
 `choractl set appearance.dark true` is the one door of a change: it
@@ -2577,7 +2581,8 @@ Display Properties, 404 by 455 pixels, drawn in the same way. It opens on
 the tab that was open when it last closed, Themes the first time. Apply
 and OK change the setting `wallpaper`, as `settings.set` does, and set
 the scale of the output of the dialog with `output.configure` of the
-core. Cancel and the close button close it without a change:
+core and in [`display.scales`](#system-settings), so that every look keeps
+it. Cancel and the close button close it without a change:
 
 - **Themes** shows the sample of the theme: the wallpaper with an active
   window and the Recycle Bin. Luna is the only theme, so the list,

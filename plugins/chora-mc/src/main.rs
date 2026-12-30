@@ -500,6 +500,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     if args.output.is_some() {
         mc.page_keys = keys::PageKeys::Bound;
     }
+    chora_kit::display::start(&mut mc)?;
     mc.start(methods)?;
     if let Some(err) = mc.settings.broken().map(str::to_owned) {
         mc.notice("Settings", &err);

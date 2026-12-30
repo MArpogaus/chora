@@ -1122,6 +1122,11 @@ mod choices {
                 .any(|m| m == "output.configure"),
             "the scale goes to the core"
         );
+        let saved = chora_kit::system::load_beside(wm.settings.file());
+        assert_eq!(
+            saved.display.scales["X"], 150,
+            "and stays for the next login"
+        );
         wm.set(&Setting::Keys, None);
         let help = |p: &Panel| matches!(p, Panel::Help(_));
         assert!(wm.panels.iter().any(help), "the table of the keys");

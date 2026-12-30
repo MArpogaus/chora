@@ -990,6 +990,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     config::log_warnings(&settings.value);
     let rt = Runtime::connect(NAME, Vec::new())?;
     let mut construct = Construct::new(rt, settings, args.overlay, &shader)?;
+    chora_kit::display::start(&mut construct)?;
     construct.start()?;
     construct.serve()?;
     Ok(())

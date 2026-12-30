@@ -1,10 +1,11 @@
 //! The Control Panel, the Log Off and Turn Off dialogs, the fade and sound.
 
-use chora_kit::clock;
+use chora_kit::{clock, display};
+use serde_json::json;
 
 use super::{
-    Choice, Command, Dialog, Mode, OutputConfigure, OutputInfo, Setting, Sound, Value, Wm, screen,
-    session, shared, sound, without_reserve,
+    Choice, Command, Dialog, Mode, OutputInfo, Setting, Sound, Wm, screen, session, shared, sound,
+    without_reserve,
 };
 
 impl Wm {
@@ -21,17 +22,17 @@ impl Wm {
     }
 
     /// Does what a row of the Control Panel says, or changes the scale of
-    /// an output through the core.
+    /// an output through the core, which every look keeps for that output.
     pub(super) fn set(&mut self, setting: &Setting, output: Option<&str>) -> Vec<Command> {
         match setting {
             Setting::Scale(percent) => {
-                let params = OutputConfigure {
-                    output: output.map(String::from),
-                    scale: Some(f64::from(*percent) / 100.0),
-                    transform: None,
-                };
-                if let Err(err) = self.rt.conn.call::<_, Value>("output.configure", params) {
-                    chora_kit::runtime::report(crate::wm::NAME, &err);
+                match (
+                    display::set(&mut self.rt, output.map(String::from), *percent),
+                    output,
+                ) {
+                    (Ok(()), Some(name)) => self.take_shared(display::KEY, json!({name: percent})),
+                    (Ok(()), None) => {}
+                    (Err(err), _) => chora_kit::runtime::report(crate::wm::NAME, &err),
                 }
                 Vec::new()
             }

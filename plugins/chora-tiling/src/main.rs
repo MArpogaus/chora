@@ -599,6 +599,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     };
     tiling.adopt_system();
     tiling.apply_theme(false);
+    chora_kit::display::start(&mut tiling)?;
     tiling.start()?;
     theme::start_companions(!args.no_companions);
     tiling.still = false;
