@@ -13,6 +13,7 @@ use chora_scene::SurfaceRequest;
 
 use serde::{Deserialize, Serialize};
 
+mod away;
 mod cover;
 mod drop;
 mod switch;
@@ -37,7 +38,7 @@ const FULLSCREEN_TOP: u8 = 8;
 const ON_TOP: u8 = 9;
 
 /// An output and the tags of it that a window opens on.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Home {
     output: String,
     tags: u16,
@@ -79,6 +80,9 @@ pub struct Window {
     /// it, whichever of the two was raised last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
+    /// Where the window goes back to when its output is there again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    away: Option<away::Away>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -227,6 +231,9 @@ pub struct Wm {
     pub config: Config,
     pub windows: Vec<Window>,
     pub outputs: Vec<Output>,
+    /// The outputs that went, as they were: one that comes back shows the
+    /// tags and the layouts that it had.
+    gone: Vec<Output>,
     /// The index of the output with the focus.
     current: usize,
     /// Window ids, the most recent focus last.
@@ -249,37 +256,11 @@ impl Wm {
             config,
             windows: Vec::new(),
             outputs: Vec::new(),
+            gone: Vec::new(),
             current: 0,
             history: Vec::new(),
             walk: Walk::default(),
             raised: Vec::new(),
-        }
-    }
-
-    /// Adds an output, or changes its areas. A new output takes the windows
-    /// that have no output.
-    pub fn set_output(&mut self, name: &str, area: Rect, full: Rect) {
-        if let Some(output) = self.outputs.iter_mut().find(|o| o.name == name) {
-            (output.area, output.full) = (area, full);
-            return;
-        }
-        let tag = self.new_tag();
-        self.outputs.push(Output {
-            name: name.into(),
-            area,
-            full,
-            panel: None,
-            selected: 1,
-            previous: 1,
-            tags: vec![tag; self.config.tags],
-        });
-        let names: Vec<String> = self.outputs.iter().map(|o| o.name.clone()).collect();
-        for window in &mut self.windows {
-            if !names.contains(&window.output) {
-                window.output = name.into();
-                window.tags = 1;
-                window.at = None;
-            }
         }
     }
 
@@ -293,26 +274,6 @@ impl Wm {
             output.panel = wanted;
         }
         changed
-    }
-
-    /// Removes an output; its windows go to the first other output, or wait
-    /// for the next new output.
-    pub fn remove_output(&mut self, name: &str) {
-        let current = self.outputs.get(self.current).map(|o| o.name.clone());
-        self.outputs.retain(|o| o.name != name);
-        self.current = self
-            .outputs
-            .iter()
-            .position(|o| Some(&o.name) == current.as_ref())
-            .unwrap_or(0);
-        if let Some(first) = self.outputs.first() {
-            let (target, tags) = (first.name.clone(), first.selected.max(1));
-            for window in self.windows.iter_mut().filter(|w| w.output == name) {
-                window.output.clone_from(&target);
-                window.tags = tags;
-                window.at = None;
-            }
-        }
     }
 
     /// Adds a new window on the shown tags of the current output, and
@@ -335,6 +296,7 @@ impl Wm {
             size: None,
             at: None,
             parent: None,
+            away: None,
         };
         match self.config.new_window {
             NewWindow::Master => self.windows.insert(0, window),
@@ -745,13 +707,16 @@ impl Wm {
             self.set_gap(gap);
         }
         let tag = self.new_tag();
-        for output in &mut self.outputs {
+        for output in self.outputs.iter_mut().chain(&mut self.gone) {
             output.tags.resize(count, tag);
             output.selected = nonzero(output.selected & mask);
             output.previous = nonzero(output.previous & mask);
         }
         for window in &mut self.windows {
             window.tags = nonzero(window.tags & mask);
+            if let Some(away) = &mut window.away {
+                away.mask(mask);
+            }
         }
     }
 
