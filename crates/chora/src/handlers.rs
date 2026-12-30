@@ -330,15 +330,9 @@ impl State {
             .node(id)
             .and_then(|n| n.surface.as_ref())
             .is_some_and(|old| old.size != info.size);
-        self.scene.set_surface_info(id, info.clone());
+        self.scene.set_surface_info(id, info);
         if resized {
-            self.emit(&Event::SurfaceChanged {
-                surface: id.into(),
-                app_id: info.app_id,
-                title: info.title,
-                size: info.size,
-                decoration: info.decoration,
-            });
+            self.note_change(id.to_owned());
         }
     }
 }
@@ -634,6 +628,11 @@ impl State {
         self.end_flood(surface.wl_surface());
         let info = self.surface_info(&id);
         self.scene.set_surface_info(&id, info);
+        self.note_change(id);
+    }
+
+    /// Notes a window for [`Self::tell_changed_surfaces`].
+    fn note_change(&mut self, id: String) {
         let announced = self.announced(&id);
         *self.changed_surfaces.entry(id).or_default() |= announced;
     }
@@ -644,7 +643,7 @@ impl State {
     /// output of every plugin.
     pub fn tell_changed_surfaces(&mut self) {
         for (id, announced) in std::mem::take(&mut self.changed_surfaces) {
-            if !self.windows.contains_key(&id) {
+            if !self.windows.contains_key(&id) || self.scene.node(&id).is_none() {
                 continue;
             }
             self.relist_toplevel(&id);
