@@ -601,8 +601,21 @@ chora -- sh -c 'chora-notify & exec chora-mc'
 By default mc claims no windows: it shows its scenes, for example as the
 source of a plugin pane beside chora-construct or chora-tiling. With
 `--manage-windows` it is a window manager: it claims the work area of its
-output, below the header and above the footer, and the core gives it the
+outputs, below the header and above the footer, and the core gives it the
 new windows there.
+
+With `--manage-windows` and without `--output`, mc fills every screen, and
+leaves one that another window manager claims. Each screen shows a page of
+its own, with its header and its footer, from the one list of pages. The
+margin column, the left side and the drawer stand on the main screen, the
+first of `choractl outputs`. A page stands on one screen: the next and the
+previous page skip those of the other screens, and a direct way to such a
+page, as a number or the overview, moves the keyboard to its screen. The keys
+act on the screen in use (`in_use` of [`output.list`](api.md#ipc-methods)): the
+one with the keyboard after a key, the one under the pointer after a click. A
+new window opens there. When a screen goes, its page stays in the list and
+its program runs on, and the screen shows the page again as it comes back.
+While the main screen is away, the column stands on another one.
 
 A scene of `chora-mc` is not a view of D35. It is a YAML file
 `NAME.yaml` in `$XDG_CONFIG_HOME/chora/mc/scenes/`: a grid of panels, each
@@ -697,8 +710,8 @@ gets or loses the keyboard, each change in its order, also a loss and a return t
 
 | Method | Parameters |
 |--------|------------|
-| `scene.show` | `name`; the scene fades in, the old one fades out |
-| `scene.list` | none; answers `scenes` in their order and `current` |
+| `scene.show` | `name`, and optional `output`, by default the screen in use; the scene fades in, the old one fades out; a scene that another screen shows stays there |
+| `scene.list` | none; answers `scenes` in their order, `current`, the one on the screen in use, and `screens`, the scene of each screen by its output |
 | `scene.save` | privileged. `name`, `grid`, `panels` or `app`: a shell command or the name of a content of kind `app`, such as `shell`; writes the file |
 | `scene.rename` | privileged. `name` and `to`: renames the scene file and its entry in `order`; a built-in scene without a file has none to rename |
 | `scene.move` | privileged. `name` and `to`, the new number from 1: the scene moves there in `order`, which the settings file keeps, and every number shows anew at once. The scene of an app stays at the end |
@@ -747,8 +760,8 @@ that another window manager gives to `mc` (D55): mc claims its whole
 output, as a window manager does. `window.give` with `surface` and `to`
 hands the window of a scene to another window manager. The scene of the
 window goes with it, and the scene before shows, without the keyboard.
-`--output NAME` puts the scenes on that output instead of the first
-one, and leaves the others to other window managers.
+`--output NAME` puts the scenes on that output only, and leaves the
+others to other window managers.
 
 A new window takes the keyboard. The exception is a window that an
 `app.open` call started: voice and agents make these calls, and such a
@@ -964,7 +977,11 @@ A program that asks for the full screen, as a video or a browser on `F11`
 does, gets the whole output: the header, the footer and the column go. The
 column comes back beside the window while the chat, a question, the settings
 or the full key list stands in it. The program ends the full screen, and so
-does a turn of the page.
+does a turn of the page. A docked program fills its region.
+
+A dialog of a program gets a page of its own with the name of the program,
+and stands in the middle of it in its own size. One that is larger than the
+page fills it.
 
 The default `desk` setup: the header shows the running head left, and
 the clock right; the footer shows

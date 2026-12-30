@@ -566,9 +566,18 @@ impl Agent {
     /// Drops the nodes of the last run and tells that the host is up.
     fn ready(&mut self) -> Result<(), ClientError> {
         self.drop_kept_nodes()?;
-        let ready = serde_json::json!({"event": "assistant.ready", "data": {}});
-        self.rt.conn.call::<_, Value>("events.emit", ready)?;
+        self.tell_ready()?;
         self.tell_look()
+    }
+
+    /// Tells that the host is up: a look then names its places and its
+    /// theme again.
+    pub(crate) fn tell_ready(&mut self) -> Result<(), ClientError> {
+        let ready = serde_json::json!({"event": "assistant.ready", "data": {}});
+        self.rt
+            .conn
+            .call::<_, Value>("events.emit", ready)
+            .map(drop)
     }
 
     /// Tells `assistant.look {folder, dark}` when the folder or the theme
@@ -1478,6 +1487,52 @@ mod tests {
         ]));
         let _ = agent.chat_show(Some("atlas"), None);
         assert_eq!(agent.switcher.applied().output, "DP-2", "it stays");
+    }
+
+    /// The look had named its places before the host listened to them, so
+    /// the host did not know where the chat goes until a page turned.
+    #[test]
+    fn a_look_hears_of_the_host_once_the_host_listens_to_its_places() {
+        let (mut agent, _dirs, core) = on_core("slot-ready", true);
+        keep_a_slot(&mut agent, "mc");
+        core.model().lock().unwrap().emits.clear();
+        agent.watch_slot().unwrap();
+        assert_eq!(agent.slot_client.as_deref(), Some("mc"));
+        let model = core.model();
+        let ready = |e: &serde_json::Value| e["event"] == "assistant.ready";
+        assert!(model.lock().unwrap().emits.iter().any(ready));
+    }
+
+    /// A look with two screens keeps the place of the chat on one of them:
+    /// the chat opens there, not over the page of the other. On the screen
+    /// of another look it opens where the person is.
+    #[test]
+    fn the_chat_opens_where_the_look_keeps_its_place() {
+        let screen = |name: &str, x: i32, in_use: bool| {
+            serde_json::json!({"name": name, "position": [x, 0], "size": [1920, 1080], "scale": 1.0,
+                "camera": {}, "work_area": [x, 0, 1920, 1080], "in_use": in_use})
+        };
+        for (sides, want) in [(vec![0.0, 1920.0], "DP-1"), (vec![0.0], "DP-2")] {
+            let screens = [screen("DP-1", 0, false), screen("DP-2", 1920, true)];
+            let (mut agent, _dirs, core) = on_outputs(&format!("chat-{want}"), true, &screens);
+            let core = core.selecting();
+            let mut look = core.connect("mc");
+            let claims = sides.iter().map(|x| chora_scene::Command::Create {
+                id: format!("mc-{x}"),
+                kind: chora_scene::NodeKind::Group,
+                parent: chora_scene::ROOT.into(),
+                props: chora_scene::PropsUpdate {
+                    claim: Some(Some([*x, 0.0, 1920.0, 1080.0])),
+                    ..chora_scene::PropsUpdate::default()
+                },
+            });
+            look.apply(claims.collect()).unwrap();
+            keep_a_slot(&mut agent, "mc");
+            let line = serde_json::json!({"output": "DP-1", "rect": [60, 60, 700, 500]});
+            agent.slot_event("mc.line.slot", "mc", &line).unwrap();
+            let _ = agent.chat_show(Some("atlas"), None);
+            assert_eq!(agent.switcher.applied().output, want);
+        }
     }
 
     /// On a busy host mc named the box after half a second: the card stood

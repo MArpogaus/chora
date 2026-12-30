@@ -16,7 +16,7 @@ use chora_scene::ipc::ClientError;
 use crate::{
     Mc, config, keys,
     level::Bar,
-    region::{Content, FULL_LIST_WORDS, Item, Put, Region},
+    region::{Content, FULL_LIST_WORDS, Item, Kind, Put, Region},
 };
 
 /// The space from the first word of a choice to the second.
@@ -28,8 +28,6 @@ const TRACK: f64 = 120.0;
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Rows {
     list: List,
-    /// They brought the hidden column back, which goes with them.
-    column: bool,
 }
 
 /// Makes a text of the settings: the end of its id, its words, and whether
@@ -227,16 +225,62 @@ impl Mc {
         if self.chat.open {
             self.chat_close();
         }
-        let column = self.column_is_off();
         self.sheet_takes_keyboard()?;
         self.keys = keys::List::Six;
         self.rows = Some(Rows {
             list: List::open(&mut self.rt.conn),
-            column,
         });
-        if column {
-            self.toggle(Region::Right, Some(true), false)?;
+        self.sheet_brings_column()?;
+        self.render()
+    }
+
+    /// The settings or the full key list bring a hidden column back.
+    pub(crate) fn sheet_brings_column(&mut self) -> Result<(), ClientError> {
+        if !self.column_is_off() {
+            return Ok(());
         }
+        self.brought = Some(Region::Right);
+        self.toggle(Region::Right, Some(true), false).map(drop)
+    }
+
+    /// The column goes with the sheet that brought it.
+    pub(crate) fn sheet_returns_column(&mut self) -> Result<(), ClientError> {
+        match self.brought.take() {
+            Some(region) => self.toggle(region, Some(false), false).map(drop),
+            None => Ok(()),
+        }
+    }
+
+    /// Whether the place of the key list, where both sheets stand, is on the
+    /// screen: a question takes it, and so does a column that hides or has
+    /// no room.
+    fn sheet_has_place(&self) -> bool {
+        let Some(name) = self.main_page() else {
+            return true;
+        };
+        if self.asked.is_some() {
+            return false;
+        }
+        let contents = &self.settings.value.contents;
+        let shown = self.items(name);
+        self.placed(name).iter().any(|(region, slots)| {
+            let here = shown.contains_key(region) && self.shown(*region, name);
+            let keys = |(_, c): &(i32, String)| contents[c].kind == Kind::Keys;
+            here && self.has_place(*region, name) && slots.iter().any(keys)
+        })
+    }
+
+    /// Closes the settings or the full key list once they are out of sight,
+    /// so that they take no keys there: the window has its keyboard back.
+    pub(crate) fn sheet_in_sight(&mut self) -> Result<(), ClientError> {
+        let open = self.rows.is_some() || self.keys == keys::List::All;
+        if !open || !self.built || self.sheet_has_place() {
+            return Ok(());
+        }
+        self.rows = None;
+        self.keys = keys::List::Six;
+        self.sheet_gives_keyboard();
+        self.sheet_returns_column()?;
         self.render()
     }
 
@@ -261,9 +305,14 @@ impl Mc {
     /// The settings or the full key list close: the window that gave them
     /// the keyboard has it back.
     pub(crate) fn sheet_gives_keyboard(&mut self) {
-        if self.sheet_window.take().is_some() {
-            self.enter_window();
+        let Some(window) = self.sheet_window.take() else {
+            return;
+        };
+        let page = self.windows.iter().find(|(_, s)| **s == window);
+        if let Some(screen) = page.and_then(|(page, _)| self.screen_of(page)) {
+            self.take_screen(&screen);
         }
+        self.enter_window();
     }
 
     /// A window or another look took the keyboard: the sheet that had it
@@ -272,6 +321,7 @@ impl Mc {
         self.sheet_window = None;
         if self.keys == keys::List::All {
             self.keys = keys::List::Six;
+            self.sheet_returns_column()?;
             self.render()?;
         }
         self.rows_close()
@@ -279,13 +329,11 @@ impl Mc {
 
     /// Closes the settings: the column goes if they brought it.
     pub(crate) fn rows_close(&mut self) -> Result<(), ClientError> {
-        let Some(open) = self.rows.take() else {
+        if self.rows.take().is_none() {
             return Ok(());
-        };
-        self.sheet_gives_keyboard();
-        if open.column {
-            self.toggle(Region::Right, Some(false), false)?;
         }
+        self.sheet_gives_keyboard();
+        self.sheet_returns_column()?;
         self.render()
     }
 

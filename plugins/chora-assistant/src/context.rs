@@ -645,7 +645,8 @@ impl Agent {
     }
 
     /// The chat opens: the HUD goes to the screen that the person works on,
-    /// where an open chat and a question on the screen stay as they are.
+    /// or to the one where the look of that screen keeps a place for the
+    /// chat; an open chat and a question on the screen stay as they are.
     ///
     /// # Errors
     ///
@@ -654,8 +655,22 @@ impl Agent {
         if self.chat.is_open() || self.card.is_some() {
             return Ok(());
         }
-        let outputs = self.rt.outputs_in_use_first()?;
-        let screen = outputs.into_iter().find(|o| o.is_virtual != Some(true));
+        let mut outputs = self.rt.outputs_in_use_first()?;
+        outputs.retain(|o| o.is_virtual != Some(true));
+        let kept = self.line_slot.as_ref().or(self.slot.as_ref());
+        let place = kept.and_then(|(client, output, _)| {
+            let place = outputs.iter().find(|o| o.name == *output)?;
+            Some((client.clone(), place.clone()))
+        });
+        let mut screen = outputs.into_iter().next();
+        if let (Some(used), Some((client, place))) = (&screen, place) {
+            let area = [used.position, used.size].concat();
+            let area = [0, 1, 2, 3].map(|side| f64::from(area[side]));
+            let same_look = self.rt.conn.claims_over(&client, area);
+            if used.name != place.name && same_look.unwrap_or(false) {
+                screen = Some(place);
+            }
+        }
         let now = chora_kit::clock::now();
         self.switcher.hold_field(false, now);
         if screen.is_some_and(|o| self.switcher.go_to(&o.name, now)) {

@@ -231,7 +231,7 @@ impl Mc {
     /// scene says, else as the settings say. The window of a program
     /// fills the text block of its page, so that the column shows beside
     /// it as beside any page, and its doors stay on the screen (mc-42).
-    pub(super) fn shown(&self, region: Region, name: &str) -> bool {
+    pub(crate) fn shown(&self, region: Region, name: &str) -> bool {
         let scene = self.scenes.get(name);
         let side = matches!(region, Region::Left | Region::Right);
         if side && self.asked.is_some() && self.holds_chat(region, name) {
@@ -403,12 +403,18 @@ impl Mc {
     /// until it is gone, has the token of its item in the current set.
     pub(crate) fn hit_token(&self, node: &str) -> Option<String> {
         let base = node.strip_suffix("-hit")?;
-        let before = format!("mc-r{}-", self.set ^ 1);
-        let base = base.strip_prefix(&before).map_or_else(
-            || base.to_owned(),
-            |rest| format!("mc-r{}-{rest}", self.set),
-        );
-        let name = self.current.clone().unwrap_or_default();
+        let main = [self.main_set(), self.main_set() ^ 1];
+        let on_main = (main.iter()).any(|set| base.starts_with(&format!("mc-r{set}-")));
+        let (page, set) = if on_main {
+            (self.main_page(), self.main_set())
+        } else {
+            (self.current.as_ref(), self.set)
+        };
+        let before = format!("mc-r{}-", set ^ 1);
+        let base = base
+            .strip_prefix(&before)
+            .map_or_else(|| base.to_owned(), |rest| format!("mc-r{set}-{rest}"));
+        let name = page.cloned().unwrap_or_default();
         (self.items(&name).into_values())
             .flat_map(|(items, _)| items)
             .find(|i| i.id == base)
@@ -646,8 +652,7 @@ impl Mc {
         let config = &self.settings.value;
         let full = self.keys == crate::keys::List::All;
         let plain = self.page_keys_work();
-        self.keys_plain.set(plain);
-        let window = (self.current.as_ref()).is_some_and(|c| self.windows.contains_key(c));
+        let window = (self.used_page()).is_some_and(|page| self.windows.contains_key(page));
         let holder = crate::keys::Holder::of(plain, window);
         let ty = self.content_type(content, false);
         let (rows, [size, line], words_x) = if full {

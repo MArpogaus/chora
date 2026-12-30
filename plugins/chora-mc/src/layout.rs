@@ -30,10 +30,13 @@ fn laid(node: &Value) -> Option<[f64; 4]> {
 }
 
 impl Mc {
-    /// Builds the pages of all scenes anew, after a side took or gave back
-    /// its room, so that the text takes the room that is free.
+    /// Builds the pages of the main screen anew, after a side took or gave
+    /// back its room, so that the text takes the room that is free.
     pub(crate) fn rebuild_pages(&mut self) -> Result<(), ClientError> {
-        let names: Vec<String> = self.scenes.keys().cloned().collect();
+        let names: Vec<String> = (self.scenes.keys())
+            .filter(|name| self.at_home_on_main(name))
+            .cloned()
+            .collect();
         let before = self.text_rects()?;
         let mut commands = Vec::new();
         for name in &names {
@@ -44,19 +47,25 @@ impl Mc {
             commands.extend(self.page_anew(name, self.align_commands(name, &before)));
         }
         self.apply(commands)?;
-        if let Some(name) = self.current.clone() {
-            self.align(&name)?;
+        match self.main_page().cloned() {
+            Some(name) => self.align(&name),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     /// Where the page ends: over the footer line, or over the card of the
     /// notice server with its margin while one shows at the foot, on the
     /// line of the grid whose letters keep their descenders, so that the
     /// edge never cuts through a line (rpx1-11, rpx1-12, rv9ka-1).
-    fn page_bottom(&self, h: f64) -> f64 {
+    fn page_bottom(&self, name: &str, h: f64) -> f64 {
+        let main = self.at_home_on_main(name);
+        let foot = if main {
+            self.card_room()
+        } else {
+            self.foot_room()
+        };
         let (b, phase) = (self.settings.value.scale().baseline, self.phase());
-        let room = h - self.card_room() - DESCENT;
+        let room = h - foot - DESCENT;
         phase + b * ((room - phase) / b).floor() + DESCENT
     }
 
@@ -71,8 +80,7 @@ impl Mc {
     /// fits, else beside the sides. The margin column of the right keeps
     /// one gutter at the edge and one beside the text, whatever its width.
     pub(crate) fn geometry_of(&self, name: &str, scene: &Scene) -> Option<Geometry> {
-        let output = self.output.as_ref()?;
-        let [w, h] = output.size.map(f64::from);
+        let [w, h] = self.home(name)?.size.map(f64::from);
         let config = &self.settings.value;
         let (em, b) = (config.scale().base, config.scale().baseline);
         let page = &config.page;
@@ -100,7 +108,7 @@ impl Mc {
         } else {
             HEAD * b
         };
-        let bottom = self.page_bottom(h);
+        let bottom = self.page_bottom(name, h);
         Some(Geometry {
             text: [x, top, width, (bottom - top).max(b)],
             note,
@@ -719,13 +727,16 @@ impl Mc {
         commands
     }
 
-    /// Scrolls the page of the current scene by `dy`, from its top to its
+    /// Scrolls the page that has the node `node` and shows by `dy`, from its top to its
     /// last panel at the bottom of the text block, and aligns the texts
     /// that came up: the core lays out no text below the edge.
     pub(crate) fn scroll_page(&mut self, node: &str, dy: f64) -> Result<(), ClientError> {
         let over =
             |n: &String| wheel_id(n) == node || node.starts_with(&format!("{}-", panels_id(n)));
-        let Some(name) = self.current.clone().filter(over) else {
+        let shown = self
+            .screens()
+            .find_map(|(_, page)| page.cloned().filter(over));
+        let Some(name) = shown else {
             return Ok(());
         };
         let most = self.scroll_most(&name);
