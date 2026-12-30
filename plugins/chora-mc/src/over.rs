@@ -75,6 +75,9 @@ impl Mc {
     /// The client of a window took a size: its page goes over the regions
     /// or under them.
     pub(crate) fn sized(&mut self, surface: &str, size: [i32; 2]) -> Result<(), ClientError> {
+        if self.fitting.get(surface).is_some_and(|(_, s)| *s == size) {
+            return self.fit(surface);
+        }
         if self.sizes.insert(surface.into(), size) == Some(size) {
             return Ok(());
         }

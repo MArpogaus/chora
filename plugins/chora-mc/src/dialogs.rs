@@ -14,6 +14,44 @@ impl Mc {
         }
     }
 
+    /// The core tells the parent of a window with each change. The desktop
+    /// portal names the window that asks before the first picture of its
+    /// dialog: it is a dialog from then on. A program that shows already
+    /// stays one, and a dialog whose parent went becomes one.
+    pub(crate) fn parent_told(
+        &mut self,
+        surface: &str,
+        size: Option<[i32; 2]>,
+        parent: Option<String>,
+    ) -> Result<(), ClientError> {
+        let known = self.dialogs.contains_key(surface);
+        let shows = size.is_some_and(|[w, h]| w > 0 && h > 0);
+        if parent.is_none() {
+            self.dialogs.remove(surface);
+        } else if known || !shows {
+            self.note_dialog(surface, parent);
+        }
+        let page = self.windows.iter().find(|(_, s)| *s == surface);
+        let Some(name) = page
+            .filter(|_| known != self.dialogs.contains_key(surface))
+            .map(|(name, _)| name.clone())
+        else {
+            return Ok(());
+        };
+        if let Some(title) = self.dialog_title(surface)
+            && self.transient.contains(&name)
+            && let Some(scene) = self.scenes.get_mut(&name)
+        {
+            scene.chapter.title = Some(title);
+        }
+        let mut commands = vec![self.app_meta(&name)];
+        if let Some(at) = self.window_box(&name) {
+            commands.extend(self.window_at(surface, at));
+        }
+        self.apply(commands)?;
+        self.render()
+    }
+
     /// The title of the page of a dialog: that of the page of its parent.
     pub(crate) fn dialog_title(&self, surface: &str) -> Option<String> {
         let parent = self.dialogs.get(surface)?;

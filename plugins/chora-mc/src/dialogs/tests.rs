@@ -38,7 +38,7 @@ fn a_dialog_keeps_its_size_in_the_middle_of_its_page() {
             title: None,
             size: Some(size),
             decoration: None,
-            parent: None,
+            parent: Some("s1".into()),
         })
         .unwrap();
         mc.window_box(&page).unwrap()
@@ -50,4 +50,47 @@ fn a_dialog_keeps_its_size_in_the_middle_of_its_page() {
     assert_eq!(at, Some(crate::translate(middle[0], middle[1])));
     takes([2000, 200]);
     assert_ne!(size(&said), "null", "a larger one fills the page");
+}
+
+/// The desktop portal names the window that asks after the first commit of
+/// its dialog, so the dialog filled a page of its own. A program that shows
+/// already stays one, and a dialog whose parent goes becomes one.
+#[test]
+fn a_dialog_that_names_its_parent_late_is_one() {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, "late", [1280, 800]);
+    for (id, app) in [("s1", "writer"), ("s2", "portal"), ("s3", "mail")] {
+        surface(&core.model(), id);
+        mc.event(created_by(id, app, None, None)).unwrap();
+    }
+    let said = core.record(|_, params| {
+        let commands = params["commands"].as_array()?;
+        let mut told = commands.iter().filter_map(|c| c.get("configure"));
+        let dialog = told.rfind(|c| c["surface"] != "s3" || c["size"].is_null())?;
+        Some(format!(
+            "{} {}",
+            dialog["surface"],
+            dialog["size"].is_null()
+        ))
+    });
+    let mut told = |surface: &str, size, parent: Option<&str>| {
+        said.lock().unwrap().clear();
+        mc.event(Event::SurfaceChanged {
+            surface: surface.into(),
+            app_id: None,
+            title: None,
+            size,
+            decoration: None,
+            parent: parent.map(Into::into),
+        })
+        .unwrap();
+        said.lock().unwrap().last().cloned()
+    };
+    let own = |chooses: bool| Some(format!("\"s2\" {chooses}"));
+    let shown = Some([400, 200]);
+    assert_eq!(told("s2", Some([0, 0]), Some("s1")), own(true));
+    assert_eq!(told("s3", shown, Some("s1")), None, "it shows already");
+    assert_eq!(told("s2", shown, None), own(false), "the parent went");
+    let title = |name: &str| mc.scenes[name].chapter.title.clone();
+    assert_eq!(title("portal"), title("writer"));
 }
