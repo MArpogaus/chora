@@ -69,7 +69,10 @@ use wayland_protocols::wp::text_input::zv3::client::{
     zwp_text_input_manager_v3::ZwpTextInputManagerV3,
     zwp_text_input_v3::{self, ZwpTextInputV3},
 };
-use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1;
+use wayland_protocols::xdg::activation::v1::client::{
+    xdg_activation_token_v1::{self, XdgActivationTokenV1},
+    xdg_activation_v1::XdgActivationV1,
+};
 use wayland_protocols::xdg::foreign::zv2::client::{
     zxdg_exported_v2::{self, ZxdgExportedV2},
     zxdg_exporter_v2::ZxdgExporterV2,
@@ -106,6 +109,8 @@ struct App {
     subcompositor: Option<WlSubcompositor>,
     wm_base: Option<XdgWmBase>,
     activation: Option<XdgActivationV1>,
+    /// The activation token that the core sent last.
+    token: Option<String>,
     exporter: Option<ZxdgExporterV2>,
     importer: Option<ZxdgImporterV2>,
     exported: Option<String>,
@@ -392,6 +397,25 @@ impl Wayland {
             role,
             index,
         }
+    }
+
+    /// Mints an activation token, with the serial of an input or without.
+    pub fn mint(&mut self, core: &mut Core, serial: Option<u32>) -> String {
+        let activation = self.app.activation.as_ref().expect("xdg_activation");
+        let token = activation.get_activation_token(&self.queue.handle(), ());
+        if let Some(serial) = serial {
+            token.set_serial(serial, self.app.seat.as_ref().expect("wl_seat"));
+        }
+        token.commit();
+        self.roundtrip(core);
+        self.app.token.take().expect("an activation token")
+    }
+
+    /// Activates a toplevel with a token.
+    pub fn activate(&mut self, core: &mut Core, toplevel: &Toplevel, token: &str) {
+        let activation = self.app.activation.as_ref().expect("xdg_activation");
+        activation.activate(token.into(), &toplevel.surface);
+        self.roundtrip(core);
     }
 
     /// Activates a layer surface with a token, as a field does after its
@@ -1358,6 +1382,21 @@ impl Dispatch<WlKeyboard, ()> for App {
             }
             wl_keyboard::Event::RepeatInfo { rate, delay } => app.repeat_info = Some((rate, delay)),
             _ => {}
+        }
+    }
+}
+
+impl Dispatch<XdgActivationTokenV1, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &XdgActivationTokenV1,
+        event: xdg_activation_token_v1::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let xdg_activation_token_v1::Event::Done { token } = event {
+            app.token = Some(token);
         }
     }
 }

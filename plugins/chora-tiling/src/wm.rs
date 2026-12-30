@@ -438,6 +438,17 @@ impl Wm {
         }
     }
 
+    /// A window that asks for the person without a press of theirs gets the
+    /// urgent mark, unless it has the focus: they may type elsewhere.
+    pub fn wants(&mut self, id: &str) {
+        if self.focused() == Some(id) {
+            return;
+        }
+        if let Some(window) = self.window_mut(id) {
+            window.urgent = true;
+        }
+    }
+
     /// The mark of a window that asks for the person goes once they are
     /// there: on a tag that they come to, the focused window has it no
     /// more.
@@ -1954,6 +1965,23 @@ mod tests {
         wm.act(&Own::FocusUrgent);
         assert_eq!(wm.focused(), Some("b"));
         assert_eq!(wm.shown_windows(), ["b", "a"]);
+    }
+
+    /// A window that shows asks on its own while the person types in
+    /// another one: it gets the mark and no focus. The focused window
+    /// needs no mark.
+    #[test]
+    fn a_window_that_asks_on_its_own_takes_no_focus() {
+        let mut wm = wm(&["a", "b"]);
+        wm.wants("a");
+        assert_eq!(wm.focused(), Some("b"));
+        let mark = |wm: &Wm, id: &str| wm.arrange().iter().find(|t| t.id == id).unwrap().mark;
+        assert_eq!(mark(&wm, "a"), Mark::Urgent);
+        wm.wants("b");
+        assert_eq!(mark(&wm, "b"), Mark::Focus);
+        wm.act(&Own::FocusUrgent);
+        assert_eq!(wm.focused(), Some("a"));
+        assert_eq!(mark(&wm, "a"), Mark::Focus);
     }
 
     #[test]

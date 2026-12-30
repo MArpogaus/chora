@@ -6,6 +6,8 @@
 //! Requests that change a window, for example fullscreen or activation, go
 //! to plugins as `surface.requested`; the core changes nothing by itself.
 
+use std::sync::atomic::Ordering;
+
 use crate::state::{ClientState, State};
 use chora_scene::{Event, SurfaceRequest};
 
@@ -49,7 +51,7 @@ impl State {
             return;
         };
         if self.announced(&surface) {
-            self.emit(&Event::SurfaceRequested { surface, request });
+            self.emit(&requested(surface, request));
         } else {
             let queued = self.early_requests.entry(surface).or_default();
             if queued.len() < MAX_EARLY_REQUESTS {
@@ -61,10 +63,7 @@ impl State {
     /// Sends the requests that a client made before `surface.created`.
     pub fn send_early_requests(&mut self, surface: &str) {
         for request in self.early_requests.remove(surface).unwrap_or_default() {
-            self.emit(&Event::SurfaceRequested {
-                surface: surface.into(),
-                request,
-            });
+            self.emit(&requested(surface.into(), request));
         }
     }
 
@@ -250,6 +249,7 @@ impl XdgActivationHandler for State {
         else {
             return true;
         };
+        self.stamp_press(client, &data);
         let focused = self
             .seat
             .get_keyboard()
@@ -263,9 +263,7 @@ impl XdgActivationHandler for State {
             self.last_real_press.map(u32::from),
         );
         if allowed && client.name.is_some() {
-            client
-                .last_press
-                .store(0, std::sync::atomic::Ordering::Relaxed);
+            client.last_press.store(0, Ordering::Relaxed);
         }
         allowed
     }
@@ -293,18 +291,13 @@ impl XdgActivationHandler for State {
         if !self.token_use_allowed(&token_data) {
             return;
         }
-        let toplevel = self
-            .windows
-            .values()
-            .filter_map(Window::toplevel)
-            .find(|t| *t.wl_surface() == surface)
-            .cloned();
-        if let Some(toplevel) = toplevel
-            && self
-                .surface_id(&surface)
-                .is_some_and(|id| self.announced(&id))
-        {
-            self.request(&toplevel, SurfaceRequest::Activate);
+        if let Some(id) = self.surface_id(&surface).filter(|id| self.announced(id)) {
+            let asked = self.asked_by_the_person(&token_data);
+            self.emit(&Event::SurfaceRequested {
+                surface: id,
+                request: SurfaceRequest::Activate,
+                asked,
+            });
             return;
         }
         self.pending_activations.retain(|(s, _)| *s != surface);
@@ -346,6 +339,21 @@ pub(crate) struct Activation {
 pub(crate) struct ActStamp {
     pub serial: u32,
     pub at: std::time::Instant,
+}
+
+/// The newest real press at the mint of a token that the person stands
+/// behind: a token of `activation.token`, with which their programs start,
+/// or one that a client minted for the press that it got.
+pub(crate) struct PressStamp(pub Option<u32>);
+
+/// The event of a request that needs no token. A taskbar asks for the
+/// person who clicked it.
+fn requested(surface: String, request: SurfaceRequest) -> Event {
+    Event::SurfaceRequested {
+        surface,
+        request,
+        asked: request == SurfaceRequest::Activate,
+    }
 }
 
 /// How long a token may wait between creation and use: for a client of a
@@ -413,6 +421,34 @@ impl State {
             && self.last_real_press.map(u32::from) == Some(stamp.serial)
     }
 
+    /// Stamps a token of a client that names the last press of the person,
+    /// or the release of it. A client that names no input, or an old one,
+    /// asks on its own.
+    fn stamp_press(&self, client: &ClientState, data: &XdgActivationTokenData) {
+        let press = client.last_press.load(Ordering::Relaxed);
+        let named = data.serial.as_ref().is_some_and(|(serial, _)| {
+            [press, client.last_input.load(Ordering::Relaxed)].contains(&u32::from(*serial))
+        });
+        if named && self.last_real_press.map(u32::from) == Some(press) {
+            data.user_data
+                .insert_if_missing_threadsafe(|| PressStamp(Some(press)));
+        }
+    }
+
+    /// Whether the person stands behind an activation and pressed nothing
+    /// since, so that it takes the keyboard from no word that they type.
+    /// Many programs that run already lose the token of their second start
+    /// and activate with one of their own: while a start of the person
+    /// waits, such an activation counts as its answer.
+    fn asked_by_the_person(&self, data: &XdgActivationTokenData) -> bool {
+        let press = self.last_real_press.map(u32::from);
+        let stands = |data: &XdgActivationTokenData| {
+            data.timestamp.elapsed() <= MAX_TOKEN_AGE
+                && (data.user_data.get::<PressStamp>()).is_some_and(|stamp| stamp.0 == press)
+        };
+        stands(data) || self.activation_state.tokens().any(|(_, data)| stands(data))
+    }
+
     /// The core forgets the unused tokens of no client that are older than
     /// `max_age`. A program of `choractl run` activates at its start; a
     /// token nobody used must not live for the life of the core. Tokens
@@ -425,76 +461,4 @@ impl State {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::testing::{Core, wayland::Wayland};
-
-    /// A program can end, or destroy its surface, without a word about its
-    /// inhibitor. The screen must still lock when the person walks away.
-    #[test]
-    fn a_dead_surface_inhibits_no_idleness() {
-        let mut core = Core::new();
-        let mut player = Wayland::connect(&mut core);
-        let video = player.toplevel(&mut core, "video");
-        let advert = player.toplevel(&mut core, "advert");
-        let _on_video = player.inhibit_idle(&mut core, &video.surface);
-        let _on_advert = player.inhibit_idle(&mut core, &advert.surface);
-        player.destroy(&mut core, &advert);
-        assert!(core.state.idle_notifier_state.is_inhibited(), "the video");
-        player.destroy(&mut core, &video);
-        assert!(!core.state.idle_notifier_state.is_inhibited(), "no surface");
-
-        let video = player.toplevel(&mut core, "video");
-        let _on_video = player.inhibit_idle(&mut core, &video.surface);
-        assert!(core.state.idle_notifier_state.is_inhibited(), "the video");
-        drop(player);
-        core.dispatch();
-        core.dispatch();
-        assert!(!core.state.idle_notifier_state.is_inhibited(), "no client");
-    }
-
-    #[test]
-    fn a_client_socket_keeps_a_token_only_with_its_last_press_and_the_focus() {
-        let named = ClientState {
-            name: Some("agent".into()),
-            ..ClientState::default()
-        };
-        named
-            .last_press
-            .store(7, std::sync::atomic::Ordering::Relaxed);
-        assert!(!token_allowed(&named, None, true, Some(7)));
-        assert!(!token_allowed(&named, Some(6), true, Some(7)));
-        assert!(
-            !token_allowed(&named, Some(7), false, Some(7)),
-            "without the focus"
-        );
-        assert!(
-            !token_allowed(&named, Some(7), true, Some(6)),
-            "an injected press"
-        );
-        assert!(!token_allowed(&named, Some(7), true, None), "no real press");
-        assert!(token_allowed(&named, Some(7), true, Some(7)));
-        named
-            .last_press
-            .store(0, std::sync::atomic::Ordering::Relaxed);
-        assert!(
-            !token_allowed(&named, Some(0), true, Some(0)),
-            "no press at all"
-        );
-        assert!(
-            token_allowed(&ClientState::default(), None, false, None),
-            "other clients"
-        );
-    }
-
-    #[test]
-    fn a_token_used_late_or_without_the_focus_does_not_activate() {
-        let fresh = std::time::Duration::from_secs(9);
-        assert!(token_focused_and_fresh(true, fresh));
-        assert!(!token_focused_and_fresh(false, fresh), "without the focus");
-        assert!(
-            !token_focused_and_fresh(true, std::time::Duration::from_secs(11)),
-            "too old"
-        );
-    }
-}
+mod tests;

@@ -933,6 +933,7 @@ fn a_request_event_names_the_request() {
     let event = Event::SurfaceRequested {
         surface: "s1".into(),
         request: SurfaceRequest::Fullscreen,
+        asked: false,
     };
     assert_eq!(
         serde_json::to_value(&event).unwrap(),

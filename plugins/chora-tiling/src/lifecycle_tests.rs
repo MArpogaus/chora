@@ -55,6 +55,26 @@ fn open_with(core: &FakeCore, tiling: &mut Tiling, id: &str, facts: &Value) {
         .unwrap();
 }
 
+/// A program activates its window on its own while the person types in
+/// another one: the keyboard stays. A window that they asked for, as with
+/// a start of a program that runs already, gets it.
+#[test]
+fn only_a_window_that_the_person_asked_for_takes_the_focus() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "asked");
+    for id in ["s1", "s2"] {
+        open(&core, &mut tiling, id);
+    }
+    for (asked, focused) in [(false, "s2"), (true, "s1")] {
+        let event = json!({"event": "surface.requested", "surface": "s1",
+            "request": "activate", "asked": asked});
+        tiling
+            .handle(serde_json::from_value(event).unwrap())
+            .unwrap();
+        assert_eq!(tiling.wm.focused(), Some(focused), "asked {asked}");
+    }
+}
+
 /// A window opens on the tag where the person started its program, and the
 /// keyboard stays where they are now; one that tiling did not start opens
 /// there.
