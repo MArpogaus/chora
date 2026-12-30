@@ -3,7 +3,8 @@
 # asks xdg-desktop-portal for a screencast, the portal picks
 # xdg-desktop-portal-wlr for XDG_CURRENT_DESKTOP=chora, and its stream of
 # an output appears in PipeWire. The chooser of the flavor (fuzzel) is
-# swapped for `head -n 1`, which takes the first output of the list.
+# swapped for `head -n 1`, which takes the first output of the list. The
+# portal also takes gnome-keyring for the secrets of Flatpak programs.
 #
 # Usage: tests/gate-0.9-screencast.sh   BIN: directory with the binaries
 # Environment: LIBEXEC (default /usr/libexec) with xdg-desktop-portal and
@@ -39,6 +40,8 @@ cp "$portals/wlr.portal" "$work/portals/"
 printf '%s\n' '[portal]' 'DBusName=org.freedesktop.impl.portal.desktop.gtk' \
     'Interfaces=org.freedesktop.impl.portal.ScreenCast;org.freedesktop.impl.portal.Screenshot;' \
     'UseIn=chora' >"$work/portals/gtk.portal"
+printf '%s\n' '[portal]' 'DBusName=org.freedesktop.secrets' \
+    'Interfaces=org.freedesktop.impl.portal.Secret;' 'UseIn=gnome' >"$work/portals/gnome-keyring.portal"
 export XDG_DESKTOP_PORTAL_DIR=$work/portals \
     XDG_CURRENT_DESKTOP=chora PIPEWIRE_RUNTIME_DIR=$work/run LIBEXEC=$libexec
 
@@ -59,8 +62,9 @@ xdpw: $(tail -n 20 "$work/xdpw.log")
 portal: $(tail -n 5 "$work/portal.log")
 pipewire: $(tail -n 5 "$work/pipewire.log")"
 for line in "Using portal configuration file '$work/portals/chora-portals.conf' for desktop 'chora'" \
-    "Using wlr.portal for org.freedesktop.impl.portal.ScreenCast (interface specific config)"; do
+    "Using wlr.portal for org.freedesktop.impl.portal.ScreenCast (interface specific config)" \
+    "Using gnome-keyring.portal for org.freedesktop.impl.portal.Secret (interface specific config)"; do
     grep -qF "$line" "$work/portal.log" ||
         fail "the portal log has no line \"$line\": $(grep -i 'using' "$work/portal.log")"
 done
-ok "the portal read chora-portals.conf, picked wlr over gtk and gave the stream of an output as PipeWire $answer"
+ok "the portal read chora-portals.conf, picked wlr over gtk and gnome-keyring for secrets, and gave the stream of an output as PipeWire $answer"

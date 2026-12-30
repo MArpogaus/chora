@@ -1906,7 +1906,8 @@ open, the portal stays. The packages install two files:
 - `/usr/share/xdg-desktop-portal/chora-portals.conf`: for
   `XDG_CURRENT_DESKTOP=chora`, screen sharing and screenshots go through
   `xdg-desktop-portal-wlr`, the other portals through
-  `xdg-desktop-portal-gtk`.
+  `xdg-desktop-portal-gtk`. Flatpak programs keep their logins in
+  `gnome-keyring`, when it is installed (the portal Secret).
 - `/etc/xdg/xdg-desktop-portal-wlr/chora`: fuzzel asks which output or
   window to share. `~/.config/xdg-desktop-portal-wlr/chora` replaces it,
   for example with `chooser_type=none` and `output_name=eDP-1` to share
