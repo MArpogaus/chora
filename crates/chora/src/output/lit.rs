@@ -80,13 +80,18 @@ impl State {
         }
     }
 
-    /// Turns an output on at its old place, or right of the others when one
-    /// of them lies there now.
+    /// Turns an output on at its old place, or right of the others when they
+    /// changed: one of them lies there now, or none touches it any more.
     fn light(&mut self, output: &Output) {
         let area = output_area(output);
-        let taken = self.outputs.iter().any(|o| output_area(o).overlaps(area));
+        let mut edge = area;
+        edge.loc -= (1, 1).into();
+        edge.size += (2, 2).into();
+        let mut others = self.outputs.iter().map(output_area);
+        let fits = others.clone().all(|o| !o.overlaps(area))
+            && (self.outputs.is_empty() || others.any(|o| o.overlaps(edge)));
         let changes = OutputChanges {
-            position: taken.then(|| (self.right_edge(), 0).into()),
+            position: (!fits).then(|| (self.right_edge(), 0).into()),
             ..OutputChanges::default()
         };
         self.set_output(output, OutputConfig::Enabled(changes));
@@ -201,6 +206,24 @@ mod tests {
         core.state.lid_found();
         core.state.settle_outputs();
         assert_eq!(lit(&core), ["DP-1", "eDP-1"]);
+    }
+
+    /// The person scales the monitor while the lid is closed.
+    #[test]
+    fn the_panel_comes_back_without_a_gap() {
+        let mut core = Core::with_renderer();
+        let monitor = core.add_output("DP-1", (64, 48));
+        core.add_output("eDP-1", (64, 48));
+        core.state.lid_moved(true);
+        let changes = OutputChanges {
+            scale: Some(2.0),
+            ..OutputChanges::default()
+        };
+        let config = vec![(monitor, OutputConfig::Enabled(changes))];
+        core.state.configure_outputs(config, true).unwrap();
+        core.state.lid_moved(false);
+        let places = core.state.outputs.iter().map(|o| output_area(o).loc.x);
+        assert_eq!(places.collect::<Vec<_>>(), [0, 32]);
     }
 
     /// The monitors change while the lid is closed: the panel gets other
