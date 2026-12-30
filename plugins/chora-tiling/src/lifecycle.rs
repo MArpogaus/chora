@@ -41,9 +41,11 @@ impl Tiling {
             }
         }
         let changes = self.book.apply(event);
+        let known: Vec<String> = self.wm.windows.iter().map(|w| w.id.clone()).collect();
         self.settle(changes)?;
         self.float_dialog(event);
         self.bring_home(event);
+        self.wm.make_room(&known);
         self.relayout()
     }
 

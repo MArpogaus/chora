@@ -122,6 +122,23 @@ fn a_dialog_stays_over_the_window_that_opened_it() {
     }
 }
 
+/// A new tile lay with half its width over a maximized window, and the
+/// other tiles stayed behind that one. Its dialog leaves it as it is.
+#[test]
+fn a_new_tile_brings_a_maximized_window_back_into_the_tiles() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "tile-over-max");
+    open(&core, &mut tiling, "s1");
+    open(&core, &mut tiling, "s2");
+    tiling.wm.act(&crate::config::Own::ToggleMaximized);
+    open_from(&core, &mut tiling, "s3", Some("s2"));
+    assert!(tiling.sent["s2"].states.maximized, "under its dialog");
+    open(&core, &mut tiling, "s4");
+    for id in ["s1", "s2", "s4"] {
+        assert!(tiling.sent[id].states.tiled, "{id}");
+    }
+}
+
 /// The program list names the token of the program that it starts.
 #[test]
 fn a_program_of_the_list_opens_on_the_tag_where_it_was_chosen() {

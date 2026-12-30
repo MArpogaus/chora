@@ -346,7 +346,8 @@ floating, maximized or fullscreen window leaves the tiles. A floating
 window that filled the screen has its size and its place again afterwards. It
 stays above the tiles, also when one of them has the focus, and
 above a fullscreen window when it was raised after it. A tile that is
-raised over a fullscreen window ends the fullscreen. The dialog
+raised over a fullscreen window ends the fullscreen, and a new tile puts a
+maximized window back into the tiles. The dialog
 of a window, as the one that asks for a file, floats from the start and
 stays above that window, also when a click raises the window. A click or a
 binding raises the window that it focuses, and so does `MOD+m` for the
