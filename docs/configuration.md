@@ -777,11 +777,8 @@ with `settings.reload`:
   the built-in scenes also use `data`, `mono` and `lead`. The
   [style guide](mc-style.md) gives the rules that the styles follow.
   The default sets TeX Gyre Pagella with small caps and old-style figures
-  for the text, from the Fedora package `texlive-tex-gyre`, whose
-  directory `/usr/share/texlive/texmf-dist/fonts/opentype/public/tex-gyre`
-  is not a font directory. The RPM adds it to fontconfig with
-  `/etc/fonts/conf.d/09-chora-tex-gyre.conf`; without the RPM, add it to
-  `CHORA_FONT_DIRS`. On Arch Linux, `tex-gyre-fonts` needs neither. Inter
+  for the text. The packages install it to `/usr/share/fonts/chora`; from a
+  checkout, add `dist/fonts/tex-gyre-pagella` to `CHORA_FONT_DIRS`. Inter
   with tabular figures (`rsms-inter-fonts`, on Arch `inter-font`) sets
   the running head, the notes and the HUD.
 - `chapter.layout`: `number` (the number in the style
@@ -1982,8 +1979,7 @@ The helpers of the scripts
 are recommended too: grim and slurp (screenshots), wl-clipboard
 (`wl-copy`) and libnotify (`notify-send`). The fonts are Inter (Arch
 `inter-font`, Fedora `rsms-inter-fonts`), JetBrains Mono (`ttf-jetbrains-mono`,
-`jetbrains-mono-fonts`) and TeX Gyre Pagella for chora-mc (`tex-gyre-fonts`,
-`texlive-tex-gyre`).
+`jetbrains-mono-fonts`) and TeX Gyre Pagella for chora-mc, in the packages.
 
 - **The panel**: waybar with the configuration of the flavor. It shows only
   modules that need no IPC of sway, in the words of a person: the tags of

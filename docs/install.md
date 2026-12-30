@@ -53,8 +53,8 @@ unless the setting `editor` names one. On Arch Linux: `sudo pacman -S
 "chora (uwsm)" shows on the login screen only when uwsm is installed.
 uwsm is not in Fedora 44; there the session "chora" is the way in.
 
-chora-mc uses the fonts Inter and TeX Gyre Pagella. On Arch Linux,
-install `inter-font` and `tex-gyre-fonts`.
+chora-mc uses the fonts TeX Gyre Pagella, which the packages hold, and
+Inter. On Arch Linux, install `inter-font`.
 
 chora-assistant falls back to the DejaVu faces Sans, Serif and Sans
 Mono when a look names no font. The RPM recommends `dejavu-sans-fonts`,
