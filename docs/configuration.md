@@ -1108,7 +1108,10 @@ pane of a window that the person opened, so that it shows at 1:1 and
 has the keyboard; the fly-out key leaves it. A dialog stands before
 the window that opened it, at the size that it chooses, also when the view
 is full. It takes the camera and the keyboard, unless the person is in
-another program, and the camera goes into the window when it closes. A program that asks for full screen fills
+another program, a face, a list, the view of all windows or the chat,
+and the camera goes into the window when it closes. The window that
+follows the splash screen of a program that the person opened takes them
+as the splash did. A program that asks for full screen fills
 the output while the camera is in it, `state.get` says `fullscreen`, and
 the pane has its size again when the program ends it. The space lies on
 the screen root of the output (`screen:NAME`), not under `root`, so it

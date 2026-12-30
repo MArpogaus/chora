@@ -35,7 +35,7 @@ impl Construct {
     /// process that closed, while the person waits for it in the walk. One
     /// beside a splash that still shows is noted.
     pub(crate) fn follows_a_splash(&mut self, window: &Created) -> bool {
-        let waits = self.window_in_use().is_none() && !self.in_a_face() && !self.chat_types;
+        let waits = self.window_in_use().is_none() && !self.is_elsewhere();
         let Some(started) = self.started.as_mut() else {
             return false;
         };
@@ -56,7 +56,8 @@ impl Construct {
         };
         started.closed = true;
         let beside = started.beside.take();
-        let waits = self.window_in_use().is_none() && !self.in_a_face() && !self.chat_types;
+        let fresh = started.at.elapsed() < LAUNCHED;
+        let waits = fresh && self.window_in_use().is_none() && !self.is_elsewhere();
         match beside.filter(|_| waits) {
             Some(window) => {
                 self.started = None;

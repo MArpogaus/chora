@@ -31,10 +31,10 @@ impl Construct {
         let surface = window.surface.as_str();
         self.dialogs.insert(surface.into(), parent.into());
         self.loose.insert(surface.into());
-        let in_use = self.window_in_use();
+        let in_use = self.window_in_use().or_else(|| self.core_focus.clone());
         let ours = in_use.is_none_or(|used| self.program(&used) == self.program(surface));
+        let elsewhere = self.is_elsewhere();
         self.adopt(surface, &window.label(), Some(&file), Hold::Own, true)?;
-        let elsewhere = self.in_a_face() || self.help || self.list.is_some() || self.chat_types;
         if ours && !elsewhere {
             return self.fly_into_window(surface);
         }
@@ -42,6 +42,20 @@ impl Construct {
             self.opened_aside = Some((surface.to_owned(), Instant::now()));
         }
         Ok(())
+    }
+
+    /// Whether the person is where no window that opens may take them from:
+    /// in a face, a list, the settings, the view of all windows, the chat,
+    /// the launcher or a window of another window manager.
+    pub(crate) fn is_elsewhere(&self) -> bool {
+        let foreign = |surface: &String| !self.own_window(surface);
+        self.in_a_face()
+            || self.help
+            || self.list.is_some()
+            || self.overview.is_some()
+            || self.chat_types
+            || self.launcher_window.is_some()
+            || self.core_focus.as_ref().is_some_and(foreign)
     }
 
     /// The window that a dialog, or a dialog of a dialog, belongs to.

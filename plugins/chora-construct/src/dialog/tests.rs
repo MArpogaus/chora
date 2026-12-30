@@ -4,7 +4,7 @@ use super::*;
 use crate::lifecycle::tests::flavor;
 use chora_kit::{
     runtime::Plugin,
-    testing::{FakeCore, created, created_child, surface},
+    testing::{FakeCore, created, created_child, focus_changed, surface},
 };
 use chora_scene::Event;
 
@@ -79,6 +79,22 @@ fn a_dialog_is_no_larger_than_the_screen() {
     let said = said.lock().unwrap().join("\n");
     assert!(said.contains(&asked), "{said}");
     assert_eq!(construct.panes[2].size, [w, h]);
+}
+
+/// The person types into a window of another window manager, into a pressed
+/// window of another program or into the chat: the dialog takes no keys.
+#[test]
+fn a_dialog_takes_no_keys_from_a_foreign_window_or_the_chat() {
+    for (typed, chat) in [("x1", false), ("s2", false), ("s1", true)] {
+        let (mut construct, core) = full_view(&format!("dialog-keys-{typed}"));
+        construct.event(focus_changed(Some(typed))).unwrap();
+        construct.walk_keys = false;
+        construct.chat_types = chat;
+        opens(&mut construct, &core, "s4", "s1");
+        assert_eq!(construct.inside(), None, "{typed}");
+        let given = core.model().lock().unwrap().focuses.clone();
+        assert!(!given.contains(&Some("s4".into())), "{typed}: {given:?}");
+    }
 }
 
 /// A dialog that takes a seat fills it, as every window there does.

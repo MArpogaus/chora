@@ -42,14 +42,10 @@ impl Construct {
         let surface = created.surface.as_str();
         let pane = (self.panes.iter()).any(|p| p.window() == Some(surface));
         let pressed = (self.core_focus.as_deref()).filter(|f| *f != surface && self.own_window(f));
-        let Some(pressed) = pressed.filter(|_| pane && self.inside().is_none()) else {
+        let dialog = pressed.is_some() && created.parent.as_deref() == pressed;
+        let stays = dialog || self.chat_types || !pane || self.inside().is_some();
+        if stays || pressed.is_none() {
             return Ok(());
-        };
-        if created.parent.as_deref() == Some(pressed) {
-            return self
-                .rt
-                .conn
-                .apply(vec![chora_kit::wm::focus::give(surface)]);
         }
         self.walk_keys = true;
         self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
