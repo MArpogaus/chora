@@ -46,13 +46,23 @@ pub fn applications() -> Vec<Entry> {
 /// `/` names nothing.
 #[must_use]
 pub fn app_name(dirs: &[PathBuf], app_id: &str) -> Option<String> {
+    Some(app(dirs, app_id)?.name).filter(|name| !name.is_empty())
+}
+
+/// The icon of the program with this application id, from the same file as
+/// its [`app_name`]: a name or a path.
+#[must_use]
+pub fn app_icon(dirs: &[PathBuf], app_id: &str) -> Option<String> {
+    Some(app(dirs, app_id)?.icon).filter(|icon| !icon.is_empty())
+}
+
+fn app(dirs: &[PathBuf], app_id: &str) -> Option<Entry> {
     if app_id.contains('/') {
         return None;
     }
     let file = format!("applications/{app_id}.desktop");
     let path = (dirs.iter().map(|dir| dir.join(&file))).find(|path| path.is_file())?;
-    let entry = parse(&crate::read_text(&path, crate::MAX_TEXT).ok()?, &[])?;
-    Some(entry.name).filter(|name| !name.is_empty())
+    parse(&crate::read_text(&path, crate::MAX_TEXT).ok()?, &[])
 }
 
 /// When something was last installed or removed: the times of the folders
