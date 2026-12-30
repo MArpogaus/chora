@@ -56,6 +56,23 @@ fn the_bar_state_changes_only_with_the_tags_or_the_layout() {
     assert!(tiling.bar_changed(), "a window that hides is a change");
 }
 
+/// The bar of each output shows its own layout and its own hidden windows,
+/// also while another output is the current one.
+#[test]
+fn the_bar_state_changes_with_a_hidden_window_of_another_output() {
+    let (mut tiling, _) = on_fake_core("overlay-other");
+    one_window(&mut tiling);
+    tiling.wm.add_window("s2");
+    let area = [400, 0, 400, 300];
+    tiling.wm.set_output("Y", area, area);
+    tiling.wm.press_output("Y");
+    assert!(tiling.bar_changed());
+    tiling
+        .wm
+        .request("s2", chora_scene::SurfaceRequest::Minimize);
+    assert!(tiling.bar_changed(), "a window that hides on X");
+}
+
 /// Pushing the bar records the state once; nothing is fullscreen, so
 /// the bar is not hidden.
 #[test]

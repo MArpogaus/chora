@@ -49,7 +49,7 @@ use crate::{
     config::{Action, Config, Own},
     layout::Layout,
     methods::exported_methods,
-    wm::{Effect, OutputTags, Placement, WINDOW_KEY, Wm},
+    wm::{Effect, Placement, WINDOW_KEY, Wm},
 };
 use chora_kit::wm::{focus::Focus, resize::Resize};
 use chora_kit::{
@@ -210,8 +210,8 @@ struct Tiling {
     last_tag: usize,
     /// Where the person started the programs whose window has not come.
     starts: starts::Starts,
-    /// What the panel was last told: the layout and the tags.
-    bar: Option<(Option<Layout>, usize, Vec<OutputTags>)>,
+    /// What the panel was last told.
+    bar: Option<overlay::BarState>,
     /// The outputs of the core that tiling heard of, of every look.
     screens: HashSet<String>,
     /// The room of the panel while it is away for a moment.
