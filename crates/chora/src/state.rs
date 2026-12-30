@@ -616,6 +616,7 @@ impl State {
     /// ended.
     pub fn after_events(&mut self) {
         self.tell_changed_surfaces();
+        self.end_unheard_focus();
         self.advance_animations();
         self.report_effect_errors();
         self.popups.cleanup();
@@ -1291,6 +1292,16 @@ impl State {
     /// Whether a layer surface that a click focused has the keyboard.
     pub(crate) fn layer_has_keyboard(&self) -> bool {
         self.layer_focus.is_some()
+    }
+
+    /// Ends the focus of a node of a confined client that does not hear its
+    /// keys: the press that allowed it is long gone when it listens later.
+    fn end_unheard_focus(&mut self) {
+        let owner = self.scene.focused_node_owner();
+        let deaf = |owner: &str| !self.ipc.subscribes(owner, "node.key");
+        if owner.is_some_and(|owner| deaf(owner) && self.ipc.confined_client(owner)) {
+            self.scene.unfocus_node();
+        }
     }
 
     /// Tells the clients with `focus.node` when the node that has the
