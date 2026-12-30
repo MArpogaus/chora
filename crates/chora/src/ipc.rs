@@ -4361,6 +4361,32 @@ mod tests {
         assert!(longest * 3 < all, "a turn took {longest:?} of {all:?}");
     }
 
+    /// A script asks much, changes the scene and ends without a look at the
+    /// answers: its last line counts, however long the others take.
+    #[test]
+    fn the_last_line_of_a_client_that_is_gone_still_counts() {
+        let mut core = Core::new();
+        let mut script = core.named("script");
+        for some in (0..2000).collect::<Vec<_>>().chunks(200) {
+            let nodes: Vec<Value> = (some.iter())
+                .map(|n| rect(&format!("n{n}"))["commands"][0].clone())
+                .collect();
+            script.ok(&mut core, "scene.apply", json!({"commands": nodes}));
+        }
+        let mut ends = core.connect();
+        ends.send("hello", json!({"name": "ends", "keep_nodes": true}));
+        for _ in 0..20 {
+            ends.send("scene.query", json!({}));
+        }
+        ends.send("scene.apply", rect("mark"));
+        drop(ends);
+        core.dispatch();
+        while !core.state.ipc.conns_of("ends").is_empty() {
+            core.dispatch();
+        }
+        assert!(core.state.scene.node("mark").is_some());
+    }
+
     #[test]
     fn a_connection_without_hello_closes_at_its_deadline() {
         let mut core = Core::new();

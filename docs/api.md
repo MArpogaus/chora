@@ -1015,7 +1015,7 @@ position of the failed command in the transaction.
 A request is one line of at most 1 MiB (`MAX_LINE`). The core reads a
 longer line to its end, answers it with code 6 and the id `null`, and
 closes the connection. The core works on the requests of a connection for
-at most 50 ms in a turn, then the others have theirs. It holds at most 8 MiB (`MAX_OUTPUT`) of
+about 50 ms in a turn, then the others have theirs. It holds at most 8 MiB (`MAX_OUTPUT`) of
 answers and events that a connection did not read yet; a connection that
 passes this limit closes, so a client reads its socket while it waits. An
 answer that does not fit, for example of a query of all nodes, fails with
