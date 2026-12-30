@@ -2138,7 +2138,10 @@ the user agrees:</p>
 <ul>
 <li>While such a question waits, the client <code>NAME</code> grabs the two keys of
   <code>confirm_keys</code> (default <code>{yes: Alt+y, no: Alt+n}</code>) with <code>input.grab</code>
-  on its own connection. It lets them go when the question ends.</li>
+  on its own connection. It lets them go when the question ends. When
+  another client holds one of them, the agent logs a warning of security,
+  the event has <code>keys: {yes: "", no: ""}</code>, and the card says that only its
+  buttons answer.</li>
 <li>Only these keys and the buttons of a HUD (<code>voice.confirm.answer</code>)
   answer it. A spoken yes, an always word and a yes of
   the method <code>voice.confirm</code> count as nothing. A spoken no, a new
@@ -3006,8 +3009,9 @@ stdin and stdout of the agent, one message per line. Module <code>agents.rs</cod
   <code>phrases.details</code>. The history of the LLM gets the spoken text.</li>
 <li>Questions: a permission request is spoken as <code>agent_asks</code> ("Atlas
   möchte notes.txt ändern. Erlauben?": the file name of a path title
-  and a verb for the kind). It waits from when it is spoken, so it
-  also waits while the agent sleeps; the state is <code>confirming</code>. Yes and no words, <code>voice.confirm</code>, or "NAME, ja"
+  and a verb for the kind). It waits from when it is spoken. While
+  the agent sleeps, the question shows without a word and waits without an
+  end; its time runs from when the agent wakes. The state is <code>confirming</code>. Yes and no words, <code>voice.confirm</code>, or "NAME, ja"
   answer it, with the exception below; two unclear answers or
   <code>agent_permission_s</code> without one are a no. A request of the kind
   <code>read</code>, <code>search</code> or <code>think</code> that offers <code>allow_once</code> is a normal

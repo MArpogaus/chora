@@ -1832,7 +1832,7 @@ group deeper in the tree has no effect.</p>
 <tr>
 <td><code>clip</code></td>
 <td>group, rect, image, shader</td>
-<td><code>{"radius": r}</code>: the node and its descendants show only inside its size, with corners rounded by <code>r</code> logical pixels, and take pointer input only there; the node becomes a layer; the popups of the windows in a group that only clips show in front of the group and outside its size, but not under a mesh, an effect or a plane; <code>null</code> removes the clip</td>
+<td><code>{"radius": r}</code>: the node and its descendants show only inside its size, with corners rounded by <code>r</code> logical pixels, and take pointer input only there; the node becomes a layer; the popups of the windows in a group that only clips show in front of the group and outside its size; a mesh, an effect, a plane or a 3D context between or around them keeps them inside its own size; <code>null</code> removes the clip</td>
 </tr>
 <tr>
 <td><code>effects</code></td>
@@ -1970,7 +1970,9 @@ owner and the window manager learn of it from <code>layers.dropped</code>, whose
 <code>keyboard</code> names such a focused window. During a press, the core maps
 every motion through the plane that the press hit, also outside it; where
 the plane shows the pointer behind the eye, the last point stays. The popups of a window under a
-plane stay inside the geometry of the window. The pin ends with the release
+plane stay inside the geometry of the window. All others stay inside the
+work area of the output that shows the window, those of a fullscreen window
+inside the whole output. The pin ends with the release
 of the last button, when the node leaves the scene or the layer budget
 leaves its plane out, or where another grab takes the pointer: when a popup
 opens during a press, an interactive move starts, or a client starts a drag
@@ -2523,8 +2525,8 @@ refuses its virtual outputs, so <code>cube.open</code> fails with code 9, and
 without a face it pulls no window out and drops none on one. If the
 call still fails, the window stays a window of the manager that got
 it, at the place that manager chose, and the construct logs the error. So a move from face to face looks like a move inside that window
-manager. <code>chora-xp</code> and <code>chora-mc</code> grab no <code>move</code> and so receive no
-drag.</p>
+manager. <code>chora-xp</code> goes on with a drag that it receives, as
+<code>chora-tiling</code> does. <code>chora-mc</code> grabs no <code>move</code> and so receives no drag.</p>
 <p><code>chora-xp</code> gives by itself on a virtual output: when the drag of a title
 bar is more than 8 pixels outside the output where it started, the
 window goes with the drag
@@ -2643,11 +2645,11 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 <tbody>
 <tr>
 <td><code>surface.created</code></td>
-<td>a toplevel waits for a plugin: surface id, <code>app_id</code>, title, and <code>decoration</code>: <code>server</code> when the client asked for a frame of the plugins through <code>xdg-decoration</code>, <code>client</code> when it draws its own. <code>to</code> names the window manager that the core reserved it for (see <a href="#window-managers">Window managers</a>). <code>pid</code> is the process of the client as the socket reports it, a hint that a pid namespace can hide; <code>token</code> is the activation token that mapped the surface, when one did, and <code>asked: true</code> that it carries the last press of the person, who pressed nothing since: they asked for this window, so a look may give it the keyboard over a field that has it. A token only reaches this event when the client asked for activation before its first commit. An activation in the same batch of requests counts too, as in foot. The core sends the event at the end of that batch. <code>parent</code> is the surface of the xdg parent of a dialog, as it is at the first commit, when it has one, also of a dialog that another client opens for a window through <code>xdg-foreign</code>, as the desktop portal does for a file; a later <code>set_parent</code> sends no event.</td>
+<td>a toplevel waits for a plugin: surface id, <code>app_id</code>, title, and <code>decoration</code>: <code>server</code> when the client asked for a frame of the plugins through <code>xdg-decoration</code>, <code>client</code> when it draws its own. <code>to</code> names the window manager that the core reserved it for (see <a href="#window-managers">Window managers</a>). <code>pid</code> is the process of the client as the socket reports it, a hint that a pid namespace can hide; <code>token</code> is the activation token that mapped the surface, when one did, and <code>asked: true</code> that it carries the last press of the person, who pressed nothing since: they asked for this window, so a look may give it the keyboard over a field that has it. A token only reaches this event when the client asked for activation before its first commit. An activation in the same batch of requests counts too, as in foot. The core sends the event at the end of that batch. <code>parent</code> is the surface of the xdg parent of a dialog, as it is at the first commit, when it has one, also of a dialog that another client opens for a window through <code>xdg-foreign</code>, as the desktop portal does for a file; a later parent comes with <code>surface.changed</code>.</td>
 </tr>
 <tr>
 <td><code>surface.changed</code></td>
-<td>surface id, <code>app_id</code>, title, size and <code>decoration</code>, after any of them changed; never before the <code>surface.created</code> of the surface, which holds what it is by then</td>
+<td>surface id, <code>app_id</code>, title, size, <code>decoration</code> and <code>parent</code>, after any of them changed; <code>parent</code> is the surface of the xdg parent now, and absent without one: the desktop portal names the window that asks only after the first commit of its dialog; never before the <code>surface.created</code> of the surface, which holds what it is by then</td>
 </tr>
 <tr>
 <td><code>surface.destroyed</code>, <code>surface.detached</code></td>
@@ -2663,7 +2665,7 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 </tr>
 <tr>
 <td><code>surface.requested</code></td>
-<td>surface id and <code>request</code>: <code>activate</code>, <code>close</code>, <code>fullscreen</code>, <code>unfullscreen</code>, <code>maximize</code>, <code>unmaximize</code> or <code>minimize</code>; a client or a taskbar asks, and plugins decide. <code>asked: true</code> on an <code>activate</code> says that the person stands behind it and pressed nothing since: a taskbar asks, the activation token names the last press that its client got, or a program that they started in the last 10 s has not used its token yet. Without <code>asked</code>, the client asks on its own, maybe while the person types elsewhere, so a look only marks the window</td>
+<td>surface id and <code>request</code>: <code>activate</code>, <code>close</code>, <code>fullscreen</code>, <code>unfullscreen</code>, <code>maximize</code>, <code>unmaximize</code> or <code>minimize</code>; a client or a taskbar asks, and plugins decide. <code>asked: true</code> on an <code>activate</code> says that the person stands behind it and pressed nothing since: a taskbar asks, the activation token names the last press that its client got, or it answers their last command, a click on a node or a bar or a start whose token still waits, for at most 10 s. Without <code>asked</code>, the client asks on its own, maybe while the person types elsewhere, so a look only marks the window</td>
 </tr>
 <tr>
 <td><code>node.requested</code></td>
@@ -2687,7 +2689,7 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 </tr>
 <tr>
 <td><code>pointer.entered</code>, <code>pointer.left</code></td>
-<td>the pointer came over or left the top node under it that takes input: node, and for <code>pointer.entered</code> <code>moved</code>: false when the scene moved under a pointer that stood still; not during a drag of a node or while locked; <code>pointer.entered</code> has <code>injected: true</code> when the move of the pointer came from <code>input.inject</code>, which a client that takes a hover for the user, such as a window manager that focuses the window under the pointer, must ignore; <code>pointer.left</code> has no flag, as it only ends a hover</td>
+<td>the pointer came over or left the top node under it that takes input: node, and for <code>pointer.entered</code> <code>moved</code>: false when the scene moved under a pointer that stood still; not during a drag of a node, while a menu of a program is open or while locked; <code>pointer.entered</code> has <code>injected: true</code> when the move of the pointer came from <code>input.inject</code>, which a client that takes a hover for the user, such as a window manager that focuses the window under the pointer, must ignore; <code>pointer.left</code> has no flag, as it only ends a hover</td>
 </tr>
 <tr>
 <td><code>pointer.pressed</code></td>
@@ -2826,9 +2828,13 @@ expects (D59). Each warning has a stable <code>code</code>, the <code>node</code
 </tr>
 </tbody>
 </table>
-<p>The pixel budget of a frame is 64 Mi pixels. The layers that do not fit
-into a frame because of other layers are no warning: the event
-<code>layers.dropped</code> tells them when the frame shows.</p>
+<p>The pixel budget of a frame is 64 Mi pixels on an output of up to 1920x1200
+physical pixels. On a larger output it grows with the pixels, up to 128 Mi.
+When it is short, the decorations stay out first: a rect or a shader node
+without children that reads no node and no output, and is not in the band
+<code>background</code>, takes only what the other layers of the frame leave. The
+layers that do not fit into a frame because of other layers are no warning:
+the event <code>layers.dropped</code> tells them when the frame shows.</p>
 <p><code>choractl apply FILE</code> reads one list of commands as JSON, from standard
 input when the file is <code>-</code>. It prints nothing when it applied and the
 reason when not, so the exit code is the answer. It prints each warning
@@ -3103,6 +3109,10 @@ as for a new toplevel, else to the first grab, and the moves and the
 release of that press go to the same client. Revoking
 <code>input.grab-any</code> drops the registrations of grabs that need no modifier
 and ends a held one.</p>
+<p>A key of a binding is the keysym of the key without Shift, so
+<code>Super+Shift+7</code> names Shift. A symbol that the layout has only with Shift
+needs no Shift in the binding: <code>Super+slash</code> is Super, Shift and 7 on a
+German keyboard, unless a client binds <code>Super+Shift+7</code> itself.</p>
 <p>A key grab is held from the press of its key until one of its modifiers
 Ctrl, Alt or Super goes up; a grab without any of them ends with the
 release of its own key. Shift does not end a key grab. Each press of
@@ -3272,7 +3282,9 @@ the main socket, which has mode 0700. The core refuses a directory that
 another user owns, that has group or other bits, or that is a symlink,
 and logs the reason. <code>capabilities</code> says what a
 connection through it may do; <code>clients.yaml</code> and <code>clients up</code> fill it
-in. <code>choractl clients create agent</code> prints its path:</p>
+in. <code>choractl clients create agent</code> prints its path. A program connects
+through it with that path in <code>CHORA_SOCKET</code>. The main socket then refuses
+the name with code 7:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"jsonrpc"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2.0"</span><span class="p">,</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"clients.create"</span><span class="p">,</span><span class="w"> </span><span class="nt">"params"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"agent"</span><span class="p">,</span><span class="w"> </span><span class="nt">"capabilities"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"screen.capture"</span><span class="p">]}}</span>
 </code></pre></div>
 <ul>
@@ -3368,7 +3380,7 @@ socket, with these exceptions:</p>
   name.</li>
 <li>The input method needs the grant <code>input.inject</code>.</li>
 <li>Output management, the session lock, both foreign toplevel protocols,
-  the security context manager, idle inhibit and idle notify are not
+  the importer of <code>xdg-foreign</code>, the security context manager, idle inhibit and idle notify are not
   offered. On Wayland the client cannot lock the session, list the
   windows, control the windows of others, open a socket of its own or
   keep the screen awake. On <code>ipc.sock</code>, <code>focus_node</code> and <code>focus</code> take the
@@ -3495,8 +3507,13 @@ whose origin is (0, 0), or in the coordinates of the node.</p>
 <li>A capture fails while the session is locked, and when the PNG file is
   larger than 5 MiB; a smaller <code>max_side</code> helps then.</li>
 </ul>
-<p><code>choractl capture FILE</code> saves a picture, for example
-<code>choractl --name agent capture --node s1 window.png</code>.</p>
+<p><code>choractl capture FILE</code> saves a picture. The name of <code>--name</code> needs a
+grant, and it must be a name of its own: that of a client socket or of a
+running <code>choractl mcp</code>, such as <code>agent</code>, fails with code 7 (see
+<a href="#client-sockets">Client sockets</a>):</p>
+<div class="highlight"><pre><span></span><code><span class="gp">$ </span>choractl<span class="w"> </span>grant<span class="w"> </span>shots<span class="w"> </span>screen.capture
+<span class="gp">$ </span>choractl<span class="w"> </span>--name<span class="w"> </span>shots<span class="w"> </span>capture<span class="w"> </span>--node<span class="w"> </span>s1<span class="w"> </span>window.png
+</code></pre></div>
 <h2 id="recording">Recording<a class="headerlink" href="#recording" title="Permanent link">&para;</a></h2>
 <p>A recording saves frames whose motion does not depend on the speed of
 the renderer. It is for demo media and tests of a headless session.</p>
@@ -3647,7 +3664,9 @@ scale the scene shows:</p>
   answers ok or the error, without sending input.</li>
 </ul>
 <p><code>choractl inject</code> reads the list of events as JSON, for example
-<code>echo '[{"text": {"text": "ls\n"}}]' | choractl --name agent inject</code>.
+<code>echo '[{"text": {"text": "ls\n"}}]' | choractl --name typist inject</code> after
+<code>choractl grant typist input.inject</code>. As for a capture, the name is one of
+its own.
 <code>choractl inject --dry-run</code> checks the events without sending input.</p>
 <h2 id="plugin-methods">Plugin methods<a class="headerlink" href="#plugin-methods" title="Permanent link">&para;</a></h2>
 <p>A plugin exports methods, and other clients call them by the client name

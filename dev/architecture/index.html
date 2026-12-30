@@ -1775,7 +1775,10 @@ whole before it applies it. If one part fails, the core changes nothing and
 answers <code>failed</code>. One output must stay on. When the last monitor that is on
 goes away, the core turns on an output that was off. While the lid of a
 laptop is closed and a monitor is on, its panel is off, since a closed lid
-does not unplug it; the panel lights again when the lid opens. After a change, the core places
+does not unplug it; the panel lights again when the lid opens. An output
+that gets another size, for example by its scale, moves the outputs right of
+it and below it along with its edges, unless the configuration names a new
+position. After a change, the core places
 the layer surfaces again and announces the outputs to plugins (see
 <a href="../api/#ipc-methods">API</a>). On winit, the window decides the mode, and the
 output cannot turn off. Headless outputs accept every change; tests add and
@@ -2060,7 +2063,9 @@ behind it. A file that fails to decode rejects the transaction.</p>
    consumes the event or lets it pass.</li>
 <li>The focused surface gets each event that no plugin consumed. Pointer
    events go to the topmost node under the cursor that accepts input. The
-   inverse of the camera maps the cursor to scene coordinates.</li>
+   inverse of the camera maps the cursor to scene coordinates.
+   The pinch, the swipe and the hold of a touchpad go to that surface too;
+   no plugin gets them.</li>
 </ol>
 <p>Plugins set the focus. The core changes it in three cases only:</p>
 <ul>
@@ -2073,10 +2078,11 @@ grabs, the keyboard interactivity of <code>wlr-layer-shell</code> and
 <code>ext-session-lock</code>, the locks and confinements of <code>pointer-constraints</code>,
 and <code>text-input</code> with <code>input-method</code>. Activation requests of
 <code>xdg-activation</code> and of taskbars go to plugins as <code>surface.requested</code>,
-which says whether the person asked. A window that asks on its own gets a
-mark in a look and never the keyboard. A
+which says whether the person asked. A window that asks on its own never
+gets the keyboard; tiling and xp mark it. A
 layer surface that takes the keyboard exclusively, for example a launcher,
-has it from its first commit until it goes away, and it closes an open menu.</p>
+has it from its first commit until it goes away, and it closes an open menu.
+A layer surface whose client has no <code>wl_keyboard</code> takes none.</p>
 <p>A click gives the keyboard to a layer surface that accepts it on demand,
 and ends the keyboard focus of a node.
 The layer surface keeps it until one of these occurs:</p>
@@ -2118,7 +2124,8 @@ last key or button event that its client got. A release counts, so a menu
 opens on F10 when the key goes up.
 An open menu keeps the keyboard until the focus moves to another window,
 or from its window to none. The menu then closes, so that no key goes to a
-menu out of sight.</p>
+menu out of sight. While it is open, no plugin hears which node the pointer
+enters, so a look with <code>follow_mouse</code> leaves the menu open.</p>
 <h2 id="safety-layer">Safety layer<a class="headerlink" href="#safety-layer" title="Permanent link">&para;</a></h2>
 <p>The safety layer is the only built-in behavior (see
 <a href="../vision/#principles">Vision</a>). No plugin and no IPC client can change it.</p>
@@ -2215,7 +2222,7 @@ socket of <code>choractl</code> changes grants and makes client sockets (see <a 
   <code>wp-security-context-v1</code>. Those clients do not see the privileged
   protocols: the layer shell, the session lock, the input method, both
   foreign toplevel protocols, output management, both screencopy protocols
-  with their sources, and the security context manager itself.</li>
+  with their sources, the importer of <code>xdg-foreign</code>, and the security context manager itself.</li>
 <li>The IPC methods <code>input.inject</code> and <code>screen.capture</code> need a <strong>grant</strong>
   of the user for the client name: <code>choractl grant NAME CAPABILITY</code>.
   A grant protects against mistakes of agents. It is no barrier against

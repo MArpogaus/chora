@@ -2081,6 +2081,11 @@ Its settings:</p>
 <td>the clocks of every look read <code>3:05 PM</code> or <code>15:05</code>, at once; <code>null</code> leaves each look to its own format: xp 12 hours, the others 24</td>
 </tr>
 <tr>
+<td><code>display.scales</code></td>
+<td>the scale of a screen in percent, from 10 to 1000, by its name; <code>{}</code> (default)</td>
+<td>each look gives a screen its scale at the start and when its cable comes back; a screen without one keeps the scale that it has. A kanshi profile that names a scale sets it too, so use one of the two</td>
+</tr>
+<tr>
 <td><code>effects.motion</code></td>
 <td><code>true</code>, <code>false</code>, <code>null</code> (default)</td>
 <td><code>false</code>: no window wobbles, pours into its button, glides to its place or fades, and no text of mc writes itself; <code>true</code> and <code>null</code> leave each look its own <code>effects</code></td>
@@ -2097,6 +2102,9 @@ Its settings:</p>
 <span class="w">  </span><span class="nt">dark</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="nt">clock</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">hours</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">24</span>
+<span class="nt">display</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">scales</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">eDP-1</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">150</span>
 </code></pre></div>
 <p><code>choractl set appearance.dark true</code> is the one door of a change: it
 checks the value by the schema, saves the file and emits
@@ -2524,7 +2532,9 @@ media keys of the volume take one row, <code>Vol+ / Vol- / Mute</code> with the 
 "Volume up / Volume down / Mute". The list is built each time it opens and again when the
 settings reload, so a binding that the file gains shows at once. It takes
 the keyboard with <code>focus_node</code> while it shows: <code>Esc</code>, <code>MOD+F1</code>, <code>MOD+slash</code> or a
-click outside closes it, and the window that had the keys gets them back.</p>
+click outside closes it, and the window that had the keys gets them back.
+On a keyboard with the slash on Shift and 7, as the German one, <code>MOD+slash</code>
+is <code>MOD+Shift+7</code>, which moves the window to tag 7: use <code>MOD+F1</code> there.</p>
 <p>In tiling, mc and the construct the key list and the settings also close when
 a window takes the keyboard, such as a terminal that you start while they
 show, or another look, such as the desktop in a face that you click. In mc a window lends them its keyboard and has it back when they close.
@@ -3000,11 +3010,8 @@ with <code>settings.reload</code>:</p>
   the built-in scenes also use <code>data</code>, <code>mono</code> and <code>lead</code>. The
   <a href="../mc-style/">style guide</a> gives the rules that the styles follow.
   The default sets TeX Gyre Pagella with small caps and old-style figures
-  for the text, from the Fedora package <code>texlive-tex-gyre</code>, whose
-  directory <code>/usr/share/texlive/texmf-dist/fonts/opentype/public/tex-gyre</code>
-  is not a font directory. The RPM adds it to fontconfig with
-  <code>/etc/fonts/conf.d/09-chora-tex-gyre.conf</code>; without the RPM, add it to
-  <code>CHORA_FONT_DIRS</code>. On Arch Linux, <code>tex-gyre-fonts</code> needs neither. Inter
+  for the text. The packages install it to <code>/usr/share/fonts/chora</code>; from a
+  checkout, add <code>dist/fonts/tex-gyre-pagella</code> to <code>CHORA_FONT_DIRS</code>. Inter
   with tabular figures (<code>rsms-inter-fonts</code>, on Arch <code>inter-font</code>) sets
   the running head, the notes and the HUD.</li>
 <li><code>chapter.layout</code>: <code>number</code> (the number in the style
@@ -4379,7 +4386,8 @@ of the bar is the door.</p>
 systemd user target <code>chora-&lt;name&gt;.target</code>. <code>chora-flavor &lt;name&gt;</code> looks for
 the directory in <code>~/.config/chora/flavors/</code> first and then in
 <code>/usr/share/chora/flavors/</code>. It imports <code>WAYLAND_DISPLAY</code>, <code>CHORA_SOCKET</code>,
-<code>CHORA_FLAVOR_DIR</code> (the directory that it found) and the X11 <code>DISPLAY</code> of
+<code>CHORA_FLAVOR_DIR</code> (the directory that it found), <code>CHORA_SHARED_DIR</code> (the
+scripts that every look shares) and the X11 <code>DISPLAY</code> of
 <code>xwayland-satellite</code> into the systemd user manager. So every unit of the
 flavor starts with them. It links the units of the directory, tells
 systemd that chora is ready, and starts the target. The target starts the
@@ -4512,8 +4520,7 @@ The helpers of the scripts
 are recommended too: grim and slurp (screenshots), wl-clipboard
 (<code>wl-copy</code>) and libnotify (<code>notify-send</code>). The fonts are Inter (Arch
 <code>inter-font</code>, Fedora <code>rsms-inter-fonts</code>), JetBrains Mono (<code>ttf-jetbrains-mono</code>,
-<code>jetbrains-mono-fonts</code>) and TeX Gyre Pagella for chora-mc (<code>tex-gyre-fonts</code>,
-<code>texlive-tex-gyre</code>).</p>
+<code>jetbrains-mono-fonts</code>) and TeX Gyre Pagella for chora-mc, in the packages.</p>
 <ul>
 <li><strong>The panel</strong>: waybar with the configuration of the flavor. It shows only
   modules that need no IPC of sway, in the words of a person: the tags of
@@ -4694,7 +4701,8 @@ profile mobile {
 }
 </code></pre></div>
 <p>A copy of the directory in <code>~/.config/chora/flavors/tiling/</code> replaces it,
-also the configuration of waybar. <code>systemctl --user edit UNIT</code> changes a
+also the configuration of waybar. The scripts of the folder <code>shared</code> still come from
+the package, unless <code>~/.config/chora/flavors/shared/</code> exists. <code>systemctl --user edit UNIT</code> changes a
 single unit. A user who enabled <code>waybar.service</code> of the waybar package
 gets a second panel; <code>systemctl --user disable waybar.service</code> ends it.</p>
 <h3 id="the-xp-flavor">The XP flavor<a class="headerlink" href="#the-xp-flavor" title="Permanent link">&para;</a></h3>
@@ -4753,7 +4761,8 @@ reads the insets of a slice in pixels of the file. The pictures:</p>
 <li>a taskbar at the bottom of the work area of each output, with the start
   button, one button per window of the current desktop, four desktop
   buttons and a clock; the button of a window that asks for you on its own
-  is orange until you go there, and your keys stay where you type;</li>
+  is orange until you go there, also when its window is on another desktop,
+  and your keys stay where you type;</li>
 <li>the start menu with the full name of the account (the login name when
   the comment of the account is empty), two pinned rows, Terminal with
   "Type commands" and Chat with a helper with "Ask the helper in your
@@ -4806,7 +4815,9 @@ LibreOffice of a build without the Wayland plugin does, needs
 once and gets the messages of a program that opens no window.</p>
 <p>A click on a window raises and focuses it. The dialogs that it opened stay above
 it. A drag of a title bar moves the
-window, and a double click maximizes it. <code>chora-xp</code> claims the box around the work areas
+window, and a double click maximizes it. A program that draws its own title
+bar, as Firefox does, moves the same way, and a drag of that bar pulls a
+maximized window off in its size of before. <code>chora-xp</code> claims the box around the work areas
 of its outputs (D55). <code>--output NAME</code> limits it to some outputs. A window
 dragged out of these work areas goes to the window manager whose claim
 holds the drop point, with <code>remove</code> and <code>to</code>. Without one there, or when
@@ -5079,7 +5090,8 @@ Display Properties, 404 by 455 pixels, drawn in the same way. It opens on
 the tab that was open when it last closed, Themes the first time. Apply
 and OK change the setting <code>wallpaper</code>, as <code>settings.set</code> does, and set
 the scale of the output of the dialog with <code>output.configure</code> of the
-core. Cancel and the close button close it without a change:</p>
+core and in <a href="#system-settings"><code>display.scales</code></a>, so that every look keeps
+it. Cancel and the close button close it without a change:</p>
 <ul>
 <li><strong>Themes</strong> shows the sample of the theme: the wallpaper with an active
   window and the Recycle Bin. Luna is the only theme, so the list,
@@ -5443,7 +5455,7 @@ that the file leaves out takes its default:</p>
 <tr>
 <td><code>launcher</code></td>
 <td><code>fuzzel</code></td>
-<td>Run in the start menu, and All Programs when no desktop file lists a program. With <code>fuzzel</code> alone, Run is a box in the look of XP that lists the installed programs, sorted by name; text that matches no row finds programs by their keywords or runs as a command when its program is installed, and after any other text the list shows again under the row <code>Nothing found for "TEXT"</code>. Another command runs as it is</td>
+<td>Run in the start menu, and All Programs when no desktop file lists a program. With <code>fuzzel</code> alone, Run is a box in the look of XP that lists the installed programs in the language of the session, sorted by name, the settings page of a program at the end; text that matches no row finds programs by their keywords or runs as a command when its program is installed, and after any other text the list shows again under the row <code>Nothing found for "TEXT"</code>. Another command runs as it is</td>
 </tr>
 <tr>
 <td><code>file_manager</code></td>
