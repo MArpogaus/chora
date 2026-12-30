@@ -192,11 +192,17 @@ class Idle(Scripts):
 SYSTEMCTL = """#!/bin/sh
 echo "systemctl $*" >>"$FAKES/calls"
 case "$*" in *" import-environment "*CHORA_SHARED_DIR*) echo "$CHORA_SHARED_DIR" >"$FAKES/shared-dir" ;; esac
+[ "$*" != "--user import-environment" ] || env | grep "^XCURSOR_THEME=" >>"$FAKES/manager"
 case "$*" in
 *" is-active "*) [ -e "$FAKES/chora-runs" ] ;;
 *" show -P ActiveState "*) [ ! -e "$FAKES/chora-runs" ] || echo active ;;
 *" stop chora@"*) rm "$FAKES/chora-runs" ;;
 *" show-environment") cat "$FAKES/manager" ;;
+*" unset-environment "*)
+    shift 2
+    for name; do sed -i "/^$name=/d" "$FAKES/manager"; done
+    ;;
+*" --wait start "*) cp "$FAKES/manager" "$FAKES/during" ;;
 esac
 """
 LOGINCTL = """#!/bin/sh
@@ -233,10 +239,22 @@ class Logins(Scripts):
         self.assertEqual(self.run_script(SHARED / "power.sh", "logout", XDG_SESSION_ID="c2"), 0)
         self.assertEqual(self.lines("calls")[-2:], ["choractl quit", "loginctl terminate-session c2"])
 
+    def session(self, look, **more):
+        return self.run_script(ROOT / "dist" / "session" / "chora-session", look, **more)
+
+    def test_the_mouse_pointer_of_xp_stays_in_xp(self):
+        self.assertEqual(self.session("xp", XCURSOR_THEME="ModernXP"), 0)
+        self.assertIn("XCURSOR_THEME=ModernXP", self.lines("during"))
+        self.assertNotIn("XCURSOR_THEME=ModernXP", self.lines("manager"), "GNOME gets the pointer of xp")
+        with (self.fakes / "manager").open("a") as manager:
+            manager.write("XCURSOR_THEME=ModernXP\n")
+        self.assertEqual(self.session("tiling"), 0)
+        self.assertNotIn("XCURSOR_THEME=ModernXP", self.lines("during"), "tiling gets the pointer of xp")
+
     def login(self, before):
         (self.fakes / "chora-runs").touch()
         (self.fakes / "login").write_text(before)
-        return self.run_script(ROOT / "dist" / "session" / "chora-session", "xp")
+        return self.session("xp")
 
     def test_a_login_ends_the_chora_that_the_one_before_left(self):
         for before in ("closing\n", "Failed to get path for session 'c2': No session 'c2' known\n"):
