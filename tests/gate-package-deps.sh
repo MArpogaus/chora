@@ -1,7 +1,8 @@
 #!/bin/bash
 # Fails when the packages of chora lack the programs it needs: the RPM
 # and the Arch package require fuzzel 1.11 or later and fontconfig, and
-# recommend the DejaVu fonts.
+# recommend the DejaVu fonts. No package of TeX may come with it: the font
+# of chora-mc is in the packages, and the one of Fedora pulls in 330 MB.
 #
 # Usage: tests/gate-package-deps.sh [--rpm FILE]
 #   --rpm FILE  read the metadata of the built RPM with rpm -qp
@@ -51,6 +52,10 @@ expect "$rpm_where" "$fontconfig_pattern" "$requires" "Requires fontconfig"
 for font in dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts; do
     expect "$rpm_where" "$font" "$recommends" "Recommends $font"
 done
+if grep -q texlive <<<"$requires$recommends"; then
+    echo "FAIL $rpm_where: a package of TeX comes with chora"
+    failed=1
+fi
 
 depends=$(grep '^depends=' dist/arch/PKGBUILD)
 optdepends=$(sed -n '/^optdepends=(/,/^)/p' dist/arch/PKGBUILD)

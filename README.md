@@ -73,9 +73,9 @@ sudo pacman -S --asdeps uwsm foot fuzzel waybar swaybg swayidle swaylock kanshi
 [Flavors](https://marpogaus.github.io/chora/configuration/#flavors)
 describes the sessions and the flavors. The packages also hold the voice
 agent `chora-voice` with its user unit, and the experiments `chora-mc`
-and `chora-construct`. chora-mc uses the fonts Inter and TeX Gyre
-Pagella. The RPM recommends them. On Arch Linux, install `inter-font`
-and `tex-gyre-fonts`.
+and `chora-construct`. chora-mc uses the fonts TeX Gyre Pagella, which
+the packages hold, and Inter. The RPM recommends it. On Arch Linux, install
+`inter-font`.
 
 ### Fedora Atomic and secureblue
 

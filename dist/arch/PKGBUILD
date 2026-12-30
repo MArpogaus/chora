@@ -9,8 +9,8 @@ arch=(x86_64)
 url='https://github.com/MArpogaus/chora'
 # The code is GPL-3.0-or-later; the theme of the XP flavor adds artwork,
 # fonts and a wallpaper under their own licenses (flavors/xp/theme/README.md),
-# chora-voice the MIT model of Silero VAD.
-license=('GPL-3.0-or-later AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.1-or-later AND MIT AND OFL-1.1 AND CC-BY-SA-4.0')
+# chora-voice the MIT model of Silero VAD, chora-mc its font.
+license=('GPL-3.0-or-later AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.1-or-later AND MIT AND OFL-1.1 AND CC-BY-SA-4.0 AND LPPL-1.3c')
 depends=(fontconfig 'fuzzel>=1.11' gcc-libs glibc libdisplay-info libdrm libinput libxkbcommon mesa seatd systemd-libs wayland)
 makedepends=(cargo pkgconf)
 optdepends=(
@@ -35,7 +35,6 @@ optdepends=(
   'xwayland-satellite: X11 programs'
   'xdg-desktop-portal-wlr: screen sharing'
   'xdg-desktop-portal-gtk: the other portals, such as the file chooser'
-  'tex-gyre-fonts: the text of chora-mc, TeX Gyre Pagella'
   'python: the collectors of chora-mc'
   'pipewire: the microphone and the speaker of chora-voice (pw-record, pw-play)'
   'podman: the Gufo model servers of chora-voice'
@@ -97,6 +96,10 @@ package() {
     -t "$pkgdir/usr/share/chora/flavors/tiling/waybar/icons/"
   install -Dm644 dist/shaders/* -t "$pkgdir/usr/share/chora/shaders/"
   install -Dm644 dist/plugins/* -t "$pkgdir/usr/share/chora/plugins/"
+  # The text of chora-mc.
+  install -Dm644 dist/fonts/tex-gyre-pagella/*.otf -t "$pkgdir/usr/share/fonts/chora/"
+  install -Dm644 dist/fonts/tex-gyre-pagella/GUST-FONT-LICENSE.txt dist/fonts/tex-gyre-pagella/README.md \
+    -t "$pkgdir/usr/share/licenses/chora/tex-gyre-pagella/"
   # chora-mc has its scenes, settings and shaders built in; the collectors
   # that fill the scenes run from here.
   install -Dm755 plugins/chora-mc/collectors/* -t "$pkgdir/usr/share/chora/mc/collectors/"
