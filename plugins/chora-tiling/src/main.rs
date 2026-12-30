@@ -3764,6 +3764,8 @@ exec sleep 30"#;
             assert_eq!(german, does);
         }
         assert_eq!(done("ask-lock", "Lock", "no", "C"), "swaylock -f\n");
+        let typed = done("ask-typed", "shutdown", "no", "de_DE.UTF-8");
+        assert_eq!(typed, "", "a word that is no row of the menu");
     }
 
     /// foot starts at a size of its own, and the tile gives it another: vi

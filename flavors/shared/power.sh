@@ -21,27 +21,30 @@ ask() {
 }
 choice=$1
 if [ -z "$choice" ]; then
-    choice=$(ask "$prompt" "$lock" "$logout" "$restart" "$shutdown") || exit 0
-    case $choice in
-    "$logout" | "$restart" | "$shutdown")
-        [ "$(ask "$choice?  " "$cancel" "$choice")" = "$choice" ] || exit 0
-        ;;
+    row=$(ask "$prompt" "$lock" "$logout" "$restart" "$shutdown") || exit 0
+    case $row in
+    "$lock") choice=lock ;;
+    "$logout") choice=logout ;;
+    "$restart") choice=restart ;;
+    "$shutdown") choice=shutdown ;;
+    *) exit 0 ;;
     esac
+    [ "$choice" = lock ] || [ "$(ask "$row?  " "$cancel" "$row")" = "$row" ] || exit 0
 fi
 case $choice in
-"$lock" | lock)
+lock)
     locker=${CHORA_LOCKER:-swaylock -f}
     $locker && exit 0
     echo "power.sh: $locker did not lock the screen" >&2
     command -v notify-send >/dev/null 2>&1 && notify-send -a Power -u critical "$nolock" "$unlocked"
     exit 1
     ;;
-"$logout" | logout)
+logout)
     if [ -n "${XDG_SESSION_ID:-}" ]; then
         exec loginctl terminate-session "$XDG_SESSION_ID"
     fi
     exec loginctl terminate-user "${USER:-$(id -un)}"
     ;;
-"$restart" | restart) exec systemctl reboot ;;
-"$shutdown" | shutdown) exec systemctl poweroff ;;
+restart) exec systemctl reboot ;;
+shutdown) exec systemctl poweroff ;;
 esac
