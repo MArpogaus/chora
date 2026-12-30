@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The scripts of a session: the lock.
+"""The scripts of a session: the lock, the log out and the next login.
 
-flavors/shared/power.sh and idle.sh run with stand-ins of the programs of the system in a
+flavors/shared/power.sh and idle.sh and dist/session/chora-session run with stand-ins of the programs of the system in a
 folder of the test. The stand-in of swaylock covers the screen until it gets
 SIGUSR1, as the real one does, and writes one line for each start.
 
@@ -186,6 +186,69 @@ class Idle(Scripts):
         self.assertIn("swaylock ist nicht installiert", self.lines("calls")[-1])
         (self.fakes / "no-core").touch()
         self.assertEqual(self.idle(**self.only()), 1, "the unit does not try again")
+
+
+SYSTEMCTL = """#!/bin/sh
+echo "systemctl $*" >>"$FAKES/calls"
+case "$*" in
+*" is-active "*) [ -e "$FAKES/chora-runs" ] ;;
+*" show -P ActiveState "*) [ ! -e "$FAKES/chora-runs" ] || echo active ;;
+*" stop chora@"*) rm "$FAKES/chora-runs" ;;
+*" show-environment") cat "$FAKES/manager" ;;
+esac
+"""
+LOGINCTL = """#!/bin/sh
+echo "loginctl $*" >>"$FAKES/calls"
+case "$*" in "show-session "*) cat "$FAKES/login"; [ "$(cat "$FAKES/login")" = active ] ;; esac
+"""
+
+
+class Logins(Scripts):
+    """The end of a session and the start of the next one, without uwsm."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake("systemctl", SYSTEMCTL)
+        self.fake("loginctl", LOGINCTL)
+        self.fake("dbus-update-activation-environment", "#!/bin/sh\n")
+        (self.fakes / "manager").write_text("XDG_SESSION_ID=c2\n")
+
+    def called(self, words):
+        return [line for line in self.lines("calls") if words in line]
+
+    def test_log_out_ends_chora_so_that_chora_session_cleans_up(self):
+        (self.fakes / "chora-runs").touch()
+        self.assertEqual(self.run_script(SHARED / "power.sh", "logout", XDG_SESSION_ID="c2"), 0)
+        self.assertEqual(self.lines("calls")[-1], "choractl quit")
+        self.assertEqual(self.called("loginctl"), [])
+
+    def test_log_out_ends_the_login_under_uwsm_and_when_chora_does_not_answer(self):
+        self.assertEqual(self.run_script(SHARED / "power.sh", "logout", XDG_SESSION_ID="c2"), 0)
+        self.assertEqual(self.lines("calls")[-1], "loginctl terminate-session c2")
+        self.assertEqual(self.called("choractl"), [])
+        (self.fakes / "chora-runs").touch()
+        (self.fakes / "no-core").touch()
+        self.assertEqual(self.run_script(SHARED / "power.sh", "logout", XDG_SESSION_ID="c2"), 0)
+        self.assertEqual(self.lines("calls")[-2:], ["choractl quit", "loginctl terminate-session c2"])
+
+    def login(self, before):
+        (self.fakes / "chora-runs").touch()
+        (self.fakes / "login").write_text(before)
+        return self.run_script(ROOT / "dist" / "session" / "chora-session", "xp")
+
+    def test_a_login_ends_the_chora_that_the_one_before_left(self):
+        for before in ("closing\n", "Failed to get path for session 'c2': No session 'c2' known\n"):
+            self.assertEqual(self.login(before), 0, before)
+            calls = self.called("systemctl")
+            stop = calls.index("systemctl --user stop chora@*.service")
+            self.assertIn("chora-shutdown.target", calls[stop + 1])
+            self.assertLess(stop, calls.index("systemctl --user --wait start chora@xp.service"))
+            (self.fakes / "calls").unlink()
+
+    def test_a_login_leaves_a_chora_alone_whose_login_is_open(self):
+        for before in ("active\n", "online\n", "Failed to connect to bus: Connection refused\n"):
+            self.assertEqual(self.login(before), 1, before)
+        self.assertEqual(self.called(" stop ") + self.called(" start "), [])
 
 
 if __name__ == "__main__":

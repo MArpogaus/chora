@@ -4,15 +4,30 @@
 # Starts a chora session from a display manager: chora runs as the systemd
 # user service chora@FLAVOR.service, and this script waits until it ends.
 # The user manager may outlive a login: it forgets the keyboard layout of the
-# login before, whose variant would not fit another layout.
+# login before, whose variant would not fit another layout. A chora whose
+# login is over, as after `loginctl terminate-session`, is ended first.
 # Usage: chora-session [FLAVOR]   (default: tiling)
 set -eu
 
 flavor=${1:-tiling}
 
+end_session() {
+    systemctl --user start --job-mode=replace-irreversibly chora-shutdown.target
+    systemctl --user unset-environment WAYLAND_DISPLAY CHORA_SOCKET DISPLAY \
+        CHORA_FLAVOR_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+}
+
 if systemctl --user -q is-active 'chora@*.service'; then
-    echo "chora-session: chora runs already" >&2
-    exit 1
+    login=$(systemctl --user show-environment | sed -n 's/^XDG_SESSION_ID=//p')
+    case $(LC_ALL=C loginctl show-session "$login" -p State --value 2>&1) in
+    closing | *"No session "*) ;;
+    *)
+        echo "chora-session: chora runs already" >&2
+        exit 1
+        ;;
+    esac
+    systemctl --user stop 'chora@*.service'
+    end_session
 fi
 
 # The keyboard layout of the system, as under uwsm.
@@ -30,8 +45,4 @@ if command -v dbus-update-activation-environment >/dev/null; then
 fi
 
 systemctl --user --wait start "chora@$flavor.service" || true
-
-# Stop the units of the session, and forget its variables.
-systemctl --user start --job-mode=replace-irreversibly chora-shutdown.target
-systemctl --user unset-environment WAYLAND_DISPLAY CHORA_SOCKET DISPLAY \
-    CHORA_FLAVOR_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+end_session
