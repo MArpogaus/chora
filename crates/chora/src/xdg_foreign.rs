@@ -57,32 +57,34 @@ pub fn create_globals(dh: &DisplayHandle) {
 }
 
 /// Sets the parent of a dialog, or takes `old` back when it is still that.
-fn set_parent(dialog: &WlSurface, parent: Option<&WlSurface>, old: Option<&WlSurface>) {
+/// Whether the parent is another one now.
+fn set_parent(dialog: &WlSurface, parent: Option<&WlSurface>, old: Option<&WlSurface>) -> bool {
     with_states(dialog, |states| {
         let Some(data) = states.data_map.get::<XdgToplevelSurfaceData>() else {
-            return;
+            return false;
         };
         let mut role = data
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if old.is_none() || role.parent.as_ref() == old {
+        let changes = role.parent.as_ref() != parent;
+        let ours = old.is_none() || role.parent.as_ref() == old;
+        if changes && ours {
             role.parent = parent.cloned();
         }
-    });
+        changes && ours
+    })
 }
 
 impl Export {
     /// Takes the window back as the parent of the dialogs of an import, or
-    /// of all.
-    fn leave(&mut self, import: Option<&ZxdgImportedV2>) {
+    /// of all, and answers those dialogs.
+    fn leave(&mut self, import: Option<&ZxdgImportedV2>) -> Vec<WlSurface> {
         let window = &self.window;
-        self.dialogs.retain(|(dialog, by)| {
-            let stays = import.is_some_and(|import| import != by);
-            if !stays {
-                set_parent(dialog, None, Some(window));
-            }
-            stays
-        });
+        (self.dialogs)
+            .extract_if(.., |(_, by)| import.is_none_or(|import| import == by))
+            .map(|(dialog, _)| dialog)
+            .filter(|dialog| set_parent(dialog, None, Some(window)))
+            .collect()
     }
 }
 
@@ -94,6 +96,15 @@ impl State {
         let token = token.clone();
         self.activation_state.remove_token(&token);
         token.into()
+    }
+
+    /// Tells the plugins the new parent of a dialog.
+    fn tell_parent(&mut self, dialog: &WlSurface) {
+        let toplevels = self.xdg_shell_state.toplevel_surfaces().iter();
+        let toplevel = toplevels.into_iter().find(|t| t.wl_surface() == dialog);
+        if let Some(toplevel) = toplevel.cloned() {
+            self.surface_changed(&toplevel);
+        }
     }
 }
 
@@ -173,9 +184,11 @@ impl Dispatch2<ZxdgExportedV2, State> for Handle {
 
     fn destroyed(&self, state: &mut State, _: ClientId, _: &ZxdgExportedV2) {
         if let Some(mut export) = state.exports.0.remove(&self.0) {
-            export.leave(None);
-            for import in export.imports {
+            for import in &export.imports {
                 import.destroyed();
+            }
+            for dialog in export.leave(None) {
+                state.tell_parent(&dialog);
             }
         }
     }
@@ -226,15 +239,20 @@ impl Dispatch2<ZxdgImportedV2, State> for Handle {
             import.post_error(error, "a window cannot be above itself");
             return;
         }
-        set_parent(&dialog, Some(&export.window), None);
+        let changed = set_parent(&dialog, Some(&export.window), None);
         export.dialogs.retain(|(known, _)| *known != dialog);
-        export.dialogs.push((dialog, import.clone()));
+        export.dialogs.push((dialog.clone(), import.clone()));
+        if changed {
+            state.tell_parent(&dialog);
+        }
     }
 
     fn destroyed(&self, state: &mut State, _: ClientId, import: &ZxdgImportedV2) {
         if let Some(export) = state.exports.0.get_mut(&self.0) {
             export.imports.retain(|known| known != import);
-            export.leave(Some(import));
+            for dialog in export.leave(Some(import)) {
+                state.tell_parent(&dialog);
+            }
         }
     }
 }

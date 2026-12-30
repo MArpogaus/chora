@@ -1053,9 +1053,10 @@ impl Tiling {
             Event::SurfaceChanged {
                 surface,
                 size: Some(size),
+                parent,
                 ..
             } => {
-                let moves = self.wm.set_size(&surface, size);
+                let moves = self.sized(&surface, size, parent.as_deref());
                 if !moves && !self.held.contains_key(&surface) {
                     return Ok(());
                 }

@@ -60,6 +60,29 @@ impl Tiling {
         }
     }
 
+    /// Takes in the size and the parent that the core tells of a window.
+    /// True when a window that does not tile must move.
+    pub(crate) fn sized(&mut self, surface: &str, size: [i32; 2], parent: Option<&str>) -> bool {
+        self.float_new(surface, parent) || self.wm.set_size(surface, size)
+    }
+
+    /// A window that gets its parent before it shows for the first time
+    /// floats as well: the desktop portal names the window that asks right
+    /// after the first commit. One that shows already stays where the person
+    /// has it.
+    fn float_new(&mut self, surface: &str, parent: Option<&str>) -> bool {
+        let shows = |[w, h]: [i32; 2]| w > 0 && h > 0;
+        let late = parent.filter(|parent| {
+            self.wm.has(parent)
+                && !self.wm.committed(surface).is_some_and(shows)
+                && self.wm.floats(surface) == Some(false)
+        });
+        if let Some(parent) = late {
+            self.wm.float_over(surface, parent);
+        }
+        late.is_some()
+    }
+
     /// Does what the book says, in order. A detached window of tiling
     /// leaves only the model: tiling adopts it anew in the same frame. A
     /// window given in while a window or the desktop of another look holds
