@@ -465,9 +465,10 @@ impl Construct {
                 };
             }
             Event::InputMoved { position, .. } => return self.moved(self.local(position)), // injected: Construct::event drops an injected pointer event first
-            Event::PointerEntered { node, .. } => {
+            Event::PointerEntered { node, moved, .. } => {
             // injected: Construct::event drops an injected pointer event first
-                let hovered = self.own_window(&node).then_some(node);
+                let points = moved || self.pane_left().is_none();
+                let hovered = (points && self.own_window(&node)).then_some(node);
                 if hovered != self.hovered {
                     self.hovered = hovered;
                     return self.frame();

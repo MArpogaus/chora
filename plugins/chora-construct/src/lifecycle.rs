@@ -846,6 +846,36 @@ mod tests {
         assert_eq!(construct.stand(), back, "the step back stays where it was");
     }
 
+    /// The user Marek (12-30, C1): on the step back out of a window the
+    /// first window came under the pointer that stood still, and it had the
+    /// mark in place of the window in use. Only a hand that moves the
+    /// pointer marks another one.
+    #[test]
+    fn the_window_stepped_out_of_stays_marked_under_a_resting_pointer() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "marked-after-out");
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        construct.pointer = Some([640.0, 400.0]);
+        construct.fly_in(1).unwrap();
+        construct.flown = crate::camera::take_flight(&mut construct.glide);
+        construct.event(focus_changed(Some("s2"))).unwrap();
+        construct.fly_out().unwrap();
+        construct.pose = construct.target();
+        for (moved, marked) in [(false, 1), (true, 0)] {
+            construct
+                .event(Event::PointerEntered {
+                    node: "s1".into(),
+                    moved,
+                    injected: false,
+                })
+                .unwrap();
+            assert_eq!(construct.focus(), Some(marked), "moved: {moved}");
+        }
+    }
+
     /// A new pane that is the child of a window other than the pressed
     /// one is no child of it: the keys go back to the walk.
     #[test]
