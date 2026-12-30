@@ -832,7 +832,13 @@ fn draw(
         depth: 0,
     };
     let elements = render::screen_elements(&mut parts, &mut renderer, &output, view, cursor);
-    let damaged = present(&mut device.manager, surface, &mut renderer, &elements)?;
+    let damaged = present(
+        &mut device.manager,
+        surface,
+        &mut renderer,
+        &elements,
+        view.scale,
+    )?;
     parts.assets.stats.frame(&output.name(), damaged);
     Ok(damaged)
 }
@@ -849,6 +855,7 @@ fn present<'a>(
     surface: &mut Surface,
     renderer: &mut TtyRenderer<'a>,
     elements: &[SceneElement<TtyRenderer<'a>>],
+    scale: f64,
 ) -> Result<bool, String> {
     let backdrop = elements
         .iter()
@@ -858,9 +865,10 @@ fn present<'a>(
     } else {
         FrameFlags::DEFAULT
     };
+    let elements = render::apart(elements, scale);
     let frame = surface
         .compositor
-        .render_frame(renderer, elements, BLACK, flags);
+        .render_frame(renderer, &elements, BLACK, flags);
     let frame = match frame {
         Ok(frame) => frame,
         Err(err) => {

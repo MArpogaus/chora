@@ -640,6 +640,7 @@ fn render_into<E>(
 where
     E: RenderElement<GlesRenderer>,
 {
+    let elements = &crate::render::apart(elements, scale);
     let size = Texture::size(texture);
     let mut target = gles.bind(texture).map_err(|e| e.to_string())?;
     let drew = tracker
