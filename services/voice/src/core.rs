@@ -557,7 +557,8 @@ impl Core {
     }
 
     /// Drops the questions that waited too long: a no.
-    /// A question of a sub-agent that timed out is gone: a no.
+    /// A question of a sub-agent that timed out is gone: a no. While the
+    /// agent sleeps, it waits for its person without an end.
     /// A question of the reply without an answer in time: the dropped
     /// answer tells the LLM so. Speech that started in time still
     /// answers while it records or waits for its text.
@@ -566,7 +567,7 @@ impl Core {
     /// No time goes by for a question while a recording holds the scene.
     fn expire(&mut self) {
         let now = self.scene.scene(Instant::now());
-        let late = now >= self.sub_until;
+        let late = self.awake && now >= self.sub_until;
         if (self.sub_confirm.as_ref()).is_some_and(|(_, a)| late || a.is_closed()) {
             self.sub_confirm = None;
         }
@@ -688,12 +689,16 @@ impl Core {
             }
             self.sub_physical = note.physical;
             self.sub_confirm = note.ask;
-            self.sub_until =
-                Instant::now() + Duration::from_secs(self.config.agent_permission_s.into());
+            self.sub_until = self.permission_until();
             self.unclear = 0;
             self.refresh();
         }
         effects
+    }
+
+    /// When a question of a sub-agent that waits from now on ends.
+    fn permission_until(&self) -> Instant {
+        Instant::now() + Duration::from_secs(self.config.agent_permission_s.into())
     }
 
     /// Shows a new question on the screen, after the end of the one
@@ -869,7 +874,11 @@ impl Core {
         effects
     }
 
+    /// The time of a question that waited during the sleep starts now.
     fn wake(&mut self) -> Vec<Effect> {
+        if !self.awake {
+            self.sub_until = self.permission_until();
+        }
         self.awake = true;
         self.earcon(Earcon::Wake).into_iter().collect()
     }
@@ -1603,8 +1612,6 @@ mod tests {
         );
     }
 
-    /// An always word is no bare yes to a question of a sub-agent, and a
-    /// plain yes still answers one that only looks.
     /// The agent sleeps and its person types with a helper: the question
     /// shows with its keys, without a word, and what the helper says waits
     /// until the agent wakes.
@@ -1639,6 +1646,38 @@ mod tests {
         assert_eq!(asks(&effects), [(1, "Fertig.")]);
     }
 
+    /// A question makes no sleeping agent listen: a spoken yes and a request
+    /// go nowhere, only the wake word counts. The question waits without an
+    /// end, and its time runs from when the agent wakes.
+    #[test]
+    fn a_question_that_shows_during_sleep_waits_and_hears_only_the_wake_word() {
+        let mut core = Core::new(Config::default());
+        call(&mut core, Call::Sleep);
+        let (answer, mut answered) = oneshot::channel();
+        core.handle(Input::Agent(agents::Event::Ask {
+            name: "coder".into(),
+            voice: "ryan".into(),
+            prompt: "Coder fragt: Lies x. Erlauben?".into(),
+            detail: String::new(),
+            physical: false,
+            answer,
+        }));
+        core.sub_until = Instant::now();
+        for words in ["Ja.", "Nein.", "Wie spät ist es?"] {
+            assert_eq!(asks(&say(&mut core, words)), [], "{words}");
+            assert_eq!(core.state(), State::Confirming, "{words}");
+        }
+        let empty = Err(oneshot::error::TryRecvError::Empty);
+        assert_eq!(answered.try_recv(), empty, "no answer and no end");
+        say(&mut core, "Hey Chora.");
+        assert_eq!(core.record()["awake"], true);
+        assert_eq!(core.state(), State::Confirming, "its time runs from now");
+        say(&mut core, "Ja.");
+        assert_eq!(answered.try_recv(), Ok(true));
+    }
+
+    /// An always word is no bare yes to a question of a sub-agent, and a
+    /// plain yes still answers one that only looks.
     #[test]
     fn an_always_word_does_not_answer_a_sub_agent_question() {
         let mut core = with_coder();
