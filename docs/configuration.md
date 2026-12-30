@@ -412,6 +412,8 @@ media keys of the volume take one row, `Vol+ / Vol- / Mute` with the words
 settings reload, so a binding that the file gains shows at once. It takes
 the keyboard with `focus_node` while it shows: `Esc`, `MOD+F1`, `MOD+slash` or a
 click outside closes it, and the window that had the keys gets them back.
+On a keyboard with the slash on Shift and 7, as the German one, `MOD+slash`
+is `MOD+Shift+7`, which moves the window to tag 7: use `MOD+F1` there.
 
 In tiling, mc and the construct the key list and the settings also close when
 a window takes the keyboard, such as a terminal that you start while they

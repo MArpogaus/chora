@@ -506,6 +506,12 @@ impl Ipc {
         )
     }
 
+    /// Whether a client binds the chord; a swallow is no binding.
+    pub fn binds(&self, mods: &ModifiersState, syms: &[Keysym]) -> bool {
+        self.grab_for_where(mods, syms, |_| true)
+            .is_some_and(|(_, binding)| !self.swallow_holds.contains(&binding.to_string()))
+    }
+
     /// Whether the grab of `binding` by `conn` is a give key: it goes to
     /// the grab wherever the keyboard is.
     pub fn is_anywhere(&self, conn: u64, binding: &Binding) -> bool {
