@@ -444,7 +444,7 @@ impl Agent {
         let place = self.core.config().indicator.place();
         let dot = place
             .filter(|_| !self.claimed)
-            .map(|place| (self.core.state(), place));
+            .map(|place| (self.core.indicated(), place));
         if dot != self.dot {
             let _ = mc.send(mc::Report::State(dot));
             self.dot = dot;
@@ -965,6 +965,30 @@ mod tests {
         assert_eq!(told(Some(true)), [true], "nobody heard of the mute");
         assert_eq!(told(Some(true)).len(), 0, "nothing changed");
         assert_eq!(told(Some(false)), [false]);
+    }
+
+    /// Without a HUD plugin the dot is the only sign: with a muted mic it
+    /// does not wear the color of an agent that listens.
+    #[test]
+    fn the_dot_of_a_muted_mic_does_not_listen() {
+        let (mut run, _llm) = agent();
+        let (mc, reports) = mpsc::channel();
+        run.agent.mc = Some(mc);
+        run.agent.report();
+        let mut dot = |mic| {
+            let (reply, _state) = mpsc::channel();
+            let mic = Some(mic);
+            let speaker = None;
+            run.step(Input::Call(Call::Mute { mic, speaker }, reply));
+            let dots = reports.try_iter().filter_map(|report| match report {
+                mc::Report::State(dot) => dot.map(|(state, _)| state),
+                _ => None,
+            });
+            dots.last()
+        };
+        assert_eq!(dot(false), Some(Listening));
+        assert_eq!(dot(true), Some(State::Sleeping));
+        assert_eq!(dot(false), Some(Listening));
     }
 
     /// Review secfix c r1, 2: without a plugin that claimed the

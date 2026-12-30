@@ -470,6 +470,16 @@ impl Core {
         self.state
     }
 
+    /// The state for the indicator: with a muted mic an agent that would
+    /// listen rests as one that sleeps.
+    pub fn indicated(&self) -> State {
+        if self.muted.mic && self.state == State::Listening {
+            State::Sleeping
+        } else {
+            self.state
+        }
+    }
+
     /// The data of `voice.state`: the state, the request, the last reply
     /// and the mute switches.
     pub fn agent(&self) -> Value {
