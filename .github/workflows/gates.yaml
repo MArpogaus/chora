@@ -80,7 +80,7 @@ jobs:
         - name: mc
           steps: mc-remote,mc-sofa,mc-paths,acts-mc,mc-column,launcher-mc,mc-host,mc-scale,mc-handover,mc-morning
         - name: looks 1
-          steps: matrix,handover,virtual,launcher-click
+          steps: matrix,handover,virtual,launcher-click,file-drag
         - name: looks 2
           steps: doors-a,settings-dark-paths,doors-b,settings-dark
         - name: looks 3
