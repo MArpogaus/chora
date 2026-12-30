@@ -183,6 +183,13 @@ pub trait Plugin {
     }
 }
 
+/// Whether a plugin still starts or handled its first event.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    Start,
+    Serves,
+}
+
 /// The connection of a plugin, with its outputs and grabs.
 pub struct Runtime<A> {
     /// The connection to the core.
@@ -197,6 +204,11 @@ pub struct Runtime<A> {
     pub(crate) old_grabs: Vec<String>,
     /// The bindings whose refusal was logged, so that each logs once.
     refused: std::collections::HashSet<String>,
+    /// Where the plugin is between its start and its first event.
+    phase: Phase,
+    /// The bindings of the start whose key the core does not know: the
+    /// plugin runs without them.
+    unknown: std::collections::HashSet<String>,
     /// The bindings of the open set of grabs, from [`Self::start_grabs`]
     /// to [`Self::end_grabs`], whose first refusal is not logged yet:
     /// `end_grabs` logs one line for all of them (rss-13). None when no
@@ -274,6 +286,8 @@ impl<A> Runtime<A> {
             grabs: Vec::new(),
             old_grabs: Vec::new(),
             refused: std::collections::HashSet::new(),
+            phase: Phase::Start,
+            unknown: std::collections::HashSet::new(),
             refusals: None,
             waiting: Vec::new(),
             swallow: None,
@@ -508,6 +522,11 @@ impl<A> Runtime<A> {
                     self.grabs.push((normal.clone(), action));
                     normal
                 }
+                Err(ClientError::Rpc(err))
+                    if err.code == RpcError::INVALID_PARAMS && self.does_without(&text, &err) =>
+                {
+                    return Ok(false);
+                }
                 Err(ClientError::Rpc(err)) if err.code == RpcError::INVALID_PARAMS => {
                     return Err(RpcError::new(err.code, format!("{text}: {}", err.message)).into());
                 }
@@ -530,6 +549,17 @@ impl<A> Runtime<A> {
             self.swallowed.remove(&normal);
         }
         Ok(true)
+    }
+
+    /// Whether the plugin runs without a binding whose key the core does
+    /// not know: one of its start, since a typing error in the settings
+    /// file must not cost the person the whole look. A later change that
+    /// brings such a key fails instead, and its caller reads why.
+    fn does_without(&mut self, text: &str, err: &RpcError) -> bool {
+        if self.phase == Phase::Start && self.unknown.insert(text.to_owned()) {
+            eprintln!("chora-{}: {text}: {err}; it stays without", self.name);
+        }
+        self.unknown.contains(text)
     }
 
     /// Lets a held binding go before it is grabbed again with the other
@@ -702,6 +732,7 @@ pub fn last_move(conn: &mut Conn, mut event: Event) -> Result<(Event, Option<Eve
 /// The socket fails.
 pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientError> {
     let rt = plugin.runtime();
+    rt.phase = Phase::Serves;
     log_act(rt.conn.name(), &event);
     match event {
         Event::MethodCalled {
@@ -1704,6 +1735,29 @@ mod tests {
         rt.regrab_give_keys().unwrap();
         assert_eq!(asked(), first + 1, "only the key that is still missing");
         assert_eq!(held_by_other(), 2);
+    }
+
+    /// A key name with a typing error in the settings file costs only its
+    /// own binding at the start, also when the same settings apply again
+    /// later. A change that brings one fails.
+    #[test]
+    fn an_unknown_key_of_the_start_costs_only_its_binding() {
+        let core = crate::testing::FakeCore::start();
+        core.unknown_key("Super+Enter");
+        core.unknown_key("Super+Esc");
+        let mut plugin = Recorder {
+            rt: core.runtime("look"),
+            ..recorder()
+        };
+        let grab = |plugin: &mut Recorder, key: &str| plugin.rt.grab(key.parse().unwrap(), ());
+        assert!(!grab(&mut plugin, "Super+Enter").unwrap());
+        assert!(grab(&mut plugin, "Super+q").unwrap());
+        dispatch(&mut plugin, key(false)).unwrap();
+        plugin.rt.start_grabs();
+        assert!(!grab(&mut plugin, "Super+Enter").unwrap());
+        assert!(grab(&mut plugin, "Super+q").unwrap());
+        let err = grab(&mut plugin, "Super+Esc").unwrap_err();
+        assert!(err.to_string().contains("Super+Esc"), "{err}");
     }
 
     /// A joiner is refused the keys that the earlier look swallows and

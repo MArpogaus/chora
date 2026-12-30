@@ -207,6 +207,11 @@ When the reload succeeds, the plugin applies the file and saves again. A
 `settings.reload` of a broken file keeps the running settings, returns
 the error and also stops the saves until the file is correct.
 
+A key name that the core does not know, such as `Super+Enter` for
+`Super+Return`, does not break the file. The plugin starts without this
+binding and writes its name to the log. A change that brings another such
+key later fails.
+
 ### Plugin manifests
 
 A manifest tells `choractl` how to start and how to configure a plugin. It
