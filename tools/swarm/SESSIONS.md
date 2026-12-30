@@ -15,7 +15,8 @@ Order: session and ipc (lock), input, render with tiling, outputs, xp, construct
 At the end: archive the sessions, delete the branches `swarm/*` (owner's yes of 12-30 covers these branches only).
 
 Groups: 1 = 507dab94f, on dev. 2 = 7a7f066ca on the session branch, in CI. 3 = 4bcc0948a, unit tests green, gates run.
-4 = 03dcb2e5a, combined in wt/rev, not tested.
+2 was red in the CI for three attributes (lint ratchet), so 2 and 3 go together as 2d46217bb. 4 = 03dcb2e5a and 5 = 317d9fd4b (branch hold/group5, local), not tested.
+Run the four ratchets after each combination, before the push.
 
 | Area | Commits read and taken | Open |
 |---|---|---|
@@ -28,7 +29,8 @@ Groups: 1 = 507dab94f, on dev. 2 = 7a7f066ca on the session branch, in CI. 3 = 4
 | construct | 3: 44, C1, C2, C4, C5, 46; 4: C3, 47 | 9 full screen first, volume word, 45, C6, all windows at once, C7 |
 | services | 4: mute after a restart, mute in the event, sentence in progress, dot | S1 sandbox shows the home above a task folder, S2 foreign grab of Alt+y; the paperclip over a full screen; then its list |
 | ipc | 4: 6, 24, 28, 26, 30, 29, 27, 25, 31 | K1, K2 the program list in German and by keywords; the capture example of docs/api.md; a second look |
-| session, outputs | | their lists |
+| session | 5: 7, 16, 61 (lock starts again, every look locks before sleep, log out) | 66, 65, the font, 64, 67, 63 |
+| outputs | | read bbc36c801 |
 | clients | | D, D2, a warning in the log |
 | text-size | design agreed: 100, 125, 150; no GSettings; scale on the root group, text sharp in the core (49 lines) | all |
 | space-two | design agreed: one camera in use, the others rest; the bar follows the person | all |

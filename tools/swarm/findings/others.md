@@ -14,3 +14,16 @@
 | faults | F1: with a full runtime directory the launcher takes the keyboard and ignores each key, also Escape (keymap file of Smithay for old wl_seat) | input F2 |
 | scale | On 3840x2160 windows are not drawn at rest, at 2880x1800 for some frames in motion: `FRAME_PIXELS` is one number for each output size | render, first |
 | clients | D: a program that is busy for some seconds loses its window when the mouse moves over it (4096 bytes of buffer for each client); D2: in xp its picture stays | clients itself, branch swarm/clients, first |
+| programs-flat | A xp: windows with their own title bar cannot be moved. B xp: windows jump back to an old size at the next focus change. C after F11 twice Firefox opens no menu. G lowest 3 rows of the taskbar dead | xp |
+| programs-flat | D dialogs of the portal become tiles (parent set after the first commit). F menus end behind the bar. H picker of screen sharing bare | itself, branch swarm/programs-flat |
+| programs-flat | E LibreOffice starts maximized over the tiles. Decided: ignored before the first frame | tiling |
+| programs-flat | I windows of a fixed size become tiles; tab torn out of Chromium opens exactly on the old window | open |
+| programs-space | 1 "Save changes?" without a place in a full view. 2 a splash screen takes the launch. 5 window in use looks switched off. 8 small questions blown up. 9 old name under a window | construct |
+| programs-space | 4 column and footer over the menus. 5 as above. 7 after a dialog the wrong page. 8 as above | mc |
+| programs-space | 3 menus cut at the screen edge in construct (overlay root) | programs-flat, with F |
+| programs-space | 6 a drag out of a window not in use does nothing; injected input cancels client drags, so no gate tests them | itself, branch swarm/programs-space |
+| performance | P1 xp draws 55 frames/s at rest from 3 windows on (`subtract_rects_many_in_place` of Smithay). P2 the bar of tiling starts 22 processes/s at rest. P4 busctl every 5 s | itself, branch swarm/performance |
+| performance | P3 the core builds the scene 60 times a second at rest | open, small |
+| clients | E candidate list of an input method covers the text. F2 an input method that starts late gets no `activate` | itself, swarm/clients |
+| clients | F a program that imports a window is not told when it goes; min above max size without an error | open |
+Users, both rounds "not yet": Beatrix (tiling) for E and D; Rolf (xp) for A, B, C; Hanna (construct) for 1; Paul (mc) for 7 and 5. Replay all four on the repaired code.
