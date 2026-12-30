@@ -76,6 +76,10 @@ impl CompositorHandler for State {
             .compositor_state
     }
 
+    fn new_subsurface(&mut self, surface: &WlSurface, parent: &WlSurface) {
+        self.check_subsurface(surface, parent);
+    }
+
     fn commit(&mut self, surface: &WlSurface) {
         let imports = (!is_sync_subsurface(surface)).then(|| CommitImports::of(surface));
         if let (Some(imports), Some(backend)) = (&imports, &mut self.backend) {
@@ -490,6 +494,9 @@ impl XdgShellHandler for State {
     }
 
     fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
+        if !self.takes_popup(&surface) {
+            return;
+        }
         self.unconstrain_popup(&surface);
         if let Err(err) = self.popups.track_popup(PopupKind::Xdg(surface)) {
             tracing::warn!(?err, "a popup without a parent");

@@ -23,6 +23,7 @@ mod lock;
 mod log;
 mod mesh;
 mod methods;
+mod nesting;
 mod offscreen;
 mod output;
 mod output_management;

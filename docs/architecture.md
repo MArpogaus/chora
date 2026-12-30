@@ -359,6 +359,9 @@ Limits keep a buggy client from exhausting the core:
 | levels of nodes below the root | 64 | the core rejects the `create`, `attach` or `move` |
 | cameras | 64 | the core rejects the `camera` |
 | `meta` of a node | 32 keys, 1 KiB per key or value, 4 KiB in all | the core rejects the command |
+| popups of a Wayland client | 128 at a time | the core closes the new popup at once |
+| levels of subsurfaces | 64 | the core ends the client with a protocol error |
+| parents of a popup | never the popup itself | the core ends the client with a protocol error |
 
 A plugin can export **methods**, for example `tiling.set_layout`. The core
 forwards a method call to the plugin as an event and returns the answer to

@@ -7,6 +7,8 @@ use std::{
     sync::Arc,
 };
 
+mod trees;
+
 use super::Core;
 use crate::state::ClientState;
 
@@ -28,6 +30,7 @@ use wayland_client::{
         wl_seat::{self, WlSeat},
         wl_shm::{self, WlShm},
         wl_shm_pool::WlShmPool,
+        wl_subcompositor::WlSubcompositor,
         wl_surface::WlSurface,
     },
 };
@@ -90,6 +93,7 @@ pub struct Wayland {
 #[derive(Default)]
 struct App {
     compositor: Option<WlCompositor>,
+    subcompositor: Option<WlSubcompositor>,
     wm_base: Option<XdgWmBase>,
     activation: Option<XdgActivationV1>,
     exporter: Option<ZxdgExporterV2>,
@@ -954,6 +958,7 @@ impl Dispatch<WlRegistry, ()> for App {
         app.interfaces.push(interface.clone());
         match interface.as_str() {
             "wl_compositor" => app.compositor = Some(registry.bind(name, version, qh, ())),
+            "wl_subcompositor" => app.subcompositor = Some(registry.bind(name, version, qh, ())),
             "xdg_wm_base" => app.wm_base = Some(registry.bind(name, version, qh, ())),
             "xdg_activation_v1" => app.activation = Some(registry.bind(name, version, qh, ())),
             "zxdg_exporter_v2" => app.exporter = Some(registry.bind(name, version, qh, ())),
