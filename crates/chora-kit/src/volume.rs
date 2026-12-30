@@ -48,7 +48,9 @@ pub enum Reading {
     NoWpctl,
     /// `wpctl` runs, but there is no output device.
     NoOutput,
-    /// A change or a reading failed or took too long.
+    /// `wpctl` does not answer.
+    NoAnswer,
+    /// A change failed or took too long.
     Failed,
 }
 
@@ -79,19 +81,20 @@ impl Reading {
                 percent,
             }) => return format!("{percent}%"),
             Self::Level(_) => Word::SoundMuted,
-            Self::NoWpctl | Self::NoOutput => Word::SoundUnavailable,
+            Self::NoWpctl | Self::NoOutput | Self::NoAnswer => Word::SoundUnavailable,
             Self::Failed => Word::ChangeFailed,
         };
         word.text(language).to_owned()
     }
 
-    /// Why there is no sound, for the details: `wpctl not found` or `No
-    /// output device`; none for a reading with sound.
+    /// Why there is no sound, for the details: `wpctl not found`, `No
+    /// output device` or `No answer`; none for a reading with sound.
     #[must_use]
     pub fn why(self, language: Language) -> Option<String> {
         let word = match self {
             Self::NoWpctl => Word::NoWpctl,
             Self::NoOutput => Word::NoOutputDevice,
+            Self::NoAnswer => Word::NoSoundAnswer,
             _ => return None,
         };
         Some(word.text(language).to_owned())
@@ -190,7 +193,7 @@ fn read(program: &PathBuf, wait: Duration) -> Reading {
         Ran::Done(answer) => parse(&answer).map_or(Reading::NoOutput, Reading::Level),
         Ran::Refused => Reading::NoOutput,
         Ran::Missing => Reading::NoWpctl,
-        Ran::Hung => Reading::Failed,
+        Ran::Hung => Reading::NoAnswer,
     }
 }
 
