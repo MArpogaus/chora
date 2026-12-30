@@ -519,8 +519,12 @@ impl Wm {
             SurfaceRequest::Minimize => window.minimized = true,
             SurfaceRequest::Activate | SurfaceRequest::Close => {}
         });
-        let fills = [SurfaceRequest::Fullscreen, SurfaceRequest::Maximize];
-        if fills.contains(&request) && self.has(id) {
+        let raises = match request {
+            SurfaceRequest::Fullscreen => self.has(id),
+            SurfaceRequest::Maximize => self.focused() == Some(id),
+            _ => false,
+        };
+        if raises {
             self.raise(id);
         }
     }
