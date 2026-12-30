@@ -169,3 +169,33 @@ fn the_panel_is_gray_behind_a_dialog() {
     let _ = wm.close_dialog();
     assert_eq!(wm.panel_state().behind, Behind::Nothing);
 }
+
+/// The taskbar, its reserve, the menus and the dialogs follow the text
+/// size at once; the area that the windows get ends at the taskbar.
+#[test]
+fn what_xp_draws_follows_the_text_size() {
+    let (mut wm, _) = wm_on_fake_core("text-size");
+    let area = wm.work_area();
+    let _ = wm.open_date_dialog(area);
+    let small = wm.panels[0].window_ref().frame();
+    let file = wm.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut wm, &file, "appearance.text_size", 125);
+    let bar = wm.bars()[0].clone();
+    let [_, _, width, height] = wm.screens.first().unwrap().area();
+    let units = [0, 0, width * 4 / 5, height * 4 / 5];
+    assert_eq!((bar.area, wm.panel_state().zoom), (units, 1.25));
+    let usable = wm.screens.first().unwrap().usable();
+    let left = [0, 0, width, height - 37];
+    assert_eq!(usable, left, "no gap over the taskbar, which is 37.5 high");
+    assert_eq!(wm.reserved["X"], 37);
+    let [x, y, w, h] = wm.panels[0].window_ref().frame();
+    assert!(w > small[2] && x >= 0 && y >= 0 && x + w <= width && y + h <= usable[3]);
+
+    let _ = wm.show_menu(context::desktop(), [500, 400]);
+    let (area, at) = wm.popup_point([500.0, 400.0]).unwrap();
+    assert_eq!((area, at), (usable, [400.0, 320.0]));
+
+    chora_kit::testing::set_system(&mut wm, &file, "appearance.text_size", 100);
+    assert_eq!(wm.screens.first().unwrap().usable()[3], height - 30);
+    assert_eq!(wm.reserved["X"], 30);
+}

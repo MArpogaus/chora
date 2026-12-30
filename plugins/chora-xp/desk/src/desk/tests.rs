@@ -26,6 +26,7 @@ fn state() -> State {
         outputs: vec![output("X", 0)],
         icons: Some([0, 0, 1280, 770]),
         scale: 1.0,
+        zoom: 1.0,
         wallpaper: Wallpaper {
             picture: Source::Default,
             position: Position::Fill,

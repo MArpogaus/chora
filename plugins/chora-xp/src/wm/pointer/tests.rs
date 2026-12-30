@@ -168,12 +168,12 @@ mod parts {
             .iter()
             .position(|p| matches!(p, Panel::Clock(_)))
             .unwrap();
-        let [cx, cy] = wm.panels[i].window_ref().client();
+        let [cx, cy] = wm.panels[i].window_ref().point([0, 0]);
         let start = [f64::from(cx + 40), f64::from(cy - 10)];
         let title = format!("{}-title", wm.panels[i].window_ref().group());
         wm.pressed(&title, LEFT_BUTTON, start);
         wm.dragged([start[0] + 30.0, start[1] + 20.0]);
-        let [moved_x, moved_y] = wm.panels[i].window_ref().client();
+        let [moved_x, moved_y] = wm.panels[i].window_ref().point([0, 0]);
         assert_eq!([moved_x - cx, moved_y - cy], [30, 20], "the dialog follows");
         wm.released(&title, [start[0] + 30.0, start[1] + 20.0]);
         assert!(

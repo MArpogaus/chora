@@ -69,3 +69,11 @@ fn a_move_of_a_grown_group_lands_in_the_same_units() {
     assert_eq!(commands[1], update(clear), "a fade moves nothing");
     assert_eq!(pixels([10, 20, 3, 5], 1.5), [15, 30, 5, 8]);
 }
+
+/// A group on a second output stood at its place times the zoom.
+#[test]
+fn a_group_grows_at_a_place_in_pixels() {
+    assert_eq!(at([-1366.0, 10.0], 1.5).apply(1000.0, 20.0), (134.0, 40.0));
+    let covered = around([1366, 0, 1366, 768], 1.25);
+    assert_eq!(covered, [1092, 0, 1094, 615], "to the last pixel");
+}

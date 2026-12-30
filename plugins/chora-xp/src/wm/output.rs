@@ -10,6 +10,7 @@ impl Wm {
 
     pub(super) fn output_changed(&mut self, output: &OutputInfo) -> Vec<Command> {
         let mine = self.windows_on(&output.name);
+        let edge = self.bar_edge(output.layout_area());
         let Some(screen) = self.screens.named_mut(&output.name) else {
             self.add_output(output);
             self.sync_cube_keys();
@@ -17,6 +18,7 @@ impl Wm {
             return Vec::from_iter(self.claim());
         };
         screen.resize(output);
+        screen.set_bottom(edge);
         let area = screen.usable();
         let mut commands = self.keep_inside(&mine, area);
         commands.extend(self.claim());

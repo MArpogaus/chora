@@ -56,12 +56,46 @@ pub fn units(length: i32, zoom: f64) -> i32 {
     (f64::from(length) / zoom).floor() as i32
 }
 
+/// The box in the units of what shows `zoom` times as large that covers a
+/// box of an output: it ends on whole units, so less than one lies outside.
+#[must_use]
+#[expect(clippy::cast_possible_truncation, reason = "a box on an output")]
+pub fn around([x, y, w, h]: [i32; 4], zoom: f64) -> [i32; 4] {
+    let end = |side: i32| (f64::from(side) / zoom).ceil() as i32;
+    let [left, top] = [units(x, zoom), units(y, zoom)];
+    [left, top, end(x + w) - left, end(y + h) - top]
+}
+
+/// A mesh of the group `id` in the units of what it holds, which shows
+/// `zoom` times as large, from one in the pixels of the output.
+pub fn bend(commands: &mut [Command], id: &str, zoom: f64) {
+    for command in commands {
+        let Command::Update { id: node, props } = command else {
+            continue;
+        };
+        if node == id {
+            let less = |sides: [f64; 2]| sides.map(|side| side / zoom);
+            props.size = props.size.map(less);
+            for point in props.mesh.iter_mut().flat_map(|mesh| &mut mesh.points) {
+                *point = less(*point);
+            }
+        }
+    }
+}
+
 /// The box in the pixels of an output that stands for one in the units of
 /// what shows `zoom` times as large on it.
 #[must_use]
 #[expect(clippy::cast_possible_truncation, reason = "a box on an output")]
 pub fn pixels(rect: [i32; 4], zoom: f64) -> [i32; 4] {
     rect.map(|side| (f64::from(side) * zoom).round() as i32)
+}
+
+/// The transform of a group that shows `zoom` times as large, with its
+/// corner at a place in the pixels of its parent.
+#[must_use]
+pub fn at([x, y]: [f64; 2], zoom: f64) -> Transform {
+    Transform::translate(x, y, 0.0).then(&Transform::scale(zoom, zoom, 1.0))
 }
 
 /// Draws the group `id` that the commands create or place on an output

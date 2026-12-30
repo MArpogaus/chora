@@ -475,7 +475,7 @@ impl Wm {
         let exe = std::env::current_exe().unwrap_or_else(|_| "chora-xp".into());
         let themed = launch::themed(
             command,
-            &self.theme.path("fuzzel.ini"),
+            &self.run_box_file(),
             &exe.to_string_lossy(),
             &self.settings.value.terminal(),
         );

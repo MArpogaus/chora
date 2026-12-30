@@ -10,11 +10,13 @@
 //!   monitor.
 //!
 //! What chora-xp lacks is gray: other themes, Browse... (a file chooser),
-//! Customize Desktop..., screen savers, power settings, color schemes and
-//! fonts, the color depth and the advanced settings. Apply and OK take the
-//! background and the scale; Cancel closes without them.
+//! Customize Desktop..., screen savers, power settings, color schemes, the
+//! color depth and the advanced settings. Apply and OK take the background,
+//! the font size and the scale; Cancel closes without them.
 
 use std::{fmt::Write as _, path::PathBuf};
+
+use chora_kit::system::TEXT_SIZES;
 
 use crate::{
     config::Toggles,
@@ -49,6 +51,10 @@ const POSITION: Rect = [303, 286, 75, 21];
 const COLOR: Rect = [303, 333, 74, 21];
 /// The scales of the outputs, in percent.
 const SCALES: [u32; 4] = [100, 125, 150, 200];
+/// The font size of Appearance, and the names that XP has for the text
+/// sizes of [`TEXT_SIZES`].
+const FONT_SIZE: Rect = [21, 351, 197, 21];
+const FONT_SIZES: [&str; 3] = ["Normal", "Large Fonts", "Extra Large Fonts"];
 /// The slider of the screen resolution.
 const SLIDER: Rect = [56, 290, 100, 26];
 #[expect(
@@ -100,6 +106,8 @@ pub enum Ask {
         style: Wallpaper,
         /// The scale in percent.
         scale: u32,
+        /// The text size in percent, when the person chose another one.
+        text: Option<u16>,
         /// OK closes the dialog, Apply keeps it.
         close: bool,
     },
@@ -133,6 +141,8 @@ pub struct DisplayDialog {
     screen: Screen,
     /// The scale that the slider shows.
     scale: u32,
+    /// The text size of the session and the one that the dialog shows.
+    text: [u16; 2],
     /// The first row of the list that shows.
     top: usize,
     art: Art,
@@ -163,11 +173,17 @@ impl DisplayDialog {
             shown: style,
             scale: screen.scale,
             screen,
+            text: [TEXT_SIZES[0]; 2],
             top: 0,
             art,
         };
         panel.reveal();
         panel
+    }
+
+    /// Takes the text size of the session.
+    pub fn set_text(&mut self, percent: u16) {
+        self.text = [percent; 2];
     }
 
     /// The names of the list: (None) and the wallpapers.
@@ -227,7 +243,9 @@ impl DisplayDialog {
             3 => body = self.appearance_tab(theme, body, &mut controls),
             _ => body = self.settings_tab(theme, body, &mut controls),
         }
-        let changed = self.shown != self.applied || self.scale != self.screen.scale;
+        let changed = self.shown != self.applied
+            || self.scale != self.screen.scale
+            || self.text[0] != self.text[1];
         controls.extend(dialog::footer([SIZE[0] - 6, SIZE[1] - 30], Some(changed)));
         Page {
             body: Some(body),
@@ -407,7 +425,6 @@ impl DisplayDialog {
         for (label, value, y, top) in [
             ("Windows and buttons:", "Luna style", 243, 258),
             ("Color scheme:", "Default (blue)", 288, 304),
-            ("Font size:", "Normal", 336, 351),
         ] {
             body = dialog::label(body, label, [21, y, 200, 13], true);
             controls.push(
@@ -419,7 +436,12 @@ impl DisplayDialog {
                 .enabled(false),
             );
         }
+        body = dialog::label(body, "Font size:", [21, 336, 200, 13], true);
+        let [.., w, h] = FONT_SIZE;
+        let size = (TEXT_SIZES.iter().zip(FONT_SIZES)).find(|(size, _)| **size == self.text[1]);
+        let size = size.map_or(FONT_SIZES[0], |(_, name)| name);
         controls.extend([
+            Control::area("font-size", FONT_SIZE, dialog::combo([w, h], size, true)),
             Control::push("effects", "Effects...", [295, 322]).wide(83),
             Control::push("advanced", "Advanced", [295, 351])
                 .wide(83)
@@ -495,27 +517,6 @@ impl DisplayDialog {
         }
         match name.as_str() {
             "list" => self.click_list(*point),
-            "position" => {
-                let entries = Position::ALL
-                    .iter()
-                    .enumerate()
-                    .map(|(i, p)| {
-                        Entry::item(p.name(), Act::Position(i)).checked(*p == self.shown.position)
-                    })
-                    .collect();
-                return Click::List(POSITION, entries);
-            }
-            "color" => {
-                let entries = COLORS
-                    .iter()
-                    .map(|(name, c)| {
-                        Entry::item(name, Act::Color(*c))
-                            .swatch(*c)
-                            .checked(*c == self.shown.color)
-                    })
-                    .collect();
-                return Click::List(COLOR, entries);
-            }
             "slider" => {
                 let tick = nearest_tick(point[0]);
                 self.scale = SCALES[SCALES.len() - 1 - tick];
@@ -523,27 +524,70 @@ impl DisplayDialog {
             "effects" => return Click::Own(Ask::Effects),
             "ok" | "apply" => {
                 let close = name == "ok";
+                let [old, new] = self.text;
                 if !close {
                     self.applied = self.shown.clone();
                     self.screen.scale = self.scale;
+                    self.text[0] = new;
                 }
                 return Click::Own(Ask::Apply {
                     output: self.screen.output.clone(),
                     style: self.shown.clone(),
                     scale: self.scale,
+                    text: (old != new).then_some(new),
                     close,
                 });
             }
             "cancel" => return Click::Close,
-            _ => {}
+            _ => return self.drop_down(name).unwrap_or(Click::Redraw),
         }
         Click::Redraw
+    }
+
+    /// The drop-down list of a control, if it has one.
+    fn drop_down(&self, name: &str) -> Option<Click<Ask>> {
+        let (below, entries) = match name {
+            "position" => (
+                POSITION,
+                Position::ALL
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| {
+                        Entry::item(p.name(), Act::Position(i)).checked(*p == self.shown.position)
+                    })
+                    .collect(),
+            ),
+            "color" => (
+                COLOR,
+                COLORS
+                    .iter()
+                    .map(|(name, c)| {
+                        Entry::item(name, Act::Color(*c))
+                            .swatch(*c)
+                            .checked(*c == self.shown.color)
+                    })
+                    .collect(),
+            ),
+            "font-size" => (
+                FONT_SIZE,
+                (TEXT_SIZES.iter().zip(FONT_SIZES))
+                    .enumerate()
+                    .map(|(i, (size, name))| {
+                        Entry::item(name, Act::FontSize(i)).checked(*size == self.text[1])
+                    })
+                    .collect(),
+            ),
+            _ => return None,
+        };
+        Some(Click::List(below, entries))
     }
 
     /// A key on the list, on the slider or on one of the drop-down lists.
     fn key(&mut self, name: &str, key: Stroke) -> Click<Ask> {
         match name {
-            "position" | "color" => return self.click(&Hit::Control(name.into(), [0, 0])),
+            "position" | "color" | "font-size" => {
+                return self.click(&Hit::Control(name.into(), [0, 0]));
+            }
             "list" => self.step_list(key.step()),
             "slider" => {
                 let last = i64::try_from(SCALES.len() - 1).unwrap_or(0);
@@ -606,6 +650,11 @@ impl DisplayDialog {
         if let Some(p) = Position::ALL.get(index) {
             self.shown.position = *p;
         }
+    }
+
+    /// A row of the list of the font size.
+    pub fn set_font_size(&mut self, index: usize) {
+        self.text[1] = TEXT_SIZES.get(index).copied().unwrap_or(self.text[1]);
     }
 
     /// A color of the palette.
@@ -922,6 +971,7 @@ mod tests {
             output,
             style,
             scale,
+            text: None,
             close,
         }) = click(&mut p, "apply", [1, 1])
         else {
@@ -1002,6 +1052,31 @@ mod tests {
         let _ = e.click(&Hit::Control("motion".into(), [1, 1]));
         assert_eq!(gray(&e), [false, true, true, false]);
         assert!(e.choices.toggles.wobbly && e.choices.toggles.lamp);
+    }
+
+    /// The font size was gray: it is the text size of every look.
+    #[test]
+    fn the_font_size_is_the_text_size() {
+        let screen = Screen {
+            output: "WL-1".into(),
+            physical: [800, 600],
+            scale: 100,
+        };
+        let style = filling(PathBuf::from("/w/a.png"));
+        let mut p = DisplayDialog::new(style, screen, 3, [0, 0, 1280, 770], Art::default());
+        p.set_text(125);
+        let Click::List(FONT_SIZE, rows) = click(&mut p, "font-size", [1, 1]) else {
+            panic!("no list");
+        };
+        assert_eq!(rows.len(), 3);
+        let text = |p: &mut DisplayDialog| match click(p, "apply", [1, 1]) {
+            Click::Own(Ask::Apply { text, .. }) => text,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(text(&mut p), None, "nothing chosen");
+        p.set_font_size(2);
+        assert_eq!(text(&mut p), Some(150));
+        assert_eq!(text(&mut p), None, "taken");
     }
 
     #[test]

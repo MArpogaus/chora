@@ -127,6 +127,9 @@ impl Wm {
     /// it.
     pub(super) fn open_panel(&mut self, mut panel: Panel) -> Vec<Command> {
         let page = panel.page(&mut self.theme, &self.clock);
+        let frame = panel.window_ref().frame();
+        let area = screen::usable(self.screens.at(frame));
+        panel.window().open_at(self.zoom(), area);
         let desk = self.here();
         let mut commands = panel.window().create(&mut self.theme, &desk, page);
         self.push_panel(panel);
@@ -177,7 +180,7 @@ impl Wm {
             let rows = help::rows(&self.settings.value.common.bindings, |binding| {
                 self.rt.holds(binding)
             });
-            let panel = HelpDialog::new(topic, rows, self.work_area());
+            let panel = HelpDialog::new(topic, rows, self.units(self.work_area()));
             self.open_panel(Panel::Help(panel))
         })
     }
@@ -309,7 +312,8 @@ impl Wm {
             walls,
         };
         let style = self.settings.value.wallpaper.resolved(&self.theme);
-        let panel = DisplayDialog::new(style, screen, self.display_tab, area, art);
+        let mut panel = DisplayDialog::new(style, screen, self.display_tab, area, art);
+        panel.set_text(self.settings.value.common.system.appearance.percent());
         self.open_panel(Panel::Display(panel))
     }
 
@@ -328,13 +332,14 @@ impl Wm {
         self.redraw_panel(i)
     }
 
-    /// What Display Properties asks for: its Effects, or the background and
-    /// the scale of its output.
+    /// What Display Properties asks for: its Effects, or the background, the
+    /// font size of every look and the scale of its output.
     fn display_asks(&mut self, i: usize, ask: display::Ask) -> Vec<Command> {
         let display::Ask::Apply {
             output,
             style,
             scale,
+            text,
             close,
         } = ask
         else {
@@ -347,6 +352,9 @@ impl Wm {
         };
         if style != self.settings.value.wallpaper.resolved(&self.theme) {
             commands.extend(self.change(json!({ "wallpaper": style })));
+        }
+        if let Some(percent) = text {
+            self.take_shared("appearance.text_size", json!(percent));
         }
         let current = (self.outputs().into_iter())
             .find(|o| o.name == output)
@@ -412,10 +420,10 @@ impl Wm {
         [x, y, width, height]: Rect,
         entries: Vec<context::Entry>,
     ) -> Vec<Command> {
-        let [left, top] = self.panels[i].window_ref().client();
-        let point = [left + x, top + y + height];
+        let point = self.panels[i].window_ref().point([x, y + height]);
         let area = screen::area(self.screens.near(point));
-        let menu = context::Menu::list(&self.theme, entries, point, area, width);
+        let (at, units) = (Self::unit(point, self.zoom()), self.units(area));
+        let menu = context::Menu::list(&self.theme, entries, at, units, width);
         self.show_context(menu, area)
     }
 
@@ -497,7 +505,8 @@ impl Wm {
     /// states.
     pub(super) fn configure(&mut self) -> Vec<Command> {
         let config = self.settings.value.clone();
-        let mut commands = self.set_taskbar(config.taskbar);
+        let mut commands = self.follow_size();
+        commands.extend(self.set_taskbar(config.taskbar));
         (self.effects).set_toggles(config.effects, config.common.system.effects);
         self.notepad = apps::system_editors(config.editor.as_deref());
         for panel in &mut self.panels {
@@ -513,7 +522,7 @@ impl Wm {
     /// it, and a click on the clock opens Date and Time (XP opens it on a double
     /// click; the second click of one raises the open dialog).
     pub(super) fn press_tray(&mut self, position: [f64; 2]) -> Vec<Command> {
-        let [x, y] = pixel(position);
+        let [x, y] = pixel(position.map(|side| side / self.zoom()));
         let on = |[cx, cy, cw, ch]: Rect| (cx..cx + cw).contains(&x) && (cy..cy + ch).contains(&y);
         let bars: Vec<Bar> = self.screens.iter().map(|s| self.bar(s)).collect();
         let speaker = |b: &Bar| b.speaker_rect().filter(|rect| on(*rect));
@@ -526,11 +535,13 @@ impl Wm {
                 return Vec::new();
             };
             if let volume::Reading::Level(level) = reading {
-                let corner = [sx + POPUP_OVERLAP, usable[1] + usable[3]];
-                return self.show_context(Volume::new(level, corner, area), usable);
+                let [_, top, _, height] = bar.usable();
+                let corner = [sx + POPUP_OVERLAP, top + height];
+                let sheet = Volume::new(level, corner, self.units(area));
+                return self.show_context(sheet, usable);
             }
             let rows = context::no_volume(reading);
-            let menu = context::Menu::new(&self.theme, rows, [sx, sy], area, 0);
+            let menu = context::Menu::new(&self.theme, rows, [sx, sy], self.units(area), 0);
             return self.show_context(menu, usable);
         }
         let Some(bar) = bars.iter().find(|b| b.clock_rect().is_some_and(on)) else {

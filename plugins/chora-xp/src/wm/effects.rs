@@ -61,7 +61,11 @@ impl Wm {
         let mut commands = self.resize_frame();
         let (windows, panels) = (&self.windows, &self.panels);
         let frame = (self.effects.driver).tick(now, |key| target_of(windows, panels, key));
-        commands.extend(frame.commands);
+        let mut moved = frame.commands;
+        for panel in panels {
+            panel.window_ref().bend(&mut moved);
+        }
+        commands.extend(moved);
         for surface in frame.lamps_done {
             commands.extend(self.end_lamp(&surface));
         }
@@ -100,7 +104,12 @@ impl Wm {
     /// the grid advanced to now.
     pub(super) fn wobble_mesh(&mut self, key: &str) -> Option<Command> {
         let target = self.wobble_target(key)?;
-        self.effects.driver.motion(key, &target)
+        let mut mesh = self.effects.driver.motion(key, &target)?;
+        let mut panels = self.panels.iter().map(Panel::window_ref);
+        if let Some(dialog) = panels.find(|dialog| dialog.group() == key) {
+            dialog.bend(std::slice::from_mut(&mut mesh));
+        }
+        Some(mesh)
     }
 
     /// Minimizes a window into its task button through the magic lamp.

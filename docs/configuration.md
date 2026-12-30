@@ -2538,8 +2538,10 @@ core. Cancel and the close button close it without a change:
 - **Screen Saver** shows the monitor and XP's controls, all gray:
   `chora-xp` has no screen saver and no power settings.
 - **Appearance** shows a sample with an inactive window, an active
-  window and a message box on the color of the desktop. The style, the
-  color scheme and the font size are gray, as is Advanced. Effects opens
+  window and a message box on the color of the desktop. Font size is
+  `appearance.text_size`, the text size of every look, under the names of
+  XP: Normal (100), Large Fonts (125) and Extra Large Fonts (150). The
+  style, the color scheme and Advanced are gray. Effects opens
   a small dialog with check boxes. "Animate windows" is `effects.motion`,
   the motion of the windows in every look; without it the two boxes under
   it are gray, the wobbly windows and the magic lamp, which are the

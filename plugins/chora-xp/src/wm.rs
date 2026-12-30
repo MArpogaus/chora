@@ -23,6 +23,7 @@ mod pointer;
 mod press;
 mod resize;
 mod restart;
+mod size;
 mod startup;
 mod state;
 mod surfaces;
@@ -351,6 +352,8 @@ pub struct Wm {
     panel: panel::Panel,
     /// The open context menu, and the work area of its output.
     context: Option<(crate::popup::Popup, Rect)>,
+    /// The factor of the text size in which the open parts show.
+    sized: f64,
     /// The window of the open system menu.
     sys_window: Option<String>,
     /// The client names of the looks that take a window, as of the last

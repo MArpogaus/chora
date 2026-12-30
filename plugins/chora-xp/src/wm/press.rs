@@ -1,6 +1,8 @@
 //! Presses on nodes: the context menus, window actions and arranging.
 
 use super::surfaces::Escape;
+use chora_kit::zoom;
+
 use super::{
     Act, Command, KEYS, LEFT_BUTTON, MENU_KEY, MENUS, Menu, NodeKind, POPUPS, Panel, Part, Plan,
     PropsUpdate, RIGHT_BUTTON, Rect, Wm, close, context, desktop_plan, taskbar, window,
@@ -113,8 +115,20 @@ impl Wm {
             return Vec::new();
         };
         let (area, usable) = (screen.area(), screen.usable());
-        let menu = context::Menu::new(&self.theme, entries, point, area, 0);
+        let menu = self.menu_at(entries, point, area);
         self.show_context(menu, usable)
+    }
+
+    /// A context menu at a point of an area, in the text size of the
+    /// person.
+    pub(super) fn menu_at(
+        &self,
+        entries: Vec<context::Entry>,
+        point: [i32; 2],
+        area: Rect,
+    ) -> context::Menu {
+        let point = Self::unit(point, self.zoom());
+        context::Menu::new(&self.theme, entries, point, self.units(area), 0)
     }
 
     /// XP's system menu of a window at a point.
@@ -212,7 +226,7 @@ impl Wm {
     }
 
     /// The area of the open popup, and the pointer in the coordinates of
-    /// the scene. The core tells it in those of the output for a node under
+    /// the scene, in the units of the popup. The core tells it in those of the output for a node under
     /// a screen root, see [`Self::popups_of`].
     pub(super) fn popup_point(&self, [x, y]: [f64; 2]) -> Option<(Rect, [f64; 2])> {
         let area = self.context.as_ref()?.1;
@@ -220,7 +234,8 @@ impl Wm {
             Some(_) => [area[0], area[1]],
             None => [0, 0],
         };
-        Some((area, [x + f64::from(left), y + f64::from(top)]))
+        let at = [x + f64::from(left), y + f64::from(top)];
+        Some((area, at.map(|side| side / self.zoom())))
     }
 
     /// Shows a context menu, which takes the keyboard.
@@ -236,7 +251,10 @@ impl Wm {
                 id: parent.clone(),
                 kind: NodeKind::Group,
                 parent: format!("screen:{output}"),
-                props: PropsUpdate::at([-f64::from(x), -f64::from(y)]),
+                props: PropsUpdate {
+                    transform: Some(zoom::at([-f64::from(x), -f64::from(y)], self.zoom())),
+                    ..PropsUpdate::default()
+                },
             });
         } else {
             commands.push(Command::Move {
@@ -418,6 +436,7 @@ impl Wm {
             Act::SoundProperties => self.open_sound_dialog(area),
             Act::Scheme(sounds) => self.with_panel(Panel::sound, |d| d.set_scheme(sounds)),
             Act::Position(index) => self.with_panel(Panel::display, |d| d.set_position(index)),
+            Act::FontSize(index) => self.with_panel(Panel::display, |d| d.set_font_size(index)),
             Act::Color(color) => self.with_panel(Panel::display, |d| d.set_color(color)),
             Act::Control(row) => self.act_control(row),
             Act::Month(month) => self.with_panel(Panel::date, |d| d.set_month(month)),

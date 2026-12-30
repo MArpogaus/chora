@@ -28,6 +28,8 @@ pub struct State {
     pub icons: Option<Rect>,
     /// The scale of the pictures.
     pub scale: f64,
+    /// How many times its own size it shows: the text size of the person.
+    pub zoom: f64,
     /// The wallpaper.
     pub wallpaper: Wallpaper,
     /// Runs the desktop files that need a terminal.
