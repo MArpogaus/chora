@@ -35,10 +35,14 @@ impl Wm {
             self.reserve_bars();
             return Vec::from_iter(self.claim());
         };
+        let before = screen.clone();
         screen.resize(output);
-        let area = screen.usable();
-        let mut commands = self.keep_inside(&mine, area);
-        commands.extend(self.keep_dialogs_inside(&dialogs, area));
+        let (same, area) = (*screen == before, screen.usable());
+        let mut commands = Vec::new();
+        if !same {
+            commands.extend(self.keep_inside(&mine, area));
+            commands.extend(self.keep_dialogs_inside(&dialogs, area));
+        }
         commands.extend(self.claim());
         commands
     }
