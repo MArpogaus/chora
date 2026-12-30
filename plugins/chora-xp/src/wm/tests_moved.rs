@@ -907,6 +907,33 @@ mod output {
         assert_eq!(wm.windows[1].pos, [10, 10], "it was inside");
     }
 
+    /// The taskbar that hides itself slides in and out, and the core tells
+    /// the other work area each time: the room for windows is the same for
+    /// xp, so a window or a dialog over the edge of the screen stays there.
+    #[test]
+    fn a_window_over_the_edge_stays_there_as_the_taskbar_comes_and_goes() {
+        let (mut wm, _methods) = wm_on_fake_core("output-auto-hide");
+        let told = |wm: &mut Wm, reserved: i32| {
+            wm.reserved.insert("X".into(), reserved);
+            let mut output = output_named("X", [0, 0], [1280, 800]);
+            output.work_area[3] -= reserved;
+            output.default_work_area = output.work_area;
+            wm.event(Event::OutputChanged { output }).unwrap();
+        };
+        told(&mut wm, 30);
+        placed(&mut wm, "s1", [1100, 100], [400, 300]);
+        wm.open_help(0);
+        let dialog = wm.panels[0].window();
+        dialog.press(&mut wm.theme, "xp-dlg-help-title", [0.0, 0.0]);
+        dialog.drag([600.0, 300.0], [0, 0, 1280, 770]);
+        let before = (wm.windows[0].rect(), wm.panels[0].window_ref().frame());
+        for reserved in [2, 30] {
+            told(&mut wm, reserved);
+            let now = (wm.windows[0].rect(), wm.panels[0].window_ref().frame());
+            assert_eq!(now, before, "with {reserved} pixels reserved");
+        }
+    }
+
     /// The windows of a large monitor that goes show whole on the screen of
     /// the laptop, also one that is minimized; one larger than the screen
     /// takes its size.
