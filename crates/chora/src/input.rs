@@ -147,21 +147,7 @@ pub fn key(state: &mut State, code: Keycode, key_state: KeyState, time: InputTim
     if key_state == KeyState::Pressed {
         state.track_press(serial, injected);
     }
-    let action = keyboard.input_from_source(
-        source(injected),
-        state,
-        code,
-        key_state,
-        serial,
-        time,
-        |state, mods, handle| {
-            if key_state == KeyState::Released {
-                released_key(state, code, mods, &handle, injected)
-            } else {
-                pressed_key(state, code, mods, &handle, injected)
-            }
-        },
-    );
+    let action = route_key(state, code, key_state, (serial, time), injected);
     match action {
         Some(KeyAction::Quit) => state.quit("the quit binding"),
         Some(KeyAction::Reset) => state.reset(),
@@ -194,6 +180,41 @@ pub fn key(state: &mut State, code: Keycode, key_state: KeyState, time: InputTim
     if key_state == KeyState::Released {
         release_grabs(state, &keyboard.modifier_state());
     }
+}
+
+/// Sends a key to the focused surface, or answers what else to do with it.
+///
+/// The surface hears of a modifier also when the key goes elsewhere: it
+/// may get the focus while the modifier is down, and it must not take the
+/// letters after the release for shortcuts.
+fn route_key(
+    state: &mut State,
+    code: Keycode,
+    key_state: KeyState,
+    (serial, time): (Serial, InputTime),
+    injected: bool,
+) -> Option<KeyAction> {
+    let keyboard = state.keyboard();
+    let modifiers = keyboard.modifier_state();
+    let action = keyboard.input_from_source(
+        source(injected),
+        state,
+        code,
+        key_state,
+        serial,
+        time,
+        |state, mods, handle| {
+            if key_state == KeyState::Released {
+                released_key(state, code, mods, &handle, injected)
+            } else {
+                pressed_key(state, code, mods, &handle, injected)
+            }
+        },
+    );
+    if action.is_some() && keyboard.modifier_state() != modifiers {
+        keyboard.advertise_modifier_state(state);
+    }
+    action
 }
 
 /// A key that a client grabbed: a press of the user, in the test mode an
@@ -1505,6 +1526,42 @@ pub(crate) mod tests {
         tap(&mut core, A);
         wayland.roundtrip(&mut core);
         assert_eq!(wayland.key_serials().len(), 2);
+    }
+
+    /// Alt+Tab from the room of the construct: Alt goes down on a node and
+    /// up over the window that the chord brought the keyboard to. A window
+    /// that hears of the press only takes each later letter for Alt and
+    /// the letter.
+    #[test]
+    fn a_modifier_that_went_down_on_a_node_goes_up_in_the_window_that_got_the_keyboard() {
+        let (mut core, mut wayland, _window, _wm, mut xp) = window_and_menu();
+        apply(&mut xp, &mut core, &focus_node(Some("menu")));
+        press(&mut core, ALT, true);
+        apply(&mut xp, &mut core, &focus_node(None));
+        wayland.roundtrip(&mut core);
+        assert_eq!(wayland.modifiers().last(), Some(&8), "Alt is down");
+        press(&mut core, ALT, false);
+        wayland.roundtrip(&mut core);
+        assert_eq!(wayland.modifiers().last(), Some(&0), "Alt is up");
+        let told = wayland.modifiers().len();
+        tap(&mut core, A);
+        wayland.roundtrip(&mut core);
+        assert_eq!(wayland.modifiers().len(), told, "a letter changes none");
+    }
+
+    /// The lone tap of Super belongs to a look, and the window still knows
+    /// whether Super is down: a program that starts with Super held gets
+    /// no Super+letter after the release.
+    #[test]
+    fn a_window_hears_of_a_modifier_whose_tap_is_grabbed() {
+        let (mut core, mut wayland, _window, _wm, mut xp) = window_and_menu();
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+Super_L"}));
+        for (down, mask) in [(true, 64), (false, 0)] {
+            press(&mut core, SUPER, down);
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.modifiers().last(), Some(&mask), "Super {down}");
+        }
+        assert!(wayland.key_serials().is_empty(), "the key is of the grab");
     }
 
     /// A key with Super that nobody grabbed reaches the window, as any
