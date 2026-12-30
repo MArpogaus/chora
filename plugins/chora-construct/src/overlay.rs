@@ -581,7 +581,7 @@ impl Construct {
         } else {
             "Construct · walking"
         };
-        let model = crate::command::HelpModel {
+        let mut model = crate::command::HelpModel {
             groups: &groups,
             query: &query,
             sel: self.help_sel,
@@ -591,14 +591,22 @@ impl Construct {
             or: "or".into(),
             note: Word::OnlyNow.text(language).to_owned(),
             footer,
+            row: crate::command::KEY_ROW,
         };
         let (wanted, whole) = (self.zoom(), self.room(1.0));
-        let zoom = self.fitted(|s| {
-            zoom::largest(wanted, |zoom| {
-                let out = whole.map(|side| side / zoom);
-                crate::command::help_fits(&s.styled(), &model, out)
+        let fitting = |s: &mut Self, model: &crate::command::HelpModel<'_>| {
+            s.fitted(|s| {
+                zoom::largest(wanted, |zoom| {
+                    let out = whole.map(|side| side / zoom);
+                    crate::command::help_fits(&s.styled(), model, out)
+                })
             })
-        })?;
+        };
+        let mut zoom = fitting(self, &model)?;
+        if zoom < wanted {
+            model.row = crate::command::KEY_ROW_LEAST;
+            zoom = fitting(self, &model)?;
+        }
         let out = self.room(zoom);
         let mut commands = Vec::new();
         if !self.rt.conn.query(&format!("id:{}", hud::HELP))?.is_empty() {

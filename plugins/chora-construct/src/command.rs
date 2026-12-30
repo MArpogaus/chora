@@ -43,7 +43,10 @@ const TEXT_GAP: f64 = UNIT;
 /// The search line, the footer and a row of the help.
 const SEARCH: f64 = 56.0;
 const FOOTER: f64 = 48.0;
-const KEY_ROW: f64 = 32.0;
+pub const KEY_ROW: f64 = 32.0;
+/// The least height of a row, which leaves its keycaps 2 on each side: for
+/// a large text size on a low output.
+pub const KEY_ROW_LEAST: f64 = 26.0;
 /// The thumbnail of a window in a row.
 const THUMB: [f64; 2] = [64.0, 40.0];
 
@@ -491,6 +494,25 @@ pub struct HelpModel<'a> {
     pub or: String,
     pub note: String,
     pub footer: Vec<(Vec<String>, String)>,
+    /// The height of a row of one line, [`KEY_ROW`] or less.
+    pub row: f64,
+}
+
+impl HelpModel<'_> {
+    /// What the height of a row takes from the sheet.
+    fn rows(&self) -> Rows<'_> {
+        Rows {
+            or: &self.or,
+            height: self.row,
+        }
+    }
+}
+
+/// The `or` between the keycaps of a row, and the height of one line.
+#[derive(Clone, Copy)]
+struct Rows<'a> {
+    or: &'a str,
+    height: f64,
 }
 
 /// Whether a row matches a search: its words or the names of its keys,
@@ -535,9 +557,9 @@ pub fn help_fits(look: &Look, model: &HelpModel<'_>, out: [f64; 2]) -> bool {
         .map(|row| row_need(look, row, &model.or))
         .fold(0.0, f64::max);
     let narrow = !model.query.is_empty();
-    let (w, columns) = sheet_columns(look, (&model.or, shown), narrow, out, fixed);
+    let (w, columns) = sheet_columns(look, (model.rows(), shown), narrow, out, fixed);
     let col_w = column_width(w, columns.len());
-    let h = fixed + body_height(look, &model.or, &columns, col_w);
+    let h = fixed + body_height(look, model.rows(), &columns, col_w);
     h <= out[1] - 2.0 * HELP_MARGIN && need <= col_w
 }
 
@@ -555,10 +577,10 @@ pub fn help(
     let top = UNIT + SEARCH + 1.0 + UNIT;
     let fixed = top + UNIT + 1.0 + FOOTER;
     let shown = found(model.groups, model.query);
-    let (w, columns) = sheet_columns(look, (&model.or, shown), narrow, out, fixed);
+    let (w, columns) = sheet_columns(look, (model.rows(), shown), narrow, out, fixed);
     let (pad, gap) = spacing(columns.len());
     let col_w = column_width(w, columns.len());
-    let body_h = body_height(look, &model.or, &columns, col_w);
+    let body_h = body_height(look, model.rows(), &columns, col_w);
     let h = fixed + body_h;
     let x = ((out[0] - w) / 2.0).round();
     let y = HELP_TOP.min((out[1] - h) / 2.0).max(HELP_MARGIN).round();
@@ -612,7 +634,7 @@ pub fn help(
                 (&model.every_look, index),
                 [cx, cy],
             ));
-            cy += KEY_ROW;
+            cy += model.row;
             for row in rows {
                 let selected = narrow && index == model.sel;
                 commands.extend(key_row(
@@ -622,7 +644,7 @@ pub fn help(
                     (model, selected),
                     [cx, cy, col_w],
                 ));
-                cy += row_height(look, row, &model.or, col_w);
+                cy += row_height(look, row, model.rows(), col_w);
                 index += 1;
             }
         }
@@ -650,13 +672,17 @@ pub fn help(
 }
 
 /// The height of the tallest column, its columns `col_w` wide.
-fn body_height(look: &Look, or: &str, columns: &[Shown<'_>], col_w: f64) -> f64 {
+fn body_height(look: &Look, lines: Rows<'_>, columns: &[Shown<'_>], col_w: f64) -> f64 {
     let col_h = |col: &Shown<'_>| -> f64 {
         (col.iter())
-            .map(|(_, rows)| group_height(look, or, rows, col_w))
+            .map(|(_, rows)| group_height(look, lines, rows, col_w))
             .sum()
     };
-    columns.iter().map(col_h).fold(0.0, f64::max).max(KEY_ROW)
+    columns
+        .iter()
+        .map(col_h)
+        .fold(0.0, f64::max)
+        .max(lines.height)
 }
 
 /// The pad of the sheet and the gap of its `n` columns.
@@ -677,18 +703,18 @@ fn column_width(w: f64, n: usize) -> f64 {
 }
 
 /// The height of a group in a column `col_w` wide: its head and its rows.
-fn group_height(look: &Look, or: &str, rows: &[&KeyRow], col_w: f64) -> f64 {
-    UNIT + KEY_ROW
+fn group_height(look: &Look, lines: Rows<'_>, rows: &[&KeyRow], col_w: f64) -> f64 {
+    UNIT + lines.height
         + (rows.iter())
-            .map(|row| row_height(look, row, or, col_w))
+            .map(|row| row_height(look, row, lines, col_w))
             .sum::<f64>()
 }
 
-/// The height of a row in a column `w` wide: `KEY_ROW`, and a line more
+/// The height of a row in a column `w` wide: that of one line, and a line more
 /// for a text that wraps, or for keycaps that go below their text.
-fn row_height(look: &Look, row: &KeyRow, or: &str, w: f64) -> f64 {
-    let text = row_what(look, row, or, w);
-    KEY_ROW + (text.lines - 1.0 + f64::from(u8::from(text.below))) * LINE
+fn row_height(look: &Look, row: &KeyRow, lines: Rows<'_>, w: f64) -> f64 {
+    let text = row_what(look, row, lines.or, w);
+    lines.height + (text.lines - 1.0 + f64::from(u8::from(text.below))) * LINE
 }
 
 /// The line of the text face in a row.
@@ -758,7 +784,7 @@ fn row_what(look: &Look, row: &KeyRow, or: &str, w: f64) -> RowText {
 /// `row_what`).
 fn sheet_columns<'a>(
     look: &Look,
-    (or, shown): (&str, Shown<'a>),
+    (lines, shown): (Rows<'_>, Shown<'a>),
     narrow: bool,
     out: [f64; 2],
     fixed: f64,
@@ -770,19 +796,19 @@ fn sheet_columns<'a>(
     let wide = HELP_WIDE.min(room);
     let col_w = column_width(wide, 2);
     let two = split(shown.clone(), 2, &|rows| {
-        group_height(look, or, rows, col_w)
+        group_height(look, lines, rows, col_w)
     });
-    if fixed + body_height(look, or, &two, col_w) <= out[1] - 2.0 * HELP_MARGIN {
+    if fixed + body_height(look, lines, &two, col_w) <= out[1] - 2.0 * HELP_MARGIN {
         return (wide, two);
     }
     let widest = (shown.iter().flat_map(|(_, rows)| rows))
-        .map(|row| row_need(look, row, or))
+        .map(|row| row_need(look, row, lines.or))
         .fold(0.0, f64::max);
     let need = (3.0 * widest + 2.0 * GAP_THREE + 2.0 * SHEET_PAD).min(room);
     let col_w = column_width(need, 3);
     (
         need,
-        split(shown, 3, &|rows| group_height(look, or, rows, col_w)),
+        split(shown, 3, &|rows| group_height(look, lines, rows, col_w)),
     )
 }
 
@@ -895,7 +921,7 @@ fn key_row(
         commands.push(rect(
             &format!("{id}-sel"),
             body,
-            [x, y, w, row_height(look, row, &model.or, w)],
+            [x, y, w, row_height(look, row, model.rows(), w)],
             12.0,
             m.select,
         ));
@@ -904,10 +930,11 @@ fn key_row(
         commands.push(click_target(
             &format!("{body}-{act}-hit"),
             body,
-            ([x, y, w, row_height(look, row, &model.or, w)], 12.0),
+            ([x, y, w, row_height(look, row, model.rows(), w)], 12.0),
             [0.0; 4],
         ));
     }
+    let y = y - (KEY_ROW - model.row) / 2.0;
     let what = face(Type::Text, 400);
     let [_, or_w, total] = row_caps(look, row, &model.or);
     let RowText {
@@ -1101,6 +1128,7 @@ mod tests {
             metrics: &metrics,
         };
         let model = HelpModel {
+            row: KEY_ROW,
             groups: &[],
             query: "",
             sel: 0,
@@ -1112,6 +1140,44 @@ mod tests {
             footer: Vec::new(),
         };
         help(&look, &model, ("help", "root"), [1280.0, 720.0])
+    }
+
+    /// The key sheet of a low output showed little larger than its own size
+    /// in the largest text size: its rows come closer first.
+    #[test]
+    fn close_rows_leave_the_key_sheet_a_larger_size() {
+        let settings: crate::config::Config =
+            serde_saphyr::from_str(crate::config::DEFAULT).unwrap();
+        let metrics = crate::Metrics::default();
+        let look = Look {
+            style: &settings.style,
+            colors: &settings.style.themes.light,
+            plain: false,
+            shader: "/glass.frag",
+            shadow: "/shadow.frag",
+            glass: chora_kit::glass::Material::of(false),
+            metrics: &metrics,
+        };
+        let groups = settings.help_groups(&crate::config::Now::default());
+        let zoom = |row| {
+            let model = HelpModel {
+                row,
+                groups: &groups,
+                query: "",
+                sel: 0,
+                scope: String::new(),
+                placeholder: String::new(),
+                every_look: String::new(),
+                or: String::new(),
+                note: String::new(),
+                footer: Vec::new(),
+            };
+            chora_kit::zoom::largest(1.5, |zoom| {
+                help_fits(&look, &model, [2200.0 / zoom, 900.0 / zoom])
+            })
+        };
+        let (own, close) = (zoom(KEY_ROW), zoom(KEY_ROW_LEAST));
+        assert!(close > 1.1 * own, "{close} after {own}");
     }
 
     /// rv9kb-3: the key sheet of the default settings, at 1280x720 (and the
@@ -1140,6 +1206,7 @@ mod tests {
             ..crate::config::Now::default()
         });
         let model = HelpModel {
+            row: KEY_ROW,
             groups: &groups,
             query: "",
             sel: 0,
@@ -1242,12 +1309,16 @@ mod tests {
             metrics: &metrics,
         };
         let whole = row("Open", &["X"]);
+        let one_line = Rows {
+            or: "or",
+            height: KEY_ROW,
+        };
         let one = row_what(&look, &whole, "or", 300.0);
         assert_eq!(
             (one.text.as_str(), one.lines, one.below),
             ("Open", 1.0, false)
         );
-        assert_eq!(row_height(&look, &whole, "or", 300.0), KEY_ROW);
+        assert_eq!(row_height(&look, &whole, one_line, 300.0), KEY_ROW);
         let long = row("Walk forward and back and sideways", &["W", "A", "S"]);
         let wrapped = row_what(&look, &long, "or", 300.0);
         assert_eq!(
@@ -1255,12 +1326,12 @@ mod tests {
             (long.what.as_str(), 2.0)
         );
         assert!(!wrapped.below);
-        assert_eq!(row_height(&look, &long, "or", 300.0), KEY_ROW + LINE);
+        assert_eq!(row_height(&look, &long, one_line, 300.0), KEY_ROW + LINE);
         let caps = ["Ctrl", "Alt", "Left", "Ctrl", "Alt", "Right"];
         let crowded = row("Turn the cube", &caps);
         let below = row_what(&look, &crowded, "or", 300.0);
         assert_eq!((below.text.as_str(), below.below), ("Turn the cube", true));
-        assert_eq!(row_height(&look, &crowded, "or", 300.0), KEY_ROW + LINE);
+        assert_eq!(row_height(&look, &crowded, one_line, 300.0), KEY_ROW + LINE);
         let endless = row(&"word ".repeat(40), &["X"]);
         let cut = row_what(&look, &endless, "or", 300.0);
         assert!(
@@ -1314,6 +1385,7 @@ mod tests {
                 .count()
         };
         let sheet = HelpModel {
+            row: KEY_ROW,
             groups: &[],
             query: "",
             sel: 0,
@@ -1363,6 +1435,7 @@ mod tests {
             metrics: &metrics,
         };
         let model = HelpModel {
+            row: KEY_ROW,
             groups: &[],
             query: "",
             sel: 0,

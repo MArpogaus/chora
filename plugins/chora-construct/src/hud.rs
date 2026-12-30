@@ -720,6 +720,7 @@ mod tests {
             }],
         }];
         let model = HelpModel {
+            row: crate::command::KEY_ROW,
             groups: &groups,
             query: "",
             sel: 0,
