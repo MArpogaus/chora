@@ -3,6 +3,8 @@
 
 use chora_scene::ShaderEffect;
 
+use crate::adopt::follows_buffer;
+
 use super::{
     BTreeMap, ClientError, Command, Construct, Content, FOCUS, FOG, FRONT, InputMode, LOOK, Lens,
     MIRROR_SCALE, MIRRORS, NAME, NodeKind, PANE_MAX, PANE_MIN, PANES, POSE, Pane, PaneFile,
@@ -345,6 +347,7 @@ impl Construct {
         }
         let [w, h] = output.size.map(f64::from);
         let [x, y] = output.position.map(f64::from);
+        let was = [self.lens.w, self.lens.h];
         self.lens = Lens::new(w, h);
         let root = overlay_id(&output.name);
         let mut commands = Vec::new();
@@ -421,10 +424,48 @@ impl Construct {
                 },
             ),
         ]);
+        commands.extend(self.fit_the_output(was));
         commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
         self.rt.conn.apply(commands)?;
         self.draw_modes()?;
         self.frame()
+    }
+
+    /// After the output, of the size `was` before, got another one: each
+    /// window that filled it is asked for the new size, the camera in a pane
+    /// or on its way into one goes where that pane shows at 1:1 now, and
+    /// the window that it is in stands in the middle.
+    fn fit_the_output(&mut self, was: [f64; 2]) -> Vec<Command> {
+        let now = [self.lens.w, self.lens.h];
+        let same = |a: [f64; 2], b: [f64; 2]| follows_buffer(a, b).is_none();
+        if same(was, now) {
+            return Vec::new();
+        }
+        let mut commands = Vec::new();
+        for pane in &mut self.panes {
+            if let Some(surface) = pane.window()
+                && pane.attached
+                && same(pane.size, was)
+            {
+                commands.push(configure(surface, now));
+                pane.size = now;
+            }
+        }
+        let inside = self.inside();
+        let Some(pane) = (self.panes.iter()).find(|p| inside.as_ref() == Some(&p.source)) else {
+            return commands;
+        };
+        let (at, yaw) = (self.seat_at_rest(&pane.name)).unwrap_or((pane.at, pane.yaw));
+        let to = space::fly_in(&self.lens, at, yaw);
+        if self.flown.as_ref().is_some_and(|flown| flown.attached) {
+            commands.push(self.snap_place(pane.size, &pane.source));
+        }
+        if self.flown.is_some() {
+            self.pose = to;
+        } else if let Some(glide) = self.glide.as_mut() {
+            glide.to = to;
+        }
+        commands
     }
 
     /// A unique label from `base`: the app id or title of a window, or
