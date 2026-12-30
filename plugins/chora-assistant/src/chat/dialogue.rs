@@ -3,7 +3,7 @@
 
 use super::{
     Answered, MAX_STATES, Mode, ONE_LINE_FIELD, Outside, PULLS, Pick, Question, Role, Session,
-    Status, Transcript, Where, Word, json, names, sanitize, say, show_key, view, wrap,
+    Status, Transcript, Where, Word, json, names, sanitize, say, view, wrap,
 };
 use chora_kit::{
     chat::{Line, Measure},
@@ -273,8 +273,7 @@ impl Session {
             if self.card == Some(Where::Chat) {
                 return say(language, Word::TypingNoAnswer, &[]);
             }
-            let (yes, no) = (show_key(&self.keys.yes), show_key(&self.keys.no));
-            say(language, Word::TypedYes, &[("yes", &yes), ("no", &no)])
+            self.keys.typed_line(language)
         })
     }
 

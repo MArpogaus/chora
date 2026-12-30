@@ -12,13 +12,9 @@ trap 'rm -rf "$work"' EXIT
 # pkgver takes no hyphen; pacman sorts 0.6.0rc.1 before 0.6.0.
 sed "s/@VERSION@/${version//-/}/" dist/arch/PKGBUILD >"$work/PKGBUILD"
 (cd "$work" && CHORA_SOURCE=$root makepkg --nodeps --noconfirm --force)
-# Every file of the RPM is in the package too, but one:
-# /etc/fonts/conf.d/09-chora-tex-gyre.conf. Fedora's texlive-tex-gyre puts
-# the fonts in a TeX directory that fontconfig does not read, so the RPM
-# adds it; Arch's tex-gyre-fonts installs them to /usr/share/fonts, where
-# fontconfig finds them without a snippet.
 package=$(ls "$work"/chora-*.pkg.tar.zst)
 for path in usr/bin/chora usr/libexec/chora/chora-xwayland \
+    usr/share/fonts/chora/texgyrepagella-regular.otf \
     usr/bin/chora-mc usr/share/chora/mc/collectors/agenda.sh \
     usr/bin/chora-voice usr/lib/systemd/user/chora-voice.service \
     usr/share/chora/voice/quadlets/gufo-llm.container \

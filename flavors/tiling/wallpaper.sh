@@ -9,7 +9,8 @@
 # session is gone, so that one that `chora-tiling --with-companions`
 # started outlives no session.
 # Usage: sh wallpaper.sh
-. "$(dirname "$0")/../shared/runtime.sh"
+# shellcheck source=flavors/shared/runtime.sh
+. "${CHORA_SHARED_DIR:-$(dirname "$0")/../shared}/runtime.sh"
 pids=$runtime/chora-tiling
 # shellcheck disable=SC2174
 mkdir -p -m 700 "$pids"

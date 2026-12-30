@@ -25,6 +25,9 @@ use smithay::{
     utils::{self, Logical, Physical, Point, Rectangle, Size},
 };
 
+mod lit;
+pub use lit::Lid;
+
 /// The scales that a client can give an output.
 const SCALES: RangeInclusive<f64> = 0.1..=10.0;
 
@@ -84,6 +87,9 @@ struct Target {
     /// The mode, or `None` for an output that turns off.
     mode: Option<Mode>,
     position: Point<i32, Logical>,
+    /// The client asks for another position. wlr-randr sends the position
+    /// of every output, also when the person names none.
+    named: bool,
     transform: utils::Transform,
     scale: f64,
 }
@@ -101,16 +107,26 @@ enum Change {
 impl State {
     /// Adds an output right of the others and announces it.
     pub fn add_output(&mut self, output: Output) {
-        let right = self
-            .outputs
-            .iter()
-            .map(|o| output_area(o).loc.x + output_area(o).size.w)
-            .max()
-            .unwrap_or(0);
-        output.change_current_state(None, None, None, Some((right, 0).into()));
+        output.change_current_state(None, None, None, Some((self.right_edge(), 0).into()));
         self.output_management.add_head(&output, true);
         self.outputs.push(output);
         self.output_changed();
+    }
+
+    /// Announces an output that is off to the clients of output
+    /// configuration, which can turn it on.
+    pub fn add_output_off(&mut self, output: &Output) {
+        self.output_management.add_head(output, false);
+        self.output_management.update(&self.outputs);
+    }
+
+    /// The x right of all outputs.
+    fn right_edge(&self) -> i32 {
+        self.outputs
+            .iter()
+            .map(|o| output_area(o).loc.x + output_area(o).size.w)
+            .max()
+            .unwrap_or(0)
     }
 
     /// Removes an output that went away and announces it.
@@ -156,6 +172,7 @@ impl State {
         self.assets.stats.by_output.remove(&output.name());
         self.assets.backdrops.forget(&output.name());
         self.watchdog.forget(&output.name());
+        self.shown_windows.remove(&output.name());
         self.told_outputs.retain(|o| o.name != output.name());
         self.emit(&Event::OutputRemoved {
             name: output.name(),
@@ -215,11 +232,38 @@ impl State {
         }
         if apply {
             run(backend, &changes)?;
-            for target in &targets {
-                self.place(target);
+            let follow = targets.iter().all(|t| !t.named);
+            for mut target in targets {
+                let old = output_area(&target.output);
+                if follow {
+                    target.position = old.loc;
+                }
+                self.place(&target);
+                if follow && target.mode.is_some() {
+                    self.close_up(&target.output, old);
+                }
             }
         }
         Ok(())
+    }
+
+    /// Moves the outputs that lie right of an output or below it, beside
+    /// its area `old`, by the change of its size: the pointer cannot cross
+    /// a gap, and an overlap shows the same twice.
+    fn close_up(&self, output: &Output, old: Rectangle<i32, Logical>) {
+        let new = output_area(output).size;
+        let end = old.loc + old.size.to_point();
+        for other in self.outputs.iter().filter(|o| *o != output) {
+            let area = output_area(other);
+            let far = area.loc + area.size.to_point();
+            let mut at = area.loc;
+            if at.x >= end.x && at.y < end.y && far.y > old.loc.y {
+                at.x = at.x.saturating_add(new.w - old.size.w);
+            } else if at.y >= end.y && at.x < end.x && far.x > old.loc.x {
+                at.y = at.y.saturating_add(new.h - old.size.h);
+            }
+            other.change_current_state(None, None, None, Some(at));
+        }
     }
 
     /// Gives an output the mode, position, transform and scale of a
@@ -266,8 +310,7 @@ impl State {
             .map(|output| {
                 let area = output_area(output);
                 let camera = self.camera(output);
-                let zone = layer_map_for_output(output).non_exclusive_zone();
-                let zone = shrink(zone, self.ipc.reserved(&output.name()));
+                let zone = self.free_zone(output);
                 let owner = virtuals.iter().find(|v| v.output() == output);
                 OutputInfo {
                     is_virtual: owner.map(|_| true),
@@ -461,21 +504,31 @@ impl State {
         })
     }
 
-    /// The scene area of the output that shows a scene point, or of the
-    /// first output.
-    pub fn scene_area_at(&self, point: Point<f64, Logical>) -> Rectangle<i32, Logical> {
-        let areas: Vec<_> = self
-            .all_outputs()
-            .iter()
-            .map(|o| scene_area(&self.camera(o), Rectangle::from_size(output_area(o).size)))
-            .map(|[x, y, w, h]| Rectangle::new((x, y).into(), (w, h).into()))
-            .collect();
-        areas
-            .iter()
-            .find(|a| a.to_f64().contains(point))
-            .or(areas.first())
-            .copied()
-            .unwrap_or_default()
+    /// The output that shows a scene point, or the first one.
+    pub fn output_at(&self, point: Point<f64, Logical>) -> Option<Output> {
+        let shows = |o: &&Output| {
+            let area = Rectangle::from_size(output_area(o).size);
+            self.part_in_scene(o, area).to_f64().contains(point)
+        };
+        let all = self.all_outputs();
+        all.iter().find(shows).or(all.first()).cloned()
+    }
+
+    /// The part of an output that no panel and no plugin reserves, in the
+    /// logical coordinates of the output.
+    pub fn free_zone(&self, output: &Output) -> Rectangle<i32, Logical> {
+        let zone = layer_map_for_output(output).non_exclusive_zone();
+        shrink(zone, self.ipc.reserved(&output.name()))
+    }
+
+    /// A part of an output in scene coordinates.
+    pub fn part_in_scene(
+        &self,
+        output: &Output,
+        part: Rectangle<i32, Logical>,
+    ) -> Rectangle<i32, Logical> {
+        let [x, y, w, h] = scene_area(&self.camera(output), part);
+        Rectangle::new((x, y).into(), (w, h).into())
     }
 }
 
@@ -525,6 +578,7 @@ fn target(output: Output, config: OutputConfig) -> Result<Target, String> {
         return Ok(Target {
             mode: None,
             position: output.current_location(),
+            named: false,
             transform: output.current_transform(),
             scale: output.current_scale().fractional_scale(),
             output,
@@ -546,6 +600,7 @@ fn target(output: Output, config: OutputConfig) -> Result<Target, String> {
     logical_ok((mode.size.w, mode.size.h), scale)?;
     let target = Target {
         mode: Some(mode),
+        named: (changes.position).is_some_and(|p| p != output.current_location()),
         position: changes
             .position
             .unwrap_or_else(|| output.current_location()),
@@ -784,7 +839,71 @@ fn shrink(zone: Rectangle<i32, Logical>, edges: Edges) -> Rectangle<i32, Logical
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+    use crate::testing::Core;
+
+    fn places(core: &Core) -> Vec<(i32, i32)> {
+        let place = |o: &Output| (o.current_location().x, o.current_location().y);
+        core.state.outputs.iter().map(place).collect()
+    }
+
+    /// The person scales the panel of the laptop beside a monitor: the
+    /// monitor stays at its edge, without a gap and without an overlap.
+    #[test]
+    fn the_neighbours_follow_the_edges_of_a_scaled_output() {
+        let mut core = Core::with_renderer();
+        core.add_output("eDP-1", (1920, 1200));
+        core.add_output("DP-1", (1920, 1080));
+        let below = core.add_output("DP-2", (1920, 1080));
+        below.change_current_state(None, None, None, Some((0, 1200).into()));
+        let mut wm = core.named("wm");
+        for (scale, right, bottom) in [(1.5, 1280, 800), (1.0, 1920, 1200)] {
+            let change = json!({"output": "eDP-1", "scale": scale});
+            wm.ok(&mut core, "output.configure", change);
+            assert_eq!(places(&core), [(0, 0), (right, 0), (0, bottom)]);
+        }
+        let change = json!({"output": "DP-1", "scale": 2.0});
+        wm.ok(&mut core, "output.configure", change);
+        assert_eq!(places(&core), [(0, 0), (1920, 0), (0, 1200)]);
+    }
+
+    fn configure(core: &mut Core, changes: [(&Output, f64, (i32, i32)); 2]) {
+        let config = changes.map(|(output, scale, at)| {
+            let changes = OutputChanges {
+                scale: Some(scale),
+                position: Some(at.into()),
+                ..OutputChanges::default()
+            };
+            (output.clone(), OutputConfig::Enabled(changes))
+        });
+        core.state.configure_outputs(config.into(), true).unwrap();
+    }
+
+    /// wlr-randr sends the places that are; kanshi names new ones, and gets
+    /// just these.
+    #[test]
+    fn a_configuration_moves_the_neighbours_unless_it_names_a_new_place() {
+        let mut core = Core::with_renderer();
+        let panel = core.add_output("eDP-1", (1920, 1200));
+        let monitor = core.add_output("DP-1", (1920, 1080));
+        configure(
+            &mut core,
+            [(&panel, 1.5, (0, 0)), (&monitor, 1.0, (1920, 0))],
+        );
+        assert_eq!(places(&core), [(0, 0), (1280, 0)]);
+        configure(
+            &mut core,
+            [(&panel, 1.0, (0, 0)), (&monitor, 1.0, (2000, 0))],
+        );
+        assert_eq!(places(&core), [(0, 0), (2000, 0)]);
+        configure(
+            &mut core,
+            [(&panel, 1.5, (0, 0)), (&monitor, 1.0, (1280, 0))],
+        );
+        assert_eq!(places(&core), [(0, 0), (1280, 0)]);
+    }
 
     /// A camera changes nothing: the area depends on the layout only.
     #[test]

@@ -45,11 +45,8 @@ scale:
 # letter_spacing in em, OpenType features (smcp small caps, c2sc
 # capitals as small caps, onum old-style figures, tnum tabular figures)
 # and uppercase. A style with a base changes it.
-# TeX Gyre Pagella is in the Fedora package texlive-tex-gyre, outside the
-# font directories. The RPM of chora adds that directory to fontconfig
-# with /etc/fonts/conf.d/09-chora-tex-gyre.conf. Without the RPM, add
-# /usr/share/texlive/texmf-dist/fonts/opentype/public/tex-gyre to
-# CHORA_FONT_DIRS of chora. On Arch Linux, tex-gyre-fonts needs neither.
+# TeX Gyre Pagella comes with the packages of chora. From a checkout, add
+# dist/fonts/tex-gyre-pagella to CHORA_FONT_DIRS of chora.
 # Inter is in the package rsms-inter-fonts, on Arch Linux inter-font.
 # A family can be a list, "TeX Gyre Pagella, DejaVu Serif": the first name
 # that the machine has is used, so that a page without Pagella is still set

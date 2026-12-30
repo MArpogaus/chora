@@ -55,6 +55,26 @@ fn open_with(core: &FakeCore, tiling: &mut Tiling, id: &str, facts: &Value) {
         .unwrap();
 }
 
+/// A program activates its window on its own while the person types in
+/// another one: the keyboard stays. A window that they asked for, as with
+/// a start of a program that runs already, gets it.
+#[test]
+fn only_a_window_that_the_person_asked_for_takes_the_focus() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "asked");
+    for id in ["s1", "s2"] {
+        open(&core, &mut tiling, id);
+    }
+    for (asked, focused) in [(false, "s2"), (true, "s1")] {
+        let event = json!({"event": "surface.requested", "surface": "s1",
+            "request": "activate", "asked": asked});
+        tiling
+            .handle(serde_json::from_value(event).unwrap())
+            .unwrap();
+        assert_eq!(tiling.wm.focused(), Some(focused), "asked {asked}");
+    }
+}
+
 /// A window opens on the tag where the person started its program, and the
 /// keyboard stays where they are now; one that tiling did not start opens
 /// there.
@@ -119,6 +139,30 @@ fn a_dialog_stays_over_the_window_that_opened_it() {
         tiling.relayout().unwrap();
         assert_eq!(tiling.order, ["s1", "s2", "s3", "s4"], "{fills:?} clicked");
         assert_eq!(tiling.wm.focused(), Some("s2"));
+    }
+}
+
+/// The desktop portal names the window that asks right after the first
+/// commit of its dialog, before the first picture: the dialog floats. A
+/// window that shows already stays a tile.
+#[test]
+fn a_dialog_that_gets_its_parent_before_it_shows_floats() {
+    for (size, floats) in [([0, 0], true), ([300, 200], false)] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, &format!("late-{floats}"));
+        for id in ["s1", "s2"] {
+            open(&core, &mut tiling, id);
+        }
+        let mut told = |parent: Option<&str>| {
+            let event = json!({"event": "surface.changed", "surface": "s2",
+                "app_id": "portal", "title": null, "size": size, "parent": parent});
+            tiling
+                .handle(serde_json::from_value(event).unwrap())
+                .unwrap();
+            tiling.wm.floats("s2")
+        };
+        assert_eq!(told(None), Some(false));
+        assert_eq!(told(Some("s1")), Some(floats), "{size:?}");
     }
 }
 

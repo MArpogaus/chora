@@ -3,7 +3,9 @@
 #
 # Runs xwayland-satellite, so that X11 programs work in chora (D26), on the
 # display that chora-flavor chose. Without one, it chooses a free display
-# and gives DISPLAY to the units that start later.
+# and gives DISPLAY to the units that start later. The display has only the
+# socket in /tmp: a sandbox with the network of the host reaches an abstract
+# socket, whatever files it hides.
 set -eu
 
 if [ -z "${DISPLAY:-}" ]; then
@@ -17,4 +19,4 @@ if [ -z "${DISPLAY:-}" ]; then
         dbus-update-activation-environment "DISPLAY=$DISPLAY"
     fi
 fi
-exec xwayland-satellite "$DISPLAY"
+exec xwayland-satellite "$DISPLAY" -nolisten local

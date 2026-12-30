@@ -11,7 +11,7 @@ use std::{
 
 use crate::{
     state::ClientState,
-    testing::{Core, wayland::Wayland},
+    testing::{Core, alone, out_of_descriptors, wayland::Wayland},
 };
 use chora_scene::ipc::RpcError;
 
@@ -486,6 +486,39 @@ fn one_old_press_mints_no_tokens_after_the_focus_moved() {
         tokens, 0,
         "an old press minted tokens after the user moved on"
     );
+}
+
+/// A connection that finds the core without a free descriptor costs a
+/// sandbox a moment, and not everyone the session.
+#[test]
+fn a_failed_accept_on_a_sandbox_socket_ends_no_session() {
+    let test = "a_failed_accept_on_a_sandbox_socket_ends_no_session";
+    if !alone(&format!("ipc::clients::tests::{test}")) {
+        return;
+    }
+    let mut core = Core::new();
+    let mut creator = Wayland::connect(&mut core);
+    let dir = crate::testing::TempDir::new("sandbox-accept");
+    let path = dir.path().join("wayland");
+    let (_open, close) = UnixStream::pair().unwrap();
+    let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    creator.sandbox(&mut core, listener, close);
+    out_of_descriptors(&mut core, &path);
+    creator.roundtrip(&mut core);
+}
+
+#[test]
+fn a_client_socket_without_descriptors_serves_a_new_program_later() {
+    let test = "a_client_socket_without_descriptors_serves_a_new_program_later";
+    if !alone(&format!("ipc::clients::tests::{test}")) {
+        return;
+    }
+    let (mut core, dir) = socket_dir("accept");
+    let mut admin = core.admin();
+    let created = admin.ok(&mut core, "clients.create", json!({"name": "agent"}));
+    let path = PathBuf::from(created["wayland"].as_str().unwrap());
+    out_of_descriptors(&mut core, &path);
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// The main socket keeps the idle globals and the security context

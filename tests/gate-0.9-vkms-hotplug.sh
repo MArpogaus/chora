@@ -12,6 +12,10 @@
 # off is the last unplug. Without configfs the closest test is the one
 # connector of card0 forced off and on through sysfs: no second output.
 #
+# A cable that moves while another VT shows (`away COMMAND`) counts when
+# the session comes back. The last output that is on goes while the first one is turned off
+# (with wlr-randr): the first one lights again.
+#
 # HOTPLUG=headless runs the same steps on the headless backend, with
 # `choractl add-output` and `remove-output` as the monitor, for a check
 # of the script without root.
@@ -39,6 +43,7 @@ wait_for() {
 }
 outputs() { ctl outputs | jq -r '.[].name' | sort; }
 count() { test "$(outputs | wc -l)" = "$1"; }
+only() { test "$(outputs)" = "$1"; }
 # mark: events before this line are old for `event`
 mark() { mark=$(wc -l <"$shots/events.jsonl"); }
 mark=0
@@ -80,6 +85,19 @@ shows() {
         [ $((g - $5)) -lt 40 ] && [ $(($5 - g)) -lt 40 ] &&
         [ $((b - $6)) -lt 40 ] && [ $(($6 - b)) -lt 40 ] ||
         fail "$3 on $1 shows '$r $g $b', not $4 $5 $6 ($shots/$2)"
+}
+
+paused() { ! ctl capture "$shots/paused.png" --output "$first"; }
+away() {
+    local vt
+    if ! vt=$(fgconsole 2>/dev/null) || ! chvt $((vt + 4)); then
+        echo "note: no other VT to switch to"
+        return 1
+    fi
+    wait_for paused
+    "$@"
+    udevadm settle
+    chvt "$vt"
 }
 
 # The monitor of each mode: plug, unplug and, where it has one, a
@@ -170,6 +188,12 @@ if [ -n "${fallback:-}" ]; then
     shows "$first" first.png "$red" 255 0 0
     ok "$first went and came back with its window (fallback: no vkms" \
         "configfs in $(uname -r), so no second output)"
+    if away force off; then
+        wait_for count 0
+        force detect
+        wait_for count 1
+        ok "$first went while another VT showed"
+    fi
     exit 0
 fi
 
@@ -205,6 +229,22 @@ if declare -F cable >/dev/null && cable 2; then
     wait_for event output.changed ".output.name == \"$second\""
     shot "$second" second-again.png
     ok "the connector came back as $second"
+    if [ "$mode" = vkms ] && away cable 2; then
+        wait_for count 1
+        away cable 1
+        wait_for count 2
+        ok "the connector of $second went and came while another VT showed"
+    fi
+    if [ "$mode" = vkms ] && command -v wlr-randr >/dev/null; then
+        wlr-randr --output "$first" --off || fail "$first off"
+        wait_for count 1
+        cable 2
+        wait_for only "$first"
+        ok "$first lit again when the last monitor went"
+        cable 1
+        wait_for count 2
+    fi
+    wait_for on "$red" "$first"
     mark
 elif [ "$mode" = vkms ]; then
     echo "note: the connector status is fixed while the device is on"

@@ -220,7 +220,7 @@ impl Mc {
         if self.chat.open {
             self.chat_close();
         }
-        let column = self.column_box().is_none();
+        let column = self.column_is_off();
         self.sheet_takes_keyboard()?;
         self.keys = keys::List::Six;
         self.rows = Some(Rows {

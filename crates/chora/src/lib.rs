@@ -8,6 +8,7 @@ mod clipboard;
 mod copies;
 mod cursor;
 mod devices;
+mod ended;
 mod foreign_toplevel;
 mod gl;
 mod grants;
@@ -22,6 +23,7 @@ mod ipc;
 mod layers;
 mod lock;
 mod log;
+mod menus;
 mod mesh;
 mod methods;
 mod nesting;
@@ -45,6 +47,7 @@ mod time;
 mod transaction;
 mod uploads;
 mod words;
+mod xdg_foreign;
 
 use crate::state::State;
 
@@ -138,6 +141,7 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
                 .inspect_err(|err| tracing::error!(%err, ?command, "the startup command failed"))
                 .ok()
         });
+    process::raise_descriptor_limit();
     safety::reset_on_signal(&event_loop.handle())?;
     let failed = std::rc::Rc::new(std::cell::Cell::new(false));
     if let Some(child) = child {
@@ -170,9 +174,27 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::{TEST_INJECTED_PRESS_IS_REAL, headless_outputs};
+    use crate::testing::alone;
+
+    use smithay::reexports::rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
 
     fn args(words: &[&str]) -> Vec<String> {
         words.iter().map(|word| (*word).to_owned()).collect()
+    }
+
+    #[test]
+    fn the_core_may_hold_all_descriptors_that_the_system_allows() {
+        if !alone("tests::the_core_may_hold_all_descriptors_that_the_system_allows") {
+            return;
+        }
+        let limits = getrlimit(Resource::Nofile);
+        let few = Rlimit {
+            current: Some(64),
+            ..limits
+        };
+        setrlimit(Resource::Nofile, few).unwrap();
+        crate::process::raise_descriptor_limit();
+        assert_eq!(getrlimit(Resource::Nofile).current, limits.maximum);
     }
 
     /// The test mode is a flag of `--headless` and of nothing else: a

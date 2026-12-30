@@ -12,6 +12,8 @@ use std::{
 
 use crate::state::State;
 
+use smithay::reexports::rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+
 /// Starts the startup command with the environment of this compositor.
 pub fn start(argv: &[String], wayland: &OsStr, socket: &Path) -> std::io::Result<Child> {
     let (program, rest) = argv
@@ -26,6 +28,22 @@ pub fn start(argv: &[String], wayland: &OsStr, socket: &Path) -> std::io::Result
         command.env_remove(variable);
     }
     command.spawn()
+}
+
+/// Lets the core hold as many descriptors as the system allows it: each
+/// client, each memory pool and each plane of a buffer takes one, and at
+/// the common limit of 1024 no program connects any more. Only after the
+/// startup command, which keeps the limit that chora got: a program with
+/// `select` breaks on more.
+pub fn raise_descriptor_limit() {
+    let limits = getrlimit(Resource::Nofile);
+    let most = Rlimit {
+        current: limits.maximum,
+        ..limits
+    };
+    if let Err(err) = setrlimit(Resource::Nofile, most) {
+        tracing::warn!(%err, "the limit of descriptors stays");
+    }
 }
 
 /// Waits for the started child in a thread, so that it never stays a
@@ -58,6 +76,13 @@ pub fn parent_of(pid: i32) -> Option<i32> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let (_, rest) = stat.rsplit_once(')')?;
     rest.split_whitespace().nth(1)?.parse().ok()
+}
+
+/// The name of a process that still runs; a zombie runs no more.
+pub fn running(pid: i32) -> Option<String> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let (name, rest) = stat.split_once('(')?.1.rsplit_once(") ")?;
+    (!rest.starts_with(['Z', 'X'])).then(|| name.to_owned())
 }
 
 /// Whether the core quits after its startup command ended: it failed, no

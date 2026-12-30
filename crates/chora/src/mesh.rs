@@ -17,7 +17,7 @@
 //! and the built-in shape of a clip. The raw GL calls are in [`crate::gl`].
 
 use std::{
-    collections::{HashMap, hash_map::Entry},
+    collections::{HashMap, HashSet, hash_map::Entry},
     time::{Duration, Instant},
 };
 
@@ -47,8 +47,12 @@ pub use passes::{Source, apply_passes, passes};
 /// The largest side of a layer texture, in pixels, when the GL takes it:
 /// two textures of a larger side would pass the budget of a frame.
 const MAX_SIDE: f64 = 4096.0;
-/// The most pixels of layer textures in one frame of an output.
+/// The most pixels of layer textures in one frame of an output of
+/// [`FULL_SCREEN`] pixels or fewer.
 const FRAME_PIXELS: u64 = 64 << 20;
+/// The pixels of an output of 1920x1200; the budget of a larger one grows
+/// with its pixels.
+const FULL_SCREEN: u64 = 1920 * 1200;
 /// The slot of the texture of a node as the shaders of other nodes read it.
 pub const SOURCE_SLOT: usize = 3;
 /// The first slot of the node textures of a snapshot shader node, one for
@@ -183,6 +187,16 @@ pub struct Layers {
     view: String,
     /// The pixels of layer textures in the current frame.
     pixels: u64,
+    /// The most pixels of the current frame, as [`frame_budget`] gives them.
+    budget: u64,
+    /// The pixels that the layers with content of this frame still take:
+    /// no decoration takes one of them.
+    reserved: u64,
+    /// The views whose last frame left layers out.
+    short: HashSet<String>,
+    /// The budget of every frame, in a test.
+    #[cfg(test)]
+    fixed: Option<u64>,
     /// The budget ran out in this frame, and the log tells it once.
     told: bool,
     /// The nodes whose layers the budget left out of the current frame:
@@ -213,6 +227,19 @@ pub struct Layers {
 }
 
 impl Layers {
+    /// Drops all textures and what they showed, for a new renderer. The
+    /// versions go on, so that none of them repeats.
+    pub fn renew(&mut self) {
+        *self = Self {
+            clock: self.clock,
+            cap: self.cap,
+            #[cfg(test)]
+            fixed: self.fixed,
+            versions: self.versions,
+            ..Self::default()
+        };
+    }
+
     /// The counts of what the layers hold, for `render.stats` "held".
     pub fn held(&self) -> Vec<(&'static str, usize)> {
         let bytes: i64 = self
@@ -233,7 +260,7 @@ impl Layers {
     }
 
     /// Drops the layers of nodes that are gone, and textures that no frame
-    /// used for a while; starts the budget of a new frame.
+    /// used for a while.
     pub fn retain(&mut self, mut keep: impl FnMut(&str) -> bool) {
         let now = Instant::now();
         let before = self.textures.len();
@@ -247,7 +274,6 @@ impl Layers {
         self.passed.retain(|(_, id), _| keep(id));
         self.steps.retain(|(_, id), _| keep(id));
         self.frozen.retain(|(id, _), _| keep(id));
-        self.new_budget();
     }
 
     /// Drops the textures that no frame used for the longest time until
@@ -319,20 +345,57 @@ impl Layers {
         self.frame += 1;
     }
 
-    /// Starts the budget of a new frame or capture.
-    pub fn new_budget(&mut self) {
+    /// Starts the budget of a new frame or capture of a size.
+    pub fn new_budget(&mut self, size: Size<i32, Physical>) {
         self.pixels = 0;
+        self.reserved = 0;
+        self.budget = frame_budget(size);
+        #[cfg(test)]
+        if let Some(fixed) = self.fixed {
+            self.budget = fixed;
+        }
         self.left_out.clear();
         self.dark.clear();
     }
 
+    /// Keeps pixels of the budget for the layers with content.
+    pub fn reserve(&mut self, pixels: u64) {
+        self.reserved = pixels;
+    }
+
+    /// Whether pixels are kept for layers with content.
+    pub fn reserves(&self) -> bool {
+        self.reserved > 0
+    }
+
+    /// Whether the last frame of the view left layers out.
+    pub fn was_short(&self) -> bool {
+        self.short.contains(&self.view)
+    }
+
+    /// Notes for the next frame of the view whether this one left layers
+    /// out.
+    pub fn note_short(&mut self) {
+        if self.left_out.is_empty() {
+            self.short.remove(&self.view);
+        } else {
+            self.short.insert(self.view.clone());
+        }
+    }
+
+    /// Sets the budget of every frame.
+    #[cfg(test)]
+    pub fn set_frame_budget(&mut self, pixels: u64) {
+        self.fixed = Some(pixels);
+    }
+
     /// Takes pixels of the budget of the frame for the textures of the layer
-    /// of a node. Returns `false` when they do not fit, and notes the node,
-    /// or the shader node that reads it, which still draws.
-    pub fn spend(&mut self, id: &str, size: Size<i32, BufferCoords>, textures: usize) -> bool {
-        let area = u64::try_from(size.w * size.h).unwrap_or(u64::MAX);
-        let pixels = area.saturating_mul(textures as u64);
-        if self.pixels.saturating_add(pixels) > FRAME_PIXELS {
+    /// of a node. A decoration leaves those that content still needs.
+    /// Returns `false` when they do not fit, and notes the node, or the
+    /// shader node that reads it, which still draws.
+    pub fn spend(&mut self, id: &str, pixels: u64, decoration: bool) -> bool {
+        let kept = if decoration { self.reserved } else { 0 };
+        if self.pixels.saturating_add(pixels).saturating_add(kept) > self.budget {
             if let Some(reader) = self.reader.clone() {
                 self.leave_out(&reader);
             } else {
@@ -342,16 +405,21 @@ impl Layers {
             return false;
         }
         self.pixels += pixels;
+        if !decoration {
+            self.reserved = self.reserved.saturating_sub(pixels);
+        }
         true
     }
 
     /// Takes pixels of the budget of the frame for textures that are not a
     /// layer, as the blur of a backdrop, which draws its plain tint without
-    /// them. Returns `false` when they do not fit.
+    /// them. They leave those that content still needs. Returns `false`
+    /// when they do not fit.
     pub fn afford(&mut self, size: Size<i32, BufferCoords>, textures: u64) -> bool {
         let area = u64::try_from(size.w * size.h).unwrap_or(u64::MAX);
         let pixels = area.saturating_mul(textures);
-        if self.pixels.saturating_add(pixels) > FRAME_PIXELS {
+        let wanted = self.pixels.saturating_add(pixels);
+        if wanted.saturating_add(self.reserved) > self.budget {
             return false;
         }
         self.pixels += pixels;
@@ -362,7 +430,8 @@ impl Layers {
     /// once.
     fn leave_out(&mut self, id: &str) {
         if !std::mem::replace(&mut self.told, true) {
-            tracing::warn!("layers exceed {FRAME_PIXELS} pixels in a frame; some stay out");
+            let budget = self.budget;
+            tracing::warn!("layers exceed {budget} pixels in a frame; some stay out");
         }
         if !self.left_out.iter().any(|n| n == id) {
             self.left_out.push(id.to_owned());
@@ -569,10 +638,27 @@ impl Layers {
     }
 }
 
+/// The most pixels of layer textures in a frame of a size in physical
+/// pixels: 64 Mi up to 1920x1200, more in step with a larger size, and at
+/// most as many as the textures that stay between frames hold.
+pub fn frame_budget(size: Size<i32, Physical>) -> u64 {
+    let pixels = u64::try_from(i64::from(size.w) * i64::from(size.h)).unwrap_or(0);
+    let grown = FRAME_PIXELS.saturating_mul(pixels) / FULL_SCREEN;
+    grown.clamp(FRAME_PIXELS, MAX_BYTES / 4)
+}
+
+/// The pixels of the textures of a layer: its content and up to two for
+/// its passes.
+pub fn layer_pixels(node: &Node, size: Size<i32, BufferCoords>, scale: f64) -> u64 {
+    let textures = 1 + passes(node, scale).len().min(2);
+    let area = u64::try_from(size.w * size.h).unwrap_or(u64::MAX);
+    area.saturating_mul(textures as u64)
+}
+
 /// Whether the layers of a node and its descendants need more pixels at a
-/// scale than the budget of a frame, as [`Layers::spend`] counts them.
-pub fn over_budget(scene: &Scene, id: &str, scale: f64) -> bool {
-    subtree_pixels(scene, id, scale) > FRAME_PIXELS
+/// scale than a budget, as [`Layers::spend`] counts them.
+pub fn over_budget(scene: &Scene, id: &str, (scale, budget): (f64, u64)) -> bool {
+    subtree_pixels(scene, id, scale) > budget
 }
 
 fn subtree_pixels(scene: &Scene, id: &str, scale: f64) -> u64 {
@@ -580,10 +666,7 @@ fn subtree_pixels(scene: &Scene, id: &str, scale: f64) -> u64 {
         return 0;
     };
     let own = match texture_size(node, scale, MAX_SIDE) {
-        Some(size) if node.is_layer() => {
-            let textures = 1 + passes(node, scale).len().min(2);
-            u64::try_from(size.w * size.h).unwrap_or(u64::MAX) * textures as u64
-        }
+        Some(size) if node.is_layer() => layer_pixels(node, size, scale),
         _ => 0,
     };
     let children = node
@@ -642,8 +725,9 @@ where
 {
     let size = Texture::size(texture);
     let mut target = gles.bind(texture).map_err(|e| e.to_string())?;
+    let apart = crate::render::apart(elements, scale, (size.w, size.h).into());
     let drew = tracker
-        .render_output(gles, &mut target, age, elements, [0.0; 4])
+        .render_output(gles, &mut target, age, &apart, [0.0; 4])
         .map_err(|e| format!("{e:?}"))?
         .damage
         .is_some();

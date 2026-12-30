@@ -14,6 +14,7 @@ use std::{
         net::{UnixListener, UnixStream},
     },
     path::{Path, PathBuf},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -42,6 +43,7 @@ use smithay::{
         timer::{TimeoutAction, Timer},
     },
     reexports::rustix::{net::sockopt::socket_peercred, process::Pid},
+    reexports::wayland_server::ListeningSocket,
 };
 
 mod clients;
@@ -206,6 +208,8 @@ struct Conn {
     output: Vec<u8>,
     /// The output passed `MAX_OUTPUT`; the connection closes.
     overflow: bool,
+    /// The event loop watches for room in the socket of the client.
+    awaits_room: bool,
     /// A line passed `MAX_LINE`: the core skips the rest of it, answers
     /// with an error and closes the connection.
     too_long: bool,
@@ -500,6 +504,12 @@ impl Ipc {
             |t| matches!(t, Trigger::Key(sym) if syms.contains(&sym)),
             allowed,
         )
+    }
+
+    /// Whether a client binds the chord; a swallow is no binding.
+    pub fn binds(&self, mods: &ModifiersState, syms: &[Keysym]) -> bool {
+        self.grab_for_where(mods, syms, |_| true)
+            .is_some_and(|(_, binding)| !self.swallow_holds.contains(&binding.to_string()))
     }
 
     /// Whether the grab of `binding` by `conn` is a give key: it goes to
@@ -812,14 +822,28 @@ impl State {
                         Socket::Admin => self.ipc.admin.as_ref().map(|(t, _)| *t),
                         Socket::Main => self.ipc.listener,
                     };
-                    self.ipc_pause_listener(token);
+                    self.pause_listener(token);
                     break Some(format!("accepting fails, pausing for a second: {err}"));
                 }
             }
         }
     }
 
-    fn ipc_pause_listener(&mut self, token: Option<RegistrationToken>) {
+    /// Accepts every waiting client of the Wayland socket.
+    pub fn accept_clients(&mut self, socket: &ListeningSocket) -> std::io::Result<()> {
+        while let Some(stream) = socket.accept()? {
+            let data = Arc::new(self.new_client());
+            if let Err(err) = self.display_handle.insert_client(stream, data) {
+                tracing::warn!(?err, "a wayland client failed to connect");
+            }
+        }
+        Ok(())
+    }
+
+    /// Lets a listener rest for a second, after an accept that failed: the
+    /// connection still waits, so the listener would wake the event loop
+    /// again at once and without end.
+    pub fn pause_listener(&mut self, token: Option<RegistrationToken>) {
         let Some(token) = token else {
             return;
         };
@@ -891,6 +915,7 @@ impl State {
             input: Vec::new(),
             output: Vec::new(),
             overflow: false,
+            awaits_room: false,
             too_long: false,
             name: None,
             hello_by,
@@ -1068,6 +1093,9 @@ impl State {
         conn: u64,
     ) -> smithay::wayland::xdg_activation::XdgActivationTokenData {
         let data = smithay::wayland::xdg_activation::XdgActivationTokenData::default();
+        let press = self.last_real_press.map(u32::from);
+        data.user_data
+            .insert_if_missing_threadsafe(|| crate::protocols::PressStamp(press));
         let now = self.time.now();
         let confined = self.ipc.confined(conn) || self.methods.serves_confined(conn);
         let act = self.last_act.as_mut().filter(|a| {
@@ -3075,11 +3103,13 @@ mod tests {
             "security_context",
             "idle_inhibit",
             "idle_notifier",
+            "zxdg_importer",
         ];
         for part in hidden {
             assert!(!offers(part), "{part}: {:?}", agent.interfaces());
         }
         assert!(offers("zwlr_layer_shell"), "panels in containers");
+        assert!(offers("zxdg_exporter"), "a dialog of the portal");
         drop(core);
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -4176,6 +4206,34 @@ mod tests {
         assert!(message.contains("does not fit in the output"), "{message}");
         assert!(!asker.closed(&mut core));
         assert_eq!(ids(&mut asker, &mut core, "id:g7"), ["g7"]);
+    }
+
+    /// A picture is larger than the buffer of a socket. On a still screen
+    /// nothing else wakes the event loop, so each room that the client
+    /// makes must.
+    #[test]
+    fn a_large_answer_needs_no_other_event_to_arrive() {
+        let mut core = Core::new();
+        let mut c = core.named("c");
+        let conn = core.state.ipc.conns_of("c")[0];
+        let answer = json!("x".repeat(3 << 20));
+        let message = Message::result(json!(99), answer.clone());
+        core.state.ipc.respond(conn, &message);
+        core.state.after_events();
+        let long = Duration::from_secs(5);
+        let start = Instant::now();
+        let mut messages = c.read().unwrap();
+        while messages.is_empty() {
+            core.event_loop
+                .dispatch(Some(long), &mut core.state)
+                .unwrap();
+            assert!(start.elapsed() < long, "nothing woke the event loop");
+            core.state.after_events();
+            messages = c.read().unwrap();
+        }
+        assert_eq!(messages[0]["result"], answer);
+        core.dispatch();
+        assert_eq!(ids(&mut c, &mut core, "id:none"), Vec::<String>::new());
     }
 
     #[test]

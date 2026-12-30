@@ -218,9 +218,12 @@ the LLM nor an instruction; so do the words and questions of the ACP agents.
 Mute: `voice.mute` has two separate switches. `mic: false`
 also switches the microphone of the machine on (`wpctl`), which the key
 `XF86AudioMicMute` may have switched off. A muted mic starts no turn
-by VAD, and no barge-in; PTT still records, because the key is an
+by VAD, and no barge-in, and a mute drops the sentence in progress; PTT still records, because the key is an
 explicit request. A muted speaker plays no TTS and no earcons; the reply
 text still goes to `last_reply` and to the HUD.
+A restart of the agent turns no muted mic on. The file
+`chora-voice/NAME.mic-off` in the runtime directory keeps the mute until the
+mic is switched on or the login session ends.
 
 ## 4. Speech gate, echo, word matcher
 
@@ -412,7 +415,10 @@ the user agrees:
 
 - While such a question waits, the client `NAME` grabs the two keys of
   `confirm_keys` (default `{yes: Alt+y, no: Alt+n}`) with `input.grab`
-  on its own connection. It lets them go when the question ends.
+  on its own connection. It lets them go when the question ends. When
+  another client holds one of them, the agent logs a warning of security,
+  the event has `keys: {yes: "", no: ""}`, and the card says that only its
+  buttons answer.
 - Only these keys and the buttons of a HUD (`voice.confirm.answer`)
   answer it. A spoken yes, an always word and a yes of
   the method `voice.confirm` count as nothing. A spoken no, a new
@@ -779,7 +785,7 @@ call may fail at first; chora-assistant repeats it every 250 ms, up to 20
 times. The
 indicator node signals without a HUD: with `indicator`, a dot of 12
 pixels in a corner of the first output, under `screen:OUTPUT`, in the
-color of the state (input `pass`). `offset` is its distance from the
+color of the state (input `pass`), and in that of `sleeping` while a muted mic hears nothing. `offset` is its distance from the
 corner. The `hud` thread places it once per connection, and again
 when `indicator` changes.
 
@@ -792,12 +798,12 @@ turns the dot off for good. The claims do not survive a restart of
 the agent. So a plugin claims again on `client.connected` with the
 name `voice`, or when it gets its first `voice.*` event.
 
-The events (D65): `voice.state {state, task, said}` on each change
+The events (D65): `voice.state {state, task, said, muted}` on each change
 (`state` mapped to the states of mc: `asleep`, `listening`, `thinking`,
 `working`, `question`, `speaking`; `task` the request, `said` the last
-reply), `voice.listen {listen}` when the mode changes and once at the start (not a field of `voice.state`, whose data go to `agent.set` of chora-mc, which refuses unknown fields), and `voice.say {state: speaking, text, duration_ms}` for each
+reply, `muted` the switches `{mic, speaker}` of the method `mute`), `voice.listen {listen}` when the mode changes and once at the start, and `voice.say {state: speaking, text, duration_ms}` for each
 sentence when its sound starts, with the length of its PCM (a late
-sentence gets the rest of its length). The data are the parameters of
+sentence gets the rest of its length). The data of a helper are those of
 `mc agent.set` and `mc hud.say`, and chora-mc subscribes to `voice.*`.
 A coding task is a sub-agent: `voice.state {name: coder, state, task,
 said}` with `state` `working`, then `done` or `blocked` (failed or
@@ -1016,8 +1022,9 @@ stdin and stdout of the agent, one message per line. Module `agents.rs`.
   `phrases.details`. The history of the LLM gets the spoken text.
 - Questions: a permission request is spoken as `agent_asks` ("Atlas
   möchte notes.txt ändern. Erlauben?": the file name of a path title
-  and a verb for the kind). It waits from when it is spoken, so it
-  also waits while the agent sleeps; the state is `confirming`. Yes and no words, `voice.confirm`, or "NAME, ja"
+  and a verb for the kind). It waits from when it is spoken. While
+  the agent sleeps, the question shows without a word and waits without an
+  end; its time runs from when the agent wakes. The state is `confirming`. Yes and no words, `voice.confirm`, or "NAME, ja"
   answer it, with the exception below; two unclear answers or
   `agent_permission_s` without one are a no. A request of the kind
   `read`, `search` or `think` that offers `allow_once` is a normal

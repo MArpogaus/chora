@@ -40,7 +40,7 @@ sleep 2
 grep -q -- "--dmenu" "$marks" || fail "Super+Shift+e did not open the menu: $(cat "$marks")"
 ok "Super+Shift+e opens the power menu"
 
-for pair in "Lock|swaylock -f" "Log out|loginctl terminate-session 7" "Restart|systemctl reboot" "Shut down|systemctl poweroff"; do
+for pair in "Lock|swaylock --ready-fd 1" "Log out|loginctl terminate-session 7" "Restart|systemctl reboot" "Shut down|systemctl poweroff"; do
     word=${pair%%|*}
     want=${pair#*|}
     : >"$marks"

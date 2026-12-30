@@ -32,8 +32,10 @@ The packages require two programs, which the package manager installs:
   first version with mouse selection.
 - fontconfig: chora-mc looks up its font faces with it.
 
-The tiling look starts these programs: waybar, fuzzel, swaybg,
-swaylock, swayidle, kanshi and foot. The RPM recommends all but fuzzel.
+Every look locks the screen with swaylock, and by itself with swayidle: after
+5 minutes and before sleep. Without them a closed lid opens to your windows.
+The tiling look also starts waybar, fuzzel, swaybg, kanshi and foot. The RPM
+recommends all but fuzzel.
 The terminal of the tiling look and of chora-mc needs foot 1.26 or later:
 older versions do not know the sections for the colors of the themes.
 On Arch Linux, install them as optional dependencies:
@@ -51,8 +53,8 @@ unless the setting `editor` names one. On Arch Linux: `sudo pacman -S
 "chora (uwsm)" shows on the login screen only when uwsm is installed.
 uwsm is not in Fedora 44; there the session "chora" is the way in.
 
-chora-mc uses the fonts Inter and TeX Gyre Pagella. On Arch Linux,
-install `inter-font` and `tex-gyre-fonts`.
+chora-mc uses the fonts TeX Gyre Pagella, which the packages hold, and
+Inter. On Arch Linux, install `inter-font`.
 
 chora-assistant falls back to the DejaVu faces Sans, Serif and Sans
 Mono when a look names no font. The RPM recommends `dejavu-sans-fonts`,
@@ -98,7 +100,7 @@ Put the binaries on `PATH`. The plugins start programs with
 | `~/.config/chora/chora-notify.yaml` | options of the notifications |
 | `~/.config/chora/chora-assistant.yaml` | options of the voice HUD and chat |
 | `~/.config/chora/clients.yaml` | names and grants of client sockets |
-| `~/.config/chora/views/` | views |
+| `~/.config/chora/views/` | views; `login.yaml` loads at each login, for example the settings of the touchpad |
 
 `chora-tiling --print-config` prints every option. Copy the output into
 the file and change it there. The full list is in

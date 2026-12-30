@@ -44,6 +44,7 @@ impl State {
     pub fn new_client(&self) -> ClientState {
         ClientState {
             behind_lock: self.lock.is_some(),
+            ended: self.ended.clone(),
             ..ClientState::default()
         }
     }

@@ -108,6 +108,11 @@ impl Wm {
             return self.toggle_maximize(surface);
         }
         self.last_title = Some((surface.into(), now));
+        self.start_drag(surface, position)
+    }
+
+    /// The pointer holds a window at a point and drags it from now on.
+    pub(super) fn start_drag(&mut self, surface: &str, position: [f64; 2]) -> Vec<Command> {
         if let Some(i) = self
             .index(surface)
             .filter(|i| !self.windows[*i].fills() && !self.windows[*i].held)
@@ -118,7 +123,7 @@ impl Wm {
                 origin: self.windows[i].pos,
                 last: position,
                 speed: [0.0; 2],
-                moved_at: now,
+                moved_at: clock::now(),
             });
             self.start_wobble(surface, position);
             return self.shut_surfaces();

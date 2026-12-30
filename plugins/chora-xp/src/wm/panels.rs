@@ -387,7 +387,7 @@ impl Wm {
     }
 
     /// Changes a setting that every look follows, xp as well.
-    fn take_shared(&mut self, key: &'static str, value: Value) {
+    pub(super) fn take_shared(&mut self, key: &'static str, value: Value) {
         let change = chora_kit::rows::Change::Setting(key, value);
         if let Err(err) = change.apply(self, |wm| &wm.mixer) {
             self.notice(None, "Control Panel", &err, -1);

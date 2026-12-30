@@ -160,6 +160,19 @@ impl Wm {
                 binding,
                 state,
                 position,
+                surface,
+                grab,
+                .. // injected: hears drops an injected event unless xp accepts them
+            } if binding == give::MOVE => {
+                self.client_drag(surface.as_deref(), state, position, grab)
+            }
+            Event::InputMoved { binding, position, .. } if binding == give::MOVE => { // injected: hears drops an injected event unless xp accepts them
+                self.dragged(position)
+            }
+            Event::InputButton {
+                binding,
+                state,
+                position,
                 .. // injected: hears drops an injected event unless xp accepts them
             } => self.button(&binding, state, position),
             Event::InputMoved { position, .. } => self.drag_cube(position), // injected: hears drops an injected event unless xp accepts them
@@ -268,7 +281,7 @@ impl Wm {
                 .rev()
                 .filter(|w| w.shown && w.desktop == self.desktop)
                 .collect();
-            windows.sort_by_key(|w| (w.minimized, !self.is_active(&w.surface)));
+            windows.sort_by_key(|w| w.minimized);
             let mut entries = windows
                 .into_iter()
                 .map(|w| switcher::Entry {

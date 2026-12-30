@@ -396,8 +396,10 @@ impl Construct {
 
     /// Closes the cube: its window manager ends, its outputs and the cube
     /// go, and the floor loses its shadow. The windows on it come back as
-    /// panes, while the camera stays.
+    /// panes, while the camera stays. A drop that its face did not take yet
+    /// ends, and its pane goes back.
     pub(crate) fn close_cube(&mut self) -> Result<(), ClientError> {
+        self.end_drops()?;
         let Some(mut host) = self.cube.take() else {
             return Ok(());
         };
@@ -423,6 +425,7 @@ impl Construct {
             self.hints.until = Some(Instant::now() + crate::hints::WALK);
         }
         self.close_modes()?;
+        self.go_home()?;
         self.frame()
     }
 

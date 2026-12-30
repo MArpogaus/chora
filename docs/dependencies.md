@@ -79,7 +79,7 @@ The core speaks these protocols, so existing tools work unchanged:
   `wlr-foreign-toplevel-management`, `xdg-activation`.
 - **Desktop integration:** `ext-session-lock`, `ext-idle-notify`,
   `idle-inhibit`, `text-input`, `input-method`, `pointer-constraints`,
-  `relative-pointer`, `wlr-output-management`.
+  `pointer-gestures`, `relative-pointer`, `wlr-output-management`.
 - **Capture:** `ext-image-copy-capture` and `wlr-screencopy`.
 - **Isolation:** `wp-security-context-v1`.
 
@@ -87,7 +87,7 @@ The core speaks these protocols, so existing tools work unchanged:
 
 | Tool | Role |
 |------|------|
-| `xwayland-satellite` | Xwayland as a separate process |
+| `xwayland-satellite` | Xwayland as a separate process, 0.8.1 or later for `-nolisten` |
 | `xdg-desktop-portal-wlr` | screen sharing |
 | Quickshell, waybar, eww, AGS/Astal | bars, panels, widgets |
 | fuzzel, wofi | launchers |

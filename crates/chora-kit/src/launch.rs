@@ -887,10 +887,14 @@ fn missing(command: &str, on_path: impl Fn(&str) -> bool) -> bool {
 }
 
 /// The name of the program of a shell command: its first word without
-/// quotes and directory.
+/// quotes and directory. The folder that a desktop entry starts it in does
+/// not count.
 #[must_use]
 pub fn program_name(command: &str) -> String {
-    let word = command.split_whitespace().next().unwrap_or_default();
+    let word = crate::desktop_entry::without_folder(command)
+        .split_whitespace()
+        .next()
+        .unwrap_or_default();
     let word = word.trim_matches(['\'', '"']);
     word.rsplit('/').next().unwrap_or(word).to_owned()
 }

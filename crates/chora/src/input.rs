@@ -41,13 +41,14 @@ use smithay::{
     wayland::pointer_constraints::{PointerConstraint, with_pointer_constraint},
 };
 
+mod gestures;
 mod grabs;
 mod place;
 mod plane;
 
-use place::grab_action;
 #[cfg(test)]
 pub(crate) use place::holds_other_claim;
+use place::{chord, grab_action};
 pub use plane::PlaneGrab;
 pub(crate) use plane::anchor;
 use plane::{local_for, position_for, start_plane_grab};
@@ -81,7 +82,7 @@ pub fn process<I: InputBackend>(state: &mut State, event: InputEvent<I>) {
         InputEvent::PointerMotionAbsolute { event } => motion::<I>(state, &event),
         InputEvent::PointerButton { event } => button::<I>(state, &event),
         InputEvent::PointerAxis { event } => axis::<I>(state, &event),
-        _ => {}
+        event => gestures::gesture(state, event),
     }
 }
 
@@ -515,8 +516,12 @@ fn press_action(
     (syms, modified): &(Vec<Keysym>, Vec<Keysym>),
     injected: bool,
 ) -> Option<KeyAction> {
+    let grab = || {
+        let (mods, syms) = chord(state, mods, (syms, modified));
+        grab_action(state, &mods, &syms, injected)
+    };
     if injected {
-        return grab_action(state, mods, syms, true);
+        return grab();
     }
     let first = Keysym::XF86_Switch_VT_1.raw();
     if let Some(vt) = modified
@@ -536,7 +541,7 @@ fn press_action(
             return Some(KeyAction::RevokeAll);
         }
     }
-    grab_action(state, mods, syms, false)
+    grab()
 }
 
 /// Relative motion, as from a mouse on real hardware. The pointer stays on
@@ -685,7 +690,7 @@ pub fn move_pointer(state: &mut State, layout: Point<f64, Logical>, time: InputT
         return;
     };
     state.drop_stray_grab();
-    if state.node_grab.is_none() && state.button_grab.is_none() {
+    if state.node_grab.is_none() && state.button_grab.is_none() && state.menu_root().is_none() {
         hover(state, &spot, moved);
     }
     if let Some(grab) = state.button_grab.as_ref().filter(|_| moved) {
@@ -1575,6 +1580,61 @@ pub(crate) mod tests {
         press(&mut core, SUPER, false);
         wayland.roundtrip(&mut core);
         assert_eq!(wayland.key_serials().len(), 4, "Super and Super+a");
+    }
+
+    /// The slash of a German keyboard is Shift and the key of 7. The chord
+    /// `Super+slash` goes to its binding there, over a swallow of
+    /// `Super+Shift+7`, but not over a binding of it.
+    #[test]
+    fn a_symbol_that_needs_shift_on_the_layout_finds_its_binding() {
+        const SEVEN: u32 = 8;
+        let (mut core, _wayland, _window, mut wm, mut xp) = window_and_menu();
+        let german = smithay::input::keyboard::XkbConfig {
+            layout: "de",
+            ..Default::default()
+        };
+        let keyboard = core.state.keyboard();
+        (keyboard.set_xkb_config(&mut core.state, german)).expect("the German layout");
+        let mut heard = |core: &mut Core| {
+            for key in [SUPER, SHIFT, SEVEN] {
+                press(core, key, true);
+            }
+            for key in [SEVEN, SHIFT, SUPER] {
+                press(core, key, false);
+            }
+            key_stream(&mut xp, core)
+        };
+        let swallow = json!({"binding": "Super+Shift+7", "swallow": true});
+        wm.ok(&mut core, "input.grab", swallow);
+        assert!(heard(&mut core).is_empty(), "nobody binds the slash");
+        let mut help = core.named("help");
+        help.ok(&mut core, "events.subscribe", json!({"events": []}));
+        help.ok(&mut core, "input.grab", json!({"binding": "Super+slash"}));
+        heard(&mut core);
+        let slash = ["Super+slash pressed", "Super+slash released"];
+        assert_eq!(key_stream(&mut help, &mut core), slash);
+        wm.ok(&mut core, "input.grab", json!({"binding": "Super+Shift+7"}));
+        heard(&mut core);
+        assert!(key_stream(&mut help, &mut core).is_empty(), "the exact one");
+    }
+
+    /// Shift with a letter, with the space bar or with Tab types no other
+    /// symbol: such a chord never goes to the binding without Shift.
+    #[test]
+    fn shift_stays_a_part_of_a_chord_that_types_no_symbol() {
+        const TAB: u32 = 15;
+        const SPACE: u32 = 57;
+        let (mut core, _wayland, _window, _wm, mut xp) = window_and_menu();
+        for key in ["a", "space", "Tab"] {
+            let binding = json!({"binding": format!("Super+{key}")});
+            xp.ok(&mut core, "input.grab", binding);
+        }
+        press(&mut core, SUPER, true);
+        press(&mut core, SHIFT, true);
+        for key in [A, SPACE, TAB] {
+            tap(&mut core, key);
+        }
+        assert_eq!(key_stream(&mut xp, &mut core), Vec::<String>::new());
     }
 
     /// A forked child of another test may hold the socket for a while,

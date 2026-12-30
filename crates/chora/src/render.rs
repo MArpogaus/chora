@@ -51,12 +51,13 @@ use smithay::{
     wayland::{compositor::SurfaceData, shell::xdg::ToplevelSurface},
 };
 
+mod apart;
 mod picking;
+mod reserve;
 mod textures;
 
-pub use picking::{
-    Under, left_out, local_in, node_hit, node_under, surface_under, under_plane, window_origin,
-};
+pub use apart::{apart, tracked_size};
+pub use picking::{Under, left_out, local_in, node_hit, node_under, surface_under, window_place};
 pub(crate) use picking::{plane_point, project_point};
 use textures::{node_texture, texture_scale};
 
@@ -242,6 +243,18 @@ pub struct Assets {
 }
 
 impl Assets {
+    /// Drops what lives in a GL context, for a new renderer: all of it
+    /// draws again with the next frame. The buffers of the clients, the
+    /// images and the texts stay, and a renderer imports them on use.
+    pub fn renew(&mut self) {
+        self.layers.renew();
+        self.backdrops = Backdrops::default();
+        self.blank = None;
+        for output in &mut self.virtuals {
+            output.renew();
+        }
+    }
+
     /// The transparent pixel.
     fn blank(&mut self, gles: &mut GlesRenderer) -> Option<GlesTexture> {
         if self.blank.is_none() {
@@ -377,9 +390,9 @@ where
     for part in [layers::FRONT, layers::POPUPS] {
         out.extend(layer_elements(renderer, output, part, view.scale));
     }
-    out.extend(elements(parts, renderer, &overlay, &screen));
     let list = scene.layer_list(chora_scene::ROOT);
-    out.extend(elements(parts, renderer, &list, view));
+    let lists = [(&overlay[..], &screen), (&list[..], view)];
+    out.extend(fitted_elements(parts, renderer, output, lists));
     out.extend(layer_elements(renderer, output, layers::BACK, view.scale));
     settle_backdrops(parts.assets, &mut out, view.scale);
     let assets = &mut *parts.assets;
@@ -403,6 +416,37 @@ where
     out
 }
 
+/// The render elements of the lists of a screen, front first, each with
+/// its view. Where layers do not fit into the budget, the elements come
+/// again with the budget of the layers with content reserved, which takes
+/// a walk of its own; a view that was short starts with it.
+fn fitted_elements<R: MeshRenderer>(
+    parts: &mut Parts<'_>,
+    renderer: &mut R,
+    output: &Output,
+    lists: [(&[Placed<'_>], &View); 2],
+) -> Vec<SceneElement<R>> {
+    let mut out = Vec::new();
+    if !parts.assets.layers.was_short() {
+        for (list, view) in lists {
+            out.extend(elements(parts, renderer, list, view));
+        }
+        if parts.assets.layers.left_out.is_empty() {
+            return out;
+        }
+        out.clear();
+        begin_view(parts.assets, output, lists[1].1);
+    }
+    let max = parts.assets.layers.max_side(renderer.gles());
+    let content = lists.map(|(list, view)| reserve::content_pixels(parts, list, view, max));
+    parts.assets.layers.reserve(content.iter().sum());
+    for (list, view) in lists {
+        out.extend(elements(parts, renderer, list, view));
+    }
+    parts.assets.layers.note_short();
+    out
+}
+
 /// Names the view that renders next, the output or a capture of it, to
 /// the layers and the backdrops.
 fn begin_view(assets: &mut Assets, output: &Output, view: &View) {
@@ -414,6 +458,7 @@ fn begin_view(assets: &mut Assets, output: &Output, view: &View) {
     let name = format!("{}{shown}", output.name());
     assets.backdrops.begin(&name);
     assets.layers.set_view(name);
+    assets.layers.new_budget(view.size);
 }
 
 /// Settles the backdrops of a list of elements, front first. The draws
@@ -535,19 +580,30 @@ fn entry_elements<R: MeshRenderer>(
     out
 }
 
+/// Whether any window has a popup. Without one no list of the windows in
+/// a clip is needed, which costs a walk through everything in the clip.
+fn any_popup(windows: &HashMap<String, Window>) -> bool {
+    windows.values().any(|window| {
+        let body = window.toplevel().map(ToplevelSurface::wl_surface);
+        body.is_some_and(|body| PopupManager::popups_for_surface(body).next().is_some())
+    })
+}
+
 /// The popups of the windows in a group that only clips, front first: they
 /// show in front of the group, outside its clip. A view whose own popups
-/// show in front of it, and a group that the budget left out, give none.
+/// show in front of it gives none, and a window that the budget left out.
 fn freed_popups<R: MeshRenderer>(
     parts: &mut Parts<'_>,
     renderer: &mut R,
     group: &Placed<'_>,
     view: &View,
 ) -> Vec<SceneElement<R>> {
-    if view.freed || parts.assets.layers.dark.contains(&group.node.id) {
+    if view.freed || !any_popup(parts.windows) {
         return Vec::new();
     }
-    let surfaces = parts.scene.freed_surfaces(group);
+    let (scene, dark) = (parts.scene, &parts.assets.layers.dark);
+    let mut surfaces = scene.freed_surfaces(group);
+    surfaces.retain(|p| !dark.iter().any(|out| scene.is_within(&p.node.id, out)));
     let popups = surfaces.iter().rev();
     popups
         .flat_map(|p| window_elements(parts.windows, renderer, p, view, WindowSurfaceType::POPUP))
@@ -652,6 +708,7 @@ fn context_elements<R: MeshRenderer>(
     };
     let view = &View {
         near: space::NEAR_W,
+        freed: false,
         ..*view
     };
     let mut textures = HashMap::new();
@@ -830,7 +887,8 @@ fn plane<R: MeshRenderer>(
 /// The element of a layer node: renders the node and its descendants into
 /// its texture and draws that with the transform of the node.
 ///
-/// A layer outside of the output renders nothing.
+/// A layer outside of the output renders nothing, and one that is fully
+/// transparent neither, except a snapshot, which keeps what it reads now.
 fn layer<R: MeshRenderer>(
     parts: &mut Parts<'_>,
     renderer: &mut R,
@@ -838,6 +896,9 @@ fn layer<R: MeshRenderer>(
     view: &View,
 ) -> Option<SceneElement<R>> {
     let node = placed.node;
+    if reserve::is_unseen(placed) {
+        return None;
+    }
     let transform = view.camera.then(&placed.transform);
     let at = Placing {
         transform: &transform,
@@ -899,7 +960,7 @@ pub fn shown_elements<R: MeshRenderer>(
     id: &str,
     view: &View,
 ) -> Option<Vec<SceneElement<R>>> {
-    parts.assets.layers.new_budget();
+    parts.assets.layers.new_budget(view.size);
     root_elements(parts, renderer, id, view)
 }
 
@@ -1130,6 +1191,8 @@ pub fn send_frames(state: &mut State, output: &Output) {
     state
         .foreign_toplevel_manager_state
         .set_shown(output, &visible);
+    state.shown_windows.insert(output.name(), visible);
+    state.tell_scales(output);
     crate::offscreen::present_virtuals(state);
 }
 
@@ -1281,6 +1344,8 @@ mod planes;
 #[cfg(test)]
 mod popups;
 #[cfg(test)]
+mod renew;
+#[cfg(test)]
 mod sampling;
 
 #[cfg(test)]
@@ -1344,6 +1409,38 @@ mod tests {
         }
         assert_eq!(wayland.configures(&shown).frames, 3);
         assert!(wayland.configures(&hidden).frames <= 1);
+    }
+
+    /// A laptop at 150 % beside a monitor at 100 %: a program draws for the
+    /// screen that shows its window, the largest scale when two do, and
+    /// goes on so while none does.
+    #[test]
+    fn a_window_hears_the_scale_of_the_output_that_shows_it() {
+        let mut core = Core::with_renderer();
+        let laptop = core.add_output("eDP-1", (1200, 600));
+        let monitor = core.add_output("DP-1", (800, 600));
+        let mut wm = core.named("wm");
+        let scale = json!({"output": "eDP-1", "scale": 1.5});
+        wm.ok(&mut core, "output.configure", scale);
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "window");
+        wayland.attach(&mut core, &window, (100, 100));
+        wayland.ask_scale(&mut core, &window);
+        let create = json!({"commands": [
+            {"create": {"id": "place", "kind": "group", "parent": "root"}},
+            {"attach": {"surface": "s1", "parent": "place"}},
+        ]});
+        wm.ok(&mut core, "scene.apply", create);
+        for (x, scale) in [(900, 1.0), (100, 1.5), (900, 1.0), (750, 1.5), (5000, 1.5)] {
+            let place = json!({"commands": [{"update": {"id": "place",
+                "props": {"transform": {"translate": [x, 0]}}}}]});
+            wm.ok(&mut core, "scene.apply", place);
+            send_frames(&mut core.state, &monitor);
+            send_frames(&mut core.state, &laptop);
+            send_frames(&mut core.state, &monitor);
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.configures(&window).scale, Some(scale), "at {x}");
+        }
     }
 
     #[test]
