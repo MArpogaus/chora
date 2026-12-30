@@ -2234,7 +2234,8 @@ reads the insets of a slice in pixels of the file. The pictures:
 - a taskbar at the bottom of the work area of each output, with the start
   button, one button per window of the current desktop, four desktop
   buttons and a clock; the button of a window that asks for you on its own
-  is orange until you go there, and your keys stay where you type;
+  is orange until you go there, also when its window is on another desktop,
+  and your keys stay where you type;
 - the start menu with the full name of the account (the login name when
   the comment of the account is empty), two pinned rows, Terminal with
   "Type commands" and Chat with a helper with "Ask the helper in your
