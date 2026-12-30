@@ -33,6 +33,9 @@ pub(super) struct KeptWindow {
     pub opened: usize,
     /// The window is minimized.
     pub minimized: bool,
+    /// The window that opened this one as its dialog.
+    #[serde(default)]
+    pub parent: Option<String>,
     /// The opacity and the effects of the group, from its props: what
     /// other clients asked for (D58).
     #[serde(skip)]
@@ -61,7 +64,8 @@ impl Wm {
             id: NAME.into(),
             props: meta(&self.desktop),
         }];
-        for (z, w) in self.windows.iter().enumerate().filter(|(_, w)| w.shown) {
+        let stacked = self.stacked().into_iter().map(|i| &self.windows[i]);
+        for (z, w) in stacked.enumerate().filter(|(_, w)| w.shown) {
             let frame = w.fullscreen.map_or(w.rect(), |full| full.back);
             let kept = KeptWindow {
                 frame,
@@ -74,6 +78,7 @@ impl Wm {
                     .position(|s| *s == w.surface)
                     .unwrap_or(usize::MAX),
                 minimized: w.minimized,
+                parent: w.parent.clone(),
                 look: PropsUpdate::default(),
             };
             commands.push(Command::Update {
@@ -164,6 +169,7 @@ mod tests {
             z: 2,
             opened: 1,
             minimized: true,
+            parent: Some("s1".into()),
             look: PropsUpdate::default(),
         };
         let meta = meta(&kept).meta.expect("meta");

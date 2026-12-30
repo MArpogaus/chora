@@ -203,7 +203,7 @@ impl Wm {
                 pid: None,
                 token: None,
                 asked: false,
-                parent: None,
+                parent: self.kept.get(&node.id).and_then(|k| k.parent.clone()),
             };
             let changes = self.book.claim(&node.id, node.to.as_deref(), None);
             self.settle(changes, Some(&facts))?;
