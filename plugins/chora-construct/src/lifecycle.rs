@@ -562,6 +562,39 @@ pub(crate) mod tests {
         }
     }
 
+    /// GTK programs drew the window in use pale, as one without the focus: it
+    /// is told that it is active, the one before that it is not, and so is
+    /// the last one when the walk has the keyboard.
+    #[test]
+    fn the_window_with_the_keyboard_is_told_that_it_is_active() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "active");
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        let said = core.record(|_, params| Some(params.to_string()));
+        for (keys, active, pale) in [
+            (Some("s1"), Some("s1"), None),
+            (Some("s2"), Some("s2"), Some("s1")),
+            (None, None, Some("s2")),
+        ] {
+            said.lock().unwrap().clear();
+            construct.walk_keys = keys.is_none();
+            construct.event(focus_changed(keys)).unwrap();
+            let said = said.lock().unwrap().join("\n");
+            let told = |id: &str, states: &str| {
+                let size = r#""size":[800,600]"#;
+                said.contains(&format!(
+                    r#""configure":{{{size},"states":[{states}],"surface":"{id}""#
+                ))
+            };
+            let lit = |id: &str| told(id, r#""maximized","activated""#);
+            assert!(active.is_none_or(lit), "{keys:?}: {said}");
+            assert!(pale.is_none_or(|id| told(id, r#""maximized""#)), "{said}");
+        }
+    }
+
     /// The browser waited for the answer to its full screen and went blank:
     /// also a window without a pane gets one, and `state.get` tells it.
     #[test]

@@ -680,6 +680,8 @@ struct Construct {
     /// The dialogs of windows of the construct, each with its window: the
     /// camera goes from a dialog that closes back into that window.
     dialogs: BTreeMap<String, String>,
+    /// The window that was told that it is the active one.
+    lit_window: Option<String>,
     /// The last window that the person started, until its program is up.
     started: Option<splash::Started>,
     /// The windows that choose their size on their own.
@@ -912,6 +914,7 @@ impl Construct {
             way_back: None,
             opened_aside: None,
             dialogs: BTreeMap::new(),
+            lit_window: None,
             started: None,
             loose: BTreeSet::new(),
             stepped_out: None,

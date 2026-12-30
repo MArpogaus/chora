@@ -31,7 +31,7 @@ impl Plugin for Construct {
         if turned || typed != self.typed_into() {
             self.frame()?;
         }
-        Ok(())
+        self.light_the_window()
     }
 
     fn state(&self) -> Option<Value> {
