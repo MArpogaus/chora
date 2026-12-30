@@ -254,3 +254,20 @@ fn the_way_back_to_a_face_that_went_is_the_place_before_it() {
     construct.leave_overview().unwrap();
     assert_eq!(construct.target(), Pose::default());
 }
+
+/// Each step of a pane in the hand began the flight of the camera anew, and
+/// the pane drifted from the pointer.
+#[test]
+fn the_view_waits_for_the_end_of_a_drag() {
+    let (mut construct, _core) = room("overview-drag", 3);
+    key(&mut construct, "w", &["Super"]);
+    lands(&mut construct);
+    construct.moving = Some(crate::Moving::starting("probe", [0.0; 2], [0.0; 2], 0.0));
+    construct.panes[0].at = [-4000.0, 5000.0];
+    construct.after_event().unwrap();
+    assert!(construct.glide.is_none(), "a pane is in the hand");
+    construct.moving = None;
+    construct.after_event().unwrap();
+    lands(&mut construct);
+    assert!(all_show(&construct));
+}

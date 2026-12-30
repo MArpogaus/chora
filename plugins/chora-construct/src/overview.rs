@@ -277,12 +277,13 @@ impl Construct {
     }
 
     /// The room or the output changed: the camera sees everything that is
-    /// there now, or goes back from an empty room.
+    /// there now, or goes back from an empty room. It waits for the end of
+    /// a drag.
     pub(crate) fn overview_follows(&mut self) -> Result<(), ClientError> {
         let Some(overview) = self.overview.as_ref() else {
             return Ok(());
         };
-        if overview.seen == self.seen_now() {
+        if self.moving.is_some() || overview.seen == self.seen_now() {
             return Ok(());
         }
         if self.solids_of_the_room().is_empty() {
