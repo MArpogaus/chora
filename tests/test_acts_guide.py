@@ -507,6 +507,12 @@ class GuideWords(unittest.TestCase):
         self.assertTrue(breaches("I10", snap(), self.shown("Two HUDs")))
         self.assertTrue(breaches("I10", snap(), self.shown("agent_id")))
 
+    def test_a_folder_may_have_any_name(self):
+        """The folders of a test are named by chance, a person names theirs."""
+        path = "/tmp/cg.hUD6QH/tour/pictures"
+        self.assertEqual(breaches("I10", snap(), self.shown(f"one.png in {path}")), [])
+        self.assertTrue(breaches("I10", snap(), self.shown(f"the HUD is in {path}")))
+
 
 if __name__ == "__main__":
     unittest.main()

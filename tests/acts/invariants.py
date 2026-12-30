@@ -33,8 +33,8 @@ I9   a notice chora-notify accepted during the act is in its `shown`,
      `waiting` or `closed`; one that shows has a box inside the output,
      not under the chat
 I10  no visible text matches a raw entry (`.desktop`, `%U`, a reverse-DNS
-     id, a path of a binary), says "agent" or "HUD", or spells a key as a
-     long name that tests/keysheet/words.table gives a cap (Escape, not Esc)
+     id, a path of a binary), says "agent" or "HUD" outside a path, or spells a
+     key as a long name that tests/keysheet/words.table gives a cap (Escape, not Esc)
 I12  no bar or panel box over a fullscreen window; the held window on
      top; a modal above its parent
 I13  the projected corners of neighbouring cube faces meet within 1 px;
@@ -259,6 +259,7 @@ RAW = [
     ),
     (re.compile(r"(?:^|\s)/(?:usr/)?(?:local/)?s?bin/\S+"), "the path of a binary"),
 ]
+PATH = re.compile(r"(?<!\S)/\S+")
 WORDS = re.compile(r"(?<![A-Za-z])(?:agents?|HUDs?)(?![A-Za-z])", re.I)
 FACE = re.compile(r"-cube-face-(\d+)$")
 
@@ -778,7 +779,7 @@ def i10(_before, after, _act):
             out += [
                 f"on {output} {label} shows {what}: {text!r}" for rx, what in RAW if rx.search(text)
             ]
-            if found := WORDS.search(text):
+            if found := WORDS.search(PATH.sub(" ", text)):
                 out.append(f"on {output} {label} says {found.group(0)!r}, a word of the builders: {text!r}")
             if KEY_LINE.search(label):
                 out += [
