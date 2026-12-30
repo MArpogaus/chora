@@ -19,7 +19,6 @@ use std::{
 };
 
 use crate::{
-    client::ClientState,
     output::output_area,
     render::{bounding_box_from, projected_box, window_rect},
     state::State,
@@ -857,10 +856,7 @@ impl State {
     /// Accepts every waiting client of the Wayland socket.
     pub fn accept_clients(&mut self, socket: &ListeningSocket) -> std::io::Result<()> {
         while let Some(stream) = socket.accept()? {
-            let data = ClientState {
-                ended: self.ended.clone(),
-                ..ClientState::default()
-            };
+            let data = self.new_client();
             if let Err(err) = self.display_handle.insert_client(stream, Arc::new(data)) {
                 tracing::warn!(?err, "a wayland client failed to connect");
             }

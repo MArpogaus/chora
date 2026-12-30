@@ -11,7 +11,7 @@ use smithay::{
     wayland::{compositor::CompositorClientState, security_context::SecurityContext},
 };
 
-use crate::ended::Ended;
+use crate::{ended::Ended, state::State};
 
 /// Data of a Wayland client.
 #[derive(Default)]
@@ -34,6 +34,8 @@ pub struct ClientState {
     pub name: Option<String>,
     /// The grants of that name when the client connected.
     pub granted: Vec<Capability>,
+    /// Whether the client connected while the session was locked.
+    pub behind_lock: bool,
     /// The place of the client among the clients of its socket; held for
     /// its drop.
     pub _slot: Option<Slot>,
@@ -53,5 +55,16 @@ impl Drop for Slot {
 impl ClientData for ClientState {
     fn disconnected(&self, client: ClientId, _reason: DisconnectReason) {
         self.ended.push(client);
+    }
+}
+
+impl State {
+    /// The data of a new client of the main socket.
+    pub fn new_client(&self) -> ClientState {
+        ClientState {
+            ended: self.ended.clone(),
+            behind_lock: self.lock.is_some(),
+            ..ClientState::default()
+        }
     }
 }
