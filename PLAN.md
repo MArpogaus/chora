@@ -48,7 +48,7 @@ notes tight. Push back on contradictions.
 | 12-28 to 12-30 | done: long runs, memory of the core, users in all looks, first takes of the films, five tours at 1920x1200, their pictures |
 | 12-31 | **Two screens** (12-30: Nora, Otto, Ines, Kurt, Selma, Bruno, Toni, Marta, Ravi): done, the decisive findings are fixed; the drag by mouse works |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora: done on 12-30. Films and hand-over text from here on |
-| 01-02 | final takes; only repairs of what is red. Hand-over written |
+| 01-02 | final takes: done on 12-30. Only repairs. Hand-over: `reports/handover-01-03.md` |
 | 01-03 | hand-over |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.

@@ -1,9 +1,11 @@
-# Hand-over, 3 January 2027 (draft of 12-30; films and last CI are filled in on 01-02)
+# Hand-over, 3 January 2027 (draft of 12-30)
 
 ## Where it stands
 - `dev` = 9f90837cf, frozen on 12-30 but for repairs. Its own CI is green: ci, gates (the five tours at 1920x1200 in them), pre-commit, docs.
 - Long runs of random use with this code, 35 to 40 minutes a look at the size of the ZBook: tiling 140, xp 119, construct 97, mc 104 rounds, none red.
 - The package (Fedora 44) installs on a clean system and starts all four looks.
+- Films from this code, recorded in Fedora: tiling 3:50, xp 4:59, construct 3:35, mc 2:22, one window through all looks 0:38. No red act, no
+  flash, no black frame. Sent on 12-30.
 - 28 simulated users in seventeen rounds. **None has said yet: from Monday on, every day.** Most of what decided them is repaired. Still
   open: text typed while a program starts goes to the window before (decided it for Ivo, Runa, Jonas and Nora; first item of January),
   and a view of all windows at once in construct (Emil; needs a design and your word).
@@ -22,6 +24,7 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 - A second screen is black in construct and mc. tiling and xp use both.
 - Window titles say "foot" where the lists say "Foot (Terminal)".
 - The notice of a screenshot is gone after 6 to 10 seconds.
+- A tile that grows in tiling shows its old picture beside the new one for about 0.3 s. Meant (12-24), but look at it on a real screen.
 - The rest: open list in `PLAN.md`.
 
 ## Questions, answers wanted
