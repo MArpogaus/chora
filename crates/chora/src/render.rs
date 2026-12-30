@@ -858,7 +858,8 @@ fn plane<R: MeshRenderer>(
 /// The element of a layer node: renders the node and its descendants into
 /// its texture and draws that with the transform of the node.
 ///
-/// A layer outside of the output renders nothing.
+/// A layer outside of the output renders nothing, and one that is fully
+/// transparent neither, except a snapshot, which keeps what it reads now.
 fn layer<R: MeshRenderer>(
     parts: &mut Parts<'_>,
     renderer: &mut R,
@@ -866,6 +867,9 @@ fn layer<R: MeshRenderer>(
     view: &View,
 ) -> Option<SceneElement<R>> {
     let node = placed.node;
+    if reserve::is_unseen(placed) {
+        return None;
+    }
     let transform = view.camera.then(&placed.transform);
     let at = Placing {
         transform: &transform,
