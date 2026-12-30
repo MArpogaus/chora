@@ -281,6 +281,8 @@ impl Construct {
     /// again as a pane that moves is (sh-89).
     pub(crate) fn resize_pane(&mut self, i: usize, scale: f64) -> Result<(), ClientError> {
         let grown = |s: f64| (s * scale).round().clamp(PANE_MIN, PANE_MAX);
+        let source = self.panes[i].source.clone();
+        self.loose.remove(&source);
         self.size_pane(i, self.panes[i].size.map(grown))
     }
 
@@ -327,8 +329,17 @@ impl Construct {
 
     /// Asks the window to fill its pane of `size`, in full screen where it
     /// asked for that.
+    /// A dialog chooses its size on its own.
     pub(crate) fn asks_to_fill(&self, surface: &str, size: [f64; 2]) -> Command {
-        let state = if self.full.contains_key(surface) {
+        let full = self.full.contains_key(surface);
+        if !full && self.loose.contains(surface) {
+            return Command::Configure {
+                surface: surface.into(),
+                size: None,
+                states: Vec::new(),
+            };
+        }
+        let state = if full {
             ToplevelState::Fullscreen
         } else {
             ToplevelState::Maximized

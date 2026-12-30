@@ -38,6 +38,7 @@ mod command;
 mod config;
 mod cube;
 mod cylinder;
+mod dialog;
 mod doors;
 mod faces;
 mod file;
@@ -675,10 +676,11 @@ struct Construct {
     /// pane or in a face, and when: the core's focus of it goes back to
     /// the window that had the keyboard (co-81b).
     opened_aside: Option<(String, Instant)>,
-    /// The dialogs that the window with the camera in it opened, each with
-    /// that window: the camera flew into the dialog and goes back into the
-    /// window when the dialog closes.
+    /// The dialogs of windows of the construct, each with its window: the
+    /// camera goes from a dialog that closes back into that window.
     dialogs: BTreeMap<String, String>,
+    /// The windows that choose their size on their own.
+    loose: BTreeSet<String>,
     /// The window of the pane that the person stepped out of and the pose
     /// that the step out went to: that pane is the pane ahead while the
     /// camera stays there (co-85).
@@ -907,6 +909,7 @@ impl Construct {
             way_back: None,
             opened_aside: None,
             dialogs: BTreeMap::new(),
+            loose: BTreeSet::new(),
             stepped_out: None,
             overview: None,
             keys_walked: None,

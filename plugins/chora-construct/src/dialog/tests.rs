@@ -1,0 +1,64 @@
+//! Unit tests of the dialogs, on a fake core.
+
+use super::*;
+use crate::lifecycle::tests::flavor;
+use chora_kit::{
+    runtime::Plugin,
+    testing::{FakeCore, created, created_child, surface},
+};
+use chora_scene::Event;
+
+/// Two windows, and the first one, `s1`, fills the view.
+fn full_view(tag: &str) -> (Construct, FakeCore) {
+    let core = FakeCore::start();
+    let mut construct = flavor(&core, tag);
+    for id in ["s1", "s2"] {
+        surface(&core.model(), id);
+        construct.event(created(id, None)).unwrap();
+    }
+    construct.panes[0].at = [0.0, 560.0];
+    let whole = [construct.lens.w, construct.lens.h];
+    assert_eq!(construct.in_view(whole, false), None, "the view is full");
+    (construct, core)
+}
+
+fn opens(construct: &mut Construct, core: &FakeCore, id: &str, parent: &str) -> String {
+    surface(&core.model(), id);
+    let said = core.record(|_, params| Some(params.to_string()));
+    construct.event(created_child(id, parent)).unwrap();
+    let said = said.lock().unwrap();
+    said.join("\n")
+}
+
+/// "Save changes?" after Super+x in a full view got no pane, and the program
+/// waited for ever. It stands before its window, chooses its size and has
+/// the camera, also when the close came from the walk; after it the person
+/// is in the program.
+#[test]
+fn a_dialog_stands_before_its_window_in_a_full_view() {
+    let (mut construct, core) = full_view("dialog-full");
+    let said = opens(&mut construct, &core, "s4", "s1");
+    let asked = r#""configure":{"size":null,"states":[],"surface":"s4"}"#;
+    assert!(said.contains(asked), "{said}");
+    assert_eq!(construct.inside().as_deref(), Some("s4"));
+    let (window, dialog) = (&construct.panes[0], &construct.panes[2]);
+    assert_eq!(dialog.yaw, window.yaw);
+    let near = |p: &crate::Pane| crate::space::depth(&crate::Pose::default(), p.at);
+    assert!(near(dialog) < near(window));
+    let surface = "s4".to_owned();
+    construct
+        .event(Event::SurfaceDestroyed { surface })
+        .unwrap();
+    assert_eq!(construct.inside().as_deref(), Some("s1"));
+}
+
+/// A dialog of a program that the person is not in takes them out of
+/// nothing, and shows all the same.
+#[test]
+fn a_dialog_of_another_program_leaves_the_person_where_they_are() {
+    let (mut construct, core) = full_view("dialog-other");
+    construct.fly_in(1).unwrap();
+    opens(&mut construct, &core, "s4", "s1");
+    assert_eq!(construct.inside().as_deref(), Some("s2"));
+    assert!(construct.panes.iter().any(|p| p.window() == Some("s4")));
+}

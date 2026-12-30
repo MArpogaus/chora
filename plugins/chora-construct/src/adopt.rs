@@ -235,12 +235,14 @@ impl Construct {
         let waited = i.map(|i| self.waiting.remove(i));
         let by_key = waited.as_ref().is_some_and(|w| w.key);
         let pane = waited.map(|w| w.pane);
+        let parent = window.parent.as_deref().filter(|p| self.own_window(p));
+        if let Some(parent) = parent.filter(|_| free && !self.overlay && pane.is_none()) {
+            return self.adopt_dialog(window, parent);
+        }
         let launched = pane.is_none()
             && window.parent.is_none()
             && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
-        let opener = (window.parent.clone())
-            .filter(|p| !self.chat_types && self.inside().as_ref() == Some(p));
-        let force = pane.is_some() || launched || opener.is_some();
+        let force = pane.is_some() || launched;
         if free && !force && !self.overlay && self.face_takes() {
             return self.hand_to_the_faces(surface);
         }
@@ -250,8 +252,7 @@ impl Construct {
             if launched && self.stood_back_at_a_cube() {
                 return self.launch_onto_the_face(surface);
             }
-            let dialog = opener.map(|opener| self.dialogs.insert(surface.into(), opener));
-            if by_key || launched || dialog.is_some() {
+            if by_key || launched {
                 return self.fly_into_window(surface);
             }
             if self.flown.is_some() || self.in_a_face() {
@@ -302,7 +303,7 @@ impl Construct {
 
     /// Flies into the pane of a window that the person just opened, so
     /// that it shows at 1:1 and has the keyboard.
-    fn fly_into_window(&mut self, surface: &str) -> Result<(), ClientError> {
+    pub(crate) fn fly_into_window(&mut self, surface: &str) -> Result<(), ClientError> {
         match (self.panes.iter()).position(|p| p.window() == Some(surface)) {
             Some(i) => {
                 self.show_seat_of(i);
@@ -505,6 +506,7 @@ impl Construct {
         self.comes.remove(surface);
         self.own_sizes.remove(surface);
         self.full.remove(surface);
+        self.loose.remove(surface);
         self.pulled.remove(surface);
         self.rt.conn.apply(pane.remove().into())?;
         let opener = (self.dialogs.remove(surface))

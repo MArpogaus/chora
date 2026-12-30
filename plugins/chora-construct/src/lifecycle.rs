@@ -993,8 +993,8 @@ pub(crate) mod tests {
         construct.event(created("s3", None)).unwrap();
         assert_eq!(
             last(),
-            Some(None),
-            "an unrelated window gives them to the walk"
+            Some(Some("s2".into())),
+            "an unrelated window leaves them with the dialog"
         );
     }
 

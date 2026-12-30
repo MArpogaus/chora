@@ -1072,9 +1072,10 @@ pane of a construct file and a choice in the window list come also when
 the view is full: beside the panes in the way or, with no room there,
 round the person at `pane_distance`. The camera flies into the
 pane of a window that the person opened, so that it shows at 1:1 and
-has the keyboard; the fly-out key leaves it. A dialog that the window
-with the camera in it opens takes the camera, which goes back into the
-window when the dialog closes. A program that asks for full screen fills
+has the keyboard; the fly-out key leaves it. A dialog stands before
+the window that opened it, at the size that it chooses, also when the view
+is full. It takes the camera and the keyboard, unless the person is in
+another program, and the camera goes into the window when it closes. A program that asks for full screen fills
 the output while the camera is in it, `state.get` says `fullscreen`, and
 the pane has its size again when the program ends it. The space lies on
 the screen root of the output (`screen:NAME`), not under `root`, so it
