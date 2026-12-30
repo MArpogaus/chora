@@ -3097,11 +3097,13 @@ mod tests {
             "security_context",
             "idle_inhibit",
             "idle_notifier",
+            "zxdg_importer",
         ];
         for part in hidden {
             assert!(!offers(part), "{part}: {:?}", agent.interfaces());
         }
         assert!(offers("zwlr_layer_shell"), "panels in containers");
+        assert!(offers("zxdg_exporter"), "a dialog of the portal");
         drop(core);
         std::fs::remove_dir_all(&dir).unwrap();
     }

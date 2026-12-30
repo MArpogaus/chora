@@ -45,6 +45,7 @@ mod time;
 mod transaction;
 mod uploads;
 mod words;
+mod xdg_foreign;
 
 use crate::state::State;
 

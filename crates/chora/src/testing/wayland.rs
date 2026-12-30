@@ -114,6 +114,7 @@ struct App {
     exporter: Option<ZxdgExporterV2>,
     importer: Option<ZxdgImporterV2>,
     exported: Option<String>,
+    exports: Vec<ZxdgExportedV2>,
     layer_shell: Option<ZwlrLayerShellV1>,
     lock_manager: Option<ExtSessionLockManagerV1>,
     idle_notifier: Option<ExtIdleNotifierV1>,
@@ -430,9 +431,27 @@ impl Wayland {
     /// it.
     pub fn export(&mut self, core: &mut Core, toplevel: &Toplevel) -> String {
         let exporter = self.app.exporter.as_ref().expect("zxdg_exporter_v2");
-        exporter.export_toplevel(&toplevel.surface, &self.queue.handle(), ());
+        let export = exporter.export_toplevel(&toplevel.surface, &self.queue.handle(), ());
+        self.app.exports.push(export);
         self.roundtrip(core);
         self.app.exported.take().expect("a handle")
+    }
+
+    /// Ends the exports of the client.
+    pub fn unexport(&mut self, core: &mut Core) {
+        for export in self.app.exports.drain(..) {
+            export.destroy();
+        }
+        self.roundtrip(core);
+    }
+
+    /// Puts the exported toplevel of a handle above an own one, without a
+    /// roundtrip: a wrong one ends the connection.
+    pub fn adopt(&self, handle: &str, child: &Toplevel) -> ZxdgImportedV2 {
+        let importer = self.app.importer.as_ref().expect("zxdg_importer_v2");
+        let import = importer.import_toplevel(handle.into(), &self.queue.handle(), ());
+        import.set_parent_of(&child.surface);
+        import
     }
 
     /// A dialog of the toplevel of another client after its first commit,
