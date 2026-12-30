@@ -3437,15 +3437,12 @@ mod panel {
     /// for a client that comes, as the wpctl of the script itself is one.
     #[test]
     fn the_volume_follows_pipewire_and_asks_nothing_at_rest() {
-        let wpctl = r#"echo asked >>"$(dirname "$0")/asked"; echo "Volume: 0.$(cat "$(dirname "$0")/level")""#;
-        let monitor = r#"say() { echo "    \"type\": \"PipeWire:Interface:$1\","; }
-echo 40 >"$(dirname "$0")/level"
-for kind in Client Node Client Port; do say $kind; done
-sleep 0.5
-echo 55 >"$(dirname "$0")/level"
-for kind in Client Metadata Client; do say $kind; done"#;
+        let wpctl = r#"echo asked >>"$(dirname "$0")/asked"
+case $(cat "$(dirname "$0")/asked") in *asked*asked*asked*) echo "Volume: 0.55" ;; *) echo "Volume: 0.40" ;; esac"#;
+        let monitor = r#"for kind in Client Node Client Port Metadata Client; do
+echo "    \"type\": \"PipeWire:Interface:$kind\","
+done"#;
         let bin = bin("monitor", false, &[("wpctl", wpctl), ("pw-dump", monitor)]);
-        std::fs::write(bin.join("level"), "40").expect("level");
         let told = printed(&run(&bin, "volume.sh", &[], "C"));
         let told: Vec<String> = told.lines().map(|line| said(line)[0].clone()).collect();
         assert_eq!(told, ["Volume 40%", "Volume 55%"]);
