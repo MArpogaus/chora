@@ -167,8 +167,8 @@ impl Construct {
     }
 
     /// The window of the pane `i`, into which the person flies, leaves the
-    /// other screen, and one that filled a screen of another size, or is
-    /// larger than this one, is asked for the size of this one.
+    /// other screen, and one that filled a screen of another size is asked
+    /// for the size of this one. A size that a person chose stays.
     pub(crate) fn comes_here(&mut self, i: usize) -> Result<(), ClientError> {
         if !self.rests.any() {
             return Ok(());
@@ -180,8 +180,7 @@ impl Construct {
         let here = [self.lens.w, self.lens.h];
         let same = |a, b| follows_buffer(a, b).is_none();
         let filled = |rest: &Rest| same(pane.size, [rest.lens.w, rest.lens.h]);
-        let hangs = pane.size[0] > here[0] || pane.size[1] > here[1];
-        let fits = same(pane.size, here) || !(hangs || self.rests.list.iter().any(filled));
+        let fits = same(pane.size, here) || !self.rests.list.iter().any(filled);
         if fits || !pane.attached || self.seated(&pane.name) {
             return Ok(());
         }

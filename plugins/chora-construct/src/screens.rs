@@ -198,10 +198,11 @@ impl Construct {
             return self.keys_for_the_view();
         };
         let Some(i) = self.panes.iter().position(|p| p.source == *source) else {
-            return Ok(());
+            return self.keys_for_the_view();
         };
         let elsewhere = self.rests.screen_with(source).is_some();
-        if elsewhere || matches!(then, Then::Fly(_)) {
+        let beside = self.inside().is_some_and(|inside| inside != *source);
+        if elsewhere || beside || matches!(then, Then::Fly(_)) {
             return self.fly_in(i);
         }
         if self.own_window(source) {
@@ -211,24 +212,23 @@ impl Construct {
             self.regrab()?;
             return self.frame();
         }
-        Ok(())
+        self.keys_for_the_view()
     }
 
-    /// The keyboard goes to the window that the camera is in, else to the
-    /// walk.
+    /// The keyboard goes to what the camera is in, else to the walk: never
+    /// does it stay on the screen that the person left.
     fn keys_for_the_view(&mut self) -> Result<(), ClientError> {
-        let Some(flown) = &self.flown else {
-            self.core_focus = None;
-            let walk = self.keys_to_the_walk();
-            self.rt.conn.apply(vec![walk])?;
-            return self.regrab();
-        };
-        let source = flown.surface.clone();
-        if self.own_window(&source) {
+        let own = self.flown.as_ref().map(|flown| flown.surface.clone());
+        if let Some(source) = own.filter(|source| self.own_window(source)) {
             return self.then(&Then::Use(source));
         }
-        let flown = self.flown.take();
-        flown.map_or(Ok(()), |flown| self.snap(flown))
+        self.core_focus = None;
+        let walk = self.keys_to_the_walk();
+        self.rt.conn.apply(vec![walk])?;
+        match self.flown.take() {
+            Some(flown) => self.snap(flown),
+            None => self.regrab(),
+        }
     }
 
     /// The camera in use and the one of the screen `name` change their

@@ -1248,15 +1248,16 @@ the window to your screen, and the camera that was in it steps back;
 screen of another size gets the size of the screen where you enter it.
 
 A change of the screen waits until the camera rests: a flight and a turn
-of the cube end first, and the camera steps out of a face. An open list
+of the cube end first, and the camera steps out of a face, and out of a
+window that it entered from one. An open list
 closes. While you hold a pane, the space or the cube, nothing changes.
 
 A screen that another window manager claims stays with that one, also when
 it starts after the construct; the room comes to the screen when that one
 goes. When a screen goes, its camera keeps its place until the screen
 comes back. When it is the screen that the construct works on, the camera
-of the person moves to another one with all that it shows. A window that
-was in full view on the screen that went stands in the room again. An overlay takes one screen and leaves the others alone.
+of the person moves to another one with all that it shows, and the window
+that was in full view there stands in the room again. An overlay takes one screen and leaves the others alone.
 
 ### Constructs
 

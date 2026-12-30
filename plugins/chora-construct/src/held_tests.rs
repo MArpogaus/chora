@@ -202,6 +202,17 @@ fn a_window_that_filled_its_screen_fits_the_next_one() {
     assert!((construct.panes[0].size[0] - 1600.0).abs() < 1e-9);
     key(&mut construct, Own::ToNextScreen);
     assert!((construct.panes[0].size[0] - 800.0).abs() < 1e-9);
+    construct.panes[0].size = [1000.0, 700.0];
+    key(&mut construct, Own::PreviousScreen);
+    key(&mut construct, Own::PreviousScreen);
+    assert!((construct.panes[0].size[0] - 1000.0).abs() < 1e-9);
+    construct.fly_out().unwrap();
+    settle(&mut construct);
+    fly(&mut construct, 0);
+    assert!(
+        (construct.panes[0].size[0] - 1000.0).abs() < 1e-9,
+        "made large"
+    );
     construct.panes[0].size = [500.0, 300.0];
     key(&mut construct, Own::ToNextScreen);
     assert!(
@@ -222,4 +233,62 @@ fn the_state_names_the_screen_of_each_window() {
     };
     assert_eq!(on(0), (json!("one"), json!(true)));
     assert_eq!(on(1), (json!("two"), json!(true)));
+}
+
+/// A pane that takes no keys, such as a note, on the screen `two` beside
+/// `s1` in full view on `one`, which has the keyboard.
+fn with_note(tag: &str) -> (Construct, FakeCore) {
+    let (mut construct, core, _, _) = started(tag, true);
+    with_window(&mut construct, &core);
+    add_window(&mut construct, &core, "s2", [900.0, 2000.0]);
+    construct.panes[1].attached = false;
+    fly(&mut construct, 0);
+    construct.core_focus = Some("s1".into());
+    construct.walk_keys = false;
+    (construct, core)
+}
+
+#[test]
+fn a_clicked_picture_that_takes_no_keys_leaves_none_on_the_other_screen() {
+    let (mut construct, _core) = with_note("held-note");
+    click(
+        &mut construct,
+        "construct-rest-two-construct-pane-s2-source",
+        0.0,
+    );
+    settle(&mut construct);
+    assert_eq!(used(&construct), "two");
+    assert!(construct.walk_keys && construct.core_focus.is_none());
+}
+
+#[test]
+fn a_camera_that_comes_back_into_a_note_leaves_no_keys_on_the_other_screen() {
+    let (mut construct, _core) = with_note("held-into-note");
+    construct.panes[1].content = crate::Content::Manager {
+        manager: "xp".into(),
+    };
+    key(&mut construct, Own::NextScreen);
+    fly(&mut construct, 1);
+    key(&mut construct, Own::NextScreen);
+    construct.core_focus = Some("s1".into());
+    construct.walk_keys = false;
+    key(&mut construct, Own::NextScreen);
+    assert_eq!(construct.inside().as_deref(), Some("s2"));
+    assert!(construct.walk_keys && construct.core_focus.is_none());
+}
+
+/// The keyboard goes where the camera is.
+#[test]
+fn a_click_on_a_picture_beside_a_window_in_full_view_flies_into_that_pane() {
+    let (mut construct, _core, _) = both("held-beside");
+    construct.fly_out().unwrap();
+    settle(&mut construct);
+    click(
+        &mut construct,
+        "construct-rest-one-construct-pane-s2-source",
+        0.0,
+    );
+    settle(&mut construct);
+    assert_eq!(used(&construct), "one");
+    assert_eq!(construct.inside().as_deref(), Some("s2"));
 }
