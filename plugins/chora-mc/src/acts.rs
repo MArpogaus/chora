@@ -135,6 +135,9 @@ impl Mc {
     /// to the program. True when the key was for a door.
     pub(crate) fn door_key(&mut self, key: &str) -> bool {
         let last = DOORS.len() - 1;
+        if self.door_focus.is_some() && !self.doors_show() {
+            self.door_focus = None;
+        }
         let at = self.door_focus;
         let next = match (key, at) {
             ("Down", None) if self.page_scrolls_on() || !self.doors_show() => return false,

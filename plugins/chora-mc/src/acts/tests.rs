@@ -369,3 +369,18 @@ fn escape_puts_the_overlay_away_before_it_turns_the_page() {
     mc.page_key("Escape", &[], false);
     assert_eq!(mc.current.as_deref(), Some("agenda"));
 }
+
+/// The keys reach a door of the column only while it shows: Return on a
+/// hidden one would start what nobody sees.
+#[test]
+fn a_hidden_column_takes_the_keys_from_its_doors() {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, "hidden-doors", [1280, 800]);
+    mc.show("overview", true).unwrap();
+    assert!(mc.door_key("Down"));
+    assert_eq!(mc.door_hit().as_deref(), Some("door:programs"));
+    mc.toggle(Region::Right, None, true).unwrap();
+    assert!(!mc.door_key("Return"), "the page has the key");
+    assert_eq!(mc.door_hit(), None);
+    assert!(mc.door_start.is_none(), "no door opens");
+}
