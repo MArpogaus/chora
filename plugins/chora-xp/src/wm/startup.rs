@@ -141,6 +141,7 @@ impl Wm {
             volume_read: Instant::now(),
         };
         wm.clock = wm.now();
+        chora_kit::display::start(&mut wm)?;
         wm.helper.ask(&mut wm.rt.conn);
         let old_root = wm.take_kept()?;
         wm.mixer.refresh();

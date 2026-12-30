@@ -75,7 +75,7 @@ use chora_kit::{
 use chora_scene::{
     Binding, Command, Decoration, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, SurfaceRequest,
     Transform,
-    ipc::{ClientError, ExportMethod, Grab, OutputConfigure, PressState, RpcError},
+    ipc::{ClientError, ExportMethod, Grab, PressState, RpcError},
 };
 
 use self::{

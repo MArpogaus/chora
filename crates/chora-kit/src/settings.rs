@@ -157,6 +157,10 @@ pub trait Store {
     /// one changed. The runtime calls it on [`crate::system::EVENT`].
     fn follow_system(&mut self) -> bool;
 
+    /// The settings of the system as the plugin has them; none for a plugin
+    /// without [`Common`].
+    fn system(&mut self) -> Option<&crate::system::System>;
+
     /// Saves a setting of the system by its one door, beside the own file,
     /// and answers the value as the file has it.
     ///
@@ -348,6 +352,10 @@ impl<S: Settings> Store for File<S> {
 
     fn set_system(&self, key: &str, value: Value) -> Result<Value, String> {
         crate::system::set_beside(&self.path, key, value)
+    }
+
+    fn system(&mut self) -> Option<&crate::system::System> {
+        self.value.system_mut().map(|system| &*system)
     }
 
     fn follow_system(&mut self) -> bool {
