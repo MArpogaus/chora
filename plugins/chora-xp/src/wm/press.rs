@@ -355,17 +355,19 @@ impl Wm {
         let away: Vec<(&str, bool)> = self
             .windows
             .iter()
+            .filter(|w| w.desktop == self.desktop)
             .map(|w| (w.surface.as_str(), w.minimized))
             .collect();
-        match desktop_plan(&self.hidden, &shown, &away) {
+        let plan = desktop_plan(&self.hidden, &shown, &away);
+        let elsewhere = |w: &window::Window| w.desktop != self.desktop;
+        let windows = &self.windows;
+        (self.hidden).retain(|h| windows.iter().any(|w| w.surface == *h && elsewhere(w)));
+        match plan {
             Plan::Away(surfaces) => {
-                self.hidden.clone_from(&surfaces);
+                self.hidden.extend_from_slice(&surfaces);
                 surfaces.iter().flat_map(|s| self.minimize(s)).collect()
             }
-            Plan::Back(surfaces) => {
-                self.hidden.clear();
-                surfaces.iter().flat_map(|s| self.activate(s)).collect()
-            }
+            Plan::Back(surfaces) => surfaces.iter().flat_map(|s| self.activate(s)).collect(),
         }
     }
 
