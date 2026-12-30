@@ -135,9 +135,12 @@ impl App {
 /// helper word of the bar.
 pub const HELPER_PROGRAM: &str = "chora-chat";
 
-/// The client name of the program list: it is connected from the list on
-/// until the window of the chosen program shows, or nothing comes.
+/// The client name of the program list.
 pub const CLIENT: &str = "launcher";
+
+/// The event of the program list that no window follows: it closed without a
+/// choice, or the choice is a command of chora without a window.
+pub const NO_WINDOW: &str = "launcher.no_window";
 
 /// The programs of the rows that the flavor of tiling adds to its Apps
 /// list: its theme rows, its settings row and its rows that move a window.
@@ -527,6 +530,14 @@ fn entry_dirs(first: Option<PathBuf>, shared: &[PathBuf], xdg: Vec<PathBuf>) -> 
         .collect()
 }
 
+/// Tells the look that waits for the window of a choice that none comes.
+fn tell_no_window(conn: &mut Conn) {
+    let told = serde_json::json!({"event": NO_WINDOW, "data": null});
+    if let Err(err) = conn.call::<_, serde_json::Value>("events.emit", told) {
+        eprintln!("launcher: {NO_WINDOW}: {err}");
+    }
+}
+
 /// The launcher: the person chooses one of the installed applications,
 /// which starts as an app with `choractl run`. While a list or the power
 /// menu shows it closes that and shows none, as the key of the Start menu
@@ -609,6 +620,11 @@ pub fn run_ordered(
         .inspect_err(|err| eprintln!("launcher: cannot connect: {err}"))
         .ok();
     let chosen = choose_reporting(fuzzel, &apps, &mut |why| tell(conn.as_mut(), why));
+    if chosen.as_deref().is_none_or(own_row)
+        && let Some(conn) = conn.as_mut()
+    {
+        tell_no_window(conn);
+    }
     let Some(command) = chosen else { return };
     let token = conn.as_mut().and_then(Conn::activation_token);
     if let (Some(conn), Some(token), Some(tiling)) = (&mut conn, &token, tiling) {
@@ -649,7 +665,7 @@ mod tests {
         let core = crate::testing::FakeCore::start();
         let calls =
             core.record(|method, params| (method == "methods.call").then(|| params.to_string()));
-        tell_start(&mut core.connect("launcher"), "tiling", "t-1");
+        tell_start(&mut core.connect(CLIENT), "tiling", "t-1");
         let calls = calls.lock().unwrap();
         let call: serde_json::Value = serde_json::from_str(&calls[0]).unwrap();
         assert_eq!(call["client"], "tiling");
