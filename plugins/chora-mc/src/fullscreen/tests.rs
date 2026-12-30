@@ -37,6 +37,7 @@ fn asks(mc: &mut Mc, request: SurfaceRequest) {
     mc.event(Event::SurfaceRequested {
         surface,
         request,
+        output: None,
         asked: false,
     })
     .unwrap();

@@ -933,6 +933,7 @@ fn a_request_event_names_the_request() {
     let event = Event::SurfaceRequested {
         surface: "s1".into(),
         request: SurfaceRequest::Fullscreen,
+        output: None,
         asked: false,
     };
     assert_eq!(
