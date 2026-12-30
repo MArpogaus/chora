@@ -75,7 +75,7 @@ for hours in 24 12; do
     format=$(jq -r '.clock.format // empty' "$work/seen.json")
     [ -n "$format" ] || format=$(sed -n 's/^ *"format": "\({:.*%H:%M}\)".*/\1/p' "$flavor/waybar/config.jsonc")
     case $format in
-    "{:L%a "*) ;;
+    "{:L%a "* | "{0:L%a %d %b} {0:%I:%M %p}") ;;
     *) fail "the clock of $hours hours has the English names of the days in every language: $format" ;;
     esac
 done
