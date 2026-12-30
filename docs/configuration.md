@@ -767,7 +767,9 @@ A new window takes the keyboard. The exception is a window that an
 window takes the keyboard only with a click. A binding that shows a
 scene gives the keyboard to the window of that scene, or to none. A
 click on a line of the overview does the same. When a window closes,
-the scene that shows next takes the keyboard. A click on a window or a
+the scene that shows next takes the keyboard. A link that you click in
+one program and that opens in another one, as in a browser that runs
+already, turns to the page of that window. A click on a window or a
 docked app gives it the keyboard. A toggle or a solo by key gives the
 keyboard to the docked app or back. Other methods never move the
 keyboard themselves: not `scene.show`, `agent.focus`,
