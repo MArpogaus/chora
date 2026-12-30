@@ -1310,8 +1310,9 @@ impl Dialog {
 
     /// Moves the dialog, when it is not there already, to where all of it
     /// shows in the work area `area`, as far as it fits.
-    pub fn keep_inside(&mut self, area: Rect) -> Vec<Command> {
-        let [x, y, ..] = crate::window::inside(self.frame(), area);
+    pub fn keep_inside(&mut self, area: Rect, by: [i32; 2]) -> Vec<Command> {
+        let [x, y, w, h] = self.frame();
+        let [x, y, ..] = crate::window::inside([x + by[0], y + by[1], w, h], area);
         self.place([x, y])
     }
 

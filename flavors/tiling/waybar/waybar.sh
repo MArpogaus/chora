@@ -40,7 +40,8 @@ command -v jq >/dev/null 2>&1 || {
     exit 1
 }
 dir=$1
-. "$(dirname "$0")/../../shared/runtime.sh"
+# shellcheck source=flavors/shared/runtime.sh
+. "${CHORA_SHARED_DIR:-$(dirname "$0")/../../shared}/runtime.sh"
 config=$runtime/chora-tiling-waybar.json
 style=$runtime/chora-tiling-waybar
 

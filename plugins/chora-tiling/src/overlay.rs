@@ -18,13 +18,14 @@ use serde_json::Value;
 /// and the tags.
 type BarState = (Vec<(Layout, usize)>, [Option<String>; 2], Vec<OutputTags>);
 
-/// What the panel was last told.
+/// What the panel was last told, and the news of the colour scheme.
 #[derive(Default)]
 pub(super) struct PanelNews {
     /// What it shows of tiling; none before the first time.
     pub(super) bar: Option<BarState>,
     /// The outputs of the core, of every look.
     pub(super) screens: std::collections::HashSet<String>,
+    pub(super) scheme: SchemeNews,
 }
 
 /// How long the system is not asked for its colour scheme while it tells of
@@ -109,8 +110,8 @@ impl Tiling {
             .then(|| std::time::Instant::now() + THEME_CHECK);
         self.scheme = scheme;
         self.colors = colors;
-        if self.scheme_news.told != Some(scheme) && self.name_theme().is_ok() {
-            self.scheme_news.told = Some(scheme);
+        if self.panel.scheme.told != Some(scheme) && self.name_theme().is_ok() {
+            self.panel.scheme.told = Some(scheme);
         }
         let Some(dir) = theme::default_dir() else {
             return;
@@ -159,7 +160,7 @@ impl Tiling {
             if self.theme_check.is_none_or(|at| now < at) {
                 return Ok(());
             }
-            if !self.scheme_news.due(now) {
+            if !self.panel.scheme.due(now) {
                 self.theme_check = Some(now + THEME_CHECK);
                 return Ok(());
             }

@@ -178,7 +178,7 @@ mod tests {
             surface,
         },
     };
-    use chora_scene::{Event, Node};
+    use chora_scene::{Event, Node, SurfaceRequest};
 
     use crate::{Construct, NAME, config};
 
@@ -553,6 +553,88 @@ mod tests {
             assert_eq!(construct.inside().as_deref(), Some(lands), "goes: {goes}");
             assert_eq!(last, Some(Some(lands.into())), "goes: {goes}");
         }
+    }
+
+    /// A program that asks for full screen, as a video or a presentation
+    /// does, is told so and fills the output when the camera is in it, also
+    /// from a pane of another size, which it gets back at the end.
+    #[test]
+    fn a_program_that_asks_for_full_screen_fills_the_output() {
+        assert!(crate::EVENTS.contains(&"surface.requested"));
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "full-screen");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.panes[0].size = [500.0, 400.0];
+        construct.fly_in(0).unwrap();
+        let into = construct.glide.take().and_then(|g| g.into).unwrap();
+        construct.snap(into).unwrap();
+        let said = core.record(|_, params| Some(params.to_string()));
+        for (request, size, state, x) in [
+            (SurfaceRequest::Fullscreen, [800, 600], "fullscreen", 0.0),
+            (SurfaceRequest::Unfullscreen, [500, 400], "maximized", 150.0),
+        ] {
+            said.lock().unwrap().clear();
+            let surface = "s1".to_owned();
+            construct
+                .event(Event::SurfaceRequested {
+                    surface,
+                    request,
+                    asked: false,
+                })
+                .unwrap();
+            let asked = serde_json::json!({"configure":
+                {"size": size, "states": [state], "surface": "s1"}});
+            let said = said.lock().unwrap().join("\n");
+            assert!(said.contains(&asked.to_string()), "{state}: {said}");
+            assert_eq!(construct.panes[0].size, size.map(f64::from));
+            let model = core.model();
+            let model = model.lock().unwrap();
+            let at = *(model.scene.node("s1").unwrap().props.transform).matrix();
+            assert!((at[12] - x).abs() < 1e-9, "{state}: at {}", at[12]);
+        }
+    }
+
+    /// Another scale or another screen: a window that filled the output is
+    /// asked for the new size, and the one that the camera is in lies on the
+    /// output, not over its edge. A window of another size keeps it.
+    #[test]
+    fn the_windows_fit_the_output_that_changed() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "output-fits");
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        construct.panes[1].size = [500.0, 400.0];
+        construct.fly_in(0).unwrap();
+        construct.flown = crate::camera::take_flight(&mut construct.glide);
+        let said = core.record(|_, params| Some(params.to_string()));
+        let mut smaller = output("test");
+        smaller.size = [1024, 640];
+        construct
+            .event(Event::OutputChanged { output: smaller })
+            .unwrap();
+        let said = said.lock().unwrap().join("\n");
+        let asked = |id: &str| {
+            said.contains(&format!(
+                r#""configure":{{"size":[1024,640],"states":["maximized"],"surface":"{id}""#
+            ))
+        };
+        assert!(asked("s1"), "{said}");
+        assert!(
+            !said.contains(r#""surface":"s2""#),
+            "s2 has a size of its own"
+        );
+        assert_eq!(construct.panes[0].size, [1024.0, 640.0]);
+        assert_eq!(construct.panes[1].size, [500.0, 400.0]);
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let at = model.scene.node("s1").unwrap().props.transform;
+        assert_eq!(at, chora_scene::Transform::translate(0.0, 0.0, 0.0));
+        let pane = &construct.panes[0];
+        let shows = crate::space::fly_in(&construct.lens, pane.at, pane.yaw);
+        assert_eq!(construct.pose, shows, "the camera shows it at 1:1");
     }
 
     /// co-27 (D66): the window of a program that an overlay construct

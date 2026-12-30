@@ -502,11 +502,13 @@ impl State {
     /// can push that layer over the budget. The outermost layer
     /// over it is the one that no frame draws.
     fn warnings(&self, commands: &[Command]) -> Vec<Value> {
-        let scale = self
-            .outputs
-            .iter()
-            .map(|o| o.current_scale().fractional_scale())
-            .reduce(f64::min);
+        let limits: Vec<(f64, u64)> = (self.outputs.iter())
+            .map(|output| {
+                let size = crate::render::physical_size(output);
+                let scale = output.current_scale().fractional_scale();
+                (scale, crate::mesh::frame_budget(size))
+            })
+            .collect();
         let scene = &self.scene;
         let mut warnings = Vec::new();
         let mut warn = |code: &str, id: &str, message: &str| {
@@ -540,17 +542,16 @@ impl State {
                     "an ancestor has input pass or block, so the surface gets no pointer input",
                 );
             }
-            let over = scale.and_then(|scale| {
-                scene
-                    .ancestors(id)
-                    .filter(|a| scene.node(a).is_some_and(chora_scene::Node::is_layer))
-                    .filter(|a| {
-                        *over_budget
-                            .entry(*a)
-                            .or_insert_with(|| crate::mesh::over_budget(scene, a, scale))
+            let over = scene
+                .ancestors(id)
+                .filter(|a| scene.node(a).is_some_and(chora_scene::Node::is_layer))
+                .filter(|a| {
+                    *over_budget.entry(*a).or_insert_with(|| {
+                        let over = |limit| crate::mesh::over_budget(scene, a, limit);
+                        !limits.is_empty() && limits.iter().all(|limit| over(*limit))
                     })
-                    .last()
-            });
+                })
+                .last();
             if let Some(layer) = over {
                 warn(
                     "layer_over_budget",

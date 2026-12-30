@@ -4,7 +4,8 @@
 # rest of the session from it:
 #
 # - the root file system is read-only, and /tmp, /run and the runtime
-#   directory are empty, so no socket of chora, Wayland or D-Bus is there;
+#   directory are empty, so no socket of chora, Wayland, X11 or D-Bus is
+#   there;
 # - the directory of CHORA_SOCKET is empty too, and the variable is unset;
 # - the home directory is another one: AGENT_SANDBOX_HOME, by default
 #   ~/.config/sandbox-agent-home, so no key or file of the user is there;
@@ -12,11 +13,13 @@
 # - there is no network, unless --net asks for it;
 # - stdin and stdout pass through, without a tty, as ACP needs them.
 #
-# It refuses a project directory that is the home directory, the root, or
-# one that holds the socket of chora.
+# It refuses a project directory in the folder of the socket of chora, and
+# one that is or contains the home directory, that of the sandbox or a
+# directory that is empty inside: the project would lay the real one there.
 #
 # Usage: agent-sandbox.sh [--net] [--] COMMAND [ARG...]
-#   --net       keep the network of the host
+#   --net       keep the network of the host, and with it its abstract
+#               sockets; chora-xwayland starts an X server without one
 #   -h, --help  this text
 #   AGENT_SANDBOX_HOME  the home directory inside the sandbox
 #   AGENT_SANDBOX_UNSET  names of variables to unset inside, separated by
@@ -55,6 +58,7 @@ home=$(cd "${HOME:-/}" && pwd -P) || die "no home directory"
 [ "$project" != / ] && [ "$project" != "$home" ] || die "$project is no project directory"
 box_home=${AGENT_SANDBOX_HOME:-$home/.config/sandbox-agent-home}
 mkdir -p "$box_home" || die "cannot create $box_home"
+box_home=$(cd "$box_home" && pwd -P) || die "cannot enter $box_home"
 
 hidden=(/tmp /run)
 [ -z "${XDG_RUNTIME_DIR:-}" ] || hidden+=("$XDG_RUNTIME_DIR")
@@ -73,6 +77,12 @@ empty=()
 for dir in "${hidden[@]}"; do
     [ -d "$dir" ] && empty+=(--tmpfs "$dir")
 done
+for dir in "$home" "$box_home" "${hidden[@]}"; do
+    real=$(cd "$dir" 2>/dev/null && pwd -P) || continue
+    case $real/ in
+    "$project"/*) die "$project contains $dir, which the sandbox hides" ;;
+    esac
+done
 
 exec bwrap \
     --ro-bind / / \
@@ -84,6 +94,8 @@ exec bwrap \
     --chdir "$project" \
     --unsetenv CHORA_SOCKET \
     --unsetenv WAYLAND_DISPLAY \
+    --unsetenv DISPLAY \
+    --unsetenv XAUTHORITY \
     --unsetenv DBUS_SESSION_BUS_ADDRESS \
     "${unset_names[@]}" \
     --unshare-user --unshare-ipc --unshare-pid --unshare-uts \

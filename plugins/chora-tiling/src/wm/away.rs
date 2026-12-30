@@ -1,7 +1,9 @@
 //! Outputs that come and go: where the windows of an output that went stay
 //! until it is back.
 
-use super::{Home, Output, Rect, Window, Wm, nonzero};
+use std::collections::BTreeMap;
+
+use super::{Home, KeptTag, Output, Params, Rect, TAGS_KEY, Tag, Window, Wm, nonzero};
 
 use serde::{Deserialize, Serialize};
 
@@ -42,16 +44,40 @@ impl Window {
         self.away = Some(Away { home, at, to });
     }
 
-    /// Goes back to the output `name` if it was there before, and the
-    /// person did not move it since.
+    /// Goes back to the output `name` if it was there before. One that the
+    /// person moved since belongs where it is from now on.
     fn go_back(&mut self, name: &str) {
         let place = self.place();
-        if let Some(away) = self
-            .away
-            .take_if(|away| away.home.output == name && away.to == place)
-        {
+        let away = self.away.take_if(|away| away.home.output == name);
+        if let Some(away) = away.filter(|away| away.to == place) {
             (self.output, self.tags, self.at) = (away.home.output, away.home.tags, away.at);
         }
+    }
+}
+
+impl Output {
+    /// Takes the shown tags and the tags from the meta of the group; false
+    /// when it has none that parse.
+    pub(super) fn recall(&mut self, group: &BTreeMap<String, String>) -> bool {
+        let kept = group
+            .get(&format!("{TAGS_KEY}{}", self.name))
+            .and_then(|t| serde_json::from_str::<(u16, u16, Vec<KeptTag>)>(t).ok());
+        let Some((selected, previous, tags)) = kept else {
+            return false;
+        };
+        (self.selected, self.previous) = (selected, previous);
+        let tags = tags.into_iter();
+        self.tags = tags
+            .map(|(layout, master_width, masters, columns)| Tag {
+                layout,
+                params: Params {
+                    master_width,
+                    masters,
+                    columns,
+                },
+            })
+            .collect();
+        true
     }
 }
 
@@ -65,7 +91,6 @@ impl Wm {
             (output.area, output.full) = (area, full);
             return;
         }
-        let focused = self.focused().map(String::from);
         let was = self.gone.iter().position(|o| o.name == name);
         let was = was.map(|at| self.gone.remove(at));
         let last = self.gone.last().filter(|_| self.outputs.is_empty());
@@ -83,12 +108,40 @@ impl Wm {
             tags,
         });
         self.lodge_in(self.outputs.len() - 1);
+        self.bring_back(name);
+    }
+
+    /// Puts the windows of an output that is there again back on it. The
+    /// keyboard goes along with its window, if that one shows there.
+    pub(super) fn bring_back(&mut self, name: &str) {
+        let focused = self.focused().map(String::from);
         for window in &mut self.windows {
             window.go_back(name);
         }
-        let focused = focused.and_then(|id| Some(self.window(&id)?.output.clone()));
-        if let Some(index) = (self.outputs.iter()).position(|o| Some(&o.name) == focused.as_ref()) {
+        let focused = focused.and_then(|id| self.window(&id).filter(|w| self.shows(w)));
+        let output = focused.map(|w| &w.output);
+        if let Some(index) = (self.outputs.iter()).position(|o| Some(&o.name) == output) {
             self.current = index;
+        }
+    }
+
+    /// Reads the outputs that went from the meta of the group, which keeps
+    /// their tags.
+    pub(super) fn recall_gone(&mut self, group: &BTreeMap<String, String>) {
+        let names = group.keys().filter_map(|key| key.strip_prefix(TAGS_KEY));
+        for name in names.filter(|name| !self.outputs.iter().any(|o| o.name == **name)) {
+            let mut output = Output {
+                name: name.into(),
+                area: [0; 4],
+                full: [0; 4],
+                panel: None,
+                selected: 1,
+                previous: 1,
+                tags: Vec::new(),
+            };
+            if output.recall(group) {
+                self.gone.push(output);
+            }
         }
     }
 
@@ -109,8 +162,8 @@ impl Wm {
     }
 
     /// Puts the windows that have no output on this one. A window keeps
-    /// its tags when they did not show, so that it does not show here
-    /// either; one that showed goes on showing.
+    /// its tags when they did not show, so that a person finds it by its
+    /// number; one that showed goes on showing.
     fn lodge_in(&mut self, index: usize) {
         let Some(host) = self.outputs.get(index) else {
             return;
@@ -208,6 +261,54 @@ mod tests {
         wm.set_output("B", B, B);
         assert_eq!(place(&wm, "mail"), on("B", 1));
         assert_eq!(place(&wm, "edit"), on("B", 2));
+    }
+
+    /// A window that stayed belongs there: the next trip takes it nowhere.
+    #[test]
+    fn a_window_that_stayed_once_is_not_taken_away_later() {
+        let mut wm = desk();
+        wm.remove_output("B");
+        wm.move_to_tag("edit", 4);
+        wm.set_output("B", B, B);
+        wm.move_to_tag("edit", 1);
+        wm.remove_output("B");
+        wm.set_output("B", B, B);
+        assert_eq!(place(&wm, "edit"), on("A", 1));
+    }
+
+    /// The window with the keyboard goes back to a tag that does not show:
+    /// the keyboard stays on the output where the person is.
+    #[test]
+    fn a_window_that_goes_back_out_of_sight_takes_no_keyboard_along() {
+        let mut wm = desk();
+        wm.act(&Own::ViewTag(3));
+        wm.remove_output("B");
+        wm.focus("mail");
+        wm.set_output("B", B, B);
+        assert_eq!(place(&wm, "mail"), on("B", 1));
+        assert_eq!(wm.focused(), Some("a"));
+    }
+
+    /// Tiling starts again while the output is away, which comes back
+    /// after or before the start.
+    #[test]
+    fn an_output_comes_back_whole_after_a_restart_of_tiling() {
+        for before in [false, true] {
+            let mut old = desk();
+            let mut group = old.group_meta();
+            old.remove_output("B");
+            group.extend(old.group_meta());
+            let mut new = wm(&[]);
+            if before {
+                new.set_output("B", B, B);
+            }
+            new.restore(&group, &old.window_meta());
+            new.set_output("B", B, B);
+            assert_eq!(place(&new, "mail"), on("B", 1), "{before}");
+            assert_eq!(place(&new, "edit"), on("B", 2), "{before}");
+            assert_eq!(new.focused(), Some("edit"), "{before}");
+            assert_eq!(new.current().unwrap().0, Layout::Fair, "{before}");
+        }
     }
 
     /// The configuration has fewer tags when the output is back.

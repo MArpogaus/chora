@@ -6,25 +6,21 @@ use super::{
     node_size, overlay_id, space,
 };
 
-/// The position of the window geometry of a surface node in the scene.
-pub fn window_origin(state: &State, id: &str) -> Option<Point<i32, Logical>> {
-    let list = state.scene.draw_list();
-    let placed = list.iter().find(|p| p.node.id == id)?;
-    let (x, y) = placed.transform.translation_2d();
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a rounded pointer position in pixels"
-    )]
-    Some((x.round() as i32, y.round() as i32).into())
-}
-
-/// Whether the transform of a node in the scene is not a 2D translation
-/// with a positive scale, so that a plane carries it.
-pub fn under_plane(state: &State, id: &str) -> bool {
-    let list = state.scene.draw_list();
-    list.iter()
-        .find(|p| p.node.id == id)
-        .is_some_and(|p| !p.transform.is_plain())
+/// The transform of a surface node that shows, and the output on whose
+/// overlay it stands, in the coordinates of that output; `None` for the
+/// output of a node of the scene.
+pub fn window_place(state: &State, id: &str) -> Option<(Transform, Option<Output>)> {
+    let find = |list: Vec<Placed<'_>>| {
+        let placed = list.into_iter().find(|p| p.node.id == id)?;
+        Some(placed.transform)
+    };
+    if let Some(transform) = find(state.scene.draw_list()) {
+        return Some((transform, None));
+    }
+    state.all_outputs().into_iter().find_map(|output| {
+        let transform = find(state.scene.overlay_draw_list(&output.name()))?;
+        Some((transform, Some(output)))
+    })
 }
 
 /// The surface under the pointer: a layer surface above the scene, a
@@ -214,11 +210,12 @@ pub(super) fn found<'a>(
 ) -> Option<Found<'a>> {
     let mut passed = None;
     list.iter().rev().find_map(|placed| {
-        let freed = placed.freed.filter(|_| placed.freed != passed);
-        passed = placed.freed;
-        let popup = freed.and_then(|_| {
-            let of_clip = list.iter().filter(|p| p.freed == freed);
-            popup_hit(state, of_clip, outer, pos)
+        let from = placed.freed.map(|f| f.from);
+        let entered = from.filter(|_| from != passed);
+        passed = from;
+        let popup = entered.and_then(|clip| {
+            let of_clip = |p: &&Placed<'_>| p.freed.is_some_and(|f| f.leaves && f.from == clip);
+            popup_hit(state, list.iter().filter(of_clip), outer, pos)
         });
         popup.or_else(|| {
             let input = under_mode(outer, placed.input);
@@ -333,7 +330,8 @@ pub(super) fn hit_cut<'a>(
 
 /// What a point hits in a 3D context: the ray from the eye through the
 /// point takes the nearest piece of a plane that shows there and accepts
-/// the input, in the order that the context draws them. The empty area of
+/// the input, in the order that the context draws them. A plane that is cut
+/// into pieces keeps its popups in them. The empty area of
 /// the context lets the point through.
 pub(super) fn context_hit<'a>(
     state: &'a State,
@@ -358,7 +356,11 @@ pub(super) fn context_hit<'a>(
         {
             return None;
         }
-        entry_hit(state, entry, input, pos)
+        let popups = (piece.part.is_none() && super::any_popup(&state.windows))
+            .then(|| state.scene.freed_surfaces(entry));
+        popups
+            .and_then(|popups| popup_hit(state, popups.iter(), input, pos))
+            .or_else(|| entry_hit(state, entry, input, pos))
     })
 }
 
@@ -373,10 +375,6 @@ pub(super) fn entry_hit<'a>(
 ) -> Option<Found<'a>> {
     if !(entry.node.is_layer() && entry.transform.is_plain()) || entry.node.is_context() {
         return hit_cut(state, entry, input, (pos, space::NEAR_W));
-    }
-    let freed = state.scene.freed_surfaces(entry);
-    if let Some(popup) = popup_hit(state, freed.iter(), input, pos) {
-        return Some(popup);
     }
     if !entry
         .clips

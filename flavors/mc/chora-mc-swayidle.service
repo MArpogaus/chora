@@ -1,0 +1,9 @@
+[Unit]
+Description=swayidle, the lock of the mc flavor while nobody is there and before sleep
+PartOf=graphical-session.target
+After=graphical-session.target chora-mc-notify.service
+
+[Service]
+ExecStart=/bin/sh /usr/share/chora/flavors/shared/idle.sh
+Restart=on-failure
+RestartSec=1

@@ -25,6 +25,7 @@ mod looks;
 mod methods;
 mod overlay;
 mod picker;
+mod pointer;
 mod reload;
 mod resize;
 mod seam;
@@ -209,10 +210,8 @@ struct Tiling {
     last_tag: usize,
     /// Where the person started the programs whose window has not come.
     starts: starts::Starts,
-    /// What the panel was last told.
+    /// What the panel was last told, and the news of the colour scheme.
     panel: overlay::PanelNews,
-    /// What tiling told and asked about the colour scheme.
-    scheme_news: overlay::SchemeNews,
     /// The room of the panel while it is away for a moment.
     bar_room: bar_room::BarRoom,
     /// Whether the next placement is a rebuild, not a change a person made:
@@ -388,7 +387,7 @@ fn launch(argv: &[String]) -> ExitCode {
     if program == "power" {
         command
             .env("CHORA_MENU", "chora-tiling --launch fuzzel")
-            .env("CHORA_LOCKER", "chora-tiling --launch swaylock -f");
+            .env("CHORA_LOCKER", "chora-tiling --launch swaylock");
     }
     if program == "fuzzel" {
         let data = chora_kit::shared::data_dirs(&dirs);
@@ -582,7 +581,6 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         last_tag: 0,
         starts: starts::Starts::default(),
         panel: overlay::PanelNews::default(),
-        scheme_news: overlay::SchemeNews::default(),
         bar_room: bar_room::BarRoom::default(),
         still: true,
         open: chora_kit::wm::open::Open::default(),
@@ -602,6 +600,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     };
     tiling.adopt_system();
     tiling.apply_theme(false);
+    chora_kit::display::start(&mut tiling)?;
     tiling.start()?;
     theme::start_companions(!args.no_companions);
     tiling.still = false;
@@ -654,7 +653,7 @@ const FRAME: std::time::Duration = std::time::Duration::from_micros(16_667);
 
 /// Handles events; while an effect runs, a frame follows each 16 ms.
 fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
-    theme::watch(&tiling.scheme_news.changed);
+    theme::watch(&tiling.panel.scheme.changed);
     let mut next = std::time::Instant::now();
     loop {
         let now = std::time::Instant::now();
@@ -765,7 +764,7 @@ impl Plugin for Tiling {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
-        self.scheme_news.ask_next();
+        self.panel.scheme.ask_next();
         self.reconfigure().map_err(RpcError::rejected)
     }
 
@@ -774,7 +773,7 @@ impl Plugin for Tiling {
     /// so its answer is dropped.
     fn system_changed(&mut self) -> Result<(), RpcError> {
         self.theme_query = None;
-        self.scheme_news.ask_next();
+        self.panel.scheme.ask_next();
         self.theme_check = Some(std::time::Instant::now());
         self.wm.config.common.system = self.settings.value.common.system.clone();
         self.effects.set(self.settings.value.kinds());
@@ -1057,9 +1056,10 @@ impl Tiling {
             Event::SurfaceChanged {
                 surface,
                 size: Some(size),
+                parent,
                 ..
             } => {
-                let moves = self.wm.set_size(&surface, size);
+                let moves = self.sized(&surface, size, parent.as_deref());
                 if !moves && !self.held.contains_key(&surface) {
                     return Ok(());
                 }
@@ -1084,9 +1084,11 @@ impl Tiling {
             Event::InputMoved {
                 binding, position, .. // injected: hears drops an injected event unless tiling accepts them
             } if self.drag_to(&binding, position) => {}
-            Event::SurfaceRequested { surface, request } => {
-                return self.answer_surface(&surface, request);
-            }
+            Event::SurfaceRequested {
+                surface,
+                request,
+                asked,
+            } => return self.answer_surface(&surface, request, asked),
             Event::NodeRequested {
                 node, action, args, ..
             } => {
@@ -1102,6 +1104,7 @@ impl Tiling {
         &mut self,
         surface: &str,
         request: SurfaceRequest,
+        asked: bool,
     ) -> Result<(), ClientError> {
         if !self.wm.has(surface) {
             return Ok(());
@@ -1111,7 +1114,11 @@ impl Tiling {
                 surface: surface.into(),
             }]);
         }
-        self.wm.request(surface, request);
+        if request == SurfaceRequest::Activate && !asked {
+            self.wm.wants(surface);
+        } else {
+            self.wm.request(surface, request);
+        }
         self.relayout()
     }
 
@@ -1384,42 +1391,6 @@ impl Tiling {
         self.apply(frame.commands)
     }
 
-    /// The topmost shown window at a point in scene coordinates.
-    fn window_at(&self, [px, py]: [f64; 2]) -> Option<String> {
-        let rect = |id: &String| {
-            let placement = self.sent.get(id)?;
-            let window = self.wm.windows.iter().find(|w| &w.id == id)?;
-            let [x, y] = placement.at?;
-            let [w, h] = placement.size.or(window.size)?;
-            Some([x, y, w, h].map(f64::from))
-        };
-        let hit = |id: &&String| rect(id).is_some_and(|r| inside(r, [px, py]));
-        self.order.iter().rev().find(hit).cloned()
-    }
-
-    /// The pointer came over a window or pressed one, or pressed anywhere
-    /// on an output: whether that changes what is current. None for any
-    /// other event.
-    fn follow_pointer(&mut self, event: &Event) -> Option<bool> {
-        Some(match event {
-            Event::PointerEntered { node, moved, .. } => self.pointer_focus(node, false, *moved), // injected: hears drops it
-            Event::PointerPressed { node, .. } => self.pointer_focus(node, true, true), // injected: hears drops it
-            Event::OutputPressed { output, .. } => self.wm.press_output(output), // injected: hears drops it
-            _ => return None,
-        })
-    }
-
-    /// Focuses a window under the pointer. While another window manager
-    /// has the focus, the focused window of tiling takes it again.
-    fn pointer_focus(&mut self, node: &str, clicked: bool, moved: bool) -> bool {
-        let lost = self.focus.lost_to_other(NAME);
-        let took = self.wm.pointer_focus(node, clicked, moved, lost);
-        if took && lost {
-            self.focus.reclaim();
-        }
-        took
-    }
-
     fn act(&mut self, binding: &str) -> Result<(), ClientError> {
         let Some(action) = self.rt.action(binding).cloned() else {
             return Ok(());
@@ -1599,7 +1570,6 @@ mod tests {
             last_tag: 0,
             starts: starts::Starts::default(),
             panel: overlay::PanelNews::default(),
-            scheme_news: overlay::SchemeNews::default(),
             bar_room: bar_room::BarRoom::default(),
             still: true,
             open: chora_kit::wm::open::Open::default(),

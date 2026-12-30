@@ -113,13 +113,17 @@ impl Wm {
                 continue;
             };
             let [left, top, ..] = face.area();
-            let on_it = self.windows.iter().filter(|w| {
-                let here = self
-                    .screens
-                    .at(w.rect())
-                    .is_some_and(|b| b.output == *output);
-                here && w.shown && !w.minimized && w.desktop == self.desktop
-            });
+            let on_it = self
+                .stacked()
+                .into_iter()
+                .map(|i| &self.windows[i])
+                .filter(|w| {
+                    let here = self
+                        .screens
+                        .at(w.rect())
+                        .is_some_and(|b| b.output == *output);
+                    here && w.shown && !w.minimized && w.desktop == self.desktop
+                });
             let windows = on_it.map(|w| {
                 let [x, y, width, height] = w.bounds();
                 Floating {

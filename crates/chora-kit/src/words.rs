@@ -111,6 +111,8 @@ pub enum Word {
     Injected,
     /// The detail of a question does not fit on the card.
     TooLong,
+    /// Another program has the keys that answer.
+    KeysTaken,
     /// Typed text does not answer.
     TypedYes,
     /// Typed text does not answer, beside a card that names the keys.
@@ -271,7 +273,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 108] = [
+pub const ALL: [Word; 109] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -305,6 +307,7 @@ pub const ALL: [Word; 108] = [
     Word::NoAnswer,
     Word::Injected,
     Word::TooLong,
+    Word::KeysTaken,
     Word::TypedYes,
     Word::TypingNoAnswer,
     Word::Waiting,
@@ -428,6 +431,7 @@ impl Word {
             Self::NoAnswer => "No answer in time. Refused.",
             Self::Injected => "Please use your own mouse or keyboard.",
             Self::TooLong => "Too long to show. Refused.",
+            Self::KeysTaken => "Click Yes or No. Another program has the keys.",
             Self::TypedYes => "Typing does not answer. Press {yes} or {no}, or click Yes or No.",
             Self::TypingNoAnswer => "Typing does not answer.",
             Self::Greeting => {
@@ -550,6 +554,7 @@ impl Word {
             Self::NoAnswer => "Keine Antwort rechtzeitig. Abgelehnt.",
             Self::Injected => "Bitte mit eigener Maus oder Tastatur antworten.",
             Self::TooLong => "Zu lang zum Anzeigen. Abgelehnt.",
+            Self::KeysTaken => "Ja oder Nein klicken. Ein anderes Programm hat die Tasten.",
             Self::TypedYes => {
                 "Tippen beantwortet die Frage nicht. {yes} oder {no} drücken oder Ja oder Nein klicken."
             }

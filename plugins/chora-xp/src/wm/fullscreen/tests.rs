@@ -195,6 +195,62 @@ fn the_full_screen_follows_its_output() {
     );
 }
 
+/// A window on the full screen that was maximized before: Restore after a
+/// change of the scale still finds a place on the screen.
+#[test]
+fn restore_after_the_full_screen_is_on_the_smaller_output() {
+    let (mut wm, _methods) = wm_on_fake_core("full-restore-place");
+    placed(&mut wm, "s1", [900, 500], [300, 200]);
+    wm.request("s1", SurfaceRequest::Maximize);
+    wm.request("s1", SurfaceRequest::Fullscreen);
+    let mut small = fake_output();
+    (small.size, small.work_area) = ([640, 400], [0, 0, 640, 400]);
+    small.default_work_area = small.work_area;
+    wm.output_changed(&small);
+    wm.request("s1", SurfaceRequest::Unfullscreen);
+    wm.request("s1", SurfaceRequest::Unmaximize);
+    let frame = wm.windows[0].rect();
+    assert_eq!(window::inside(frame, wm.work_area()), frame);
+}
+
+/// A toolkit that goes from the full screen to maximized, or from both to
+/// its normal size, says the one before it ends the other.
+#[test]
+fn a_maximize_during_the_full_screen_counts_after_it() {
+    let (mut wm, _methods) = wm_on_fake_core("full-later");
+    placed(&mut wm, "s1", [100, 100], [600, 400]);
+    let normal = told(&wm);
+    for (ask, maximized) in [
+        (SurfaceRequest::Maximize, true),
+        (SurfaceRequest::Unmaximize, false),
+    ] {
+        wm.request("s1", SurfaceRequest::Fullscreen);
+        wm.request("s1", ask);
+        assert_eq!(told(&wm)["rect"], json!([0.0, 0.0, 1280.0, 800.0]));
+        wm.request("s1", SurfaceRequest::Unfullscreen);
+        assert_eq!(told(&wm)["maximized"], maximized);
+    }
+    assert_eq!(told(&wm), normal);
+}
+
+/// A video over an open dialog of xp, seen again after another desktop,
+/// and the dialog that a program opened over its own full screen: the
+/// taskbar stays away.
+#[test]
+fn the_taskbar_stays_away_over_dialogs_below_and_of_the_window() {
+    let (mut wm, _methods) = wm_on_fake_core("full-dialogs");
+    wm.open_help(0);
+    placed(&mut wm, "s1", [100, 100], [600, 400]);
+    placed(&mut wm, "s2", [200, 200], [100, 100]);
+    wm.windows[1].parent = Some("s1".into());
+    wm.request("s1", SurfaceRequest::Fullscreen);
+    assert!(wm.bars()[0].covered);
+    wm.show_desktop(1);
+    wm.open_date_dialog([0, 0, 1280, 770]);
+    wm.show_desktop(0);
+    assert!(wm.bars()[0].covered, "after another desktop");
+}
+
 /// Restore of the system menu ends the full screen, for a program that
 /// hangs on it; the frame of a drag or a resize is not there.
 #[test]

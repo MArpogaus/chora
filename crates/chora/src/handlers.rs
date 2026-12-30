@@ -8,7 +8,7 @@ use crate::{
     output::output_area,
     state::{ClientState, State},
 };
-use chora_scene::{Event, SurfaceRequest};
+use chora_scene::{Event, SurfaceInfo, SurfaceRequest, Transform};
 
 use smithay::{
     backend::renderer::utils::on_commit_buffer_handler,
@@ -26,6 +26,7 @@ use smithay::{
     output::Output,
     reexports::{
         wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode,
+        wayland_protocols::xdg::shell::server::xdg_toplevel,
         wayland_server::{
             Client, Resource,
             protocol::{
@@ -53,8 +54,8 @@ use smithay::{
             },
         },
         shell::xdg::{
-            PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
-            decoration::XdgDecorationHandler,
+            PopupSurface, PositionerState, ToplevelState, ToplevelSurface, XdgShellHandler,
+            XdgShellState, decoration::XdgDecorationHandler,
         },
         shm::{ShmHandler, ShmState},
     },
@@ -200,7 +201,7 @@ impl State {
             let info = self.surface_info(&id);
             let (pid, activation) = self.created_origin(toplevel.wl_surface());
             let asked = activation.as_ref().is_some_and(|a| a.asked);
-            let parent = toplevel.parent().and_then(|p| self.surface_id(&p));
+            let parent = self.parent_of(&toplevel);
             self.emit(&Event::SurfaceCreated {
                 surface: id.clone(),
                 app_id: info.app_id,
@@ -247,7 +248,7 @@ impl State {
             let host = (spot.as_ref().and_then(|s| s.via.as_deref()))
                 .and_then(|pane| self.scene.node(pane)?.owner.clone());
             let focused = self.focused_surface().map(String::from);
-            let parent = toplevel.parent().and_then(|p| self.surface_id(&p));
+            let parent = self.parent_of(&toplevel);
             let first = self.first_manager();
             let ipc = &self.ipc;
             let own = |n: &str| !ipc.has_socket(n) || info.client.as_deref() == Some(n);
@@ -279,14 +280,25 @@ impl State {
             .is_some_and(|old| old.size != info.size);
         self.scene.set_surface_info(id, info.clone());
         if resized {
-            self.emit(&Event::SurfaceChanged {
-                surface: id.into(),
-                app_id: info.app_id,
-                title: info.title,
-                size: info.size,
-                decoration: info.decoration,
-            });
+            self.tell_changed(id.into(), info, &toplevel);
         }
+    }
+
+    /// Sends the `surface.changed` of a toplevel.
+    fn tell_changed(&mut self, surface: String, info: SurfaceInfo, toplevel: &ToplevelSurface) {
+        self.emit(&Event::SurfaceChanged {
+            surface,
+            app_id: info.app_id,
+            title: info.title,
+            size: info.size,
+            decoration: info.decoration,
+            parent: self.parent_of(toplevel),
+        });
+    }
+
+    /// The surface node of the xdg parent of a toplevel.
+    fn parent_of(&self, toplevel: &ToplevelSurface) -> Option<String> {
+        self.surface_id(&toplevel.parent()?)
     }
 }
 
@@ -474,6 +486,10 @@ impl XdgShellHandler for State {
         }
     }
 
+    fn parent_changed(&mut self, surface: ToplevelSurface) {
+        self.surface_changed(&surface);
+    }
+
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
         self.request(&surface, SurfaceRequest::Unfullscreen);
         Self::answer(&surface);
@@ -578,7 +594,7 @@ impl State {
     /// window before its `surface.created`, which says all of it: a plugin
     /// that has the window by then took such an old change for a new one,
     /// and drew it without its frame for a moment.
-    fn surface_changed(&mut self, surface: &ToplevelSurface) {
+    pub(crate) fn surface_changed(&mut self, surface: &ToplevelSurface) {
         let Some(id) = self.surface_id(surface.wl_surface()) else {
             return;
         };
@@ -588,13 +604,7 @@ impl State {
         if !self.announced(&id) {
             return;
         }
-        self.emit(&Event::SurfaceChanged {
-            surface: id,
-            app_id: info.app_id,
-            title: info.title,
-            size: info.size,
-            decoration: info.decoration,
-        });
+        self.tell_changed(id, info, surface);
     }
 
     /// Keeps a popup inside the output that shows its toplevel or its
@@ -614,19 +624,13 @@ impl State {
     }
 
     /// The area for the popups of a toplevel or a layer surface, relative to
-    /// that surface: the area of the output that shows it.
+    /// that surface.
     pub(crate) fn popup_area(&self, root: &WlSurface) -> Option<Rectangle<i32, Logical>> {
         let id = self.surface_id(root);
         let window = id.as_ref().and_then(|id| self.windows.get(id));
-        if let Some((window, id)) = window.zip(id.as_deref())
-            && crate::render::under_plane(self, id)
-        {
-            return Some(window.geometry());
-        }
-        if let Some(origin) = id.and_then(|id| crate::render::window_origin(self, &id)) {
-            let mut area = self.scene_area_at(origin.to_f64());
-            area.loc -= origin;
-            return Some(area);
+        let placed = id.and_then(|id| crate::render::window_place(self, &id));
+        if let Some((window, placed)) = window.zip(placed) {
+            return self.popup_area_of(window, placed);
         }
         let output = self.output_of_layer(root)?;
         let map = layer_map_for_output(&output);
@@ -636,6 +640,37 @@ impl State {
             Point::default() - geo.loc,
             output_area(&output).size,
         ))
+    }
+
+    /// The area for the popups of a window at a place: the work area of the
+    /// output that shows it, all of the output for a fullscreen window, and
+    /// under a plane the geometry of the window.
+    fn popup_area_of(
+        &self,
+        window: &Window,
+        (transform, overlay): (Transform, Option<Output>),
+    ) -> Option<Rectangle<i32, Logical>> {
+        if !transform.is_plain() {
+            return Some(window.geometry());
+        }
+        let at: Point<f64, Logical> = transform.translation_2d().into();
+        let output = (overlay.clone()).or_else(|| self.output_at(at))?;
+        let fullscreen = window.toplevel().is_some_and(|t| {
+            let full = |s: &ToplevelState| s.states.contains(xdg_toplevel::State::Fullscreen);
+            t.with_committed_state(|state| state.is_some_and(full))
+        });
+        let part = if fullscreen {
+            Rectangle::from_size(output_area(&output).size)
+        } else {
+            self.free_zone(&output)
+        };
+        let mut area = if overlay.is_some() {
+            part
+        } else {
+            self.part_in_scene(&output, part)
+        };
+        area.loc -= at.to_i32_round();
+        Some(area)
     }
 }
 

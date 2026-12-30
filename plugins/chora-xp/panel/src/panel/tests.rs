@@ -196,6 +196,7 @@ fn it_shows_the_taskbars_that_the_window_manager_says() {
         icon: None,
         active: true,
         minimized: false,
+        wants: false,
     });
     next.visible = false;
     show(&mut panel, next);

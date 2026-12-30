@@ -142,8 +142,8 @@ fn a_window_whose_mirror_does_not_fit_takes_input() {
     let window = wayland.toplevel(&mut core, "window");
     wayland.attach(&mut core, &window, (100, 80));
     let filler = |id: &str, height: u32| {
-        json!({"create": {"id": id, "kind": "rect", "parent": "root", "props": {
-            "size": [4096, height], "color": [1, 1, 1, 1], "input": "pass",
+        json!({"create": {"id": id, "kind": "group", "parent": "root", "props": {
+            "size": [4096, height], "input": "pass",
             "transform": {"translate": [10, 10], "rotate": 10}}}})
     };
     let commands = json!({"commands": [
@@ -183,8 +183,8 @@ fn a_shader_and_a_layer_that_drew_take_input_when_a_source_does_not_fit() {
     let mut wm = core.named("wm");
     wm.ok(&mut core, "output.add", json!({"spec": "640x480"}));
     let filler = |id: &str, height: u32| {
-        json!({"create": {"id": id, "kind": "rect", "parent": "root", "props": {
-            "size": [4096, height], "color": [1, 1, 1, 1], "input": "pass",
+        json!({"create": {"id": id, "kind": "group", "parent": "root", "props": {
+            "size": [4096, height], "input": "pass",
             "transform": {"translate": [10, 10], "rotate": 10}}}})
     };
     let commands = json!({"commands": [
@@ -238,4 +238,100 @@ fn layers_dropped_names_the_window_that_keeps_the_keyboard() {
     let dropped = &events[0]["params"];
     assert_eq!(dropped["nodes"], json!(["box"]), "{events:?}");
     assert_eq!(dropped["keyboard"], "s1", "{events:?}");
+}
+
+/// Tiles beside each other on a screen of 3840x2160 at scale 2, dressed as
+/// the look tiling dresses them while the focus moves: a shadow and a glow
+/// around the window, two borders behind it, and the window in a clip.
+fn dressed_tiles(count: i32) -> (Core, Client, crate::testing::TempDir) {
+    let dir = crate::testing::TempDir::new("chora-tiles");
+    let shader = dir.join("dress.frag");
+    std::fs::write(&shader, "void main() { gl_FragColor = vec4(0.0); }\n").unwrap();
+    let mut core = Core::with_renderer();
+    let mut wm = granted(&mut core);
+    wm.ok(&mut core, "output.add", json!({"spec": "3840x2160@2"}));
+    let mut commands = Vec::new();
+    for tile in 0..count {
+        let [w, h] = [1880 / count, 1040];
+        let group = format!("tw-{tile}");
+        commands.push(
+            json!({"create": {"id": group, "kind": "group", "parent": "root",
+            "props": {"transform": {"translate": [20 + tile * 1880 / count, 20]}}}}),
+        );
+        for (name, pad) in [("ts", 18), ("tf", 36), ("tb", 2), ("tg", 2)] {
+            commands.push(
+                json!({"create": {"id": format!("{name}-{tile}"), "kind": "shader",
+                "parent": group, "props": {"size": [w + 2 * pad, h + 2 * pad], "shader": shader, "transform": {"translate": [-pad, -pad]}}}}),
+            );
+        }
+        let clip = format!("tc-{tile}");
+        commands.push(
+            json!({"create": {"id": clip, "kind": "group", "parent": group,
+            "props": {"size": [w, h], "clip": {"radius": 10}}}}),
+        );
+        commands.push(
+            json!({"create": {"id": format!("win-{tile}"), "kind": "rect",
+            "parent": clip, "props": {"size": [w, h], "color": [1, 0, 0, 1]}}}),
+        );
+    }
+    wm.ok(&mut core, "scene.apply", json!({"commands": commands}));
+    (core, wm, dir)
+}
+
+fn dropped(core: &mut Core) -> Vec<String> {
+    crate::backend::headless::render_all(&mut core.state);
+    core.state.assets.frame_left_out["HEADLESS-1"].clone()
+}
+
+#[test]
+fn five_dressed_tiles_fit_the_budget_of_a_4k_screen() {
+    let (mut core, _wm, _dir) = dressed_tiles(5);
+    assert_eq!(dropped(&mut core), Vec::<String>::new());
+}
+
+/// The dress of the lowest tiles goes, and every window stays.
+#[test]
+fn a_short_budget_leaves_out_decorations_before_any_window() {
+    let (mut core, _wm, _dir) = dressed_tiles(5);
+    core.state.assets.layers.set_frame_budget(30 << 20);
+    for _ in 0..3 {
+        let dropped = dropped(&mut core);
+        assert!(!dropped.is_empty(), "the budget is short");
+        let windows: Vec<_> = dropped.iter().filter(|id| id.starts_with("tc-")).collect();
+        assert!(windows.is_empty(), "{dropped:?}");
+    }
+    core.state.assets.layers.set_frame_budget(128 << 20);
+    for _ in 0..2 {
+        assert_eq!(dropped(&mut core), Vec::<String>::new(), "all fit again");
+    }
+}
+
+#[test]
+fn a_background_is_no_decoration_that_goes_before_a_window() {
+    let (mut core, mut wm, dir) = dressed_tiles(5);
+    let shader = dir.join("dress.frag");
+    let commands = json!({"commands": [
+        {"create": {"id": "page", "kind": "group", "parent": "root",
+            "props": {"order": "background"}}},
+        {"create": {"id": "floor", "kind": "shader", "parent": "page",
+            "props": {"size": [1920, 1080], "shader": shader}}},
+    ]});
+    wm.ok(&mut core, "scene.apply", commands);
+    core.state.assets.layers.set_frame_budget(40 << 20);
+    let dropped = dropped(&mut core);
+    assert!(!dropped.is_empty(), "the budget is short");
+    assert!(!dropped.contains(&"floor".to_owned()), "{dropped:?}");
+}
+
+/// The glow and the second border of a tile without the focus.
+#[test]
+fn a_transparent_layer_takes_no_texture() {
+    let (mut core, mut wm, _dir) = dressed_tiles(1);
+    let fade = |opacity: f64| json!({"commands": [{"update": {"id": "tg-0", "props": {"opacity": opacity}}}]});
+    wm.ok(&mut core, "scene.apply", fade(0.0));
+    dropped(&mut core);
+    assert_eq!(core.state.assets.layers.sizes("tg-0"), []);
+    wm.ok(&mut core, "scene.apply", fade(0.1));
+    dropped(&mut core);
+    assert_eq!(core.state.assets.layers.sizes("tg-0"), [(3768, 2088)]);
 }

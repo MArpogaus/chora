@@ -121,6 +121,19 @@ mod tests {
         assert_eq!(placed(&wm), (Some([20, 10]), None));
     }
 
+    /// Without a gap a window can be as high as the work area.
+    #[test]
+    fn a_window_as_high_as_the_area_is_asked_for_its_size_once() {
+        let mut wm = player();
+        for size in [[40, 60], [100, 80], [40, 60], [70, 60]] {
+            if size != [70, 60] && wm.committed("b") != Some(FLOATING) {
+                wm.act(&Own::ToggleFullscreen);
+            }
+            wm.set_size("b", size);
+        }
+        assert_eq!(placed(&wm), (Some([15, 0]), Some([70, 60])));
+    }
+
     /// A tile has the size of its cell: one that fills the screen and then
     /// floats does not go back to it.
     #[test]

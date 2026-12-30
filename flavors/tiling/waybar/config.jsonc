@@ -142,7 +142,7 @@
     "signal": 2,
     "tooltip": false,
     "on-click": "choractl call tiling show_helper",
-    "on-click-right": "sh \"$CHORA_FLAVOR_DIR/../shared/mic.sh\""
+    "on-click-right": "sh \"${CHORA_SHARED_DIR:-$CHORA_FLAVOR_DIR/../shared}/mic.sh\""
   },
   "custom/keys": {
     "exec": "echo '{\"text\": \"Keys\"}'",

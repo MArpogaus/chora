@@ -26,7 +26,7 @@ impl Mc {
             .iter()
             .map(|(scene, surface)| {
                 json!({"surface": surface, "scene": scene, "output": output,
-                    "shown": shown(scene)})
+                    "shown": shown(scene), "fullscreen": self.full.contains(surface)})
             })
             .chain(self.docks.iter().map(|(content, surface)| {
                 json!({"surface": surface, "dock": content, "output": output, "shown": true})

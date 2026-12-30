@@ -87,8 +87,8 @@ impl Wm {
             return Vec::new();
         }
         let first = !self.windows[i].shown;
-        let unplaced = first || self.windows[i].size.is_none();
-        self.windows[i].size = Some(size);
+        let unplaced = std::mem::take(&mut self.windows[i].placeless) || first;
+        self.windows[i].commit(size);
         self.anchor(i);
         let kept = first.then(|| self.kept.remove(surface)).flatten();
         let area = match &kept {
@@ -105,6 +105,9 @@ impl Wm {
                 w.restore = Some(restore);
                 w.maximize(area);
                 commands.push(w.configure(active));
+            }
+            if !w.maximized() {
+                w.given = Some(size);
             }
             w.minimized = k.minimized;
         } else if unplaced && !self.windows[i].fills() {
@@ -123,6 +126,9 @@ impl Wm {
     /// Moves the focus: the old and the new window change their look.
     pub(super) fn focus(&mut self, target: Option<&str>) -> Vec<Command> {
         let previous = std::mem::replace(&mut self.focused, target.map(String::from));
+        if let Some(i) = target.and_then(|surface| self.index(surface)) {
+            self.windows[i].wants = false;
+        }
         self.arrival = super::Arrival::Settled;
         self.grab_system_key(target.is_some());
         let mut commands = self.close_context();
@@ -173,13 +179,11 @@ impl Wm {
             return Vec::new();
         };
         let (desktop, minimized) = (self.windows[i].desktop, self.windows[i].minimized);
-        let raised = self.raise(surface);
+        let raised = self.raise(i);
         let mut commands = if desktop == self.desktop {
             Vec::new()
         } else {
-            let turned = self.turn_to(desktop);
-            self.over_dialogs.extend(raised.iter().cloned());
-            turned
+            self.turn_to(desktop)
         };
         commands.extend(self.keep_title(surface));
         if minimized {
@@ -196,22 +200,41 @@ impl Wm {
     }
 
     /// Puts a window on top, and over it the dialogs that it opened with
-    /// those of theirs, in their order: the windows raised, the lowest
-    /// first.
-    fn raise(&mut self, surface: &str) -> Vec<String> {
-        let mut raised = vec![surface.to_owned()];
-        for window in &self.windows {
-            if (window.parent.as_ref()).is_some_and(|parent| raised.contains(parent)) {
-                raised.push(window.surface.clone());
-            }
-        }
-        for surface in &raised {
-            if let Some(i) = self.index(surface) {
-                let window = self.windows.remove(i);
-                self.push_window(window);
-            }
-        }
+    /// those of theirs: the windows raised, the lowest first. In
+    /// `windows`, the order of use, only the window itself moves.
+    fn raise(&mut self, i: usize) -> Vec<String> {
+        let window = self.windows.remove(i);
+        self.push_window(window);
+        let mut raised = Vec::new();
+        self.with_dialogs(self.windows.len() - 1, &mut raised);
+        let raised: Vec<String> = (raised.into_iter())
+            .map(|i| self.windows[i].surface.clone())
+            .collect();
+        self.over_dialogs.extend_from_slice(&raised);
         raised
+    }
+
+    /// Lists a window and then the dialogs that it opened and that were
+    /// used before it: they lie above it all the same.
+    fn with_dialogs(&self, i: usize, list: &mut Vec<usize>) {
+        list.push(i);
+        for (j, dialog) in self.windows[..i].iter().enumerate() {
+            if dialog.parent.as_ref() == Some(&self.windows[i].surface) {
+                self.with_dialogs(j, list);
+            }
+        }
+    }
+
+    /// The windows as they lie in the scene, the lowest first.
+    pub(super) fn stacked(&self) -> Vec<usize> {
+        let mut list = Vec::new();
+        for (i, window) in self.windows.iter().enumerate() {
+            let parent = window.parent.as_deref().and_then(|p| self.index(p));
+            if parent.is_none_or(|parent| parent < i) {
+                self.with_dialogs(i, &mut list);
+            }
+        }
+        list
     }
 
     /// Moves a window whose title bar lies out of reach, as one dropped on
@@ -396,6 +419,17 @@ impl Wm {
         self.windows[i].style(&mut self.theme, active)
     }
 
+    /// A window that asks for the person without a press of theirs lights
+    /// its task button, unless it has the focus: they may type elsewhere.
+    pub(super) fn wants(&mut self, surface: &str) -> Vec<Command> {
+        if self.focused.as_deref() != Some(surface)
+            && let Some(i) = self.index(surface)
+        {
+            self.windows[i].wants = true;
+        }
+        Vec::new()
+    }
+
     pub(super) fn request(&mut self, surface: &str, request: SurfaceRequest) -> Vec<Command> {
         let state = |w: &Window| (w.maximized(), w.fullscreen.is_some());
         let (maximized, fullscreen) =
@@ -406,8 +440,11 @@ impl Wm {
             SurfaceRequest::Activate => self.activate(surface),
             SurfaceRequest::Close => close(surface),
             SurfaceRequest::Minimize => self.minimize(surface),
-            SurfaceRequest::Maximize if !maximized && !fullscreen => self.toggle_maximize(surface),
-            SurfaceRequest::Unmaximize if maximized && !fullscreen => self.toggle_maximize(surface),
+            SurfaceRequest::Maximize | SurfaceRequest::Unmaximize if fullscreen => {
+                self.maximize_later(surface, request == SurfaceRequest::Maximize)
+            }
+            SurfaceRequest::Maximize if !maximized => self.toggle_maximize(surface),
+            SurfaceRequest::Unmaximize if maximized => self.toggle_maximize(surface),
             _ => Vec::new(),
         }
     }
@@ -527,11 +564,12 @@ impl Wm {
         Ok(commands)
     }
 
-    /// The windows of an output: those that it shows most of.
+    /// The windows of an output, the lowest first: those that it shows most
+    /// of.
     pub(super) fn windows_on(&self, output: &str) -> Vec<usize> {
         let screen = self.screens.index(output);
         let on = |i: &usize| Some(self.screens.most_of(self.windows[*i].rect())) == screen;
-        (0..self.windows.len()).filter(on).collect()
+        self.stacked().into_iter().filter(on).collect()
     }
 
     /// The pointer entered or left a node: buttons light up under it.

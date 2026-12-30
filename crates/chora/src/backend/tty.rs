@@ -57,7 +57,13 @@ use smithay::{
             timer::{TimeoutAction, Timer},
         },
         drm::control::{self, ModeTypeFlags, connector, crtc},
-        input::Libinput,
+        input::{
+            self, Libinput,
+            event::{
+                DeviceEvent, EventTrait, KeyboardEvent, PointerEvent, SwitchEvent,
+                switch::{Switch, SwitchState},
+            },
+        },
         rustix::fs::OFlags,
         wayland_protocols::wp::presentation_time::server::wp_presentation_feedback::Kind,
         wayland_server::{DisplayHandle, backend::GlobalId},
@@ -123,6 +129,8 @@ struct Device {
     manager: Manager,
     scanner: DrmScanner,
     render_node: DrmNode,
+    /// For a new renderer after a reset of the GPU.
+    gbm: GbmDevice<DrmDeviceFd>,
     surfaces: HashMap<crtc::Handle, Surface>,
     /// The outputs that output configuration turned off, with their
     /// connectors. The CRTC of each stays reserved for it.
@@ -161,7 +169,9 @@ pub fn init(state: &mut State) -> Result<(), Box<dyn std::error::Error>> {
     let seat = session.seat();
     let primary_gpu = find_primary_gpu(&seat).ok_or("no GPU found")?;
     tracing::info!(%primary_gpu, "the primary GPU");
-    let gpus = GpuManager::new(Gles::with_context_priority(ContextPriority::High))?;
+    let gpus = GpuManager::new(Gles::with_factory(|display| {
+        crate::gl::renderer(display, ContextPriority::High)
+    }))?;
     let mut libinput =
         Libinput::new_with_udev::<LibinputSessionInterface<LibSeatSession>>(session.clone().into());
     libinput
@@ -189,12 +199,7 @@ pub fn init(state: &mut State) -> Result<(), Box<dyn std::error::Error>> {
     let handle = state.loop_handle.clone();
     handle
         .insert_source(LibinputInputBackend::new(libinput), |event, (), state| {
-            match &event {
-                InputEvent::DeviceAdded { device } => state.device_added(Box::new(device.clone())),
-                InputEvent::DeviceRemoved { device } => state.device_removed(device.sysname()),
-                _ => {}
-            }
-            crate::input::process(state, event);
+            input_event(state, event);
         })
         .map_err(|e| e.error)?;
     handle
@@ -203,7 +208,54 @@ pub fn init(state: &mut State) -> Result<(), Box<dyn std::error::Error>> {
     handle
         .insert_source(udev, |event, _, state| udev_event(state, event))
         .map_err(|e| e.error)?;
+    found_devices(state);
     Ok(())
+}
+
+/// The core keeps the devices and follows the lid; the input takes the
+/// rest.
+fn input_event(state: &mut State, event: InputEvent<LibinputInputBackend>) {
+    match &event {
+        InputEvent::DeviceAdded { device } => {
+            if device.switch_has_switch(Switch::Lid) == Ok(true) {
+                state.lid_found();
+            }
+            state.device_added(Box::new(device.clone()));
+        }
+        InputEvent::DeviceRemoved { device } => state.device_removed(device.sysname()),
+        InputEvent::SwitchToggle { event } if event.switch() == Some(Switch::Lid) => {
+            state.lid_moved(event.switch_state() == SwitchState::On);
+        }
+        _ => {}
+    }
+    crate::input::process(state, event);
+}
+
+/// Takes the devices that libinput found at the start or at a resume, and
+/// a lid that is closed. They wait in its queue, and the event loop reads
+/// the queue only after the next key or motion. The keys and buttons that
+/// a pause let go wait there too: Ctrl and Alt of the switch of the VT.
+fn found_devices(state: &mut State) {
+    let Some(tty) = tty(state) else { return };
+    let found = tty.libinput.by_ref().filter_map(|event| match event {
+        input::Event::Device(DeviceEvent::Added(e)) => {
+            Some(InputEvent::DeviceAdded { device: e.device() })
+        }
+        input::Event::Device(DeviceEvent::Removed(e)) => {
+            Some(InputEvent::DeviceRemoved { device: e.device() })
+        }
+        input::Event::Switch(SwitchEvent::Toggle(event)) => {
+            Some(InputEvent::SwitchToggle { event })
+        }
+        input::Event::Keyboard(KeyboardEvent::Key(event)) => Some(InputEvent::Keyboard { event }),
+        input::Event::Pointer(PointerEvent::Button(event)) => {
+            Some(InputEvent::PointerButton { event })
+        }
+        _ => None,
+    });
+    for event in found.collect::<Vec<_>>() {
+        input_event(state, event);
+    }
 }
 
 impl Tty {
@@ -253,6 +305,30 @@ impl Tty {
         self.gpus
             .single_renderer(&self.primary_gpu)
             .is_ok_and(|mut renderer| renderer.import_dmabuf(dmabuf, None).is_ok())
+    }
+
+    /// Whether a GPU has no renderer that draws: a reset took its GL
+    /// context, or no new one came yet.
+    fn is_lost(&mut self, node: &DrmNode) -> bool {
+        let renderer = self.gpus.single_renderer(node);
+        renderer.map_or(true, |mut r| crate::gl::is_lost(r.as_mut()))
+    }
+
+    /// Makes the renderer of a GPU anew. The manager drops the old one only
+    /// when it looks at its devices without the node. The content of the
+    /// scan-out buffers went with the reset.
+    fn renew(&mut self, node: DrmNode) -> Result<(), String> {
+        self.gpus.as_mut().remove_node(&node);
+        drop(self.gpus.devices().map_err(|e| e.to_string())?);
+        let surfaces = self.devices.values().flat_map(|d| d.surfaces.values());
+        surfaces.for_each(|s| s.compositor.reset_buffers());
+        let mut devices = self.devices.values();
+        let device = devices.find(|d| d.render_node == node);
+        let gbm = device.ok_or("the GPU is gone")?.gbm.clone();
+        let added = self.gpus.as_mut().add_node(node, gbm);
+        added.map_err(|e| e.to_string())?;
+        let renderer = self.gpus.single_renderer(&node);
+        renderer.map(drop).map_err(|e| format!("{e:?}"))
     }
 
     /// Switches to another virtual terminal.
@@ -533,7 +609,7 @@ fn add_device(state: &mut State, id: u64, path: &Path) -> Result<(), String> {
             GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
         ),
         GbmFramebufferExporter::new(gbm.clone(), render_node.into()),
-        Some(gbm),
+        Some(gbm.clone()),
         COLOR_FORMATS,
         formats,
     );
@@ -547,6 +623,7 @@ fn add_device(state: &mut State, id: u64, path: &Path) -> Result<(), String> {
         manager,
         scanner: DrmScanner::new(),
         render_node,
+        gbm,
         surfaces: HashMap::new(),
         disabled: HashMap::new(),
         token,
@@ -576,11 +653,14 @@ fn remove_device(state: &mut State, node: DrmNode) {
         tty.gpus.as_mut().remove_node(&device.render_node);
         state.loop_handle.remove(device.token);
     }
+    state.settle_outputs();
 }
 
-/// Creates and removes outputs after the connectors of a GPU changed.
+/// Creates and removes outputs after the connectors of a GPU changed. A
+/// paused session cannot drive a new one, so its activation scans.
 fn scan(state: &mut State, node: DrmNode) {
-    let Some(device) = tty(state).and_then(|t| t.devices.get_mut(&node)) else {
+    let tty = tty(state).filter(|t| t.session.is_active());
+    let Some(device) = tty.and_then(|t| t.devices.get_mut(&node)) else {
         return;
     };
     let result = device.scanner.scan_connectors(device.manager.device());
@@ -597,9 +677,14 @@ fn scan(state: &mut State, node: DrmNode) {
             DrmScanEvent::Disconnected {
                 crtc: Some(crtc), ..
             } => disconnect(state, node, crtc),
+            DrmScanEvent::Changed {
+                connector,
+                crtc: Some(crtc),
+            } => reconnect(state, node, &connector, crtc),
             _ => {}
         }
     }
+    state.settle_outputs();
 }
 
 fn connect(state: &mut State, node: DrmNode, connector: &connector::Info, crtc: crtc::Handle) {
@@ -609,6 +694,31 @@ fn connect(state: &mut State, node: DrmNode, connector: &connector::Info, crtc: 
             render(state, node, crtc);
         }
         Err(err) => tracing::warn!(%err, "an output failed"),
+    }
+}
+
+/// Gives a connector that has other modes a new output: it has another
+/// monitor, or the modes came late. An output that is off stays off, at
+/// its place.
+fn reconnect(state: &mut State, node: DrmNode, connector: &connector::Info, crtc: crtc::Handle) {
+    let off = tty(state)
+        .and_then(|t| t.devices.get(&node)?.disabled.get(&crtc))
+        .map(|(output, _)| output.current_location());
+    disconnect(state, node, crtc);
+    let Some(place) = off else {
+        connect(state, node, connector, crtc);
+        return;
+    };
+    match new_output(state, node, connector) {
+        Ok((output, _)) => {
+            output.change_current_state(None, None, None, Some(place));
+            if let Some(device) = tty(state).and_then(|t| t.devices.get_mut(&node)) {
+                let entry = (output.clone(), connector.clone());
+                device.disabled.insert(crtc, entry);
+            }
+            state.add_output_off(&output);
+        }
+        Err(err) => tracing::warn!(%err, "an output that is off failed"),
     }
 }
 
@@ -639,12 +749,29 @@ fn unique_name(state: &State, base: &str) -> String {
     name
 }
 
+/// Drives a connector with a new output.
 fn create_output(
     state: &mut State,
     node: DrmNode,
     connector: &connector::Info,
     crtc: crtc::Handle,
 ) -> Result<Output, String> {
+    let (output, mode) = new_output(state, node, connector)?;
+    let tty = tty(state).ok_or("no tty backend")?;
+    let surface = tty.start((node, crtc), &output, connector, mode)?;
+    if let Some(device) = tty.devices.get_mut(&node) {
+        device.surfaces.insert(crtc, surface);
+    }
+    Ok(output)
+}
+
+/// A new output with the modes and the monitor of a connector, in the
+/// preferred mode.
+fn new_output(
+    state: &mut State,
+    node: DrmNode,
+    connector: &connector::Info,
+) -> Result<(Output, control::Mode), String> {
     let name = unique_name(
         state,
         &format!(
@@ -667,11 +794,7 @@ fn create_output(
     }
     output.set_preferred(Mode::from(mode));
     output.change_current_state(Some(Mode::from(mode)), None, None, None);
-    let surface = tty.start((node, crtc), &output, connector, mode)?;
-    if let Some(device) = tty.devices.get_mut(&node) {
-        device.surfaces.insert(crtc, surface);
-    }
-    Ok(output)
+    Ok((output, mode))
 }
 
 /// The size, make, model and serial number of a monitor, from its EDID.
@@ -748,6 +871,7 @@ fn render(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
     else {
         return;
     };
+    revive(state, node);
     let view = View::of(state, &output);
     let pointer = pointer_on(state, &output);
     let frame = state.watchdog.clock(&output.name());
@@ -768,6 +892,26 @@ fn render(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
         schedule(state, node, crtc, frame_duration(&output));
     }
     render::send_frames(state, &output);
+}
+
+/// Gives the GPUs of an output new renderers after a reset, so that the
+/// session goes on with its windows. A GPU may need a while: each frame
+/// tries again. Only the GPUs that the frame uses are asked, so that an
+/// idle one can sleep.
+fn revive(state: &mut State, node: DrmNode) {
+    let Some(tty) = tty(state) else { return };
+    let primary = tty.primary_gpu;
+    let scan_out = tty.devices.get(&node).map(|d| d.render_node);
+    let mut used = vec![primary];
+    used.extend(scan_out.filter(|gpu| *gpu != primary));
+    used.retain(|gpu| tty.is_lost(gpu));
+    for gpu in &used {
+        let renewed = tty.renew(*gpu);
+        tracing::warn!(%gpu, ?renewed, "a GPU was reset and gets a new renderer");
+    }
+    if used.contains(&primary) {
+        state.assets.renew();
+    }
 }
 
 /// The pointer position on an output, in logical output coordinates.
@@ -1021,6 +1165,11 @@ fn session_event(state: &mut State, event: SessionEvent) {
                     surface.queued = false;
                     outputs.push((*node, *crtc));
                 }
+            }
+            let nodes: Vec<_> = tty.devices.keys().copied().collect();
+            found_devices(state);
+            for node in nodes {
+                scan(state, node);
             }
             for (node, crtc) in outputs {
                 render(state, node, crtc);
