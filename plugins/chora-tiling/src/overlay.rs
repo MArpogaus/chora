@@ -2,7 +2,7 @@
 
 use crate::{
     ANSWER_CHECK, Action, CHIP_TIME, HINT_AGAIN, HINT_TIME, PANEL_UNIT, THEME_CHECK, Tiling,
-    WALLPAPER_UNIT, card::CARD, dress, keys, theme,
+    WALLPAPER_UNIT, card::CARD, config::Own, dress, keys, layout::Layout, theme, wm::OutputTags,
 };
 use chora_kit::{
     actions::System,
@@ -12,6 +12,11 @@ use chora_kit::{
 use chora_scene::{Command, Event, PropsUpdate, ipc::ClientError};
 
 use serde_json::Value;
+
+/// What the panel shows of tiling: the layout and the number of the hidden
+/// windows of each output, the keys that the tooltip of the layout names,
+/// and the tags.
+pub(super) type BarState = (Vec<(Layout, usize)>, [Option<String>; 2], Vec<OutputTags>);
 
 /// Sends a signal to the waybar of the panel, if one runs.
 fn push(signal: &str) {
@@ -197,8 +202,8 @@ impl Tiling {
     /// Whether the layout or the tags differ from what the panel was last
     /// told; takes the new state.
     pub(super) fn bar_changed(&mut self) -> bool {
-        let layout = self.wm.current().map(|(layout, _)| layout);
-        let state = (layout, self.wm.minimized(), self.wm.tags());
+        let keys = [&Own::NextLayout, &Own::RestoreMinimized].map(|act| self.key_of(act));
+        let state = (self.wm.layouts(), keys, self.wm.tags());
         if self.bar.as_ref() == Some(&state) {
             return false;
         }

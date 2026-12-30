@@ -116,6 +116,11 @@ impl Output {
     fn tiles(&self, edge: [i32; 2]) -> Rect {
         layout::shrink(layout::beside(self.area, self.panel), edge)
     }
+
+    /// Whether a window of its shown tags is minimized.
+    fn hides(&self, window: &Window) -> bool {
+        window.minimized && window.output == self.name && window.tags & self.selected != 0
+    }
 }
 
 /// The tags of an output, as `tiling.get_tags` answers them.
@@ -1047,9 +1052,18 @@ impl Wm {
     /// Whether the window is minimized on the current tags, so that
     /// `restore_minimized` brings it back.
     fn restores(&self, window: &Window) -> bool {
-        (self.outputs.get(self.current)).is_some_and(|output| {
-            window.minimized && window.output == output.name && window.tags & output.selected != 0
-        })
+        (self.outputs.get(self.current)).is_some_and(|output| output.hides(window))
+    }
+
+    /// The layout of each output and how many windows of its shown tags are
+    /// minimized, for a panel.
+    pub fn layouts(&self) -> Vec<(Layout, usize)> {
+        let outputs = self.outputs.iter();
+        let of = |output: &Output| {
+            let hidden = self.windows.iter().filter(|w| output.hides(w)).count();
+            (output.tags[first_tag(output.selected)].layout, hidden)
+        };
+        outputs.map(of).collect()
     }
 
     /// How many windows of the current tags are minimized.

@@ -74,7 +74,7 @@ impl Tiling {
     }
 
     /// The first key of an action of tiling, spelled as in the key list.
-    fn key_of(&self, own: &Own) -> Option<String> {
+    pub(super) fn key_of(&self, own: &Own) -> Option<String> {
         (self.wm.config.common.bindings.iter())
             .find(|(_, action)| matches!(action, Action::Look(bound) if bound == own))
             .map(|(key, _)| {
