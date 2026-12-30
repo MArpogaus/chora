@@ -48,6 +48,9 @@ use wayland_protocols::ext::session_lock::v1::client::{
     ext_session_lock_surface_v1::{self, ExtSessionLockSurfaceV1},
     ext_session_lock_v1::{self, ExtSessionLockV1},
 };
+use wayland_protocols::wp::idle_inhibit::zv1::client::{
+    zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1, zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1,
+};
 use wayland_protocols::wp::presentation_time::client::{
     wp_presentation::WpPresentation,
     wp_presentation_feedback::{self, WpPresentationFeedback},
@@ -98,6 +101,7 @@ struct App {
     layer_shell: Option<ZwlrLayerShellV1>,
     lock_manager: Option<ExtSessionLockManagerV1>,
     idle_notifier: Option<ExtIdleNotifierV1>,
+    idle_inhibit: Option<ZwpIdleInhibitManagerV1>,
     /// The events of the idle notifications in order: true for idled,
     /// false for resumed.
     idle_events: Vec<bool>,
@@ -814,6 +818,14 @@ impl Wayland {
         notification
     }
 
+    /// Inhibits idleness with a surface, as a video player does.
+    pub fn inhibit_idle(&mut self, core: &mut Core, surface: &WlSurface) -> ZwpIdleInhibitorV1 {
+        let manager = self.app.idle_inhibit.as_ref().expect("an inhibit manager");
+        let inhibitor = manager.create_inhibitor(surface, &self.queue.handle(), ());
+        self.roundtrip(core);
+        inhibitor
+    }
+
     /// The idle events that no test took yet: true for idled, false for
     /// resumed.
     pub fn take_idle_events(&mut self) -> Vec<bool> {
@@ -964,6 +976,9 @@ impl Dispatch<WlRegistry, ()> for App {
             }
             "ext_idle_notifier_v1" => {
                 app.idle_notifier = Some(registry.bind(name, 1, qh, ()));
+            }
+            "zwp_idle_inhibit_manager_v1" => {
+                app.idle_inhibit = Some(registry.bind(name, 1, qh, ()));
             }
             "wp_presentation" => app.presentation = Some(registry.bind(name, version, qh, ())),
             "zwp_text_input_manager_v3" => {
@@ -1186,6 +1201,8 @@ impl Dispatch<ExtImageCopyCaptureSessionV1, ()> for App {
 
 delegate_noop!(App: ZwlrScreencopyManagerV1);
 delegate_noop!(App: ExtIdleNotifierV1);
+delegate_noop!(App: ZwpIdleInhibitManagerV1);
+delegate_noop!(App: ZwpIdleInhibitorV1);
 
 impl Dispatch<ExtIdleNotificationV1, ()> for App {
     fn event(

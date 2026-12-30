@@ -594,6 +594,7 @@ impl State {
         self.popups.cleanup();
         self.update_focus();
         self.tell_key_node();
+        self.forget_dead_inhibitors();
         self.ipc_flush();
         if let Err(err) = self.display_handle.flush_clients() {
             tracing::warn!(?err, "flushing the wayland clients failed");

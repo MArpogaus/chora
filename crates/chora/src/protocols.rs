@@ -76,6 +76,15 @@ impl State {
         }
     }
 
+    /// Ends the inhibition of surfaces that went without a word, for
+    /// example with a client that crashed: Wayland tells the core only of
+    /// an inhibitor that its client destroys.
+    pub fn forget_dead_inhibitors(&mut self) {
+        if !self.idle_inhibitors.iter().all(Resource::is_alive) {
+            self.update_idle_inhibit();
+        }
+    }
+
     /// Updates the inhibition of idleness: any live surface that asks for
     /// it inhibits, for example a video player.
     fn update_idle_inhibit(&mut self) {
@@ -418,6 +427,31 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{Core, wayland::Wayland};
+
+    /// A program can end, or destroy its surface, without a word about its
+    /// inhibitor. The screen must still lock when the person walks away.
+    #[test]
+    fn a_dead_surface_inhibits_no_idleness() {
+        let mut core = Core::new();
+        let mut player = Wayland::connect(&mut core);
+        let video = player.toplevel(&mut core, "video");
+        let advert = player.toplevel(&mut core, "advert");
+        let _on_video = player.inhibit_idle(&mut core, &video.surface);
+        let _on_advert = player.inhibit_idle(&mut core, &advert.surface);
+        player.destroy(&mut core, &advert);
+        assert!(core.state.idle_notifier_state.is_inhibited(), "the video");
+        player.destroy(&mut core, &video);
+        assert!(!core.state.idle_notifier_state.is_inhibited(), "no surface");
+
+        let video = player.toplevel(&mut core, "video");
+        let _on_video = player.inhibit_idle(&mut core, &video.surface);
+        assert!(core.state.idle_notifier_state.is_inhibited(), "the video");
+        drop(player);
+        core.dispatch();
+        core.dispatch();
+        assert!(!core.state.idle_notifier_state.is_inhibited(), "no client");
+    }
 
     #[test]
     fn a_client_socket_keeps_a_token_only_with_its_last_press_and_the_focus() {
