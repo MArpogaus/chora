@@ -8,7 +8,7 @@ use crate::{
     output::output_area,
     state::{ClientState, State},
 };
-use chora_scene::{Event, SurfaceRequest};
+use chora_scene::{Event, SurfaceRequest, Transform};
 
 use smithay::{
     backend::renderer::utils::on_commit_buffer_handler,
@@ -26,6 +26,7 @@ use smithay::{
     output::Output,
     reexports::{
         wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode,
+        wayland_protocols::xdg::shell::server::xdg_toplevel,
         wayland_server::{
             Client, Resource,
             protocol::{
@@ -53,8 +54,8 @@ use smithay::{
             },
         },
         shell::xdg::{
-            PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
-            decoration::XdgDecorationHandler,
+            PopupSurface, PositionerState, ToplevelState, ToplevelSurface, XdgShellHandler,
+            XdgShellState, decoration::XdgDecorationHandler,
         },
         shm::{ShmHandler, ShmState},
     },
@@ -606,19 +607,13 @@ impl State {
     }
 
     /// The area for the popups of a toplevel or a layer surface, relative to
-    /// that surface: the area of the output that shows it.
+    /// that surface.
     pub(crate) fn popup_area(&self, root: &WlSurface) -> Option<Rectangle<i32, Logical>> {
         let id = self.surface_id(root);
         let window = id.as_ref().and_then(|id| self.windows.get(id));
-        if let Some((window, id)) = window.zip(id.as_deref())
-            && crate::render::under_plane(self, id)
-        {
-            return Some(window.geometry());
-        }
-        if let Some(origin) = id.and_then(|id| crate::render::window_origin(self, &id)) {
-            let mut area = self.scene_area_at(origin.to_f64());
-            area.loc -= origin;
-            return Some(area);
+        let placed = id.and_then(|id| crate::render::window_place(self, &id));
+        if let Some((window, placed)) = window.zip(placed) {
+            return self.popup_area_of(window, placed);
         }
         let output = self.output_of_layer(root)?;
         let map = layer_map_for_output(&output);
@@ -628,6 +623,37 @@ impl State {
             Point::default() - geo.loc,
             output_area(&output).size,
         ))
+    }
+
+    /// The area for the popups of a window at a place: the work area of the
+    /// output that shows it, all of the output for a fullscreen window, and
+    /// under a plane the geometry of the window.
+    fn popup_area_of(
+        &self,
+        window: &Window,
+        (transform, overlay): (Transform, Option<Output>),
+    ) -> Option<Rectangle<i32, Logical>> {
+        if !transform.is_plain() {
+            return Some(window.geometry());
+        }
+        let at: Point<f64, Logical> = transform.translation_2d().into();
+        let output = (overlay.clone()).or_else(|| self.output_at(at))?;
+        let fullscreen = window.toplevel().is_some_and(|t| {
+            let full = |s: &ToplevelState| s.states.contains(xdg_toplevel::State::Fullscreen);
+            t.with_committed_state(|state| state.is_some_and(full))
+        });
+        let part = if fullscreen {
+            Rectangle::from_size(output_area(&output).size)
+        } else {
+            self.free_zone(&output)
+        };
+        let mut area = if overlay.is_some() {
+            part
+        } else {
+            self.part_in_scene(&output, part)
+        };
+        area.loc -= at.to_i32_round();
+        Some(area)
     }
 }
 

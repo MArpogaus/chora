@@ -137,7 +137,9 @@ owner and the window manager learn of it from `layers.dropped`, whose
 `keyboard` names such a focused window. During a press, the core maps
 every motion through the plane that the press hit, also outside it; where
 the plane shows the pointer behind the eye, the last point stays. The popups of a window under a
-plane stay inside the geometry of the window. The pin ends with the release
+plane stay inside the geometry of the window. All others stay inside the
+work area of the output that shows the window, those of a fullscreen window
+inside the whole output. The pin ends with the release
 of the last button, when the node leaves the scene or the layer budget
 leaves its plane out, or where another grab takes the pointer: when a popup
 opens during a press, an interactive move starts, or a client starts a drag
