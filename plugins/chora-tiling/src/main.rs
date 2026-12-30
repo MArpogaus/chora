@@ -1023,7 +1023,7 @@ impl Tiling {
             .ok()
             .filter(|_| data["open"] == true);
         let output = data["output"].as_str().unwrap_or_default();
-        if rect.is_some() {
+        if rect.is_some() && !self.wm.panel_open() {
             self.hide_sheets()?;
         }
         if self.wm.set_panel(output, rect) {
