@@ -382,7 +382,14 @@ impl Settings for Config {
         Some(&mut self.common.system)
     }
 
+    /// Drops the bindings that do nothing here, and takes `Esc`, as every
+    /// key list writes it, for the key `Escape`.
     fn refuse(&mut self) -> Vec<String> {
+        if let Some(held) =
+            (self.fly_out.strip_suffix("Esc")).filter(|held| held.is_empty() || held.ends_with('+'))
+        {
+            self.fly_out = format!("{held}Escape");
+        }
         self.common.drop_unfit("chora-construct", |_, action| {
             matches!(action, Action::System(s) if !acts_in_construct(s))
                 .then(|| format!("the construct has no action for {action:?}"))
@@ -1004,6 +1011,22 @@ mod tests {
         let mut out = config;
         out.style.accent = [1.2, 0.5, 0.5];
         assert!(out.check().is_err());
+    }
+
+    /// The key lists write `Esc`, but `Alt+Esc` was no key of the core: the
+    /// file loaded, and nothing left a window any more.
+    #[test]
+    fn the_fly_out_key_takes_the_short_name_of_escape() {
+        for (written, held) in [
+            ("Alt+Esc", "Alt+Escape"),
+            ("Esc", "Escape"),
+            ("Super+q", "Super+q"),
+        ] {
+            let mut config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
+            config.fly_out = written.into();
+            assert_eq!(config.refuse(), Vec::<String>::new());
+            assert_eq!(config.fly_out, held);
+        }
     }
 
     /// `host` is the only value; `own`, `true` and `false`, the values of
