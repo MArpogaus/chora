@@ -10,7 +10,7 @@ impl Wm {
 
     pub(super) fn output_changed(&mut self, output: &OutputInfo) -> Vec<Command> {
         let mine = self.windows_on(&output.name);
-        let mut commands = self.follow_moved_screens();
+        let mut commands = self.follow_layout();
         let Some(screen) = self.screens.named_mut(&output.name) else {
             self.add_output(output);
             self.sync_cube_keys();
@@ -25,14 +25,13 @@ impl Wm {
         commands
     }
 
-    /// The screens that lie elsewhere in the layout take their windows
-    /// along, to the same place on them. A neighbour that grew or shrank
-    /// moves them, and the core tells of one screen after the other: all
-    /// move at once, while each window still lies on one screen only.
-    fn follow_moved_screens(&mut self) -> Vec<Command> {
-        let elsewhere = |s: &Screen, o: &OutputInfo| s.is_stale(o) && s.area()[..2] != o.position;
+    /// The screens that have another area take their windows along, to the
+    /// same place on them. A neighbour that grew or shrank moves them, and
+    /// the core tells of one screen after the other: all change at once,
+    /// while each window still lies on one screen only.
+    fn follow_layout(&mut self) -> Vec<Command> {
         let moved: Vec<(Vec<usize>, OutputInfo)> = (self.outputs().into_iter())
-            .filter(|o| self.screens.iter().any(|s| elsewhere(s, o)))
+            .filter(|o| self.screens.iter().any(|s| s.is_stale(o)))
             .map(|o| (self.windows_on(&o.name), o))
             .collect();
         let mut commands = Vec::new();
@@ -43,7 +42,9 @@ impl Wm {
             let from = screen.usable();
             screen.resize(&output);
             let to = screen.usable();
-            commands.extend(self.move_windows(&windows, from, to));
+            if from[..2] != to[..2] {
+                commands.extend(self.move_windows(&windows, from, to));
+            }
             commands.extend(self.keep_inside(&windows, to));
         }
         commands
