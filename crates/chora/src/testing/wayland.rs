@@ -216,6 +216,11 @@ pub struct Toplevel {
 }
 
 impl Toplevel {
+    /// Names the window; the next roundtrip sends it.
+    pub fn set_title(&self, title: &str) {
+        self.role.set_title(title.into());
+    }
+
     /// Sets the window geometry for the next commit, as a window with a
     /// drop shadow does: `(x, y, w, h)` in its buffer.
     pub fn set_geometry(&self, (x, y, w, h): (i32, i32, i32, i32)) {

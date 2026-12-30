@@ -575,18 +575,33 @@ impl State {
             return;
         };
         let info = self.surface_info(&id);
-        self.scene.set_surface_info(&id, info.clone());
-        self.relist_toplevel(&id);
-        if !self.announced(&id) {
-            return;
+        self.scene.set_surface_info(&id, info);
+        let announced = self.announced(&id);
+        *self.changed_surfaces.entry(id).or_default() |= announced;
+    }
+
+    /// Tells the task bars and the plugins of the windows that changed in
+    /// this turn of the event loop, each once with its newest state: a
+    /// program that changes its title without a pause must not fill the
+    /// output of every plugin.
+    pub fn tell_changed_surfaces(&mut self) {
+        for (id, announced) in std::mem::take(&mut self.changed_surfaces) {
+            if !self.windows.contains_key(&id) {
+                continue;
+            }
+            self.relist_toplevel(&id);
+            if !announced {
+                continue;
+            }
+            let info = self.surface_info(&id);
+            self.emit(&Event::SurfaceChanged {
+                surface: id,
+                app_id: info.app_id,
+                title: info.title,
+                size: info.size,
+                decoration: info.decoration,
+            });
         }
-        self.emit(&Event::SurfaceChanged {
-            surface: id,
-            app_id: info.app_id,
-            title: info.title,
-            size: info.size,
-            decoration: info.decoration,
-        });
     }
 
     /// Keeps a popup inside the output that shows its toplevel or its
