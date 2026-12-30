@@ -166,6 +166,20 @@ pub struct Shown {
     pub hover: Option<Door>,
 }
 
+impl Shown {
+    /// What shows beside an open chat in a large text size: where the
+    /// capsule would shrink, the word of the helper goes, which the chat
+    /// says itself.
+    fn beside_the_chat(&self, look: &Look) -> Self {
+        let wide = capsule_width(look, &self.clock, &self.words) + 2.0 * margin(self.out[0]);
+        let mut shown = self.clone();
+        if self.zoom > 1.0 && self.free < self.out[0] && wide * self.zoom > self.free {
+            shown.words.pop();
+        }
+        shown
+    }
+}
+
 /// The state of the doors: the time, the volume reading and what is
 /// drawn.
 pub struct State {
@@ -492,10 +506,11 @@ impl Construct {
             }
             let capsule = self.fitted(|s| {
                 let look = s.styled();
-                let wide = capsule_width(&look, &shown.clock, &shown.words);
+                let short = shown.beside_the_chat(&look);
+                let wide = capsule_width(&look, &short.clock, &short.words);
                 let need = [wide + 2.0 * margin(shown.out[0]), CAPSULE];
                 let zoom = zoom::fitting(shown.zoom, need, [shown.free, shown.out[1]]);
-                let mut capsule = draw(&look, shown, shown.out.map(|side| side / zoom));
+                let mut capsule = draw(&look, &short, shown.out.map(|side| side / zoom));
                 for root in [DOORS, HITS] {
                     zoom::enlarge(&mut capsule, root, zoom);
                 }
@@ -608,6 +623,40 @@ mod tests {
         let wait = to_next_minute();
         assert!(wait > Duration::from_millis(50) && wait <= Duration::from_millis(60_050));
     }
+
+    /// The capsule shrank beside an open chat in a large text size.
+    #[test]
+    fn the_helper_word_goes_beside_an_open_chat_that_leaves_little_room() {
+        let config: crate::config::Config = serde_saphyr::from_str(crate::config::DEFAULT).unwrap();
+        let metrics = crate::Metrics::default();
+        let look = Look {
+            style: &config.style,
+            colors: &config.style.themes.light,
+            plain: false,
+            shader: "/glass.frag",
+            shadow: "/shadow.frag",
+            glass: chora_kit::glass::Material::of(false),
+            metrics: &metrics,
+        };
+        let words = |zoom: f64, free: f64| {
+            let shown = Shown {
+                zoom,
+                free,
+                out: [1366.0, 768.0],
+                dark: false,
+                plain: false,
+                clock: "12:00".into(),
+                words: ALL.map(|door| door.word(Language::En, None)).into(),
+                hover: None,
+            };
+            shown.beside_the_chat(&look).words.len()
+        };
+        assert_eq!(words(1.5, 700.0), ALL.len() - 1);
+        assert_eq!(words(1.0, 400.0), ALL.len(), "the own size stays");
+        assert_eq!(words(1.5, 1366.0), ALL.len(), "no chat is open");
+        assert_eq!(words(1.5, 1300.0), ALL.len(), "there is room");
+    }
+
     /// The gate of 12-23: the clock ticked in a held act, from 7:19 to 7:20,
     /// and the capsule and all its words moved by a unit.
     #[test]
