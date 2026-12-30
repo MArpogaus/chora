@@ -63,7 +63,7 @@ use chora_kit::{
 };
 use chora_scene::{
     Command, Easing, Event, MAX_DURATION, NodeKind, OutputInfo, PropsUpdate, ROOT, ShaderEffect,
-    ToplevelState, Transform, Uniform,
+    SurfaceRequest, ToplevelState, Transform, Uniform,
     ipc::{ClientError, ExportMethod, Filter, PressState, Query, RpcError},
 };
 
@@ -777,6 +777,17 @@ impl Plugin for Mc {
                 if action == "close" && self.book.has(&node) =>
             {
                 self.apply(vec![Command::Close { surface: node }])
+            }
+            Event::SurfaceRequested {
+                surface,
+                request: SurfaceRequest::Activate,
+                asked,
+                ..
+            } => {
+                if asked {
+                    self.turn_to(&surface);
+                }
+                Ok(())
             }
             Event::SurfaceRequested {
                 surface, request, ..

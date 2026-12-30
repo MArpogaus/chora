@@ -308,6 +308,25 @@ impl Mc {
         Ok(())
     }
 
+    /// The page of a window of mc.
+    fn page_with(&self, surface: &str) -> Option<String> {
+        let page = self.windows.iter().find(|(_, s)| *s == surface);
+        page.map(|(name, _)| name.clone())
+    }
+
+    /// The person asked for a window that is open already, as with a link
+    /// that they clicked in another program: mc turns to its page, but not
+    /// while they hold a window.
+    pub(crate) fn turn_to(&mut self, surface: &str) {
+        let Some(page) = self.page_with(surface).filter(|_| self.dragged.is_none()) else {
+            return;
+        };
+        self.chat.keys = false;
+        if let Err(err) = self.show(&page, true) {
+            crate::log::log_warn!("{page}: {}", err.message);
+        }
+    }
+
     /// The first page of the order that can show on the screen at hand and
     /// starts no program, else the first that can.
     pub(crate) fn free_page(&self) -> Option<String> {
