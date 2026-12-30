@@ -163,8 +163,8 @@ impl Wm {
         commands
     }
 
-    /// Raises, restores and focuses a window; a window of another desktop
-    /// turns the cube to it.
+    /// Raises, restores and focuses a window, under the dialogs that it
+    /// opened; a window of another desktop turns the cube to it.
     pub(super) fn activate(&mut self, surface: &str) -> Vec<Command> {
         if let Some(kind) = Tasked::of(surface) {
             return self.focus_dialog(kind);
@@ -172,14 +172,13 @@ impl Wm {
         let Some(i) = self.index(surface) else {
             return Vec::new();
         };
-        let window = self.windows.remove(i);
-        let (desktop, minimized) = (window.desktop, window.minimized);
-        self.push_window(window);
+        let (desktop, minimized) = (self.windows[i].desktop, self.windows[i].minimized);
+        let raised = self.raise(surface);
         let mut commands = if desktop == self.desktop {
             Vec::new()
         } else {
             let turned = self.turn_to(desktop);
-            self.over_dialogs.push(surface.into());
+            self.over_dialogs.extend(raised.iter().cloned());
             turned
         };
         commands.extend(self.keep_title(surface));
@@ -187,13 +186,32 @@ impl Wm {
             let button = self.task_button(surface);
             commands.extend(self.lamp_in(surface, button));
         }
-        commands.push(Command::Move {
-            id: decoration::group_id(surface),
+        commands.extend(raised.iter().map(|raised| Command::Move {
+            id: decoration::group_id(raised),
             parent: None,
             index: None,
-        });
+        }));
         commands.extend(self.focus(Some(surface)));
         commands
+    }
+
+    /// Puts a window on top, and over it the dialogs that it opened with
+    /// those of theirs, in their order: the windows raised, the lowest
+    /// first.
+    fn raise(&mut self, surface: &str) -> Vec<String> {
+        let mut raised = vec![surface.to_owned()];
+        for window in &self.windows {
+            if (window.parent.as_ref()).is_some_and(|parent| raised.contains(parent)) {
+                raised.push(window.surface.clone());
+            }
+        }
+        for surface in &raised {
+            if let Some(i) = self.index(surface) {
+                let window = self.windows.remove(i);
+                self.push_window(window);
+            }
+        }
+        raised
     }
 
     /// Moves a window whose title bar lies out of reach, as one dropped on

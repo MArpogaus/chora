@@ -67,6 +67,8 @@ pub struct Window {
     pub title: String,
     /// The application id.
     pub app_id: Option<String>,
+    /// The window that opened this one as its dialog.
+    pub parent: Option<String>,
     /// The icon of the application.
     pub icon: Option<PathBuf>,
     /// The top-left corner of the frame, in scene coordinates.
@@ -103,6 +105,7 @@ impl Window {
             surface: surface.into(),
             title: title_of(title, app_id.as_deref()),
             app_id,
+            parent: None,
             icon: None,
             pos: [0, 0],
             size: None,

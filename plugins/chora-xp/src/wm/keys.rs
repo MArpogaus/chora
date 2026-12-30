@@ -268,7 +268,7 @@ impl Wm {
                 .rev()
                 .filter(|w| w.shown && w.desktop == self.desktop)
                 .collect();
-            windows.sort_by_key(|w| w.minimized);
+            windows.sort_by_key(|w| (w.minimized, !self.is_active(&w.surface)));
             let mut entries = windows
                 .into_iter()
                 .map(|w| switcher::Entry {

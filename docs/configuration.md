@@ -2236,7 +2236,8 @@ LibreOffice of a build without the Wayland plugin does, needs
 `xwayland-satellite` (`chora-xp-xwayland.service`); without it, it ends at
 once and gets the messages of a program that opens no window.
 
-A click on a window raises and focuses it. A drag of a title bar moves the
+A click on a window raises and focuses it. The dialogs that it opened stay above
+it. A drag of a title bar moves the
 window, and a double click maximizes it. `chora-xp` claims the box around the work areas
 of its outputs (D55). `--output NAME` limits it to some outputs. A window
 dragged out of these work areas goes to the window manager whose claim
