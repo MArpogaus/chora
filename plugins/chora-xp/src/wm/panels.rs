@@ -268,8 +268,10 @@ impl Wm {
     /// Display Properties for the output of a work area, or the open one
     /// on top.
     pub(super) fn open_display_dialog(&mut self, area: Rect) -> Vec<Command> {
+        let mut commands = self.fetch_panel(|p| Tasked::Display.covers(p));
         if self.has_dialog(Tasked::Display) {
-            return self.focus_dialog(Tasked::Display);
+            commands.extend(self.focus_dialog(Tasked::Display));
+            return commands;
         }
         let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
         let name = self
