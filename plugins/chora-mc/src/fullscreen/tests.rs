@@ -179,3 +179,28 @@ fn the_window_with_the_keyboard_is_told_so() {
     focus(&mut mc, None);
     assert_eq!(said.lock().unwrap().len(), told, "nothing new to say");
 }
+
+/// The key list follows the keyboard: the box of a window that is told of
+/// its new state was measured first, and the list counted as drawn.
+#[test]
+fn the_key_list_is_drawn_again_as_a_window_takes_the_keyboard() {
+    let (mut mc, core, _said) = window("used-keys");
+    let model = core.model();
+    let named = |mc: &Mc| {
+        let model = model.lock().unwrap();
+        let column = mc.region_id(Region::Right);
+        let keys = model.scene.nodes().filter(|n| n.id.starts_with(&column));
+        let texts = keys.filter_map(|n| n.props.text.clone());
+        let arrows: Vec<String> = texts.filter(|text| text.contains('←')).collect();
+        arrows
+    };
+    let node = mc.page_node("probe");
+    let to_page = mc.focus.to_node(Some(node));
+    mc.apply(vec![to_page]).unwrap();
+    mc.sync_keys().unwrap();
+    assert!(!named(&mc)[0].starts_with("Super"), "{:?}", named(&mc));
+    mc.focus.to(Some("s1".into()));
+    mc.event(chora_kit::testing::focus_changed(Some("s1")))
+        .unwrap();
+    assert!(named(&mc)[0].starts_with("Super"), "{:?}", named(&mc));
+}

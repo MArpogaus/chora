@@ -787,6 +787,7 @@ impl Mc {
         if !self.built {
             return Ok(Vec::new());
         }
+        self.keys_plain.set(self.page_keys_work());
         let mut items = self.items(&name);
         let visible = self.visible_in(&name, &items);
         let Some(boxes) = self.boxes(&name, &visible) else {
