@@ -224,6 +224,8 @@ pub struct Queue {
     waiting: VecDeque<Note>,
     accepted: VecDeque<u32>,
     closed: VecDeque<u32>,
+    /// The ids of the critical notifications that wait and did not show yet.
+    unseen: Vec<u32>,
 }
 
 /// How many ids of accepted and closed notifications the queue keeps for
@@ -255,6 +257,7 @@ impl Queue {
             waiting: VecDeque::new(),
             accepted: VecDeque::new(),
             closed: VecDeque::new(),
+            unseen: Vec::new(),
         }
     }
 
@@ -299,9 +302,11 @@ impl Queue {
 
     /// Whether a new notification shows before the one on screen: the
     /// answer of a plugin to what the person just did always, any other
-    /// with an end only before one without, which comes back after it.
+    /// with an end and a critical one only before one that stays, which
+    /// comes back after it.
     fn goes_first(&self, note: &Note) -> bool {
-        matches!(note.life, Life::Own(_)) || (self.due().is_none() && self.ends(note))
+        let ends = self.ends(note);
+        matches!(note.life, Life::Own(_)) || (self.due().is_none() && (ends || note.urgent))
     }
 
     fn ends(&self, note: &Note) -> bool {
@@ -328,20 +333,31 @@ impl Queue {
         } else if let Some(old) = self.waiting.iter_mut().find(|n| n.id == note.id) {
             *old = note;
         } else {
+            if note.urgent {
+                self.unseen.push(note.id);
+            }
             self.waiting.push_back(note);
         }
     }
 
+    /// Shows a notification. One that stays until something closes it has a
+    /// turn of the shortest time while others that end by themselves wait.
     fn show(&mut self, note: Note, now: Instant) {
-        let until = self.times.timeout(note.life).map(|t| now + t);
-        self.shown = Some((note, until));
+        self.unseen.retain(|id| *id != note.id);
+        let held = self.waiting.iter().any(|waits| self.ends(waits));
+        let turn = held.then_some(Life::Standard);
+        let time = (self.times.timeout(note.life)).or_else(|| self.times.timeout(turn?));
+        self.shown = Some((note, time.map(|t| now + t)));
     }
 
-    /// The notification that shows next: the first that ends by itself,
-    /// before those that stay until something closes them.
+    /// The notification that shows next: a critical one that did not show
+    /// yet, then the first that ends by itself, before those that stay until
+    /// something closes them.
     fn next(&mut self) -> Option<Note> {
-        let timed = self.waiting.iter().position(|note| self.ends(note));
-        self.waiting.remove(timed.unwrap_or(0))
+        let first = |wanted: &dyn Fn(&Note) -> bool| self.waiting.iter().position(wanted);
+        let unseen = first(&|note| self.unseen.contains(&note.id));
+        let timed = || first(&|note| self.ends(note));
+        self.waiting.remove(unseen.or_else(timed).unwrap_or(0))
     }
 
     /// Closes a notification; the next one shows.
@@ -353,6 +369,7 @@ impl Queue {
             }
         } else if let Some(i) = self.waiting.iter().position(|n| n.id == id) {
             self.waiting.remove(i);
+            self.unseen.retain(|waits| *waits != id);
         } else {
             return Vec::new();
         }
@@ -360,12 +377,22 @@ impl Queue {
         vec![Signal::Closed(id, reason)]
     }
 
-    /// Closes the notification whose time ran out.
+    /// Closes the notification whose time ran out; one that stays only
+    /// ends its turn.
     pub fn expire(&mut self, now: Instant) -> Vec<Signal> {
-        match (self.current().map(|n| n.id), self.due()) {
-            (Some(id), Some(due)) if due <= now => self.close(id, Reason::Expired, now),
-            _ => Vec::new(),
+        let over = self.due().is_some_and(|due| due <= now);
+        let Some((id, ends)) = (self.current().filter(|_| over)).map(|n| (n.id, self.ends(n)))
+        else {
+            return Vec::new();
+        };
+        if ends {
+            return self.close(id, Reason::Expired, now);
         }
+        self.waiting.extend(self.shown.take().map(|(note, _)| note));
+        if let Some(next) = self.next() {
+            self.show(next, now);
+        }
+        Vec::new()
     }
 
     /// A click on the card invokes its default action and closes it.
@@ -1120,6 +1147,32 @@ mod tests {
         queue.expire(now + Duration::from_secs(10));
         assert_eq!(queue.current().map(|n| n.id), Some(1), "it comes back");
         assert_eq!(queue.waiting_ids(), [2]);
+    }
+
+    /// The warning of an empty battery waited behind ten messages. It has
+    /// the next turn, and those that wait and end by themselves wait for no
+    /// click on it: it comes back after them and stays.
+    #[test]
+    fn a_critical_notice_has_the_next_turn_and_stays() {
+        let now = Instant::now();
+        let critical = |id| Note {
+            urgent: true,
+            ..note(id, 0)
+        };
+        let mut queue = queue();
+        for id in [1, 2, 3] {
+            queue.push(note(id, 10_000), now);
+        }
+        queue.push(critical(4), now);
+        let mut shown = Vec::new();
+        for turn in 1..=6 {
+            shown.extend(queue.current().map(|n| n.id));
+            queue.expire(now + Duration::from_secs(10 * turn));
+        }
+        assert_eq!(shown, [1, 4, 2, 3, 4, 4]);
+        assert_eq!(queue.closed_ids(), [1, 2, 3]);
+        queue.push(critical(5), now);
+        assert_eq!(queue.current().map(|n| n.id), Some(5), "a new warning");
     }
 
     /// The level of the volume shows at the key, not ten seconds later,

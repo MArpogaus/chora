@@ -171,14 +171,18 @@ impl Server {
     ) -> u32 {
         let _ = app_name;
         let id = next_id(&self.ids, replaces_id);
+        let urgent = urgent(&hints);
         let _ = self.requests.send(Request::Notify(Note {
             id,
             icon: icon(&app_icon, &hints),
             summary,
             body,
             actions: action_keys(&actions),
-            life: Life::of(expire_timeout, Life::Asked),
-            urgent: urgent(&hints),
+            life: match Life::of(expire_timeout, Life::Asked) {
+                Life::Standard if urgent => Life::UntilClosed,
+                life => life,
+            },
+            urgent,
         }));
         id
     }
@@ -367,6 +371,29 @@ pub(crate) mod tests {
             OwnedVariant::try_from(zbus::Variant::from("file:///tmp/a.png")).unwrap(),
         );
         assert_eq!(icon("mail", &hints), "/tmp/a.png");
+    }
+
+    /// A critical notification does not expire by itself, as the
+    /// specification says; a client that names a time gets it.
+    #[test]
+    fn a_critical_notification_stays_until_it_is_closed() {
+        let (tx, rx) = channel();
+        let mut server = Server {
+            requests: tx,
+            ids: Ids::default(),
+        };
+        let mut life = |urgency: u8, expire| {
+            let text = String::new;
+            let hints = HashMap::from([("urgency".to_owned(), OwnedVariant::from(urgency))]);
+            server.notify(text(), 0, text(), text(), text(), Vec::new(), hints, expire);
+            match rx.try_recv() {
+                Ok(Request::Notify(note)) => note.life,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(life(2, -1), Life::UntilClosed);
+        assert_eq!(life(2, 5000), Life::Asked(5000));
+        assert_eq!(life(1, -1), Life::Standard);
     }
 
     #[test]
