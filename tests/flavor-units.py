@@ -3,6 +3,10 @@
 
 Usage: tests/flavor-units.py   (from any directory; exits 1 on a gap)
 
+The look and the lock come back however often they die, at growing intervals:
+with the limit of systemd five deaths in ten seconds would end them for the
+rest of the session.
+
 Each look has a target in flavors/*/ and two sessions of the login screen,
 with and without uwsm. The target wants units of its own flavor only, and
 among them the look, chora-notify, the one server of notices, the assistant,
@@ -21,6 +25,7 @@ LOOKS = ("construct", "mc", "tiling", "xp")
 NEEDS = ("/usr/bin/chora-notify", "/usr/bin/chora-assistant", "/usr/libexec/chora/chora-xwayland")
 SHARED = "ExecStart=/bin/sh /usr/share/chora/flavors/shared/"
 SCRIPTS = {"idle.sh": "nothing locks before sleep", "polkit.sh": "nothing asks for the password of an administrator"}
+COMES_BACK = {"StartLimitIntervalSec=0", "Restart=on-failure", "RestartSec=1", "RestartSteps=4", "RestartMaxDelaySec=10"}
 COLLECTORS = ("morning.py", "system.py")
 
 
@@ -50,6 +55,11 @@ def gaps(look):
     if look == "mc":
         needs += [f"/usr/share/chora/mc/collectors/{name}" for name in COLLECTORS]
     bad += [f"{look}: no unit runs {program}" for program in needs if program not in runs]
+    bad += [
+        f"{unit}: may stay away after it died"
+        for unit in (f"chora-{look}.service", f"chora-{look}-swayidle.service")
+        if not COMES_BACK <= set((target.parent / unit).read_text().splitlines())
+    ]
     session = "chora" if look == "tiling" else f"chora-{look}"
     files = [ROOT / f"dist/session/{session}{kind}.desktop" for kind in ("", "-uwsm")]
     return bad + [f"{look}: no {file.name}" for file in files if not file.is_file()]
