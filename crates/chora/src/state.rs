@@ -983,7 +983,7 @@ impl State {
                         action: action.to_owned(),
                         args,
                     };
-                    self.ipc.send_to_client(&owner, &event);
+                    self.ipc.ask_owner(&owner, &event);
                 }
             }
         }
