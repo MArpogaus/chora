@@ -1258,24 +1258,9 @@ impl Wm {
     /// parse is skipped; the configuration may have other tags now.
     pub fn restore(&mut self, group: &BTreeMap<String, String>, windows: &[(String, String)]) {
         for output in &mut self.outputs {
-            let kept = group
-                .get(&format!("{TAGS_KEY}{}", output.name))
-                .and_then(|t| serde_json::from_str::<(u16, u16, Vec<KeptTag>)>(t).ok());
-            if let Some((selected, previous, tags)) = kept {
-                (output.selected, output.previous) = (selected, previous);
-                output.tags = tags
-                    .into_iter()
-                    .map(|(layout, master_width, masters, columns)| Tag {
-                        layout,
-                        params: Params {
-                            master_width,
-                            masters,
-                            columns,
-                        },
-                    })
-                    .collect();
-            }
+            output.recall(group);
         }
+        self.recall_gone(group);
         let mut kept: Vec<KeptWindow> = windows
             .iter()
             .filter_map(|(id, text)| {
@@ -1301,6 +1286,10 @@ impl Wm {
             .and_then(|name| self.outputs.iter().position(|o| &o.name == name))
             .unwrap_or(0);
         self.reconfigure(self.config.clone());
+        let names: Vec<String> = self.outputs.iter().map(|o| o.name.clone()).collect();
+        for name in names {
+            self.bring_back(&name);
+        }
     }
 
     fn window(&self, id: &str) -> Option<&Window> {

@@ -336,8 +336,8 @@ default map:
 
 The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
-When an output goes, its windows go to another one and keep their tags: only
-those that showed join the tags that show there. They go back when the output
+When an output goes, its windows go to another one. Those that showed join the
+tag that shows there, and the others keep the number of their tag. They go back when the output
 returns, except those that you moved meanwhile.
 A window can be on several tags, and an output can show several tags. A
 program that a binding or the program list starts opens its window on the
