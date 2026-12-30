@@ -770,10 +770,10 @@ impl Assistant {
     /// the island and takes its place (one surface, U3); a `quiet` figure
     /// shows with a sentence of its own or with what the host puts `beside`
     /// it. None when nothing changes.
-    pub fn show(&mut self, beside: bool, glass_chat: bool) -> Option<Command> {
+    pub fn show(&mut self, (beside, quiet): (bool, bool), glass_chat: bool) -> Option<Command> {
         let says = self.fades_at.is_some();
         let covered = glass_chat && self.island.is_some();
-        let shown = !covered && (!self.values.quiet || beside || says);
+        let shown = !covered && (!quiet || beside || says);
         if std::mem::replace(&mut self.shown, shown) == shown {
             return None;
         }
