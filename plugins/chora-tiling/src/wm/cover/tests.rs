@@ -141,6 +141,22 @@ fn a_stacking_layout_shows_the_tile_with_the_keyboard() {
     assert_eq!(order(&mut wm), ["b", "a"]);
 }
 
+/// An office program asks for it at each start, and lay over every tile. What
+/// the person does later counts, and so does fullscreen.
+#[test]
+fn a_program_that_starts_maximized_gets_its_tile() {
+    let mut wm = wm(&["a", "b"]);
+    wm.set_size("b", [0, 0]);
+    wm.request("b", SurfaceRequest::Maximize);
+    assert!(wm.arrange().iter().all(|p| p.states.tiled));
+    wm.set_size("b", [50, 60]);
+    wm.request("b", SurfaceRequest::Maximize);
+    assert!(wm.arrange().pop().unwrap().states.maximized);
+    wm.add_window("c");
+    wm.request("c", SurfaceRequest::Fullscreen);
+    assert!(full(&wm, "c"));
+}
+
 /// A program that maximizes itself late covers no window in use.
 #[test]
 fn a_window_without_the_keyboard_that_maximizes_stays_behind() {
