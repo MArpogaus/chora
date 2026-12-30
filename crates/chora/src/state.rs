@@ -2012,6 +2012,36 @@ mod tests {
         assert!(titles.last().is_some_and(|t| t.starts_with("39")));
     }
 
+    /// The same for a window that changes its size, and one that goes in the
+    /// turn of its change is told as gone only.
+    #[test]
+    fn many_sizes_in_one_turn_are_one_event() {
+        let mut core = Core::new();
+        let mut wm = core.named("wm");
+        wm.ok(&mut core, "events.subscribe", json!({"events": []}));
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "sizes");
+        wayland.attach(&mut core, &window, (300, 300));
+        let told = |wm: &mut Client, core: &mut Core| -> Vec<String> {
+            (wm.events_now(core).into_iter())
+                .filter_map(|e| e["params"]["event"].as_str().map(str::to_owned))
+                .filter(|e| e.starts_with("surface."))
+                .collect()
+        };
+        told(&mut wm, &mut core);
+        for n in 0..200 {
+            window.set_geometry((0, 0, 100 + n % 2, 100));
+            window.surface.commit();
+        }
+        wayland.roundtrip(&mut core);
+        assert_eq!(told(&mut wm, &mut core), ["surface.changed"]);
+        window.set_title("last words");
+        window.surface.attach(None, 0, 0);
+        window.surface.commit();
+        wayland.roundtrip(&mut core);
+        assert_eq!(told(&mut wm, &mut core), ["surface.destroyed"]);
+    }
+
     #[test]
     fn a_core_without_descriptors_serves_a_new_program_later() {
         if !alone("state::tests::a_core_without_descriptors_serves_a_new_program_later") {
