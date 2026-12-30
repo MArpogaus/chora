@@ -226,6 +226,9 @@ pub struct Runtime<A> {
     pub(crate) swallow: Option<(String, A)>,
     /// The grabbed bindings that swallow, as the core names them.
     pub(crate) swallowed: std::collections::HashSet<String>,
+    /// The last key that the core sent beside the grabs: one that no US
+    /// keyboard has, as a part of the swallow.
+    pub(crate) beside: Option<String>,
     /// The held grabs that the core knows as give keys (`anywhere`).
     anywhere: std::collections::HashSet<String>,
     /// The window managers that connected after the plugin.
@@ -296,6 +299,7 @@ impl<A> Runtime<A> {
             waiting: Vec::new(),
             swallow: None,
             swallowed: std::collections::HashSet::new(),
+            beside: None,
             anywhere: std::collections::HashSet::new(),
             after: std::collections::BTreeSet::new(),
             joined: std::collections::BTreeSet::new(),
@@ -686,13 +690,15 @@ impl<A> Runtime<A> {
         }
     }
 
-    /// The action of a grabbed binding, as the core names it.
+    /// The action of a grabbed binding, as the core names it, or of a key
+    /// that the core added to the swallow ([`Self::note_beside`]).
     #[must_use]
     pub fn action(&self, binding: &str) -> Option<&A> {
-        self.grabs
-            .iter()
-            .find(|(b, _)| b == binding)
-            .map(|(_, a)| a)
+        let grab = self.grabs.iter().find(|(b, _)| b == binding);
+        let beside = self.beside.as_deref() == Some(binding);
+        let swallow = self.swallow.as_ref().filter(|_| beside);
+        grab.map(|(_, action)| action)
+            .or_else(|| swallow.map(|(_, action)| action))
     }
 }
 
@@ -768,6 +774,7 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientErr
         event => {
             rt.regrab_give_keys()?;
             rt.swallow_event(&event)?;
+            rt.note_beside(&event);
             if crate::swallow::is_said(&event) {
                 return Ok(());
             }

@@ -1725,6 +1725,54 @@ pub(crate) mod tests {
         }
     }
 
+    /// A look lists the keys of a US keyboard for its swallow. The keys that
+    /// a German one has beside them, also the dead ones, go to it by their
+    /// own names with the same modifiers, and none to the window. With
+    /// other modifiers, or with a swallow of nobody, the window has them.
+    #[test]
+    fn a_swallow_holds_the_keys_that_only_the_keyboard_in_use_has() {
+        const O_UMLAUT: u32 = 39;
+        const ACUTE: u32 = 13;
+        const LESS: u32 = 86;
+        let (mut core, mut wayland, _window, _wm, mut xp) = window_and_menu();
+        let german = smithay::input::keyboard::XkbConfig {
+            layout: "de",
+            ..Default::default()
+        };
+        let keyboard = core.state.keyboard();
+        (keyboard.set_xkb_config(&mut core.state, german)).expect("the German layout");
+        let mut chord = |core: &mut Core, wayland: &mut Wayland, held: u32, key: u32| {
+            press(core, held, true);
+            wayland.roundtrip(core);
+            let before = wayland.key_serials().len();
+            tap(core, key);
+            wayland.roundtrip(core);
+            let window = wayland.key_serials().len() > before;
+            press(core, held, false);
+            (key_stream(&mut xp, core).first().cloned(), window)
+        };
+        let got = chord(&mut core, &mut wayland, SUPER, O_UMLAUT);
+        assert_eq!(got, (None, true), "nobody swallows");
+        let mut look = core.named("look");
+        look.ok(&mut core, "events.subscribe", json!({"events": []}));
+        let swallow = json!({"binding": "Super+q", "swallow": true});
+        look.ok(&mut core, "input.grab", swallow);
+        for (key, name) in [
+            (O_UMLAUT, "odiaeresis"),
+            (ACUTE, "dead_acute"),
+            (LESS, "less"),
+        ] {
+            let (_, window) = chord(&mut core, &mut wayland, SUPER, key);
+            assert!(!window, "{name} reaches the window");
+            let pressed = format!("Super+{name} pressed");
+            assert_eq!(key_stream(&mut look, &mut core).first(), Some(&pressed));
+        }
+        for (held, key) in [(SUPER, A), (CTRL, O_UMLAUT)] {
+            let (_, window) = chord(&mut core, &mut wayland, held, key);
+            assert!(window, "{held}+{key} is of the window");
+        }
+    }
+
     /// Shift with a letter, with the space bar or with Tab types no other
     /// symbol: such a chord never goes to the binding without Shift.
     #[test]

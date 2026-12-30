@@ -169,6 +169,14 @@ fn trigger(binding: &Binding) -> Result<Trigger, RpcError> {
     Ok(Trigger::Key(sym))
 }
 
+/// Whether a key types something, alone or as a dead key with the next
+/// one, that no key of a US keyboard types without Shift.
+fn types_beside_us(sym: Keysym) -> bool {
+    let us = |c: char| c.is_ascii_alphanumeric() || " -=[];'`\\,./".contains(c);
+    let dead = (0xfe50..0xfea0).contains(&sym.raw());
+    dead || sym.key_char().is_some_and(|c| !c.is_control() && !us(c))
+}
+
 /// The media keys that a window manager grabs without a modifier: they
 /// type no text, and a person expects the session to answer them. The
 /// Back and Home keys of a remote are among them, as a remote has no Super,
@@ -504,6 +512,32 @@ impl Ipc {
             |t| matches!(t, Trigger::Key(sym) if syms.contains(&sym)),
             allowed,
         )
+    }
+
+    /// The swallow of a chord whose key a US keyboard has not, as the ö of
+    /// a German one: a client lists the keys of a US keyboard, and its
+    /// swallow of these modifiers holds each other key that types
+    /// something. The binding names the key by the keymap in use.
+    pub fn swallow_for(
+        &self,
+        mods: &ModifiersState,
+        syms: &[Keysym],
+        allowed: impl Fn(u64) -> bool,
+    ) -> Option<(u64, Binding)> {
+        let sym = syms.first().filter(|sym| types_beside_us(**sym))?;
+        let holds = |(b, t, conn): &&(Binding, Trigger, u64)| {
+            let m = b.mods;
+            (m.ctrl, m.alt, m.shift, m.logo) == (mods.ctrl, mods.alt, mods.shift, mods.logo)
+                && matches!(t, Trigger::Key(_))
+                && allowed(*conn)
+                && self.swallow_holds.contains(&b.to_string())
+        };
+        let (held, _, conn) = self.grabs.iter().find(holds)?;
+        let binding = Binding {
+            mods: held.mods,
+            key: xkb::keysym_get_name(*sym),
+        };
+        Some((*conn, binding))
     }
 
     /// Whether a client binds the chord; a swallow is no binding.

@@ -508,7 +508,7 @@ without motion.
 
 With `modifier: Super`, no `Super` chord that no binding uses reaches a
 program: `chora-tiling` grabs `Super+KEY`, `Super+Shift+KEY` and
-`Super+Ctrl+KEY` for the letters, the digits, the punctuation, `F1` to
+`Super+Ctrl+KEY` for the letters (also `ö` and `é`), the digits, the punctuation, `F1` to
 `F12`, the navigation keys and `Print`, and swallows the ones that the
 file does not bind, so `Super+q` types no `q` in a terminal. A swallowed
 chord shows the hint "Super+Q does nothing here. Super+? shows all
