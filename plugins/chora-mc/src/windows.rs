@@ -38,6 +38,9 @@ impl Mc {
         if created.as_ref().is_some_and(|created| created.asked) {
             self.chat.keys = false;
         }
+        if let Some(created) = &created {
+            self.note_dialog(&created.surface, created.parent.clone());
+        }
         let token = created.and_then(|created| created.token);
         let named = Book::announced_app(event).map_or(Named::Ask, |app_id| Named::Is {
             app_id: app_id.map(str::to_owned),
@@ -182,7 +185,11 @@ impl Mc {
                 if self.scenes.contains_key(&name) {
                     name = format!("{name}-{surface}");
                 }
-                self.add_scene(&name, self.program_scene(app_id));
+                let mut scene = self.program_scene(app_id);
+                if let Some(title) = self.dialog_title(surface) {
+                    scene.chapter.title = Some(title);
+                }
+                self.add_scene(&name, scene);
                 self.transient.insert(name.clone());
                 self.settle_page(&name);
                 commands.extend(self.scene_commands(&name));
@@ -342,6 +349,7 @@ impl Mc {
     pub(crate) fn forget(&mut self, surface: &str) -> Result<(), ClientError> {
         self.full.remove(surface);
         self.sizes.remove(surface);
+        self.dialogs.remove(surface);
         if self.fitting.remove(surface).is_some() {
             return Ok(());
         }

@@ -54,7 +54,8 @@ impl Mc {
 
     /// The window of a page at its box, with the state that it has.
     pub(crate) fn window_at(&self, surface: &str, at: [f64; 4]) -> [Command; 2] {
-        region::place(surface, at, self.states(surface))
+        self.in_the_middle(surface, at)
+            .unwrap_or_else(|| region::place(surface, at, self.states(surface)))
     }
 
     /// The states of a window of mc: a client draws the one with the
