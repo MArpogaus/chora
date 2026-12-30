@@ -797,6 +797,14 @@ impl Construct {
         self.cylinder_of(name).is_some()
     }
 
+    /// The size that the pane `name` had before it took its seat.
+    pub(crate) fn size_off_the_seat(&mut self, name: &str) -> Option<&mut [f64; 2]> {
+        (self.cylinders.iter_mut())
+            .flat_map(|c| c.seats.iter_mut().flatten())
+            .find(|s| s.pane == name)
+            .map(|s| &mut s.was)
+    }
+
     /// The cylinder that the pane `name` sits on.
     pub(crate) fn cylinder_of(&self, name: &str) -> Option<&Cylinder> {
         self.cylinders.iter().find(|c| c.seat_with(name).is_some())

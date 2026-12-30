@@ -581,6 +581,28 @@ pub(crate) mod tests {
         assert_eq!(focuses(), before);
     }
 
+    /// On a seat of a cylinder a pane keeps the size of the seat in full
+    /// screen, and off the seat it has the size from before both.
+    #[test]
+    fn full_screen_on_a_seat_keeps_the_size_from_before_it() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "full-seat");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.panes[0].size = [500.0, 400.0];
+        construct
+            .spawn_method(&serde_json::from_str(r#"{"shape": "cylinder"}"#).unwrap())
+            .unwrap();
+        construct.take_seat(0, (0, 0)).unwrap();
+        let (name, seat) = (construct.panes[0].name.clone(), construct.panes[0].size);
+        for (on, off_the_seat) in [(true, [800.0, 600.0]), (false, [500.0, 400.0])] {
+            construct.full_screen("s1", on).unwrap();
+            assert_eq!(construct.panes[0].size, seat);
+            let was = construct.size_off_the_seat(&name).copied();
+            assert_eq!(was, Some(off_the_seat), "on: {on}");
+        }
+    }
+
     /// A program that asks for full screen, as a video or a presentation
     /// does, is told so and fills the output when the camera is in it, also
     /// from a pane of another size, which it gets back at the end.
