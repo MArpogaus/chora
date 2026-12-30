@@ -310,3 +310,23 @@ second screen works in both looks; every typed word landed where it was meant. E
 | Kurt: nothing says that windows wait on desktop 1 | as in XP; open list (third user) |
 | Kurt: Notepad closes without a question, shows lines twice; "C is not a UTF-8 locale" | stand-in program and test machine |
 | Kurt: "foot", labels on the lawn, one icon for three programs, raw path in the note | known, open list |
+
+## Fourteenth round (a759755b0): two screens, after the fixes of the thirteenth. Selma in tiling by mouse only, Bruno in xp. Both "not yet"
+
+The fixes of the thirteenth round hold: programs, notices and the next active window were right in every case. Bruno reached all 8 goals,
+Selma 5, two more only with a key. What decides now is something else.
+
+| Finding | Outcome |
+|---|---|
+| Selma: a floating window dragged to the other screen loses the keyboard, the words go into another window (decisive) | **a bug**, fixed (16d2f2bff) |
+| Selma: a tile dropped on the other screen lands left or right "at random" | **a gap** of f0691ae53, fixed (16d2f2bff): the slot under the pointer |
+| Selma: the helper, clicked in the bar of the monitor, opens on the laptop | **a bug**, fixed (87ed49126): the chat opens on the screen in use |
+| Selma: no way by mouse to another workspace or to float (decisive) | there is one: the strip that shows at the bottom while a window is in the hand. The test hand drags in an instant and never saw it; it can look during a drag now, and the key list says it |
+| Selma: calendar in another font, week from Sunday, no arrows | waybar's; open list. The Sunday comes from the locale of the test machine |
+| Selma: a thin tint at the edge of the laptop | the glow of the window on the monitor reaches over; open list |
+| Selma: "Connected" does nothing, no close button on Keys and Settings, "tags" | open list |
+| Bruno: My Documents opens "root" (decisive) | the test machine had no documents folder; it has one now (ff8200fee). xp opens the folder of the account |
+| Bruno: the file window looks foreign, only × | Thunar draws its own frame. Question to the owner: which file manager |
+| Three users: the locale warning in each terminal | the test machine, gone now (ff8200fee) |
+| Bruno: the paperclip covers a corner of a maximised window; one wallpaper, "Browse..." grey | open list |
+| Bruno: "foot", names and icon of Thunar's programs, path in the note, only × on the Control Panel | known |
