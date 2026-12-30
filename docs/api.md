@@ -1242,7 +1242,9 @@ the main socket, which has mode 0700. The core refuses a directory that
 another user owns, that has group or other bits, or that is a symlink,
 and logs the reason. `capabilities` says what a
 connection through it may do; `clients.yaml` and `clients up` fill it
-in. `choractl clients create agent` prints its path:
+in. `choractl clients create agent` prints its path. A program connects
+through it with that path in `CHORA_SOCKET`. The main socket then refuses
+the name with code 7:
 
 ```json
 {"jsonrpc": "2.0", "id": 1, "method": "clients.create", "params": {"name": "agent", "capabilities": ["screen.capture"]}}
@@ -1466,8 +1468,15 @@ whose origin is (0, 0), or in the coordinates of the node.
 - A capture fails while the session is locked, and when the PNG file is
   larger than 5 MiB; a smaller `max_side` helps then.
 
-`choractl capture FILE` saves a picture, for example
-`choractl --name agent capture --node s1 window.png`.
+`choractl capture FILE` saves a picture. The name of `--name` needs a
+grant, and it must be a name of its own: that of a client socket or of a
+running `choractl mcp`, such as `agent`, fails with code 7 (see
+[Client sockets](#client-sockets)):
+
+```console
+$ choractl grant shots screen.capture
+$ choractl --name shots capture --node s1 window.png
+```
 
 ## Recording
 
@@ -1605,7 +1614,9 @@ scale the scene shows:
   answers ok or the error, without sending input.
 
 `choractl inject` reads the list of events as JSON, for example
-`echo '[{"text": {"text": "ls\n"}}]' | choractl --name agent inject`.
+`echo '[{"text": {"text": "ls\n"}}]' | choractl --name typist inject` after
+`choractl grant typist input.inject`. As for a capture, the name is one of
+its own.
 `choractl inject --dry-run` checks the events without sending input.
 
 ## Plugin methods
