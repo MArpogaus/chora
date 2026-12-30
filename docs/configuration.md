@@ -391,7 +391,7 @@ margin is 24 px left of the keycaps and right of the words, and as high as
 its rows and 24 px more, centred on the current output, with the heading "Keys", the line
 "Super+F1 shows this list again. Esc closes it.", a line **Mouse** with the
 basics of the pointer (the Apps button starts a program, a click on a tag shows it,
-the cross on the top edge of a window closes it, `Super+drag` moves a window, the gear opens the settings, the power icon locks the screen, logs out or shuts down) and the rows of every
+the cross on the top edge of a window closes it, `Super+drag` moves a window, the gear opens the settings, the power icon locks the screen, logs out, restarts or shuts down) and the rows of every
 binding of the file in the groups Windows (the first rows are Move focus,
 `Super+J` and `Super+K`, and Last used window, `Super+Tab` and `Alt+Tab`), Other looks (titled "Other looks: xp, media center, construct"; the give keys in one row, `Super+Alt+2-4` Move window to another look), Layouts, Tags,
 Programs and System: the keys on a keycap in JetBrains Mono, then the words of the
