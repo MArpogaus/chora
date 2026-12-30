@@ -32,6 +32,22 @@ pub const ABOVE: [Layer; 2] = [Layer::Overlay, Layer::Top];
 /// The layers below the scene, front first.
 pub const BELOW: [Layer; 2] = [Layer::Bottom, Layer::Background];
 
+/// Some layers, front first, and the kind of surface on them.
+pub type Part = ([Layer; 2], WindowSurfaceType);
+/// The layer surfaces above the scene with their popups.
+pub const FRONT: Part = (ABOVE, WindowSurfaceType::ALL);
+/// The popups of the layers below the scene, such as the calendar of a
+/// panel: above the windows, since a person opened them last.
+pub const POPUPS: Part = (
+    BELOW,
+    WindowSurfaceType::POPUP.union(WindowSurfaceType::SUBSURFACE),
+);
+/// The layer surfaces below the scene without their popups.
+pub const BACK: Part = (
+    BELOW,
+    WindowSurfaceType::TOPLEVEL.union(WindowSurfaceType::SUBSURFACE),
+);
+
 impl WlrLayerShellHandler for State {
     fn shell_state(&mut self) -> &mut WlrLayerShellState {
         &mut self.layer_shell_state
@@ -258,20 +274,19 @@ impl State {
 }
 
 /// The layer surface of an output under a point in logical output
-/// coordinates, on one of the given layers: the surface, possibly a popup,
-/// and its position in output coordinates.
+/// coordinates, in one part of them: the surface and its position in
+/// output coordinates.
 pub fn surface_under(
     output: &Output,
-    layers: &[Layer],
+    (layers, kind): Part,
     point: Point<f64, Logical>,
-) -> Option<(WlSurface, Point<i32, Logical>, LayerSurface)> {
+) -> Option<(WlSurface, Point<i32, Logical>)> {
     let map = layer_map_for_output(output);
-    layers.iter().find_map(|layer| {
-        let found = map.layer_under(*layer, point)?;
-        let geo = map.layer_geometry(found)?;
-        let (surface, loc) =
-            found.surface_under(point - geo.loc.to_f64(), WindowSurfaceType::ALL)?;
-        Some((surface, geo.loc + loc, found.clone()))
+    let mut found = layers.iter().flat_map(|layer| map.layers_on(*layer).rev());
+    found.find_map(|layer| {
+        let geo = map.layer_geometry(layer)?;
+        let (surface, loc) = layer.surface_under(point - geo.loc.to_f64(), kind)?;
+        Some((surface, geo.loc + loc))
     })
 }
 

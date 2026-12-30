@@ -33,7 +33,7 @@ use smithay::{
         gles::{GlesRenderer, GlesTexture},
     },
     desktop::{
-        Window, WindowSurfaceType, layer_map_for_output,
+        PopupManager, Window, WindowSurfaceType, layer_map_for_output,
         space::SpaceElement,
         utils::{
             OutputPresentationFeedback, send_frames_surface_tree,
@@ -48,7 +48,7 @@ use smithay::{
     },
     render_elements,
     utils::{Logical, Point, Rectangle, Scale},
-    wayland::{compositor::SurfaceData, shell::wlr_layer::Layer},
+    wayland::compositor::SurfaceData,
 };
 
 mod picking;
@@ -344,18 +344,9 @@ where
     R: MeshRenderer,
 {
     if let Some(lock) = parts.lock {
-        let elements = lock.surface(output).map_or_else(Vec::new, |surface| {
-            render_elements_from_surface_tree(
-                renderer,
-                surface,
-                (0, 0),
-                view.scale,
-                1.0,
-                Kind::Unspecified,
-            )
-            .into_iter()
-            .map(SceneElement::Surface)
-            .collect()
+        let surface = lock.surface(output);
+        let elements = surface.map_or_else(Vec::new, |surface| {
+            tree_elements(renderer, surface, Point::default(), view.scale)
         });
         parts.assets.stats.count(&elements);
         return cursor.into_iter().chain(elements).collect();
@@ -378,11 +369,13 @@ where
         .partition(|placed| placed.node.id == chora_scene::INJECTION);
     let mut out = elements(parts, renderer, &mark, &screen);
     let marks = out.len();
-    out.extend(layer_elements(renderer, output, &layers::ABOVE, view.scale));
+    for part in [layers::FRONT, layers::POPUPS] {
+        out.extend(layer_elements(renderer, output, part, view.scale));
+    }
     out.extend(elements(parts, renderer, &overlay, &screen));
     let list = scene.layer_list(chora_scene::ROOT);
     out.extend(elements(parts, renderer, &list, view));
-    out.extend(layer_elements(renderer, output, &layers::BELOW, view.scale));
+    out.extend(layer_elements(renderer, output, layers::BACK, view.scale));
     settle_backdrops(parts.assets, &mut out, view.scale);
     let assets = &mut *parts.assets;
     assets
@@ -438,11 +431,24 @@ fn backdrop_of<R: MeshRenderer>(element: &mut SceneElement<R>) -> Option<&mut Ba
     }
 }
 
-/// The layer surfaces of an output on some layers, front first.
+/// The elements of a surface and its subsurfaces at a place of an output.
+fn tree_elements<R: MeshRenderer>(
+    renderer: &mut R,
+    surface: &WlSurface,
+    at: Point<i32, Logical>,
+    scale: f64,
+) -> Vec<SceneElement<R>> {
+    let at = at.to_f64().to_physical(scale).to_i32_round::<i32>();
+    let kind = Kind::Unspecified;
+    render_elements_from_surface_tree(renderer, surface, at, scale, 1.0, kind)
+}
+
+/// The elements of one part of the layer surfaces of an output, front
+/// first.
 fn layer_elements<R>(
     renderer: &mut R,
     output: &Output,
-    layers: &[Layer],
+    (layers, kind): layers::Part,
     scale: f64,
 ) -> Vec<SceneElement<R>>
 where
@@ -451,17 +457,25 @@ where
     let map = layer_map_for_output(output);
     let mut out = Vec::new();
     for layer in layers {
-        for surface in map.layers_on(*layer).rev() {
+        for surface in map.layers_on(layer).rev() {
             let Some(geo) = map.layer_geometry(surface) else {
                 continue;
             };
-            let elements = surface.render_elements::<WaylandSurfaceRenderElement<R>>(
-                renderer,
-                geo.loc.to_physical_precise_round(scale),
-                Scale::from(scale),
-                1.0,
-            );
-            out.extend(elements.into_iter().map(SceneElement::Surface));
+            let body = surface.wl_surface();
+            let mut parts = Vec::new();
+            if kind.contains(WindowSurfaceType::POPUP) {
+                let popups = PopupManager::popups_for_surface(body);
+                parts.extend(popups.map(|(popup, offset)| {
+                    let at = offset - popup.geometry().loc;
+                    (popup.wl_surface().clone(), at)
+                }));
+            }
+            if kind.contains(WindowSurfaceType::TOPLEVEL) {
+                parts.push((body.clone(), Point::default()));
+            }
+            for (part, at) in parts {
+                out.extend(tree_elements(renderer, &part, geo.loc + at, scale));
+            }
         }
     }
     out

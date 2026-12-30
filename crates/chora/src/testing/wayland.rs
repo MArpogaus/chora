@@ -452,15 +452,7 @@ impl Wayland {
         (at, size): ((i32, i32), (i32, i32)),
     ) -> Popup {
         let popup = self.open_popup(core, parent, serial, (size, Some(at)));
-        if let Some(serial) = self.app.surfaces[popup.index].pending.take() {
-            popup.xdg.ack_configure(serial);
-        }
-        self.show(
-            core,
-            &popup.surface,
-            size,
-            (wl_shm::Format::Argb8888, 0xff00_ff00),
-        );
+        self.attach_popup(core, &popup, size);
         popup
     }
 
@@ -745,6 +737,15 @@ impl Wayland {
     /// Commits a transparent buffer of a size to a layer surface.
     pub fn attach_layer(&mut self, core: &mut Core, layer: &LayerSurface, size: (i32, i32)) {
         self.show(core, &layer.surface, size, (wl_shm::Format::Argb8888, 0));
+    }
+
+    /// Acks the configure of a popup and attaches a green buffer to it.
+    pub fn attach_popup(&mut self, core: &mut Core, popup: &Popup, size: (i32, i32)) {
+        if let Some(serial) = self.app.surfaces[popup.index].pending.take() {
+            popup.xdg.ack_configure(serial);
+        }
+        let green = (wl_shm::Format::Argb8888, 0xff00_ff00);
+        self.show(core, &popup.surface, size, green);
     }
 
     fn show(

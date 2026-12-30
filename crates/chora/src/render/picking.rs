@@ -1,9 +1,9 @@
 //! Finding the surface or node under a point of an output.
 
 use super::{
-    InputMode, Layer, Logical, Node, NodeKind, Output, Placed, Placing, Point, ROOT, Scene, Spot,
-    State, Transform, WindowSurfaceType, WlSurface, content_size, flat, layers, location_and_scale,
-    mesh, node_size, overlay_id, space,
+    InputMode, Logical, Node, NodeKind, Output, Placed, Placing, Point, ROOT, Scene, Spot, State,
+    Transform, WindowSurfaceType, WlSurface, content_size, flat, layers, location_and_scale, mesh,
+    node_size, overlay_id, space,
 };
 
 /// The position of the window geometry of a surface node in the scene.
@@ -42,15 +42,15 @@ pub fn surface_under(state: &State, spot: &Spot) -> Option<Under> {
             plane: None,
         });
     }
-    let layer = |layers: &[Layer]| {
-        layers::surface_under(&spot.output, layers, spot.local).map(|(surface, loc, _)| Under {
+    let layer = |part| {
+        layers::surface_under(&spot.output, part, spot.local).map(|(surface, loc)| Under {
             surface,
             location: loc.to_f64() + offset,
             node: None,
             plane: None,
         })
     };
-    if let Some(under) = layer(&layers::ABOVE) {
+    if let Some(under) = layer(layers::FRONT).or_else(|| layer(layers::POPUPS)) {
         return Some(under);
     }
     let overlay = state.scene.hit_list(&overlay_id(&spot.output.name()));
@@ -67,7 +67,7 @@ pub fn surface_under(state: &State, spot: &Spot) -> Option<Under> {
     match scene_under(state, spot, &state.scene.hit_list(ROOT), spot.scene) {
         Target::Surface(under) => Some(under),
         Target::Blocked => None,
-        Target::Nothing => layer(&layers::BELOW),
+        Target::Nothing => layer(layers::BACK),
     }
 }
 
@@ -82,9 +82,8 @@ pub fn node_under(state: &State, spot: &Spot) -> Option<String> {
 /// point that its plane maps to the pointer.
 /// The overlay of the output first, in its coordinates (D43).
 pub fn node_hit(state: &State, spot: &Spot) -> Option<(String, Point<f64, Logical>)> {
-    if state.lock.is_some()
-        || layers::surface_under(&spot.output, &layers::ABOVE, spot.local).is_some()
-    {
+    let covered = |part| layers::surface_under(&spot.output, part, spot.local).is_some();
+    if state.lock.is_some() || covered(layers::FRONT) || covered(layers::POPUPS) {
         return None;
     }
     let overlay = state.scene.hit_list(&overlay_id(&spot.output.name()));

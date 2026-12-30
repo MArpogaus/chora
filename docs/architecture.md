@@ -84,7 +84,9 @@ protocols define their position. Smithay's `PopupManager` and `LayerMap` do
 this work. Layer surfaces, for example panels and launchers, sit in the
 coordinates of their output, outside its camera, so a panel stays in place
 when a plugin pans the scene. The background and bottom layers are below the
-scene, the top and overlay layers above it. A panel reserves an exclusive
+scene, the top and overlay layers above it. A popup shows above the scene
+also when its panel is below, so the calendar of a panel that a full-screen
+window may cover stays in sight. A panel reserves an exclusive
 zone, and an IPC client reserves space with `output.reserve`; the rest of
 the output is its **work area**. A layer surface that names no output shows
 where the person works: after a key on the output with the keyboard, after
