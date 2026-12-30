@@ -11,16 +11,25 @@
 # and shows black when a locker dies: keep-locked, which Lock runs in a unit
 # of its own, as a child where no user manager runs, then starts it again,
 # once a second, until the person unlocks. It writes 0 when the screen is
-# locked, or the status of a locker that never locked it.
+# locked, or the status of a locker that never locked it. A restart or a shut
+# down that the system refuses is a notice too.
 # Usage: sh power.sh [lock|logout|restart|shutdown]
 #   CHORA_MENU    the menu command (default fuzzel); it gets --dmenu
 #   CHORA_LOCKER  the lock command (default swaylock); it stays in the
 #                 foreground until the person unlocks, and with --ready-fd 1
 #                 it writes an empty line when the screen is locked
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
-de*) lock="Sperren" logout="Abmelden" restart="Neustart" shutdown="Herunterfahren" prompt="Ausschalten  " nolock="Sperren fehlgeschlagen" unlocked="Der Bildschirm ist nicht gesperrt." ;;
-*) lock="Lock" logout="Log out" restart="Restart" shutdown="Shut down" prompt="Power  " nolock="Cannot lock the screen" unlocked="The screen is not locked." ;;
+de*) lock="Sperren" logout="Abmelden" restart="Neustart" shutdown="Herunterfahren" prompt="Ausschalten  " nolock="Sperren fehlgeschlagen" unlocked="Der Bildschirm ist nicht gesperrt."
+    norestart="Neustart nicht möglich" noshutdown="Herunterfahren nicht möglich"
+    refused="Das System hat es abgelehnt. Vielleicht ist noch jemand angemeldet, oder es wird gerade etwas installiert." ;;
+*) lock="Lock" logout="Log out" restart="Restart" shutdown="Shut down" prompt="Power  " nolock="Cannot lock the screen" unlocked="The screen is not locked."
+    norestart="Cannot restart" noshutdown="Cannot shut down"
+    refused="The system refused it. Maybe someone else is logged in, or something is being installed." ;;
 esac
+tell() {
+    command -v notify-send >/dev/null 2>&1 && notify-send -a Power -u critical "$1" "$2"
+    exit 1
+}
 name_locker() {
     locker=${CHORA_LOCKER:-swaylock}
     runtime=$(. "$(dirname "$0")/runtime.sh" && echo "$runtime")
@@ -72,8 +81,7 @@ case $choice in
     done
     [ "$ended" != 0 ] || exit 0
     echo "power.sh: $locker did not lock the screen" >&2
-    command -v notify-send >/dev/null 2>&1 && notify-send -a Power -u critical "$nolock" "$unlocked"
-    exit 1
+    tell "$nolock" "$unlocked"
     ;;
 keep-locked)
     name_locker
@@ -86,6 +94,6 @@ keep-locked)
     fi
     exec loginctl terminate-user "${USER:-$(id -un)}"
     ;;
-"$restart" | restart) exec systemctl reboot ;;
-"$shutdown" | shutdown) exec systemctl poweroff ;;
+"$restart" | restart) systemctl reboot || tell "$norestart" "$refused" ;;
+"$shutdown" | shutdown) systemctl poweroff || tell "$noshutdown" "$refused" ;;
 esac
