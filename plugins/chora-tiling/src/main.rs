@@ -352,7 +352,7 @@ fn launch(argv: &[String]) -> ExitCode {
     }
     let dirs = theme::config_dirs();
     let line = match theme::launch_line(program, rest, &dirs, theme::written_scheme(&dirs)) {
-        Ok(line) => line,
+        Ok(line) => picker::on_current_screen(line),
         Err(err) => {
             tell_launch_error(&err);
             return cannot_start(program, &err);
@@ -477,7 +477,7 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
     }
     let scheme = theme::written_scheme(dirs);
     let fuzzel = match theme::launch_line("fuzzel", &[], dirs, scheme) {
-        Ok(line) => line,
+        Ok(line) => picker::on_current_screen(line),
         Err(err) => {
             tell_launch_error(&err);
             return ExitCode::FAILURE;

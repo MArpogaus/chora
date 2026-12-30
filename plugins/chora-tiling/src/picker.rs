@@ -7,6 +7,34 @@ use chora_scene::{Command, Event, NodeKind, PropsUpdate};
 
 use serde_json::{Value, json};
 
+/// The command line of a fuzzel with the screen where the person works, as
+/// tiling knows it: the core cannot tell a screen without a window from its
+/// keyboard. Another program, and one screen, need no name.
+pub(crate) fn on_current_screen(mut line: Vec<String>) -> Vec<String> {
+    if line.first().is_none_or(|program| program != "fuzzel") {
+        return line;
+    }
+    let tags = launch_conn().map(|mut conn| tags(&mut conn));
+    if let Some(name) = tags.ok().as_ref().and_then(current_of_many) {
+        line.splice(1..1, ["--output".to_owned(), name.to_owned()]);
+    }
+    line
+}
+
+/// The name of the current output in an answer of `get_tags` that has more
+/// than one.
+fn current_of_many(tags: &Value) -> Option<&str> {
+    let outputs = tags["outputs"].as_array().filter(|all| all.len() > 1)?;
+    outputs.iter().find(|output| output["focused"] == true)?["name"].as_str()
+}
+
+/// The tags of every output, or null when tiling does not answer.
+fn tags(conn: &mut Conn) -> Value {
+    let params = json!({"client": NAME, "method": "get_tags", "params": {}});
+    conn.call_within("methods.call", params, std::time::Duration::from_secs(1))
+        .unwrap_or_default()
+}
+
 /// Ends the fuzzel that this process started.
 pub(crate) fn close_fuzzel() {
     let me = std::process::id().to_string();
@@ -42,12 +70,7 @@ pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
         },
     });
     let _ = conn.apply(scrims.collect());
-    let view = |conn: &mut Conn| {
-        let params = json!({"client": NAME, "method": "get_tags", "params": {}});
-        conn.call_within::<_, Value>("methods.call", params, std::time::Duration::from_secs(1))
-            .map(|tags| looks::view(&tags))
-            .unwrap_or_default()
-    };
+    let view = |conn: &mut Conn| looks::view(&tags(conn));
     let shown = view(&mut conn);
     while running() {
         let pressed = matches!(
@@ -73,4 +96,23 @@ pub(crate) fn ask_while_watched<T: Send>(ask: impl FnOnce() -> T + Send) -> T {
         asked.store(true, Ordering::Relaxed);
         answer
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::current_of_many;
+
+    /// A simulated user on two screens: the list of programs came up on the
+    /// laptop while the person worked on the monitor.
+    #[test]
+    fn a_picker_names_the_current_screen_of_two() {
+        let laptop = json!({"name": "eDP-1", "focused": false});
+        let monitor = json!({"name": "DP-1", "focused": true});
+        let both = json!({"outputs": [laptop, monitor]});
+        assert_eq!(current_of_many(&both), Some("DP-1"));
+        assert_eq!(current_of_many(&json!({"outputs": [monitor]})), None);
+        assert_eq!(current_of_many(&json!(null)), None);
+    }
 }
