@@ -576,6 +576,7 @@ fn remove_device(state: &mut State, node: DrmNode) {
         tty.gpus.as_mut().remove_node(&device.render_node);
         state.loop_handle.remove(device.token);
     }
+    state.settle_outputs();
 }
 
 /// Creates and removes outputs after the connectors of a GPU changed.
@@ -600,6 +601,7 @@ fn scan(state: &mut State, node: DrmNode) {
             _ => {}
         }
     }
+    state.settle_outputs();
 }
 
 fn connect(state: &mut State, node: DrmNode, connector: &connector::Info, crtc: crtc::Handle) {

@@ -172,7 +172,8 @@ configure the outputs. Every output of the backend is a head of the
 protocol, also while it is off. A head can get a mode, a position, a
 transform and a scale, or turn off. The core tests a configuration as a
 whole before it applies it. If one part fails, the core changes nothing and
-answers `failed`. One output must stay on. After a change, the core places
+answers `failed`. One output must stay on. When the last monitor that is on
+goes away, the core turns on an output that was off. After a change, the core places
 the layer surfaces again and announces the outputs to plugins (see
 [API](api.md#ipc-methods)). On winit, the window decides the mode, and the
 output cannot turn off. Headless outputs accept every change; tests add and
