@@ -35,4 +35,12 @@
 | install | Fedora not yet: wl-copy missing in construct, an old settings file, live-check not in the package. Arch: libdisplay-info 0.4, jq not in the docs | session, docs |
 | render | the GPU reset has never met a real one: ZBook, `amdgpu_gpu_recover` in debugfs on a spare console | owner's check |
 
+| ipc | A client can hold the core with requests that chora never counts (sync, set_minimized): wayland-backend loops until nothing is left | January, upstream |
+| session | Only the laptop shows: `OOMPolicy` of a unit from `choractl run`; swaylock that loses its connection ends like an unlock; a uwsm login | owner's check, January |
+| outputs | Only the laptop shows: lid at a monitor, log in with the lid closed, another monitor over a suspend, Ctrl+Alt+F3 and back, xp at 150 % over a login | owner's check |
+| outputs | an older chora refuses a settings.yaml with `display:`; three screens in an L can overlap after a scale | hand-over |
+| xp | P1 was in the core: Smithay's subtraction of opaque regions skips a piece, each look with 3 overlapping windows redraws for ever (b6e5fcb2) | to read; upstream report is the owner's choice |
+| session | Start menu and Turn Off of xp stay after a lock and ignore Escape | xp, with fa254fcf of clipboard |
+| construct | F11 could not be reproduced in nine restarts | open |
+
 Users, both rounds "not yet": Beatrix (tiling) for E and D; Rolf (xp) for A, B, C; Hanna (construct) for 1; Paul (mc) for 7 and 5. Replay all four on the repaired code.

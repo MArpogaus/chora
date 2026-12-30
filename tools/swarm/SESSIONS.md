@@ -36,3 +36,8 @@ Run the ratchets after each combination, before the push. What runs per frame is
 | clients | in wt/rev, not built: D, D2 | E |
 | text-size | design agreed: 100, 125, 150; no GSettings; scale on the root group, text sharp in the core (49 lines) | all |
 | space-two | steps 1 to 3 drafted, tip 7f42d7c8 | step 4 a window on each screen; merges swarm/construct when that is done; the burn on a change of screen is unproven |
+
+Tips after the final reports of 21:15: input bd30cc2c (plus Super+question), outputs aab03479, render 74464d11, ipc b6ca205a, session 843c556b, tiling 7483dd9b,
+xp b6e5fcb2, services 1b37541a, text-size 9f964e56 (merges after mc), clipboard fe395d1c, space-two 7f42d7c8; construct and mc still work.
+Taken into group 6 (branch hold/g6, local): services up to 67f51316, input up to 4f0367a7, outputs up to 8ce92698, session 3 of 14, xp up to 6d1f9e20, ipc 3.
+Next: after group 6 is pushed the sessions rebase the rest themselves into `swarm/AREA-2`; I read and take.
