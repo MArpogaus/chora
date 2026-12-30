@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The scripts of a session: the lock, the log out and the next login.
+"""The scripts of a session: the lock, the log out, the next login and its view.
 
-flavors/shared/power.sh and idle.sh and dist/session/chora-session run with stand-ins of the programs of the system in a
+flavors/shared/power.sh and idle.sh and dist/session/chora-session and
+chora-flavor run with stand-ins of the programs of the system in a
 folder of the test. The stand-in of swaylock covers the screen until it gets
 SIGUSR1, as the real one does, and writes one line for each start.
 
@@ -249,6 +250,35 @@ class Logins(Scripts):
         for before in ("active\n", "online\n", "Failed to connect to bus: Connection refused\n"):
             self.assertEqual(self.login(before), 1, before)
         self.assertEqual(self.called(" stop ") + self.called(" start "), [])
+
+
+class Flavor(Scripts):
+    """What chora-flavor does before a look starts."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake("systemctl", SYSTEMCTL)
+        self.fake("loginctl", "#!/bin/sh\n")
+        self.fake("dbus-update-activation-environment", "#!/bin/sh\n")
+        (self.fakes / ".config/chora/flavors/own").mkdir(parents=True)
+
+    def start(self):
+        self.assertEqual(self.run_script(ROOT / "dist" / "session" / "chora-flavor", "own"), 0)
+        calls = self.lines("calls")
+        self.assertEqual(calls[-1], "systemctl --user start --no-block chora-own.target")
+        return calls
+
+    def test_the_view_of_the_login_loads_before_the_look_starts(self):
+        self.assertNotIn("choractl view load login", self.start())
+        (self.fakes / ".config/chora/views").mkdir()
+        (self.fakes / ".config/chora/views/login.yaml").write_text("name: login\n")
+        self.assertEqual(self.start().count("choractl view load login"), 1)
+
+    def test_a_broken_view_keeps_nobody_out(self):
+        (self.fakes / ".config/chora/views").mkdir()
+        (self.fakes / ".config/chora/views/login.yaml").write_text("name: other\n")
+        (self.fakes / "no-core").touch()
+        self.start()
 
 
 if __name__ == "__main__":

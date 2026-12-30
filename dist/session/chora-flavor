@@ -4,7 +4,10 @@
 # The startup command of a chora session: imports the variables of chora
 # into the systemd user manager, tells systemd that chora is ready, and
 # starts the target of a flavor. Under uwsm, `uwsm finalize` does the
-# import and the notification (D50). Not for nested use: the variables
+# import and the notification (D50). Before the flavor starts it loads the
+# view `login` of the person, chora/views/login.yaml of the config directory:
+# the core reads no file, so the settings of the touchpad and of the key
+# repeat come from there. Not for nested use: the variables
 # would reach the units of the host session.
 # Usage: chora -- chora-flavor NAME
 set -eu
@@ -81,5 +84,8 @@ for session in $(loginctl show-user "$(id -u)" -p Sessions --value 2>/dev/null);
 done
 if [ -z "$other" ]; then
     systemctl --user stop xdg-desktop-portal.service 2>/dev/null || true
+fi
+if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/chora/views/login.yaml" ]; then
+    choractl view load login >/dev/null || echo "chora-flavor: the view login did not load" >&2
 fi
 exec systemctl --user start --no-block "chora-$name.target"

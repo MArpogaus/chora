@@ -100,7 +100,7 @@ Put the binaries on `PATH`. The plugins start programs with
 | `~/.config/chora/chora-notify.yaml` | options of the notifications |
 | `~/.config/chora/chora-assistant.yaml` | options of the voice HUD and chat |
 | `~/.config/chora/clients.yaml` | names and grants of client sockets |
-| `~/.config/chora/views/` | views |
+| `~/.config/chora/views/` | views; `login.yaml` loads at each login, for example the settings of the touchpad |
 
 `chora-tiling --print-config` prints every option. Copy the output into
 the file and change it there. The full list is in
