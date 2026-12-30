@@ -5,7 +5,7 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-30)
-- dev = 8b20b0249 (12-30): Alt+Tab by last use in xp, tiling and construct (mc has pages, no Alt+Tab); what the last five users found
+- dev = 1be212f77 (12-30): Alt+Tab by last use in xp, tiling and construct (mc has pages, no Alt+Tab); what the last five users found
   is repaired or in the open list. The core does not leak (`reports/long-runs.md`). The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
 - **Steps 1 to 6 are done, 7 runs:** eleven rounds, nineteen users, each finding with its outcome in `reports/users-12-28.md`. The last
@@ -48,7 +48,7 @@ notes tight. Push back on contradictions.
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
 | 12-29 | done: microphone, glass chat scrolls, Alt+Tab in tiling; users in all four looks; **first takes of all four films**, looked through |
-| 12-30 | done: memory of the core settled, users in construct and xp, five tours at 1920x1200. A click into a loading face lost the keyboard: 1be212f77 |
+| 12-30 | done: memory of the core settled, users in construct and xp, five tours at 1920x1200. A click into a loading face lost the keyboard: fixed |
 | 12-31 | pictures of the tours looked through, what the users find; long run of xp |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
 | 01-02 | final takes; only repairs of what is red. Hand-over written |
