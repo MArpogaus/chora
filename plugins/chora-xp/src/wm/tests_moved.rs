@@ -805,6 +805,44 @@ mod family {
         assert_eq!(wm.focused.as_deref(), Some("s1"));
     }
 
+    /// The desktop portal names the window that asks a moment after its
+    /// dialog came, when the person has clicked that window already: the
+    /// dialog goes above it then, and no other window or dialog changes
+    /// its place. A parent that goes frees the dialog again.
+    #[test]
+    fn a_dialog_that_names_its_window_late_goes_above_it() {
+        let core = FakeCore::start().selecting();
+        let mut wm = wm_on_kit_core(&core, "family-late");
+        for id in ["s2", "s1", "s3", "s4"] {
+            surface(&core.model(), id);
+            wm.event(created(id, None)).unwrap();
+            let commands = wm.resized(id, [400, 300]);
+            wm.apply(commands).unwrap();
+        }
+        let commands = wm.open_help(0, None);
+        wm.apply(commands).unwrap();
+        let commands = wm.activate("s4");
+        wm.apply(commands).unwrap();
+        let order = |ids: [&str; 5]| ids.map(String::from);
+        let help = "xp-dlg-help";
+        let apart = order(["xp-win-s2", "xp-win-s1", "xp-win-s3", help, "xp-win-s4"]);
+        assert_eq!(stack(&core), apart);
+        let changed = |parent: Option<&str>| {
+            let mut event = json!({"event": "surface.changed", "surface": "s2",
+                "size": [400, 300]});
+            if let Some(parent) = parent {
+                event["parent"] = json!(parent);
+            }
+            wire(event)
+        };
+        wm.event(changed(Some("s1"))).unwrap();
+        let above = order(["xp-win-s1", "xp-win-s2", "xp-win-s3", help, "xp-win-s4"]);
+        assert_eq!(stack(&core), above);
+        assert_eq!(wm.focused.as_deref(), Some("s4"), "the keys stay");
+        wm.event(changed(None)).unwrap();
+        assert_eq!(stack(&core), apart);
+    }
+
     /// What `state.get` tells of the stack, and what a restart finds.
     #[test]
     fn the_state_and_a_restart_know_the_dialog_above_its_window() {
