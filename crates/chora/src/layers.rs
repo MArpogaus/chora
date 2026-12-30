@@ -259,17 +259,29 @@ impl State {
     }
 
     /// The topmost layer surface that takes the keyboard as long as it is
-    /// mapped, as a launcher does.
+    /// mapped, as a launcher does. A layer whose client has no keyboard
+    /// takes none, since nobody would hear a key, Escape too: Smithay
+    /// gives a client with an old `wl_seat` no keyboard when the runtime
+    /// directory is full.
     pub fn exclusive_layer(&self) -> Option<WlSurface> {
         self.all_outputs().iter().find_map(|output| {
             let map = layer_map_for_output(output);
             ABOVE.iter().find_map(|layer| {
                 map.layers_on(*layer)
                     .rev()
-                    .find(|l| self.interactivity(l) == KeyboardInteractivity::Exclusive)
+                    .find(|l| {
+                        self.interactivity(l) == KeyboardInteractivity::Exclusive
+                            && self.hears_keys(l.wl_surface())
+                    })
                     .map(|l| l.wl_surface().clone())
             })
         })
+    }
+
+    /// Whether the client of a surface has a keyboard that Smithay knows.
+    fn hears_keys(&self, surface: &WlSurface) -> bool {
+        let client = smithay::reexports::wayland_server::Resource::client(surface);
+        client.is_some_and(|client| self.keyboard().client_keyboards(&client).next().is_some())
     }
 }
 

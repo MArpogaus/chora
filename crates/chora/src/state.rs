@@ -2338,6 +2338,22 @@ mod tests {
         assert!(wayland.popup_done(&stale), "only an event of the client");
     }
 
+    /// A launcher that got no keymap, as while the runtime directory is
+    /// full, hears no key: the window keeps the keyboard, and the look its
+    /// keys. With a keyboard the launcher takes it.
+    #[test]
+    fn a_launcher_without_a_keyboard_leaves_it_to_the_window() {
+        let (mut core, _wayland, mut wm, first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let mut fuzzel = Wayland::connect(&mut core);
+        fuzzel.have_keyboard(&mut core, false);
+        let launcher = fuzzel.launcher(&mut core);
+        assert_eq!(keyboard(&core), Some(id(&first)));
+        fuzzel.have_keyboard(&mut core, true);
+        assert_eq!(keyboard(&core), Some(launcher.surface.id().protocol_id()));
+    }
+
     /// A press and a release of F10: the serial of the release.
     fn menu_key(core: &mut Core, wayland: &mut Wayland) -> u32 {
         let f10 = smithay::input::keyboard::Keycode::new(76);

@@ -127,6 +127,7 @@ struct App {
     copy_offered: Option<bool>,
     output: Option<WlOutput>,
     seat: Option<WlSeat>,
+    keyboard: Option<WlKeyboard>,
     shm: Option<WlShm>,
     data_manager: Option<WlDataDeviceManager>,
     data_device: Option<WlDataDevice>,
@@ -428,6 +429,19 @@ impl Wayland {
         self.app.exports.push(export);
         self.roundtrip(core);
         self.app.exported.take().expect("a handle")
+    }
+
+    /// Lets the keyboard of the client go, as one that got no keymap has
+    /// none, or takes one again.
+    pub fn have_keyboard(&mut self, core: &mut Core, have: bool) {
+        if let Some(keyboard) = self.app.keyboard.take() {
+            keyboard.release();
+        }
+        if have {
+            let seat = self.app.seat.as_ref().expect("wl_seat");
+            self.app.keyboard = Some(seat.get_keyboard(&self.queue.handle(), ()));
+        }
+        self.roundtrip(core);
     }
 
     /// Ends the exports of the client.
@@ -1310,7 +1324,7 @@ impl Dispatch<WlOutput, ()> for App {
 
 impl Dispatch<WlSeat, ()> for App {
     fn event(
-        _: &mut Self,
+        app: &mut Self,
         seat: &WlSeat,
         event: wl_seat::Event,
         (): &(),
@@ -1322,7 +1336,7 @@ impl Dispatch<WlSeat, ()> for App {
         } = event
         {
             if c.contains(wl_seat::Capability::Keyboard) {
-                seat.get_keyboard(qh, ());
+                app.keyboard = Some(seat.get_keyboard(qh, ()));
             }
             if c.contains(wl_seat::Capability::Pointer) {
                 seat.get_pointer(qh, ());
