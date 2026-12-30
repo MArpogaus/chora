@@ -52,6 +52,7 @@ use smithay::{
 };
 
 mod picking;
+mod pictures;
 mod textures;
 
 pub use picking::{
@@ -1038,13 +1039,14 @@ pub(crate) fn node_size(state: &State, node: &Node) -> [f64; 2] {
 }
 
 /// Sends frame callbacks for one output: every frame to the toplevels that
-/// it shows, once per second to the others, so that hidden clients do not
-/// draw for nothing. Taskbars learn the toplevels on the output too.
+/// it shows, itself or as a picture, once per second to the others, so that
+/// hidden clients do not draw for nothing. Taskbars learn the toplevels on the output too.
 ///
 /// Smithay sends every frame to a surface whose primary output is
 /// this one, and applies the throttle only to the others.
 pub fn send_frames(state: &mut State, output: &Output) {
     let visible = shown_surfaces(state, output);
+    let pictured = pictures::pictured_surfaces(state, output);
     let time = state.time.now().saturating_duration_since(state.start_time);
     for (id, window) in &state.windows {
         let on_output = visible.contains(id);
@@ -1053,7 +1055,7 @@ pub fn send_frames(state: &mut State, output: &Output) {
         } else {
             window.output_leave(output);
         }
-        let primary = on_output.then(|| output.clone());
+        let primary = (on_output || pictured.contains(id)).then(|| output.clone());
         window.send_frame(output, time, Some(Duration::from_secs(1)), |_, _| {
             primary.clone()
         });
@@ -1113,8 +1115,9 @@ pub fn take_feedback(state: &State, output: &Output) -> OutputPresentationFeedba
         return feedback;
     }
     let visible = shown_surfaces(state, output);
+    let pictured = pictures::pictured_surfaces(state, output);
     for (id, window) in &state.windows {
-        if visible.contains(id) {
+        if visible.contains(id) || pictured.contains(id) {
             window.take_presentation_feedback(&mut feedback, primary, flags);
         }
     }
