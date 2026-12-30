@@ -617,12 +617,9 @@ mod tests {
             [PathBuf::from("/flavor"), shared, "/usr/share".into()]
         );
         let names: Vec<String> = (desktop_entry::applications_in(&dirs[1..2]).into_iter())
-            .map(|entry| entry.name)
+            .map(|entry| entry.exec)
             .collect();
-        assert!(
-            names.contains(&"Chat with a helper".to_owned()),
-            "{names:?}"
-        );
+        assert!(names.contains(&HELPER_PROGRAM.to_owned()), "{names:?}");
     }
 
     #[test]
