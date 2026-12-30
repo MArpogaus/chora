@@ -1832,7 +1832,7 @@ group deeper in the tree has no effect.</p>
 <tr>
 <td><code>clip</code></td>
 <td>group, rect, image, shader</td>
-<td><code>{"radius": r}</code>: the node and its descendants show only inside its size, with corners rounded by <code>r</code> logical pixels, and take pointer input only there; the node becomes a layer; <code>null</code> removes the clip</td>
+<td><code>{"radius": r}</code>: the node and its descendants show only inside its size, with corners rounded by <code>r</code> logical pixels, and take pointer input only there; the node becomes a layer; the popups of the windows in a group that only clips show in front of the group and outside its size, but not under a mesh, an effect or a plane; <code>null</code> removes the clip</td>
 </tr>
 <tr>
 <td><code>effects</code></td>
@@ -2023,7 +2023,7 @@ layer in <code>uniform sampler2D tex</code> at <code>varying vec2 v_uv</code>. <
 the scene does; a flame that rises therefore rises toward small <code>v_uv.y</code>.
 A shader node and an effect may use <code>uniform float alpha</code>,
 <code>uniform vec2 size</code> (the texture size in pixels), <code>uniform float time</code>
-(seconds), <code>uniform float scale</code> and their own <code>float</code> and <code>vec2</code> to
+(seconds, from 0 again each hour), <code>uniform float scale</code> and their own <code>float</code> and <code>vec2</code> to
 <code>vec4</code> uniforms. <code>scale</code> is the number of texture pixels per logical
 pixel, so a radius in logical pixels is <code>radius * scale</code>; it drops below
 the output scale for a plane far from the eye, and the core sets it over a
@@ -2663,7 +2663,7 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 </tr>
 <tr>
 <td><code>surface.requested</code></td>
-<td>surface id and <code>request</code>: <code>activate</code>, <code>close</code>, <code>fullscreen</code>, <code>unfullscreen</code>, <code>maximize</code>, <code>unmaximize</code> or <code>minimize</code>; a client or a taskbar asks, and plugins decide</td>
+<td>surface id and <code>request</code>: <code>activate</code>, <code>close</code>, <code>fullscreen</code>, <code>unfullscreen</code>, <code>maximize</code>, <code>unmaximize</code> or <code>minimize</code>; a client or a taskbar asks, and plugins decide. <code>asked: true</code> on an <code>activate</code> says that the person stands behind it and pressed nothing since: a taskbar asks, the activation token names the last press that its client got, or a program that they started in the last 10 s has not used its token yet. Without <code>asked</code>, the client asks on its own, maybe while the person types elsewhere, so a look only marks the window</td>
 </tr>
 <tr>
 <td><code>node.requested</code></td>
@@ -3741,7 +3741,8 @@ the file that it points to gets the settings. <code>settings.set</code> answers 
 settings. A
 wrong value gets the error <code>-32602</code> and changes nothing. A change that the
 plugin cannot apply is taken back and not saved, also by <code>settings.reload</code>. A change that the plugin cannot save
-stays applied until the next start, and the caller gets the error.
+stays applied until the next start, and the caller gets the error. That
+includes a file with an edit by hand that no <code>settings.reload</code> took.
 In <code>methods.list</code>, the schema of <code>settings.set</code> lists every setting.
 On a client socket, <code>settings.set</code> and <code>settings.reload</code> need the
 capability <code>methods.privileged</code> besides <code>methods.call</code>.</p>
@@ -3865,7 +3866,7 @@ there is no session bus) the two methods still serve the plugins.</p>
 <tr>
 <td><code>notify.show</code></td>
 <td><code>summary</code>, the bold title (required); <code>body</code>, the text under it; <code>app</code>, the caller; <code>icon</code>, a name of the icon theme or a path; <code>replaces</code>, the id of an earlier notice to replace in place, or null (a notice with the same words that still shows or waits is replaced all the same); <code>expire_ms</code>, how long it shows: <code>-1</code> (the default) for the shortest time of the settings, another time is kept as it is, and such a notice shows at once, before the one on screen, which comes back after it; <code>0</code> until a click; <code>urgency</code>, <code>normal</code> or <code>critical</code> (a critical one stays until a click, whatever <code>expire_ms</code> says)</td>
-<td><code>{id}</code>, the id of the notice; it shows after the cards before it, but one that ends by itself never waits for one that does not</td>
+<td><code>{id}</code>, the id of the notice; it shows after the cards before it, a critical one after the card on screen; one that ends by itself waits for no click, only for the turn of each critical one, the shortest time</td>
 </tr>
 <tr>
 <td><code>notify.close</code></td>

@@ -1378,8 +1378,10 @@ the experiments <code>chora-mc</code> and <code>chora-construct</code>.</p>
   first version with mouse selection.</li>
 <li>fontconfig: chora-mc looks up its font faces with it.</li>
 </ul>
-<p>The tiling look starts these programs: waybar, fuzzel, swaybg,
-swaylock, swayidle, kanshi and foot. The RPM recommends all but fuzzel.
+<p>Every look locks the screen with swaylock, and by itself with swayidle: after
+5 minutes and before sleep. Without them a closed lid opens to your windows.
+The tiling look also starts waybar, fuzzel, swaybg, kanshi and foot. The RPM
+recommends all but fuzzel.
 The terminal of the tiling look and of chora-mc needs foot 1.26 or later:
 older versions do not know the sections for the colors of the themes.
 On Arch Linux, install them as optional dependencies:</p>
@@ -1446,7 +1448,7 @@ there.</p>
 </tr>
 <tr>
 <td><code>~/.config/chora/views/</code></td>
-<td>views</td>
+<td>views; <code>login.yaml</code> loads at each login, for example the settings of the touchpad</td>
 </tr>
 </tbody>
 </table>

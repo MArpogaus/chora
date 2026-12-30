@@ -1683,6 +1683,10 @@ windows, and these events would make new windows of them.</p>
   window manager that cannot start leaves no black screen. A window
   manager that said hello and then crashes leaves the core running.</li>
 </ul>
+<p>A reset of the GPU takes the GL context of the core. On a TTY the context
+tells it, and the next frame makes a new renderer and draws the scene again
+from the buffers of the clients. A program whose own context went with the
+reset has to draw again itself.</p>
 <p>The core places popups, subsurfaces and layer surfaces itself, because the
 protocols define their position. Smithay's <code>PopupManager</code> and <code>LayerMap</code> do
 this work. Layer surfaces, for example panels and launchers, sit in the
@@ -1768,7 +1772,10 @@ configure the outputs. Every output of the backend is a head of the
 protocol, also while it is off. A head can get a mode, a position, a
 transform and a scale, or turn off. The core tests a configuration as a
 whole before it applies it. If one part fails, the core changes nothing and
-answers <code>failed</code>. One output must stay on. After a change, the core places
+answers <code>failed</code>. One output must stay on. When the last monitor that is on
+goes away, the core turns on an output that was off. While the lid of a
+laptop is closed and a monitor is on, its panel is off, since a closed lid
+does not unplug it; the panel lights again when the lid opens. After a change, the core places
 the layer surfaces again and announces the outputs to plugins (see
 <a href="../api/#ipc-methods">API</a>). On winit, the window decides the mode, and the
 output cannot turn off. Headless outputs accept every change; tests add and
@@ -1991,6 +1998,21 @@ requests that arrived, also those of waiting transactions and
 <td>32 keys, 1 KiB per key or value, 4 KiB in all</td>
 <td>the core rejects the command</td>
 </tr>
+<tr>
+<td>popups of a Wayland client</td>
+<td>128 at a time</td>
+<td>the core closes the new popup at once</td>
+</tr>
+<tr>
+<td>levels of subsurfaces</td>
+<td>64</td>
+<td>the core ends the client with a protocol error</td>
+</tr>
+<tr>
+<td>parents of a popup</td>
+<td>never the popup itself</td>
+<td>the core ends the client with a protocol error</td>
+</tr>
 </tbody>
 </table>
 <p>A plugin can export <strong>methods</strong>, for example <code>tiling.set_layout</code>. The core
@@ -2050,9 +2072,11 @@ behind it. A file that fails to decode rejects the transaction.</p>
 grabs, the keyboard interactivity of <code>wlr-layer-shell</code> and
 <code>ext-session-lock</code>, the locks and confinements of <code>pointer-constraints</code>,
 and <code>text-input</code> with <code>input-method</code>. Activation requests of
-<code>xdg-activation</code> and of taskbars go to plugins as <code>surface.requested</code>. A
+<code>xdg-activation</code> and of taskbars go to plugins as <code>surface.requested</code>,
+which says whether the person asked. A window that asks on its own gets a
+mark in a look and never the keyboard. A
 layer surface that takes the keyboard exclusively, for example a launcher,
-has it from its first commit until it goes away, and it ends a popup grab.</p>
+has it from its first commit until it goes away, and it closes an open menu.</p>
 <p>A click gives the keyboard to a layer surface that accepts it on demand,
 and ends the keyboard focus of a node.
 The layer surface keeps it until one of these occurs:</p>
@@ -2091,7 +2115,10 @@ a client socket client no token. A layer surface never waits for
 <code>surface.created</code>.</p>
 <p>A popup grabs the input only with the serial of the last press, or of the
 last key or button event that its client got. A release counts, so a menu
-opens on F10 when the key goes up.</p>
+opens on F10 when the key goes up.
+An open menu keeps the keyboard until the focus moves to another window,
+or from its window to none. The menu then closes, so that no key goes to a
+menu out of sight.</p>
 <h2 id="safety-layer">Safety layer<a class="headerlink" href="#safety-layer" title="Permanent link">&para;</a></h2>
 <p>The safety layer is the only built-in behavior (see
 <a href="../vision/#principles">Vision</a>). No plugin and no IPC client can change it.</p>
@@ -2134,7 +2161,7 @@ opens on F10 when the key goes up.</p>
 <li><strong>Session lock.</strong> The core enforces <code>ext-session-lock</code>. One client owns
   the lock; other clients cannot lock or unlock while it lives. While the
   session is locked, each output shows only its lock surface, or black.
-  Only the lock client gets input; popup and pointer grabs end, and plugin
+  Only the lock client gets input; menus close, pointer grabs end, and plugin
   grabs pause; a keyboard grab, for example of an input method, ends before
   each key. The core confirms the lock after each output showed a frame
   that it rendered under this lock. When the lock client crashes, the
@@ -2174,7 +2201,9 @@ that connection deaf instead of answered with a protocol error, and the
 core has no frame of its own to reject. Correct clients send no such
 message. The caps of the IPC socket (16 connections per process, 128
 in total) and of the client sockets (16) bound the harm; the main
-Wayland socket has no cap. Client sockets fix the name and the
+Wayland socket has no cap. The core raises its limit of file descriptors
+to the most that the system allows. When it has none left all the same, a
+listener pauses for a second and tries again. Client sockets fix the name and the
 capabilities of a client (D33, D40). The Wayland socket of a client
 socket offers the privileged protocols only with grants. Only the admin
 socket of <code>choractl</code> changes grants and makes client sockets (see <a href="../api/#client-sockets">API</a>).</p>

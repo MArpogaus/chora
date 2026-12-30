@@ -1954,9 +1954,12 @@ the LLM nor an instruction; so do the words and questions of the ACP agents.</p>
 <p>Mute: <code>voice.mute</code> has two separate switches. <code>mic: false</code>
 also switches the microphone of the machine on (<code>wpctl</code>), which the key
 <code>XF86AudioMicMute</code> may have switched off. A muted mic starts no turn
-by VAD, and no barge-in; PTT still records, because the key is an
+by VAD, and no barge-in, and a mute drops the sentence in progress; PTT still records, because the key is an
 explicit request. A muted speaker plays no TTS and no earcons; the reply
-text still goes to <code>last_reply</code> and to the HUD.</p>
+text still goes to <code>last_reply</code> and to the HUD.
+A restart of the agent turns no muted mic on. The file
+<code>chora-voice/NAME.mic-off</code> in the runtime directory keeps the mute until the
+mic is switched on or the login session ends.</p>
 <h2 id="4-speech-gate-echo-word-matcher">4. Speech gate, echo, word matcher<a class="headerlink" href="#4-speech-gate-echo-word-matcher" title="Permanent link">&para;</a></h2>
 <p>Onset: probability over <code>vad_threshold</code> for <code>onset_ms</code>. End: under
 <code>vad_release</code> for <code>silence_ms</code>. An utterance keeps at most <code>preroll_ms</code>
@@ -2775,7 +2778,7 @@ call may fail at first; chora-assistant repeats it every 250 ms, up to 20
 times. The
 indicator node signals without a HUD: with <code>indicator</code>, a dot of 12
 pixels in a corner of the first output, under <code>screen:OUTPUT</code>, in the
-color of the state (input <code>pass</code>). <code>offset</code> is its distance from the
+color of the state (input <code>pass</code>), and in that of <code>sleeping</code> while a muted mic hears nothing. <code>offset</code> is its distance from the
 corner. The <code>hud</code> thread places it once per connection, and again
 when <code>indicator</code> changes.</p>
 <p>A plugin that shows the state itself hides the dot with the method
@@ -2786,12 +2789,12 @@ claim. When no claimer is left, the dot comes back. <code>indicator: false</code
 turns the dot off for good. The claims do not survive a restart of
 the agent. So a plugin claims again on <code>client.connected</code> with the
 name <code>voice</code>, or when it gets its first <code>voice.*</code> event.</p>
-<p>The events (D65): <code>voice.state {state, task, said}</code> on each change
+<p>The events (D65): <code>voice.state {state, task, said, muted}</code> on each change
 (<code>state</code> mapped to the states of mc: <code>asleep</code>, <code>listening</code>, <code>thinking</code>,
 <code>working</code>, <code>question</code>, <code>speaking</code>; <code>task</code> the request, <code>said</code> the last
-reply), <code>voice.listen {listen}</code> when the mode changes and once at the start (not a field of <code>voice.state</code>, whose data go to <code>agent.set</code> of chora-mc, which refuses unknown fields), and <code>voice.say {state: speaking, text, duration_ms}</code> for each
+reply, <code>muted</code> the switches <code>{mic, speaker}</code> of the method <code>mute</code>), <code>voice.listen {listen}</code> when the mode changes and once at the start, and <code>voice.say {state: speaking, text, duration_ms}</code> for each
 sentence when its sound starts, with the length of its PCM (a late
-sentence gets the rest of its length). The data are the parameters of
+sentence gets the rest of its length). The data of a helper are those of
 <code>mc agent.set</code> and <code>mc hud.say</code>, and chora-mc subscribes to <code>voice.*</code>.
 A coding task is a sub-agent: <code>voice.state {name: coder, state, task,
 said}</code> with <code>state</code> <code>working</code>, then <code>done</code> or <code>blocked</code> (failed or
