@@ -258,3 +258,20 @@ Alt+Tab or Run landed in the wrong window.
 | Milo: the clip over a maximised window; "Move" and "Size" grey; no hourglass; Search answers with the missing file manager | known, open list; file manager: question 5 |
 
 Liked by Runa: search by a digit and Enter, Alt+Tab, `H` when lost. By Milo: moving, sizing and restoring as in XP, the settings with their preview.
+
+## Eleventh round (1be212f77): Jonas (tiling, a morning by keyboard, 75 actions): 5 of 8 goals, 2 partly. "Not yet"
+
+He sent keys back to back, with a long run beside him on the machine.
+
+| Finding | Outcome |
+|---|---|
+| Letters typed right after Super+R or Super+Return go into the window behind | known, **January** (text typed while a program starts goes to its window). After Ivo and Runa the third who decides by it: first item of January |
+| Screenshot of an area: "slurp is not installed" | this machine; both packages bring it |
+| Super+Shift+C five times without a pause closes three of five windows | intended: a second press reaches the window that is still closing. If it went to the next one, an impatient press at "Save?" would close another window |
+| Red lines in each new terminal; terminals stay dark in light | this machine (foot 1.16, chora wants 1.26 and the packages say so) |
+| A floating window does not grow when pulled at its corner | wish: Super+right drag does it and stands in the key list; open list |
+| The tooltip of the layout word stays while one works by keyboard | waybar's, it goes with the pointer; open list |
+| Dots and × over a full-screen window | intended (ti-64), but over a film they disturb: open list, for the owner |
+| No sign while a program starts; names "Tile left", "Tile bottom" read the other way round; "power icon" says not what it does | wishes, open list |
+
+Right every time, also back to back: Alt+Tab, Super+J and K.
