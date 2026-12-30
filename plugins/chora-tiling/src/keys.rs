@@ -834,7 +834,8 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
             "Super+F1 zeigt diese Liste wieder. Esc schließt sie.",
             "Maus",
             "Apps startet Programme · Klick zeigt einen Tag · × schließt, Punkte ziehen \
-             Fenster · Lücke ziehen teilt neu · Zahnrad: Einstellungen",
+             Fenster · Lücke ziehen teilt neu · Zahnrad: Einstellungen · Ausschalter: \
+             sperren, abmelden, aus",
         )
     } else {
         (
@@ -842,7 +843,8 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
             "Super+F1 shows this list again. Esc closes it.",
             "Mouse",
             "Apps starts a program · click a tag · × closes a window, the dots \
-             drag it, also to a tag · drag the gap: resize · gear: settings · power sign: log out",
+             drag it, also to a tag · drag the gap: resize · gear: settings · power sign: \
+             lock, log out, shut down",
         )
     };
     let muted = channels(&colors.text);
@@ -1342,12 +1344,15 @@ mod tests {
             "the dots drag it",
             "drag the gap",
             "gear",
-            "power sign: log out",
+            "power sign: lock, log out, shut down",
         ] {
             assert!(line.contains(part), "{part} in {line}");
         }
         let de = drawn(Language::De);
         assert!(de.contains(&"Maus".to_owned()), "{de:?}");
+        let line = de.iter().find(|w| w.starts_with("Apps")).expect("a line");
+        let part = "Ausschalter: sperren, abmelden, aus";
+        assert!(line.contains(part), "{part} in {line}");
     }
 
     #[test]
