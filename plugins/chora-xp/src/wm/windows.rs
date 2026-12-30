@@ -423,8 +423,11 @@ impl Wm {
             SurfaceRequest::Activate => self.activate(surface),
             SurfaceRequest::Close => close(surface),
             SurfaceRequest::Minimize => self.minimize(surface),
-            SurfaceRequest::Maximize if !maximized && !fullscreen => self.toggle_maximize(surface),
-            SurfaceRequest::Unmaximize if maximized && !fullscreen => self.toggle_maximize(surface),
+            SurfaceRequest::Maximize | SurfaceRequest::Unmaximize if fullscreen => {
+                self.maximize_later(surface, request == SurfaceRequest::Maximize)
+            }
+            SurfaceRequest::Maximize if !maximized => self.toggle_maximize(surface),
+            SurfaceRequest::Unmaximize if maximized => self.toggle_maximize(surface),
             _ => Vec::new(),
         }
     }

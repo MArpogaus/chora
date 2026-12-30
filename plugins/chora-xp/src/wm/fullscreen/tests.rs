@@ -213,6 +213,26 @@ fn restore_after_the_full_screen_is_on_the_smaller_output() {
     assert_eq!(window::inside(frame, wm.work_area()), frame);
 }
 
+/// A toolkit that goes from the full screen to maximized, or from both to
+/// its normal size, says the one before it ends the other.
+#[test]
+fn a_maximize_during_the_full_screen_counts_after_it() {
+    let (mut wm, _methods) = wm_on_fake_core("full-later");
+    placed(&mut wm, "s1", [100, 100], [600, 400]);
+    let normal = told(&wm);
+    for (ask, maximized) in [
+        (SurfaceRequest::Maximize, true),
+        (SurfaceRequest::Unmaximize, false),
+    ] {
+        wm.request("s1", SurfaceRequest::Fullscreen);
+        wm.request("s1", ask);
+        assert_eq!(told(&wm)["rect"], json!([0.0, 0.0, 1280.0, 800.0]));
+        wm.request("s1", SurfaceRequest::Unfullscreen);
+        assert_eq!(told(&wm)["maximized"], maximized);
+    }
+    assert_eq!(told(&wm), normal);
+}
+
 /// Restore of the system menu ends the full screen, for a program that
 /// hangs on it; the frame of a drag or a resize is not there.
 #[test]
