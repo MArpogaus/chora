@@ -23,9 +23,8 @@
 //! threads wait one after the other, what the frame took beside its work
 //! ([`wait_of`]); never the bare sum: waits side by side would add
 //! up to more than the frame and excuse a costly scene. A thread that ends
-//! between the two readings of a frame takes its wait with it, which only
-//! makes the watchdog stricter. The wait counts only in a frame that is
-//! over its budget, and reading the threads takes about 0.13 ms, so the
+//! between the two readings of a frame takes its times with it. The wait counts only in a frame that is
+//! over its budget, and reading the threads takes some 0.1 ms, so the
 //! clock reads them only after a frame that was over the budget: a calm
 //! output reads nothing, and the first frame of a slow run has no wait
 //! to excuse, which only makes the watchdog stricter.
@@ -106,7 +105,7 @@ struct Times {
 
 /// The times of each thread of the process, by thread id, from its
 /// `schedstat`. `None` where the kernel does not count them. A thread that
-/// cannot be read is left out, which only makes the watchdog stricter.
+/// cannot be read is left out.
 fn times_in(tasks: &Path) -> Option<HashMap<std::ffi::OsString, Times>> {
     #[cfg(test)]
     READS.with(|reads| reads.set(reads.get() + 1));
@@ -150,6 +149,10 @@ fn times_of(schedstat: &str) -> Option<Times> {
 /// GPU there, so what is left of the frame beside the work of the main
 /// thread and of the longest renderer thread was waiting, as far as these
 /// threads waited at all. On a GPU that rest is the cost of the scene.
+///
+/// The longest renderer thread is the least that the renderer needs: work
+/// that goes from thread to thread in many small passes takes longer, and
+/// a busy host excuses some of it. A calm one has no wait to excuse.
 fn wait_of(
     took: Duration,
     main: &std::ffi::OsStr,
@@ -387,7 +390,7 @@ impl State {
     }
 
     /// Notes a frame of an output by the time it took and the part of it
-    /// that the main thread waited for a CPU.
+    /// that the process waited for a CPU.
     pub(crate) fn frame_took(
         &mut self,
         output: &str,
