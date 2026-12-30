@@ -1454,6 +1454,7 @@ fn add_display(
         .expect("the event loop accepts the display");
     Rc::new(RefCell::new(display))
 }
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
@@ -1901,6 +1902,28 @@ mod tests {
         for button_state in [ButtonState::Pressed, ButtonState::Released] {
             crate::input::press_button(&mut core.state, 272, button_state, InputTime::now(), false);
         }
+    }
+
+    /// A program that makes surfaces in a loop ends, long before their end
+    /// would hold the core for seconds.
+    #[test]
+    fn a_client_with_too_many_surfaces_ends() {
+        let mut core = Core::new();
+        let mut honest = Wayland::connect(&mut core);
+        honest.surfaces(3000);
+        honest.roundtrip(&mut core);
+        let mut leak = Wayland::connect(&mut core);
+        let mut made = 0;
+        while made < 20_000 && !leak.closed(&mut core) {
+            leak.surfaces(1000);
+            made += 1000;
+        }
+        assert!(made < 12_000, "{made} surfaces");
+        for _ in 0..4 {
+            honest.roundtrip(&mut core);
+            honest.surfaces_that_go(3000);
+        }
+        honest.roundtrip(&mut core);
     }
 
     /// One program that never waits must not cost everyone the session.

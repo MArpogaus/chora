@@ -19,6 +19,8 @@ pub struct ClientState {
     /// Where the client says that it ended.
     pub ended: Ended,
     pub compositor_state: CompositorClientState,
+    /// How many surfaces the client has.
+    pub surfaces: AtomicU32,
     /// The serial of the last key or button press that the client got.
     pub last_press: AtomicU32,
     /// The serial of the last key or button event, press or release, that
