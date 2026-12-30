@@ -386,12 +386,22 @@ fn launch(argv: &[String]) -> ExitCode {
             .env("CHORA_MENU", "chora-tiling --launch fuzzel")
             .env("CHORA_LOCKER", "chora-tiling --launch swaylock -f");
     }
-    if program == "fuzzel"
-        && let Some(data) = chora_kit::shared::data_dirs(&dirs)
-    {
-        command.env("XDG_DATA_DIRS", data);
+    if program == "fuzzel" {
+        let data = chora_kit::shared::data_dirs(&dirs);
+        command.envs(data.map(|dirs| ("XDG_DATA_DIRS", dirs)));
+        return watched(command);
     }
     cannot_start(program, &command.exec())
+}
+
+/// Runs a fuzzel that asks for a script, as the power menu does, and closes
+/// it when the person leaves it.
+fn watched(mut fuzzel: std::process::Command) -> ExitCode {
+    match picker::ask_while_watched(|| fuzzel.status()) {
+        Ok(status) if status.success() => ExitCode::SUCCESS,
+        Ok(_) => ExitCode::FAILURE,
+        Err(err) => cannot_start("fuzzel", &err),
+    }
 }
 
 /// Says on stderr why a program of a launch did not start.

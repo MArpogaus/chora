@@ -11,6 +11,8 @@
 # it went to the picker and the list stayed; now the launcher leaves when the
 # list opens and one Escape closes the list. The clear rect that the launcher
 # holds over the screen goes with it at once, for it takes every click.
+# The power menu leaves in the same way, and gives way to the Apps launcher
+# in one press.
 #
 # Usage: tests/gate-tiling-launcher-leaves.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016
@@ -42,7 +44,7 @@ picker() { pgrep -P "$launcher" fuzzel >/dev/null 2>&1; }
 gone() { ! picker; }
 scrim_gone() { [ "$(ctl query id:picker-scrim-HEADLESS-1 | jq length)" = 0 ]; }
 open_apps() {
-    until_ok scrim_gone 4 || fail "the scrim of the last picker stays: it takes every click"
+    [ "${1:-}" = over ] || until_ok scrim_gone 4 || fail "the scrim of the last picker stays: it takes every click"
     "$bin/chora-tiling" --launch fuzzel >/dev/null 2>&1 &
     launcher=$!
     pids+=("$launcher")
@@ -90,3 +92,24 @@ until_ok gone 20 || fail "the key list opened over the Apps launcher and the lau
 echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject - >/dev/null || fail "inject Escape"
 until_ok keys_gone 20 || fail "one Escape did not close the key list that opened over the launcher (ti-72)"
 ok "the key list opened over the Apps launcher closes the launcher, and one Escape closes the list"
+
+power=
+power_menu() { session_pids -f 'fuzzel .*--prompt Power' >/dev/null 2>&1; }
+power_gone() { ! power_menu; }
+open_power() {
+    until_ok scrim_gone 4 || fail "the scrim of the last picker stays: it takes every click"
+    "$bin/chora-tiling" --launch power >/dev/null 2>&1 &
+    power=$!
+    pids+=("$power")
+    until_ok power_menu 80 || fail "the power menu did not open"
+}
+open_power
+until_ok '[ "$(ctl query id:picker-scrim-HEADLESS-1 | jq length)" = 1 ]' 40 || fail "the power menu holds no scrim"
+click_xy 5 400
+until_ok power_gone 20 || fail "a click on the desktop left the power menu open"
+ok "a click on the desktop closes the power menu"
+
+open_power
+open_apps over
+power_gone || fail "the power menu stays behind the Apps launcher"
+ok "the Apps launcher opens in place of the power menu"

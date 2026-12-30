@@ -3,7 +3,7 @@
 
 use crate::{NAME, keys, launch_conn, looks};
 use chora_kit::conn::Conn;
-use chora_scene::{Command, Event, NodeKind};
+use chora_scene::{Command, Event, NodeKind, OutputInfo};
 
 use serde_json::{Value, json};
 
@@ -48,9 +48,9 @@ pub(crate) fn close_fuzzel() {
 /// anywhere on the screen outside it and the bar (a clear rect over each
 /// output takes the press, as the scrim of the key list does) or a
 /// switch to another workspace. Escape and a row end it as before. The
-/// rects go with the connection. Without a connection it only waits
-/// (ti-63, ti-65).
-///
+/// rects go with the connection; those of a picker that is just closing
+/// stand in the way of new ones for a moment. Without a connection it only
+/// waits (ti-63, ti-65).
 pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
     let Ok(mut conn) = launch_conn() else {
         return;
@@ -59,16 +59,23 @@ pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
         return;
     }
     let outputs = conn.outputs().unwrap_or_default();
-    let scrims = outputs.iter().map(|output| Command::Create {
+    let scrim = |output: &OutputInfo| Command::Create {
         id: format!("picker-scrim-{}", output.name),
         kind: NodeKind::Rect,
         parent: format!("screen:{}", output.name),
         props: keys::scrim(output.size.map(f64::from)),
-    });
-    let _ = conn.apply(scrims.collect());
+    };
+    let lay = |conn: &mut Conn| {
+        matches!(
+            conn.try_apply(outputs.iter().map(scrim).collect()),
+            Ok(None)
+        )
+    };
+    let mut laid = lay(&mut conn);
     let view = |conn: &mut Conn| looks::view(&tags(conn));
     let shown = view(&mut conn);
     while running() {
+        laid = laid || lay(&mut conn);
         let pressed = matches!(
             conn.next_event_timeout(std::time::Duration::from_millis(150)),
             Ok(Some(Event::PointerPressed { .. })) // injected: any press leaves the picker, a test's too

@@ -195,18 +195,42 @@ const GOING: i64 = 500;
 /// not start. True when one showed.
 #[must_use = "true says that a menu closed, for a key that toggles it"]
 pub fn dismiss() -> bool {
-    let session = ["CHORA_SOCKET", "XDG_RUNTIME_DIR"]
-        .map(|name| (name, std::env::var(name).unwrap_or_default()));
-    dismiss_in(&session)
+    dismiss_in(&session(), |_| true)
 }
 
-/// [`dismiss`] for the menus whose environment has the values of `session`.
-fn dismiss_in(session: &[(&str, String)]) -> bool {
+/// [`dismiss`] for the key and the word that toggle the Apps list: true when
+/// the list itself showed. The power menu goes, and the list takes its place.
+#[must_use = "true says that the list closed and is not to open again"]
+pub fn dismiss_for_the_list() -> bool {
+    let is_list = |pid| {
+        let line = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+        is_the_list(&line)
+    };
+    dismiss_in(&session(), is_list)
+}
+
+/// Whether a command line of fuzzel, with a zero byte after each word, is
+/// the Apps list: the others say in a prompt of their own what they ask.
+fn is_the_list(line: &[u8]) -> bool {
+    !line
+        .split(|byte| *byte == 0)
+        .any(|word| word == b"--prompt")
+}
+
+/// The variables that name this session, and their values.
+fn session() -> [(&'static str, String); 2] {
+    ["CHORA_SOCKET", "XDG_RUNTIME_DIR"].map(|name| (name, std::env::var(name).unwrap_or_default()))
+}
+
+/// Closes the menus whose environment has the values of `session`. True
+/// when one that `counts` was among them.
+fn dismiss_in(session: &[(&str, String)], counts: impl Fn(i32) -> bool) -> bool {
     let menus: Vec<i32> = (std::fs::read_dir("/proc").into_iter().flatten().flatten())
         .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
         .filter(|pid| is_menu(*pid, session))
         .collect();
-    menus.iter().filter(|pid| ends(**pid)).count() > 0
+    let ended = menus.into_iter().map(|pid| (counts(pid), ends(pid)));
+    ended.fold(false, |any, (counted, gone)| any || (counted && gone))
 }
 
 /// Whether a process is a menu of the session.
@@ -304,14 +328,22 @@ mod tests {
         let session = [("CHORA_SOCKET", here.clone())];
         let mut menu = start(MENU, &here);
         let mut others = [start(MENU, "elsewhere"), start("editor", &here)];
-        assert!(dismiss_in(&session), "one showed");
+        assert!(dismiss_in(&session, |_| true), "one showed");
         assert!(!menu.wait().unwrap().success(), "and it was closed");
-        assert!(!dismiss_in(&session), "none shows");
+        assert!(!dismiss_in(&session, |_| true), "none shows");
         for other in &mut others {
             assert_eq!(other.try_wait().unwrap(), None, "this one stays");
             other.kill().unwrap();
             other.wait().unwrap();
         }
+    }
+
+    /// A second press on Apps closes the list. Over the power menu the
+    /// first press opens it.
+    #[test]
+    fn a_menu_that_counts_not_closes_and_is_not_told() {
+        assert!(is_the_list(b"fuzzel\0--config\0/x.ini\0--dmenu\0"));
+        assert!(!is_the_list(b"fuzzel\0--dmenu\0--prompt\0Power  \0"));
     }
 
     /// A box with a place for its words stands so far left of it as its

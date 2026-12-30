@@ -524,7 +524,7 @@ pub fn run_ordered(
     first: Option<PathBuf>,
     tiling: Option<Tiling<'_>>,
 ) {
-    if crate::menu::dismiss() {
+    if crate::menu::dismiss_for_the_list() {
         return;
     }
     let dirs = entry_dirs(first, &crate::shared::dirs(), crate::xdg::data_dirs());
