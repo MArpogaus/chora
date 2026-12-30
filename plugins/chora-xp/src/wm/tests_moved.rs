@@ -742,6 +742,67 @@ mod fake_core_with_scene {
     }
 }
 
+/// The dialogs that a program opens over its window.
+mod family {
+    use super::*;
+    use chora_kit::testing::{FakeCore, created, created_child, surface};
+
+    /// An editor with its question, and another program over both.
+    fn editor_and_question(core: &FakeCore, tag: &str) -> Wm {
+        let mut wm = wm_on_kit_core(core, tag);
+        for (id, event) in [
+            ("s1", created("s1", None)),
+            ("s2", created_child("s2", "s1")),
+            ("s3", created("s3", None)),
+        ] {
+            surface(&core.model(), id);
+            wm.event(event).unwrap();
+            let commands = wm.resized(id, [400, 300]);
+            wm.apply(commands).unwrap();
+        }
+        wm
+    }
+
+    /// The groups of the windows in the scene, the lowest first.
+    fn stack(core: &FakeCore) -> Vec<String> {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let desk = model.scene.node("xp-desk-0").expect("the desktop");
+        desk.children.clone()
+    }
+
+    /// A maximized editor asks "Save changes?" in a dialog, and the person
+    /// clicks the editor beside it: the dialog stays above. The editor has
+    /// the keyboard, as a dialog to find a word leaves it there too.
+    #[test]
+    fn a_window_that_is_raised_takes_its_dialogs_above_it() {
+        let core = FakeCore::start().selecting();
+        let mut wm = editor_and_question(&core, "family-raise");
+        let mut commands = wm.request("s1", SurfaceRequest::Maximize);
+        commands.extend(wm.activate("s1"));
+        wm.apply(commands).unwrap();
+        let order: Vec<&str> = wm.windows.iter().map(|w| w.surface.as_str()).collect();
+        assert_eq!(order, ["s3", "s1", "s2"]);
+        assert_eq!(stack(&core), ["xp-win-s3", "xp-win-s1", "xp-win-s2"]);
+        assert_eq!(wm.focused.as_deref(), Some("s1"));
+    }
+
+    /// Alt+Tab goes on from the window with the keyboard, also with its
+    /// dialog above it: the first step leaves it.
+    #[test]
+    fn alt_tab_leaves_a_window_under_its_dialog() {
+        let core = FakeCore::start().selecting();
+        let mut wm = editor_and_question(&core, "family-switch");
+        let commands = wm.activate("s1");
+        wm.apply(commands).unwrap();
+        for next in ["s2", "s3"] {
+            wm.switch(1);
+            let chosen = wm.switcher.as_ref().map(|s| s.chosen().to_owned());
+            assert_eq!(chosen.as_deref(), Some(next));
+        }
+    }
+}
+
 mod output {
     use super::*;
 
