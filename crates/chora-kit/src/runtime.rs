@@ -190,9 +190,9 @@ pub struct Runtime<A> {
     pub(crate) name: String,
     /// The outputs that `--output` leaves to the plugin; all when empty.
     outputs: Vec<String>,
-    /// The screens that have the scale that the person chose
-    /// ([`crate::display`]).
-    pub(crate) screens: std::collections::BTreeSet<String>,
+    /// The screens that are there, with the scale that the person had
+    /// chosen for each when the look last set it ([`crate::display`]).
+    pub(crate) screens: std::collections::BTreeMap<String, Option<u32>>,
     /// The grabbed bindings, as the core names them.
     pub(crate) grabs: Vec<(String, A)>,
     /// The bindings of the set before [`Self::start_grabs`] that the
@@ -274,7 +274,7 @@ impl<A> Runtime<A> {
             conn,
             name: name.into(),
             outputs,
-            screens: std::collections::BTreeSet::new(),
+            screens: std::collections::BTreeMap::new(),
             grabs: Vec::new(),
             old_grabs: Vec::new(),
             refused: std::collections::HashSet::new(),
