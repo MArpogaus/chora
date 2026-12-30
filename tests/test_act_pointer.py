@@ -146,6 +146,13 @@ class ActPointer(unittest.TestCase):
         self.assertIn("800x500", p.stderr)
         self.assertFalse(os.path.exists(self.sent), "no event went out")
 
+    def test_a_drag_beyond_the_capture_ends_on_the_screen_beside_it(self):
+        with open(os.path.join(self.dir, "last_look.json"), "w", encoding="utf-8") as f:
+            json.dump({"scale": 0.5, "origin": [1920, 0], "width": 960, "height": 540}, f)
+        events = self.act("drag", "100", "20", "-400", "300", "--beyond")
+        self.assert_hand(self.moves_before_press(events, "button"), (2120, 40))
+        self.assertEqual(events[-2]["pointer_move"]["position"], [1120, 600])
+
 
 if __name__ == "__main__":
     unittest.main()

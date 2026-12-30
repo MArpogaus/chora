@@ -2,11 +2,15 @@
 """The hands and eyes of a simulated user: screen and input, nothing else.
 
 Usage: PERSONA_ENV=FILE python3 -I tests/persona/act.py ACTION ...
-  look [--max-side N]        save a capture as PNG, print its path, the
-                             size of the capture, of the screen and the scale
+  look [--max-side N] [--output NAME]
+                             save a capture as PNG, print its path, the
+                             size of the capture, of the screen and the scale;
+                             NAME is the screen (default: the first one)
   click X Y [--button left|right] [--double]
   move X Y
-  drag X1 Y1 X2 Y2
+  drag X1 Y1 X2 Y2 [--beyond]
+                             --beyond: the end may lie outside the capture,
+                             as on the screen beside it
   type TEXT...               the rest of the line is the text, also when it
                              starts with a dash
   key COMBO                  for example Super+Return, Return, Ctrl+c
@@ -99,7 +103,7 @@ def last_look_path(env):
     return os.path.join(env["PERSONA_DIR"], LAST_LOOK)
 
 
-def to_screen(env, x, y):
+def to_screen(env, x, y, beyond=False):
     """Turn a position on the last capture into logical pixels."""
     try:
         with open(last_look_path(env), encoding="utf-8") as f:
@@ -107,7 +111,7 @@ def to_screen(env, x, y):
     except FileNotFoundError:
         return x, y
     width, height = last.get("width"), last.get("height")
-    if width and height and not (0 <= x <= width and 0 <= y <= height):
+    if not beyond and width and height and not (0 <= x <= width and 0 <= y <= height):
         msg = (
             f"the point ({x:g}, {y:g}) is outside the last capture ({width}x{height}): "
             "positions are pixels of that capture, not of the screen; "
@@ -123,13 +127,15 @@ def inject(env, events):
     return choractl(env, "inject", "-", stdin=json.dumps(events))
 
 
-def settled_capture(env, path, max_side):
+def settled_capture(env, path, max_side, output=None):
     """Capture until two frames SETTLE_PAUSE apart are equal (at most
     SETTLE_LIMIT s): a capture right after an action reads animation frames
     that a person would not see as the result. The last frame is kept."""
     cmd = ["capture", path]
     if max_side:
         cmd += ["--max-side", str(max_side)]
+    if output:
+        cmd += ["--output", output]
     ok, text = choractl(env, *cmd)
     if not ok:
         return False, text
@@ -157,7 +163,7 @@ def look(env, args):
     shots = env["PERSONA_SHOTS"]
     n = len([f for f in os.listdir(shots) if f.endswith(".png")]) + 1
     path = os.path.join(shots, f"{n:03d}.png")
-    ok, text = settled_capture(env, path, args.max_side)
+    ok, text = settled_capture(env, path, args.max_side, args.output)
     if not ok:
         return False, text
     info = json.loads(text)
@@ -205,7 +211,7 @@ def do_click(env, args):
 def do_drag(env, args):
     """Approach the start, press, move to the end, release."""
     x1, y1 = to_screen(env, args.x1, args.y1)
-    x2, y2 = to_screen(env, args.x2, args.y2)
+    x2, y2 = to_screen(env, args.x2, args.y2, args.beyond)
     ok, text = approach(env, x1, y1)
     if not ok:
         return False, text
@@ -234,6 +240,7 @@ def parser():
     sub = p.add_subparsers(dest="action", required=True)
     s = sub.add_parser("look")
     s.add_argument("--max-side", type=int, default=800)
+    s.add_argument("--output")
     s = sub.add_parser("click")
     s.add_argument("x", type=float)
     s.add_argument("y", type=float)
@@ -245,6 +252,7 @@ def parser():
     s = sub.add_parser("drag")
     for name in ("x1", "y1", "x2", "y2"):
         s.add_argument(name, type=float)
+    s.add_argument("--beyond", action="store_true")
     s = sub.add_parser("type")
     s.add_argument("text", nargs="*")
     s = sub.add_parser("key")
