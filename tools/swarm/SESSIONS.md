@@ -14,9 +14,19 @@ How a draft gets in: fetch `swarm/AREA`, read every commit whole, cherry-pick on
 Order: session and ipc (lock), input, render with tiling, outputs, xp, construct, mc, services, then text-size, the second screens.
 At the end: archive the sessions, delete the branches `swarm/*` (owner's yes of 12-30 covers these branches only).
 
+Groups: 1 = 507dab94f, on dev. 2 = 7a7f066ca on the session branch, in CI. 3 = 4bcc0948a, combined in wt/rev, not tested.
+
 | Area | Commits read and taken | Open |
 |---|---|---|
-| mc | 48, 50, 49, 51 (507dab94f on the session branch, in CI) | 52; second screen: design agreed (page on one screen, column returns to its output) |
-| tiling | 33, 32 with the hidden window of the test session | T4, T1, 34, T2, 35, T3; a visit to a tag in Max, a close in Max after a hover |
-| text-size | design agreed: 100, 125, 150; no GSettings; scale of a group against `zoom` to be measured | all |
+| main | 2: a ring of popups, too many popups, too deep subsurfaces (`nesting.rs`) | |
+| mc | 1: 48, 50, 49, 51; 2: 52 | full screen first (Firefox dies), then the second screen: page on one screen, column returns to its output |
+| tiling | 1: 33, 32; 3: T1, 34, T2, 35, T3. T4 is solved by render 10 | N1 to N10, see `findings/tiling-day.md` |
+| input | 2: 0, 3, 4 | 1, 2 and the rest; F1 xdg-foreign of our own (a client that is its own parent stops the core) |
+| render | 2: 10, 12; 3: 13 | 11 and the rest |
+| xp | 2: 9, dialogs above, dialogs on the screen; 3: five more | rest of the list |
+| construct | 3: 44, C1, C2, C4, C5, 46 | 9 full screen first, volume word, C3, 47, 45, C6, all windows at once, C7 |
+| services | | S1 sandbox shows the home above a task folder, S2 foreign grab of Alt+y; then its list |
+| ipc | | its list; K1, K2 the program list in German and by keywords |
+| session, outputs | | their lists |
+| text-size | design agreed: 100, 125, 150; no GSettings; scale on the root group, text sharp in the core (49 lines) | all |
 | space-two | design agreed: one camera in use, the others rest; the bar follows the person | all |
