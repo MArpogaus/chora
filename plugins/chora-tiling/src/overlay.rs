@@ -403,8 +403,10 @@ impl Tiling {
     pub(super) fn press_beside(&mut self, node: &str, [x, y]: [f64; 2]) -> Result<(), ClientError> {
         self.hide_sheets()?;
         let output = crate::picker::output_of(node).unwrap_or(&self.sheet_on);
-        let output = self.wm.outputs.iter().find(|o| o.name == output);
-        let [left, top, ..] = output.map_or([0.0; 4], |o| o.full.map(f64::from));
+        let Some(output) = self.wm.outputs.iter().find(|o| o.name == output) else {
+            return Ok(());
+        };
+        let [left, top, ..] = output.full.map(f64::from);
         let Some(under) = self.window_at([left + x, top + y]) else {
             return Ok(());
         };

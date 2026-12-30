@@ -444,6 +444,23 @@ fn a_press_beside_a_panel_of_the_second_screen_stays_there() {
     }
 }
 
+/// A menu is left by a press on the screen of another look, too.
+#[test]
+fn a_press_on_a_screen_that_is_not_of_tiling_focuses_no_window_of_it() {
+    let (mut tiling, _methods) = with_two_tiles("strip-foreign");
+    for slot in tiling.wm.arrange() {
+        tiling.wm.set_size(&slot.id, slot.size.expect("a tile"));
+    }
+    tiling.wm.focus("s0");
+    tiling.relayout().unwrap();
+    let event = json!({"event": "pointer.pressed", "node": "picker-scrim-Z-77",
+        "button": 272, "position": [300.0, 400.0], "local": [300.0, 400.0]});
+    tiling
+        .event(serde_json::from_value(event).unwrap())
+        .unwrap();
+    assert_eq!(tiling.wm.focused(), Some("s0"));
+}
+
 /// A click beside a panel or a list closes it and is a click into the
 /// window that it hits: what the person types next goes there.
 #[test]
