@@ -26,7 +26,10 @@ impl Wm {
         }
         let (here, away) = (self.away.drain(..)).partition(|a| a.desktop == target);
         self.away = away;
-        self.set_down(here)
+        let over = self.over_dialogs.clone();
+        let set_down = self.set_down(here);
+        self.over_dialogs = over;
+        set_down
     }
 
     /// An open dialog of a kind on another desktop comes to this one, still
