@@ -151,16 +151,20 @@ impl Mc {
         }
     }
 
-    /// The scene that shows once `name` leaves ([`Self::leave`]): the
-    /// scene before it, else the default scene; the scene that shows when
-    /// it is another one.
+    /// The scene that shows once `name` leaves ([`Self::leave`]): the last
+    /// one of the trail that is still there, else the default scene; the
+    /// scene that shows when it is another one. One that would only start
+    /// its program again does not count.
     fn after(&self, name: &str) -> String {
         if let Some(current) = self.current.as_deref().filter(|c| *c != name) {
             return current.to_owned();
         }
         let default = self.settings.value.default_scene.clone();
-        (self.previous.clone())
-            .filter(|p| p != name && self.scenes.contains_key(p) && !self.elsewhere(p))
+        let lives = |page: &&String| {
+            let there = self.scenes.contains_key(*page) && !self.starts_program(page);
+            *page != name && there && !self.elsewhere(page)
+        };
+        (self.trail.iter().rev().find(lives).cloned())
             .or_else(|| Some(default.clone()).filter(|p| !self.elsewhere(p)))
             .or_else(|| self.free_page())
             .unwrap_or(default)
@@ -266,9 +270,6 @@ impl Mc {
         self.homes.remove(name);
         self.over.remove(name);
         self.windows.remove(name);
-        if self.previous.as_deref() == Some(name) {
-            self.previous = None;
-        }
         self.apply(vec![Command::Remove {
             id: crate::scene_id(name),
             to: None,
@@ -421,10 +422,8 @@ impl Mc {
         }
         self.appeared.iter_mut().for_each(rename);
         self.current.iter_mut().for_each(rename);
-        self.previous.iter_mut().for_each(rename);
         for screen in &mut self.others {
             screen.page.iter_mut().for_each(rename);
-            screen.previous.iter_mut().for_each(rename);
             screen.trail.iter_mut().for_each(rename);
         }
         self.trail.iter_mut().for_each(rename);

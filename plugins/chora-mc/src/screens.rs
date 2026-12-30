@@ -30,8 +30,6 @@ pub(crate) struct Screen {
     pub(crate) output: OutputInfo,
     /// The page that it shows.
     pub(crate) page: Option<String>,
-    /// The page before that one.
-    pub(crate) previous: Option<String>,
     /// The pages that Escape goes back along there.
     pub(crate) trail: Vec<String>,
     rendered: Option<Vec<String>>,
@@ -45,7 +43,6 @@ impl Screen {
         Self {
             output,
             page: None,
-            previous: None,
             trail: Vec::new(),
             rendered: None,
             set: 0,
@@ -224,7 +221,6 @@ impl Mc {
         };
         std::mem::swap(hand, &mut other.output);
         std::mem::swap(&mut self.current, &mut other.page);
-        std::mem::swap(&mut self.previous, &mut other.previous);
         std::mem::swap(&mut self.trail, &mut other.trail);
         std::mem::swap(&mut self.rendered, &mut other.rendered);
         std::mem::swap(&mut self.set, &mut other.set);
@@ -318,12 +314,14 @@ impl Mc {
         let free: Vec<String> = (self.order().into_iter())
             .filter(|page| !self.elsewhere(page) && self.current.as_ref() != Some(page))
             .collect();
-        let starts = |page: &&String| {
-            let app = self.scenes.get(*page).is_some_and(|s| s.app.is_some());
-            app && !self.windows.contains_key(*page)
-        };
-        let quiet = free.iter().find(|page| !starts(page)).cloned();
+        let quiet = free.iter().find(|page| !self.starts_program(page)).cloned();
         quiet.or_else(|| free.into_iter().next())
+    }
+
+    /// Whether a page starts its program as it shows.
+    pub(crate) fn starts_program(&self, page: &str) -> bool {
+        let app = self.scenes.get(page).is_some_and(|s| s.app.is_some());
+        app && !self.windows.contains_key(page)
     }
 
     /// Whether mc fills every screen: as a window manager without `--output`.

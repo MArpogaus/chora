@@ -362,8 +362,6 @@ struct Mc {
     /// the app; `None` for one that ended before its pid was known.
     launched: Vec<(String, Option<u32>)>,
     current: Option<String>,
-    /// The scene before the current one.
-    previous: Option<String>,
     /// The microphone of the voice agent, for the word of the state line.
     mic: mic::Mic,
     /// The scenes that showed before the current one, the last one last:
@@ -604,7 +602,6 @@ impl Mc {
             starting: HashMap::new(),
             launched: Vec::new(),
             current: None,
-            previous: None,
             mic: mic::Mic::default(),
             trail: Vec::new(),
             output: None,
