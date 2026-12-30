@@ -3,7 +3,10 @@
 //! thread, so a roundtrip turns the event loop of the core.
 
 use std::{
-    os::{fd::AsFd, unix::net::UnixStream},
+    os::{
+        fd::{AsFd, OwnedFd},
+        unix::net::{UnixListener, UnixStream},
+    },
     sync::Arc,
 };
 
@@ -55,6 +58,10 @@ use wayland_protocols::wp::presentation_time::client::{
     wp_presentation::WpPresentation,
     wp_presentation_feedback::{self, WpPresentationFeedback},
 };
+use wayland_protocols::wp::security_context::v1::client::{
+    wp_security_context_manager_v1::WpSecurityContextManagerV1,
+    wp_security_context_v1::WpSecurityContextV1,
+};
 use wayland_protocols::wp::text_input::zv3::client::{
     zwp_text_input_manager_v3::ZwpTextInputManagerV3,
     zwp_text_input_v3::{self, ZwpTextInputV3},
@@ -102,6 +109,7 @@ struct App {
     lock_manager: Option<ExtSessionLockManagerV1>,
     idle_notifier: Option<ExtIdleNotifierV1>,
     idle_inhibit: Option<ZwpIdleInhibitManagerV1>,
+    security_context: Option<WpSecurityContextManagerV1>,
     /// The events of the idle notifications in order: true for idled,
     /// false for resumed.
     idle_events: Vec<bool>,
@@ -818,6 +826,17 @@ impl Wayland {
         notification
     }
 
+    /// Hands the core the socket of a sandbox, as Flatpak does. The core
+    /// drops it when `close` hangs up.
+    pub fn sandbox(&mut self, core: &mut Core, listener: UnixListener, close: UnixStream) {
+        let manager = self.app.security_context.as_ref().expect("a manager");
+        let (listener, close) = (OwnedFd::from(listener), OwnedFd::from(close));
+        let context =
+            manager.create_listener(listener.as_fd(), close.as_fd(), &self.queue.handle(), ());
+        context.commit();
+        self.roundtrip(core);
+    }
+
     /// Inhibits idleness with a surface, as a video player does.
     pub fn inhibit_idle(&mut self, core: &mut Core, surface: &WlSurface) -> ZwpIdleInhibitorV1 {
         let manager = self.app.idle_inhibit.as_ref().expect("an inhibit manager");
@@ -976,6 +995,9 @@ impl Dispatch<WlRegistry, ()> for App {
             }
             "ext_idle_notifier_v1" => {
                 app.idle_notifier = Some(registry.bind(name, 1, qh, ()));
+            }
+            "wp_security_context_manager_v1" => {
+                app.security_context = Some(registry.bind(name, 1, qh, ()));
             }
             "zwp_idle_inhibit_manager_v1" => {
                 app.idle_inhibit = Some(registry.bind(name, 1, qh, ()));
@@ -1201,6 +1223,8 @@ impl Dispatch<ExtImageCopyCaptureSessionV1, ()> for App {
 
 delegate_noop!(App: ZwlrScreencopyManagerV1);
 delegate_noop!(App: ExtIdleNotifierV1);
+delegate_noop!(App: WpSecurityContextManagerV1);
+delegate_noop!(App: WpSecurityContextV1);
 delegate_noop!(App: ZwpIdleInhibitManagerV1);
 delegate_noop!(App: ZwpIdleInhibitorV1);
 

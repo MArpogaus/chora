@@ -558,7 +558,9 @@ that connection deaf instead of answered with a protocol error, and the
 core has no frame of its own to reject. Correct clients send no such
 message. The caps of the IPC socket (16 connections per process, 128
 in total) and of the client sockets (16) bound the harm; the main
-Wayland socket has no cap. Client sockets fix the name and the
+Wayland socket has no cap. The core raises its limit of file descriptors
+to the most that the system allows. When it has none left all the same, a
+listener pauses for a second and tries again. Client sockets fix the name and the
 capabilities of a client (D33, D40). The Wayland socket of a client
 socket offers the privileged protocols only with grants. Only the admin
 socket of `choractl` changes grants and makes client sockets (see [API](api.md#client-sockets)).

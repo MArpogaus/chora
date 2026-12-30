@@ -812,14 +812,17 @@ impl State {
                         Socket::Admin => self.ipc.admin.as_ref().map(|(t, _)| *t),
                         Socket::Main => self.ipc.listener,
                     };
-                    self.ipc_pause_listener(token);
+                    self.pause_listener(token);
                     break Some(format!("accepting fails, pausing for a second: {err}"));
                 }
             }
         }
     }
 
-    fn ipc_pause_listener(&mut self, token: Option<RegistrationToken>) {
+    /// Lets a listener rest for a second, after an accept that failed: the
+    /// connection still waits, so the listener would wake the event loop
+    /// again at once and without end.
+    pub fn pause_listener(&mut self, token: Option<RegistrationToken>) {
         let Some(token) = token else {
             return;
         };

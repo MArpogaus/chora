@@ -4,7 +4,7 @@
 use std::{
     io::{ErrorKind, Read, Write},
     os::unix::net::UnixStream,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use crate::state::State;
@@ -12,12 +12,16 @@ use crate::state::State;
 use serde_json::{Value, json};
 use smithay::{
     output::{Mode, Output, PhysicalProperties, Subpixel},
-    reexports::{calloop::EventLoop, wayland_server::Display},
+    reexports::{
+        calloop::EventLoop,
+        rustix::process::{Resource, Rlimit, getrlimit, setrlimit},
+        wayland_server::Display,
+    },
 };
 
 pub mod wayland;
 
-pub use chora_scene::testing::TempDir;
+pub use chora_scene::testing::{TempDir, alone};
 
 type Lines = std::sync::Arc<std::sync::Mutex<Vec<u8>>>;
 
@@ -75,6 +79,43 @@ pub fn logged(run: impl FnOnce()) -> String {
     run();
     LINES.with(|l| *l.borrow_mut() = None);
     String::from_utf8_lossy(&lines.lock().unwrap()).into_owned()
+}
+
+/// A client connects to the Wayland socket at `path` while the process has
+/// no free descriptor: the event loop goes on without turning all the time,
+/// and serves the client soon after there are descriptors again. Only for a
+/// test that runs [`alone`].
+pub fn out_of_descriptors(core: &mut Core, path: &std::path::Path) {
+    const SYNC: [u32; 3] = [1, 12 << 16, 2];
+    let mut client = UnixStream::connect(path).expect("the socket listens");
+    client.set_nonblocking(true).unwrap();
+    client
+        .write_all(&SYNC.map(u32::to_ne_bytes).concat())
+        .unwrap();
+    let limits = getrlimit(Resource::Nofile);
+    let none = Rlimit {
+        current: Some(3),
+        ..limits
+    };
+    setrlimit(Resource::Nofile, none).unwrap();
+    let mut turns = 0;
+    let turn = |core: &mut Core| {
+        let wait = Some(Duration::from_millis(50));
+        (core.event_loop.dispatch(wait, &mut core.state)).expect("the event loop runs");
+        core.state.after_events();
+    };
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(200) {
+        turn(core);
+        turns += 1;
+    }
+    assert!(turns < 20, "{turns} turns in a fifth of a second");
+    setrlimit(Resource::Nofile, limits).unwrap();
+    let mut answer = [0; 64];
+    while client.read(&mut answer).is_err() {
+        assert!(start.elapsed() < Duration::from_secs(5), "no answer");
+        turn(core);
+    }
 }
 
 /// The event loop and the state of a core without a backend.
