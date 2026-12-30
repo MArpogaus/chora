@@ -149,6 +149,7 @@ tests/gate-tiling-audit.sh
 tests/gate-tiling-bar-keys.sh
 tests/gate-tiling-bar-palette.sh
 tests/gate-tiling-bar-programs.sh
+tests/gate-tiling-bar-rest.sh
 tests/gate-tiling-bar-spec.sh
 tests/gate-tiling-bar.sh
 tests/gate-tiling-calendar-keys.sh
