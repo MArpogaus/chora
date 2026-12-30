@@ -341,6 +341,12 @@ impl Construct {
             }
             Event::SurfaceRequested {
                 surface,
+                request: SurfaceRequest::Activate,
+                asked: true,
+                ..
+            } => self.asked_for(&surface),
+            Event::SurfaceRequested {
+                surface,
                 request: request @ (SurfaceRequest::Fullscreen | SurfaceRequest::Unfullscreen),
                 ..
             } => self.full_screen(&surface, request == SurfaceRequest::Fullscreen),
