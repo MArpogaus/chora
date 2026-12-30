@@ -2,11 +2,11 @@
 //! that were raised before it. A window that floats over it, as the one
 //! that asks for a file, leaves it as it is; a tile that is raised over it
 //! ends its fullscreen, so that no window lies half under the others while
-//! the bar is away.
+//! the bar is away. A dialog lies over the window that opened it.
 
 use super::{
-    FLOATING, FULLSCREEN, FULLSCREEN_COVER, FULLSCREEN_TOP, MAXIMIZED, ON_TOP, OVER_COVER, TOP,
-    Window, Wm,
+    FLOATING, FULLSCREEN, FULLSCREEN_COVER, FULLSCREEN_TOP, MAXIMIZED, ON_TOP, OVER_COVER,
+    Placement, TOP, Window, Wm,
 };
 
 /// The rank of a window that floats: `top` when it is the last raised
@@ -54,6 +54,26 @@ impl Wm {
     pub(super) fn raised_after(&self, id: &str, other: &str) -> bool {
         let at = |id: &str| self.raised.iter().position(|r| r == id);
         at(id) > at(other)
+    }
+
+    /// Puts the placements of an output in their order and lifts each
+    /// dialog that lies below the window that opened it right above that
+    /// window: the program waits for the answer, so the dialog must show.
+    pub(super) fn over_parents(&self, mut placed: Vec<(u8, Placement)>) -> Vec<(u8, Placement)> {
+        placed.sort_by_key(|(rank, _)| *rank);
+        let parent_above = |placed: &[(u8, Placement)], at: usize| {
+            let parent = self.window(&placed[at].1.id)?.parent.as_deref()?;
+            let above = placed[at..].iter().position(|(_, p)| p.id == parent)?;
+            Some((at, at + above))
+        };
+        while let Some((dialog, parent)) = (0..placed.len())
+            .rev()
+            .find_map(|at| parent_above(&placed, at))
+        {
+            placed[dialog].0 = placed[parent].0;
+            placed[dialog..=parent].rotate_left(1);
+        }
+        placed
     }
 
     /// Ends the fullscreen of the windows that a tile was raised over.

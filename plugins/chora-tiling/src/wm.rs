@@ -75,6 +75,10 @@ pub struct Window {
     /// the work area, so that it never ends off-screen.
     #[serde(default)]
     pub at: Option<[i32; 2]>,
+    /// The window that opened this one as its dialog: the dialog lies over
+    /// it, whichever of the two was raised last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -330,6 +334,7 @@ impl Wm {
             urgent: false,
             size: None,
             at: None,
+            parent: None,
         };
         match self.config.new_window {
             NewWindow::Master => self.windows.insert(0, window),
@@ -412,6 +417,14 @@ impl Wm {
             window.floating = floating;
         }
         self.focus(id);
+    }
+
+    /// Lets a window float over the one that opened it.
+    pub fn float_over(&mut self, id: &str, parent: &str) {
+        if let Some(window) = self.window_mut(id) {
+            window.parent = Some(parent.into());
+        }
+        self.set_floating(id, true);
     }
 
     /// Hides a window that another client asked to hide with the opacity 0,
@@ -821,7 +834,7 @@ impl Wm {
             );
             placed.push((rank, float(window, output, id == focused, look)));
         }
-        placed
+        self.over_parents(placed)
     }
 
     /// The windows of an output that take a tile. A fullscreen window that

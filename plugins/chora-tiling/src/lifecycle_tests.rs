@@ -96,6 +96,32 @@ fn the_dialog_of_a_window_floats() {
     assert_eq!(tiling.wm.floats("s3"), Some(false), "no such parent");
 }
 
+/// A click on a window that fills the screen, or that stays on top, raises
+/// it, but never over the dialog that it waits for: the program looked
+/// frozen, with its question out of sight.
+#[test]
+fn a_dialog_stays_over_the_window_that_opened_it() {
+    use crate::config::Own;
+    for fills in [
+        Own::ToggleMaximized,
+        Own::ToggleFullscreen,
+        Own::ToggleOnTop,
+    ] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, "dialog-over");
+        open(&core, &mut tiling, "s1");
+        open(&core, &mut tiling, "s2");
+        tiling.wm.act(&fills);
+        open_from(&core, &mut tiling, "s3", Some("s2"));
+        open_from(&core, &mut tiling, "s4", Some("s3"));
+        assert_eq!(tiling.order, ["s1", "s2", "s3", "s4"], "{fills:?} opened");
+        tiling.wm.pointer_focus("s2", true, true, false);
+        tiling.relayout().unwrap();
+        assert_eq!(tiling.order, ["s1", "s2", "s3", "s4"], "{fills:?} clicked");
+        assert_eq!(tiling.wm.focused(), Some("s2"));
+    }
+}
+
 /// The program list names the token of the program that it starts.
 #[test]
 fn a_program_of_the_list_opens_on_the_tag_where_it_was_chosen() {

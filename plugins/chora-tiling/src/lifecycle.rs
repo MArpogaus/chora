@@ -45,15 +45,15 @@ impl Tiling {
     }
 
     /// A new window that a window of tiling opened as its child, as the
-    /// one that asks for a file, floats: it would take the place of what
-    /// it asks about.
+    /// one that asks for a file, floats over it: it would take the place of
+    /// what it asks about.
     fn float_dialog(&mut self, event: &Event) {
         let Some(new) = Created::of(event) else {
             return;
         };
-        let asks = new.parent.is_some_and(|p| self.wm.has(&p));
-        if asks && self.wm.has(&new.surface) {
-            self.wm.set_floating(&new.surface, true);
+        let parent = new.parent.filter(|p| self.wm.has(p));
+        if let Some(parent) = parent.filter(|_| self.wm.has(&new.surface)) {
+            self.wm.float_over(&new.surface, &parent);
         }
     }
 
