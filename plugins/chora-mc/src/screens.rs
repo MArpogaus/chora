@@ -15,7 +15,7 @@ use chora_scene::{
     ipc::{ClientError, RpcError},
 };
 
-use crate::{Mc, NAME, region::Region, regions_on_top, scene_id};
+use crate::{Mc, NAME, region::Region, scene_id};
 
 /// The start of the id of the root group of a screen that is not the main
 /// one; the name of its output follows.
@@ -192,6 +192,7 @@ impl Mc {
             return Vec::new();
         }
         self.settle_page(page);
+        self.over.remove(page);
         let most = self.scroll_most(page);
         if let Some(scroll) = self.scroll.get_mut(page) {
             *scroll = scroll.min(most);
@@ -205,9 +206,11 @@ impl Mc {
             id: scene_id(page),
             to: None,
         };
+        let root = self.root_at_hand();
+        let regions = self.regions_over(&root);
         (window.into_iter().chain([old]))
             .chain(self.scene_commands(page))
-            .chain([regions_on_top(&self.root_at_hand())])
+            .chain([regions])
             .collect()
     }
 
@@ -445,9 +448,11 @@ impl Mc {
             return Ok(());
         };
         let pages = self.pages_at(name);
+        self.over.retain(|page| !pages.contains(page));
         let mut commands = Vec::from(self.side_screen(&output));
         commands.extend(pages.iter().flat_map(|page| self.scene_commands(page)));
-        commands.push(regions_on_top(&self.root_of(&output)));
+        let root = self.root_of(&output);
+        commands.push(self.regions_over(&root));
         self.apply(commands)?;
         self.built_sides.insert(name.into());
         pages.iter().try_for_each(|page| self.align(page))
@@ -517,9 +522,10 @@ impl Mc {
             self.build()?;
             return self.keys_after_drop(hand && !foreign);
         }
+        self.over.retain(|page| !pages.contains(page));
         let mut commands = razed;
         commands.extend(pages.iter().flat_map(|page| self.scene_commands(page)));
-        commands.push(regions_on_top(NAME));
+        commands.push(self.regions_over(NAME));
         self.apply(commands)?;
         self.render()?;
         self.hold_page(held.filter(|_| !hand))?;

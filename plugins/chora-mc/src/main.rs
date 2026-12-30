@@ -29,6 +29,7 @@ mod mic;
 #[cfg(test)]
 mod minor;
 mod notices;
+mod over;
 mod region;
 mod rooms;
 mod rows;
@@ -340,6 +341,10 @@ struct Mc {
     appeared: Vec<String>,
     /// The window of an app scene, by scene.
     windows: HashMap<String, String>,
+    /// The size that the client of each surface took last.
+    sizes: HashMap<String, [i32; 2]>,
+    /// The pages that stand over the regions (see [`over`]).
+    over: BTreeSet<String>,
     /// The windows that have the full screen (see [`fullscreen`]).
     full: BTreeSet<String>,
     /// Which surfaces are mc's, and where they came from (`kit::wm::book`).
@@ -589,6 +594,8 @@ impl Mc {
             settings,
             dir,
             windows: HashMap::new(),
+            sizes: HashMap::new(),
+            over: BTreeSet::new(),
             full: BTreeSet::new(),
             book: chora_kit::wm::Book::new(NAME, false),
             transient: BTreeSet::new(),
@@ -773,6 +780,11 @@ impl Plugin for Mc {
                 size: Some(size),
                 ..
             } if self.fitting.get(&surface).is_some_and(|(_, s)| *s == size) => self.fit(&surface),
+            Event::SurfaceChanged {
+                surface,
+                size: Some(size),
+                ..
+            } => self.sized(&surface, size),
             Event::OutputChanged { output } => self.output_changed(output),
             Event::OutputRemoved { name } => self.output_left(&name),
             Event::AnimationDone {

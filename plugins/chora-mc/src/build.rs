@@ -6,7 +6,7 @@ use super::{
     BTreeMap, CLOCK, ClientError, Command, Easing, FADE, HEAD, Layout, Mc, NAME, NodeKind, PARKED,
     Panel, PropsUpdate, REGIONS, ROOT, Scene, Style, THEME_FADE, TICK, Type, VOLUME, Value, WAIT,
     create, fonts, manage, page_id, pane_tag, panel_id, panels_id, region, regions_on_top,
-    scene_id, translate, volume_wait, wait, wheel_id,
+    scene_id, translate, volume_wait, wait,
 };
 
 impl Mc {
@@ -180,6 +180,9 @@ impl Mc {
         self.note_writes(&commands);
         self.finish_typing();
         self.number_sets(sides);
+        let mut over = std::mem::take(&mut self.over);
+        over.retain(|page| !sides && !self.at_home_on_main(page));
+        self.over = over;
         commands.push(self.root(&output));
         for id in [TICK, CLOCK, WAIT, VOLUME] {
             commands.push(create(id, NodeKind::Group, NAME, PropsUpdate::default()));
@@ -372,7 +375,7 @@ impl Mc {
                     ..PropsUpdate::default()
                 },
             ),
-            region::rect(&wheel_id(name), &page, [0.0, 0.0, w, h], [0.0; 4]),
+            self.wheel_ground(name, [w, h]),
             create(
                 &panels_id(name),
                 NodeKind::Group,
