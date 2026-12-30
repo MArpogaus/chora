@@ -12,3 +12,4 @@
 | agents-api | The capture example of docs/api.md is refused once `agent` has a client socket | ipc |
 | agents-api | A client can move a window of tiling for a second; can take the node id of another plugin | January |
 | faults | F1: with a full runtime directory the launcher takes the keyboard and ignores each key, also Escape (keymap file of Smithay for old wl_seat) | input F2 |
+| scale | On 3840x2160 windows are not drawn at rest, at 2880x1800 for some frames in motion: `FRAME_PIXELS` is one number for each output size | render, first |

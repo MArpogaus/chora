@@ -22,8 +22,8 @@ Groups: 1 = 507dab94f, on dev. 2 = 7a7f066ca on the session branch, in CI. 3 = 4
 | main | 2: a ring of popups, too many popups, too deep subsurfaces (`nesting.rs`) | |
 | mc | 1: 48, 50, 49, 51; 2: 52 | full screen first (Firefox dies), then the second screen: page on one screen, column returns to its output |
 | tiling | 1: 33, 32; 3: T1, 34, T2, 35, T3. T4 is solved by render 10 | N1 to N10, see `findings/tiling-day.md` |
-| input | 2: 0, 3, 4; 4: a window that activates itself (`asked`) | 1 or 2 and the rest; F1 xdg-foreign of our own (a client that is its own parent stops the core) |
-| render | 2: 10, 12; 3: 13 | 11 and the rest |
+| input | 2: 0, 3, 4; 4: a window that activates itself (`asked`); read, for group 5 after its word: 1 pinch, 2 Super+slash | F2 the keymap with a full runtime directory, the rest; F1 xdg-foreign of our own (a client that is its own parent stops the core) |
+| render | 2: 10, 12; 3: 13 | read, for group 5: the GPU reset; next the layer budget at 4K, then 11 and the rest |
 | xp | 2: 9, dialogs above, dialogs on the screen; 3: five more | list done; plays a working day itself |
 | construct | 3: 44, C1, C2, C4, C5, 46; 4: C3, 47 | 9 full screen first, volume word, 45, C6, all windows at once, C7 |
 | services | 4: mute after a restart, mute in the event, sentence in progress, dot | S1 sandbox shows the home above a task folder, S2 foreign grab of Alt+y; the paperclip over a full screen; then its list |
