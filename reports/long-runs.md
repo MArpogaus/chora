@@ -96,3 +96,5 @@ none red, no refused drawing. For 1000 acts: tiling +49 kB (error 8), notices +3
 - construct (the programs of 197b7601f, same seed): 97 rounds, 5820 acts, none red. construct +604 kB for 1000 acts (error 58), 10 to 14 MB.
   The core stays undecided here, +2472 kB (2944): 139 MB at first, 267 MB at last, with the cubes that the acts built and their textures.
   The recordings of the morning found no leak in the core. mc runs again with both repairs.
+- mc again with both repairs (9f90837cf), same seed, 35 minutes: 104 rounds, 6240 acts, none red. The core +89 kB (932), mc +59 kB (14).
+  **All four looks are through; the code is frozen at 9f90837cf but for repairs.**

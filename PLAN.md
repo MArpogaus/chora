@@ -5,12 +5,12 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-30)
-- dev = 9f90837cf (12-30): the candidate for the last code. Nothing on top. chora-xp does not leak.
+- dev = 9f90837cf (12-30): **frozen but for repairs.** CI, long runs and package are green.
   What the users found is repaired or in the open list. The core does not leak (`reports/long-runs.md`). The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
 - **Steps 1 to 6 are done, 7 runs:** seventeen rounds, 28 users, each finding with its outcome in `reports/users-12-28.md`. The last
   fifteen said "not yet". Ivo, Runa, Jonas and Nora miss text typed before a new window is there: first item of January.
-- **Long runs** (`reports/long-runs.md`): done in all looks, again on 12-30 with the last code: tiling, xp, construct green; mc repeats with its two repairs.
+- **Long runs** (`reports/long-runs.md`): done in all looks, again on 12-30 with the last code: all four looks green, two bugs of mc repaired.
 - **Package** from 9f90837cf (12-30): installs on a clean Fedora 44, all four looks start from it (gate-package-starts). It lies in
   `wt/fix/target/rpm-final`; once more only if code changes.
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
@@ -47,7 +47,7 @@ notes tight. Push back on contradictions.
 |---|---|
 | 12-28 to 12-30 | done: long runs, memory of the core, users in all looks, first takes of the films, five tours at 1920x1200, their pictures |
 | 12-31 | **Two screens** (12-30: Nora, Otto, Ines, Kurt, Selma, Bruno, Toni, Marta, Ravi): done, the decisive findings are fixed; the drag by mouse works |
-| 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
+| 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora: done on 12-30. Films and hand-over text from here on |
 | 01-02 | final takes; only repairs of what is red. Hand-over written |
 | 01-03 | hand-over |
 
