@@ -482,6 +482,9 @@ struct Mc {
     solo: Option<Solo>,
     /// How much of the key list shows.
     keys: keys::List,
+    /// The column that the settings or the full key list brought back, and
+    /// that goes with them.
+    brought: Option<Region>,
     /// The settings of every look, while they stand in its place.
     rows: Option<rows::Rows>,
     /// The window of the page that gave the settings or the full key list
@@ -660,6 +663,7 @@ impl Mc {
             agent_focus: None,
             solo: None,
             keys: keys::List::default(),
+            brought: None,
             rows: None,
             sheet_window: None,
             keys_plain: std::cell::Cell::new(false),

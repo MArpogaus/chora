@@ -735,7 +735,8 @@ impl Mc {
         self.level_sync()?;
         self.tell_printer();
         self.send_line()?;
-        self.send_slot()
+        self.send_slot()?;
+        self.sheet_in_sight()
     }
 
     /// The box of a spoken line: the text block of the page, down to the

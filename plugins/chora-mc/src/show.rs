@@ -311,6 +311,7 @@ impl Mc {
             self.door_focus = None;
             self.level_close();
             self.rows = None;
+            self.brought = None;
             self.keys = crate::keys::List::Six;
             self.sheet_window = None;
         }
