@@ -70,3 +70,29 @@ fn the_window_after_a_splash_takes_nobody_out_of_another_one() {
     construct.event(window).unwrap();
     assert_eq!(construct.inside().as_deref(), Some("s0"));
 }
+
+/// The person types a search into the open window list, or the program ran
+/// for long before its first window closed: the camera stays.
+#[test]
+fn a_late_splash_or_an_open_list_moves_nobody() {
+    for late in [false, true] {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, &format!("splash-late-{late}"));
+        construct.launched = Some(Instant::now());
+        for id in ["s1", "s2"] {
+            let window = of_seven(&core, id);
+            construct.event(window).unwrap();
+        }
+        if late {
+            construct.started.as_mut().unwrap().at -= LAUNCHED;
+        }
+        construct.event(focus_changed(None)).unwrap();
+        construct.fly_out().unwrap();
+        construct.glide = None;
+        if !late {
+            construct.open_list().unwrap();
+        }
+        closes(&mut construct, "s1");
+        assert_eq!(construct.inside(), None, "late: {late}");
+    }
+}
