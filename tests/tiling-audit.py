@@ -28,7 +28,9 @@ Prints one `FAIL:` line per finding; exit status 1 on a finding.
               hint stand on one baseline, and the keycaps of a column end at
               one x
   surface     the fill of the bar and of the key list is `surface`, as it is
-              on every helper surface
+              on every helper surface; the shade of the key list lies over the
+              bar, and the glow of a window reaches its lower edge, so the bar
+              is read at its upper edge
   chip        the state word of the helper stands on a token fill, is high
               enough for text of 14 px, and its orb is one of the colours of
               the palette
@@ -70,10 +72,13 @@ ACCENT = {"ink": (167, 139, 250), "paper": (109, 74, 255)}
 ORBS = [(167, 139, 250), (94, 234, 212), (248, 113, 113), (154, 161, 180), (36, 40, 54)]
 CHIP_HEIGHT = 26
 TEXT = {"ink": (230, 232, 239), "paper": (27, 30, 39)}
+BASE = {"ink": (17, 19, 26), "paper": (233, 235, 241)}
 TERMINAL = {"ink": (22, 25, 34), "paper": (255, 255, 255)}
 PAD = 14
 TOLERANCE = 9
 BAR = (8, 40)
+BAR_EDGE = 14
+SHADE = 0.2
 GAP = 8
 
 
@@ -83,6 +88,11 @@ def load(png):
 
 def near(a, b, tolerance=TOLERANCE):
     return sum(abs(p - q) for p, q in zip(a, b)) <= tolerance
+
+
+def shaded(color, theme):
+    """A color of the bar under the shade of the key list, SHADE of keys.rs."""
+    return tuple(round(c + SHADE * (b - c)) for c, b in zip(color, BASE[theme]))
 
 
 SHIPPED = pathlib.Path(__file__).resolve().parent.parent / "plugins" / "chora-tiling" / "tiling.yaml"
@@ -285,10 +295,11 @@ def main():
                 if named.get(part) and meets(card, named[part]):
                     problems.append(f"toast: the card {card} covers {part} {named[part]}")
     helpers = surfaces(nodes)
+    seen = {name: shaded(palette[name], theme) if cell == "keys" else palette[name] for name in palette}
     if bar:
-        island = px(573, 24)
-        if not near(island, palette["surface"]):
-            problems.append(f"tokens bar: the clock island fill {island} is not `surface` {palette['surface']}")
+        island = px(573, BAR_EDGE)
+        if not near(island, seen["surface"]):
+            problems.append(f"tokens bar: the clock island fill {island} is not `surface` {seen['surface']}")
     if bar and cell == "desktop" and scale > 1:
         text = TEXT[theme]
         mid = full = 0
@@ -304,8 +315,8 @@ def main():
         if full < 20 or mid > 0.8 * full:
             problems.append(f"icons: the Apps icon has {mid} mid-tone and {full} solid pixels, it is a raster scaled up")
     if bar:
-        pill = [x for x in range(12, 560) if near(px(x, 24), palette["surface-2"], 3)]
-        edge = [x for x in range(12, 560) if near(px(x, 24), palette["line"], 14)]
+        pill = [x for x in range(12, 560) if near(px(x, BAR_EDGE), seen["surface-2"], 6)]
+        edge = [x for x in range(12, 560) if near(px(x, BAR_EDGE), seen["line"], 14)]
         if not pill:
             problems.append("bar: no layout pill of `surface-2` in the left island")
         elif edge and edge[-1] - pill[-1] > 18:
