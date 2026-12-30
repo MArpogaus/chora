@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The scripts of a session: the lock.
 
-flavors/shared/power.sh runs with stand-ins of the programs of the system in a
+flavors/shared/power.sh and idle.sh run with stand-ins of the programs of the system in a
 folder of the test. The stand-in of swaylock covers the screen until it gets
 SIGUSR1, as the real one does, and writes one line for each start.
 
@@ -9,6 +9,7 @@ Usage: python3 -I tests/test_session_scripts.py
 """
 
 import os
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -145,6 +146,46 @@ class Lock(Scripts):
         self.assertEqual(self.lock(XDG_RUNTIME_DIR="/nonexistent"), 0)
         self.assertEqual(len(self.lockers()), 1)
         self.end(self.lockers()[-1], signal.SIGUSR1)
+
+
+class Idle(Scripts):
+    """What idle.sh gives swayidle, and what it says without it."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake("swaylock", SWAYLOCK)
+
+    def idle(self, **more):
+        return self.run_script(SHARED / "idle.sh", **more)
+
+    def only(self, *programs):
+        """Leave a folder with these programs of the machine alone."""
+        for name in ("sh", "dirname", "basename", "sed", *programs):
+            if not (self.fakes / name).exists():
+                (self.fakes / name).symlink_to(shutil.which(name))
+        return {"PATH": str(self.fakes)}
+
+    def test_the_screen_locks_after_a_while_before_sleep_and_on_request(self):
+        self.fake("swayidle", """#!/bin/sh\nprintf '%s\\n' "$@" >"$FAKES/idle"\n""")
+        self.assertEqual(self.idle(), 0)
+        wait, timeout, seconds, first, sleep, second, lock, third = self.lines("idle")
+        self.assertEqual((wait, timeout, seconds, sleep, lock), ("-w", "timeout", "300", "before-sleep", "lock"))
+        self.assertEqual((second, third), (first, first))
+        self.assertEqual(self.run_script("-c", second), 0)
+        self.assertEqual(len(self.lines("locks")), 1)
+        os.kill(int(self.lines("locks")[0]), signal.SIGUSR1)
+
+    def test_a_missing_program_is_a_notice_at_the_start(self):
+        self.assertEqual(self.idle(**self.only()), 0)
+        self.assertIn("swayidle is not installed", self.lines("calls")[-1])
+        self.fake("swayidle", "#!/bin/sh\n")
+        (self.fakes / "swaylock").unlink()
+        self.assertEqual(self.idle(**self.only()), 0)
+        self.assertIn("swaylock is not installed", self.lines("calls")[-1])
+        self.assertEqual(self.idle(**self.only(), LC_ALL="de_DE.UTF-8"), 0)
+        self.assertIn("swaylock ist nicht installiert", self.lines("calls")[-1])
+        (self.fakes / "no-core").touch()
+        self.assertEqual(self.idle(**self.only()), 1, "the unit does not try again")
 
 
 if __name__ == "__main__":

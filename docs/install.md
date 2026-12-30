@@ -32,8 +32,10 @@ The packages require two programs, which the package manager installs:
   first version with mouse selection.
 - fontconfig: chora-mc looks up its font faces with it.
 
-The tiling look starts these programs: waybar, fuzzel, swaybg,
-swaylock, swayidle, kanshi and foot. The RPM recommends all but fuzzel.
+Every look locks the screen with swaylock, and by itself with swayidle: after
+5 minutes and before sleep. Without them a closed lid opens to your windows.
+The tiling look also starts waybar, fuzzel, swaybg, kanshi and foot. The RPM
+recommends all but fuzzel.
 The terminal of the tiling look and of chora-mc needs foot 1.26 or later:
 older versions do not know the sections for the colors of the themes.
 On Arch Linux, install them as optional dependencies:

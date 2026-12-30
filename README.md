@@ -62,8 +62,8 @@ sudo pacman -U ./chora-*.pkg.tar.zst    # Arch Linux
 
 The login screen then shows the session "chora", with the tiling flavor,
 and "chora (uwsm)" when [uwsm](https://github.com/Vladimir-csp/uwsm) is
-installed. The tiling flavor uses waybar, fuzzel, swaybg, swaylock,
-swayidle and kanshi. The RPM recommends them; on Arch Linux, install them
+installed. Every look locks the screen with swaylock and swayidle. The tiling
+flavor also uses waybar, fuzzel, swaybg and kanshi. The RPM recommends them; on Arch Linux, install them
 with the optional dependencies:
 
 ```bash
