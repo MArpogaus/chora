@@ -75,6 +75,10 @@ pub struct Window {
     /// the work area, so that it never ends off-screen.
     #[serde(default)]
     pub at: Option<[i32; 2]>,
+    /// The window that opened this one as its dialog: the dialog lies over
+    /// it, whichever of the two was raised last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -330,6 +334,7 @@ impl Wm {
             urgent: false,
             size: None,
             at: None,
+            parent: None,
         };
         match self.config.new_window {
             NewWindow::Master => self.windows.insert(0, window),
@@ -414,6 +419,14 @@ impl Wm {
         self.focus(id);
     }
 
+    /// Lets a window float over the one that opened it.
+    pub fn float_over(&mut self, id: &str, parent: &str) {
+        if let Some(window) = self.window_mut(id) {
+            window.parent = Some(parent.into());
+        }
+        self.set_floating(id, true);
+    }
+
     /// Hides a window that another client asked to hide with the opacity 0,
     /// or shows it again: a hidden window takes no slot.
     pub fn vanish(&mut self, id: &str, vanished: bool) -> bool {
@@ -436,11 +449,22 @@ impl Wm {
             }
             return;
         }
-        if self.has(id) {
-            self.raised.retain(|h| h != id);
-            self.raised.push(id.into());
-        }
+        self.raise(id);
         self.focus_only(id);
+    }
+
+    fn raise(&mut self, id: &str) {
+        self.raised.retain(|h| h != id);
+        self.raised.push(id.into());
+    }
+
+    /// Raises the focused window, which the pointer may have focused
+    /// without a raise: a window that fills the screen from now on, or that
+    /// a new layout shows, is the one with the keyboard.
+    fn raise_focused(&mut self) {
+        if let Some(id) = self.focused().map(String::from) {
+            self.focus(&id);
+        }
     }
 
     /// The mark of a window that asks for the person goes once they are
@@ -511,11 +535,13 @@ impl Wm {
         match request {
             SurfaceRequest::Fullscreen => {
                 window.fullscreen = true;
-                self.raised.retain(|h| h != id);
-                self.raised.push(id.into());
+                self.raise(id);
             }
             SurfaceRequest::Unfullscreen => window.fullscreen = false,
-            SurfaceRequest::Maximize => window.maximized = (true, true),
+            SurfaceRequest::Maximize => {
+                window.maximized = (true, true);
+                self.raise(id);
+            }
             SurfaceRequest::Unmaximize => window.maximized = (false, false),
             SurfaceRequest::Minimize => window.minimized = true,
             SurfaceRequest::Activate | SurfaceRequest::Close => {}
@@ -541,17 +567,16 @@ impl Wm {
             }
             Own::ToggleFloating => {
                 self.toggle(|w| &mut w.floating);
-                if let Some(id) = self.focused().map(String::from) {
-                    self.focus(&id);
-                }
+                self.raise_focused();
             }
             Own::ToggleFullscreen => {
                 self.toggle(|w| &mut w.fullscreen);
-                if let Some(id) = self.focused().map(String::from) {
-                    self.focus(&id);
-                }
+                self.raise_focused();
             }
-            Own::ToggleMaximized => self.with_focused(toggle_maximized),
+            Own::ToggleMaximized => {
+                self.with_focused(toggle_maximized);
+                self.raise_focused();
+            }
             Own::ToggleMaximizedHorizontal => self.toggle(|w| &mut w.maximized.0),
             Own::ToggleMaximizedVertical => self.toggle(|w| &mut w.maximized.1),
             Own::ToggleOnTop => self.toggle(|w| &mut w.on_top),
@@ -570,8 +595,8 @@ impl Wm {
             Own::IncColumns(d) => {
                 self.with_tag(|t, _| t.params.columns = add(t.params.columns, *d, 1));
             }
-            Own::NextLayout => self.with_tag(|t, all| t.layout = cycle(all, t.layout, 1)),
-            Own::PreviousLayout => self.with_tag(|t, all| t.layout = cycle(all, t.layout, -1)),
+            Own::NextLayout => self.step_layout(1),
+            Own::PreviousLayout => self.step_layout(-1),
             Own::FocusNextOutput => self.focus_output(1),
             Own::FocusPreviousOutput => self.focus_output(-1),
             Own::MoveToNextOutput => self.move_to_next_output(),
@@ -587,6 +612,13 @@ impl Wm {
     /// Changes the layout of the current tag, from the exported method.
     pub fn set_layout(&mut self, layout: Layout) {
         self.with_tag(|t, _| t.layout = layout);
+        self.raise_focused();
+    }
+
+    /// Goes `step` places on in the layouts of the configuration.
+    fn step_layout(&mut self, step: isize) {
+        self.with_tag(|t, all| t.layout = cycle(all, t.layout, step));
+        self.raise_focused();
     }
 
     /// Shows only this tag on the current output, from `tiling.view_tag`.
@@ -821,7 +853,7 @@ impl Wm {
             );
             placed.push((rank, float(window, output, id == focused, look)));
         }
-        placed
+        self.over_parents(placed)
     }
 
     /// The windows of an output that take a tile. A fullscreen window that

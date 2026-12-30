@@ -132,6 +132,30 @@ fn a_window_gives_the_keyboard_to_the_rows_and_has_it_back() {
     assert_eq!(mc.focus.surface.as_deref(), Some("s1"));
 }
 
+/// A question of a helper takes the place of the rows: the window has its
+/// keyboard back and the column that they brought goes with the question.
+#[test]
+fn a_question_closes_the_rows_and_gives_the_keyboard_back() {
+    let mut mc = open_rows("rows-question");
+    mc.rows_close().unwrap();
+    mc.toggle(Region::Right, Some(false), false).unwrap();
+    mc.windows.insert("agenda".into(), "s1".into());
+    mc.core_focus = Some("s1".into());
+    mc.rows_toggle().unwrap();
+    assert!(mc.focus.surface.is_none());
+    let ask = serde_json::json!({
+        "id": "3", "prompt": "Delete the file?",
+    });
+    mc.follow("voice.confirm", "voice", ask).unwrap();
+    assert!(mc.rows.is_none() && mc.asked.is_some());
+    assert!(mc.sheet_window.is_none());
+    assert_eq!(mc.focus.surface.as_deref(), Some("s1"));
+    assert!(mc.column_box().is_some(), "the question has its place");
+    let end = serde_json::json!({"id": "3", "done": true});
+    mc.follow("voice.confirm", "voice", end).unwrap();
+    assert!(mc.asked.is_none() && mc.column_box().is_none());
+}
+
 /// The rows and the key list take turns.
 #[test]
 fn the_key_list_takes_the_place_of_the_rows() {
