@@ -120,6 +120,11 @@ impl Place {
         self
     }
 
+    /// The distance to the edges in the pixels of the output.
+    fn margins(&self) -> [i32; 4] {
+        zoom::pixels(self.margin, f64::from(self.percent) / 100.0)
+    }
+
     /// How the field goes to the pixels of its buffer.
     fn raster(&self) -> Raster {
         Raster {
@@ -331,8 +336,7 @@ impl Window {
             self.create_surface(&place);
         } else if let Some(shown) = &self.shown {
             shown.layer.set_anchor(anchor_of(&place.anchor));
-            let zoom = f64::from(place.percent) / 100.0;
-            let [top, right, bottom, left] = zoom::pixels(place.margin, zoom);
+            let [top, right, bottom, left] = place.margins();
             shown.layer.set_margin(top, right, bottom, left);
         }
         if place.token.is_some() {
@@ -359,7 +363,7 @@ impl Window {
             (),
         );
         layer.set_anchor(anchor_of(&place.anchor));
-        let [top, right, bottom, left] = place.margin;
+        let [top, right, bottom, left] = place.margins();
         layer.set_margin(top, right, bottom, left);
         layer.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         layer.set_exclusive_zone(0);
@@ -708,6 +712,18 @@ mod tests {
                 .width
         };
         assert_eq!((place(0), place(400), place(100_000)), (1, 400, 1600));
+    }
+
+    /// The field opened with the margins of its own size, away from the
+    /// chat that it belongs to.
+    #[test]
+    fn the_margins_are_pixels_of_the_output() {
+        let place = |percent| {
+            let place = json!({"anchor": "bottom", "margin": [0, 10, 20, 900], "percent": percent});
+            serde_json::from_value::<Place>(place).expect("a place")
+        };
+        assert_eq!(place(100).margins(), [0, 10, 20, 900]);
+        assert_eq!(place(150).margins(), [0, 15, 30, 1350]);
     }
 
     #[test]
