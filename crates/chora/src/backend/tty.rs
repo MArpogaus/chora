@@ -858,9 +858,11 @@ fn present<'a>(
     } else {
         FrameFlags::DEFAULT
     };
+    let scale = surface.output.current_scale().fractional_scale();
+    let elements = render::apart(elements, scale);
     let frame = surface
         .compositor
-        .render_frame(renderer, elements, BLACK, flags);
+        .render_frame(renderer, &elements, BLACK, flags);
     let frame = match frame {
         Ok(frame) => frame,
         Err(err) => {
