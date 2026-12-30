@@ -1,8 +1,8 @@
 #!/bin/bash
 # `tiling.get_tags` answers the tags of each output, and the jq filter of
 # the tags module of waybar turns the answer into the text of the module:
-# a window on tag 1 makes it focused and occupied, a move to tag 3 makes
-# tag 3 occupied.
+# a window on tag 1 makes it focused and occupied, the tag that the other
+# output shows is away, a move to tag 3 makes tag 3 occupied.
 #
 # Usage: tests/gate-0.9-tiling-tags.sh   BIN: directory with the binaries
 set -u
@@ -36,7 +36,10 @@ echo "$answer" | jq -e --arg o "$first" '.outputs[] | select(.name == $o) | .tag
     | .shown and .focused and .occupied and (.urgent | not)' >/dev/null ||
     fail "tag 1 of $first: $answer"
 [ "$(tags "$first" 1)" = '{"text":"1","class":["current"]}' ] || fail "the module: $(tags "$first" 1)"
-ok "a window makes tag 1 of $first focused and occupied"
+other=$(echo "$answer" | jq -r '.outputs[] | select(.focused | not) | .name')
+[ "$(tags "$other" 1)" = '{"text":"1","class":["current","away"]}' ] ||
+    fail "tag 1 of the other screen: $(tags "$other" 1)"
+ok "a window makes tag 1 of $first focused and occupied, and tag 1 of $other is away"
 
 ctl call tiling move_to_tag "{\"surface\": \"$surface\", \"tag\": 3}" >/dev/null ||
     fail "move_to_tag"
