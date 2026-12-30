@@ -1369,7 +1369,7 @@ A recreate with changed capabilities disconnects it, and so does the
 emergency reset. Its frames of screencopy and image capture that wait
 then get nothing. Its socket closes at its next request. Its windows carry the name: a query shows it in
 `surface.client`. It reads the clipboard only while it has the keyboard
-focus, as every Wayland client does.
+focus: the protocols of clipboard tools are hidden from it.
 
 A container that mounts only its client directory cannot take another
 name or give itself capabilities.

@@ -72,6 +72,9 @@ The core speaks these protocols, so existing tools work unchanged:
   desktop portal over the window that asks), `viewporter`, `fractional-scale`,
   `linux-dmabuf`, `presentation-time`, `xdg-output`, `cursor-shape`, data
   device, `primary-selection`.
+- **Clipboard tools:** `ext-data-control` and `wlr-data-control`, for
+  `wl-copy`, `wl-paste` and a clipboard history. The version of
+  wl-clipboard in Fedora 43 knows only the second.
 - **Shells and widgets:** `wlr-layer-shell`, `ext-foreign-toplevel-list`,
   `wlr-foreign-toplevel-management`, `xdg-activation`.
 - **Desktop integration:** `ext-session-lock`, `ext-idle-notify`,

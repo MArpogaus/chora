@@ -4,6 +4,7 @@
 mod backdrop;
 mod backend;
 mod capture;
+mod clipboard;
 mod copies;
 mod cursor;
 mod devices;

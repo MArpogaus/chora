@@ -230,6 +230,7 @@ impl State {
         self.press_via = None;
         self.button_grab = None;
         self.last_real_button = None;
+        self.clipboard.lock(self.lock.is_some());
         let pointer = self.pointer();
         pointer.unset_grab(self, SERIAL_COUNTER.next_serial(), InputTime::now());
         self.update_focus();
