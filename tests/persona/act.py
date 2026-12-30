@@ -122,6 +122,17 @@ def to_screen(env, x, y, beyond=False):
     return ox + x / last["scale"], oy + y / last["scale"]
 
 
+def move_to(env, x, y):
+    """The event that moves the pointer to (x, y) of the screen of the last
+    capture: a position counts from the top left of its output."""
+    move = {"position": [x, y]}
+    with contextlib.suppress(FileNotFoundError), open(last_look_path(env), encoding="utf-8") as f:
+        output = json.load(f).get("output")
+        if output:
+            move["output"] = output
+    return {"pointer_move": move}
+
+
 def inject(env, events):
     """Send input events through choractl inject."""
     return choractl(env, "inject", "-", stdin=json.dumps(events))
@@ -174,6 +185,7 @@ def look(env, args):
                 "origin": info["origin"],
                 "width": info["width"],
                 "height": info["height"],
+                "output": args.output,
             },
             f,
         )
@@ -187,11 +199,11 @@ def approach(env, x, y):
     only from the second motion on, a move that enters its surface is an
     enter, not a motion, and moves that arrive in one frame count as one."""
     for d in range(APPROACH_STEPS, 0, -1):
-        ok, text = inject(env, [{"pointer_move": {"position": [x - d, y - d]}}])
+        ok, text = inject(env, [move_to(env, x - d, y - d)])
         if not ok:
             return False, text
         time.sleep(APPROACH_PAUSE)
-    return inject(env, [{"pointer_move": {"position": [x, y]}}])
+    return inject(env, [move_to(env, x, y)])
 
 
 def do_click(env, args):
@@ -220,8 +232,8 @@ def do_drag(env, args):
         env,
         [
             {"button": {"state": "pressed", "hold": True}},
-            {"pointer_move": {"position": [(x1 + x2) / 2, (y1 + y2) / 2]}},
-            {"pointer_move": {"position": [x2, y2]}},
+            move_to(env, (x1 + x2) / 2, (y1 + y2) / 2),
+            move_to(env, x2, y2),
             {"button": {"state": "released"}},
         ],
     )
@@ -271,9 +283,7 @@ def run(env, args):
     if a == "click":
         ok, text = do_click(env, args)
     elif a == "move":
-        ok, text = inject(
-            env, [{"pointer_move": {"position": list(to_screen(env, args.x, args.y))}}]
-        )
+        ok, text = inject(env, [move_to(env, *to_screen(env, args.x, args.y))])
     elif a == "drag":
         ok, text = do_drag(env, args)
     elif a == "type":
