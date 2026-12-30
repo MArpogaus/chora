@@ -48,6 +48,12 @@ use wayland_protocols::ext::session_lock::v1::client::{
     ext_session_lock_surface_v1::{self, ExtSessionLockSurfaceV1},
     ext_session_lock_v1::{self, ExtSessionLockV1},
 };
+use wayland_protocols::wp::pointer_gestures::zv1::client::{
+    zwp_pointer_gesture_hold_v1::{self, ZwpPointerGestureHoldV1},
+    zwp_pointer_gesture_pinch_v1::{self, ZwpPointerGesturePinchV1},
+    zwp_pointer_gesture_swipe_v1::{self, ZwpPointerGestureSwipeV1},
+    zwp_pointer_gestures_v1::ZwpPointerGesturesV1,
+};
 use wayland_protocols::wp::presentation_time::client::{
     wp_presentation::WpPresentation,
     wp_presentation_feedback::{self, WpPresentationFeedback},
@@ -133,6 +139,9 @@ struct App {
     repeat_info: Option<(i32, i32)>,
     /// The pointer events that the core sent and that no test took yet.
     pointer_events: Vec<PointerEvent>,
+    gestures_manager: Option<ZwpPointerGesturesV1>,
+    /// The gestures of the touchpad that no test took yet, in words.
+    gestures: Vec<String>,
     /// The commit strings that the core sent to the text input.
     commits: Vec<String>,
     /// The serials of the `done` events of the text input.
@@ -603,6 +612,23 @@ impl Wayland {
         self.app.surfaces[popup.index].popup
     }
 
+    /// Asks for the gestures of the touchpad over the surfaces of the
+    /// client.
+    pub fn listen_for_gestures(&mut self, core: &mut Core) {
+        let qh = self.queue.handle();
+        let manager = (self.app.gestures_manager.as_ref()).expect("zwp_pointer_gestures_v1");
+        let pointer = (self.app.seat.as_ref().expect("wl_seat")).get_pointer(&qh, ());
+        manager.get_swipe_gesture(&pointer, &qh, ());
+        manager.get_pinch_gesture(&pointer, &qh, ());
+        manager.get_hold_gesture(&pointer, &qh, ());
+        self.roundtrip(core);
+    }
+
+    /// Takes the gestures that the client got, in order and in words.
+    pub fn take_gestures(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.app.gestures)
+    }
+
     /// Takes the pointer events that the client got, in order.
     pub fn take_pointer_events(&mut self) -> Vec<PointerEvent> {
         std::mem::take(&mut self.app.pointer_events)
@@ -995,6 +1021,9 @@ impl Dispatch<WlRegistry, ()> for App {
         match interface.as_str() {
             "wl_compositor" => app.compositor = Some(registry.bind(name, version, qh, ())),
             "xdg_wm_base" => app.wm_base = Some(registry.bind(name, version, qh, ())),
+            "zwp_pointer_gestures_v1" => {
+                app.gestures_manager = Some(registry.bind(name, version, qh, ()));
+            }
             "xdg_activation_v1" => app.activation = Some(registry.bind(name, version, qh, ())),
             "zxdg_exporter_v2" => app.exporter = Some(registry.bind(name, version, qh, ())),
             "zxdg_importer_v2" => app.importer = Some(registry.bind(name, version, qh, ())),
@@ -1095,6 +1124,7 @@ impl Dispatch<XdgSurface, usize> for App {
 }
 
 delegate_noop!(App: XdgActivationV1);
+delegate_noop!(App: ZwpPointerGesturesV1);
 delegate_noop!(App: ZxdgExporterV2);
 delegate_noop!(App: ZxdgImporterV2);
 delegate_noop!(App: ignore ZxdgImportedV2);
@@ -1317,6 +1347,69 @@ impl Dispatch<WlPointer, ()> for App {
             wl_pointer::Event::Leave { .. } => app.pointer_events.push(PointerEvent::Leave),
             _ => {}
         }
+    }
+}
+
+impl Dispatch<ZwpPointerGestureSwipeV1, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &ZwpPointerGestureSwipeV1,
+        event: zwp_pointer_gesture_swipe_v1::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        app.gestures.push(match event {
+            zwp_pointer_gesture_swipe_v1::Event::Begin { fingers, .. } => {
+                format!("swipe begin {fingers}")
+            }
+            zwp_pointer_gesture_swipe_v1::Event::Update { dx, dy, .. } => {
+                format!("swipe by {dx} {dy}")
+            }
+            zwp_pointer_gesture_swipe_v1::Event::End { .. } => "swipe end".into(),
+            _ => return,
+        });
+    }
+}
+
+impl Dispatch<ZwpPointerGesturePinchV1, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &ZwpPointerGesturePinchV1,
+        event: zwp_pointer_gesture_pinch_v1::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        app.gestures.push(match event {
+            zwp_pointer_gesture_pinch_v1::Event::Begin { fingers, .. } => {
+                format!("pinch begin {fingers}")
+            }
+            zwp_pointer_gesture_pinch_v1::Event::Update { dx, dy, scale, .. } => {
+                format!("pinch {scale} by {dx} {dy}")
+            }
+            zwp_pointer_gesture_pinch_v1::Event::End { .. } => "pinch end".into(),
+            _ => return,
+        });
+    }
+}
+
+impl Dispatch<ZwpPointerGestureHoldV1, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &ZwpPointerGestureHoldV1,
+        event: zwp_pointer_gesture_hold_v1::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        app.gestures.push(match event {
+            zwp_pointer_gesture_hold_v1::Event::Begin { fingers, .. } => {
+                format!("hold begin {fingers}")
+            }
+            zwp_pointer_gesture_hold_v1::Event::End { .. } => "hold end".into(),
+            _ => return,
+        });
     }
 }
 

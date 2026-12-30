@@ -41,6 +41,7 @@ use smithay::{
     wayland::pointer_constraints::{PointerConstraint, with_pointer_constraint},
 };
 
+mod gestures;
 mod grabs;
 mod place;
 mod plane;
@@ -81,7 +82,7 @@ pub fn process<I: InputBackend>(state: &mut State, event: InputEvent<I>) {
         InputEvent::PointerMotionAbsolute { event } => motion::<I>(state, &event),
         InputEvent::PointerButton { event } => button::<I>(state, &event),
         InputEvent::PointerAxis { event } => axis::<I>(state, &event),
-        _ => {}
+        event => gestures::gesture(state, event),
     }
 }
 
