@@ -354,7 +354,7 @@ impl Wm {
         };
         let changed = window.size != Some(size);
         window.size = Some(size);
-        if changed && !fills && !window.fills() {
+        if changed && !window.fills() && (!fills || window.free == Some(size)) {
             window.free = None;
         }
         changed && floats
