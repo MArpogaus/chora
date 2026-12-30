@@ -29,5 +29,6 @@ Groups: 1 = 507dab94f, on dev. 2 = 7a7f066ca on the session branch, in CI. 3 = 4
 | services | 4: mute after a restart, mute in the event, sentence in progress, dot | S1 sandbox shows the home above a task folder, S2 foreign grab of Alt+y; the paperclip over a full screen; then its list |
 | ipc | 4: 6, 24, 28, 26, 30, 29, 27, 25, 31 | K1, K2 the program list in German and by keywords; the capture example of docs/api.md; a second look |
 | session, outputs | | their lists |
+| clients | | D, D2, a warning in the log |
 | text-size | design agreed: 100, 125, 150; no GSettings; scale on the root group, text sharp in the core (49 lines) | all |
 | space-two | design agreed: one camera in use, the others rest; the bar follows the person | all |
