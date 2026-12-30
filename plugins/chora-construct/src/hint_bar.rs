@@ -85,6 +85,9 @@ impl Construct {
         if busy || !self.active {
             return None;
         }
+        if self.overview.is_some() {
+            return Some(Set::Overview);
+        }
         if self.typed_into().is_some() {
             return Some(Set::Window);
         }
@@ -160,6 +163,21 @@ impl Construct {
                 hints.extend(self.pane_hints(language));
                 hints.push(item(self.help_chord(), Word::AllKeys, "keys"));
                 hints
+            }
+            Set::Overview => {
+                let [next, back] = crate::hints::overview_words(language).map(str::to_owned);
+                vec![
+                    item(chord("Return"), Word::FlyIn, "fly-marked"),
+                    Item {
+                        word: next,
+                        ..item(chord("Tab"), Word::WindowsHint, "next")
+                    },
+                    Item {
+                        word: back,
+                        ..item(chord("Escape"), Word::Close, "overview")
+                    },
+                    item(self.help_chord(), Word::AllKeys, "keys"),
+                ]
             }
             Set::Cylinder => {
                 let mut hints = vec![item(chord("Ctrl+Alt+Left"), Word::TurnLeft, "turn-left")];
@@ -900,6 +918,9 @@ impl Construct {
                     self.fly_in(i)?;
                 }
             }
+            "fly-marked" => _ = self.overview_key("Return", &[])?,
+            "next" => _ = self.overview_key("Tab", &[])?,
+            "overview" => self.toggle_overview()?,
             "close" => self.close_focused()?,
             "close-cube" => self.close_cube()?,
             "close-cylinder" => self.close_ahead()?,

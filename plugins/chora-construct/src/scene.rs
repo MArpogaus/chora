@@ -8,6 +8,19 @@ use super::{
 };
 use chora_kit::wm::focus;
 
+/// The meta of a window that the camera is in: a construct that starts
+/// again goes back into it.
+pub(crate) const FLOWN: &str = "kept.1.flown";
+
+/// The props that note on a window whether the camera is in it.
+pub(crate) fn notes_flown(on: bool) -> chora_scene::PropsUpdate {
+    let value = if on { "1" } else { "" };
+    chora_scene::PropsUpdate {
+        meta: Some([(FLOWN.to_owned(), value.to_owned())].into()),
+        ..chora_scene::PropsUpdate::default()
+    }
+}
+
 impl Construct {
     /// Names the theme of the space to the HUD host, which colours its
     /// look by it.
@@ -20,6 +33,7 @@ impl Construct {
     /// Builds the space, then takes the events and the free windows.
     pub(crate) fn start(&mut self) -> Result<(), ClientError> {
         self.helper.ask(&mut self.rt.conn);
+        let before = self.flown_before()?;
         if !self.rt.conn.query(&format!("id:{NAME}"))?.is_empty() {
             self.rt.conn.apply(vec![Command::Remove {
                 id: NAME.into(),
@@ -42,7 +56,7 @@ impl Construct {
         self.regrab()?;
         self.reopen_left_cube()?;
         let free = self.rt.conn.query("kind:surface")?;
-        self.adopt_free(free)?;
+        self.adopt_free(free, before.as_deref())?;
         let start = self.settings.value.start.clone();
         if !start.is_empty() {
             match file::dir().and_then(|d| file::load(&d, &start)) {
@@ -53,9 +67,25 @@ impl Construct {
         Ok(())
     }
 
+    /// The window that the person was in before a restart. The core forgets
+    /// what the window says when its space goes.
+    fn flown_before(&mut self) -> Result<Option<String>, ClientError> {
+        let windows = self.rt.conn.query("kind:surface")?;
+        let ours = |node: &Node| node.owner.as_deref().is_none_or(|owner| owner == NAME);
+        let flown = |node: &Node| ours(node) && node.props.meta.contains_key(FLOWN);
+        Ok(windows.into_iter().find(flown).map(|node| node.id))
+    }
+
     /// Takes the free surfaces of the core, and those reserved for the
-    /// construct, as panes of the flavor.
-    pub(crate) fn adopt_free(&mut self, nodes: Vec<Node>) -> Result<(), ClientError> {
+    /// construct, as panes of the flavor. The window `before`, which the
+    /// person was in before a restart, comes first, and they are in it
+    /// again.
+    pub(crate) fn adopt_free(
+        &mut self,
+        mut nodes: Vec<Node>,
+        before: Option<&str>,
+    ) -> Result<(), ClientError> {
+        nodes.sort_by_key(|node| Some(node.id.as_str()) != before);
         for node in nodes {
             if node.owner.is_some() {
                 continue;
@@ -68,7 +98,11 @@ impl Construct {
             };
             self.settle(changes, adopt)?;
         }
-        Ok(())
+        let Some(window) = before.filter(|_| !self.in_a_face()) else {
+            return Ok(());
+        };
+        self.fly_into_window(window)?;
+        self.land_now()
     }
 
     /// A pane waits for its plugin or its window manager.
@@ -142,6 +176,7 @@ impl Construct {
     pub(crate) fn after_event(&mut self) -> Result<(), ClientError> {
         self.tick()?;
         self.check_cube()?;
+        self.overview_follows()?;
         if self.next_frame_in().is_zero() {
             self.moving_frame()?;
         }
@@ -196,6 +231,7 @@ impl Construct {
             self.fly_out()?;
         }
         self.close_list()?;
+        self.overview = None;
         if self.overlay && !self.active {
             self.focus_before = self.focused_surface()?;
         }
@@ -281,6 +317,7 @@ impl Construct {
         self.glow = None;
         self.backs.clear();
         self.flown = None;
+        self.overview = None;
         self.glide = None;
         self.stride = None;
         self.moving = None;
@@ -371,10 +408,7 @@ impl Construct {
     /// The construct as a file: the camera, the radius, the cylinders, the
     /// panes and the plugin panes that wait.
     pub(crate) fn snapshot(&self) -> file::File {
-        let camera = self
-            .flown
-            .as_ref()
-            .map_or_else(|| self.target(), |f| f.back);
+        let camera = self.stand();
         let waits = |file: &PaneFile| {
             let mut file = file.clone();
             file.seat.take_if(|seat| self.seat_in_file(seat).is_none());

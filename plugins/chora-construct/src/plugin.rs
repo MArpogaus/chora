@@ -31,7 +31,7 @@ impl Plugin for Construct {
         if turned || typed != self.typed_into() {
             self.frame()?;
         }
-        Ok(())
+        self.light_the_window()
     }
 
     fn state(&self) -> Option<Value> {
@@ -200,7 +200,16 @@ impl Plugin for Construct {
                     pitch,
                     ms,
                 } = runtime::params(params)?;
-                self.glide_smoothly(Pose { x, z, yaw, pitch }, ms)?;
+                self.glide_smoothly(
+                    Pose {
+                        x,
+                        z,
+                        yaw,
+                        pitch,
+                        y: 0.0,
+                    },
+                    ms,
+                )?;
                 Ok(Value::Null)
             }
             "pane.fly" => {
@@ -397,11 +406,12 @@ impl Construct {
                 let surface = surface.clone();
                 self.window_destroyed(&event, &surface)
             }
-            Event::SurfaceChanged {
-                surface,
-                size: Some([w, h]),
-                ..
-            } => self.resize(&surface, [f64::from(w), f64::from(h)]),
+            Event::SurfaceChanged { surface, size, .. } => {
+                if let Some(size) = size {
+                    self.resize(&surface, size.map(f64::from))?;
+                }
+                self.name_follows(&surface)
+            }
             Event::OutputChanged { output }
                 if output.is_virtual != Some(true)
                     && self.output.as_ref().is_none_or(|o| o.name == output.name) =>
