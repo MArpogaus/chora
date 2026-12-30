@@ -17,6 +17,9 @@ use locale::{Translated, session_locale};
 pub struct Entry {
     /// The name.
     pub name: String,
+    /// The name without a language, by which a program and its settings page
+    /// know each other.
+    pub plain_name: String,
     /// The command line without field codes.
     pub exec: String,
     /// The icon name, or the path of an icon file.
@@ -173,6 +176,7 @@ fn parse(text: &str, desktops: &[&str], locale: &[String]) -> Option<Entry> {
         }
     }
     let (keywords, plain) = keywords.both();
+    entry.plain_name.clone_from(&name.plain);
     entry.keywords = list(&keywords);
     entry.keywords.extend(list(&plain.unwrap_or_default()));
     for (field, words) in [(&mut entry.name, name), (&mut entry.generic, generic)] {
