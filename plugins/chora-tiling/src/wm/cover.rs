@@ -59,6 +59,7 @@ impl Wm {
     /// Puts the placements of an output in their order and lifts each
     /// floating dialog that lies below the window that opened it right above that
     /// window: the program waits for the answer, so the dialog must show.
+    /// Windows in a ring have no order, so the turns have an end.
     pub(super) fn over_parents(&self, mut placed: Vec<(u8, Placement)>) -> Vec<(u8, Placement)> {
         placed.sort_by_key(|(rank, _)| *rank);
         let parent_above = |placed: &[(u8, Placement)], at: usize| {
@@ -68,10 +69,11 @@ impl Wm {
             let above = placed[at..].iter().position(|(_, p)| p.id == parent)?;
             Some((at, at + above))
         };
-        while let Some((dialog, parent)) = (0..placed.len())
-            .rev()
-            .find_map(|at| parent_above(&placed, at))
-        {
+        for _ in 0..placed.len() * placed.len() {
+            let lies_below = |at| parent_above(&placed, at);
+            let Some((dialog, parent)) = (0..placed.len()).rev().find_map(lies_below) else {
+                break;
+            };
             placed[dialog].0 = placed[parent].0;
             placed[dialog..=parent].rotate_left(1);
         }

@@ -157,6 +157,16 @@ fn a_program_that_starts_maximized_gets_its_tile() {
     assert!(full(&wm, "c"));
 }
 
+/// A client may name any window as the parent, also in a ring.
+#[test]
+fn windows_that_are_their_own_parents_end_no_tiling() {
+    let mut wm = wm(&["a", "b", "c"]);
+    for (child, parent) in [("a", "a"), ("b", "c"), ("c", "b")] {
+        wm.float_over(child, parent);
+    }
+    assert_eq!(order(&mut wm).len(), 3);
+}
+
 /// A program that maximizes itself late covers no window in use.
 #[test]
 fn a_window_without_the_keyboard_that_maximizes_stays_behind() {
