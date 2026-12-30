@@ -213,6 +213,7 @@ impl State {
                 size: pixel_size(w * scale, h * scale),
                 near: crate::mesh::NEAR,
                 stepped: false,
+                freed: false,
             };
             return Ok(Shot {
                 view,

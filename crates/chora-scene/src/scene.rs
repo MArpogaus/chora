@@ -99,6 +99,29 @@ pub struct Placed<'a> {
     /// The clips of the node and its ancestors: the transform of each node
     /// with a clip and its size, for hit tests.
     pub clips: Vec<(Transform, [f64; 2])>,
+    /// The clip that the popups of the node leave: the outermost group
+    /// around it, or itself, that only clips, up to the next node that
+    /// draws its content as one picture.
+    pub freed: Option<Freed<'a>>,
+}
+
+/// A clip that the popups of the windows in it leave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Freed<'a> {
+    /// The id of the group with the clip.
+    pub from: &'a str,
+    /// How many of the clips of a node in it are outside the group and
+    /// still cut the popups.
+    pub outer: usize,
+}
+
+impl Placed<'_> {
+    /// Whether the popups of the windows below the node show in front of
+    /// it, outside its clip.
+    #[must_use]
+    pub fn frees_popups(&self) -> bool {
+        self.freed.is_some_and(|f| f.from == self.node.id)
+    }
 }
 
 /// Where a walk stops to descend.
@@ -123,15 +146,43 @@ impl Stop {
     }
 }
 
-/// A node of a walk with the transform, the opacity, the input mode and the
-/// clips of its parent.
+/// A node of a walk with the transform, the opacity, the input mode, the
+/// clips and the freed popups of its parent.
 type Step<'a> = (
     &'a Node,
     Transform,
     f64,
     InputMode,
     Vec<(Transform, [f64; 2])>,
+    Option<Freed<'a>>,
 );
+
+impl Node {
+    /// The clip that the popups of the node leave, from that of its parent,
+    /// its place in the list and the number of clips above it. A node that
+    /// draws its content as one picture keeps the popups in it, except a
+    /// group that only clips.
+    fn freed<'a>(
+        &'a self,
+        parent: Option<Freed<'a>>,
+        transform: &Transform,
+        outer: usize,
+    ) -> Option<Freed<'a>> {
+        let props = &self.props;
+        let clips = self.kind == NodeKind::Group
+            && props.clip.is_some()
+            && props.mesh.is_none()
+            && props.effects.is_empty();
+        if !transform.is_plain() || self.is_context() || (self.is_layer() && !clips) {
+            return None;
+        }
+        let own = self.is_layer().then_some(Freed {
+            from: &self.id,
+            outer,
+        });
+        parent.or(own)
+    }
+}
 
 /// The limit of the cameras that clients set.
 pub const MAX_CAMERAS: usize = 64;
@@ -701,6 +752,7 @@ impl Scene {
                 1.0,
                 InputMode::Accept,
                 Vec::new(),
+                None,
             ));
         } else if first.props.visible {
             let placed = Placed {
@@ -709,6 +761,7 @@ impl Scene {
                 opacity: 1.0,
                 input: first.props.input,
                 clips: Vec::new(),
+                freed: None,
             };
             self.push_children(&mut stack, &placed);
             out.push(placed);
@@ -727,6 +780,20 @@ impl Scene {
         self.descend(stack, Stop::Layers, Vec::new())
     }
 
+    /// The surfaces whose popups leave the clip of a placed group, bottom
+    /// first; none for a node that [frees none](Placed::frees_popups).
+    #[must_use]
+    pub fn freed_surfaces<'a>(&'a self, group: &Placed<'a>) -> Vec<Placed<'a>> {
+        if !group.frees_popups() {
+            return Vec::new();
+        }
+        let mut stack = Vec::new();
+        self.push_children(&mut stack, group);
+        let mut out = self.descend(stack, Stop::Planes, Vec::new());
+        out.retain(|p| p.node.kind == NodeKind::Surface && p.freed == group.freed);
+        out
+    }
+
     /// Walks the nodes of a stack and their descendants into `out`.
     fn descend<'a>(
         &'a self,
@@ -734,11 +801,12 @@ impl Scene {
         stop: Stop,
         mut out: Vec<Placed<'a>>,
     ) -> Vec<Placed<'a>> {
-        while let Some((node, parent, opacity, input, mut clips)) = stack.pop() {
+        while let Some((node, parent, opacity, input, mut clips, freed)) = stack.pop() {
             if !node.props.visible {
                 continue;
             }
             let transform = parent.then(&node.props.transform);
+            let freed = node.freed(freed, &transform, clips.len());
             if let (Some(_), Some(size)) = (node.props.clip, node.props.size) {
                 clips.push((transform, size));
             }
@@ -752,6 +820,7 @@ impl Scene {
                     input
                 },
                 clips,
+                freed,
             };
             if !stop.at(node, &transform) {
                 self.push_children(&mut stack, &placed);
@@ -781,6 +850,7 @@ impl Scene {
                     placed.opacity,
                     placed.input,
                     placed.clips.clone(),
+                    placed.freed,
                 ));
             }
         }

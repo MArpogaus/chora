@@ -5,7 +5,7 @@
 
 use super::{
     context::{chain, shown, space, translate, turn_y},
-    planes::{click, close, forward, move_to, window_under},
+    planes::{click, close, decode, forward, move_to, window_under},
 };
 use crate::testing::{
     Client, Core,
@@ -965,4 +965,109 @@ fn a_drag_given_to_another_client_stays_behind_its_pane() {
     xp.ok(&mut core, "scene.apply", give_to("other"));
     let at = moved_to_the_screen_corner(&mut core, &mut other);
     assert_eq!(at[0], "VIRTUAL-1", "{at}");
+}
+
+/// A window of 100 by 80 at (200, 100) in a group of its size that clips
+/// it and takes more `props`, with a blue rect above the window in the
+/// group, and a menu of 40 by 30 across the lower right corner.
+fn menu_over_the_corner_of_a_clip(props: &serde_json::Value) -> (Core, Wayland, Popup, Client) {
+    let mut core = Core::with_renderer();
+    core.add_output("test-1", (800, 600));
+    let mut wayland = Wayland::connect(&mut core);
+    let window = wayland.toplevel(&mut core, "window");
+    wayland.attach(&mut core, &window, (100, 80));
+    let mut wm = core.named("wm");
+    let grant = json!({"client": "wm", "capabilities": ["screen.capture"]});
+    core.admin().ok(&mut core, "grants.set", grant);
+    let place = json!({"size": [100, 80], "clip": {"radius": 10},
+        "transform": {"translate": [200, 100]}});
+    let commands = json!({"commands": [
+        {"create": {"id": "tile", "kind": "group", "parent": "root", "props": place}},
+        {"update": {"id": "tile", "props": props}},
+        {"attach": {"surface": "s1", "parent": "tile"}},
+        {"create": {"id": "badge", "kind": "rect", "parent": "tile", "props": {
+            "size": [100, 80], "color": [0, 0, 1, 1]}}},
+    ]});
+    wm.ok(&mut core, "scene.apply", commands);
+    wm.ok(
+        &mut core,
+        "scene.apply",
+        json!({"commands": [{"update": {"id": "badge",
+        "props": {"input": "pass"}}}]}),
+    );
+    move_to(&mut core, (250.0, 140.0).into());
+    click(&mut core, true);
+    click(&mut core, false);
+    wayland.roundtrip(&mut core);
+    let serial = pressed(&wayland.take_pointer_events());
+    wm.ok(
+        &mut core,
+        "scene.apply",
+        json!({"commands": [{"update": {"id": "badge",
+        "props": {"input": "accept"}}}]}),
+    );
+    let popup = wayland.menu(&mut core, &window, serial, ((80, 60), (40, 30)));
+    assert_eq!(wayland.popup_geometry(&popup), Some([80, 60, 40, 30]));
+    (core, wayland, popup, wm)
+}
+
+/// The colour of a point of the output, and the points at which the
+/// pointer enters the menu there.
+fn seen_and_entered(
+    (core, wayland, popup, wm): &mut (Core, Wayland, Popup, Client),
+    [x, y]: [usize; 2],
+) -> ([u8; 4], Vec<(f64, f64)>) {
+    let picture = wm.ok(core, "screen.capture", json!({"output": "test-1"}));
+    let (width, rgba) = decode(&picture);
+    let color = rgba[(y * width + x) * 4..][..4]
+        .try_into()
+        .expect("a pixel");
+    move_to(core, (5.0, 5.0).into());
+    wayland.roundtrip(core);
+    wayland.take_pointer_events();
+    #[expect(clippy::cast_precision_loss, reason = "a small pixel position")]
+    move_to(core, (x as f64, y as f64).into());
+    wayland.roundtrip(core);
+    let events = wayland.take_pointer_events();
+    (color, enters(&events, &popup.surface.id()))
+}
+
+const GREEN: [u8; 4] = [0, 255, 0, 255];
+const BLACK: [u8; 4] = [0, 0, 0, 255];
+
+/// The menu shows and takes the pointer past the edge of the tile, and in
+/// front of what lies above the window in the clip.
+#[test]
+fn a_menu_leaves_the_clip_of_its_window() {
+    let mut menu = menu_over_the_corner_of_a_clip(&json!({}));
+    let (color, entered) = seen_and_entered(&mut menu, [310, 180]);
+    assert_eq!((color, entered), (GREEN, vec![(30.0, 20.0)]), "outside");
+    let (color, entered) = seen_and_entered(&mut menu, [285, 165]);
+    assert_eq!((color, entered), (GREEN, vec![(5.0, 5.0)]), "inside");
+}
+
+/// A group in a clip leaves its menus to the outer clip, which lets them
+/// out as well.
+#[test]
+fn a_menu_leaves_nested_clips() {
+    let mut menu = menu_over_the_corner_of_a_clip(&json!({}));
+    let commands = json!({"commands": [
+        {"create": {"id": "inner", "kind": "group", "parent": "tile", "props": {
+            "size": [90, 70], "clip": {"radius": 0}}}},
+        {"move": {"id": "s1", "parent": "inner"}},
+    ]});
+    menu.3.ok(&mut menu.0, "scene.apply", commands);
+    let (color, entered) = seen_and_entered(&mut menu, [310, 180]);
+    assert_eq!((color, entered), (GREEN, vec![(30.0, 20.0)]));
+}
+
+/// A clip under a mesh, an effect or a turn draws as one picture, so the
+/// menu stays in it, for the eye and for the pointer.
+#[test]
+fn a_menu_stays_in_a_clip_that_draws_as_a_mesh() {
+    let mesh = json!({"cols": 1, "rows": 1,
+        "points": [[0, 0], [100, 0], [0, 80], [100, 80]]});
+    let mut menu = menu_over_the_corner_of_a_clip(&json!({"mesh": mesh}));
+    let (color, entered) = seen_and_entered(&mut menu, [310, 180]);
+    assert_eq!((color, entered), (BLACK, vec![]));
 }
