@@ -46,12 +46,13 @@ pub(super) fn projected_ratio(transform: &Transform, [width, height]: [f64; 2]) 
 }
 
 /// The texture of a layer node with its passes and its version, if the
-/// budget of the frame has room for it.
+/// budget of the frame has room for it. `freed`: the popups of the windows
+/// in it show in front of it and stay out of the texture.
 pub(super) fn node_texture(
     parts: &mut Parts<'_>,
     gles: &mut GlesRenderer,
     node: &Node,
-    scale: f64,
+    (scale, freed): (f64, bool),
 ) -> Option<(GlesTexture, u64)> {
     let max = parts.assets.layers.max_side(gles);
     let scale = mesh::fit_scale(node.props.size?, scale, max);
@@ -60,7 +61,7 @@ pub(super) fn node_texture(
     if !parts.assets.layers.spend(&node.id, size, textures) {
         return None;
     }
-    layer_texture(parts, gles, node, size, scale)
+    layer_texture(parts, gles, node, size, (scale, freed))
 }
 
 /// Renders a layer node with its descendants into its texture, and applies
@@ -71,7 +72,7 @@ pub(super) fn layer_texture(
     gles: &mut GlesRenderer,
     node: &chora_scene::Node,
     size: smithay::utils::Size<i32, smithay::utils::Buffer>,
-    scale: f64,
+    (scale, freed): (f64, bool),
 ) -> Option<(GlesTexture, u64)> {
     let inner = View {
         camera: Transform::IDENTITY,
@@ -79,6 +80,7 @@ pub(super) fn layer_texture(
         size: (size.w, size.h).into(),
         near: mesh::NEAR,
         stepped: true,
+        freed,
     };
     let mut content = flat_elements(parts, gles, &node.id, &inner)?;
     settle_backdrops(parts.assets, &mut content, scale);
@@ -184,6 +186,7 @@ fn source_texture(
         size: (size.w, size.h).into(),
         near: mesh::NEAR,
         stepped: true,
+        freed: false,
     };
     let shader = (parts.scene.node(source)).is_some_and(|n| n.kind == NodeKind::Shader);
     parts.depth += 1;

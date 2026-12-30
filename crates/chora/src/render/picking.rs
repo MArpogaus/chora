@@ -204,23 +204,77 @@ pub fn left_out(state: &State, output: &Output, id: &str) -> bool {
 
 /// The first node of a list, from the top, that a point hits. `outer` is
 /// the input mode above the list: a mode other than `accept` rules all of
-/// it. A node with `pass` lets the point through.
+/// it. A node with `pass` lets the point through. The popups that leave a
+/// clip come before everything in it, as they draw.
 pub(super) fn found<'a>(
     state: &'a State,
     list: &[Placed<'a>],
     outer: InputMode,
     pos: Point<f64, Logical>,
 ) -> Option<Found<'a>> {
+    let mut passed = None;
     list.iter().rev().find_map(|placed| {
-        let input = if outer == InputMode::Accept {
-            placed.input
-        } else {
-            outer
-        };
-        (input != InputMode::Pass)
-            .then(|| hit(state, placed, input, pos))
-            .flatten()
+        let freed = placed.freed.filter(|_| placed.freed != passed);
+        passed = placed.freed;
+        let popup = freed.and_then(|_| {
+            let of_clip = list.iter().filter(|p| p.freed == freed);
+            popup_hit(state, of_clip, outer, pos)
+        });
+        popup.or_else(|| {
+            let input = under_mode(outer, placed.input);
+            (input != InputMode::Pass)
+                .then(|| hit(state, placed, input, pos))
+                .flatten()
+        })
     })
+}
+
+/// The input mode of a node in a list whose own mode is `outer`.
+fn under_mode(outer: InputMode, own: InputMode) -> InputMode {
+    if outer == InputMode::Accept {
+        own
+    } else {
+        outer
+    }
+}
+
+/// The popup under a point of the surfaces of one clip that their popups
+/// leave, bottom first: only the clips outside of that one cut them.
+fn popup_hit<'a: 'b, 'b>(
+    state: &State,
+    surfaces: impl DoubleEndedIterator<Item = &'b Placed<'a>>,
+    outer: InputMode,
+    pos: Point<f64, Logical>,
+) -> Option<Found<'a>> {
+    surfaces.rev().find_map(|placed| {
+        let input = under_mode(outer, placed.input);
+        let clips = placed.clips.get(..placed.freed?.outer)?;
+        if input == InputMode::Pass || !clips.iter().all(|(t, size)| inside(t, *size, pos)) {
+            return None;
+        }
+        let local = node_point(&placed.transform, pos)?;
+        let kind = WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE;
+        Some(Found {
+            node: placed.node,
+            input,
+            hit: window_hit(state, placed.node, local, kind)?,
+            local,
+            planar: false,
+        })
+    })
+}
+
+/// The surface of a kind of a window under a point of its geometry.
+fn window_hit(
+    state: &State,
+    node: &Node,
+    local: Point<f64, Logical>,
+    kind: WindowSurfaceType,
+) -> Option<Hit> {
+    let window = state.windows.get(&node.id)?;
+    let geo = window.geometry().loc.to_f64();
+    let (surface, loc) = window.surface_under(local + geo, kind)?;
+    Some(Hit::Surface(surface, local - (loc.to_f64() - geo)))
 }
 
 pub(super) fn hit<'a>(
@@ -258,12 +312,7 @@ pub(super) fn hit_cut<'a>(
     };
     let local = Point::<f64, Logical>::from(((pos.x - offset.x) / sx, (pos.y - offset.y) / sy));
     let hit = match placed.node.kind {
-        NodeKind::Surface => {
-            let window = state.windows.get(&placed.node.id)?;
-            let geo = window.geometry().loc.to_f64();
-            let (surface, loc) = window.surface_under(local + geo, WindowSurfaceType::ALL)?;
-            Hit::Surface(surface, local - (loc.to_f64() - geo))
-        }
+        NodeKind::Surface => window_hit(state, placed.node, local, WindowSurfaceType::ALL)?,
         NodeKind::Rect | NodeKind::Image | NodeKind::Shader => {
             let [w, h] = node_size(state, placed.node);
             if !((0.0..w).contains(&local.x) && (0.0..h).contains(&local.y)) {
@@ -300,11 +349,7 @@ pub(super) fn context_hit<'a>(
         .get(computed, context, &list, |p| flat(windows, assets, p));
     pieces.iter().rev().find_map(|piece| {
         let entry = &list[piece.plane];
-        let input = if outer == InputMode::Accept {
-            entry.input
-        } else {
-            outer
-        };
+        let input = under_mode(outer, entry.input);
         if input == InputMode::Pass {
             return None;
         }
@@ -328,6 +373,10 @@ pub(super) fn entry_hit<'a>(
 ) -> Option<Found<'a>> {
     if !(entry.node.is_layer() && entry.transform.is_plain()) || entry.node.is_context() {
         return hit_cut(state, entry, input, (pos, space::NEAR_W));
+    }
+    let freed = state.scene.freed_surfaces(entry);
+    if let Some(popup) = popup_hit(state, freed.iter(), input, pos) {
+        return Some(popup);
     }
     if !entry
         .clips
@@ -384,11 +433,8 @@ pub(super) fn plane_hit<'a>(
     }
     match node.kind {
         NodeKind::Surface => {
-            let window = state.windows.get(&node.id)?;
-            let geo = window.geometry().loc.to_f64();
-            let (surface, loc) = window.surface_under(local + geo, WindowSurfaceType::ALL)?;
-            let on_surface = local - (loc.to_f64() - geo);
-            Some(take(Hit::Surface(surface, on_surface), local))
+            let hit = window_hit(state, node, local, WindowSurfaceType::ALL)?;
+            Some(take(hit, local))
         }
         NodeKind::Group => {
             let list = state.scene.hit_list(&node.id);

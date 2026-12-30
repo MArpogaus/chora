@@ -24,7 +24,7 @@ use smithay::{
     backend::renderer::{
         ImportMem,
         element::{
-            AsRenderElements, Id, Kind,
+            Id, Kind,
             memory::MemoryRenderBufferRenderElement,
             solid::{SolidColorBuffer, SolidColorRenderElement},
             surface::{WaylandSurfaceRenderElement, render_elements_from_surface_tree},
@@ -47,8 +47,8 @@ use smithay::{
         wayland_server::protocol::wl_surface::WlSurface,
     },
     render_elements,
-    utils::{Logical, Point, Rectangle, Scale},
-    wayland::compositor::SurfaceData,
+    utils::{Logical, Physical, Point, Rectangle, Scale},
+    wayland::{compositor::SurfaceData, shell::xdg::ToplevelSurface},
 };
 
 mod picking;
@@ -266,6 +266,9 @@ pub struct View {
     /// Whether planes step the scale of their textures with their size on
     /// screen; a capture renders them at the full scale.
     pub stepped: bool,
+    /// Whether the popups of the windows show in front of the clip that
+    /// the view is the content of, and not in the view.
+    pub freed: bool,
 }
 
 impl View {
@@ -283,6 +286,7 @@ impl View {
             size: physical_size(output),
             near: mesh::NEAR,
             stepped: true,
+            freed: false,
         }
     }
 }
@@ -362,6 +366,7 @@ where
         size: view.size,
         near: mesh::NEAR,
         stepped: true,
+        freed: false,
     };
     let (mark, overlay): (Vec<_>, Vec<_>) = scene
         .overlay_layer_list(&output.name())
@@ -504,7 +509,10 @@ fn entry_elements<R: MeshRenderer>(
     view: &View,
 ) -> Vec<SceneElement<R>> {
     let mut out = if placed.node.is_layer() {
-        layer(parts, renderer, placed, view).into_iter().collect()
+        let element = layer(parts, renderer, placed, view);
+        let mut out = freed_popups(parts, renderer, placed, view);
+        out.extend(element);
+        out
     } else if placed.node.is_context() && view.camera.then(&placed.transform).is_plain() {
         context_elements(parts, renderer, placed, view)
     } else if let Some(size) = plane_size(parts, placed, view) {
@@ -525,6 +533,77 @@ fn entry_elements<R: MeshRenderer>(
         out.extend(backdrop(parts, placed, (shape, 0), view));
     }
     out
+}
+
+/// The popups of the windows in a group that only clips, front first: they
+/// show in front of the group, outside its clip. A view whose own popups
+/// show in front of it, and a group that the budget left out, give none.
+fn freed_popups<R: MeshRenderer>(
+    parts: &mut Parts<'_>,
+    renderer: &mut R,
+    group: &Placed<'_>,
+    view: &View,
+) -> Vec<SceneElement<R>> {
+    if view.freed || parts.assets.layers.dark.contains(&group.node.id) {
+        return Vec::new();
+    }
+    let surfaces = parts.scene.freed_surfaces(group);
+    let popups = surfaces.iter().rev();
+    popups
+        .flat_map(|p| window_elements(parts.windows, renderer, p, view, WindowSurfaceType::POPUP))
+        .collect()
+}
+
+/// The render elements of the popups and the surface of a window, front
+/// first, as far as `kind` names them.
+///
+/// Smithay sizes a surface by the output scale only, so the node
+/// scale applies afterwards, around the node position.
+fn window_elements<R: MeshRenderer>(
+    windows: &HashMap<String, Window>,
+    renderer: &mut R,
+    placed: &Placed<'_>,
+    view: &View,
+    kind: WindowSurfaceType,
+) -> Vec<SceneElement<R>> {
+    let transform = view.camera.then(&placed.transform);
+    let window = windows.get(&placed.node.id);
+    let Some(((offset, scale), window)) = location_and_scale(&transform).zip(window) else {
+        return Vec::new();
+    };
+    let Some(body) = window.toplevel().map(ToplevelSurface::wl_surface) else {
+        return Vec::new();
+    };
+    let offset = offset.upscale(view.scale);
+    let origin = offset.to_physical_precise_round(1.0);
+    let geometry = window.geometry().loc;
+    let at: Point<i32, Physical> =
+        (offset - geometry.to_f64().upscale(view.scale)).to_physical_precise_round(1.0);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "an opacity in 0..=1, narrowed to f32"
+    )]
+    let alpha = placed.opacity as f32;
+    let mut trees = Vec::new();
+    if kind.contains(WindowSurfaceType::POPUP) {
+        trees.extend(
+            PopupManager::popups_for_surface(body).map(|(popup, place)| {
+                let place = geometry + place - popup.geometry().loc;
+                let place = at + place.to_physical_precise_round(view.scale);
+                (popup.wl_surface().clone(), place)
+            }),
+        );
+    }
+    if kind.contains(WindowSurfaceType::TOPLEVEL) {
+        trees.push((body.clone(), at));
+    }
+    let elements = trees.into_iter().flat_map(|(surface, at)| {
+        let kind = Kind::Unspecified;
+        render_elements_from_surface_tree(renderer, &surface, at, view.scale, alpha, kind)
+    });
+    elements
+        .map(|e| SceneElement::Scaled(RescaleRenderElement::from_element(e, origin, scale)))
+        .collect()
 }
 
 /// The element of the backdrop of a rect behind its shape, or a piece of
@@ -685,7 +764,7 @@ fn piece_element<R: MeshRenderer>(
         drawn.clone()
     } else {
         let scale = texture_scale(&mut parts.assets.layers, &node, &transform, view);
-        let drawn = node_texture(parts, renderer.gles(), &node, scale);
+        let drawn = node_texture(parts, renderer.gles(), &node, (scale, false));
         textures.insert(node.id.clone(), drawn.clone());
         drawn
     }?;
@@ -782,7 +861,7 @@ fn layer<R: MeshRenderer>(
         return None;
     }
     let scale = texture_scale(&mut parts.assets.layers, node, &transform, view);
-    let drawn = node_texture(parts, renderer.gles(), node, scale)?;
+    let drawn = node_texture(parts, renderer.gles(), node, (scale, placed.frees_popups()))?;
     #[expect(
         clippy::cast_possible_truncation,
         reason = "an opacity in 0..=1, narrowed to f32"
@@ -862,9 +941,6 @@ pub fn root_elements<R: MeshRenderer>(
 ///
 /// Physical pixels from here on.
 ///
-/// Smithay sizes a surface by the output scale only, so the node
-/// scale applies afterwards, around the node position.
-///
 /// A shader node draws as a layer; outside of one it shows
 /// nothing. Without its shader it draws as a rect.
 fn node_elements<R: MeshRenderer>(
@@ -886,23 +962,12 @@ fn node_elements<R: MeshRenderer>(
     let alpha = placed.opacity as f32;
     match placed.node.kind {
         NodeKind::Surface => {
-            let Some(window) = parts.windows.get(&placed.node.id) else {
-                return Vec::new();
+            let kind = if view.freed {
+                WindowSurfaceType::TOPLEVEL
+            } else {
+                WindowSurfaceType::ALL
             };
-            let origin = offset.to_physical_precise_round(1.0);
-            let loc = offset - window.geometry().loc.to_f64().upscale(view.scale);
-            window
-                .render_elements::<WaylandSurfaceRenderElement<R>>(
-                    renderer,
-                    loc.to_physical_precise_round(1.0),
-                    view.scale.into(),
-                    alpha,
-                )
-                .into_iter()
-                .map(|e| {
-                    SceneElement::Scaled(RescaleRenderElement::from_element(e, origin, (sx, sy)))
-                })
-                .collect()
+            window_elements(parts.windows, renderer, placed, view, kind)
         }
         NodeKind::Rect | NodeKind::Shader => {
             Vec::from_iter(rect(placed, &mut parts.assets.rects, offset, scale, alpha))
