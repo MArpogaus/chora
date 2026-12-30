@@ -1,8 +1,14 @@
 //! The size of a floating window, which it has again after it filled the
 //! screen: its client is asked for it until it commits a size that does
-//! not fill the screen.
+//! not fill the screen. Without a place of their own the floating windows
+//! stand in steps from the centre.
 
-use super::{Window, Wm};
+use super::{Layout, NewWindow, Output, Placement, Window, Wm, float};
+
+/// How far the next floating window stands from the last one, right and
+/// down, and after how many the steps begin again.
+const STEP: i32 = 32;
+const STEPS: usize = 8;
 
 impl Window {
     /// Whether the window fills its output, or a side of it.
@@ -30,6 +36,41 @@ impl Wm {
         }
     }
 
+    /// The placement of a window that does not tile. One that floats and
+    /// that nobody placed stands a step from the centre for each one that
+    /// floated on its tags before, inside the work area.
+    pub(super) fn stepped(
+        &self,
+        window: &Window,
+        output: &Output,
+        activated: bool,
+        look: (i32, u16, u16),
+    ) -> Placement {
+        let mut placed = float(window, output, activated, look);
+        let Some([x, y]) = placed.at.filter(|_| window.at.is_none() && !window.fills()) else {
+            return placed;
+        };
+        let free = |w: &&Window| {
+            let layout = self.layout_of(w) == Some(Layout::Floating);
+            w.output == window.output && w.tags & window.tags != 0 && (w.floating || layout)
+        };
+        let mut before: Vec<&str> = (self.windows.iter().filter(free))
+            .map(|w| w.id.as_str())
+            .collect();
+        if self.config.new_window == NewWindow::Master {
+            before.reverse();
+        }
+        let nth = before.iter().position(|id| *id == window.id).unwrap_or(0);
+        let step = i32::try_from(nth % STEPS).map_or(0, |n| n * STEP);
+        let [ax, ay, aw, ah] = output.area;
+        let [w, h] = placed.frame;
+        placed.at = Some([
+            (x + step).min(ax + aw - w).max(x),
+            (y + step).min(ay + ah - h).max(y),
+        ]);
+        placed
+    }
+
     /// Whether a size reaches over the work area of the output of a window.
     pub(super) fn fills_area(&self, id: &str, [w, h]: [i32; 2]) -> bool {
         let name = self.window(id).map(|w| &w.output);
@@ -40,7 +81,7 @@ impl Wm {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Own, SurfaceRequest, Wm, tests::wm};
+    use super::super::{Layout, NewWindow, Own, SurfaceRequest, Wm, tests::wm};
 
     type Place = (Option<[i32; 2]>, Option<[i32; 2]>);
 
@@ -119,6 +160,31 @@ mod tests {
             wm.set_size("b", size);
         }
         assert_eq!(placed(&wm), (Some([20, 10]), None));
+    }
+
+    /// The floating layout put all windows on one spot, and only the last
+    /// one was to be seen. A new window moves none of the others.
+    #[test]
+    fn floating_windows_without_a_place_stand_in_steps() {
+        for new in [NewWindow::Master, NewWindow::Stack] {
+            let mut wm = wm(&[]);
+            wm.config.new_window = new;
+            wm.set_output("A", [0, 0, 400, 300], [0, 0, 400, 300]);
+            wm.set_layout(Layout::Floating);
+            let mut before = Vec::new();
+            for id in ["a", "b", "c"] {
+                wm.add_window(id);
+                wm.set_size(id, [100, 100]);
+                let mut placed: Vec<_> = (wm.arrange().into_iter())
+                    .map(|p| (p.id, p.at.unwrap()))
+                    .collect();
+                placed.sort();
+                assert_eq!(placed[..before.len()], before);
+                before = placed;
+            }
+            let at: Vec<[i32; 2]> = before.iter().map(|(_, at)| *at).collect();
+            assert_eq!(at, [[150, 100], [182, 132], [214, 164]]);
+        }
     }
 
     /// Without a gap a window can be as high as the work area.
