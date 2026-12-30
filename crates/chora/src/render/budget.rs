@@ -316,3 +316,16 @@ fn a_background_is_no_decoration_that_goes_before_a_window() {
     assert!(!dropped.is_empty(), "the budget is short");
     assert!(!dropped.contains(&"floor".to_owned()), "{dropped:?}");
 }
+
+/// The glow and the second border of a tile without the focus.
+#[test]
+fn a_transparent_layer_takes_no_texture() {
+    let (mut core, mut wm, _dir) = dressed_tiles(1);
+    let fade = |opacity: f64| json!({"commands": [{"update": {"id": "tg-0", "props": {"opacity": opacity}}}]});
+    wm.ok(&mut core, "scene.apply", fade(0.0));
+    dropped(&mut core);
+    assert_eq!(core.state.assets.layers.sizes("tg-0"), []);
+    wm.ok(&mut core, "scene.apply", fade(0.1));
+    dropped(&mut core);
+    assert_eq!(core.state.assets.layers.sizes("tg-0"), [(3768, 2088)]);
+}

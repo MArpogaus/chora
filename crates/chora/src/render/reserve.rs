@@ -20,6 +20,11 @@ pub(super) fn is_decoration(scene: &Scene, node: &Node) -> bool {
         && scene.root_order(&node.id) != Some(Order::Background)
 }
 
+/// Whether a layer is fully transparent, so that it need not render.
+pub(super) fn is_unseen(placed: &Placed<'_>) -> bool {
+    placed.opacity <= 0.0 && !placed.node.props.snapshot
+}
+
 /// The pixels that the layers with content of a list take, with the
 /// layers and the node textures inside them, as the draw counts them.
 /// `max` is the largest side of a texture.
@@ -49,7 +54,7 @@ fn entry_pixels(parts: &mut Parts<'_>, placed: &Placed<'_>, view: &View, max: f6
         };
         return Some(content_pixels(parts, &context, &near, max));
     }
-    if is_decoration(scene, placed.node) {
+    if is_unseen(placed) || is_decoration(scene, placed.node) {
         return None;
     }
     let mut node = placed.node.clone();
