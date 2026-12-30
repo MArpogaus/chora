@@ -282,3 +282,15 @@ fn a_request_for_the_full_screen_names_the_output_of_the_client() {
     let last = events.last().expect("the request of the taskbar");
     assert_eq!(last["params"]["output"], "HDMI-1", "{last}");
 }
+
+/// A program that activates its window behind the lock screen, with the
+/// token of the last press: the person is not there.
+#[test]
+fn nobody_asks_for_a_window_behind_the_lock() {
+    let mut typing = Typing::new();
+    let [press, _] = typing.letter();
+    let token = typing.editor.mint(&mut typing.core, Some(press));
+    let mut locker = Wayland::connect(&mut typing.core);
+    let _lock = locker.lock(&mut typing.core);
+    assert!(!typing.asked(&token));
+}

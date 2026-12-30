@@ -469,7 +469,8 @@ impl State {
     /// of the person: a start of theirs whose token waits, as a program
     /// that runs already loses it, or a click on a node or a bar, as on a
     /// notice or a tray icon. A token that no act of theirs carries, as of
-    /// a script, counts for its own program only.
+    /// a script, counts for its own program only. Nobody asks behind the
+    /// lock.
     fn asked_by_the_person(&self, data: &XdgActivationTokenData) -> bool {
         let press = self.last_real_press.map(u32::from);
         let stands = |data: &XdgActivationTokenData| {
@@ -480,9 +481,10 @@ impl State {
             data.client_id.is_some() || data.user_data.get::<ActStamp>().is_some()
         };
         let waits = |data: &XdgActivationTokenData| of_an_act(data) && stands(data);
-        stands(data)
-            || self.last_press_was_a_click_on_a_command()
-            || self.activation_state.tokens().any(|(_, data)| waits(data))
+        self.lock.is_none()
+            && (stands(data)
+                || self.last_press_was_a_click_on_a_command()
+                || self.activation_state.tokens().any(|(_, data)| waits(data)))
     }
 
     /// Whether the last press of the person was a click that a client took
