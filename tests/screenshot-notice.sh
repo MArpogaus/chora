@@ -57,6 +57,20 @@ saved=$(find "$work/home" -name '*.png' | wc -l)
 [ "$saved" = 2 ] || { echo "FAIL: two screenshots in one second leave $saved file"; exit 1; }
 echo "ok: two screenshots in one second are two files"
 echo "ok: the screenshot notice goes through choractl to chora-notify, a short balloon"
+mkdir -p "$work/config"
+echo "XDG_PICTURES_DIR=\"\$HOME/Bilder\"" >"$work/config/user-dirs.dirs"
+mkdir -p "$work/plain"
+for tool in sh cat date dirname basename mkdir sed rm; do ln -sf "$(command -v "$tool")" "$work/plain/"; done
+cp "$work/bin/grim" "$work/bin/choractl" "$work/plain/"
+env -u XDG_PICTURES_DIR HOME="$work/home" XDG_CONFIG_HOME="$work/config" XDG_RUNTIME_DIR="$work/run" PATH="$work/plain" \
+    LC_ALL=C sh "$repo/flavors/shared/screenshot.sh" 2>"$work/err"
+ls "$work/home/Bilder/Screenshots/"*.png >/dev/null 2>&1 ||
+    { echo "FAIL: without xdg-user-dir the picture misses the folder of user-dirs.dirs: $(find "$work/home" -name '*.png') $(cat "$work/err")"; exit 1; }
+rm -rf "$work/home/Bilder"
+echo "XDG_PICTURES_DIR=\"\$HOME/\"" >"$work/config/user-dirs.dirs"
+folder=$(env -u XDG_PICTURES_DIR HOME=/h XDG_CONFIG_HOME="$work/config" PATH="$work/plain" sh -c ". '$repo/flavors/shared/notice.sh'; user_folder PICTURES Pictures")
+[ "$folder" = /h/Pictures ] || { echo "FAIL: a pictures folder that is switched off is $folder"; exit 1; }
+echo "ok: the picture goes to the folder of user-dirs.dirs without xdg-user-dir too"
 presses() {
     rm -f "$work/calls"
     cat >"$work/bin/choractl" <<SH

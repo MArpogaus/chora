@@ -11,6 +11,25 @@
 # pressed again and again; it needs `runtime` of runtime.sh.
 # `place FILE` prints the name of a file and then its folder, with ~ for the
 # home of the person, so that a balloon keeps the name in one piece.
+# `user_folder PICTURES Pictures` prints a folder of the person: the one that
+# xdg-user-dir names, or without that program XDG_PICTURES_DIR, else the one of
+# user-dirs.dirs. A folder that is not set, or is the home, is ~/Pictures.
+user_folder() {
+    folder=$(
+        dirs=${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs
+        if command -v xdg-user-dir >/dev/null 2>&1; then
+            xdg-user-dir "$1" 2>/dev/null
+        else
+            eval "named=\${XDG_$1_DIR:-}"
+            # shellcheck disable=SC1090
+            [ -n "$named" ] || [ ! -f "$dirs" ] || . "$dirs"
+            eval "printf '%s' \"\${XDG_$1_DIR:-}\""
+        fi
+    )
+    folder=${folder%/}
+    [ "$folder" != "${HOME%/}" ] || folder=""
+    printf '%s' "${folder:-$HOME/$2}"
+}
 place() {
     folder=$(dirname "$1")
     case $folder in "$HOME"/*) folder="~${folder#"$HOME"}" ;; esac
