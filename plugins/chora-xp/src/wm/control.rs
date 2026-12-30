@@ -30,7 +30,7 @@ impl Wm {
                 }
                 commands
             }
-            Ask::Help => self.open_help(0),
+            Ask::Help => self.open_help(0, output.as_deref()),
             Ask::Computer => self.run(&open(Path::new("/")), None, output.as_deref()),
             Ask::Search => {
                 let home = chora_scene::paths::home().unwrap_or_else(|| "/".into());
@@ -62,7 +62,10 @@ impl Wm {
             Row::Close => self.close_control_panel(),
             Row::Categories => self.with_panel(Panel::control, |p| p.switch(false)),
             Row::Classic => self.with_panel(Panel::control, |p| p.switch(true)),
-            Row::Help => self.open_help(0),
+            Row::Help => {
+                let output = self.control_output();
+                self.open_help(0, output.as_deref())
+            }
         }
     }
 

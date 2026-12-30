@@ -204,9 +204,9 @@ mod run {
     #[test]
     fn a_second_help_raises_the_open_window() {
         let (mut wm, _methods) = wm_on_fake_core("help-twice");
-        wm.open_help(0);
+        wm.open_help(0, None);
         let open = wm.panels.len();
-        let commands = wm.open_help(2);
+        let commands = wm.open_help(2, None);
         assert_eq!(wm.panels.len(), open, "the help is raised, not new");
         assert!(!commands.is_empty(), "the window is moved to the top");
     }
@@ -347,7 +347,7 @@ mod dialogs {
     #[test]
     fn the_help_window_shows_topics_and_closes() {
         let (mut wm, _methods) = wm_on_fake_core("help-window");
-        wm.open_help(0);
+        wm.open_help(0, None);
         let i = index_of(&wm, |p| matches!(p, Panel::Help(_)));
         click(&mut wm, i, "topic-1");
         assert!(

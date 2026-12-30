@@ -944,7 +944,7 @@ mod output {
         };
         told(&mut wm, 30);
         placed(&mut wm, "s1", [1100, 100], [400, 300]);
-        wm.open_help(0);
+        wm.open_help(0, None);
         let dialog = wm.panels[0].window();
         dialog.press(&mut wm.theme, "xp-dlg-help-title", [0.0, 0.0]);
         dialog.drag([600.0, 300.0], [0, 0, 1280, 770]);
@@ -1016,6 +1016,18 @@ mod output {
         for frame in dialogs(&mut wm) {
             assert_eq!(window::inside(frame, area), frame, "in {area:?}");
         }
+    }
+
+    /// Help opens on the screen whose Start menu asks for it.
+    #[test]
+    fn help_opens_where_it_is_asked_for() {
+        let (mut wm, _methods) = wm_on_fake_core("output-help");
+        let far = output_named("Y", [1280, 0], [1280, 800]);
+        wm.event(Event::OutputChanged { output: far }).unwrap();
+        wm.press_start("Y");
+        wm.close_and_run(&Action::Help, None);
+        let [x, ..] = wm.panels[0].window_ref().frame();
+        assert!(x >= 1280, "{x}");
     }
 
     /// Apply of a larger scale in Display Properties: its buttons are still
@@ -1485,7 +1497,7 @@ mod press {
         let listed = |wm: &mut Wm| wm.bars()[0].tasks.iter().any(|t| t.surface == DISPLAY_TASK);
         wm.open_display_dialog([0, 0, 1280, 770]);
         assert!(listed(&mut wm), "no task button for Display");
-        wm.open_help(0);
+        wm.open_help(0, None);
         assert!(
             !matches!(wm.panels.last(), Some(Panel::Display(_))),
             "Help is on top"
@@ -1553,7 +1565,7 @@ mod press {
         };
         wm.open_date_dialog([0, 0, 1280, 770]);
         assert!(listed(&mut wm), "no task button for Date and Time");
-        wm.open_help(0);
+        wm.open_help(0, None);
         assert!(
             !matches!(wm.panels.last(), Some(Panel::Clock(_))),
             "Help is on top"
