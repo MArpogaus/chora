@@ -72,6 +72,7 @@ mod ring;
 mod scene;
 mod shaders;
 mod space;
+mod splash;
 mod stand;
 mod start;
 mod state;
@@ -679,6 +680,8 @@ struct Construct {
     /// The dialogs of windows of the construct, each with its window: the
     /// camera goes from a dialog that closes back into that window.
     dialogs: BTreeMap<String, String>,
+    /// The last window that the person started, until its program is up.
+    started: Option<splash::Started>,
     /// The windows that choose their size on their own.
     loose: BTreeSet<String>,
     /// The window of the pane that the person stepped out of and the pose
@@ -909,6 +912,7 @@ impl Construct {
             way_back: None,
             opened_aside: None,
             dialogs: BTreeMap::new(),
+            started: None,
             loose: BTreeSet::new(),
             stepped_out: None,
             overview: None,

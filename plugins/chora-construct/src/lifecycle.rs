@@ -95,6 +95,7 @@ impl Construct {
         if !owned {
             self.forget_window(surface)?;
         }
+        self.after_the_splash(surface)?;
         self.walk_gets_keys_after(surface)?;
         self.overview_follows()?;
         self.list_follows()
