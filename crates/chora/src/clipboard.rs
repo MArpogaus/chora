@@ -4,15 +4,11 @@
 //! keyboard.
 //!
 //! Both are as privileged as the screen: a sandbox and a client socket see
-//! neither. A client that asks while the session is locked sees neither
-//! too, so the lock screen gives nothing out.
+//! neither, nor does a client that connects while the session is locked.
+//! What a client sees stays the same as long as it lives, since a late
+//! bind of a global that is hidden meanwhile would end it.
 
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
-
-use crate::state::State;
+use crate::state::{ClientState, State};
 
 use smithay::{
     reexports::wayland_server::{Client, DisplayHandle},
@@ -25,30 +21,31 @@ use smithay::{
 pub struct Clipboard {
     ext: ext_data_control::DataControlState,
     wlr: wlr_data_control::DataControlState,
-    /// Whether the session is locked, for the filters of the globals.
-    locked: Arc<AtomicBool>,
 }
 
 impl Clipboard {
     /// Offers both protocols, for the clipboard and the primary selection.
     pub fn new(dh: &DisplayHandle, primary: &PrimarySelectionState) -> Self {
-        let locked = Arc::new(AtomicBool::new(false));
-        let filter = || {
-            let locked = locked.clone();
-            move |client: &Client| {
-                !locked.load(Ordering::Relaxed) && crate::security::unrestricted(client)
-            }
-        };
         Self {
-            ext: ext_data_control::DataControlState::new::<State, _>(dh, Some(primary), filter()),
-            wlr: wlr_data_control::DataControlState::new::<State, _>(dh, Some(primary), filter()),
-            locked,
+            ext: ext_data_control::DataControlState::new::<State, _>(dh, Some(primary), sees),
+            wlr: wlr_data_control::DataControlState::new::<State, _>(dh, Some(primary), sees),
         }
     }
+}
 
-    /// The session locked or unlocked.
-    pub fn lock(&self, locked: bool) {
-        self.locked.store(locked, Ordering::Relaxed);
+/// Whether a client sees the protocols of the clipboard.
+fn sees(client: &Client) -> bool {
+    let data = client.get_data::<ClientState>();
+    crate::security::unrestricted(client) && data.is_none_or(|c| !c.behind_lock)
+}
+
+impl State {
+    /// The data of a new client of the main socket.
+    pub fn new_client(&self) -> ClientState {
+        ClientState {
+            behind_lock: self.lock.is_some(),
+            ..ClientState::default()
+        }
     }
 }
 
@@ -79,7 +76,7 @@ mod tests {
     ];
 
     /// Which of the two protocols a client sees.
-    fn sees(client: &Wayland) -> [bool; 2] {
+    fn told(client: &Wayland) -> [bool; 2] {
         GLOBALS.map(|name| client.interfaces().iter().any(|i| i == name))
     }
 
@@ -115,14 +112,14 @@ mod tests {
     #[test]
     fn a_sandbox_and_a_client_socket_see_no_protocol_of_the_clipboard() {
         let mut core = Core::new();
-        assert_eq!(sees(&Wayland::connect(&mut core)), [true; 2]);
-        assert_eq!(sees(&Wayland::sandboxed(&mut core)), [false; 2]);
+        assert_eq!(told(&Wayland::connect(&mut core)), [true; 2]);
+        assert_eq!(told(&Wayland::sandboxed(&mut core)), [false; 2]);
         let dir = crate::testing::scratch_dir("chora-clipboard");
         core.state.ipc.path = Some(dir.join("wayland-1.sock"));
         let created = (core.admin()).ok(&mut core, "clients.create", json!({"name": "agent"}));
         let path = created["wayland"].as_str().expect("a socket");
         let agent = Wayland::connect_to(&mut core, path.as_ref());
-        assert_eq!(sees(&agent), [false; 2]);
+        assert_eq!(told(&agent), [false; 2]);
         std::fs::remove_dir_all(dir).expect("the scratch folder");
     }
 
@@ -131,8 +128,20 @@ mod tests {
         let mut core = Core::new();
         let mut locker = Wayland::connect(&mut core);
         let _lock = locker.lock(&mut core);
-        assert_eq!(sees(&Wayland::connect(&mut core)), [false; 2]);
+        assert_eq!(told(&Wayland::connect(&mut core)), [false; 2]);
         core.state.unlock();
-        assert_eq!(sees(&Wayland::connect(&mut core)), [true; 2]);
+        assert_eq!(told(&Wayland::connect(&mut core)), [true; 2]);
+    }
+
+    /// A refused global is a protocol error that ends the program with its
+    /// unsaved work, so what a client saw stays true behind the lock.
+    #[test]
+    fn a_program_that_binds_the_clipboard_behind_the_lock_lives() {
+        let mut core = Core::new();
+        let mut editor = Wayland::connect(&mut core);
+        let mut locker = Wayland::connect(&mut core);
+        let _lock = locker.lock(&mut core);
+        editor.binds_the_clipboard_late();
+        assert!(!editor.closed(&mut core), "the core killed the editor");
     }
 }

@@ -1342,8 +1342,8 @@ socket, with these exceptions:
   name.
 - The input method needs the grant `input.inject`.
 - Output management, the session lock, both foreign toplevel protocols,
-  the security context manager, idle inhibit and idle notify are not
-  offered. On Wayland the client cannot lock the session, list the
+  both data control protocols, the security context manager, idle inhibit
+  and idle notify are not offered. On Wayland the client cannot lock the session, list the
   windows, control the windows of others, open a socket of its own or
   keep the screen awake. On `ipc.sock`, `focus_node` and `focus` take the
   keyboard only after a press of the user on the client, as a token

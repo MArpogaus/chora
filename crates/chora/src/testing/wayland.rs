@@ -244,7 +244,7 @@ impl Wayland {
         let (ours, theirs) = UnixStream::pair().expect("a socket pair");
         core.state
             .display_handle
-            .insert_client(theirs, Arc::new(ClientState::default()))
+            .insert_client(theirs, Arc::new(core.state.new_client()))
             .expect("the core takes the client");
         Self::from_socket(core, ours)
     }

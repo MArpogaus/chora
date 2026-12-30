@@ -688,7 +688,7 @@ impl State {
                 while let Ok(Some(stream)) = socket.accept() {
                     if let Err(err) = state
                         .display_handle
-                        .insert_client(stream, Arc::new(ClientState::default()))
+                        .insert_client(stream, Arc::new(state.new_client()))
                     {
                         tracing::warn!(?err, "a wayland client failed to connect");
                     }
@@ -1471,6 +1471,8 @@ pub struct ClientState {
     pub name: Option<String>,
     /// The grants of that name when the client connected.
     pub granted: Vec<chora_scene::ipc::Capability>,
+    /// Whether the client connected while the session was locked.
+    pub behind_lock: bool,
     /// The place of the client among the clients of its socket; held for
     /// its drop.
     pub _slot: Option<Slot>,

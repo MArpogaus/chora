@@ -29,6 +29,8 @@ const TEXT: &str = "text/plain";
 pub struct Tool {
     ext: Option<ExtDataControlManagerV1>,
     wlr: Option<ZwlrDataControlManagerV1>,
+    /// The registry and the names of the globals of the clipboard.
+    globals: Vec<(WlRegistry, u32, String)>,
     /// What the tool answers when a client pastes.
     text: String,
     /// The clipboard as the core last told it.
@@ -49,6 +51,10 @@ impl Tool {
         (name, interface): (u32, &str),
         qh: &QueueHandle<App>,
     ) {
+        if interface.contains("data_control") {
+            let global = (registry.clone(), name, interface.to_owned());
+            self.globals.push(global);
+        }
         match interface {
             "ext_data_control_manager_v1" => self.ext = Some(registry.bind(name, 1, qh, ())),
             "zwlr_data_control_manager_v1" => self.wlr = Some(registry.bind(name, 2, qh, ())),
@@ -58,6 +64,15 @@ impl Tool {
 }
 
 impl Wayland {
+    /// Binds the globals of the clipboard that the core told before, as a
+    /// program does at its first copy.
+    pub fn binds_the_clipboard_late(&mut self) {
+        let qh = self.queue.handle();
+        for (registry, name, interface) in self.app.tool.globals.clone() {
+            self.app.tool.bind(&registry, (name, &interface), &qh);
+        }
+    }
+
     /// Sets the clipboard to a text, over the wlr protocol or the ext one.
     pub fn copies(&mut self, core: &mut Core, wlr: bool, text: &str) {
         let qh = self.queue.handle();
