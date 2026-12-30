@@ -5,7 +5,7 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-30)
-- dev = 207128eca (12-30). On top, on the session branch: the findings of the users with two screens.
+- dev = 4f2d806de (12-30). On the session branch: one wording. Selma (tiling, by mouse) and Bruno (xp) work on two screens now.
   What the users found is repaired or in the open list. The core does not leak (`reports/long-runs.md`). The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
 - **Steps 1 to 6 are done, 7 runs:** thirteen rounds, 23 users, each finding with its outcome in `reports/users-12-28.md`. The last
