@@ -391,10 +391,7 @@ impl Construct {
                 self.pane_ahead()
                     .filter(|_| self.cube_ahead().is_none() && !on_a_face)
             })
-            .filter(|&i| {
-                let far = self.radius();
-                space::sight(&self.lens, &self.pose, self.panes[i].spot(), far) == "shown"
-            })
+            .filter(|&i| self.on_the_screen(&self.panes[i]))
     }
 
     /// The soft accent glow behind the focused pane, as the glass of a

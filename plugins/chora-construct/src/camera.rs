@@ -467,8 +467,8 @@ impl Construct {
         let Some(focus) = (self.core_focus.clone()).filter(|f| self.own_window(f)) else {
             return Ok(());
         };
-        let seen = (self.panes.iter()).any(|p| p.window() == Some(&focus) && self.in_sight(p));
-        if seen {
+        let on_screen = |p: &Pane| !self.backs.contains(&p.name) && self.on_the_screen(p);
+        if (self.panes.iter()).any(|p| p.window() == Some(&focus) && on_screen(p)) {
             return Ok(());
         }
         self.core_focus = None;
@@ -504,6 +504,12 @@ impl Construct {
             && space::sight(&self.lens, &self.pose, p.spot(), self.radius()) == "shown"
     }
 
+    /// Whether the middle of the pane is on the output, however far it
+    /// stands: the window that takes the keys shows clear through the fog.
+    pub(crate) fn on_the_screen(&self, p: &Pane) -> bool {
+        space::sight(&self.lens, &self.pose, p.spot(), f64::INFINITY) == "shown"
+    }
+
     /// The pane under a point of the output, the nearest one, for the
     /// presses that the construct grabs and the pane label.
     pub(crate) fn pane_at(&self, p: [f64; 2]) -> Option<usize> {
@@ -536,7 +542,7 @@ impl Construct {
             return None;
         }
         let i = (self.panes.iter()).position(|p| &p.source == surface)?;
-        (space::sight(&self.lens, at, self.panes[i].spot(), self.radius()) == "shown").then_some(i)
+        (space::sight(&self.lens, at, self.panes[i].spot(), f64::INFINITY) == "shown").then_some(i)
     }
 
     /// Flies in front of the face of a pane, which keeps its yaw. The
