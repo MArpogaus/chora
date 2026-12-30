@@ -55,6 +55,8 @@ pub(crate) const RUNNING: &str = "running:";
 const APP_PID: &str = "app.pid";
 const APP_WINDOW: &str = "app.window";
 const APP_START: &str = "app.start";
+/// The parent of the window, when that is a dialog.
+const DIALOG_PARENT: &str = "dialog.parent";
 
 /// The start time of process `pid`, in clock ticks after boot (field 22
 /// of `/proc/<pid>/stat`): with the pid it names one process, as a pid
@@ -314,7 +316,7 @@ impl Mc {
     /// a value goes empty, which removes it from the group (rmsr2-1).
     pub(crate) fn app_meta(&self, name: &str) -> Command {
         let mut meta = self.app_notes(name);
-        for key in [APP_PID, APP_START, APP_WINDOW] {
+        for key in [APP_PID, APP_START, APP_WINDOW, DIALOG_PARENT] {
             meta.entry(key.into()).or_default();
         }
         Command::Update {
@@ -337,6 +339,9 @@ impl Mc {
         }
         if let Some(window) = self.windows.get(name) {
             meta.insert(APP_WINDOW.into(), window.clone());
+            if let Some(parent) = self.dialogs.get(window) {
+                meta.insert(DIALOG_PARENT.into(), parent.clone());
+            }
         }
         meta
     }
@@ -354,12 +359,16 @@ impl Mc {
             let Some(name) = node["id"].as_str().and_then(|id| id.strip_prefix("mc-s-")) else {
                 continue;
             };
+            let listed = |w: &str| surfaces.iter().any(|s| s["id"].as_str() == Some(w));
+            let note = |key: &str| node["meta"][key].as_str().filter(|w| listed(w));
+            if let Some((dialog, parent)) = note(APP_WINDOW).zip(note(DIALOG_PARENT)) {
+                self.dialogs.insert(dialog.into(), parent.into());
+            }
             if self.scenes.get(name).is_none_or(|s| s.app.is_none()) {
                 continue;
             }
             let target = Target::Scene(name.into());
-            let listed = |w: &str| surfaces.iter().any(|s| s["id"].as_str() == Some(w));
-            if let Some(window) = node["meta"][APP_WINDOW].as_str().filter(|w| listed(w)) {
+            if let Some(window) = note(APP_WINDOW) {
                 self.starting.insert(kept_token(window), target.clone());
             }
             let noted = node["meta"][APP_START].as_str();
@@ -374,9 +383,12 @@ impl Mc {
     }
 
     /// Adopts the free surfaces among `nodes`, and those that the core
-    /// reserved for mc, as after a restart.
+    /// reserved for mc, as after a restart; a dialog after its parent, whose
+    /// page names its own.
     pub(crate) fn adopt_free(&mut self, nodes: &[Value]) -> Result<(), ClientError> {
-        for node in nodes {
+        let dialog = |node: &&Value| self.dialogs.contains_key(node["id"].as_str().unwrap_or(""));
+        let (dialogs, others): (Vec<&Value>, Vec<&Value>) = nodes.iter().partition(dialog);
+        for node in others.into_iter().chain(dialogs) {
             let Some(id) = node["id"].as_str().filter(|_| node["owner"].is_null()) else {
                 continue;
             };
