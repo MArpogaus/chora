@@ -14,7 +14,7 @@
 // custom/looks asks which looks run (looks.sh) when one comes or goes
 // (SIGRTMIN+4). custom/volume runs on and prints the volume when PipeWire tells
 // of a change (volume.sh); without pw-dump it runs again every 5 seconds, and
-// at once after its own wheel (SIGRTMIN+3): a click
+// at once after its own wheel, a volume key or the slider (SIGRTMIN+3): a click
 // opens the settings at the slider, the wheel changes it, and a tooltip says why
 // there is no sound (and only then).
 // waybar.sh starts waybar with this file on the

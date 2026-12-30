@@ -193,3 +193,31 @@ fn a_change_tells_its_level_at_once_and_an_older_reading_is_not_heard() {
     shared.change(Change::Up);
     assert_eq!(shared.newest, None, "no guess after a failure");
 }
+
+/// Who shows the volume elsewhere hears of a change once `wpctl` made it,
+/// and nothing of a reading.
+#[test]
+fn a_change_is_told_after_wpctl_made_it() {
+    static TOLD: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let told = || TOLD.load(std::sync::atomic::Ordering::SeqCst);
+    let (dir, program) = fake_wpctl(
+        "telling",
+        "case $1 in get-volume) echo 'Volume: 0.40' ;; *) read -r _ <\"$(dirname \"$0\")/go\" ;; esac",
+    );
+    let fifo = dir.join("go");
+    let made = Command::new("mkfifo").arg(&fifo).status().unwrap();
+    assert!(made.success());
+    let mixer = Mixer::start(program, "test", Duration::from_secs(10), || {
+        TOLD.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    });
+    mixer.refresh();
+    assert!(next(&mixer).is_some());
+    mixer.change(Change::Down, false);
+    assert_eq!(told(), 0, "wpctl still works on it");
+    std::fs::write(&fifo, "go\n").unwrap();
+    let end = Instant::now() + Duration::from_secs(10);
+    while told() == 0 && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(told(), 1);
+}

@@ -570,7 +570,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         springs: None,
         bent: HashMap::new(),
         meshes: Vec::new(),
-        volume: chora_kit::volume::Mixer::new(NAME),
+        volume: chora_kit::volume::Mixer::telling(NAME, overlay::push_volume),
         groups: HashSet::new(),
         stale: Vec::new(),
         leaving: HashMap::new(),

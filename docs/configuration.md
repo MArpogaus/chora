@@ -2060,7 +2060,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   `wpctl` of WirePlumber for at most 2 seconds and prints `Volume 40%`,
   `Muted` or `No sound`; the tooltip of `No sound` says
   why: `wpctl not found`, `No output device` or `No answer`, in German
-  with a German locale. Without `pw-dump` it asks every 5 seconds. Its width stays the same at each level, so no
+  with a German locale. Without `pw-dump` it asks every 5 seconds, and at once after the wheel, a volume key or the slider. Its width stays the same at each level, so no
   other word moves. A click opens the settings at the row of the sound,
   with its slider and the button Mute, and the wheel changes the volume.
   The helper module runs `waybar/helper.sh`, which prints

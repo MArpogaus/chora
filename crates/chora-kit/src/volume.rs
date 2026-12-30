@@ -324,9 +324,20 @@ impl Mixer {
         Self::with("wpctl".into(), app, WAIT)
     }
 
+    /// As [`Self::new`], and calls `changed` on the thread of the mixer after
+    /// each change that `wpctl` made, for who shows the volume elsewhere.
+    #[must_use]
+    pub fn telling(app: &str, changed: fn()) -> Self {
+        Self::start("wpctl".into(), app, WAIT, changed)
+    }
+
     /// A mixer of another `wpctl` program and wait, for tests.
     #[must_use]
     pub fn with(program: PathBuf, app: &str, wait: Duration) -> Self {
+        Self::start(program, app, wait, || {})
+    }
+
+    fn start(program: PathBuf, app: &str, wait: Duration, changed: fn()) -> Self {
         let (jobs, inbox) = channel();
         let shared = Arc::new(Mutex::new(Shared::default()));
         let told = Arc::clone(&shared);
@@ -343,7 +354,11 @@ impl Mixer {
                 for (job, number) in waiting.flatten() {
                     let (reading, indicate) = match job {
                         Job::Read => (read(&program, wait), false),
-                        Job::Change(change, indicate) => (apply(&program, change, wait), indicate),
+                        Job::Change(change, indicate) => {
+                            let reading = apply(&program, change, wait);
+                            changed();
+                            (reading, indicate)
+                        }
                     };
                     if indicate {
                         let language = Language::of_session();
