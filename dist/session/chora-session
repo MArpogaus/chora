@@ -14,7 +14,7 @@ flavor=${1:-tiling}
 end_session() {
     systemctl --user start --job-mode=replace-irreversibly chora-shutdown.target
     systemctl --user unset-environment WAYLAND_DISPLAY CHORA_SOCKET DISPLAY \
-        CHORA_FLAVOR_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+        CHORA_FLAVOR_DIR CHORA_SHARED_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
 }
 
 if systemctl --user -q is-active 'chora@*.service'; then
