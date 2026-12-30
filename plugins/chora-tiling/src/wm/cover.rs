@@ -81,26 +81,25 @@ impl Wm {
         placed
     }
 
-    /// Puts the maximized windows of an output back into the tiles when a
-    /// tile came that is none of the `known` windows: it would lie over a
-    /// part of them, and the other tiles behind them.
-    pub fn make_room(&mut self, known: &[String]) {
-        let comes = |w: &&Window| !known.contains(&w.id) && self.shows(w) && self.tiles(w);
-        let Some(output) = self.windows.iter().find(comes).map(|w| w.output.clone()) else {
-            return;
+    /// Puts the maximized windows of an output back into the tiles when the
+    /// tile `id` shows for the first time: it would lie over a part of them,
+    /// and the other tiles behind them. True when there were any.
+    pub(super) fn make_room(&mut self, id: &str) -> bool {
+        let tile = self.window(id).filter(|w| self.tiles(w));
+        let Some((output, tags)) = tile.map(|w| (w.output.clone(), w.tags)) else {
+            return false;
         };
         let fills = |w: &&Window| {
-            w.output == output && w.maximized == (true, true) && !w.on_top && self.shows(w)
+            let beside = w.output == output && w.tags & tags != 0;
+            beside && w.maximized == (true, true) && !w.on_top && !w.minimized
         };
-        let full: Vec<String> = self
-            .windows
-            .iter()
-            .filter(fills)
+        let full: Vec<String> = (self.windows.iter().filter(fills))
             .map(|w| w.id.clone())
             .collect();
-        for id in full {
-            self.change(&id, |window| window.maximized = (false, false));
+        for id in &full {
+            self.change(id, |window| window.maximized = (false, false));
         }
+        !full.is_empty()
     }
 
     /// Ends the fullscreen of the windows that a tile was raised over.

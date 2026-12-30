@@ -128,15 +128,30 @@ fn a_dialog_stays_over_the_window_that_opened_it() {
 fn a_new_tile_brings_a_maximized_window_back_into_the_tiles() {
     let core = FakeCore::start();
     let mut tiling = on_kit_core(&core, "tile-over-max");
-    open(&core, &mut tiling, "s1");
-    open(&core, &mut tiling, "s2");
+    let shows = |tiling: &mut Tiling, id: &str| {
+        let event = json!({"event": "surface.changed", "surface": id,
+            "app_id": "probe", "title": null, "size": [300, 200]});
+        tiling
+            .handle(serde_json::from_value(event).unwrap())
+            .unwrap();
+    };
+    let maximized = |tiling: &Tiling| {
+        let placed = tiling.wm.arrange().into_iter().find(|p| p.id == "s2");
+        placed.unwrap().states.maximized
+    };
+    for id in ["s1", "s2"] {
+        open(&core, &mut tiling, id);
+        shows(&mut tiling, id);
+    }
     tiling.wm.act(&crate::config::Own::ToggleMaximized);
     open_from(&core, &mut tiling, "s3", Some("s2"));
-    assert!(tiling.sent["s2"].states.maximized, "under its dialog");
+    shows(&mut tiling, "s3");
+    assert!(maximized(&tiling), "under its dialog");
     open(&core, &mut tiling, "s4");
-    for id in ["s1", "s2", "s4"] {
-        assert!(tiling.sent[id].states.tiled, "{id}");
-    }
+    assert!(maximized(&tiling), "it may become a dialog");
+    shows(&mut tiling, "s4");
+    let tiles = tiling.wm.arrange().into_iter().filter(|p| p.states.tiled);
+    assert_eq!(tiles.count(), 3);
 }
 
 /// The program list names the token of the program that it starts.

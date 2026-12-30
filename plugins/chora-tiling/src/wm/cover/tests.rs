@@ -170,6 +170,18 @@ fn a_maximized_window_with_the_keyboard_shows_in_a_stacking_layout() {
     assert_eq!(order(&mut wm).pop().as_deref(), Some("b"));
 }
 
+/// The person went to another tag before the first picture came.
+#[test]
+fn a_new_tile_makes_room_on_its_tag_out_of_sight_too() {
+    let mut wm = wm(&["a", "b"]);
+    wm.act(&Own::ToggleMaximized);
+    wm.add_window("c");
+    wm.act(&Own::ViewTag(2));
+    wm.set_size("c", [50, 60]);
+    wm.act(&Own::ViewTag(1));
+    assert!(wm.arrange().iter().all(|p| p.states.tiled));
+}
+
 /// A client may name any window as the parent, also in a ring.
 #[test]
 fn windows_that_are_their_own_parents_end_no_tiling() {

@@ -357,12 +357,13 @@ impl Wm {
         let Some(window) = self.window_mut(id) else {
             return false;
         };
+        let first = shown(size) && !window.size.is_some_and(shown);
         let changed = window.size != Some(size);
         window.size = Some(size);
         if changed && !window.fills() && (!fills || window.free == Some(size)) {
             window.free = None;
         }
-        changed && floats
+        (first && self.make_room(id)) || (changed && floats)
     }
 
     /// The place that a drag gave a window in the work area; none for one in
@@ -507,7 +508,6 @@ impl Wm {
             self.focus(id);
             return;
         }
-        let shown = |[w, h]: [i32; 2]| w > 0 && h > 0;
         if request == SurfaceRequest::Maximize && !self.committed(id).is_some_and(shown) {
             return;
         }
@@ -1417,6 +1417,11 @@ fn placement(window: &Window, at: [i32; 2], size: Option<[i32; 2]>, states: Stat
             Mark::Line
         },
     }
+}
+
+/// Whether a window with this size has a picture.
+fn shown([w, h]: [i32; 2]) -> bool {
+    w > 0 && h > 0
 }
 
 /// The bit of a tag by its number, from 1.
