@@ -41,3 +41,5 @@ Tips after the final reports of 21:15: input bd30cc2c (plus Super+question), out
 xp b6e5fcb2, services 1b37541a, text-size 9f964e56 (merges after mc), clipboard fe395d1c, space-two 7f42d7c8; construct and mc still work.
 Taken into group 6 (branch hold/g6, local): services up to 67f51316, input up to 4f0367a7, outputs up to 8ce92698, session 3 of 14, xp up to 6d1f9e20, ipc 3.
 Next: after group 6 is pushed the sessions rebase the rest themselves into `swarm/AREA-2`; I read and take.
+On dev since 21:42: groups 1 to 5 = c32eefafa. Group 6 also holds outputs whole, render whole, rest 6cf49fe0 + c04e4dc3 (not xp b6e5fcb2: 4 % dearer per frame).
+Group 7, after group 6: session, services, input, ipc, clipboard-2. Group 8: tiling-2, xp, rest-2, desk-2. Group 9: construct-2, mc-2, text-size-2, space-two.

@@ -43,4 +43,10 @@
 | session | Start menu and Turn Off of xp stay after a lock and ignore Escape | xp, with fa254fcf of clipboard |
 | construct | F11 could not be reproduced in nine restarts | open |
 
+| long-runs | mc: settings hidden with their column keep all keys, 9 of 9 | mc |
+| long-runs | construct: nobody has the keyboard after a click into a face that just opened, 5 of 10 | xp |
+| long-runs | tiling: the keyboard stays with a hidden window when the next one ends at that moment | tiling |
+| tiling | playbook beat 3: `hud_rule` against the hints of the walk | construct |
+| desk | Arch has libdisplay-info 0.4, smithay-drm-extras takes only 0.3: Arch waits | hand-over |
+
 Users, both rounds "not yet": Beatrix (tiling) for E and D; Rolf (xp) for A, B, C; Hanna (construct) for 1; Paul (mc) for 7 and 5. Replay all four on the repaired code.
