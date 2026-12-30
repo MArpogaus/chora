@@ -505,10 +505,16 @@ impl Wm {
         true
     }
 
-    /// A request of a client, for example from its title bar.
+    /// A request of a client, for example from its title bar. A program
+    /// that asks for maximize before its window showed gets a tile: it asks
+    /// at each start, whatever the person has open.
     pub fn request(&mut self, id: &str, request: SurfaceRequest) {
         if request == SurfaceRequest::Activate {
             self.focus(id);
+            return;
+        }
+        let shown = |[w, h]: [i32; 2]| w > 0 && h > 0;
+        if request == SurfaceRequest::Maximize && !self.committed(id).is_some_and(shown) {
             return;
         }
         self.change(id, |window| match request {
