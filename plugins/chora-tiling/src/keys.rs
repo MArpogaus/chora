@@ -257,7 +257,7 @@ fn title(group: usize, de: bool) -> &'static str {
             "Andere Looks: xp, Mediencenter, Construct",
         ],
         ["Windows", "Fenster"],
-        ["Layouts", "Anordnung"],
+        ["Layouts and screens", "Anordnung und Bildschirme"],
         ["Tags", "Tags"],
         ["Programs", "Programme"],
         ["System", "System"],
@@ -1187,7 +1187,7 @@ mod tests {
             [
                 "Other looks: xp, media center, construct",
                 "Windows",
-                "Layouts",
+                "Layouts and screens",
                 "Tags",
                 "Programs",
                 "System"

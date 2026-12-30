@@ -1049,16 +1049,28 @@ impl Wm {
             return;
         };
         let next = wrap(self.current, 1, self.outputs.len());
-        if next == self.current {
-            return;
-        }
-        let next = &self.outputs[next];
-        let (name, tags) = (next.name.clone(), nonzero(next.selected));
-        let Some(window) = self.window_mut(&id) else {
-            return;
+        self.move_to_output(&id, next);
+    }
+
+    /// Moves a window to another output, on the tags that it shows, and
+    /// focuses it there. False on the same output.
+    fn move_to_output(&mut self, id: &str, index: usize) -> bool {
+        let Some(to) = self.outputs.get(index) else {
+            return false;
+        };
+        let (name, tags) = (to.name.clone(), nonzero(to.selected));
+        let Some(window) = self.window_mut(id).filter(|w| w.output != name) else {
+            return false;
         };
         (window.output, window.tags, window.at) = (name, tags, None);
-        self.focus(&id);
+        self.focus(id);
+        true
+    }
+
+    /// Lets a window go at a point in scene coordinates: it goes to the
+    /// output of tiling there. False on its own output and outside of all.
+    pub fn drop_at(&mut self, id: &str, point: [f64; 2]) -> bool {
+        (self.output_at(point)).is_some_and(|index| self.move_to_output(id, index))
     }
 
     /// Whether the window is minimized on the current tags, so that

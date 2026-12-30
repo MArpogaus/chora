@@ -157,3 +157,57 @@ fn the_strip_goes_with_a_window_that_closes_in_the_hand() {
     assert!(has(&sent(&methods, "remove"), "tiling-strip"));
     assert!(tiling.gripped.is_none());
 }
+
+/// A second screen of tiling right of the first, and the window `there` on it.
+fn second_screen(tiling: &mut Tiling, there: Option<&str>) {
+    let screen = [1380, 50, 1280, 800];
+    tiling.wm.set_output("Y", screen, screen);
+    if let Some(id) = there {
+        tiling.wm.add_window(id);
+        tiling.wm.set_size(id, [400, 300]);
+        tiling.wm.focus(id);
+        while tiling.wm.output_of(id).is_some_and(|(name, _)| name != "Y") {
+            tiling.wm.act(&crate::config::Own::MoveToNextOutput);
+        }
+    }
+    tiling.relayout().unwrap();
+}
+
+fn screen_of(tiling: &Tiling, id: &str) -> String {
+    tiling.wm.output_of(id).expect("shown").0
+}
+
+#[test]
+fn a_tile_let_go_on_an_empty_screen_goes_there_and_keeps_the_keyboard() {
+    let (mut tiling, _methods) = with_two_tiles("strip-screen");
+    second_screen(&mut tiling, None);
+    tiling.wm.focus("s0");
+    carried(&mut tiling, [2000.0, 400.0]);
+    pointer(&mut tiling, "pointer.released", [2000.0, 400.0]);
+    assert_eq!(screen_of(&tiling, "s1"), "Y");
+    assert_eq!(screen_of(&tiling, "s0"), "X");
+    assert_eq!(tiling.wm.focused(), Some("s1"));
+}
+
+#[test]
+fn a_tile_let_go_on_a_window_of_another_screen_takes_its_place_beside_it() {
+    let (mut tiling, _methods) = with_two_tiles("strip-beside");
+    second_screen(&mut tiling, Some("s2"));
+    carried(&mut tiling, [2000.0, 400.0]);
+    pointer(&mut tiling, "pointer.released", [2000.0, 400.0]);
+    assert_eq!(screen_of(&tiling, "s1"), "Y");
+    assert_eq!(screen_of(&tiling, "s2"), "Y", "the other one stays");
+    let places = tiling.wm.arrange();
+    let at = |id: &str| places.iter().find(|p| p.id == id).and_then(|p| p.at);
+    assert!(at("s1").is_some() && at("s2").is_some());
+    assert_ne!(at("s1"), at("s2"));
+}
+
+#[test]
+fn a_tile_dragged_with_a_key_goes_to_the_screen_under_the_pointer() {
+    let (mut tiling, _methods) = with_two_tiles("strip-key-drag");
+    second_screen(&mut tiling, None);
+    tiling.hold("s1".into(), [500.0, 60.0]);
+    tiling.let_go([2000.0, 400.0]);
+    assert_eq!(screen_of(&tiling, "s1"), "Y");
+}

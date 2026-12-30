@@ -434,11 +434,13 @@ and the two strokes `txa-ID` and `txb-ID` of the cross. `tests/gate-tiling-close
 Left of the close button the focused window wears a grip, a pill of 36 by 20
 px in the same colours with six dots in it, so that the mouse moves a tile
 as the keys that swap a window do: press on the grip, move over another
-tile and let go, and the two swap their places. A floating window follows
-the pointer from its grip, as with `Super+drag`. A drag in the window itself
-is the client's (a terminal selects text). The grip is the
-clear `txg-ID`, 24 px high, over the pill `txp-ID` with the
-dots `txh0-ID` to `txh5-ID`; `tests/gate-tiling-drag.sh` checks it.
+tile and let go, and the two swap their places. Let go on another screen of
+tiling, the tile goes there, as with `Super+drag` and `move_to_next_output`:
+to the tags that show, and in the place of the tile under the pointer. A
+floating window follows the pointer from its grip, as with `Super+drag`. A
+drag in the window itself is the client's (a terminal selects text). The grip
+is the clear `txg-ID`, 24 px high, over the pill `txp-ID` with the dots
+`txh0-ID` to `txh5-ID`; `tests/gate-tiling-drag.sh` checks it.
 
 While the grip is held and the pointer moves, a strip shows at the bottom of
 the screen: a cell for each tag, and one with the word of the floating layout,
@@ -1936,7 +1938,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   `waybar/words-de.json` gives its fixed words. Each of the nine tag modules runs `waybar/tag.sh N`,
   which asks `choractl call tiling get_tags` and lets `jq` with
   `waybar/tags.jq` turn the answer into the number and a class: `current` for a shown tag, also when empty,
-  `occupied`, `empty`, and `urgent` besides. The classes carry no markup;
+  `occupied`, `empty`, and `urgent` besides; a `current` tag on a screen that is not the one in use is `away`. The classes carry no markup;
   `style.css` draws them.
   The look is `waybar/style.css` with the palette `waybar/colors.css`
   (`@define-color` tokens: `base`, `surface`, `surface-2`, `line`, `text`,
@@ -1949,7 +1951,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   edge in a gradient from `accent` at the left to `accent-2` at the right, the
   colours of the border of the focused window, and a soft inner glow of
   `accent`. The current tag is an `accent` pill with a line of `accent-2` on its
-  top edge, an occupied tag has a line of `accent` under it, and a hovered
+  top edge, on a screen that is not in use only a 1 px ring of `accent`; an occupied tag has a line of `accent` under it, and a hovered
   door gets a 1 px ring of `accent`. The tooltips that remain, of the clock, the
   network and the volume, have the same edge.
   Separators are 1 x 16 px bars of `line` that leave the edge clear. The

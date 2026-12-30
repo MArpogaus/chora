@@ -156,13 +156,15 @@ impl Tiling {
         self.dragged = Some((id, [point[0] - x, point[1] - y]));
     }
 
-    /// The button of a drag goes up at a point.
+    /// The button of a drag goes up at a point: a window that tiles goes to
+    /// the output there.
     pub(super) fn let_go(&mut self, point: [f64; 2]) {
         let Some((surface, _)) = self.dragged.take() else {
             return;
         };
         self.effects.release(&surface);
         if self.wm.output_at(point).is_some() {
+            self.wm.drop_at(&surface, point);
             return;
         }
         let given = match self.rt.conn.claimant_at(point) {
