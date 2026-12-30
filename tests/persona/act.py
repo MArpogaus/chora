@@ -437,7 +437,7 @@ def main():
     if not ok:
         print(f"failed: {result}", file=sys.stderr)
         sys.exit(1)
-    if args.action == "look":
+    if args.action == "look" or getattr(args, "look", False):
         info = result["info"]
         scale = info["scale"]
         print(
