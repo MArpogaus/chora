@@ -23,6 +23,7 @@ Sources: `archive/pm/STRATEGY.md` (log of rounds, verbatim orders), `archive/pm/
   wait ends with a state; each assert checks what a person sees (12-14). The film is the bar for quality.
 - **Deleting:** archive on this branch first. Finished plans and doubled passages of `docs/` have
   one yes until 2027-01-03, with a list to the owner afterwards (12-26); other old files go only with the owner's word (12-23).
+- **No turn ends with nothing running** while a row of PLAN.md before 01-03 is undone (judge, 12-30: 20 hours idle).
 - **When stuck:** a short read-only consult of Fable (12-10, 12-23). No Haiku for code (12-07).
 - **Contradictions:** say so and push back. Questions to the owner go into a dialog, short and in plain words.
   A dialog holds everything up: it opens only when the owner has just written, or no other work is left. Until then the question waits in

@@ -4,8 +4,8 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-29)
-- dev = e06a483ee (12-29): Alt+Tab by last use everywhere; what Greta, Ivo and Karl found is repaired. The red run on 12-28 had a real cause: tiling took the left button before its
+## State (12-30)
+- dev = e06a483ee (12-29): Alt+Tab by last use in xp, tiling and construct (mc has pages, no Alt+Tab). Of what Greta, Ivo and Karl found the bugs are repaired, the rest is in the open list. The red run on 12-28 had a real cause: tiling took the left button before its
   claim, xp beside it lost its drag. The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
 - **Steps 1 to 6 are done, 7 runs:** nine rounds, sixteen users, each finding with its outcome in `reports/users-12-28.md`. The last
@@ -20,7 +20,7 @@ notes tight. Push back on contradictions.
   every sentence is a request. Or asleep, until its name or the key? My Computer opens nothing without a file manager (two users of xp):
   which one does the package recommend (Thunar, or none)?
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: look with
-  `df` before a big build (12 GB on 12-29). The links of `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix`, must exist, else gates find no art.
+  `df` before a big build (31 GB on 12-30). The links of `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix`, must exist, else gates find no art.
 
 ## Why the way of working changes
 | Seen | Consequence |
@@ -47,16 +47,15 @@ notes tight. Push back on contradictions.
 | Day | Work |
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
-| 12-29 | done early on 12-28: the microphone (mouse in xp, key in every look), the glass chat scrolls. A new user in mc and tiling (Petra, Anton: done, fixed); **first takes of all four films**, looked through |
-| 12-29, second half | done: Alt+Tab by last use in tiling too; own leftovers cleared; Greta in xp, Ivo in construct |
-| 12-30 | what these two find, bugs only; no new feature in construct from here on |
-| 12-31 | tours of all looks again, pictures looked through |
+| 12-29 | done: microphone, glass chat scrolls, Alt+Tab in tiling; users in all four looks; **first takes of all four films**, looked through |
+| 12-30 | long run of construct (memory), a fresh user each in construct and xp, all five tours again at 1920x1200; bugs only, no new feature |
+| 12-31 | pictures of the tours looked through, what the users find; long run of xp |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
 | 01-02 | final takes; only repairs of what is red. Hand-over written |
 | 01-03 | hand-over |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
-After 3 January: text typed while a program starts goes to its window (construct); the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. A view of all windows at once in construct (Emil): a new feature, needs a design and the owner's word. Panel and desktop turn neutral when a second look needs them.
+After 3 January: `switch::Walk` (kit) and `Switcher` (xp stack) step and forget windows in the same way: one of them. Text typed while a program starts goes to its window (construct); the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. A view of all windows at once in construct (Emil): a new feature, needs a design and the owner's word. Panel and desktop turn neutral when a second look needs them.
 
 ## Decided by the session, to be told
 - "Structure first" covers what the owner gave no date; what the owner dated January stays there. Told on 12-26.

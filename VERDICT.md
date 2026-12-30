@@ -1,30 +1,30 @@
 # Verdict of the judge (JUDGE.md; only the last one, older ones are in git)
 
-Given: 2026-12-29T05:01Z
-Since: 2026-12-28T12:30Z
+Given: 2026-12-30T04:45Z
+Since: 2026-12-29T05:01Z
 Verdict: CORRECT
 
-Judged up to 822f41615 (code) and d646d421b (notes).
+Judged up to e06a483ee (code) and 241cd15d4 (notes).
 
-1. **Target.** All code commits serve goal 1; none left the plan. The rows for 12-29 and 12-30 are "done early", so today has no dated
-   work.
-2. **Repeated.** No words of the owner since. Nothing repeated.
-3. **Truth.** 72dc3d9b2 went to dev at 04:01, the session branch's `gates` ended at 04:10: both turned green, but nobody was told.
-   822f41615 says "no letter is lost"; one within 50 ms after the list still is. It says two users wanted Alt+Tab; Emil's report never
-   names it. "By last use, over a face": over tiling it is window order. Emil's "one view of all my windows" has no outcome. PLAN's
-   state is stamped 05:15, committed at 04:58.
-4. **Code.** Alt+Tab means last use in construct and xp, window order in tiling. That breaks principle 8: behavior does not differ.
-5. **Workspace.** Disk fell to 3.2 GB at 03:55, now 12; PLAN says 23. `/tmp/claude-0/ct3` 18 GB, `/tmp/xr` 981 entries.
-6. **Pace.** Thirteen users, none in xp, though xp changed. A 592-line change in construct three days before "last code": stop adding
-   features there; prove what exists.
+1. **Target.** All code commits serve goal 1, 497b34ae1 also goal 2. None left the plan.
+2. **Repeated.** No owner's words since. Repeated from the last verdict: today has no dated work. PLAN's 12-30 row ("what these two
+   find") was finished on 12-29.
+3. **Truth.** PLAN's State says what Greta, Ivo and Karl found "is repaired". `reports/users-12-28.md` leaves several findings open, and
+   all three said "not yet". "Alt+Tab by last use everywhere": `mc.yaml` binds no Alt+Tab. The 07:58 message says "One question is still
+   open"; PLAN lists five.
+4. **Code.** `README.md:128` still says Alt+Tab goes to the next window; 497b34ae1 changed that. `switch::Walk` repeats the stepping and
+   removal that `Switcher` has in `chora-xp/stack/src/switcher.rs`. PLAN does not mention it. `starts_one` (construct `input.rs:179`) is
+   a helper used once.
+5. **Workspace.** The point on leftovers is ticked, but its promised rest is not done: `ct3/target` still holds 18 GB, with 14 GB free.
+6. **Pace.** Work stopped on 12-29 at 07:58 with "Running: nothing, Blocked: nothing" and resumed at 04:38 today: over 20 hours idle in
+   autonomous mode. Meanwhile the memory of construct is unjudged (`long-runs.md`: "too short"). Its long run waits for 01-01, one day
+   before "only repairs".
 
-- [x] 2026-12-29 Push to dev only after reading all session-branch runs of that commit as completed and green; make a script refuse
-  otherwise. Tell the owner about 72dc3d9b2. (`tools/to_dev.sh`: refused 822f41615 while its gates ran. Told on 12-29.)
-- [x] 2026-12-29 Give xp a fresh user, and construct one on 822f41615 or later; put both, and the work until 12-31, into the day table.
-  (Greta and Ivo on 497b34ae1: ninth round in `reports/users-12-28.md`.)
-- [x] 2026-12-29 Give Emil's "one view of all my windows" an outcome: a date, or a reason in PLAN. (PLAN, "After 3 January".)
-- [x] 2026-12-29 Correct `users-12-28.md:194` and PLAN (lost letter into the open list, time, disk). Make Alt+Tab in tiling go by last
-  use, or record why not. (497b34ae1: one walk by last use in the kit, for the construct and tiling.)
-- [x] 2026-12-29 Once the running tests end, clear the session's own leftovers in `/tmp/xr` and `ct3/target`, not on 12-31; note free
-  space before the final package and takes. (About 900 entries of `/tmp/xr` and 500 test folders gone; 14 GB free; the
-  build cache below it follows once the two users are done.)
+- [ ] 2026-12-30 Start the long construct run at 1920x1200 on e06a483ee or later today, and record its memory result in `long-runs.md`.
+- [x] 2026-12-30 Replace PLAN's 12-30 row with undone work, pulling the tours of 12-31 forward. End no turn with nothing running while a
+  row before 01-03 is undone. (PLAN; RULES 1.)
+- [ ] 2026-12-30 Give construct and xp a fresh user each on the current code: the ninth round found visible faults, so by RULES ("A round
+  is done") it is not the last.
+- [ ] 2026-12-30 Correct `README.md:128` and PLAN's State (open findings, "everywhere"); tell the owner that five questions wait, not one.
+- [x] 2026-12-30 Clear old builds in `ct3/target` when no test uses them, and note the free space. Put the doubled walk (`Walk`,
+  `Switcher`) into PLAN, "After 3 January". (Cleared: 31 GB free. In PLAN.)
