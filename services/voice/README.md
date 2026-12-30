@@ -269,7 +269,7 @@ answers, is a no.
 `speaking` or `working` (listening while a coding task runs). A dot at
 the bottom right of the first output shows it too (`indicator`): blue
 listens, red records, amber thinks, violet asks, green speaks, teal
-works, gray sleeps. The agent emits its state as the event `voice.state`
+works, gray sleeps or has a muted mic. The agent emits its state as the event `voice.state`
 and each spoken sentence as `voice.say` (D65); `chora-mc` follows
 them, so its agents scene and its HUD show it, and
 `choractl events voice.*` prints them. The log has one line per stage with
@@ -449,7 +449,7 @@ Use it like this:
 - A permission request of an agent is spoken as "Atlas wants to edit
   notes.txt. Allow?". Say yes or no (or "Atlas, yes"), or call
   `voice.confirm` (privileged). No answer within `agent_permission_s`
-  (120 s) from when it is spoken is a no.
+  (120 s) from when it is spoken, or shows while the agent sleeps, is a no.
 - "Was macht Atlas?" The LLM calls `agent_status`: state, task, plan,
   question and last words. `agent_stop` ends the agent.
 
