@@ -9,5 +9,5 @@
 | agents-api | agent-sandbox.sh shows the home when the task folder lies above it | services S1 |
 | agents-api | Any client can take Alt+y and Alt+n before a question | services S2 |
 | agents-api | "Browser left, terminal right" has no call in xp and mc | January: `window.set` |
-| agents-api | The capture example of docs/api.md is refused once `agent` has a client socket | open, docs |
+| agents-api | The capture example of docs/api.md is refused once `agent` has a client socket | ipc |
 | agents-api | A client can move a window of tiling for a second; can take the node id of another plugin | January |
