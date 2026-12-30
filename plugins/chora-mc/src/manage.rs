@@ -235,6 +235,7 @@ impl Mc {
     /// it.
     fn gave(&mut self, name: &str, surface: &str) -> Result<(), ClientError> {
         self.windows.remove(name);
+        self.full.remove(surface);
         self.focus.gave(surface);
         self.leave(name, false);
         if self.transient.contains(name) {

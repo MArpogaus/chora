@@ -933,6 +933,12 @@ those keys `Vol+ Vol-`, with the words "Volume up or down", and `Mute`,
 "Mute sound". A binding of one key without Ctrl, Alt or Super needs the grant
 `input.grab-any`, so the key list is on `Super+F1`.
 
+A program that asks for the full screen, as a video or a browser on `F11`
+does, gets the whole output: the header, the footer and the column go. The
+column comes back beside the window while the chat, a question, the settings
+or the full key list stands in it. The program ends the full screen, and so
+does a turn of the page.
+
 The default `desk` setup: the header shows the running head left, and
 the clock right; the footer shows
 the words of the agent left and the next entry of the agenda right (the collector fills the
