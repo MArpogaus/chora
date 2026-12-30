@@ -7,7 +7,9 @@
 //! cell for each tag, and one that takes the window out of the tiles, or a
 //! floating one back into them. The cell under the pointer is lit, and the
 //! button that goes up there does it. A floating window that goes to a cell
-//! keeps the place it had before.
+//! keeps the place it had before. The strip goes with the pointer to another
+//! output, where its cells then count, and a box marks the slot that a tile
+//! gets at the pointer.
 
 use chora_kit::words::Language;
 use chora_scene::{Border, Command, Event, InputMode, NodeKind, PropsUpdate, ipc::ClientError};
@@ -105,7 +107,7 @@ impl Cell {
         let [x, y, w, h] = self.place;
         Command::Update {
             id: self.word_node(),
-            props: PropsUpdate::at([x + (w - width) / 2.0, y + (h - LINE) / 2.0]),
+            props: PropsUpdate::at([x + (w - width) / 2.0, y + (h - LINE) / 2.0].map(f64::round)),
         }
     }
 }
@@ -153,7 +155,13 @@ fn draw(parent: &str, [x, y, w, h]: [f64; 4], cells: &[Cell], colors: &Colors) -
         ..PropsUpdate::default()
     };
     let mut commands = vec![
-        create(STRIP, NodeKind::Group, parent, hidden),
+        create(STRIP, NodeKind::Group, parent, hidden.clone()),
+        create(
+            &slot_node(),
+            NodeKind::Rect,
+            STRIP,
+            slot_props(hidden, colors),
+        ),
         glass(&format!("{STRIP}-glass"), STRIP, [x, y], [w, h], colors),
     ];
     for cell in cells {
@@ -174,6 +182,25 @@ fn draw(parent: &str, [x, y, w, h]: [f64; 4], cells: &[Cell], colors: &Colors) -
     commands
 }
 
+fn slot_node() -> String {
+    format!("{STRIP}-slot")
+}
+
+/// The look of the box over the slot where a tile would land.
+fn slot_props(hidden: PropsUpdate, colors: &Colors) -> PropsUpdate {
+    let accent = |alpha| color(channels(&colors.accent), alpha);
+    PropsUpdate {
+        color: Some(accent(0.16)),
+        border: Some(Some(Border {
+            width: 2.0,
+            color: accent(1.0),
+        })),
+        radius: Some(8.0),
+        input: Some(InputMode::Pass),
+        ..hidden
+    }
+}
+
 fn removed() -> Command {
     Command::Remove {
         id: STRIP.into(),
@@ -184,11 +211,14 @@ fn removed() -> Command {
 /// The strip on the screen.
 #[derive(Debug)]
 struct Strip {
+    output: String,
     /// The left top corner of its output in scene coordinates.
     origin: [f64; 2],
     cells: Vec<Cell>,
     /// The cell under the pointer.
     lit: Option<usize>,
+    /// The slot that is marked, in scene coordinates.
+    slot: Option<[f64; 4]>,
 }
 
 impl Strip {
@@ -261,6 +291,7 @@ impl Tiling {
     fn carry(&mut self, point: [f64; 2]) -> Result<(), ClientError> {
         self.show_strip(point)?;
         self.light_cell(point)?;
+        self.mark_slot(point)?;
         if self.pull(point) {
             self.relayout()?;
         }
@@ -278,24 +309,20 @@ impl Tiling {
             return Ok(());
         };
         match target {
-            Some(target) => self.send_to(&held, target),
+            Some(target) => self.send_to(&held, target, point),
             None if self.dragged.is_some() => self.let_go(point),
-            None => {
-                let under = self.window_at(point);
-                if let (false, Some(under)) = (self.wm.drop_at(&held.surface, point), under) {
-                    self.wm.swap_windows(&held.surface, &under);
-                }
-            }
+            None => self.wm.drop_at(&held.surface, point),
         }
         self.relayout()
     }
 
-    /// Does with the window what a cell says.
-    fn send_to(&mut self, held: &Held, target: Target) {
+    /// Does with the window what a cell says, on the output of the cell.
+    fn send_to(&mut self, held: &Held, target: Target, point: [f64; 2]) {
         if self.dragged.take().is_some() {
             self.effects.release(&held.surface);
         }
         self.wm.put_at(&held.surface, held.spot);
+        self.wm.bring_to(&held.surface, point);
         match target {
             Target::Tag(tag) => {
                 self.wm.move_to_tag(&held.surface, tag);
@@ -304,21 +331,34 @@ impl Tiling {
         }
     }
 
-    /// Shows the strip once the pointer went far enough from the press.
-    fn show_strip(&mut self, [px, py]: [f64; 2]) -> Result<(), ClientError> {
-        let Some(held) = self.gripped.as_ref().filter(|held| held.strip.is_none()) else {
+    /// Shows the strip once the pointer went far enough from the press, on
+    /// the output of tiling under it.
+    fn show_strip(&mut self, point: [f64; 2]) -> Result<(), ClientError> {
+        let Some(held) = self.gripped.as_ref() else {
             return Ok(());
         };
-        if (px - held.from[0]).hypot(py - held.from[1]) < START {
-            return Ok(());
-        }
-        let Some((output, area)) = self.wm.output_of(&held.surface) else {
-            return Ok(());
+        let there = self.wm.screen_at(point);
+        let screen = match &held.strip {
+            Some(strip) => there.filter(|(output, _)| *output != strip.output),
+            None if (point[0] - held.from[0]).hypot(point[1] - held.from[1]) < START => None,
+            None => there.or_else(|| self.wm.output_of(&held.surface)),
         };
-        let tags = self.wm.tags_of(&output);
         let floats = self.wm.floats(&held.surface);
-        let size = [area[2], area[3]];
-        let (place, cells) = cells(size, &tags, floats, Language::of_session());
+        screen.map_or(Ok(()), |(output, area)| {
+            self.drop_strip()?;
+            self.put_strip(output, area, floats)
+        })
+    }
+
+    /// Draws the strip on an output with a box in scene coordinates.
+    fn put_strip(
+        &mut self,
+        output: String,
+        [x, y, w, h]: [f64; 4],
+        floats: Option<bool>,
+    ) -> Result<(), ClientError> {
+        let tags = self.wm.tags_of(&output);
+        let (place, cells) = cells([w, h], &tags, floats, Language::of_session());
         let nodes = draw(&format!("screen:{output}"), place, &cells, &self.colors);
         if self.apply_report(nodes)? {
             let widths = self.text_widths();
@@ -335,12 +375,44 @@ impl Tiling {
         }
         if let Some(held) = &mut self.gripped {
             held.strip = Some(Strip {
-                origin: [area[0], area[1]],
+                output,
+                origin: [x, y],
                 cells,
                 lit: None,
+                slot: None,
             });
         }
         Ok(())
+    }
+
+    /// Marks the slot that the tile gets when the button goes up at a
+    /// point; none over a cell, and none where it changes nothing.
+    fn mark_slot(&mut self, point: [f64; 2]) -> Result<(), ClientError> {
+        let Some(held) = self.gripped.as_mut() else {
+            return Ok(());
+        };
+        let Some(strip) = held.strip.as_mut() else {
+            return Ok(());
+        };
+        let free = strip.lit.is_none();
+        let now = free
+            .then(|| self.wm.landing(&held.surface, point))
+            .flatten();
+        if std::mem::replace(&mut strip.slot, now) == now {
+            return Ok(());
+        }
+        let [left, top] = strip.origin;
+        let props = now.map_or_else(PropsUpdate::default, |[x, y, w, h]| PropsUpdate {
+            size: Some([w, h]),
+            ..PropsUpdate::at([x - left, y - top])
+        });
+        self.apply(vec![Command::Update {
+            id: slot_node(),
+            props: PropsUpdate {
+                opacity: Some(if now.is_some() { 1.0 } else { 0.0 }),
+                ..props
+            },
+        }])
     }
 
     /// Lights the cell under the pointer, and it alone.

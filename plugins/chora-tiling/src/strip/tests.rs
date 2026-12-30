@@ -243,3 +243,106 @@ fn a_tile_dragged_with_a_key_goes_to_the_screen_under_the_pointer() {
     tiling.let_go([2000.0, 400.0]);
     assert_eq!(screen_of(&tiling, "s1"), "Y");
 }
+
+/// The middle of a cell of the strip of the second screen.
+fn cell_of_the_second(tiling: &Tiling, target: Target) -> [f64; 2] {
+    let (_, cells) = cells(OUTPUT, &tiling.wm.tags_of("Y"), Some(false), Language::En);
+    let found = cells.into_iter().find(|c| c.target == target);
+    let [x, y, w, h] = found.expect("the cell").place;
+    [1380.0 + x + w / 2.0, 50.0 + y + h / 2.0]
+}
+
+#[test]
+fn the_strip_goes_with_the_pointer_to_another_screen() {
+    let (mut tiling, methods) = with_two_tiles("strip-follows");
+    second_screen(&mut tiling, None);
+    carried(&mut tiling, [500.0, 300.0]);
+    let on = |methods: &Log| -> Vec<Value> {
+        let made = sent(methods, "create").into_iter();
+        made.filter(|c| c["id"] == "tiling-strip")
+            .map(|c| c["parent"].clone())
+            .collect()
+    };
+    assert_eq!(on(&methods), ["screen:X"]);
+    pointer(&mut tiling, "pointer.moved", [2000.0, 400.0]);
+    assert_eq!(on(&methods), ["screen:X", "screen:Y"]);
+    assert!(has(&sent(&methods, "remove"), "tiling-strip"));
+}
+
+#[test]
+fn a_cell_of_the_strip_of_another_screen_counts_there() {
+    for floats in [false, true] {
+        let (mut tiling, _methods) = with_two_tiles(&format!("strip-there-{floats}"));
+        second_screen(&mut tiling, None);
+        tiling.wm.set_floating("s1", floats);
+        tiling.relayout().unwrap();
+        let to = cell_of_the_second(&tiling, Target::Tag(3));
+        carried(&mut tiling, to);
+        pointer(&mut tiling, "pointer.released", to);
+        assert_eq!(
+            (screen_of(&tiling, "s1"), tags_of(&tiling)),
+            ("Y".into(), 1 << 2)
+        );
+        carried(&mut tiling, to);
+        let to = cell_of_the_second(&tiling, Target::Float(true));
+        pointer(&mut tiling, "pointer.moved", to);
+        pointer(&mut tiling, "pointer.released", to);
+        assert_eq!(tiling.wm.floats("s1"), Some(!floats));
+    }
+}
+
+/// What the strip marks while a tile is in the hand is the place that the
+/// tile has after the button goes up.
+#[test]
+fn the_place_where_a_tile_lands_is_marked() {
+    for (name, x) in [("same", 1000.0), ("left", 1600.0), ("right", 2400.0)] {
+        let (mut tiling, methods) = with_two_tiles(&format!("strip-lands-{name}"));
+        second_screen(&mut tiling, Some("s2"));
+        carried(&mut tiling, [x, 400.0]);
+        let updates = sent(&methods, "update").into_iter();
+        let mut marks = updates.filter(|u| u["id"] == "tiling-strip-slot");
+        let mark = marks.next_back().expect("a mark")["props"].clone();
+        assert_eq!(mark["opacity"], 1.0, "{name}");
+        pointer(&mut tiling, "pointer.released", [x, 400.0]);
+        let places = tiling.wm.arrange();
+        let place = places.iter().find(|p| p.id == "s1").expect("s1");
+        let origin = if name == "same" {
+            [100, 50]
+        } else {
+            [1380, 50]
+        };
+        let at = place.at.unwrap();
+        let near = json!([at[0] - origin[0], at[1] - origin[1]]);
+        let sides = |v: &Value| [v[0].as_f64(), v[1].as_f64()];
+        let matrix = &mark["transform"]["matrix"];
+        assert_eq!(
+            sides(&json!([matrix[12], matrix[13]])),
+            sides(&near),
+            "{name}"
+        );
+        assert_eq!(
+            sides(&mark["size"]),
+            place.size.unwrap().map(|side| Some(f64::from(side)))
+        );
+    }
+}
+
+#[test]
+fn a_tile_over_its_own_place_marks_nothing() {
+    let (mut tiling, methods) = with_two_tiles("strip-own-place");
+    carried(&mut tiling, [300.0, 400.0]);
+    let updates = sent(&methods, "update").into_iter();
+    let shown = updates.filter(|u| u["id"] == "tiling-strip-slot" && u["props"]["opacity"] == 1.0);
+    assert_eq!(shown.count(), 0);
+}
+
+/// Letters between two pixels are drawn soft, each number in another way.
+#[test]
+fn the_words_of_the_cells_start_on_a_whole_pixel() {
+    let (_, cells) = cells(OUTPUT, &TAGS, Some(false), Language::En);
+    for cell in cells {
+        let moved = serde_json::to_value(cell.centre(9.3)).unwrap();
+        let x = &moved["update"]["props"]["transform"]["matrix"][12];
+        assert_eq!(x.as_f64().map(f64::fract), Some(0.0), "{moved}");
+    }
+}

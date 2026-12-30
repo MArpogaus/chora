@@ -41,23 +41,43 @@ impl Wm {
         true
     }
 
+    /// Brings a window to the output of tiling under a point in scene
+    /// coordinates. False on its own output and outside of all.
+    pub fn bring_to(&mut self, id: &str, point: [f64; 2]) -> bool {
+        (self.output_at(point)).is_some_and(|index| self.move_to_output(id, index))
+    }
+
     /// Lets a window go at a point in scene coordinates: it goes to the
     /// output of tiling there, and a tile takes the slot under the point.
-    /// False on its own output and outside of all.
-    pub fn drop_at(&mut self, id: &str, point: [f64; 2]) -> bool {
-        let Some(index) = self.output_at(point) else {
-            return false;
-        };
-        if !self.move_to_output(id, index) {
-            return false;
-        }
+    pub fn drop_at(&mut self, id: &str, point: [f64; 2]) {
+        self.bring_to(id, point);
         let tiles = |id: &str| self.window(id).is_some_and(|w| self.tiles(w));
-        let under = (self.arrange().into_iter())
-            .filter(|p| tiles(id) && tiles(&p.id))
-            .find(|p| p.covers(point));
-        if let Some(under) = under {
-            self.swap_windows(id, &under.id);
+        if !tiles(id) {
+            return;
         }
-        true
+        let under: Vec<String> = (self.arrange().into_iter())
+            .filter(|p| tiles(&p.id) && p.covers(point))
+            .map(|p| p.id)
+            .collect();
+        if let Some(under) = under.first().filter(|_| !under.iter().any(|u| u == id)) {
+            self.swap_windows(id, under);
+        }
+    }
+
+    /// The slot that a tile gets when it is let go at a point, as `x, y, w,
+    /// h` in scene coordinates. None for the one that it has, and for a
+    /// window that does not tile there.
+    pub fn landing(&self, id: &str, point: [f64; 2]) -> Option<[f64; 4]> {
+        let slot = |wm: &Self| {
+            let places = wm.arrange();
+            let place = places.iter().find(|p| p.id == id)?;
+            let ([x, y], [w, h]) = place.at.zip(place.size)?;
+            Some([x, y, w, h].map(f64::from))
+        };
+        self.window(id).filter(|w| self.tiles(w))?;
+        let mut later = self.clone();
+        later.drop_at(id, point);
+        later.window(id).filter(|w| later.tiles(w))?;
+        slot(&later).filter(|there| slot(self).as_ref() != Some(there))
     }
 }

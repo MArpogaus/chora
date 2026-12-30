@@ -218,6 +218,7 @@ type KeptTag = (Layout, f64, usize, usize);
 /// places in the focus history and in the raise order.
 type KeptWindow = (Window, usize, Option<usize>, Option<usize>);
 
+#[derive(Clone)]
 pub struct Wm {
     pub config: Config,
     pub windows: Vec<Window>,
@@ -1140,6 +1141,13 @@ impl Wm {
         let name = &self.window(id)?.output;
         let output = self.outputs.iter().find(|o| &o.name == name)?;
         Some((name.clone(), output.full.map(f64::from)))
+    }
+
+    /// The name of the output of tiling under a point in scene coordinates,
+    /// and its whole box.
+    pub fn screen_at(&self, point: [f64; 2]) -> Option<(String, [f64; 4])> {
+        let output = &self.outputs[self.output_at(point)?];
+        Some((output.name.clone(), output.full.map(f64::from)))
     }
 
     /// The tags of an output, and whether each one shows.

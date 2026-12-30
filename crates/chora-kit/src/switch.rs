@@ -47,7 +47,7 @@ pub fn method() -> ExportMethod {
 /// The walk of Alt+Tab. With the modifier held each press goes one window
 /// further in the order of the first press, whatever gets the keyboard on
 /// the way; the release makes the chosen window the latest.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Walk {
     /// The windows, the latest first; empty while nobody walks.
     order: Vec<String>,
