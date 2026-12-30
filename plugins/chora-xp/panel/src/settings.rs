@@ -3,7 +3,6 @@
 
 use std::collections::BTreeSet;
 
-use chora_kit::words::Language;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -59,21 +58,9 @@ impl Place {
         Self::Search,
     ];
 
-    /// The name in the start menu, as XP has it in the language.
+    /// The name in the start menu.
     #[must_use]
-    pub const fn title(self, language: Language) -> &'static str {
-        if matches!(language, Language::De) {
-            return match self {
-                Self::ControlPanel => "Systemsteuerung",
-                Self::Help => "Hilfe und Support",
-                Self::Computer => "Arbeitsplatz",
-                Self::Documents => "Eigene Dateien",
-                Self::Music => "Eigene Musik",
-                Self::Pictures => "Eigene Bilder",
-                Self::Run => "Ausführen...",
-                Self::Search => "Suchen",
-            };
-        }
+    pub const fn title(self) -> &'static str {
         match self {
             Self::ControlPanel => "Control Panel",
             Self::Help => "Help and Support",

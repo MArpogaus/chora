@@ -20,7 +20,7 @@ use chora_draw::{
     text::{self, Font, Text},
     theme::{Picture, Rect, Theme, pixel},
 };
-use chora_kit::{clock, desktop_entry, icons::Icons, words::Language};
+use chora_kit::{clock, desktop_entry, icons::Icons};
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 use crate::talk::Layout;
@@ -790,32 +790,22 @@ fn is_double(last: Option<(String, Instant)>, key: &str, now: Instant) -> bool {
     last.is_some_and(|(k, at)| k == key && now.duration_since(at) < DOUBLE_CLICK)
 }
 
-/// The names of My Documents, My Computer and the Recycle Bin, as XP has
-/// them in a language.
-const fn names(language: Language) -> [&'static str; 3] {
-    match language {
-        Language::En => ["My Documents", "My Computer", "Recycle Bin"],
-        Language::De => ["Eigene Dateien", "Arbeitsplatz", "Papierkorb"],
-    }
-}
-
 /// The icons of the desktop: My Documents, My Computer, the files of the
 /// Desktop folder by name, folders first, and the Recycle Bin. My Network
 /// Places is left out: without a network browser it opens nothing.
 fn items(terminal: &str, icons: &mut Icons) -> Vec<Item> {
-    let [documents_name, computer_name, trash_name] = names(Language::of_session());
     let home = chora_scene::paths::home().unwrap_or_else(|| PathBuf::from("/"));
     let documents = chora_kit::xdg::user_dir("DOCUMENTS").unwrap_or_else(|| home.clone());
     let mut items = vec![
         Item {
             key: documents.to_string_lossy().into_owned(),
-            title: documents_name.into(),
+            title: "My Documents".into(),
             icon: "folder-documents".into(),
             open: Open::Folder(documents),
         },
         Item {
             key: "computer".into(),
-            title: computer_name.into(),
+            title: "My Computer".into(),
             icon: "computer".into(),
             open: Open::Computer,
         },
@@ -827,7 +817,7 @@ fn items(terminal: &str, icons: &mut Icons) -> Vec<Item> {
     let full = trash_dir().is_some_and(|d| trash_full(&d));
     items.push(Item {
         key: "trash".into(),
-        title: trash_name.into(),
+        title: "Recycle Bin".into(),
         icon: if full {
             "user-trash-full"
         } else {
@@ -1093,15 +1083,6 @@ mod tests {
         assert_eq!(snap([140, 30], area), [108, 8]);
         assert_eq!(snap([120, 120], area), [108, 96]);
         assert_eq!(snap([-500, 9000], area), [108, 448]);
-    }
-
-    /// The icons were English beside a German balloon.
-    #[test]
-    fn the_icons_have_the_names_of_a_german_xp() {
-        assert_eq!(
-            names(Language::De),
-            ["Eigene Dateien", "Arbeitsplatz", "Papierkorb"]
-        );
     }
 
     #[test]

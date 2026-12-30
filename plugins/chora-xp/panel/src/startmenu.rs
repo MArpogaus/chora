@@ -19,7 +19,7 @@ use crate::{
     theme::{Picture, Rect, Theme},
 };
 use chora_draw::menu::{Key, wrap};
-use chora_kit::{clock, icons::Icons, launcher::HELPER_PROGRAM, words::Language};
+use chora_kit::{clock, icons::Icons, launcher::HELPER_PROGRAM};
 use chora_scene::{Command, NodeKind, PropsUpdate, text_meta};
 use serde::{Deserialize, Serialize};
 
@@ -1138,7 +1138,7 @@ fn places(start: &Start, icons: &mut Icons) -> Vec<Entry> {
         }
         y += std::mem::take(&mut gap);
         entries.push(Entry {
-            title: place.title(Language::of_session()).into(),
+            title: place.title().into(),
             subtitle: None,
             icon: icons.find(icon),
             bold,
@@ -1859,18 +1859,6 @@ mod tests {
                 "Search",
                 "Run...",
             ]
-        );
-    }
-
-    /// The places were English beside a German balloon.
-    #[test]
-    fn the_places_have_the_names_of_a_german_xp() {
-        let names = Place::ALL.map(|place| place.title(Language::De));
-        assert_eq!(names[2..4], ["Arbeitsplatz", "Eigene Dateien"]);
-        assert!(
-            Place::ALL
-                .iter()
-                .all(|p| p.title(Language::De) != p.title(Language::En))
         );
     }
 

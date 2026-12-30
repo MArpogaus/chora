@@ -7,7 +7,6 @@
 
 use std::path::PathBuf;
 
-use chora_kit::words::Language;
 use chora_panel::settings::{Icons, MOST, Place, Settings, Shape};
 
 use crate::{
@@ -38,7 +37,7 @@ const CONTROL: [(&str, &str, Option<Shape>); 3] = [
 const fn label(place: Place) -> &'static str {
     match place {
         Place::Run => "Run command",
-        _ => place.title(Language::En),
+        _ => place.title(),
     }
 }
 
@@ -153,7 +152,7 @@ impl StartDialog {
         body = dialog::label(body, "Start menu items:", [18, 111, 200, 13], true);
         body = body.svg(dialog::field(LIST));
         let line = |row: i32| [LIST[0] + 6, LIST[1] + 4 + row * ROW, LIST[2] - 12, ROW];
-        body = dialog::label(body, Place::ControlPanel.title(Language::En), line(0), true);
+        body = dialog::label(body, Place::ControlPanel.title(), line(0), true);
         for ((name, words, shape), row) in CONTROL.into_iter().zip(1..) {
             let [x, y, w, h] = line(row);
             let on = shape == self.control();
@@ -163,12 +162,7 @@ impl StartDialog {
         for (place, row) in places.zip(4..) {
             let rect = line(row);
             let shown = !self.shown.hidden.contains(&place);
-            controls.push(Control::check(
-                place.title(Language::En),
-                label(place),
-                rect,
-                shown,
-            ));
+            controls.push(Control::check(place.title(), label(place), rect, shown));
         }
         body = dialog::group_box(theme, body, [16, 335, 318, 60], "Recent documents");
         controls.extend([
@@ -240,10 +234,7 @@ impl StartDialog {
 
     /// Shows or hides the place of a check box.
     fn toggle(&mut self, title: &str) {
-        let Some(place) = Place::ALL
-            .into_iter()
-            .find(|p| p.title(Language::En) == title)
-        else {
+        let Some(place) = Place::ALL.into_iter().find(|p| p.title() == title) else {
             return;
         };
         if !self.shown.hidden.remove(&place) {
