@@ -162,6 +162,11 @@ input:
   with a letter, so that its file stays in its directory. A name does
   not end in `.yaml`, because such a name is a path. The file
   `NAME.yaml` must name the same view.
+- The view `login`, `~/.config/chora/views/login.yaml`, loads by itself at
+  each login, before the look starts. The touchpad and the key repeat have
+  no other setting, and the core forgets them when it ends. A file with
+  `name: login` and an `input` like the one above is enough. An error is in
+  the journal of the session: `journalctl --user -u 'chora@*'`.
 - `choractl view load` also takes the path of a YAML file; the MCP tools
   take names only. From the MCP tools, `input`, plugin starts and
   `config` need grants of `view-NAME` (see
