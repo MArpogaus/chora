@@ -1025,8 +1025,8 @@ fn seen_and_entered(
     move_to(core, (5.0, 5.0).into());
     wayland.roundtrip(core);
     wayland.take_pointer_events();
-    #[expect(clippy::cast_precision_loss, reason = "a small pixel position")]
-    move_to(core, (x as f64, y as f64).into());
+    let [x, y] = [x, y].map(|at| f64::from(u32::try_from(at).expect("a small position")));
+    move_to(core, (x, y).into());
     wayland.roundtrip(core);
     let events = wayland.take_pointer_events();
     (color, enters(&events, &popup.surface.id()))

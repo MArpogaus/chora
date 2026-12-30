@@ -579,11 +579,7 @@ fn window_elements<R: MeshRenderer>(
     let geometry = window.geometry().loc;
     let at: Point<i32, Physical> =
         (offset - geometry.to_f64().upscale(view.scale)).to_physical_precise_round(1.0);
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "an opacity in 0..=1, narrowed to f32"
-    )]
-    let alpha = placed.opacity as f32;
+    let alpha = alpha_of(placed);
     let mut trees = Vec::new();
     if kind.contains(WindowSurfaceType::POPUP) {
         trees.extend(
@@ -623,11 +619,7 @@ fn backdrop<R: MeshRenderer>(
     if !parts.assets.layers.afford(size, 2) {
         return None;
     }
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "an opacity in 0..=1, narrowed to f32"
-    )]
-    let alpha = placed.opacity as f32;
+    let alpha = alpha_of(placed);
     let assets = &mut *parts.assets;
     let element = assets.backdrops.element(
         assets.layers.view(),
@@ -769,11 +761,7 @@ fn piece_element<R: MeshRenderer>(
         drawn
     }?;
     parts.assets.stats.splits += 1;
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "an opacity in 0..=1, narrowed to f32"
-    )]
-    let alpha = placed.opacity as f32;
+    let alpha = alpha_of(placed);
     let element = MeshElement::piece(
         &mut parts.assets.layers,
         (&node, piece),
@@ -862,13 +850,18 @@ fn layer<R: MeshRenderer>(
     }
     let scale = texture_scale(&mut parts.assets.layers, node, &transform, view);
     let drawn = node_texture(parts, renderer.gles(), node, (scale, placed.frees_popups()))?;
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "an opacity in 0..=1, narrowed to f32"
-    )]
-    let alpha = placed.opacity as f32;
+    let alpha = alpha_of(placed);
     let element = MeshElement::new(&mut parts.assets.layers, node, drawn, shape, alpha);
     Some(SceneElement::Mesh(element))
+}
+
+/// The opacity of a node as the elements take it.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "an opacity in 0..=1, narrowed to f32"
+)]
+fn alpha_of(placed: &Placed) -> f32 {
+    placed.opacity as f32
 }
 
 /// The render elements of a node and its descendants, front first, in node
@@ -955,11 +948,7 @@ fn node_elements<R: MeshRenderer>(
     };
     let offset = offset.upscale(view.scale);
     let scale = (sx * view.scale, sy * view.scale);
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "an opacity in 0..=1, narrowed to f32"
-    )]
-    let alpha = placed.opacity as f32;
+    let alpha = alpha_of(placed);
     match placed.node.kind {
         NodeKind::Surface => {
             let kind = if view.freed {
