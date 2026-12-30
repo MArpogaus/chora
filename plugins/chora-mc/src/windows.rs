@@ -240,7 +240,8 @@ impl Mc {
     fn note_window(&mut self, name: &str) -> Result<(), ClientError> {
         let running = format!("{}{name}", crate::lifecycle::RUNNING);
         self.starting.remove(&running);
-        if self.transient.contains(name) {
+        let dialog = (self.windows.get(name)).is_some_and(|s| self.dialogs.contains_key(s));
+        if self.transient.contains(name) && !dialog {
             return Ok(());
         }
         let meta = self.app_meta(name);
