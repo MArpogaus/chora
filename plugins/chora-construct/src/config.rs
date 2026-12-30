@@ -155,7 +155,7 @@ impl Config {
     /// look, else that of the construct.
     #[must_use]
     pub fn terminal(&self) -> String {
-        self.common.system.programs.terminal(&self.terminal)
+        self.common.system.terminal(&self.terminal)
     }
 
     /// The theme that the look shows: dark when the one setting of the

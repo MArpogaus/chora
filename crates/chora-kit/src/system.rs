@@ -34,13 +34,17 @@ pub const EVENT: &str = "setting.changed";
 pub const NAME: &str = "settings";
 
 /// The default file: every setting unset.
-const DEFAULT: &str = "appearance:\n  dark: null\nclock:\n  hours: null\neffects:\n  motion: null\nprograms:\n  terminal: null\n";
+const DEFAULT: &str = "appearance:\n  dark: null\n  text_size: null\nclock:\n  hours: null\neffects:\n  motion: null\nprograms:\n  terminal: null\n";
 
 /// Every setting: its key, and what it is with the values that it takes.
-pub const KEYS: [(&str, &str); 4] = [
+pub const KEYS: [(&str, &str); 5] = [
     (
         "appearance.dark",
         "dark mode: true for dark, false for light, null for the theme of each look",
+    ),
+    (
+        "appearance.text_size",
+        "the size of the text of every look in percent: 100, 125, 150, null for 100",
     ),
     (
         "clock.hours",
@@ -55,6 +59,9 @@ pub const KEYS: [(&str, &str); 4] = [
         "the command of the terminal program, such as kitty; null for the terminal of each look",
     ),
 ];
+
+/// The text sizes, in percent of the own size of a look.
+pub const TEXT_SIZES: [u16; 3] = [100, 125, 150];
 
 /// The settings of the system.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
@@ -72,6 +79,22 @@ pub struct System {
     /// Which programs the looks start.
     #[serde(default)]
     pub programs: Programs,
+}
+
+impl System {
+    /// [`Programs::terminal`], with the letters of foot in the text size
+    /// of the person.
+    #[must_use]
+    pub fn terminal(&self, own: &str) -> String {
+        crate::terminal::sized(&self.programs.terminal(own), self.appearance.percent())
+    }
+
+    /// [`Programs::shell`], with the letters of foot in the text size of
+    /// the person.
+    #[must_use]
+    pub fn shell(&self, own: &str) -> String {
+        crate::terminal::sized(&self.programs.shell(own), self.appearance.percent())
+    }
 }
 
 /// Which programs the looks start.
@@ -118,6 +141,18 @@ pub struct Appearance {
     /// own settings. A look without a dark variant (xp) keeps its look.
     #[serde(default)]
     pub dark: Option<bool>,
+    /// The size of the text in percent, one of [`TEXT_SIZES`]; unset
+    /// (`null`), each look keeps its own size, which is 100.
+    #[serde(default)]
+    pub text_size: Option<u16>,
+}
+
+impl Appearance {
+    /// The size of the text in percent.
+    #[must_use]
+    pub fn percent(&self) -> u16 {
+        self.text_size.unwrap_or(TEXT_SIZES[0])
+    }
 }
 
 /// How the clocks of the looks read.
@@ -201,6 +236,12 @@ impl Settings for System {
     fn check(&self) -> Result<(), String> {
         if let Some(hours) = self.clock.hours.filter(|hours| ![12, 24].contains(hours)) {
             return Err(format!("clock.hours: {hours} is not 12 or 24"));
+        }
+        let sizes = |size: &u16| !TEXT_SIZES.contains(size);
+        if let Some(size) = self.appearance.text_size.filter(sizes) {
+            return Err(format!(
+                "appearance.text_size: {size} is not 100, 125 or 150"
+            ));
         }
         match &self.programs.terminal {
             Some(command) if command.trim().is_empty() => {
@@ -363,7 +404,7 @@ mod tests {
         assert_eq!(system.appearance.dark, Some(true));
         assert_eq!(
             get_at(&system, None).unwrap(),
-            json!({"appearance": {"dark": true}, "clock": {"hours": null}, "effects": {"motion": null}, "programs": {"terminal": null}})
+            json!({"appearance": {"dark": true, "text_size": null}, "clock": {"hours": null}, "effects": {"motion": null}, "programs": {"terminal": null}})
         );
         assert_eq!(
             set_at(path.clone(), "appearance.dark", Value::Null).unwrap(),
@@ -399,6 +440,30 @@ mod tests {
         ] {
             assert_eq!(programs.shell(own), command);
         }
+    }
+
+    #[test]
+    fn the_text_has_three_sizes_and_is_100_percent_without_one() {
+        let (_dir, path) = file("system-text");
+        assert_eq!(System::default().appearance.percent(), 100);
+        for size in TEXT_SIZES {
+            let kept = set_at(path.clone(), "appearance.text_size", json!(size));
+            assert_eq!(kept, Ok(json!(size)));
+        }
+        let err = set_at(path.clone(), "appearance.text_size", json!(110)).unwrap_err();
+        assert!(err.contains("100, 125 or 150"), "{err}");
+        assert_eq!(load_at(path).appearance.percent(), 150, "the file stays");
+    }
+
+    #[test]
+    fn the_terminal_of_every_look_has_the_text_size_of_the_person() {
+        let own = "foot -o font=Mono:size=8";
+        let mut system = System::default();
+        assert_eq!(system.terminal(own), own);
+        system.appearance.text_size = Some(150);
+        assert_eq!(system.terminal(own), "foot -o font=Mono:size=12");
+        assert_eq!(system.shell(own), "foot -o font=Mono:size=12");
+        assert_eq!(system.shell("htop"), "htop");
     }
 
     #[test]

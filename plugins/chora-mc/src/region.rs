@@ -352,7 +352,7 @@ pub fn command(command: &str, colors: &BTreeMap<String, [f64; 4]>, section: &str
 /// terminal that the person chose takes the place of a terminal.
 pub fn app_command(config: &crate::config::Config, content: &Content) -> String {
     let own = command(&content.command, config.colors(), config.section());
-    config.common.system.programs.shell(&own)
+    config.common.system.shell(&own)
 }
 
 /// The terminal of mc: the command of the first content that starts one,
@@ -361,7 +361,7 @@ pub fn terminal(config: &crate::config::Config) -> String {
     let apps = config.contents.values().filter(|c| c.kind == Kind::App);
     (apps.map(|content| app_command(config, content)))
         .find(|command| chora_kit::terminal::of(command).is_some())
-        .unwrap_or_else(|| config.common.system.programs.terminal("foot"))
+        .unwrap_or_else(|| config.common.system.terminal("foot"))
 }
 
 /// The milliseconds to the next full minute, and a little more, never

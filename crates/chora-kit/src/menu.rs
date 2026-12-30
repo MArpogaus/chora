@@ -161,7 +161,7 @@ pub fn or_launch(program: &str, look: impl FnOnce() -> ExitCode) -> ExitCode {
         eprintln!("usage: {program} --launch fuzzel [--terminal COMMAND] [--config FILE]");
         return ExitCode::from(2);
     };
-    let terminal = terminal.unwrap_or_else(|| crate::system::load().programs.terminal("foot"));
+    let terminal = terminal.unwrap_or_else(|| crate::system::load().terminal("foot"));
     crate::launcher::run(&fuzzel, &terminal, None);
     ExitCode::SUCCESS
 }

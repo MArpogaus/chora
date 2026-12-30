@@ -704,10 +704,10 @@ pub fn launch_line(
 /// command to run.
 #[must_use]
 pub fn chosen_terminal(system: &chora_kit::system::System, rest: &[String]) -> Option<Vec<String>> {
-    let command = system.programs.terminal("foot");
-    if command == "foot" {
+    if system.programs.terminal("foot") == "foot" {
         return None;
     }
+    let command = system.terminal("foot");
     let mut rest = rest.to_vec();
     if let Some(run) = rest.iter_mut().find(|word| *word == "-e") {
         chora_kit::terminal::run_word(&command).clone_into(run);
@@ -715,6 +715,29 @@ pub fn chosen_terminal(system: &chora_kit::system::System, rest: &[String]) -> O
     let start = format!("exec {command} \"$@\"");
     let shell = ["sh".to_owned(), "-c".to_owned(), start, "sh".to_owned()];
     Some(shell.into_iter().chain(rest).collect())
+}
+
+/// The `line` of [`launch_line`] with the letters of foot in the text size
+/// of the person.
+#[must_use]
+pub fn in_text_size(line: Vec<String>) -> Vec<String> {
+    with_text_size(line, chora_kit::system::load().appearance.percent())
+}
+
+/// The `line` with the letters of foot at `percent` of the size that its
+/// config file gives them; an option of the caller wins.
+fn with_text_size(mut line: Vec<String>, percent: u16) -> Vec<String> {
+    if percent == 100 || line.first().is_none_or(|program| program != "foot") {
+        return line;
+    }
+    let file = match line.get(1..3) {
+        Some([option, file]) if option == "-c" => std::fs::read_to_string(file).ok(),
+        _ => None,
+    };
+    let at = if file.is_some() { 3 } else { 1 };
+    let font = chora_kit::terminal::font_option(&file.unwrap_or_default(), percent);
+    line.splice(at..at, ["-o".to_owned(), font]);
+    line
 }
 
 /// The file name of the wallpaper of a scheme.
@@ -910,6 +933,22 @@ mod tests {
 
     /// The terminal that the person chose takes the arguments of foot, with
     /// its own word before the command that it runs.
+    #[test]
+    fn foot_starts_with_the_text_size_of_the_person() {
+        let dir = chora_kit::testing::TempDir::new("tiling-text-size");
+        let file = dir.path().join("foot.ini");
+        std::fs::write(&file, terminal::ini(&Palette::default(), Scheme::Ink)).unwrap();
+        let file = file.to_string_lossy().into_owned();
+        let line = ["foot", "-c", &file, "-e", "top"].map(str::to_owned);
+        assert_eq!(with_text_size(line.to_vec(), 100), line);
+        assert_eq!(
+            with_text_size(line.to_vec(), 150)[3..],
+            ["-o", "font=JetBrains Mono:size=15.75", "-e", "top"]
+        );
+        let other = vec!["fuzzel".to_owned()];
+        assert_eq!(with_text_size(other.clone(), 150), other);
+    }
+
     #[test]
     fn the_chosen_terminal_starts_in_the_place_of_foot() {
         let mut system = chora_kit::system::System::default();

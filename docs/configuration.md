@@ -41,6 +41,7 @@ Its settings:
 | Setting | Values | Effect |
 |---------|--------|--------|
 | `appearance.dark` | `true`, `false`, `null` (default) | dark mode: `true` shows the dark variant of every look and `false` the light one, at once; `null` leaves each look to its default, see below |
+| `appearance.text_size` | `100`, `125`, `150`, `null` (default, as `100`) | the size of the text in percent of the own size of each look. A foot that a look starts has its letters in that size: the font that the look, or else `foot.ini`, names, times the percent. A terminal that is open keeps its size, and another terminal than foot has its own |
 | `clock.hours` | `12`, `24`, `null` (default) | the clocks of every look read `3:05 PM` or `15:05`, at once; `null` leaves each look to its own format: xp 12 hours, the others 24 |
 | `effects.motion` | `true`, `false`, `null` (default) | `false`: no window wobbles, pours into its button, glides to its place or fades, and no text of mc writes itself; `true` and `null` leave each look its own `effects` |
 | `programs.terminal` | a command, `null` (default) | the terminal that every look starts, such as `kitty`; `null` leaves each look its own (foot with the colours and the margins of the look), which also stays when the command is only its program. The command goes before the `-e` (or what the terminal takes instead) of a program that needs a terminal |

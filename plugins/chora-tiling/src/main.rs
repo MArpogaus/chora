@@ -350,7 +350,7 @@ fn launch(argv: &[String]) -> ExitCode {
     }
     let dirs = theme::config_dirs();
     let line = match theme::launch_line(program, rest, &dirs, theme::written_scheme(&dirs)) {
-        Ok(line) => picker::on_current_screen(line),
+        Ok(line) => picker::on_current_screen(theme::in_text_size(line)),
         Err(err) => {
             tell_launch_error(&err);
             return cannot_start(program, &err);
