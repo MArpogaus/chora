@@ -389,11 +389,12 @@ corner next to the pointer, up to the edge of the work area; the corner
 across from it stays. A window that tiles, or that is maximized or
 fullscreen, keeps its size.
 
-The key list shows on `MOD+F1`, on `MOD+slash` and on the button **Keys** of the
+The key list shows on `MOD+question` (Super and Shift with the key of the
+question mark, on every keyboard layout) and on the button **Keys** of the
 panel: a glass panel as wide as its longest word and 24 px more, so the
 margin is 24 px left of the keycaps and right of the words, and as high as
 its rows and 24 px more, centred on the current output, with the heading "Keys", the line
-"Super+F1 shows this list again. Esc closes it.", a line **Mouse** with the
+"Super+? shows this list again. Esc closes it.", a line **Mouse** with the
 basics of the pointer (the Apps button starts a program, a click on a tag shows it,
 the cross on the top edge of a window closes it, `Super+drag` moves a window, the gear opens the settings, the power icon locks the screen, logs out, restarts or shuts down) and the rows of every
 binding of the file in the groups Windows (the first rows are Move focus,
@@ -414,10 +415,11 @@ one row, a binding with the words of another joins its row, and the
 media keys of the volume take one row, `Vol+ / Vol- / Mute` with the words
 "Volume up / Volume down / Mute". The list is built each time it opens and again when the
 settings reload, so a binding that the file gains shows at once. It takes
-the keyboard with `focus_node` while it shows: `Esc`, `MOD+F1`, `MOD+slash` or a
+the keyboard with `focus_node` while it shows: `Esc`, `MOD+question` or a
 click outside closes it, and the window that had the keys gets them back.
-On a keyboard with the slash on Shift and 7, as the German one, `MOD+slash`
-is `MOD+Shift+7`, which moves the window to tag 7: use `MOD+F1` there.
+`MOD+F1` and `MOD+slash` do the same as silent aliases. On a keyboard with
+the slash on Shift and 7, as the German one, `MOD+slash` is `MOD+Shift+7`,
+which moves the window to tag 7.
 
 In tiling, mc and the construct the key list and the settings also close when
 a window takes the keyboard, such as a terminal that you start while they
@@ -509,7 +511,7 @@ program: `chora-tiling` grabs `Super+KEY`, `Super+Shift+KEY` and
 `Super+Ctrl+KEY` for the letters, the digits, the punctuation, `F1` to
 `F12`, the navigation keys and `Print`, and swallows the ones that the
 file does not bind, so `Super+q` types no `q` in a terminal. A swallowed
-chord shows the hint "Super+Q does nothing here. Super+F1 shows all
+chord shows the hint "Super+Q does nothing here. Super+? shows all
 keys." on the chip for 8 seconds, at most once in 10 seconds and not while
 the key list shows; `Super+q` stays unbound, as in the awesome keymap, and
 closes nothing (`MOD+q: close` in the file binds it). A key that
@@ -528,7 +530,7 @@ later `settings.set` or `settings.reload` leaves it as it is.
 |--------|------------|------------------|
 | `set_layout`, `get_layout` | see [API](api.md#plugin-methods) | the layout of the current tag |
 | `next_layout` | none | `next_layout` of the bindings: the next layout of the current tag, and shows the layout chip |
-| `show_keys` | none | `MOD+F1` and `MOD+slash`: shows the key list, or hides it |
+| `show_keys` | none | `MOD+question`, `MOD+F1` and `MOD+slash`: shows the key list, or hides it |
 | `show_settings` | `row`, none by default | `MOD+s` and `MOD+comma`: shows the settings of every view, or hides them; with a `row` (`look`, `sound`, `clock`, `motion`, `terminal` or `hears`) it shows them with that row chosen, as the volume word of the bar does |
 | `show_helper` | none | as `MOD+a` (`run: chora-chat`) does: opens the chat with the helper and gives its field the keyboard; the helper word of the bar calls it, and the click that did so counts as the act of the person |
 | `hide_keys` | none | hides the key list or the settings when they show, else nothing; the Apps list (`chora-tiling --launch fuzzel`) and the power menu call it before they open, so one overlay shows at a time |
@@ -927,7 +929,7 @@ The `contents` are named. Their `kind` is one of:
 | `agents` | each agent of `agent.set` and each helper that `voice.state` names: in a line the sign and the name in the color of its state, in a side one row each, the sign in the color of its state, the name in `text` and the state and the task in `muted`, at most four, then `+N more`; the host never draws these rows beside the column of mc |
 | `text` | a `title` and `lines` that `content.set` and `content.add` change; with `empty: true` it shows `Nothing new.` (`Nichts Neues.` in a German session) in `muted` under its title while it has no lines,; with `folds: true`, a line that starts with `HH:MM` and two spaces is a note: the time in the style `margin`, its words in the reading face at a hanging indent, one line for each note, and while the chat is open only the head with the count, `NOTIFICATIONS  0` too |
 | `chat` | the chat of the HUD host in a side: a door while it is closed, the head `Chat` with the state word of the first helper (`No helper` without one), `Esc  Close` and the box of the chat while it is open, and the place of the question card while a helper asks; the header of the host says `No helper is set up.` when there is none. When the host does not answer, a red notice says so. The helpers of voice go when voice ends |
-| `keys` | the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding `keys` (`Super+F1`) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, on a page with a window the key that closes it, the chat, the column, the header and the footer, the rest, the give keys `Super+Alt+1-4` in one row, the lock, the power menu, the screenshot, the settings, the two volume keys in one row, the mute key and `Esc`, in the words of the six rows. The binding `settings` (`Super+comma`) puts the [settings of every look](#the-settings-on-the-screen) in the place of the list. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of `keys` after the first has no row. A thin space follows the plus before an arrow |
+| `keys` | the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding `keys` (`Super+question`) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, on a page with a window the key that closes it, the chat, the column, the header and the footer, the rest, the give keys `Super+Alt+1-4` in one row, the lock, the power menu, the screenshot, the settings, the two volume keys in one row, the mute key and `Esc`, in the words of the six rows. The binding `settings` (`Super+comma`) puts the [settings of every look](#the-settings-on-the-screen) in the place of the list. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of `keys` after the first has no row. A thin space follows the plus before an arrow |
 | `doors` | the doors of the actions that have a key, in two lines at the foot of a side under the key list: `Programs` (the launcher), `Lock`, `Power` (the power menu), `Screenshot`, `Settings` and the volume (`Volume 40%`, or `Muted` or the words of a failure). A click acts as the key; a click on the volume mutes or unmutes. The volume is read every 5 s and after each change |
 | `notices` | the notices of `chora-notify` in a side: a head with their count and `Clear`, then the title, the time and at most two lines of text of each. Nothing shows while there are none |
 | `screencast` | the task card Record a chora screencast in a side: its title, the state (`Not recording` or `Recording the screen`) and the door `Start` or `Stop`. No rule puts it on the screen; add one such as `{content: screencast, region: right, slot: -3}` or call `region.put`. `Start` asks the first helper to record; the helper asks you first, through the question card of the HUD host, and starts the recording with `screencast.start` of mc (privileged, as every call that records the screen). `Stop`, the key `Super+Shift+Print` and `screencast.stop` (by voice too) end it at once. The shared script `screencast.sh` records the screen with the keyboard (`choractl outputs --screen`) into `Screencasts` in the videos folder with wf-recorder (a package that a look needs for it) and keeps a critical notice "Recording the screen" on the screen, in every look, until the stop; without chora-notify or notify-send, and without wf-recorder, nothing records. The key has no row in the key list, which holds 21 rows at 720 pixels |
@@ -957,7 +959,7 @@ list of the launcher has the entry Chat with a helper, and a volume key
 changes the volume by 5 percent and shows it in a notice. The key list calls
 those keys `Vol+ Vol-`, with the words "Volume up or down", and `Mute`,
 "Mute sound". A binding of one key without Ctrl, Alt or Super needs the grant
-`input.grab-any`, so the key list is on `Super+F1`.
+`input.grab-any`, so the key list is on `Super+?`.
 
 A program that asks for the full screen, as a video or a browser on `F11`
 does, gets the whole output: the header, the footer and the column go. The
@@ -1175,7 +1177,7 @@ The settings file is `~/.config/chora/chora-construct.yaml` (D62);
 | `start` | empty | the construct that the flavor starts into; empty for an empty space |
 | `radius` | `6000` | the leash radius R around the start point, in logical pixels, for a construct without its own; a wider output than 1280 scales it with its width |
 | `pane_distance` | `2000` | how far ahead a new pane appears, in logical pixels; a wider output than 1280 scales it with its width, so that a pane takes the same part of every view |
-| `bindings` | `w a s d`, arrows, `q e`, `r f`, `h`, `Return`, `Super+t`, `Super+Return`, `Super+space`, `Super+x`, `Tab`, `Alt+Tab`, `Alt+Shift+Tab`, `Super+F1`, `F1`, `Super+slash`, `Super+comma`, `Super+c`, `Super+Shift+y`, `Super+Shift+n`, `Super+a`, `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print`, `Print`, `Super+Shift+Print`, `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`, `XF86AudioMicMute`, `XF86MonBrightnessUp`, `XF86MonBrightnessDown` | keysym name to `forward`, `back`, `left`, `right`, `turn_left`, `turn_right`, `look_up`, `look_down`, `home`, `fly_in`, `windows`, `next_window` and `previous_window` (see [the last window](#the-last-window)), `cube` (opens the cube of `cube_manager`), `cylinder` (puts a new cylinder two steps ahead, see [cube modes](cube-modes.md#cylinders)), `labels` (hides the names of the panes, or shows them again) or one of the actions that every look has: `terminal`, `launcher`, `close`, `keys` (the key list), `chat` (runs `chora-chat`), `lock`, `power` (the power menu), `screenshot`, `screencast`, `settings`, `volume: up`, `volume: down`, `volume: mute`, `microphone`, `brightness: up`, or `brightness: down`, spelled as in mc; the construct does not act on `run`, `give`, `desk`, `cube` as a turn, or `drag`: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names `help`, `volume_up`, `volume_down` and `mute` of earlier versions still load for one release. `F1` is bound to `keys` too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant `input.grab-any`, else F1 reaches the program there, and `Super+F1` or the hint `All keys` (which names the key that works) opens the list by a click. The walk keys `forward`, `back`, `left` and `right` walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in `Super+t`; with Shift, `Super+Shift+e` is tried first and then the key as the keymap shifts it, as in `Super+E`. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning |
+| `bindings` | `w a s d`, arrows, `q e`, `r f`, `h`, `Return`, `Super+t`, `Super+Return`, `Super+space`, `Super+x`, `Tab`, `Alt+Tab`, `Alt+Shift+Tab`, `Super+question`, `Super+F1`, `F1`, `Super+slash`, `Super+comma`, `Super+c`, `Super+Shift+y`, `Super+Shift+n`, `Super+a`, `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print`, `Print`, `Super+Shift+Print`, `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`, `XF86AudioMicMute`, `XF86MonBrightnessUp`, `XF86MonBrightnessDown` | keysym name to `forward`, `back`, `left`, `right`, `turn_left`, `turn_right`, `look_up`, `look_down`, `home`, `fly_in`, `windows`, `next_window` and `previous_window` (see [the last window](#the-last-window)), `cube` (opens the cube of `cube_manager`), `cylinder` (puts a new cylinder two steps ahead, see [cube modes](cube-modes.md#cylinders)), `labels` (hides the names of the panes, or shows them again) or one of the actions that every look has: `terminal`, `launcher`, `close`, `keys` (the key list), `chat` (runs `chora-chat`), `lock`, `power` (the power menu), `screenshot`, `screencast`, `settings`, `volume: up`, `volume: down`, `volume: mute`, `microphone`, `brightness: up`, or `brightness: down`, spelled as in mc; the construct does not act on `run`, `give`, `desk`, `cube` as a turn, or `drag`: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names `help`, `volume_up`, `volume_down` and `mute` of earlier versions still load for one release. `F1` is bound to `keys` too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant `input.grab-any`, else F1 reaches the program there, and `Super+?` or the hint `All keys` (which names the key that works) opens the list by a click. The walk keys `forward`, `back`, `left` and `right` walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in `Super+t`; with Shift, `Super+Shift+e` is tried first and then the key as the keymap shifts it, as in `Super+E`. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+? shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning |
 | `terminal` | `foot -o pad=12x12` | the shell command of the key `terminal`; its window becomes a pane. `programs.terminal` of the system wins over it |
 | `launcher` | `fuzzel` | the shell command of the key `launcher`; the first window that it starts becomes a pane. `fuzzel` alone is the Apps list in the glass of the theme, and the power menu is drawn the same; another command runs as it is |
 | `fly_out` | `Alt+Escape` | the binding that flies out of a pane |
@@ -1401,16 +1403,16 @@ terminal inside them.
 
 ### The help panel
 
-`Super+F1` and `Super+/`, the key `help`, show the help over a scrim: a glass panel at the
+`Super+?`, the key `help`, shows the help over a scrim: a glass panel at the
 top centre, 880 wide in two columns, with the keys that work now in
 groups: Walk, Panes, Cube while a cube is open, and the groups that
 every look shares (Helper and chat, Give a window, Everywhere). The
 columns are cut between groups where the taller one is the least tall.
-Everywhere names `Super+Space`, `Super+F1`, `Super+Shift+Escape`,
+Everywhere names `Super+Space`, `Super+?`, `Super+Shift+Escape`,
 `Super+Shift+e`, `Super+Print`, `Print` and the three volume keys, and Helper and
 chat names `Super+a`. Each key is a keycap. The keys come from the
 settings, so a change, for example `modifier: Alt`, shows at once, and a
-key that is not bound has no row. The row of `Super+F1` stands in Everywhere; `Super+/` is a silent alias. Typing searches the words and the key
+key that is not bound has no row. The row of `Super+?` stands in Everywhere; `Super+F1` and `Super+/` are silent aliases. Typing searches the words and the key
 names: the panel is then 560 wide in one column, the found words are
 marked, `Up` and `Down` move the chosen row, and the footer counts the
 keys that match. `Escape` clears the search, then hides the help; its own
@@ -1477,8 +1479,8 @@ xp, mc and construct (D55), whoever owns it, with no line in a settings
 file. The window manager that started first holds them, and the next one takes
 them when it leaves.
 
-Every look has the same keys: `Super+F1` shows the key list (`Super+/`
-is a silent alias), `Super+Space` starts the launcher, `Super+a` opens
+Every look has the same keys: `Super+?` shows the key list (`Super+F1`
+and `Super+/` are silent aliases), `Super+Space` starts the launcher, `Super+a` opens
 the chat with a helper (it runs `chora-chat`), `Super+Shift+Escape`
 locks the screen, `Super+comma` shows the
 [settings](#the-settings-on-the-screen), `Super+Shift+e` opens the power menu
@@ -2473,7 +2475,7 @@ wallpapers, the effects and the scale, **Set Program Access and Defaults**,
 **Sounds and Audio Devices** and **Taskbar and Start Menu**.
 
 **Keyboard Shortcuts** opens Help and Support on the table of all keys, as
-`Super+F1` does. A key that another client holds is not in it.
+`Super+?` does. A key that another client holds is not in it.
 
 Properties of the taskbar menu, and Control Panel > Taskbar and Start
 Menu, open XP's Taskbar and Start Menu Properties. `chora-xp` draws this
@@ -2692,7 +2694,7 @@ The default `bindings`, with the action of each:
 | `Super+d` | `desktop` | shows the desktop: puts the windows of the desktop away; pressed again, brings the same windows back |
 | `Super+space` | `launcher` | opens the launcher, the command of `launcher`, which is the Run box of the start menu |
 | `Super+e` | `files` | opens the home folder in the file manager; when `file_manager` is not installed, a balloon says so and names one to install |
-| `Super+F1`, `Super+slash` | `keys` | open Help and Support on Keyboard shortcuts, a window of its own: a task pane of topics at the left and the page at the right. The table of keys is made from the bindings that `chora-xp` holds, grouped and one key cap per chord, so a key that another client holds is not listed. It names the lock, power, screenshot and volume keys. `Super+slash` has no row of its own. Escape closes the window. F1 is no binding of `chora-xp`: it reaches the focused window |
+| `Super+question`, `Super+F1`, `Super+slash` | `keys` | open Help and Support on Keyboard shortcuts, a window of its own: a task pane of topics at the left and the page at the right. The table of keys is made from the bindings that `chora-xp` holds, grouped and one key cap per chord, so a key that another client holds is not listed. It names the lock, power, screenshot and volume keys. `Super+slash` has no row of its own. Escape closes the window. F1 is no binding of `chora-xp`: it reaches the focused window |
 | `Super+comma` | `settings` | opens the Control Panel, and closes it |
 | `Super+Shift+Escape` | `lock` | locks the screen with `power.sh lock` |
 | `Super+Shift+e` | `power` | opens the Turn Off dialog with Stand By, Turn Off and Restart |

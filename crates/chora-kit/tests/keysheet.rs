@@ -169,6 +169,26 @@ fn bindings_of_one_wording_are_one_row_with_every_chord() {
     assert_eq!(rows[1].chords, ["Super+L"]);
 }
 
+/// The question mark is one key on every layout, so the list names it and
+/// not its aliases, in whatever order they come. Without it the first key
+/// that is bound stands.
+#[test]
+fn the_row_of_the_key_list_names_the_question_mark_alone() {
+    let keys = Action::System(System::Keys);
+    for order in [
+        ["Super+F1", "Super+question", "Super+slash"],
+        ["Super+question", "Super+slash", "Super+F1"],
+        ["Super+slash", "Super+F1", "Super+question"],
+    ] {
+        let rows = bound(&order.map(|key| (key, keys.clone())));
+        assert_eq!(rows[0].chords, ["Super+?"], "{order:?}");
+        assert_eq!(rows[0].binding, "Super+question");
+        assert_eq!(keysheet::list_key(order), Some("Super+question"));
+    }
+    assert_eq!(keysheet::list_key(["Super+F1", "h"]), Some("Super+F1"));
+    assert_eq!(keysheet::list_key([]), None);
+}
+
 #[test]
 fn rows_of_the_system_come_first_in_the_order_of_the_actions_then_those_of_the_look() {
     let rows = bound(&[
