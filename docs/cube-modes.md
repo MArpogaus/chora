@@ -51,7 +51,7 @@ in a construct without a cube and in xp (principle 1).
 | put the window of a pane into the face at the front, in navigate mode | a drag of the pane onto a face; a click on the hint `Super Alt 2 Into face`, which shows only while the window of a pane has the keyboard, in the pane or stepped out of it; with no cube open the key opens one first | the give key of the face manager, `Super+Alt+2` for xp | `window.give` |
 | turn the cube by one face | a click on `TURN LEFT` or `TURN RIGHT`; in navigate mode also a drag on the cube | `Ctrl+Alt+Left` and `Ctrl+Alt+Right`, in both modes | "turn left", "turn right"; `cube.turn` |
 | walk and look, in navigate mode | a drag on the empty space, the wheel | the walk keys of the construct | the methods of the walk |
-| show the keys, in navigate mode | none | `F1`, and `Super+F1` | none |
+| show the keys, in navigate mode | none | `F1`, and `Super+?` | none |
 | close the cube, in navigate mode | none | `Escape`; the key list names it | `cube.close` |
 
 In navigate mode a drag on the empty space looks around, as in the

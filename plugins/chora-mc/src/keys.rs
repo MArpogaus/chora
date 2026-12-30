@@ -303,7 +303,7 @@ mod tests {
     fn six_rows_name_the_keys_of_the_bindings() {
         let rows = short(&config(), Holder::Page);
         assert_eq!(rows.len(), 6, "{rows:?}");
-        assert_eq!(rows[0].key, "Super+F1");
+        assert_eq!(rows[0].key, "Super+?");
         assert_eq!(rows[0].words, "All keys");
         assert_eq!(rows[1].key, "←\u{2009}→");
         assert_eq!(rows[1].binding.as_deref(), Some("Super+Right"));
@@ -319,7 +319,7 @@ mod tests {
         let rows = all(&config, Holder::Window);
         let told = (config.common.bindings.iter())
             .filter(|(binding, action)| !chora_kit::keysheet::is_pictured(binding, action));
-        assert_eq!(rows.len(), told.count() - 7, "{rows:?}");
+        assert_eq!(rows.len(), told.count() - 8, "{rows:?}");
     }
 
     #[test]

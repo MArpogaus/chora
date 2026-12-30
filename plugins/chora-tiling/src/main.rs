@@ -2781,7 +2781,7 @@ mod tests {
         let hints = hints_shown(&methods);
         assert_eq!(hints.len(), 1, "{hints:?}");
         assert!(
-            hints[0].contains("Super+Q does nothing here. Super+F1 shows all keys."),
+            hints[0].contains("Super+Q does nothing here. Super+? shows all keys."),
             "{hints:?}"
         );
         assert!(tiling.chip_until.is_some(), "the chip has a time to go");
@@ -2827,7 +2827,7 @@ mod tests {
     }
 
     /// rtd1-3: with no key bound to the key list the hint does not name
-    /// Super+F1, which would be a swallowed chord itself.
+    /// Super+?, which would be a swallowed chord itself.
     #[test]
     fn the_hint_names_no_help_key_when_none_is_bound_rtd1_3() {
         let (mut tiling, methods) = tiling_with_grabs("stray-no-help");
@@ -2842,7 +2842,7 @@ mod tests {
         let hints = hints_shown(&methods);
         assert_eq!(hints.len(), 1, "{hints:?}");
         assert!(hints[0].contains("Super+Q does nothing here."), "{hints:?}");
-        assert!(!hints[0].contains("Super+F1"), "{hints:?}");
+        assert!(!hints[0].contains("Super+?"), "{hints:?}");
         assert!(!hints[0].contains("shows all keys"), "{hints:?}");
     }
 

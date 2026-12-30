@@ -1379,7 +1379,7 @@ mod tests {
     #[test]
     fn a_key_does_the_action_of_its_binding() {
         let (mut wm, _methods) = wm_on_fake_core("keys-act");
-        for key in ["Super+F1", "Super+slash"] {
+        for key in ["Super+F1", "Super+slash", "Super+question"] {
             wm.panels.clear();
             let _ = wm.key(key);
             assert!(

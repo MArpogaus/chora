@@ -48,7 +48,7 @@ honest state words.
 4. **An ordinary window.** The title is "Help and Support"; the blue task
    pane at the left lists the topics (Start a program, Find a window, Chat
    with a helper, Change the volume, Keyboard shortcuts), the page is
-   white at the right. Super+F1 and Super+/ open it on Keyboard shortcuts;
+   white at the right. Super+? opens it on Keyboard shortcuts;
    F1 is no binding and reaches the window. Escape closes it. It has a button on the taskbar, which raises it, and
    an entry in Alt+Tab, first while it has the focus.
 5. **The key table is generated.** It is made from the bindings that the

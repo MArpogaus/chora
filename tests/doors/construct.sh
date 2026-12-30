@@ -123,14 +123,14 @@ check_volume_key() {
     marked '^wpctl set-mute'
 }
 
-cell_keys_key() { walking_and_flown check_keys Super+F1; }
+cell_keys_key() { walking_and_flown check_keys Super+question; }
 cell_keys_alias() { walking_and_flown check_keys Super+slash; }
 cell_keys_names() {
     local chord bad=0 seen
     key Super+F1
     until_ok keys_open 20 || return 1
     seen=$(chords)
-    for chord in Super+F1 Super+Space Super+A Super+Shift+Esc Super+Shift+E Print Vol+ Vol- Mute; do
+    for chord in "Super+?" Super+Space Super+A Super+Shift+Esc Super+Shift+E Print Vol+ Vol- Mute; do
         grep -qx -- "$chord" <<<"$seen" || bad=1
     done
     ! grep -q -- "Super+Alt+" <<<"$seen" || bad=1

@@ -100,7 +100,7 @@ flavor ([Sessions](https://marpogaus.github.io/chora/configuration/#sessions)).
 1. Install the package and log out, or open a terminal inside a Wayland
    session.
 2. Choose a look from the table above and start it.
-3. Press Super+F1 for the key list, in every look. It names every binding
+3. Press Super+? for the key list, in every look. It names every binding
    of the look.
 4. If a look blocks you, press Ctrl+Alt+Escape to reset the scene or
    Ctrl+Alt+BackSpace to quit chora.
