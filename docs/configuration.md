@@ -2161,7 +2161,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   last the folder `shared` beside the flavors
   (`/usr/share/chora/flavors/shared`, or `$CHORA_SHARED_DIR`), which every
   look uses: it holds `power.sh`, `screenshot.sh`, `screencast.sh`, `mic.sh`,
-  `brightness.sh`, `open.sh`, `idle.sh`, `share.sh`, `polkit.sh` and `applications/` with
+  `brightness.sh`, `open.sh`, `idle.sh`, `polkit.sh` and `applications/` with
   the entries Chat with a helper, Screenshot and Screenshot of an area.
   A script that is in none of them is an error on stderr and a notice of
   `chora-notify` ("Power menu not installed", "Screenshot not installed";

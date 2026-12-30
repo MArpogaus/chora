@@ -189,6 +189,8 @@ pub enum Word {
     NoWpctl,
     /// No sound output device is there.
     NoOutputDevice,
+    /// The sound server does not answer.
+    NoSoundAnswer,
     /// A change of the volume failed.
     ChangeFailed,
     /// A typed key that does nothing in the construct; `{key}` shows the
@@ -278,7 +280,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 111] = [
+pub const ALL: [Word; 112] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -350,6 +352,7 @@ pub const ALL: [Word; 111] = [
     Word::SoundUnavailable,
     Word::NoWpctl,
     Word::NoOutputDevice,
+    Word::NoSoundAnswer,
     Word::ChangeFailed,
     Word::KeysWalk,
     Word::DropHere,
@@ -484,6 +487,7 @@ impl Word {
             Self::SoundUnavailable => "Sound unavailable",
             Self::NoWpctl => "wpctl not found",
             Self::NoOutputDevice => "No output device",
+            Self::NoSoundAnswer => "No answer",
             Self::ChangeFailed => "Change failed",
             Self::KeysWalk => "The keys walk here. {key} shows them all.",
             Self::DropHere => "Drop a window here",
@@ -611,6 +615,7 @@ impl Word {
             Self::SoundUnavailable => "Ton nicht verfügbar",
             Self::NoWpctl => "wpctl nicht gefunden",
             Self::NoOutputDevice => "Kein Ausgabegerät",
+            Self::NoSoundAnswer => "Keine Antwort",
             Self::ChangeFailed => "Änderung fehlgeschlagen",
             Self::KeysWalk => "Hier bewegen die Tasten die Ansicht. {key} zeigt alle.",
             Self::DropHere => "Fenster hier ablegen",
