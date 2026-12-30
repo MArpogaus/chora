@@ -1392,8 +1392,8 @@ voice agent shows it with the method `help.toggle`.
 
 At the bottom centre a glass capsule shows the hints that apply, at
 most six, each the keycaps of a key and a word: walking, for 6 seconds
-after the start and after a fly-out, `W A S D Walk`, `Return Fly in`
-while a pane is ahead, `Tab Windows` from two windows, `Super C Cube`
+after the start, a fly-out and the close of the cube, `W A S D Walk`,
+`Return Fly in` while a pane is ahead, `Tab Windows` from two windows, `Super C Cube`
 while the window of a pane has the keyboard and no cube is open (the way
 to a face, as after `Alt+Escape` out of a pane; docs/cube-modes.md),
 `Super T Terminal` and `Super F1 All keys`; while a window that a click
