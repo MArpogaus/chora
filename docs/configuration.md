@@ -1147,7 +1147,9 @@ and the camera goes into the window when it closes. A construct that
 starts again, as after a crash, goes back into the window that the person
 was in, without a flight. The window that
 follows the splash screen of a program that the person opened takes them
-as the splash did. A program that asks for full screen fills
+as the splash did. A link that you click in one program and that opens in
+another one, as in a browser that runs already, takes you into the pane of
+that window. A program that asks for full screen fills
 the output while the camera is in it, `state.get` says `fullscreen`, and
 the pane has its size again when the program ends it. The space lies on
 the screen root of the output (`screen:NAME`), not under `root`, so it
