@@ -429,24 +429,15 @@ pub fn margin(width: f64) -> f64 {
 /// punctuation key as the mark on it, in the key list of every look.
 #[must_use]
 pub fn cap(key: &str) -> String {
+    if let Some(mark) = mark(key) {
+        return mark.into();
+    }
     match key {
         "Escape" => "Esc".into(),
         "Up" => "↑".into(),
         "Down" => "↓".into(),
         "Left" => "←".into(),
         "Right" => "→".into(),
-        "period" => ".".into(),
-        "slash" => "/".into(),
-        "question" => "?".into(),
-        "comma" => ",".into(),
-        "semicolon" => ";".into(),
-        "apostrophe" => "'".into(),
-        "grave" => "`".into(),
-        "minus" => "-".into(),
-        "equal" => "=".into(),
-        "backslash" => "\\".into(),
-        "bracketleft" => "[".into(),
-        "bracketright" => "]".into(),
         "Prior" | "Page_Up" => "Page Up".into(),
         "Next" | "Page_Down" => "Page Down".into(),
         "BackSpace" => "Backspace".into(),
@@ -466,6 +457,52 @@ pub fn cap(key: &str) -> String {
             })
         }
     }
+}
+
+/// The mark on a key that types one, of a US, a German, a Swiss and a
+/// French keyboard.
+fn mark(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "period" => ".",
+        "slash" => "/",
+        "question" => "?",
+        "comma" => ",",
+        "semicolon" => ";",
+        "apostrophe" => "'",
+        "grave" => "`",
+        "minus" => "-",
+        "equal" => "=",
+        "backslash" => "\\",
+        "bracketleft" => "[",
+        "bracketright" => "]",
+        "ssharp" => "ß",
+        "dead_acute" => "´",
+        "udiaeresis" => "Ü",
+        "plus" => "+",
+        "odiaeresis" => "Ö",
+        "adiaeresis" => "Ä",
+        "dead_circumflex" => "^",
+        "numbersign" => "#",
+        "less" => "<",
+        "dead_diaeresis" => "¨",
+        "section" => "§",
+        "dollar" => "$",
+        "ampersand" => "&",
+        "eacute" => "É",
+        "quotedbl" => "\"",
+        "parenleft" => "(",
+        "egrave" => "È",
+        "underscore" => "_",
+        "ccedilla" => "Ç",
+        "agrave" => "À",
+        "parenright" => ")",
+        "ugrave" => "Ù",
+        "twosuperior" => "²",
+        "asterisk" => "*",
+        "colon" => ":",
+        "exclam" => "!",
+        _ => return None,
+    })
 }
 
 /// The caps of a chord such as `Super+Alt+1`, one cap per key.
