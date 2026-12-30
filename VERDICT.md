@@ -20,7 +20,7 @@ Judged up to e06a483ee (code) and 241cd15d4 (notes).
    autonomous mode. Meanwhile the memory of construct is unjudged (`long-runs.md`: "too short"). Its long run waits for 01-01, one day
    before "only repairs".
 
-- [ ] 2026-12-30 Start the long construct run at 1920x1200 on e06a483ee or later today, and record its memory result in `long-runs.md`.
+- [x] 2026-12-30 Start the long construct run at 1920x1200 on e06a483ee or later today, and record its memory result in `long-runs.md`. (Construct +0.2 MB for 1000 acts; the core undecided, examined with heaptrack.)
 - [x] 2026-12-30 Replace PLAN's 12-30 row with undone work, pulling the tours of 12-31 forward. End no turn with nothing running while a
   row before 01-03 is undone. (PLAN; RULES 1.)
 - [x] 2026-12-30 Give construct and xp a fresh user each on the current code: the ninth round found visible faults, so by RULES ("A round

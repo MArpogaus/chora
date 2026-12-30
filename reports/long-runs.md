@@ -57,6 +57,13 @@ deleted or overwrote the programs in use: construct 41 (round 89), tiling 42 (ro
 Tiling again with the repair, same seed, 14 minutes: 51 rounds, none red. No refused drawing, no growth at rest. Twelve minutes are too short to judge the memory of the core over the acts (the error is
 larger than the growth); the long runs of 01-01 do that.
 
+**Construct for the memory, 12-30** (0cb039eb6, the programs of e06a483ee, 50 minutes at 1920x1200, seed 1230, in Fedora; the machine was shared with two user
+sessions for the first 20 minutes): 143 rounds, 8580 acts, no crash, no refused drawing, no growth at rest.
+- Red in round 38: the word "Keys" of the top capsule at 4.95:1 (the guide wants 7:1), dark mode, the person right up against the lawn
+  of xp on the cube. Readable; open list.
+- Memory for 1000 acts: construct +210 kB (error 24), chat server +23 kB (52), notices -129 kB (40); the core **+2076 kB (error 1394):
+  still undecided**, the limit is 4096. xp gave +2903 (1068) before. More minutes do not settle it, so the core runs under heaptrack next.
+
 New runs only when the core or the focus code of a look changed (judge, 12-27).
 
 **At the size of the ZBook, 12-29** (72dc3d9b2, 1920x1200, 14 minutes each, seed 1229, in Fedora): construct 36 rounds, 2160 acts, none
