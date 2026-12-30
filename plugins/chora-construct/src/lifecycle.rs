@@ -813,6 +813,39 @@ mod tests {
         );
     }
 
+    /// A dialog of the window that the camera is in (the first save, or
+    /// "Save changes?" at the end) blocks that window, so the camera and the
+    /// keyboard go into the dialog, and back into the window when it closes,
+    /// also from a dialog of a dialog.
+    #[test]
+    fn the_camera_goes_into_a_dialog_of_its_window_and_back_after_it() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "flown-then-dialog");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.fly_in(0).unwrap();
+        construct.flown = crate::camera::take_flight(&mut construct.glide);
+        construct.event(focus_changed(Some("s1"))).unwrap();
+        let back = construct.stand();
+        let last = || core.model().lock().unwrap().focuses.last().cloned();
+        for (child, parent) in [("s2", "s1"), ("s3", "s2")] {
+            surface(&core.model(), child);
+            construct.event(created_child(child, parent)).unwrap();
+            construct.event(focus_changed(Some(child))).unwrap();
+            assert_eq!(construct.inside().as_deref(), Some(child));
+            assert_eq!(last(), Some(Some(child.into())), "{child} has the keys");
+        }
+        for (child, parent) in [("s3", "s2"), ("s2", "s1")] {
+            let surface = child.to_owned();
+            construct
+                .event(Event::SurfaceDestroyed { surface })
+                .unwrap();
+            assert_eq!(construct.inside().as_deref(), Some(parent));
+            assert_eq!(last(), Some(Some(parent.into())), "{parent} has them again");
+        }
+        assert_eq!(construct.stand(), back, "the step back stays where it was");
+    }
+
     /// A new pane that is the child of a window other than the pressed
     /// one is no child of it: the keys go back to the walk.
     #[test]

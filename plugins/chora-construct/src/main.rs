@@ -676,6 +676,10 @@ struct Construct {
     /// pane or in a face, and when: the core's focus of it goes back to
     /// the window that had the keyboard (co-81b).
     opened_aside: Option<(String, Instant)>,
+    /// The dialogs that the window with the camera in it opened, each with
+    /// that window: the camera flew into the dialog and goes back into the
+    /// window when the dialog closes.
+    dialogs: BTreeMap<String, String>,
     /// The window of the pane that the person stepped out of and the pose
     /// that the step out went to: that pane is the pane ahead while the
     /// camera stays there (co-85).
@@ -896,6 +900,7 @@ impl Construct {
             stands: stand::Stands::default(),
             way_back: None,
             opened_aside: None,
+            dialogs: BTreeMap::new(),
             stepped_out: None,
             keys_walked: None,
             output: None,
