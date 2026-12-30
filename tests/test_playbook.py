@@ -205,9 +205,10 @@ class File(unittest.TestCase):
             after = types.SimpleNamespace(boxes=boxes, cube=cube, nodes=nodes)
             return playbook.hud_rule(types.SimpleNamespace(screen="H"))(after)
 
-        self.assertEqual([red(None, True), red({"mode": "navigate"}, True)], [[], []])
-        self.assertIn("mid-screen", red(None, True, top=300)[0])
-        for flat in [(None, False), ({"mode": "use"}, False), ({"mode": "use"}, True)]:
+        none, back = {"faces": [], "mode": "use"}, {"faces": [1], "mode": "navigate"}
+        self.assertEqual([red(none, True), red(back, True)], [[], []])
+        self.assertIn("mid-screen", red(none, True, top=300)[0])
+        for flat in [(none, False), ({"faces": [1], "mode": "use"}, True)]:
             self.assertIn("flat look", red(*flat)[0])
 
     def test_a_wait_lasts_until_the_node_or_the_text_shows(self):

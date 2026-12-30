@@ -273,7 +273,7 @@ def hud_rule(take):
             return []
         height = (shown.get("size") or [0, 720])[1]
         mode = (after.cube or {}).get("mode")
-        walks = not after.cube and any(n.get("id") == "construct-look" and n.get("focused") for n in after.nodes)
+        walks = not (after.cube or {}).get("faces") and any(n.get("id") == "construct-look" and n.get("focused") for n in after.nodes)
         out = []
         for b in shown.get("boxes") or []:
             node = str(b.get("node") or "")
