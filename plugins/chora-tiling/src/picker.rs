@@ -40,16 +40,35 @@ pub(crate) fn toggled(name: &str) -> bool {
     false
 }
 
-/// This process shows the picker of the last door.
+/// The variable with the door for the fuzzels that a script starts: the
+/// power menu, and then its question.
+const DOOR_ENV: &str = "CHORA_PICKER_DOOR";
+
+/// What `power.sh` gets of tiling: its menu, its locker and the door.
+pub(crate) const POWER_ENV: [(&str, &str); 3] = [
+    ("CHORA_MENU", "chora-tiling --launch fuzzel"),
+    ("CHORA_LOCKER", "chora-tiling --launch swaylock -f"),
+    (DOOR_ENV, "power"),
+];
+
+/// This process shows a picker of its door, or of the last one.
 fn note_open() {
-    if let Some(name) = last().split(' ').next().filter(|name| !name.is_empty()) {
+    let last = last();
+    let door = std::env::var(DOOR_ENV).ok();
+    let name = door.as_deref().or_else(|| last.split(' ').next());
+    if let Some(name) = name.filter(|name| !name.is_empty()) {
         note(name, since_epoch(), Some(std::process::id()));
     }
 }
 
-/// The picker ended: its door opens it again at once.
+/// The picker of this process ended: its door opens it again at once. The
+/// note of a door that was pressed meanwhile stays.
 pub(crate) fn note_end() {
-    let _ = chora_kit::runtime_file("chora-tiling", LAST, "");
+    let last = last();
+    let mine = last.split(' ').next().and_then(|name| last_of(&last, name));
+    if mine.is_some_and(|(_, process)| process == Some(std::process::id())) {
+        let _ = chora_kit::runtime_file("chora-tiling", LAST, "");
+    }
 }
 
 /// What the file says of the door `name`: the time and the process.

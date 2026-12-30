@@ -93,6 +93,20 @@ sleep 1
 menu_open && fail "a second click on the power icon opened the menu anew"
 ok "a second click on the power icon closes the menu"
 
+click_xy 1238 24
+wait_menu || fail "the power icon opened no menu"
+settle
+echo '[{"text": {"text": "Shut"}}]' | ctl inject - >/dev/null || fail "typing Shut"
+settle
+key Return
+until_ok 'pgrep -f -- "--prompt Shut down" >/dev/null' 40 || fail "Shut down asks nothing"
+wait_menu || fail "the question of Shut down does not show"
+settle
+click_xy 1238 24
+until_ok '! pgrep -f -- "--prompt Shut down" >/dev/null' 20 || fail "a click on the power icon left the question open"
+until_ok '! menu_open' 20 || fail "a click on the power icon under the question opened the menu"
+ok "a click on the power icon closes the question of Shut down"
+
 list_open() { ctl query 'kind:text' 2>/dev/null | grep -q "Move focus"; }
 open_list() {
     key Super+slash

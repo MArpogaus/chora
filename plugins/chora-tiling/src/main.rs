@@ -384,9 +384,7 @@ fn launch(argv: &[String]) -> ExitCode {
     let mut command = std::process::Command::new(&line[0]);
     command.args(&line[1..]);
     if program == "power" {
-        command
-            .env("CHORA_MENU", "chora-tiling --launch fuzzel")
-            .env("CHORA_LOCKER", "chora-tiling --launch swaylock -f");
+        command.envs(picker::POWER_ENV);
     }
     if program == "fuzzel" {
         let data = chora_kit::shared::data_dirs(&dirs);
