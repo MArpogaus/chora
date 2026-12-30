@@ -186,7 +186,7 @@ bindings:
   XF86MonBrightnessDown: {brightness: down}
   # The plugin
   # The settings of every view: light or dark, sound, clock, motion. Its
-  # last line opens this file in the terminal editor ($EDITOR, else vi);
+  # last line opens this file in the terminal editor ($EDITOR, else nano or vi);
   # MOD+Ctrl+r reads the file again.
   MOD+s: settings
   MOD+comma: settings
