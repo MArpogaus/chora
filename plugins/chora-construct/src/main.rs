@@ -813,6 +813,8 @@ struct Construct {
     framed: Option<(Instant, Instant)>,
     /// The cube of virtual outputs and their window manager.
     cube: Option<cube::Host>,
+    /// The panes that made way for the cube, by name (`cube::aside`).
+    made_way: BTreeMap<String, cube::MadeWay>,
     /// The window managers of the panes (`wm.rs`).
     managed: Vec<wm::Managed>,
     /// The names of the clients that are connected, from `clients.list` at
@@ -960,6 +962,7 @@ impl Construct {
             effects: effects::Driver::default(),
             framed: None,
             cube: None,
+            made_way: BTreeMap::new(),
             managed: Vec::new(),
             clients: std::collections::BTreeSet::new(),
             socket: std::env::var_os(chora_scene::ipc::SOCKET_ENV).map(Into::into),
