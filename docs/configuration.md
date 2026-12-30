@@ -1881,7 +1881,7 @@ open, the portal stays. The packages install two files:
   `xdg-desktop-portal-wlr`, the other portals through
   `xdg-desktop-portal-gtk`.
 - `/etc/xdg/xdg-desktop-portal-wlr/chora`: fuzzel asks which output or
-  window to share. `~/.config/xdg-desktop-portal-wlr/chora` replaces it,
+  window to share, in the style of the look (`share.sh` of the shared folder). `~/.config/xdg-desktop-portal-wlr/chora` replaces it,
   for example with `chooser_type=none` and `output_name=eDP-1` to share
   that output without a question.
 

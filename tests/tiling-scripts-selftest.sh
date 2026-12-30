@@ -81,6 +81,29 @@ for hours in 24 12; do
 done
 printf '#!/bin/sh\nexit 0\n' >"$work/bin/waybar"
 
+fresh_runtime run-share
+printf '#!/bin/sh\necho "$@"; cat\n' >"$work/bin/fuzzel"
+chmod +x "$work/bin/fuzzel"
+chooser=$(sed -n 's/^chooser_cmd=//p' "$repo/dist/portal/xdg-desktop-portal-wlr" | sed "s|/usr/share/chora/flavors|$repo/flavors|")
+shares() {
+    printf 'Monitor: A\n' | env -u CHORA_SHARED_DIR PATH="$work/bin:$PATH" XDG_RUNTIME_DIR="$work/run-share" \
+        CHORA_FLAVOR_DIR="$repo/flavors/$1" LC_ALL="$2" sh -c "$chooser" 2>&1
+}
+for look in tiling:fuzzel.ini xp:theme/fuzzel.ini; do
+    asked=$(shares "${look%%:*}" C)
+    case $asked in
+    *"--config $repo/flavors/${look%%:*}/${look#*:} "*"--width 80"*"Monitor: A") ;;
+    *) fail "the list of what to share has not the look of ${look%%:*}: $asked" ;;
+    esac
+done
+mkdir -p "$work/run-share/chora-mc"
+touch "$work/run-share/chora-mc/fuzzel.ini"
+asked=$(shares mc de_DE.UTF-8)
+case $asked in
+*"--config $work/run-share/chora-mc/fuzzel.ini "*"--prompt Teilen "*) ;;
+*) fail "the list of what to share has not the look that mc wrote, in German: $asked" ;;
+esac
+
 fresh_runtime run-wallpaper
 (
     umask 022
