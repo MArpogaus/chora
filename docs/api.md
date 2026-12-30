@@ -1108,6 +1108,11 @@ release of that press go to the same client. Revoking
 `input.grab-any` drops the registrations of grabs that need no modifier
 and ends a held one.
 
+A key of a binding is the keysym of the key without Shift, so
+`Super+Shift+7` names Shift. A symbol that the layout has only with Shift
+needs no Shift in the binding: `Super+slash` is Super, Shift and 7 on a
+German keyboard, unless a client binds `Super+Shift+7` itself.
+
 A key grab is held from the press of its key until one of its modifiers
 Ctrl, Alt or Super goes up; a grab without any of them ends with the
 release of its own key. Shift does not end a key grab. Each press of
