@@ -4,7 +4,8 @@
 # Starts a chora session from a display manager: chora runs as the systemd
 # user service chora@FLAVOR.service, and this script waits until it ends.
 # The user manager may outlive a login: it forgets the keyboard layout of the
-# login before, whose variant would not fit another layout. A chora whose
+# login before, whose variant would not fit another layout, and the mouse
+# pointer that the session of xp sets. A chora whose
 # login is over, as after `loginctl terminate-session`, is ended first.
 # Usage: chora-session [FLAVOR]   (default: tiling)
 set -eu
@@ -14,7 +15,8 @@ flavor=${1:-tiling}
 end_session() {
     systemctl --user start --job-mode=replace-irreversibly chora-shutdown.target
     systemctl --user unset-environment WAYLAND_DISPLAY CHORA_SOCKET DISPLAY \
-        CHORA_FLAVOR_DIR CHORA_SHARED_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+        CHORA_FLAVOR_DIR CHORA_SHARED_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
+        XCURSOR_THEME
 }
 
 if systemctl --user -q is-active 'chora@*.service'; then
@@ -38,7 +40,7 @@ fi
 
 # The units of the session get the environment of the login.
 systemctl --user reset-failed
-systemctl --user unset-environment XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT XKB_DEFAULT_OPTIONS
+systemctl --user unset-environment XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT XKB_DEFAULT_OPTIONS XCURSOR_THEME
 systemctl --user import-environment
 if command -v dbus-update-activation-environment >/dev/null; then
     dbus-update-activation-environment --all
