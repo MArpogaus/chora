@@ -96,6 +96,12 @@ fn note(name: &str, at: Duration, process: Option<u32>) {
     let _ = chora_kit::runtime_file("chora-tiling", LAST, &text);
 }
 
+/// The output of a clear area beside a picker.
+pub(crate) fn output_of(node: &str) -> Option<&str> {
+    let (output, _) = node.strip_prefix(SCRIM)?.rsplit_once('-')?;
+    Some(output)
+}
+
 /// The command line of a fuzzel with the screen where the person works, as
 /// tiling knows it: the core cannot tell a screen without a window from its
 /// keyboard. Another program, and one screen, need no name.

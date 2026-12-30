@@ -316,6 +316,7 @@ impl Tiling {
                 node: Some(id.into()),
             },
         ])?;
+        self.sheet_on = self.wm.current_output().unwrap_or_default().0;
         self.open.open(Surface::new(id, Kind::Sheet).modal());
         Ok(())
     }
@@ -397,10 +398,16 @@ impl Tiling {
     }
 
     /// A press beside a sheet or a picker closes it and goes on to the
-    /// window under it, which takes the keyboard as from any click.
-    pub(super) fn press_beside(&mut self, point: [f64; 2]) -> Result<(), ClientError> {
+    /// window under it, which takes the keyboard as from any click. The
+    /// `point` is that of the output with the clear area `node`.
+    pub(super) fn press_beside(&mut self, node: &str, [x, y]: [f64; 2]) -> Result<(), ClientError> {
         self.hide_sheets()?;
-        let Some(under) = self.window_at(point) else {
+        let output = crate::picker::output_of(node).unwrap_or(&self.sheet_on);
+        let Some(output) = self.wm.outputs.iter().find(|o| o.name == output) else {
+            return Ok(());
+        };
+        let [left, top, ..] = output.full.map(f64::from);
+        let Some(under) = self.window_at([left + x, top + y]) else {
             return Ok(());
         };
         self.wm.focus(&under);
