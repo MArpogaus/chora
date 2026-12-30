@@ -99,7 +99,10 @@ impl Backend {
         match self {
             Self::Winit(_) => Err(winit::ALWAYS_ON.into()),
             Self::Tty(tty) => tty.enable_output(output, mode),
-            Self::Headless(_) => Ok(()),
+            Self::Headless(headless) => {
+                headless.turn_output(output, true);
+                Ok(())
+            }
         }
     }
 
@@ -109,7 +112,10 @@ impl Backend {
         match self {
             Self::Winit(_) => Err(winit::ALWAYS_ON.into()),
             Self::Tty(tty) => tty.disable_output(output),
-            Self::Headless(_) => Ok(()),
+            Self::Headless(headless) => {
+                headless.turn_output(output, false);
+                Ok(())
+            }
         }
     }
 }

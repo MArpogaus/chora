@@ -28,8 +28,11 @@ use smithay::{
     },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::{
-        calloop::timer::{TimeoutAction, Timer},
-        wayland_server::backend::GlobalId,
+        calloop::{
+            LoopHandle,
+            timer::{TimeoutAction, Timer},
+        },
+        wayland_server::{DisplayHandle, backend::GlobalId},
     },
 };
 
@@ -51,8 +54,21 @@ pub struct Headless {
 
 /// A virtual output: its global and the texture that its frames go to.
 struct Virtual {
-    global: GlobalId,
+    /// None while the output is off.
+    global: Option<GlobalId>,
     texture: OutputTexture,
+    /// For the global of an output that turns off or on.
+    display: DisplayHandle,
+    loop_handle: LoopHandle<'static, State>,
+}
+
+impl Virtual {
+    /// Hides the output from the clients.
+    fn retire(&mut self) {
+        if let Some(global) = self.global.take() {
+            super::tty::retire_global(&self.display, &self.loop_handle, global);
+        }
+    }
 }
 
 /// A virtual output of the command line or of `output.add`.
@@ -158,6 +174,20 @@ impl Headless {
         &mut self.renderer
     }
 
+    /// Turns an output off or on: its global goes, and a new one comes, as
+    /// on a screen.
+    pub fn turn_output(&mut self, output: &Output, on: bool) {
+        let mut virtuals = self.outputs.iter_mut();
+        let Some(entry) = virtuals.find(|v| v.texture.output() == output) else {
+            return;
+        };
+        if !on {
+            entry.retire();
+        } else if entry.global.is_none() {
+            entry.global = Some(output.create_global::<State>(&entry.display));
+        }
+    }
+
     /// Whether the renderer can use a buffer of a client.
     pub fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool {
         self.renderer.import_dmabuf(dmabuf, None).is_ok()
@@ -204,8 +234,10 @@ fn add(state: &mut State, spec: &Spec) -> Result<Output, String> {
     output.change_current_state(Some(mode), None, Some(Scale::Fractional(spec.scale)), None);
     output.set_preferred(mode);
     headless.outputs.push(Virtual {
-        global,
+        global: Some(global),
         texture: OutputTexture::new(output.clone()),
+        display: state.display_handle.clone(),
+        loop_handle: state.loop_handle.clone(),
     });
     state.add_output(output.clone());
     if let Some(position) = spec.position {
@@ -278,8 +310,8 @@ impl State {
         if headless.outputs.len() == 1 {
             return Err(RpcError::rejected("the last output stays"));
         }
-        let gone = headless.outputs.remove(index);
-        super::tty::retire_global(&self.display_handle, &self.loop_handle, gone.global);
+        let mut gone = headless.outputs.remove(index);
+        gone.retire();
         self.remove_output(gone.texture.output());
         self.forget_output(&name);
         self.outputs_configured();
@@ -363,6 +395,8 @@ pub(crate) fn screen_row(
 
 #[cfg(test)]
 mod guard;
+#[cfg(test)]
+mod off_and_on;
 
 #[cfg(test)]
 mod tests {
