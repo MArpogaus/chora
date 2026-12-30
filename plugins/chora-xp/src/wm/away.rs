@@ -40,6 +40,15 @@ impl Wm {
         self.set_down(here).1
     }
 
+    /// The dialogs of a desktop by their groups, bottom first.
+    pub(super) fn dialogs_of(&self, desktop: usize) -> Vec<String> {
+        let away = (self.away.iter()).filter(|a| a.desktop == desktop);
+        let here = (self.panels.iter()).filter(|_| desktop == self.desktop);
+        (here.chain(away.map(|a| &a.panel)))
+            .map(|panel| panel.window_ref().group())
+            .collect()
+    }
+
     /// The dialogs of every desktop, by their groups, that an output shows
     /// most of.
     pub(super) fn dialogs_on(&self, output: &str) -> Vec<String> {
