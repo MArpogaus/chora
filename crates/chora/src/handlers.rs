@@ -61,6 +61,8 @@ use smithay::{
     },
 };
 
+/// The most surfaces of a client.
+const MAX_SURFACES: u32 = 8192;
 /// How many changes of a surface in one reading of the clients, and how much
 /// time of it, make a client one that never pauses. A program that draws as
 /// fast as it can waits for its buffers between two frames.
@@ -106,6 +108,27 @@ impl CompositorHandler for State {
             .get_data::<ClientState>()
             .expect("every client has client state")
             .compositor_state
+    }
+
+    /// A client with more surfaces than any honest program ends here: each
+    /// surface that goes looks through all of them.
+    fn new_surface(&mut self, surface: &WlSurface) {
+        let Some(client) = surface.client() else {
+            return;
+        };
+        let count = |data: &ClientState| data.surfaces.fetch_add(1, Ordering::Relaxed);
+        if client.get_data::<ClientState>().map(count) == Some(MAX_SURFACES) {
+            tracing::error!("a client has more than {MAX_SURFACES} surfaces; it is disconnected");
+            let handle = self.display_handle.backend_handle();
+            handle.kill_client(client.id(), DisconnectReason::ConnectionClosed);
+        }
+    }
+
+    fn destroyed(&mut self, surface: &WlSurface) {
+        let client = surface.client();
+        if let Some(data) = client.as_ref().and_then(Client::get_data::<ClientState>) {
+            data.surfaces.fetch_sub(1, Ordering::Relaxed);
+        }
     }
 
     fn commit(&mut self, surface: &WlSurface) {

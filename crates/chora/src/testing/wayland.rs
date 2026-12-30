@@ -336,6 +336,25 @@ impl Wayland {
         panic!("the core did not answer the client");
     }
 
+    /// Makes surfaces without a role; the next roundtrip sends them.
+    pub fn surfaces(&self, count: usize) {
+        let compositor = self.app.compositor.as_ref().expect("wl_compositor");
+        for _ in 0..count {
+            compositor.create_surface(&self.queue.handle(), ());
+        }
+    }
+
+    /// Makes surfaces and destroys them, as a program that opens and closes
+    /// windows for a day.
+    pub fn surfaces_that_go(&self, count: usize) {
+        let compositor = self.app.compositor.as_ref().expect("wl_compositor");
+        for _ in 0..count {
+            compositor
+                .create_surface(&self.queue.handle(), ())
+                .destroy();
+        }
+    }
+
     /// A toplevel after its first commit, which creates its surface node.
     pub fn toplevel(&mut self, core: &mut Core, app_id: &str) -> Toplevel {
         let qh = self.queue.handle();
