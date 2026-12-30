@@ -386,7 +386,7 @@ fn launch(argv: &[String]) -> ExitCode {
     if program == "power" {
         command
             .env("CHORA_MENU", "chora-tiling --launch fuzzel")
-            .env("CHORA_LOCKER", "chora-tiling --launch swaylock -f");
+            .env("CHORA_LOCKER", "chora-tiling --launch swaylock");
     }
     if program == "fuzzel" {
         let data = chora_kit::shared::data_dirs(&dirs);
