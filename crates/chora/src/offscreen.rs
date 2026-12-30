@@ -65,6 +65,11 @@ pub struct Virtual {
 }
 
 impl Virtual {
+    /// Drops the frame of the output, for a new renderer.
+    pub fn renew(&mut self) {
+        self.target.texture = None;
+    }
+
     /// The last frame of the output and its version, for a shader node
     /// of a client: only the owner reads it.
     pub fn frame(&self, reader: Option<&str>) -> Option<(GlesTexture, u64)> {

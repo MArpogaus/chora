@@ -242,6 +242,18 @@ pub struct Assets {
 }
 
 impl Assets {
+    /// Drops what lives in a GL context, for a new renderer: all of it
+    /// draws again with the next frame. The buffers of the clients, the
+    /// images and the texts stay, and a renderer imports them on use.
+    pub fn renew(&mut self) {
+        self.layers.renew();
+        self.backdrops = Backdrops::default();
+        self.blank = None;
+        for output in &mut self.virtuals {
+            output.renew();
+        }
+    }
+
     /// The transparent pixel.
     fn blank(&mut self, gles: &mut GlesRenderer) -> Option<GlesTexture> {
         if self.blank.is_none() {
@@ -1291,6 +1303,8 @@ mod marble;
 mod planes;
 #[cfg(test)]
 mod popups;
+#[cfg(test)]
+mod renew;
 #[cfg(test)]
 mod sampling;
 

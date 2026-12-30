@@ -79,6 +79,11 @@ The compositor binary `chora`. Its tasks, and nothing more:
   window manager that cannot start leaves no black screen. A window
   manager that said hello and then crashes leaves the core running.
 
+A reset of the GPU takes the GL context of the core. On a TTY the context
+tells it, and the next frame makes a new renderer and draws the scene again
+from the buffers of the clients. A program whose own context went with the
+reset has to draw again itself.
+
 The core places popups, subsurfaces and layer surfaces itself, because the
 protocols define their position. Smithay's `PopupManager` and `LayerMap` do
 this work. Layer surfaces, for example panels and launchers, sit in the

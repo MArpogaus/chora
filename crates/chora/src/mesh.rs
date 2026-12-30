@@ -213,6 +213,17 @@ pub struct Layers {
 }
 
 impl Layers {
+    /// Drops all textures and what they showed, for a new renderer. The
+    /// versions go on, so that none of them repeats.
+    pub fn renew(&mut self) {
+        *self = Self {
+            clock: self.clock,
+            cap: self.cap,
+            versions: self.versions,
+            ..Self::default()
+        };
+    }
+
     /// The counts of what the layers hold, for `render.stats` "held".
     pub fn held(&self) -> Vec<(&'static str, usize)> {
         let bytes: i64 = self
