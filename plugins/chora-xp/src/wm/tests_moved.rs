@@ -886,6 +886,27 @@ mod output {
         );
     }
 
+    /// Restore after the output became smaller: the window comes back on
+    /// the screen, not at its old place beyond the edge.
+    #[test]
+    fn a_maximized_window_is_restored_onto_the_smaller_output() {
+        let (mut wm, _methods) = wm_on_fake_core("output-restore");
+        placed(&mut wm, "s1", [1000, 500], [300, 200]);
+        placed(&mut wm, "s2", [10, 10], [300, 200]);
+        for id in ["s1", "s2"] {
+            wm.toggle_maximize(id);
+        }
+        let output = output_named("X", [0, 0], [640, 400]);
+        wm.event(Event::OutputChanged { output }).unwrap();
+        for id in ["s1", "s2"] {
+            wm.toggle_maximize(id);
+        }
+        let frame = wm.windows[0].rect();
+        assert_eq!(window::inside(frame, wm.work_area()), frame);
+        assert_eq!(wm.windows[0].size, Some([300, 200]));
+        assert_eq!(wm.windows[1].pos, [10, 10], "it was inside");
+    }
+
     /// The windows of a large monitor that goes show whole on the screen of
     /// the laptop, also one that is minimized; one larger than the screen
     /// takes its size.

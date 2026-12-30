@@ -59,6 +59,8 @@ impl Wm {
                 commands.extend(w.style(&mut self.theme, active));
                 continue;
             }
+            let restore = w.restore;
+            w.restore = restore.map(|to| inside_later(to, w.framed, area));
             if w.maximized() {
                 w.maximize(area);
                 commands.push(w.configure(active));
