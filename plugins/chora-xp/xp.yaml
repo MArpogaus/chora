@@ -1,6 +1,7 @@
-# The settings of chora-xp. It lists every option. Copy it to
-# ~/.config/chora/chora-xp.yaml and change it there, or change it with the
-# method settings.set or the dialogs of chora-xp, which rewrite the file.
+# The settings of chora-xp. It lists every option. Write the options that
+# you change, and no others, to ~/.config/chora/chora-xp.yaml, or change them
+# with the method settings.set or the dialogs of chora-xp, which rewrite the
+# file.
 # Edits by hand apply on the method settings.reload or restart.
 
 # The shell command of the terminal, for the Terminal of the start menu

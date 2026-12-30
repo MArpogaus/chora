@@ -870,6 +870,7 @@ impl Tiling {
     /// The relayout grabs when it sets the claim: with a claim, a
     /// pointer binding can be shared with another window manager (D55).
     fn start(&mut self) -> Result<(), ClientError> {
+        self.settings.tell(NAME);
         self.helper.ask(&mut self.rt.conn);
         for output in self.rt.outputs()? {
             self.wm

@@ -134,8 +134,9 @@ window manager:
 | Super+Shift+Escape | lock the screen |
 | Super+Shift+e | open the power menu |
 
-`chora-tiling --print-config` prints all options and bindings. Copy the
-output to `~/.config/chora/chora-tiling.yaml` and change it there. GNOME keeps
+`chora-tiling --print-config` prints all options and bindings. Write only
+the options that you change to `~/.config/chora/chora-tiling.yaml`; a copy of
+the whole output hides the new keys of the next version. GNOME keeps
 Super for itself; there, set `modifier: Alt` in that file.
 
 Nested, chora takes the keymap of the host session. `XKB_DEFAULT_LAYOUT`
