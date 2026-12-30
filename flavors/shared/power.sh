@@ -1,9 +1,10 @@
 #!/bin/sh
 # The power menu of every look: the launcher in menu mode with the
 # prompt Power and four words, Lock, Log out, Restart and Shut down (German
-# with a German locale), and the action of the one that you choose. Nothing
-# else stands beside Shut down, which asks no question. A word as the
-# argument skips the menu: lock, logout, restart or shutdown. Log out ends
+# with a German locale), and the action of the one that you choose. Log out,
+# Restart and Shut down end the programs, so each asks once, with Cancel
+# first: Return alone keeps the session. A word as the argument skips the
+# menu and the question: lock, logout, restart or shutdown. Log out ends
 # chora where chora-session runs it, which then ends the login; elsewhere the
 # session in XDG_SESSION_ID, else all sessions of the user. Lock ends
 # when the screen is locked, and at once when it is locked already; a notice
@@ -21,10 +22,10 @@
 #                 foreground until the person unlocks, and with --ready-fd 1
 #                 it writes an empty line when the screen is locked
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
-de*) lock="Sperren" logout="Abmelden" restart="Neustart" shutdown="Herunterfahren" prompt="Ausschalten  " nolock="Sperren fehlgeschlagen" unlocked="Der Bildschirm ist nicht gesperrt."
+de*) lock="Sperren" logout="Abmelden" restart="Neustart" shutdown="Herunterfahren" prompt="Ausschalten  " cancel="Abbrechen" nolock="Sperren fehlgeschlagen" unlocked="Der Bildschirm ist nicht gesperrt."
     norestart="Neustart nicht möglich" noshutdown="Herunterfahren nicht möglich"
     refused="Das System hat es abgelehnt. Vielleicht ist noch jemand angemeldet, oder es wird gerade etwas installiert." ;;
-*) lock="Lock" logout="Log out" restart="Restart" shutdown="Shut down" prompt="Power  " nolock="Cannot lock the screen" unlocked="The screen is not locked."
+*) lock="Lock" logout="Log out" restart="Restart" shutdown="Shut down" prompt="Power  " cancel="Cancel" nolock="Cannot lock the screen" unlocked="The screen is not locked."
     norestart="Cannot restart" noshutdown="Cannot shut down"
     refused="The system refused it. Maybe someone else is logged in, or something is being installed." ;;
 esac
@@ -62,13 +63,25 @@ keep_locked() {
         done
     }
 }
+ask() {
+    question=$1
+    shift
+    printf '%s\n' "$@" | ${CHORA_MENU:-fuzzel} --dmenu --prompt "$question" --lines $# --width 20
+}
 choice=$1
 if [ -z "$choice" ]; then
-    choice=$(printf '%s\n%s\n%s\n%s\n' "$lock" "$logout" "$restart" "$shutdown" |
-        ${CHORA_MENU:-fuzzel} --dmenu --prompt "$prompt" --lines 4 --width 20) || exit 0
+    row=$(ask "$prompt" "$lock" "$logout" "$restart" "$shutdown") || exit 0
+    case $row in
+    "$lock") choice=lock ;;
+    "$logout") choice=logout ;;
+    "$restart") choice=restart ;;
+    "$shutdown") choice=shutdown ;;
+    *) exit 0 ;;
+    esac
+    [ "$choice" = lock ] || [ "$(ask "$row?  " "$cancel" "$row")" = "$row" ] || exit 0
 fi
 case $choice in
-"$lock" | lock)
+lock)
     name_locker
     own_unit="systemd-run --user --quiet --collect --same-dir --pipe -p OOMPolicy=continue -p ExitType=cgroup"
     own_unit="$own_unit -E PATH -E XDG_RUNTIME_DIR -E WAYLAND_DISPLAY -E CHORA_SOCKET -E CHORA_LOCKER"
@@ -89,13 +102,13 @@ keep-locked)
     name_locker
     keep_locked
     ;;
-"$logout" | logout)
+logout)
     [ "$(systemctl --user show -P ActiveState 'chora@*.service' 2>/dev/null)" = active ] && choractl quit && exit 0
     if [ -n "${XDG_SESSION_ID:-}" ]; then
         exec loginctl terminate-session "$XDG_SESSION_ID"
     fi
     exec loginctl terminate-user "${USER:-$(id -un)}"
     ;;
-"$restart" | restart) systemctl reboot || tell "$norestart" "$refused" ;;
-"$shutdown" | shutdown) systemctl poweroff || tell "$noshutdown" "$refused" ;;
+restart) systemctl reboot || tell "$norestart" "$refused" ;;
+shutdown) systemctl poweroff || tell "$noshutdown" "$refused" ;;
 esac
