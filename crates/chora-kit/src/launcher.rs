@@ -531,7 +531,7 @@ fn entry_dirs(first: Option<PathBuf>, shared: &[PathBuf], xdg: Vec<PathBuf>) -> 
 }
 
 /// Tells the look that waits for the window of a choice that none comes.
-fn tell_no_window(conn: &mut Conn) {
+pub(crate) fn tell_no_window(conn: &mut Conn) {
     let told = serde_json::json!({"event": NO_WINDOW, "data": null});
     if let Err(err) = conn.call::<_, serde_json::Value>("events.emit", told) {
         eprintln!("launcher: {NO_WINDOW}: {err}");
