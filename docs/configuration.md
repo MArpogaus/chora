@@ -2086,8 +2086,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   A session with no session bus shows no notice: the line goes to stderr.
   `Print` or `MOD+Print` takes a screenshot of the output and `MOD+Shift+s` of an
   area that slurp lets you select: `screenshot.sh` writes it to
-  `Screenshots` in the folder that `xdg-user-dir PICTURES` names (else
-  `$XDG_PICTURES_DIR`, else `~/Pictures`), copies it with `wl-copy` when that is there and
+  `Screenshots` in the folder that `xdg-user-dir PICTURES` names (without that
+  program `$XDG_PICTURES_DIR`, else the one of `user-dirs.dirs`, else `~/Pictures`), copies it with `wl-copy` when that is there and
   names the file in a notice of `chora-notify` (`notify.show`, else `notify-send`). A click on
   the notice opens the picture with `xdg-open`, in every look, and a notice says so when no
   program opens it (`open.sh`). grim is needed, and slurp for an area. Both scripts are found like the config
@@ -2095,7 +2095,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   last the folder `shared` beside the flavors
   (`/usr/share/chora/flavors/shared`, or `$CHORA_SHARED_DIR`), which every
   look uses: it holds `power.sh`, `screenshot.sh`, `screencast.sh`, `mic.sh`,
-  `brightness.sh`, `open.sh` and `applications/` with
+  `brightness.sh`, `open.sh`, `share.sh` and `applications/` with
   the entries Chat with a helper, Screenshot and Screenshot of an area.
   A script that is in none of them is an error on stderr and a notice of
   `chora-notify` ("Power menu not installed", "Screenshot not installed";
