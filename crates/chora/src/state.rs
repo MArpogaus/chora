@@ -232,6 +232,9 @@ pub struct State {
     pub display_handle: DisplayHandle,
     /// The clients that ended since the core last cleaned up.
     pub ended: crate::ended::Ended,
+    /// The windows that changed since the plugins last heard of them, and
+    /// whether their `surface.created` was out by then.
+    pub changed_surfaces: std::collections::BTreeMap<String, bool>,
     /// The requests of the clients; [`State::read_clients`] takes them.
     pub(crate) display: Rc<RefCell<Display<State>>>,
     pub loop_handle: LoopHandle<'static, State>,
@@ -558,6 +561,7 @@ impl State {
             configured: HashMap::new(),
             idle_notifier_state,
             idle_inhibitors: Vec::new(),
+            changed_surfaces: std::collections::BTreeMap::new(),
             foreign_toplevel_list_state: toplevel_list,
             foreign_toplevels: HashMap::new(),
             foreign_toplevel_manager_state: ForeignToplevelManagerState::new(&dh),
@@ -607,6 +611,7 @@ impl State {
     /// The focus follows the protocols, for example after a popup grab
     /// ended.
     pub fn after_events(&mut self) {
+        self.tell_changed_surfaces();
         self.advance_animations();
         self.report_effect_errors();
         self.popups.cleanup();
@@ -1934,6 +1939,29 @@ mod tests {
         for button_state in [ButtonState::Pressed, ButtonState::Released] {
             crate::input::press_button(&mut core.state, 272, button_state, InputTime::now(), false);
         }
+    }
+
+    /// A program whose title runs on fills no output: each plugin hears of
+    /// the newest title once a turn.
+    #[test]
+    fn many_titles_in_one_turn_are_one_event() {
+        let mut core = Core::new();
+        let mut wm = core.named("wm");
+        wm.ok(&mut core, "events.subscribe", json!({"events": []}));
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "titles");
+        wm.events_now(&mut core);
+        for n in 0..40 {
+            window.set_title(&format!("{n}{}", "\u{1}".repeat(3990)));
+        }
+        wayland.roundtrip(&mut core);
+        let events = wm.events_now(&mut core);
+        let titles: Vec<&str> = (events.iter())
+            .filter(|e| e["params"]["event"] == "surface.changed")
+            .filter_map(|e| e["params"]["title"].as_str())
+            .collect();
+        assert!(titles.len() < 4, "{} events", titles.len());
+        assert!(titles.last().is_some_and(|t| t.starts_with("39")));
     }
 
     #[test]
