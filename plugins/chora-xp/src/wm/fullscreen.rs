@@ -44,6 +44,24 @@ impl Wm {
         commands
     }
 
+    /// A program on the full screen maximizes its window, or ends that: the
+    /// window is so once the full screen ends.
+    pub(super) fn maximize_later(&mut self, surface: &str, maximized: bool) -> Vec<Command> {
+        let Some(i) = self.index(surface) else {
+            return Vec::new();
+        };
+        let w = &mut self.windows[i];
+        if let Some(full) = &mut w.fullscreen {
+            if maximized {
+                w.restore.get_or_insert(full.back);
+            } else if let Some(back) = w.restore.take() {
+                full.back = back;
+            }
+        }
+        let active = self.is_active(surface);
+        vec![self.windows[i].configure(active)]
+    }
+
     /// Whether a window on the full screen lies over the taskbar of a
     /// screen: it is the top one there, no dialog lies over it, and the
     /// start menu of that taskbar is shut.
