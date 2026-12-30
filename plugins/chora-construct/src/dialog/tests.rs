@@ -80,3 +80,18 @@ fn a_dialog_is_no_larger_than_the_screen() {
     assert!(said.contains(&asked), "{said}");
     assert_eq!(construct.panes[2].size, [w, h]);
 }
+
+/// A dialog that takes a seat fills it, as every window there does.
+#[test]
+fn a_dialog_that_gets_a_size_is_asked_for_it() {
+    let (mut construct, core) = full_view("dialog-seat");
+    opens(&mut construct, &core, "s4", "s1");
+    let said = core.record(|_, params| Some(params.to_string()));
+    let to = (construct.panes[2].at, 0.0);
+    construct.glide_sized(2, to, [500.0, 400.0]).unwrap();
+    let said = said.lock().unwrap().join("\n");
+    assert!(
+        said.contains(r#""size":[500,400],"states":["maximized""#),
+        "{said}"
+    );
+}
