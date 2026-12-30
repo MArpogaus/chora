@@ -4,9 +4,9 @@
 # you select. The file goes to Screenshots in the pictures folder
 # (`xdg-user-dir PICTURES` when that is installed, else XDG_PICTURES_DIR,
 # else ~/Pictures) and has the time as its name; a second one in the same
-# second gets a number. A copy goes to the clipboard when wl-copy is there, and
-# a notice names the file and its folder, or the reason when grim fails or
-# slurp is missing. German with a German locale. grim is needed, and slurp for
+# second gets a number. A notice names the file and its folder, or the reason
+# when grim fails or slurp is missing, and then a copy goes to the clipboard
+# when wl-copy is there. German with a German locale. grim is needed, and slurp for
 # an area. A press on the notice opens the picture; the script waits for that
 # as long as the notice shows (notice.sh).
 # Usage: sh screenshot.sh [full|area]
@@ -45,8 +45,8 @@ fi || {
     notice Screenshot "$failed" "${reason:-grim failed}"
     exit 1
 }
+notice Screenshot "$saved" "$(place "$file")"
 if command -v wl-copy >/dev/null 2>&1; then
     wl-copy <"$file" 2>/dev/null
 fi
-notice Screenshot "$saved" "$(place "$file")"
 opens_when_pressed "$file"
