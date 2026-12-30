@@ -65,8 +65,9 @@ use smithay::{
 const MAX_SURFACES: u32 = 8192;
 /// How many changes of a surface in one reading of the clients, and how much
 /// time of it, make a client one that never pauses. A program that draws as
-/// fast as it can waits for its buffers between two frames.
-const FLOOD: u32 = 10_000;
+/// fast as it can waits for its buffers after a few frames, and the core
+/// releases them only after the reading.
+const FLOOD: u32 = 1000;
 const FLOOD_TIME: std::time::Duration = std::time::Duration::from_secs(2);
 
 impl State {
