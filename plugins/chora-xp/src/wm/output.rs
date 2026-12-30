@@ -1,6 +1,24 @@
 //! Outputs coming, changing and going, and the windows that follow them.
 
-use super::{Command, OutputInfo, Rect, Screen, Wm, moved, screen, window};
+use super::{Command, OutputInfo, Rect, Screen, Wm, decoration::Frame, moved, screen, window};
+
+/// The place and the client size that a window takes later, moved into an
+/// area as [`window::inside`] moves a frame. A size of 0 is the client's
+/// choice and stays.
+fn inside_later([x, y, w, h]: Rect, framed: bool, area: Rect) -> Rect {
+    let of = |size: [i32; 2]| -> [i32; 2] {
+        if framed {
+            Frame::Window.outer(size)
+        } else {
+            size
+        }
+    };
+    let [fw, fh] = of([w, h]);
+    let [x, y, fw, fh] = window::inside([x, y, fw, fh], area);
+    let [edges, bars] = of([0, 0]);
+    let size = |frame: i32, edge: i32, size: i32| (frame - edge).max(1).min(size);
+    [x, y, size(fw, edges, w), size(fh, bars, h)]
+}
 
 impl Wm {
     /// The work area of the first output.
@@ -24,13 +42,21 @@ impl Wm {
     }
 
     /// Moves windows into the new area of their output: a maximized one
-    /// fills it, another keeps its size where it fits, else it shrinks
+    /// fills it, one on the full screen the whole output, another keeps its size where it fits, else it shrinks
     /// to the area. A minimized one only moves.
     pub(super) fn keep_inside(&mut self, windows: &[usize], area: Rect) -> Vec<Command> {
         let mut commands = Vec::new();
         for &i in windows {
             let active = self.focused.as_deref() == Some(self.windows[i].surface.as_str());
+            let whole = self.screens.at(area).map_or(area, Screen::whole);
             let w = &mut self.windows[i];
+            if let Some(full) = &mut w.fullscreen {
+                full.back = inside_later(full.back, w.framed, area);
+                w.fill(whole);
+                commands.push(w.configure(active));
+                commands.extend(w.style(&mut self.theme, active));
+                continue;
+            }
             if w.maximized() {
                 w.maximize(area);
                 commands.push(w.configure(active));
@@ -85,12 +111,20 @@ impl Wm {
     pub(super) fn move_window(&mut self, i: usize, from: Rect, target: Rect) -> Vec<Command> {
         let mut commands = Vec::new();
         let active = self.focused.as_deref() == Some(self.windows[i].surface.as_str());
+        let whole = self.screens.at(target).map_or(target, Screen::whole);
         let w = &mut self.windows[i];
         w.restore = w.restore.map(|[x, y, rw, rh]| {
             let [x, y] = moved([x, y], from, target);
             [x, y, rw, rh]
         });
-        if w.maximized() {
+        if let Some(full) = &mut w.fullscreen {
+            let [x, y, bw, bh] = full.back;
+            let [x, y] = moved([x, y], from, target);
+            full.back = [x, y, bw, bh];
+            w.fill(whole);
+            commands.push(w.configure(active));
+            commands.extend(w.style(&mut self.theme, active));
+        } else if w.maximized() {
             w.maximize(target);
             commands.push(w.configure(active));
             commands.extend(w.style(&mut self.theme, active));

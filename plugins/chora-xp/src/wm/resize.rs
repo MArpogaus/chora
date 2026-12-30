@@ -87,7 +87,7 @@ impl Wm {
         let Some(resize) = (self.resize.as_mut()).filter(|r| r.surface == win.surface) else {
             return;
         };
-        let to = (resize.follow(win.pos, win.outer())).filter(|_| !win.maximized());
+        let to = (resize.follow(win.pos, win.outer())).filter(|_| !win.fills());
         win.pos = to.unwrap_or(win.pos);
         if to.is_none() || resize.ends_with(win.size) {
             self.resize = None;

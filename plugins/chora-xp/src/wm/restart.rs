@@ -62,8 +62,9 @@ impl Wm {
             props: meta(&self.desktop),
         }];
         for (z, w) in self.windows.iter().enumerate().filter(|(_, w)| w.shown) {
+            let frame = w.fullscreen.map_or(w.rect(), |full| full.back);
             let kept = KeptWindow {
-                frame: w.rect(),
+                frame,
                 desktop: w.desktop,
                 restore: w.restore,
                 z,

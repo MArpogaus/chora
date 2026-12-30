@@ -14,7 +14,7 @@ use chora_kit::{
 use serde_json::{Value, json};
 
 /// An event as the core sends it.
-fn wire(event: Value) -> Event {
+pub(super) fn wire(event: Value) -> Event {
     serde_json::from_value(event).expect("an event of the core")
 }
 

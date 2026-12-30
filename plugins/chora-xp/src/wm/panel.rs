@@ -140,6 +140,7 @@ impl Wm {
             desktop: self.desk_of(screen),
             tasks: Vec::new(),
             hidden: settings.auto_hide && !self.panel.back.contains(&screen.output),
+            covered: self.covered(screen),
         }
     }
 

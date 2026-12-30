@@ -87,11 +87,15 @@ impl Wm {
             return Vec::new();
         }
         let first = !self.windows[i].shown;
+        let unplaced = first || self.windows[i].size.is_none();
         self.windows[i].size = Some(size);
         self.anchor(i);
         let kept = first.then(|| self.kept.remove(surface)).flatten();
-        let area = (kept.as_ref())
-            .map_or_else(|| self.home(), |k| screen::usable(self.screens.at(k.frame)));
+        let area = match &kept {
+            None if first => self.home(),
+            None => screen::usable(self.screens.at(self.windows[i].rect())),
+            Some(k) => screen::usable(self.screens.at(k.frame)),
+        };
         let active = self.is_active(surface);
         let mut commands = Vec::new();
         if let Some(k) = kept {
@@ -103,7 +107,7 @@ impl Wm {
                 commands.push(w.configure(active));
             }
             w.minimized = k.minimized;
-        } else if first && !self.windows[i].maximized() {
+        } else if unplaced && !self.windows[i].fills() {
             let (turn, outer) = (self.windows[i].turn, self.windows[i].outer());
             let icons = self.icon_strip(area);
             self.windows[i].pos = self.places.place(turn, outer, area, icons);
@@ -174,7 +178,9 @@ impl Wm {
         let mut commands = if desktop == self.desktop {
             Vec::new()
         } else {
-            self.turn_to(desktop)
+            let turned = self.turn_to(desktop);
+            self.over_dialogs.push(surface.into());
+            turned
         };
         commands.extend(self.keep_title(surface));
         if minimized {
@@ -202,7 +208,7 @@ impl Wm {
             return Vec::new();
         };
         let at = reachable([x, y], width, bar.usable());
-        if self.windows[i].maximized() || at == [x, y] {
+        if self.windows[i].fills() || at == [x, y] {
             return Vec::new();
         }
         self.windows[i].pos = at;
@@ -361,15 +367,17 @@ impl Wm {
     }
 
     pub(super) fn request(&mut self, surface: &str, request: SurfaceRequest) -> Vec<Command> {
-        let maximized = self
-            .index(surface)
-            .is_some_and(|i| self.windows[i].maximized());
+        let state = |w: &Window| (w.maximized(), w.fullscreen.is_some());
+        let (maximized, fullscreen) =
+            (self.index(surface)).map_or((false, false), |i| state(&self.windows[i]));
         match request {
+            SurfaceRequest::Fullscreen => self.fullscreen(surface),
+            SurfaceRequest::Unfullscreen => self.end_fullscreen(surface),
             SurfaceRequest::Activate => self.activate(surface),
             SurfaceRequest::Close => close(surface),
             SurfaceRequest::Minimize => self.minimize(surface),
-            SurfaceRequest::Maximize if !maximized => self.toggle_maximize(surface),
-            SurfaceRequest::Unmaximize if maximized => self.toggle_maximize(surface),
+            SurfaceRequest::Maximize if !maximized && !fullscreen => self.toggle_maximize(surface),
+            SurfaceRequest::Unmaximize if maximized && !fullscreen => self.toggle_maximize(surface),
             _ => Vec::new(),
         }
     }
@@ -479,7 +487,7 @@ impl Wm {
             .at(self.windows[i].rect())
             .map_or(target, Screen::usable);
         let mut commands = self.move_window(i, from, target);
-        if let Some(at) = at.filter(|_| !self.windows[i].maximized()) {
+        if let Some(at) = at.filter(|_| !self.windows[i].fills()) {
             let [.., w, _] = self.windows[i].rect();
             let icons = self.icon_strip(target);
             self.windows[i].pos = dropped_at(target, w, at, icons);
