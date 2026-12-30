@@ -256,19 +256,6 @@ pub struct Toplevel {
 }
 
 impl Toplevel {
-    /// Commits the largest size alone.
-    pub fn largest(&self, max: (i32, i32)) {
-        self.role.set_max_size(max.0, max.1);
-        self.surface.commit();
-    }
-
-    /// Commits the smallest and the largest size.
-    pub fn limits(&self, min: (i32, i32), max: (i32, i32)) {
-        self.role.set_min_size(min.0, min.1);
-        self.role.set_max_size(max.0, max.1);
-        self.surface.commit();
-    }
-
     /// Sets the window geometry for the next commit, as a window with a
     /// drop shadow does: `(x, y, w, h)` in its buffer.
     pub fn set_geometry(&self, (x, y, w, h): (i32, i32, i32, i32)) {
