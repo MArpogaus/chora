@@ -10,9 +10,9 @@ use crate::{
     notice::{self, Notice, Urgency},
     words::Language,
 };
-use chora_scene::{Binding, Event};
+use chora_scene::Event;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 /// The event of the notice server once it serves.
 const SERVES: &str = "notify.ready";
@@ -64,14 +64,38 @@ impl<S: Settings> File<S> {
 
     /// The notice for the settings file, if there is something to say.
     fn news(&self, name: &str, language: Language) -> Option<News> {
-        let text = crate::read_text(self.file(), crate::MAX_TEXT).unwrap_or_default();
         let path = self.file();
         if let Some(err) = self.broken() {
+            let text = crate::read_text(path, crate::MAX_TEXT).unwrap_or_default();
             let place = place::<S>(&text, self.default);
             return Some(refused(name, path, err, &place, language));
         }
-        let missing = missing(bindings(&text).as_ref(), bindings(self.default).as_ref());
+        let missing = self.missing_keys();
         (!missing.is_empty()).then(|| old_keys(name, path, &missing, language))
+    }
+
+    /// The keys that the look would have without the `bindings` of its file
+    /// and lacks with them, however the file writes them.
+    #[must_use]
+    pub fn missing_keys(&self) -> Vec<String> {
+        let text = crate::read_text(self.file(), crate::MAX_TEXT).unwrap_or_default();
+        let mut file: Value =
+            serde_saphyr::from_str_with_options(&text, options()).unwrap_or_default();
+        let own = file
+            .as_object_mut()
+            .and_then(|file| file.remove("bindings"));
+        let Some(Value::Object(own)) = own else {
+            return Vec::new();
+        };
+        let full = completed::<S>(file, self.default, |_| {})
+            .and_then(|full| serde_json::to_value(full).map_err(|err| err.to_string()));
+        let mut full = full.unwrap_or_default();
+        let own: Vec<String> = own.keys().map(|key| self.value.spelled(key)).collect();
+        (full["bindings"].as_object_mut().into_iter())
+            .flat_map(|full| full.keys())
+            .filter(|key| !own.contains(&self.value.spelled(key)))
+            .cloned()
+            .collect()
     }
 }
 
@@ -119,11 +143,11 @@ fn refused(name: &str, path: &Path, err: &str, place: &Place, language: Language
     let (title, text) = match language {
         Language::En => (
             format!("The settings of {name} are not read"),
-            format!("{fault}. The default settings apply until {path} is right."),
+            format!("{fault}. {path}: until this is right, the default settings apply."),
         ),
         Language::De => (
             format!("Die Einstellungen von {name} gelten nicht"),
-            format!("{fault}. Bis {path} stimmt, gelten die Vorgaben."),
+            format!("{fault}. {path}: bis das stimmt, gelten die Vorgaben."),
         ),
     };
     News {
@@ -147,17 +171,11 @@ fn old_keys(name: &str, path: &Path, missing: &[String], language: Language) -> 
     let (title, text) = match language {
         Language::En => (
             format!("Keys of {name} are missing: {count}"),
-            format!(
-                "Your list of keys lacks {keys}. Add those that you want to {file}, or take \
-                 `bindings` out of it to have them all."
-            ),
+            format!("Take `bindings` out of {file}, or add there: {keys}."),
         ),
         Language::De => (
             format!("In {name} fehlen Tasten: {count}"),
-            format!(
-                "Deiner Liste der Tasten fehlen {keys}. Ergänze die gewünschten in {file}, oder \
-                 nimm dort `bindings` heraus, dann gelten alle."
-            ),
+            format!("Nimm `bindings` aus {file}, oder ergänze dort: {keys}."),
         ),
     };
     let version = env!("CARGO_PKG_VERSION");
@@ -167,26 +185,6 @@ fn old_keys(name: &str, path: &Path, missing: &[String], language: Language) -> 
         urgency: Urgency::Normal,
         once: Some(format!("{version} {}\n", path.display())),
     }
-}
-
-/// The `bindings` of a settings file; none when it sets none.
-fn bindings(text: &str) -> Option<Map<String, Value>> {
-    let file: Value = serde_saphyr::from_str_with_options(text, options()).ok()?;
-    file.get("bindings")?.as_object().cloned()
-}
-
-/// The keys of the default that the list of the file lacks, however the
-/// file writes them.
-fn missing(own: Option<&Map<String, Value>>, default: Option<&Map<String, Value>>) -> Vec<String> {
-    let (Some(own), Some(default)) = (own, default) else {
-        return Vec::new();
-    };
-    let plain = |key: &str| (key.parse::<Binding>()).map_or_else(|_| key.into(), |b| b.to_string());
-    let own: Vec<String> = own.keys().map(|key| plain(key)).collect();
-    (default.keys())
-        .filter(|key| !own.contains(&plain(key)))
-        .cloned()
-        .collect()
 }
 
 /// Where a settings file is wrong.
@@ -251,7 +249,7 @@ fn line_of(text: &str, key: &[String]) -> Option<usize> {
 mod tests {
     use super::*;
     use crate::settings::{
-        Store as _,
+        Store as _, parse,
         tests::{DEFAULT, Demo, dir},
     };
 
@@ -309,13 +307,9 @@ mod tests {
     /// The spelling of a key is free: the core reads both the same.
     #[test]
     fn a_key_in_another_spelling_is_there() {
-        let missing = |own: &str, default: &str| {
-            let [own, default] =
-                [own, default].map(|key| Map::from_iter([(key.to_owned(), Value::Null)]));
-            missing(Some(&own), Some(&default))
-        };
-        assert_eq!(missing("shift+super+q", "Super+Shift+q"), [""; 0]);
-        assert_eq!(missing("Super+q", "Super+Shift+q"), ["Super+Shift+q"]);
+        let spelled = |key| parse::<Demo>(DEFAULT).unwrap().spelled(key);
+        assert_eq!(spelled("shift+super+q"), spelled("Super+Shift+q"));
+        assert_ne!(spelled("Super+q"), spelled("Super+Shift+q"));
     }
 
     /// The notice of a refused file names the key and the line, for each

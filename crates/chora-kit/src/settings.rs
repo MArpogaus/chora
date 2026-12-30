@@ -100,6 +100,13 @@ pub trait Settings: Serialize + DeserializeOwned + schemars::JsonSchema {
         None
     }
 
+    /// A binding in the one spelling of the core, to compare it with others;
+    /// one that the core cannot read stays as it is.
+    fn spelled(&self, binding: &str) -> String {
+        (binding.parse::<chora_scene::Binding>())
+            .map_or_else(|_| binding.to_owned(), |known| known.to_string())
+    }
+
     /// Drops what the plugin cannot act on, before [`Settings::check`];
     /// answers one warning for each thing dropped, which the load logs.
     fn refuse(&mut self) -> Vec<String> {

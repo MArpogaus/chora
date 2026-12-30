@@ -349,6 +349,11 @@ impl Settings for Config {
         Some(&mut self.common.system)
     }
 
+    fn spelled(&self, binding: &str) -> String {
+        self.binding(binding)
+            .map_or_else(|_| binding.to_owned(), |known| known.to_string())
+    }
+
     fn refuse(&mut self) -> Vec<String> {
         self.drop_alt_tab_under_alt();
         self.common.drop_unfit("chora-tiling", |_, action| {
@@ -645,6 +650,42 @@ mod tests {
             assert_eq!(file.broken(), None, "{name} loads");
             let table = table_of(&file.value).replace("\t\"keys\"\n", "\t\"show_keys\"\n");
             look::matches_golden(&table, &dir.join(format!("{name}.table")));
+        }
+    }
+
+    /// `MOD` in the default and its modifier in the file are one key, and
+    /// the keys that `modifier: Alt` drops are not missing.
+    #[test]
+    fn a_file_with_every_key_in_its_own_spelling_lacks_none() {
+        let temp = chora_kit::testing::TempDir::new("chora-tiling-missing");
+        let path = temp.join("tiling.yaml");
+        for modifier in ["Super", "Alt"] {
+            let text = DEFAULT.replace("modifier: Super", &format!("modifier: {modifier}"));
+            let own = parse::<Config>(DEFAULT).unwrap().common.bindings;
+            let mut own = serde_json::to_value(own).unwrap();
+            let keys = own.as_object_mut().unwrap();
+            keys.retain(|key, _| {
+                modifier == "Super" || !["Alt+Tab", "Alt+Shift+Tab"].contains(&&**key)
+            });
+            let keys: serde_json::Map<_, _> = (std::mem::take(keys).into_iter())
+                .map(|(key, action)| (key.replace("MOD", modifier), action))
+                .collect();
+            let (head, _) = text.split_once("\nbindings:").unwrap();
+            let file = format!(
+                "{head}\nbindings: {}\n",
+                serde_json::to_string(&keys).unwrap()
+            );
+            std::fs::write(&path, &file).unwrap();
+            let load = || chora_kit::settings::File::<Config>::load(path.clone(), DEFAULT).unwrap();
+            assert_eq!(load().broken(), None, "{modifier}");
+            assert_eq!(load().missing_keys(), [""; 0], "{modifier}");
+            let first = keys.keys().next().unwrap();
+            std::fs::write(
+                &path,
+                file.replacen(&format!("{first:?}:"), "\"Super+F35\":", 1),
+            )
+            .unwrap();
+            assert_eq!(load().missing_keys().len(), 1, "{modifier}: {first}");
         }
     }
 
