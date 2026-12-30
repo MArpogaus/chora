@@ -1887,3 +1887,20 @@ fn a_dialog_stands_on_whole_pixels() {
     at.retain(|(_, side)| (side - side.round()).abs() > 1e-6);
     assert_eq!(at, []);
 }
+
+/// Firefox had the icon of no program: its windows are of
+/// `org.mozilla.firefox`, and its icon is `firefox`.
+#[test]
+fn a_window_has_the_icon_that_its_menu_entry_names() {
+    let (mut wm, _methods) = wm_on_fake_core("entry-icon");
+    let dir = chora_kit::testing::TempDir::new("chora-xp-entry-icon");
+    std::fs::create_dir_all(dir.join("applications")).unwrap();
+    let entry = "[Desktop Entry]\nName=Pages\nIcon=help-browser\n";
+    std::fs::write(dir.join("applications/org.example.pages.desktop"), entry).unwrap();
+    let dirs = [dir.to_path_buf()];
+    let mut icon = |id| app_icon(&mut wm.icons, &dirs, id, 16);
+    let named = icon("help-browser");
+    assert!(named.is_some());
+    assert_eq!(icon("org.example.pages"), named);
+    assert_eq!(icon("org.example.none"), None);
+}
