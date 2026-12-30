@@ -528,10 +528,13 @@ impl Construct {
             .map(|(i, _)| i)
     }
 
-    /// The pane nearest the middle of the view that shows.
+    /// The pane nearest the middle of the view that shows, one past the
+    /// leash only when no nearer one does.
     pub(crate) fn pane_ahead(&self) -> Option<usize> {
+        let within = |far| ahead(&self.panes, &self.lens, &self.pose, far);
         self.pane_left()
-            .or_else(|| ahead(&self.panes, &self.lens, &self.pose, self.radius()))
+            .or_else(|| within(self.radius()))
+            .or_else(|| within(f64::INFINITY))
     }
 
     /// The pane that the person stepped out of, while they stand where
