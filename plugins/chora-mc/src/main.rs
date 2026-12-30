@@ -34,6 +34,7 @@ mod rooms;
 mod rows;
 mod scene;
 mod screencast;
+mod screens;
 mod show;
 mod state;
 mod windows;
@@ -126,7 +127,8 @@ struct Args {
     #[arg(long)]
     scenes: Option<PathBuf>,
     /// Fills only this output, by name, and leaves the others to other
-    /// window managers; the first output without it.
+    /// window managers. Without it mc fills every output, and only the first
+    /// one without --manage-windows.
     #[arg(long = "output", value_name = "NAME")]
     output: Option<String>,
     /// Manages the windows of its output: claims the work area, so that
@@ -156,7 +158,16 @@ impl Geometry {
     }
 }
 
-/// Parameters of `scene.show`.
+/// Parameters of `scene.show`; without an output the page shows on the
+/// screen that the person uses.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShowOn {
+    name: String,
+    output: Option<String>,
+}
+
+/// Parameters of `pane.focus`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Show {
@@ -353,10 +364,29 @@ struct Mc {
     /// The scenes that showed before the current one, the last one last:
     /// Escape on a page goes back along them.
     trail: Vec<String>,
-    /// The one output that the plugin fills.
+    /// The output of the screen at hand (see [`screens`]).
     output: Option<OutputInfo>,
+    /// The other screens, each with its page.
+    others: Vec<screens::Screen>,
+    /// The output of the main screen, once there was another one.
+    main: Option<String>,
+    /// The output that was the main screen first: it is again as it comes
+    /// back.
+    first_main: Option<String>,
+    /// The output of the screen that the person uses, while mc works on
+    /// another one.
+    aside: Option<String>,
+    /// The output that a page was built for, if that is not the main one.
+    homes: BTreeMap<String, String>,
+    /// The page that a screen showed as it went, by output.
+    last_pages: HashMap<String, String>,
+    /// For how many turns of the volume timer mc looks for the claims of the
+    /// other window managers, after one came or went.
+    claims_due: u32,
     /// Whether the nodes exist.
     built: bool,
+    /// The outputs beside the main one that have a root group.
+    built_sides: BTreeSet<String>,
     hud: SetHud,
     typing: Option<Typing>,
     /// The files of the effects that write new text and that blur.
@@ -572,7 +602,15 @@ impl Mc {
             mic: mic::Mic::default(),
             trail: Vec::new(),
             output: None,
+            others: Vec::new(),
+            main: None,
+            first_main: None,
+            aside: None,
+            homes: BTreeMap::new(),
+            last_pages: HashMap::new(),
+            claims_due: 0,
             built: false,
+            built_sides: BTreeSet::new(),
             hud: SetHud {
                 state: String::new(),
                 text: String::new(),
@@ -738,28 +776,27 @@ impl Plugin for Mc {
                 size: Some(size),
                 ..
             } if self.fitting.get(&surface).is_some_and(|(_, s)| *s == size) => self.fit(&surface),
-            Event::OutputChanged { output }
-                if self.output.as_ref().is_none_or(|o| o.name == output.name) =>
-            {
-                self.output = Some(output);
-                self.build()
-            }
-            Event::OutputRemoved { name }
-                if self.output.as_ref().is_some_and(|o| o.name == name) =>
-            {
-                self.output_left(&name)
-            }
+            Event::OutputChanged { output } => self.output_changed(output),
+            Event::OutputRemoved { name } => self.output_left(&name),
             Event::AnimationDone {
                 node: Some(node), ..
             } => self.timer(&node),
             Event::EffectsDropped { client } if client == NAME => self.effects_dropped(),
-            Event::ClientDisconnected { name } => self.client_gone(&name),
+            Event::ClientDisconnected { name } => {
+                self.expect_claims(&name);
+                self.client_gone(&name)
+            }
             Event::ClientConnected { name } if name == VOICE => self.voice_changed(),
+            Event::ClientConnected { name } => {
+                self.expect_claims(&name);
+                Ok(())
+            }
             Event::InputKey {
                 binding,
                 state: PressState::Pressed,
                 .. // injected: the runtime drops an injected binding key unless it accepts them
             } => {
+                self.follow_person()?;
                 self.act(&binding);
                 Ok(())
             }
@@ -787,6 +824,9 @@ impl Plugin for Mc {
                 text: _,
                 injected,
             } => {
+                if self.by_person(injected) {
+                    self.follow_person()?;
+                }
                 self.page_key(&key, &modifiers, injected);
                 Ok(())
             }
@@ -825,13 +865,14 @@ impl Plugin for Mc {
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
         match method {
             "scene.show" => {
-                let Show { name } = runtime::params(params)?;
-                self.show(&name, false)?;
+                let ShowOn { name, output } = runtime::params(params)?;
+                self.show_on(&name, output.as_deref())?;
                 Ok(Value::Null)
             }
             "scene.list" => Ok(json!({
                 "scenes": self.order(),
                 "current": self.current,
+                "screens": self.shown_pages(),
             })),
             "scene.save" => {
                 let Save { name, scene } = runtime::params(params)?;
@@ -1114,10 +1155,11 @@ impl Mc {
     }
 }
 
-/// Keeps the regions over a scene group that was just created.
-fn regions_on_top() -> Command {
+/// Keeps the regions of the root group `root` over a scene group that was
+/// just created in it.
+fn regions_on_top(root: &str) -> Command {
     Command::Move {
-        id: REGIONS.into(),
+        id: region::regions_id(root),
         parent: None,
         index: None,
     }

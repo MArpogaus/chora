@@ -105,6 +105,7 @@ impl Mc {
             self.volume.refresh();
         }
         self.apply(vec![volume_wait()])?;
+        self.watch_claims()?;
         if self.volume_ticks.is_multiple_of(ROOMS_EVERY) {
             self.learn_rooms()?;
         }
@@ -260,6 +261,7 @@ impl Mc {
     pub(crate) fn start(&mut self, methods: Vec<ExportMethod>) -> Result<(), ClientError> {
         self.helper.ask(&mut self.rt.conn);
         self.output = self.rt.outputs()?.into_iter().next();
+        self.first_screens()?;
         let kept: Vec<Value> = self
             .rt
             .conn
@@ -270,7 +272,7 @@ impl Mc {
         let old = kept
             .iter()
             .filter_map(|n| n["id"].as_str())
-            .filter(|id| *id == NAME || *id == HUD)
+            .filter(|id| *id == NAME || *id == HUD || crate::screens::is_root(id))
             .map(|id| Command::Remove {
                 id: id.into(),
                 to: None,
@@ -292,6 +294,7 @@ impl Mc {
         {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
         }
+        self.fill_screens();
         self.autostart();
         self.take_free_keyboard()?;
         let free: Vec<Value> = self
