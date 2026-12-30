@@ -2148,7 +2148,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
 - **The power menu and screenshots**: `MOD+Shift+e` and the power icon of
   the panel open the menu of `power.sh`, the launcher in menu mode with the
   prompt "Power" and four words: Lock, Log out, Restart and Shut down. The last three
-  ask once, with Cancel first (swaylock in the palette, with a notice when it does not start,
+  ask once, with Cancel first. A second click on the icon closes the menu (swaylock in the palette, with a notice when it does not start,
   the end of chora, or under uwsm `loginctl terminate-session "$XDG_SESSION_ID"`, or `loginctl terminate-user "$USER"` when
   that is not set, `systemctl reboot`, `systemctl poweroff`, with a notice when the system refuses).
   A session with no session bus shows no notice: the line goes to stderr.
