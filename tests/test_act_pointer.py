@@ -40,6 +40,7 @@ ACT = os.path.join(HERE, "persona", "act.py")
 MIN_MOVES = 3
 NEAR = 8
 MIN_CARRY = 8
+MIN_PAUSE = 0.08
 
 
 class ActPointer(unittest.TestCase):
@@ -50,7 +51,10 @@ class ActPointer(unittest.TestCase):
         self.sent = os.path.join(self.dir, "sent.jsonl")
         script = os.path.join(stub, "choractl")
         with open(script, "w", encoding="utf-8") as f:
-            f.write(f'#!/bin/sh\ncat >>"{self.sent}"\necho >>"{self.sent}"\n')
+            f.write(
+                f'#!/bin/sh\ndate +%s.%N >>"{self.sent}.times"\n'
+                f'cat >>"{self.sent}"\necho >>"{self.sent}"\n'
+            )
         os.chmod(script, 0o755)
         self.env_file = os.path.join(self.dir, "session.env")
         with open(self.env_file, "w", encoding="utf-8") as f:
@@ -77,7 +81,10 @@ class ActPointer(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         with open(self.sent, encoding="utf-8") as f:
             self.calls = [json.loads(line) for line in f.read().splitlines() if line]
+        with open(self.sent + ".times", encoding="utf-8") as f:
+            self.times = f.read().split()
         os.remove(self.sent)
+        os.remove(self.sent + ".times")
         return [e for call in self.calls for e in call]
 
     @staticmethod
@@ -114,10 +121,12 @@ class ActPointer(unittest.TestCase):
 
     def test_double_click_moves_once_then_clicks_twice(self):
         events = self.act("click", "400", "300", "--double")
+        spent = [float(t) for t in self.times]
         self.assert_hand(self.moves_before_press(events, "click"), (400, 300))
         self.assertEqual([self.kind(e) for e in events].count("click"), 2)
         clicks = [c for c in self.calls if any(self.kind(e) == "click" for e in c)]
-        self.assertEqual(len(clicks), 2, "a hand needs time between its two clicks")
+        self.assertEqual(len(clicks), 2, "the two clicks go out in one instant")
+        self.assertGreater(spent[-1] - spent[-2], MIN_PAUSE, "a hand needs time between its clicks")
 
     def test_right_click_keeps_its_button(self):
         events = self.act("click", "400", "300", "--button", "right")
