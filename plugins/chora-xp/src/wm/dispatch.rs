@@ -68,7 +68,14 @@ impl Wm {
                 }
                 commands
             }
-            Event::SurfaceRequested { surface, request } => self.request(&surface, request),
+            Event::SurfaceRequested {
+                surface,
+                request: SurfaceRequest::Activate,
+                asked: false,
+            } => self.wants(&surface),
+            Event::SurfaceRequested {
+                surface, request, ..
+            } => self.request(&surface, request),
             Event::NodeRequested {
                 node, action, args, ..
             } if action == "update" => self.requested_look(&node, &args),

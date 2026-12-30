@@ -411,7 +411,7 @@ the clip `tc-ID`, which holds the surface and rounds its corners to
 The focus mark is the border: the focused window has a 2 px gradient at
 135 degrees from `look.palette.accent` to `accent_2` (the same colour twice
 makes it solid), the others `line`, and a window that asked for attention
-`urgent`, without blinking. Light means focus, so no other part of the
+`urgent`, without blinking. Your keys stay where you type. Light means focus, so no other part of the
 look uses `accent_2`. Under the border each window has a shadow, drawn by
 a shader of `chora-tiling`: `0 4 12` at 25 % for a window without the
 focus and `0 8 28` at 45 % for the focused one. The group of a window
@@ -2180,7 +2180,8 @@ reads the insets of a slice in pixels of the file. The pictures:
   do, gets none;
 - a taskbar at the bottom of the work area of each output, with the start
   button, one button per window of the current desktop, four desktop
-  buttons and a clock;
+  buttons and a clock; the button of a window that asks for you on its own
+  is orange until you go there, and your keys stay where you type;
 - the start menu with the full name of the account (the login name when
   the comment of the account is empty), two pinned rows, Terminal with
   "Type commands" and Chat with a helper with "Ask the helper in your

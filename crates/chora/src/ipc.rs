@@ -1068,6 +1068,9 @@ impl State {
         conn: u64,
     ) -> smithay::wayland::xdg_activation::XdgActivationTokenData {
         let data = smithay::wayland::xdg_activation::XdgActivationTokenData::default();
+        let press = self.last_real_press.map(u32::from);
+        data.user_data
+            .insert_if_missing_threadsafe(|| crate::protocols::PressStamp(press));
         let now = self.time.now();
         let confined = self.ipc.confined(conn) || self.methods.serves_confined(conn);
         let act = self.last_act.as_mut().filter(|a| {

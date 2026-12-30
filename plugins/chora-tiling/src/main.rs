@@ -1080,9 +1080,11 @@ impl Tiling {
             Event::InputMoved {
                 binding, position, .. // injected: hears drops an injected event unless tiling accepts them
             } if self.drag_to(&binding, position) => {}
-            Event::SurfaceRequested { surface, request } => {
-                return self.answer_surface(&surface, request);
-            }
+            Event::SurfaceRequested {
+                surface,
+                request,
+                asked,
+            } => return self.answer_surface(&surface, request, asked),
             Event::NodeRequested {
                 node, action, args, ..
             } => {
@@ -1098,6 +1100,7 @@ impl Tiling {
         &mut self,
         surface: &str,
         request: SurfaceRequest,
+        asked: bool,
     ) -> Result<(), ClientError> {
         if !self.wm.has(surface) {
             return Ok(());
@@ -1107,7 +1110,11 @@ impl Tiling {
                 surface: surface.into(),
             }]);
         }
-        self.wm.request(surface, request);
+        if request == SurfaceRequest::Activate && !asked {
+            self.wm.wants(surface);
+        } else {
+            self.wm.request(surface, request);
+        }
         self.relayout()
     }
 

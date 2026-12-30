@@ -161,6 +161,7 @@ impl Wm {
                 icon: window.icon.clone(),
                 active: self.is_active(&window.surface),
                 minimized: window.minimized,
+                wants: window.wants,
             };
             (task, window.rect())
         });

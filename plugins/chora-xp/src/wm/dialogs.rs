@@ -91,6 +91,7 @@ impl Wm {
                     icon: self.icons.find(icon),
                     active: self.dialog_active(kind),
                     minimized: false,
+                    wants: false,
                 };
                 (task, frame)
             })

@@ -429,7 +429,9 @@ The core still implements the protocol mechanisms around focus: popup
 grabs, the keyboard interactivity of `wlr-layer-shell` and
 `ext-session-lock`, the locks and confinements of `pointer-constraints`,
 and `text-input` with `input-method`. Activation requests of
-`xdg-activation` and of taskbars go to plugins as `surface.requested`. A
+`xdg-activation` and of taskbars go to plugins as `surface.requested`,
+which says whether the person asked. A window that asks on its own gets a
+mark in a look and never the keyboard. A
 layer surface that takes the keyboard exclusively, for example a launcher,
 has it from its first commit until it goes away, and it closes an open menu.
 

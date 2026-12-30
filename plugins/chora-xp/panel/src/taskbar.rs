@@ -155,6 +155,9 @@ pub struct Task {
     pub active: bool,
     /// The window is minimized.
     pub minimized: bool,
+    /// The window asks for the person: its button is lit until they come.
+    #[serde(default)]
+    pub wants: bool,
 }
 
 /// A node of a taskbar, by its id.
@@ -744,6 +747,7 @@ fn task_fallback(x: i32, y: i32) -> String {
 /// icon and the title on one centre line.
 fn task_picture(w: i32, task: &Task, hovered: bool) -> Picture {
     let prefix = match (task.active && !task.minimized, task.minimized, hovered) {
+        (false, _, false) if task.wants => "attention",
         (true, _, true) => "focus-hover",
         (true, _, false) => "focus",
         (false, _, true) => "hover",
@@ -909,6 +913,7 @@ mod tests {
             icon: None,
             active: false,
             minimized: false,
+            wants: false,
         }
     }
 
@@ -1432,6 +1437,24 @@ mod tests {
         assert_eq!(image(task(true, true)), image(task(false, true)));
         assert_ne!(image(task(true, false)), image(task(false, false)));
         let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// The orange button of Windows XP, also while the window is minimized,
+    /// and not on the window that the person is in.
+    #[test]
+    fn the_button_of_a_window_that_asks_for_the_person_is_lit() {
+        let frame = |active, minimized| {
+            let task = Task {
+                active,
+                minimized,
+                wants: true,
+                ..task(0)
+            };
+            format!("{:?}", task_picture(160, &task, false).layers[0])
+        };
+        assert!(frame(false, false).contains("attention"));
+        assert!(frame(false, true).contains("attention"));
+        assert!(!frame(true, false).contains("attention"));
     }
 
     #[test]
