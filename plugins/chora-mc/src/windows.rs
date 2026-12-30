@@ -6,7 +6,7 @@ const DOOR_START: std::time::Duration = std::time::Duration::from_secs(60);
 
 use super::{
     ClientError, Command, Easing, FIT_MS, Mc, NAME, PARKED, PropsUpdate, Query, Scene, Target,
-    ToplevelState, Value, name_of, regions_on_top, wait,
+    ToplevelState, Value, name_of, wait,
 };
 
 /// What mc knows of the app of a surface that the book proposes.
@@ -186,7 +186,8 @@ impl Mc {
                 self.transient.insert(name.clone());
                 self.settle_page(&name);
                 commands.extend(self.scene_commands(&name));
-                commands.push(regions_on_top(&self.root_at_hand()));
+                let root = self.root_at_hand();
+                commands.push(self.regions_over(&root));
                 name
             }
         };
@@ -340,6 +341,7 @@ impl Mc {
     /// The scene goes when the app ended too; until then it waits.
     pub(crate) fn forget(&mut self, surface: &str) -> Result<(), ClientError> {
         self.full.remove(surface);
+        self.sizes.remove(surface);
         if self.fitting.remove(surface).is_some() {
             return Ok(());
         }

@@ -264,6 +264,7 @@ impl Mc {
         self.pids.remove(name);
         self.scroll.remove(name);
         self.homes.remove(name);
+        self.over.remove(name);
         self.windows.remove(name);
         if self.previous.as_deref() == Some(name) {
             self.previous = None;
@@ -433,6 +434,7 @@ impl Mc {
         }
         self.trail.iter_mut().for_each(rename);
         self.last_pages.values_mut().for_each(rename);
+        self.over.remove(name);
         if let Some(home) = self.homes.remove(name) {
             self.homes.insert(to.into(), home);
         }

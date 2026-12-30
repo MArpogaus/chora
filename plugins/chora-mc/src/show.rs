@@ -1,7 +1,7 @@
 use super::{
     ClientError, Command, Easing, FADE, Kind, Mc, Panel, PropsUpdate, RpcError, Scene,
     ShaderEffect, Shaders, TRAIL, Target, Uniform, keys, launch, name_of, page_id, pane_tag_update,
-    panel_id, region, regions_on_top, scene_id, wait,
+    panel_id, region, scene_id, wait,
 };
 
 /// What of a panel stays as it is while the rest of it writes itself.
@@ -399,7 +399,8 @@ impl Mc {
         self.transient.insert(name.clone());
         self.settle_page(&name);
         let mut commands = self.scene_commands(&name);
-        commands.push(regions_on_top(&self.root_at_hand()));
+        let root = self.root_at_hand();
+        commands.push(self.regions_over(&root));
         self.apply(commands).map_err(RpcError::rejected)?;
         self.renumber().map_err(RpcError::rejected)?;
         Ok(name)

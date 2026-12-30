@@ -808,6 +808,7 @@ impl Mc {
             self.sigs = sigs;
             let mut commands = self.update(&items, &boxes)?;
             commands.extend(window.into_iter().flatten());
+            commands.extend(self.stand(&name));
             return Ok(commands);
         }
         let old = self.rendered.is_some().then(|| set_id(self.set));
@@ -833,6 +834,7 @@ impl Mc {
         self.sigs = sigs;
         self.rendered = Some(key);
         commands.extend(window.into_iter().flatten());
+        commands.extend(self.stand(&name));
         Ok(commands)
     }
 
