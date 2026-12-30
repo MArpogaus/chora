@@ -28,6 +28,7 @@ for _ in $(seq 50); do
     sleep 0.2
 done
 [ -e "/tmp/.X11-unix/X$n" ] || fail "no display $DISPLAY: $(tail -n 5 "$XDG_CONFIG_HOME/satellite.log")"
+if grep -q "@/tmp/.X11-unix/X$n\$" /proc/net/unix; then fail "a sandbox with the network reaches $DISPLAY"; fi
 xeyes &
 pids+=($!)
 for _ in $(seq 50); do
