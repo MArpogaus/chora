@@ -423,6 +423,7 @@ impl Construct {
             self.hints.until = Some(Instant::now() + crate::hints::WALK);
         }
         self.close_modes()?;
+        self.go_home()?;
         self.frame()
     }
 
