@@ -371,3 +371,35 @@ fn a_double_click_on_a_close_button_closes_one_window() {
     *at -= crate::closer::AGAIN;
     assert_eq!(press(&mut tiling, "s0"), ["s1", "s0"]);
 }
+
+/// A click beside a panel or a list closes it and is a click into the
+/// window that it hits: what the person types next goes there.
+#[test]
+fn a_press_beside_an_open_panel_gives_the_window_under_it_the_keyboard() {
+    for panel in [
+        "tiling-settings-scrim",
+        "tiling-keys-scrim",
+        "picker-scrim-X",
+    ] {
+        let (mut tiling, _methods) = with_two_tiles(&format!("strip-beside-{panel}"));
+        for slot in tiling.wm.arrange() {
+            tiling.wm.set_size(&slot.id, slot.size.expect("a tile"));
+        }
+        tiling.wm.focus("s0");
+        tiling.focus.take();
+        tiling.relayout().unwrap();
+        assert_eq!(tiling.window_at([300.0, 400.0]).as_deref(), Some("s1"));
+        match panel {
+            "tiling-settings-scrim" => tiling.toggle_card().unwrap(),
+            "tiling-keys-scrim" => tiling.toggle_keys().unwrap(),
+            _ => {}
+        }
+        let event = json!({"event": "pointer.pressed", "node": panel, "button": 272,
+            "position": [300.0, 400.0], "local": [200.0, 350.0], "output": "X"});
+        tiling
+            .event(serde_json::from_value(event).unwrap())
+            .unwrap();
+        assert!(!tiling.sheet_open(), "{panel}");
+        assert_eq!(tiling.focus.surface.as_deref(), Some("s1"), "{panel}");
+    }
+}

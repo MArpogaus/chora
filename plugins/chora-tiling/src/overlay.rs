@@ -395,6 +395,27 @@ impl Tiling {
         }
         Ok(())
     }
+
+    /// A press beside a sheet or a picker closes it and goes on to the
+    /// window under it, which takes the keyboard as from any click.
+    pub(super) fn press_beside(&mut self, point: [f64; 2]) -> Result<(), ClientError> {
+        self.hide_sheets()?;
+        let Some(under) = self.window_at(point) else {
+            return Ok(());
+        };
+        self.wm.focus(&under);
+        self.focus.take();
+        self.relayout()
+    }
+}
+
+/// Whether a node is the clear area beside a sheet of tiling or a picker of
+/// its bar.
+pub(crate) fn is_beside(node: &str) -> bool {
+    let sheet = [keys::KEYS, CARD]
+        .iter()
+        .any(|id| node.strip_prefix(id) == Some("-scrim"));
+    sheet || node.starts_with(crate::picker::SCRIM)
 }
 
 #[cfg(test)]

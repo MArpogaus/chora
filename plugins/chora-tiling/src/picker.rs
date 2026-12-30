@@ -7,6 +7,10 @@ use chora_scene::{Command, Event, NodeKind, OutputInfo};
 
 use serde_json::{Value, json};
 
+/// The prefix of the clear areas beside a picker; the name of the output
+/// follows.
+pub(crate) const SCRIM: &str = "picker-scrim-";
+
 /// The command line of a fuzzel with the screen where the person works, as
 /// tiling knows it: the core cannot tell a screen without a window from its
 /// keyboard. Another program, and one screen, need no name.
@@ -60,7 +64,7 @@ pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
     }
     let outputs = conn.outputs().unwrap_or_default();
     let scrim = |output: &OutputInfo| Command::Create {
-        id: format!("picker-scrim-{}", output.name),
+        id: format!("{SCRIM}{}", output.name),
         kind: NodeKind::Rect,
         parent: format!("screen:{}", output.name),
         props: keys::scrim(output.size.map(f64::from)),

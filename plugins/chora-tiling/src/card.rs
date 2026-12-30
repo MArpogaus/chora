@@ -546,9 +546,6 @@ impl Tiling {
         x: f64,
         drags: bool,
     ) -> Result<(), ClientError> {
-        if id == node("scrim") && !drags {
-            return self.hide_sheets();
-        }
         if id == node("file") && !drags {
             return self.edit_file();
         }

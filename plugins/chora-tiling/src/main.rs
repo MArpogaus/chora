@@ -1298,6 +1298,11 @@ impl Tiling {
                     _ => Ok(()),
                 })
             }
+            Event::PointerPressed { node, position, .. } // injected: as below
+                if overlay::is_beside(node) =>
+            {
+                Some(self.press_beside(*position))
+            }
             Event::PointerPressed { node, local, .. } // injected: as below
                 if self.card_open() && node.starts_with(card::CARD) =>
             {
@@ -1311,11 +1316,7 @@ impl Tiling {
             Event::PointerPressed { node, .. } // injected: hears drops an injected press unless tiling accepts them
                 if self.keys_open() && node.starts_with(keys::KEYS) =>
             {
-                Some(if node.ends_with("scrim") {
-                    self.hide_sheets()
-                } else {
-                    Ok(())
-                })
+                Some(Ok(()))
             }
             _ => None,
         }

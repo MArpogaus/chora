@@ -58,7 +58,7 @@ fn the_keys_of_the_card_change_the_settings_of_the_system() {
 }
 
 /// A press on a half of a track takes its word, a drag changes no choice,
-/// and a press beside the panel closes the card.
+/// and the panel around them takes nothing.
 #[test]
 fn the_pointer_takes_the_word_that_it_presses() {
     let (mut tiling, _) = open_card("card-pointer");
@@ -69,8 +69,6 @@ fn the_pointer_takes_the_word_that_it_presses() {
     assert_eq!(saved(&tiling).clock.hours, Some(12));
     tiling.card_pressed(&node("panel"), 3.0, false).unwrap();
     assert!(tiling.card_open(), "the panel itself does nothing");
-    tiling.card_pressed(&node("scrim"), 3.0, false).unwrap();
-    assert!(!tiling.card_open());
 }
 
 /// One sheet shows at a time: the key list takes the place of the card,
