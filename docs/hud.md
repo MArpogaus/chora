@@ -247,7 +247,7 @@ waits, and an arc turns while it thinks (1.2 s a turn) or works (2.4 s
 a turn). In every other state the picture of the folder stands still,
 so a still screen draws nothing.
 With `quiet: true` the voice panel shows only with what stands beside it:
-a sentence, a question or the badge of the muted mic. At rest nothing
+a sentence, a question or the badge of the muted mic, and so does every figure while the window in use fills its output. At rest nothing
 floats over a window, and the look says the state at its helper door, as
 the bar of tiling and the capsule of the construct do. The word of that
 door (`chora-chat --door`, the event `assistant.door`) then says the state
