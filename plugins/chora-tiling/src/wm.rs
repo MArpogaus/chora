@@ -836,9 +836,9 @@ impl Wm {
             let rank = if window.fullscreen {
                 cover::full_rank(window, id == top, id == cover)
             } else {
-                let over = cover.is_some_and(|c| self.raised_after(&window.id, c))
-                    || (stacks && id == focused && window.fills());
-                cover::float_rank(window, id == top, over)
+                let over = cover.is_some_and(|c| self.raised_after(&window.id, c));
+                let keyed = stacks && id == focused && window.fills();
+                cover::float_rank(window, id == top, over).max(if keyed { TILED_TOP } else { 0 })
             };
             placed.push((rank, self.stepped(window, output, id == focused)));
         }

@@ -208,6 +208,21 @@ fn a_new_window_that_is_no_tile_in_sight_makes_no_room() {
     assert_eq!(maximized, [(true, true); 3]);
 }
 
+/// The pointer on a maximized window in max hides no window that floats.
+#[test]
+fn a_maximized_window_under_the_pointer_stays_below_the_floating_ones() {
+    let mut wm = wm(&["t", "m", "p", "q"]);
+    wm.set_layout(Layout::Max);
+    wm.focus("m");
+    wm.act(&Own::ToggleMaximized);
+    for id in ["p", "q"] {
+        wm.set_floating(id, true);
+    }
+    wm.pointer_focus("m", false, true, false);
+    let ids = order(&mut wm);
+    assert_eq!(ids[..2], ["t", "m"], "{ids:?}");
+}
+
 /// A client may name any window as the parent, also in a ring.
 #[test]
 fn windows_that_are_their_own_parents_end_no_tiling() {
