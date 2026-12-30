@@ -113,6 +113,13 @@ impl State {
         self.output_changed();
     }
 
+    /// Announces an output that is off to the clients of output
+    /// configuration, which can turn it on.
+    pub fn add_output_off(&mut self, output: &Output) {
+        self.output_management.add_head(output, false);
+        self.output_management.update(&self.outputs);
+    }
+
     /// The x right of all outputs.
     fn right_edge(&self) -> i32 {
         self.outputs

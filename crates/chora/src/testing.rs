@@ -150,6 +150,13 @@ impl Core {
 
     /// Adds an output of a size, right of the others, with its global.
     pub fn add_output(&mut self, name: &str, size: (i32, i32)) -> Output {
+        let output = self.output(name, size);
+        self.state.add_output(output.clone());
+        output
+    }
+
+    /// An output of a size with its global, that is not in the layout.
+    pub fn output(&mut self, name: &str, size: (i32, i32)) -> Output {
         let output = Output::new(
             name.into(),
             PhysicalProperties {
@@ -167,7 +174,6 @@ impl Core {
         };
         output.change_current_state(Some(mode), None, None, None);
         output.set_preferred(mode);
-        self.state.add_output(output.clone());
         output
     }
 

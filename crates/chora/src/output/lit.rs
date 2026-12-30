@@ -203,6 +203,24 @@ mod tests {
         assert_eq!(lit(&core), ["DP-1", "eDP-1"]);
     }
 
+    /// The monitors change while the lid is closed: the panel gets other
+    /// modes, so another output with its name.
+    #[test]
+    fn a_new_output_of_the_panel_lights_with_the_lid() {
+        let mut core = Core::with_renderer();
+        let panel = core.add_output("eDP-1", (64, 48));
+        core.add_output("DP-1", (64, 48));
+        core.state.lid_moved(true);
+        let other = core.output("eDP-1", (32, 24));
+        core.state.remove_output(&panel);
+        core.state.add_output_off(&other);
+        core.state.settle_outputs();
+        assert_eq!(lit(&core), ["DP-1"]);
+        core.state.lid_moved(false);
+        assert!(core.state.outputs.contains(&other));
+        assert_eq!(lit(&core), ["DP-1", "eDP-1"]);
+    }
+
     #[test]
     fn an_open_lid_leaves_off_what_the_person_turned_off() {
         let mut core = Core::with_renderer();

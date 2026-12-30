@@ -643,6 +643,10 @@ fn scan(state: &mut State, node: DrmNode) {
             DrmScanEvent::Disconnected {
                 crtc: Some(crtc), ..
             } => disconnect(state, node, crtc),
+            DrmScanEvent::Changed {
+                connector,
+                crtc: Some(crtc),
+            } => reconnect(state, node, &connector, crtc),
             _ => {}
         }
     }
@@ -656,6 +660,31 @@ fn connect(state: &mut State, node: DrmNode, connector: &connector::Info, crtc: 
             render(state, node, crtc);
         }
         Err(err) => tracing::warn!(%err, "an output failed"),
+    }
+}
+
+/// Gives a connector that has other modes a new output: it has another
+/// monitor, or the modes came late. An output that is off stays off, at
+/// its place.
+fn reconnect(state: &mut State, node: DrmNode, connector: &connector::Info, crtc: crtc::Handle) {
+    let off = tty(state)
+        .and_then(|t| t.devices.get(&node)?.disabled.get(&crtc))
+        .map(|(output, _)| output.current_location());
+    disconnect(state, node, crtc);
+    let Some(place) = off else {
+        connect(state, node, connector, crtc);
+        return;
+    };
+    match new_output(state, node, connector) {
+        Ok((output, _)) => {
+            output.change_current_state(None, None, None, Some(place));
+            if let Some(device) = tty(state).and_then(|t| t.devices.get_mut(&node)) {
+                let entry = (output.clone(), connector.clone());
+                device.disabled.insert(crtc, entry);
+            }
+            state.add_output_off(&output);
+        }
+        Err(err) => tracing::warn!(%err, "an output that is off failed"),
     }
 }
 
@@ -686,12 +715,29 @@ fn unique_name(state: &State, base: &str) -> String {
     name
 }
 
+/// Drives a connector with a new output.
 fn create_output(
     state: &mut State,
     node: DrmNode,
     connector: &connector::Info,
     crtc: crtc::Handle,
 ) -> Result<Output, String> {
+    let (output, mode) = new_output(state, node, connector)?;
+    let tty = tty(state).ok_or("no tty backend")?;
+    let surface = tty.start((node, crtc), &output, connector, mode)?;
+    if let Some(device) = tty.devices.get_mut(&node) {
+        device.surfaces.insert(crtc, surface);
+    }
+    Ok(output)
+}
+
+/// A new output with the modes and the monitor of a connector, in the
+/// preferred mode.
+fn new_output(
+    state: &mut State,
+    node: DrmNode,
+    connector: &connector::Info,
+) -> Result<(Output, control::Mode), String> {
     let name = unique_name(
         state,
         &format!(
@@ -714,11 +760,7 @@ fn create_output(
     }
     output.set_preferred(Mode::from(mode));
     output.change_current_state(Some(Mode::from(mode)), None, None, None);
-    let surface = tty.start((node, crtc), &output, connector, mode)?;
-    if let Some(device) = tty.devices.get_mut(&node) {
-        device.surfaces.insert(crtc, surface);
-    }
-    Ok(output)
+    Ok((output, mode))
 }
 
 /// The size, make, model and serial number of a monitor, from its EDID.
