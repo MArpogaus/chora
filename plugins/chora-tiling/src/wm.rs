@@ -449,11 +449,22 @@ impl Wm {
             }
             return;
         }
-        if self.has(id) {
-            self.raised.retain(|h| h != id);
-            self.raised.push(id.into());
-        }
+        self.raise(id);
         self.focus_only(id);
+    }
+
+    fn raise(&mut self, id: &str) {
+        self.raised.retain(|h| h != id);
+        self.raised.push(id.into());
+    }
+
+    /// Raises the focused window, which the pointer may have focused
+    /// without a raise: a window that fills the screen from now on, or that
+    /// a new layout shows, is the one with the keyboard.
+    fn raise_focused(&mut self) {
+        if let Some(id) = self.focused().map(String::from) {
+            self.focus(&id);
+        }
     }
 
     /// The mark of a window that asks for the person goes once they are
@@ -524,11 +535,13 @@ impl Wm {
         match request {
             SurfaceRequest::Fullscreen => {
                 window.fullscreen = true;
-                self.raised.retain(|h| h != id);
-                self.raised.push(id.into());
+                self.raise(id);
             }
             SurfaceRequest::Unfullscreen => window.fullscreen = false,
-            SurfaceRequest::Maximize => window.maximized = (true, true),
+            SurfaceRequest::Maximize => {
+                window.maximized = (true, true);
+                self.raise(id);
+            }
             SurfaceRequest::Unmaximize => window.maximized = (false, false),
             SurfaceRequest::Minimize => window.minimized = true,
             SurfaceRequest::Activate | SurfaceRequest::Close => {}
@@ -554,17 +567,16 @@ impl Wm {
             }
             Own::ToggleFloating => {
                 self.toggle(|w| &mut w.floating);
-                if let Some(id) = self.focused().map(String::from) {
-                    self.focus(&id);
-                }
+                self.raise_focused();
             }
             Own::ToggleFullscreen => {
                 self.toggle(|w| &mut w.fullscreen);
-                if let Some(id) = self.focused().map(String::from) {
-                    self.focus(&id);
-                }
+                self.raise_focused();
             }
-            Own::ToggleMaximized => self.with_focused(toggle_maximized),
+            Own::ToggleMaximized => {
+                self.with_focused(toggle_maximized);
+                self.raise_focused();
+            }
             Own::ToggleMaximizedHorizontal => self.toggle(|w| &mut w.maximized.0),
             Own::ToggleMaximizedVertical => self.toggle(|w| &mut w.maximized.1),
             Own::ToggleOnTop => self.toggle(|w| &mut w.on_top),
@@ -583,8 +595,8 @@ impl Wm {
             Own::IncColumns(d) => {
                 self.with_tag(|t, _| t.params.columns = add(t.params.columns, *d, 1));
             }
-            Own::NextLayout => self.with_tag(|t, all| t.layout = cycle(all, t.layout, 1)),
-            Own::PreviousLayout => self.with_tag(|t, all| t.layout = cycle(all, t.layout, -1)),
+            Own::NextLayout => self.step_layout(1),
+            Own::PreviousLayout => self.step_layout(-1),
             Own::FocusNextOutput => self.focus_output(1),
             Own::FocusPreviousOutput => self.focus_output(-1),
             Own::MoveToNextOutput => self.move_to_next_output(),
@@ -600,6 +612,13 @@ impl Wm {
     /// Changes the layout of the current tag, from the exported method.
     pub fn set_layout(&mut self, layout: Layout) {
         self.with_tag(|t, _| t.layout = layout);
+        self.raise_focused();
+    }
+
+    /// Goes `step` places on in the layouts of the configuration.
+    fn step_layout(&mut self, step: isize) {
+        self.with_tag(|t, all| t.layout = cycle(all, t.layout, step));
+        self.raise_focused();
     }
 
     /// Shows only this tag on the current output, from `tiling.view_tag`.
