@@ -116,12 +116,12 @@ def parts(session):
 
 
 def spent(pids):
-    """The processor seconds of each process that still runs."""
+    """The processor seconds of each process that still runs, with those of its children that ended."""
     times = {}
     for pid in pids:
         with contextlib.suppress(OSError):
             fields = pathlib.Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
-            times[pid] = (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+            times[pid] = sum(map(int, fields[11:15])) / os.sysconf("SC_CLK_TCK")
     return times
 
 
