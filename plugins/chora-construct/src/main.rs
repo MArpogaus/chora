@@ -676,6 +676,10 @@ struct Construct {
     /// pane or in a face, and when: the core's focus of it goes back to
     /// the window that had the keyboard (co-81b).
     opened_aside: Option<(String, Instant)>,
+    /// The dialogs that the window with the camera in it opened, each with
+    /// that window: the camera flew into the dialog and goes back into the
+    /// window when the dialog closes.
+    dialogs: BTreeMap<String, String>,
     /// The window of the pane that the person stepped out of and the pose
     /// that the step out went to: that pane is the pane ahead while the
     /// camera stays there (co-85).
@@ -766,6 +770,9 @@ struct Construct {
     /// The size that a window had before it filled its pane, by surface: a
     /// drop on a face asks for it.
     own_sizes: BTreeMap<String, [f64; 2]>,
+    /// The windows that asked for full screen, each with the size that its
+    /// pane had before.
+    full: BTreeMap<String, [f64; 2]>,
     /// The windows of a window manager that ended: they come back on their
     /// own, so the camera stays where the person is.
     returning: BTreeSet<String>,
@@ -809,6 +816,8 @@ struct Construct {
     framed: Option<(Instant, Instant)>,
     /// The cube of virtual outputs and their window manager.
     cube: Option<cube::Host>,
+    /// The panes that made way for the cube, by name (`cube::aside`).
+    made_way: BTreeMap<String, cube::MadeWay>,
     /// The window managers of the panes (`wm.rs`).
     managed: Vec<wm::Managed>,
     /// The names of the clients that are connected, from `clients.list` at
@@ -896,6 +905,7 @@ impl Construct {
             stands: stand::Stands::default(),
             way_back: None,
             opened_aside: None,
+            dialogs: BTreeMap::new(),
             stepped_out: None,
             keys_walked: None,
             output: None,
@@ -938,6 +948,7 @@ impl Construct {
             unfilled: Vec::new(),
             comes: BTreeMap::new(),
             own_sizes: BTreeMap::new(),
+            full: BTreeMap::new(),
             returning: BTreeSet::new(),
             pulled: BTreeSet::new(),
             notice_id: None,
@@ -955,6 +966,7 @@ impl Construct {
             effects: effects::Driver::default(),
             framed: None,
             cube: None,
+            made_way: BTreeMap::new(),
             managed: Vec::new(),
             clients: std::collections::BTreeSet::new(),
             socket: std::env::var_os(chora_scene::ipc::SOCKET_ENV).map(Into::into),
@@ -978,13 +990,14 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     config::log_warnings(&settings.value);
     let rt = Runtime::connect(NAME, Vec::new())?;
     let mut construct = Construct::new(rt, settings, args.overlay, &shader)?;
+    chora_kit::display::start(&mut construct)?;
     construct.start()?;
     construct.serve()?;
     Ok(())
 }
 
 /// The events of the plugin.
-const EVENTS: [&str; 29] = [
+const EVENTS: [&str; 30] = [
     chora_kit::system::EVENT,
     "voice.*",
     "assistant.ready",
@@ -1002,6 +1015,7 @@ const EVENTS: [&str; 29] = [
     "surface.changed",
     "surface.destroyed",
     "surface.detached",
+    "surface.requested",
     "node.requested",
     "focus.changed",
     "focus.node",

@@ -2,6 +2,7 @@
 Description=chora-mc, the pages of the mc flavor
 PartOf=graphical-session.target
 After=graphical-session.target
+Wants=chora-mc-morning.service
 
 [Service]
 ExecStart=/usr/bin/chora-mc --manage-windows

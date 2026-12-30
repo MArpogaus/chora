@@ -399,7 +399,7 @@ fn page_rows(
             Part::Title => Set::Title,
             Part::Prompt => Set::Prompt,
             Part::Detail => Set::Detail,
-            Part::KeyLine => Set::Keys,
+            Part::KeyLine | Part::KeysTaken => Set::Keys,
             Part::NoVoiceYes => Set::Note,
         };
         let measure = |line: &str| theme.svg_width(&element(set, face, line, [0, 0], [0; 3]));

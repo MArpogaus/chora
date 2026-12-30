@@ -57,12 +57,14 @@ impl Wm {
     }
 
     /// Puts the placements of an output in their order and lifts each
-    /// dialog that lies below the window that opened it right above that
+    /// floating dialog that lies below the window that opened it right above that
     /// window: the program waits for the answer, so the dialog must show.
     pub(super) fn over_parents(&self, mut placed: Vec<(u8, Placement)>) -> Vec<(u8, Placement)> {
         placed.sort_by_key(|(rank, _)| *rank);
         let parent_above = |placed: &[(u8, Placement)], at: usize| {
-            let parent = self.window(&placed[at].1.id)?.parent.as_deref()?;
+            let window = self.window(&placed[at].1.id)?;
+            let floats = !window.fills() && !self.tiles(window);
+            let parent = window.parent.as_deref().filter(|_| floats)?;
             let above = placed[at..].iter().position(|(_, p)| p.id == parent)?;
             Some((at, at + above))
         };
@@ -172,6 +174,37 @@ mod tests {
             order(&mut wm).pop().unwrap()
         });
         assert_eq!(tops, ["a"; 4]);
+    }
+
+    /// A dialog that fills the area or tiles is a window as any other:
+    /// Alt+Tab to the one that opened it shows that one.
+    #[test]
+    fn a_dialog_that_fills_the_screen_or_tiles_leaves_the_front() {
+        type Step = fn(&mut Wm);
+        let steps: [Step; 2] = [
+            |wm| assert!(wm.act(&Own::ToggleMaximized).is_some()),
+            |wm| {
+                wm.set_floating("d", false);
+                wm.set_layout(Layout::Max);
+            },
+        ];
+        let tops = steps.map(|step| {
+            let mut wm = wm(&["a", "p", "d"]);
+            wm.float_over("d", "p");
+            step(&mut wm);
+            wm.focus("p");
+            order(&mut wm).pop().unwrap()
+        });
+        assert_eq!(tops, ["p"; 2]);
+    }
+
+    /// A program that maximizes itself late covers no window in use.
+    #[test]
+    fn a_window_without_the_keyboard_that_maximizes_stays_behind() {
+        let mut wm = wm(&["b", "a"]);
+        wm.request("b", SurfaceRequest::Maximize);
+        assert_eq!(wm.focused(), Some("a"));
+        assert_eq!(order(&mut wm), ["b", "a"]);
     }
 
     #[test]

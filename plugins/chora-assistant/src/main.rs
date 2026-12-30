@@ -309,11 +309,14 @@ impl Plugin for Agent {
             }
             Event::OutputChanged { .. } | Event::OutputRemoved { .. } => self.outputs_changed()?,
             Event::SurfaceChanged {
-                surface, app_id, ..
+                surface,
+                app_id,
+                size,
+                ..
             } => {
                 let now = clock::now();
                 self.switcher
-                    .surface_changed(&surface, app_id.as_deref(), now);
+                    .surface_changed(&surface, (app_id.as_deref(), size), now);
                 let gone = self.greeting_under_a_window(now);
                 self.apply(gone)?;
                 Vec::new()
@@ -1551,6 +1554,29 @@ mod tests {
         );
     }
 
+    /// The figure of xp stays without a voice agent, and the card of its
+    /// question stayed with it. The next agent counts its questions from 1
+    /// again: a Yes under the old words answered the new question.
+    #[test]
+    fn the_question_of_a_voice_that_left_ends_beside_the_figure_of_xp() {
+        let (mut agent, _dirs) = xp_agent("xp-voice-gone");
+        let idle = serde_json::json!({"state": "idle"});
+        let ask = |prompt: &str| serde_json::json!({"id": "1", "prompt": prompt, "buttons": true});
+        agent.voice_connected("voice");
+        agent.voice_event("voice.state", "voice", &idle).unwrap();
+        agent.confirm(&ask("Write notes.txt?")).unwrap();
+        assert!(agent.card.is_some(), "the card shows");
+        let commands = agent.voice_gone("voice").unwrap();
+        assert!(agent.assistant.is_some(), "the paperclip stays");
+        assert!(agent.card.is_none(), "nobody hears an answer to this card");
+        assert!(!commands.is_empty(), "the card leaves the screen");
+        assert_eq!(agent.chat.card_place(), None, "the chat sends again");
+        agent.voice_connected("voice");
+        agent.confirm(&ask("Start the program?")).unwrap();
+        let shown = agent.card.as_ref().expect("the new question");
+        assert_eq!(shown.card.question.prompt, "Start the program?");
+    }
+
     #[test]
     fn a_held_clock_leaves_the_ask_retries_xp_blink_r2() {
         let (mut agent, _dirs) = xp_agent("ask-real");
@@ -1996,6 +2022,39 @@ mod tests {
         assert!(shows(), "with the badge of the muted mic");
         hears(&mut agent, "voice.state", own("listening", false));
         assert!(!shows(), "gone with the badge");
+    }
+
+    /// The paperclip stood over a video on the full screen. It goes while the
+    /// window in use fills the output, bars and all, and the badge of the
+    /// muted mic still shows it.
+    #[test]
+    fn the_figure_is_not_over_a_window_on_the_full_screen() {
+        let (mut agent, _dirs, core) = on_core("full-screen", true);
+        let model = core.model();
+        let shows = || {
+            let model = model.lock().unwrap();
+            model.scene.node("hud").is_some_and(|hud| hud.props.visible)
+        };
+        let video = |height: i32| {
+            serde_json::json!([{"id": "s1", "owner": "xp", "focused": true,
+                "surface": {"app_id": "mpv"}, "rects": {"DP-1": [0, 0, 1920, height]}}])
+        };
+        let looks = |agent: &mut Agent, height: i32| {
+            let place =
+                crate::context::place_of(video(height).get(0), &[], &agent.rt.outputs().unwrap());
+            agent.switcher.resolve(Some(place), Instant::now());
+            agent.tell(Vec::new()).unwrap();
+            shows()
+        };
+        agent.voice_connected("voice");
+        hears(&mut agent, "voice.state", own("listening", false));
+        assert!(looks(&mut agent, 1050), "a maximized window leaves the bar");
+        assert!(!looks(&mut agent, 1080), "over the video");
+        hears(&mut agent, "voice.state", own("listening", true));
+        assert!(shows(), "the sign of the muted mic");
+        hears(&mut agent, "voice.state", own("listening", false));
+        assert!(!shows(), "gone with the sign");
+        assert!(looks(&mut agent, 600), "after the full screen");
     }
 
     /// The figure said "Listening" beside "Microphone off" (round 2 of the

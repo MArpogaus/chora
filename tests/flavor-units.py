@@ -5,10 +5,11 @@ Usage: tests/flavor-units.py   (from any directory; exits 1 on a gap)
 
 Each look has a target in flavors/*/ and two sessions of the login screen,
 with and without uwsm. The target wants units of its own flavor only, and
-among them the look, chora-notify, the one server of notices, the assistant
-and X11 programs: chora-flavor gives every session a DISPLAY, which nothing
+among them the look, chora-notify, the one server of notices, the assistant,
+the lock before sleep (idle.sh) and X11 programs: chora-flavor gives every session a DISPLAY, which nothing
 serves without the last one. The collectors of chora-mc run in its session,
-as its pages stay empty without them. The start of mc in README.md, which is
+as its pages stay empty without them, and run as mc starts again and as the
+machine wakes. The start of mc in README.md, which is
 no session, runs chora-notify too.
 """
 import re
@@ -18,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOOKS = ("construct", "mc", "tiling", "xp")
 NEEDS = ("/usr/bin/chora-notify", "/usr/bin/chora-assistant", "/usr/libexec/chora/chora-xwayland")
+LOCK = "ExecStart=/bin/sh /usr/share/chora/flavors/shared/idle.sh"
 COLLECTORS = ("morning.py", "system.py")
 
 
@@ -33,6 +35,20 @@ def programs(unit):
     return re.findall(r"^ExecStart=-?(\S+)", unit.read_text(), re.M)
 
 
+def stale(folder):
+    """Answer what leaves the pages of mc with the day before, or empty.
+
+    A timer that only counts an interval stands still while the machine sleeps; one with OnCalendar runs as it wakes.
+    mc keeps no lines over a restart, so each of its starts fills the pages.
+    """
+    bad = []
+    if not re.search(r"^OnCalendar=", (folder / "chora-mc-morning.timer").read_text(), re.M):
+        bad.append("mc: the timer of the pages stands still while the machine sleeps")
+    if folder / "chora-mc-morning.service" not in wants(folder / "chora-mc.service"):
+        bad.append("mc: a new start of chora-mc leaves its pages empty")
+    return bad
+
+
 def gaps(look):
     """Answer what the session of a look lacks."""
     target = ROOT / f"flavors/{look}/chora-{look}.target"
@@ -42,8 +58,11 @@ def gaps(look):
     bad = [f"{look}: no unit {unit.name}" for unit in units if not unit.is_file()]
     runs = {program for unit in units if unit.is_file() for program in programs(unit)}
     needs = [f"/usr/bin/chora-{look}", *NEEDS]
+    if not any(LOCK in unit.read_text().splitlines() for unit in units if unit.is_file()):
+        bad.append(f"{look}: nothing locks before sleep")
     if look == "mc":
         needs += [f"/usr/share/chora/mc/collectors/{name}" for name in COLLECTORS]
+        bad += stale(target.parent)
     bad += [f"{look}: no unit runs {program}" for program in needs if program not in runs]
     session = "chora" if look == "tiling" else f"chora-{look}"
     files = [ROOT / f"dist/session/{session}{kind}.desktop" for kind in ("", "-uwsm")]

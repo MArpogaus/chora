@@ -156,6 +156,9 @@ pub struct Task {
     pub active: bool,
     /// The window is minimized.
     pub minimized: bool,
+    /// The window asks for the person: its button is lit until they come.
+    #[serde(default)]
+    pub wants: bool,
 }
 
 /// A node of a taskbar, by its id.
@@ -217,6 +220,10 @@ impl Part {
 
 /// The taskbar of one output, as the window manager says it: both sides
 /// know from it where each part lies.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent states of a taskbar"
+)]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bar {
     /// The output name.
@@ -237,6 +244,8 @@ pub struct Bar {
     pub tasks: Vec<Task>,
     /// The taskbar slid away until the pointer comes.
     pub hidden: bool,
+    /// A window on the full screen lies over the taskbar.
+    pub covered: bool,
 }
 
 impl Bar {
@@ -519,7 +528,10 @@ impl Strip {
         let [x, y] = self.bar.origin().map(f64::from);
         update(
             group(&self.bar.output),
-            PropsUpdate::at([x, y + self.offset]),
+            PropsUpdate {
+                visible: Some(!self.bar.covered),
+                ..PropsUpdate::at([x, y + self.offset])
+            },
         )
     }
 
@@ -756,9 +768,11 @@ fn task_fallback(x: i32, y: i32) -> String {
 }
 
 /// The picture of a task button of a width: the frame of its look, the
-/// icon and the title on one centre line.
+/// icon and the title on one centre line. It goes on without a pixel to the
+/// edge of the screen, so that the button takes a click on the last row.
 fn task_picture(w: i32, task: &Task, hovered: bool) -> Picture {
     let prefix = match (task.active && !task.minimized, task.minimized, hovered) {
+        (false, _, false) if task.wants => "attention",
         (true, _, true) => "focus-hover",
         (true, _, false) => "focus",
         (false, _, true) => "hover",
@@ -767,7 +781,7 @@ fn task_picture(w: i32, task: &Task, hovered: bool) -> Picture {
     };
     let shift = i32::from(task.active && !task.minimized);
     let mut picture =
-        Picture::new(w, TASK_HEIGHT).frame(sheets::TASKS, prefix, [0, 0, w, TASK_HEIGHT]);
+        Picture::new(w, HEIGHT - TASK_TOP).frame(sheets::TASKS, prefix, [0, 0, w, TASK_HEIGHT]);
     let left = 25;
     match &task.icon {
         Some(icon) => {
@@ -924,6 +938,7 @@ mod tests {
             icon: None,
             active: false,
             minimized: false,
+            wants: false,
         }
     }
 
@@ -937,7 +952,21 @@ mod tests {
             desktop: 0,
             tasks: (0..tasks).map(task).collect(),
             hidden: false,
+            covered: false,
         }
+    }
+
+    /// The lowest rows of the taskbar take a click for the button above
+    /// them, and they show the taskbar as before.
+    #[test]
+    fn a_task_button_reaches_the_edge_of_the_screen() {
+        let picture = task_picture(160, &task(1), false);
+        assert_eq!(TASK_TOP + picture.size[1], HEIGHT);
+        let drawn = |layer: &chora_draw::theme::Layer| match layer {
+            chora_draw::theme::Layer::Frame { rect, .. } => rect[3],
+            _ => 0,
+        };
+        assert_eq!(picture.layers.iter().map(drawn).max(), Some(TASK_HEIGHT));
     }
 
     #[test]
@@ -1447,6 +1476,24 @@ mod tests {
         assert_eq!(image(task(true, true)), image(task(false, true)));
         assert_ne!(image(task(true, false)), image(task(false, false)));
         let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// The orange button of Windows XP, also while the window is minimized,
+    /// and not on the window that the person is in.
+    #[test]
+    fn the_button_of_a_window_that_asks_for_the_person_is_lit() {
+        let frame = |active, minimized| {
+            let task = Task {
+                active,
+                minimized,
+                wants: true,
+                ..task(0)
+            };
+            format!("{:?}", task_picture(160, &task, false).layers[0])
+        };
+        assert!(frame(false, false).contains("attention"));
+        assert!(frame(false, true).contains("attention"));
+        assert!(!frame(true, false).contains("attention"));
     }
 
     #[test]

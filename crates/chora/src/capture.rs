@@ -29,7 +29,7 @@ use smithay::{
         },
     },
     output::Output,
-    utils::{Buffer, Rectangle, Size},
+    utils::{Buffer, Physical, Rectangle, Size},
 };
 
 /// The longest side of a picture.
@@ -76,6 +76,35 @@ impl Pixels {
         Some(Self {
             width: w,
             height: h,
+            rgba,
+        })
+    }
+
+    /// The picture as an output with a transform scans it out: the client
+    /// turns it upright by the transform that the output announces.
+    pub fn untransformed(self, transform: smithay::utils::Transform) -> Option<Self> {
+        if transform == smithay::utils::Transform::Normal {
+            return Some(self);
+        }
+        let sides = Size::<_, Physical>::from((self.width, self.height));
+        let area =
+            Size::<i32, Physical>::from((sides.w.try_into().ok()?, sides.h.try_into().ok()?));
+        let back = transform.invert();
+        let turned = back.transform_size(area);
+        let mut rgba = vec![0; self.rgba.len()];
+        let mut pixels = self.rgba.as_chunks::<4>().0.iter();
+        for y in 0..area.h {
+            for (x, pixel) in (0..area.w).zip(&mut pixels) {
+                let at = Rectangle::new((x, y).into(), (1, 1).into());
+                let at = back.transform_rect_in(at, &area).loc;
+                let start = usize::try_from(at.y * turned.w + at.x).ok()? * 4;
+                rgba[start..start + 4].copy_from_slice(pixel);
+            }
+        }
+        let sides = back.transform_size(sides);
+        Some(Self {
+            width: sides.w,
+            height: sides.h,
             rgba,
         })
     }
@@ -213,6 +242,7 @@ impl State {
                 size: pixel_size(w * scale, h * scale),
                 near: crate::mesh::NEAR,
                 stepped: false,
+                freed: false,
             };
             return Ok(Shot {
                 view,

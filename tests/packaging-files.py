@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Check that both packages install every file of the flavors and the HUDs.
+"""Check that both packages install every file of the flavors, the HUDs and the fonts.
 
 Usage: tests/packaging-files.py [--pkgbuild FILE]   (from any directory; exits 1 on a gap)
   --pkgbuild FILE  compare this PKGBUILD instead of dist/arch/PKGBUILD
 
 Reads the install lines of dist/arch/PKGBUILD and the assets of
-crates/chora/Cargo.toml (the RPM). Every regular file under flavors/ and
+crates/chora/Cargo.toml (the RPM). Every regular file under flavors/, dist/fonts/ and
 plugins/*/{hud,huds,assets,collectors,notify} must match a source of each; an executable file must match a
 755 source and no 644 one.
 """
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TOKEN = re.compile(r"(?:flavors|plugins)/[^\s\"')]+")
+TOKEN = re.compile(r"(?:flavors|plugins|dist/fonts)/[^\s\"')]+")
 
 
 def glob_regex(pattern):
@@ -60,13 +60,13 @@ def arch_sources(text):
 
 
 def rpm_sources(text):
-    rx = re.compile(r'source = "\.\./\.\./((?:flavors|plugins)/[^"]+)".*?mode = "(\d+)"')
+    rx = re.compile(r'source = "\.\./\.\./((?:flavors|plugins|dist/fonts)/[^"]+)".*?mode = "(\d+)"')
     return [(m.group(1), m.group(2)) for m in rx.finditer(text)]
 
 
 def shipped():
     files = []
-    roots = [ROOT / "flavors"] + sorted((ROOT / "plugins").glob("*/hud*")) + sorted(
+    roots = [ROOT / "flavors", ROOT / "dist/fonts"] + sorted((ROOT / "plugins").glob("*/hud*")) + sorted(
         (ROOT / "plugins").glob("*/assets")
     ) + sorted((ROOT / "plugins").glob("*/collectors")) + sorted((ROOT / "plugins").glob("*/notify"))
     for base in roots:

@@ -17,11 +17,18 @@ use chora_kit::{
         Act, Control, List, Now, Row,
         places::{Places, share, sounding},
     },
+    runtime,
     volume::Reading,
-    words::Language,
+    words::{Language, Word},
     zoom::enlarge,
 };
-use chora_scene::{Border, Command, InputMode, NodeKind, PropsUpdate, ipc::ClientError};
+use chora_scene::{
+    Border, Command, InputMode, NodeKind, PropsUpdate,
+    ipc::{ClientError, RpcError},
+};
+
+use serde::Deserialize;
+use serde_json::Value;
 
 /// The group of the card.
 pub const CARD: &str = "tiling-settings";
@@ -34,7 +41,7 @@ const PLACES: Places = Places {
     left: 216.0,
     control: 32.0,
     inset: 2.0,
-    line: [164.0, 6.0],
+    line: [104.0, 6.0],
     knob: 16.0,
 };
 /// The space below the last row, with the line that opens the file.
@@ -44,7 +51,11 @@ const MARK: [f64; 2] = [12.0, 44.0];
 /// The word of the name in a row with steps in the ids of the nodes.
 const PROGRAM: &str = "program";
 /// The space between the line of the volume and its words.
-const AIR: f64 = 16.0;
+const AIR: f64 = 12.0;
+/// The button that mutes, and its word, in the ids of the nodes.
+const MUTE: [&str; 2] = ["mute", "mute-word"];
+/// The width of the button that mutes.
+const MUTE_WIDTH: f64 = 68.0;
 /// The height of a line of 14 px text.
 const TEXT: f64 = 17.0;
 /// How often the open card asks for the volume.
@@ -56,10 +67,20 @@ pub struct Card {
     sound: Option<Reading>,
     /// When it asks for the volume again.
     pub check: Instant,
-    /// The names that stand in the middle of the rows with steps.
-    names: Vec<String>,
+    /// The names that stand in the middle of the rows with steps, and
+    /// whether the button beside the volume has the word of a muted one;
+    /// none while there is no button.
+    centred: (Vec<String>, Option<bool>),
     /// How many times its own size the card shows.
     zoom: f64,
+}
+
+/// Parameters of `tiling.show_settings`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShowSettings {
+    #[serde(default)]
+    row: Option<String>,
 }
 
 /// What the card shows, and how.
@@ -136,6 +157,8 @@ fn control(row: Row, body: &str, shown: &Shown) -> Vec<Command> {
                 round("knob", PLACES.knob(None)),
                 grip(&track, body, PLACES.track(row), 0.0),
                 text(&part(row, "level"), body, "", &face(PLACES.left)),
+                grip(&part(row, MUTE[0]), body, mute_button(), 8.0),
+                text(&part(row, MUTE[1]), body, "", &face(mute_button()[0])),
             ]
         }
         Control::Choice(words) => {
@@ -157,13 +180,21 @@ fn control(row: Row, body: &str, shown: &Shown) -> Vec<Command> {
     }
 }
 
+/// The box of the button that mutes, at the end of the row of the volume.
+fn mute_button() -> [f64; 4] {
+    let [_, y, _, height] = PLACES.track(Row::Sound);
+    let x = PLACES.width - PLACES.side - MUTE_WIDTH;
+    [x, y, MUTE_WIDTH, height]
+}
+
 /// The x of a word on the track of a row that is `width` wide: a word of a
-/// choice, an arrow, or the name between two arrows.
+/// choice, an arrow, the name between two arrows, or the word that mutes.
 fn place(row: Row, name: &str, width: f64) -> f64 {
     let i = usize::from(name == "1");
     match row.control(Language::En) {
         Control::Steps if name == PROGRAM => PLACES.name(row, width),
         Control::Steps => PLACES.arrow(row, i, width),
+        _ if row == Row::Sound => ((MUTE_WIDTH - width).mul_add(0.5, mute_button()[0])).round(),
         _ => PLACES.word(row, i, width),
     }
 }
@@ -267,6 +298,7 @@ fn centre(widths: &HashMap<String, f64>) -> Vec<Command> {
         .flat_map(|row| [(row, "0"), (row, "1")]);
     words
         .chain(stepped().map(|row| (row, PROGRAM)))
+        .chain([(Row::Sound, MUTE[1])])
         .filter_map(|(row, name)| {
             let id = part(row, name);
             let x = place(row, name, *widths.get(&id)?);
@@ -292,17 +324,17 @@ fn inked(rgb: &str) -> PropsUpdate {
 }
 
 /// The updates of the slider: a level fills the track up to the knob, a
-/// muted one in the colour of the line, and without sound only the words
-/// show.
+/// muted one in the colour of the line, a button mutes, and without sound
+/// only the words show.
 fn slider(shown: &Shown) -> Vec<Command> {
     let row = Row::Sound;
     let volume = sounding(&shown.now);
     let words = (shown.now.sound).map_or_else(String::new, |r| r.words(shown.language));
     let c = shown.colors;
-    let ink = if volume.is_some_and(|v| v.muted) {
-        &c.muted
+    let (ink, mute) = if volume.is_some_and(|v| v.muted) {
+        (&c.muted, Word::Unmute)
     } else {
-        &c.accent
+        (&c.accent, Word::Mute)
     };
     let while_level = |props: PropsUpdate| PropsUpdate {
         visible: Some(volume.is_some()),
@@ -318,11 +350,17 @@ fn slider(shown: &Shown) -> Vec<Command> {
         transform: PropsUpdate::at([PLACES.level(volume, AIR), line_top(row)]).transform,
         ..inked(&c.text)
     };
+    let mute = PropsUpdate {
+        text: Some(mute.text(shown.language).to_owned()),
+        ..inked(&c.text)
+    };
     [
         ("line", while_level(inked(&c.line))),
         ("fill", while_level(bar)),
         ("knob", while_level(placed(PLACES.knob(volume), inked(ink)))),
         ("level", words),
+        (MUTE[0], while_level(inked(&c.surface_2))),
+        (MUTE[1], while_level(mute)),
     ]
     .map(|(name, props)| Command::Update {
         id: part(row, name),
@@ -467,7 +505,7 @@ impl Tiling {
             list: List::open(&mut self.rt.conn),
             sound: None,
             check: Instant::now(),
-            names: Vec::new(),
+            centred: (Vec::new(), None),
             zoom: 1.0,
         });
         self.show_card()
@@ -507,6 +545,38 @@ impl Tiling {
         self.show_card()
     }
 
+    /// The method `show_settings`: shows the shared settings or hides them.
+    /// With a row they show with that row chosen, also when they show
+    /// already.
+    pub(super) fn show_settings(&mut self, params: Value) -> Result<(), RpcError> {
+        let ShowSettings { row } = runtime::params(params)?;
+        let Some(name) = row else {
+            return self.toggle_card().map_err(RpcError::rejected);
+        };
+        let row = Row::ALL.into_iter().find(|row| row.id() == name);
+        let row = row
+            .ok_or_else(|| RpcError::invalid_params(format!("the settings have no row {name}")))?;
+        self.show_row(row).map_err(RpcError::rejected)
+    }
+
+    fn show_row(&mut self, row: Row) -> Result<(), ClientError> {
+        if !self.card_open() {
+            self.toggle_card()?;
+        }
+        if let Some(card) = self.card.as_mut() {
+            card.list.point(row);
+        }
+        self.paint_card()
+    }
+
+    /// The words of now that stand in the middle of their parts and change.
+    fn centred(&self) -> (Vec<String>, Option<bool>) {
+        let now = self.now();
+        let names = self.shown().map(|shown| shown.names()).unwrap_or_default();
+        let muted = sounding(&now).map(|v| v.muted);
+        (names, muted)
+    }
+
     /// Applies the commands and puts the words in the middle of their parts.
     fn lay_out(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
         if self.apply_report(commands)? {
@@ -514,9 +584,9 @@ impl Tiling {
             let moves = centre(&self.text_widths(zoom));
             self.apply(moves)?;
         }
-        let names = self.shown().map(|shown| shown.names());
-        if let Some((card, names)) = self.card.as_mut().zip(names) {
-            card.names = names;
+        let centred = self.centred();
+        if let Some(card) = self.card.as_mut() {
+            card.centred = centred;
         }
         Ok(())
     }
@@ -539,8 +609,8 @@ impl Tiling {
             return Ok(());
         };
         let updates = paint(&shown, glide);
-        let named = (self.card.as_ref()).is_some_and(|c| c.names == shown.names());
-        if named {
+        let centred = self.centred();
+        if (self.card.as_ref()).is_some_and(|card| card.centred == centred) {
             return self.apply(updates);
         }
         self.lay_out(updates)
@@ -598,12 +668,20 @@ impl Tiling {
         if id == node("file") && !drags {
             return self.edit_file();
         }
-        let Some((row, share)) = hit(id, x).filter(|(row, _)| !drags || *row == Row::Sound) else {
-            return Ok(());
-        };
+        let act = self.card_act(id, x, drags);
+        self.card_acts(act)
+    }
+
+    /// What a press or a drag on a node of the card asks for.
+    fn card_act(&mut self, id: &str, x: f64, drags: bool) -> Option<Act> {
         let now = self.now();
-        let act = (self.card.as_mut()).and_then(|card| card.list.press(row, share, &now));
-        self.card_acts(act.or(Some(Act::Moved)))
+        let list = &mut self.card.as_mut()?.list;
+        if id == part(Row::Sound, MUTE[0]) && !drags {
+            list.point(Row::Sound);
+            return list.key("Return", &now);
+        }
+        let (row, share) = hit(id, x).filter(|(row, _)| !drags || *row == Row::Sound)?;
+        list.press(row, share, &now).or(Some(Act::Moved))
     }
 
     /// The open card shows what became of the microphone.

@@ -175,3 +175,22 @@ fn the_glass_shows_in_the_text_size_of_the_person() {
     chora_kit::testing::set_system(&mut construct, &file, "appearance.text_size", 100);
     assert_eq!([CARD, crate::NAME, crate::SPACE].map(scale), [1.0; 3]);
 }
+
+/// The user Marek (12-30, C6), and the rule of 12-08: a click on the volume
+/// opens a slider, here the settings with the row of the sound marked. It
+/// muted the sound.
+#[test]
+fn a_click_on_the_volume_opens_the_settings_at_the_sound() {
+    let (mut construct, _) = on_fake_core("card-volume-door");
+    let click = Event::PointerPressed {
+        node: crate::doors::Door::Volume.id(),
+        button: BTN_LEFT,
+        position: [0.0; 2],
+        local: [0.0; 2],
+        modifiers: Vec::new(),
+        injected: false,
+    };
+    assert!(construct.door_input(&click).unwrap());
+    let marked = construct.rows.map(List::marked);
+    assert_eq!(marked, Some(Row::Sound));
+}

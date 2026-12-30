@@ -1,12 +1,12 @@
 //! The state of the compositor.
 
 use std::{
-    cell::RefCell,
-    collections::HashMap,
+    cell::{Cell, RefCell},
+    collections::{HashMap, HashSet},
     ffi::OsString,
     os::fd::AsFd as _,
     rc::Rc,
-    sync::{Arc, PoisonError, atomic::AtomicU32},
+    sync::{PoisonError, atomic::AtomicU32},
     time::Instant,
 };
 
@@ -31,10 +31,9 @@ use chora_scene::{
 };
 
 use smithay::wayland::security_context::{SecurityContext, SecurityContextState};
-use smithay::wayland::xdg_foreign::XdgForeignState;
 use smithay::{
     backend::input::InputTime,
-    desktop::{PopupManager, Window},
+    desktop::{PopupGrab, PopupManager, Window},
     input::{
         Seat, SeatState,
         keyboard::{KeyboardHandle, Keycode},
@@ -48,7 +47,8 @@ use smithay::{
             shell::server::xdg_toplevel,
         },
         wayland_server::{
-            BindError, Display, DisplayHandle, ListeningSocket, backend::ClientData,
+            BindError, Display, DisplayHandle, ListeningSocket,
+            backend::{ClientData, ClientId, DisconnectReason},
             protocol::wl_surface::WlSurface,
         },
     },
@@ -63,6 +63,7 @@ use smithay::{
         input_method::InputMethodManagerState,
         output::OutputManagerState,
         pointer_constraints::PointerConstraintsState,
+        pointer_gestures::PointerGesturesState,
         presentation::PresentationState,
         relative_pointer::RelativePointerManagerState,
         selection::{data_device::DataDeviceState, primary_selection::PrimarySelectionState},
@@ -229,8 +230,10 @@ pub struct State {
     /// The time of the deadlines.
     pub time: Time,
     pub display_handle: DisplayHandle,
+    /// The clients that ended since the core last cleaned up.
+    pub ended: crate::ended::Ended,
     /// The requests of the clients; [`State::read_clients`] takes them.
-    display: Rc<RefCell<Display<State>>>,
+    pub(crate) display: Rc<RefCell<Display<State>>>,
     pub loop_handle: LoopHandle<'static, State>,
     pub loop_signal: LoopSignal,
     pub socket_name: OsString,
@@ -242,6 +245,8 @@ pub struct State {
     pub data_device_state: DataDeviceState,
     pub primary_selection_state: PrimarySelectionState,
     pub popups: PopupManager,
+    /// The newest grab of a popup, with which the core closes its menus.
+    pub popup_grab: Option<PopupGrab<Self>>,
     pub seat: Seat<State>,
 
     pub backend: Option<Backend>,
@@ -251,7 +256,12 @@ pub struct State {
     pub outputs: Vec<Output>,
     /// The outputs as the clients last heard of them.
     pub(crate) told_outputs: Vec<chora_scene::OutputInfo>,
+    /// The windows that each output showed with its last frame, by the
+    /// name of the output.
+    pub shown_windows: HashMap<String, HashSet<String>>,
     pub output_management: OutputManagement,
+    /// Whether the lid of the laptop is closed, and what went out with it.
+    pub lid: crate::output::Lid,
     /// The pointer in layout coordinates. Smithay keeps it in scene
     /// coordinates; the two differ under a camera that is not the default.
     pub pointer_layout: Point<f64, Logical>,
@@ -365,7 +375,7 @@ pub struct State {
     /// `ext-image-copy-capture` and its sources.
     pub image_capture: ImageCapture,
     /// The windows that a client names for the dialogs of another one.
-    pub xdg_foreign: XdgForeignState,
+    pub exports: crate::xdg_foreign::Exports,
     /// The screencopy frames that wait for the next tick.
     pub copies: Copies,
     /// The keys and the key grabs that are down.
@@ -390,8 +400,10 @@ fn create_globals(dh: &DisplayHandle, clock: &Clock<Monotonic>) {
     CursorShapeManagerState::new::<State>(dh);
     RelativePointerManagerState::new::<State>(dh);
     PointerConstraintsState::new::<State>(dh);
+    PointerGesturesState::new::<State>(dh);
     PresentationState::new::<State>(dh, clock.id() as u32);
     crate::screencopy::create_global(dh);
+    crate::xdg_foreign::create_globals(dh);
 }
 
 /// The assets, with the worker that decodes images for the event loop.
@@ -454,6 +466,7 @@ impl State {
     /// one waits, and a text for a text input before it counts the commits
     /// of its client. Within a request it does nothing.
     pub fn read_clients(&mut self) -> std::io::Result<()> {
+        self.drop_ended_clients();
         let display = Rc::clone(&self.display);
         if let Ok(mut display) = display.try_borrow_mut() {
             display.dispatch_clients(self)?;
@@ -479,6 +492,7 @@ impl State {
         loop_signal: LoopSignal,
     ) -> Self {
         let dh = display.handle();
+        dh.set_default_max_buffer_size(crate::ended::MAX_UNREAD);
         let (seat_state, seat) = new_seat(&dh);
         let display = add_display(display, &loop_handle);
         let idle_notifier_state = crate::security::idle_notifier(&dh, &loop_handle);
@@ -502,8 +516,10 @@ impl State {
             data_device_state: DataDeviceState::new::<Self>(&dh),
             primary_selection_state: PrimarySelectionState::new::<Self>(&dh),
             popups: PopupManager::default(),
+            popup_grab: None,
             seat_state,
             seat,
+            ended: crate::ended::Ended::default(),
             display_handle: dh.clone(),
             display,
             assets: new_assets(&loop_handle),
@@ -514,6 +530,8 @@ impl State {
             dmabuf_state: DmabufState::new(),
             outputs: Vec::new(),
             told_outputs: Vec::new(),
+            shown_windows: HashMap::new(),
+            lid: crate::output::Lid::default(),
             output_management: OutputManagement::new(&dh),
             pointer_layout: Point::default(),
             pointer_time: InputTime::now(),
@@ -558,7 +576,7 @@ impl State {
             grants: Grants::default(),
             methods: Methods::default(),
             image_capture: ImageCapture::new(&dh),
-            xdg_foreign: XdgForeignState::new::<Self>(&dh),
+            exports: crate::xdg_foreign::Exports::default(),
             copies: Copies::default(),
             held: Held::default(),
             input_settings: crate::devices::defaults(),
@@ -594,10 +612,12 @@ impl State {
         self.popups.cleanup();
         self.update_focus();
         self.tell_key_node();
+        self.forget_dead_inhibitors();
         self.ipc_flush();
         if let Err(err) = self.display_handle.flush_clients() {
             tracing::warn!(?err, "flushing the wayland clients failed");
         }
+        self.drop_ended_clients();
     }
 
     /// Tells the plugins about shaders of effects that failed in the last
@@ -675,19 +695,19 @@ impl State {
             .map_err(std::io::Error::other)?;
         self.socket_name = OsString::from(name);
         let source = Generic::new(socket, Interest::READ, Mode::Level);
-        self.loop_handle
-            .insert_source(source, |_, socket, state| {
-                while let Ok(Some(stream)) = socket.accept() {
-                    if let Err(err) = state
-                        .display_handle
-                        .insert_client(stream, Arc::new(ClientState::default()))
-                    {
-                        tracing::warn!(?err, "a wayland client failed to connect");
-                    }
+        let own = Rc::new(Cell::new(None));
+        let token = own.clone();
+        let inserted = self
+            .loop_handle
+            .insert_source(source, move |_, socket, state| {
+                if let Err(err) = state.accept_clients(socket) {
+                    tracing::warn!("accepting fails, pausing for a second: {err}");
+                    state.pause_listener(own.get());
                 }
                 Ok(PostAction::Continue)
             })
             .map_err(|err| std::io::Error::other(err.to_string()))?;
+        token.set(Some(inserted));
         Ok(())
     }
 
@@ -1218,6 +1238,9 @@ impl State {
             self.layer_focus = None;
             self.node_under_layer = None;
         }
+        if previous.as_deref() != surface {
+            self.leave_menu(surface);
+        }
         self.update_focus();
         if previous.as_deref() != surface {
             self.tell_key_node();
@@ -1301,7 +1324,8 @@ impl State {
     /// screen, a layer surface that takes it exclusively, none while a node
     /// has the focus, a layer surface after a click, or the focused surface
     /// node. A popup grab keeps the keyboard, unless the session locks, a
-    /// layer surface takes it or a node gets the focus.
+    /// layer surface takes it, a node gets the focus or the focus moves to
+    /// another surface.
     /// A clicked layer surface keeps the keyboard only while it accepts it.
     /// A launcher ends a popup grab, for example of an open menu.
     pub fn update_focus(&mut self) {
@@ -1316,6 +1340,7 @@ impl State {
         if self.lock.is_some() {
             self.scene.unfocus_node();
             let target = self.lock_focus();
+            self.close_grabbed_popups();
             keyboard.unset_grab(self);
             if keyboard.current_focus() != target {
                 keyboard.set_focus(self, target, SERIAL_COUNTER.next_serial());
@@ -1325,8 +1350,16 @@ impl State {
         }
         let exclusive = self.exclusive_layer();
         let node = self.key_node().is_some();
+        let taken = node || exclusive.is_some();
+        if taken
+            && self
+                .menu_root()
+                .is_some_and(|root| exclusive.as_ref() != Some(&root))
+        {
+            self.close_grabbed_popups();
+        }
         if popup_grabbed(&keyboard) {
-            if exclusive.is_none() && !node {
+            if !taken {
                 return;
             }
             keyboard.unset_grab(self);
@@ -1416,6 +1449,8 @@ fn add_display(
 /// Data of a Wayland client.
 #[derive(Default)]
 pub struct ClientState {
+    /// Where the client says that it ended.
+    pub ended: crate::ended::Ended,
     pub compositor_state: CompositorClientState,
     /// The serial of the last key or button press that the client got.
     pub last_press: AtomicU32,
@@ -1446,7 +1481,11 @@ impl Drop for Slot {
     }
 }
 
-impl ClientData for ClientState {}
+impl ClientData for ClientState {
+    fn disconnected(&self, client: ClientId, _reason: DisconnectReason) {
+        self.ended.push(client);
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -1462,7 +1501,7 @@ mod tests {
     };
 
     use crate::testing::{
-        Client, Core,
+        Client, Core, TempDir, alone, out_of_descriptors,
         wayland::{LayerSurface, Toplevel, Wayland},
     };
 
@@ -1898,6 +1937,18 @@ mod tests {
     }
 
     #[test]
+    fn a_core_without_descriptors_serves_a_new_program_later() {
+        if !alone("state::tests::a_core_without_descriptors_serves_a_new_program_later") {
+            return;
+        }
+        let dir = TempDir::new("main-accept");
+        let mut core = Core::new();
+        core.state.listen_in(dir.path()).unwrap();
+        let path = dir.path().join(&core.state.socket_name);
+        out_of_descriptors(&mut core, &path);
+    }
+
+    #[test]
     fn an_on_demand_layer_with_a_token_of_a_real_press_gets_the_keyboard() {
         let (mut core, mut wayland, _wm, _first, field) = field_core();
         let token = act_token(&mut core);
@@ -2320,13 +2371,135 @@ mod tests {
         assert!(wayland.popup_done(&stale), "only an event of the client");
     }
 
+    /// A launcher that got no keymap, as while the runtime directory is
+    /// full, hears no key: the window keeps the keyboard, and the look its
+    /// keys. With a keyboard the launcher takes it.
+    #[test]
+    fn a_launcher_without_a_keyboard_leaves_it_to_the_window() {
+        let (mut core, _wayland, mut wm, first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let mut fuzzel = Wayland::connect(&mut core);
+        fuzzel.have_keyboard(&mut core, false);
+        let launcher = fuzzel.launcher(&mut core);
+        assert_eq!(keyboard(&core), Some(id(&first)));
+        fuzzel.have_keyboard(&mut core, true);
+        assert_eq!(keyboard(&core), Some(launcher.surface.id().protocol_id()));
+    }
+
+    /// A press and a release of F10: the serial of the release.
+    fn menu_key(core: &mut Core, wayland: &mut Wayland) -> u32 {
+        let f10 = smithay::input::keyboard::Keycode::new(76);
+        for key_state in [KeyState::Pressed, KeyState::Released] {
+            crate::input::key(&mut core.state, f10, key_state, InputTime::now(), false);
+        }
+        wayland.roundtrip(core);
+        *wayland.key_serials().last().expect("a key in the window")
+    }
+
+    /// The person goes on to another window, or to an empty tag, by key
+    /// while a menu is open: the menu closes and the letters go where the
+    /// focus shows, not to an entry of a menu that is out of sight.
+    #[test]
+    fn a_change_of_the_focus_closes_the_menu_of_another_window() {
+        for next in [Some("s2"), None] {
+            let (mut core, mut wayland, mut wm, first, second) = two_windows();
+            core.add_output("HDMI-1", (800, 600));
+            wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+            let serial = menu_key(&mut core, &mut wayland);
+            let menu = wayland.popup(&mut core, &first, serial);
+            wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+            wayland.roundtrip(&mut core);
+            assert!(!wayland.popup_done(&menu), "the focus stays on its window");
+            wm.ok(&mut core, "scene.apply", focus(next));
+            wayland.roundtrip(&mut core);
+            assert!(wayland.popup_done(&menu), "{next:?} closes the menu");
+            assert_eq!(keyboard(&core), next.map(|_| id(&second)), "{next:?}");
+        }
+    }
+
+    /// A menu that lost its grab of the keyboard, as an input method that
+    /// goes ends it, is still open and closes with the focus.
+    #[test]
+    fn a_menu_without_its_keyboard_grab_closes_with_the_focus_too() {
+        let (mut core, mut wayland, mut wm, first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let serial = menu_key(&mut core, &mut wayland);
+        let menu = wayland.popup(&mut core, &first, serial);
+        core.state.keyboard().unset_grab(&mut core.state);
+        wm.ok(&mut core, "scene.apply", focus(Some("s2")));
+        wayland.roundtrip(&mut core);
+        assert!(wayland.popup_done(&menu));
+    }
+
+    /// The pointer slips from a menu over another window. The menu holds
+    /// it, so no look that focuses the window under the pointer hears of
+    /// it, and the menu stays; the next move after the menu tells it.
+    #[test]
+    fn a_pointer_that_slips_off_a_menu_enters_no_node() {
+        let (mut core, mut wayland, mut wm, first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let create = json!([{"create": {"id": "beside", "kind": "rect", "parent": "root",
+            "props": {"size": [100, 100], "color": [1, 1, 1, 1]}}}]);
+        wm.ok(&mut core, "scene.apply", apply(&create));
+        wm.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["pointer.entered"]}),
+        );
+        let mut entered = |core: &mut Core, x: f64| {
+            crate::input::move_pointer(&mut core.state, (x, 50.0).into(), InputTime::now());
+            wm.events_now(core).len()
+        };
+        entered(&mut core, 500.0);
+        let serial = menu_key(&mut core, &mut wayland);
+        let _menu = wayland.popup(&mut core, &first, serial);
+        assert_eq!(entered(&mut core, 50.0), 0, "the menu is open");
+        core.state.focus(None);
+        assert_eq!(entered(&mut core, 51.0), 1, "the menu is closed");
+    }
+
+    /// A click opens the menu of a window without the focus, and the look
+    /// focuses that window a moment later: the menu stays.
+    #[test]
+    fn a_focus_that_follows_the_menu_to_its_window_leaves_it_open() {
+        let (mut core, mut wayland, mut wm, first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let serial = menu_key(&mut core, &mut wayland);
+        wm.ok(&mut core, "scene.apply", focus(Some("s2")));
+        let menu = wayland.popup(&mut core, &first, serial);
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        wayland.roundtrip(&mut core);
+        assert!(!wayland.popup_done(&menu), "the menu of the clicked window");
+    }
+
+    /// A bar belongs to no tag: its menu stays when the look focuses no
+    /// window, and closes when another window gets the focus.
+    #[test]
+    fn the_menu_of_a_bar_closes_only_for_the_focus_of_a_window() {
+        let (mut core, mut wayland, mut wm, _first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
+        let serial = menu_key(&mut core, &mut wayland);
+        let menu = wayland.layer_popup(&mut core, &bar, Some(serial));
+        for (next, closes) in [(None, false), (Some("s2"), true)] {
+            wm.ok(&mut core, "scene.apply", focus(next));
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.popup_done(&menu), closes, "{next:?}");
+        }
+    }
+
     #[test]
     fn escape_closes_the_tooltip_of_a_bar_and_reaches_no_window_ti_76() {
         let (mut core, mut wayland, mut wm, _first, _second) = two_windows();
         core.add_output("HDMI-1", (800, 600));
         wm.ok(&mut core, "scene.apply", focus(Some("s1")));
         let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
-        let tooltip = wayland.layer_popup(&mut core, &bar);
+        let tooltip = wayland.layer_popup(&mut core, &bar, None);
         let press = |core: &mut Core, evdev: u32| {
             for key_state in [KeyState::Pressed, KeyState::Released] {
                 let key = smithay::input::keyboard::Keycode::new(evdev);

@@ -1364,7 +1364,18 @@ impl Dialog {
         )]
         let moved = [ox + (px - sx).round() as i32, oy + (py - sy).round() as i32];
         let title = zoom::pixels([Frame::Window.title(), 0, 0, 0], self.zoom)[0];
-        let origin = crate::wm::reachable(moved, [self.frame()[2], title], area);
+        self.move_to(crate::wm::reachable(moved, [self.frame()[2], title], area))
+    }
+
+    /// Moves the dialog, when it is not there already, to where all of it
+    /// shows in the work area `area`, as far as it fits.
+    pub fn keep_inside(&mut self, area: Rect, by: [i32; 2]) -> Vec<Command> {
+        let [x, y, w, h] = self.frame();
+        let [x, y, ..] = crate::window::inside([x + by[0], y + by[1], w, h], area);
+        self.move_to([x, y])
+    }
+
+    fn move_to(&mut self, origin: [i32; 2]) -> Vec<Command> {
         if origin == self.origin {
             return Vec::new();
         }

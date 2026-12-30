@@ -47,6 +47,8 @@ pub struct Place {
     pub focused: bool,
     /// The screens: the outputs that are not virtual.
     pub screens: Vec<String>,
+    /// The outputs that the focused window fills from edge to edge.
+    pub filled: Vec<String>,
 }
 
 /// The claims of the nodes of a query: owner and area, for each visible node
@@ -82,6 +84,18 @@ fn output_of(node: &Value) -> Option<String> {
         .iter()
         .max_by(|(_, a), (_, b)| area(a).total_cmp(&area(b)))
         .map(|(name, _)| name.clone())
+}
+
+/// Whether a window shows on all of an output, its bars too.
+fn fills(node: &Value, output: &OutputInfo) -> bool {
+    let rect = &node["rects"][&output.name];
+    let side = |at: usize| rect[at].as_f64().unwrap_or(0.0);
+    let [w, h] = output.size.map(f64::from);
+    rect.is_array()
+        && side(0) <= 0.0
+        && side(1) <= 0.0
+        && side(0) + side(2) >= w
+        && side(1) + side(3) >= h
 }
 
 /// The owner of the largest claim that contains a point: the window
@@ -136,6 +150,10 @@ pub fn place_of(focused: Option<&Value>, claims: &[Claim], outputs: &[OutputInfo
         focused: focused.is_some(),
         screens: (outputs.iter())
             .filter(|o| o.is_virtual != Some(true))
+            .map(|o| o.name.clone())
+            .collect(),
+        filled: (outputs.iter())
+            .filter(|o| focused.is_some_and(|node| fills(node, o)))
             .map(|o| o.name.clone())
             .collect(),
     }
@@ -213,6 +231,10 @@ pub struct Switcher {
     switched: Option<Instant>,
     focused: Option<String>,
     app: String,
+    /// The size of the focused window, as it last told.
+    size: Option<[i32; 2]>,
+    /// The outputs that the focused window fills.
+    filled: Vec<String>,
     scene: bool,
     question: bool,
     field: bool,
@@ -257,6 +279,8 @@ impl Switcher {
             switched: None,
             focused: None,
             app: String::new(),
+            size: None,
+            filled: Vec::new(),
             scene: true,
             question: false,
             field: false,
@@ -337,12 +361,25 @@ impl Switcher {
         self.touch(now);
     }
 
-    /// A surface changed its title, size or app id: only the app id of the
-    /// focused window, when it differs, is a change of the context.
-    pub fn surface_changed(&mut self, surface: &str, app_id: Option<&str>, now: Instant) {
+    /// Whether the focused window fills the output of the HUD.
+    #[must_use]
+    pub fn full_screen(&self) -> bool {
+        self.filled.contains(&self.applied.output)
+    }
+
+    /// A surface changed its title, size or app id: only the app id and the
+    /// size of the focused window, when they differ, change the context.
+    pub fn surface_changed(
+        &mut self,
+        surface: &str,
+        (app_id, size): (Option<&str>, Option<[i32; 2]>),
+        now: Instant,
+    ) {
         let app = app_id.unwrap_or_default();
-        if self.focused.as_deref() == Some(surface) && self.app != app {
+        let same = self.app == app && self.size == size;
+        if self.focused.as_deref() == Some(surface) && !same {
             app.clone_into(&mut self.app);
+            self.size = size;
             self.touch(now);
         }
     }
@@ -503,6 +540,7 @@ impl Switcher {
         self.scene = false;
         if let Some(place) = place {
             self.app.clone_from(&place.app);
+            self.filled = place.filled;
             let kept = place.screens.contains(&self.wanted.output);
             if place.focused || !kept || place.output == self.wanted.output {
                 let stepped = !self.face.is_empty();
@@ -590,9 +628,13 @@ impl Agent {
             None
         };
         let Some(context) = self.switcher.resolve(place, now) else {
-            return Ok(());
+            return match self.shown_figure() {
+                Some(shown) => self.apply(vec![shown]),
+                None => Ok(()),
+            };
         };
-        let commands = self.restyle(&context)?;
+        let mut commands = self.restyle(&context)?;
+        commands.extend(self.shown_figure());
         self.apply(commands)?;
         if self.card.is_none() {
             for old in std::mem::take(&mut self.stale) {
@@ -805,6 +847,7 @@ mod tests {
             output: "HEADLESS-1".into(),
             focused: true,
             screens: vec!["HEADLESS-1".into()],
+            filled: Vec::new(),
         };
         switcher.set_theme("mc", "dark", now);
         switcher.set_theme("construct", "light", now);
@@ -836,6 +879,7 @@ mod tests {
             output: "HEADLESS-1".into(),
             focused: true,
             screens: vec!["HEADLESS-1".into()],
+            filled: Vec::new(),
         };
         switcher.resolve(Some(mc), now);
         assert_eq!(switcher.applied().theme, "light", "no theme named yet");
@@ -860,6 +904,7 @@ mod tests {
             output: "HEADLESS-1".into(),
             focused: true,
             screens: vec!["HEADLESS-1".into()],
+            filled: Vec::new(),
         };
         switcher.resolve(Some(place("mc")), now);
         switcher.hold_field(true, now);
@@ -892,6 +937,7 @@ mod tests {
             output: "HEADLESS-1".into(),
             focused: true,
             screens: vec!["HEADLESS-1".into()],
+            filled: Vec::new(),
         };
         let fifth = context(&place("fifth", "fifth"));
         let ships = |name: &str| name == "fifth" || name == "mc";
@@ -962,6 +1008,7 @@ mod tests {
             output: "HEADLESS-1".into(),
             focused: false,
             screens: vec!["HEADLESS-1".into()],
+            filled: Vec::new(),
         };
         switcher.resolve(Some(desk("")), start);
         assert!(switcher.wants_place());
@@ -1292,6 +1339,7 @@ mod tests {
             output: "DP-1".into(),
             focused: true,
             screens: vec!["DP-1".into()],
+            filled: Vec::new(),
         };
         let context = context(&place);
         for key in chora_kit::hud::CONTEXT_KEYS {
@@ -1388,12 +1436,15 @@ mod tests {
             }),
             now,
         );
-        switcher.surface_changed("s2", Some("firefox"), now);
+        switcher.surface_changed("s2", (Some("firefox"), None), now);
         assert_eq!(switcher.due(), None, "another window");
-        switcher.surface_changed("s1", Some("foot"), now);
+        switcher.surface_changed("s1", (Some("foot"), None), now);
         assert_eq!(switcher.due(), None, "the same app");
-        switcher.surface_changed("s1", Some("vim"), now);
+        switcher.surface_changed("s1", (Some("vim"), None), now);
         assert!(switcher.due().is_some());
+        switcher.resolve(Some(Place::default()), now);
+        switcher.surface_changed("s1", (Some(""), Some([1280, 800])), now);
+        assert!(switcher.wants_place(), "its size may fill the screen");
     }
 
     #[test]
@@ -1420,6 +1471,7 @@ mod tests {
             output: "B".into(),
             focused: true,
             screens: vec!["A".into(), "B".into()],
+            filled: Vec::new(),
         };
         switcher.resolve(Some(on_b), now);
         let none = Place {

@@ -398,13 +398,20 @@ impl Mc {
 
     /// The binding `back`, `XF86Back` of a remote: a window that holds the
     /// keyboard leaves it to its page, which keeps it as after a plain turn;
-    /// on a page it is one step back as Escape (mc-46).
+    /// on a page it is one step back as Escape (mc-46). A window on the full
+    /// screen leaves that first.
     pub(crate) fn step_back(&mut self) {
         let current = self.current.clone();
         let window = current.as_ref().and_then(|c| self.windows.get(c)).cloned();
         let holds = window.as_ref().is_some_and(|w| {
             matches!(self.focus.holder(NAME, |s| s == w), Holder::Window(_)) && !self.chat.open
         });
+        let ended = current.as_ref().map(|name| self.end_full(name));
+        match ended.unwrap_or(Ok(false)) {
+            Ok(false) => {}
+            Ok(true) => return,
+            Err(err) => return crate::log::log_warn!("the full screen: {err}"),
+        }
         self.plain_turn = true;
         match current {
             Some(name) if holds => {

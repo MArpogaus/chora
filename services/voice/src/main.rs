@@ -44,7 +44,7 @@ use crate::{
     audio::{Analyzer, FRAME, Mic, Speaker},
     chat::Chat,
     config::Config,
-    core::{Core, Effect, Input, Reply},
+    core::{Call, Core, Effect, Input, Reply},
     gate::{FRAME_MS, Gate},
     record::Recorder,
     speech::Control,
@@ -233,6 +233,7 @@ fn run(name: String, settings: settings::File<Config>) -> Result<(), String> {
     agent.physical = physical;
     agent.coder = Some(coder);
     agent.agents = Some(agents.clone());
+    agent.keep_mute(&name, chora_scene::paths::runtime_subdir("chora-voice"));
     agent.warm();
     agent.net.spawn(quit_on_signal(tx.clone()));
     agent.mic = Some(Mic::start(
@@ -304,6 +305,8 @@ struct Agent {
     probe: tokio::sync::watch::Sender<health::Probed>,
     coder: Option<coder::Coder>,
     agents: Option<agents::Agents>,
+    /// The file that exists while the mic is muted.
+    mic_off: Option<PathBuf>,
 }
 
 impl Agent {
@@ -333,6 +336,42 @@ impl Agent {
             probe: tokio::sync::watch::Sender::new([Err(String::new()), Err(String::new())]),
             coder: None,
             agents: None,
+            mic_off: None,
+        }
+    }
+
+    /// Keeps the mute of the mic in a file of `dir`, and mutes the mic when
+    /// an agent `name` before left the file: a restart, which systemd does
+    /// on its own, turns no microphone on.
+    fn keep_mute(&mut self, name: &str, dir: std::io::Result<PathBuf>) {
+        let file = match dir {
+            Ok(dir) => dir.join(format!("{name}.mic-off")),
+            Err(e) => return log::error(&format!("a restart forgets a muted mic: {e}")),
+        };
+        if file.try_exists().unwrap_or(true) {
+            let (reply, _) = mpsc::channel();
+            let mic = Some(true);
+            let mute = Call::Mute { mic, speaker: None };
+            let _ = self.core.handle(Input::Call(mute, reply));
+        }
+        self.mic_off = Some(file);
+    }
+
+    /// Writes or removes the file of [`Self::keep_mute`].
+    fn store_mute(&self, mic: bool) {
+        let Some(file) = &self.mic_off else {
+            return;
+        };
+        let done = if mic {
+            chora_kit::write_file(file, b"")
+        } else {
+            match std::fs::remove_file(file) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                done => done,
+            }
+        };
+        if let Err(e) = done {
+            log::error(&format!("mute: {}: {e}", file.display()));
         }
     }
 
@@ -405,7 +444,7 @@ impl Agent {
         let place = self.core.config().indicator.place();
         let dot = place
             .filter(|_| !self.claimed)
-            .map(|place| (self.core.state(), place));
+            .map(|place| (self.core.indicated(), place));
         if dot != self.dot {
             let _ = mc.send(mc::Report::State(dot));
             self.dot = dot;
@@ -430,6 +469,7 @@ impl Agent {
                     let _ = r.played(pcm, ahead);
                 }
             }
+            Input::Call(Call::Mute { mic: Some(mic), .. }, _) => self.store_mute(*mic),
             Input::Settings(new) => {
                 let old = self.core.config();
                 if new.capture_cmd != old.capture_cmd
@@ -874,6 +914,81 @@ mod tests {
             states: vec![State::Listening],
         };
         (run, llm)
+    }
+
+    /// A mute of the mic is the word of the person: systemd restarts the
+    /// agent on its own, and the mic stays off until the person turns it
+    /// on.
+    #[test]
+    fn a_restart_keeps_the_mic_muted_until_the_person_turns_it_on() {
+        let dir = chora_kit::testing::TempDir::new("chora-voice-mute");
+        let start = || {
+            let (mut run, _llm) = agent();
+            run.agent.keep_mute("voice", Ok(dir.to_path_buf()));
+            run
+        };
+        let mute = |run: &mut Run, mic, speaker| {
+            let (reply, _state) = mpsc::channel();
+            run.step(Input::Call(Call::Mute { mic, speaker }, reply));
+        };
+        let muted = |run: &Run| run.agent.core.record()["muted"]["mic"] == true;
+        let mut first = start();
+        assert!(!muted(&first), "nobody muted it yet");
+        mute(&mut first, Some(true), None);
+        let mut second = start();
+        assert!(muted(&second), "the restart turned the mic on");
+        mute(&mut second, None, Some(true));
+        assert!(muted(&start()), "a mute of the speaker turned the mic on");
+        mute(&mut second, Some(false), None);
+        assert!(!muted(&start()), "the person turned it on");
+    }
+
+    /// The bar, the chat and the badge follow `voice.state`, so whoever
+    /// mutes the mic, a key or a row of the settings, tells them all.
+    #[test]
+    fn a_mute_goes_out_with_the_state_of_the_agent() {
+        let (mut run, _llm) = agent();
+        let (mc, reports) = mpsc::channel();
+        run.agent.mc = Some(mc);
+        run.agent.report();
+        let mut told = |mic| {
+            let (reply, _state) = mpsc::channel();
+            let speaker = None;
+            run.step(Input::Call(Call::Mute { mic, speaker }, reply));
+            let states = reports.try_iter().filter_map(|report| match report {
+                mc::Report::Agent(state) => Some(state["muted"]["mic"].clone()),
+                _ => None,
+            });
+            states.collect::<Vec<_>>()
+        };
+        assert_eq!(told(None), [false], "the start says that the mic is on");
+        assert_eq!(told(Some(true)), [true], "nobody heard of the mute");
+        assert_eq!(told(Some(true)).len(), 0, "nothing changed");
+        assert_eq!(told(Some(false)), [false]);
+    }
+
+    /// Without a HUD plugin the dot is the only sign: with a muted mic it
+    /// does not wear the color of an agent that listens.
+    #[test]
+    fn the_dot_of_a_muted_mic_does_not_listen() {
+        let (mut run, _llm) = agent();
+        let (mc, reports) = mpsc::channel();
+        run.agent.mc = Some(mc);
+        run.agent.report();
+        let mut dot = |mic| {
+            let (reply, _state) = mpsc::channel();
+            let mic = Some(mic);
+            let speaker = None;
+            run.step(Input::Call(Call::Mute { mic, speaker }, reply));
+            let dots = reports.try_iter().filter_map(|report| match report {
+                mc::Report::State(dot) => dot.map(|(state, _)| state),
+                _ => None,
+            });
+            dots.last()
+        };
+        assert_eq!(dot(false), Some(Listening));
+        assert_eq!(dot(true), Some(State::Sleeping));
+        assert_eq!(dot(false), Some(Listening));
     }
 
     /// Review secfix c r1, 2: without a plugin that claimed the

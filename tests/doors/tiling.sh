@@ -227,11 +227,17 @@ cell_volume_key() {
     key XF86AudioRaiseVolume
     marked '^wpctl set-volume'
 }
+settings_open() { ctl query id:tiling-settings | jq -e '.[0].focused' >/dev/null; }
 cell_volume_door() {
     [ "$(module_text volume)" = "Volume 50%" ] || return 1
     unmark
     click "$volume_x" "$bar_y"
-    marked '^wpctl set-mute'
+    until_ok settings_open 20 || why "the volume word opens no slider" || return 1
+    ! grep -Eq '^wpctl set-mute' "$marks" || why "the click on the volume word muted" || return 1
+    click_node tiling-settings-sound-mute
+    marked '^wpctl set-mute' || why "the button Mute of the settings mutes nothing" || return 1
+    key Escape
+    until_ok '! settings_open' 20
 }
 cell_clock_door() { ink_at "$clock_x"; }
 
@@ -256,7 +262,6 @@ check_launcher_order() {
     [ "$(rows_of | tail -n +"$first_flavor" | grep -cvxE "$flavor")" = 0 ] ||
         why "a program stands after a flavor row: $(rows_of | tr "\n" "|")" || return 1
 }
-settings_open() { ctl query id:tiling-settings | jq -e '.[0].focused' >/dev/null; }
 check_settings_door() {
     click "$settings_x" "$bar_y"
     until_ok settings_open 20 || why "the gear opens no settings" || return 1

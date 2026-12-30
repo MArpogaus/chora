@@ -39,6 +39,7 @@ use super::{
 
 use self::start::{Tail, launch};
 
+pub(crate) use self::aside::MadeWay;
 pub(crate) use crate::geometry::FACES;
 
 /// The group of the cube in the camera group, and the prefix of a face.

@@ -81,7 +81,7 @@ impl Sheet<'_> {
                 self.y += 8.0;
                 self.detail(text);
             }
-            Part::NoVoiceYes => {
+            Part::KeysTaken | Part::NoVoiceYes => {
                 self.y += 8.0;
                 self.lines(text, Type::Small, self.m.muted);
             }

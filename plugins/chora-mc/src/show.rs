@@ -131,7 +131,7 @@ impl Mc {
     /// Puts a window into the text block of its scene, below the head,
     /// without a frame, at the box that the render gives it too.
     pub(crate) fn place_window(&self, name: &str, surface: &str, attach: bool) -> Vec<Command> {
-        let (Some(output), Some(window)) = (&self.output, self.window_box(name)) else {
+        let Some(window) = self.window_box(name) else {
             return Vec::new();
         };
         let parent = scene_id(name);
@@ -148,7 +148,7 @@ impl Mc {
             }
         };
         let mut commands = vec![put];
-        commands.extend(region::place(surface, window, output.size));
+        commands.extend(self.window_at(name, surface, window));
         commands
     }
 
@@ -200,6 +200,7 @@ impl Mc {
             commands.extend(self.write(name, &panels));
         }
         let window = self.windows.get(name).cloned();
+        let left = self.current.clone().filter(|left| left != name);
         if user {
             commands.extend(self.keyboard_to(name, window.clone()));
         }
@@ -207,7 +208,7 @@ impl Mc {
         commands.push(pane_tag_update(name));
         commands.extend(self.regions().map_err(RpcError::rejected)?);
         self.apply(commands).map_err(RpcError::rejected)?;
-        (self.align(name).and_then(|()| self.send_line())).map_err(RpcError::rejected)?;
+        self.after_show(name, left).map_err(RpcError::rejected)?;
         let waiting = (self.starting.values()).any(|t| *t == Target::Scene(name.into()));
         if user && self.plain_turn && app.is_some() && window.is_none() {
             self.plain_start = Some(name.to_owned());
@@ -217,6 +218,16 @@ impl Mc {
                 .map_err(RpcError::rejected)?;
         }
         Ok(())
+    }
+
+    /// What follows as scene `name` shows in the place of `left`: a full
+    /// screen of that one ends, and the texts align.
+    fn after_show(&mut self, name: &str, left: Option<String>) -> Result<(), ClientError> {
+        if let Some(left) = left {
+            self.end_full(&left)?;
+        }
+        self.align(name)?;
+        self.send_line()
     }
 
     /// The keyboard for a scene that the user shows: to its window, or to

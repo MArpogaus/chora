@@ -18,8 +18,9 @@ use crate::{
 use chora_kit::{
     actions::System,
     glass::{CAPSULE, Material, Type, margin},
+    rows::Row,
     system::Clock,
-    volume::{Change, Mixer, Reading},
+    volume::{Mixer, Reading},
     words::{Language, Word},
     zoom,
 };
@@ -100,7 +101,8 @@ impl Door {
         ALL.into_iter().find(|d| node == d.id())
     }
 
-    /// The key that does what the door does.
+    /// The key that does what the door does; the volume opens the settings
+    /// with the row of the sound marked.
     #[must_use]
     pub const fn action(self) -> System {
         match self {
@@ -110,7 +112,7 @@ impl Door {
             Self::Lock => System::Lock,
             Self::Power => System::Power,
             Self::Screenshot => System::Screenshot,
-            Self::Volume => System::Volume(Change::Mute),
+            Self::Volume => System::Settings,
         }
     }
 
@@ -560,6 +562,10 @@ impl Construct {
                 };
                 if !*injected || self.rt.accepts_injected() {
                     self.grabbed_key(&door.action())?;
+                    if let Some(list) = self.rows.as_mut().filter(|_| door == Door::Volume) {
+                        list.point(Row::Sound);
+                        self.paint_card()?;
+                    }
                 }
                 Ok(true)
             }

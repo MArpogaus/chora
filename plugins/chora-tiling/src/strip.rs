@@ -2,11 +2,13 @@
 //! window with the tile where the button goes up, or a floating window
 //! follows the pointer.
 //!
-//! While the window is held, a strip shows at the bottom of its output, so
-//! that the mouse reaches what `move_to_tag` and `toggle_floating` do: a
-//! cell for each tag, and one that takes the window out of the tiles, or a
-//! floating one back into them. The cell under the pointer is lit, and the
-//! button that goes up there does it. A floating window that goes to a cell
+//! While the window is held, a strip shows beside the bar of its output, at
+//! the end with the numbers of the tags, so that the mouse reaches what
+//! `move_to_tag` and `toggle_floating` do: a cell for each tag, and one
+//! that takes the window out of the tiles, or a floating one back into
+//! them. The cell under the pointer is lit, and the button that goes up
+//! there does it; the one that comes up under the grip counts once the
+//! pointer left it. A floating window that goes to a cell
 //! keeps the place it had before. The strip goes with the pointer to another
 //! output, where its cells then count, and a box marks the slot that a tile
 //! gets at the pointer.
@@ -19,6 +21,7 @@ use crate::{
     keys::{Face, color, create, glass, layout_word, text},
     layout::Layout,
     theme::{Colors, channels},
+    wm::Output,
 };
 
 /// The group of the strip.
@@ -29,12 +32,14 @@ const STRIP: &str = "tiling-strip";
 const START: f64 = 8.0;
 
 /// The size of the cell of a tag, the width of the one with a word, the gap
-/// between two, the padding around them and the distance to the bottom.
+/// between two, the padding around them, the height of the strip and its
+/// distance to the bar.
 const CELL: [f64; 2] = [44.0, 40.0];
 const WIDE: f64 = 104.0;
 const GAP: f64 = 4.0;
 const PAD: f64 = 8.0;
-const BOTTOM: f64 = 32.0;
+const HEIGHT: f64 = CELL[1] + 2.0 * PAD;
+const AIR: f64 = 8.0;
 
 /// The size of the words, and the height of their line.
 const WORDS: f64 = 16.0;
@@ -112,11 +117,26 @@ impl Cell {
     }
 }
 
-/// The strip of an output of a size: its box, and its cells from left to
+/// The left top corner of the strip on an output, whose bar is what the
+/// work area leaves free: under a bar at the top, over one at the bottom,
+/// and as far from the side as the tiles. It is in units of the zoom.
+fn corner(output: &Output, gap: i32, zoom: f64) -> [f64; 2] {
+    let [x, y, _, h] = output.area;
+    let [left, top, _, height] = output.full;
+    let (over, under) = (y - top, top + height - y - h);
+    let down = if under > over {
+        f64::from(over + h) / zoom - HEIGHT - AIR
+    } else {
+        f64::from(over) / zoom + AIR
+    };
+    [f64::from(x - left + gap) / zoom, down]
+}
+
+/// The strip at a place: its box, and its cells from left to
 /// right. `floats` is whether the window floats; none where that changes
 /// nothing, and there is no cell for it.
 fn cells(
-    output: [f64; 2],
+    at: [f64; 2],
     tags: &[(usize, bool)],
     floats: Option<bool>,
     language: Language,
@@ -129,11 +149,6 @@ fn cells(
     });
     let parts: Vec<_> = tags.iter().map(tag).chain(float).collect();
     let inner: f64 = parts.iter().map(|part| part.3 + GAP).sum::<f64>() - GAP;
-    let size = [inner + 2.0 * PAD, CELL[1] + 2.0 * PAD];
-    let at = [
-        ((output[0] - size[0]) / 2.0).round(),
-        output[1] - size[1] - BOTTOM,
-    ];
     let mut x = at[0] + PAD;
     let cells = parts.into_iter().map(|(target, word, here, width)| {
         let place = [x, at[1] + PAD, width, CELL[1]];
@@ -145,6 +160,7 @@ fn cells(
             place,
         }
     });
+    let size = [inner + 2.0 * PAD, HEIGHT];
     ([at[0], at[1], size[0], size[1]], cells.collect())
 }
 
@@ -217,7 +233,10 @@ struct Strip {
     /// How many times its own size the strip shows, by the text size.
     zoom: f64,
     cells: Vec<Cell>,
-    /// The cell under the pointer.
+    /// The cell under the pointer as the strip came up, until the pointer
+    /// leaves it.
+    under: Option<usize>,
+    /// The cell that counts under the pointer.
     lit: Option<usize>,
     /// The slot that is marked, in scene coordinates.
     slot: Option<[f64; 4]>,
@@ -309,7 +328,8 @@ impl Tiling {
     fn put_down(&mut self, point: [f64; 2]) -> Result<(), ClientError> {
         let target = self.gripped.as_ref().and_then(|held| {
             let strip = held.strip.as_ref()?;
-            Some(strip.cells[strip.at(point)?].target)
+            let at = strip.at(point).filter(|at| strip.under != Some(*at))?;
+            Some(strip.cells[at].target)
         });
         self.drop_strip()?;
         let Some(held) = self.gripped.take() else {
@@ -345,29 +365,38 @@ impl Tiling {
             return Ok(());
         };
         let there = self.wm.screen_at(point);
+        let first = held.strip.is_none();
         let screen = match &held.strip {
             Some(strip) => there.filter(|(output, _)| *output != strip.output),
             None if (point[0] - held.from[0]).hypot(point[1] - held.from[1]) < START => None,
             None => there.or_else(|| self.wm.output_of(&held.surface)),
         };
         let floats = self.wm.floats(&held.surface);
-        screen.map_or(Ok(()), |(output, area)| {
+        screen.map_or(Ok(()), |(output, [x, y, ..])| {
             self.drop_strip()?;
-            self.put_strip(output, area, floats)
+            self.put_strip(output, [x, y], floats)?;
+            let strip = self.gripped.as_mut().and_then(|held| held.strip.as_mut());
+            if let Some(strip) = strip.filter(|_| first) {
+                strip.under = strip.at(point);
+            }
+            Ok(())
         })
     }
 
-    /// Draws the strip on an output with a box in scene coordinates.
+    /// Draws the strip on an output with its corner in scene coordinates.
     fn put_strip(
         &mut self,
         output: String,
-        [x, y, w, h]: [f64; 4],
+        origin: [f64; 2],
         floats: Option<bool>,
     ) -> Result<(), ClientError> {
+        let Some(screen) = self.wm.outputs.iter().find(|o| o.name == output) else {
+            return Ok(());
+        };
         let tags = self.wm.tags_of(&output);
         let zoom = self.settings.value.common.system.appearance.zoom();
-        let room = [w, h].map(|side| side / zoom);
-        let (place, cells) = cells(room, &tags, floats, Language::of_session());
+        let at = corner(screen, self.wm.config.gaps().0, zoom);
+        let (place, cells) = cells(at, &tags, floats, Language::of_session());
         let mut nodes = draw(&format!("screen:{output}"), place, &cells, &self.colors);
         enlarge(&mut nodes, STRIP, zoom);
         if self.apply_report(nodes)? {
@@ -386,9 +415,10 @@ impl Tiling {
         if let Some(held) = &mut self.gripped {
             held.strip = Some(Strip {
                 output,
-                origin: [x, y],
+                origin,
                 zoom,
                 cells,
+                under: None,
                 lit: None,
                 slot: None,
             });
@@ -430,7 +460,9 @@ impl Tiling {
         let Some(strip) = self.gripped.as_mut().and_then(|held| held.strip.as_mut()) else {
             return Ok(());
         };
-        let now = strip.at(point);
+        let at = strip.at(point);
+        strip.under = strip.under.filter(|under| at == Some(*under));
+        let now = at.filter(|_| strip.under.is_none());
         let was = std::mem::replace(&mut strip.lit, now);
         if was == now {
             return Ok(());

@@ -16,6 +16,7 @@ mod config;
 mod content;
 mod exports;
 mod fonts;
+mod fullscreen;
 mod keys;
 mod layout;
 mod level;
@@ -328,6 +329,8 @@ struct Mc {
     appeared: Vec<String>,
     /// The window of an app scene, by scene.
     windows: HashMap<String, String>,
+    /// The windows that have the full screen (see [`fullscreen`]).
+    full: BTreeSet<String>,
     /// Which surfaces are mc's, and where they came from (`kit::wm::book`).
     book: chora_kit::wm::Book,
     /// The scenes that go when their app ends: those of `app.open` and of
@@ -499,6 +502,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     if args.output.is_some() {
         mc.page_keys = keys::PageKeys::Bound;
     }
+    chora_kit::display::start(&mut mc)?;
     mc.start(methods)?;
     if let Some(err) = mc.settings.broken().map(str::to_owned) {
         mc.notice("Settings", &err);
@@ -558,6 +562,7 @@ impl Mc {
             settings,
             dir,
             windows: HashMap::new(),
+            full: BTreeSet::new(),
             book: chora_kit::wm::Book::new(NAME, false),
             transient: BTreeSet::new(),
             programs: chora_kit::xdg::data_dirs(),
@@ -639,7 +644,7 @@ const ASSISTANT: &str = "assistant";
 /// `assistant.chat` says where the HUD host shows its chat, and
 /// `assistant.chat.keyboard` when its field takes the keyboard, and
 /// `assistant.word` when the word in the header has another width.
-const EVENTS: [&str; 28] = [
+const EVENTS: [&str; 29] = [
     chora_kit::system::EVENT,
     "voice.*",
     "focus.changed",
@@ -665,6 +670,7 @@ const EVENTS: [&str; 28] = [
     "surface.destroyed",
     "surface.changed",
     "surface.detached",
+    "surface.requested",
     "node.requested",
     "output.changed",
     "output.removed",
@@ -727,6 +733,9 @@ impl Plugin for Mc {
             {
                 self.apply(vec![Command::Close { surface: node }])
             }
+            Event::SurfaceRequested {
+                surface, request, ..
+            } => self.requested(&surface, request),
             Event::SurfaceChanged {
                 surface,
                 size: Some(size),

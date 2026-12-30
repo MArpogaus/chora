@@ -550,7 +550,23 @@ impl Mc {
         ]
     }
 
-    /// The boxes of the regions that show in a scene, and of its window.
+    /// The boxes of the regions that show in a scene, and of its window,
+    /// which fills the output while it has the full screen.
+    fn boxes(&self, name: &str, visible: &[Region]) -> Option<Boxes> {
+        let boxes = self.page_boxes(name, visible)?;
+        let window = if self.is_full(name) {
+            self.full_box(
+                visible.contains(&Region::Right),
+                boxes.regions[&Region::Right],
+            )
+        } else {
+            boxes.window
+        };
+        Some(Boxes { window, ..boxes })
+    }
+
+    /// The boxes of the regions that show in a scene, and of its window
+    /// among them.
     /// The header and the footer stand over the text of a page, else
     /// over the app.
     /// A scene without a head, such as of a window that no scene
@@ -559,7 +575,7 @@ impl Mc {
     /// Each side has a box, also one that fades out.
     /// The window of an app scene fills its text block, above the
     /// drawer.
-    fn boxes(&self, name: &str, visible: &[Region]) -> Option<Boxes> {
+    fn page_boxes(&self, name: &str, visible: &[Region]) -> Option<Boxes> {
         let output = self.output.as_ref()?;
         let [w, h] = output.size.map(f64::from);
         let config = &self.settings.value;
@@ -660,6 +676,16 @@ impl Mc {
             .then(|| boxes.regions.get(&Region::Right).copied())?
     }
 
+    /// Whether what a person calls into the column has to bring it back: it
+    /// is hidden, and not only away for a full screen.
+    pub(crate) fn column_is_off(&self) -> bool {
+        let page = self.current.as_deref().filter(|name| self.is_full(name));
+        page.map_or_else(
+            || self.column_box().is_none(),
+            |name| !self.shown(Region::Right, name),
+        )
+    }
+
     /// The box of the chat in the margin column, while it is open, or of
     /// the card of a question, and the column shows.
     pub fn chat_slot(&self) -> Option<[f64; 4]> {
@@ -697,7 +723,7 @@ impl Mc {
     /// The regions with `items` that show in a scene.
     fn visible_in(&self, name: &str, items: &Plan) -> Vec<Region> {
         (items.keys().copied())
-            .filter(|r| self.shown(*r, name))
+            .filter(|r| self.shown(*r, name) && self.has_place(*r, name))
             .collect()
     }
 
@@ -783,7 +809,7 @@ impl Mc {
         let sigs: BTreeMap<Region, String> = (items.iter())
             .map(|(r, plan)| (*r, signature(plan, boxes.regions[r])))
             .collect();
-        let window = (self.windows.get(&name)).map(|s| place(s, boxes.window, self.output_size()));
+        let window = (self.windows.get(&name)).map(|s| self.window_at(&name, s, boxes.window));
         if self.rendered.as_ref() == Some(&key) {
             self.sigs = sigs;
             let mut commands = self.update(&items, &boxes)?;
@@ -929,7 +955,7 @@ impl Mc {
                 let [_, _, width, height] = boxes.regions[region];
                 let window = dock_box(width, height, !region_items.is_empty(), baseline);
                 commands.push(park(surface, &id));
-                commands.extend(place(surface, window, [0, 0]));
+                commands.extend(place(surface, window, false));
                 placed.push(surface.clone());
             }
         }

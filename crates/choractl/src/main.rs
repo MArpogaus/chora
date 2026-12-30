@@ -791,22 +791,11 @@ fn systemd_unit(argv: &[String], token: &str, unit: &str, restart: bool) -> RunS
     }
     let mut started = std::process::Command::new("systemd-run");
     started
-        .args([
-            "--user",
-            "--collect",
-            "--quiet",
-            "--same-dir",
-            "--expand-environment=no",
-            "-pExitType=cgroup",
-            "--unit",
-            unit,
-        ])
+        .args(unit_options(restart))
+        .args(["--unit", unit])
         .env("XDG_ACTIVATION_TOKEN", token)
         .env("DESKTOP_STARTUP_ID", token)
         .args(unit_env());
-    if restart {
-        started.arg("-pRestart=on-failure");
-    }
     let out = started
         .arg("--")
         .args(argv)
@@ -940,6 +929,29 @@ fn restart_program(name: &str) -> Result<(), String> {
     }
     print_line(std::io::stdout(), &serde_json::json!({ "unit": unit }));
     Ok(())
+}
+
+/// The options of a unit of `run`. A program lives as long as one of its
+/// processes, and the kernel that kills one of them for want of memory, such
+/// as a compiler in a terminal or a tab of a browser, ends only that one:
+/// the default of systemd would stop the whole unit. A plugin, which
+/// systemd starts again, keeps that default: it must not stay away while
+/// a program that it started lives on.
+fn unit_options(restart: bool) -> Vec<&'static str> {
+    let mut options = vec![
+        "--user",
+        "--collect",
+        "--quiet",
+        "--same-dir",
+        "--expand-environment=no",
+        "-pExitType=cgroup",
+    ];
+    options.push(if restart {
+        "-pRestart=on-failure"
+    } else {
+        "-pOOMPolicy=continue"
+    });
+    options
 }
 
 /// The environment options of a unit of `run`: the token and the
@@ -1543,6 +1555,15 @@ mod tests {
         assert_eq!(super::classify_start("0"), super::RunStart::Unknown);
         assert_eq!(super::classify_start(""), super::RunStart::Unknown);
         assert_eq!(super::classify_start("not a pid"), super::RunStart::Unknown);
+    }
+
+    /// The kernel ends one process of a terminal or a browser for want of
+    /// memory: systemd leaves the others alone.
+    #[test]
+    fn a_unit_outlives_the_kill_of_one_of_its_processes() {
+        let continues = |restart| super::unit_options(restart).contains(&"-pOOMPolicy=continue");
+        assert!(continues(false), "a program");
+        assert!(!continues(true), "a plugin starts again as a whole");
     }
 
     /// The fallback starts the program as a child, with the activation

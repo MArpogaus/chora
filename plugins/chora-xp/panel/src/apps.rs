@@ -2,7 +2,7 @@
 //! files, in program groups by their main category, as on XP.
 
 use chora_kit::{
-    desktop_entry::{self, Entry, command},
+    desktop_entry::{self, Entry},
     launch::Candidate,
 };
 
@@ -206,7 +206,7 @@ fn group(entries: impl Iterator<Item = Entry>, terminal: &str) -> Vec<Node> {
             .iter()
             .find_map(|c| GROUPS.iter().find(|(main, _)| main == c))
             .map(|(_, name)| *name);
-        let command = command(entry.exec, entry.terminal, terminal);
+        let command = entry.command(terminal);
         let node = Node {
             title: entry.name,
             icon: entry.icon,

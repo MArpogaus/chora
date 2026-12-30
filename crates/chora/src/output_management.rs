@@ -126,6 +126,11 @@ impl OutputManagement {
         }
     }
 
+    /// Every output of the backend, on or off, in the order of arrival.
+    pub fn outputs(&self) -> Vec<Output> {
+        self.heads.iter().map(|h| h.output.clone()).collect()
+    }
+
     /// The names of the outputs that have a head.
     #[cfg(test)]
     pub fn head_names(&self) -> Vec<String> {

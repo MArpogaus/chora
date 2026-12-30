@@ -64,7 +64,7 @@ This table is the one list of node properties.
 | `claim` | all | `[x, y, w, h]` in scene coordinates: the area of the owner as a window manager; a new toplevel can go to it (see [below](#window-managers)); `null` removes the claim |
 | `transform` | all | a 4x4 matrix in column-major order, with the translation at the indices 12 to 14, or the short form translate, scale, rotate |
 | `opacity`, `visible` | all | |
-| `clip` | group, rect, image, shader | `{"radius": r}`: the node and its descendants show only inside its size, with corners rounded by `r` logical pixels, and take pointer input only there; the node becomes a layer; `null` removes the clip |
+| `clip` | group, rect, image, shader | `{"radius": r}`: the node and its descendants show only inside its size, with corners rounded by `r` logical pixels, and take pointer input only there; the node becomes a layer; the popups of the windows in a group that only clips show in front of the group and outside its size; a mesh, an effect, a plane or a 3D context between or around them keeps them inside its own size; `null` removes the clip |
 | `effects` | group, rect, image | up to 8 effects `{"shader": path, "uniforms": {name: number or 2 to 4 numbers}}`; the node becomes a layer, and the core applies the shaders in order; `[]` removes them |
 | `input` | all | `accept`, `pass` or `block`; `pass` and `block` apply to all descendants |
 | `meta` | all | free key/value pairs to tag and find nodes; an empty value removes a key; at most 32 keys, 1 KiB per key or value and 4 KiB in all per node |
@@ -137,7 +137,9 @@ owner and the window manager learn of it from `layers.dropped`, whose
 `keyboard` names such a focused window. During a press, the core maps
 every motion through the plane that the press hit, also outside it; where
 the plane shows the pointer behind the eye, the last point stays. The popups of a window under a
-plane stay inside the geometry of the window. The pin ends with the release
+plane stay inside the geometry of the window. All others stay inside the
+work area of the output that shows the window, those of a fullscreen window
+inside the whole output. The pin ends with the release
 of the last button, when the node leaves the scene or the layer budget
 leaves its plane out, or where another grab takes the pointer: when a popup
 opens during a press, an interactive move starts, or a client starts a drag
@@ -196,7 +198,7 @@ layer in `uniform sampler2D tex` at `varying vec2 v_uv`. `v_uv` is
 the scene does; a flame that rises therefore rises toward small `v_uv.y`.
 A shader node and an effect may use `uniform float alpha`,
 `uniform vec2 size` (the texture size in pixels), `uniform float time`
-(seconds), `uniform float scale` and their own `float` and `vec2` to
+(seconds, from 0 again each hour), `uniform float scale` and their own `float` and `vec2` to
 `vec4` uniforms. `scale` is the number of texture pixels per logical
 pixel, so a radius in logical pixels is `radius * scale`; it drops below
 the output scale for a plane far from the eye, and the core sets it over a
@@ -705,8 +707,8 @@ refuses its virtual outputs, so `cube.open` fails with code 9, and
 without a face it pulls no window out and drops none on one. If the
 call still fails, the window stays a window of the manager that got
 it, at the place that manager chose, and the construct logs the error. So a move from face to face looks like a move inside that window
-manager. `chora-xp` and `chora-mc` grab no `move` and so receive no
-drag.
+manager. `chora-xp` goes on with a drag that it receives, as
+`chora-tiling` does. `chora-mc` grabs no `move` and so receives no drag.
 
 `chora-xp` gives by itself on a virtual output: when the drag of a title
 bar is more than 8 pixels outside the output where it started, the
@@ -803,18 +805,18 @@ node; a plugin reports such runs in the `texts` of its `state.get`.
 
 | Event | Data |
 |-------|------|
-| `surface.created` | a toplevel waits for a plugin: surface id, `app_id`, title, and `decoration`: `server` when the client asked for a frame of the plugins through `xdg-decoration`, `client` when it draws its own. `to` names the window manager that the core reserved it for (see [Window managers](#window-managers)). `pid` is the process of the client as the socket reports it, a hint that a pid namespace can hide; `token` is the activation token that mapped the surface, when one did, and `asked: true` that it carries the last press of the person, who pressed nothing since: they asked for this window, so a look may give it the keyboard over a field that has it. A token only reaches this event when the client asked for activation before its first commit. An activation in the same batch of requests counts too, as in foot. The core sends the event at the end of that batch. `parent` is the surface of the xdg parent of a dialog, as it is at the first commit, when it has one, also of a dialog that another client opens for a window through `xdg-foreign`, as the desktop portal does for a file; a later `set_parent` sends no event. |
-| `surface.changed` | surface id, `app_id`, title, size and `decoration`, after any of them changed; never before the `surface.created` of the surface, which holds what it is by then |
+| `surface.created` | a toplevel waits for a plugin: surface id, `app_id`, title, and `decoration`: `server` when the client asked for a frame of the plugins through `xdg-decoration`, `client` when it draws its own. `to` names the window manager that the core reserved it for (see [Window managers](#window-managers)). `pid` is the process of the client as the socket reports it, a hint that a pid namespace can hide; `token` is the activation token that mapped the surface, when one did, and `asked: true` that it carries the last press of the person, who pressed nothing since: they asked for this window, so a look may give it the keyboard over a field that has it. A token only reaches this event when the client asked for activation before its first commit. An activation in the same batch of requests counts too, as in foot. The core sends the event at the end of that batch. `parent` is the surface of the xdg parent of a dialog, as it is at the first commit, when it has one, also of a dialog that another client opens for a window through `xdg-foreign`, as the desktop portal does for a file; a later parent comes with `surface.changed`. |
+| `surface.changed` | surface id, `app_id`, title, size, `decoration` and `parent`, after any of them changed; `parent` is the surface of the xdg parent now, and absent without one: the desktop portal names the window that asks only after the first commit of its dialog; never before the `surface.created` of the surface, which holds what it is by then |
 | `surface.destroyed`, `surface.detached` | surface id. `surface.destroyed` follows only a `surface.created`. A toplevel that its client unmaps with a commit without a buffer also counts as destroyed. At its next initial commit, the core sends `surface.created` with the same id. After a `remove` with `to`, only `to` gets `surface.detached`. When `to` disconnects, or does not attach the surface within 5 seconds, the surface is free again, and all clients get `surface.detached`. With `resume`, a disconnect frees it at the end of the grace time. |
 | `focus.changed` | the focused surface changed, by a `focus` of a client or by the core: `surface`, or `null`. Window managers draw their frames from it (D55). A node that takes the keyboard with `focus_node` sends none: the focused surface stays, and the keyboard returns to it when the node lets go. |
 | `focus.node` | a node took the keyboard with `focus_node`, or no node has it any more (its client let go, a click, the lock, its client went): `node` and its `owner`, or both `null`. The focused surface stays, so a window manager whose window is that surface learns here that another client holds the keys meanwhile, and says so in `state.get` (one holder, I3). |
-| `surface.requested` | surface id and `request`: `activate`, `close`, `fullscreen`, `unfullscreen`, `maximize`, `unmaximize` or `minimize`; a client or a taskbar asks, and plugins decide |
+| `surface.requested` | surface id and `request`: `activate`, `close`, `fullscreen`, `unfullscreen`, `maximize`, `unmaximize` or `minimize`; a client or a taskbar asks, and plugins decide. `asked: true` on an `activate` says that the person stands behind it and pressed nothing since: a taskbar asks, the activation token names the last press that its client got, or it answers their last command, a click on a node or a bar or a start whose token still waits, for at most 10 s. Without `asked`, the client asks on its own, maybe while the person types elsewhere, so a look only marks the window |
 | `node.requested` | a client asks to change a node of another client: `node`, the asking `client`, `action` and `args`. The actions are `focus`, `move`, `resize`, `close` and `update`, with the arguments of the command; the arguments of `update` are its props. The core checks the props before it sends the request. Only the owner of the node gets it, and decides by doing the change or not (D31). An `update` of an owner that does not subscribe to `node.requested` fails with the error `belongs to`. Other changes of a foreign node stay refused. |
 | `input.key` | the grabbed `binding` and its `state`: `pressed` each time its key goes down with its modifiers, `released` once when Ctrl, Alt or Super of the binding goes up; the press of a button or key binding of another client ends a binding of a lone modifier, such as `Super+Super_L`, without a `released`, so a drag or a chord with Super is no tap of Super; `injected: true` when the key came from `input.inject`, which a client that takes a key for the user, such as a confirmation, must ignore (see [IPC methods](#ipc-methods)) |
 | `input.ungrabbed` | a grab ended, with `input.ungrab`, with its connection (exit or crash of the holder) or with the revoke of `input.grab-any`: the `binding` as the client grabbed it, to every connection that subscribed to it (D117). A client that was refused a binding because another client holds it asks again on it. A `move` grab is not told. A button binding that window managers share (D55) is told while another window manager still holds it, so a client that hears the event may not get the binding yet and must be ready for another refusal |
 | `input.button`, `input.moved` | the button of a grabbed button binding went down or up, or the pointer moved while it is down: `binding`, `state` (not for `input.moved`), `position` in scene coordinates, `output` and `local`, the position in the output; at the press of `move`, `surface`, the window that asked for the move, and after a `give_grab` also `grab` with `point`, `velocity` and `wobble` as the giver sent them; only to the connection of the grab; `injected: true` (absent otherwise) when the press of the grab, or for `input.moved` the move, came from `input.inject`, which a window manager that takes a drag for the user must ignore |
 | `node.key` | a key while a node of the client has the keyboard focus: node, keysym name, Linux code, state, modifiers and text (see [Keyboard focus of nodes](#keyboard-focus-of-nodes)) |
-| `pointer.entered`, `pointer.left` | the pointer came over or left the top node under it that takes input: node, and for `pointer.entered` `moved`: false when the scene moved under a pointer that stood still; not during a drag of a node or while locked; `pointer.entered` has `injected: true` when the move of the pointer came from `input.inject`, which a client that takes a hover for the user, such as a window manager that focuses the window under the pointer, must ignore; `pointer.left` has no flag, as it only ends a hover |
+| `pointer.entered`, `pointer.left` | the pointer came over or left the top node under it that takes input: node, and for `pointer.entered` `moved`: false when the scene moved under a pointer that stood still; not during a drag of a node, while a menu of a program is open or while locked; `pointer.entered` has `injected: true` when the move of the pointer came from `input.inject`, which a client that takes a hover for the user, such as a window manager that focuses the window under the pointer, must ignore; `pointer.left` has no flag, as it only ends a hover |
 | `pointer.pressed` | a button went down over a node that takes input: node, Linux button code, position in scene coordinates, or in output coordinates for a node under `screen:NAME`, `local`, the point in the coordinates of the node (the geometry origin for a window), and the `modifiers` that are down; `injected: true` when the press came from `input.inject` (absent otherwise), which a client that takes a press for the user must ignore |
 | `pointer.moved`, `pointer.released` | after a press over a rect or an image, until the button goes up: node, position, `local`, modifiers and `time`, the time of the input in milliseconds of the monotonic clock, from which a client takes the speed of a drag. `time` is a 32-bit count: it starts again at 0 after 2^32 ms, about 49.7 days, so a client compares only the times of one press. A move that follows a change of the scene under a pointer that rests has the time of the last input. A `time` of 0 means that the time is not known, and a client uses its own clock then; `pointer.released` with the button. `injected: true` marks a move or a release that came from `input.inject`; a client that takes a drag for the user ignores it. `local` is the point of the plane of the node that the pointer shows, also outside the node; it stays at the last point while the plane shows the pointer behind the eye, and each coordinate stops at 10^6 near the horizon of the plane; for a node with a mesh, `local` is the point of the flat quad of its size under its transform, in a press as in a drag |
 | `pointer.scroll` | the wheel or the touchpad scrolled over a rect, an image or a shader node: node, position, `dx` and `dy` in logical pixels, `discrete` wheel steps, `source` (`wheel`, `finger`, `continuous` or `wheel_tilt`) and modifiers; only to the owner of the node; `injected: true` when the scroll came from `input.inject`, which a client that takes a scroll for the user must ignore |
@@ -905,9 +907,13 @@ expects (D59). Each warning has a stable `code`, the `node` and a short
 | `deaf_surface` | an `attach` or a `move` puts a surface under an ancestor with `input: pass` or `block`; the surface gets no pointer input |
 | `layer_over_budget` | after a `create`, `update`, `animate`, `attach` or `move`, the layer textures of a layer node and its descendants need more pixels than the budget of one frame on every output; the core counts them at the smallest scale of the outputs. The node is the named node or its outermost layer ancestor that passes the budget, so a child added under a big layer warns for that layer. No frame draws the node |
 
-The pixel budget of a frame is 64 Mi pixels. The layers that do not fit
-into a frame because of other layers are no warning: the event
-`layers.dropped` tells them when the frame shows.
+The pixel budget of a frame is 64 Mi pixels on an output of up to 1920x1200
+physical pixels. On a larger output it grows with the pixels, up to 128 Mi.
+When it is short, the decorations stay out first: a rect or a shader node
+without children that reads no node and no output, and is not in the band
+`background`, takes only what the other layers of the frame leave. The
+layers that do not fit into a frame because of other layers are no warning:
+the event `layers.dropped` tells them when the frame shows.
 
 `choractl apply FILE` reads one list of commands as JSON, from standard
 input when the file is `-`. It prints nothing when it applied and the
@@ -1108,6 +1114,11 @@ release of that press go to the same client. Revoking
 `input.grab-any` drops the registrations of grabs that need no modifier
 and ends a held one.
 
+A key of a binding is the keysym of the key without Shift, so
+`Super+Shift+7` names Shift. A symbol that the layout has only with Shift
+needs no Shift in the binding: `Super+slash` is Super, Shift and 7 on a
+German keyboard, unless a client binds `Super+Shift+7` itself.
+
 A key grab is held from the press of its key until one of its modifiers
 Ctrl, Alt or Super goes up; a grab without any of them ends with the
 release of its own key. Shift does not end a key grab. Each press of
@@ -1242,7 +1253,9 @@ the main socket, which has mode 0700. The core refuses a directory that
 another user owns, that has group or other bits, or that is a symlink,
 and logs the reason. `capabilities` says what a
 connection through it may do; `clients.yaml` and `clients up` fill it
-in. `choractl clients create agent` prints its path:
+in. `choractl clients create agent` prints its path. A program connects
+through it with that path in `CHORA_SOCKET`. The main socket then refuses
+the name with code 7:
 
 ```json
 {"jsonrpc": "2.0", "id": 1, "method": "clients.create", "params": {"name": "agent", "capabilities": ["screen.capture"]}}
@@ -1341,7 +1354,7 @@ socket, with these exceptions:
   name.
 - The input method needs the grant `input.inject`.
 - Output management, the session lock, both foreign toplevel protocols,
-  the security context manager, idle inhibit and idle notify are not
+  the importer of `xdg-foreign`, the security context manager, idle inhibit and idle notify are not
   offered. On Wayland the client cannot lock the session, list the
   windows, control the windows of others, open a socket of its own or
   keep the screen awake. On `ipc.sock`, `focus_node` and `focus` take the
@@ -1466,8 +1479,15 @@ whose origin is (0, 0), or in the coordinates of the node.
 - A capture fails while the session is locked, and when the PNG file is
   larger than 5 MiB; a smaller `max_side` helps then.
 
-`choractl capture FILE` saves a picture, for example
-`choractl --name agent capture --node s1 window.png`.
+`choractl capture FILE` saves a picture. The name of `--name` needs a
+grant, and it must be a name of its own: that of a client socket or of a
+running `choractl mcp`, such as `agent`, fails with code 7 (see
+[Client sockets](#client-sockets)):
+
+```console
+$ choractl grant shots screen.capture
+$ choractl --name shots capture --node s1 window.png
+```
 
 ## Recording
 
@@ -1605,7 +1625,9 @@ scale the scene shows:
   answers ok or the error, without sending input.
 
 `choractl inject` reads the list of events as JSON, for example
-`echo '[{"text": {"text": "ls\n"}}]' | choractl --name agent inject`.
+`echo '[{"text": {"text": "ls\n"}}]' | choractl --name typist inject` after
+`choractl grant typist input.inject`. As for a capture, the name is one of
+its own.
 `choractl inject --dry-run` checks the events without sending input.
 
 ## Plugin methods
@@ -1683,7 +1705,8 @@ the file that it points to gets the settings. `settings.set` answers all
 settings. A
 wrong value gets the error `-32602` and changes nothing. A change that the
 plugin cannot apply is taken back and not saved, also by `settings.reload`. A change that the plugin cannot save
-stays applied until the next start, and the caller gets the error.
+stays applied until the next start, and the caller gets the error. That
+includes a file with an edit by hand that no `settings.reload` took.
 In `methods.list`, the schema of `settings.set` lists every setting.
 On a client socket, `settings.set` and `settings.reload` need the
 capability `methods.privileged` besides `methods.call`.
@@ -1812,7 +1835,7 @@ there is no session bus) the two methods still serve the plugins.
 
 | Method | Parameters | Result |
 |--------|------------|--------|
-| `notify.show` | `summary`, the bold title (required); `body`, the text under it; `app`, the caller; `icon`, a name of the icon theme or a path; `replaces`, the id of an earlier notice to replace in place, or null (a notice with the same words that still shows or waits is replaced all the same); `expire_ms`, how long it shows: `-1` (the default) for the shortest time of the settings, another time is kept as it is, and such a notice shows at once, before the one on screen, which comes back after it; `0` until a click; `urgency`, `normal` or `critical` (a critical one stays until a click, whatever `expire_ms` says) | `{id}`, the id of the notice; it shows after the cards before it, but one that ends by itself never waits for one that does not |
+| `notify.show` | `summary`, the bold title (required); `body`, the text under it; `app`, the caller; `icon`, a name of the icon theme or a path; `replaces`, the id of an earlier notice to replace in place, or null (a notice with the same words that still shows or waits is replaced all the same); `expire_ms`, how long it shows: `-1` (the default) for the shortest time of the settings, another time is kept as it is, and such a notice shows at once, before the one on screen, which comes back after it; `0` until a click; `urgency`, `normal` or `critical` (a critical one stays until a click, whatever `expire_ms` says) | `{id}`, the id of the notice; it shows after the cards before it, a critical one after the card on screen; one that ends by itself waits for no click, only for the turn of each critical one, the shortest time |
 | `notify.close` | `id` | null; the notice goes, from the screen or from the queue |
 | `notify.press` | `id` | null; what a click on the card does: the default action of the notice, then it goes |
 | `notify.print` | `view`, the client name and look of a view, and `on` | null; while `on`, no card shows as long as the look of the view is on the screen, and the view hears `notify.changed` with `view` and `notices`, each with `id`, `summary`, `body` and `urgent`. It ends when the view goes |

@@ -373,6 +373,8 @@ makes way once: at the step back it
 glides beside the cube, so that the cube shows whole and no window is lost
 behind it, and there it stays, also through a step in: the face fills the
 screen then, and the pane shows beside the cube again after the step back.
+When the cube closes, each pane that made way glides back to where it stood,
+unless a person moved it meanwhile.
 The key of the cube, `Super+C`, with a cube open steps back to
 its overview from a pane and from a face (co-84), and stood back it steps
 in as `Return` does: one key toggles the cube (co-84 r2). `Alt+Escape` out

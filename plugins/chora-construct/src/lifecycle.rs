@@ -178,7 +178,7 @@ pub(crate) mod tests {
             surface,
         },
     };
-    use chora_scene::{Event, Node};
+    use chora_scene::{Event, Node, SurfaceRequest};
 
     use crate::{Construct, NAME, config};
 
@@ -521,6 +521,122 @@ pub(crate) mod tests {
         assert_eq!(chora_kit::testing::phases(&core.model(), NAME).len(), 0);
     }
 
+    /// The program list that was closed without a choice stays armed no
+    /// more, and a dialog is never the program that was chosen: neither
+    /// takes the camera and the keyboard from the window in use. The window
+    /// that comes while the list still waits for it does.
+    #[test]
+    fn a_window_after_a_dismissed_launcher_takes_nothing_from_the_window_in_use() {
+        let other = |id: &str| chora_kit::testing::created_by(id, "mail", Some(NAME), None);
+        for (goes, event, lands) in [
+            (true, other("s3"), "s1"),
+            (false, created_child("s3", "s2"), "s1"),
+            (false, other("s3"), "s3"),
+        ] {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, &format!("dismissed-{lands}-{goes}"));
+            for id in ["s1", "s2"] {
+                surface(&core.model(), id);
+                construct.event(created(id, None)).unwrap();
+            }
+            construct.fly_in(0).unwrap();
+            construct.flown = crate::camera::take_flight(&mut construct.glide);
+            construct.event(focus_changed(Some("s1"))).unwrap();
+            construct.launched = Some(std::time::Instant::now());
+            if goes {
+                let name = chora_kit::launcher::CLIENT.to_owned();
+                construct.event(Event::ClientDisconnected { name }).unwrap();
+            }
+            surface(&core.model(), "s3");
+            construct.event(event).unwrap();
+            let last = core.model().lock().unwrap().focuses.last().cloned();
+            assert_eq!(construct.inside().as_deref(), Some(lands), "goes: {goes}");
+            assert_eq!(last, Some(Some(lands.into())), "goes: {goes}");
+        }
+    }
+
+    /// A program that asks for full screen, as a video or a presentation
+    /// does, is told so and fills the output when the camera is in it, also
+    /// from a pane of another size, which it gets back at the end.
+    #[test]
+    fn a_program_that_asks_for_full_screen_fills_the_output() {
+        assert!(crate::EVENTS.contains(&"surface.requested"));
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "full-screen");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.panes[0].size = [500.0, 400.0];
+        construct.fly_in(0).unwrap();
+        let into = construct.glide.take().and_then(|g| g.into).unwrap();
+        construct.snap(into).unwrap();
+        let said = core.record(|_, params| Some(params.to_string()));
+        for (request, size, state, x) in [
+            (SurfaceRequest::Fullscreen, [800, 600], "fullscreen", 0.0),
+            (SurfaceRequest::Unfullscreen, [500, 400], "maximized", 150.0),
+        ] {
+            said.lock().unwrap().clear();
+            let surface = "s1".to_owned();
+            construct
+                .event(Event::SurfaceRequested {
+                    surface,
+                    request,
+                    asked: false,
+                })
+                .unwrap();
+            let asked = serde_json::json!({"configure":
+                {"size": size, "states": [state], "surface": "s1"}});
+            let said = said.lock().unwrap().join("\n");
+            assert!(said.contains(&asked.to_string()), "{state}: {said}");
+            assert_eq!(construct.panes[0].size, size.map(f64::from));
+            let model = core.model();
+            let model = model.lock().unwrap();
+            let at = *(model.scene.node("s1").unwrap().props.transform).matrix();
+            assert!((at[12] - x).abs() < 1e-9, "{state}: at {}", at[12]);
+        }
+    }
+
+    /// Another scale or another screen: a window that filled the output is
+    /// asked for the new size, and the one that the camera is in lies on the
+    /// output, not over its edge. A window of another size keeps it.
+    #[test]
+    fn the_windows_fit_the_output_that_changed() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "output-fits");
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        construct.panes[1].size = [500.0, 400.0];
+        construct.fly_in(0).unwrap();
+        construct.flown = crate::camera::take_flight(&mut construct.glide);
+        let said = core.record(|_, params| Some(params.to_string()));
+        let mut smaller = output("test");
+        smaller.size = [1024, 640];
+        construct
+            .event(Event::OutputChanged { output: smaller })
+            .unwrap();
+        let said = said.lock().unwrap().join("\n");
+        let asked = |id: &str| {
+            said.contains(&format!(
+                r#""configure":{{"size":[1024,640],"states":["maximized"],"surface":"{id}""#
+            ))
+        };
+        assert!(asked("s1"), "{said}");
+        assert!(
+            !said.contains(r#""surface":"s2""#),
+            "s2 has a size of its own"
+        );
+        assert_eq!(construct.panes[0].size, [1024.0, 640.0]);
+        assert_eq!(construct.panes[1].size, [500.0, 400.0]);
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let at = model.scene.node("s1").unwrap().props.transform;
+        assert_eq!(at, chora_scene::Transform::translate(0.0, 0.0, 0.0));
+        let pane = &construct.panes[0];
+        let shows = crate::space::fly_in(&construct.lens, pane.at, pane.yaw);
+        assert_eq!(construct.pose, shows, "the camera shows it at 1:1");
+    }
+
     /// co-27 (D66): the window of a program that an overlay construct
     /// started is a pane of it even when the core reserved the surface for
     /// the window manager below (tiling), as the overlay only shows it: the
@@ -811,6 +927,120 @@ pub(crate) mod tests {
             Some(None),
             "an unrelated window gives them to the walk"
         );
+    }
+
+    /// A dialog of the window that the camera is in (the first save, or
+    /// "Save changes?" at the end) blocks that window, so the camera and the
+    /// keyboard go into the dialog, and back into the window when it closes,
+    /// also from a dialog of a dialog.
+    #[test]
+    fn the_camera_goes_into_a_dialog_of_its_window_and_back_after_it() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "flown-then-dialog");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.fly_in(0).unwrap();
+        construct.flown = crate::camera::take_flight(&mut construct.glide);
+        construct.event(focus_changed(Some("s1"))).unwrap();
+        let back = construct.stand();
+        let last = || core.model().lock().unwrap().focuses.last().cloned();
+        for (child, parent) in [("s2", "s1"), ("s3", "s2")] {
+            surface(&core.model(), child);
+            construct.event(created_child(child, parent)).unwrap();
+            construct.event(focus_changed(Some(child))).unwrap();
+            assert_eq!(construct.inside().as_deref(), Some(child));
+            assert_eq!(last(), Some(Some(child.into())), "{child} has the keys");
+        }
+        for (child, parent) in [("s3", "s2"), ("s2", "s1")] {
+            let surface = child.to_owned();
+            construct
+                .event(Event::SurfaceDestroyed { surface })
+                .unwrap();
+            assert_eq!(construct.inside().as_deref(), Some(parent));
+            assert_eq!(last(), Some(Some(parent.into())), "{parent} has them again");
+        }
+        assert_eq!(construct.stand(), back, "the step back stays where it was");
+    }
+
+    /// The user Marek (12-30, C1): on the step back out of a window the
+    /// first window came under the pointer that stood still, and it had the
+    /// mark in place of the window in use. Only a hand that moves the
+    /// pointer marks another one.
+    #[test]
+    fn the_window_stepped_out_of_stays_marked_under_a_resting_pointer() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "marked-after-out");
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        construct.pointer = Some([640.0, 400.0]);
+        construct.fly_in(1).unwrap();
+        construct.flown = crate::camera::take_flight(&mut construct.glide);
+        construct.event(focus_changed(Some("s2"))).unwrap();
+        construct.fly_out().unwrap();
+        construct.pose = construct.target();
+        for (moved, marked) in [(false, 1), (true, 0)] {
+            construct
+                .event(Event::PointerEntered {
+                    node: "s1".into(),
+                    moved,
+                    injected: false,
+                })
+                .unwrap();
+            assert_eq!(construct.focus(), Some(marked), "moved: {moved}");
+        }
+    }
+
+    /// A pane past the leash, where the close of a cube leaves some.
+    fn past_the_leash(construct: &mut Construct, i: usize, x: f64) {
+        construct.panes[i].at = [x, construct.radius() * 1.2];
+        construct.comes.clear();
+        construct.unfilled.clear();
+    }
+
+    /// The user Marek (12-30, C2 and C4): a click on a window that a cube
+    /// had moved past the leash gave it the keyboard, but no frame, and it
+    /// stayed pale in the fog, while the one in the middle looked active.
+    /// The next move of the camera even took the keyboard away.
+    #[test]
+    fn a_far_window_with_the_keyboard_is_marked_and_keeps_it() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "far-marked");
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        past_the_leash(&mut construct, 1, 900.0);
+        construct.event(focus_changed(Some("s2"))).unwrap();
+        construct.walk_keys = false;
+        construct.frame().unwrap();
+        let marked = |c: &Construct| c.sent.as_ref().and_then(|look| look.focus.clone());
+        assert_eq!(marked(&construct), Some(construct.panes[1].name.clone()));
+        construct.unseen_focus_to_walk().unwrap();
+        assert_eq!(construct.typed_into(), Some(1), "it keeps the keyboard");
+    }
+
+    /// The user Marek (12-30, C5): after three closes `Super+x` said that
+    /// no window is marked, with the fourth in plain view past the leash.
+    /// The nearest window on the screen is marked, a near one first.
+    #[test]
+    fn the_last_window_in_view_is_marked_however_far_it_stands() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "far-last");
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        past_the_leash(&mut construct, 0, 0.0);
+        construct.panes[1].at = [700.0, 2000.0];
+        assert_eq!(construct.focus(), Some(1), "the near one comes first");
+        construct
+            .event(Event::SurfaceDestroyed {
+                surface: "s2".into(),
+            })
+            .unwrap();
+        assert_eq!(construct.focus(), Some(0), "then the far one");
     }
 
     /// A new pane that is the child of a window other than the pressed

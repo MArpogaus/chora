@@ -269,7 +269,7 @@ answers, is a no.
 `speaking` or `working` (listening while a coding task runs). A dot at
 the bottom right of the first output shows it too (`indicator`): blue
 listens, red records, amber thinks, violet asks, green speaks, teal
-works, gray sleeps. The agent emits its state as the event `voice.state`
+works, gray sleeps or has a muted mic. The agent emits its state as the event `voice.state`
 and each spoken sentence as `voice.say` (D65); `chora-mc` follows
 them, so its agents scene and its HUD show it, and
 `choractl events voice.*` prints them. The log has one line per stage with
@@ -425,9 +425,12 @@ home in `~/.config/sandbox-agent-home` (`AGENT_SANDBOX_HOME`). Configure
 the agent there, for example the model of opencode; an agent that is
 installed in your home directory is not there. `/tmp`, `/run` and the
 runtime directory are empty, so the agent reaches no socket of chora,
-Wayland or D-Bus. It has no network: an agent that calls its model over
-the network needs `sandbox_cmd: [agent-sandbox.sh, --net]`. It refuses
-the home directory as a project. `tests/agent-sandbox.sh` checks all
+Wayland, X11 or D-Bus. It has no network: an agent that calls its model over
+the network needs `sandbox_cmd: [agent-sandbox.sh, --net]`. It then
+reaches the abstract sockets of the host too, so `chora-xwayland` starts
+the X server without one. An X server of another desktop on the same host
+can still have one. The sandbox refuses
+the home directory and each folder above it as a project. `tests/agent-sandbox.sh` checks all
 that. `{dir}` and
 `{project}` in `agent_cmd` are replaced by the project. The projects
 are those of `agent_projects` and the directories of
@@ -449,7 +452,7 @@ Use it like this:
 - A permission request of an agent is spoken as "Atlas wants to edit
   notes.txt. Allow?". Say yes or no (or "Atlas, yes"), or call
   `voice.confirm` (privileged). No answer within `agent_permission_s`
-  (120 s) from when it is spoken is a no.
+  (120 s) from when it is spoken is a no; while the agent sleeps, the question waits.
 - "Was macht Atlas?" The LLM calls `agent_status`: state, task, plan,
   question and last words. `agent_stop` ends the agent.
 

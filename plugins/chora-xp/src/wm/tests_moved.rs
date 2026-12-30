@@ -14,7 +14,7 @@ use chora_kit::{
 use serde_json::{Value, json};
 
 /// An event as the core sends it.
-fn wire(event: Value) -> Event {
+pub(super) fn wire(event: Value) -> Event {
     serde_json::from_value(event).expect("an event of the core")
 }
 
@@ -463,6 +463,26 @@ mod keys {
         assert!(wm.windows.iter().all(|w| !w.minimized), "and back");
     }
 
+    /// Super+d on a second desktop shows that one, and each desktop brings
+    /// its own windows back.
+    #[test]
+    fn super_d_works_on_the_desktop_that_shows() {
+        let (mut wm, _methods) = wm_on_fake_core("keys-desktops");
+        own_window(&mut wm, "s1");
+        wm.key("Super+d");
+        wm.show_desktop(1);
+        own_window(&mut wm, "s2");
+        let away = |wm: &Wm| ["s1", "s2"].map(|s| wm.windows[wm.index(s).unwrap()].minimized);
+        wm.key("Super+d");
+        assert_eq!((wm.desktop, away(&wm)), (1, [true, true]));
+        wm.show_desktop(0);
+        wm.key("Super+d");
+        assert_eq!((wm.desktop, away(&wm)), (0, [false, true]));
+        wm.show_desktop(1);
+        wm.key("Super+d");
+        assert_eq!((wm.desktop, away(&wm)), (1, [false, false]));
+    }
+
     /// Alt+Tab opens the switcher with the windows of the desktop, moves
     /// its choice on each further press, and its release activates the
     /// choice.
@@ -742,6 +762,89 @@ mod fake_core_with_scene {
     }
 }
 
+/// The dialogs that a program opens over its window.
+mod family {
+    use super::*;
+    use chora_kit::testing::{FakeCore, created, created_child, surface};
+
+    /// An editor with its question, and another program over both.
+    fn editor_and_question(core: &FakeCore, tag: &str) -> Wm {
+        let mut wm = wm_on_kit_core(core, tag);
+        for (id, event) in [
+            ("s1", created("s1", None)),
+            ("s2", created_child("s2", "s1")),
+            ("s3", created("s3", None)),
+        ] {
+            surface(&core.model(), id);
+            wm.event(event).unwrap();
+            let commands = wm.resized(id, [400, 300]);
+            wm.apply(commands).unwrap();
+        }
+        wm
+    }
+
+    /// The groups of the windows in the scene, the lowest first.
+    fn stack(core: &FakeCore) -> Vec<String> {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let desk = model.scene.node("xp-desk-0").expect("the desktop");
+        desk.children.clone()
+    }
+
+    /// A maximized editor asks "Save changes?" in a dialog, and the person
+    /// clicks the editor beside it: the dialog stays above. The editor has
+    /// the keyboard, as a dialog to find a word leaves it there too.
+    #[test]
+    fn a_window_that_is_raised_takes_its_dialogs_above_it() {
+        let core = FakeCore::start().selecting();
+        let mut wm = editor_and_question(&core, "family-raise");
+        let mut commands = wm.request("s1", SurfaceRequest::Maximize);
+        commands.extend(wm.activate("s1"));
+        wm.apply(commands).unwrap();
+        assert_eq!(stack(&core), ["xp-win-s3", "xp-win-s1", "xp-win-s2"]);
+        assert_eq!(wm.focused.as_deref(), Some("s1"));
+    }
+
+    /// What `state.get` tells of the stack, and what a restart finds.
+    #[test]
+    fn the_state_and_a_restart_know_the_dialog_above_its_window() {
+        let core = FakeCore::start().selecting();
+        core.outputs(json!([fake_output()]));
+        let mut wm = editor_and_question(&core, "family-state");
+        wm.activate("s1");
+        let state = wm.state_value();
+        let windows = state["windows"].as_array().unwrap().iter();
+        let ids: Vec<&Value> = windows.map(|w| &w["surface"]).collect();
+        assert_eq!(ids, ["s3", "s1", "s2"]);
+        let commands = wm.keep_for_restart();
+        wm.apply(commands).unwrap();
+        drop(wm);
+        let mut again = wm_on_kit_core(&core, "family-again");
+        let commands = again.activate("s1");
+        again.apply(commands).unwrap();
+        assert_eq!(stack(&core), ["xp-win-s3", "xp-win-s1", "xp-win-s2"]);
+    }
+
+    /// The dialog that lies above its window does not take the place of the
+    /// window in Alt+Tab, nor its keyboard when another window goes or the
+    /// person comes back from another desktop.
+    #[test]
+    fn a_window_under_its_dialog_stays_the_one_in_use() {
+        let core = FakeCore::start().selecting();
+        let mut wm = editor_and_question(&core, "family-use");
+        wm.activate("s1");
+        wm.switch(1);
+        let chosen = wm.switcher.as_ref().map(|s| s.chosen().to_owned());
+        assert_eq!(chosen.as_deref(), Some("s3"), "the other program");
+        wm.choose_switched();
+        wm.minimize("s3");
+        assert_eq!(wm.focused.as_deref(), Some("s1"), "after a minimize");
+        wm.show_desktop(1);
+        wm.show_desktop(0);
+        assert_eq!(wm.focused.as_deref(), Some("s1"), "after a turn");
+    }
+}
+
 mod output {
     use super::*;
 
@@ -762,6 +865,37 @@ mod output {
         let win = wm.windows.last_mut().unwrap();
         win.pos = pos;
         win.size = Some(size);
+    }
+
+    /// Another scale of the left screen moves the right one in the layout.
+    /// Each window stays at its place on its screen, whichever screen the
+    /// core tells of first.
+    #[test]
+    fn the_windows_of_a_screen_that_moves_in_the_layout_go_along() {
+        let layout = |scale: i32| {
+            let left = output_named("X", [0, 0], [1920 / scale, 1200 / scale]);
+            let right = output_named("Y", [1920 / scale, 0], [1920, 1080]);
+            [left, right]
+        };
+        for order in [[0, 1], [1, 0]] {
+            let core = chora_kit::testing::FakeCore::start().selecting();
+            let now = std::sync::Arc::new(std::sync::Mutex::new(layout(2)));
+            let list = std::sync::Arc::clone(&now);
+            core.outputs_by(move || serde_json::json!(*list.lock().unwrap()));
+            let mut wm = wm_on_kit_core(&core, &format!("layout-{}", order[0]));
+            placed(&mut wm, "left", [100, 100], [400, 300]);
+            placed(&mut wm, "right", [960 + 40, 100], [400, 300]);
+            for (scale, x) in [(1, 1960), (2, 1000)] {
+                let screens = layout(scale);
+                now.lock().unwrap().clone_from(&screens);
+                for i in order {
+                    let output = screens[i].clone();
+                    wm.event(Event::OutputChanged { output }).unwrap();
+                }
+                let places: Vec<_> = wm.windows.iter().map(|w| w.pos).collect();
+                assert_eq!(places, [[100, 100], [x, 100]], "{order:?} at {scale}");
+            }
+        }
     }
 
     /// A smaller output keeps its windows: one that does not fit shrinks,
@@ -805,6 +939,63 @@ mod output {
         );
     }
 
+    /// Restore after the output became smaller: the window comes back on
+    /// the screen, not at its old place beyond the edge.
+    #[test]
+    fn a_maximized_window_is_restored_onto_the_smaller_output() {
+        let (mut wm, _methods) = wm_on_fake_core("output-restore");
+        placed(&mut wm, "s1", [1000, 500], [300, 200]);
+        placed(&mut wm, "s2", [10, 10], [300, 200]);
+        for id in ["s1", "s2"] {
+            wm.toggle_maximize(id);
+        }
+        let output = output_named("X", [0, 0], [640, 400]);
+        wm.event(Event::OutputChanged { output }).unwrap();
+        for id in ["s1", "s2"] {
+            wm.toggle_maximize(id);
+        }
+        let frame = wm.windows[0].rect();
+        assert_eq!(window::inside(frame, wm.work_area()), frame);
+        assert_eq!(wm.windows[0].size, Some([300, 200]));
+        assert_eq!(wm.windows[1].pos, [10, 10], "it was inside");
+    }
+
+    /// The taskbar that hides itself slides in and out, and the core tells
+    /// the other work area each time: the room for windows is the same for
+    /// xp, so a window or a dialog over the edge of the screen stays there.
+    #[test]
+    fn a_window_over_the_edge_stays_there_as_the_taskbar_comes_and_goes() {
+        let with = |reserved: i32| {
+            let mut output = output_named("X", [0, 0], [1280, 800]);
+            output.work_area[3] -= reserved;
+            output.default_work_area = output.work_area;
+            output
+        };
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        let list = std::sync::Arc::new(std::sync::Mutex::new([with(0)]));
+        let now = std::sync::Arc::clone(&list);
+        core.outputs_by(move || serde_json::json!(*now.lock().unwrap()));
+        let mut wm = wm_on_kit_core(&core, "output-auto-hide");
+        let told = |wm: &mut Wm, reserved: i32| {
+            wm.reserved.insert("X".into(), reserved);
+            let output = with(reserved);
+            *list.lock().unwrap() = [output.clone()];
+            wm.event(Event::OutputChanged { output }).unwrap();
+        };
+        told(&mut wm, 30);
+        placed(&mut wm, "s1", [1100, 100], [400, 300]);
+        wm.open_help(0);
+        let dialog = wm.panels[0].window();
+        dialog.press(&mut wm.theme, "xp-dlg-help-title", [0.0, 0.0]);
+        dialog.drag([600.0, 300.0], [0, 0, 1280, 770]);
+        let before = (wm.windows[0].rect(), wm.panels[0].window_ref().frame());
+        for reserved in [2, 30] {
+            told(&mut wm, reserved);
+            let now = (wm.windows[0].rect(), wm.panels[0].window_ref().frame());
+            assert_eq!(now, before, "with {reserved} pixels reserved");
+        }
+    }
+
     /// The windows of a large monitor that goes show whole on the screen of
     /// the laptop, also one that is minimized; one larger than the screen
     /// takes its size.
@@ -831,6 +1022,56 @@ mod output {
                 window.rect()
             );
         }
+    }
+
+    /// The frames of the dialogs of every desktop.
+    fn dialogs(wm: &mut Wm) -> Vec<Rect> {
+        let mut frames = Vec::new();
+        for desktop in 0..DESKTOPS {
+            wm.show_desktop(desktop);
+            frames.extend(wm.panels.iter().map(|p| p.window_ref().frame()));
+        }
+        frames
+    }
+
+    /// The Control Panel on the monitor that goes, and Help there on another
+    /// desktop, show on the screen that is left; the core hears it.
+    #[test]
+    fn the_dialogs_of_a_monitor_that_goes_show_whole() {
+        let (mut wm, _methods) = wm_on_fake_core("output-dialogs");
+        let far = output_named("Y", [1280, 0], [1280, 800]);
+        wm.event(Event::OutputChanged { output: far }).unwrap();
+        wm.open_date_dialog([1280, 0, 1280, 770]);
+        wm.show_desktop(1);
+        wm.open_control_panel([1280, 0, 1280, 770]);
+        let commands = wm.output_removed("Y");
+        for dialog in ["xp-dlg-datetime", "xp-dlg-control"] {
+            let told = |c: &Command| {
+                matches!(c, Command::Update { id, props } if id == dialog
+                    && props.transform.is_some())
+            };
+            assert!(commands.iter().any(told), "{dialog}: {commands:?}");
+        }
+        let area = wm.work_area();
+        for frame in dialogs(&mut wm) {
+            assert_eq!(window::inside(frame, area), frame, "in {area:?}");
+        }
+    }
+
+    /// Apply of a larger scale in Display Properties: its buttons are still
+    /// on the screen. A dialog that is inside stays where it is.
+    #[test]
+    fn a_dialog_stays_on_an_output_that_becomes_smaller() {
+        let (mut wm, _methods) = wm_on_fake_core("output-dialog-scale");
+        wm.open_display_dialog([0, 0, 1280, 770]);
+        let before = wm.panels[0].window_ref().frame();
+        let output = output_named("X", [0, 0], [1200, 760]);
+        wm.event(Event::OutputChanged { output }).unwrap();
+        assert_eq!(wm.panels[0].window_ref().frame(), before);
+        let output = output_named("X", [0, 0], [640, 500]);
+        wm.event(Event::OutputChanged { output }).unwrap();
+        let frame = wm.panels[0].window_ref().frame();
+        assert_eq!(window::inside(frame, wm.work_area()), frame);
     }
 
     /// The windows of a removed output go to the output that remains, to
@@ -880,6 +1121,11 @@ mod choices {
                 .iter()
                 .any(|m| m == "output.configure"),
             "the scale goes to the core"
+        );
+        let saved = chora_kit::system::load_beside(wm.settings.file());
+        assert_eq!(
+            saved.display.scales["X"], 150,
+            "and stays for the next login"
         );
         wm.set(&Setting::Keys, None);
         let help = |p: &Panel| matches!(p, Panel::Help(_));
@@ -1033,6 +1279,61 @@ mod press {
         assert!(wm.windows[0].minimized, "the active window minimizes");
         wm.pressed("xp-task-s1-X", LEFT_BUTTON, [0.0, 0.0]);
         assert!(!wm.windows[0].minimized, "and comes back");
+    }
+
+    /// A program activates its minimized window on its own while the person
+    /// types in another one: its task button is lit, and nothing moves.
+    /// The person comes to it with the button, and it goes dark. A window
+    /// that they asked for, as with a start of a program that runs
+    /// already, comes at once.
+    #[test]
+    fn a_window_that_asks_on_its_own_lights_its_button_and_takes_no_focus() {
+        let (mut wm, _methods) = wm_on_fake_core("wants");
+        for surface in ["s1", "s2"] {
+            placed(&mut wm, surface, [100, 100], [300, 200]);
+            wm.windows.last_mut().unwrap().shown = true;
+            wm.opened.push(surface.into());
+        }
+        wm.focus(Some("s2"));
+        let ask = |wm: &mut Wm, surface: &str, asked: bool| {
+            let event = json!({"event": "surface.requested", "surface": surface,
+                "request": "activate", "asked": asked});
+            wm.handle(serde_json::from_value(event).unwrap()).unwrap();
+        };
+        let lit = |wm: &mut Wm| -> Vec<String> {
+            let tasks = wm.bars().remove(0).tasks.into_iter();
+            tasks.filter(|t| t.wants).map(|t| t.surface).collect()
+        };
+        let at = wm.index("s1").unwrap();
+        wm.windows[at].minimized = true;
+        ask(&mut wm, "s1", false);
+        ask(&mut wm, "s2", false);
+        assert_eq!(wm.focused.as_deref(), Some("s2"));
+        let at = wm.index("s1").unwrap();
+        assert!(wm.windows[at].minimized, "it stays in its button");
+        assert_eq!(lit(&mut wm), ["s1"], "the focused window needs no light");
+        wm.pressed("xp-task-s1-X", LEFT_BUTTON, [0.0, 0.0]);
+        assert_eq!(wm.focused.as_deref(), Some("s1"));
+        assert!(lit(&mut wm).is_empty(), "the person came");
+        ask(&mut wm, "s2", true);
+        assert_eq!(wm.focused.as_deref(), Some("s2"), "asked for");
+    }
+
+    /// A window of another desktop asks on its own: the desktop stays, and
+    /// its lit button shows here and turns to it.
+    #[test]
+    fn a_window_of_another_desktop_that_asks_shows_its_lit_button_here() {
+        let (mut wm, _methods) = wm_on_fake_core("wants-away");
+        placed(&mut wm, "s1", [100, 100], [300, 200]);
+        wm.windows[0].shown = true;
+        wm.windows[0].desktop = 1;
+        wm.opened.push("s1".into());
+        assert_eq!(wm.bars()[0].tasks.len(), 0, "it is away");
+        let _ = wm.wants("s1");
+        assert_eq!(wm.desktop, 0);
+        assert!(wm.bars()[0].tasks[0].wants);
+        wm.pressed("xp-task-s1-X", LEFT_BUTTON, [0.0, 0.0]);
+        assert_eq!((wm.desktop, wm.focused.as_deref()), (1, Some("s1")));
     }
 
     /// A press on the title bar starts a drag that moves the window with the
@@ -1499,4 +1800,31 @@ fn a_look_that_exports_give_late_is_listed_at_menu_open() {
     ready.store(true, Ordering::SeqCst);
     wm.open_system("s1", [150, 110]);
     assert_eq!(wm.looks, ["mc"], "the look is listed at the open");
+}
+
+/// A window that was tiled or pulled at its edge jumped back to its size
+/// of before with the next change of the focus.
+#[test]
+fn a_window_keeps_the_size_that_it_was_given() {
+    let asked = |w: &Window| match w.configure(true) {
+        Command::Configure { size, .. } => size,
+        _ => None,
+    };
+    let mut w = Window::new("s1", None, None);
+    w.commit([600, 400]);
+    assert_eq!(asked(&w), None, "its own choice");
+    let _ = w.resize_to([0, 0, 508, 334], true);
+    assert_eq!(asked(&w), Some([500, 300]));
+    w.commit([600, 400]);
+    assert_eq!(asked(&w), Some([500, 300]), "a title before the size");
+    w.commit([497, 290]);
+    assert_eq!(asked(&w), Some([497, 290]), "whole cells");
+    w.commit([700, 500]);
+    assert_eq!(asked(&w), Some([700, 500]), "it grew by itself");
+    let _ = w.fit([0, 0, 640, 770], true);
+    assert_eq!(asked(&w), Some([632, 736]), "tiled");
+    w.maximize([0, 0, 1280, 770]);
+    w.commit([1280, 744]);
+    assert!(w.unmaximize(true).is_some());
+    assert_eq!(asked(&w), Some([632, 736]), "restored");
 }

@@ -45,6 +45,16 @@ pub fn edges_at([x, y, w, h]: Rect, inside: i32, point: [f64; 2]) -> Option<Edge
     (found != Edges::default()).then_some(found)
 }
 
+/// The full screen of a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fullscreen {
+    /// The output that it fills.
+    area: Rect,
+    /// The window before: x, y, width and height of the client, 0 for a
+    /// size that the client chooses.
+    pub back: Rect,
+}
+
 /// A window that the plugin manages.
 #[allow(
     clippy::struct_excessive_bools,
@@ -57,16 +67,28 @@ pub struct Window {
     pub title: String,
     /// The application id.
     pub app_id: Option<String>,
+    /// The window that opened this one as its dialog.
+    pub parent: Option<String>,
     /// The icon of the application.
     pub icon: Option<PathBuf>,
     /// The top-left corner of the frame, in scene coordinates.
     pub pos: [i32; 2],
     /// The size of the client, once the client told it.
     pub size: Option<[i32; 2]>,
+    /// The size that the client keeps outside the maximized state: the one
+    /// that xp gave it, or what the client made of it. None while the
+    /// client chooses alone.
+    pub given: Option<[i32; 2]>,
+    /// The size of the last commit.
+    committed: Option<[i32; 2]>,
     /// The frame before maximizing: x, y, width and height of the client.
     pub restore: Option<Rect>,
+    /// The window fills its whole output, without its frame.
+    pub fullscreen: Option<Fullscreen>,
     /// The window is minimized.
     pub minimized: bool,
+    /// The window asked for the person, who was not there since.
+    pub wants: bool,
     /// The desktop of the window.
     pub desktop: usize,
     /// An effect moves the group: the magic lamp.
@@ -75,6 +97,9 @@ pub struct Window {
     pub framed: bool,
     /// The window shows: it has a size and a place.
     pub shown: bool,
+    /// The window has no place: it never had a size outside the maximized
+    /// state or the full screen, and gets its place with its first one.
+    pub placeless: bool,
     /// The turn of the window among the new windows, for its place.
     pub turn: i32,
     /// The button of the title bar that is down.
@@ -93,15 +118,21 @@ impl Window {
             surface: surface.into(),
             title: title_of(title, app_id.as_deref()),
             app_id,
+            parent: None,
             icon: None,
             pos: [0, 0],
             size: None,
+            given: None,
+            committed: None,
             restore: None,
+            fullscreen: None,
             minimized: false,
+            wants: false,
             desktop: 0,
             held: false,
             framed: true,
             shown: false,
+            placeless: false,
             turn: 0,
             pressed: None,
             hovered: None,
@@ -115,6 +146,18 @@ impl Window {
         self.restore.is_some()
     }
 
+    /// Whether the window fills an area, maximized or on the full screen:
+    /// it has no place and no size of its own.
+    #[must_use]
+    pub fn fills(&self) -> bool {
+        self.maximized() || self.fullscreen.is_some()
+    }
+
+    /// Whether the frame of XP shows around the window.
+    fn has_frame(&self) -> bool {
+        self.framed && self.fullscreen.is_none()
+    }
+
     /// The kind of its frame.
     #[must_use]
     pub fn frame(&self) -> Sized {
@@ -125,7 +168,7 @@ impl Window {
     #[must_use]
     pub fn outer(&self) -> [i32; 2] {
         let size = self.size.unwrap_or([1, 1]);
-        if self.framed {
+        if self.has_frame() {
             self.frame().outer(size)
         } else {
             size
@@ -147,16 +190,17 @@ impl Window {
             icon: self.icon.as_deref(),
             size: self.size.unwrap_or([1, 1]),
             active,
-            maximized: self.maximized(),
+            maximized: self.fills(),
             pressed: self.pressed,
             hovered: self.hovered,
             percent: self.percent,
-            framed: self.framed,
+            framed: self.has_frame(),
         }
     }
 
-    /// The configure command: the focus and the maximized state, and the
-    /// size of a maximized window. Other windows choose their size.
+    /// The configure command: the focus, the maximized state and the full
+    /// screen, and the size of a window that has one of them or that xp gave
+    /// a size. Other windows choose theirs.
     #[must_use]
     pub fn configure(&self, active: bool) -> Command {
         let mut states = Vec::new();
@@ -167,8 +211,12 @@ impl Window {
             states.push(ToplevelState::Maximized);
             self.size
         } else {
-            None
+            self.given
         };
+        let size = self.fullscreen.map_or(size, |full| {
+            states.push(ToplevelState::Fullscreen);
+            Some([full.area[2], full.area[3]])
+        });
         Command::Configure {
             surface: self.surface.clone(),
             size,
@@ -249,6 +297,16 @@ impl Window {
         Transform::translate(x, y, 0.0)
     }
 
+    /// The client says its size. A new one is what it made of the size that
+    /// it was given, as a terminal does with whole cells, or its own wish;
+    /// the old one again, as with a new title, says nothing about that.
+    pub fn commit(&mut self, size: [i32; 2]) {
+        self.size = Some(size);
+        if self.committed.replace(size) != Some(size) {
+            self.given = self.given.map(|_| size);
+        }
+    }
+
     /// Fills an area, keeping the old frame to restore it.
     /// Before its first commit a window has no size yet; it restores
     /// to the size that it picks (0 in a configure).
@@ -271,7 +329,8 @@ impl Window {
         let [x, y, w, h] = self.restore.take()?;
         self.pos = [x, y];
         let size = (w > 0 && h > 0).then_some([w, h]);
-        self.size = size;
+        (self.size, self.given) = (size, size);
+        self.placeless = size.is_none();
         let states = if active {
             vec![ToplevelState::Activated]
         } else {
@@ -284,6 +343,34 @@ impl Window {
         })
     }
 
+    /// Fills an output on the full screen, keeping what it was before.
+    pub fn fill(&mut self, area: Rect) {
+        let [w, h] = self.size.unwrap_or([0, 0]);
+        let before = [self.pos[0], self.pos[1], w, h];
+        let back = self.fullscreen.map_or(before, |full| full.back);
+        self.fullscreen = Some(Fullscreen { area, back });
+        self.pos = [area[0], area[1]];
+        self.size = Some([area[2], area[3]]);
+    }
+
+    /// Ends the full screen, a maximized window in the area `usable`: the
+    /// configure with the size of before.
+    pub fn end_fullscreen(&mut self, usable: Rect, active: bool) -> Option<Command> {
+        let [x, y, w, h] = self.fullscreen.take()?.back;
+        self.pos = [x, y];
+        self.size = (w > 0 && h > 0).then_some([w, h]);
+        self.given = self.size;
+        self.placeless = self.size.is_none();
+        if self.maximized() {
+            self.maximize(usable);
+        }
+        let mut command = self.configure(active);
+        if let Command::Configure { size, .. } = &mut command {
+            *size = self.size;
+        }
+        Some(command)
+    }
+
     /// Puts the frame into a rectangle, unmaximized: the configure with
     /// the new client size.
     pub fn fit(&mut self, [x, y, w, h]: Rect, active: bool) -> Command {
@@ -294,7 +381,7 @@ impl Window {
         } else {
             [w, h]
         };
-        self.size = Some(size);
+        (self.size, self.given) = (Some(size), Some(size));
         let states = if active {
             vec![ToplevelState::Activated]
         } else {
@@ -330,11 +417,11 @@ impl Window {
 
 impl Window {
     /// The edges of the border under a point, for a resize; never for a
-    /// maximized window. A window that draws its own frame has only the
-    /// grip outside it.
+    /// window that fills an area. A window that draws its own frame has only
+    /// the grip outside it.
     #[must_use]
     pub fn edges(&self, point: [f64; 2]) -> Option<Edges> {
-        if self.maximized() || !self.shown || self.minimized {
+        if self.fills() || !self.shown || self.minimized {
             return None;
         }
         let inside = if self.framed {
@@ -358,12 +445,13 @@ impl Window {
     /// Asks for a new frame during a resize: the client gets a configure
     /// and its frame follows its commit.
     #[must_use]
-    pub fn resize_to(&self, [_, _, w, h]: Rect, active: bool) -> Command {
+    pub fn resize_to(&mut self, [_, _, w, h]: Rect, active: bool) -> Command {
         let size = if self.framed {
             Frame::Window.sized(self.percent).inner([w, h])
         } else {
             [w, h]
         };
+        self.given = Some(size);
         let states = if active {
             vec![ToplevelState::Activated]
         } else {

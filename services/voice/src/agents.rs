@@ -590,7 +590,7 @@ impl Agents {
         match inner.subs.get(&name) {
             None => format!("error: no agent {name}; agent_list names them"),
             Some(Sub { cmds: None, .. }) => {
-                format!("{name} has ended; agent_start starts it again")
+                format!("error: {name} has ended; agent_start starts it again")
             }
             Some(Sub {
                 cmds: Some(cmds),
@@ -1983,6 +1983,23 @@ exec cat >/dev/null"#;
             let answer = agents.call(method, &json!({"name": "coder"}));
             assert_eq!(answer["error"], format!("{method} needs a caller"));
         }
+    }
+
+    /// The chat takes an answer that begins with `error` as a refusal and
+    /// gives the text back to its field: a text to an agent whose process
+    /// ended went to nobody and showed as sent.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_prompt_to_an_agent_that_ended_is_an_error() {
+        let (agents, rx, data) = idle_agent("ended").await;
+        let pid = agents.lock().subs["coder"].pid.unwrap();
+        let _ = std::process::Command::new("kill")
+            .arg(pid.to_string())
+            .status();
+        let (_rx, _) = until(rx, |e| is_state(e, "blocked")).await;
+        let answer = agents.prompt("coder", "a long task");
+        agents.stop("coder");
+        let _ = std::fs::remove_dir_all(&data);
+        assert!(answer.starts_with("error: coder has ended"), "{answer}");
     }
 
     /// The notice of a refusal and of the end of an agent has the role
