@@ -44,11 +44,6 @@ On Arch Linux, install them as optional dependencies:
 sudo pacman -S --asdeps uwsm foot waybar swaybg swayidle swaylock kanshi
 ```
 
-Notepad of the xp look opens a text editor with a window, for example
-mousepad (recommended by the packages); it never opens a terminal editor
-unless the setting `editor` names one. On Arch Linux: `sudo pacman -S
---asdeps mousepad`.
-
 [uwsm](https://github.com/Vladimir-csp/uwsm) is optional. The session
 "chora (uwsm)" shows on the login screen only when uwsm is installed.
 uwsm is not in Fedora 44; there the session "chora" is the way in.
@@ -60,6 +55,40 @@ chora-assistant falls back to the DejaVu faces Sans, Serif and Sans
 Mono when a look names no font. The RPM recommends `dejavu-sans-fonts`,
 `dejavu-serif-fonts` and `dejavu-sans-mono-fonts`; on Arch Linux,
 install `ttf-dejavu`.
+
+### What you install by hand
+
+The packages choose no program for you where many serve. Install these
+yourself:
+
+| Program | Without it |
+|---------|------------|
+| a file manager; xp starts `thunar` unless `file_manager` in `chora-xp.yaml` names another | My Documents, My Computer and `Super+e` of the xp look open nothing; a balloon says so |
+| a text editor with a window, for example `mousepad`; the setting `editor` of the xp look names another | Notepad of the xp look does not open; a balloon says so. It never opens a terminal editor by itself |
+| a polkit agent, for example `lxqt-policykit` or `mate-polkit` | no window asks for the password of an administrator: mounting an internal disk or installing a package from a window is refused. chora cannot see this and shows no notice |
+| `gnome-keyring` | Flatpak programs cannot keep their logins |
+| `wf-recorder` | the screen does not record; a notice says so |
+
+The RPM recommends the next ones, so `dnf` installs them with chora. Install
+them by hand on Arch Linux, or when you switched the recommended packages off:
+
+| Program | Without it |
+|---------|------------|
+| `swayidle`, `swaylock` | a closed lid opens to your windows, and Lock does not lock; a notice says so |
+| `slurp` | no picture of an area of the screen; a notice says so |
+| `grim` | no picture of the screen at all; a notice says so |
+| `wl-clipboard` | the picture is in its file, not in the clipboard |
+| `foot` | no terminal in the tiling look and in chora-mc |
+| `waybar`, `jq` | no bar in the tiling look |
+| `xwayland-satellite` | X11 programs do not start |
+| `xdg-desktop-portal-wlr`, `xdg-desktop-portal-gtk` | no shared screen in a call, and no window to choose a file in Flatpak programs |
+
+```bash
+sudo dnf install thunar mousepad lxqt-policykit gnome-keyring wf-recorder    # Fedora
+sudo pacman -S thunar mousepad lxqt-policykit gnome-keyring wf-recorder      # Arch Linux
+```
+
+A polkit agent starts at the next login.
 
 ## Optional user import
 
