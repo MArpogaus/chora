@@ -10,16 +10,42 @@ impl Wm {
 
     pub(super) fn output_changed(&mut self, output: &OutputInfo) -> Vec<Command> {
         let mine = self.windows_on(&output.name);
+        let mut commands = self.follow_moved_screens();
         let Some(screen) = self.screens.named_mut(&output.name) else {
             self.add_output(output);
             self.sync_cube_keys();
             self.reserve_bars();
-            return Vec::from_iter(self.claim());
+            commands.extend(self.claim());
+            return commands;
         };
         screen.resize(output);
         let area = screen.usable();
-        let mut commands = self.keep_inside(&mine, area);
+        commands.extend(self.keep_inside(&mine, area));
         commands.extend(self.claim());
+        commands
+    }
+
+    /// The screens that lie elsewhere in the layout take their windows
+    /// along, to the same place on them. A neighbour that grew or shrank
+    /// moves them, and the core tells of one screen after the other: all
+    /// move at once, while each window still lies on one screen only.
+    fn follow_moved_screens(&mut self) -> Vec<Command> {
+        let elsewhere = |s: &Screen, o: &OutputInfo| s.is_stale(o) && s.area()[..2] != o.position;
+        let moved: Vec<(Vec<usize>, OutputInfo)> = (self.outputs().into_iter())
+            .filter(|o| self.screens.iter().any(|s| elsewhere(s, o)))
+            .map(|o| (self.windows_on(&o.name), o))
+            .collect();
+        let mut commands = Vec::new();
+        for (windows, output) in moved {
+            let Some(screen) = self.screens.named_mut(&output.name) else {
+                continue;
+            };
+            let from = screen.usable();
+            screen.resize(&output);
+            let to = screen.usable();
+            commands.extend(self.move_windows(&windows, from, to));
+            commands.extend(self.keep_inside(&windows, to));
+        }
         commands
     }
 
