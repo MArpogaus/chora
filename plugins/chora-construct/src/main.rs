@@ -61,6 +61,7 @@ mod names;
 mod note;
 mod notice;
 mod overlay;
+mod overview;
 mod panes;
 mod plugin;
 mod pull;
@@ -684,6 +685,8 @@ struct Construct {
     /// that the step out went to: that pane is the pane ahead while the
     /// camera stays there (co-85).
     stepped_out: Option<(String, Pose)>,
+    /// The camera stands back from all windows at once.
+    overview: Option<overview::Overview>,
     /// When the notice of the walk keys last showed.
     keys_walked: Option<Instant>,
     output: Option<OutputInfo>,
@@ -907,6 +910,7 @@ impl Construct {
             opened_aside: None,
             dialogs: BTreeMap::new(),
             stepped_out: None,
+            overview: None,
             keys_walked: None,
             output: None,
             lens: Lens::new(1280.0, 800.0),

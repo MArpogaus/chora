@@ -1175,7 +1175,7 @@ The settings file is `~/.config/chora/chora-construct.yaml` (D62);
 | `start` | empty | the construct that the flavor starts into; empty for an empty space |
 | `radius` | `6000` | the leash radius R around the start point, in logical pixels, for a construct without its own; a wider output than 1280 scales it with its width |
 | `pane_distance` | `2000` | how far ahead a new pane appears, in logical pixels; a wider output than 1280 scales it with its width, so that a pane takes the same part of every view |
-| `bindings` | `w a s d`, arrows, `q e`, `r f`, `h`, `Return`, `Super+t`, `Super+Return`, `Super+space`, `Super+x`, `Tab`, `Alt+Tab`, `Alt+Shift+Tab`, `Super+F1`, `F1`, `Super+slash`, `Super+comma`, `Super+c`, `Super+Shift+y`, `Super+Shift+n`, `Super+a`, `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print`, `Print`, `Super+Shift+Print`, `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`, `XF86AudioMicMute`, `XF86MonBrightnessUp`, `XF86MonBrightnessDown` | keysym name to `forward`, `back`, `left`, `right`, `turn_left`, `turn_right`, `look_up`, `look_down`, `home`, `fly_in`, `windows`, `next_window` and `previous_window` (see [the last window](#the-last-window)), `cube` (opens the cube of `cube_manager`), `cylinder` (puts a new cylinder two steps ahead, see [cube modes](cube-modes.md#cylinders)), `labels` (hides the names of the panes, or shows them again) or one of the actions that every look has: `terminal`, `launcher`, `close`, `keys` (the key list), `chat` (runs `chora-chat`), `lock`, `power` (the power menu), `screenshot`, `screencast`, `settings`, `volume: up`, `volume: down`, `volume: mute`, `microphone`, `brightness: up`, or `brightness: down`, spelled as in mc; the construct does not act on `run`, `give`, `desk`, `cube` as a turn, or `drag`: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names `help`, `volume_up`, `volume_down` and `mute` of earlier versions still load for one release. `F1` is bound to `keys` too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant `input.grab-any`, else F1 reaches the program there, and `Super+F1` or the hint `All keys` (which names the key that works) opens the list by a click. The walk keys `forward`, `back`, `left` and `right` walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in `Super+t`; with Shift, `Super+Shift+e` is tried first and then the key as the keymap shifts it, as in `Super+E`. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning |
+| `bindings` | `w a s d`, arrows, `q e`, `r f`, `h`, `Return`, `Super+t`, `Super+Return`, `Super+space`, `Super+x`, `Tab`, `Alt+Tab`, `Alt+Shift+Tab`, `Super+F1`, `F1`, `Super+slash`, `Super+comma`, `Super+c`, `Super+Shift+y`, `Super+Shift+n`, `Super+w`, `Super+a`, `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print`, `Print`, `Super+Shift+Print`, `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`, `XF86AudioMicMute`, `XF86MonBrightnessUp`, `XF86MonBrightnessDown` | keysym name to `forward`, `back`, `left`, `right`, `turn_left`, `turn_right`, `look_up`, `look_down`, `home`, `fly_in`, `windows`, `next_window` and `previous_window` (see [the last window](#the-last-window)), `cube` (opens the cube of `cube_manager`), `cylinder` (puts a new cylinder two steps ahead, see [cube modes](cube-modes.md#cylinders)), `labels` (hides the names of the panes, or shows them again), `overview` (see [all windows at once](#all-windows-at-once)) or one of the actions that every look has: `terminal`, `launcher`, `close`, `keys` (the key list), `chat` (runs `chora-chat`), `lock`, `power` (the power menu), `screenshot`, `screencast`, `settings`, `volume: up`, `volume: down`, `volume: mute`, `microphone`, `brightness: up`, or `brightness: down`, spelled as in mc; the construct does not act on `run`, `give`, `desk`, `cube` as a turn, or `drag`: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names `help`, `volume_up`, `volume_down` and `mute` of earlier versions still load for one release. `F1` is bound to `keys` too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant `input.grab-any`, else F1 reaches the program there, and `Super+F1` or the hint `All keys` (which names the key that works) opens the list by a click. The walk keys `forward`, `back`, `left` and `right` walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in `Super+t`; with Shift, `Super+Shift+e` is tried first and then the key as the keymap shifts it, as in `Super+E`. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning |
 | `terminal` | `foot -o pad=12x12` | the shell command of the key `terminal`; its window becomes a pane. `programs.terminal` of the system wins over it |
 | `launcher` | `fuzzel` | the shell command of the key `launcher`; the first window that it starts becomes a pane. `fuzzel` alone is the Apps list in the glass of the theme, and the power menu is drawn the same; another command runs as it is |
 | `fly_out` | `Alt+Escape` | the binding that flies out of a pane |
@@ -1331,7 +1331,7 @@ windows of the other flavor.
 |--------|------------|
 | `construct.load` | privileged. `name`: loads the file and starts its programs. An overlay takes the output; the flavor keeps its windows as panes. The panes of the construct before go, its open windows stay. Answers as `construct.list` |
 | `construct.save` | privileged. `name`: writes the camera, R, the panes and the cylinders with who sits on them; not the cube. A window that the construct did not start has no command and stays out |
-| `construct.list` | none; answers `constructs`, the `current` one, `overlay`, `shown`, the `camera` pose (`x`, `z`, `yaw`, `pitch`), the `panes` with `name`, `kind`, content, `at`, `yaw` and `size`, the `cylinders`, and the panes that still wait |
+| `construct.list` | none; answers `constructs`, the `current` one, `overlay`, `shown`, the `camera` pose (`x`, `z`, `yaw`, `pitch`, and `y`, its height over the walk, while it sees [all windows at once](#all-windows-at-once)), the `panes` with `name`, `kind`, content, `at`, `yaw` and `size`, the `cylinders`, and the panes that still wait |
 | `construct.leave` | none; an overlay gives the output and the keyboard back. The flavor refuses it |
 | `pane.move` | `name`, and `right` and `ahead`: an offset in logical pixels as the camera looks, which adds to the place; inside the leash. The pane then faces the camera; answers the new `at` |
 | `pane.resize` | `name` and `scale`, for example 1.25 |
@@ -1439,7 +1439,8 @@ in the lifted glass, so a click always finds the way out and the key
 list (co-42, co-76);
 stood back from a cube, `Ctrl Alt ← Turn left`, `Return Step in` and
 `Turn right Ctrl Alt →`, whose hints are the chips of the cube, and
-`Esc Close`. The
+`Esc Close`; and while all windows show at once, `Return Fly in`,
+`Tab Next window`, `Esc Back` and `Super F1 All keys`. The
 keys of the hints are those of the settings. A click on a hint
 does its act: the capsule lets a click through, and the node of each
 hint takes it. The hints hide while the window list or the help shows, a
@@ -1513,9 +1514,9 @@ beside the column of mc. A script or program that does not start gives a notice.
 
 Each key has a door that a click works. One glass capsule in the top
 left corner, 32 from the edges, shows the clock (`HH:MM`, local time,
-drawn again each minute) and the words `Programs`, `Keys`,
+drawn again each minute) and the words `Programs`, `All windows`, `Keys`,
 `Lock`, `Power`, `Screenshot`, `Volume 50%` and `Helper`, in German
-`Programme`, `Tasten`, `Sperren`, `Ausschalten`, `Bildschirmfoto`,
+`Programme`, `Alle Fenster`, `Tasten`, `Sperren`, `Ausschalten`, `Bildschirmfoto`,
 `Lautstärke 50%` and `Helfer`. The words are plain text without button chrome; the pointer over a
 word shows the hover fill. A click does what the key does, and a click
 on the volume word opens the settings with the row of the sound marked.
@@ -1542,6 +1543,23 @@ window manager of the face, through its method `switch`.
 The window list (`Tab`) marks the window before the last one, so `Tab`
 and `Return` go back too. A letter typed while the camera still flies
 to a window walks nowhere.
+
+### All windows at once
+
+`Super+w` and the word `All windows` in the top left corner show every
+window, the cube and the cylinders at once: the camera steps back, rises
+and looks down as far as it takes, and turns only when that hides fewer
+windows. The room does not move. Each window has its name under it, larger
+than on the walk and also while the names are hidden.
+
+`Tab` and the arrows mark the next window, and `Return` flies into the
+marked one. A click on a window flies into it, and one on a face of the
+cube steps into that face. `Escape`, `Super+w` or `All windows` go back to
+where the person was: the place in the walk, the window with its keyboard,
+or the face. The step out of a window that was chosen here goes to that
+place too. The keys of the walk do nothing here. A window that shows its
+back to the camera shows mirrored, since a window never turns on its own.
+A window that found no room has no pane and shows only in the window list.
 
 ### The pane label
 

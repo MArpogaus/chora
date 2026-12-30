@@ -142,6 +142,7 @@ impl Construct {
     pub(crate) fn after_event(&mut self) -> Result<(), ClientError> {
         self.tick()?;
         self.check_cube()?;
+        self.overview_follows()?;
         if self.next_frame_in().is_zero() {
             self.moving_frame()?;
         }
@@ -196,6 +197,7 @@ impl Construct {
             self.fly_out()?;
         }
         self.close_list()?;
+        self.overview = None;
         if self.overlay && !self.active {
             self.focus_before = self.focused_surface()?;
         }
@@ -281,6 +283,7 @@ impl Construct {
         self.glow = None;
         self.backs.clear();
         self.flown = None;
+        self.overview = None;
         self.glide = None;
         self.stride = None;
         self.moving = None;
@@ -371,10 +374,7 @@ impl Construct {
     /// The construct as a file: the camera, the radius, the cylinders, the
     /// panes and the plugin panes that wait.
     pub(crate) fn snapshot(&self) -> file::File {
-        let camera = self
-            .flown
-            .as_ref()
-            .map_or_else(|| self.target(), |f| f.back);
+        let camera = self.stand();
         let waits = |file: &PaneFile| {
             let mut file = file.clone();
             file.seat.take_if(|seat| self.seat_in_file(seat).is_none());
