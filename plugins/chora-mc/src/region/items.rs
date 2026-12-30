@@ -600,7 +600,6 @@ impl Mc {
         let config = &self.settings.value;
         let full = self.keys == crate::keys::List::All;
         let plain = self.page_keys_work();
-        self.keys_plain.set(plain);
         let window = (self.used_page()).is_some_and(|page| self.windows.contains_key(page));
         let holder = crate::keys::Holder::of(plain, window);
         let rows = if full {

@@ -148,7 +148,7 @@ impl Mc {
             }
         };
         let mut commands = vec![put];
-        commands.extend(self.window_at(name, surface, window));
+        commands.extend(self.window_at(surface, window));
         commands
     }
 

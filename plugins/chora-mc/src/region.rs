@@ -787,6 +787,7 @@ impl Mc {
         if !self.built {
             return Ok(Vec::new());
         }
+        self.keys_plain.set(self.page_keys_work());
         let mut items = self.items(&name);
         let visible = self.visible_in(&name, &items);
         let Some(boxes) = self.boxes(&name, &visible) else {
@@ -803,7 +804,7 @@ impl Mc {
         let sigs: BTreeMap<Region, String> = (items.iter())
             .map(|(r, plan)| (*r, signature(plan, boxes.regions[r])))
             .collect();
-        let window = (self.windows.get(&name)).map(|s| self.window_at(&name, s, boxes.window));
+        let window = (self.windows.get(&name)).map(|s| self.window_at(s, boxes.window));
         if self.rendered.as_ref() == Some(&key) {
             self.sigs = sigs;
             let mut commands = self.update(&items, &boxes)?;
@@ -953,7 +954,7 @@ impl Mc {
                 let [_, _, width, height] = boxes.regions[region];
                 let window = dock_box(width, height, !region_items.is_empty(), baseline);
                 commands.push(park(surface, &id));
-                commands.extend(place(surface, window, false));
+                commands.extend(place(surface, window, self.states(surface)));
                 placed.push(surface.clone());
             }
         }

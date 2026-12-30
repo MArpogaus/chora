@@ -6,7 +6,7 @@
 //! chat, a question, the settings and the full key list. The window then
 //! ends at the column and stays in the state.
 
-use chora_scene::{Command, SurfaceRequest, ipc::ClientError};
+use chora_scene::{Command, SurfaceRequest, ToplevelState, ipc::ClientError};
 
 use crate::{
     Mc, keys,
@@ -53,8 +53,47 @@ impl Mc {
     }
 
     /// The window of a page at its box, with the state that it has.
-    pub(crate) fn window_at(&self, name: &str, surface: &str, at: [f64; 4]) -> [Command; 2] {
-        region::place(surface, at, self.is_full(name))
+    pub(crate) fn window_at(&self, surface: &str, at: [f64; 4]) -> [Command; 2] {
+        region::place(surface, at, self.states(surface))
+    }
+
+    /// The states of a window of mc: a client draws the one with the
+    /// keyboard as the window in use, and every other one pale.
+    pub(crate) fn states(&self, surface: &str) -> Vec<ToplevelState> {
+        let place = if self.full.contains(surface) {
+            ToplevelState::Fullscreen
+        } else {
+            ToplevelState::Tiled
+        };
+        let used = self.core_focus.as_deref() == Some(surface);
+        let used = used.then_some(ToplevelState::Activated);
+        std::iter::once(place).chain(used).collect()
+    }
+
+    /// The keyboard went from the window `before` to the one that has it
+    /// now: both hear it.
+    pub(crate) fn tell_used(&mut self, before: Option<String>) -> Result<(), ClientError> {
+        if before == self.core_focus {
+            return Ok(());
+        }
+        let both = before.into_iter().chain(self.core_focus.clone());
+        let commands = both.filter_map(|surface| self.configure(&surface));
+        let commands = commands.collect();
+        self.apply(commands)
+    }
+
+    /// Tells a window of mc its size and its states again.
+    fn configure(&self, surface: &str) -> Option<Command> {
+        if let Some((name, _)) = self.windows.iter().find(|(_, s)| *s == surface) {
+            let [_, configure] = self.window_at(surface, self.window_box(name)?);
+            return Some(configure);
+        }
+        let (content, _) = self.docks.iter().find(|(_, s)| *s == surface)?;
+        Some(Command::Configure {
+            surface: surface.into(),
+            size: Some(self.dock_size(content)?),
+            states: self.states(surface),
+        })
     }
 
     /// A client asks for the full screen, or ends it: its window gets the
@@ -89,7 +128,7 @@ impl Mc {
     /// regions that show beside it.
     fn answer_full(&mut self, name: &str) -> Result<(), ClientError> {
         let window = self.windows.get(name).zip(self.window_box(name));
-        let commands = window.map(|(surface, at)| self.window_at(name, surface, at));
+        let commands = window.map(|(surface, at)| self.window_at(surface, at));
         self.apply(commands.into_iter().flatten().collect())?;
         self.render()
     }
