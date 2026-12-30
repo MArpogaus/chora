@@ -206,7 +206,7 @@ impl Wm {
                 let icon = self.icons.find_sized("audio-volume-medium", 32);
                 let mut playable = Sound::ALL.to_vec();
                 playable.retain(|event| sound::found(*event).is_some());
-                let reading = self.volume.unwrap_or(volume::Reading::Failed);
+                let reading = self.volume.unwrap_or(volume::Reading::NoAnswer);
                 let mut panel = SoundDialog::new(choice, reading, (icon, playable), area);
                 panel.listens(self.helper.hears());
                 self.open_panel(Panel::Sound(panel))
