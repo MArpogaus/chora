@@ -92,7 +92,7 @@ impl Wm {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Own, SurfaceRequest, Wm, tests::wm};
+    use super::super::{Layout, Own, SurfaceRequest, Wm, tests::wm};
 
     fn order(wm: &mut Wm) -> Vec<String> {
         wm.end_covered();
@@ -147,6 +147,31 @@ mod tests {
             assert_eq!(order(&mut wm), ["b", "a"]);
             assert!(full(&wm, "a"));
         }
+    }
+
+    /// The keyboard was in a window behind the one that filled the screen:
+    /// Super+M and a new layout went by the raise, the keys by the focus.
+    #[test]
+    fn the_focused_window_shows_when_it_is_maximized_or_the_layout_changes() {
+        type Step = fn(&mut Wm);
+        let steps: [Step; 4] = [
+            |wm| assert!(wm.act(&Own::ToggleMaximized).is_some()),
+            |wm| wm.request("a", SurfaceRequest::Maximize),
+            |wm| wm.set_layout(Layout::Max),
+            |wm| {
+                while wm.current().unwrap().0 != Layout::Max {
+                    wm.act(&Own::NextLayout);
+                }
+            },
+        ];
+        let tops = steps.map(|step| {
+            let mut wm = wm(&["a", "b"]);
+            wm.pointer_focus("a", false, true, false);
+            step(&mut wm);
+            assert_eq!(wm.focused(), Some("a"));
+            order(&mut wm).pop().unwrap()
+        });
+        assert_eq!(tops, ["a"; 4]);
     }
 
     #[test]
