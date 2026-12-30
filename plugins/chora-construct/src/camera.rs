@@ -530,7 +530,7 @@ impl Construct {
 
     /// The pane that the person stepped out of, while they stand where
     /// the step out brought them and it shows (co-85).
-    fn pane_left(&self) -> Option<usize> {
+    pub(crate) fn pane_left(&self) -> Option<usize> {
         let (surface, at) = self.stepped_out.as_ref()?;
         if *at != self.target() || self.in_pane() {
             return None;
@@ -895,7 +895,8 @@ impl Construct {
     /// where the fly-in began, turned to the pane if it does not show whole
     /// from there, as one of many that stand round the person. That pane stays the pane ahead while the
     /// person stands there (`stepped_out`), so that `Fly in` goes back
-    /// into the window used before the step out (co-85).
+    /// into the window used before the step out (co-85), and it stays the
+    /// marked one when another comes under a pointer that stands still.
     pub(crate) fn fly_out(&mut self) -> Result<(), ClientError> {
         let flown = self.flown.take().or_else(|| take_flight(&mut self.glide));
         let Some(flown) = flown else {
@@ -904,6 +905,7 @@ impl Construct {
         self.unsnap(flown.attached.then_some(&flown.surface), true)?;
         let back = self.turned_to(&flown.surface, flown.back);
         self.stepped_out = Some((flown.surface.clone(), back));
+        self.pointer = None;
         self.glide_to(back, FLY_OUT_MS, None);
         if let Some(glide) = self.glide.as_mut() {
             glide.smooth = true;
