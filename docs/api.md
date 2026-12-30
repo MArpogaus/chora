@@ -196,7 +196,7 @@ layer in `uniform sampler2D tex` at `varying vec2 v_uv`. `v_uv` is
 the scene does; a flame that rises therefore rises toward small `v_uv.y`.
 A shader node and an effect may use `uniform float alpha`,
 `uniform vec2 size` (the texture size in pixels), `uniform float time`
-(seconds), `uniform float scale` and their own `float` and `vec2` to
+(seconds, from 0 again each hour), `uniform float scale` and their own `float` and `vec2` to
 `vec4` uniforms. `scale` is the number of texture pixels per logical
 pixel, so a radius in logical pixels is `radius * scale`; it drops below
 the output scale for a plane far from the eye, and the core sets it over a

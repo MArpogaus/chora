@@ -11,7 +11,7 @@ use std::{
     collections::{BTreeMap, HashMap},
     ffi::CString,
     sync::{Arc, Mutex, OnceLock, PoisonError},
-    time::{Instant, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 use chora_scene::Uniform;
@@ -332,7 +332,7 @@ pub fn draw(
     let instancing = frame.capabilities().contains(&Capability::Instancing);
     let count = i32::try_from(call.indices.len()).unwrap_or(0);
     let seconds =
-        (call.seconds).unwrap_or_else(|| START.get_or_init(Instant::now).elapsed().as_secs_f32());
+        (call.seconds).unwrap_or_else(|| shader_seconds(START.get_or_init(Instant::now).elapsed()));
     frame.with_context(|gl| unsafe {
         // SAFETY: the arrays outlive the draw call; see the module notes.
         gl.UseProgram(program.id);
@@ -456,6 +456,12 @@ unsafe fn bind_textures(
 
 /// The time of the `time` uniform starts with the first draw.
 static START: OnceLock<Instant> = OnceLock::new();
+
+/// The value of the `time` uniform: it starts at 0 again each hour, since
+/// a float that counts days moves in steps longer than a frame.
+fn shader_seconds(elapsed: Duration) -> f32 {
+    Duration::new(elapsed.as_secs() % 3600, elapsed.subsec_nanos()).as_secs_f32()
+}
 
 /// Sets a uniform of an effect by name; a name that the shader lacks does
 /// nothing.
@@ -738,7 +744,27 @@ pub fn free_framebuffer(gles: &mut smithay::backend::renderer::gles::GlesRendere
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_SOURCE, read_source, with_derivatives};
+    use super::{MAX_SOURCE, read_source, shader_seconds, with_derivatives};
+
+    use std::time::Duration;
+
+    #[test]
+    fn the_time_of_a_shader_moves_with_each_frame_after_days() {
+        let days = Duration::from_secs(300_000);
+        let step = shader_seconds(days + Duration::from_millis(16)) - shader_seconds(days);
+        assert!((step - 0.016).abs() < 0.001, "a frame is {step} s");
+    }
+
+    /// The periods of the rings and bars of the looks, in seconds.
+    #[test]
+    fn a_ring_does_not_jump_when_the_time_of_a_shader_starts_again() {
+        for period in [1.2, 2.0, 2.4] {
+            let phase = |millis| shader_seconds(Duration::from_millis(millis)) / period;
+            let turn = phase(3_600_008).fract() - phase(3_599_992).fract();
+            let whole = turn - turn.round();
+            assert!((whole - 0.016 / period).abs() < 0.001, "{period} s: {turn}");
+        }
+    }
 
     /// A file of `/proc` claims 0 bytes and passes the size check; the
     /// read stops after the limit all the same (#31).
