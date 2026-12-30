@@ -418,6 +418,8 @@ cases:
 - The owner sends `{"focus_node": {}}`.
 - The node goes.
 - Its client disconnects, also with `keep_nodes` or `resume`.
+- No connection of its owner subscribes to `node.key`: the keys go to the
+  surface until one does.
 - The session locks.
 - A surface gets the focus, by a command or by the core.
 
