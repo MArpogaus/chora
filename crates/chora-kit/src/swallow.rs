@@ -611,6 +611,28 @@ mod tests {
         assert_eq!(rt.action("Super+d"), None);
     }
 
+    /// The user Marek (12-30, C7): in the construct a terminal started out
+    /// of a window got the keyboard 200 ms later than one in an empty space.
+    /// The step out of the window let the chords of the swallow go one by
+    /// one, about 600 round trips; they go in one, as they are grabbed.
+    #[test]
+    fn the_swallow_goes_in_one_round_trip() {
+        let core = FakeCore::start();
+        let mut rt = core.runtime::<&str>("construct");
+        rt.grab_swallowed("Super", &"swallow").unwrap();
+        let count = |core: &FakeCore| {
+            let model = core.model();
+            let model = model.lock().unwrap();
+            (model.ungrabs.len(), model.round_trips)
+        };
+        let before = count(&core);
+        rt.start_grabs();
+        rt.end_grabs().unwrap();
+        let after = count(&core);
+        assert!(after.0 - before.0 > 500, "every chord goes: {after:?}");
+        assert!(after.1 - before.1 < 50, "{before:?} to {after:?}");
+    }
+
     /// A chord that the binding of another client took from the swallow is
     /// swallowed again once that client lets it go.
     #[test]

@@ -79,6 +79,11 @@ The compositor binary `chora`. Its tasks, and nothing more:
   window manager that cannot start leaves no black screen. A window
   manager that said hello and then crashes leaves the core running.
 
+A reset of the GPU takes the GL context of the core. On a TTY the context
+tells it, and the next frame makes a new renderer and draws the scene again
+from the buffers of the clients. A program whose own context went with the
+reset has to draw again itself.
+
 The core places popups, subsurfaces and layer surfaces itself, because the
 protocols define their position. Smithay's `PopupManager` and `LayerMap` do
 this work. Layer surfaces, for example panels and launchers, sit in the
@@ -172,7 +177,13 @@ configure the outputs. Every output of the backend is a head of the
 protocol, also while it is off. A head can get a mode, a position, a
 transform and a scale, or turn off. The core tests a configuration as a
 whole before it applies it. If one part fails, the core changes nothing and
-answers `failed`. One output must stay on. After a change, the core places
+answers `failed`. One output must stay on. When the last monitor that is on
+goes away, the core turns on an output that was off. While the lid of a
+laptop is closed and a monitor is on, its panel is off, since a closed lid
+does not unplug it; the panel lights again when the lid opens. An output
+that gets another size, for example by its scale, moves the outputs right of
+it and below it along with its edges, unless the configuration names a new
+position. After a change, the core places
 the layer surfaces again and announces the outputs to plugins (see
 [API](api.md#ipc-methods)). On winit, the window decides the mode, and the
 output cannot turn off. Headless outputs accept every change; tests add and
@@ -359,6 +370,9 @@ Limits keep a buggy client from exhausting the core:
 | levels of nodes below the root | 64 | the core rejects the `create`, `attach` or `move` |
 | cameras | 64 | the core rejects the `camera` |
 | `meta` of a node | 32 keys, 1 KiB per key or value, 4 KiB in all | the core rejects the command |
+| popups of a Wayland client | 128 at a time | the core closes the new popup at once |
+| levels of subsurfaces | 64 | the core ends the client with a protocol error |
+| parents of a popup | never the popup itself | the core ends the client with a protocol error |
 
 A plugin can export **methods**, for example `tiling.set_layout`. The core
 forwards a method call to the plugin as an event and returns the answer to
@@ -418,6 +432,8 @@ sequenceDiagram
 4. The focused surface gets each event that no plugin consumed. Pointer
    events go to the topmost node under the cursor that accepts input. The
    inverse of the camera maps the cursor to scene coordinates.
+   The pinch, the swipe and the hold of a touchpad go to that surface too;
+   no plugin gets them.
 
 Plugins set the focus. The core changes it in three cases only:
 
@@ -429,9 +445,12 @@ The core still implements the protocol mechanisms around focus: popup
 grabs, the keyboard interactivity of `wlr-layer-shell` and
 `ext-session-lock`, the locks and confinements of `pointer-constraints`,
 and `text-input` with `input-method`. Activation requests of
-`xdg-activation` and of taskbars go to plugins as `surface.requested`. A
+`xdg-activation` and of taskbars go to plugins as `surface.requested`,
+which says whether the person asked. A window that asks on its own never
+gets the keyboard; tiling and xp mark it. A
 layer surface that takes the keyboard exclusively, for example a launcher,
-has it from its first commit until it goes away, and it ends a popup grab.
+has it from its first commit until it goes away, and it closes an open menu.
+A layer surface whose client has no `wl_keyboard` takes none.
 
 A click gives the keyboard to a layer surface that accepts it on demand,
 and ends the keyboard focus of a node.
@@ -473,6 +492,10 @@ a client socket client no token. A layer surface never waits for
 A popup grabs the input only with the serial of the last press, or of the
 last key or button event that its client got. A release counts, so a menu
 opens on F10 when the key goes up.
+An open menu keeps the keyboard until the focus moves to another window,
+or from its window to none. The menu then closes, so that no key goes to a
+menu out of sight. While it is open, no plugin hears which node the pointer
+enters, so a look with `follow_mouse` leaves the menu open.
 
 ## Safety layer
 
@@ -517,7 +540,7 @@ The safety layer is the only built-in behavior (see
 - **Session lock.** The core enforces `ext-session-lock`. One client owns
   the lock; other clients cannot lock or unlock while it lives. While the
   session is locked, each output shows only its lock surface, or black.
-  Only the lock client gets input; popup and pointer grabs end, and plugin
+  Only the lock client gets input; menus close, pointer grabs end, and plugin
   grabs pause; a keyboard grab, for example of an input method, ends before
   each key. The core confirms the lock after each output showed a frame
   that it rendered under this lock. When the lock client crashes, the
@@ -558,7 +581,9 @@ that connection deaf instead of answered with a protocol error, and the
 core has no frame of its own to reject. Correct clients send no such
 message. The caps of the IPC socket (16 connections per process, 128
 in total) and of the client sockets (16) bound the harm; the main
-Wayland socket has no cap. Client sockets fix the name and the
+Wayland socket has no cap. The core raises its limit of file descriptors
+to the most that the system allows. When it has none left all the same, a
+listener pauses for a second and tries again. Client sockets fix the name and the
 capabilities of a client (D33, D40). The Wayland socket of a client
 socket offers the privileged protocols only with grants. Only the admin
 socket of `choractl` changes grants and makes client sockets (see [API](api.md#client-sockets)).
@@ -570,7 +595,7 @@ socket of `choractl` changes grants and makes client sockets (see [API](api.md#c
   `wp-security-context-v1`. Those clients do not see the privileged
   protocols: the layer shell, the session lock, the input method, both
   foreign toplevel protocols, output management, both screencopy protocols
-  with their sources, and the security context manager itself.
+  with their sources, the importer of `xdg-foreign`, and the security context manager itself.
 - The IPC methods `input.inject` and `screen.capture` need a **grant**
   of the user for the client name: `choractl grant NAME CAPABILITY`.
   A grant protects against mistakes of agents. It is no barrier against

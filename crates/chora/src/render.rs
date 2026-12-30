@@ -24,7 +24,7 @@ use smithay::{
     backend::renderer::{
         ImportMem,
         element::{
-            AsRenderElements, Id, Kind,
+            Id, Kind,
             memory::MemoryRenderBufferRenderElement,
             solid::{SolidColorBuffer, SolidColorRenderElement},
             surface::{WaylandSurfaceRenderElement, render_elements_from_surface_tree},
@@ -47,17 +47,18 @@ use smithay::{
         wayland_server::protocol::wl_surface::WlSurface,
     },
     render_elements,
-    utils::{Logical, Point, Rectangle, Scale},
-    wayland::compositor::SurfaceData,
+    utils::{Logical, Physical, Point, Rectangle, Scale},
+    wayland::{compositor::SurfaceData, shell::xdg::ToplevelSurface},
 };
 
+mod apart;
 mod picking;
 mod pictures;
+mod reserve;
 mod textures;
 
-pub use picking::{
-    Under, left_out, local_in, node_hit, node_under, surface_under, under_plane, window_origin,
-};
+pub use apart::{apart, tracked_size};
+pub use picking::{Under, left_out, local_in, node_hit, node_under, surface_under, window_place};
 pub(crate) use picking::{plane_point, project_point};
 use textures::{node_texture, texture_scale};
 
@@ -243,6 +244,18 @@ pub struct Assets {
 }
 
 impl Assets {
+    /// Drops what lives in a GL context, for a new renderer: all of it
+    /// draws again with the next frame. The buffers of the clients, the
+    /// images and the texts stay, and a renderer imports them on use.
+    pub fn renew(&mut self) {
+        self.layers.renew();
+        self.backdrops = Backdrops::default();
+        self.blank = None;
+        for output in &mut self.virtuals {
+            output.renew();
+        }
+    }
+
     /// The transparent pixel.
     fn blank(&mut self, gles: &mut GlesRenderer) -> Option<GlesTexture> {
         if self.blank.is_none() {
@@ -267,6 +280,9 @@ pub struct View {
     /// Whether planes step the scale of their textures with their size on
     /// screen; a capture renders them at the full scale.
     pub stepped: bool,
+    /// Whether the popups of the windows show in front of the clip that
+    /// the view is the content of, and not in the view.
+    pub freed: bool,
 }
 
 impl View {
@@ -284,6 +300,7 @@ impl View {
             size: physical_size(output),
             near: mesh::NEAR,
             stepped: true,
+            freed: false,
         }
     }
 }
@@ -363,6 +380,7 @@ where
         size: view.size,
         near: mesh::NEAR,
         stepped: true,
+        freed: false,
     };
     let (mark, overlay): (Vec<_>, Vec<_>) = scene
         .overlay_layer_list(&output.name())
@@ -373,9 +391,9 @@ where
     for part in [layers::FRONT, layers::POPUPS] {
         out.extend(layer_elements(renderer, output, part, view.scale));
     }
-    out.extend(elements(parts, renderer, &overlay, &screen));
     let list = scene.layer_list(chora_scene::ROOT);
-    out.extend(elements(parts, renderer, &list, view));
+    let lists = [(&overlay[..], &screen), (&list[..], view)];
+    out.extend(fitted_elements(parts, renderer, output, lists));
     out.extend(layer_elements(renderer, output, layers::BACK, view.scale));
     settle_backdrops(parts.assets, &mut out, view.scale);
     let assets = &mut *parts.assets;
@@ -399,6 +417,37 @@ where
     out
 }
 
+/// The render elements of the lists of a screen, front first, each with
+/// its view. Where layers do not fit into the budget, the elements come
+/// again with the budget of the layers with content reserved, which takes
+/// a walk of its own; a view that was short starts with it.
+fn fitted_elements<R: MeshRenderer>(
+    parts: &mut Parts<'_>,
+    renderer: &mut R,
+    output: &Output,
+    lists: [(&[Placed<'_>], &View); 2],
+) -> Vec<SceneElement<R>> {
+    let mut out = Vec::new();
+    if !parts.assets.layers.was_short() {
+        for (list, view) in lists {
+            out.extend(elements(parts, renderer, list, view));
+        }
+        if parts.assets.layers.left_out.is_empty() {
+            return out;
+        }
+        out.clear();
+        begin_view(parts.assets, output, lists[1].1);
+    }
+    let max = parts.assets.layers.max_side(renderer.gles());
+    let content = lists.map(|(list, view)| reserve::content_pixels(parts, list, view, max));
+    parts.assets.layers.reserve(content.iter().sum());
+    for (list, view) in lists {
+        out.extend(elements(parts, renderer, list, view));
+    }
+    parts.assets.layers.note_short();
+    out
+}
+
 /// Names the view that renders next, the output or a capture of it, to
 /// the layers and the backdrops.
 fn begin_view(assets: &mut Assets, output: &Output, view: &View) {
@@ -410,6 +459,7 @@ fn begin_view(assets: &mut Assets, output: &Output, view: &View) {
     let name = format!("{}{shown}", output.name());
     assets.backdrops.begin(&name);
     assets.layers.set_view(name);
+    assets.layers.new_budget(view.size);
 }
 
 /// Settles the backdrops of a list of elements, front first. The draws
@@ -505,7 +555,10 @@ fn entry_elements<R: MeshRenderer>(
     view: &View,
 ) -> Vec<SceneElement<R>> {
     let mut out = if placed.node.is_layer() {
-        layer(parts, renderer, placed, view).into_iter().collect()
+        let element = layer(parts, renderer, placed, view);
+        let mut out = freed_popups(parts, renderer, placed, view);
+        out.extend(element);
+        out
     } else if placed.node.is_context() && view.camera.then(&placed.transform).is_plain() {
         context_elements(parts, renderer, placed, view)
     } else if let Some(size) = plane_size(parts, placed, view) {
@@ -528,6 +581,84 @@ fn entry_elements<R: MeshRenderer>(
     out
 }
 
+/// Whether any window has a popup. Without one no list of the windows in
+/// a clip is needed, which costs a walk through everything in the clip.
+fn any_popup(windows: &HashMap<String, Window>) -> bool {
+    windows.values().any(|window| {
+        let body = window.toplevel().map(ToplevelSurface::wl_surface);
+        body.is_some_and(|body| PopupManager::popups_for_surface(body).next().is_some())
+    })
+}
+
+/// The popups of the windows in a group that only clips, front first: they
+/// show in front of the group, outside its clip. A view whose own popups
+/// show in front of it gives none, and a window that the budget left out.
+fn freed_popups<R: MeshRenderer>(
+    parts: &mut Parts<'_>,
+    renderer: &mut R,
+    group: &Placed<'_>,
+    view: &View,
+) -> Vec<SceneElement<R>> {
+    if view.freed || !any_popup(parts.windows) {
+        return Vec::new();
+    }
+    let (scene, dark) = (parts.scene, &parts.assets.layers.dark);
+    let mut surfaces = scene.freed_surfaces(group);
+    surfaces.retain(|p| !dark.iter().any(|out| scene.is_within(&p.node.id, out)));
+    let popups = surfaces.iter().rev();
+    popups
+        .flat_map(|p| window_elements(parts.windows, renderer, p, view, WindowSurfaceType::POPUP))
+        .collect()
+}
+
+/// The render elements of the popups and the surface of a window, front
+/// first, as far as `kind` names them.
+///
+/// Smithay sizes a surface by the output scale only, so the node
+/// scale applies afterwards, around the node position.
+fn window_elements<R: MeshRenderer>(
+    windows: &HashMap<String, Window>,
+    renderer: &mut R,
+    placed: &Placed<'_>,
+    view: &View,
+    kind: WindowSurfaceType,
+) -> Vec<SceneElement<R>> {
+    let transform = view.camera.then(&placed.transform);
+    let window = windows.get(&placed.node.id);
+    let Some(((offset, scale), window)) = location_and_scale(&transform).zip(window) else {
+        return Vec::new();
+    };
+    let Some(body) = window.toplevel().map(ToplevelSurface::wl_surface) else {
+        return Vec::new();
+    };
+    let offset = offset.upscale(view.scale);
+    let origin = offset.to_physical_precise_round(1.0);
+    let geometry = window.geometry().loc;
+    let at: Point<i32, Physical> =
+        (offset - geometry.to_f64().upscale(view.scale)).to_physical_precise_round(1.0);
+    let alpha = alpha_of(placed);
+    let mut trees = Vec::new();
+    if kind.contains(WindowSurfaceType::POPUP) {
+        trees.extend(
+            PopupManager::popups_for_surface(body).map(|(popup, place)| {
+                let place = geometry + place - popup.geometry().loc;
+                let place = at + place.to_physical_precise_round(view.scale);
+                (popup.wl_surface().clone(), place)
+            }),
+        );
+    }
+    if kind.contains(WindowSurfaceType::TOPLEVEL) {
+        trees.push((body.clone(), at));
+    }
+    let elements = trees.into_iter().flat_map(|(surface, at)| {
+        let kind = Kind::Unspecified;
+        render_elements_from_surface_tree(renderer, &surface, at, view.scale, alpha, kind)
+    });
+    elements
+        .map(|e| SceneElement::Scaled(RescaleRenderElement::from_element(e, origin, scale)))
+        .collect()
+}
+
 /// The element of the backdrop of a rect behind its shape, or a piece of
 /// it. A node texture shows no backdrop, so that no shader reads what
 /// lies behind a node.
@@ -545,11 +676,7 @@ fn backdrop<R: MeshRenderer>(
     if !parts.assets.layers.afford(size, 2) {
         return None;
     }
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "an opacity in 0..=1, narrowed to f32"
-    )]
-    let alpha = placed.opacity as f32;
+    let alpha = alpha_of(placed);
     let assets = &mut *parts.assets;
     let element = assets.backdrops.element(
         assets.layers.view(),
@@ -582,6 +709,7 @@ fn context_elements<R: MeshRenderer>(
     };
     let view = &View {
         near: space::NEAR_W,
+        freed: false,
         ..*view
     };
     let mut textures = HashMap::new();
@@ -686,16 +814,12 @@ fn piece_element<R: MeshRenderer>(
         drawn.clone()
     } else {
         let scale = texture_scale(&mut parts.assets.layers, &node, &transform, view);
-        let drawn = node_texture(parts, renderer.gles(), &node, scale);
+        let drawn = node_texture(parts, renderer.gles(), &node, (scale, false));
         textures.insert(node.id.clone(), drawn.clone());
         drawn
     }?;
     parts.assets.stats.splits += 1;
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "an opacity in 0..=1, narrowed to f32"
-    )]
-    let alpha = placed.opacity as f32;
+    let alpha = alpha_of(placed);
     let element = MeshElement::piece(
         &mut parts.assets.layers,
         (&node, piece),
@@ -764,7 +888,8 @@ fn plane<R: MeshRenderer>(
 /// The element of a layer node: renders the node and its descendants into
 /// its texture and draws that with the transform of the node.
 ///
-/// A layer outside of the output renders nothing.
+/// A layer outside of the output renders nothing, and one that is fully
+/// transparent neither, except a snapshot, which keeps what it reads now.
 fn layer<R: MeshRenderer>(
     parts: &mut Parts<'_>,
     renderer: &mut R,
@@ -772,6 +897,9 @@ fn layer<R: MeshRenderer>(
     view: &View,
 ) -> Option<SceneElement<R>> {
     let node = placed.node;
+    if reserve::is_unseen(placed) {
+        return None;
+    }
     let transform = view.camera.then(&placed.transform);
     let at = Placing {
         transform: &transform,
@@ -783,14 +911,19 @@ fn layer<R: MeshRenderer>(
         return None;
     }
     let scale = texture_scale(&mut parts.assets.layers, node, &transform, view);
-    let drawn = node_texture(parts, renderer.gles(), node, scale)?;
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "an opacity in 0..=1, narrowed to f32"
-    )]
-    let alpha = placed.opacity as f32;
+    let drawn = node_texture(parts, renderer.gles(), node, (scale, placed.frees_popups()))?;
+    let alpha = alpha_of(placed);
     let element = MeshElement::new(&mut parts.assets.layers, node, drawn, shape, alpha);
     Some(SceneElement::Mesh(element))
+}
+
+/// The opacity of a node as the elements take it.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "an opacity in 0..=1, narrowed to f32"
+)]
+fn alpha_of(placed: &Placed) -> f32 {
+    placed.opacity as f32
 }
 
 /// The render elements of a node and its descendants, front first, in node
@@ -828,7 +961,7 @@ pub fn shown_elements<R: MeshRenderer>(
     id: &str,
     view: &View,
 ) -> Option<Vec<SceneElement<R>>> {
-    parts.assets.layers.new_budget();
+    parts.assets.layers.new_budget(view.size);
     root_elements(parts, renderer, id, view)
 }
 
@@ -863,9 +996,6 @@ pub fn root_elements<R: MeshRenderer>(
 ///
 /// Physical pixels from here on.
 ///
-/// Smithay sizes a surface by the output scale only, so the node
-/// scale applies afterwards, around the node position.
-///
 /// A shader node draws as a layer; outside of one it shows
 /// nothing. Without its shader it draws as a rect.
 fn node_elements<R: MeshRenderer>(
@@ -880,30 +1010,15 @@ fn node_elements<R: MeshRenderer>(
     };
     let offset = offset.upscale(view.scale);
     let scale = (sx * view.scale, sy * view.scale);
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "an opacity in 0..=1, narrowed to f32"
-    )]
-    let alpha = placed.opacity as f32;
+    let alpha = alpha_of(placed);
     match placed.node.kind {
         NodeKind::Surface => {
-            let Some(window) = parts.windows.get(&placed.node.id) else {
-                return Vec::new();
+            let kind = if view.freed {
+                WindowSurfaceType::TOPLEVEL
+            } else {
+                WindowSurfaceType::ALL
             };
-            let origin = offset.to_physical_precise_round(1.0);
-            let loc = offset - window.geometry().loc.to_f64().upscale(view.scale);
-            window
-                .render_elements::<WaylandSurfaceRenderElement<R>>(
-                    renderer,
-                    loc.to_physical_precise_round(1.0),
-                    view.scale.into(),
-                    alpha,
-                )
-                .into_iter()
-                .map(|e| {
-                    SceneElement::Scaled(RescaleRenderElement::from_element(e, origin, (sx, sy)))
-                })
-                .collect()
+            window_elements(parts.windows, renderer, placed, view, kind)
         }
         NodeKind::Rect | NodeKind::Shader => {
             Vec::from_iter(rect(placed, &mut parts.assets.rects, offset, scale, alpha))
@@ -1077,6 +1192,8 @@ pub fn send_frames(state: &mut State, output: &Output) {
     state
         .foreign_toplevel_manager_state
         .set_shown(output, &visible);
+    state.shown_windows.insert(output.name(), visible);
+    state.tell_scales(output);
     crate::offscreen::present_virtuals(state);
 }
 
@@ -1215,6 +1332,8 @@ mod planes;
 #[cfg(test)]
 mod popups;
 #[cfg(test)]
+mod renew;
+#[cfg(test)]
 mod sampling;
 
 #[cfg(test)]
@@ -1278,6 +1397,38 @@ mod tests {
         }
         assert_eq!(wayland.configures(&shown).frames, 3);
         assert!(wayland.configures(&hidden).frames <= 1);
+    }
+
+    /// A laptop at 150 % beside a monitor at 100 %: a program draws for the
+    /// screen that shows its window, the largest scale when two do, and
+    /// goes on so while none does.
+    #[test]
+    fn a_window_hears_the_scale_of_the_output_that_shows_it() {
+        let mut core = Core::with_renderer();
+        let laptop = core.add_output("eDP-1", (1200, 600));
+        let monitor = core.add_output("DP-1", (800, 600));
+        let mut wm = core.named("wm");
+        let scale = json!({"output": "eDP-1", "scale": 1.5});
+        wm.ok(&mut core, "output.configure", scale);
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "window");
+        wayland.attach(&mut core, &window, (100, 100));
+        wayland.ask_scale(&mut core, &window);
+        let create = json!({"commands": [
+            {"create": {"id": "place", "kind": "group", "parent": "root"}},
+            {"attach": {"surface": "s1", "parent": "place"}},
+        ]});
+        wm.ok(&mut core, "scene.apply", create);
+        for (x, scale) in [(900, 1.0), (100, 1.5), (900, 1.0), (750, 1.5), (5000, 1.5)] {
+            let place = json!({"commands": [{"update": {"id": "place",
+                "props": {"transform": {"translate": [x, 0]}}}}]});
+            wm.ok(&mut core, "scene.apply", place);
+            send_frames(&mut core.state, &monitor);
+            send_frames(&mut core.state, &laptop);
+            send_frames(&mut core.state, &monitor);
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.configures(&window).scale, Some(scale), "at {x}");
+        }
     }
 
     #[test]

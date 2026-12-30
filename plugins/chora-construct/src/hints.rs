@@ -52,6 +52,8 @@ pub enum Set {
     Cube,
     /// The keys that turn the cylinder that the person looks at.
     Cylinder,
+    /// The camera sees all windows at once.
+    Overview,
 }
 
 /// What the hints show and until when.
@@ -262,6 +264,16 @@ pub const fn back_word(language: chora_kit::words::Language) -> &'static str {
     match language {
         chora_kit::words::Language::De => "Zurücklegen",
         chora_kit::words::Language::En => "Put back",
+    }
+}
+
+/// The words of the hints while the camera sees all windows at once: the
+/// key that marks the next one, and the one that goes back.
+#[must_use]
+pub const fn overview_words(language: chora_kit::words::Language) -> [&'static str; 2] {
+    match language {
+        chora_kit::words::Language::De => ["Nächstes Fenster", "Zurück"],
+        chora_kit::words::Language::En => ["Next window", "Back"],
     }
 }
 

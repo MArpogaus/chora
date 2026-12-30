@@ -161,6 +161,16 @@ impl Cylinder {
         self.at
     }
 
+    /// The corners of the seats on the ground, and half of their height.
+    pub(crate) fn solid(&self) -> (Vec<[f64; 2]>, f64) {
+        let corners = (0..self.seats.len()).flat_map(|i| {
+            let ([x, z], yaw) = self.place_at_rest(i);
+            let [rx, rz] = space::right(yaw).map(|v| v * self.size[0] / 2.0);
+            [[x - rx, z - rz], [x + rx, z + rz]]
+        });
+        (corners.collect(), self.size[1] / 2.0)
+    }
+
     /// The angle between two neighbour seats.
     fn step(&self) -> f64 {
         TAU / count(self.seats.len())
@@ -415,6 +425,7 @@ impl Construct {
 
     /// The person stands in the space: out of a pane and back from a face.
     fn leave_for_the_space(&mut self) -> Result<(), ClientError> {
+        self.leave_overview()?;
         if self.in_pane() {
             self.step_out()?;
         }
@@ -815,6 +826,14 @@ impl Construct {
         self.cylinder_of(name).is_some()
     }
 
+    /// The size that the pane `name` had before it took its seat.
+    pub(crate) fn size_off_the_seat(&mut self, name: &str) -> Option<&mut [f64; 2]> {
+        (self.cylinders.iter_mut())
+            .flat_map(|c| c.seats.iter_mut().flatten())
+            .find(|s| s.pane == name)
+            .map(|s| &mut s.was)
+    }
+
     /// The cylinder that the pane `name` sits on.
     pub(crate) fn cylinder_of(&self, name: &str) -> Option<&Cylinder> {
         self.cylinders.iter().find(|c| c.seat_with(name).is_some())
@@ -955,9 +974,8 @@ impl Construct {
         (pane.at, pane.yaw, pane.size, pane.placed) = (at, yaw, size, true);
         let pane = &self.panes[i];
         let mut commands = self.placed(pane);
-        commands.extend(
-            (pane.window().filter(|_| pane.attached)).map(|s| crate::panes::configure(s, size)),
-        );
+        let window = (pane.window().filter(|_| pane.attached)).map(str::to_owned);
+        commands.extend(window.map(|s| self.asks_to_fill(&s, size)));
         commands.extend(self.note_words(Some(i))?);
         self.rt.conn.apply(commands)?;
         if kept.is_none() {

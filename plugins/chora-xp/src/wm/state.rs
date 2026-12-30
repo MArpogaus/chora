@@ -25,7 +25,8 @@ impl Wm {
     /// The client windows bottom first, the desktops, the focus, the open
     /// menus and dialogs, and the effects that still run.
     pub(super) fn state_value(&self) -> Value {
-        let windows = (self.windows.iter().enumerate())
+        let windows = (self.stacked().into_iter().enumerate())
+            .map(|(z, i)| (z, &self.windows[i]))
             .map(|(z, w)| Window {
                 surface: w.surface.clone(),
                 origin: self.book.origin(&w.surface).map(Origin::word),
@@ -37,7 +38,7 @@ impl Wm {
                 shown: self.shows(w),
                 minimized: w.minimized,
                 maximized: w.maximized(),
-                fullscreen: false,
+                fullscreen: w.fullscreen.is_some(),
                 floating: self.floats.floats(&w.surface),
                 held: false,
                 z: Some(z),

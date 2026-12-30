@@ -856,6 +856,37 @@ fn a_pane_that_does_not_cover_the_cube_stays() {
     }
 }
 
+/// The user Marek (12-30, C3): the close of the cube left the panes where
+/// they had made way to, some of them past the leash. Each goes back to
+/// where it stood; one that a person moved meanwhile stays, and so does the
+/// one that never made way.
+#[test]
+fn the_panes_that_made_way_go_back_when_the_cube_closes() {
+    let before = [
+        ("loose", [0.0, 700.0], PANE),
+        ("hidden", [300.0, 5000.0], [200.0, 200.0]),
+        ("moved", [-200.0, 900.0], PANE),
+        ("clear", [-2500.0, 3000.0], PANE),
+    ];
+    let mut construct = with_panes("aside-home", &before);
+    construct.panes[0].placed = false;
+    stepped_back(&mut construct);
+    for (name, at, _) in &before[..3] {
+        assert_ne!(at_of(&construct, name).0, *at, "{name} makes way");
+    }
+    let by_hand = [-1500.0, 2500.0];
+    let i = construct.pane_named("moved").unwrap();
+    construct.move_pane_facing(i, by_hand, [0.0; 2]).unwrap();
+    let by_hand = at_of(&construct, "moved");
+    construct.close_cube().unwrap();
+    for (name, at, _) in [before[0], before[1], before[3]] {
+        assert_eq!(at_of(&construct, name), (at, 0.0), "{name}");
+    }
+    assert_eq!(at_of(&construct, "moved"), by_hand, "a person put it there");
+    assert!(!construct.panes[0].placed, "nobody placed it");
+    assert!(construct.lifts.contains_key("loose"), "it glides");
+}
+
 /// tests/gate-construct-drop.sh: the terminal stood behind the cube, where
 /// the person could neither see nor take it. The cube stands still since
 /// the film of 12-23, so a pane that it hides makes way as well.
@@ -1565,6 +1596,7 @@ fn back_to_the_start_shows_the_cube_in_the_middle() {
         z: 400.0,
         yaw: 1.5,
         pitch: 0.2,
+        y: 0.0,
     };
     construct.act(crate::config::Own::Home);
     assert_eq!(construct.target(), start);

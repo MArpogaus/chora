@@ -21,7 +21,7 @@ use crate::{
 };
 use chora_draw::bubble::Style;
 use chora_kit::{
-    ask::{Keys, Question, show_key},
+    ask::{Keys, Question},
     chat::{Chat as Transcript, Role, sanitize, wrap},
     hud::{Anchor, Chat as Look, ChatStyle},
     words::{Language, Word, say},

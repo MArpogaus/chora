@@ -64,6 +64,14 @@ fn crowds(a: [f64; 4], b: [f64; 4]) -> bool {
     )
 }
 
+/// A pane that made way for the cube: its centre, its yaw and whether the
+/// person had placed it before, and the centre that the construct gave it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct MadeWay {
+    home: ([f64; 2], f64, bool),
+    put: [f64; 2],
+}
+
 /// The free slot of a pane: its place, and its box with its label.
 type Slot = ([f64; 2], [f64; 4]);
 
@@ -284,6 +292,7 @@ impl Construct {
         for (k, to) in moves {
             let to = (to, space::facing([from.x, from.z], to));
             if k != i {
+                self.remember_home(k, to.0);
                 let (from, _) = self.shows_at(k);
                 self.glide_pane(k, to, from)?;
             } else if let Some((from, _)) = glide.take() {
@@ -327,6 +336,7 @@ impl Construct {
             let moves = self.lay(i, &pending, near);
             for (k, to) in moves.into_iter().flatten() {
                 (starts.entry(k)).or_insert_with(|| self.shows_at(k).0);
+                self.remember_home(k, to);
                 self.panes[k].put(to, [from.x, from.z]);
             }
         }
@@ -334,6 +344,46 @@ impl Construct {
             let to = (self.panes[k].at, self.panes[k].yaw);
             self.glide_pane(k, to, start)
         })
+    }
+
+    /// Whether the pane `k` still stands where it made way to: nobody moved
+    /// it since.
+    fn stands_aside(&self, k: usize) -> Option<MadeWay> {
+        let pane = &self.panes[k];
+        let way = *self.made_way.get(&pane.name)?;
+        ((way.put[0] - pane.at[0]).hypot(way.put[1] - pane.at[1]) < 0.5).then_some(way)
+    }
+
+    /// Before the pane `k` makes way to `put`: it goes back to where it
+    /// stands now once the cube closes, or to where it stood before it made
+    /// way the first time.
+    fn remember_home(&mut self, k: usize, put: [f64; 2]) {
+        let pane = &self.panes[k];
+        let stands = (pane.at, pane.yaw, pane.placed);
+        let home = self.stands_aside(k).map_or(stands, |way| way.home);
+        let name = self.panes[k].name.clone();
+        self.made_way.insert(name, MadeWay { home, put });
+    }
+
+    /// The cube closed: each pane that made way for it glides back to where
+    /// it stood, unless somebody moved it meanwhile, it sits on a cylinder
+    /// or the camera is in it.
+    pub(super) fn go_home(&mut self) -> Result<(), ClientError> {
+        let inside = self.inside();
+        for k in 0..self.panes.len() {
+            let pane = &self.panes[k];
+            if self.seated(&pane.name) || inside.as_ref() == Some(&pane.source) {
+                continue;
+            }
+            let Some(MadeWay { home, .. }) = self.stands_aside(k) else {
+                continue;
+            };
+            let (from, _) = self.shows_at(k);
+            self.panes[k].placed = home.2;
+            self.glide_pane(k, (home.0, home.1), from)?;
+        }
+        self.made_way.clear();
+        Ok(())
     }
 
     /// Shows the pane that just opened, the last one. It takes a free seat
@@ -344,7 +394,9 @@ impl Construct {
     /// there after a step in, and the way to it stays open (co-67). A
     /// window in the hand of the person moves nothing: its drop finds room.
     pub(crate) fn show_new_pane(&mut self, file: Option<&PaneFile>) -> Result<(), ClientError> {
-        let held = file.is_some_and(PaneFile::in_the_hand);
+        let new = self.panes.last().map(|p| p.source.as_str());
+        let dialog = new.is_some_and(|p| self.dialogs.contains_key(p));
+        let held = dialog || file.is_some_and(PaneFile::in_the_hand);
         if let Some(i) = self.panes.len().checked_sub(1)
             && !self.seat_new(i, file)?
             && !held

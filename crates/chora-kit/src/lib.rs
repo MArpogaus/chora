@@ -15,6 +15,7 @@ pub mod clock;
 pub mod conn;
 pub mod cube;
 pub mod desktop_entry;
+pub mod display;
 pub mod effects;
 pub mod float;
 pub mod give;

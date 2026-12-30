@@ -6,25 +6,21 @@ use super::{
     node_size, overlay_id, space,
 };
 
-/// The position of the window geometry of a surface node in the scene.
-pub fn window_origin(state: &State, id: &str) -> Option<Point<i32, Logical>> {
-    let list = state.scene.draw_list();
-    let placed = list.iter().find(|p| p.node.id == id)?;
-    let (x, y) = placed.transform.translation_2d();
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a rounded pointer position in pixels"
-    )]
-    Some((x.round() as i32, y.round() as i32).into())
-}
-
-/// Whether the transform of a node in the scene is not a 2D translation
-/// with a positive scale, so that a plane carries it.
-pub fn under_plane(state: &State, id: &str) -> bool {
-    let list = state.scene.draw_list();
-    list.iter()
-        .find(|p| p.node.id == id)
-        .is_some_and(|p| !p.transform.is_plain())
+/// The transform of a surface node that shows, and the output on whose
+/// overlay it stands, in the coordinates of that output; `None` for the
+/// output of a node of the scene.
+pub fn window_place(state: &State, id: &str) -> Option<(Transform, Option<Output>)> {
+    let find = |list: Vec<Placed<'_>>| {
+        let placed = list.into_iter().find(|p| p.node.id == id)?;
+        Some(placed.transform)
+    };
+    if let Some(transform) = find(state.scene.draw_list()) {
+        return Some((transform, None));
+    }
+    state.all_outputs().into_iter().find_map(|output| {
+        let transform = find(state.scene.overlay_draw_list(&output.name()))?;
+        Some((transform, Some(output)))
+    })
 }
 
 /// The surface under the pointer: a layer surface above the scene, a
@@ -204,23 +200,78 @@ pub fn left_out(state: &State, output: &Output, id: &str) -> bool {
 
 /// The first node of a list, from the top, that a point hits. `outer` is
 /// the input mode above the list: a mode other than `accept` rules all of
-/// it. A node with `pass` lets the point through.
+/// it. A node with `pass` lets the point through. The popups that leave a
+/// clip come before everything in it, as they draw.
 pub(super) fn found<'a>(
     state: &'a State,
     list: &[Placed<'a>],
     outer: InputMode,
     pos: Point<f64, Logical>,
 ) -> Option<Found<'a>> {
+    let mut passed = None;
     list.iter().rev().find_map(|placed| {
-        let input = if outer == InputMode::Accept {
-            placed.input
-        } else {
-            outer
-        };
-        (input != InputMode::Pass)
-            .then(|| hit(state, placed, input, pos))
-            .flatten()
+        let from = placed.freed.map(|f| f.from);
+        let entered = from.filter(|_| from != passed);
+        passed = from;
+        let popup = entered.and_then(|clip| {
+            let of_clip = |p: &&Placed<'_>| p.freed.is_some_and(|f| f.leaves && f.from == clip);
+            popup_hit(state, list.iter().filter(of_clip), outer, pos)
+        });
+        popup.or_else(|| {
+            let input = under_mode(outer, placed.input);
+            (input != InputMode::Pass)
+                .then(|| hit(state, placed, input, pos))
+                .flatten()
+        })
     })
+}
+
+/// The input mode of a node in a list whose own mode is `outer`.
+fn under_mode(outer: InputMode, own: InputMode) -> InputMode {
+    if outer == InputMode::Accept {
+        own
+    } else {
+        outer
+    }
+}
+
+/// The popup under a point of the surfaces of one clip that their popups
+/// leave, bottom first: only the clips outside of that one cut them.
+fn popup_hit<'a: 'b, 'b>(
+    state: &State,
+    surfaces: impl DoubleEndedIterator<Item = &'b Placed<'a>>,
+    outer: InputMode,
+    pos: Point<f64, Logical>,
+) -> Option<Found<'a>> {
+    surfaces.rev().find_map(|placed| {
+        let input = under_mode(outer, placed.input);
+        let clips = placed.clips.get(..placed.freed?.outer)?;
+        if input == InputMode::Pass || !clips.iter().all(|(t, size)| inside(t, *size, pos)) {
+            return None;
+        }
+        let local = node_point(&placed.transform, pos)?;
+        let kind = WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE;
+        Some(Found {
+            node: placed.node,
+            input,
+            hit: window_hit(state, placed.node, local, kind)?,
+            local,
+            planar: false,
+        })
+    })
+}
+
+/// The surface of a kind of a window under a point of its geometry.
+fn window_hit(
+    state: &State,
+    node: &Node,
+    local: Point<f64, Logical>,
+    kind: WindowSurfaceType,
+) -> Option<Hit> {
+    let window = state.windows.get(&node.id)?;
+    let geo = window.geometry().loc.to_f64();
+    let (surface, loc) = window.surface_under(local + geo, kind)?;
+    Some(Hit::Surface(surface, local - (loc.to_f64() - geo)))
 }
 
 pub(super) fn hit<'a>(
@@ -258,12 +309,7 @@ pub(super) fn hit_cut<'a>(
     };
     let local = Point::<f64, Logical>::from(((pos.x - offset.x) / sx, (pos.y - offset.y) / sy));
     let hit = match placed.node.kind {
-        NodeKind::Surface => {
-            let window = state.windows.get(&placed.node.id)?;
-            let geo = window.geometry().loc.to_f64();
-            let (surface, loc) = window.surface_under(local + geo, WindowSurfaceType::ALL)?;
-            Hit::Surface(surface, local - (loc.to_f64() - geo))
-        }
+        NodeKind::Surface => window_hit(state, placed.node, local, WindowSurfaceType::ALL)?,
         NodeKind::Rect | NodeKind::Image | NodeKind::Shader => {
             let [w, h] = node_size(state, placed.node);
             if !((0.0..w).contains(&local.x) && (0.0..h).contains(&local.y)) {
@@ -284,7 +330,8 @@ pub(super) fn hit_cut<'a>(
 
 /// What a point hits in a 3D context: the ray from the eye through the
 /// point takes the nearest piece of a plane that shows there and accepts
-/// the input, in the order that the context draws them. The empty area of
+/// the input, in the order that the context draws them. A plane that is cut
+/// into pieces keeps its popups in them. The empty area of
 /// the context lets the point through.
 pub(super) fn context_hit<'a>(
     state: &'a State,
@@ -300,11 +347,7 @@ pub(super) fn context_hit<'a>(
         .get(computed, context, &list, |p| flat(windows, assets, p));
     pieces.iter().rev().find_map(|piece| {
         let entry = &list[piece.plane];
-        let input = if outer == InputMode::Accept {
-            entry.input
-        } else {
-            outer
-        };
+        let input = under_mode(outer, entry.input);
         if input == InputMode::Pass {
             return None;
         }
@@ -313,7 +356,11 @@ pub(super) fn context_hit<'a>(
         {
             return None;
         }
-        entry_hit(state, entry, input, pos)
+        let popups = (piece.part.is_none() && super::any_popup(&state.windows))
+            .then(|| state.scene.freed_surfaces(entry));
+        popups
+            .and_then(|popups| popup_hit(state, popups.iter(), input, pos))
+            .or_else(|| entry_hit(state, entry, input, pos))
     })
 }
 
@@ -384,11 +431,8 @@ pub(super) fn plane_hit<'a>(
     }
     match node.kind {
         NodeKind::Surface => {
-            let window = state.windows.get(&node.id)?;
-            let geo = window.geometry().loc.to_f64();
-            let (surface, loc) = window.surface_under(local + geo, WindowSurfaceType::ALL)?;
-            let on_surface = local - (loc.to_f64() - geo);
-            Some(take(Hit::Surface(surface, on_surface), local))
+            let hit = window_hit(state, node, local, WindowSurfaceType::ALL)?;
+            Some(take(hit, local))
         }
         NodeKind::Group => {
             let list = state.scene.hit_list(&node.id);

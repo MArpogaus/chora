@@ -61,6 +61,20 @@ echo '{"modules-center": ["custom/clock"], "custom/clock": {"exec": "date"}, "ou
 own=$(jq -c '[.["modules-center"], .["custom/clock"].exec, .output]' "$work/run-own/chora-tiling-waybar.json" 2>&1)
 [ "$own" = '[["custom/clock"],"date",["*"]]' ] || fail "waybar.json of the config folder is not merged over the flavor, nor does it keep include and output: $own"
 
+fresh_runtime run-copy
+mkdir -p "$work/copy/chora/flavors"
+cp -r "$flavor" "$work/copy/chora/flavors/tiling"
+copy=$work/copy/chora/flavors/tiling
+for script in waybar/waybar.sh wallpaper.sh; do
+    PATH=$work/bin:$PATH XDG_RUNTIME_DIR=$work/run-copy HOME=$work/home CHORA_SHARED_DIR=$repo/flavors/shared WAYLAND_DISPLAY=gone \
+        timeout 20 sh "$copy/$script" "$copy/waybar" >"$work/copy.out" 2>&1 || fail "$script of a copy of the flavor does not start: $(cat "$work/copy.out")"
+done
+mkdir "$work/flavors-shared"
+# shellcheck disable=SC2016
+echo 'echo mic >"$(dirname "$0")/ran"' >"$work/flavors-shared/mic.sh"
+CHORA_FLAVOR_DIR=$copy CHORA_SHARED_DIR=$work/flavors-shared sh -c "$(sed -n 's|^ *"on-click-right": "\(.*mic\.sh.*\)"$|\1|p' "$copy/waybar/config.jsonc" | sed 's/\\"/"/g')"
+[ -e "$work/flavors-shared/ran" ] || fail "a right click on the helper of a copy of the flavor finds no mic.sh"
+
 fresh_runtime run-wallpaper
 (
     umask 022

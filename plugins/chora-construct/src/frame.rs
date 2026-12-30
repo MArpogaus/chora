@@ -111,7 +111,8 @@ impl Construct {
     /// the nearest panes, `near` first.
     pub(crate) fn space_frame(&self, near: &[&Pane]) -> Vec<Command> {
         let palette = self.palette_now();
-        let edge = (self.pose.x.hypot(self.pose.z) / self.radius()).min(1.0);
+        let from = self.overview.as_ref().map_or(self.pose, |o| o.back);
+        let edge = (from.x.hypot(from.z) / self.radius()).min(1.0);
         let mut uniforms = BTreeMap::from([
             (
                 "view".into(),
@@ -130,7 +131,7 @@ impl Construct {
                 "lens".into(),
                 Uniform::Vector(vec![
                     self.lens.focal,
-                    self.lens.ground,
+                    self.lens.ground + self.pose.y,
                     self.fog_scale,
                     edge,
                 ]),
@@ -342,7 +343,7 @@ impl Construct {
         let eye = [self.pose.x, self.pose.z];
         let mut commands = Vec::new();
         for pane in &self.panes {
-            let back = space::shows_back(eye, pane.at, pane.yaw);
+            let back = self.overview.is_none() && space::shows_back(eye, pane.at, pane.yaw);
             if back == self.backs.contains(&pane.name) {
                 continue;
             }
@@ -365,7 +366,8 @@ impl Construct {
 
     /// The look of the panes now: the focused pane, the fog, the accent,
     /// the gloss and the haze. While a cube is open the panes are as clear
-    /// as its faces, wherever they and the person stand.
+    /// as its faces, wherever they and the person stand, and so they are
+    /// while the camera sees all of them at once.
     pub(crate) fn pane_look(&self, focus: Option<String>) -> PaneLook {
         PaneLook {
             focus,
@@ -374,7 +376,11 @@ impl Construct {
             gloss: self.gloss_now(),
             reach: self.lens.focal / self.radius(),
             ground: self.lens.ground / self.lens.focal,
-            haze: if self.cube.is_some() { 0.0 } else { HAZE[2] },
+            haze: if self.cube.is_some() || self.overview.is_some() {
+                0.0
+            } else {
+                HAZE[2]
+            },
         }
     }
 
@@ -391,6 +397,9 @@ impl Construct {
         if self.help || self.list.is_some() {
             return None;
         }
+        if self.overview.is_some() {
+            return self.marked_pane();
+        }
         let hovered = (self.hovered.as_deref())
             .and_then(|s| self.panes.iter().position(|p| p.window() == Some(s)));
         (self.typed_into().or(hovered))
@@ -400,10 +409,7 @@ impl Construct {
                 self.pane_ahead()
                     .filter(|_| self.cube_ahead().is_none() && !on_a_face)
             })
-            .filter(|&i| {
-                let far = self.radius();
-                space::sight(&self.lens, &self.pose, self.panes[i].spot(), far) == "shown"
-            })
+            .filter(|&i| self.on_the_screen(&self.panes[i]))
     }
 
     /// The soft accent glow behind the focused pane, as the glass of a

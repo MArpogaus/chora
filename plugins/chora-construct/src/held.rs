@@ -185,7 +185,8 @@ impl Construct {
             return Ok(());
         }
         self.panes[i].size = here;
-        let mut commands = vec![panes::configure(&self.panes[i].source, here)];
+        let surface = self.panes[i].source.clone();
+        let mut commands = vec![self.asks_to_fill(&surface, here)];
         commands.extend(self.placed(&self.panes[i]));
         self.rt.conn.apply(commands)
     }

@@ -3,9 +3,14 @@
 //! thread, so a roundtrip turns the event loop of the core.
 
 use std::{
-    os::{fd::AsFd, unix::net::UnixStream},
+    os::{
+        fd::{AsFd, OwnedFd},
+        unix::net::{UnixListener, UnixStream},
+    },
     sync::Arc,
 };
+
+mod trees;
 
 use super::Core;
 use crate::state::ClientState;
@@ -28,6 +33,7 @@ use wayland_client::{
         wl_seat::{self, WlSeat},
         wl_shm::{self, WlShm},
         wl_shm_pool::WlShmPool,
+        wl_subcompositor::WlSubcompositor,
         wl_surface::WlSurface,
     },
 };
@@ -48,15 +54,35 @@ use wayland_protocols::ext::session_lock::v1::client::{
     ext_session_lock_surface_v1::{self, ExtSessionLockSurfaceV1},
     ext_session_lock_v1::{self, ExtSessionLockV1},
 };
+use wayland_protocols::wp::fractional_scale::v1::client::{
+    wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1,
+    wp_fractional_scale_v1::{self, WpFractionalScaleV1},
+};
+use wayland_protocols::wp::idle_inhibit::zv1::client::{
+    zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1, zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1,
+};
+use wayland_protocols::wp::pointer_gestures::zv1::client::{
+    zwp_pointer_gesture_hold_v1::{self, ZwpPointerGestureHoldV1},
+    zwp_pointer_gesture_pinch_v1::{self, ZwpPointerGesturePinchV1},
+    zwp_pointer_gesture_swipe_v1::{self, ZwpPointerGestureSwipeV1},
+    zwp_pointer_gestures_v1::ZwpPointerGesturesV1,
+};
 use wayland_protocols::wp::presentation_time::client::{
     wp_presentation::WpPresentation,
     wp_presentation_feedback::{self, WpPresentationFeedback},
+};
+use wayland_protocols::wp::security_context::v1::client::{
+    wp_security_context_manager_v1::WpSecurityContextManagerV1,
+    wp_security_context_v1::WpSecurityContextV1,
 };
 use wayland_protocols::wp::text_input::zv3::client::{
     zwp_text_input_manager_v3::ZwpTextInputManagerV3,
     zwp_text_input_v3::{self, ZwpTextInputV3},
 };
-use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1;
+use wayland_protocols::xdg::activation::v1::client::{
+    xdg_activation_token_v1::{self, XdgActivationTokenV1},
+    xdg_activation_v1::XdgActivationV1,
+};
 use wayland_protocols::xdg::foreign::zv2::client::{
     zxdg_exported_v2::{self, ZxdgExportedV2},
     zxdg_exporter_v2::ZxdgExporterV2,
@@ -90,14 +116,20 @@ pub struct Wayland {
 #[derive(Default)]
 struct App {
     compositor: Option<WlCompositor>,
+    subcompositor: Option<WlSubcompositor>,
     wm_base: Option<XdgWmBase>,
     activation: Option<XdgActivationV1>,
+    /// The activation token that the core sent last.
+    token: Option<String>,
     exporter: Option<ZxdgExporterV2>,
     importer: Option<ZxdgImporterV2>,
     exported: Option<String>,
+    exports: Vec<ZxdgExportedV2>,
     layer_shell: Option<ZwlrLayerShellV1>,
     lock_manager: Option<ExtSessionLockManagerV1>,
     idle_notifier: Option<ExtIdleNotifierV1>,
+    idle_inhibit: Option<ZwpIdleInhibitManagerV1>,
+    security_context: Option<WpSecurityContextManagerV1>,
     /// The events of the idle notifications in order: true for idled,
     /// false for resumed.
     idle_events: Vec<bool>,
@@ -114,7 +146,11 @@ struct App {
     /// until the core answers.
     copy_offered: Option<bool>,
     output: Option<WlOutput>,
+    /// The globals of the outputs that are there, by their number.
+    outputs: Vec<u32>,
+    scales: Option<WpFractionalScaleManagerV1>,
     seat: Option<WlSeat>,
+    keyboard: Option<WlKeyboard>,
     shm: Option<WlShm>,
     data_manager: Option<WlDataDeviceManager>,
     data_device: Option<WlDataDevice>,
@@ -122,10 +158,15 @@ struct App {
     dnd_events: Vec<DndEvent>,
     /// The serials of the key events, press and release, in order.
     key_serials: Vec<u32>,
+    /// The modifiers held down of each `modifiers` event, in order.
+    modifiers: Vec<u32>,
     /// The newest `repeat_info`: rate and delay.
     repeat_info: Option<(i32, i32)>,
     /// The pointer events that the core sent and that no test took yet.
     pointer_events: Vec<PointerEvent>,
+    gestures_manager: Option<ZwpPointerGesturesV1>,
+    /// The gestures of the touchpad that no test took yet, in words.
+    gestures: Vec<String>,
     /// The commit strings that the core sent to the text input.
     commits: Vec<String>,
     /// The serials of the `done` events of the text input.
@@ -193,6 +234,8 @@ pub struct Configures {
     pub popup: Option<[i32; 4]>,
     /// How many frame callbacks the core sent.
     pub frames: usize,
+    /// The newest scale that the core prefers.
+    pub scale: Option<f64>,
 }
 
 /// A toplevel of the client.
@@ -233,9 +276,13 @@ impl Wayland {
     /// Connects to the core and binds the globals.
     pub fn connect(core: &mut Core) -> Self {
         let (ours, theirs) = UnixStream::pair().expect("a socket pair");
+        let data = ClientState {
+            ended: core.state.ended.clone(),
+            ..ClientState::default()
+        };
         core.state
             .display_handle
-            .insert_client(theirs, Arc::new(ClientState::default()))
+            .insert_client(theirs, Arc::new(data))
             .expect("the core takes the client");
         Self::from_socket(core, ours)
     }
@@ -280,6 +327,20 @@ impl Wayland {
     /// The interfaces of the globals that the core offered.
     pub fn interfaces(&self) -> &[String] {
         &self.app.interfaces
+    }
+
+    /// The globals of the outputs that are there, by their number.
+    pub fn outputs(&self) -> &[u32] {
+        &self.app.outputs
+    }
+
+    /// Asks for the preferred scale of a toplevel, which
+    /// [`Self::configures`] then has.
+    pub fn ask_scale(&mut self, core: &mut Core, toplevel: &Toplevel) {
+        let qh = self.queue.handle();
+        let scales = (self.app.scales.as_ref()).expect("wp_fractional_scale_manager_v1");
+        scales.get_fractional_scale(&toplevel.surface, &qh, toplevel.index);
+        self.roundtrip(core);
     }
 
     fn from_socket(core: &mut Core, ours: UnixStream) -> Self {
@@ -376,6 +437,25 @@ impl Wayland {
         }
     }
 
+    /// Mints an activation token, with the serial of an input or without.
+    pub fn mint(&mut self, core: &mut Core, serial: Option<u32>) -> String {
+        let activation = self.app.activation.as_ref().expect("xdg_activation");
+        let token = activation.get_activation_token(&self.queue.handle(), ());
+        if let Some(serial) = serial {
+            token.set_serial(serial, self.app.seat.as_ref().expect("wl_seat"));
+        }
+        token.commit();
+        self.roundtrip(core);
+        self.app.token.take().expect("an activation token")
+    }
+
+    /// Activates a toplevel with a token.
+    pub fn activate(&mut self, core: &mut Core, toplevel: &Toplevel, token: &str) {
+        let activation = self.app.activation.as_ref().expect("xdg_activation");
+        activation.activate(token.into(), &toplevel.surface);
+        self.roundtrip(core);
+    }
+
     /// Activates a layer surface with a token, as a field does after its
     /// first configure.
     pub fn activate_layer(&mut self, core: &mut Core, layer: &LayerSurface, token: &str) {
@@ -388,9 +468,40 @@ impl Wayland {
     /// it.
     pub fn export(&mut self, core: &mut Core, toplevel: &Toplevel) -> String {
         let exporter = self.app.exporter.as_ref().expect("zxdg_exporter_v2");
-        exporter.export_toplevel(&toplevel.surface, &self.queue.handle(), ());
+        let export = exporter.export_toplevel(&toplevel.surface, &self.queue.handle(), ());
+        self.app.exports.push(export);
         self.roundtrip(core);
         self.app.exported.take().expect("a handle")
+    }
+
+    /// Lets the keyboard of the client go, as one that got no keymap has
+    /// none, or takes one again.
+    pub fn have_keyboard(&mut self, core: &mut Core, have: bool) {
+        if let Some(keyboard) = self.app.keyboard.take() {
+            keyboard.release();
+        }
+        if have {
+            let seat = self.app.seat.as_ref().expect("wl_seat");
+            self.app.keyboard = Some(seat.get_keyboard(&self.queue.handle(), ()));
+        }
+        self.roundtrip(core);
+    }
+
+    /// Ends the exports of the client.
+    pub fn unexport(&mut self, core: &mut Core) {
+        for export in self.app.exports.drain(..) {
+            export.destroy();
+        }
+        self.roundtrip(core);
+    }
+
+    /// Puts the exported toplevel of a handle above an own one, without a
+    /// roundtrip: a wrong one ends the connection.
+    pub fn adopt(&self, handle: &str, child: &Toplevel) -> ZxdgImportedV2 {
+        let importer = self.app.importer.as_ref().expect("zxdg_importer_v2");
+        let import = importer.import_toplevel(handle.into(), &self.queue.handle(), ());
+        import.set_parent_of(&child.surface);
+        import
     }
 
     /// A dialog of the toplevel of another client after its first commit,
@@ -495,9 +606,14 @@ impl Wayland {
         }
     }
 
-    /// A popup of a layer surface that takes no grab, as the tooltip of a
-    /// bar, after its first commit.
-    pub fn layer_popup(&mut self, core: &mut Core, parent: &LayerSurface) -> Popup {
+    /// A popup of a layer surface after its first commit: the tooltip of a
+    /// bar, or its menu, which grabs the input with a serial.
+    pub fn layer_popup(
+        &mut self,
+        core: &mut Core,
+        parent: &LayerSurface,
+        serial: Option<u32>,
+    ) -> Popup {
         let qh = self.queue.handle();
         let index = self.app.surfaces.len();
         self.app.surfaces.push(Configures::default());
@@ -510,6 +626,9 @@ impl Wayland {
         let xdg = wm_base.get_xdg_surface(&surface, &qh, index);
         let popup = xdg.get_popup(None, &positioner, &qh, index);
         parent.layer.get_popup(&popup);
+        if let Some(serial) = serial {
+            popup.grab(self.app.seat.as_ref().expect("wl_seat"), serial);
+        }
         surface.commit();
         self.roundtrip(core);
         Popup {
@@ -569,6 +688,23 @@ impl Wayland {
         self.app.surfaces[popup.index].popup
     }
 
+    /// Asks for the gestures of the touchpad over the surfaces of the
+    /// client.
+    pub fn listen_for_gestures(&mut self, core: &mut Core) {
+        let qh = self.queue.handle();
+        let manager = (self.app.gestures_manager.as_ref()).expect("zwp_pointer_gestures_v1");
+        let pointer = (self.app.seat.as_ref().expect("wl_seat")).get_pointer(&qh, ());
+        manager.get_swipe_gesture(&pointer, &qh, ());
+        manager.get_pinch_gesture(&pointer, &qh, ());
+        manager.get_hold_gesture(&pointer, &qh, ());
+        self.roundtrip(core);
+    }
+
+    /// Takes the gestures that the client got, in order and in words.
+    pub fn take_gestures(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.app.gestures)
+    }
+
     /// Takes the pointer events that the client got, in order.
     pub fn take_pointer_events(&mut self) -> Vec<PointerEvent> {
         std::mem::take(&mut self.app.pointer_events)
@@ -582,6 +718,12 @@ impl Wayland {
     /// The serials of the key events that the client got.
     pub fn key_serials(&self) -> &[u32] {
         &self.app.key_serials
+    }
+
+    /// The modifiers held down of each `modifiers` event of the keyboard,
+    /// as the bits of the keymap.
+    pub fn modifiers(&self) -> &[u32] {
+        &self.app.modifiers
     }
 
     /// Enables a text input of the seat, as a text field does; the core
@@ -814,6 +956,25 @@ impl Wayland {
         notification
     }
 
+    /// Hands the core the socket of a sandbox, as Flatpak does. The core
+    /// drops it when `close` hangs up.
+    pub fn sandbox(&mut self, core: &mut Core, listener: UnixListener, close: UnixStream) {
+        let manager = self.app.security_context.as_ref().expect("a manager");
+        let (listener, close) = (OwnedFd::from(listener), OwnedFd::from(close));
+        let context =
+            manager.create_listener(listener.as_fd(), close.as_fd(), &self.queue.handle(), ());
+        context.commit();
+        self.roundtrip(core);
+    }
+
+    /// Inhibits idleness with a surface, as a video player does.
+    pub fn inhibit_idle(&mut self, core: &mut Core, surface: &WlSurface) -> ZwpIdleInhibitorV1 {
+        let manager = self.app.idle_inhibit.as_ref().expect("an inhibit manager");
+        let inhibitor = manager.create_inhibitor(surface, &self.queue.handle(), ());
+        self.roundtrip(core);
+        inhibitor
+    }
+
     /// The idle events that no test took yet: true for idled, false for
     /// resumed.
     pub fn take_idle_events(&mut self) -> Vec<bool> {
@@ -934,6 +1095,30 @@ impl Wayland {
     }
 }
 
+impl App {
+    /// Binds a global that a capture of a screen needs.
+    fn bind_capture(
+        &mut self,
+        registry: &WlRegistry,
+        name: u32,
+        interface: &str,
+        qh: &QueueHandle<Self>,
+    ) {
+        match interface {
+            "zwlr_screencopy_manager_v1" => {
+                self.screencopy = Some(registry.bind(name, 1, qh, ()));
+            }
+            "ext_output_image_capture_source_manager_v1" => {
+                self.capture_sources = Some(registry.bind(name, 1, qh, ()));
+            }
+            "ext_image_copy_capture_manager_v1" => {
+                self.capture = Some(registry.bind(name, 1, qh, ()));
+            }
+            _ => {}
+        }
+    }
+}
+
 impl Dispatch<WlRegistry, ()> for App {
     fn event(
         app: &mut Self,
@@ -943,18 +1128,29 @@ impl Dispatch<WlRegistry, ()> for App {
         _: &Connection,
         qh: &QueueHandle<Self>,
     ) {
-        let wl_registry::Event::Global {
-            name,
-            interface,
-            version,
-        } = event
-        else {
-            return;
+        let (name, interface, version) = match event {
+            wl_registry::Event::Global {
+                name,
+                interface,
+                version,
+            } => (name, interface, version),
+            wl_registry::Event::GlobalRemove { name } => {
+                app.outputs.retain(|output| *output != name);
+                return;
+            }
+            _ => return,
         };
         app.interfaces.push(interface.clone());
+        if interface == "wl_output" {
+            app.outputs.push(name);
+        }
         match interface.as_str() {
             "wl_compositor" => app.compositor = Some(registry.bind(name, version, qh, ())),
+            "wl_subcompositor" => app.subcompositor = Some(registry.bind(name, version, qh, ())),
             "xdg_wm_base" => app.wm_base = Some(registry.bind(name, version, qh, ())),
+            "zwp_pointer_gestures_v1" => {
+                app.gestures_manager = Some(registry.bind(name, version, qh, ()));
+            }
             "xdg_activation_v1" => app.activation = Some(registry.bind(name, version, qh, ())),
             "zxdg_exporter_v2" => app.exporter = Some(registry.bind(name, version, qh, ())),
             "zxdg_importer_v2" => app.importer = Some(registry.bind(name, version, qh, ())),
@@ -965,6 +1161,12 @@ impl Dispatch<WlRegistry, ()> for App {
             "ext_idle_notifier_v1" => {
                 app.idle_notifier = Some(registry.bind(name, 1, qh, ()));
             }
+            "wp_security_context_manager_v1" => {
+                app.security_context = Some(registry.bind(name, 1, qh, ()));
+            }
+            "zwp_idle_inhibit_manager_v1" => {
+                app.idle_inhibit = Some(registry.bind(name, 1, qh, ()));
+            }
             "wp_presentation" => app.presentation = Some(registry.bind(name, version, qh, ())),
             "zwp_text_input_manager_v3" => {
                 app.text_manager = Some(registry.bind(name, version, qh, ()));
@@ -972,21 +1174,32 @@ impl Dispatch<WlRegistry, ()> for App {
             "wl_data_device_manager" => {
                 app.data_manager = Some(registry.bind(name, version.min(3), qh, ()));
             }
-            "zwlr_screencopy_manager_v1" => {
-                app.screencopy = Some(registry.bind(name, 1, qh, ()));
-            }
-            "ext_output_image_capture_source_manager_v1" => {
-                app.capture_sources = Some(registry.bind(name, 1, qh, ()));
-            }
-            "ext_image_copy_capture_manager_v1" => {
-                app.capture = Some(registry.bind(name, 1, qh, ()));
-            }
             "wl_shm" => app.shm = Some(registry.bind(name, 1, qh, ())),
             "wl_seat" => app.seat = Some(registry.bind(name, version.min(7), qh, ())),
+            "wp_fractional_scale_manager_v1" => {
+                app.scales = Some(registry.bind(name, version, qh, ()));
+            }
             "wl_output" if app.output.is_none() => {
                 app.output = Some(registry.bind(name, version, qh, ()));
             }
-            _ => {}
+            _ => app.bind_capture(registry, name, &interface, qh),
+        }
+    }
+}
+
+delegate_noop!(App: WpFractionalScaleManagerV1);
+
+impl Dispatch<WpFractionalScaleV1, usize> for App {
+    fn event(
+        app: &mut Self,
+        _: &WpFractionalScaleV1,
+        event: wp_fractional_scale_v1::Event,
+        index: &usize,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wp_fractional_scale_v1::Event::PreferredScale { scale } = event {
+            app.surfaces[*index].scale = Some(f64::from(scale) / 120.0);
         }
     }
 }
@@ -1055,6 +1268,7 @@ impl Dispatch<XdgSurface, usize> for App {
 }
 
 delegate_noop!(App: XdgActivationV1);
+delegate_noop!(App: ZwpPointerGesturesV1);
 delegate_noop!(App: ZxdgExporterV2);
 delegate_noop!(App: ZxdgImporterV2);
 delegate_noop!(App: ignore ZxdgImportedV2);
@@ -1186,6 +1400,10 @@ impl Dispatch<ExtImageCopyCaptureSessionV1, ()> for App {
 
 delegate_noop!(App: ZwlrScreencopyManagerV1);
 delegate_noop!(App: ExtIdleNotifierV1);
+delegate_noop!(App: WpSecurityContextManagerV1);
+delegate_noop!(App: WpSecurityContextV1);
+delegate_noop!(App: ZwpIdleInhibitManagerV1);
+delegate_noop!(App: ZwpIdleInhibitorV1);
 
 impl Dispatch<ExtIdleNotificationV1, ()> for App {
     fn event(
@@ -1221,7 +1439,7 @@ impl Dispatch<WlOutput, ()> for App {
 
 impl Dispatch<WlSeat, ()> for App {
     fn event(
-        _: &mut Self,
+        app: &mut Self,
         seat: &WlSeat,
         event: wl_seat::Event,
         (): &(),
@@ -1233,7 +1451,7 @@ impl Dispatch<WlSeat, ()> for App {
         } = event
         {
             if c.contains(wl_seat::Capability::Keyboard) {
-                seat.get_keyboard(qh, ());
+                app.keyboard = Some(seat.get_keyboard(qh, ()));
             }
             if c.contains(wl_seat::Capability::Pointer) {
                 seat.get_pointer(qh, ());
@@ -1280,6 +1498,69 @@ impl Dispatch<WlPointer, ()> for App {
     }
 }
 
+impl Dispatch<ZwpPointerGestureSwipeV1, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &ZwpPointerGestureSwipeV1,
+        event: zwp_pointer_gesture_swipe_v1::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        app.gestures.push(match event {
+            zwp_pointer_gesture_swipe_v1::Event::Begin { fingers, .. } => {
+                format!("swipe begin {fingers}")
+            }
+            zwp_pointer_gesture_swipe_v1::Event::Update { dx, dy, .. } => {
+                format!("swipe by {dx} {dy}")
+            }
+            zwp_pointer_gesture_swipe_v1::Event::End { .. } => "swipe end".into(),
+            _ => return,
+        });
+    }
+}
+
+impl Dispatch<ZwpPointerGesturePinchV1, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &ZwpPointerGesturePinchV1,
+        event: zwp_pointer_gesture_pinch_v1::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        app.gestures.push(match event {
+            zwp_pointer_gesture_pinch_v1::Event::Begin { fingers, .. } => {
+                format!("pinch begin {fingers}")
+            }
+            zwp_pointer_gesture_pinch_v1::Event::Update { dx, dy, scale, .. } => {
+                format!("pinch {scale} by {dx} {dy}")
+            }
+            zwp_pointer_gesture_pinch_v1::Event::End { .. } => "pinch end".into(),
+            _ => return,
+        });
+    }
+}
+
+impl Dispatch<ZwpPointerGestureHoldV1, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &ZwpPointerGestureHoldV1,
+        event: zwp_pointer_gesture_hold_v1::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        app.gestures.push(match event {
+            zwp_pointer_gesture_hold_v1::Event::Begin { fingers, .. } => {
+                format!("hold begin {fingers}")
+            }
+            zwp_pointer_gesture_hold_v1::Event::End { .. } => "hold end".into(),
+            _ => return,
+        });
+    }
+}
+
 impl Dispatch<WlKeyboard, ()> for App {
     fn event(
         app: &mut Self,
@@ -1291,8 +1572,26 @@ impl Dispatch<WlKeyboard, ()> for App {
     ) {
         match event {
             wl_keyboard::Event::Key { serial, .. } => app.key_serials.push(serial),
+            wl_keyboard::Event::Modifiers { mods_depressed, .. } => {
+                app.modifiers.push(mods_depressed);
+            }
             wl_keyboard::Event::RepeatInfo { rate, delay } => app.repeat_info = Some((rate, delay)),
             _ => {}
+        }
+    }
+}
+
+impl Dispatch<XdgActivationTokenV1, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &XdgActivationTokenV1,
+        event: xdg_activation_token_v1::Event,
+        (): &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let xdg_activation_token_v1::Event::Done { token } = event {
+            app.token = Some(token);
         }
     }
 }

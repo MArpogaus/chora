@@ -341,9 +341,9 @@ impl Construct {
     /// A window that is free again, or that another window manager gives
     /// to the construct (D55). The flavor takes both; an overlay only a
     /// window given to it, so that it never takes a window on its own
-    /// (F30). A window given always gets its pane, and the camera flies
-    /// to it, so that it has the keyboard, unless the user is in a window
-    /// already (`fly`; off, the camera stays, for a window that comes with
+    /// (F30). A window given, or left by a cube that closed, always gets
+    /// its pane, and the camera flies to one that is given, so that it has
+    /// the keyboard, unless the user is in a window already (`fly`; off, the camera stays, for a window that comes with
     /// a drag, which places it, so that it takes no seat of a cylinder on
     /// its own; and for one that comes back as its window manager ended,
     /// `returning`). It owns such a window, and its leave frees it again.
@@ -369,8 +369,9 @@ impl Construct {
         }
         let label = info.app_id.or(info.title).unwrap_or_default();
         self.forget(surface)?;
-        self.adopt(surface, &label, file.as_ref(), Hold::Own, handed)?;
         let returns = self.returning.remove(surface);
+        let comes = handed || returns;
+        self.adopt(surface, &label, file.as_ref(), Hold::Own, comes)?;
         if fly && !returns && handed && takes_the_camera(inside.as_deref()) {
             self.fly_to_window(surface)?;
         }

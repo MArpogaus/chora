@@ -10,7 +10,7 @@
 use std::collections::VecDeque;
 
 use crate::{
-    ask::{Keys, show_key},
+    ask::Keys,
     words::{Language, Word, say},
 };
 
@@ -600,11 +600,7 @@ impl Field {
     #[must_use]
     pub fn hint(&self, language: Language, keys: &Keys) -> Option<String> {
         if self.waiting && self.hold == Hold::Held {
-            return Some(say(
-                language,
-                Word::TypedYes,
-                &[("yes", &show_key(&keys.yes)), ("no", &show_key(&keys.no))],
-            ));
+            return Some(keys.typed_line(language));
         }
         (self.hold == Hold::Unsent && !self.text.is_empty())
             .then(|| say(language, Word::NotSent, &[]))

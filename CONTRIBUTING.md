@@ -26,6 +26,7 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 - `conn`: the connection skeleton (`hello`, calls, node queries, tolerant transactions); the runtime owns the connection.
 - `cube`: the cube role (`cube.list`, `cube.turn`, `cube.pull`, `NAME.cube`) and `exporter`; use it to host a cube or to reach one (D113).
 - `desktop_entry`: the applications of the XDG desktop files; use it for a menu or launcher.
+- `display`: the scale that the person chose for each screen; a look calls `display::start` before it builds its scene, and the runtime does the rest.
 - `effects`: the driver of wobbly windows and the magic lamp for a window manager.
 - `float`: floating windows off a face of a shape, the method `windows.float`.
 - `give`: the claim under a point and the method `window.give` that every window manager exports (D55).

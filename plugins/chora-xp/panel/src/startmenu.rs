@@ -1056,8 +1056,10 @@ fn fill_pool<'a>(start: &Start, apps: &'a [Node], emulators: &[String]) -> Vec<&
 /// title has no raw suffix, a setting such as "(color depth=q16)"; a
 /// title with a plain bracket, "Calculator (GNOME)", fits.
 fn pinnable(node: &Node, terminal: &str) -> bool {
+    use chora_kit::desktop_entry::without_folder;
     let in_terminal = chora_kit::terminal::running(terminal, "");
-    let runs_in_terminal = matches!(&node.kind, apps::Kind::Run(c) if c.starts_with(&in_terminal));
+    let runs_in_terminal = matches!(&node.kind, apps::Kind::Run(c)
+        if without_folder(c).starts_with(&in_terminal));
     let raw = node
         .title
         .rsplit_once('(')

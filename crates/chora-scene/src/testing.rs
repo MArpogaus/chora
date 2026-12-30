@@ -120,6 +120,25 @@ impl Drop for TempDir {
     }
 }
 
+/// Whether this is the child that runs one test alone, for a test that
+/// changes its whole process. The first call, in the test binary, runs the
+/// test `test` again in such a child, which must succeed.
+#[must_use]
+pub fn alone(test: &str) -> bool {
+    const CHILD: &str = "CHORA_TEST_ALONE";
+    if std::env::var_os(CHILD).is_some() {
+        return true;
+    }
+    let child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", test, "--nocapture", "--test-threads=1"])
+        .env(CHILD, "1")
+        .output()
+        .unwrap();
+    let words = String::from_utf8_lossy(&child.stderr);
+    assert!(child.status.success(), "{words}");
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::{RUN, TempDir, sweep};

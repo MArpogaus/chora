@@ -15,9 +15,11 @@ use imbl::OrdMap;
 
 mod checks;
 mod commands;
+mod freed;
 mod tree;
 
 use checks::{backdrop_units, check_forward, check_meta, check_props, strip};
+pub use freed::Freed;
 
 /// Why a command failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -96,9 +98,13 @@ pub struct Placed<'a> {
     pub opacity: f64,
     /// The input mode, after the modes of the ancestors.
     pub input: InputMode,
-    /// The clips of the node and its ancestors: the transform of each node
-    /// with a clip and its size, for hit tests.
+    /// The clips of the node and its ancestors: the transform and the size
+    /// of each node with a clip or a texture of its own, which ends at its
+    /// size, for hit tests.
     pub clips: Vec<(Transform, [f64; 2])>,
+    /// The outermost group around the node, or the node itself, that only
+    /// clips: the popups of its windows show in front of all of it.
+    pub freed: Option<Freed<'a>>,
 }
 
 /// Where a walk stops to descend.
@@ -123,14 +129,15 @@ impl Stop {
     }
 }
 
-/// A node of a walk with the transform, the opacity, the input mode and the
-/// clips of its parent.
+/// A node of a walk with the transform, the opacity, the input mode, the
+/// clips and the freed popups of its parent.
 type Step<'a> = (
     &'a Node,
     Transform,
     f64,
     InputMode,
     Vec<(Transform, [f64; 2])>,
+    Option<Freed<'a>>,
 );
 
 /// The limit of the cameras that clients set.
@@ -701,6 +708,7 @@ impl Scene {
                 1.0,
                 InputMode::Accept,
                 Vec::new(),
+                None,
             ));
         } else if first.props.visible {
             let placed = Placed {
@@ -709,6 +717,7 @@ impl Scene {
                 opacity: 1.0,
                 input: first.props.input,
                 clips: Vec::new(),
+                freed: None,
             };
             self.push_children(&mut stack, &placed);
             out.push(placed);
@@ -727,6 +736,20 @@ impl Scene {
         self.descend(stack, Stop::Layers, Vec::new())
     }
 
+    /// The surfaces whose popups leave the clip of a placed group, bottom
+    /// first; none for a node that [frees none](Placed::frees_popups).
+    #[must_use]
+    pub fn freed_surfaces<'a>(&'a self, group: &Placed<'a>) -> Vec<Placed<'a>> {
+        if !group.frees_popups() {
+            return Vec::new();
+        }
+        let mut stack = Vec::new();
+        self.push_children(&mut stack, group);
+        let mut out = self.descend(stack, Stop::Planes, Vec::new());
+        out.retain(|p| p.node.kind == NodeKind::Surface && p.freed == group.freed);
+        out
+    }
+
     /// Walks the nodes of a stack and their descendants into `out`.
     fn descend<'a>(
         &'a self,
@@ -734,12 +757,14 @@ impl Scene {
         stop: Stop,
         mut out: Vec<Placed<'a>>,
     ) -> Vec<Placed<'a>> {
-        while let Some((node, parent, opacity, input, mut clips)) = stack.pop() {
+        while let Some((node, parent, opacity, input, mut clips, freed)) = stack.pop() {
             if !node.props.visible {
                 continue;
             }
             let transform = parent.then(&node.props.transform);
-            if let (Some(_), Some(size)) = (node.props.clip, node.props.size) {
+            let freed = node.freed(freed, &transform, clips.len());
+            let cuts = node.props.clip.is_some() || (node.is_layer() && transform.is_plain());
+            if let Some(size) = node.props.size.filter(|_| cuts) {
                 clips.push((transform, size));
             }
             let placed = Placed {
@@ -752,6 +777,7 @@ impl Scene {
                     input
                 },
                 clips,
+                freed,
             };
             if !stop.at(node, &transform) {
                 self.push_children(&mut stack, &placed);
@@ -781,6 +807,7 @@ impl Scene {
                     placed.opacity,
                     placed.input,
                     placed.clips.clone(),
+                    placed.freed,
                 ));
             }
         }

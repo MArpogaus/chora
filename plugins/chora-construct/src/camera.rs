@@ -189,12 +189,16 @@ impl Construct {
     }
 
     /// Where the person stands: the pose to go back to while the camera
-    /// is in a pane or on its way into one, else the end of its way. A new
+    /// is in a pane or on its way into one, or looks at all windows at
+    /// once, else the end of its way. A new
     /// pane is placed from there, so that it stands beside the others and
     /// not out in the space from the pose inside a pane (co-86).
     pub(crate) fn stand(&self) -> Pose {
         let gliding_in = self.glide.as_ref().and_then(|g| g.into.as_ref());
-        (self.flown.as_ref().or(gliding_in)).map_or_else(|| self.target(), |f| f.back)
+        let flown = self.flown.as_ref().or(gliding_in).map(|f| f.back);
+        flown
+            .or_else(|| self.overview.as_ref().map(|o| o.back))
+            .unwrap_or_else(|| self.target())
     }
 
     /// Whether the keyboard is with the window of a pane: the camera is
@@ -237,6 +241,7 @@ impl Construct {
         if into.is_some() {
             self.stride = None;
         }
+        self.overview = None;
         self.glide = Some(Glide {
             from: self.pose,
             to,
@@ -286,6 +291,7 @@ impl Construct {
             pitch: to.pitch.clamp(-1.2, 1.2),
             ..to
         };
+        self.overview = None;
         self.glide = Some(Glide {
             from: self.pose,
             to,
@@ -317,6 +323,7 @@ impl Construct {
                     z: 0.0,
                     yaw,
                     pitch: 0.0,
+                    y: 0.0,
                 };
                 let home = (self.cube.as_ref()).map_or(floor, |cube| cube.overlook(&self.lens));
                 self.stride = None;
@@ -327,6 +334,7 @@ impl Construct {
             | Own::PreviousWindow
             | Own::Cube
             | Own::Cylinder
+            | Own::Overview
             | Own::Labels
             | Own::NextScreen
             | Own::PreviousScreen
@@ -472,8 +480,8 @@ impl Construct {
         let Some(focus) = (self.core_focus.clone()).filter(|f| self.own_window(f)) else {
             return Ok(());
         };
-        let seen = (self.panes.iter()).any(|p| p.window() == Some(&focus) && self.in_sight(p));
-        if seen {
+        let on_screen = |p: &Pane| !self.backs.contains(&p.name) && self.on_the_screen(p);
+        if (self.panes.iter()).any(|p| p.window() == Some(&focus) && on_screen(p)) {
             return Ok(());
         }
         self.core_focus = None;
@@ -509,6 +517,12 @@ impl Construct {
             && space::sight(&self.lens, &self.pose, p.spot(), self.radius()) == "shown"
     }
 
+    /// Whether the middle of the pane is on the output, however far it
+    /// stands: the window that takes the keys shows clear through the fog.
+    pub(crate) fn on_the_screen(&self, p: &Pane) -> bool {
+        space::sight(&self.lens, &self.pose, p.spot(), f64::INFINITY) == "shown"
+    }
+
     /// The pane under a point of the output, the nearest one, for the
     /// presses that the construct grabs and the pane label.
     pub(crate) fn pane_at(&self, p: [f64; 2]) -> Option<usize> {
@@ -527,21 +541,24 @@ impl Construct {
             .map(|(i, _)| i)
     }
 
-    /// The pane nearest the middle of the view that shows.
+    /// The pane nearest the middle of the view that shows, one past the
+    /// leash only when no nearer one does.
     pub(crate) fn pane_ahead(&self) -> Option<usize> {
+        let within = |far| ahead(&self.panes, &self.lens, &self.pose, far);
         self.pane_left()
-            .or_else(|| ahead(&self.panes, &self.lens, &self.pose, self.radius()))
+            .or_else(|| within(self.radius()))
+            .or_else(|| within(f64::INFINITY))
     }
 
     /// The pane that the person stepped out of, while they stand where
     /// the step out brought them and it shows (co-85).
-    fn pane_left(&self) -> Option<usize> {
+    pub(crate) fn pane_left(&self) -> Option<usize> {
         let (surface, at) = self.stepped_out.as_ref()?;
         if *at != self.target() || self.in_pane() {
             return None;
         }
         let i = (self.panes.iter()).position(|p| &p.source == surface)?;
-        (space::sight(&self.lens, at, self.panes[i].spot(), self.radius()) == "shown").then_some(i)
+        (space::sight(&self.lens, at, self.panes[i].spot(), f64::INFINITY) == "shown").then_some(i)
     }
 
     /// Flies in front of the face of a pane, which keeps its yaw. The
@@ -566,7 +583,7 @@ impl Construct {
         let seat = self.seat_at_rest(&pane.name);
         let (at, yaw) = seat.unwrap_or((pane.at, pane.yaw));
         let to = space::fly_in(&self.lens, at, yaw);
-        let back = (left.as_ref()).map_or_else(|| self.target(), |f| f.back);
+        let back = (left.as_ref()).map_or_else(|| self.stand(), |f| f.back);
         let into = match &pane.content {
             Content::Window { .. } => Some(Flown {
                 surface: pane.source.clone(),
@@ -634,6 +651,16 @@ impl Construct {
         Ok(())
     }
 
+    /// Ends the flight at once.
+    pub(crate) fn land_now(&mut self) -> Result<(), ClientError> {
+        let Some(glide) = self.glide.take() else {
+            return Ok(());
+        };
+        self.pose = glide.to;
+        self.frame()?;
+        glide.into.map_or(Ok(()), |flown| self.snap(flown))
+    }
+
     /// The transform of the window that the camera flew into: whole
     /// pixels in the middle of the output, so that it shows 1:1.
     pub(crate) fn snap_place(&self, size: [f64; 2], surface: &str) -> Command {
@@ -686,6 +713,7 @@ impl Construct {
                         ..PropsUpdate::default()
                     },
                 ),
+                update(&surface, crate::scene::notes_flown(true)),
             ]
         } else {
             Vec::new()
@@ -860,6 +888,7 @@ impl Construct {
                         index: None,
                     },
                     update(surface, PropsUpdate::at([0.0, 0.0])),
+                    update(surface, crate::scene::notes_flown(false)),
                 ],
             );
         }
@@ -890,6 +919,7 @@ impl Construct {
             z: at[1] - yaw.cos() * far,
             yaw,
             pitch: 0.0,
+            y: 0.0,
         };
         if let Some(into) = self.glide.as_mut().and_then(|g| g.into.as_mut()) {
             into.back = before;
@@ -901,7 +931,8 @@ impl Construct {
     /// where the fly-in began, turned to the pane if it does not show whole
     /// from there, as one of many that stand round the person. That pane stays the pane ahead while the
     /// person stands there (`stepped_out`), so that `Fly in` goes back
-    /// into the window used before the step out (co-85).
+    /// into the window used before the step out (co-85), and it stays the
+    /// marked one when another comes under a pointer that stands still.
     pub(crate) fn fly_out(&mut self) -> Result<(), ClientError> {
         let flown = self.flown.take().or_else(|| take_flight(&mut self.glide));
         let Some(flown) = flown else {
@@ -910,6 +941,7 @@ impl Construct {
         self.unsnap(flown.attached.then_some(&flown.surface), true)?;
         let back = self.turned_to(&flown.surface, flown.back);
         self.stepped_out = Some((flown.surface.clone(), back));
+        self.pointer = None;
         self.glide_to(back, FLY_OUT_MS, None);
         if let Some(glide) = self.glide.as_mut() {
             glide.smooth = true;
@@ -959,6 +991,7 @@ impl Construct {
                 Action::Look(
                     own @ (Own::Cube
                     | Own::Cylinder
+                    | Own::Overview
                     | Own::Labels
                     | Own::Windows
                     | Own::NextWindow

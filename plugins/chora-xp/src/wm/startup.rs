@@ -141,6 +141,7 @@ impl Wm {
             volume_read: Instant::now(),
         };
         wm.clock = wm.now();
+        chora_kit::display::start(&mut wm)?;
         wm.helper.ask(&mut wm.rt.conn);
         let old_root = wm.take_kept()?;
         wm.mixer.refresh();
@@ -203,7 +204,7 @@ impl Wm {
                 pid: None,
                 token: None,
                 asked: false,
-                parent: None,
+                parent: self.kept.get(&node.id).and_then(|k| k.parent.clone()),
             };
             let changes = self.book.claim(&node.id, node.to.as_deref(), None);
             self.settle(changes, Some(&facts))?;

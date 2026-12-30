@@ -11,6 +11,7 @@ use super::{
     give, space, window_flown_into,
 };
 use chora_kit::wm::focus;
+use chora_scene::SurfaceRequest;
 
 /// The notice of a window manager that did not take a window, with the
 /// reason from the error.
@@ -148,6 +149,7 @@ impl Construct {
             Some(Action::Look(Own::Cylinder)) => self.cylinder_key(),
             Some(Action::Look(Own::Labels)) => self.labels_key(),
             Some(Action::Look(own)) if own.is_of_screens() => return self.screen_key(own),
+            Some(Action::Look(Own::Overview)) => return self.toggle_overview(),
             Some(Action::Look(own @ (Own::Forward | Own::Back | Own::Left | Own::Right))) => {
                 self.stride_press(key, own);
             }
@@ -302,7 +304,8 @@ impl Construct {
         }
     }
 
-    /// The events of the voice agent and of the watchdog, then the input.
+    /// The events of the voice agent and of the watchdog, the requests of a
+    /// window, then the input.
     pub(crate) fn other(&mut self, event: Event) -> Result<(), ClientError> {
         self.count_client(&event)?;
         match event {
@@ -325,11 +328,23 @@ impl Construct {
                 self.hints.stale = true;
                 self.draw_hints()
             }
+            Event::Emitted { event, client, .. }
+                if client == chora_kit::launcher::CLIENT
+                    && event == chora_kit::launcher::NO_WINDOW =>
+            {
+                self.launched = None;
+                Ok(())
+            }
             Event::ClientConnected { ref name } | Event::ClientDisconnected { ref name }
                 if self.manages(name) =>
             {
                 self.manager_client(&event)
             }
+            Event::SurfaceRequested {
+                surface,
+                request: request @ (SurfaceRequest::Fullscreen | SurfaceRequest::Unfullscreen),
+                ..
+            } => self.full_screen(&surface, request == SurfaceRequest::Fullscreen),
             Event::EffectsDropped { client } if client == NAME => self.shaders_gone(),
             Event::LayersDropped { nodes, .. } => {
                 if !nodes.is_empty() {
@@ -412,6 +427,7 @@ impl Construct {
             || self.card_input(&event)?
             || self.help_input(&event)?
             || self.list_input(&event)?
+            || self.overview_input(&event)?
             || self.cylinder_input(&event)?
             || self.typed_ahead(&event)
             || self.modes_input(&event)?
@@ -444,6 +460,7 @@ impl Construct {
                         self.labels_key();
                         Ok(())
                     }
+                    Some(Grab::Own(Own::Overview)) => self.toggle_overview(),
                     Some(Grab::Own(_)) => {
                         self.cube_key();
                         Ok(())
@@ -469,9 +486,10 @@ impl Construct {
                 };
             }
             Event::InputMoved { position, .. } => return self.moved(self.local(position)), // injected: Construct::event drops an injected pointer event first
-            Event::PointerEntered { node, .. } => {
+            Event::PointerEntered { node, moved, .. } => {
             // injected: Construct::event drops an injected pointer event first
-                let hovered = self.own_window(&node).then_some(node);
+                let points = moved || self.pane_left().is_none();
+                let hovered = (points && self.own_window(&node)).then_some(node);
                 if hovered != self.hovered {
                     self.hovered = hovered;
                     return self.frame();
@@ -862,7 +880,8 @@ impl Construct {
             return;
         }
         let had = self.cube_window();
-        let opened = (self.open_cube(cube::FACES, true))
+        let opened = (self.leave_overview())
+            .and_then(|()| self.open_cube(cube::FACES, true))
             .and_then(|_| self.take_the_keyboard())
             .and_then(|()| self.regrab())
             .and_then(|()| self.draw_modes());

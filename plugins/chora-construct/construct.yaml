@@ -17,7 +17,8 @@ pane_distance: 2000
 # look_up, look_down, home (back to the start point), fly_in (into the
 # pane nearest the middle of the view), windows (opens and closes the
 # window list), cube, cylinder, labels (hides the names of the panes and
-# shows them again), and the actions that every look has: terminal
+# shows them again), overview (steps back until all windows are in view,
+# and goes back again), and the actions that every look has: terminal
 # (starts the terminal), launcher (starts the launcher), close (asks the
 # focused window that shows to close: the pane with the focus ring, in a
 # face the window of the face with the keyboard), keys
@@ -68,6 +69,7 @@ bindings:
   Super+Ctrl+j: next_screen
   Super+Ctrl+k: previous_screen
   Super+o: to_next_screen
+  Super+w: overview
   Super+a: chat
   Super+Shift+Escape: lock
   Super+Shift+e: power

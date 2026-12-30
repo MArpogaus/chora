@@ -268,8 +268,10 @@ impl Wm {
     /// Display Properties for the output of a work area, or the open one
     /// on top.
     pub(super) fn open_display_dialog(&mut self, area: Rect) -> Vec<Command> {
+        let mut commands = self.fetch_panel(|p| Tasked::Display.covers(p));
         if self.has_dialog(Tasked::Display) {
-            return self.focus_dialog(Tasked::Display);
+            commands.extend(self.focus_dialog(Tasked::Display));
+            return commands;
         }
         let center = [area[0] + area[2] / 2, area[1] + area[3] / 2];
         let name = self
@@ -385,7 +387,7 @@ impl Wm {
     }
 
     /// Changes a setting that every look follows, xp as well.
-    fn take_shared(&mut self, key: &'static str, value: Value) {
+    pub(super) fn take_shared(&mut self, key: &'static str, value: Value) {
         let change = chora_kit::rows::Change::Setting(key, value);
         if let Err(err) = change.apply(self, |wm| &wm.mixer) {
             self.notice(None, "Control Panel", &err, -1);
@@ -656,7 +658,7 @@ impl Wm {
         for w in self
             .windows
             .iter_mut()
-            .filter(|w| w.maximized() && w.pos == [old[0], old[1]])
+            .filter(|w| w.maximized() && w.fullscreen.is_none() && w.pos == [old[0], old[1]])
         {
             w.maximize(area);
             let active = self.focused.as_deref() == Some(w.surface.as_str());

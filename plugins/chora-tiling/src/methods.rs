@@ -126,8 +126,9 @@ pub(super) fn layout_methods() -> Vec<ExportMethod> {
         ),
         runtime::method(
             "show_settings",
-            "Shows the settings of every view (light or dark, sound, clock, motion), or hides them, as the binding does.",
-            json!({}),
+            "Shows the settings of every view (light or dark, sound, clock, motion), or hides them, as the binding does. With `row` they show with that row chosen, also when they show already.",
+            json!({"row": {"enum": chora_kit::rows::Row::ALL.map(chora_kit::rows::Row::id),
+                "description": "The row that the arrows change."}}),
             &[],
         ),
         runtime::privileged(

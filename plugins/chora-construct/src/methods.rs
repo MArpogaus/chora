@@ -74,8 +74,8 @@ pub(crate) struct ResizePane {
     pub(crate) scale: f64,
 }
 
-/// The methods; those that start programs or write files are privileged
-/// (D62).
+/// The methods; those that start or close programs or write files are
+/// privileged (D62).
 #[allow(clippy::too_many_lines, reason = "one entry per method")]
 pub(crate) fn exported_methods() -> Vec<ExportMethod> {
     let name = || json!({"name": {"type": "string"}});
@@ -236,11 +236,14 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
                 &["manager"],
             ),
         ),
-        runtime::method(
-            "pane.remove",
-            "Removes a pane by its name; its window gets a close request.",
-            name(),
-            &["name"],
+        runtime::privileged(
+            ["Shall I close {name}?", "Soll ich {name} schließen?"],
+            runtime::method(
+                "pane.remove",
+                "Removes a pane by its name; its window gets a close request.",
+                name(),
+                &["name"],
+            ),
         ),
         runtime::method(
             "window.list",
@@ -307,4 +310,24 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
     methods.extend(chora_kit::cube::methods());
     methods.extend(chora_kit::screencast::methods());
     methods
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The end of a pane ends its program: a terminal goes at once, with
+    /// its shell and what runs in it. The helper puts a question to the
+    /// person before a privileged method.
+    #[test]
+    fn a_helper_asks_before_it_closes_a_pane() {
+        let methods = exported_methods();
+        let pane = (methods.iter()).find_map(|method| match method {
+            ExportMethod::Described(m) if m.name == "pane.remove" => Some(m),
+            _ => None,
+        });
+        let pane = pane.expect("the method");
+        assert!(pane.privileged, "it closes a program without a question");
+        assert!(pane.ask.as_ref().is_some_and(|ask| ask.contains("{name}")));
+    }
 }

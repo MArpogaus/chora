@@ -3,7 +3,7 @@
 
 use super::{
     ClientError, Command, Construct, Content, Hold, Instant, LAUNCHED, NAME, Pane, PaneFile,
-    PropsUpdate, Transform, WINDOWS, Waiting, configure, update,
+    PropsUpdate, Transform, WINDOWS, Waiting, update,
 };
 use crate::config::Own;
 use chora_kit::{
@@ -152,7 +152,7 @@ impl Construct {
                         ..PropsUpdate::default()
                     },
                 ),
-                configure(surface, size),
+                self.asks_to_fill(surface, size),
             ]);
         }
         if let Some(err) = self.rt.conn.try_apply(commands)? {
@@ -220,7 +220,7 @@ impl Construct {
                 if self.stood_back_at_a_cube() {
                     return self.launch_onto_the_face(surface);
                 }
-                return self.fly_into_window(surface);
+                return self.fly_into_started(window);
             }
             if free && !self.overlay {
                 return self.show_launcher(surface);
@@ -235,9 +235,15 @@ impl Construct {
         let waited = i.map(|i| self.waiting.remove(i));
         let by_key = waited.as_ref().is_some_and(|w| w.key);
         let pane = waited.map(|w| w.pane);
-        let launched =
-            pane.is_none() && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
-        let force = pane.is_some() || launched;
+        let parent = window.parent.as_deref().filter(|p| self.own_window(p));
+        if let Some(parent) = parent.filter(|_| free && !self.overlay && pane.is_none()) {
+            return self.adopt_dialog(window, parent);
+        }
+        let launched = pane.is_none()
+            && window.parent.is_none()
+            && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
+        let inherits = pane.is_none() && !launched && self.follows_a_splash(window);
+        let force = pane.is_some() || launched || inherits;
         if free && !force && !self.overlay && self.face_takes() {
             return self.hand_to_the_faces(surface);
         }
@@ -247,8 +253,8 @@ impl Construct {
             if launched && self.stood_back_at_a_cube() {
                 return self.launch_onto_the_face(surface);
             }
-            if by_key || launched {
-                return self.fly_into_window(surface);
+            if by_key || launched || inherits {
+                return self.fly_into_started(window);
             }
             if self.flown.is_some() || self.in_a_face() {
                 self.opened_aside = Some((surface.to_owned(), Instant::now()));
@@ -298,7 +304,7 @@ impl Construct {
 
     /// Flies into the pane of a window that the person just opened, so
     /// that it shows at 1:1 and has the keyboard.
-    fn fly_into_window(&mut self, surface: &str) -> Result<(), ClientError> {
+    pub(crate) fn fly_into_window(&mut self, surface: &str) -> Result<(), ClientError> {
         match (self.panes.iter()).position(|p| p.window() == Some(surface)) {
             Some(i) => {
                 self.show_seat_of(i);
@@ -329,7 +335,7 @@ impl Construct {
     /// Starts the program of the key `terminal`; its window becomes a
     /// pane ahead, as a program pane of a construct.
     pub(crate) fn start_terminal(&mut self) {
-        let spot = (!self.panes.is_empty()).then(|| self.beside_spot(self.target()));
+        let spot = (!self.panes.is_empty()).then(|| self.beside_spot(self.stand()));
         self.start_terminal_at(spot);
     }
 
@@ -468,6 +474,10 @@ impl Construct {
         let Some(size) = follows_buffer(self.panes[i].size, size) else {
             return Ok(());
         };
+        let most = [size[0].min(self.lens.w), size[1].min(self.lens.h)];
+        if follows_buffer(most, size).is_some() && self.loose.remove(surface) {
+            return self.size_pane(i, most);
+        }
         let lands = self.lands_now(i);
         self.panes[i].size = size;
         let mut commands = self.placed(&self.panes[i]);
@@ -489,8 +499,9 @@ impl Construct {
 
     /// Removes the pane of a window; the camera in it, or on the way into
     /// it, goes back, and the keyboard to the walk when `walk` is set and
-    /// nobody types into the chat. A window given away leaves the keyboard
-    /// to its new owner.
+    /// nobody types into the chat. After a dialog the camera goes back into
+    /// the window that opened it. A window given away leaves the keyboard to
+    /// its new owner.
     pub(crate) fn forget_with(&mut self, surface: &str, walk: bool) -> Result<(), ClientError> {
         let Some(i) = (self.panes.iter()).position(|p| p.window() == Some(surface)) else {
             return Ok(());
@@ -499,8 +510,17 @@ impl Construct {
         self.unfilled.retain(|s| s != surface);
         self.comes.remove(surface);
         self.own_sizes.remove(surface);
+        self.full.remove(surface);
+        self.loose.remove(surface);
+        self.asked_sizes.remove(surface);
         self.pulled.remove(surface);
         self.rt.conn.apply(pane.remove().into())?;
+        let opener = (self.dialogs.remove(surface))
+            .filter(|_| walk && !self.chat_types && self.inside().as_deref() == Some(surface))
+            .and_then(|opener| self.panes.iter().position(|p| p.window() == Some(&opener)));
+        if let Some(i) = opener {
+            return self.fly_in(i);
+        }
         let flight = (self.glide)
             .take_if(|g| g.into.as_ref().is_some_and(|f| f.surface == surface))
             .and_then(|g| g.into);
