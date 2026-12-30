@@ -108,6 +108,7 @@ bar_ends() {
 stop_bar() {
     rm -f "$pids/waybar.pid"
     kill "$pid" 2>/dev/null
+    { timeout 5 tail -f --pid="$pid" /dev/null || kill -s KILL "$pid"; } 2>/dev/null 9>&- &
 }
 
 renew() {
