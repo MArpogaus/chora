@@ -445,7 +445,8 @@ impl Construct {
         self.hear_helper_word(event)
     }
 
-    /// The helper word of the host changed, or the host went.
+    /// The helper word of the host changed, or the host went, or the voice
+    /// agent went with its question.
     fn hear_helper_word(&mut self, event: &Event) -> Result<(), ClientError> {
         match event {
             Event::Emitted {
@@ -454,6 +455,9 @@ impl Construct {
                 data,
             } if client == HOST && event == HOST_DOOR => self.doors.helper = helper_word(data),
             Event::ClientDisconnected { name } if name == HOST => self.doors.helper = None,
+            Event::ClientDisconnected { name } if name == crate::VOICE && self.asked => {
+                return self.question_ends();
+            }
             _ => return Ok(()),
         }
         self.draw_doors()
