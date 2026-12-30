@@ -952,6 +952,10 @@ column comes back beside the window while the chat, a question, the settings
 or the full key list stands in it. The program ends the full screen, and so
 does a turn of the page. A program that is docked in a region stays there.
 
+A dialog of a program gets a page of its own with the name of the program,
+and stands in the middle of it in its own size. One that is larger than the
+page fills it.
+
 The default `desk` setup: the header shows the running head left, and
 the clock right; the footer shows
 the words of the agent left and the next entry of the agenda right (the collector fills the

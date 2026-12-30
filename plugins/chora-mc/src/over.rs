@@ -82,6 +82,7 @@ impl Mc {
         let Some(name) = page.map(|(name, _)| name.clone()) else {
             return Ok(());
         };
+        self.dialog_sized(surface, &name)?;
         if !self.shows(&name) {
             return Ok(());
         }

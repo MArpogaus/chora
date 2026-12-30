@@ -14,6 +14,7 @@ mod audit;
 mod build;
 mod config;
 mod content;
+mod dialogs;
 mod exports;
 mod fonts;
 mod fullscreen;
@@ -343,6 +344,8 @@ struct Mc {
     windows: HashMap<String, String>,
     /// The size that the client of each surface took last.
     sizes: HashMap<String, [i32; 2]>,
+    /// The parent of each window that is a dialog of one of mc.
+    dialogs: HashMap<String, String>,
     /// The pages that stand over the regions (see [`over`]).
     over: BTreeSet<String>,
     /// The windows that have the full screen (see [`fullscreen`]).
@@ -593,6 +596,7 @@ impl Mc {
             dir,
             windows: HashMap::new(),
             sizes: HashMap::new(),
+            dialogs: HashMap::new(),
             over: BTreeSet::new(),
             full: BTreeSet::new(),
             book: chora_kit::wm::Book::new(NAME, false),
