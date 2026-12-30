@@ -838,15 +838,11 @@ impl Wm {
             let rank = if window.fullscreen {
                 cover::full_rank(window, id == top, id == cover)
             } else {
-                let over = cover.is_some_and(|c| self.raised_after(&window.id, c));
+                let over = cover.is_some_and(|c| self.raised_after(&window.id, c))
+                    || (stacks && id == focused && window.fills());
                 cover::float_rank(window, id == top, over)
             };
-            let look = (
-                self.config.gaps().0,
-                self.config.look.radius,
-                self.config.look.border,
-            );
-            placed.push((rank, self.stepped(window, output, id == focused, look)));
+            placed.push((rank, self.stepped(window, output, id == focused)));
         }
         self.over_parents(placed)
     }
