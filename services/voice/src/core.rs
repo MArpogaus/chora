@@ -470,6 +470,11 @@ impl Core {
         self.state
     }
 
+    /// Whether the mic is muted.
+    pub fn mic_off(&self) -> bool {
+        self.muted.mic
+    }
+
     /// The state for the indicator: with a muted mic an agent that would
     /// listen rests as one that sleeps.
     pub fn indicated(&self) -> State {

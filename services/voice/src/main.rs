@@ -455,8 +455,14 @@ impl Agent {
     fn input(&mut self, input: &Input) {
         match input {
             Input::Frame(frame) => {
+                let silence = [0; FRAME];
+                let samples = if self.core.mic_off() {
+                    &silence[..]
+                } else {
+                    &frame.samples
+                };
                 if let Some(r) = &mut self.recorder
-                    && let Err(e) = r.mic(&frame.samples)
+                    && let Err(e) = r.mic(samples)
                 {
                     log::error(&format!("record: {e}; recording stops"));
                     self.recorder = None;
@@ -993,6 +999,34 @@ mod tests {
             _ => None,
         });
         assert_eq!(said.as_deref(), Some("Coder has ended."));
+    }
+
+    /// A recording for replay holds nothing that was said while the mic was
+    /// muted, and keeps its time: silence stands there.
+    #[test]
+    fn a_recording_holds_silence_while_the_mic_is_muted() {
+        let (mut run, _llm) = agent();
+        let root = chora_kit::testing::TempDir::new("chora-voice-muted-record");
+        let recorder = Recorder::start(&root).unwrap();
+        let file = recorder.dir().join("mic.wav");
+        run.agent.recorder = Some(recorder);
+        let mut frame = |mic| {
+            let (reply, _state) = mpsc::channel();
+            let mic = Some(mic);
+            let speaker = None;
+            run.step(Input::Call(Call::Mute { mic, speaker }, reply));
+            run.step(Input::Frame(Frame {
+                samples: vec![7; FRAME],
+                prob: 0.0,
+            }));
+        };
+        frame(false);
+        frame(true);
+        frame(false);
+        run.agent.recorder = None;
+        let (_, samples) = pcm::read_wav(&file).unwrap();
+        let heard: Vec<i16> = samples.chunks(FRAME).map(|frame| frame[0]).collect();
+        assert_eq!(heard, [7, 0, 7]);
     }
 
     /// Without a HUD plugin the dot is the only sign: with a muted mic it

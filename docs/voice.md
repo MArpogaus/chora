@@ -857,7 +857,8 @@ per turn is not built; `tests/live-gate.sh` reads the log.
 With `record_dir`, each run writes a directory `DIR/YYYYMMDD-HHMMSS/`
 (mode 0700, its files 0600: a recording has the voice of the user):
 
-- `mic.wav`: all mic frames, 24 kHz, without gaps.
+- `mic.wav`: all mic frames, 24 kHz, without gaps; silence while the mic
+  is muted, also for the push-to-talk key.
 - `played.wav`: all played sound (earcons and replies), one piece after
   the other.
 - `events.jsonl`: one line per gate event and per played piece, with
