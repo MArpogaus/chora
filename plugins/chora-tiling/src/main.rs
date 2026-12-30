@@ -3631,8 +3631,10 @@ esac"#;
         assert_eq!(height, 48);
         assert_eq!(lines[0], "font-size: 21px;");
         assert!(lines[1].contains("(url(\"icons/apps@2.svg\"), url(\"icons/apps@2.svg\"))"));
-        assert_eq!(bar_of("150", 1366).0, 33, "106 percent fit");
-        assert!(bar_of("150", 1024).0.is_null(), "never smaller");
+        let height = |width| bar_of("150", width).0.as_i64().unwrap();
+        assert!((45..=48).contains(&height(1366)), "the short bar");
+        assert_eq!(bar_of("150", 800).0, 32, "never smaller");
+        assert!(bar_of("100", 1024).0.is_null(), "whole at its own size");
     }
 
     /// What the panels that `waybar.sh` started one after the other read as

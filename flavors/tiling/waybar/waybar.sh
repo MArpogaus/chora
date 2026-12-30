@@ -31,12 +31,14 @@
 # With a German locale words-de.json gives the bar its fixed words.
 # The clock reads 12 hours when clock.hours of the system settings says so.
 # The bar and its text are as large as appearance.text_size of the system
-# settings says, or as the largest size at which the doors fit beside each
-# other on the narrowest output of tiling, also one that comes later
-# (text_percent): they need 1280 pixels
-# at 100 percent, and 1400 in German. The height and each length of the style
-# are times the percent, the hairlines stay, and the icons come from their
-# large files (sized_style).
+# settings says. Where the doors would not fit beside each other on the
+# narrowest output of tiling, also one that comes later, the bar is short: it
+# leaves out the date, which the tooltip of the clock has, the layout and the
+# network, and takes the largest size that fits then (bar_form). The whole bar
+# needs 1280 pixels at 100 percent, and 1400 in German; the short one 905, and
+# 960 with a battery. The height and each length of the style are times the
+# percent, the hairlines stay, and the icons come from their large files
+# (sized_style).
 # The file waybar.json in chora/tiling of the config directory, when it holds a
 # JSON object, is merged over the config of the flavor, `include` and `output`
 # excepted.
@@ -76,15 +78,38 @@ text_size() {
     case $size in 125 | 150) echo "$size" ;; *) echo 100 ;; esac
 }
 
-text_percent() {
-    case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in de*) need=1400 ;; *) need=1280 ;; esac
-    fits=$(choractl outputs 2>/dev/null | jq -r --argjson wanted "$wanted" --argjson need "$need" --argjson tiling "${tiling:-[]}" \
+fitting_percent() {
+    fits=$(choractl outputs 2>/dev/null | jq -r --argjson wanted "$wanted" --argjson need "$1" --argjson tiling "${tiling:-[]}" \
         '[.[] | select(.name as $n | $tiling | index($n)) | .size[0] * 100 / $need | floor] + [$wanted] | [min, 100] | max' 2>/dev/null)
     echo "${fits:-$wanted}"
 }
 
+bar_form() {
+    case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in de*) need=1400 ;; *) need=1280 ;; esac
+    whole=$(fitting_percent "$need")
+    need=905
+    for battery in /sys/class/power_supply/BAT*; do
+        [ ! -e "$battery" ] || need=960
+    done
+    if [ "$whole" -lt "$wanted" ]; then
+        echo "$(fitting_percent "$need") short"
+    else
+        echo "$whole whole"
+    fi
+}
+
 size_config() {
-    [ "$percent" = 100 ] && echo '{}' || echo "{\"height\": $((32 * percent / 100))}"
+    height="{\"height\": $((32 * ${form% *} / 100))}"
+    case $form in
+    "100 whole") echo '{}' ;;
+    *whole) echo "$height" ;;
+    *) jq -n --argjson height "$height" --argjson clock "$(clock_config)" \
+        '$height + {
+            "modules-left": (["custom/apps", "custom/looks", "custom/sep1"] + [range(1; 10) | "custom/tag\(.)"]),
+            "modules-right": ["custom/helper", "custom/volume", "battery", "tray", "custom/sep3", "custom/keys", "custom/settings", "custom/power"],
+            clock: {format: (if $clock == {} then "{:%H:%M}" else "{:%I:%M %p}" end)}
+        }' ;;
+    esac
 }
 
 sized_style() {
@@ -113,13 +138,14 @@ words_config() {
 
 prepare() {
     wanted=$(text_size)
-    percent=$(text_percent)
+    form=$(bar_form)
     jq -n --arg include "$dir/config.jsonc" --argjson outputs "${outputs:-[\"*\"]}" \
         --argjson clock "$(clock_config)" --argjson size "$(size_config)" --argjson words "$(words_config)" --argjson own "$(own_config)" \
         '$words * $clock * $size * $own + {include: [$include], output: $outputs}' >"$config"
     # shellcheck disable=SC2174
     mkdir -p -m 700 "$style" "$style/icons"
-    sized_style "$percent" <"$dir/style.css" >"$style/style.css"
+    sized_style "${form% *}" <"$dir/style.css" >"$style/style.css"
+    case $form in *short) echo '#clock { min-width: 0; }' >>"$style/style.css" ;; esac
     from=$dir
     own=${XDG_CONFIG_HOME:-$HOME/.config}/chora/tiling
     made=$pids/theme
@@ -199,7 +225,7 @@ while :; do
         next=$(panel_outputs "$now")
         tiling=$now
         if { [ -n "$next" ] && [ "$next" != "$outputs" ]; } ||
-            { [ "$wanted" != 100 ] && [ "$(text_percent)" != "$percent" ]; }; then
+            { [ "$wanted" != 100 ] && [ "$(bar_form)" != "$form" ]; }; then
             stop_bar
             wait "$pid"
             continue 2

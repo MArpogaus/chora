@@ -716,9 +716,9 @@ pub(crate) fn shade(output: [f64; 2], colors: &Colors) -> PropsUpdate {
 
 /// How many times its own size the bar shows on an output of a width, for
 /// the text size of the person: `waybar.sh` lets it grow as far as its
-/// doors fit, and they need 1280 pixels at its own size.
+/// doors fit, and they need 905 pixels at its own size.
 pub(crate) fn bar_zoom(wanted: f64, width: f64) -> f64 {
-    chora_kit::zoom::fitting(wanted, [1280.0, 1.0], [width, f64::MAX])
+    chora_kit::zoom::fitting(wanted, [905.0, 1.0], [width, f64::MAX])
 }
 
 /// The clear area that takes a press beside a panel. It leaves out the
