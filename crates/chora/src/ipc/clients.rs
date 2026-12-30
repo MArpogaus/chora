@@ -148,6 +148,7 @@ impl State {
             .collect();
         count.fetch_add(1, Ordering::Relaxed);
         let data = ClientState {
+            ended: self.ended.clone(),
             name: Some(name.into()),
             granted,
             _slot: Some(Slot(count.clone())),

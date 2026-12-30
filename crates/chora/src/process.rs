@@ -78,6 +78,13 @@ pub fn parent_of(pid: i32) -> Option<i32> {
     rest.split_whitespace().nth(1)?.parse().ok()
 }
 
+/// The name of a process that still runs; a zombie runs no more.
+pub fn running(pid: i32) -> Option<String> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let (name, rest) = stat.split_once('(')?.1.rsplit_once(") ")?;
+    (!rest.starts_with(['Z', 'X'])).then(|| name.to_owned())
+}
+
 /// Whether the core quits after its startup command ended: it failed, no
 /// client said hello since the core started and no window is open. A
 /// window manager that does not start, for example on an unknown flag,

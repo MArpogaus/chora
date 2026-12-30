@@ -7,6 +7,7 @@ mod capture;
 mod copies;
 mod cursor;
 mod devices;
+mod ended;
 mod foreign_toplevel;
 mod gl;
 mod grants;

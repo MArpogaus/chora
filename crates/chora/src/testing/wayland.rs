@@ -258,9 +258,13 @@ impl Wayland {
     /// Connects to the core and binds the globals.
     pub fn connect(core: &mut Core) -> Self {
         let (ours, theirs) = UnixStream::pair().expect("a socket pair");
+        let data = ClientState {
+            ended: core.state.ended.clone(),
+            ..ClientState::default()
+        };
         core.state
             .display_handle
-            .insert_client(theirs, Arc::new(ClientState::default()))
+            .insert_client(theirs, Arc::new(data))
             .expect("the core takes the client");
         Self::from_socket(core, ours)
     }

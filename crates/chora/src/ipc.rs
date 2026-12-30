@@ -826,8 +826,11 @@ impl State {
     /// Accepts every waiting client of the Wayland socket.
     pub fn accept_clients(&mut self, socket: &ListeningSocket) -> std::io::Result<()> {
         while let Some(stream) = socket.accept()? {
-            let data = Arc::new(ClientState::default());
-            if let Err(err) = self.display_handle.insert_client(stream, data) {
+            let data = ClientState {
+                ended: self.ended.clone(),
+                ..ClientState::default()
+            };
+            if let Err(err) = self.display_handle.insert_client(stream, Arc::new(data)) {
                 tracing::warn!(?err, "a wayland client failed to connect");
             }
         }

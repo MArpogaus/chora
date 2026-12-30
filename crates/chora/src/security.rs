@@ -263,6 +263,7 @@ impl EventSource for Sandbox {
 /// Inserts a client that connected through the socket of a sandbox.
 fn connect(state: &mut State, stream: UnixStream, context: &SecurityContext) {
     let data = ClientState {
+        ended: state.ended.clone(),
         security_context: Some(context.clone()),
         ..ClientState::default()
     };

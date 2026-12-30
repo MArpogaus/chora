@@ -47,7 +47,8 @@ use smithay::{
             shell::server::xdg_toplevel,
         },
         wayland_server::{
-            BindError, Display, DisplayHandle, ListeningSocket, backend::ClientData,
+            BindError, Display, DisplayHandle, ListeningSocket,
+            backend::{ClientData, ClientId, DisconnectReason},
             protocol::wl_surface::WlSurface,
         },
     },
@@ -228,8 +229,10 @@ pub struct State {
     /// The time of the deadlines.
     pub time: Time,
     pub display_handle: DisplayHandle,
+    /// The clients that ended since the core last cleaned up.
+    pub ended: crate::ended::Ended,
     /// The requests of the clients; [`State::read_clients`] takes them.
-    display: Rc<RefCell<Display<State>>>,
+    pub(crate) display: Rc<RefCell<Display<State>>>,
     pub loop_handle: LoopHandle<'static, State>,
     pub loop_signal: LoopSignal,
     pub socket_name: OsString,
@@ -458,6 +461,7 @@ impl State {
     /// one waits, and a text for a text input before it counts the commits
     /// of its client. Within a request it does nothing.
     pub fn read_clients(&mut self) -> std::io::Result<()> {
+        self.drop_ended_clients();
         let display = Rc::clone(&self.display);
         if let Ok(mut display) = display.try_borrow_mut() {
             display.dispatch_clients(self)?;
@@ -483,6 +487,7 @@ impl State {
         loop_signal: LoopSignal,
     ) -> Self {
         let dh = display.handle();
+        dh.set_default_max_buffer_size(crate::ended::MAX_UNREAD);
         let (seat_state, seat) = new_seat(&dh);
         let display = add_display(display, &loop_handle);
         let idle_notifier_state = crate::security::idle_notifier(&dh, &loop_handle);
@@ -509,6 +514,7 @@ impl State {
             popup_grab: None,
             seat_state,
             seat,
+            ended: crate::ended::Ended::default(),
             display_handle: dh.clone(),
             display,
             assets: new_assets(&loop_handle),
@@ -605,6 +611,7 @@ impl State {
         if let Err(err) = self.display_handle.flush_clients() {
             tracing::warn!(?err, "flushing the wayland clients failed");
         }
+        self.drop_ended_clients();
     }
 
     /// Tells the plugins about shaders of effects that failed in the last
@@ -1436,6 +1443,8 @@ fn add_display(
 /// Data of a Wayland client.
 #[derive(Default)]
 pub struct ClientState {
+    /// Where the client says that it ended.
+    pub ended: crate::ended::Ended,
     pub compositor_state: CompositorClientState,
     /// The serial of the last key or button press that the client got.
     pub last_press: AtomicU32,
@@ -1466,7 +1475,11 @@ impl Drop for Slot {
     }
 }
 
-impl ClientData for ClientState {}
+impl ClientData for ClientState {
+    fn disconnected(&self, client: ClientId, _reason: DisconnectReason) {
+        self.ended.push(client);
+    }
+}
 
 #[cfg(test)]
 mod tests {
