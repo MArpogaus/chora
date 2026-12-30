@@ -203,6 +203,38 @@ fn a_tile_let_go_on_a_window_of_another_screen_takes_its_place_beside_it() {
     assert_ne!(at("s1"), at("s2"));
 }
 
+/// The window under the pointer fills its screen until the other one comes:
+/// what counts is the half on which the button goes up.
+#[test]
+fn a_tile_let_go_on_another_screen_lands_under_the_pointer() {
+    for (name, x) in [("left", 1600.0), ("right", 2400.0)] {
+        let (mut tiling, _methods) = with_two_tiles(&format!("strip-side-{name}"));
+        second_screen(&mut tiling, Some("s2"));
+        carried(&mut tiling, [x, 400.0]);
+        pointer(&mut tiling, "pointer.released", [x, 400.0]);
+        let places = tiling.wm.arrange();
+        let place = places.iter().find(|p| p.id == "s1").expect("s1");
+        let ([left, _], [width, _]) = (place.at.unwrap(), place.size.unwrap());
+        let across = f64::from(left)..f64::from(left + width);
+        assert!(across.contains(&x), "{name}: {across:?}");
+    }
+}
+
+/// A floating window that goes to another screen in the hand keeps the
+/// keyboard: what the person types after the drop goes into it.
+#[test]
+fn a_floating_window_let_go_on_another_screen_keeps_the_keyboard() {
+    let (mut tiling, _methods) = with_two_tiles("strip-float-screen");
+    second_screen(&mut tiling, None);
+    tiling.wm.set_floating("s1", true);
+    tiling.relayout().unwrap();
+    carried(&mut tiling, [2000.0, 400.0]);
+    pointer(&mut tiling, "pointer.released", [2000.0, 400.0]);
+    assert_eq!(screen_of(&tiling, "s1"), "Y");
+    assert_eq!(tiling.wm.focused(), Some("s1"));
+    assert_eq!(tiling.focus.surface.as_deref(), Some("s1"));
+}
+
 #[test]
 fn a_tile_dragged_with_a_key_goes_to_the_screen_under_the_pointer() {
     let (mut tiling, _methods) = with_two_tiles("strip-key-drag");

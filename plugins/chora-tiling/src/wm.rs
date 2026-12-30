@@ -14,6 +14,7 @@ use chora_scene::SurfaceRequest;
 use serde::{Deserialize, Serialize};
 
 mod cover;
+mod drop;
 mod switch;
 
 /// The stacking ranks, from the bottom. As in awesome, the last raised
@@ -380,32 +381,6 @@ impl Wm {
         let changed = window.size != Some(size);
         window.size = Some(size);
         changed && floats
-    }
-
-    /// Puts a window that does not tile at a point in scene coordinates,
-    /// for a drag: the output of tiling under the `pointer` takes it, else
-    /// it stays on its own. False for a window that tiles, and without a
-    /// change.
-    pub fn place(&mut self, id: &str, [x, y]: [i32; 2], pointer: [f64; 2]) -> bool {
-        let Some(window) = self.window(id).filter(|w| !self.tiles(w)) else {
-            return false;
-        };
-        let own = self.outputs.iter().position(|o| o.name == window.output);
-        let Some(output) = self.output_at(pointer).or(own).map(|i| &self.outputs[i]) else {
-            return false;
-        };
-        let (name, tags, [ax, ay, ..]) = (output.name.clone(), output.selected, output.area);
-        let Some(window) = self.window_mut(id) else {
-            return false;
-        };
-        let at = Some([x - ax, y - ay]);
-        if window.output != name {
-            (window.output, window.tags) = (name, nonzero(tags));
-        } else if window.at == at {
-            return false;
-        }
-        window.at = at;
-        true
     }
 
     /// The place that a drag gave a window in the work area; none for one in
@@ -1065,12 +1040,6 @@ impl Wm {
         (window.output, window.tags, window.at) = (name, tags, None);
         self.focus(id);
         true
-    }
-
-    /// Lets a window go at a point in scene coordinates: it goes to the
-    /// output of tiling there. False on its own output and outside of all.
-    pub fn drop_at(&mut self, id: &str, point: [f64; 2]) -> bool {
-        (self.output_at(point)).is_some_and(|index| self.move_to_output(id, index))
     }
 
     /// Whether the window is minimized on the current tags, so that

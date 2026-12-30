@@ -281,8 +281,8 @@ impl Tiling {
             Some(target) => self.send_to(&held, target),
             None if self.dragged.is_some() => self.let_go(point),
             None => {
-                self.wm.drop_at(&held.surface, point);
-                if let Some(under) = self.window_at(point) {
+                let under = self.window_at(point);
+                if let (false, Some(under)) = (self.wm.drop_at(&held.surface, point), under) {
                     self.wm.swap_windows(&held.surface, &under);
                 }
             }

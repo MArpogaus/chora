@@ -436,7 +436,7 @@ px in the same colours with six dots in it, so that the mouse moves a tile
 as the keys that swap a window do: press on the grip, move over another
 tile and let go, and the two swap their places. Let go on another screen of
 tiling, the tile goes there, as with `Super+drag` and `move_to_next_output`:
-to the tags that show, and in the place of the tile under the pointer. A
+to the tags that show, and into the place under the pointer. A
 floating window follows the pointer from its grip, as with `Super+drag`. A
 drag in the window itself is the client's (a terminal selects text). The grip
 is the clear `txg-ID`, 24 px high, over the pill `txp-ID` with the dots
