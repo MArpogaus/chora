@@ -454,9 +454,7 @@ pub(crate) mod tests {
     }
 
     /// A restart takes the free surfaces and those reserved for the
-    /// construct, and leaves those of another manager. The construct
-    /// writes no meta for its windows (the binary of 29e2cd77 neither),
-    /// so there is none to read.
+    /// construct, and leaves those of another manager.
     #[test]
     fn a_restart_adopts_the_free_windows_of_the_construct() {
         let core = FakeCore::start();
@@ -476,7 +474,7 @@ pub(crate) mod tests {
             node("s3", None, Some("xp")),
             node("s4", Some("xp"), None),
         ];
-        construct.adopt_free(nodes).unwrap();
+        construct.adopt_free(nodes, None).unwrap();
         let driven = Driven(&mut construct);
         assert!(driven.has("s1"));
         assert!(driven.has("s2"));
@@ -487,6 +485,33 @@ pub(crate) mod tests {
         let phases = chora_kit::testing::phases(&core.model(), NAME);
         let opened: Vec<_> = phases.iter().map(|(s, _)| s.as_str()).collect();
         assert_eq!(opened, ["s1", "s2"], "each adopted window opens once");
+    }
+
+    /// A construct that started again took the person out of the program
+    /// that they typed into. The window says that the camera is in it, and
+    /// one that they stepped out of says nothing.
+    #[test]
+    fn a_restart_leaves_the_person_in_their_program() {
+        for left in [false, true] {
+            let core = FakeCore::start().selecting();
+            core.outputs(serde_json::json!([output("test")]));
+            let mut construct = flavor(&core, &format!("back-in-{left}"));
+            for id in ["s1", "s2"] {
+                surface(&core.model(), id);
+                construct.event(created(id, None)).unwrap();
+            }
+            construct.fly_in(1).unwrap();
+            construct.land_now().unwrap();
+            if left {
+                construct.fly_out().unwrap();
+            }
+            let mut again = flavor(&core, &format!("back-in-again-{left}"));
+            again.start().unwrap();
+            assert!(again.glide.is_none(), "without a flight");
+            let expected = (!left).then_some("s2");
+            assert_eq!(again.inside().as_deref(), expected, "left: {left}");
+            assert_eq!(again.panes.len(), 2);
+        }
     }
 
     /// The voice agent died with a question open: the hints stayed hidden

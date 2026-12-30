@@ -1109,7 +1109,9 @@ has the keyboard; the fly-out key leaves it. A dialog stands before
 the window that opened it, at the size that it chooses, also when the view
 is full. It takes the camera and the keyboard, unless the person is in
 another program, a face, a list, the view of all windows or the chat,
-and the camera goes into the window when it closes. The window that
+and the camera goes into the window when it closes. A construct that
+starts again, as after a crash, goes back into the window that the person
+was in, without a flight. The window that
 follows the splash screen of a program that the person opened takes them
 as the splash did. A program that asks for full screen fills
 the output while the camera is in it, `state.get` says `fullscreen`, and
