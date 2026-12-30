@@ -279,7 +279,8 @@ fn overrun(mc: &Mc) -> Option<f64> {
     let ty = mc.ty("margin", None);
     let heights = items.iter().map(|item| {
         let words = item.props.text.as_deref().unwrap_or_default();
-        let lines = ty.times(item.line).lines_at(words, column[2] - item.x);
+        let size = item.props.font_size.unwrap_or(ty.size) / ty.size;
+        let lines = ty.times(size, 1.0).lines_at(words, column[2] - item.x);
         baseline * item.line * f64::from(u32::try_from(lines).unwrap().max(1))
     });
     let heights: Vec<f64> = heights.collect();

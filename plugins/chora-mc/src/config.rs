@@ -216,12 +216,13 @@ pub struct Type {
 }
 
 impl Type {
-    /// This type at `size` times its size.
+    /// This type with letters and lines of another height: `size` and
+    /// `line` times its own.
     #[must_use]
-    pub fn times(&self, size: f64) -> Self {
+    pub fn times(&self, size: f64, line: f64) -> Self {
         Self {
             size: self.size * size,
-            line: self.line * size,
+            line: self.line * line,
             ..self.clone()
         }
     }

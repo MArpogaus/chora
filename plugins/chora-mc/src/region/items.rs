@@ -12,6 +12,8 @@ pub(crate) const FULL_LIST_WORDS: f64 = 152.0;
 /// The lines of the grid on an output that shows the settings below the
 /// other contents of their side.
 const SETTINGS_LINES: f64 = 24.0;
+/// The least height of a line of the full key list, in its letters.
+const LEAST_LINE: f64 = 1.3;
 /// The lines of the grid over the full key list: the edge, the state line,
 /// and the free line after it.
 const LIST_TOP: f64 = 3.0;
@@ -606,24 +608,28 @@ impl Mc {
         self.rows.is_some() && !self.chat.open && large && lines < SETTINGS_LINES
     }
 
-    /// How much smaller than the other texts the full key list is, so that
-    /// all `rows` of it fit the side in a large text size.
-    fn list_size(&self, ty: &Type, rows: &[crate::keys::Row]) -> f64 {
+    /// The letters and the lines of the full key list as parts of those of
+    /// the other texts, so that all `rows` of it fit the side in a large
+    /// text size: first the lines come closer, then the letters give way.
+    fn list_size(&self, ty: &Type, rows: &[crate::keys::Row]) -> [f64; 2] {
         let config = &self.settings.value;
         let (zoom, b) = (config.zoom(), config.scale().baseline);
+        if zoom <= 1.0 {
+            return [1.0; 2];
+        }
         let [width, height] = self.output_size().map(f64::from);
         let column = fit::column_width(config.regions.get(Region::Right).size, b, width);
         let free = ((height / b).floor() - LIST_TOP) * b;
-        let high = |size: f64| {
-            let ty = ty.times(size / zoom);
+        let line = |size: f64| {
+            let ty = ty.times(size / zoom, 1.0);
             let words = column - FULL_LIST_WORDS * size;
             let lines = rows.iter().map(|row| ty.lines_at(&row.words, words));
             let count: u32 = lines.map(|n| u32::try_from(n).unwrap_or(1).max(1)).sum();
-            f64::from(count + 1) * ty.line
+            (free / f64::from(count + 1) / ty.line).min(1.0)
         };
-        let size = zoom::largest(zoom, |size| high(size) <= free);
-        let rest = if zoom > 1.0 { free / high(size) } else { 1.0 };
-        size / zoom * rest.min(1.0)
+        let clear = |size: f64| line(size) * ty.line >= LEAST_LINE * ty.size * size / zoom;
+        let size = zoom::largest(zoom, clear);
+        [size / zoom, line(size)]
     }
 
     /// The rows of the key list: the key in the text color, its words in
@@ -644,22 +650,25 @@ impl Mc {
         let window = (self.current.as_ref()).is_some_and(|c| self.windows.contains_key(c));
         let holder = crate::keys::Holder::of(plain, window);
         let ty = self.content_type(content, false);
-        let (rows, size, words_x) = if full {
+        let (rows, [size, line], words_x) = if full {
             let rows = crate::keys::all(config, holder);
             let size = self.list_size(&ty, &rows);
-            (rows, size, FULL_LIST_WORDS * size)
+            (rows, size, FULL_LIST_WORDS * size[0])
         } else {
             let rows = crate::keys::short(config, holder);
-            (rows, 1.0, chora_kit::hud::LABEL_COLUMN)
+            (rows, [1.0; 2], chora_kit::hud::LABEL_COLUMN)
         };
         let id = format!("{}-{name}", self.region_id(region));
         let title = if full { "All keys" } else { "Keys" };
-        let head = self.content_type(content, true).times(size).props(title);
+        let head = self
+            .content_type(content, true)
+            .times(size, line)
+            .props(title);
         let mut items = vec![Item {
             put: if full { Put::Foot } else { Put::FootRule },
             ..Item::text(format!("{id}-title"), slot, head, true)
         }];
-        let words = ty.times(size);
+        let words = ty.times(size, line);
         let mut ty = words.clone();
         ty.color = config.colors().get("text").copied().unwrap_or(ty.color);
         for (i, row) in rows.iter().enumerate() {
@@ -685,7 +694,7 @@ impl Mc {
         }
         items
             .into_iter()
-            .map(|item| Item { line: size, ..item })
+            .map(|item| Item { line, ..item })
             .collect()
     }
 
