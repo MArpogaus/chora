@@ -26,6 +26,8 @@ pub struct Entry {
     pub keywords: Vec<String>,
     /// The program that must be installed, when the file names one.
     pub try_exec: String,
+    /// The directory that the program starts in, when the file names one.
+    pub path: String,
     /// The program runs in a terminal.
     pub terminal: bool,
     /// Hidden, not shown, or not an application.
@@ -144,6 +146,7 @@ fn parse(text: &str, desktops: &[&str]) -> Option<Entry> {
             "GenericName" => entry.generic = value,
             "Keywords" => entry.keywords = list(&value),
             "TryExec" => entry.try_exec = value,
+            "Path" => entry.path = value,
             "Terminal" => entry.terminal = value == "true",
             "Type" => entry.hidden |= value != "Application",
             "NoDisplay" | "Hidden" => entry.hidden |= value == "true",
@@ -206,7 +209,19 @@ impl Entry {
     #[must_use]
     pub fn installed(&self, on_path: impl Fn(&str) -> bool) -> bool {
         (self.try_exec.is_empty() || installed(&self.try_exec, &on_path))
-            && installed(&self.exec, &on_path)
+            && installed_in(&self.path, &self.exec, &on_path)
+    }
+
+    /// The command that starts the program as [`command`] gives it, in the
+    /// directory of the entry.
+    #[must_use]
+    pub fn command(&self, terminal: &str) -> String {
+        let command = command(self.exec.clone(), self.terminal, terminal);
+        if self.path.is_empty() {
+            command
+        } else {
+            format!("cd {} && {command}", crate::shared::quote(&self.path))
+        }
     }
 }
 
@@ -223,6 +238,11 @@ pub fn on_path(program: &str) -> bool {
 /// the shell can tell.
 #[must_use]
 pub fn installed(command: &str, on_path: impl Fn(&str) -> bool) -> bool {
+    installed_in("", command, on_path)
+}
+
+/// As [`installed`], for a command that starts in the directory `dir`.
+fn installed_in(dir: &str, command: &str, on_path: impl Fn(&str) -> bool) -> bool {
     let Some(word) = command.split_whitespace().next() else {
         return false;
     };
@@ -230,9 +250,19 @@ pub fn installed(command: &str, on_path: impl Fn(&str) -> bool) -> bool {
         return true;
     }
     if word.contains('/') {
-        return Path::new(word).is_file();
+        return Path::new(dir).join(word).is_file();
     }
     on_path(word)
+}
+
+/// A command of [`Entry::command`] without the change into the folder of
+/// its entry.
+#[must_use]
+pub fn without_folder(command: &str) -> &str {
+    command
+        .strip_prefix("cd '")
+        .and_then(|rest| rest.split_once("' && "))
+        .map_or(command, |(_, program)| program)
 }
 
 /// The command of a program, in the terminal if it needs one. The entry of
@@ -269,7 +299,7 @@ pub fn launcher(path: &Path, terminal: &str) -> Option<Launcher> {
     let desktops: Vec<&str> = desktops.iter().map(String::as_str).collect();
     let entry = parse(&crate::read_text(path, crate::MAX_TEXT).ok()?, &desktops)?;
     (!entry.hidden && !entry.exec.is_empty()).then(|| {
-        let command = command(entry.exec, entry.terminal, terminal);
+        let command = entry.command(terminal);
         Launcher {
             name: entry.name,
             icon: entry.icon,
