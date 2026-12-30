@@ -498,12 +498,16 @@ impl Construct {
         };
         let output = rest.output.clone();
         let floor = rest.window().is_none();
+        let inside = rest.flown.is_some();
         let focus = self.sent.as_ref().and_then(|look| look.focus.clone());
         let used = (self.lens, self.pose, self.sent.take());
         (self.lens, self.pose) = (rest.lens, rest.pose);
         let look = self.pane_look(focus);
         self.sent = Some(look.clone());
         let mut commands = self.rest_commands(&output, &look);
+        if !inside {
+            commands.extend(self.rest_names());
+        }
         let props = PropsUpdate {
             visible: Some(floor),
             ..PropsUpdate::default()

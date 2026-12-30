@@ -3,6 +3,8 @@
 //! ahead, or under the pointer, has its name in full strength, the others
 //! a quieter one. The setting `labels` hides them.
 
+mod resting;
+
 use std::{
     collections::BTreeMap,
     time::{Duration, Instant},

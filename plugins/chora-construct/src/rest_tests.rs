@@ -305,3 +305,18 @@ fn the_rooms_lose_and_regain_their_shaders_with_the_space() {
         |l: &String| l.contains("construct-rest-two-construct-fog") && l.contains("fog.frag");
     assert!(lines.iter().any(shaded), "the fog has its shader again");
 }
+
+#[test]
+fn the_room_names_its_panes_and_none_while_the_names_are_hidden() {
+    let (mut construct, core, _, applied) = started("other-screen-names", true);
+    with_window(&mut construct, &core);
+    let name = "construct-rest-two-construct-label-0-text";
+    let shown = node(&core, name).expect("a name").props.text;
+    assert_eq!(shown.as_deref(), Some(construct.pane_title(0).as_str()));
+    let before = rests(&applied);
+    construct.frame().unwrap();
+    assert_eq!(rests(&applied), before, "a still room");
+    construct.settings.value.labels = false;
+    construct.frame().unwrap();
+    assert!(!has(&core.model(), name));
+}

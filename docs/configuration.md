@@ -1269,8 +1269,8 @@ pane stays. An overlay does not hand over windows.
 The construct works through one camera. Its screen has the capsule, the
 hints, the key list and the windows themselves. On each other screen a
 camera rests and shows the same room from its own place, a step back from
-the start, with a live picture of every pane, face and card. A still room
-draws no frame.
+the start, with a live picture of every pane, face and card, and the names
+of the panes. A still room draws no frame.
 
 A click on the other screen makes it the screen in use: the bar comes
 along, and the camera of the screen that you leave stays where it stands.
