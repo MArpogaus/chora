@@ -108,6 +108,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(hint) = settings.broken().and_then(config::migration_hint) {
         crate::log::log_warn!("{hint}");
     }
+    settings.tell(wm::NAME);
     let exe = std::env::current_exe().and_then(std::fs::canonicalize).ok();
     let dir = assets::resolve(
         args.theme.clone(),
