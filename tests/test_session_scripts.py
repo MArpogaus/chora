@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""The scripts of a session: the lock, the log out, the next login and its view.
+
+flavors/shared/power.sh and idle.sh and dist/session/chora-session and
+chora-flavor run with stand-ins of the programs of the system in a
+folder of the test. The stand-in of swaylock covers the screen until it gets
+SIGUSR1, as the real one does, and writes one line for each start.
+
+Usage: python3 -I tests/test_session_scripts.py
+"""
+
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SHARED = ROOT / "flavors" / "shared"
+
+SWAYLOCK = """#!/bin/sh
+case " $* " in
+*" -f "*)
+    "$0" --forked >/dev/null 2>&1 &
+    echo "$!" >>"$FAKES/locks"
+    exit 0
+    ;;
+*" --ready-fd 1 "*) echo ;;
+esac
+[ "$*" = --forked ] || echo "$$" >>"$FAKES/locks"
+trap 'exit 0' USR1
+while [ -d "$FAKES" ]; do sleep 0.05; done
+"""
+CHORACTL = """#!/bin/sh
+echo "choractl $*" >>"$FAKES/calls"
+[ ! -e "$FAKES/no-core" ]
+"""
+NOTIFY = """#!/bin/sh
+echo "notify-send $*" >>"$FAKES/calls"
+"""
+
+
+def until(true, what, within=10):
+    """Wait until a condition holds."""
+    end = time.monotonic() + within
+    while not true():
+        if time.monotonic() > end:
+            raise AssertionError(what)
+        time.sleep(0.02)
+
+
+class Scripts(unittest.TestCase):
+    """A folder of stand-ins, in front of the programs of the machine."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.folder.cleanup)
+        self.fakes = Path(self.folder.name)
+        self.fake("choractl", CHORACTL)
+        self.fake("notify-send", NOTIFY)
+
+    def fake(self, name, text):
+        (self.fakes / name).write_text(text)
+        (self.fakes / name).chmod(0o755)
+
+    def lines(self, name):
+        file = self.fakes / name
+        return file.read_text().splitlines() if file.exists() else []
+
+    def run_script(self, script, *args, **more):
+        env = {
+            "PATH": f"{self.fakes}:{os.environ['PATH']}",
+            "FAKES": str(self.fakes),
+            "HOME": str(self.fakes),
+            "XDG_RUNTIME_DIR": str(self.fakes),
+            "WAYLAND_DISPLAY": "wayland-7",
+            "LC_ALL": "C",
+            **more,
+        }
+        return subprocess.run(
+            ["sh", script, *args],
+            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+        ).returncode
+
+
+class Lock(Scripts):
+    """The lock of power.sh, with a locker that can die."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake("swaylock", SWAYLOCK)
+
+    def lock(self, **more):
+        return self.run_script(SHARED / "power.sh", "lock", **more)
+
+    def lockers(self):
+        return [int(line) for line in self.lines("locks")]
+
+    def end(self, pid, how):
+        os.kill(pid, how)
+
+        def gone():
+            try:
+                return Path(f"/proc/{pid}/stat").read_text().split()[2] == "Z"
+            except (FileNotFoundError, ProcessLookupError):
+                return True
+
+        until(gone, f"{pid} does not end")
+
+    def test_a_locker_that_dies_starts_again_until_the_person_unlocks(self):
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(len(self.lockers()), 1)
+        for count in (2, 3):
+            self.end(self.lockers()[-1], signal.SIGKILL)
+            until(lambda: len(self.lockers()) == count, "a dead locker leaves the screen black")
+        self.end(self.lockers()[-1], signal.SIGUSR1)
+        time.sleep(1.5)
+        self.assertEqual(len(self.lockers()), 3, "the screen locks again after the unlock")
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(len(self.lockers()), 4, "the next lock does nothing")
+        self.end(self.lockers()[-1], signal.SIGUSR1)
+
+    def test_a_second_lock_leaves_the_first_one_alone(self):
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(len(self.lockers()), 1)
+        self.assertEqual([line for line in self.lines("calls") if "notify-send" in line], [])
+        self.end(self.lockers()[-1], signal.SIGUSR1)
+
+    def test_a_locker_that_dies_with_the_core_stays_away(self):
+        self.assertEqual(self.lock(), 0)
+        (self.fakes / "no-core").touch()
+        self.end(self.lockers()[-1], signal.SIGKILL)
+        time.sleep(1.5)
+        self.assertEqual(len(self.lockers()), 1)
+
+    def test_a_locker_that_never_locks_is_an_error_with_a_notice(self):
+        self.fake("swaylock", "#!/bin/sh\necho try >>\"$FAKES/locks\"\nexit 2\n")
+        self.assertEqual(self.lock(), 1)
+        self.assertIn("Cannot lock the screen", self.lines("calls")[-1])
+        self.assertEqual(len(self.lines("locks")), 1)
+
+    def test_the_screen_locks_without_a_runtime_directory(self):
+        self.assertEqual(self.lock(XDG_RUNTIME_DIR="/nonexistent"), 0)
+        self.assertEqual(len(self.lockers()), 1)
+        self.end(self.lockers()[-1], signal.SIGUSR1)
+
+
+class Idle(Scripts):
+    """What idle.sh gives swayidle, and what it says without it."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake("swaylock", SWAYLOCK)
+
+    def idle(self, **more):
+        return self.run_script(SHARED / "idle.sh", **more)
+
+    def only(self, *programs):
+        """Leave a folder with these programs of the machine alone."""
+        for name in ("sh", "dirname", "basename", "sed", *programs):
+            if not (self.fakes / name).exists():
+                (self.fakes / name).symlink_to(shutil.which(name))
+        return {"PATH": str(self.fakes)}
+
+    def test_the_screen_locks_after_a_while_before_sleep_and_on_request(self):
+        self.fake("swayidle", """#!/bin/sh\nprintf '%s\\n' "$@" >"$FAKES/idle"\n""")
+        self.assertEqual(self.idle(), 0)
+        wait, timeout, seconds, first, sleep, second, lock, third = self.lines("idle")
+        self.assertEqual((wait, timeout, seconds, sleep, lock), ("-w", "timeout", "300", "before-sleep", "lock"))
+        self.assertEqual((second, third), (first, first))
+        self.assertEqual(self.run_script("-c", second), 0)
+        self.assertEqual(len(self.lines("locks")), 1)
+        os.kill(int(self.lines("locks")[0]), signal.SIGUSR1)
+
+    def test_a_missing_program_is_a_notice_at_the_start(self):
+        self.assertEqual(self.idle(**self.only()), 0)
+        self.assertIn("swayidle is not installed", self.lines("calls")[-1])
+        self.fake("swayidle", "#!/bin/sh\n")
+        (self.fakes / "swaylock").unlink()
+        self.assertEqual(self.idle(**self.only()), 0)
+        self.assertIn("swaylock is not installed", self.lines("calls")[-1])
+        self.assertEqual(self.idle(**self.only(), LC_ALL="de_DE.UTF-8"), 0)
+        self.assertIn("swaylock ist nicht installiert", self.lines("calls")[-1])
+        (self.fakes / "no-core").touch()
+        self.assertEqual(self.idle(**self.only()), 1, "the unit does not try again")
+
+
+SYSTEMCTL = """#!/bin/sh
+echo "systemctl $*" >>"$FAKES/calls"
+case "$*" in *" import-environment "*CHORA_SHARED_DIR*) echo "$CHORA_SHARED_DIR" >"$FAKES/shared-dir" ;; esac
+[ "$*" != "--user import-environment" ] || env | grep "^XCURSOR_THEME=" >>"$FAKES/manager"
+case "$*" in
+*" is-active "*) [ -e "$FAKES/chora-runs" ] ;;
+*" show -P ActiveState "*) [ ! -e "$FAKES/chora-runs" ] || echo active ;;
+*" stop chora@"*) rm "$FAKES/chora-runs" ;;
+*" show-environment") cat "$FAKES/manager" ;;
+*" unset-environment "*)
+    shift 2
+    for name; do sed -i "/^$name=/d" "$FAKES/manager"; done
+    ;;
+*" --wait start "*) cp "$FAKES/manager" "$FAKES/during" ;;
+esac
+"""
+LOGINCTL = """#!/bin/sh
+echo "loginctl $*" >>"$FAKES/calls"
+case "$*" in "show-session "*) cat "$FAKES/login"; [ "$(cat "$FAKES/login")" = active ] ;; esac
+"""
+
+
+class Logins(Scripts):
+    """The end of a session and the start of the next one, without uwsm."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake("systemctl", SYSTEMCTL)
+        self.fake("loginctl", LOGINCTL)
+        self.fake("dbus-update-activation-environment", "#!/bin/sh\n")
+        (self.fakes / "manager").write_text("XDG_SESSION_ID=c2\n")
+
+    def called(self, words):
+        return [line for line in self.lines("calls") if words in line]
+
+    def test_log_out_ends_chora_so_that_chora_session_cleans_up(self):
+        (self.fakes / "chora-runs").touch()
+        self.assertEqual(self.run_script(SHARED / "power.sh", "logout", XDG_SESSION_ID="c2"), 0)
+        self.assertEqual(self.lines("calls")[-1], "choractl quit")
+        self.assertEqual(self.called("loginctl"), [])
+
+    def test_log_out_ends_the_login_under_uwsm_and_when_chora_does_not_answer(self):
+        self.assertEqual(self.run_script(SHARED / "power.sh", "logout", XDG_SESSION_ID="c2"), 0)
+        self.assertEqual(self.lines("calls")[-1], "loginctl terminate-session c2")
+        self.assertEqual(self.called("choractl"), [])
+        (self.fakes / "chora-runs").touch()
+        (self.fakes / "no-core").touch()
+        self.assertEqual(self.run_script(SHARED / "power.sh", "logout", XDG_SESSION_ID="c2"), 0)
+        self.assertEqual(self.lines("calls")[-2:], ["choractl quit", "loginctl terminate-session c2"])
+
+    def session(self, look, **more):
+        return self.run_script(ROOT / "dist" / "session" / "chora-session", look, **more)
+
+    def test_the_mouse_pointer_of_xp_stays_in_xp(self):
+        self.assertEqual(self.session("xp", XCURSOR_THEME="ModernXP"), 0)
+        self.assertIn("XCURSOR_THEME=ModernXP", self.lines("during"))
+        self.assertNotIn("XCURSOR_THEME=ModernXP", self.lines("manager"), "GNOME gets the pointer of xp")
+        with (self.fakes / "manager").open("a") as manager:
+            manager.write("XCURSOR_THEME=ModernXP\n")
+        self.assertEqual(self.session("tiling"), 0)
+        self.assertNotIn("XCURSOR_THEME=ModernXP", self.lines("during"), "tiling gets the pointer of xp")
+
+    def login(self, before):
+        (self.fakes / "chora-runs").touch()
+        (self.fakes / "login").write_text(before)
+        return self.session("xp")
+
+    def test_a_login_ends_the_chora_that_the_one_before_left(self):
+        for before in ("closing\n", "Failed to get path for session 'c2': No session 'c2' known\n"):
+            self.assertEqual(self.login(before), 0, before)
+            calls = self.called("systemctl")
+            stop = calls.index("systemctl --user stop chora@*.service")
+            self.assertIn("chora-shutdown.target", calls[stop + 1])
+            self.assertLess(stop, calls.index("systemctl --user --wait start chora@xp.service"))
+            (self.fakes / "calls").unlink()
+
+    def test_a_login_leaves_a_chora_alone_whose_login_is_open(self):
+        for before in ("active\n", "online\n", "Failed to connect to bus: Connection refused\n"):
+            self.assertEqual(self.login(before), 1, before)
+        self.assertEqual(self.called(" stop ") + self.called(" start "), [])
+
+
+class Flavor(Scripts):
+    """What chora-flavor does before a look starts."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake("systemctl", SYSTEMCTL)
+        self.fake("loginctl", "#!/bin/sh\n")
+        self.fake("dbus-update-activation-environment", "#!/bin/sh\n")
+        (self.fakes / ".config/chora/flavors/own").mkdir(parents=True)
+
+    def start(self):
+        self.assertEqual(self.run_script(ROOT / "dist" / "session" / "chora-flavor", "own"), 0)
+        calls = self.lines("calls")
+        self.assertEqual(calls[-1], "systemctl --user start --no-block chora-own.target")
+        return calls
+
+    def test_the_view_of_the_login_loads_before_the_look_starts(self):
+        self.assertNotIn("choractl view load login", self.start())
+        (self.fakes / ".config/chora/views").mkdir()
+        (self.fakes / ".config/chora/views/login.yaml").write_text("name: login\n")
+        self.assertEqual(self.start().count("choractl view load login"), 1)
+
+    def test_a_copy_of_one_flavor_finds_the_shared_scripts(self):
+        self.start()
+        self.assertEqual(self.lines("shared-dir"), ["/usr/share/chora/flavors/shared"])
+        beside = self.fakes / ".config/chora/flavors/shared"
+        beside.mkdir()
+        self.start()
+        self.assertEqual(self.lines("shared-dir"), [str(beside)])
+
+    def test_a_broken_view_keeps_nobody_out(self):
+        (self.fakes / ".config/chora/views").mkdir()
+        (self.fakes / ".config/chora/views/login.yaml").write_text("name: other\n")
+        (self.fakes / "no-core").touch()
+        self.start()
+
+
+if __name__ == "__main__":
+    unittest.main()

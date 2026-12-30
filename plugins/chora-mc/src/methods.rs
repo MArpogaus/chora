@@ -121,10 +121,10 @@ impl Mc {
         if asked.is_none() && self.asked.as_ref().map(|a| &a.id) != ended.as_ref() {
             return Ok(());
         }
-        if asked.is_some() {
-            self.rows = None;
-        }
         self.asked = asked.map(|id| crate::Asked { id, told: false });
+        if self.asked.is_some() {
+            self.rows_close()?;
+        }
         self.render()
     }
 
@@ -159,7 +159,8 @@ impl Mc {
         }
     }
 
-    /// A client left: the voice agent, or the server of the notices.
+    /// A client left: the voice agent, the server of the notices, or the
+    /// HUD host, whose chat went with it.
     pub(crate) fn client_gone(&mut self, name: &str) -> Result<(), ClientError> {
         match name {
             VOICE => {
@@ -171,6 +172,10 @@ impl Mc {
                 }
             }
             SERVER => self.server_gone(),
+            ASSISTANT => {
+                self.chat.keys = false;
+                self.chat_drawer(&json!({"open": false}))
+            }
             _ => Ok(()),
         }
     }
@@ -393,13 +398,20 @@ impl Mc {
 
     /// The binding `back`, `XF86Back` of a remote: a window that holds the
     /// keyboard leaves it to its page, which keeps it as after a plain turn;
-    /// on a page it is one step back as Escape (mc-46).
+    /// on a page it is one step back as Escape (mc-46). A window on the full
+    /// screen leaves that first.
     pub(crate) fn step_back(&mut self) {
         let current = self.current.clone();
         let window = current.as_ref().and_then(|c| self.windows.get(c)).cloned();
         let holds = window.as_ref().is_some_and(|w| {
             matches!(self.focus.holder(NAME, |s| s == w), Holder::Window(_)) && !self.chat.open
         });
+        let ended = current.as_ref().map(|name| self.end_full(name));
+        match ended.unwrap_or(Ok(false)) {
+            Ok(false) => {}
+            Ok(true) => return,
+            Err(err) => return crate::log::log_warn!("the full screen: {err}"),
+        }
         self.plain_turn = true;
         match current {
             Some(name) if holds => {

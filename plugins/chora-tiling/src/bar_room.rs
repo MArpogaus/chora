@@ -32,6 +32,11 @@ impl BarRoom {
         self.back_by.filter(|_| !self.held.is_empty())
     }
 
+    /// An output went: its area waits no more.
+    pub fn forget(&mut self, name: &str) {
+        self.held.remove(name);
+    }
+
     fn waits(&self, now: Instant) -> bool {
         self.back_by.is_some_and(|at| now < at)
     }
@@ -79,7 +84,7 @@ mod tests {
     use chora_kit::testing::{FakeCore, TempDir};
     use chora_scene::{Event, OutputInfo};
 
-    use super::AWAY;
+    use super::{AWAY, Instant};
     use crate::{NAME, Tiling, tests::tiling_on};
 
     fn output(top: i32) -> Event {
@@ -122,5 +127,16 @@ mod tests {
         assert_eq!(top(&tiling), 48, "it still waits");
         tiling.end_bar_room(start + 2 * AWAY).unwrap();
         assert_eq!(top(&tiling), 0, "the panel did not come back");
+
+        tiling.handle(output(40)).unwrap();
+        tiling.bar_room.leaves();
+        tiling.handle(output(0)).unwrap();
+        let gone = Event::OutputRemoved { name: "A".into() };
+        tiling.handle(gone).unwrap();
+        tiling.end_bar_room(Instant::now() + 2 * AWAY).unwrap();
+        assert!(
+            tiling.wm.outputs.is_empty(),
+            "an output that went stays away"
+        );
     }
 }

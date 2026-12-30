@@ -3,7 +3,10 @@
 //!
 //! A frame offers one shm buffer in the format XRGB8888, in the size of the
 //! output or of its region. The core renders the output into it as on
-//! screen, without the cursor; `overlay_cursor` has no effect.
+//! screen, without the cursor; `overlay_cursor` has no effect. The buffer
+//! of a turned output is as the output scans it out: the protocol does not
+//! tell the orientation, and clients turn it by the transform of the
+//! `wl_output`.
 //! Frames wait for the next tick of `copies`, one refresh later, so that a
 //! stream gets at most one frame per refresh. `copy_with_damage` reports
 //! the whole frame as damaged. A frame fails while the session is locked.
@@ -32,6 +35,7 @@ use smithay::{
             protocol::{wl_buffer::WlBuffer, wl_output::WlOutput, wl_shm},
         },
     },
+    utils::{Buffer, Size, Transform},
     wayland::{Dispatch2, GlobalDispatch2},
 };
 
@@ -50,11 +54,31 @@ pub struct ScreencopyGlobal;
 /// The data of a bound manager.
 pub struct ManagerData;
 
-/// The data of a frame: the output and the part of it in physical pixels,
-/// or nothing for a frame that failed at once.
+/// The data of a frame: the output and the part of it, or nothing for a
+/// frame that failed at once.
 pub struct FrameData {
-    target: Option<(Output, [u32; 4])>,
+    target: Option<(Output, Part)>,
     used: AtomicBool,
+}
+
+/// The part of an output that a frame copies.
+#[derive(Clone, Copy)]
+struct Part {
+    /// The part of the upright picture, in physical pixels.
+    area: [u32; 4],
+    /// The transform of the output at the offer.
+    transform: Transform,
+}
+
+impl Part {
+    /// The width and the height of the buffer.
+    fn size(self) -> [u32; 2] {
+        let [_, _, w, h] = self.area;
+        let size = self
+            .transform
+            .transform_size(Size::<u32, Buffer>::from((w, h)));
+        [size.w, size.h]
+    }
 }
 
 impl GlobalDispatch2<ZwlrScreencopyManagerV1, State> for ScreencopyGlobal {
@@ -118,9 +142,12 @@ fn start(
 ) {
     let target = Output::from_resource(output)
         .filter(|output| !state.is_virtual(output))
-        .and_then(|output| Some((part(&output, region)?, output)))
-        .map(|(part, output)| (output, part));
-    let size = target.as_ref().map(|(_, [_, _, w, h])| (*w, *h));
+        .and_then(|output| {
+            let area = part(&output, region)?;
+            let transform = output.current_transform();
+            Some((output, Part { area, transform }))
+        });
+    let size = target.as_ref().map(|(_, part)| part.size());
     let frame = data_init.init(
         frame,
         FrameData {
@@ -128,7 +155,7 @@ fn start(
             used: AtomicBool::new(false),
         },
     );
-    let Some((w, h)) = size else {
+    let Some([w, h]) = size else {
         frame.failed();
         return;
     };
@@ -185,7 +212,7 @@ impl Dispatch2<ZwlrScreencopyFrameV1, State> for FrameData {
             return;
         };
         let fits = shm::buffer_data(&buffer).is_some_and(|data| {
-            [u32::try_from(data.width), u32::try_from(data.height)] == [Ok(part[2]), Ok(part[3])]
+            [u32::try_from(data.width), u32::try_from(data.height)] == part.size().map(Ok)
                 && shm::supported(data.format)
                 && data.stride >= data.width * 4
         });
@@ -217,7 +244,7 @@ pub struct Copy {
     frame: ZwlrScreencopyFrameV1,
     buffer: WlBuffer,
     output: Output,
-    part: [u32; 4],
+    part: Part,
     damage: bool,
 }
 
@@ -240,7 +267,8 @@ impl Copy {
         }
         self.frame.flags(frame::Flags::empty());
         if self.damage {
-            self.frame.damage(0, 0, self.part[2], self.part[3]);
+            let [w, h] = self.part.size();
+            self.frame.damage(0, 0, w, h);
         }
         let now: Duration = state.clock.now().into();
         let secs = now.as_secs();
@@ -257,7 +285,8 @@ impl Copy {
         }
         let pixels = state.output_picture(pictures, &self.output)?;
         let part = pixels
-            .crop(self.part)
+            .crop(self.part.area)
+            .and_then(|part| part.untransformed(self.part.transform))
             .ok_or("the output changed its size")?;
         shm::write(&self.buffer, part.width, part.height, &part.rgba)
     }
@@ -268,6 +297,13 @@ mod tests {
     use smithay::output::{Mode, PhysicalProperties, Scale, Subpixel};
 
     use super::*;
+    use crate::{
+        backend::headless::{render_all, screen_row},
+        capture::Pixels,
+        testing::Core,
+    };
+
+    use serde_json::json;
 
     fn output(scale: f64) -> Output {
         let output = Output::new(
@@ -300,5 +336,48 @@ mod tests {
             Some([150, 50, 50, 50])
         );
         assert_eq!(part(&output(1.0), Some([300, 0, 10, 10])), None);
+    }
+
+    /// The size and the bytes of the picture that a copy of a turned
+    /// output gives, and those of the buffer that it scans out.
+    fn copied_and_scanned(name: &str) -> (Pixels, Vec<u8>) {
+        let mut core = Core::with_renderer();
+        let mut wm = core.named("wm");
+        wm.ok(&mut core, "output.add", json!({"spec": "40x20"}));
+        let turn = json!({"output": "HEADLESS-1", "transform": name});
+        wm.ok(&mut core, "output.configure", turn);
+        let corner = json!({"commands": [{"create": {"id": "corner", "kind": "rect",
+            "parent": "root", "props": {"size": [6, 3], "color": [1, 0, 0, 1]}}}]});
+        wm.ok(&mut core, "scene.apply", corner);
+        render_all(&mut core.state);
+        let rows = (0..20).flat_map(|y| screen_row(&mut core.state, 0, y, (0, 40)));
+        let scanned = rows.flatten().collect();
+        let output = core.state.outputs[0].clone();
+        let part = Part {
+            area: part(&output, None).expect("all of it"),
+            transform: output.current_transform(),
+        };
+        assert_eq!(part.size(), [40, 20], "{name}");
+        let upright = core.state.output_pixels(&output).expect("a picture");
+        let copied = upright.untransformed(part.transform).expect("a turn");
+        (copied, scanned)
+    }
+
+    #[test]
+    fn a_copy_of_a_turned_output_is_as_the_output_scans_it_out() {
+        for name in [
+            "normal",
+            "90",
+            "180",
+            "270",
+            "flipped",
+            "flipped-90",
+            "flipped-180",
+            "flipped-270",
+        ] {
+            let (copied, scanned) = copied_and_scanned(name);
+            assert_eq!([copied.width, copied.height], [40, 20], "{name}");
+            assert!(copied.rgba == scanned, "{name}");
+        }
     }
 }

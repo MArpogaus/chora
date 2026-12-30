@@ -1,5 +1,5 @@
 # The tiling flavor: chora-tiling, the panel, notifications, the
-# wallpaper, the idle lock, output profiles and X11 programs (D51).
+# wallpaper, the lock, output profiles and X11 programs (D51).
 [Unit]
 Description=The tiling flavor of chora
 BindsTo=graphical-session.target

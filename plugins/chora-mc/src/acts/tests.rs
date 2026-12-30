@@ -297,11 +297,8 @@ fn holding_a_window(dir: &str) -> (Mc, FakeCore) {
     (mc, core)
 }
 
-/// A release on the claim of another window manager hands the dragged
-/// window to it: the core reserves the window for that manager.
-#[test]
-fn a_release_on_another_claim_hands_the_dragged_window_over() {
-    let (mut mc, core) = holding_a_window("acts-handover");
+/// Another window manager with a claim, which a window can go to.
+fn other_manager(core: &FakeCore) -> chora_kit::conn::Conn {
     let mut manager = core.connect("wm-other");
     manager
         .apply(vec![Command::Create {
@@ -314,6 +311,15 @@ fn a_release_on_another_claim_hands_the_dragged_window_over() {
             },
         }])
         .unwrap();
+    manager
+}
+
+/// A release on the claim of another window manager hands the dragged
+/// window to it: the core reserves the window for that manager.
+#[test]
+fn a_release_on_another_claim_hands_the_dragged_window_over() {
+    let (mut mc, core) = holding_a_window("acts-handover");
+    let _manager = other_manager(&core);
     mc.drag(DRAG, PressState::Pressed, [10.0, 10.0], Some("s1".into()));
     assert_eq!(
         mc.dragged.as_deref(),
@@ -383,4 +389,57 @@ fn a_hidden_column_takes_the_keys_from_its_doors() {
     assert!(!mc.door_key("Return"), "the page has the key");
     assert_eq!(mc.door_hit(), None);
     assert!(mc.door_start.is_none(), "no door opens");
+}
+
+/// mc with the window `s1` on the page terminal and `s2` on the morning.
+/// The chat field took the keyboard on the terminal, so that a turn of the
+/// page leaves the focus of the core on `s1`.
+fn turned_under_the_chat(dir: &str, page: &str) -> (Mc, FakeCore) {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, dir, [1280, 800]);
+    for (scene, window) in [("terminal", "s1"), ("morning", "s2")] {
+        surface(&core.model(), window);
+        mc.event(created(window, None)).unwrap();
+        mc.windows.retain(|_, shown| shown != window);
+        mc.windows.insert(scene.into(), window.into());
+    }
+    mc.show("terminal", true).unwrap();
+    mc.chat = crate::Chat {
+        open: true,
+        keys: true,
+    };
+    mc.show(page, true).unwrap();
+    let focused = mc.rt.conn.focused_surface().unwrap().map(|node| node.id);
+    assert_eq!(focused.as_deref(), Some("s1"), "the core keeps the focus");
+    (mc, core)
+}
+
+/// Super+x closes what the person sees: the program of a hidden page kept
+/// the focus of the core while the chat had the keyboard, and closed.
+#[test]
+fn close_takes_the_window_in_sight_and_never_a_hidden_one() {
+    for (page, want) in [("morning", Some("s2")), ("agenda", None)] {
+        let (mut mc, core) = turned_under_the_chat(&format!("close-{page}"), page);
+        let asked = core.record(|_, params| {
+            let close = params["commands"][0]["close"]["surface"].as_str()?;
+            Some(close.to_owned())
+        });
+        let Ok(()) = mc.close();
+        let asked = asked.lock().unwrap().clone();
+        assert_eq!(asked.first().map(String::as_str), want, "{page}");
+    }
+}
+
+/// The give key hands over what the person sees, as the close does.
+#[test]
+fn give_takes_the_window_in_sight_and_never_a_hidden_one() {
+    for (page, want) in [("morning", Some("s2")), ("agenda", None)] {
+        let (mut mc, core) = turned_under_the_chat(&format!("give-{page}"), page);
+        let _xp = other_manager(&core);
+        let Ok(()) = Host::give(&mut mc, "wm-other");
+        let model = core.model();
+        let to = |id: &str| model.lock().unwrap().scene.node(id)?.to.clone();
+        assert_eq!(to("s1"), None, "{page}: the hidden window stays");
+        assert_eq!(to("s2").is_some(), want.is_some(), "{page}");
+    }
 }

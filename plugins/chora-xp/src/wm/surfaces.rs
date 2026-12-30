@@ -64,7 +64,10 @@ impl Wm {
         self.clear_starting();
         self.open.open(Surface::new(id, Kind::Dialog).staying());
         self.panels.push(panel);
-        self.over_dialogs.clear();
+        let shown = self.desktop;
+        let elsewhere = |w: &crate::window::Window| w.desktop != shown;
+        let windows = &self.windows;
+        (self.over_dialogs).retain(|s| windows.iter().any(|w| w.surface == *s && elsewhere(w)));
     }
 
     /// A menu, a popup or a dialog opens: the messages that a program

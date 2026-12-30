@@ -476,7 +476,7 @@ inside. A figure that opens the chat draws no rows:
 the balloon lists the helpers.
 
 A font family that the system does not have, such as TeX Gyre Pagella
-of the mc folder on a system without the TeX Gyre fonts, falls back to
+of the mc folder on a system without that font, falls back to
 the default family of the system; the folder still loads.
 
 ## Pictures, fonts and colours

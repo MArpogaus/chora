@@ -5,13 +5,14 @@
 
 After each change every window belongs to the look and lies on a screen that is there, a window with the keyboard shows, no
 program of chora ended and no error is in the log. In xp and tiling a window lies on the second screen before it goes, in xp
-in its far corner, and every window shows whole all the time. mc and the construct show their windows on the first screen
+in its far corner, and every window shows whole all the time; in tiling it is back there when the screen is switched off and on. mc and the construct show their windows on the first screen
 only. A window that opens with the lid closed shows. Red is exit 1, with the state at the red step.
 """
 
 import json
 import pathlib
 import signal
+import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -92,6 +93,11 @@ class Plugged(soak.Soak):
     def unplug(self, name):
         self.session.ctl("remove-output", name)
 
+    def switch(self, name, state):
+        """Switches a screen off or on, as kanshi does with the screen of a docked laptop. It keeps its name, unlike one that
+        the headless backend adds again."""
+        subprocess.run(["wlr-randr", "--output", name, state], env=self.session.env, check=True, timeout=20)
+
     def faults(self):
         alive = self.programs.of_chora()
         ended = [f"{name} ended" for pid, name in self.first.items() if pid not in alive]
@@ -125,6 +131,13 @@ def run(look):
             session.wait_until(lambda: session.shows_on(second))
             held.append(session.shows_on(second))
             print(f"{'ok' if held[-1] else 'RED'}: {look}: a window lies on it")
+        if look == "tiling":
+            session.switch(second, "--off")
+            held.append(session.holds("the second screen is switched off", 2))
+            session.switch(second, "--on")
+            session.wait_until(lambda: session.shows_on(second))
+            held.append(session.holds("the second screen is switched on", 2) and session.shows_on(second))
+            print(f"{'ok' if held[-1] else 'RED'}: {look}: its window is back on it")
         session.unplug(second)
         held.append(session.holds("the second screen goes", 2))
         session.plug(SECOND)

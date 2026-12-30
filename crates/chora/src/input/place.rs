@@ -9,6 +9,29 @@ use smithay::{
     utils::{Logical, Point},
 };
 
+/// The chord of a pressed key as the bindings name it: the modifiers and
+/// the keysym without Shift. Where the layout has a symbol only with
+/// Shift, as the slash on a German keyboard, the chord is the symbol
+/// without Shift when a client binds it, and none binds the key with
+/// Shift. A letter needs its Shift, and a swallow is no binding.
+pub(super) fn chord(
+    state: &State,
+    mods: &ModifiersState,
+    (syms, modified): (&[Keysym], &[Keysym]),
+) -> (ModifiersState, Vec<Keysym>) {
+    let symbol =
+        |sym: &&Keysym| !syms.contains(sym) && sym.key_char().is_some_and(|c| !c.is_alphabetic());
+    let plain = ModifiersState {
+        shift: false,
+        ..*mods
+    };
+    let symbols: Vec<Keysym> = modified.iter().filter(symbol).copied().collect();
+    if mods.shift && !state.ipc.binds(mods, syms) && state.ipc.binds(&plain, &symbols) {
+        return (plain, symbols);
+    }
+    (*mods, syms.to_vec())
+}
+
 /// The grab of a binding, unless the session is locked. A grab that waits
 /// for the manager of another place swallows the key: it must not reach
 /// the focused client as a raw key (sh-24). The grabs of the owner of the

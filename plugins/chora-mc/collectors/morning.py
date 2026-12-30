@@ -31,6 +31,7 @@ Environment:
               as the clocks of the looks take it (default: the time now)
 """
 
+import email.errors
 import email.header
 import email.utils
 import json
@@ -113,7 +114,7 @@ def org_day(org_files):
     entries, read = [], False
     for name in org_files:
         try:
-            text = Path(name).expanduser().read_text(encoding="utf-8")
+            text = Path(name).expanduser().read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
         read = True
@@ -203,8 +204,14 @@ def weather():
 
 
 def header(value):
-    """A header of a mail as text, its encoded words decoded."""
-    return str(email.header.make_header(email.header.decode_header(value or ""))).strip()
+    """A header of a mail as text, its encoded words decoded; as it stands when its charset is unknown."""
+    text = email.header.Header()
+    try:
+        for part, charset in email.header.decode_header(value or ""):
+            text.append(part, charset, errors="replace")
+    except (LookupError, email.errors.HeaderParseError):
+        return str(value).strip()
+    return str(text).strip()
 
 
 def unread_mail(path):
@@ -275,7 +282,7 @@ def reading():
         name = f"~/{path.relative_to(Path.home())}" if path.is_relative_to(Path.home()) else path
         return [f"What you want to read shows here, one line each in {name}."]
     items = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if re.search(r"\[[xX]\]|^\*+ (DONE|KILL) ", line):
             continue
         text = re.sub(r"^(\s*[-+*]\s+(\[ \]\s+)?|\*+\s+(TODO\s+)?)", "", line).strip()
@@ -297,12 +304,24 @@ def agenda(lines):
     ]
 
 
+def send(calls, show):
+    """Send the calls to mc, or print their parameters."""
+    for method, params in calls:
+        text = json.dumps(params, ensure_ascii=False)
+        if show:
+            print(text)
+        elif run("choractl", "call", "mc", method, text, timeout=5) is None:
+            sys.exit(f"morning.py: {method} {params.get('panel', '')} failed")
+
+
 def main():
-    """Fill the panels, or print their parameters."""
+    """Fill the panels, or print their parameters: the agenda first, before a source that is slow or fails."""
     args = sys.argv[1:]
     options = [a for a in args if a in ("--print", "--agenda")]
     show = "--print" in options
     lines = day([a for a in args if a not in options])
+    if "--agenda" in options:
+        send(agenda(lines), show)
     title, text = lead(lines)
     w = weather()
     mail_title, mail_lines = mail()
@@ -315,15 +334,10 @@ def main():
         ("overnight", "Overnight" if done else "", done or []),
         ("reading", "To read", reading()),
     ]
-    calls = agenda(lines) if "--agenda" in options else []
-    for panel, title, words in panels:
-        calls.append(("panel.set", {"scene": "morning", "panel": panel, "title": title, "lines": words}))
-    for method, params in calls:
-        text = json.dumps(params, ensure_ascii=False)
-        if show:
-            print(text)
-        elif run("choractl", "call", "mc", method, text, timeout=5) is None:
-            sys.exit(f"morning.py: {method} {params.get('panel', '')} failed")
+    send(
+        [("panel.set", {"scene": "morning", "panel": p, "title": t, "lines": words}) for p, t, words in panels],
+        show,
+    )
 
 
 if __name__ == "__main__":

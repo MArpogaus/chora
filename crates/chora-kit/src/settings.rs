@@ -112,8 +112,12 @@ pub struct File<S> {
     path: PathBuf,
     /// The default file, for the keys that a change or a file leaves out.
     default: &'static str,
-    /// The settings before the last `set` or `reload`, for `undo`.
-    previous: Option<S>,
+    /// The text of the file that the settings come from, as last read or
+    /// written; none without a file.
+    text: Option<String>,
+    /// The settings and the text before the last `set` or `reload`, for
+    /// `undo`.
+    previous: Option<(S, Option<String>)>,
     /// The error of the last read of the file, while it is broken; then
     /// `set` refuses, so that a save keeps the file.
     broken: Option<String>,
@@ -136,8 +140,9 @@ pub trait Store {
     ///
     /// # Errors
     ///
-    /// The file cannot be written, or is broken: its last read failed.
-    fn save(&self) -> Result<(), RpcError>;
+    /// The file cannot be written, is broken since its last read failed,
+    /// or has an edit that no `reload` took.
+    fn save(&mut self) -> Result<(), RpcError>;
 
     /// Reads the file and the settings of the system again and takes them;
     /// answers those of the file.
@@ -156,6 +161,10 @@ pub trait Store {
     /// the folder of this file, into [`Common::system`]; answers whether
     /// one changed. The runtime calls it on [`crate::system::EVENT`].
     fn follow_system(&mut self) -> bool;
+
+    /// The settings of the system as the plugin has them; none for a plugin
+    /// without [`Common`].
+    fn system(&mut self) -> Option<&crate::system::System>;
 
     /// Saves a setting of the system by its one door, beside the own file,
     /// and answers the value as the file has it.
@@ -176,17 +185,18 @@ impl<S: Settings> File<S> {
     ///
     /// The settings of `default` are wrong.
     pub fn load(path: PathBuf, default: &'static str) -> Result<Self, String> {
-        let (value, broken) = match read(&path, default) {
-            Ok(value) => (value, None),
+        let (value, text, broken) = match read(&path, default) {
+            Ok((value, text)) => (value, text, None),
             Err(err) => {
                 eprintln!("{err}; the default settings apply, the file stays as it is");
-                (parse(default)?, Some(err))
+                (parse(default)?, None, Some(err))
             }
         };
         let mut file = Self {
             value,
             path,
             default,
+            text,
             previous: None,
             broken,
         };
@@ -199,7 +209,8 @@ impl<S: Settings> File<S> {
         if let (Some(new), Some(kept)) = (value.system_mut(), self.value.system_mut()) {
             new.clone_from(kept);
         }
-        self.previous = Some(std::mem::replace(&mut self.value, value));
+        let old = std::mem::replace(&mut self.value, value);
+        self.previous = Some((old, self.text.clone()));
     }
 
     /// Refuses a change while the file is broken, so that no save writes
@@ -214,6 +225,31 @@ impl<S: Settings> File<S> {
                  settings.reload; {err}",
             self.path.display()
         )))
+    }
+
+    /// Refuses a save over an edit by hand that no `reload` took: the
+    /// file has other settings than the plugin last read or wrote. A file
+    /// that is gone has no edit to lose.
+    fn unedited(&self) -> Result<(), RpcError> {
+        let path = self.path.display();
+        match crate::read_text(&self.path, crate::MAX_TEXT) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Ok(text) if self.has_settings_of(&text) => Ok(()),
+            Ok(_) => Err(RpcError::rejected(format!(
+                "the settings file {path} has an edit and stays: call settings.reload to take it"
+            ))),
+            Err(e) => Err(RpcError::rejected(format!("{path}: {e}"))),
+        }
+    }
+
+    /// Whether a text has the settings that the plugin last read or wrote.
+    fn has_settings_of(&self, text: &str) -> bool {
+        let settings = |text: &str| {
+            let value = settings_of::<S>(text, self.default).ok()?;
+            serde_json::to_value(value).ok()
+        };
+        let known = self.text.as_deref().unwrap_or(self.default);
+        known == text || settings(text).is_some_and(|new| settings(known) == Some(new))
     }
 
     /// The error of the settings file while it is broken: the plugin
@@ -288,14 +324,16 @@ impl<S: Settings> File<S> {
     }
 
     /// Writes the changes with [`crate::write_file`].
-    fn write(&self) -> Result<(), String> {
+    fn write(&mut self) -> Result<(), String> {
         let value = serde_json::to_value(&self.value).map_err(|e| e.to_string())?;
         let default = serde_json::to_value(parse::<S>(self.default)?).map_err(|e| e.to_string())?;
         let schema = schema::<S>();
         let text = serde_saphyr::to_string(&diff(value, &default, &schema, &schema))
             .map_err(|e| e.to_string())?;
         crate::write_file(&self.path, text.as_bytes())
-            .map_err(|e| format!("{}: {e}", self.path.display()))
+            .map_err(|e| format!("{}: {e}", self.path.display()))?;
+        self.text = Some(text);
+        Ok(())
     }
 }
 
@@ -324,30 +362,36 @@ impl<S: Settings> Store for File<S> {
         Ok(self.get())
     }
 
-    fn save(&self) -> Result<(), RpcError> {
+    fn save(&mut self) -> Result<(), RpcError> {
         self.unbroken()?;
+        self.unedited()?;
         self.write().map_err(RpcError::rejected)
     }
 
     fn reload(&mut self) -> Result<Value, RpcError> {
-        let value = read(&self.path, self.default).map_err(|e| {
+        let (value, text) = read(&self.path, self.default).map_err(|e| {
             self.broken = Some(e.clone());
             RpcError::invalid_params(e)
         })?;
         self.broken = None;
         self.take(value);
+        self.text = text;
         self.follow_system();
         Ok(self.get())
     }
 
     fn undo(&mut self) {
-        if let Some(previous) = self.previous.take() {
-            self.value = previous;
+        if let Some((value, text)) = self.previous.take() {
+            (self.value, self.text) = (value, text);
         }
     }
 
     fn set_system(&self, key: &str, value: Value) -> Result<Value, String> {
         crate::system::set_beside(&self.path, key, value)
+    }
+
+    fn system(&mut self) -> Option<&crate::system::System> {
+        self.value.system_mut().map(|system| &*system)
     }
 
     fn follow_system(&mut self) -> bool {
@@ -361,21 +405,29 @@ impl<S: Settings> Store for File<S> {
     }
 }
 
-/// Reads the settings at `path`, or `default` without a file there.
+/// Reads the settings at `path` and the text of the file, or `default`
+/// without a file there.
 ///
 /// One path for every file, so that a key it leaves out takes its
 /// default also where the type has an `Option`. A wrong value then
 /// has no line number; a wrong YAML still has one.
-fn read<S: Settings>(path: &Path, default: &str) -> Result<S, String> {
+fn read<S: Settings>(path: &Path, default: &str) -> Result<(S, Option<String>), String> {
     let text = match crate::read_text(path, crate::MAX_TEXT) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => default.into(),
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => return Err(format!("{}: {e}", path.display())),
     };
-    serde_saphyr::from_str_with_options(&text, options())
+    settings_of(text.as_deref().unwrap_or(default), default)
+        .map(|value| (value, text))
+        .map_err(|e| format!("{}: {}", path.display(), without_value(&e)))
+}
+
+/// The settings of the text of a file; the keys that it leaves out come
+/// from `default`.
+fn settings_of<S: Settings>(text: &str, default: &str) -> Result<S, String> {
+    serde_saphyr::from_str_with_options(text, options())
         .map_err(|e| e.to_string())
         .and_then(|v| complete(v, default))
-        .map_err(|e| format!("{}: {}", path.display(), without_value(&e)))
 }
 
 /// An error of a settings file without the value that it quotes: the
@@ -680,7 +732,7 @@ pub(crate) mod tests {
     fn unchanged_settings_save_an_empty_mapping() {
         let dir = dir("empty");
         let path = dir.join("demo.yaml");
-        let file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
+        let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
         file.save().unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(text.trim(), "{}");
@@ -841,7 +893,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_wrong_file_loads_the_defaults_and_stays() {
-        let (_dir, path, file) = stale("stale-load");
+        let (_dir, path, mut file) = stale("stale-load");
         assert_eq!(file.value, parse::<Demo>(DEFAULT).unwrap());
         let err = file.broken().unwrap();
         assert!(err.contains("demo.yaml") && err.contains("grid"), "{err}");
@@ -881,6 +933,31 @@ pub(crate) mod tests {
         );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), STALE);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    /// An edit by hand that no reload took yet: a save of the look, such as
+    /// a click in a dialog, leaves it, and a reload takes it.
+    #[test]
+    fn a_save_leaves_an_edit_that_no_reload_took() {
+        let dir = crate::testing::TempDir::new("edited");
+        let path = dir.path().join("demo.yaml");
+        let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
+        file.set(json!({"gap": 5})).unwrap();
+        file.save().unwrap();
+        file.set(json!({"gap": 6})).unwrap();
+        file.save().unwrap();
+        std::fs::write(&path, "# the same settings\ngap: 6\n").unwrap();
+        file.save().unwrap();
+        std::fs::write(&path, "gap: 9\n").unwrap();
+        file.set(json!({"opacity": 0.5})).unwrap();
+        let err = file.save().unwrap_err();
+        assert!(err.message.contains("settings.reload"), "{}", err.message);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "gap: 9\n");
+        assert_eq!(file.reload().unwrap()["gap"], 9);
+        file.save().unwrap();
+        std::fs::remove_file(&path).unwrap();
+        file.save().unwrap();
+        assert!(path.exists(), "a file that is gone has no edit");
     }
 
     /// A value at a wrong place of the file, which may be a secret,

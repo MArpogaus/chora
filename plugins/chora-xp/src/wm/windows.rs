@@ -87,11 +87,15 @@ impl Wm {
             return Vec::new();
         }
         let first = !self.windows[i].shown;
-        self.windows[i].size = Some(size);
+        let unplaced = std::mem::take(&mut self.windows[i].placeless) || first;
+        self.windows[i].commit(size);
         self.anchor(i);
         let kept = first.then(|| self.kept.remove(surface)).flatten();
-        let area = (kept.as_ref())
-            .map_or_else(|| self.home(), |k| screen::usable(self.screens.at(k.frame)));
+        let area = match &kept {
+            None if first => self.home(),
+            None => screen::usable(self.screens.at(self.windows[i].rect())),
+            Some(k) => screen::usable(self.screens.at(k.frame)),
+        };
         let active = self.is_active(surface);
         let mut commands = Vec::new();
         if let Some(k) = kept {
@@ -102,8 +106,11 @@ impl Wm {
                 w.maximize(area);
                 commands.push(w.configure(active));
             }
+            if !w.maximized() {
+                w.given = Some(size);
+            }
             w.minimized = k.minimized;
-        } else if first && !self.windows[i].maximized() {
+        } else if unplaced && !self.windows[i].fills() {
             let (turn, outer) = (self.windows[i].turn, self.windows[i].outer());
             let icons = self.icon_strip(area);
             self.windows[i].pos = self.places.place(turn, outer, area, icons);
@@ -119,6 +126,9 @@ impl Wm {
     /// Moves the focus: the old and the new window change their look.
     pub(super) fn focus(&mut self, target: Option<&str>) -> Vec<Command> {
         let previous = std::mem::replace(&mut self.focused, target.map(String::from));
+        if let Some(i) = target.and_then(|surface| self.index(surface)) {
+            self.windows[i].wants = false;
+        }
         self.arrival = super::Arrival::Settled;
         self.grab_system_key(target.is_some());
         let mut commands = self.close_context();
@@ -159,8 +169,8 @@ impl Wm {
         commands
     }
 
-    /// Raises, restores and focuses a window; a window of another desktop
-    /// turns the cube to it.
+    /// Raises, restores and focuses a window, under the dialogs that it
+    /// opened; a window of another desktop turns the cube to it.
     pub(super) fn activate(&mut self, surface: &str) -> Vec<Command> {
         if let Some(kind) = Tasked::of(surface) {
             return self.focus_dialog(kind);
@@ -168,9 +178,8 @@ impl Wm {
         let Some(i) = self.index(surface) else {
             return Vec::new();
         };
-        let window = self.windows.remove(i);
-        let (desktop, minimized) = (window.desktop, window.minimized);
-        self.push_window(window);
+        let (desktop, minimized) = (self.windows[i].desktop, self.windows[i].minimized);
+        let raised = self.raise(i);
         let mut commands = if desktop == self.desktop {
             Vec::new()
         } else {
@@ -181,13 +190,51 @@ impl Wm {
             let button = self.task_button(surface);
             commands.extend(self.lamp_in(surface, button));
         }
-        commands.push(Command::Move {
-            id: decoration::group_id(surface),
+        commands.extend(raised.iter().map(|raised| Command::Move {
+            id: decoration::group_id(raised),
             parent: None,
             index: None,
-        });
+        }));
         commands.extend(self.focus(Some(surface)));
         commands
+    }
+
+    /// Puts a window on top, and over it the dialogs that it opened with
+    /// those of theirs: the windows raised, the lowest first. In
+    /// `windows`, the order of use, only the window itself moves.
+    fn raise(&mut self, i: usize) -> Vec<String> {
+        let window = self.windows.remove(i);
+        self.push_window(window);
+        let mut raised = Vec::new();
+        self.with_dialogs(self.windows.len() - 1, &mut raised);
+        let raised: Vec<String> = (raised.into_iter())
+            .map(|i| self.windows[i].surface.clone())
+            .collect();
+        self.over_dialogs.extend_from_slice(&raised);
+        raised
+    }
+
+    /// Lists a window and then the dialogs that it opened and that were
+    /// used before it: they lie above it all the same.
+    fn with_dialogs(&self, i: usize, list: &mut Vec<usize>) {
+        list.push(i);
+        for (j, dialog) in self.windows[..i].iter().enumerate() {
+            if dialog.parent.as_ref() == Some(&self.windows[i].surface) {
+                self.with_dialogs(j, list);
+            }
+        }
+    }
+
+    /// The windows as they lie in the scene, the lowest first.
+    pub(super) fn stacked(&self) -> Vec<usize> {
+        let mut list = Vec::new();
+        for (i, window) in self.windows.iter().enumerate() {
+            let parent = window.parent.as_deref().and_then(|p| self.index(p));
+            if parent.is_none_or(|parent| parent < i) {
+                self.with_dialogs(i, &mut list);
+            }
+        }
+        list
     }
 
     /// Moves a window whose title bar lies out of reach, as one dropped on
@@ -202,7 +249,7 @@ impl Wm {
             return Vec::new();
         };
         let at = reachable([x, y], width, bar.usable());
-        if self.windows[i].maximized() || at == [x, y] {
+        if self.windows[i].fills() || at == [x, y] {
             return Vec::new();
         }
         self.windows[i].pos = at;
@@ -276,12 +323,24 @@ impl Wm {
         if self.windows[i].maximized() {
             commands.extend(self.windows[i].unmaximize(active));
         } else {
+            self.start_at_home(i);
             let area = screen::usable(self.screens.at(self.windows[i].rect()));
             self.windows[i].maximize(area);
             commands.push(self.windows[i].configure(active));
         }
-        commands.extend(self.windows[i].style(&mut self.theme, active));
+        if self.windows[i].size.is_some() {
+            commands.extend(self.windows[i].style(&mut self.theme, active));
+        }
         commands
+    }
+
+    /// Puts a window that does not show yet on the output for a new window,
+    /// for a client that asks to fill it before its first size.
+    pub(super) fn start_at_home(&mut self, i: usize) {
+        if !self.windows[i].shown {
+            let [x, y, ..] = self.home();
+            self.windows[i].pos = [x, y];
+        }
     }
 
     /// Forgets a window that closed or that another client took.
@@ -360,14 +419,30 @@ impl Wm {
         self.windows[i].style(&mut self.theme, active)
     }
 
+    /// A window that asks for the person without a press of theirs lights
+    /// its task button, unless it has the focus: they may type elsewhere.
+    pub(super) fn wants(&mut self, surface: &str) -> Vec<Command> {
+        if self.focused.as_deref() != Some(surface)
+            && let Some(i) = self.index(surface)
+        {
+            self.windows[i].wants = true;
+        }
+        Vec::new()
+    }
+
     pub(super) fn request(&mut self, surface: &str, request: SurfaceRequest) -> Vec<Command> {
-        let maximized = self
-            .index(surface)
-            .is_some_and(|i| self.windows[i].maximized());
+        let state = |w: &Window| (w.maximized(), w.fullscreen.is_some());
+        let (maximized, fullscreen) =
+            (self.index(surface)).map_or((false, false), |i| state(&self.windows[i]));
         match request {
+            SurfaceRequest::Fullscreen => self.fullscreen(surface),
+            SurfaceRequest::Unfullscreen => self.end_fullscreen(surface),
             SurfaceRequest::Activate => self.activate(surface),
             SurfaceRequest::Close => close(surface),
             SurfaceRequest::Minimize => self.minimize(surface),
+            SurfaceRequest::Maximize | SurfaceRequest::Unmaximize if fullscreen => {
+                self.maximize_later(surface, request == SurfaceRequest::Maximize)
+            }
             SurfaceRequest::Maximize if !maximized => self.toggle_maximize(surface),
             SurfaceRequest::Unmaximize if maximized => self.toggle_maximize(surface),
             _ => Vec::new(),
@@ -479,7 +554,7 @@ impl Wm {
             .at(self.windows[i].rect())
             .map_or(target, Screen::usable);
         let mut commands = self.move_window(i, from, target);
-        if let Some(at) = at.filter(|_| !self.windows[i].maximized()) {
+        if let Some(at) = at.filter(|_| !self.windows[i].fills()) {
             let [.., w, _] = self.windows[i].rect();
             let icons = self.icon_strip(target);
             self.windows[i].pos = dropped_at(target, w, at, icons);
@@ -489,11 +564,12 @@ impl Wm {
         Ok(commands)
     }
 
-    /// The windows of an output: those that it shows most of.
+    /// The windows of an output, the lowest first: those that it shows most
+    /// of.
     pub(super) fn windows_on(&self, output: &str) -> Vec<usize> {
         let screen = self.screens.index(output);
         let on = |i: &usize| Some(self.screens.most_of(self.windows[*i].rect())) == screen;
-        (0..self.windows.len()).filter(on).collect()
+        self.stacked().into_iter().filter(on).collect()
     }
 
     /// The pointer entered or left a node: buttons light up under it.

@@ -817,3 +817,27 @@ fn a_pull_hands_the_plane_over_to_the_pane_in_one_frame() {
     let model = model.lock().unwrap();
     assert!(model.scene.node(&plane).is_none(), "the plane stays");
 }
+
+/// Escape closes a cube that stands back, also while a drop waits for its
+/// face: the pane goes home at its size and the person is told. It hung
+/// where the face had been, no drag moved it, and its lift drew a frame
+/// every 16 ms for good.
+#[test]
+fn a_drop_that_waits_ends_with_the_cube() {
+    let (mut construct, _core, lines) = dragging_stood_back("drop-closed");
+    let size = construct.panes[0].size;
+    chora_kit::clock::set(Some(0.0));
+    let took = construct.drop_on_a_face("VIRTUAL-1", [640.0, 400.0]);
+    assert!(took.unwrap(), "the face takes the drop");
+    chora_kit::clock::set(Some(100.0));
+    lines.lock().unwrap().clear();
+    construct.close_cube().unwrap();
+    let told = "XP did not take the window: the cube closed.";
+    assert!(lines.lock().unwrap().join("\n").contains(told));
+    chora_kit::clock::set(Some(200.0 + 2.0 * crate::LIFT_MS));
+    construct.lifted().unwrap();
+    chora_kit::clock::set(None);
+    assert!(construct.lifts.is_empty(), "nothing moves any more");
+    let pane = &construct.panes[0];
+    assert_eq!((pane.at, pane.size), ([-200.0, 700.0], size), "home");
+}

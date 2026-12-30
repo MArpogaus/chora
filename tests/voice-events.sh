@@ -83,15 +83,17 @@ for line in open(sys.argv[1]):
     if event.get("client") == "voice" and "name" not in data:
         print(data.get("state", ""))' "$tmp/events"
 }
-for call in sleep:asleep wake:listening; do
-    ctl call voice "${call%%:*}" >/dev/null
+becomes() {
     for _ in $(seq 25); do
-        [[ $(event_states | tail -1) == "${call#*:}" ]] && break
+        [[ $("$1" | tail -1) == "$2" ]] && return
         sleep 0.2
     done
-    got=$(event_states | tail -1)
-    [[ $got == "${call#*:}" ]] || {
-        echo "FAIL: after voice ${call%%:*}, the last voice.state is '$got', not ${call#*:}" >&2
+    return 1
+}
+for call in sleep:asleep wake:listening; do
+    ctl call voice "${call%%:*}" >/dev/null
+    becomes event_states "${call#*:}" || {
+        echo "FAIL: after voice ${call%%:*}, the last voice.state is '$(event_states | tail -1)', not ${call#*:}" >&2
         cat "$tmp/events" >&2
         exit 1
     }
@@ -113,11 +115,7 @@ for line in open(sys.argv[1]):
 }
 for mic in true false true; do
     ctl call voice mute "{\"mic\": $mic}" >/dev/null
-    for _ in $(seq 25); do
-        [[ $(mic_events | tail -1) == "$mic" ]] && break
-        sleep 0.2
-    done
-    [[ $(mic_events | tail -1) == "$mic" ]] || {
+    becomes mic_events "$mic" || {
         echo "FAIL: no voice.state says that the mute of the mic is $mic" >&2
         cat "$tmp/events" >&2
         exit 1

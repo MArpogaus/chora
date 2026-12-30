@@ -107,6 +107,33 @@ fn an_image_of_whole_physical_pixels_at_a_fractional_scale_stays_sharp() {
     assert!(deviation > 120.0, "standard deviation {deviation}");
 }
 
+/// A layer that clips shows its texture pixel for pixel, as a tile of a
+/// window does: `at` puts its corner between two pixels, or `size` its
+/// far edge.
+fn a_clipped_picture_is_sharp(size: f64, at: f64) {
+    let (mut core, mut wm) = world(1.25);
+    let (_dir, path) = checkerboard("tile", 512);
+    let commands = json!({"commands": [{"create": {"id": "tile", "kind": "group",
+        "parent": "root", "props": {"size": [size, 380], "clip": {"radius": 10},
+        "transform": {"translate": [at, at]}}}}]});
+    wm.ok(&mut core, "scene.apply", commands);
+    show(&mut core, &mut wm, &path, [409.6, 409.6], [0.0, 0.0]);
+    let into = json!({"commands": [{"move": {"id": "picture", "parent": "tile"}}]});
+    wm.ok(&mut core, "scene.apply", into);
+    let (_, deviation) = region(&mut core, &mut wm, [40, 40], 400);
+    assert!(deviation > 120.0, "standard deviation {deviation}");
+}
+
+#[test]
+fn a_clip_between_two_pixels_of_a_fractional_scale_stays_sharp() {
+    a_clipped_picture_is_sharp(420.0, 14.0);
+}
+
+#[test]
+fn a_clip_of_a_fraction_of_a_pixel_at_a_fractional_scale_stays_sharp() {
+    a_clipped_picture_is_sharp(413.0, 16.0);
+}
+
 fn colored(
     name: &str,
     side: u32,

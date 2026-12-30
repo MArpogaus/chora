@@ -10,7 +10,7 @@
 # Then the focused tile floats. A drag from its grip moves it with the pointer,
 # and it stays where the button goes up. Super and the right button take its
 # left top corner: it follows the pointer, and the right bottom corner stays.
-# While a window is held by its grip, a strip with the tags shows at the bottom
+# While a window is held by its grip, a strip with the tags shows beside the bar
 # of the screen: let go on its last cell the floating window tiles again, and
 # let go on a number it goes to that tag. The strip goes with the button.
 #

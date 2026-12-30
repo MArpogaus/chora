@@ -1,7 +1,7 @@
 //! The settings dialogs belong to the desktop where they opened, as the
 //! windows do: they stay behind when another one shows, among its windows.
 
-use super::{Command, Panel, Wm, desktops::desk_id};
+use super::{Command, Panel, Rect, Wm, desktops::desk_id};
 
 /// A dialog on a desktop that does not show.
 pub(super) struct Away {
@@ -26,7 +26,10 @@ impl Wm {
         }
         let (here, away) = (self.away.drain(..)).partition(|a| a.desktop == target);
         self.away = away;
-        self.set_down(here)
+        let over = self.over_dialogs.clone();
+        let set_down = self.set_down(here);
+        self.over_dialogs = over;
+        set_down
     }
 
     /// An open dialog of a kind on another desktop comes to this one, still
@@ -35,6 +38,33 @@ impl Wm {
         let (here, away) = (self.away.drain(..)).partition(|a| kind(&a.panel));
         self.away = away;
         self.set_down(here).1
+    }
+
+    /// The dialogs of every desktop, by their groups, that an output shows
+    /// most of.
+    pub(super) fn dialogs_on(&self, output: &str) -> Vec<String> {
+        let away = self.away.iter().map(|a| &a.panel);
+        let dialogs = self.panels.iter().chain(away).map(Panel::window_ref);
+        let on = |frame| (self.screens.at(frame)).is_some_and(|s| s.output == output);
+        dialogs
+            .filter(|d| on(d.frame()))
+            .map(crate::dialog::Dialog::group)
+            .collect()
+    }
+
+    /// Moves dialogs by an offset, and into the new area of their output.
+    pub(super) fn keep_dialogs_inside(
+        &mut self,
+        groups: &[String],
+        area: Rect,
+        by: [i32; 2],
+    ) -> Vec<Command> {
+        let away = self.away.iter_mut().map(|a| &mut a.panel);
+        let dialogs = self.panels.iter_mut().chain(away).map(Panel::window);
+        dialogs
+            .filter(|d| groups.contains(&d.group()))
+            .flat_map(|d| d.keep_inside(area, by))
+            .collect()
     }
 
     /// Puts dialogs on the desktop that shows, as they are now: the time, the
@@ -122,5 +152,27 @@ mod tests {
             "it comes when asked"
         );
         assert_eq!(wm.panels.len(), 1);
+    }
+
+    /// Properties of the desktop, asked for on a second desktop while the
+    /// first one has it open: it comes, and there is only one.
+    #[test]
+    fn display_properties_comes_from_the_desktop_where_it_is_open() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        let mut wm = wm_on_kit_core(&core, "away-display");
+        let area = [0, 0, 1280, 770];
+        let open = |wm: &mut Wm| {
+            let commands = wm.open_display_dialog(area);
+            wm.apply(commands).unwrap();
+        };
+        open(&mut wm);
+        let commands = wm.turn_to(1);
+        wm.apply(commands).unwrap();
+        open(&mut wm);
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let node = model.scene.node("xp-dlg-display").expect("the dialog");
+        assert_eq!(node.parent.as_deref(), Some("xp-desk-1"));
+        assert_eq!((wm.panels.len(), wm.away.len()), (1, 0));
     }
 }

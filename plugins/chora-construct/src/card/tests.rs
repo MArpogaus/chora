@@ -140,3 +140,22 @@ fn the_card_reads_over_any_window() {
         }
     }
 }
+
+/// The user Marek (12-30, C6), and the rule of 12-08: a click on the volume
+/// opens a slider, here the settings with the row of the sound marked. It
+/// muted the sound.
+#[test]
+fn a_click_on_the_volume_opens_the_settings_at_the_sound() {
+    let (mut construct, _) = on_fake_core("card-volume-door");
+    let click = Event::PointerPressed {
+        node: crate::doors::Door::Volume.id(),
+        button: BTN_LEFT,
+        position: [0.0; 2],
+        local: [0.0; 2],
+        modifiers: Vec::new(),
+        injected: false,
+    };
+    assert!(construct.door_input(&click).unwrap());
+    let marked = construct.rows.map(List::marked);
+    assert_eq!(marked, Some(Row::Sound));
+}

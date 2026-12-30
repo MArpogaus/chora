@@ -32,6 +32,7 @@ fn bar(output: &str, x: i32) -> Bar {
         desktop: 0,
         tasks: Vec::new(),
         hidden: false,
+        covered: false,
     }
 }
 
@@ -195,6 +196,7 @@ fn it_shows_the_taskbars_that_the_window_manager_says() {
         icon: None,
         active: true,
         minimized: false,
+        wants: false,
     });
     next.visible = false;
     show(&mut panel, next);
@@ -484,4 +486,19 @@ fn a_hidden_taskbar_slides_away() {
     }
     assert!(!panel.moves());
     assert!((top() - 798.0).abs() < 1e-9, "its strip shows");
+}
+
+/// A window on the full screen lies over the taskbar of its output: it
+/// shows no pixel and takes no press, and comes back in its place.
+#[test]
+fn a_covered_taskbar_does_not_show() {
+    let (core, _said) = core();
+    let mut panel = panel(&core, "covered");
+    assert!(shows(&core, "xp-bar-X"));
+    let mut covered = state();
+    covered.bars[0].covered = true;
+    show(&mut panel, covered);
+    assert!(!shows(&core, "xp-bar-X"));
+    show(&mut panel, state());
+    assert!(shows(&core, "xp-bar-X"));
 }

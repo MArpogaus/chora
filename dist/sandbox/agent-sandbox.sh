@@ -4,7 +4,8 @@
 # rest of the session from it:
 #
 # - the root file system is read-only, and /tmp, /run and the runtime
-#   directory are empty, so no socket of chora, Wayland or D-Bus is there;
+#   directory are empty, so no socket of chora, Wayland, X11 or D-Bus is
+#   there;
 # - the directory of CHORA_SOCKET is empty too, and the variable is unset;
 # - the home directory is another one: AGENT_SANDBOX_HOME, by default
 #   ~/.config/sandbox-agent-home, so no key or file of the user is there;
@@ -17,7 +18,8 @@
 # directory that is empty inside: the project would lay the real one there.
 #
 # Usage: agent-sandbox.sh [--net] [--] COMMAND [ARG...]
-#   --net       keep the network of the host
+#   --net       keep the network of the host, and with it its abstract
+#               sockets; chora-xwayland starts an X server without one
 #   -h, --help  this text
 #   AGENT_SANDBOX_HOME  the home directory inside the sandbox
 #   AGENT_SANDBOX_UNSET  names of variables to unset inside, separated by
@@ -92,6 +94,8 @@ exec bwrap \
     --chdir "$project" \
     --unsetenv CHORA_SOCKET \
     --unsetenv WAYLAND_DISPLAY \
+    --unsetenv DISPLAY \
+    --unsetenv XAUTHORITY \
     --unsetenv DBUS_SESSION_BUS_ADDRESS \
     "${unset_names[@]}" \
     --unshare-user --unshare-ipc --unshare-pid --unshare-uts \
