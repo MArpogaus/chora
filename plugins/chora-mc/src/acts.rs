@@ -21,7 +21,8 @@ impl Mc {
             return;
         }
         if state == PressState::Pressed {
-            let shown = || self.windows.get(self.current.as_deref()?).cloned();
+            let used = self.screen_in_use().ok().flatten();
+            let shown = || self.windows.get(self.page_on(&used?)?).cloned();
             self.dragged = on
                 .filter(|s| self.windows.values().any(|w| w == s))
                 .or_else(shown);

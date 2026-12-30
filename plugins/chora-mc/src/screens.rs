@@ -262,17 +262,38 @@ impl Mc {
     /// press: the column names the keys that work there. Whether another one
     /// was at hand.
     pub(crate) fn follow_person(&mut self) -> Result<bool, ClientError> {
-        if self.others.is_empty() {
-            return Ok(false);
-        }
-        let used = self.rt.outputs_in_use_first()?.into_iter().next();
-        let Some(used) = used.filter(|used| self.others.iter().any(|s| s.output.name == used.name))
-        else {
+        let hand = self.output.as_ref().map(|o| o.name.clone());
+        let used = self.screen_in_use()?.filter(|_| !self.others.is_empty());
+        let Some(used) = used.filter(|used| Some(used) != hand.as_ref()) else {
             return Ok(false);
         };
-        self.take_screen(&used.name);
+        self.take_screen(&used);
         self.render()?;
         Ok(true)
+    }
+
+    /// The screen where the person works, as the core tells it; the one at
+    /// hand when that is none of mc.
+    pub(crate) fn screen_in_use(&mut self) -> Result<Option<String>, ClientError> {
+        let hand = self.output.as_ref().map(|o| o.name.clone());
+        if self.others.is_empty() {
+            return Ok(hand);
+        }
+        let used = self.rt.outputs_in_use_first()?.into_iter().next();
+        let ours = used.filter(|used| self.screens().any(|(o, _)| o.name == used.name));
+        Ok(ours.map(|used| used.name).or(hand))
+    }
+
+    /// The page that a screen shows.
+    pub(crate) fn page_on(&self, output: &str) -> Option<&String> {
+        (self.screens().find(|(o, _)| o.name == output))?.1
+    }
+
+    /// Whether the step of a page is on the screen that the person uses, not
+    /// on another one that mc works on meanwhile.
+    pub(crate) fn steps_in_use(&self) -> bool {
+        let hand = self.output.as_ref().map(|o| &o.name);
+        self.aside.is_none() || self.aside.as_ref() == hand
     }
 
     /// Takes the screen at hand that shows the window that has the keyboard
@@ -401,7 +422,8 @@ impl Mc {
     fn add_screen(&mut self, output: OutputInfo) -> Result<(), ClientError> {
         let name = output.name.clone();
         let mut screen = Screen::new(output);
-        let used = |set: &u8| self.set == *set || self.others.iter().any(|s| s.set & !1 == *set);
+        let used =
+            |set: &u8| self.set & !1 == *set || self.others.iter().any(|s| s.set & !1 == *set);
         screen.set = (1..=u8::MAX / 2)
             .map(|n| 2 * n)
             .find(|set| !used(set))
@@ -465,6 +487,7 @@ impl Mc {
     fn drop_screen(&mut self, name: &str) -> Result<(), ClientError> {
         let held = self.held_page();
         let hand = self.output.as_ref().is_some_and(|o| o.name == name);
+        let foreign = self.focus.holder(NAME, |s| self.holds(s)) == Holder::Foreign;
         let main = self.main_output().map(|o| o.name.clone());
         let was_main = main.as_deref() == Some(name);
         if hand {
@@ -490,14 +513,26 @@ impl Mc {
         if was_main {
             let next = self.output.as_ref().map(|o| o.name.clone());
             self.set_main(&next.unwrap_or_default());
-            return self.build();
+            self.build()?;
+            return self.keys_after_drop(hand && !foreign);
         }
         let mut commands = razed;
         commands.extend(pages.iter().flat_map(|page| self.scene_commands(page)));
         commands.push(regions_on_top(NAME));
         self.apply(commands)?;
         self.render()?;
-        self.hold_page(held.filter(|_| !hand))
+        self.hold_page(held.filter(|_| !hand))?;
+        self.keys_after_drop(hand && !foreign)
+    }
+
+    /// The keyboard of a screen that went goes to the page at hand (`ours`),
+    /// so that no hidden program gets it.
+    fn keys_after_drop(&mut self, ours: bool) -> Result<(), ClientError> {
+        if !ours || self.chat.keys {
+            return Ok(());
+        }
+        let commands = self.keyboard_back();
+        self.apply(commands)
     }
 
     /// Shows a page on each screen that has none.
@@ -523,8 +558,8 @@ impl Mc {
     /// `scene.show`: shows a page on the screen `output`, or on the one that
     /// the person uses; a page that another screen shows stays there.
     pub(crate) fn show_on(&mut self, name: &str, output: Option<&str>) -> Result<(), RpcError> {
-        self.follow_person().map_err(RpcError::rejected)?;
-        let Some(output) = output else {
+        let used = self.screen_in_use().map_err(RpcError::rejected)?;
+        let Some(output) = output.map(str::to_owned).or(used) else {
             return self.show(name, false);
         };
         if !self.screens().any(|(o, _)| o.name == output) {
@@ -532,7 +567,7 @@ impl Mc {
                 "mc fills no output {output}"
             )));
         }
-        self.on(output, |mc| mc.show(name, false))
+        self.on(&output, |mc| mc.show(name, false))
     }
 
     /// The page of each screen, by output.
@@ -544,6 +579,9 @@ impl Mc {
     pub(crate) fn output_changed(&mut self, output: OutputInfo) -> Result<(), ClientError> {
         let name = output.name.clone();
         if self.output.is_none() {
+            let page = self.last_pages.get(&name);
+            let page = page.filter(|page| self.scenes.contains_key(*page));
+            self.current = page.cloned().or(self.current.take());
             self.first_main.get_or_insert(name);
             self.output = Some(output);
             self.build()?;
@@ -588,6 +626,8 @@ impl Mc {
             return Ok(());
         }
         if self.others.is_empty() {
+            let page = self.current.clone().map(|page| (gone.to_owned(), page));
+            self.last_pages.extend(page);
             self.output = (self.rt.outputs()?.into_iter()).find(|o| o.name != gone);
             self.main = None;
             if self.output.is_some() {
@@ -595,14 +635,7 @@ impl Mc {
             }
             return Ok(());
         }
-        let hand = self.output.as_ref().is_some_and(|o| o.name == gone);
-        let foreign = self.focus.holder(NAME, |s| self.holds(s)) == Holder::Foreign;
-        self.drop_screen(gone)?;
-        if hand && !foreign && !self.chat.keys {
-            let commands = self.keyboard_back();
-            self.apply(commands)?;
-        }
-        Ok(())
+        self.drop_screen(gone)
     }
 
     /// The regions of the screen at hand have no nodes any more.

@@ -409,7 +409,7 @@ impl Mc {
 
     /// Moves everything that the plugin keeps by the name of a scene to
     /// its new name; the nodes follow with a build.
-    fn rename_in_memory(&mut self, name: &str, to: &str) {
+    pub(crate) fn rename_in_memory(&mut self, name: &str, to: &str) {
         let rename = |n: &mut String| {
             if n == name {
                 to.clone_into(n);
@@ -424,7 +424,10 @@ impl Mc {
         for screen in &mut self.others {
             screen.page.iter_mut().for_each(rename);
             screen.previous.iter_mut().for_each(rename);
+            screen.trail.iter_mut().for_each(rename);
         }
+        self.trail.iter_mut().for_each(rename);
+        self.last_pages.values_mut().for_each(rename);
         if let Some(home) = self.homes.remove(name) {
             self.homes.insert(to.into(), home);
         }

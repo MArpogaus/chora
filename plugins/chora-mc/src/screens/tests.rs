@@ -441,6 +441,10 @@ fn the_settings_borrow_the_keyboard_of_the_other_screen() {
     mc.core_focus = Some("s1".into());
     mc.rows_toggle().unwrap();
     assert!(mc.rows.is_some() && mc.column_box().is_some());
+    mc.rows_close().unwrap();
+    assert_eq!(focused(&core).as_deref(), Some("s1"), "it has them back");
+    mc.core_focus = Some("s1".into());
+    mc.rows_toggle().unwrap();
     desk.uses("test");
     mc.press(crate::HUD, [[10.0, 10.0], [0.0; 2]], false)
         .unwrap();
@@ -464,4 +468,109 @@ fn a_page_shows_on_the_screen_that_an_agent_names() {
         json!({"test": "agenda", "side": "overview"})
     );
     assert_eq!(list["current"], "agenda");
+}
+
+/// A press on a door of the column, over a program on the main screen, takes
+/// neither the keyboard nor the screen at hand from the page beside it, and a
+/// press on the page of the main screen takes both.
+#[test]
+fn a_door_leaves_the_keyboard_on_the_other_screen() {
+    let (mut mc, core, desk) = two("screens-door");
+    opens(&mut mc, &core, "s1");
+    desk.uses("side");
+    mc.press(
+        &crate::wheel_id("morning"),
+        [[1500.0, 300.0], [0.0; 2]],
+        false,
+    )
+    .unwrap();
+    assert_eq!(focused(&core), Some(page_id("morning")));
+    desk.uses("test");
+    let door = format!("{}-doors-volume-hit", mc.region_id(Region::Right));
+    mc.press(&door, [[1200.0, 700.0], [0.0; 2]], false).unwrap();
+    assert_eq!(focused(&core), Some(page_id("morning")));
+    assert!(!mc.at_main());
+    assert!(
+        mc.hit_token(&door).is_some(),
+        "the door is found all the same"
+    );
+    mc.press(crate::HUD, [[100.0, 300.0], [0.0; 2]], false)
+        .unwrap();
+    assert_eq!(focused(&core).as_deref(), Some("s1"));
+}
+
+/// Another look claims the screen that the person types on: the program
+/// there runs on out of sight, and must not get the keys.
+#[test]
+fn a_screen_that_is_claimed_gives_its_keyboard_back() {
+    let (mut mc, core, desk) = two("screens-claimed-keys");
+    desk.uses("side");
+    opens(&mut mc, &core, "s1");
+    assert_eq!(focused(&core).as_deref(), Some("s1"));
+    let mut other = core.connect("tiling");
+    let claim = Command::Create {
+        id: "tiling".into(),
+        kind: NodeKind::Group,
+        parent: ROOT.into(),
+        props: PropsUpdate {
+            claim: Some(Some([1280.0, 0.0, 1000.0, 700.0])),
+            ..PropsUpdate::default()
+        },
+    };
+    other.apply(vec![claim]).unwrap();
+    mc.sync_screens().unwrap();
+    assert_eq!(focused(&core), Some(page_id("agenda")));
+}
+
+/// A page that turns on another screen by itself leaves the settings open,
+/// with the keyboard that they borrowed.
+#[test]
+fn a_page_on_another_screen_leaves_the_settings_open() {
+    let (mut mc, core, _desk) = two("screens-sheet");
+    opens(&mut mc, &core, "s1");
+    mc.core_focus = Some("s1".into());
+    mc.rows_toggle().unwrap();
+    mc.show_on("overview", Some("side")).unwrap();
+    assert!(mc.rows.is_some());
+    mc.rows_close().unwrap();
+    assert_eq!(focused(&core).as_deref(), Some("s1"));
+}
+
+/// Both screens go, as monitors that sleep: each shows its page again, also
+/// one that has another name now.
+#[test]
+fn screens_that_all_went_show_their_pages_again() {
+    let (mut mc, _core, desk) = two("screens-both");
+    let main = mc.output.clone().unwrap();
+    desk.unplug(&mut mc, "test");
+    desk.unplug(&mut mc, "side");
+    mc.rename_in_memory("morning", "dawn");
+    desk.plug(&mut mc, main);
+    assert_eq!(pages(&mc), [Some("agenda"), None]);
+    desk.plug(&mut mc, side());
+    assert_eq!(pages(&mc), [Some("agenda"), Some("dawn")]);
+}
+
+/// Each of three screens has region sets of its own.
+#[test]
+fn a_third_screen_has_its_own_regions() {
+    let (mut mc, _core, desk) = two("screens-three");
+    desk.uses("side");
+    key(&mut mc, "Right");
+    key(&mut mc, "Right");
+    assert_eq!(mc.set & 1, 1, "the set of the screen at hand has turned");
+    let mut third = chora_kit::testing::output("third");
+    third.position = [2280, 0];
+    desk.plug(&mut mc, third);
+    let sets = |mc: &mut Mc| {
+        let mut sets = Vec::new();
+        mc.each_screen(|mc| {
+            sets.push(mc.set >> 1);
+            Ok(())
+        })
+        .unwrap();
+        sets.sort_unstable();
+        sets
+    };
+    assert_eq!(sets(&mut mc), [0, 1, 2]);
 }

@@ -198,7 +198,8 @@ impl Mc {
         injected: bool,
     ) -> Result<(), ClientError> {
         let person = self.by_person(injected);
-        let other = person && self.follow_person()?;
+        let column = self.in_column(node);
+        let other = person && !column && self.follow_person()?;
         let used = self.output.as_ref().map(|o| o.name.clone());
         if person && self.level_press(node, local) {
             return Ok(());
@@ -211,10 +212,12 @@ impl Mc {
                 return Ok(());
             }
             self.rows_close()?;
-            self.take_screen(&used.unwrap_or_default());
+            if !column {
+                self.take_screen(&used.unwrap_or_default());
+            }
         }
         if other {
-            self.keys_to_pressed(node)?;
+            self.keys_to_pressed()?;
         }
         if person && let Err(err) = self.keys_to_page_over_chat(node) {
             crate::log::log_warn!("keys to the page: {err}");
@@ -264,12 +267,27 @@ impl Mc {
         self.apply(commands)
     }
 
+    /// Whether a node is of the column or its level control. They belong to
+    /// every screen: a press there leaves the keyboard and the screen at
+    /// hand, and does what the person asks for on that one. The set that
+    /// fades out counts too.
+    fn in_column(&self, node: &str) -> bool {
+        let sides = [Region::Right, Region::Left, Region::Drawer];
+        let sets = [self.main_set(), self.main_set() ^ 1];
+        node.starts_with(crate::level::LEVEL)
+            || (sets.iter()).any(|set| {
+                sides.iter().any(|side| {
+                    let id = format!("mc-r{set}-{}-", side.name());
+                    node.starts_with(&id)
+                })
+            })
+    }
+
     /// A press on another screen than the one before gives the keyboard to
     /// its page or the window there, so that the keys that follow work on
-    /// it. The column belongs to every screen: a press on it takes no keys.
-    fn keys_to_pressed(&mut self, node: &str) -> Result<(), ClientError> {
-        let column = [Region::Right, Region::Left, Region::Drawer].map(|r| self.region_id(r));
-        if self.chat.keys || column.iter().any(|id| node.starts_with(id.as_str())) {
+    /// it.
+    fn keys_to_pressed(&mut self) -> Result<(), ClientError> {
+        if self.chat.keys {
             return Ok(());
         }
         let commands = self.keyboard_back();

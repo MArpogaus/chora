@@ -950,7 +950,7 @@ A program that asks for the full screen, as a video or a browser on `F11`
 does, gets the whole output: the header, the footer and the column go. The
 column comes back beside the window while the chat, a question, the settings
 or the full key list stands in it. The program ends the full screen, and so
-does a turn of the page.
+does a turn of the page. A program that is docked in a region stays there.
 
 The default `desk` setup: the header shows the running head left, and
 the clock right; the footer shows

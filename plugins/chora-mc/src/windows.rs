@@ -164,8 +164,10 @@ impl Mc {
             return Ok(false);
         }
         let started = token.and_then(|t| self.starting.remove(t));
-        self.follow_person()?;
         let user = !token.is_some_and(|t| self.quiet.remove(t)) && keys;
+        if user {
+            self.follow_person()?;
+        }
         if let Some(Target::Dock(content)) = &started
             && !self.docks.contains_key(content)
         {

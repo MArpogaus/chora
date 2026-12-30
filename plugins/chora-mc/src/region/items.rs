@@ -384,12 +384,18 @@ impl Mc {
     /// until it is gone, has the token of its item in the current set.
     pub(crate) fn hit_token(&self, node: &str) -> Option<String> {
         let base = node.strip_suffix("-hit")?;
-        let before = format!("mc-r{}-", self.set ^ 1);
-        let base = base.strip_prefix(&before).map_or_else(
-            || base.to_owned(),
-            |rest| format!("mc-r{}-{rest}", self.set),
-        );
-        let name = self.current.clone().unwrap_or_default();
+        let main = [self.main_set(), self.main_set() ^ 1];
+        let on_main = (main.iter()).any(|set| base.starts_with(&format!("mc-r{set}-")));
+        let (page, set) = if on_main {
+            (self.main_page(), self.main_set())
+        } else {
+            (self.current.as_ref(), self.set)
+        };
+        let before = format!("mc-r{}-", set ^ 1);
+        let base = base
+            .strip_prefix(&before)
+            .map_or_else(|| base.to_owned(), |rest| format!("mc-r{set}-{rest}"));
+        let name = page.cloned().unwrap_or_default();
         (self.items(&name).into_values())
             .flat_map(|(items, _)| items)
             .find(|i| i.id == base)
