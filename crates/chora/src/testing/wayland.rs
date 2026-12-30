@@ -10,10 +10,12 @@ use std::{
     sync::Arc,
 };
 
+mod clipboard;
 mod trees;
 
 use super::Core;
 use crate::client::ClientState;
+use smithay::wayland::security_context::SecurityContext;
 
 use wayland_client::{
     Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum, delegate_noop,
@@ -154,6 +156,7 @@ struct App {
     shm: Option<WlShm>,
     data_manager: Option<WlDataDeviceManager>,
     data_device: Option<WlDataDevice>,
+    tool: clipboard::Tool,
     /// The drag and drop events that no test took yet.
     dnd_events: Vec<DndEvent>,
     /// The serials of the key events, press and release, in order.
@@ -283,6 +286,32 @@ impl Wayland {
         let (ours, theirs) = UnixStream::pair().expect("a socket pair");
         let data = ClientState {
             ended: core.state.ended.clone(),
+            ..ClientState::default()
+        };
+        core.state
+            .display_handle
+            .insert_client(theirs, Arc::new(data))
+            .expect("the core takes the client");
+        Self::from_socket(core, ours)
+    }
+
+    /// Connects as the program of a sandbox does.
+    pub fn sandboxed(core: &mut Core) -> Self {
+        let creator = (core.state.display_handle)
+            .insert_client(
+                UnixStream::pair().expect("a socket pair").0,
+                Arc::new(ClientState::default()),
+            )
+            .expect("the core takes the sandbox");
+        let (ours, theirs) = UnixStream::pair().expect("a socket pair");
+        let context = SecurityContext {
+            sandbox_engine: Some("org.flatpak".into()),
+            app_id: Some("org.example.app".into()),
+            instance_id: None,
+            creator_client_id: creator.id(),
+        };
+        let data = ClientState {
+            security_context: Some(context),
             ..ClientState::default()
         };
         core.state
@@ -1169,6 +1198,7 @@ impl Dispatch<WlRegistry, ()> for App {
         if interface == "wl_output" {
             app.outputs.push(name);
         }
+        app.tool.bind(registry, (name, &interface), qh);
         match interface.as_str() {
             "wl_compositor" => app.compositor = Some(registry.bind(name, version, qh, ())),
             "wl_subcompositor" => app.subcompositor = Some(registry.bind(name, version, qh, ())),

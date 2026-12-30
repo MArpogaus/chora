@@ -12,6 +12,7 @@ use std::{
 
 use crate::{
     backend::Backend,
+    clipboard::Clipboard,
     copies::Copies,
     foreign_toplevel::ForeignToplevelManagerState,
     grants::Grants,
@@ -249,6 +250,8 @@ pub struct State {
     pub seat_state: SeatState<State>,
     pub data_device_state: DataDeviceState,
     pub primary_selection_state: PrimarySelectionState,
+    /// The clipboard of tools without a window.
+    pub clipboard: Clipboard,
     pub popups: PopupManager,
     /// The newest grab of a popup, with which the core closes its menus.
     pub popup_grab: Option<PopupGrab<Self>>,
@@ -504,6 +507,7 @@ impl State {
         let idle_notifier_state = crate::security::idle_notifier(&dh, &loop_handle);
         let clock = Clock::<Monotonic>::new();
         create_globals(&dh, &clock);
+        let primary_selection_state = PrimarySelectionState::new::<Self>(&dh);
         let toplevel_list = ForeignToplevelListState::new_with_filter::<Self>(&dh, unrestricted);
         Self {
             start_time: Instant::now(),
@@ -520,7 +524,8 @@ impl State {
             xdg_shell_state: XdgShellState::new::<Self>(&dh),
             shm_state: ShmState::new::<Self>(&dh, vec![]),
             data_device_state: DataDeviceState::new::<Self>(&dh),
-            primary_selection_state: PrimarySelectionState::new::<Self>(&dh),
+            clipboard: Clipboard::new(&dh, &primary_selection_state),
+            primary_selection_state,
             popups: PopupManager::default(),
             popup_grab: None,
             seat_state,

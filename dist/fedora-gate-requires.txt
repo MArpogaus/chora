@@ -46,6 +46,7 @@ thunar
 twitter-twemoji-fonts
 util-linux
 waybar
+wl-clipboard
 wlr-randr
 wlrctl
 xkeyboard-config
