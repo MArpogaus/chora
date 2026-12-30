@@ -390,3 +390,29 @@ fn a_node_that_gets_the_keyboard_back_holds_it() {
         Holder::Node("mc-page".into())
     );
 }
+
+/// A look gives the keyboard to a window that ends at that moment. The core
+/// refuses it and keeps the window before, which the look has put out of
+/// sight: without a next window the look takes the keys from that one.
+#[test]
+fn a_focus_that_the_core_never_took_leaves_the_window_before_to_drop() {
+    let gone = Event::SurfaceDestroyed {
+        surface: "s2".into(),
+    };
+    for taken in [false, true] {
+        let mut focus = Focus::default();
+        focus.to(Some("s1".into()));
+        focus.hear(&changed(Some("s1")));
+        focus.to(Some("s2".into()));
+        if taken {
+            focus.hear(&changed(Some("s2")));
+            focus.hear(&changed(None));
+        }
+        focus.hear(&gone);
+        focus.surface = focus.after("s2", &Why::Destroyed, None).flatten();
+        focus.sent = false;
+        assert_eq!(focus.sends(None), !taken);
+        focus.to(None);
+        assert!(!focus.sends(None), "once");
+    }
+}
