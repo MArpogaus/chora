@@ -127,7 +127,7 @@ impl Wm {
         if desktop && self.focus_away() {
             vec![chora_scene::Command::FocusNode { node: None }]
         } else {
-            Vec::new()
+            self.keys_for_the_desktop(node)
         }
     }
 
