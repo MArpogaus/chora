@@ -943,6 +943,30 @@ mod tests {
         assert!(!muted(&start()), "the person turned it on");
     }
 
+    /// The bar, the chat and the badge follow `voice.state`, so whoever
+    /// mutes the mic, a key or a row of the settings, tells them all.
+    #[test]
+    fn a_mute_goes_out_with_the_state_of_the_agent() {
+        let (mut run, _llm) = agent();
+        let (mc, reports) = mpsc::channel();
+        run.agent.mc = Some(mc);
+        run.agent.report();
+        let mut told = |mic| {
+            let (reply, _state) = mpsc::channel();
+            let speaker = None;
+            run.step(Input::Call(Call::Mute { mic, speaker }, reply));
+            let states = reports.try_iter().filter_map(|report| match report {
+                mc::Report::Agent(state) => Some(state["muted"]["mic"].clone()),
+                _ => None,
+            });
+            states.collect::<Vec<_>>()
+        };
+        assert_eq!(told(None), [false], "the start says that the mic is on");
+        assert_eq!(told(Some(true)), [true], "nobody heard of the mute");
+        assert_eq!(told(Some(true)).len(), 0, "nothing changed");
+        assert_eq!(told(Some(false)), [false]);
+    }
+
     /// Review secfix c r1, 2: without a plugin that claimed the
     /// indicator only the own HUD shows the question, and a detail too
     /// long for it is a no at once, never a blind yes by the key; a
