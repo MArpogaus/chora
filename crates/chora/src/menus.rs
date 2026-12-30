@@ -20,11 +20,16 @@ impl State {
             None => self.is_layer_surface(&root),
         };
         if !stays {
-            self.close_grabbed_popups();
-            let keyboard = self.keyboard();
-            if popup_grabbed(&keyboard) {
-                keyboard.unset_grab(self);
-            }
+            self.close_menu();
+        }
+    }
+
+    /// Closes the open menu and ends its grab of the keyboard.
+    pub(crate) fn close_menu(&mut self) {
+        self.close_grabbed_popups();
+        let keyboard = self.keyboard();
+        if popup_grabbed(&keyboard) {
+            keyboard.unset_grab(self);
         }
     }
 
