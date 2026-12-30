@@ -199,6 +199,16 @@ pub struct Act {
     pub used: bool,
 }
 
+/// The hand that pressed something: the person works where the keyboard
+/// is, or where the pointer is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hand {
+    /// A key went down.
+    Keys,
+    /// A button went down, or nothing yet.
+    Pointer,
+}
+
 /// The state of the compositor, passed to every callback of the event loop.
 #[allow(
     clippy::struct_field_names,
@@ -277,6 +287,8 @@ pub struct State {
     /// hit; a key press ends it. A client socket uses it once for
     /// `focus_node`.
     pub pressed: Option<String>,
+    /// The hand of the last press.
+    pub last_hand: Hand,
     /// The last real key or button press, for activation tokens.
     pub last_act: Option<Act>,
     /// The serial of the last real key or button press, of any kind. An
@@ -519,6 +531,7 @@ impl State {
             last_act: None,
             last_real_press: None,
             last_real_button: None,
+            last_hand: Hand::Pointer,
             chosen_manager: None,
             injected_press_is_real: false,
             injecting: false,

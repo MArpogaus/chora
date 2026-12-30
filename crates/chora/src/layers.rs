@@ -8,7 +8,7 @@
 
 use std::sync::PoisonError;
 
-use crate::state::State;
+use crate::state::{Hand, State};
 
 use smithay::{
     desktop::{LayerSurface, PopupKind, PopupManager, WindowSurfaceType, layer_map_for_output},
@@ -53,7 +53,7 @@ impl WlrLayerShellHandler for State {
         let output = output
             .as_ref()
             .and_then(Output::from_resource)
-            .or_else(|| self.outputs.first().cloned())
+            .or_else(|| self.output_in_use())
             .filter(|o| self.all_outputs().contains(o));
         let Some(output) = output else {
             surface.send_close();
@@ -125,6 +125,19 @@ impl State {
             layer.layer_surface().send_configure();
         }
         true
+    }
+
+    /// The output of a layer surface that names none, such as a launcher:
+    /// the one that the person works on. That is the output of the window or
+    /// node with the keyboard after a key, else the one under the pointer.
+    fn output_in_use(&self) -> Option<Output> {
+        let keyboard = (self.scene.focused_node()).or(self.focused_surface());
+        let typed = (keyboard.filter(|_| self.last_hand == Hand::Keys))
+            .and_then(|id| self.output_showing(id));
+        typed
+            .or_else(|| self.screen_spot(self.pointer_layout).map(|s| s.output))
+            .filter(|output| self.outputs.contains(output))
+            .or_else(|| self.outputs.first().cloned())
     }
 
     /// The output that shows a layer surface.
@@ -261,3 +274,6 @@ pub fn surface_under(
         Some((surface, geo.loc + loc, found.clone()))
     })
 }
+
+#[cfg(test)]
+mod tests;

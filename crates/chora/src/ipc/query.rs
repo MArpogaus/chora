@@ -1,5 +1,7 @@
 //! The `query` call: the nodes of the scene and the screen boxes of their contents.
 
+use smithay::output::Output;
+
 use super::{
     HashMap, HashSet, Logical, Node, NodeKind, Placed, Query, Rectangle, RpcError, Selector, State,
     Transform, Value, bounding_box_from, clients, intersect, is_texture, layer_box, output_area,
@@ -94,6 +96,21 @@ impl State {
             .into_iter()
             .map(|(id, rects)| (id, Value::Object(rects)))
             .collect()
+    }
+
+    /// The output that shows the largest part of a node.
+    pub(crate) fn output_showing(&self, id: &str) -> Option<Output> {
+        let mut rects = self.screen_rects(&HashSet::from([id]));
+        let rects: HashMap<String, [f64; 4]> = serde_json::from_value(rects.remove(id)?).ok()?;
+        let shown = |output: &Output| {
+            let [x, y, w, h] = *rects.get(&output.name())?;
+            let screen = Rectangle::from_size(output_area(output).size).to_f64();
+            let part = screen.intersection(Rectangle::new((x, y).into(), (w, h).into()))?;
+            Some((part.size.w * part.size.h, output.clone()))
+        };
+        (self.outputs.iter().filter_map(shown))
+            .max_by(|(a, _), (b, _)| a.total_cmp(b))
+            .map(|(_, output)| output)
     }
 
     /// The rectangle of one placed node on an output, as the renderer

@@ -11,7 +11,7 @@ use std::{sync::atomic::Ordering, time::Duration};
 use crate::{
     output::{Spot, output_area, scene_rect},
     render,
-    state::{ButtonGrab, ClientState, HeldGrab, NodeGrab, Repeat, State, Suppressed},
+    state::{ButtonGrab, ClientState, Hand, HeldGrab, NodeGrab, Repeat, State, Suppressed},
 };
 use chora_scene::{
     Binding, Event as SceneEvent, GivenGrab, MOVE, NodeKind, ScrollSource, ipc::PressState,
@@ -141,6 +141,7 @@ pub fn key(state: &mut State, code: Keycode, key_state: KeyState, time: InputTim
     }
     if key_state == KeyState::Pressed {
         state.pressed = None;
+        state.last_hand = Hand::Keys;
     }
     let serial = SERIAL_COUNTER.next_serial();
     if key_state == KeyState::Pressed {
@@ -737,6 +738,7 @@ pub fn press_button(
     }
     if button_state == ButtonState::Pressed {
         state.pressed = None;
+        state.last_hand = Hand::Pointer;
     }
     let real = state.is_real(injected);
     let left_a_pane = real

@@ -653,6 +653,15 @@ impl Wayland {
         LayerSurface { surface, layer }
     }
 
+    /// A layer surface that names no output and takes the keyboard, as a
+    /// launcher does.
+    pub fn launcher(&mut self, core: &mut Core) -> LayerSurface {
+        let output = self.app.output.take();
+        let launcher = self.layer(core, Layer::Top, KeyboardInteractivity::Exclusive);
+        self.app.output = output;
+        launcher
+    }
+
     /// The configures of a toplevel.
     pub fn configures(&self, toplevel: &Toplevel) -> &Configures {
         &self.app.surfaces[toplevel.index]
