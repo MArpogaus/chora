@@ -742,9 +742,9 @@ fn button<I: InputBackend>(state: &mut State, event: &I::PointerButtonEvent) {
 }
 
 /// Ends the drag and drop of a client without a drop: injected input never
-/// moves or drops one.
+/// moves or drops one, except in the test mode of `injected_press_is_real`.
 pub fn cancel_client_drag(state: &mut State) {
-    if state.client_drag {
+    if state.client_drag && !state.injected_press_is_real {
         let pointer = state.pointer();
         pointer.unset_grab(state, SERIAL_COUNTER.next_serial(), InputTime::now());
         state.client_drag = false;
