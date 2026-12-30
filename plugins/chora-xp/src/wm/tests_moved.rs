@@ -1018,6 +1018,30 @@ mod output {
         }
     }
 
+    /// A menu or the Turn Off dialog on a monitor that goes shuts with it,
+    /// so that the next click is not lost on it; those of the screen that is
+    /// left stay.
+    #[test]
+    fn what_is_open_on_a_monitor_that_goes_shuts() {
+        for (output, stays) in [("Y", false), ("X", true)] {
+            let (mut wm, _methods) = wm_on_fake_core("output-open");
+            let far = output_named("Y", [1280, 0], [1280, 800]);
+            wm.event(Event::OutputChanged { output: far }).unwrap();
+            let left = if output == "Y" { 1280 } else { 0 };
+            wm.show_menu(context::speaker(), [left + 600, 300]);
+            wm.output_removed("Y");
+            assert_eq!(wm.context.is_some(), stays, "the menu on {output}");
+        }
+        for (output, stays) in [("Y", false), ("X", true)] {
+            let (mut wm, _methods) = wm_on_fake_core("output-turn-off");
+            let far = output_named("Y", [1280, 0], [1280, 800]);
+            wm.event(Event::OutputChanged { output: far }).unwrap();
+            wm.open_dialog(Mode::TurnOff, Some(output));
+            wm.output_removed("Y");
+            assert_eq!(wm.dialog.is_some(), stays, "Turn Off on {output}");
+        }
+    }
+
     /// Help opens on the screen whose Start menu asks for it.
     #[test]
     fn help_opens_where_it_is_asked_for() {

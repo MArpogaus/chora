@@ -85,12 +85,20 @@ impl Wm {
         commands
     }
 
-    /// An output went, and its windows and dialogs move to another one. When the last
+    /// An output went: its menus and its Turn Off dialog shut, and its windows
+    /// and dialogs move to another one. When the last
     /// face of a hosted cube goes, its host closed the cube: the plugin ends.
     pub(super) fn output_removed(&mut self, name: &str) -> Vec<Command> {
         let mut commands = Vec::new();
         if self.menu_output() == Some(name) {
             commands.extend(self.close_menu());
+        }
+        let on = |area| (self.screens.at(area)).is_some_and(|s| s.output == name);
+        if self.context.as_ref().is_some_and(|(_, area)| on(*area)) {
+            commands.extend(self.close_context());
+        }
+        if self.dialog.as_ref().is_some_and(|d| d.output == name) {
+            commands.extend(self.close_dialog());
         }
         let mine = self.windows_on(name);
         let dialogs = self.dialogs_on(name);
