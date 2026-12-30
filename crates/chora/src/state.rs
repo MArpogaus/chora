@@ -1221,6 +1221,9 @@ impl State {
             self.layer_focus = None;
             self.node_under_layer = None;
         }
+        if previous.as_deref() != surface {
+            self.leave_menu(surface);
+        }
         self.update_focus();
         if previous.as_deref() != surface {
             self.tell_key_node();
@@ -1304,7 +1307,8 @@ impl State {
     /// screen, a layer surface that takes it exclusively, none while a node
     /// has the focus, a layer surface after a click, or the focused surface
     /// node. A popup grab keeps the keyboard, unless the session locks, a
-    /// layer surface takes it or a node gets the focus.
+    /// layer surface takes it, a node gets the focus or the focus moves to
+    /// another surface.
     /// A clicked layer surface keeps the keyboard only while it accepts it.
     /// A launcher ends a popup grab, for example of an open menu.
     pub fn update_focus(&mut self) {
@@ -1352,6 +1356,24 @@ impl State {
             keyboard.set_focus(self, target, SERIAL_COUNTER.next_serial());
         }
         self.release_pointer_constraint();
+    }
+
+    /// Closes the menus of a window when the focus moves on, to another
+    /// surface or to none: the keys go where the focus shows. The menu of
+    /// a layer surface, such as a bar, stays when no surface is next.
+    fn leave_menu(&mut self, next: Option<&str>) {
+        let keyboard = self.keyboard();
+        let Some(root) = keyboard.grab_start_data().and_then(|start| start.focus) else {
+            return;
+        };
+        let stays = match next {
+            Some(next) => self.surface_id(&root).as_deref() == Some(next),
+            None => self.is_layer_surface(&root),
+        };
+        if !stays {
+            self.close_grabbed_popups();
+            keyboard.unset_grab(self);
+        }
     }
 
     /// Closes the popups that hold the input, before their grab ends. A
@@ -2335,13 +2357,76 @@ mod tests {
         assert!(wayland.popup_done(&stale), "only an event of the client");
     }
 
+    /// A press and a release of F10: the serial of the release.
+    fn menu_key(core: &mut Core, wayland: &mut Wayland) -> u32 {
+        let f10 = smithay::input::keyboard::Keycode::new(76);
+        for key_state in [KeyState::Pressed, KeyState::Released] {
+            crate::input::key(&mut core.state, f10, key_state, InputTime::now(), false);
+        }
+        wayland.roundtrip(core);
+        *wayland.key_serials().last().expect("a key in the window")
+    }
+
+    /// The person goes on to another window, or to an empty tag, by key
+    /// while a menu is open: the menu closes and the letters go where the
+    /// focus shows, not to an entry of a menu that is out of sight.
+    #[test]
+    fn a_change_of_the_focus_closes_the_menu_of_another_window() {
+        for next in [Some("s2"), None] {
+            let (mut core, mut wayland, mut wm, first, second) = two_windows();
+            core.add_output("HDMI-1", (800, 600));
+            wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+            let serial = menu_key(&mut core, &mut wayland);
+            let menu = wayland.popup(&mut core, &first, serial);
+            wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+            wayland.roundtrip(&mut core);
+            assert!(!wayland.popup_done(&menu), "the focus stays on its window");
+            wm.ok(&mut core, "scene.apply", focus(next));
+            wayland.roundtrip(&mut core);
+            assert!(wayland.popup_done(&menu), "{next:?} closes the menu");
+            assert_eq!(keyboard(&core), next.map(|_| id(&second)), "{next:?}");
+        }
+    }
+
+    /// A click opens the menu of a window without the focus, and the look
+    /// focuses that window a moment later: the menu stays.
+    #[test]
+    fn a_focus_that_follows_the_menu_to_its_window_leaves_it_open() {
+        let (mut core, mut wayland, mut wm, first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let serial = menu_key(&mut core, &mut wayland);
+        wm.ok(&mut core, "scene.apply", focus(Some("s2")));
+        let menu = wayland.popup(&mut core, &first, serial);
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        wayland.roundtrip(&mut core);
+        assert!(!wayland.popup_done(&menu), "the menu of the clicked window");
+    }
+
+    /// A bar belongs to no tag: its menu stays when the look focuses no
+    /// window, and closes when another window gets the focus.
+    #[test]
+    fn the_menu_of_a_bar_closes_only_for_the_focus_of_a_window() {
+        let (mut core, mut wayland, mut wm, _first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
+        let serial = menu_key(&mut core, &mut wayland);
+        let menu = wayland.layer_popup(&mut core, &bar, Some(serial));
+        for (next, closes) in [(None, false), (Some("s2"), true)] {
+            wm.ok(&mut core, "scene.apply", focus(next));
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.popup_done(&menu), closes, "{next:?}");
+        }
+    }
+
     #[test]
     fn escape_closes_the_tooltip_of_a_bar_and_reaches_no_window_ti_76() {
         let (mut core, mut wayland, mut wm, _first, _second) = two_windows();
         core.add_output("HDMI-1", (800, 600));
         wm.ok(&mut core, "scene.apply", focus(Some("s1")));
         let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
-        let tooltip = wayland.layer_popup(&mut core, &bar);
+        let tooltip = wayland.layer_popup(&mut core, &bar, None);
         let press = |core: &mut Core, evdev: u32| {
             for key_state in [KeyState::Pressed, KeyState::Released] {
                 let key = smithay::input::keyboard::Keycode::new(evdev);

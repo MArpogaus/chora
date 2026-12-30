@@ -473,6 +473,9 @@ a client socket client no token. A layer surface never waits for
 A popup grabs the input only with the serial of the last press, or of the
 last key or button event that its client got. A release counts, so a menu
 opens on F10 when the key goes up.
+An open menu keeps the keyboard until the focus moves to another window,
+or from its window to none. The menu then closes, so that no key goes to a
+menu out of sight.
 
 ## Safety layer
 

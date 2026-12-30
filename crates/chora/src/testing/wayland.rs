@@ -497,9 +497,14 @@ impl Wayland {
         }
     }
 
-    /// A popup of a layer surface that takes no grab, as the tooltip of a
-    /// bar, after its first commit.
-    pub fn layer_popup(&mut self, core: &mut Core, parent: &LayerSurface) -> Popup {
+    /// A popup of a layer surface after its first commit: the tooltip of a
+    /// bar, or its menu, which grabs the input with a serial.
+    pub fn layer_popup(
+        &mut self,
+        core: &mut Core,
+        parent: &LayerSurface,
+        serial: Option<u32>,
+    ) -> Popup {
         let qh = self.queue.handle();
         let index = self.app.surfaces.len();
         self.app.surfaces.push(Configures::default());
@@ -512,6 +517,9 @@ impl Wayland {
         let xdg = wm_base.get_xdg_surface(&surface, &qh, index);
         let popup = xdg.get_popup(None, &positioner, &qh, index);
         parent.layer.get_popup(&popup);
+        if let Some(serial) = serial {
+            popup.grab(self.app.seat.as_ref().expect("wl_seat"), serial);
+        }
         surface.commit();
         self.roundtrip(core);
         Popup {
