@@ -1087,7 +1087,6 @@ impl Tiling {
                 surface,
                 request,
                 asked,
-                ..
             } => return self.answer_surface(&surface, request, asked),
             Event::NodeRequested {
                 node, action, args, ..

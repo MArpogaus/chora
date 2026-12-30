@@ -378,12 +378,8 @@ impl Dispatch2<ZwlrForeignToplevelHandleV1, State> for HandleData {
             .get(&self.surface)
             .and_then(Window::toplevel)
             .cloned();
-        let output = match &request {
-            handle::Request::SetFullscreen { output } => output.clone(),
-            _ => None,
-        };
         if let (Some(toplevel), Some(request)) = (toplevel, surface_request(&request)) {
-            state.request_on(&toplevel, request, output.as_ref());
+            state.request(&toplevel, request);
         }
     }
 

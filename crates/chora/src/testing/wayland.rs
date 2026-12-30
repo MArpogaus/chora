@@ -11,7 +11,6 @@ use std::{
 };
 
 mod clipboard;
-mod taskbar;
 mod trees;
 
 use super::Core;
@@ -99,7 +98,6 @@ use wayland_protocols::xdg::shell::client::{
     xdg_toplevel::{self, XdgToplevel},
     xdg_wm_base::{self, XdgWmBase},
 };
-use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_manager_v1::ZwlrForeignToplevelManagerV1;
 use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_shell_v1::{Layer, ZwlrLayerShellV1},
     zwlr_layer_surface_v1::{self, KeyboardInteractivity, ZwlrLayerSurfaceV1},
@@ -159,8 +157,6 @@ struct App {
     data_manager: Option<WlDataDeviceManager>,
     data_device: Option<WlDataDevice>,
     tool: clipboard::Tool,
-    /// The windows that the client sees as a taskbar.
-    taskbar: Vec<wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_handle_v1::ZwlrForeignToplevelHandleV1>,
     /// The drag and drop events that no test took yet.
     dnd_events: Vec<DndEvent>,
     /// The serial of the newest enter of the keyboard.
@@ -412,16 +408,6 @@ impl Wayland {
 
     /// A toplevel after its first commit, which creates its surface node.
     pub fn toplevel(&mut self, core: &mut Core, app_id: &str) -> Toplevel {
-        self.first_commit(core, app_id, false)
-    }
-
-    /// A toplevel that asks for the full screen on the output of the client
-    /// before its first commit, as a player that starts so.
-    pub fn full_screen_toplevel(&mut self, core: &mut Core, app_id: &str) -> Toplevel {
-        self.first_commit(core, app_id, true)
-    }
-
-    fn first_commit(&mut self, core: &mut Core, app_id: &str, full: bool) -> Toplevel {
         let qh = self.queue.handle();
         let index = self.app.surfaces.len();
         self.app.surfaces.push(Configures::default());
@@ -431,9 +417,6 @@ impl Wayland {
         let xdg = wm_base.get_xdg_surface(&surface, &qh, index);
         let role = xdg.get_toplevel(&qh, index);
         role.set_app_id(app_id.into());
-        if full {
-            role.set_fullscreen(self.app.output.as_ref());
-        }
         surface.commit();
         self.roundtrip(core);
         Toplevel {
@@ -850,13 +833,6 @@ impl Wayland {
         &self.app.surfaces[toplevel.index]
     }
 
-    /// Asks for the full screen, on the output of the client or on any.
-    pub fn asks_full_screen(&mut self, core: &mut Core, toplevel: &Toplevel, named: bool) {
-        let output = self.app.output.as_ref().filter(|_| named);
-        toplevel.role.set_fullscreen(output);
-        self.roundtrip(core);
-    }
-
     /// Acks the newest configure of a toplevel and commits.
     pub fn answer(&mut self, core: &mut Core, toplevel: &Toplevel) {
         let serial = self.app.surfaces[toplevel.index]
@@ -1212,9 +1188,6 @@ impl Dispatch<WlRegistry, ()> for App {
             "zxdg_exporter_v2" => app.exporter = Some(registry.bind(name, version, qh, ())),
             "zxdg_importer_v2" => app.importer = Some(registry.bind(name, version, qh, ())),
             "zwlr_layer_shell_v1" => app.layer_shell = Some(registry.bind(name, version, qh, ())),
-            "zwlr_foreign_toplevel_manager_v1" => {
-                registry.bind::<ZwlrForeignToplevelManagerV1, _, _>(name, version, qh, ());
-            }
             "ext_session_lock_manager_v1" => {
                 app.lock_manager = Some(registry.bind(name, version, qh, ()));
             }

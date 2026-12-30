@@ -487,8 +487,8 @@ impl XdgShellHandler for State {
         self.surface_changed(&surface);
     }
 
-    fn fullscreen_request(&mut self, surface: ToplevelSurface, output: Option<WlOutput>) {
-        self.request_on(&surface, SurfaceRequest::Fullscreen, output.as_ref());
+    fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<WlOutput>) {
+        self.request(&surface, SurfaceRequest::Fullscreen);
         Self::answer(&surface);
     }
 

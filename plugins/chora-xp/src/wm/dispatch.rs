@@ -73,7 +73,6 @@ impl Wm {
                 surface,
                 request: SurfaceRequest::Activate,
                 asked: false,
-                ..
             } => self.wants(&surface),
             Event::SurfaceRequested {
                 surface, request, ..
