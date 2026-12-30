@@ -645,6 +645,16 @@ impl Construct {
         Ok(())
     }
 
+    /// Ends the flight at once.
+    pub(crate) fn land_now(&mut self) -> Result<(), ClientError> {
+        let Some(glide) = self.glide.take() else {
+            return Ok(());
+        };
+        self.pose = glide.to;
+        self.frame()?;
+        glide.into.map_or(Ok(()), |flown| self.snap(flown))
+    }
+
     /// The transform of the window that the camera flew into: whole
     /// pixels in the middle of the output, so that it shows 1:1.
     pub(crate) fn snap_place(&self, size: [f64; 2], surface: &str) -> Command {
@@ -697,6 +707,7 @@ impl Construct {
                         ..PropsUpdate::default()
                     },
                 ),
+                update(&surface, crate::scene::notes_flown(true)),
             ]
         } else {
             Vec::new()
@@ -871,6 +882,7 @@ impl Construct {
                         index: None,
                     },
                     update(surface, PropsUpdate::at([0.0, 0.0])),
+                    update(surface, crate::scene::notes_flown(false)),
                 ],
             );
         }

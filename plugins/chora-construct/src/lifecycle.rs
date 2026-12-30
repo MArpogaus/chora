@@ -454,9 +454,7 @@ pub(crate) mod tests {
     }
 
     /// A restart takes the free surfaces and those reserved for the
-    /// construct, and leaves those of another manager. The construct
-    /// writes no meta for its windows (the binary of 29e2cd77 neither),
-    /// so there is none to read.
+    /// construct, and leaves those of another manager.
     #[test]
     fn a_restart_adopts_the_free_windows_of_the_construct() {
         let core = FakeCore::start();
@@ -487,6 +485,50 @@ pub(crate) mod tests {
         let phases = chora_kit::testing::phases(&core.model(), NAME);
         let opened: Vec<_> = phases.iter().map(|(s, _)| s.as_str()).collect();
         assert_eq!(opened, ["s1", "s2"], "each adopted window opens once");
+    }
+
+    /// The surfaces of the core without an owner, as a core shows them to a
+    /// construct that starts again.
+    fn left_free(core: &FakeCore, ids: &[&str]) -> Vec<Node> {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let free = |id: &&str| {
+            let mut node = model.scene.node(id).unwrap().clone();
+            node.owner = None;
+            node
+        };
+        ids.iter().map(free).collect()
+    }
+
+    /// A construct that started again took the person out of the program
+    /// that they typed into. The window says that the camera is in it, and
+    /// one that they stepped out of says nothing.
+    #[test]
+    fn a_restart_leaves_the_person_in_their_program() {
+        for left in [false, true] {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, &format!("back-in-{left}"));
+            for id in ["s1", "s2"] {
+                surface(&core.model(), id);
+                construct.event(created(id, None)).unwrap();
+            }
+            construct.fly_in(1).unwrap();
+            construct.land_now().unwrap();
+            if left {
+                construct.fly_out().unwrap();
+            }
+            let nodes = left_free(&core, &["s1", "s2"]);
+            let other = FakeCore::start();
+            let mut again = flavor(&other, &format!("back-in-again-{left}"));
+            for id in ["s1", "s2"] {
+                surface(&other.model(), id);
+            }
+            again.adopt_free(nodes).unwrap();
+            assert!(again.glide.is_none(), "without a flight");
+            let expected = (!left).then_some("s2");
+            assert_eq!(again.inside().as_deref(), expected, "left: {left}");
+            assert_eq!(again.panes.len(), 2);
+        }
     }
 
     /// The voice agent died with a question open: the hints stayed hidden

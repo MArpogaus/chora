@@ -8,6 +8,19 @@ use super::{
 };
 use chora_kit::wm::focus;
 
+/// The meta of a window that the camera is in: a construct that starts
+/// again goes back into it.
+pub(crate) const FLOWN: &str = "kept.1.flown";
+
+/// The props that note on a window whether the camera is in it.
+pub(crate) fn notes_flown(on: bool) -> chora_scene::PropsUpdate {
+    let value = if on { "1" } else { "" };
+    chora_scene::PropsUpdate {
+        meta: Some([(FLOWN.to_owned(), value.to_owned())].into()),
+        ..chora_scene::PropsUpdate::default()
+    }
+}
+
 impl Construct {
     /// Names the theme of the space to the HUD host, which colours its
     /// look by it.
@@ -54,8 +67,13 @@ impl Construct {
     }
 
     /// Takes the free surfaces of the core, and those reserved for the
-    /// construct, as panes of the flavor.
-    pub(crate) fn adopt_free(&mut self, nodes: Vec<Node>) -> Result<(), ClientError> {
+    /// construct, as panes of the flavor. The one that the person was in
+    /// before a restart comes first, and they are in it again.
+    pub(crate) fn adopt_free(&mut self, mut nodes: Vec<Node>) -> Result<(), ClientError> {
+        nodes.sort_by_key(|node| !node.props.meta.contains_key(FLOWN));
+        let before = (nodes.first())
+            .filter(|node| node.owner.is_none() && node.props.meta.contains_key(FLOWN))
+            .map(|node| node.id.clone());
         for node in nodes {
             if node.owner.is_some() {
                 continue;
@@ -68,7 +86,11 @@ impl Construct {
             };
             self.settle(changes, adopt)?;
         }
-        Ok(())
+        let Some(window) = before.filter(|_| !self.in_a_face()) else {
+            return Ok(());
+        };
+        self.fly_into_window(&window)?;
+        self.land_now()
     }
 
     /// A pane waits for its plugin or its window manager.
