@@ -7,10 +7,11 @@
 # safety net of 30 seconds.
 #
 # The processes are those of the PID namespace, from /proc/loadavg, so
-# nothing else may run beside the gate.
+# nothing else may run beside the gate. The modules ask again every 30
+# seconds: of three spans of 10 seconds one is free of that, and it counts.
 #
 # Usage: tests/gate-tiling-bar-rest.sh   BIN: directory with the binaries
-#   STARTS  the most processes in 10 seconds (default 60)
+#   STARTS  the most processes in 10 seconds (default 25)
 #   FRAMES  the most frames with damage in 10 seconds (default 10)
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -53,15 +54,18 @@ until_ok stands 80 || fail "no tag of the bar is the current one: $(tail -n 3 "$
 settle
 
 drawn() { ctl render-stats | jq '[.outputs[].damaged_frames] | add'; }
-frames=$(drawn)
-read -r _ _ _ _ started </proc/loadavg
-pace 10
-read -r _ _ _ _ after </proc/loadavg
-started=$((after - started - 1))
-frames=$(($(drawn) - frames))
-echo "at rest for 10 s: $started new processes, $frames frames with damage"
-[ "$started" -le "${STARTS:-60}" ] || fail "the bar starts $started processes in 10 s at rest"
-[ "$frames" -le "${FRAMES:-10}" ] || fail "the bar draws $frames frames in 10 s at rest"
+rests() {
+    local frames before after
+    frames=$(drawn)
+    read -r _ _ _ _ before </proc/loadavg
+    pace 10
+    read -r _ _ _ _ after </proc/loadavg
+    after=$((after - before - 1))
+    frames=$(($(drawn) - frames))
+    echo "at rest for 10 s: $after new processes, $frames frames with damage"
+    [ "$after" -le "${STARTS:-25}" ] && [ "$frames" -le "${FRAMES:-10}" ]
+}
+rests || rests || rests || fail "the bar does not rest"
 ok "the bar rests"
 
 view 3
@@ -73,6 +77,8 @@ ok "the bar follows a tag at once"
 pid_file=$XDG_RUNTIME_DIR/chora-tiling/waybar.pid
 mv "$pid_file" "$pid_file.away"
 view 3
+ctl call tiling get_tags >/dev/null || fail "get_tags"
+shows "$first" || fail "the bar shows the new tag without a signal"
 mv "$pid_file.away" "$pid_file"
 until_ok "shows $third" 70 || fail "the bar shows the old tag 35 s after a lost signal"
 ok "after a lost signal the bar is right within the safety net"
