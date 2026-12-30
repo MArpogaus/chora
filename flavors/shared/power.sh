@@ -4,7 +4,8 @@
 # with a German locale), and the action of the one that you choose. Nothing
 # else stands beside Shut down, which asks no question. A word as the
 # argument skips the menu: lock, logout, restart or shutdown. Log out ends
-# the session in XDG_SESSION_ID, else all sessions of the user. Lock ends
+# chora where chora-session runs it, which then ends the login; elsewhere the
+# session in XDG_SESSION_ID, else all sessions of the user. Lock ends
 # when the screen is locked, and at once when it is locked already; a notice
 # says so when the locker does not start. The core keeps the session locked
 # and shows black when a locker dies: keep-locked, which Lock runs in a unit
@@ -79,6 +80,7 @@ keep-locked)
     keep_locked
     ;;
 "$logout" | logout)
+    [ "$(systemctl --user show -P ActiveState 'chora@*.service' 2>/dev/null)" = active ] && choractl quit && exit 0
     if [ -n "${XDG_SESSION_ID:-}" ]; then
         exec loginctl terminate-session "$XDG_SESSION_ID"
     fi

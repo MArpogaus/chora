@@ -1863,7 +1863,10 @@ this file takes the keyboard layout of the system from `localectl`.
 systemd user manager and runs chora as `chora@<name>.service`. The unit
 drops a `WAYLAND_DISPLAY` and a `DISPLAY` that another session left in
 the user manager, because chora would then run nested. When chora ends,
-`chora-session` stops the units of the graphical session.
+`chora-session` stops the units of the graphical session. Log out ends
+chora in this way, and `chora-session` ends the login. A chora
+that a login left behind, as `loginctl terminate-session` does, ends at the
+next login; one whose login is still open makes `chora-session` refuse.
 
 ### The lock
 
@@ -2094,7 +2097,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
 - **The power menu and screenshots**: `MOD+Shift+e` and the power icon of
   the panel open the menu of `power.sh`, the launcher in menu mode with the
   prompt "Power" and four words: Lock, Log out, Restart and Shut down (swaylock in the palette, with a notice when it does not start,
-  `loginctl terminate-session "$XDG_SESSION_ID"`, or `loginctl terminate-user "$USER"` when
+  the end of chora, or under uwsm `loginctl terminate-session "$XDG_SESSION_ID"`, or `loginctl terminate-user "$USER"` when
   that is not set, `systemctl reboot`, `systemctl poweroff`).
   A session with no session bus shows no notice: the line goes to stderr.
   `Print` or `MOD+Print` takes a screenshot of the output and `MOD+Shift+s` of an
