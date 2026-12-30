@@ -39,9 +39,9 @@ ORG = """#+TODO: TODO WAIT | DONE
 class Empty(unittest.TestCase):
     """The page of a machine without any of the sources speaks to a person."""
 
-    def page(self):
+    def page(self, **more):
         with tempfile.TemporaryDirectory() as home:
-            env = {"HOME": home, "PATH": home}
+            env = {"HOME": home, "PATH": home, **more}
             with unittest.mock.patch.dict(morning.os.environ, env, clear=True):
                 title, text = morning.lead(None)
                 mail_title, mail = morning.mail()
@@ -51,6 +51,17 @@ class Empty(unittest.TestCase):
         words = " ".join(self.page()[1])
         for word in ("notmuch", "MC_", "org file", "mc reads", "digest"):
             self.assertNotIn(word, words)
+
+    def test_a_german_page_has_no_english_line(self):
+        english, german = self.page(LANG="en_US.UTF-8"), self.page(LANG="de_DE.UTF-8")
+        self.assertEqual(set(english[1]) & set(german[1]), set())
+        self.assertNotEqual(english[0][0], german[0][0])
+        with unittest.mock.patch.dict(morning.os.environ, {"LC_ALL": "de_DE.UTF-8", "CHORA_NOW": "1796367600"}):
+            title, text = morning.lead(["09:00\tStandup", "16:00\tCall", "\tPay", "\tWrite"])
+            shown = " ".join([*text, *morning.day_lines(["\tPay"]), morning.mail_title(2), morning.more(3)])
+        self.assertEqual(title, "Pay")
+        for word in ("today", "next at", "due", "new", "more"):
+            self.assertNotIn(word, shown)
 
     def test_the_lead_has_another_title_than_the_day(self):
         self.assertNotIn("The day", self.page()[0])
