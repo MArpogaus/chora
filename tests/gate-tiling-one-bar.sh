@@ -114,7 +114,7 @@ FAKE
     ok "lock: waybar does not inherit the lock descriptor"
     mkdir -p "$d/noflock" "$d/run2"
     chmod 700 "$d/run2"
-    for tool in sh jq id stat mkdir cp cat dirname kill sed tail sleep timeout; do
+    for tool in sh jq id stat mkdir cp cat dirname kill sed tail timeout sleep; do
         ln -s "$(command -v "$tool")" "$d/noflock/$tool"
     done
     cp "$fakebin/waybar" "$fakebin/choractl" "$d/noflock/"
