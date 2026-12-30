@@ -416,3 +416,19 @@ fn a_focus_that_the_core_never_took_leaves_the_window_before_to_drop() {
         assert!(!focus.sends(None), "once");
     }
 }
+
+/// Another look holds the keyboard when the own window goes: an empty focus
+/// takes no keys from it.
+#[test]
+fn a_window_that_goes_under_a_foreign_focus_drops_nothing() {
+    let mut focus = Focus::default();
+    focus.to(Some("s1".into()));
+    focus.hear(&changed(Some("s1")));
+    focus.hear(&changed(Some("other")));
+    focus.hear(&Event::SurfaceDestroyed {
+        surface: "s1".into(),
+    });
+    focus.surface = None;
+    focus.sent = false;
+    assert!(!focus.sends(None));
+}
