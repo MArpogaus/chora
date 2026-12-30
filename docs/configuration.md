@@ -382,7 +382,8 @@ stays above that window, also when a click raises the window. A click or a
 binding raises the window that it focuses, and so does `MOD+m` for the
 window with the focus; the focus that follows the pointer raises nothing.
 The max, fullscreen and magnifier layouts show the tile that had the focus
-last. The binding
+last. A program that asks for maximize before its window shows, as
+LibreOffice does, gets a tile. The binding
 `MOD+Ctrl+r` reads the file again. `give: NAME` gives the focused window
 to the window manager `NAME` (D55), whoever owns it. The
 [give keys](#the-keys-and-doors-of-every-look) `Super+Alt+1` to
