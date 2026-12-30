@@ -1316,8 +1316,8 @@ impl Scene {
         node.owner.as_deref()
     }
 
-    /// Ends the keyboard focus of a node, for example when the session
-    /// locks or its client disconnects.
+    /// Ends the keyboard focus of a node, for example when its client
+    /// disconnects.
     pub fn unfocus_node(&mut self) {
         self.focused_node = None;
     }

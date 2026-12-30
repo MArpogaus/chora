@@ -746,8 +746,8 @@ impl Plugin for Tiling {
     }
 
     /// Drops the desktop node that tiling holds the keyboard with when the
-    /// core does not focus it any more: a lock, a click on a layer
-    /// surface or a node of another client end it, but a picker over it
+    /// core does not focus it any more: a click on a layer surface or a
+    /// node of another client end it, but a picker over it or a lock
     /// does not (`Focus::refresh_node`, as mc). The key list of tiling
     /// holds the keyboard over the desktop and gives it back when it
     /// hides, so the desktop stays while it shows.

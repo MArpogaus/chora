@@ -1619,17 +1619,50 @@ pub(crate) mod tests {
         assert!(surface_has_keyboard(&core), "after the focus of a surface");
     }
 
+    /// The keys of a locked session are none of a page, a card or a walk
+    /// that had the keyboard before. With the unlock it types again, as a
+    /// window does, and hears both.
     #[test]
-    fn the_lock_ends_the_focus_of_a_node() {
+    fn the_lock_takes_the_keys_of_a_node_and_the_unlock_gives_them_back() {
         let (mut core, mut wayland, _window, _wm, mut xp) = window_and_menu();
         apply(&mut xp, &mut core, &focus_node(Some("menu")));
+        xp.take_events();
         let _lock = wayland.lock(&mut core);
         assert!(core.state.lock.is_some());
-        assert_eq!(core.state.scene.focused_node(), None);
-        xp.take_events();
+        assert_eq!(core.state.key_node(), None);
         tap(&mut core, A);
-        let keys = events(&mut xp, &mut core);
-        assert!(keys.iter().all(|e| e["event"] != "node.key"), "{keys:?}");
+        let locked = events(&mut xp, &mut core);
+        assert!(
+            locked.iter().all(|e| e["event"] != "node.key"),
+            "{locked:?}"
+        );
+        assert!(locked.iter().any(|e| e["event"] == "focus.node"));
+        smithay::wayland::session_lock::SessionLockHandler::unlock(&mut core.state);
+        assert!(!surface_has_keyboard(&core), "the menu has the keyboard");
+        tap(&mut core, A);
+        let back = events(&mut xp, &mut core);
+        let told = json!({"event": "focus.node", "node": "menu", "owner": "xp"});
+        assert!(back.contains(&told), "{back:?}");
+        assert!(back.iter().any(|e| e["event"] == "node.key"), "{back:?}");
+    }
+
+    /// The newer word wins: a node that its client let go behind the lock,
+    /// or whose client went, does not come back with the unlock.
+    #[test]
+    fn a_node_that_let_go_behind_the_lock_gets_no_keys_after_the_unlock() {
+        for leaves in [false, true] {
+            let (mut core, mut wayland, _window, _wm, mut xp) = window_and_menu();
+            apply(&mut xp, &mut core, &focus_node(Some("menu")));
+            let _lock = wayland.lock(&mut core);
+            if leaves {
+                drop(xp);
+                core.dispatch();
+            } else {
+                apply(&mut xp, &mut core, &focus_node(None));
+            }
+            smithay::wayland::session_lock::SessionLockHandler::unlock(&mut core.state);
+            assert!(surface_has_keyboard(&core), "leaves: {leaves}");
+        }
     }
 
     fn move_to(core: &mut Core, x: f64, y: f64) {

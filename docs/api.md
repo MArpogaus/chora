@@ -416,7 +416,6 @@ cases:
 - The owner sends `{"focus_node": {}}`.
 - The node goes.
 - Its client disconnects, also with `keep_nodes` or `resume`.
-- The session locks.
 - A surface gets the focus, by a command or by the core.
 
 A layer surface that takes the keyboard exclusively, for example a
@@ -424,7 +423,9 @@ launcher, gets the keys before the node. The node keeps the focus under
 it: `focus.node` tells no node while the layer has the keys and the node
 again when the layer goes, so a look that holds the keyboard with a node
 asks `scene.query` with the filter `focused` before it says that it lost
-it (kit `Focus::refresh_node`, I3). Some layer surfaces take the
+it (kit `Focus::refresh_node`, I3). A lock of the session does the same:
+no key reaches the node behind it, and the unlock gives the keyboard
+back. Some layer surfaces take the
 keyboard on demand, for example the search field of a panel. A click on
 such a surface ends the focus of the node and gives it the keyboard. When
 the surface goes, the node gets the keyboard back, as a focused surface
@@ -807,7 +808,7 @@ node; a plugin reports such runs in the `texts` of its `state.get`.
 | `surface.changed` | surface id, `app_id`, title, size and `decoration`, after any of them changed; never before the `surface.created` of the surface, which holds what it is by then |
 | `surface.destroyed`, `surface.detached` | surface id. `surface.destroyed` follows only a `surface.created`. A toplevel that its client unmaps with a commit without a buffer also counts as destroyed. At its next initial commit, the core sends `surface.created` with the same id. After a `remove` with `to`, only `to` gets `surface.detached`. When `to` disconnects, or does not attach the surface within 5 seconds, the surface is free again, and all clients get `surface.detached`. With `resume`, a disconnect frees it at the end of the grace time. |
 | `focus.changed` | the focused surface changed, by a `focus` of a client or by the core: `surface`, or `null`. Window managers draw their frames from it (D55). A node that takes the keyboard with `focus_node` sends none: the focused surface stays, and the keyboard returns to it when the node lets go. |
-| `focus.node` | a node took the keyboard with `focus_node`, or no node has it any more (its client let go, a click, the lock, its client went): `node` and its `owner`, or both `null`. The focused surface stays, so a window manager whose window is that surface learns here that another client holds the keys meanwhile, and says so in `state.get` (one holder, I3). |
+| `focus.node` | a node took the keyboard with `focus_node`, or no node has it any more (its client let go, a click, the lock until the unlock, its client went): `node` and its `owner`, or both `null`. The focused surface stays, so a window manager whose window is that surface learns here that another client holds the keys meanwhile, and says so in `state.get` (one holder, I3). |
 | `surface.requested` | surface id and `request`: `activate`, `close`, `fullscreen`, `unfullscreen`, `maximize`, `unmaximize` or `minimize`; a client or a taskbar asks, and plugins decide |
 | `node.requested` | a client asks to change a node of another client: `node`, the asking `client`, `action` and `args`. The actions are `focus`, `move`, `resize`, `close` and `update`, with the arguments of the command; the arguments of `update` are its props. The core checks the props before it sends the request. Only the owner of the node gets it, and decides by doing the change or not (D31). An `update` of an owner that does not subscribe to `node.requested` fails with the error `belongs to`. Other changes of a foreign node stay refused. |
 | `input.key` | the grabbed `binding` and its `state`: `pressed` each time its key goes down with its modifiers, `released` once when Ctrl, Alt or Super of the binding goes up; the press of a button or key binding of another client ends a binding of a lone modifier, such as `Super+Super_L`, without a `released`, so a drag or a chord with Super is no tap of Super; `injected: true` when the key came from `input.inject`, which a client that takes a key for the user, such as a confirmation, must ignore (see [IPC methods](#ipc-methods)) |
