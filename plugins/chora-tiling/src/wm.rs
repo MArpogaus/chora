@@ -268,6 +268,11 @@ impl Wm {
         }
     }
 
+    /// Whether the helper panel is open on an output.
+    pub fn panel_open(&self) -> bool {
+        self.outputs.iter().any(|output| output.panel.is_some())
+    }
+
     /// Reserves the width of the helper panel `rect` on the output `name`
     /// (none gives it back); whether anything changed.
     pub fn set_panel(&mut self, name: &str, rect: Option<Rect>) -> bool {
