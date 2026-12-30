@@ -4,15 +4,52 @@
 # with a German locale), and the action of the one that you choose. Nothing
 # else stands beside Shut down, which asks no question. A word as the
 # argument skips the menu: lock, logout, restart or shutdown. Log out ends
-# the session in XDG_SESSION_ID, else all sessions of the user. Lock runs
-# the locker and says so in a notice when it does not start.
+# the session in XDG_SESSION_ID, else all sessions of the user. Lock ends
+# when the screen is locked, and at once when it is locked already; a notice
+# says so when the locker does not start. The core keeps the session locked
+# and shows black when a locker dies: keep-locked, which Lock runs in a unit
+# of its own, as a child where no user manager runs, then starts it again,
+# once a second, until the person unlocks. It writes 0 when the screen is
+# locked, or the status of a locker that never locked it.
 # Usage: sh power.sh [lock|logout|restart|shutdown]
 #   CHORA_MENU    the menu command (default fuzzel); it gets --dmenu
-#   CHORA_LOCKER  the lock command (default swaylock -f)
+#   CHORA_LOCKER  the lock command (default swaylock); it stays in the
+#                 foreground until the person unlocks, and with --ready-fd 1
+#                 it writes an empty line when the screen is locked
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
 de*) lock="Sperren" logout="Abmelden" restart="Neustart" shutdown="Herunterfahren" prompt="Ausschalten  " nolock="Sperren fehlgeschlagen" unlocked="Der Bildschirm ist nicht gesperrt." ;;
 *) lock="Lock" logout="Log out" restart="Restart" shutdown="Shut down" prompt="Power  " nolock="Cannot lock the screen" unlocked="The screen is not locked." ;;
 esac
+name_locker() {
+    locker=${CHORA_LOCKER:-swaylock}
+    runtime=$(. "$(dirname "$0")/runtime.sh" && echo "$runtime")
+    held=$runtime/chora-lock-$(basename "${WAYLAND_DISPLAY:-none}")
+}
+start_keeper() {
+    # shellcheck disable=SC2086 # the words of the command
+    ($1 sh "$0" keep-locked 8>&- &) | {
+        read -r ended
+        echo "$ended"
+    }
+}
+keep_locked() {
+    command exec 9>"$held" && flock -n 9
+    {
+        $locker --ready-fd 1
+        echo "$?"
+    } | {
+        read -r ended || ended=1
+        echo "${ended:-0}"
+        [ -z "$ended" ] || exit 0
+        exec >/dev/null
+        read -r ended || ended=1
+        while [ "$ended" != 0 ] && choractl outputs; do
+            sleep 1
+            $locker
+            ended=$?
+        done
+    }
+}
 choice=$1
 if [ -z "$choice" ]; then
     choice=$(printf '%s\n%s\n%s\n%s\n' "$lock" "$logout" "$restart" "$shutdown" |
@@ -20,11 +57,26 @@ if [ -z "$choice" ]; then
 fi
 case $choice in
 "$lock" | lock)
-    locker=${CHORA_LOCKER:-swaylock -f}
-    $locker && exit 0
+    name_locker
+    own_unit="systemd-run --user --quiet --collect --same-dir --pipe -p OOMPolicy=continue"
+    own_unit="$own_unit -E PATH -E WAYLAND_DISPLAY -E CHORA_SOCKET -E CHORA_LOCKER"
+    if command exec 8>"$held.start"; then
+        flock 8
+        flock -n "$held" true
+        [ $? != 1 ] || exit 0
+    fi
+    for runner in "$own_unit" env; do
+        ended=$(start_keeper "$runner")
+        [ -z "$ended" ] || break
+    done
+    [ "$ended" != 0 ] || exit 0
     echo "power.sh: $locker did not lock the screen" >&2
     command -v notify-send >/dev/null 2>&1 && notify-send -a Power -u critical "$nolock" "$unlocked"
     exit 1
+    ;;
+keep-locked)
+    name_locker
+    keep_locked
     ;;
 "$logout" | logout)
     if [ -n "${XDG_SESSION_ID:-}" ]; then

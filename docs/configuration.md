@@ -2101,9 +2101,10 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   `chora-notify` ("Power menu not installed", "Screenshot not installed";
   the stderr line alone when `chora-notify` is not running), never a key
   that does nothing.
-- **The lock**: swayidle runs `chora-tiling --launch swaylock -f` after 5 minutes without input,
+- **The lock**: swayidle runs `chora-tiling --launch power lock` after 5 minutes without input,
   before sleep, and on `loginctl lock-session`, which `MOD+Shift+Escape`
-  runs. swaylock locks through the session lock protocol of the core.
+  runs. swaylock locks through the session lock protocol of the core. When it
+  dies, the session stays locked and black, and `power.sh` starts it again after a second.
   The core has no protocol to turn outputs off yet, so the screens stay on.
 - **The wallpaper**: `chora-tiling --launch swaybg` shows `wallpaper.png`,
   Ink with a violet glow at the top left and a teal one at the bottom
