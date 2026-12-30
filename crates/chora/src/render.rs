@@ -547,6 +547,15 @@ fn entry_elements<R: MeshRenderer>(
     out
 }
 
+/// Whether any window has a popup. Without one no list of the windows in
+/// a clip is needed, which costs a walk through everything in the clip.
+fn any_popup(windows: &HashMap<String, Window>) -> bool {
+    windows.values().any(|window| {
+        let body = window.toplevel().map(ToplevelSurface::wl_surface);
+        body.is_some_and(|body| PopupManager::popups_for_surface(body).next().is_some())
+    })
+}
+
 /// The popups of the windows in a group that only clips, front first: they
 /// show in front of the group, outside its clip. A view whose own popups
 /// show in front of it, and a group that the budget left out, give none.
@@ -556,7 +565,8 @@ fn freed_popups<R: MeshRenderer>(
     group: &Placed<'_>,
     view: &View,
 ) -> Vec<SceneElement<R>> {
-    if view.freed || parts.assets.layers.dark.contains(&group.node.id) {
+    let dark = &parts.assets.layers.dark;
+    if view.freed || dark.contains(&group.node.id) || !any_popup(parts.windows) {
         return Vec::new();
     }
     let surfaces = parts.scene.freed_surfaces(group);

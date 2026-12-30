@@ -15,9 +15,11 @@ use imbl::OrdMap;
 
 mod checks;
 mod commands;
+mod freed;
 mod tree;
 
 use checks::{backdrop_units, check_forward, check_meta, check_props, strip};
+pub use freed::Freed;
 
 /// Why a command failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -105,25 +107,6 @@ pub struct Placed<'a> {
     pub freed: Option<Freed<'a>>,
 }
 
-/// A clip that the popups of the windows in it leave.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Freed<'a> {
-    /// The id of the group with the clip.
-    pub from: &'a str,
-    /// How many of the clips of a node in it are outside the group and
-    /// still cut the popups.
-    pub outer: usize,
-}
-
-impl Placed<'_> {
-    /// Whether the popups of the windows below the node show in front of
-    /// it, outside its clip.
-    #[must_use]
-    pub fn frees_popups(&self) -> bool {
-        self.freed.is_some_and(|f| f.from == self.node.id)
-    }
-}
-
 /// Where a walk stops to descend.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Stop {
@@ -156,33 +139,6 @@ type Step<'a> = (
     Vec<(Transform, [f64; 2])>,
     Option<Freed<'a>>,
 );
-
-impl Node {
-    /// The clip that the popups of the node leave, from that of its parent,
-    /// its place in the list and the number of clips above it. A node that
-    /// draws its content as one picture keeps the popups in it, except a
-    /// group that only clips.
-    fn freed<'a>(
-        &'a self,
-        parent: Option<Freed<'a>>,
-        transform: &Transform,
-        outer: usize,
-    ) -> Option<Freed<'a>> {
-        let props = &self.props;
-        let clips = self.kind == NodeKind::Group
-            && props.clip.is_some()
-            && props.mesh.is_none()
-            && props.effects.is_empty();
-        if !transform.is_plain() || self.is_context() || (self.is_layer() && !clips) {
-            return None;
-        }
-        let own = self.is_layer().then_some(Freed {
-            from: &self.id,
-            outer,
-        });
-        parent.or(own)
-    }
-}
 
 /// The limit of the cameras that clients set.
 pub const MAX_CAMERAS: usize = 64;

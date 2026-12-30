@@ -374,8 +374,8 @@ pub(super) fn entry_hit<'a>(
     if !(entry.node.is_layer() && entry.transform.is_plain()) || entry.node.is_context() {
         return hit_cut(state, entry, input, (pos, space::NEAR_W));
     }
-    let freed = state.scene.freed_surfaces(entry);
-    if let Some(popup) = popup_hit(state, freed.iter(), input, pos) {
+    let freed = super::any_popup(&state.windows).then(|| state.scene.freed_surfaces(entry));
+    if let Some(popup) = popup_hit(state, freed.iter().flatten(), input, pos) {
         return Some(popup);
     }
     if !entry
