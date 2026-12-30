@@ -348,3 +348,18 @@ pointer and takes the typing; the helper answers where it was clicked.
 | The open helper covers the dots and × of a window, their tops stick out | open list |
 | A floating window leaves the pointer at the bottom edge | meant: it never ends off the screen |
 | "Looks", "Tile left", tags; no × on Keys and Settings; "Connected" is dead | open list, known |
+
+## Sixteenth round (4c7f786db): Marta, tiling by mouse on two screens. "Not yet"
+
+5 of 8 goals in full. What decided it was half ours: the test hand took the picture during a drag and did not say where it lies, so Marta
+never saw the strip. **The answers on tags and floating therefore do not count; the drag goes to one more user** with the mended hand.
+
+| Finding | Outcome |
+|---|---|
+| A window let go on a number of the bar does not go to that workspace (decisive) | not seen: the strip has the numbers. That the bar's own numbers take nothing is right all the same; open list (waybar tells no places) |
+| No way by mouse to float or to tile again (decisive) | not seen: the strip has "Floating" and "Tile" |
+| The Apps list stays open and covers the settings | **a bug**, fixed (92c4995f3), for the chat with a helper too |
+| The helper panel stays open beside others | meant: it is a panel to work beside |
+| "Tile" changes at once, "Volume" mutes at once, "Connected" and the clock are dead | open list, known |
+| After a close the next × lies under the pointer | open list, new: a double click might close two |
+| "Log off" in the key list, "Log out" in the menu; "tag" | open list, new |
