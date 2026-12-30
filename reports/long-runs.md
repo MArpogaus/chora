@@ -68,6 +68,12 @@ sessions for the first 20 minutes): 143 rounds, 8580 acts, no crash, no refused 
 - Seed 7, round 7, found on the way: a click into a face whose desktop still loads left nobody with the keyboard. Fixed (1be212f77);
   four of four replays green, before it about every second red.
 
+**xp and construct, 12-30** (1be212f77, debug build, 15 minutes each at 1920x1200): xp seeds 2101 and 2102 green, 6300 acts.
+- xp 2103: red, the core +6953 kB for 1000 acts (error 1253). Recorded with heaptrack over 1080 and 3120 acts: 2.5 MB more in all, the
+  largest part one block of 1 MB that the software GL keeps once. No place of our code grows. A second run of the seed was not red.
+- construct 2104: undecided, in a second run red. The acts had built: 86 to 672 nodes, a cube with four desktops open at the end. That is
+  content; the soak now says so (`builds`) and judges no memory there.
+
 New runs only when the core or the focus code of a look changed (judge, 12-27).
 
 **At the size of the ZBook, 12-29** (72dc3d9b2, 1920x1200, 14 minutes each, seed 1229, in Fedora): construct 36 rounds, 2160 acts, none
