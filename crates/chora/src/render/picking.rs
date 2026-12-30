@@ -214,11 +214,12 @@ pub(super) fn found<'a>(
 ) -> Option<Found<'a>> {
     let mut passed = None;
     list.iter().rev().find_map(|placed| {
-        let freed = placed.freed.filter(|_| placed.freed != passed);
-        passed = placed.freed;
-        let popup = freed.and_then(|_| {
-            let of_clip = list.iter().filter(|p| p.freed == freed);
-            popup_hit(state, of_clip, outer, pos)
+        let from = placed.freed.map(|f| f.from);
+        let entered = from.filter(|_| from != passed);
+        passed = from;
+        let popup = entered.and_then(|clip| {
+            let of_clip = |p: &&Placed<'_>| p.freed.is_some_and(|f| f.leaves && f.from == clip);
+            popup_hit(state, list.iter().filter(of_clip), outer, pos)
         });
         popup.or_else(|| {
             let input = under_mode(outer, placed.input);
@@ -333,7 +334,8 @@ pub(super) fn hit_cut<'a>(
 
 /// What a point hits in a 3D context: the ray from the eye through the
 /// point takes the nearest piece of a plane that shows there and accepts
-/// the input, in the order that the context draws them. The empty area of
+/// the input, in the order that the context draws them. A plane that is cut
+/// into pieces keeps its popups in them. The empty area of
 /// the context lets the point through.
 pub(super) fn context_hit<'a>(
     state: &'a State,
@@ -358,7 +360,11 @@ pub(super) fn context_hit<'a>(
         {
             return None;
         }
-        entry_hit(state, entry, input, pos)
+        let popups = (piece.part.is_none() && super::any_popup(&state.windows))
+            .then(|| state.scene.freed_surfaces(entry));
+        popups
+            .and_then(|popups| popup_hit(state, popups.iter(), input, pos))
+            .or_else(|| entry_hit(state, entry, input, pos))
     })
 }
 
@@ -373,10 +379,6 @@ pub(super) fn entry_hit<'a>(
 ) -> Option<Found<'a>> {
     if !(entry.node.is_layer() && entry.transform.is_plain()) || entry.node.is_context() {
         return hit_cut(state, entry, input, (pos, space::NEAR_W));
-    }
-    let freed = super::any_popup(&state.windows).then(|| state.scene.freed_surfaces(entry));
-    if let Some(popup) = popup_hit(state, freed.iter().flatten(), input, pos) {
-        return Some(popup);
     }
     if !entry
         .clips

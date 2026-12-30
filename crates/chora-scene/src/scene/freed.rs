@@ -13,6 +13,9 @@ pub struct Freed<'a> {
     /// How many of the clips of a node in it are outside the group and
     /// still cut the popups.
     pub outer: usize,
+    /// Whether the popups of the node itself leave the clip: a node between
+    /// them that draws its content as one picture keeps them.
+    pub leaves: bool,
 }
 
 impl Placed<'_> {
@@ -49,12 +52,13 @@ impl Node {
             && props.mesh.is_none()
             && props.effects.is_empty();
         if !transform.is_plain() || self.is_context() || (self.is_layer() && !clips) {
-            return None;
+            return parent.map(|p| Freed { leaves: false, ..p });
         }
         let own = self.is_layer().then_some(Freed {
             from: &self.id,
             outer,
+            leaves: true,
         });
-        parent.or(own)
+        parent.filter(|p| p.leaves).or(own).or(parent)
     }
 }

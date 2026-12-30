@@ -1071,3 +1071,65 @@ fn a_menu_stays_in_a_clip_that_draws_as_a_mesh() {
     let (color, entered) = seen_and_entered(&mut menu, [310, 180]);
     assert_eq!((color, entered), (BLACK, vec![]));
 }
+
+/// Moves the window of a [`menu_over_the_corner_of_a_clip`] under a new
+/// group `extra` of its size in the clip, or the clip into the group.
+fn regrouped(props: &serde_json::Value, around: bool) -> (Core, Wayland, Popup, Client) {
+    let mut menu = menu_over_the_corner_of_a_clip(&json!({}));
+    let mut all = json!({"size": [100, 80]});
+    for (key, value) in props.as_object().into_iter().flatten() {
+        all[key] = value.clone();
+    }
+    let (parent, moved) = if around {
+        ("root", "tile")
+    } else {
+        ("tile", "s1")
+    };
+    let mut commands = vec![
+        json!({"create": {"id": "extra", "kind": "group", "parent": parent, "props": all}}),
+        json!({"move": {"id": moved, "parent": "extra"}}),
+    ];
+    if around {
+        let [there, here] = [[200, 100], [0, 0]].map(|at| json!({"translate": at}));
+        commands.extend([("extra", there), ("tile", here)].map(
+            |(id, transform)| json!({"update": {"id": id, "props": {"transform": transform}}}),
+        ));
+    }
+    menu.3
+        .ok(&mut menu.0, "scene.apply", json!({"commands": commands}));
+    menu
+}
+
+/// A 3D context keeps the menus of its windows, and the clip around it
+/// cuts them there.
+#[test]
+fn a_menu_in_a_context_in_a_clip_stays_in_the_clip() {
+    let mut menu = regrouped(&json!({"perspective": 500}), false);
+    let (color, entered) = seen_and_entered(&mut menu, [285, 165]);
+    assert_eq!((color, entered), (GREEN, vec![(5.0, 5.0)]), "inside");
+    let (color, entered) = seen_and_entered(&mut menu, [310, 180]);
+    assert_eq!((color, entered), (BLACK, vec![]), "outside");
+}
+
+/// A mesh around a clip shows its content only inside its size.
+#[test]
+fn a_menu_of_a_clip_in_a_mesh_stays_in_the_mesh() {
+    let mesh = json!({"cols": 1, "rows": 1,
+        "points": [[0, 0], [100, 0], [0, 80], [100, 80]]});
+    let mut menu = regrouped(&json!({"mesh": mesh}), true);
+    let (color, entered) = seen_and_entered(&mut menu, [285, 165]);
+    assert_eq!((color, entered), (GREEN, vec![(5.0, 5.0)]), "inside");
+    let (color, entered) = seen_and_entered(&mut menu, [310, 180]);
+    assert_eq!((color, entered), (BLACK, vec![]), "outside");
+}
+
+/// A round rect above the window in the clip is a layer of its own, and
+/// lies below the menu too.
+#[test]
+fn a_menu_covers_a_layer_above_its_window_in_the_clip() {
+    let mut menu = menu_over_the_corner_of_a_clip(&json!({}));
+    let round = json!({"commands": [{"update": {"id": "badge", "props": {"radius": 5}}}]});
+    menu.3.ok(&mut menu.0, "scene.apply", round);
+    let (color, entered) = seen_and_entered(&mut menu, [285, 165]);
+    assert_eq!((color, entered), (GREEN, vec![(5.0, 5.0)]));
+}

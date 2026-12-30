@@ -98,12 +98,12 @@ pub struct Placed<'a> {
     pub opacity: f64,
     /// The input mode, after the modes of the ancestors.
     pub input: InputMode,
-    /// The clips of the node and its ancestors: the transform of each node
-    /// with a clip and its size, for hit tests.
+    /// The clips of the node and its ancestors: the transform and the size
+    /// of each node with a clip or a texture of its own, which ends at its
+    /// size, for hit tests.
     pub clips: Vec<(Transform, [f64; 2])>,
-    /// The clip that the popups of the node leave: the outermost group
-    /// around it, or itself, that only clips, up to the next node that
-    /// draws its content as one picture.
+    /// The outermost group around the node, or the node itself, that only
+    /// clips: the popups of its windows show in front of all of it.
     pub freed: Option<Freed<'a>>,
 }
 
@@ -763,7 +763,8 @@ impl Scene {
             }
             let transform = parent.then(&node.props.transform);
             let freed = node.freed(freed, &transform, clips.len());
-            if let (Some(_), Some(size)) = (node.props.clip, node.props.size) {
+            let cuts = node.props.clip.is_some() || (node.is_layer() && transform.is_plain());
+            if let Some(size) = node.props.size.filter(|_| cuts) {
                 clips.push((transform, size));
             }
             let placed = Placed {
