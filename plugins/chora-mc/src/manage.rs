@@ -375,8 +375,9 @@ impl Mc {
                 path.display()
             )));
         }
-        if !self.transient.contains(&name) {
-            let from = self.dir.join(format!("{name}.yaml"));
+        let from = self.dir.join(format!("{name}.yaml"));
+        let on_disk = !self.transient.contains(&name);
+        if on_disk {
             if !from.exists() {
                 return Err(RpcError::invalid_params(format!(
                     "{name} is built in and has no file; scene.save it first"
@@ -389,7 +390,11 @@ impl Mc {
             let order = (self.settings.value.order.iter())
                 .map(|n| if *n == name { to.clone() } else { n.clone() })
                 .collect();
-            self.save_order(order)?;
+            self.save_order(order).inspect_err(|_| {
+                if on_disk && let Err(err) = std::fs::rename(&path, &from) {
+                    chora_kit::runtime::report("mc", &err);
+                }
+            })?;
         }
         self.rename_in_memory(&name, &to);
         self.build().map_err(RpcError::rejected)
@@ -491,6 +496,23 @@ mod tests {
         assert!(mc.rename_scene(rename("agenda", "today")).is_err());
         assert!(mc.rename_scene(rename("week", "agents")).is_err());
         assert!(mc.rename_scene(rename("week", "../x")).is_err());
+    }
+
+    /// The new order cannot be saved over an edit of the settings file: the
+    /// scene keeps its old name on the disk too.
+    #[test]
+    fn a_rename_that_is_not_saved_leaves_the_file() {
+        let (mut mc, _) = testing::mc("rename-edited", [1920, 1080]);
+        let day = Scene::app("foot");
+        scene::save(&mc.dir, "day", &day).unwrap();
+        mc.add_scene("day", day);
+        mc.settings.value.order.insert(1, "day".into());
+        let edit = "order: [mission]\n";
+        std::fs::write(mc.settings.file(), edit).unwrap();
+        assert!(mc.rename_scene(rename("day", "week")).is_err());
+        assert!(mc.dir.join("day.yaml").exists() && !mc.dir.join("week.yaml").exists());
+        assert_eq!(mc.settings.value.order[1], "day");
+        assert_eq!(std::fs::read_to_string(mc.settings.file()).unwrap(), edit);
     }
 
     /// A file that did not parse is no scene, but a rename keeps it.

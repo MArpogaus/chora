@@ -1303,6 +1303,28 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// An edit by hand that the plugin could not apply waits in the file
+    /// for its fix: no later change writes the old settings over it.
+    #[test]
+    fn a_change_writes_nothing_over_an_edit_that_failed_to_apply() {
+        let dir = crate::testing::TempDir::new("runtime-refused");
+        let path = dir.path().join("demo.yaml");
+        let mut plugin = Fake {
+            settings: File::<Demo>::load(path.clone(), DEFAULT).unwrap(),
+            fail: Some(7),
+            applied: 0,
+        };
+        std::fs::write(&path, "gap: 7\n").unwrap();
+        assert!(reload_settings(&mut plugin).is_err());
+        let err = set_settings(&mut plugin, json!({"opacity": 0.5})).unwrap_err();
+        assert!(err.message.contains("settings.reload"), "{}", err.message);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "gap: 7\n");
+        plugin.fail = None;
+        reload_settings(&mut plugin).unwrap();
+        set_settings(&mut plugin, json!({"opacity": 0.5})).unwrap();
+        assert_eq!(plugin.settings.value.gap, 7, "saved beside the edit");
+    }
+
     /// Review plugins r1, VO-B-01: the answers of `settings.set` and
     /// `settings.reload` show the settings as the plugin shows them, as
     /// `settings.get` does.
