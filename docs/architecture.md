@@ -541,12 +541,13 @@ The safety layer is the only built-in behavior (see
   time. When no client alone reaches the budget, the watchdog drops the
   effects of all clients and disconnects none. The watchdog never starts
   the emergency reset; only the binding and SIGUSR1 do. The time that
-  the main thread waited for a CPU during a frame (the run queue wait of
-  `/proc/thread-self/schedstat`) does not count: on a busy host the
+  the process waited for a CPU during a frame (the run queue wait in the
+  `schedstat` of its threads) does not count: on a busy host the
   frames are late without a costly scene, so the core logs at most once
-  a minute that the host is busy and acts on no client. Only the main
-  thread counts: the wait of the threads of a software renderer still
-  looks like a costly frame.
+  a minute that the host is busy and acts on no client. That is the longest
+  wait of one thread. The threads of the software renderer of Mesa wait one
+  after the other, so there it is all that the frame took beside the work of
+  the main thread and of the longest renderer thread, as far as they waited.
   `tests/gate-watchdog-starved.sh` checks it beside busy loops.
 - **Hang watchdog** ([D64](decisions.md)). A thread of its own logs a
   stall of the main loop and aborts chora when the loop hangs, for
