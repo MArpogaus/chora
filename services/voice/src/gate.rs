@@ -107,6 +107,11 @@ impl Gate {
         self.utterance.as_ref().map(|u| u.pcm.as_slice())
     }
 
+    /// Whether the key started or held the utterance in progress.
+    pub fn by_key(&self) -> bool {
+        self.utterance.as_ref().is_some_and(|u| u.by_key)
+    }
+
     /// Starts an utterance now, for example on a barge-in, with at most
     /// `preroll_ms` of the frames before.
     pub fn open(&mut self, preroll_ms: u32) {

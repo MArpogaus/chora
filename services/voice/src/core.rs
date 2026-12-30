@@ -1159,7 +1159,7 @@ impl Core {
                 if self.muted != before {
                     self.seq += 1;
                 }
-                if self.muted.mic && !before.mic && !self.key.down {
+                if self.muted.mic && !before.mic && !self.key.down && !self.gate.by_key() {
                     self.gate.reset();
                     self.barge.reset();
                 }
@@ -2774,6 +2774,12 @@ mod tests {
         speak(&mut core, 10);
         core.handle(Input::PttUp);
         assert!(sent(&quiet(&mut core, 1)), "the sentence of the key");
+        let mut core = Core::new(Config::default());
+        core.handle(Input::PttDown);
+        speak(&mut core, 10);
+        core.handle(Input::PttUp);
+        call(&mut core, mute);
+        assert!(sent(&quiet(&mut core, 1)), "a mute right after the key");
     }
 
     /// `listen: push_to_talk`: speech outside the key starts nothing and
