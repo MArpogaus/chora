@@ -595,6 +595,24 @@ pub(crate) mod tests {
         }
     }
 
+    /// The window drew its first buffer at a size of its own before it knew
+    /// the one of its pane: told that it is active, it is asked for the
+    /// size of the pane again, and not for that of its buffer.
+    #[test]
+    fn a_window_told_that_it_is_active_keeps_the_size_it_was_asked_for() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "active-size");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.resize("s1", [300.0, 200.0]).unwrap();
+        let said = core.record(|_, params| Some(params.to_string()));
+        construct.walk_keys = false;
+        construct.event(focus_changed(Some("s1"))).unwrap();
+        let said = said.lock().unwrap().join("\n");
+        let asked = r#""size":[800,600],"states":["maximized","activated"]"#;
+        assert!(said.contains(asked), "{said}");
+    }
+
     /// The browser waited for the answer to its full screen and went blank:
     /// also a window without a pane gets one, and `state.get` tells it.
     #[test]

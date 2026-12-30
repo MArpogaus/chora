@@ -330,7 +330,7 @@ impl Construct {
     /// Asks the window to fill its pane of `size`, in full screen where it
     /// asked for that.
     /// A dialog chooses its size on its own.
-    pub(crate) fn asks_to_fill(&self, surface: &str, size: [f64; 2]) -> Command {
+    pub(crate) fn asks_to_fill(&mut self, surface: &str, size: [f64; 2]) -> Command {
         let full = self.full.contains_key(surface);
         let own_size = !full && self.loose.contains(surface);
         let fills = if full {
@@ -352,12 +352,14 @@ impl Construct {
                 states,
             };
         }
+        self.asked_sizes.insert(surface.into(), size);
         sized(surface, size, states)
     }
 
     /// Tells the window that has the keyboard that it is the active one, and
     /// the one before that it is not: a program draws itself pale without.
-    /// A window on its way to a face has the size of the face already.
+    /// The size is the one it was asked for last, which its buffer may not
+    /// have yet. A window on its way to a face has the size of the face.
     pub(crate) fn light_the_window(&mut self) -> Result<(), ClientError> {
         let typed = self.core_focus.as_ref().filter(|_| self.keys_with_pane());
         let now = typed.filter(|s| self.own_window(s)).cloned();
@@ -370,7 +372,9 @@ impl Construct {
             let pane = |p: &Pane| p.attached && p.window() == Some(&surface);
             let at = self.panes.iter().position(pane);
             if let Some(i) = at.filter(|i| self.lands_now(*i).is_none()) {
-                commands.push(self.asks_to_fill(&surface, self.panes[i].size));
+                let asked = self.asked_sizes.get(&surface).copied();
+                let size = asked.unwrap_or(self.panes[i].size);
+                commands.push(self.asks_to_fill(&surface, size));
             }
         }
         self.rt.conn.try_apply(commands).map(drop)
@@ -381,10 +385,11 @@ impl Construct {
         self.panes[i].size = size;
         let pane = &self.panes[i];
         let mut commands = self.placed(pane);
-        if let Some(surface) = pane.window().filter(|_| pane.attached) {
-            commands.push(self.asks_to_fill(surface, size));
+        let window = (pane.window().filter(|_| pane.attached)).map(str::to_owned);
+        if let Some(surface) = window {
+            commands.push(self.asks_to_fill(&surface, size));
             if self.flown.as_ref().is_some_and(|f| f.surface == surface) {
-                commands.push(self.snap_place(size, surface));
+                commands.push(self.snap_place(size, &surface));
             }
         }
         commands.extend(self.note_words(Some(i))?);
@@ -543,11 +548,11 @@ impl Construct {
                 *size = now;
             }
             let pane = &self.panes[i];
-            if let Some(surface) = pane.window()
+            if let Some(surface) = pane.window().map(str::to_owned)
                 && pane.attached
                 && same(pane.size, was)
             {
-                commands.push(self.asks_to_fill(surface, now));
+                commands.push(self.asks_to_fill(&surface, now));
                 self.panes[i].size = now;
             }
         }
