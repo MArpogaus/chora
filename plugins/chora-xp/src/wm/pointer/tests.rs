@@ -347,7 +347,9 @@ mod parts {
         let size = wm.windows[0].size.expect("the size to take");
         wm.resized("s1", size);
         assert_eq!(wm.windows[0].rect(), [1400, 0, 1280, 770]);
-        wm.request("s1", SurfaceRequest::Unmaximize);
+        let commands = wm.request("s1", SurfaceRequest::Unmaximize);
+        let drawn = |c: &Command| matches!(c, Command::Update { .. });
+        assert!(!commands.iter().any(drawn), "no frame of one pixel");
         wm.pointer_output = Some("X".into());
         wm.resized("s1", [900, 600]);
         let area = [1400, 0, 1280, 770];

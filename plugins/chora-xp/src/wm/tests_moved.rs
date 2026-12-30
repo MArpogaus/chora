@@ -801,25 +801,47 @@ mod family {
         let mut commands = wm.request("s1", SurfaceRequest::Maximize);
         commands.extend(wm.activate("s1"));
         wm.apply(commands).unwrap();
-        let order: Vec<&str> = wm.windows.iter().map(|w| w.surface.as_str()).collect();
-        assert_eq!(order, ["s3", "s1", "s2"]);
         assert_eq!(stack(&core), ["xp-win-s3", "xp-win-s1", "xp-win-s2"]);
         assert_eq!(wm.focused.as_deref(), Some("s1"));
     }
 
-    /// Alt+Tab goes on from the window with the keyboard, also with its
-    /// dialog above it: the first step leaves it.
+    /// What `state.get` tells of the stack, and what a restart finds.
     #[test]
-    fn alt_tab_leaves_a_window_under_its_dialog() {
+    fn the_state_and_a_restart_know_the_dialog_above_its_window() {
         let core = FakeCore::start().selecting();
-        let mut wm = editor_and_question(&core, "family-switch");
-        let commands = wm.activate("s1");
+        core.outputs(json!([fake_output()]));
+        let mut wm = editor_and_question(&core, "family-state");
+        wm.activate("s1");
+        let state = wm.state_value();
+        let windows = state["windows"].as_array().unwrap().iter();
+        let ids: Vec<&Value> = windows.map(|w| &w["surface"]).collect();
+        assert_eq!(ids, ["s3", "s1", "s2"]);
+        let commands = wm.keep_for_restart();
         wm.apply(commands).unwrap();
-        for next in ["s2", "s3"] {
-            wm.switch(1);
-            let chosen = wm.switcher.as_ref().map(|s| s.chosen().to_owned());
-            assert_eq!(chosen.as_deref(), Some(next));
-        }
+        drop(wm);
+        let mut again = wm_on_kit_core(&core, "family-again");
+        let commands = again.activate("s1");
+        again.apply(commands).unwrap();
+        assert_eq!(stack(&core), ["xp-win-s3", "xp-win-s1", "xp-win-s2"]);
+    }
+
+    /// The dialog that lies above its window does not take the place of the
+    /// window in Alt+Tab, nor its keyboard when another window goes or the
+    /// person comes back from another desktop.
+    #[test]
+    fn a_window_under_its_dialog_stays_the_one_in_use() {
+        let core = FakeCore::start().selecting();
+        let mut wm = editor_and_question(&core, "family-use");
+        wm.activate("s1");
+        wm.switch(1);
+        let chosen = wm.switcher.as_ref().map(|s| s.chosen().to_owned());
+        assert_eq!(chosen.as_deref(), Some("s3"), "the other program");
+        wm.choose_switched();
+        wm.minimize("s3");
+        assert_eq!(wm.focused.as_deref(), Some("s1"), "after a minimize");
+        wm.show_desktop(1);
+        wm.show_desktop(0);
+        assert_eq!(wm.focused.as_deref(), Some("s1"), "after a turn");
     }
 }
 
