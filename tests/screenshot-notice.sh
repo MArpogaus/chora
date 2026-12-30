@@ -7,8 +7,9 @@
 # the second screenshot has the second of the first and must not replace it.
 # A press on the notice opens the file of that notice; one that ends by
 # itself, or the press of another notice, opens nothing. open.sh, which the
-# press runs, says so when no program opens the file; an area without slurp
-# says so too.
+# press runs, says so when no program opens the file; an area without slurp and
+# a picture without grim
+# say so too.
 #
 # Usage: tests/screenshot-notice.sh
 set -u
@@ -102,3 +103,12 @@ fi
 grep -q "^call notify notify.show .*Screenshot failed.*slurp is not installed" "$work/calls" ||
     { echo "FAIL: no notice names the missing slurp: $(cat "$work/calls" "$work/err" 2>&1)"; exit 1; }
 echo "ok: the picture of an area names slurp when it is missing"
+rm -f "$work/few/grim" "$work/calls"
+if HOME="$work/home" XDG_PICTURES_DIR="$work/home/Pictures" PATH="$work/few" LC_ALL=C \
+    sh "$repo/flavors/shared/screenshot.sh" 2>"$work/err"; then
+    echo "FAIL: a picture without grim ends with success"
+    exit 1
+fi
+grep -q "^call notify notify.show .*Screenshot failed.*\"body\": \"grim is not installed\"" "$work/calls" ||
+    { echo "FAIL: no notice names the missing grim in plain words: $(cat "$work/calls" "$work/err" 2>&1)"; exit 1; }
+echo "ok: a picture names grim when it is missing"
