@@ -666,9 +666,11 @@ fn remove_device(state: &mut State, node: DrmNode) {
     state.settle_outputs();
 }
 
-/// Creates and removes outputs after the connectors of a GPU changed.
+/// Creates and removes outputs after the connectors of a GPU changed. A
+/// paused session cannot drive a new one, so its activation scans.
 fn scan(state: &mut State, node: DrmNode) {
-    let Some(device) = tty(state).and_then(|t| t.devices.get_mut(&node)) else {
+    let tty = tty(state).filter(|t| t.session.is_active());
+    let Some(device) = tty.and_then(|t| t.devices.get_mut(&node)) else {
         return;
     };
     let result = device.scanner.scan_connectors(device.manager.device());
@@ -1124,8 +1126,11 @@ fn session_event(state: &mut State, event: SessionEvent) {
                     outputs.push((*node, *crtc));
                 }
             }
+            let nodes: Vec<_> = tty.devices.keys().copied().collect();
             found_devices(state);
-            state.settle_outputs();
+            for node in nodes {
+                scan(state, node);
+            }
             for (node, crtc) in outputs {
                 render(state, node, crtc);
             }
