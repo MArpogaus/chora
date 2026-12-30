@@ -16,3 +16,7 @@ At the end: archive the sessions, delete the branches `swarm/*` (owner's yes of 
 
 | Area | Commits read and taken | Open |
 |---|---|---|
+| mc | 48, 50, 49, 51 (507dab94f on the session branch, in CI) | 52; second screen: design agreed (page on one screen, column returns to its output) |
+| tiling | 33, 32 with the hidden window of the test session | T4, T1, 34, T2, 35, T3; a visit to a tag in Max, a close in Max after a hover |
+| text-size | design agreed: 100, 125, 150; no GSettings; scale of a group against `zoom` to be measured | all |
+| space-two | design agreed: one camera in use, the others rest; the bar follows the person | all |
