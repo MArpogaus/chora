@@ -71,15 +71,15 @@ print(f"{100 * bad / max(total, 1):.2f}")
 PY
 }
 
+effect_nodes() { ctl query 'owner:effects' | jq 'length'; }
 off=$(ctl effect burn --all 2>&1) && fail "a burn ran with the effect off: $off"
 grep -qi 'off' <<<"$off" || fail "the refusal does not say off: $off"
 [ "$(windows)" = 3 ] || fail "the refused burn changed the windows"
-[ "$(ctl query 'id:fx-*' | jq 'length')" = 0 ] || fail "the refused burn left nodes"
+[ "$(effect_nodes)" = 0 ] || fail "the refused burn left nodes"
 ok "off by default: the burn is refused and touches nothing: $off"
 ctl call effects settings.set '{"enabled": true}' >/dev/null || fail "enable the effect"
 
 opacities() { ctl query 'kind:surface' | jq -r '[.[].opacity] | map(if . == 0 then "0" elif . == 1 then "1" else tostring end) | join(",")'; }
-effect_nodes() { ctl query 'owner:effects' | jq 'length'; }
 progress() { ctl query 'owner:effects' | jq -r '[.[].uniforms.progress // 0] | max'; }
 progress_over() { awk -v p="$(progress)" -v at="$1" 'BEGIN { exit !(p > at) }'; }
 effect_nodes_are() { [ "$(effect_nodes)" = "$1" ]; }
