@@ -196,7 +196,7 @@ impl Mc {
             shed,
             ..Item::text(format!("{id}-{part}"), slot, props, false)
         };
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let mut items = vec![
             Item {
                 before: if shed { baseline } else { 0.0 },

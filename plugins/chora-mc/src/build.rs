@@ -103,6 +103,11 @@ impl Mc {
         )
     }
 
+    /// Tells the settings the width that the text size has to keep to.
+    pub(crate) fn measure_room(&mut self) {
+        self.settings.value.room = self.output.as_ref().map(|o| f64::from(o.size[0]));
+    }
+
     /// Builds all nodes again, for example after a change of the theme or
     /// of the output. The windows wait under the root meanwhile, all in one
     /// transaction, so nothing flickers.
@@ -117,6 +122,7 @@ impl Mc {
         let Some(output) = self.output.clone() else {
             return Ok(());
         };
+        self.measure_room();
         if let Ok(rooms) = self.read_rooms() {
             self.rooms = rooms;
         }
@@ -219,6 +225,8 @@ impl Mc {
         if let Some(map) = shape.as_object_mut() {
             map.remove("theme");
             map.remove("write");
+            let system = &self.settings.value.common.system;
+            map.insert("text_size".into(), system.appearance.percent().into());
         }
         shape
     }
@@ -307,7 +315,7 @@ impl Mc {
             return Vec::new();
         };
         let [w, h] = (self.output.as_ref()).map_or([0.0; 2], |o| o.size.map(f64::from));
-        let b = self.settings.value.scale.baseline;
+        let b = self.settings.value.scale().baseline;
         let page = page_id(name);
         let scroll = self.scroll.get(name).copied().unwrap_or_default();
         let bottom = self
@@ -408,7 +416,7 @@ impl Mc {
 
     /// The height of the head of a chapter, with the line under it.
     pub(crate) fn chapter_height(&self, scene: &Scene) -> f64 {
-        let b = self.settings.value.scale.baseline;
+        let b = self.settings.value.scale().baseline;
         match self.layout(scene) {
             Layout::Number => {
                 let line = |name| self.ty(name, None).line;
@@ -431,7 +439,7 @@ impl Mc {
     /// output moves to stand on the nearest baseline of the grid, in whole
     /// pixels; half a line moves down.
     pub fn to_grid(&self, baseline: f64) -> f64 {
-        let b = self.settings.value.scale.baseline;
+        let b = self.settings.value.scale().baseline;
         let up = (self.phase() - baseline).rem_euclid(b);
         (if up > b / 2.0 { up - b } else { up }).round()
     }
@@ -447,7 +455,7 @@ impl Mc {
     /// The top of the head of a scene: its line, moved so that the
     /// baseline of the title stands on the grid.
     pub(crate) fn head_y(&self) -> f64 {
-        let top = HEAD * self.settings.value.scale.baseline;
+        let top = HEAD * self.settings.value.scale().baseline;
         let ink = self.ty("chapter", None).ink();
         top + self.to_grid(top + ink.top + ink.height)
     }

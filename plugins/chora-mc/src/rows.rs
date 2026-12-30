@@ -22,7 +22,7 @@ use crate::{
 /// The space from the first word of a choice to the second.
 const SECOND: f64 = 92.0;
 /// The length of the track of the volume.
-pub(crate) const TRACK: f64 = 120.0;
+const TRACK: f64 = 120.0;
 
 /// The open settings.
 #[derive(Clone, Copy, Debug, Default)]
@@ -50,6 +50,11 @@ fn hints(language: Language) -> [[&'static str; 2]; 3] {
 }
 
 impl Mc {
+    /// The length of the track of the volume in the text size of the person.
+    pub(crate) fn rows_track(&self) -> f64 {
+        TRACK * self.settings.value.zoom()
+    }
+
     fn rows_now(&self) -> Now {
         let config = &self.settings.value;
         let dark = config.theme() == config::Theme::Dark;
@@ -99,7 +104,7 @@ impl Mc {
             items.extend(self.row_items(row, row == open.list.marked(), &line));
         }
         for (i, [key, words]) in hints(language).into_iter().enumerate() {
-            let gap = self.settings.value.scale.baseline;
+            let gap = self.settings.value.scale().baseline;
             items.push(Item {
                 put: Put::Foot,
                 before: if i == 0 { gap } else { 0.0 },
@@ -308,13 +313,14 @@ impl Mc {
         let (name, part) = rest.split_once(':').unwrap_or((rest, ""));
         let now = self.rows_now();
         let row = Row::ALL.into_iter().find(|r| r.id() == name);
+        let track = self.rows_track();
         let (Some(row), Some(open)) = (row, &mut self.rows) else {
             return false;
         };
         let share = match part {
             "0" => Some(0.0),
             "1" => Some(1.0),
-            "bar" => Some(x / TRACK),
+            "bar" => Some(x / track),
             _ => None,
         };
         open.list.point(row);

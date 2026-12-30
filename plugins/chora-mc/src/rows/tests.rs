@@ -243,3 +243,42 @@ fn the_open_settings_show_another_terminal_at_once() {
     chora_kit::testing::set_system(&mut mc, &file, "programs.terminal", "kitty");
     assert_eq!(name(&mc).as_deref(), Some("Kitty"));
 }
+
+/// In a large text size the column kept no room for the settings, which
+/// stood over the chat, and on a narrow output there was no column: the
+/// row that changes the size back was out of reach.
+#[test]
+fn the_settings_and_all_keys_fit_the_column_in_every_text_size() {
+    for output in [[1366, 768], [1280, 720], [1920, 1200]] {
+        for percent in [100, 125, 150] {
+            let case = format!("rows-size-{}-{percent}", output[0]);
+            let (mut mc, _) = crate::testing::mc(&case, output);
+            mc.show("agenda", true).unwrap();
+            let file = mc.settings.file().to_owned();
+            chora_kit::testing::set_system(&mut mc, &file, "appearance.text_size", percent);
+            let grown = mc.settings.value.scale().baseline / mc.settings.value.scale.baseline;
+            assert!(grown > 1.0 || percent == 100, "{case}: the text grew");
+            mc.rows_toggle().unwrap();
+            assert_eq!(overrun(&mc), None, "{case}: the settings");
+            mc.rows_toggle().unwrap();
+            mc.keys = crate::keys::List::All;
+            assert_eq!(overrun(&mc), None, "{case}: all keys");
+        }
+    }
+}
+
+/// How far the texts of the margin column are too high for it, or its
+/// height when it does not show.
+fn overrun(mc: &Mc) -> Option<f64> {
+    let column = mc.boxes_of("agenda")[&Region::Right];
+    if mc.side_widths("agenda")[1] <= 0.0 {
+        return Some(column[3]);
+    }
+    let (items, _) = &mc.items("agenda")[&Region::Right];
+    let baseline = mc.settings.value.scale().baseline;
+    let heights: Vec<f64> = (items.iter()).map(|i| baseline * i.line).collect();
+    let keep: Vec<bool> = items.iter().map(|i| !i.shed).collect();
+    let lines = |foot| crate::region::lines_of(items, &heights, foot, baseline, &keep).1;
+    let over = lines(false) + baseline + lines(true) - column[3];
+    (over > 0.5).then_some(over)
+}

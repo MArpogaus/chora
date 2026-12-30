@@ -2,12 +2,19 @@
 //! scene, built from the settings and the state of the helper.
 
 use super::{
-    BTreeMap, Content, Kind, Look, Mc, PropsUpdate, Region, Scene, System, Type, title_of,
+    BTreeMap, Content, Kind, Look, Mc, PropsUpdate, Region, Scene, System, Type, fit, title_of,
 };
+use chora_kit::zoom;
 
 /// Where the words of a row of the full key list begin, so that
 /// `Super+Shift+Escape` fits before them.
 pub(crate) const FULL_LIST_WORDS: f64 = 152.0;
+/// The lines of the grid on an output that shows the settings below the
+/// other contents of their side.
+const SETTINGS_LINES: f64 = 24.0;
+/// The lines of the grid over the full key list: the edge, the state line,
+/// and the free line after it.
+const LIST_TOP: f64 = 3.0;
 /// The doors of the column in the order of their keys: Up and Down move along
 /// them (mc-68).
 pub const DOORS: [&str; 6] = [
@@ -60,6 +67,9 @@ pub struct Item {
     pub shed: bool,
     /// A track stands in the line of the item, with no text of its own.
     pub bar: Option<crate::level::Bar>,
+    /// The height of its line, as a part of a line of the grid: 1, or less
+    /// in a list that is set smaller to fit, which leaves the grid.
+    pub line: f64,
 }
 
 /// Where an item of a side stands.
@@ -126,6 +136,7 @@ impl Item {
             mark: false,
             shed: false,
             bar: None,
+            line: 1.0,
         }
     }
 }
@@ -258,7 +269,8 @@ impl Mc {
 
     /// The items of the regions of a scene, and the docked app of each.
     /// The list of all keys has its side to itself under the state line,
-    /// so that it fits a small screen; the other sides keep their content.
+    /// so that it fits a small screen, and so have the settings on an output
+    /// of few lines; the other sides keep their content.
     /// The card of a question takes the place of the chat, the notices and
     /// the keys; the task card stays, since its door may have led to the
     /// question. The sides show only where they fit.
@@ -270,7 +282,8 @@ impl Mc {
                 .find(|c| contents[*c].kind == Kind::App && self.docks.contains_key(*c))
                 .cloned();
             let keys = |c: &String| contents[c].kind == Kind::Keys;
-            let whole = self.keys == crate::keys::List::All && slots.iter().any(|(_, c)| keys(c));
+            let alone = self.keys == crate::keys::List::All || self.settings_need_the_side();
+            let whole = alone && slots.iter().any(|(_, c)| keys(c));
             let asked = self.asked.is_some() && !self.chat.open && self.holds_chat(region, name);
             let stays = |c: &String| {
                 let kind = contents[c].kind;
@@ -282,6 +295,10 @@ impl Mc {
             let items: Vec<Item> = (slots.iter())
                 .filter(|(_, c)| stays(c))
                 .flat_map(|(slot, c)| self.content_items(region, *slot, c, name))
+                .map(|item| Item {
+                    x: item.x * self.settings.value.zoom(),
+                    ..item
+                })
                 .collect();
             if !items.is_empty() || dock.is_some() {
                 out.insert(region, (items, dock));
@@ -532,7 +549,7 @@ impl Mc {
             let props = self.content_type(content, true).props(title);
             items.push(Item::text(format!("{id}-title"), slot, props, true));
         }
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let note = self.ty("margin", None);
         let body = self.content_type(content, false);
         let x = chora_kit::hud::LABEL_COLUMN;
@@ -580,6 +597,34 @@ impl Mc {
         items
     }
 
+    /// Whether the open settings leave the other contents of their side no
+    /// room.
+    fn settings_need_the_side(&self) -> bool {
+        let height = f64::from(self.output_size()[1]);
+        let lines = height / self.settings.value.scale().baseline;
+        self.rows.is_some() && !self.chat.open && lines < SETTINGS_LINES
+    }
+
+    /// How much smaller than the other texts the full key list is, so that
+    /// all `rows` of it fit the side in a large text size.
+    fn list_size(&self, ty: &Type, rows: &[crate::keys::Row]) -> f64 {
+        let config = &self.settings.value;
+        let (zoom, b) = (config.zoom(), config.scale().baseline);
+        let [width, height] = self.output_size().map(f64::from);
+        let column = fit::column_width(config.regions.get(Region::Right).size, b, width);
+        let free = ((height / b).floor() - LIST_TOP) * b;
+        let high = |size: f64| {
+            let ty = ty.times(size / zoom);
+            let words = column - FULL_LIST_WORDS * size;
+            let lines = rows.iter().map(|row| ty.lines_at(&row.words, words));
+            let count: u32 = lines.map(|n| u32::try_from(n).unwrap_or(1).max(1)).sum();
+            f64::from(count + 1) * ty.line
+        };
+        let size = zoom::largest(zoom, |size| high(size) <= free);
+        let rest = if zoom > 1.0 { free / high(size) } else { 1.0 };
+        size / zoom * rest.min(1.0)
+    }
+
     /// The rows of the key list: the key in the text color, its words in
     /// the margin color beside it, and a head over them. In a full side the
     /// rows of the short list give way, but not the first, which opens the
@@ -597,25 +642,24 @@ impl Mc {
         self.keys_plain.set(plain);
         let window = (self.current.as_ref()).is_some_and(|c| self.windows.contains_key(c));
         let holder = crate::keys::Holder::of(plain, window);
-        let rows = if full {
-            crate::keys::all(config, holder)
+        let ty = self.content_type(content, false);
+        let (rows, size, words_x) = if full {
+            let rows = crate::keys::all(config, holder);
+            let size = self.list_size(&ty, &rows);
+            (rows, size, FULL_LIST_WORDS * size)
         } else {
-            crate::keys::short(config, holder)
+            let rows = crate::keys::short(config, holder);
+            (rows, 1.0, chora_kit::hud::LABEL_COLUMN)
         };
         let id = format!("{}-{name}", self.region_id(region));
         let title = if full { "All keys" } else { "Keys" };
-        let head = self.content_type(content, true).props(title);
+        let head = self.content_type(content, true).times(size).props(title);
         let mut items = vec![Item {
             put: if full { Put::Foot } else { Put::FootRule },
             ..Item::text(format!("{id}-title"), slot, head, true)
         }];
-        let mut ty = self.content_type(content, false);
-        let words_x = if full {
-            FULL_LIST_WORDS
-        } else {
-            chora_kit::hud::LABEL_COLUMN
-        };
-        let words = ty.clone();
+        let words = ty.times(size);
+        let mut ty = words.clone();
         ty.color = config.colors().get("text").copied().unwrap_or(ty.color);
         for (i, row) in rows.iter().enumerate() {
             let mut props = ty.props(&row.key);
@@ -639,6 +683,9 @@ impl Mc {
             });
         }
         items
+            .into_iter()
+            .map(|item| Item { line: size, ..item })
+            .collect()
     }
 
     /// The doors at the foot of a side: a word for each action that has a
