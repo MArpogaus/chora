@@ -298,15 +298,20 @@ impl Construct {
         let Some(i) = self.panes.iter().position(own) else {
             return Ok(());
         };
-        let pane = &self.panes[i];
-        let size = if on {
-            self.full.entry(surface.into()).or_insert(pane.size);
+        let (name, size) = (self.panes[i].name.clone(), self.panes[i].size);
+        let off_the_seat = self.size_off_the_seat(&name).copied();
+        let to = if on {
+            let before = off_the_seat.unwrap_or(size);
+            self.full.entry(surface.into()).or_insert(before);
             [self.lens.w, self.lens.h]
         } else {
-            self.full.remove(surface).unwrap_or(pane.size)
+            (self.full.remove(surface)).unwrap_or(off_the_seat.unwrap_or(size))
         };
-        let kept = self.seated(&pane.name).then_some(pane.size);
-        self.size_pane(i, kept.unwrap_or(size))
+        let Some(before) = self.size_off_the_seat(&name) else {
+            return self.size_pane(i, to);
+        };
+        *before = to;
+        self.size_pane(i, size)
     }
 
     /// Asks the window to fill its pane of `size`, in full screen where it
@@ -482,6 +487,10 @@ impl Construct {
         }
         let mut commands = Vec::new();
         for i in 0..self.panes.len() {
+            let name = self.panes[i].name.clone();
+            if let Some(size) = (self.size_off_the_seat(&name)).filter(|size| same(**size, was)) {
+                *size = now;
+            }
             let pane = &self.panes[i];
             if let Some(surface) = pane.window()
                 && pane.attached
