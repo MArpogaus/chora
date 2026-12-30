@@ -3744,6 +3744,35 @@ exec sleep 30"#;
         assert_eq!(typed, "", "a word that is no row of the menu");
     }
 
+    /// foot starts at a size of its own, and the tile gives it another: vi
+    /// drew for the first one, and a person changed a line that they did
+    /// not see. Who does not know vi cannot leave it, so nano comes first.
+    #[test]
+    fn the_editor_of_the_settings_starts_once_the_size_stands() {
+        let tiling = "[ \"$1\" = --print-config ] && { echo a: b; exit; }\n\
+                      while [ \"$1\" != -e ]; do shift; done; shift; exec \"$@\"";
+        let stty = "n=$(cat \"$(dirname \"$0\")/n\" 2>/dev/null || echo 0)\n\
+                    echo $((n + 1)) >\"$(dirname \"$0\")/n\"\n\
+                    [ \"$n\" -lt \"$MOVES\" ] && echo \"$n 80\" || echo '54 200'";
+        let editor = "echo \"${0##*/} $(cat \"$(dirname \"$0\")/n\")\"";
+        let opened = |name: &str, editors: &[&str], moves: &str, own: Option<&str>| {
+            let mut fakes = vec![("chora-tiling", tiling), ("stty", stty)];
+            fakes.extend(editors.iter().map(|name| (*name, editor)));
+            let bin = bin(name, false, &fakes);
+            let mut run = command(&bin, "../settings.sh", &[], "C");
+            run.env("XDG_CONFIG_HOME", bin.join("config"))
+                .env("MOVES", moves);
+            run.envs(own.map(|own| ("EDITOR", own)));
+            printed(&run.output().expect("sh runs"))
+        };
+        assert_eq!(opened("edit-nano", &["vi", "nano"], "0", None), "nano 2");
+        assert_eq!(opened("edit-vi", &["vi"], "3", None), "vi 5");
+        let own = opened("edit-own", &["vi", "nano", "hx"], "0", Some("hx"));
+        assert_eq!(own, "hx 2");
+        let never = opened("edit-moves", &["vi"], "999", None);
+        assert!(never.starts_with("vi "), "it starts all the same: {never}");
+    }
+
     #[test]
     fn the_screenshot_goes_where_xdg_user_dir_says() {
         let grim = "for last; do :; done; : >\"$last\"";

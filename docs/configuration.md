@@ -1964,7 +1964,7 @@ The package installs the tiling flavor (D51):
 ├── fuzzel.ini                        # the launcher: opaque, the palette
 ├── swaylock.conf                     # the lock screen in the palette
 ├── give.sh                           # Move window to the xp desktop (and mc, construct): choractl give
-├── settings.sh                       # the card of the settings, or chora-tiling.yaml in $EDITOR (else vi) in foot
+├── settings.sh                       # the card of the settings, or chora-tiling.yaml in $EDITOR (else nano or vi) in foot
 ├── wallpaper.sh                      # swaybg again after a new theme, where no unit runs it
 ├── applications/                     # the entries of the three looks
 └── waybar/
