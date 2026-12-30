@@ -1138,6 +1138,10 @@ impl Core {
                 if self.muted != before {
                     self.seq += 1;
                 }
+                if self.muted.mic && !before.mic && !self.key.down {
+                    self.gate.reset();
+                    self.barge.reset();
+                }
                 Vec::new()
             }
         }
@@ -2656,6 +2660,34 @@ mod tests {
         assert_eq!(record["muted"], json!({"mic": false, "speaker": true}));
         let (effects, _) = call(&mut core, Call::Sleep);
         assert!(effects.is_empty(), "a muted speaker plays no earcon");
+    }
+
+    /// A mute in the middle of a sentence drops the sentence: nothing of it
+    /// reaches the ASR. The held key is an explicit request, and its
+    /// sentence goes out.
+    #[test]
+    fn a_mute_drops_the_sentence_in_progress_but_not_that_of_the_key() {
+        let mute = Call::Mute {
+            mic: Some(true),
+            speaker: None,
+        };
+        let sent = |effects: &[Effect]| {
+            let utterance = |e: &Effect| matches!(e, Effect::Utterance { .. });
+            effects.iter().any(utterance)
+        };
+        let mut core = Core::new(Config::default());
+        speak(&mut core, 10);
+        assert_eq!(core.state(), State::Recording);
+        call(&mut core, mute);
+        assert_eq!(core.state(), State::Listening);
+        assert!(!sent(&quiet(&mut core, 40)), "the sentence went out");
+        let mut core = Core::new(Config::default());
+        core.handle(Input::PttDown);
+        speak(&mut core, 10);
+        call(&mut core, mute);
+        speak(&mut core, 10);
+        core.handle(Input::PttUp);
+        assert!(sent(&quiet(&mut core, 1)), "the sentence of the key");
     }
 
     /// `listen: push_to_talk`: speech outside the key starts nothing and
