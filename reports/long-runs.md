@@ -93,3 +93,6 @@ none red, no refused drawing. For 1000 acts: tiling +49 kB (error 8), notices +3
   switch to the light one, 2.26:1 (fafe72c27). Rounds 87 and 92: a button of the column that the arrow keys had reached kept Return after
   the column was hidden (9f90837cf). Memory level: the core +209 kB (946), mc +68 kB (14).
 - An own fault of the net on the way: the check for words of the builders read the random name of a folder (539a1bfe0).
+- construct (the programs of 197b7601f, same seed): 97 rounds, 5820 acts, none red. construct +604 kB for 1000 acts (error 58), 10 to 14 MB.
+  The core stays undecided here, +2472 kB (2944): 139 MB at first, 267 MB at last, with the cubes that the acts built and their textures.
+  The recordings of the morning found no leak in the core. mc runs again with both repairs.
