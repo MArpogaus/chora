@@ -10,9 +10,9 @@ notes tight. Push back on contradictions.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
 - **Steps 1 to 6 are done, 7 runs:** seventeen rounds, 28 users, each finding with its outcome in `reports/users-12-28.md`. The last
   fifteen said "not yet". Ivo, Runa, Jonas and Nora miss text typed before a new window is there: first item of January.
-- **Long runs** (`reports/long-runs.md`): done in all looks, again on 01-01 with the last code.
-- **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
-  once more from the final code (source and build cache in `wt/fix/target/pkgsrc`).
+- **Long runs** (`reports/long-runs.md`): done in all looks, again on 12-30 with the last code: tiling, xp, construct green; mc repeats with its two repairs.
+- **Package** from 9f90837cf (12-30): installs on a clean Fedora 44, all four looks start from it (gate-package-starts). It lies in
+  `wt/fix/target/rpm-final`; once more only if code changes.
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
   mc: fine for the ZBook? The font of mc pulls 330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a
   cube face nothing says how to get out: four seconds of a hint on entering, as in a window? The voice agent starts awake: from login on
