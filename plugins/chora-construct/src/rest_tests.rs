@@ -18,7 +18,7 @@ use crate::{Construct, Content, NAME, Pane, config, panes::create};
 pub(crate) type Screens = Arc<Mutex<Vec<OutputInfo>>>;
 
 /// A screen of 800 by 600 at `x`.
-fn screen(name: &str, x: i32) -> OutputInfo {
+pub(crate) fn screen(name: &str, x: i32) -> OutputInfo {
     OutputInfo {
         position: [x, 0],
         ..output(name)
@@ -45,7 +45,7 @@ pub(crate) fn started(tag: &str, two: bool) -> (Construct, FakeCore, Screens, Lo
 }
 
 /// A construct on the core that did not start yet.
-fn on(core: &FakeCore, tag: &str) -> Construct {
+pub(crate) fn on(core: &FakeCore, tag: &str) -> Construct {
     let mut rt = core.runtime(NAME);
     rt.pin_accepts_injected(false);
     let dir = chora_kit::testing::TempDir::unmade(&format!("chora-construct-{tag}")).keep();
@@ -57,14 +57,19 @@ fn on(core: &FakeCore, tag: &str) -> Construct {
     built
 }
 
-/// A window of the construct ahead of the start.
+/// The window `s1` of the construct ahead of the start.
 pub(crate) fn with_window(construct: &mut Construct, core: &FakeCore) {
-    surface(&core.model(), "s1");
+    add_window(construct, core, "s1", [0.0, 2000.0]);
+}
+
+/// A window of the construct at `at`, turned to the start.
+pub(crate) fn add_window(construct: &mut Construct, core: &FakeCore, id: &str, at: [f64; 2]) {
+    surface(&core.model(), id);
     let pane = Pane {
-        name: "foot".into(),
-        source: "s1".into(),
+        name: id.into(),
+        source: id.into(),
         content: Content::Window { command: None },
-        at: [0.0, 2000.0],
+        at,
         yaw: 0.0,
         size: [640.0, 400.0],
         taken: false,
@@ -73,7 +78,7 @@ pub(crate) fn with_window(construct: &mut Construct, core: &FakeCore) {
     };
     let mut commands = construct.pane_nodes(&pane);
     commands.push(Command::Attach {
-        surface: "s1".into(),
+        surface: id.into(),
         parent: pane.node(),
     });
     construct.rt.conn.apply(commands).unwrap();
@@ -94,12 +99,12 @@ fn rests(applied: &Log) -> usize {
         .count()
 }
 
-fn plug(construct: &mut Construct, screens: &Screens, output: OutputInfo) {
+pub(crate) fn plug(construct: &mut Construct, screens: &Screens, output: OutputInfo) {
     screens.lock().unwrap().push(output.clone());
     construct.event(Event::OutputChanged { output }).unwrap();
 }
 
-fn unplug(construct: &mut Construct, screens: &Screens, name: &str) {
+pub(crate) fn unplug(construct: &mut Construct, screens: &Screens, name: &str) {
     screens.lock().unwrap().retain(|o| o.name != name);
     construct
         .event(Event::OutputRemoved { name: name.into() })
@@ -141,7 +146,7 @@ fn a_second_screen_shows_the_room_with_a_picture_of_the_window() {
     assert_eq!(read.node, "s1");
     let window = node(&core, "s1").unwrap();
     assert_eq!(window.parent.as_deref(), Some("construct-pane-s1"));
-    assert!(!has(&core.model(), "construct-rest-two-construct-front"));
+    assert!(!has(&core.model(), "construct-rest-two-construct-windows"));
 }
 
 #[test]

@@ -560,6 +560,7 @@ impl Construct {
     /// `fly_in` in `ms` milliseconds.
     pub(crate) fn fly_in_for(&mut self, i: usize, ms: f64) -> Result<(), ClientError> {
         self.seen_aside(&self.panes[i].source.clone());
+        self.comes_here(i)?;
         let left = self.flown.take().or_else(|| take_flight(&mut self.glide));
         let pane = &self.panes[i];
         let seat = self.seat_at_rest(&pane.name);

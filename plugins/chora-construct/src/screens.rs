@@ -1,15 +1,16 @@
 //! The screen in use. A click on the room of a resting camera, or a key,
 //! makes its screen the one that the person works on: the two cameras
 //! change their places, and the space with the windows and the bar goes to
-//! the other screen in one transaction.
+//! the other screen in one transaction. A camera that is in a window stays
+//! in it (`held`).
 //!
 //! The change waits until the camera of the person rests: a flight, a walk
-//! and a step of the cube end first, and the camera leaves the window or
-//! the face that it is in. The lists close. While the hand holds a pane, the
+//! and a step of the cube end first, and the camera leaves the face that it
+//! is in, or the window that the person takes along. The lists close. While the hand holds a pane, the
 //! space or the cube nothing changes, and the wish is dropped.
 
 use super::{
-    BTN_LEFT, ClientError, Command, Construct, Event, NAME, Pose, config::Own, rest::twin_id,
+    BTN_LEFT, ClientError, Command, Construct, Event, NAME, PressState, config::Own, rest::twin_id,
 };
 use crate::view::Act;
 use chora_kit::wm::focus;
@@ -35,6 +36,16 @@ pub(crate) struct Wish {
     then: Then,
 }
 
+impl Wish {
+    /// The source of the pane that goes along to the other screen.
+    fn along(&self) -> Option<&str> {
+        match &self.then {
+            Then::Fly(source) => Some(source),
+            Then::Nothing | Then::Use(_) => None,
+        }
+    }
+}
+
 /// A press on the room of a resting camera: the node and the point.
 pub(crate) struct Press {
     node: String,
@@ -45,7 +56,9 @@ impl Construct {
     /// A click on the room of a resting camera makes its screen the one in
     /// use, and the window of a clicked picture gets the keyboard; whether
     /// the event was one of such a room. The click itself reaches no
-    /// program.
+    /// program. A press on a window that a resting camera is in goes to the
+    /// program, and the screen changes at once: the core tells of no release
+    /// over a window, and the window keeps its place, so the press goes on.
     pub(crate) fn rest_input(&mut self, event: &Event) -> Result<bool, ClientError> {
         match event {
             Event::PointerPressed {
@@ -60,6 +73,17 @@ impl Construct {
                 });
                 Ok(true)
             }
+            Event::PointerPressed {
+                node, .. // injected: Construct::event drops an injected pointer event first
+            } if self.rests.screen_with(node).is_some() => {
+                self.rt.conn.apply(vec![focus::give(node.clone())])?;
+                self.goes_to_its_screen(node)
+            }
+            Event::InputButton {
+                state: PressState::Pressed,
+                position,
+                .. // injected: Construct::event drops an injected pointer event first
+            } => Ok(self.rests.list.iter().any(|rest| rest.has(*position))),
             Event::PointerReleased {
                 node, position, .. // injected: Construct::event drops an injected pointer event first
             } => {
@@ -86,6 +110,16 @@ impl Construct {
         });
         let then = clicked.map_or(Then::Nothing, |pane| Then::Use(pane.source.clone()));
         self.use_screen(Wish { output, then })
+    }
+
+    /// Makes the screen the one in use on which the window `surface` is in
+    /// full view already; false when there is none.
+    pub(crate) fn goes_to_its_screen(&mut self, surface: &str) -> Result<bool, ClientError> {
+        let Some(output) = self.rests.screen_with(surface) else {
+            return Ok(false);
+        };
+        let then = Then::Use(surface.to_owned());
+        self.use_screen(Wish { output, then }).map(|()| true)
     }
 
     /// The keys of the screens: the next one, the one before, and the next
@@ -135,17 +169,18 @@ impl Construct {
     }
 
     /// Changes the screen in use once the camera rests, and sends it out of
-    /// the window or the face that it is in. Called after each event and
+    /// the face that it is in, or of the window that goes along. Called after each event and
     /// each frame.
     pub(crate) fn follow_the_wish(&mut self) -> Result<(), ClientError> {
         if self.rests.wish.is_none() || self.glide.is_some() || self.cube_turns() {
             return Ok(());
         }
-        if self.in_pane() {
-            return self.leave_window();
-        }
         if self.cube_in_use() {
             return self.mode_act(Act::StepBack, crate::modes::By::Person);
+        }
+        let along = self.rests.wish.as_ref().and_then(Wish::along);
+        if along.is_some() && self.inside().as_deref() == along {
+            return self.leave_window();
         }
         let Some(wish) = self.rests.wish.take().filter(|_| !self.hand_holds()) else {
             return Ok(());
@@ -160,12 +195,13 @@ impl Construct {
 
     fn then(&mut self, then: &Then) -> Result<(), ClientError> {
         let (Then::Use(source) | Then::Fly(source)) = then else {
-            return Ok(());
+            return self.keys_for_the_view();
         };
         let Some(i) = self.panes.iter().position(|p| p.source == *source) else {
             return Ok(());
         };
-        if matches!(then, Then::Fly(_)) {
+        let elsewhere = self.rests.screen_with(source).is_some();
+        if elsewhere || matches!(then, Then::Fly(_)) {
             return self.fly_in(i);
         }
         if self.own_window(source) {
@@ -178,6 +214,23 @@ impl Construct {
         Ok(())
     }
 
+    /// The keyboard goes to the window that the camera is in, else to the
+    /// walk.
+    fn keys_for_the_view(&mut self) -> Result<(), ClientError> {
+        let Some(flown) = &self.flown else {
+            self.core_focus = None;
+            let walk = self.keys_to_the_walk();
+            self.rt.conn.apply(vec![walk])?;
+            return self.regrab();
+        };
+        let source = flown.surface.clone();
+        if self.own_window(&source) {
+            return self.then(&Then::Use(source));
+        }
+        let flown = self.flown.take();
+        flown.map_or(Ok(()), |flown| self.snap(flown))
+    }
+
     /// The camera in use and the one of the screen `name` change their
     /// places; false when no camera rests there. The room that the person
     /// leaves shows as pictures before the space goes, and the pictures of
@@ -186,13 +239,17 @@ impl Construct {
         let Some(used) = self.output.clone() else {
             return Ok(false);
         };
-        let here = (used, self.lens, self.pose);
+        if !self.rests.shows(name) {
+            return Ok(false);
+        }
+        let old = used.name.clone();
+        let here = (used, self.lens, self.pose, self.flown.take());
         let Some((there, left)) = self.rests.change(name, here) else {
             return Ok(false);
         };
         self.draw_rests()?;
-        let (output, lens, pose): (_, _, Pose) = there;
-        (self.lens, self.pose) = (lens, pose);
+        let (output, lens, pose, flown) = there;
+        (self.lens, self.pose, self.flown) = (lens, pose, flown);
         self.output = Some(output.clone());
         (self.hovered, self.pointer, self.chat) = (None, None, None);
         let mut commands = vec![Command::Move {
@@ -203,12 +260,12 @@ impl Construct {
         commands.extend(self.sized(&output));
         commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
         commands.extend(self.cylinder_places());
+        commands.extend(self.windows_change(&old));
         self.frame_with(commands)?;
         self.rt
             .conn
             .apply(vec![Command::Remove { id: left, to: None }])?;
         self.build()?;
-        self.unseen_focus_to_walk()?;
         self.regrab()?;
         self.draw_hints()?;
         Ok(true)
@@ -217,4 +274,4 @@ impl Construct {
 
 #[cfg(test)]
 #[path = "screens_tests.rs"]
-mod tests;
+pub(crate) mod tests;

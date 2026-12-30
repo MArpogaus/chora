@@ -1,0 +1,225 @@
+//! Tests of a window in full view on a screen that is not in use.
+
+use chora_kit::{
+    runtime::Plugin,
+    testing::{FakeCore, has},
+};
+use chora_scene::Event;
+use serde_json::json;
+
+use crate::{
+    Construct, FRONT, LOOK, NAME,
+    config::Own,
+    rest::tests::{Screens, add_window, node, on, screen, started, unplug, with_window},
+    screens::tests::{click, settle, used},
+};
+
+const REST_FRONT: &str = "construct-rest-one-construct-front";
+const PICTURE: &str = "construct-pane-s1-held";
+
+/// `s1` in full view on the screen `one` and `s2` on `two`, which is the
+/// one in use.
+fn both(tag: &str) -> (Construct, FakeCore, Screens) {
+    let (mut construct, core, screens, _) = started(tag, true);
+    with_window(&mut construct, &core);
+    add_window(&mut construct, &core, "s2", [900.0, 2000.0]);
+    fly(&mut construct, 0);
+    key(&mut construct, Own::NextScreen);
+    assert_eq!(used(&construct), "two");
+    fly(&mut construct, 1);
+    (construct, core, screens)
+}
+
+fn fly(construct: &mut Construct, i: usize) {
+    construct.fly_in(i).unwrap();
+    settle(construct);
+    assert!(construct.flown.is_some());
+}
+
+fn key(construct: &mut Construct, own: Own) {
+    construct.screen_key(own).unwrap();
+    settle(construct);
+}
+
+fn parent(core: &FakeCore, id: &str) -> String {
+    node(core, id).unwrap().parent.unwrap_or_default()
+}
+
+#[test]
+fn a_window_in_full_view_stays_itself_on_the_screen_that_the_person_leaves() {
+    let (_construct, core, _) = both("held-both");
+    assert_eq!(parent(&core, "s1"), REST_FRONT);
+    assert_eq!(parent(&core, "s2"), FRONT);
+    assert_eq!(parent(&core, NAME), "screen:two");
+    assert!(
+        has(&core.model(), PICTURE),
+        "the room shows it as a picture"
+    );
+    let floor = "construct-rest-one-construct-look";
+    assert!(!node(&core, floor).unwrap().props.visible);
+    let place = node(&core, "s1").unwrap().props.transform.translation_2d();
+    assert_eq!(
+        place,
+        (80.0, 100.0),
+        "640 by 400 in the middle of 800 by 600"
+    );
+}
+
+#[test]
+fn the_window_comes_with_the_space_as_the_person_goes_back() {
+    let (mut construct, core, _) = both("held-back");
+    key(&mut construct, Own::NextScreen);
+    assert_eq!(used(&construct), "one");
+    assert_eq!(construct.inside().as_deref(), Some("s1"));
+    assert_eq!(parent(&core, "s1"), FRONT);
+    assert_eq!(parent(&core, "s2"), "construct-rest-two-construct-front");
+    assert!(!has(&core.model(), PICTURE));
+    assert!(!node(&core, LOOK).unwrap().props.visible);
+    assert_eq!(
+        construct.core_focus.as_deref(),
+        Some("s1"),
+        "it has the keys"
+    );
+}
+
+/// The core tells of no release over a window.
+#[test]
+fn a_press_on_the_window_itself_makes_its_screen_the_one_in_use() {
+    let (mut construct, core, _) = both("held-press");
+    let place = |core: &FakeCore| node(core, "s1").unwrap().props.transform;
+    let before = place(&core);
+    let press = json!({"event": "pointer.pressed", "node": "s1", "button": 272,
+        "position": [99, 99], "local": [9, 9], "modifiers": [], "time": 0});
+    construct
+        .event(serde_json::from_value(press).unwrap())
+        .unwrap();
+    assert_eq!(used(&construct), "one");
+    assert_eq!(construct.inside().as_deref(), Some("s1"));
+    assert_eq!(construct.core_focus.as_deref(), Some("s1"));
+    assert_eq!(place(&core), before, "it stays under the pointer");
+}
+
+#[test]
+fn a_click_on_the_picture_takes_the_window_to_this_screen() {
+    let (mut construct, core, _) = both("held-take");
+    let stood = construct.rests.list[0].flown.as_ref().unwrap().back;
+    construct.fly_out().unwrap();
+    settle(&mut construct);
+    click(&mut construct, PICTURE, 0.0);
+    settle(&mut construct);
+    assert_eq!(used(&construct), "two");
+    assert_eq!(construct.inside().as_deref(), Some("s1"));
+    assert_eq!(parent(&core, "s1"), FRONT);
+    assert!(!has(&core.model(), PICTURE));
+    assert_eq!(
+        construct.rests.pose_of("one"),
+        Some(stood),
+        "it stepped back"
+    );
+}
+
+#[test]
+fn the_last_window_on_another_screen_changes_the_screen() {
+    let (mut construct, core, _) = both("held-last");
+    assert!(construct.goes_to_its_screen("s1").unwrap());
+    settle(&mut construct);
+    assert_eq!(used(&construct), "one");
+    assert_eq!(parent(&core, "s2"), "construct-rest-two-construct-front");
+    assert!(!construct.goes_to_its_screen("s1").unwrap());
+}
+
+#[test]
+fn a_screen_that_goes_leaves_its_window_in_the_room() {
+    let (mut construct, core, screens) = both("held-unplug");
+    unplug(&mut construct, &screens, "one");
+    assert_eq!(parent(&core, "s1"), "construct-pane-s1");
+    assert_eq!(construct.inside().as_deref(), Some("s2"));
+
+    let (mut construct, core, screens) = both("held-unplug-used");
+    unplug(&mut construct, &screens, "two");
+    assert_eq!(used(&construct), "one");
+    assert_eq!(parent(&core, "s1"), "construct-pane-s1");
+    assert_eq!(
+        construct.inside().as_deref(),
+        Some("s2"),
+        "the work goes on"
+    );
+    for id in ["s1", "s2"] {
+        assert_eq!(node(&core, id).unwrap().owner.as_deref(), Some(NAME));
+    }
+}
+
+#[test]
+fn a_window_that_closes_on_the_other_screen_sends_its_camera_back() {
+    let (mut construct, core, _) = both("held-close");
+    let stood = construct.rests.list[0].flown.as_ref().unwrap().back;
+    core.model().lock().unwrap().scene.remove_surface("s1");
+    let surface = "s1".to_owned();
+    construct
+        .event(Event::SurfaceDestroyed { surface })
+        .unwrap();
+    assert_eq!(construct.rests.pose_of("one"), Some(stood));
+    assert!(
+        node(&core, "construct-rest-one-construct-look")
+            .unwrap()
+            .props
+            .visible
+    );
+    assert_eq!(construct.inside().as_deref(), Some("s2"));
+}
+
+/// The windows that a crash leaves in a resting room are taken again.
+#[test]
+fn a_new_construct_takes_the_window_of_a_room_that_was_left() {
+    let (construct, core, _) = both("held-crash");
+    drop(construct);
+    let mut again = on(&core, "held-again");
+    again.start().unwrap();
+    for id in ["s1", "s2"] {
+        assert_eq!(
+            node(&core, id).unwrap().owner.as_deref(),
+            Some(NAME),
+            "{id}"
+        );
+        assert!(again.panes.iter().any(|p| p.source == id), "{id}");
+    }
+}
+
+#[test]
+fn a_window_that_filled_its_screen_fits_the_next_one() {
+    let (mut construct, core, screens, _) = started("held-fit", true);
+    let mut wide = screen("two", 800);
+    wide.size = [1600, 900];
+    screens.lock().unwrap()[1] = wide.clone();
+    construct
+        .event(Event::OutputChanged { output: wide })
+        .unwrap();
+    with_window(&mut construct, &core);
+    construct.panes[0].size = [800.0, 600.0];
+    fly(&mut construct, 0);
+    key(&mut construct, Own::ToNextScreen);
+    assert_eq!(used(&construct), "two");
+    assert!((construct.panes[0].size[0] - 1600.0).abs() < 1e-9);
+    key(&mut construct, Own::ToNextScreen);
+    assert!((construct.panes[0].size[0] - 800.0).abs() < 1e-9);
+    construct.panes[0].size = [500.0, 300.0];
+    key(&mut construct, Own::ToNextScreen);
+    assert!(
+        (construct.panes[0].size[0] - 500.0).abs() < 1e-9,
+        "its own size"
+    );
+}
+
+#[test]
+fn the_state_names_the_screen_of_each_window() {
+    let (construct, _core, _) = both("held-state");
+    let state = construct.state_value();
+    let on = |i: usize| {
+        (
+            state["windows"][i]["output"].clone(),
+            state["windows"][i]["shown"].clone(),
+        )
+    };
+    assert_eq!(on(0), (json!("one"), json!(true)));
+    assert_eq!(on(1), (json!("two"), json!(true)));
+}

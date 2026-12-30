@@ -1239,17 +1239,24 @@ takes the window in use, or the marked one, to the next screen and flies
 into it there. The core gives these keys to the construct, and the key
 list names them, only while there is a second screen.
 
+A window in full view stays in full view when you go to another screen.
+It is the window itself there, no picture: it takes the first click, the
+wheel and the keys, so you can work in a window on each screen. The room
+shows a picture in its place meanwhile. A flight into that picture takes
+the window to your screen, and the camera that was in it steps back;
+`Alt+Tab` to such a window goes to its screen. A window that filled a
+screen of another size gets the size of the screen where you enter it.
+
 A change of the screen waits until the camera rests: a flight and a turn
-of the cube end first, and the camera steps out of the window or the face
-that it is in. An open list closes. While you hold a pane, the space or
-the cube, the keys change nothing.
+of the cube end first, and the camera steps out of a face. An open list
+closes. While you hold a pane, the space or the cube, nothing changes.
 
 A screen that another window manager claims stays with that one, also when
 it starts after the construct; the room comes to the screen when that one
 goes. When a screen goes, its camera keeps its place until the screen
 comes back. When it is the screen that the construct works on, the camera
-of the person moves to another one with all that it shows, and no window
-is lost. An overlay takes one screen and leaves the others alone.
+of the person moves to another one with all that it shows. A window that
+was in full view on the screen that went stands in the room again. An overlay takes one screen and leaves the others alone.
 
 ### Constructs
 

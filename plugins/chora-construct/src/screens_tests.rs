@@ -18,7 +18,7 @@ const PICTURE: &str = "construct-rest-two-construct-pane-s1-source";
 const FLOOR: &str = "construct-rest-two-construct-look";
 
 /// A press on `node` and its release, `by` pixels to the right.
-fn click(construct: &mut Construct, node: &str, by: f64) {
+pub(crate) fn click(construct: &mut Construct, node: &str, by: f64) {
     for (event, x) in [("pointer.pressed", 400.0), ("pointer.released", 400.0 + by)] {
         let at = [x, 300.0];
         let event = json!({"event": event, "node": node, "button": 272, "position": at,
@@ -29,7 +29,7 @@ fn click(construct: &mut Construct, node: &str, by: f64) {
 }
 
 /// Lets the glides end: each runs its frames at once.
-fn settle(construct: &mut Construct) {
+pub(crate) fn settle(construct: &mut Construct) {
     for _ in 0..8 {
         if let Some(glide) = construct.glide.as_mut() {
             glide.ms = 0.0;
@@ -39,7 +39,7 @@ fn settle(construct: &mut Construct) {
     }
 }
 
-fn used(construct: &Construct) -> &str {
+pub(crate) fn used(construct: &Construct) -> &str {
     construct.output.as_ref().unwrap().name.as_str()
 }
 

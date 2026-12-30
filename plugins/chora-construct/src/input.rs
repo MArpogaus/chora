@@ -537,7 +537,8 @@ impl Construct {
 
     /// The pane whose shader node of its source is `node`.
     pub(crate) fn texture_pane(&self, node: &str) -> Option<usize> {
-        (self.panes.iter()).position(|p| p.texture().as_deref() == Some(node))
+        let texture = |p: &crate::Pane| p.texture().as_deref() == Some(node);
+        (self.panes.iter().position(texture)).or_else(|| self.held_pane(node))
     }
 
     /// A press on the space or on a pane that shows a node texture, at a

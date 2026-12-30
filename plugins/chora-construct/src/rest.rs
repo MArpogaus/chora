@@ -16,7 +16,7 @@ use std::{
 };
 
 use super::{
-    ClientError, Command, Construct, Content, FRONT, Lens, NAME, NodeKind, OutputInfo, Pane,
+    ClientError, Command, Construct, Content, Flown, LOOK, Lens, NAME, NodeKind, OutputInfo, Pane,
     PropsUpdate, Transform, Uniform, WINDOWS, panes, space, update,
 };
 use crate::{panes::PaneLook, space::Pose};
@@ -38,17 +38,20 @@ pub(crate) struct Twin {
 
 /// A camera that rests on a screen, with the nodes that the core has of
 /// its room.
-struct Rest {
-    output: OutputInfo,
-    lens: Lens,
-    pose: Pose,
+pub(crate) struct Rest {
+    pub(crate) output: OutputInfo,
+    pub(crate) lens: Lens,
+    pub(crate) pose: Pose,
+    /// The pane that the camera is in, and where its window lies (`held`).
+    pub(crate) flown: Option<Flown>,
+    pub(crate) held: Option<crate::held::Place>,
     sent: Vec<Twin>,
 }
 
 /// The resting cameras.
 #[derive(Default)]
 pub(crate) struct Rests {
-    list: Vec<Rest>,
+    pub(crate) list: Vec<Rest>,
     /// Where the camera of each screen stood, for a screen that comes back.
     places: BTreeMap<String, Pose>,
     /// The clients that connected or were there as a camera came, each with the end of the watch for
@@ -61,8 +64,8 @@ pub(crate) struct Rests {
     pub(crate) wish: Option<crate::screens::Wish>,
 }
 
-/// A camera: its screen, its lens and where it stands.
-pub(crate) type Camera = (OutputInfo, Lens, Pose);
+/// A camera: its screen, its lens, where it stands and the pane it is in.
+pub(crate) type Camera = (OutputInfo, Lens, Pose, Option<Flown>);
 
 impl Rests {
     /// When the construct looks again for the claims of new clients.
@@ -85,11 +88,21 @@ impl Rests {
         self.list.iter().any(|rest| rest.output.name == name)
     }
 
+    /// The camera that rests on the screen `name`.
+    pub(crate) fn on(&self, name: &str) -> Option<&Rest> {
+        self.list.iter().find(|rest| rest.output.name == name)
+    }
+
+    /// The screen whose resting camera is in the window `surface` itself.
+    pub(crate) fn screen_with(&self, surface: &str) -> Option<String> {
+        let rest = (self.list.iter()).find(|rest| rest.window() == Some(surface))?;
+        Some(rest.output.name.clone())
+    }
+
     /// Where the camera of the screen `name` rests.
     #[cfg(test)]
     pub(crate) fn pose_of(&self, name: &str) -> Option<Pose> {
-        let rest = self.list.iter().find(|rest| rest.output.name == name)?;
-        Some(rest.pose)
+        Some(self.on(name)?.pose)
     }
 
     /// Turns the camera of the screen `name`.
@@ -115,7 +128,7 @@ impl Rests {
     pub(crate) fn change(
         &mut self,
         name: &str,
-        (output, lens, pose): Camera,
+        (output, lens, pose, flown): Camera,
     ) -> Option<(Camera, String)> {
         let rest = self.list.iter_mut().find(|r| r.output.name == name)?;
         let sent = Vec::new();
@@ -123,11 +136,13 @@ impl Rests {
             output,
             lens,
             pose,
+            flown,
+            held: None,
             sent,
         };
         let was = std::mem::replace(rest, rests);
         let root = twin_id(&was.output.name, NAME);
-        Some(((was.output, was.lens, was.pose), root))
+        Some(((was.output, was.lens, was.pose, was.flown), root))
     }
 }
 
@@ -141,7 +156,7 @@ pub(crate) fn twin_id(output: &str, id: &str) -> String {
 
 /// The nodes that `commands` make, in their order, in the room on `output`:
 /// each node and what follows the space gets an id of its own, also where a
-/// picture reads it. A node of the front or of the hidden windows, a focus
+/// picture reads it. The group of the hidden windows, a focus
 /// and an update of a node that no command makes have no place there.
 fn twins(output: &str, commands: Vec<Command>) -> Vec<Twin> {
     let mut twins: Vec<Twin> = Vec::new();
@@ -153,7 +168,7 @@ fn twins(output: &str, commands: Vec<Command>) -> Vec<Twin> {
                 kind,
                 parent,
                 mut props,
-            } if id != WINDOWS && id != FRONT => {
+            } if id != WINDOWS => {
                 own_sources(output, &at, &mut props);
                 let parent = if at.contains_key(&parent) {
                     twin_id(output, &parent)
@@ -263,9 +278,13 @@ impl Construct {
         let had = self.rests.any();
         let nodes = self.rt.conn.query("*")?;
         others.retain(|o| !taken(&nodes, &self.clients, o));
+        let stays = |rest: &Rest| others.iter().any(|o| o.name == rest.output.name);
+        let gone = self.rests.list.iter().filter(|rest| !stays(rest));
+        for name in gone.map(|r| r.output.name.clone()).collect::<Vec<_>>() {
+            self.release_held(&name)?;
+        }
         for rest in std::mem::take(&mut self.rests.list) {
-            let stays = others.iter().any(|o| o.name == rest.output.name);
-            if stays {
+            if others.iter().any(|o| o.name == rest.output.name) {
                 self.rests.list.push(rest);
             } else {
                 self.end_rest(rest)?;
@@ -290,6 +309,8 @@ impl Construct {
                 lens: Lens::new(w, h),
                 pose: pose.unwrap_or(back),
                 output,
+                flown: None,
+                held: None,
                 sent: Vec::new(),
             });
         }
@@ -425,6 +446,7 @@ impl Construct {
     /// frame makes it anew.
     pub(crate) fn draw_rests(&mut self) -> Result<(), ClientError> {
         for i in 0..self.rests.list.len() {
+            self.follow_held(i)?;
             let wanted = self.rest_twins(i);
             let Some(rest) = self.rests.list.get_mut(i) else {
                 continue;
@@ -446,10 +468,12 @@ impl Construct {
                 continue;
             };
             crate::log::log_warn!("chora-construct: {root}: {err}");
-            if let Some(rest) = self.rests.list.get_mut(i) {
+            let name = self.rests.list.get_mut(i).map(|rest| {
                 rest.sent.clear();
-            }
+                rest.output.name.clone()
+            });
             if had {
+                self.release_held(&name.unwrap_or_default())?;
                 self.rt.conn.apply(vec![removed(root)])?;
             }
         }
@@ -462,12 +486,18 @@ impl Construct {
             return Vec::new();
         };
         let output = rest.output.clone();
+        let floor = rest.window().is_none();
         let focus = self.sent.as_ref().and_then(|look| look.focus.clone());
         let used = (self.lens, self.pose, self.sent.take());
         (self.lens, self.pose) = (rest.lens, rest.pose);
         let look = self.pane_look(focus);
         self.sent = Some(look.clone());
-        let commands = self.rest_commands(&output, &look);
+        let mut commands = self.rest_commands(&output, &look);
+        let props = PropsUpdate {
+            visible: Some(floor),
+            ..PropsUpdate::default()
+        };
+        commands.push(update(LOOK, props));
         (self.lens, self.pose, self.sent) = used;
         twins(&output.name, commands)
     }
