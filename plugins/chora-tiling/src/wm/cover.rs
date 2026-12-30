@@ -6,12 +6,11 @@
 
 use super::{
     FLOATING, FULLSCREEN, FULLSCREEN_COVER, FULLSCREEN_TOP, MAXIMIZED, ON_TOP, OVER_COVER,
-    Placement, TOP, Window, Wm,
+    Placement, TOP, Window, Wm, shown,
 };
 
 /// The rank of a window that floats: `top` when it is the last raised
-/// window, `over` when it was raised after the fullscreen window below it,
-/// or fills the area with the keyboard while one tile has all of it.
+/// window, `over` when it was raised after the fullscreen window below it.
 pub(super) fn float_rank(window: &Window, top: bool, over: bool) -> u8 {
     match (window.on_top, top, over) {
         (true, ..) => ON_TOP,
@@ -81,17 +80,30 @@ impl Wm {
         placed
     }
 
-    /// Puts the maximized windows of an output back into the tiles when the
-    /// tile `id` shows for the first time: it would lie over a part of them,
-    /// and the other tiles behind them. True when there were any.
-    pub(super) fn make_room(&mut self, id: &str) -> bool {
+    /// Puts the maximized windows of an output back into the tiles when a
+    /// new tile shows its first picture there: it would lie over a part of
+    /// them, and the other tiles behind them. By then a dialog floats, and
+    /// a program is on the tag where it was started.
+    pub fn make_room(&mut self) {
+        let comes = |w: &&Window| w.fresh && w.size.is_some_and(shown) && self.shows(w);
+        let new: Vec<String> = (self.windows.iter().filter(comes))
+            .map(|w| w.id.clone())
+            .collect();
+        for id in new {
+            if let Some(window) = self.window_mut(&id) {
+                window.fresh = false;
+            }
+            self.make_room_for(&id);
+        }
+    }
+
+    fn make_room_for(&mut self, id: &str) {
         let tile = self.window(id).filter(|w| self.tiles(w));
-        let Some((output, tags)) = tile.map(|w| (w.output.clone(), w.tags)) else {
-            return false;
+        let Some(output) = tile.map(|w| w.output.clone()) else {
+            return;
         };
         let fills = |w: &&Window| {
-            let beside = w.output == output && w.tags & tags != 0;
-            beside && w.maximized == (true, true) && !w.on_top && !w.minimized
+            w.output == output && w.maximized == (true, true) && !w.on_top && self.shows(w)
         };
         let full: Vec<String> = (self.windows.iter().filter(fills))
             .map(|w| w.id.clone())
@@ -99,7 +111,6 @@ impl Wm {
         for id in &full {
             self.change(id, |window| window.maximized = (false, false));
         }
-        !full.is_empty()
     }
 
     /// Ends the fullscreen of the windows that a tile was raised over.

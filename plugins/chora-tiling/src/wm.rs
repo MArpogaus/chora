@@ -84,6 +84,9 @@ pub struct Window {
     /// Where the window goes back to when its output is there again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     away: Option<away::Away>,
+    /// The window did not show yet, see [`Wm::make_room`].
+    #[serde(skip)]
+    fresh: bool,
     /// The size that a window which fills the screen has afterwards.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     free: Option<[i32; 2]>,
@@ -306,6 +309,7 @@ impl Wm {
             at: None,
             parent: None,
             away: None,
+            fresh: true,
             free: None,
         };
         match self.config.new_window {
@@ -357,13 +361,12 @@ impl Wm {
         let Some(window) = self.window_mut(id) else {
             return false;
         };
-        let first = shown(size) && !window.size.is_some_and(shown);
         let changed = window.size != Some(size);
         window.size = Some(size);
         if changed && !window.fills() && (!fills || window.free == Some(size)) {
             window.free = None;
         }
-        (first && self.make_room(id)) || (changed && floats)
+        changed && (floats || (window.fresh && shown(size)))
     }
 
     /// The place that a drag gave a window in the work area; none for one in
