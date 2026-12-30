@@ -3,7 +3,7 @@
 
 use super::{
     ClientError, Command, Construct, Content, Hold, Instant, LAUNCHED, NAME, Pane, PaneFile,
-    PropsUpdate, Transform, WINDOWS, Waiting, configure, update,
+    PropsUpdate, Transform, WINDOWS, Waiting, update,
 };
 use crate::config::Own;
 use chora_kit::{
@@ -152,7 +152,7 @@ impl Construct {
                         ..PropsUpdate::default()
                     },
                 ),
-                configure(surface, size),
+                self.asks_to_fill(surface, size),
             ]);
         }
         if let Some(err) = self.rt.conn.try_apply(commands)? {

@@ -93,9 +93,7 @@ use crate::{
     file::{Kind, PaneFile},
     hud::{LIST, LIST_ROWS, Look, Metrics},
     methods::{Fly, GlideTo, ManagerPane, MovePane, Named, OpenCube, ResizePane, exported_methods},
-    panes::{
-        PaneLook, configure, create, handed_over, mirror_size, shadow_w, shadow_z, update, vec3,
-    },
+    panes::{PaneLook, create, handed_over, mirror_size, shadow_w, shadow_z, update, vec3},
     space::{Lens, Pose},
 };
 use chora_kit::{

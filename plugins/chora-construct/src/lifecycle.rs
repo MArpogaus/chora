@@ -561,6 +561,31 @@ pub(crate) mod tests {
         }
     }
 
+    /// The browser waited for the answer to its full screen and went blank:
+    /// also a window without a pane gets one, and `state.get` tells it.
+    #[test]
+    fn a_window_without_a_pane_is_told_of_its_full_screen() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "full-hidden");
+        surface(&core.model(), "s1");
+        construct.attach_hidden("s1").unwrap();
+        let said = core.record(|_, params| Some(params.to_string()));
+        for (request, state) in [
+            (SurfaceRequest::Fullscreen, "fullscreen"),
+            (SurfaceRequest::Unfullscreen, "maximized"),
+        ] {
+            said.lock().unwrap().clear();
+            let surface = "s1".to_owned();
+            construct
+                .event(Event::SurfaceRequested { surface, request })
+                .unwrap();
+            let said = said.lock().unwrap().join("\n");
+            assert!(said.contains(&format!(r#""states":["{state}"]"#)), "{said}");
+            let told = &construct.state().unwrap()["windows"][0]["fullscreen"];
+            assert_eq!(*told, request == SurfaceRequest::Fullscreen);
+        }
+    }
+
     /// A dialog that opens while the person types into the chat takes
     /// neither the camera nor the keyboard from it: a Return meant for the
     /// chat would confirm it.

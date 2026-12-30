@@ -225,11 +225,6 @@ pub(crate) fn mirror_size(size: [f64; 2]) -> [f64; 2] {
     size.map(|s| (s / MIRROR_SCALE).ceil())
 }
 
-/// Asks the window to fill a pane of `size`.
-pub(crate) fn configure(surface: &str, size: [f64; 2]) -> Command {
-    sized(surface, size, vec![ToplevelState::Maximized])
-}
-
 /// Asks the window for a size and its `states`.
 pub(crate) fn sized(surface: &str, size: [f64; 2], states: Vec<ToplevelState>) -> Command {
     #[allow(clippy::cast_possible_truncation, reason = "clamped to PANE_MAX")]
@@ -296,7 +291,7 @@ impl Construct {
     pub(crate) fn full_screen(&mut self, surface: &str, on: bool) -> Result<(), ClientError> {
         let own = |p: &Pane| p.attached && p.window() == Some(surface);
         let Some(i) = self.panes.iter().position(own) else {
-            return Ok(());
+            return self.hidden_full_screen(surface, on);
         };
         let (name, size) = (self.panes[i].name.clone(), self.panes[i].size);
         let off_the_seat = self.size_off_the_seat(&name).copied();
@@ -312,6 +307,22 @@ impl Construct {
         };
         *before = to;
         self.size_pane(i, size)
+    }
+
+    /// As [`Self::full_screen`], for a window that found no room and has no
+    /// pane yet: a program may wait for the answer.
+    fn hidden_full_screen(&mut self, surface: &str, on: bool) -> Result<(), ClientError> {
+        if !self.hidden.iter().any(|h| h == surface) {
+            return Ok(());
+        }
+        let whole = [self.lens.w, self.lens.h];
+        if on {
+            self.full.insert(surface.into(), whole);
+        } else {
+            self.full.remove(surface);
+        }
+        let asks = self.asks_to_fill(surface, whole);
+        self.rt.conn.apply(vec![asks])
     }
 
     /// Asks the window to fill its pane of `size`, in full screen where it
