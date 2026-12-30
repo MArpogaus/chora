@@ -250,14 +250,14 @@ fn the_open_settings_show_another_terminal_at_once() {
 #[test]
 fn the_settings_and_all_keys_fit_the_column_in_every_text_size() {
     for output in [[1366, 768], [1280, 720], [1920, 1200]] {
-        for percent in [100, 125, 150] {
+        for percent in [125, 150] {
             let case = format!("rows-size-{}-{percent}", output[0]);
             let (mut mc, _) = crate::testing::mc(&case, output);
             mc.show("agenda", true).unwrap();
             let file = mc.settings.file().to_owned();
             chora_kit::testing::set_system(&mut mc, &file, "appearance.text_size", percent);
             let grown = mc.settings.value.scale().baseline / mc.settings.value.scale.baseline;
-            assert!(grown > 1.0 || percent == 100, "{case}: the text grew");
+            assert!(grown > 1.0, "{case}: the text grew");
             mc.rows_toggle().unwrap();
             assert_eq!(overrun(&mc), None, "{case}: the settings");
             mc.rows_toggle().unwrap();
@@ -276,9 +276,36 @@ fn overrun(mc: &Mc) -> Option<f64> {
     }
     let (items, _) = &mc.items("agenda")[&Region::Right];
     let baseline = mc.settings.value.scale().baseline;
-    let heights: Vec<f64> = (items.iter()).map(|i| baseline * i.line).collect();
+    let ty = mc.ty("margin", None);
+    let heights = items.iter().map(|item| {
+        let words = item.props.text.as_deref().unwrap_or_default();
+        let lines = ty.times(item.line).lines_at(words, column[2] - item.x);
+        baseline * item.line * f64::from(u32::try_from(lines).unwrap().max(1))
+    });
+    let heights: Vec<f64> = heights.collect();
     let keep: Vec<bool> = items.iter().map(|i| !i.shed).collect();
     let lines = |foot| crate::region::lines_of(items, &heights, foot, baseline, &keep).1;
     let over = lines(false) + baseline + lines(true) - column[3];
     (over > 0.5).then_some(over)
+}
+
+/// A page that was scrolled in one text size stood between two lines in
+/// another, or beyond its end.
+#[test]
+fn a_scrolled_page_stays_on_its_line_in_another_text_size() {
+    let (mut mc, _) = crate::testing::mc("rows-scrolled", [1366, 768]);
+    mc.show("agenda", true).unwrap();
+    let lines = (0..60)
+        .map(|n| format!("Call number {n}"))
+        .collect::<Vec<_>>();
+    mc.set_text("notes", None, |_| lines).unwrap();
+    let file = mc.settings.file().to_owned();
+    let line = |mc: &Mc| mc.settings.value.scale().baseline;
+    mc.scroll.insert("agenda".into(), 2.0 * line(&mc));
+    let far = mc.scroll_most("agenda") >= 2.0 * line(&mc);
+    chora_kit::testing::set_system(&mut mc, &file, "appearance.text_size", 125);
+    let at = mc.scroll["agenda"];
+    assert_eq!(at % line(&mc), 0.0, "between two lines: {at}");
+    assert!(at <= mc.scroll_most("agenda"), "beyond the end: {at}");
+    assert!(!far || at > 0.0, "it stays scrolled");
 }

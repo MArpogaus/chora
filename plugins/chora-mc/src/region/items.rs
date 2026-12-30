@@ -269,8 +269,8 @@ impl Mc {
 
     /// The items of the regions of a scene, and the docked app of each.
     /// The list of all keys has its side to itself under the state line,
-    /// so that it fits a small screen, and so have the settings on an output
-    /// of few lines; the other sides keep their content.
+    /// so that it fits a small screen, and so have the settings in a large
+    /// text size on an output of few lines; the other sides keep their content.
     /// The card of a question takes the place of the chat, the notices and
     /// the keys; the task card stays, since its door may have led to the
     /// question. The sides show only where they fit.
@@ -598,11 +598,12 @@ impl Mc {
     }
 
     /// Whether the open settings leave the other contents of their side no
-    /// room.
+    /// room in a large text size.
     fn settings_need_the_side(&self) -> bool {
-        let height = f64::from(self.output_size()[1]);
-        let lines = height / self.settings.value.scale().baseline;
-        self.rows.is_some() && !self.chat.open && lines < SETTINGS_LINES
+        let config = &self.settings.value;
+        let lines = f64::from(self.output_size()[1]) / config.scale().baseline;
+        let large = config.zoom() > 1.0;
+        self.rows.is_some() && !self.chat.open && large && lines < SETTINGS_LINES
     }
 
     /// How much smaller than the other texts the full key list is, so that

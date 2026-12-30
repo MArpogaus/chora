@@ -466,6 +466,8 @@ struct Mc {
     printed: notices::Printed,
     /// How far the page of a scene scrolled down, by scene.
     scroll: BTreeMap<String, f64>,
+    /// The height of a line in which the pages scrolled.
+    scrolled_in: f64,
     /// The steps of the wheel over the volume door.
     wheel: chora_kit::wheel::Wheel,
 }
@@ -620,6 +622,7 @@ impl Mc {
             asked: None,
             printed: notices::Printed::default(),
             scroll: BTreeMap::new(),
+            scrolled_in: 0.0,
             wheel: chora_kit::wheel::Wheel::default(),
         };
         mc.keep_texts();

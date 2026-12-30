@@ -103,9 +103,23 @@ impl Mc {
         )
     }
 
-    /// Tells the settings the width that the text size has to keep to.
+    /// Tells the settings the width that the text size has to keep to. The
+    /// pages stay scrolled by as many lines when a line gets another height.
     pub(crate) fn measure_room(&mut self) {
         self.settings.value.room = self.output.as_ref().map(|o| f64::from(o.size[0]));
+        let line = self.settings.value.scale().baseline;
+        let old = std::mem::replace(&mut self.scrolled_in, line);
+        if old <= 0.0 || (old - line).abs() < f64::EPSILON {
+            return;
+        }
+        for scroll in self.scroll.values_mut() {
+            *scroll = (*scroll / old).round() * line;
+        }
+        let names: Vec<String> = self.scroll.keys().cloned().collect();
+        for name in names {
+            let most = self.scroll_most(&name);
+            self.scroll.entry(name).and_modify(|at| *at = at.min(most));
+        }
     }
 
     /// Builds all nodes again, for example after a change of the theme or
