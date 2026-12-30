@@ -68,6 +68,9 @@ const KEPT_FOR_NEW_PROCESSES: usize = 8;
 const MAX_LINE: usize = 1 << 20;
 const MAX_OUTPUT: usize = 8 << 20;
 const READ_PER_WAKEUP: usize = 64 << 10;
+/// How long the core handles the lines of one connection in a turn of the
+/// event loop.
+const WORK_PER_WAKEUP: Duration = Duration::from_millis(50);
 /// How long a new connection may wait before its `hello`, so that idle
 /// connections cannot take every slot.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -211,6 +214,8 @@ struct Conn {
     overflow: bool,
     /// The event loop watches for room in the socket of the client.
     awaits_room: bool,
+    /// A timer goes on with the lines that a turn left.
+    goes_on: bool,
     /// A line passed `MAX_LINE`: the core skips the rest of it, answers
     /// with an error and closes the connection.
     too_long: bool,
@@ -783,6 +788,11 @@ impl Conn {
         true
     }
 
+    /// Whether a complete line waits.
+    fn has_line(&self) -> bool {
+        self.input.contains(&b'\n')
+    }
+
     /// The next complete line, without its newline.
     fn next_line(&mut self) -> Option<Vec<u8>> {
         let end = self.input.iter().position(|b| *b == b'\n')?;
@@ -928,6 +938,7 @@ impl State {
             output: Vec::new(),
             overflow: false,
             awaits_room: false,
+            goes_on: false,
             too_long: false,
             name: None,
             hello_by,
@@ -945,24 +956,32 @@ impl State {
     }
 
     /// Reads at most `READ_PER_WAKEUP` bytes and handles the complete
-    /// lines. After the end of the stream, the requests that arrived still
+    /// lines, for at most `WORK_PER_WAKEUP`: a few bytes can ask for much
+    /// work. What is left goes on in the next turn, before more is read. After the end of the stream, the requests that arrived still
     /// get their answers, also from waiting transactions. A line longer than
     /// `MAX_LINE` is read to its end and dropped, so that the client can
     /// finish its write and read the error; then the connection closes.
     fn ipc_readable(&mut self, id: u64) -> PostAction {
-        let open = self.ipc.conns.get_mut(&id).is_some_and(Conn::read);
-        while let Some(line) = self
-            .ipc
-            .conns
-            .get_mut(&id)
-            .filter(|c| !c.too_long)
-            .and_then(Conn::next_line)
+        let start = Instant::now();
+        let conn = self.ipc.conns.get_mut(&id);
+        let open = conn.is_some_and(|c| c.has_line() || c.read());
+        while start.elapsed() < WORK_PER_WAKEUP
+            && let Some(line) = self
+                .ipc
+                .conns
+                .get_mut(&id)
+                .filter(|c| !c.too_long)
+                .and_then(Conn::next_line)
         {
             self.ipc_handle_line(id, &line);
         }
         let Some(conn) = self.ipc.conns.get_mut(&id) else {
             return PostAction::Remove;
         };
+        if conn.has_line() && !conn.too_long {
+            self.ipc_go_on(id);
+            return PostAction::Continue;
+        }
         conn.too_long |= conn.input.len() > MAX_LINE;
         if conn.too_long {
             let ended = conn.input.contains(&b'\n');
@@ -983,6 +1002,26 @@ impl State {
             self.ipc.respond(id, &Message::error(Value::Null, error));
         }
         PostAction::Remove
+    }
+
+    /// Handles the lines that a turn left in the next one: the socket may
+    /// have nothing more that would wake the event loop.
+    fn ipc_go_on(&mut self, id: u64) {
+        let Some(conn) = self.ipc.conns.get_mut(&id).filter(|c| !c.goes_on) else {
+            return;
+        };
+        let timer = self
+            .loop_handle
+            .insert_source(Timer::immediate(), move |_, (), state| {
+                if let Some(conn) = state.ipc.conns.get_mut(&id) {
+                    conn.goes_on = false;
+                    if conn.has_line() {
+                        state.ipc_readable(id);
+                    }
+                }
+                TimeoutAction::Drop
+            });
+        conn.goes_on = timer.is_ok();
     }
 
     fn ipc_handle_line(&mut self, conn: u64, line: &[u8]) {
@@ -4292,6 +4331,34 @@ mod tests {
         assert_eq!(messages[0]["result"], answer);
         core.dispatch();
         assert_eq!(ids(&mut c, &mut core, "id:none"), Vec::<String>::new());
+    }
+
+    /// A client that asks without waiting for its answers, on a scene of a
+    /// few thousand nodes, leaves the turns of the event loop short, and gets
+    /// all its answers in order.
+    #[test]
+    fn many_large_queries_leave_the_event_loop_free() {
+        let mut core = Core::new();
+        let mut wm = core.named("wm");
+        let nodes: Vec<Value> = (0..2000)
+            .map(|n| rect(&format!("n{n}"))["commands"][0].clone())
+            .collect();
+        for some in nodes.chunks(200) {
+            wm.ok(&mut core, "scene.apply", json!({"commands": some}));
+        }
+        let ask: Vec<u64> = (0..40).map(|_| wm.send("scene.query", json!({}))).collect();
+        let start = Instant::now();
+        let mut longest = Duration::ZERO;
+        let mut answered = Vec::new();
+        while answered.len() < ask.len() {
+            let turn = Instant::now();
+            core.dispatch();
+            longest = longest.max(turn.elapsed());
+            answered.extend(wm.responses().iter().filter_map(|r| r["id"].as_u64()));
+        }
+        let all = start.elapsed();
+        assert_eq!(answered, ask);
+        assert!(longest * 3 < all, "a turn took {longest:?} of {all:?}");
     }
 
     #[test]
