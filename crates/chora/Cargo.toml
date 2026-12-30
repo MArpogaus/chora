@@ -146,6 +146,13 @@ auto-req = "auto"
 # fonts and a wallpaper under their own licenses (flavors/xp/theme/README.md),
 # chora-voice the MIT model of Silero VAD, chora-mc its font.
 license = "GPL-3.0-or-later AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.1-or-later AND MIT AND OFL-1.1 AND CC-BY-SA-4.0 AND LPPL-1.3c"
+# cargo-generate-rpm packs files and no folders (its `dir = true` fails), so
+# the folders that only chora uses go here once the last file is gone. A
+# folder with a file of the person stays.
+post_uninstall_script = """
+[ "$1" != 0 ] || find /usr/share/chora /usr/libexec/chora /usr/share/doc/chora /usr/share/fonts/chora \\
+  /usr/share/icons/ModernXP /usr/share/licenses/chora -depth -type d -empty -delete 2>/dev/null || :
+"""
 # uwsm for the sessions it manages (D50; not in Fedora 44 yet), the tools
 # of the tiling flavor (D51), X11 programs, and the portals for screen
 # sharing (D37) and the rest, Inter for chora-mc, and pw-record,
