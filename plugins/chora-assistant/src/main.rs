@@ -1525,6 +1525,29 @@ mod tests {
         );
     }
 
+    /// The figure of xp stays without a voice agent, and the card of its
+    /// question stayed with it. The next agent counts its questions from 1
+    /// again: a Yes under the old words answered the new question.
+    #[test]
+    fn the_question_of_a_voice_that_left_ends_beside_the_figure_of_xp() {
+        let (mut agent, _dirs) = xp_agent("xp-voice-gone");
+        let idle = serde_json::json!({"state": "idle"});
+        let ask = |prompt: &str| serde_json::json!({"id": "1", "prompt": prompt, "buttons": true});
+        agent.voice_connected("voice");
+        agent.voice_event("voice.state", "voice", &idle).unwrap();
+        agent.confirm(&ask("Write notes.txt?")).unwrap();
+        assert!(agent.card.is_some(), "the card shows");
+        let commands = agent.voice_gone("voice").unwrap();
+        assert!(agent.assistant.is_some(), "the paperclip stays");
+        assert!(agent.card.is_none(), "nobody hears an answer to this card");
+        assert!(!commands.is_empty(), "the card leaves the screen");
+        assert_eq!(agent.chat.card_place(), None, "the chat sends again");
+        agent.voice_connected("voice");
+        agent.confirm(&ask("Start the program?")).unwrap();
+        let shown = agent.card.as_ref().expect("the new question");
+        assert_eq!(shown.card.question.prompt, "Start the program?");
+    }
+
     #[test]
     fn a_held_clock_leaves_the_ask_retries_xp_blink_r2() {
         let (mut agent, _dirs) = xp_agent("ask-real");
