@@ -705,8 +705,8 @@ refuses its virtual outputs, so `cube.open` fails with code 9, and
 without a face it pulls no window out and drops none on one. If the
 call still fails, the window stays a window of the manager that got
 it, at the place that manager chose, and the construct logs the error. So a move from face to face looks like a move inside that window
-manager. `chora-xp` and `chora-mc` grab no `move` and so receive no
-drag.
+manager. `chora-xp` goes on with a drag that it receives, as
+`chora-tiling` does. `chora-mc` grabs no `move` and so receives no drag.
 
 `chora-xp` gives by itself on a virtual output: when the drag of a title
 bar is more than 8 pixels outside the output where it started, the

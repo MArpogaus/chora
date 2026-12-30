@@ -87,7 +87,7 @@ impl Wm {
             return Vec::new();
         }
         let first = !self.windows[i].shown;
-        let unplaced = first || self.windows[i].size.is_none();
+        let unplaced = std::mem::take(&mut self.windows[i].placeless) || first;
         self.windows[i].commit(size);
         self.anchor(i);
         let kept = first.then(|| self.kept.remove(surface)).flatten();

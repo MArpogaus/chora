@@ -17,6 +17,7 @@ mod hosted;
 mod items;
 mod keys;
 mod lifecycle;
+mod moves;
 mod output;
 mod panel;
 mod panels;
@@ -928,7 +929,8 @@ fn grab_keys(
 }
 
 /// As [`grab_keys`], for the bindings that `wanted` accepts; with `swallow`
-/// the chords that no binding uses are swallowed too.
+/// the chords that no binding uses are swallowed too, and the moves that
+/// the windows ask for come to xp.
 #[allow(clippy::expect_used, reason = "the settings check their bindings")]
 fn grab_keys_of(
     rt: &mut Runtime<KeyAction>,
@@ -950,6 +952,7 @@ fn grab_keys_of(
         }
     }
     if swallow {
+        rt.grab(moves::binding(), KeyAction::System(System::Drag))?;
         rt.grab_swallowed("Super", &KeyAction::Look(Look::Swallow))?;
     }
     Ok(())

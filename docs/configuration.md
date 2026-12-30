@@ -2290,7 +2290,9 @@ once and gets the messages of a program that opens no window.
 
 A click on a window raises and focuses it. The dialogs that it opened stay above
 it. A drag of a title bar moves the
-window, and a double click maximizes it. `chora-xp` claims the box around the work areas
+window, and a double click maximizes it. A program that draws its own title
+bar, as Firefox does, moves the same way, and a drag of that bar pulls a
+maximized window off in its size of before. `chora-xp` claims the box around the work areas
 of its outputs (D55). `--output NAME` limits it to some outputs. A window
 dragged out of these work areas goes to the window manager whose claim
 holds the drop point, with `remove` and `to`. Without one there, or when
