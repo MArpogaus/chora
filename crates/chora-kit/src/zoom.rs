@@ -51,19 +51,23 @@ pub fn within(output: &OutputInfo, zoom: f64) -> OutputInfo {
 /// A length of an output in the units of what shows `zoom` times as large
 /// on it, in whole ones.
 #[must_use]
-#[expect(clippy::cast_possible_truncation, reason = "a length on an output")]
 pub fn units(length: i32, zoom: f64) -> i32 {
-    (f64::from(length) / zoom).floor() as i32
+    whole((f64::from(length) / zoom).floor())
 }
 
 /// The box in the units of what shows `zoom` times as large that covers a
 /// box of an output: it ends on whole units, so less than one lies outside.
 #[must_use]
-#[expect(clippy::cast_possible_truncation, reason = "a box on an output")]
 pub fn around([x, y, w, h]: [i32; 4], zoom: f64) -> [i32; 4] {
-    let end = |side: i32| (f64::from(side) / zoom).ceil() as i32;
+    let end = |side: i32| whole((f64::from(side) / zoom).ceil());
     let [left, top] = [units(x, zoom), units(y, zoom)];
     [left, top, end(x + w) - left, end(y + h) - top]
+}
+
+/// A rounded length or place on an output as whole pixels.
+#[expect(clippy::cast_possible_truncation, reason = "a place on an output")]
+pub(crate) fn whole(length: f64) -> i32 {
+    length as i32
 }
 
 /// A mesh of the group `id` in the units of what it holds, which shows
@@ -86,9 +90,8 @@ pub fn bend(commands: &mut [Command], id: &str, zoom: f64) {
 /// The box in the pixels of an output that stands for one in the units of
 /// what shows `zoom` times as large on it.
 #[must_use]
-#[expect(clippy::cast_possible_truncation, reason = "a box on an output")]
 pub fn pixels(rect: [i32; 4], zoom: f64) -> [i32; 4] {
-    rect.map(|side| (f64::from(side) * zoom).round() as i32)
+    rect.map(|side| whole((f64::from(side) * zoom).round()))
 }
 
 /// The transform of a group that shows `zoom` times as large, with its
