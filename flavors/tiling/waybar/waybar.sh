@@ -62,7 +62,7 @@ clock_config() {
         echo '{}'
         return
     }
-    echo '{"clock": {"format": "{:%a %d %b %I:%M %p}"}}'
+    echo '{"clock": {"format": "{0:L%a %d %b} {0:%I:%M %p}"}}'
 }
 
 words_config() {
