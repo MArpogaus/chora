@@ -1,16 +1,72 @@
-//! Which outputs stay lit when the monitors change: a session without a
-//! screen is dead, so one output always stays on.
+//! Which outputs stay lit when the monitors or the lid change: a session
+//! without a screen is dead, so one output always stays on, and the panel
+//! of a laptop goes out under a closed lid while a monitor is on.
+
+use std::collections::BTreeSet;
 
 use smithay::output::Output;
 
-use super::{OutputChanges, OutputConfig};
+use super::{OutputChanges, OutputConfig, output_area};
 use crate::state::State;
 
+/// The connectors of the panel of a laptop.
+const PANELS: [&str; 3] = ["eDP-", "LVDS-", "DSI-"];
+
+/// The lid of a laptop.
+#[derive(Default)]
+pub struct Lid {
+    closed: bool,
+    /// The panels that went out because the lid closed, by name. They light
+    /// again when it opens.
+    out: BTreeSet<String>,
+}
+
+fn is_panel(output: &Output) -> bool {
+    PANELS.iter().any(|p| output.name().starts_with(p))
+}
+
 impl State {
+    /// The lid closed or opened.
+    pub fn lid_moved(&mut self, closed: bool) {
+        self.lid.closed = closed;
+        self.settle_outputs();
+    }
+
+    /// A lid switch appeared, at the start or after a pause. A closed one
+    /// says so next, an open one says nothing.
+    pub fn lid_found(&mut self) {
+        self.lid.closed = false;
+    }
+
     /// Follows a change of the monitors. The backend calls it after it
     /// added and removed its outputs.
     pub fn settle_outputs(&mut self) {
+        if !self.lid.closed {
+            self.light_panels();
+        } else if !self.outputs.iter().all(is_panel) {
+            self.put_out_panels();
+        }
         self.keep_an_output();
+    }
+
+    /// Turns the panels off, for as long as the lid is closed.
+    fn put_out_panels(&mut self) {
+        let lit = self.outputs.iter().filter(|o| is_panel(o)).cloned();
+        for panel in lit.collect::<Vec<_>>() {
+            if self.set_output(&panel, OutputConfig::Disabled) {
+                self.lid.out.insert(panel.name());
+            }
+        }
+    }
+
+    /// Turns the panels on that went out with the lid.
+    fn light_panels(&mut self) {
+        let out = std::mem::take(&mut self.lid.out);
+        for output in self.output_management.outputs() {
+            if out.contains(&output.name()) && !self.outputs.contains(&output) {
+                self.light(&output);
+            }
+        }
     }
 
     /// Turns an output on when the last one that was on went away and the
@@ -24,14 +80,26 @@ impl State {
         }
     }
 
-    /// Turns an output on as it was.
+    /// Turns an output on at its old place, or right of the others when one
+    /// of them lies there now.
     fn light(&mut self, output: &Output) {
-        let config = OutputConfig::Enabled(OutputChanges::default());
-        let config = vec![(output.clone(), config)];
-        match self.configure_outputs(config, true) {
+        let area = output_area(output);
+        let taken = self.outputs.iter().any(|o| output_area(o).overlaps(area));
+        let changes = OutputChanges {
+            position: taken.then(|| (self.right_edge(), 0).into()),
+            ..OutputChanges::default()
+        };
+        self.set_output(output, OutputConfig::Enabled(changes));
+    }
+
+    /// Configures one output. Returns whether that worked.
+    fn set_output(&mut self, output: &Output, config: OutputConfig) -> bool {
+        let done = self.configure_outputs(vec![(output.clone(), config)], true);
+        match &done {
             Ok(()) => self.outputs_configured(),
-            Err(err) => tracing::warn!(%err, "turning an output on failed"),
+            Err(err) => tracing::warn!(%err, "turning an output on or off failed"),
         }
+        done.is_ok()
     }
 }
 
@@ -77,6 +145,72 @@ mod tests {
         turn_off(&mut core, &panel);
         core.state.remove_output(&third);
         core.state.settle_outputs();
+        assert_eq!(lit(&core), ["DP-1"]);
+    }
+
+    #[test]
+    fn a_closed_lid_puts_the_panel_out_beside_a_monitor() {
+        let mut core = Core::with_renderer();
+        core.add_output("eDP-1", (64, 48));
+        core.state.lid_moved(true);
+        assert_eq!(lit(&core), ["eDP-1"], "no other screen");
+        core.add_output("DP-1", (64, 48));
+        core.state.settle_outputs();
+        assert_eq!(lit(&core), ["DP-1"]);
+        core.state.lid_moved(false);
+        assert_eq!(lit(&core), ["DP-1", "eDP-1"]);
+    }
+
+    #[test]
+    fn the_panel_under_a_closed_lid_is_lit_only_while_no_monitor_is() {
+        let mut core = Core::with_renderer();
+        core.add_output("eDP-1", (64, 48));
+        let monitor = core.add_output("DP-1", (64, 48));
+        core.state.lid_moved(true);
+        core.state.remove_output(&monitor);
+        core.state.settle_outputs();
+        assert_eq!(lit(&core), ["eDP-1"]);
+        core.add_output("DP-1", (64, 48));
+        core.state.settle_outputs();
+        assert_eq!(lit(&core), ["DP-1"]);
+    }
+
+    /// The monitor that came while the panel was off took its place.
+    #[test]
+    fn the_panel_comes_back_beside_the_monitor() {
+        let mut core = Core::with_renderer();
+        core.add_output("eDP-1", (64, 48));
+        let monitor = core.add_output("DP-1", (64, 48));
+        core.state.lid_moved(true);
+        core.state.remove_output(&monitor);
+        core.add_output("DP-2", (64, 48));
+        core.state.lid_moved(false);
+        let areas: Vec<_> = core.state.outputs.iter().map(output_area).collect();
+        assert_eq!(lit(&core), ["DP-2", "eDP-1"]);
+        assert!(!areas[0].overlaps(areas[1]), "{areas:?}");
+    }
+
+    /// The person switches to a text console with the lid closed, and opens
+    /// it there: the switch is silent when the session comes back.
+    #[test]
+    fn a_lid_that_opened_during_a_pause_counts_as_open() {
+        let mut core = Core::with_renderer();
+        core.add_output("eDP-1", (64, 48));
+        core.add_output("DP-1", (64, 48));
+        core.state.lid_moved(true);
+        core.state.lid_found();
+        core.state.settle_outputs();
+        assert_eq!(lit(&core), ["DP-1", "eDP-1"]);
+    }
+
+    #[test]
+    fn an_open_lid_leaves_off_what_the_person_turned_off() {
+        let mut core = Core::with_renderer();
+        let panel = core.add_output("eDP-1", (64, 48));
+        core.add_output("DP-1", (64, 48));
+        turn_off(&mut core, &panel);
+        core.state.lid_moved(true);
+        core.state.lid_moved(false);
         assert_eq!(lit(&core), ["DP-1"]);
     }
 }

@@ -178,7 +178,9 @@ protocol, also while it is off. A head can get a mode, a position, a
 transform and a scale, or turn off. The core tests a configuration as a
 whole before it applies it. If one part fails, the core changes nothing and
 answers `failed`. One output must stay on. When the last monitor that is on
-goes away, the core turns on an output that was off. After a change, the core places
+goes away, the core turns on an output that was off. While the lid of a
+laptop is closed and a monitor is on, its panel is off, since a closed lid
+does not unplug it; the panel lights again when the lid opens. After a change, the core places
 the layer surfaces again and announces the outputs to plugins (see
 [API](api.md#ipc-methods)). On winit, the window decides the mode, and the
 output cannot turn off. Headless outputs accept every change; tests add and
