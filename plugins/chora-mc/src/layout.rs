@@ -727,15 +727,19 @@ impl Mc {
         commands
     }
 
-    /// Scrolls the page that has the node `node` and shows by `dy`, from its top to its
-    /// last panel at the bottom of the text block, and aligns the texts
-    /// that came up: the core lays out no text below the edge.
+    /// Scrolls the page of the screen with the node `node` by `dy`, from its
+    /// top to its last panel at the bottom of the text block, and aligns the
+    /// texts that came up: the core lays out no text below the edge. The node
+    /// is of the page that shows, or of one that still fades out over it.
     pub(crate) fn scroll_page(&mut self, node: &str, dy: f64) -> Result<(), ClientError> {
         let over =
-            |n: &String| wheel_id(n) == node || node.starts_with(&format!("{}-", panels_id(n)));
-        let shown = self
-            .screens()
-            .find_map(|(_, page)| page.cloned().filter(over));
+            |n: &&String| wheel_id(n) == node || node.starts_with(&format!("{}-", panels_id(n)));
+        let screen = (self.scenes.keys().find(over))
+            .and_then(|page| self.home(page))
+            .map(|output| &output.name);
+        let shown = (self.screens())
+            .find(|(output, _)| Some(&output.name) == screen)
+            .and_then(|(_, page)| page.cloned());
         let Some(name) = shown else {
             return Ok(());
         };

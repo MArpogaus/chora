@@ -492,3 +492,15 @@ fn give_takes_the_window_in_sight_and_never_a_hidden_one() {
         assert_eq!(to("s2").is_some(), want.is_some(), "{page}");
     }
 }
+
+/// A page that leaves fades out over the one that comes and still has the
+/// pointer: a turn of the wheel right after a turn of the page did nothing.
+#[test]
+fn the_wheel_right_after_a_turn_scrolls_the_page_that_comes() {
+    let (mut mc, _model) = crate::testing::mc("wheel-turn", [1280, 720]);
+    mc.show("agenda", true).unwrap();
+    mc.show("mission", true).unwrap();
+    mc.scroll_page(&crate::wheel_id("agenda"), 24.0).unwrap();
+    assert!(mc.scroll["mission"] > 0.0, "it scrolls");
+    assert!(!mc.scroll.contains_key("agenda"), "the one that left stays");
+}
