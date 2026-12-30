@@ -32,6 +32,7 @@ impl Wm {
     ) -> Result<bool, ClientError> {
         let previous = self.focused.clone();
         let mut window = Window::new(surface, app_id, title);
+        window.percent = self.percent();
         window.icon = window_icon(&mut self.icons, window.app_id.as_deref());
         window.desktop = self.kept.get(surface).map_or(self.desktop, |k| k.desktop);
         if !self.kept.contains_key(surface) {

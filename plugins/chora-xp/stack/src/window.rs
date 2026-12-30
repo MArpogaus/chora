@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use crate::{
-    decoration::{self, Button, Frame, Look, SHADOW},
+    decoration::{self, Button, Frame, Look, SHADOW, Sized},
     theme::{Rect, Theme, pixel},
 };
 use chora_kit::wm::resize::Edges;
@@ -15,8 +15,8 @@ use chora_scene::{Command, Mesh, PropsUpdate, ToplevelState, Transform};
 pub const GRIP: i32 = 6;
 /// How far a corner reaches along its two edges, as on XP.
 const CORNER: i32 = 16;
-/// The smallest frame: XP keeps the buttons and a bit of the title.
-const MIN_FRAME: [i32; 2] = [112, Frame::Window.outer([0, 1])[1]];
+/// The least width of a frame: XP keeps the buttons and a bit of the title.
+const MIN_WIDTH: i32 = 112;
 
 /// The edges under a point of the scene: within `inside` pixels inside a
 /// frame or [`GRIP`] pixels outside it. Near a corner both of its edges
@@ -81,6 +81,8 @@ pub struct Window {
     pub pressed: Option<Button>,
     /// The button of the title bar under the pointer.
     pub hovered: Option<Button>,
+    /// The text size of its caption, in percent.
+    pub percent: i32,
 }
 
 impl Window {
@@ -103,6 +105,7 @@ impl Window {
             turn: 0,
             pressed: None,
             hovered: None,
+            percent: 100,
         }
     }
 
@@ -114,8 +117,8 @@ impl Window {
 
     /// The kind of its frame.
     #[must_use]
-    pub fn frame(&self) -> Frame {
-        Frame::of(self.maximized())
+    pub fn frame(&self) -> Sized {
+        Frame::of(self.maximized()).sized(self.percent)
     }
 
     /// The width and height of the frame.
@@ -147,6 +150,7 @@ impl Window {
             maximized: self.maximized(),
             pressed: self.pressed,
             hovered: self.hovered,
+            percent: self.percent,
             framed: self.framed,
         }
     }
@@ -256,7 +260,7 @@ impl Window {
         let [x, y, w, h] = area;
         self.pos = [x, y];
         self.size = Some(if self.framed {
-            Frame::Maximized.inner([w, h])
+            Frame::Maximized.sized(self.percent).inner([w, h])
         } else {
             [w, h]
         });
@@ -286,7 +290,7 @@ impl Window {
         self.restore = None;
         self.pos = [x, y];
         let size = if self.framed {
-            Frame::Window.inner([w, h])
+            Frame::Window.sized(self.percent).inner([w, h])
         } else {
             [w, h]
         };
@@ -347,7 +351,8 @@ impl Window {
         if !self.framed {
             return [1, 1];
         }
-        MIN_FRAME
+        let frame = Frame::Window.sized(self.percent);
+        [frame.pixels(MIN_WIDTH), frame.outer([0, 1])[1]]
     }
 
     /// Asks for a new frame during a resize: the client gets a configure
@@ -355,7 +360,7 @@ impl Window {
     #[must_use]
     pub fn resize_to(&self, [_, _, w, h]: Rect, active: bool) -> Command {
         let size = if self.framed {
-            Frame::Window.inner([w, h])
+            Frame::Window.sized(self.percent).inner([w, h])
         } else {
             [w, h]
         };

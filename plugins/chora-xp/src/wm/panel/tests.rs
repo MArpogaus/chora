@@ -199,3 +199,23 @@ fn what_xp_draws_follows_the_text_size() {
     assert_eq!(wm.screens.first().unwrap().usable()[3], height - 30);
     assert_eq!(wm.reserved["X"], 30);
 }
+
+/// The caption of an open window grows over its client, which keeps its
+/// size; a maximized window gives its client the room that is left.
+#[test]
+fn the_captions_follow_the_text_size() {
+    let (mut wm, _) = wm_on_fake_core("text-size-captions");
+    window(&mut wm, "s1", 0);
+    window(&mut wm, "s2", 0);
+    let area = wm.work_area();
+    wm.windows[1].maximize(area);
+    let file = wm.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut wm, &file, "appearance.text_size", 150);
+    assert_eq!(wm.windows[0].size, Some([300, 200]));
+    assert_eq!(wm.windows[0].outer(), [308, 200 + 4 + 39 + 4]);
+    let [_, _, width, height] = wm.work_area();
+    assert_eq!(wm.windows[1].size, Some([width, height - 39]));
+    chora_kit::testing::set_system(&mut wm, &file, "appearance.text_size", 100);
+    assert_eq!(wm.windows[0].outer(), [308, 234]);
+    assert_eq!(wm.windows[1].size, Some([area[2], area[3] - 26]));
+}

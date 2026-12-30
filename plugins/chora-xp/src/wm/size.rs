@@ -60,6 +60,30 @@ impl Wm {
         }
     }
 
+    /// The text size in whole percent, for the captions of the windows.
+    pub(super) fn percent(&self) -> i32 {
+        i32::from(self.settings.value.common.system.appearance.percent())
+    }
+
+    /// Gives the windows their captions in a new text size, once the
+    /// screens know the room above the taskbar: a client keeps its size,
+    /// but for a frame that would leave the screen or that fills it.
+    pub(super) fn grow_captions(&mut self) -> Vec<Command> {
+        let percent = self.percent();
+        let mut commands = Vec::new();
+        for window in &mut self.windows {
+            window.percent = percent;
+            let active = self.focused.as_deref() == Some(window.surface.as_str());
+            commands.extend(window.style(&mut self.theme, active));
+        }
+        for output in self.screens.names() {
+            let area = super::screen::usable(self.screens.named(&output));
+            let windows = self.windows_on(&output);
+            commands.extend(self.keep_inside(&windows, area));
+        }
+        commands
+    }
+
     /// Shows what is open in a new text size: the dialogs grow where they
     /// stand, a menu closes.
     pub(super) fn follow_size(&mut self) -> Vec<Command> {

@@ -505,8 +505,12 @@ impl Wm {
     /// states.
     pub(super) fn configure(&mut self) -> Vec<Command> {
         let config = self.settings.value.clone();
+        let captions = self.windows.iter().any(|w| w.percent != self.percent());
         let mut commands = self.follow_size();
         commands.extend(self.set_taskbar(config.taskbar));
+        if captions {
+            commands.extend(self.grow_captions());
+        }
         (self.effects).set_toggles(config.effects, config.common.system.effects);
         self.notepad = apps::system_editors(config.editor.as_deref());
         for panel in &mut self.panels {
