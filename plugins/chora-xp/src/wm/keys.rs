@@ -66,7 +66,8 @@ impl Host for Acting<'_> {
     }
 
     fn keys(&mut self) -> Result<(), Infallible> {
-        self.commands.extend(self.wm.open_help(help::KEYBOARD));
+        self.commands
+            .extend(self.wm.open_help(help::KEYBOARD, None));
         Ok(())
     }
 

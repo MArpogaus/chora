@@ -134,7 +134,7 @@ mod tests {
         apply(&mut wm, commands);
         assert!(wm.panels.is_empty() && !wm.panel_active());
         assert!(wm.escape_target().is_none(), "Escape does not reach it");
-        let commands = wm.open_help(0);
+        let commands = wm.open_help(0, None);
         apply(&mut wm, commands);
         let tasks = |wm: &mut Wm| wm.bars()[0].tasks.len();
         assert_eq!(tasks(&mut wm), 1, "{HELP_TASK} is here");

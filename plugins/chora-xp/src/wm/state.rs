@@ -503,7 +503,7 @@ mod tests {
     #[test]
     fn escape_shuts_the_newest_surface_first() {
         let (mut wm, _methods) = wm_on_fake_core("state-escape-order");
-        let commands = wm.open_help(0);
+        let commands = wm.open_help(0, None);
         wm.apply(commands).unwrap();
         wm.method("start_menu", json!({"open": true})).unwrap();
         let ids = open_ids(&wm);
@@ -527,7 +527,7 @@ mod tests {
     #[test]
     fn the_texts_are_the_runs_xp_painted() {
         let (mut wm, _methods) = wm_on_fake_core("state-texts");
-        let commands = wm.open_help(0);
+        let commands = wm.open_help(0, None);
         wm.apply(commands).unwrap();
         let state = wm.state().unwrap();
         let texts = state["texts"].as_array().expect("texts");

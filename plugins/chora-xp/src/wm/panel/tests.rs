@@ -64,7 +64,7 @@ fn the_taskbar_lists_the_windows_and_the_dialogs() {
     window(&mut wm, "s2", 0);
     window(&mut wm, "s3", 1);
     wm.opened.swap(0, 1);
-    let _ = wm.open_help(0);
+    let _ = wm.open_help(0, None);
     let help = super::super::HELP_TASK;
     assert_eq!(tasks(&mut wm), ["s2", "s1", help]);
     let _ = wm.turn_to(1);

@@ -94,7 +94,7 @@ impl Wm {
             Action::LogOff => self.open_dialog(Mode::LogOff, output),
             Action::TurnOff => self.open_dialog(Mode::TurnOff, output),
             Action::Set(setting) => self.set(setting, output),
-            Action::Help => self.open_help(0),
+            Action::Help => self.open_help(0, output),
         }
     }
 
@@ -163,9 +163,16 @@ impl Wm {
         })
     }
 
-    /// Help and Support on a topic, in the middle of the work area, or the
-    /// open one on top, showing that topic.
-    pub(super) fn open_help(&mut self, topic: usize) -> Vec<Command> {
+    /// The output that the person works on, for what a key opens.
+    fn output_in_use(&mut self) -> Option<String> {
+        let first = self.rt.outputs_in_use_first().ok()?.into_iter().next();
+        first.map(|output| output.name)
+    }
+
+    /// Help and Support on a topic, in the middle of the work area of an
+    /// output, without one of the one in use, or the open one on top,
+    /// showing that topic.
+    pub(super) fn open_help(&mut self, topic: usize, output: Option<&str>) -> Vec<Command> {
         let is_open = |p: &Panel| matches!(p, Panel::Help(_));
         self.fetch_panel(is_open);
         for panel in &mut self.panels {
@@ -177,7 +184,9 @@ impl Wm {
             let rows = help::rows(&self.settings.value.common.bindings, |binding| {
                 self.rt.holds(binding)
             });
-            let panel = HelpDialog::new(topic, rows, self.work_area());
+            let output = output.map(String::from).or_else(|| self.output_in_use());
+            let area = screen::usable(self.screens.on(output.as_deref()));
+            let panel = HelpDialog::new(topic, rows, area);
             self.open_panel(Panel::Help(panel))
         })
     }
