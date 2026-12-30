@@ -1554,6 +1554,79 @@ pub(crate) mod tests {
         assert_eq!(wayland.modifiers().len(), told, "a letter changes none");
     }
 
+    /// Ctrl+Alt+Escape resets the core while the keys are down. Whoever had
+    /// the keyboard before, a window, a node or a launcher: the window that
+    /// gets it hears that they go up, and the next letter is a letter.
+    #[test]
+    fn the_keys_of_the_reset_stick_in_no_window() {
+        for before in ["window", "node", "launcher"] {
+            let (mut core, mut wayland, _window, mut wm, mut xp) = window_and_menu();
+            let second = wayland.toplevel(&mut core, "second");
+            let attach = json!([{"attach": {"surface": "s2", "parent": "root"}},
+                {"focus": {"surface": "s2"}}]);
+            apply(&mut wm, &mut core, &attach);
+            match before {
+                "node" => apply(&mut xp, &mut core, &focus_node(Some("menu"))),
+                "launcher" => drop(wayland.launcher(&mut core)),
+                _ => wayland.commit(&mut core, &second),
+            }
+            for key in [CTRL, ALT, ESCAPE] {
+                press(&mut core, key, true);
+            }
+            assert_eq!(core.state.focused_surface(), Some("s1"), "{before}: reset");
+            for key in [ESCAPE, ALT, CTRL] {
+                press(&mut core, key, false);
+            }
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.modifiers().last(), Some(&0), "{before}");
+            let keys = wayland.key_serials().len();
+            tap(&mut core, A);
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.key_serials().len(), keys + 2, "{before}: a letter");
+        }
+    }
+
+    /// A look dies in the middle of a drag with Super: the window hears
+    /// that Super goes up, and the next click is a click.
+    #[test]
+    fn a_look_that_dies_in_a_super_drag_leaves_no_key_and_no_button_down() {
+        for tap_too in [false, true] {
+            let (mut core, mut wayland, window, _wm, mut xp) = window_and_menu();
+            wayland.attach(&mut core, &window, (400, 300));
+            xp.ok(
+                &mut core,
+                "input.grab",
+                json!({"binding": "Super+BTN_LEFT"}),
+            );
+            if tap_too {
+                xp.ok(&mut core, "input.grab", json!({"binding": "Super+Super_L"}));
+            }
+            move_to(&mut core, 200.0, 200.0);
+            press(&mut core, SUPER, true);
+            click(&mut core, true);
+            move_to(&mut core, 210.0, 200.0);
+            assert!(core.state.button_grab.is_some(), "the drag runs");
+            drop(xp);
+            core.dispatch();
+            assert!(core.state.button_grab.is_none(), "the look is gone");
+            click(&mut core, false);
+            press(&mut core, SUPER, false);
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.modifiers().last(), Some(&0), "tap {tap_too}");
+            wayland.take_pointer_events();
+            click(&mut core, true);
+            click(&mut core, false);
+            wayland.roundtrip(&mut core);
+            let buttons: Vec<bool> = (wayland.take_pointer_events().iter())
+                .filter_map(|event| match event {
+                    crate::testing::wayland::PointerEvent::Button { pressed, .. } => Some(*pressed),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(buttons, [true, false], "tap {tap_too}");
+        }
+    }
+
     /// The lone tap of Super belongs to a look, and the window still knows
     /// whether Super is down: a program that starts with Super held gets
     /// no Super+letter after the release.
