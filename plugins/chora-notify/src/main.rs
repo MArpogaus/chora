@@ -220,6 +220,8 @@ struct Notify {
     pending: Vec<Request>,
     queue: Queue,
     card: Option<(Note, Card)>,
+    /// The factor of the text size in which the card shows.
+    zoom: f64,
     /// When the card that fades out is taken away.
     leaving: Option<Instant>,
     /// The output and the box of the open chat of the HUD host, which the
@@ -282,7 +284,7 @@ impl Plugin for Notify {
                 self.printer.gone(&name);
                 self.after(&[])?
             }
-            event if system::changed(&event) => self.redraw()?,
+            event if system::changed(&event) && self.is_resized() => self.redraw()?,
             _ => Vec::new(),
         };
         self.apply(commands)
@@ -460,6 +462,7 @@ impl Notify {
             ids,
             pending: Vec::new(),
             card: None,
+            zoom: 1.0,
             leaving: None,
             chat: None,
             question: None,
@@ -512,6 +515,16 @@ impl Notify {
     /// Applies a transaction, with the logical sizes of the pictures.
     fn apply(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
         self.theme.apply(&mut self.rt.conn, commands)
+    }
+
+    /// The factor of the text size of the person.
+    fn zoom(&self) -> f64 {
+        system::load_beside(self.settings.file()).appearance.zoom()
+    }
+
+    /// Whether the card shows in another text size than the settings say.
+    fn is_resized(&self) -> bool {
+        (self.zoom() - self.zoom).abs() > f64::EPSILON
     }
 
     /// The output that shows the card, in the units of the card, which
@@ -634,7 +647,8 @@ impl Notify {
     /// The commands that create the card of a notification, on the output
     /// `on` when it is there.
     fn show(&mut self, note: Note, on: Option<&str>) -> Result<Vec<Command>, ClientError> {
-        let zoom = system::load_beside(self.settings.file()).appearance.zoom();
+        let zoom = self.zoom();
+        self.zoom = zoom;
         let Some((output, scale)) = self.output(on, zoom)? else {
             return Ok(Vec::new());
         };
