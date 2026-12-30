@@ -663,13 +663,22 @@ impl Agent {
         self.reply = Some((speech, stop, inject));
     }
 
-    /// A prompt for a sub-agent said to it by name; none cancels.
+    /// A prompt for a sub-agent said to it by name; none cancels. The agent
+    /// says so when the sub-agent is gone.
     fn to_agent(&self, name: &str, text: Option<&str>) {
         let Some(agents) = &self.agents else { return };
-        log::info(&match text {
+        let answer = match text {
             Some(text) => agents.prompt(name, text),
             None => agents.cancel(name),
-        });
+        };
+        log::info(&answer);
+        if answer.starts_with("error") {
+            let ended = &self.core.config().phrases.agent_ended;
+            let text = ended.replace("{name}", &agents::title(name));
+            let voice = String::new();
+            let said = agents::Event::Said { voice, text };
+            let _ = self.tx.send(Input::Agent(said));
+        }
     }
 
     fn stop_code(&self) {
@@ -965,6 +974,25 @@ mod tests {
         assert_eq!(told(Some(true)), [true], "nobody heard of the mute");
         assert_eq!(told(Some(true)).len(), 0, "nothing changed");
         assert_eq!(told(Some(false)), [false]);
+    }
+
+    /// Words to a helper whose process has ended went nowhere without a
+    /// sign: the agent says that it is gone.
+    #[test]
+    fn words_to_a_helper_that_is_gone_are_answered() {
+        let (mut run, _llm) = agent();
+        let data = chora_kit::testing::TempDir::new("chora-voice-gone");
+        let tx = run.agent.tx.clone();
+        let agents = agents::Agents::new(&Config::default(), data.to_path_buf(), tx);
+        run.agent.agents = Some(agents);
+        let (name, text) = ("coder".to_owned(), "do this".to_owned());
+        let prompt = Effect::AgentPrompt { name, text };
+        run.agent.effect(prompt).unwrap();
+        let said = run.rx.try_iter().find_map(|input| match input {
+            Input::Agent(agents::Event::Said { text, .. }) => Some(text),
+            _ => None,
+        });
+        assert_eq!(said.as_deref(), Some("Coder has ended."));
     }
 
     /// Without a HUD plugin the dot is the only sign: with a muted mic it
