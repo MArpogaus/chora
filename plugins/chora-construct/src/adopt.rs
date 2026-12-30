@@ -474,6 +474,10 @@ impl Construct {
         let Some(size) = follows_buffer(self.panes[i].size, size) else {
             return Ok(());
         };
+        let most = [size[0].min(self.lens.w), size[1].min(self.lens.h)];
+        if follows_buffer(most, size).is_some() && self.loose.remove(surface) {
+            return self.size_pane(i, most);
+        }
         let lands = self.lands_now(i);
         self.panes[i].size = size;
         let mut commands = self.placed(&self.panes[i]);

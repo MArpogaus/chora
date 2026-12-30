@@ -62,3 +62,21 @@ fn a_dialog_of_another_program_leaves_the_person_where_they_are() {
     assert_eq!(construct.inside().as_deref(), Some("s2"));
     assert!(construct.panes.iter().any(|p| p.window() == Some("s4")));
 }
+
+/// The dialog of GTK for a file name chose 983 pixels on a screen of 800,
+/// with the field for the name above the edge: it gets the screen at most.
+#[test]
+fn a_dialog_is_no_larger_than_the_screen() {
+    let (mut construct, core) = full_view("dialog-tall");
+    opens(&mut construct, &core, "s4", "s1");
+    let whole = [construct.lens.w, construct.lens.h];
+    let [w, h] = [whole[0] - 80.0, whole[1]];
+    construct.resize("s4", [w, h - 40.0]).unwrap();
+    assert_eq!(construct.panes[2].size, [w, h - 40.0], "its own size");
+    let said = core.record(|_, params| Some(params.to_string()));
+    construct.resize("s4", [w, h + 183.0]).unwrap();
+    let asked = format!(r#""size":[{w},{h}],"states":["maximized""#);
+    let said = said.lock().unwrap().join("\n");
+    assert!(said.contains(&asked), "{said}");
+    assert_eq!(construct.panes[2].size, [w, h]);
+}

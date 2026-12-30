@@ -1,7 +1,7 @@
 //! The dialogs of a window of the construct: a window with an xdg parent
-//! stands before that parent at the size that it chooses, however full the
-//! view is, and takes the camera and the keyboard from the program that it
-//! belongs to.
+//! stands before that parent at the size that it chooses, up to that of the
+//! screen, however full the view is, and takes the camera and the keyboard
+//! from the program that it belongs to.
 
 use super::{ClientError, Construct, Hold, Instant, PaneFile};
 use chora_kit::wm::Created;

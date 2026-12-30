@@ -377,7 +377,7 @@ impl Construct {
     }
 
     /// Gives the pane `i` a size, and its window with it.
-    fn size_pane(&mut self, i: usize, size: [f64; 2]) -> Result<(), ClientError> {
+    pub(crate) fn size_pane(&mut self, i: usize, size: [f64; 2]) -> Result<(), ClientError> {
         self.panes[i].size = size;
         let pane = &self.panes[i];
         let mut commands = self.placed(pane);
