@@ -348,7 +348,8 @@ impl Wayland {
         self.roundtrip(core);
     }
 
-    fn from_socket(core: &mut Core, ours: UnixStream) -> Self {
+    /// The client of a connection that the core took already.
+    pub fn from_socket(core: &mut Core, ours: UnixStream) -> Self {
         let conn = Connection::from_socket(ours).expect("a connection");
         let queue = conn.new_event_queue();
         conn.display().get_registry(&queue.handle(), ());

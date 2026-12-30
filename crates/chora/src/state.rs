@@ -235,6 +235,9 @@ pub struct State {
     /// The windows that changed since the plugins last heard of them, and
     /// whether their `surface.created` was out by then.
     pub changed_surfaces: std::collections::BTreeMap<String, bool>,
+    /// When the core began to read the clients, and how often each of them
+    /// changed a surface since, see [`State::end_flood`].
+    pub reading: (Instant, HashMap<ClientId, u32>),
     /// The requests of the clients; [`State::read_clients`] takes them.
     pub(crate) display: Rc<RefCell<Display<State>>>,
     pub loop_handle: LoopHandle<'static, State>,
@@ -472,6 +475,7 @@ impl State {
         self.drop_ended_clients();
         let display = Rc::clone(&self.display);
         if let Ok(mut display) = display.try_borrow_mut() {
+            self.reading = (Instant::now(), HashMap::new());
             display.dispatch_clients(self)?;
         }
         Ok(())
@@ -562,6 +566,7 @@ impl State {
             idle_notifier_state,
             idle_inhibitors: Vec::new(),
             changed_surfaces: std::collections::BTreeMap::new(),
+            reading: (Instant::now(), HashMap::new()),
             foreign_toplevel_list_state: toplevel_list,
             foreign_toplevels: HashMap::new(),
             foreign_toplevel_manager_state: ForeignToplevelManagerState::new(&dh),
@@ -1939,6 +1944,37 @@ mod tests {
         for button_state in [ButtonState::Pressed, ButtonState::Released] {
             crate::input::press_button(&mut core.state, 272, button_state, InputTime::now(), false);
         }
+    }
+
+    /// One program that never waits must not cost everyone the session.
+    #[test]
+    fn a_client_that_sends_without_a_pause_ends_alone() {
+        use std::io::Write as _;
+        let mut core = Core::new();
+        let (ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+        core.state
+            .display_handle
+            .insert_client(theirs, std::sync::Arc::new(super::ClientState::default()))
+            .unwrap();
+        let mut raw = ours.try_clone().unwrap();
+        let mut wayland = Wayland::from_socket(&mut core, ours);
+        let window = wayland.toplevel(&mut core, "flood");
+        let commit = [window.surface.id().protocol_id(), 8 << 16 | 6];
+        let commits = commit.map(u32::to_ne_bytes).concat().repeat(512);
+        raw.set_nonblocking(false).unwrap();
+        let start = std::time::Instant::now();
+        let flood = std::thread::spawn(move || {
+            while start.elapsed().as_secs() < 8 {
+                raw.write_all(&commits)?;
+            }
+            std::io::Result::Ok(())
+        });
+        while !flood.is_finished() {
+            core.dispatch();
+        }
+        assert!(start.elapsed().as_secs() < 6, "{:?}", start.elapsed());
+        assert!(flood.join().unwrap().is_err(), "the core hung up");
+        Wayland::connect(&mut core).roundtrip(&mut core);
     }
 
     /// A program whose title runs on fills no output: each plugin hears of
