@@ -3462,6 +3462,40 @@ echo "Volume: 0.40""#;
         assert_eq!((before, asked().lines().count()), (2, 2));
     }
 
+    /// A waybar that does not end when it is asked to is ended, so that the
+    /// session has a panel again.
+    #[test]
+    fn a_waybar_that_hangs_makes_room_for_the_next() {
+        if !has_jq() {
+            return;
+        }
+        let waybar = r#"trap '' TERM
+echo starts >>"$(dirname "$0")/log"
+while [ -d "$(dirname "$0")" ]; do sleep 0.1; done"#;
+        let bin = bin("hangs", true, &[("choractl", CHORACTL), ("waybar", waybar)]);
+        outputs(&bin, &["A"], &["A", "B"]);
+        let dir = waybar_dir();
+        let mut script = command(&bin, "waybar.sh", &[dir.to_str().expect("a path")], "C")
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("the script starts");
+        let starts = |count: usize| {
+            let log = || std::fs::read_to_string(bin.join("log")).unwrap_or_default();
+            let start = Instant::now();
+            while log().lines().count() < count && start.elapsed() < Duration::from_secs(12) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            log().lines().count() == count
+        };
+        let first = starts(1);
+        outputs(&bin, &["A"], &["A", "B", "C"]);
+        crate::theme::signal(script.id(), "USR1");
+        let second = starts(2);
+        crate::theme::signal(script.id(), "TERM");
+        let _ = script.wait();
+        assert!(first && second, "no panel after the one that hung");
+    }
+
     /// The bar started 22 processes a second at rest: each module asked every
     /// 1 to 5 seconds. Now the signals tell of a change, and a module asks
     /// again every 30 seconds.
