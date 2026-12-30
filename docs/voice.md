@@ -782,7 +782,7 @@ call may fail at first; chora-assistant repeats it every 250 ms, up to 20
 times. The
 indicator node signals without a HUD: with `indicator`, a dot of 12
 pixels in a corner of the first output, under `screen:OUTPUT`, in the
-color of the state (input `pass`). `offset` is its distance from the
+color of the state (input `pass`), and in that of `sleeping` while a muted mic hears nothing. `offset` is its distance from the
 corner. The `hud` thread places it once per connection, and again
 when `indicator` changes.
 
