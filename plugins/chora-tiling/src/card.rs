@@ -19,6 +19,7 @@ use chora_kit::{
     },
     volume::Reading,
     words::Language,
+    zoom::enlarge,
 };
 use chora_scene::{Border, Command, InputMode, NodeKind, PropsUpdate, ipc::ClientError};
 
@@ -57,6 +58,8 @@ pub struct Card {
     pub check: Instant,
     /// The names that stand in the middle of the rows with steps.
     names: Vec<String>,
+    /// How many times its own size the card shows.
+    zoom: f64,
 }
 
 /// What the card shows, and how.
@@ -186,7 +189,12 @@ fn draw(parent: &str, output: [f64; 2], shown: &Shown) -> Vec<Command> {
             CARD,
             keys::shade(output, shown.colors),
         ),
-        create(&node("scrim"), NodeKind::Rect, CARD, keys::scrim(output)),
+        create(
+            &node("scrim"),
+            NodeKind::Rect,
+            CARD,
+            keys::scrim(output, 1.0),
+        ),
         keys::glass(&node("panel"), CARD, origin, size(), shown.colors),
         create(&body, NodeKind::Group, CARD, PropsUpdate::at(origin)),
         text(
@@ -454,18 +462,29 @@ impl Tiling {
             return self.hide_sheets();
         }
         self.hide_sheets()?;
-        let Some((output, size)) = self.wm.current_output() else {
-            return Ok(());
-        };
         self.volume.refresh();
         self.card = Some(Card {
             list: List::open(&mut self.rt.conn),
             sound: None,
             check: Instant::now(),
             names: Vec::new(),
+            zoom: 1.0,
         });
+        self.show_card()
+    }
+
+    /// Draws the card on the current output and gives it the keyboard.
+    fn show_card(&mut self) -> Result<(), ClientError> {
+        let Some((output, size, zoom)) = self.sheet_room(keys::needs(size())) else {
+            self.card = None;
+            return Ok(());
+        };
+        if let Some(card) = self.card.as_mut() {
+            card.zoom = zoom;
+        }
         let nodes = self.shown().map(|shown| {
             let mut nodes = draw(&format!("screen:{output}"), size, &shown);
+            enlarge(&mut nodes, CARD, zoom);
             nodes.extend(paint(&shown, None));
             nodes
         });
@@ -473,10 +492,26 @@ impl Tiling {
         self.raise_sheet(CARD)
     }
 
+    /// Draws the open card again after a change of the settings: anew in
+    /// another text size, with the mark where it was.
+    pub(super) fn redraw_card(&mut self) -> Result<(), ClientError> {
+        let zoom = (self.sheet_room(keys::needs(size()))).map(|(.., zoom)| zoom);
+        if self.card.as_ref().map(|card| card.zoom) == zoom {
+            return self.paint_card();
+        }
+        let Some(card) = self.card.take() else {
+            return Ok(());
+        };
+        self.hide_sheets()?;
+        self.card = Some(card);
+        self.show_card()
+    }
+
     /// Applies the commands and puts the words in the middle of their parts.
     fn lay_out(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
         if self.apply_report(commands)? {
-            let moves = centre(&self.text_widths());
+            let zoom = self.card.as_ref().map_or(1.0, |card| card.zoom);
+            let moves = centre(&self.text_widths(zoom));
             self.apply(moves)?;
         }
         let names = self.shown().map(|shown| shown.names());
@@ -486,12 +521,13 @@ impl Tiling {
         Ok(())
     }
 
-    /// The width that the renderer gave each text node, by its id.
-    pub(super) fn text_widths(&mut self) -> HashMap<String, f64> {
+    /// The width that the renderer gave each text node, by its id, in the
+    /// units of a sheet that shows `zoom` times its own size.
+    pub(super) fn text_widths(&mut self, zoom: f64) -> HashMap<String, f64> {
         let nodes = self.query("kind:text").unwrap_or_default();
         let width = |n: &serde_json::Value| {
             let rect = n["rects"].as_object()?.values().next()?;
-            Some((n["id"].as_str()?.to_owned(), rect.get(2)?.as_f64()?))
+            Some((n["id"].as_str()?.to_owned(), rect.get(2)?.as_f64()? / zoom))
         };
         nodes.iter().filter_map(width).collect()
     }

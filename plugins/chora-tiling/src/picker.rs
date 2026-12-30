@@ -63,11 +63,12 @@ pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
         return;
     }
     let outputs = conn.outputs().unwrap_or_default();
+    let bar = chora_kit::system::load().appearance.zoom();
     let scrim = |output: &OutputInfo| Command::Create {
         id: format!("{SCRIM}{}-{}", output.name, std::process::id()),
         kind: NodeKind::Rect,
         parent: format!("screen:{}", output.name),
-        props: keys::scrim(output.size.map(f64::from)),
+        props: keys::scrim(output.size.map(f64::from), bar),
     };
     if conn.apply(outputs.iter().map(scrim).collect()).is_err() {
         return;

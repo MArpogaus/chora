@@ -38,6 +38,8 @@ pub struct Style {
     /// Where the words of the rows begin, in pixels from the left edge of
     /// the screen; the box stands in the middle of the screen without it.
     pub words_at: Option<f64>,
+    /// The text size in percent, which the rows and the pads take too.
+    pub percent: u16,
 }
 
 /// The byte of a channel from 0 to 1, rounded.
@@ -56,7 +58,8 @@ pub fn hex(color: [f64; 4]) -> String {
 
 impl Style {
     /// The config of fuzzel, under a comment that says who writes it. Its
-    /// line height is in points: 21 are a row of 28 pixels.
+    /// line height is in points: 21 are a row of 28 pixels. The width is in
+    /// characters, so it grows with them.
     #[must_use]
     pub fn config(&self, writer: &str) -> String {
         let [background, text, muted, accent, border] = [
@@ -68,21 +71,23 @@ impl Style {
         ]
         .map(hex);
         let [selection, chosen] = self.selection.map(hex);
+        let sized = |size: u32| f64::from(size) * f64::from(self.percent) / 100.0;
+        let pad = |size: u32| sized(size).round();
         let place = self.words_at.map_or_else(String::new, |x| {
-            let margin = (x - f64::from(PAD) - 1.0).max(0.0);
+            let margin = (x - pad(PAD) - 1.0).max(0.0);
             format!("anchor=left\nx-margin={margin:.0}\n")
         });
         format!(
             "# {writer}\n\
              [main]\n\
-             font=Inter:pixelsize=14\n\
+             font=Inter:pixelsize={font}\n\
              prompt=\"{START}  \"\n\
              width=36\n\
              lines=9\n\
-             horizontal-pad={PAD}\n\
-             vertical-pad=16\n\
-             inner-pad=8\n\
-             line-height=21\n\
+             horizontal-pad={}\n\
+             vertical-pad={}\n\
+             inner-pad={}\n\
+             line-height={line}\n\
              icons-enabled=no\n\
              {place}\
              \n\
@@ -102,7 +107,12 @@ impl Style {
              [border]\n\
              width=1\n\
              radius={}\n",
+            pad(PAD),
+            pad(16),
+            pad(8),
             self.radius,
+            font = sized(14),
+            line = sized(21),
             START = Word::StartAProgram.text(Language::of_session()),
         )
     }
@@ -281,6 +291,7 @@ mod tests {
         border: [0.0, 0.0, 0.0, 0.5],
         radius: 16,
         words_at: None,
+        percent: 100,
     };
 
     /// The menus of every look have the type of the interface, a row of 28
@@ -296,6 +307,20 @@ mod tests {
             "border=00000080",
             "width=1",
             "radius=16",
+        ] {
+            assert!(text.lines().any(|l| l == line), "{line} is not in {text}");
+        }
+    }
+
+    /// The rows and the pads grow with the letters.
+    #[test]
+    fn the_menus_take_the_text_size_of_the_person() {
+        let percent = 150;
+        let text = Style { percent, ..STYLE }.config("a test");
+        for line in [
+            "font=Inter:pixelsize=21",
+            "line-height=31.5",
+            "inner-pad=12",
         ] {
             assert!(text.lines().any(|l| l == line), "{line} is not in {text}");
         }

@@ -153,6 +153,12 @@ impl Appearance {
     pub fn percent(&self) -> u16 {
         self.text_size.unwrap_or(TEXT_SIZES[0])
     }
+
+    /// The size of the text as a factor, for [`crate::zoom`].
+    #[must_use]
+    pub fn zoom(&self) -> f64 {
+        f64::from(self.percent()) / 100.0
+    }
 }
 
 /// How the clocks of the looks read.

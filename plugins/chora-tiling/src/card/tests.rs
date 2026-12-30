@@ -220,3 +220,39 @@ fn the_terminal_row_shows_its_name_and_the_steps_that_there_are() {
     assert_eq!(of("foot"), (named("Foot"), [false, true].map(Some)));
     assert_eq!(of("kitty"), (named("Kitty"), [true, false].map(Some)));
 }
+
+/// The scale of the last card that tiling created on the fake core.
+fn scale_of(log: &chora_kit::testing::Log) -> Option<f64> {
+    let log = log.lock().unwrap();
+    let applied = (log.iter().rev()).filter_map(|line| line.strip_prefix("scene.apply "));
+    let mut commands = applied.filter_map(|params| {
+        let params: serde_json::Value = serde_json::from_str(params).ok()?;
+        serde_json::from_value::<Vec<Command>>(params["commands"].clone()).ok()
+    });
+    commands.find_map(|commands| {
+        commands.into_iter().find_map(|command| match command {
+            Command::Create { id, props, .. } if id == CARD => {
+                let place = props.transform.unwrap_or_default();
+                place.scale_2d().map(|(scale, _)| scale)
+            }
+            _ => None,
+        })
+    })
+}
+
+/// The text size of the person grows the card and all that is in it; the
+/// open card takes a new one at once, and on a small output it takes what
+/// fits.
+#[test]
+fn the_card_shows_in_the_text_size_of_the_person() {
+    let (mut tiling, log) = open_card("card-size");
+    assert_eq!(scale_of(&log), Some(1.0));
+    let file = tiling.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut tiling, &file, "appearance.text_size", 125);
+    assert!(tiling.card_open());
+    assert_eq!(scale_of(&log), Some(1.25));
+    chora_kit::testing::set_system(&mut tiling, &file, "appearance.text_size", 150);
+    let fits = 720.0 / keys::needs(size())[1];
+    assert_eq!(scale_of(&log), Some(fits));
+    assert!(fits > 1.25 && fits < 1.5, "{fits}");
+}

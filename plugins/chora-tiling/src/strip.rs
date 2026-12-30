@@ -11,7 +11,7 @@
 //! output, where its cells then count, and a box marks the slot that a tile
 //! gets at the pointer.
 
-use chora_kit::words::Language;
+use chora_kit::{words::Language, zoom::enlarge};
 use chora_scene::{Border, Command, Event, InputMode, NodeKind, PropsUpdate, ipc::ClientError};
 
 use crate::{
@@ -214,6 +214,8 @@ struct Strip {
     output: String,
     /// The left top corner of its output in scene coordinates.
     origin: [f64; 2],
+    /// How many times its own size the strip shows, by the text size.
+    zoom: f64,
     cells: Vec<Cell>,
     /// The cell under the pointer.
     lit: Option<usize>,
@@ -222,9 +224,14 @@ struct Strip {
 }
 
 impl Strip {
+    /// A point in scene coordinates in the units of the strip.
+    fn local(&self, point: [f64; 2]) -> [f64; 2] {
+        [0, 1].map(|axis| (point[axis] - self.origin[axis]) / self.zoom)
+    }
+
     /// The cell under a point in scene coordinates.
     fn at(&self, point: [f64; 2]) -> Option<usize> {
-        let local = [point[0] - self.origin[0], point[1] - self.origin[1]];
+        let local = self.local(point);
         self.cells
             .iter()
             .position(|c| crate::inside(c.place, local))
@@ -358,10 +365,13 @@ impl Tiling {
         floats: Option<bool>,
     ) -> Result<(), ClientError> {
         let tags = self.wm.tags_of(&output);
-        let (place, cells) = cells([w, h], &tags, floats, Language::of_session());
-        let nodes = draw(&format!("screen:{output}"), place, &cells, &self.colors);
+        let zoom = self.settings.value.common.system.appearance.zoom();
+        let room = [w, h].map(|side| side / zoom);
+        let (place, cells) = cells(room, &tags, floats, Language::of_session());
+        let mut nodes = draw(&format!("screen:{output}"), place, &cells, &self.colors);
+        enlarge(&mut nodes, STRIP, zoom);
         if self.apply_report(nodes)? {
-            let widths = self.text_widths();
+            let widths = self.text_widths(zoom);
             let mut shown: Vec<Command> = (cells.iter())
                 .filter_map(|c| Some(c.centre(*widths.get(&c.word_node())?)))
                 .collect();
@@ -377,6 +387,7 @@ impl Tiling {
             held.strip = Some(Strip {
                 output,
                 origin: [x, y],
+                zoom,
                 cells,
                 lit: None,
                 slot: None,
@@ -401,10 +412,9 @@ impl Tiling {
         if std::mem::replace(&mut strip.slot, now) == now {
             return Ok(());
         }
-        let [left, top] = strip.origin;
         let props = now.map_or_else(PropsUpdate::default, |[x, y, w, h]| PropsUpdate {
-            size: Some([w, h]),
-            ..PropsUpdate::at([x - left, y - top])
+            size: Some([w, h].map(|side| side / strip.zoom)),
+            ..PropsUpdate::at(strip.local([x, y]))
         });
         self.apply(vec![Command::Update {
             id: slot_node(),

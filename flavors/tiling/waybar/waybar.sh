@@ -30,6 +30,12 @@
 # on stderr and ends with 0, so that a session never draws two bars.
 # With a German locale words-de.json gives the bar its fixed words.
 # The clock reads 12 hours when clock.hours of the system settings says so.
+# The bar and its text are as large as appearance.text_size of the system
+# settings says, or as the largest size at which the doors fit beside each
+# other on the narrowest output of tiling (text_percent): they need 1280 pixels
+# at 100 percent, and 1400 in German. The height and each length of the style
+# are times the percent, the hairlines stay, and the icons come from their
+# large files (sized_style).
 # The file waybar.json in chora/tiling of the config directory, when it holds a
 # JSON object, is merged over the config of the flavor, `include` and `output`
 # excepted.
@@ -64,6 +70,36 @@ clock_config() {
     echo '{"clock": {"format": "{:%a %d %b %I:%M %p}"}}'
 }
 
+text_percent() {
+    wanted=$(choractl get appearance.text_size 2>/dev/null)
+    case $wanted in 125 | 150) ;; *) wanted=100 ;; esac
+    case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in de*) need=1400 ;; *) need=1280 ;; esac
+    fits=$(choractl outputs 2>/dev/null | jq -r --argjson wanted "$wanted" --argjson need "$need" --argjson tiling "${tiling:-[]}" \
+        '[.[] | select(.name as $n | $tiling | index($n)) | .size[0] * 100 / $need | floor] + [$wanted] | [min, 100] | max' 2>/dev/null)
+    echo "${fits:-$wanted}"
+}
+
+size_config() {
+    [ "$percent" = 100 ] && echo '{}' || echo "{\"height\": $((32 * percent / 100))}"
+}
+
+sized_style() {
+    awk -v percent="$1" '{
+        line = percent == 100 ? "" : $0
+        while (match(line, /[0-9]+px/)) {
+            size = substr(line, RSTART, RLENGTH - 2)
+            out = out substr(line, 1, RSTART - 1) (size == 1 ? size : size * percent / 100) "px"
+            line = substr(line, RSTART + RLENGTH)
+        }
+        if (percent != 100) {
+            $0 = out line
+            gsub(/\.svg"\), url/, "@2.svg\"), url")
+        }
+        out = ""
+        print
+    }'
+}
+
 words_config() {
     case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
     de*) cat "$dir/words-de.json" 2>/dev/null || echo "{}" ;;
@@ -72,12 +108,13 @@ words_config() {
 }
 
 prepare() {
+    percent=$(text_percent)
     jq -n --arg include "$dir/config.jsonc" --argjson outputs "${outputs:-[\"*\"]}" \
-        --argjson clock "$(clock_config)" --argjson words "$(words_config)" --argjson own "$(own_config)" \
-        '$words * $clock * $own + {include: [$include], output: $outputs}' >"$config"
+        --argjson clock "$(clock_config)" --argjson size "$(size_config)" --argjson words "$(words_config)" --argjson own "$(own_config)" \
+        '$words * $clock * $size * $own + {include: [$include], output: $outputs}' >"$config"
     # shellcheck disable=SC2174
     mkdir -p -m 700 "$style" "$style/icons"
-    cp "$dir/style.css" "$style/style.css"
+    sized_style "$percent" <"$dir/style.css" >"$style/style.css"
     from=$dir
     own=${XDG_CONFIG_HOME:-$HOME/.config}/chora/tiling
     made=$pids/theme
