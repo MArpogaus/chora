@@ -4,5 +4,4 @@ PartOf=graphical-session.target
 After=graphical-session.target
 
 [Timer]
-OnActiveSec=1
-OnUnitInactiveSec=15min
+OnCalendar=*:0/15

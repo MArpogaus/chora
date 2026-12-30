@@ -1012,8 +1012,9 @@ folder `demo/morning` holds such files for a demo, and `demo/morning/seed.sh DIR
 copies them with the date of today.
 
 The session "chora (mc)" of the login screen runs them: `system.py` as
-`chora-mc-system.service`, and `morning.py --agenda` at the start and
-every 15 minutes by `chora-mc-morning.timer`. The file
+`chora-mc-system.service`, and `morning.py --agenda` at each start of mc
+and every 15 minutes by `chora-mc-morning.timer`, also as the machine
+wakes. The file
 `~/.config/chora/mc.env` gives them their variables, one `NAME=value` per
 line. The session asks for no weather until `MC_WEATHER` names a place
 there. The directory `flavors/mc/` holds these units, the notices, the
