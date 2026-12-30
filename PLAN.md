@@ -9,7 +9,7 @@ notes tight. Push back on contradictions.
   What the users found is repaired or in the open list. The core does not leak (`reports/long-runs.md`). The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
 - **Steps 1 to 6 are done, 7 runs:** seventeen rounds, 28 users, each finding with its outcome in `reports/users-12-28.md`. The last
-  fifteen said "not yet". Ivo, Runa, Jonas and Nora miss text typed before a new window is there: first item of January.
+  fifteen said "not yet". Ivo, Runa, Jonas and Nora lost text typed at a start: measured, mostly the tool.
 - **Long runs** (`reports/long-runs.md`): done in all looks, again on 12-30 with the last code: all four looks green, two bugs of mc repaired.
 - **Package** from 9f90837cf (12-30): installs on a clean Fedora 44, all four looks start from it (gate-package-starts). It lies in
   `wt/fix/target/rpm-final`; once more only if code changes.
@@ -52,7 +52,7 @@ notes tight. Push back on contradictions.
 | 01-03 | hand-over |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
-After 3 January, first: text typed while a program or its list starts goes to that window. Then `switch::Walk` (kit) and `Switcher` (xp stack) step and forget windows in the same way: one of them. Windows that made way for the cube go back when it closes (Runa); the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. A view of all windows at once in construct (Emil): a new feature, needs a design and the owner's word. Panel and desktop turn neutral when a second look needs them.
+After 3 January: text typed at a start, only if the ZBook shows it (`reports/design-typed-at-a-start.md`). Then `switch::Walk` (kit) and `Switcher` (xp stack) step and forget windows in the same way: one of them. Windows that made way for the cube go back when it closes (Runa); the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. A view of all windows at once in construct (Emil): a new feature, needs a design and the owner's word. Panel and desktop turn neutral when a second look needs them.
 
 ## Decided by the session, to be told
 - "Structure first" covers what the owner gave no date; what the owner dated January stays there. Told on 12-26.

@@ -1,5 +1,24 @@
 # Design: text typed while a program starts (12-30, for January; nothing is built)
 
+## Measured first: the gap is small (12-30, release 9f90837cf, Fedora, idle machine, software drawing)
+
+One letter every 12 ms from the start on (`tools/typed/`). In every run that got the focus the letters from then on arrived whole and in order.
+
+| First letter that arrives, ms after the start | tiling | xp | construct | mc |
+|---|---|---|---|---|
+| terminal | 36-53 | 36-37 | 48-96, with windows open 261-278 | 60-120 |
+| GTK 3 window | 192-209 | 192-204 | not measured: gets no focus without the key | 204-240 |
+| program list: letters go to the window behind until | 26-130 | 14-31 | not measured | 26-39 |
+
+Typed like a hand (90 ms a letter), first letter 100 to 400 ms after the key, 16 words a look: tiling 16 whole, construct 15, mc 12 (the four at
+100 ms lack the first letter; a word in one burst at 100 ms was lost in 2 of 4).
+
+**So the reports overstate it.** The driver of the simulated users types a word in one burst. In the one log at hand that shows such starts
+(Ines) it came 170 to 270 ms after the key, on a busy machine. Real cases left: programs that take long to open (browser, office), a busy
+machine, construct with windows open. Measure on the ZBook before anything is built; perhaps construct's 270 ms is the better first step.
+
+## The design
+
 **Problem.** Letters typed right after a start go to the window before, or nowhere. It decided the "not yet" of Ivo, Runa, Jonas and Nora.
 
 **Today.** Keys go: safety keys, grabs, focused node, focused window (`crates/chora/src/input.rs:279`). A look could hold the keys on a node of its
