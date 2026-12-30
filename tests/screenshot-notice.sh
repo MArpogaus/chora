@@ -29,7 +29,7 @@ printf '%s\n' "\$*" >>"$work/calls"
 SH
 cat >"$work/bin/wl-copy" <<SH
 #!/bin/sh
-printf 'wl-copy\n' >>"$work/calls"
+printf 'wl-copy %s\n' "\$*" >>"$work/calls"
 SH
 chmod +x "$work/bin/grim" "$work/bin/date" "$work/bin/choractl" "$work/bin/wl-copy"
 env -u DBUS_SESSION_BUS_ADDRESS -u CHORA_NOTIFIER HOME="$work/home" \
@@ -42,9 +42,12 @@ grep -q "^call notify notify.show .*Screenshot saved.*$(basename "$file")" "$wor
     { echo "FAIL: no notify.show through choractl: calls $(cat "$work/calls" 2>/dev/null), stderr $(cat "$work/err")"; exit 1; }
 grep -qF "\"body\": \"$(basename "$file") in ~/Pictures/Screenshots\"" "$work/calls" ||
     { echo "FAIL: the notice does not name the file first and then its folder: $(cat "$work/calls")"; exit 1; }
-[ "$(tail -n 1 "$work/calls")" = wl-copy ] ||
+[ "$(tail -n 1 "$work/calls" | cut -d' ' -f1)" = wl-copy ] ||
     { echo "FAIL: the clipboard holds the notice back: $(cat "$work/calls")"; exit 1; }
 echo "ok: the notice shows before the picture goes to the clipboard"
+grep -qx "wl-copy --type image/png" "$work/calls" ||
+    { echo "FAIL: wl-copy has to guess what the picture is: $(cat "$work/calls")"; exit 1; }
+echo "ok: the clipboard hears that it is a picture"
 if grep -q CHORA_NOTIFIER "$repo/flavors/shared/screenshot.sh"; then
     echo "FAIL: screenshot.sh still reads CHORA_NOTIFIER, which no flavor sets"
     exit 1

@@ -50,6 +50,6 @@ fi || {
 }
 notice Screenshot "$saved" "$(place "$file")"
 if command -v wl-copy >/dev/null 2>&1; then
-    wl-copy <"$file" 2>/dev/null
+    wl-copy --type image/png <"$file" 2>/dev/null
 fi
 opens_when_pressed "$file"
