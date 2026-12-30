@@ -43,6 +43,7 @@ The packages of chora install `chora-voice` in `/usr/bin`, its unit
 `chora-voice.service` as a user unit, and the quadlets, networks and
 `pipewire/echo-cancel.conf` as examples in `/usr/share/chora/voice/`.
 With the package, link the quadlets from there and skip the build below:
+`mkdir -p ~/.config/containers/systemd` and then
 `ln -s /usr/share/chora/voice/quadlets/* ~/.config/containers/systemd/`.
 At the end, start the agent with `systemctl --user enable --now
 chora-voice`. The packages leave out `gufo.sh`.
