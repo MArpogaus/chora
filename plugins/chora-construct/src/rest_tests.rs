@@ -320,3 +320,22 @@ fn the_room_names_its_panes_and_none_while_the_names_are_hidden() {
     construct.frame().unwrap();
     assert!(!has(&core.model(), name));
 }
+
+#[test]
+fn the_view_of_all_windows_changes_no_other_room() {
+    let (mut construct, core, _, _) = started("other-screen-overview", true);
+    with_window(&mut construct, &core);
+    let looks = |core: &FakeCore| {
+        let pane = node(core, "construct-rest-two-construct-pane-s1").unwrap();
+        let fog = node(core, "construct-rest-two-construct-fog").unwrap();
+        (pane.props.effects, fog.props.uniforms)
+    };
+    let before = looks(&core);
+    construct.pose.x = 3000.0;
+    construct.toggle_overview().unwrap();
+    construct.frame().unwrap();
+    assert_eq!(looks(&core).1, before.1);
+    let haze = |looks: &(Vec<chora_scene::ShaderEffect>, _)| looks.0[0].uniforms["fade"].clone();
+    let (was, now): ((_, ()), (_, ())) = ((before.0, ()), (looks(&core).0, ()));
+    assert_eq!(haze(&now), haze(&was));
+}

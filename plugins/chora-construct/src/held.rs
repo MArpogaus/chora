@@ -11,7 +11,7 @@ use super::{
     rest::{Rest, twin_id},
     space, update,
 };
-use crate::adopt::follows_buffer;
+use crate::{adopt::follows_buffer, scene::notes_flown};
 
 /// Where a window lies on the screen of a resting camera, and its size.
 pub(crate) type Place = ([f64; 2], [f64; 2]);
@@ -87,10 +87,16 @@ impl Construct {
         let window = self.rests.on(name).and_then(Rest::window);
         let filled = |p: &Pane| p.window() == window && same(p.size, was);
         let held = window.and_then(|_| self.panes.iter().position(filled));
-        match held.filter(|_| !same(was, now)) {
-            Some(i) => self.size_pane(i, now),
-            None => Ok(()),
+        if same(was, now) {
+            return Ok(());
         }
+        let window = window.map(str::to_owned);
+        if let Some(before) = window.and_then(|w| self.full.get_mut(&w))
+            && same(*before, was)
+        {
+            *before = now;
+        }
+        held.map_or(Ok(()), |i| self.size_pane(i, now))
     }
 
     /// The commands of a change of the screens for the windows in full view:
@@ -116,6 +122,7 @@ impl Construct {
                 },
             ));
             commands.extend(moved(window, twin_id(left, FRONT), at));
+            commands.push(update(window, notes_flown(false)));
         }
         let inside = self.flown.as_ref().filter(|flown| flown.attached);
         let pane = inside.and_then(|f| self.panes.iter().find(|p| p.window() == Some(&f.surface)));
@@ -123,6 +130,7 @@ impl Construct {
             let (at, _) = place(&self.lens, pane.size);
             commands.push(removed(pane));
             commands.extend(moved(&pane.source, FRONT.into(), at));
+            commands.push(update(&pane.source, notes_flown(true)));
         }
         commands.push(update(
             LOOK,
@@ -188,6 +196,7 @@ impl Construct {
         };
         let mut commands = vec![removed(pane)];
         commands.extend(moved(&pane.source, pane.node(), [0.0; 2]));
+        commands.push(update(&pane.source, notes_flown(false)));
         self.rt.conn.apply(commands)
     }
 
@@ -198,6 +207,8 @@ impl Construct {
         if !self.rests.any() {
             return Ok(());
         }
+        let source = &self.panes[i].source;
+        self.rests.dialogs.retain(|_, dialog| dialog != source);
         if let Some(name) = self.rests.screen_with(&self.panes[i].source) {
             self.release_held(&name)?;
         }
@@ -206,6 +217,14 @@ impl Construct {
         let same = |a, b| follows_buffer(a, b).is_none();
         let filled = |rest: &Rest| same(pane.size, [rest.lens.w, rest.lens.h]);
         let fits = same(pane.size, here) || !self.rests.list.iter().any(filled);
+        let screens: Vec<_> = (self.rests.list.iter())
+            .map(|rest| [rest.lens.w, rest.lens.h])
+            .collect();
+        if let Some(before) = self.full.get_mut(&self.panes[i].source)
+            && screens.iter().any(|screen| same(*before, *screen))
+        {
+            *before = here;
+        }
         let own_size = self.loose.contains(&pane.source) && !self.full.contains_key(&pane.source);
         if fits || own_size || !pane.attached || self.seated(&pane.name) {
             return Ok(());

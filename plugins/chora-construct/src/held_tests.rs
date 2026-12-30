@@ -372,3 +372,109 @@ fn a_window_in_use_is_in_the_middle_of_the_screen_that_is_left() {
     let place = node(&core, "s1").unwrap().props.transform.translation_2d();
     assert_eq!(place, (80.0, 100.0));
 }
+
+fn flown_note(core: &FakeCore, id: &str) -> bool {
+    let meta = node(core, id).unwrap().props.meta;
+    meta.contains_key(crate::scene::FLOWN)
+}
+
+fn resized(construct: &mut Construct, screens: &Screens, at: usize, size: [i32; 2]) {
+    let mut output = screens.lock().unwrap()[at].clone();
+    output.size = size;
+    screens.lock().unwrap()[at] = output.clone();
+    construct.event(Event::OutputChanged { output }).unwrap();
+}
+
+/// A dialog of `s1`, which `one` has in full view, as the person is on `two`.
+fn dialog_opens(construct: &mut Construct, core: &FakeCore) {
+    chora_kit::testing::surface(&core.model(), "s3");
+    construct
+        .event(chora_kit::testing::created_child("s3", "s1"))
+        .unwrap();
+    settle(construct);
+}
+
+#[test]
+fn a_restart_brings_the_person_to_the_screen_and_the_window_of_before() {
+    let (construct, core, _) = both("held-restart");
+    assert!(!flown_note(&core, "s1") && flown_note(&core, "s2"));
+    drop(construct);
+    let mut again = on(&core, "held-restarted");
+    again.start().unwrap();
+    settle(&mut again);
+    assert_eq!(used(&again), "two");
+    assert_eq!(again.inside().as_deref(), Some("s2"));
+}
+
+#[test]
+fn a_window_of_a_screen_that_went_is_none_to_come_back_into() {
+    let (mut construct, core, screens) = both("held-note");
+    key(&mut construct, Own::NextScreen);
+    assert!(flown_note(&core, "s1") && !flown_note(&core, "s2"));
+    unplug(&mut construct, &screens, "two");
+    assert!(!flown_note(&core, "s2"));
+}
+
+#[test]
+fn a_dialog_that_closes_leaves_its_window_on_the_other_screen() {
+    let (mut construct, core, _) = both("held-dialog-close");
+    construct.fly_out().unwrap();
+    settle(&mut construct);
+    dialog_opens(&mut construct, &core);
+    construct.fly_into_window("s3").unwrap();
+    settle(&mut construct);
+    assert_eq!(construct.inside().as_deref(), Some("s3"));
+    core.model().lock().unwrap().scene.remove_surface("s3");
+    let surface = "s3".to_owned();
+    construct
+        .event(Event::SurfaceDestroyed { surface })
+        .unwrap();
+    settle(&mut construct);
+    assert_eq!(parent(&core, "s1"), REST_FRONT);
+    assert!(construct.inside().is_none());
+}
+
+/// A window waits for its dialog, which opened where nobody saw it.
+#[test]
+fn a_window_whose_dialog_opened_meanwhile_brings_the_person_to_the_dialog() {
+    let (mut construct, core, _) = both("held-dialog-waits");
+    dialog_opens(&mut construct, &core);
+    assert_eq!(construct.inside().as_deref(), Some("s2"));
+    key(&mut construct, Own::NextScreen);
+    assert_eq!(used(&construct), "one");
+    assert_eq!(construct.inside().as_deref(), Some("s3"));
+    construct.goes_to_its_screen("s2").unwrap();
+    settle(&mut construct);
+    construct.fly_into_window("s1").unwrap();
+    settle(&mut construct);
+    assert_eq!(construct.inside().as_deref(), Some("s1"), "only once");
+}
+
+#[test]
+fn the_size_of_the_used_screen_leaves_the_window_on_the_other_one_alone() {
+    let (mut construct, _core, screens) = both("held-other-size");
+    construct.size_pane(0, [800.0, 600.0]).unwrap();
+    resized(&mut construct, &screens, 1, [1600, 900]);
+    assert!((construct.panes[0].size[0] - 800.0).abs() < 1e-9);
+}
+
+#[test]
+fn the_end_of_full_screen_gives_the_size_of_the_screen_that_shows_the_window() {
+    let (mut construct, _core, screens) = both("held-full-ends");
+    resized(&mut construct, &screens, 0, [1600, 900]);
+    construct.size_pane(0, [1600.0, 900.0]).unwrap();
+    construct.full_screen("s1", true).unwrap();
+    fly(&mut construct, 0);
+    construct.full_screen("s1", false).unwrap();
+    assert!((construct.panes[0].size[0] - 800.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_dialog_on_a_larger_screen_grows_to_that_screen() {
+    let (mut construct, _core, screens) = both("held-dialog-grows");
+    resized(&mut construct, &screens, 0, [1600, 900]);
+    construct.loose.insert("s1".into());
+    construct.resize("s1", [1200.0, 700.0]).unwrap();
+    assert!(construct.loose.contains("s1"));
+    assert!((construct.panes[0].size[0] - 1200.0).abs() < 1e-9);
+}

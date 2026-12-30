@@ -545,8 +545,11 @@ impl Construct {
         if same(was, now) {
             return Vec::new();
         }
-        for before in self.full.values_mut().filter(|size| same(**size, was)) {
-            *before = now;
+        let rests = &self.rests;
+        for (surface, before) in &mut self.full {
+            if same(*before, was) && rests.screen_with(surface).is_none() {
+                *before = now;
+            }
         }
         let mut commands = Vec::new();
         for i in 0..self.panes.len() {
@@ -558,6 +561,7 @@ impl Construct {
             if let Some(surface) = pane.window().map(str::to_owned)
                 && pane.attached
                 && same(pane.size, was)
+                && self.rests.screen_with(&surface).is_none()
             {
                 commands.push(self.asks_to_fill(&surface, now));
                 self.panes[i].size = now;

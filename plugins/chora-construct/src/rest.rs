@@ -62,6 +62,9 @@ pub(crate) struct Rests {
     /// that waits for the camera (`screens`).
     pub(crate) press: Option<crate::screens::Press>,
     pub(crate) wish: Option<crate::screens::Wish>,
+    /// The dialog that a window opened while another screen had it in full
+    /// view, by that window.
+    pub(crate) dialogs: BTreeMap<String, String>,
 }
 
 /// A camera: its screen, its lens, where it stands and the pane it is in.
@@ -501,6 +504,7 @@ impl Construct {
         let inside = rest.flown.is_some();
         let focus = self.sent.as_ref().and_then(|look| look.focus.clone());
         let used = (self.lens, self.pose, self.sent.take());
+        let overview = self.overview.take();
         (self.lens, self.pose) = (rest.lens, rest.pose);
         let look = self.pane_look(focus);
         self.sent = Some(look.clone());
@@ -514,6 +518,7 @@ impl Construct {
         };
         commands.push(update(LOOK, props));
         (self.lens, self.pose, self.sent) = used;
+        self.overview = overview;
         twins(&output.name, commands)
     }
 

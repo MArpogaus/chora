@@ -136,14 +136,10 @@ kill -KILL "$construct"
 pids+=($!)
 until_ok "[ \"\$(windows)\" = 2 ] && room $new && ctl state construct | jq -e '.windows | length == 2' >/dev/null" 60 ||
     fail "a construct that starts after a crash has $(windows) of 2 windows: $(tail -n 3 "$work/again.log")"
-ok "after a crash both screens and both windows are back"
+until_ok "space_on $new && rests && window_on $used $new && ctl state construct | jq -e '.focus.surface == \"$used\"' >/dev/null" ||
+    fail "after the crash the person is not in $used on $new: $(ctl state construct | jq -c '[.windows, .focus]')"
+ok "after a crash both windows are back, and the person in theirs on its screen"
 
-key Super+Ctrl+j
-until_ok "space_on $new && rests" || fail "no way to $new after the crash"
-key Tab
-key Return
-until_ok "rests && window_on \"\$(ctl state construct | jq -r .focus.surface)\" $new" || fail "no window in full view on $new after the crash"
-used=$(ctl state construct | jq -r .focus.surface)
 "$bin/choractl" remove-output "$new" || fail "remove-output $new"
 until_ok "space_on HEADLESS-1 && window_on $used HEADLESS-1" || fail "the window in use did not come to the screen that is left"
 [ "$(windows)" = 2 ] || fail "a window is lost with the screen in use"

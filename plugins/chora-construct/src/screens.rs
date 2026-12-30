@@ -204,6 +204,11 @@ impl Construct {
         let Some(i) = self.panes.iter().position(|p| p.source == *source) else {
             return self.keys_for_the_view();
         };
+        if let Some(dialog) = self.rests.dialogs.remove(source)
+            && let Some(i) = self.panes.iter().position(|p| p.source == dialog)
+        {
+            return self.fly_in(i);
+        }
         let elsewhere = self.rests.screen_with(source).is_some();
         let beside = self.inside().is_some_and(|inside| inside != *source);
         if elsewhere || beside || matches!(then, Then::Fly(_)) {

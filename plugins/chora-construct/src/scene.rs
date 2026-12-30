@@ -30,18 +30,24 @@ impl Construct {
         self.rt.conn.call::<_, Value>("events.emit", emit).map(drop)
     }
 
-    /// Builds the space, then takes the events and the free windows.
+    /// Builds the space, on the screen that an earlier construct had in use,
+    /// then takes the events and the free windows.
     pub(crate) fn start(&mut self) -> Result<(), ClientError> {
         self.helper.ask(&mut self.rt.conn);
         let before = self.flown_before()?;
-        if !self.rt.conn.query(&format!("id:{NAME}"))?.is_empty() {
+        let left = self.rt.conn.query(&format!("id:{NAME}"))?.pop();
+        let used = left.as_ref().and_then(|node| node.parent.clone());
+        if left.is_some() {
             self.rt.conn.apply(vec![Command::Remove {
                 id: NAME.into(),
                 to: None,
             }])?;
         }
         self.remove_left_rooms()?;
-        self.output = (self.rt.outputs()?.into_iter()).find(|o| o.is_virtual != Some(true));
+        let mut outputs = self.rt.outputs()?;
+        outputs.retain(|o| o.is_virtual != Some(true));
+        outputs.sort_by_key(|o| used != Some(chora_scene::overlay_id(&o.name)));
+        self.output = outputs.into_iter().next();
         let mut methods = exported_methods();
         methods.extend(settings::File::<Config>::methods());
         self.rt.announce(&EVENTS, methods)?;

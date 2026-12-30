@@ -1301,7 +1301,8 @@ it starts after the construct; the room comes to the screen when that one
 goes. When a screen goes, its camera keeps its place until the screen
 comes back. When it is the screen that the construct works on, the camera
 of the person moves to another one with all that it shows, and the window
-that was in full view there stands in the room again. An overlay takes one screen and leaves the others alone.
+that was in full view there stands in the room again. A construct that
+starts again works on the screen that it had in use. An overlay takes one screen and leaves the others alone.
 
 ### Constructs
 
