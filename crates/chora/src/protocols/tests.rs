@@ -249,3 +249,56 @@ fn a_dead_surface_inhibits_no_idleness() {
     core.dispatch();
     assert!(!core.state.idle_notifier_state.is_inhibited(), "no client");
 }
+
+/// `xdg-shell` calls a smallest size above the largest one an error, for
+/// each side alone; 0 is no limit.
+#[test]
+fn a_smallest_size_above_the_largest_is_an_error() {
+    for (min, max, ends) in [
+        ((200, 100), (100, 100), true),
+        ((100, 200), (0, 100), true),
+        ((200, 100), (0, 0), false),
+        ((100, 100), (100, 100), false),
+        ((200, 100), (200, 0), false),
+    ] {
+        let mut core = Core::new();
+        let mut client = Wayland::connect(&mut core);
+        let window = client.toplevel(&mut core, "limits");
+        window.limits(min, max);
+        assert_eq!(client.closed(&mut core), ends, "{min:?} to {max:?}");
+    }
+}
+
+/// A window that is hidden and shows again starts without limits, so an
+/// old smallest size ends no program that sets only a new largest one.
+#[test]
+fn the_limits_of_a_window_end_when_it_hides() {
+    let mut core = Core::new();
+    let mut client = Wayland::connect(&mut core);
+    let window = client.toplevel(&mut core, "limits");
+    window.limits((800, 600), (0, 0));
+    client.roundtrip(&mut core);
+    client.attach(&mut core, &window, (100, 80));
+    client.unmap(&mut core, &window);
+    window.largest((400, 300));
+    assert!(!client.closed(&mut core), "the old limit ended the program");
+}
+
+/// A window that closed leaves nothing behind in the core.
+#[test]
+fn the_data_of_a_surface_goes_with_its_window() {
+    let mut core = Core::new();
+    let mut client = Wayland::connect(&mut core);
+    let _window = client.toplevel(&mut core, "short");
+    let held = std::sync::Arc::new(());
+    let mark = held.clone();
+    let toplevel = core.state.windows["s1"].toplevel().expect("a toplevel");
+    smithay::wayland::compositor::with_states(toplevel.wl_surface(), |states| {
+        states.data_map.insert_if_missing_threadsafe(|| mark);
+    });
+    assert_eq!(std::sync::Arc::strong_count(&held), 2);
+    drop(client);
+    core.dispatch();
+    core.dispatch();
+    assert_eq!(std::sync::Arc::strong_count(&held), 1, "the surface leaks");
+}

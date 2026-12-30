@@ -40,7 +40,7 @@ use smithay::{
         buffer::BufferHandler,
         compositor::{
             CompositorClientState, CompositorHandler, CompositorState, add_pre_commit_hook,
-            get_parent, is_sync_subsurface,
+            get_parent, is_sync_subsurface, with_states,
         },
         output::OutputHandler,
         pointer_constraints::{PointerConstraintsHandler, with_pointer_constraint},
@@ -54,8 +54,8 @@ use smithay::{
             },
         },
         shell::xdg::{
-            PopupSurface, PositionerState, ToplevelState, ToplevelSurface, XdgShellHandler,
-            XdgShellState, decoration::XdgDecorationHandler,
+            PopupSurface, PositionerState, SurfaceCachedState, ToplevelState, ToplevelSurface,
+            XdgShellHandler, XdgShellState, decoration::XdgDecorationHandler,
         },
         shm::{ShmHandler, ShmState},
     },
@@ -112,6 +112,27 @@ impl CompositorHandler for State {
     }
 }
 
+/// Whether the smallest size that a toplevel commits is at most its
+/// largest one, where 0 is no limit: `xdg-shell` calls the rest an error.
+fn limits_agree(surface: &WlSurface) -> bool {
+    let (min, max) = with_states(surface, |states| {
+        let mut limits = (states.cached_state).get::<SurfaceCachedState>();
+        (limits.pending().min_size, limits.pending().max_size)
+    });
+    let fits = |min, max| max == 0 || min <= max;
+    fits(min.w, max.w) && fits(min.h, max.h)
+}
+
+/// Ends the limits of a toplevel that hides: its next show starts anew,
+/// and Smithay keeps the old ones.
+fn forget_limits(surface: &WlSurface) {
+    with_states(surface, |states| {
+        let mut limits = states.cached_state.get::<SurfaceCachedState>();
+        let pending = limits.pending();
+        (pending.min_size, pending.max_size) = Default::default();
+    });
+}
+
 /// The surface at the root of the subsurface tree of a surface.
 pub fn root_surface(surface: &WlSurface) -> WlSurface {
     let mut root = surface.clone();
@@ -122,6 +143,11 @@ pub fn root_surface(surface: &WlSurface) -> WlSurface {
 }
 
 impl State {
+    /// The toplevel of a surface, while it has one.
+    fn toplevel_of(&self, surface: &WlSurface) -> Option<&ToplevelSurface> {
+        self.windows.get(&self.surface_id(surface)?)?.toplevel()
+    }
+
     /// Removes the node of a toplevel that the client destroyed or
     /// unmapped, and tells the plugins with `surface.destroyed`.
     /// A toplevel without a `surface.created` gets no event.
@@ -236,6 +262,7 @@ impl State {
         if !toplevel.is_initial_configure_sent() {
             if self.scene.node(id).is_some() {
                 self.surface_gone(id);
+                forget_limits(toplevel.wl_surface());
                 return;
             }
             toplevel.send_configure();
@@ -466,7 +493,12 @@ impl XdgShellHandler for State {
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         add_pre_commit_hook::<Self, _>(surface.wl_surface(), |state, _, surface| {
-            state.hold_commit(surface);
+            if limits_agree(surface) {
+                state.hold_commit(surface);
+            } else if let Some(toplevel) = state.toplevel_of(surface) {
+                let said = "the min size is above the max size";
+                (toplevel.xdg_toplevel()).post_error(xdg_toplevel::Error::InvalidSize, said);
+            }
         });
         self.add_window(Window::new_wayland_window(surface));
     }
