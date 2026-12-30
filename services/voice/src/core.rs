@@ -844,6 +844,9 @@ impl Core {
     fn key(&mut self, down: bool) -> Vec<Effect> {
         crate::log::debug(if down { "ptt down" } else { "ptt up" });
         self.key.down = down;
+        if down && self.muted.mic {
+            self.gate.forget();
+        }
         if down && self.asking.is_some() {
             crate::log::info("ptt down: the reply stops");
             return self.stop(Some(Earcon::Cancel));
@@ -1167,6 +1170,9 @@ impl Core {
                 if self.muted.mic && !before.mic && !self.key.down && !self.gate.by_key() {
                     self.gate.reset();
                     self.barge.reset();
+                }
+                if before.mic && !self.muted.mic {
+                    self.gate.forget();
                 }
                 Vec::new()
             }
@@ -2751,6 +2757,45 @@ mod tests {
         assert_eq!(record["muted"], json!({"mic": false, "speaker": true}));
         let (effects, _) = call(&mut core, Call::Sleep);
         assert!(effects.is_empty(), "a muted speaker plays no earcon");
+    }
+
+    /// The pre-roll of a sentence holds nothing that was said while the mic
+    /// was muted, neither after the unmute nor for the push-to-talk key.
+    #[test]
+    fn a_sentence_brings_no_sound_from_the_muted_time() {
+        let mute = |mic| Call::Mute {
+            mic: Some(mic),
+            speaker: None,
+        };
+        let hear = |core: &mut Core, sample: i16, prob: f32, frames: usize| {
+            let frame = Frame {
+                samples: vec![sample; 768],
+                prob,
+            };
+            let heard = (0..frames).flat_map(|_| core.handle(Input::Frame(frame.clone())));
+            heard.collect::<Vec<_>>()
+        };
+        let sent = |effects: Vec<Effect>| {
+            let pcm = effects.into_iter().find_map(|e| match e {
+                Effect::Utterance { pcm, .. } => Some(pcm),
+                _ => None,
+            });
+            pcm.expect("the sentence")
+        };
+        let mut core = Core::new(Config::default());
+        call(&mut core, mute(true));
+        hear(&mut core, 7, 0.9, 20);
+        call(&mut core, mute(false));
+        hear(&mut core, 1, 0.9, 10);
+        let pcm = sent(hear(&mut core, 0, 0.0, 40));
+        assert!(pcm.contains(&1) && !pcm.contains(&7), "after the unmute");
+        call(&mut core, mute(true));
+        hear(&mut core, 7, 0.9, 20);
+        core.handle(Input::PttDown);
+        hear(&mut core, 1, 0.9, 10);
+        core.handle(Input::PttUp);
+        let pcm = sent(hear(&mut core, 0, 0.0, 1));
+        assert!(pcm.contains(&1) && !pcm.contains(&7), "before the key");
     }
 
     /// A mute in the middle of a sentence drops the sentence: nothing of it

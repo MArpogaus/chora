@@ -218,7 +218,7 @@ the LLM nor an instruction; so do the words and questions of the ACP agents.
 Mute: `voice.mute` has two separate switches. `mic: false`
 also switches the microphone of the machine on (`wpctl`), which the key
 `XF86AudioMicMute` may have switched off. A muted mic starts no turn
-by VAD, and no barge-in, and a mute drops the sentence in progress; PTT still records, because the key is an
+by VAD, and no barge-in, and a mute drops the sentence in progress. No sentence begins with sound from the muted time. PTT still records, because the key is an
 explicit request. A muted speaker plays no TTS and no earcons; the reply
 text still goes to `last_reply` and to the HUD.
 A restart of the agent turns no muted mic on. The file
