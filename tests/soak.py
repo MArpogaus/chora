@@ -14,7 +14,9 @@ memory that grows by more than GROWTH_KB for each thousand acts, or files by mor
 the seed and the last acts. The memory of the core moves up and down by 10 MB and more, so each growth comes with its
 error; a run whose error is too large to tell a leak from that is no pass either (exit 2): it needs more minutes, about 45.
 The core tells what it holds (`render.stats`): what grows of that is named, and its memory in use without the textures of
-the picture, which come and go with what is in view, decides where the resident memory cannot tell.
+the picture, which come and go with what is in view, decides where the resident memory cannot tell. Acts also build: a room
+with more cylinders, or a cube left open, holds more. Where the count of the nodes grows, the run cannot judge the memory of
+the core; `heaptrack` tells then which place holds it.
 At the end nobody touches the session for REST_SECONDS: a program that grows by more than REST_KB in that time is red.
 """
 
@@ -107,6 +109,12 @@ def growth(samples, acts_a_round=ROUND):
 def in_use(held):
     """The memory in kB that the core uses and that is no texture of a layer, from its own count."""
     return held["heap.in_use_kb"] + held["heap.mmap_kb"] - held["layers.texture_kb"]
+
+
+def builds(counts):
+    """Whether the scene of the core surely has more nodes with each round: what it holds is content then."""
+    per_1000, error = growth([held["scene.nodes"] for held in counts])
+    return per_1000 > max(1, 2 * error)
 
 
 def growing(counts):
@@ -377,7 +385,9 @@ class Soak:
             verdict = grows(per_1000, error)
             if verdict is None and name == "chora":
                 verdict = grows(*growth([in_use(held) for held in self.held]))
-            if verdict:
+            if verdict and name == "chora" and builds(self.held):
+                self.open.append("the scene grew, so the run cannot judge the memory of chora")
+            elif verdict:
                 self.red.append(f"the memory of {name} grows: {[round(k / 1024, 1) for k in kb]} MB")
             elif verdict is None:
                 self.open.append(f"the run is too short to judge the memory of {name}")

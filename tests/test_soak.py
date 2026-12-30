@@ -71,6 +71,11 @@ class TestSoak(unittest.TestCase):
         self.assertEqual([line.split(":")[0] for line in soak.growing(counts)], ["ipc.conns"])
         self.assertEqual(soak.growing([]), [])
 
+    def test_a_scene_that_grows_is_content(self):
+        rng = random.Random(1)
+        self.assertTrue(soak.builds([{"scene.nodes": 80 + 9 * k + rng.randrange(20)} for k in range(40)]))
+        self.assertFalse(soak.builds([{"scene.nodes": 80 + rng.randrange(20)} for k in range(40)]))
+
     def test_a_start_that_fills_its_caches_is_no_leak(self):
         self.assertEqual(soak.growth([100000, 140000, 155000] + [160000] * 60), (0, 0))
 
