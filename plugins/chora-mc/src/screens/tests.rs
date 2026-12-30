@@ -574,3 +574,29 @@ fn a_third_screen_has_its_own_regions() {
     };
     assert_eq!(sets(&mut mc), [0, 1, 2]);
 }
+
+/// Another look that starts together with mc claims its screen a moment
+/// later, and mc heard nothing of it: two looks held one screen.
+#[test]
+fn a_look_that_starts_with_mc_gets_its_screen() {
+    let core = FakeCore::start().selecting();
+    let desk = Desk::default();
+    let told = desk.clone();
+    core.outputs_by(move || told.listed());
+    let mut mc = testing::unbuilt_on(&core, "screens-start", [1280, 800]);
+    mc.manage_windows = true;
+    let first = mc.output.clone().unwrap();
+    desk.0.lock().unwrap().0.extend([first, side()]);
+    mc.start(Vec::new()).unwrap();
+    assert!(pages(&mc)[1].is_some());
+    let mut other = core.connect("tiling");
+    let claim = PropsUpdate {
+        claim: Some(Some([1280.0, 0.0, 1000.0, 700.0])),
+        ..PropsUpdate::default()
+    };
+    other
+        .apply(vec![crate::create("tiling", NodeKind::Group, ROOT, claim)])
+        .unwrap();
+    mc.volume_tick().unwrap();
+    assert_eq!(pages(&mc)[1], None);
+}

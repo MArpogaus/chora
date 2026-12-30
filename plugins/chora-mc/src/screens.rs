@@ -356,6 +356,7 @@ impl Mc {
             free.retain(|o| Some(&o.name) != hand.as_ref());
             self.main = hand;
             self.others = free.into_iter().map(Screen::new).collect();
+            self.claims_due = CLAIM_TURNS;
         }
         Ok(())
     }
