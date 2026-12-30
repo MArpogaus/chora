@@ -905,6 +905,28 @@ mod tests {
         assert_eq!(construct.typed_into(), Some(1), "it keeps the keyboard");
     }
 
+    /// The user Marek (12-30, C5): after three closes `Super+x` said that
+    /// no window is marked, with the fourth in plain view past the leash.
+    /// The nearest window on the screen is marked, a near one first.
+    #[test]
+    fn the_last_window_in_view_is_marked_however_far_it_stands() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "far-last");
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        past_the_leash(&mut construct, 0, 0.0);
+        construct.panes[1].at = [700.0, 2000.0];
+        assert_eq!(construct.focus(), Some(1), "the near one comes first");
+        construct
+            .event(Event::SurfaceDestroyed {
+                surface: "s2".into(),
+            })
+            .unwrap();
+        assert_eq!(construct.focus(), Some(0), "then the far one");
+    }
+
     /// A new pane that is the child of a window other than the pressed
     /// one is no child of it: the keys go back to the walk.
     #[test]
