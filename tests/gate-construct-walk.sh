@@ -90,8 +90,6 @@ cell "after the walk, Super+/ shows the help" 'until_ok help_shown'
 echo '[{"shortcut": {"keys": "Super+slash"}}]' | ctl inject >/dev/null || fail "inject Super+slash"
 cell "after the walk, Super+/ hides the help" 'until_ok "! help_shown"'
 
-foot -a walkprobe sleep 600 >/dev/null 2>&1 &
-run_pid $!
 panes() { call construct.list | jq -c '[.panes[] | {name, at, yaw}]'; }
 rests() { call state.get '{}' | jq -e '.busy == []' >/dev/null; }
 place() { call construct.list | jq -c '.camera'; }
@@ -99,6 +97,10 @@ whole() {
     ctl query owner:construct | jq -e '[.[] | select(.id | test("^construct-pane-s[0-9]+$")) | .rects["HEADLESS-1"]
         | select(. and .[0] >= 0 and .[1] >= 0 and .[0] + .[2] <= 1280 and .[1] + .[3] <= 720)] | length == 2' >/dev/null
 }
+plain h
+until_ok rests
+foot -a walkprobe sleep 600 >/dev/null 2>&1 &
+run_pid $!
 until_ok 'test "$(panes | jq length)" = 2 && rests' || fail "the second probe window became no pane"
 stood=$(place)
 stands=$(panes)

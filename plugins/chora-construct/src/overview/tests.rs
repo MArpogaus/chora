@@ -200,3 +200,57 @@ fn the_view_follows_the_windows() {
     }
     assert_eq!(construct.target(), Pose::default());
 }
+
+/// Another output, and a pane that moves, are in view again.
+#[test]
+fn the_view_follows_the_output_and_the_room() {
+    let (mut construct, _core) = room("overview-output", 3);
+    key(&mut construct, "w", &["Super"]);
+    lands(&mut construct);
+    let mut wide = output("test");
+    wide.size = [1920, 1080];
+    let event = Event::OutputChanged { output: wide };
+    construct.event(event).unwrap();
+    construct.panes[0].at = [-4000.0, 5000.0];
+    construct.after_event().unwrap();
+    lands(&mut construct);
+    assert!(all_show(&construct));
+}
+
+/// The wheel and the other buttons neither walk nor give a small window the
+/// keyboard, and nothing opens over a pane in the hand.
+#[test]
+fn nothing_else_ends_the_view_by_accident() {
+    let (mut construct, core) = room("overview-accident", 2);
+    construct.moving = Some(crate::Moving::starting("probe", [0.0; 2], [0.0; 2], 0.0));
+    key(&mut construct, "w", &["Super"]);
+    assert!(construct.overview.is_none(), "a pane is in the hand");
+    construct.moving = None;
+    key(&mut construct, "w", &["Super"]);
+    lands(&mut construct);
+    let focuses = |core: &FakeCore| core.model().lock().unwrap().focuses.len();
+    let (pose, before) = (construct.pose, focuses(&core));
+    for event in [
+        serde_json::json!({"event": "pointer.scroll", "node": LOOK, "position": [10.0, 10.0],
+            "dx": 0.0, "dy": 120.0, "discrete": [0.0, 1.0], "source": "wheel", "modifiers": []}),
+        serde_json::json!({"event": "pointer.pressed", "node": "s1", "button": 273,
+            "position": [10.0, 10.0], "local": [1.0, 1.0], "modifiers": []}),
+    ] {
+        construct
+            .event(serde_json::from_value(event).unwrap())
+            .unwrap();
+    }
+    assert!(construct.overview.is_some());
+    assert_eq!(construct.target(), pose);
+    assert_eq!(focuses(&core), before);
+}
+
+/// The cube may close while the person looks at everything from its face:
+/// the way back then leads to the place before it, with no error.
+#[test]
+fn the_way_back_to_a_face_that_went_is_the_place_before_it() {
+    let (mut construct, _core) = room("overview-no-cube", 1);
+    construct.look_at_everything(Pose::default(), From::Face);
+    construct.leave_overview().unwrap();
+    assert_eq!(construct.target(), Pose::default());
+}

@@ -48,6 +48,8 @@ pub(crate) struct Overview {
     from: From,
     /// The source of the pane that Return flies into.
     marked: Option<String>,
+    /// What stood in the room, and the size of the output, as it was drawn.
+    seen: (Vec<Solid>, [f64; 2]),
 }
 
 /// Something that has to be in view: its corners on the ground and half of
@@ -219,6 +221,10 @@ impl Construct {
         if self.overview.is_some() {
             return self.leave_overview();
         }
+        if self.moving.is_some() {
+            return Ok(());
+        }
+        self.drag = None;
         let _ = chora_kit::menu::dismiss();
         self.close_list()?;
         self.close_sheet()?;
@@ -258,14 +264,25 @@ impl Construct {
         if let Some(glide) = self.glide.as_mut() {
             glide.smooth = true;
         }
-        let marked = None;
-        self.overview = Some(Overview { back, from, marked });
+        self.overview = Some(Overview {
+            back,
+            from,
+            marked: None,
+            seen: self.seen_now(),
+        });
     }
 
-    /// A window came or went: the camera sees everything that is there now,
-    /// or goes back from an empty room.
+    fn seen_now(&self) -> (Vec<Solid>, [f64; 2]) {
+        (self.solids_of_the_room(), [self.lens.w, self.lens.h])
+    }
+
+    /// The room or the output changed: the camera sees everything that is
+    /// there now, or goes back from an empty room.
     pub(crate) fn overview_follows(&mut self) -> Result<(), ClientError> {
-        if self.overview.is_none() {
+        let Some(overview) = self.overview.as_ref() else {
+            return Ok(());
+        };
+        if overview.seen == self.seen_now() {
             return Ok(());
         }
         if self.solids_of_the_room().is_empty() {
@@ -287,8 +304,8 @@ impl Construct {
         };
         self.glide_to(back, FLY_MS, None);
         match from {
-            From::Walk => {}
-            From::Face => self.mode_act(Act::StepIn, By::Person)?,
+            From::Face if self.cube.is_some() => self.mode_act(Act::StepIn, By::Person)?,
+            From::Walk | From::Face => {}
             From::Typed(window) => {
                 if self.own_window(&window) {
                     self.walk_keys = false;
@@ -334,7 +351,8 @@ impl Construct {
                 }
                 Ok(false)
             }
-            Event::PointerPressed { button, .. } if *button != BTN_LEFT => Ok(false), // injected: no act
+            Event::PointerPressed { button, .. } if *button != BTN_LEFT => Ok(true), // injected: no act
+            Event::PointerScroll { .. } => Ok(true), // injected: no act
             Event::PointerPressed { node, position, .. } // injected: look_pointer in the guard drops an injected press
                 if crate::input::look_pointer(event, accepts) =>
             {

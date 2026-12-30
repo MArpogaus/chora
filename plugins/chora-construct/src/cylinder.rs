@@ -164,7 +164,7 @@ impl Cylinder {
     /// The corners of the seats on the ground, and half of their height.
     pub(crate) fn solid(&self) -> (Vec<[f64; 2]>, f64) {
         let corners = (0..self.seats.len()).flat_map(|i| {
-            let ([x, z], yaw) = self.place(i, 0.0);
+            let ([x, z], yaw) = self.place_at_rest(i);
             let [rx, rz] = space::right(yaw).map(|v| v * self.size[0] / 2.0);
             [[x - rx, z - rz], [x + rx, z + rz]]
         });
@@ -393,8 +393,7 @@ impl Construct {
     /// person, who leaves a pane or a face first. A refusal is a notice.
     pub(crate) fn cylinder_key(&mut self) {
         let spawned = self
-            .leave_overview()
-            .and_then(|()| self.leave_for_the_space())
+            .leave_for_the_space()
             .and_then(|()| self.spawn_cylinder(USUAL));
         if let Err(err) = spawned {
             self.tell(&err.to_string());
@@ -403,6 +402,7 @@ impl Construct {
 
     /// The person stands in the space: out of a pane and back from a face.
     fn leave_for_the_space(&mut self) -> Result<(), ClientError> {
+        self.leave_overview()?;
         if self.in_pane() {
             self.step_out()?;
         }

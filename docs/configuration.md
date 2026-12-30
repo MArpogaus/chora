@@ -1526,6 +1526,7 @@ where the person was: the place in the walk, the window with its keyboard,
 or the face. The step out of a window that was chosen here goes to that
 place too. The keys of the walk do nothing here. A window that shows its
 back to the camera shows mirrored, since a window never turns on its own.
+A window that found no room has no pane and shows only in the window list.
 
 ### The pane label
 

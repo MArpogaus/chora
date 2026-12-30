@@ -142,6 +142,7 @@ impl Construct {
     pub(crate) fn after_event(&mut self) -> Result<(), ClientError> {
         self.tick()?;
         self.check_cube()?;
+        self.overview_follows()?;
         if self.next_frame_in().is_zero() {
             self.moving_frame()?;
         }
@@ -196,6 +197,7 @@ impl Construct {
             self.fly_out()?;
         }
         self.close_list()?;
+        self.overview = None;
         if self.overlay && !self.active {
             self.focus_before = self.focused_surface()?;
         }
@@ -281,6 +283,7 @@ impl Construct {
         self.glow = None;
         self.backs.clear();
         self.flown = None;
+        self.overview = None;
         self.glide = None;
         self.stride = None;
         self.moving = None;
