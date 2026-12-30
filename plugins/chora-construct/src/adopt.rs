@@ -235,8 +235,9 @@ impl Construct {
         let waited = i.map(|i| self.waiting.remove(i));
         let by_key = waited.as_ref().is_some_and(|w| w.key);
         let pane = waited.map(|w| w.pane);
-        let launched =
-            pane.is_none() && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
+        let launched = pane.is_none()
+            && window.parent.is_none()
+            && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
         let opener = (window.parent.clone()).filter(|p| self.inside().as_ref() == Some(p));
         let force = pane.is_some() || launched || opener.is_some();
         if free && !force && !self.overlay && self.face_takes() {

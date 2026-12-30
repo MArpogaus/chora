@@ -521,6 +521,40 @@ mod tests {
         assert_eq!(chora_kit::testing::phases(&core.model(), NAME).len(), 0);
     }
 
+    /// The program list that was closed without a choice stays armed no
+    /// more, and a dialog is never the program that was chosen: neither
+    /// takes the camera and the keyboard from the window in use. The window
+    /// that comes while the list still waits for it does.
+    #[test]
+    fn a_window_after_a_dismissed_launcher_takes_nothing_from_the_window_in_use() {
+        let other = |id: &str| chora_kit::testing::created_by(id, "mail", Some(NAME), None);
+        for (goes, event, lands) in [
+            (true, other("s3"), "s1"),
+            (false, created_child("s3", "s2"), "s1"),
+            (false, other("s3"), "s3"),
+        ] {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, &format!("dismissed-{lands}-{goes}"));
+            for id in ["s1", "s2"] {
+                surface(&core.model(), id);
+                construct.event(created(id, None)).unwrap();
+            }
+            construct.fly_in(0).unwrap();
+            construct.flown = crate::camera::take_flight(&mut construct.glide);
+            construct.event(focus_changed(Some("s1"))).unwrap();
+            construct.launched = Some(std::time::Instant::now());
+            if goes {
+                let name = chora_kit::launcher::CLIENT.to_owned();
+                construct.event(Event::ClientDisconnected { name }).unwrap();
+            }
+            surface(&core.model(), "s3");
+            construct.event(event).unwrap();
+            let last = core.model().lock().unwrap().focuses.last().cloned();
+            assert_eq!(construct.inside().as_deref(), Some(lands), "goes: {goes}");
+            assert_eq!(last, Some(Some(lands.into())), "goes: {goes}");
+        }
+    }
+
     /// co-27 (D66): the window of a program that an overlay construct
     /// started is a pane of it even when the core reserved the surface for
     /// the window manager below (tiling), as the overlay only shows it: the

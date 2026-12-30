@@ -118,6 +118,10 @@ impl App {
 /// helper word of the bar.
 pub const HELPER_PROGRAM: &str = "chora-chat";
 
+/// The client name of the program list: it is connected from the list on
+/// until the window of the chosen program shows, or nothing comes.
+pub const CLIENT: &str = "launcher";
+
 /// The programs of the rows that the flavor of tiling adds to its Apps
 /// list: its theme rows, its settings row and its rows that move a window.
 const FLAVOR_ROWS: [&str; 3] = ["look", "settings", "give"];
@@ -544,7 +548,7 @@ pub fn run_ordered(
             apps.push(no_window_row(tiling.language));
         }
     }
-    let mut conn = Conn::visit("launcher")
+    let mut conn = Conn::visit(CLIENT)
         .inspect_err(|err| eprintln!("launcher: cannot connect: {err}"))
         .ok();
     let chosen = choose_reporting(fuzzel, &apps, &mut |why| tell(conn.as_mut(), why));
