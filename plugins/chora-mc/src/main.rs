@@ -498,9 +498,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         mc.page_keys = keys::PageKeys::Bound;
     }
     mc.start(methods)?;
-    if let Some(err) = mc.settings.broken().map(str::to_owned) {
-        mc.notice("Settings", &err);
-    }
+    mc.settings.tell(NAME);
     loop {
         let event = mc.rt.conn.next_event()?;
         if let Some((call, err)) = spoofs_voice(&event) {

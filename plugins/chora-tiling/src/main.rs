@@ -546,6 +546,7 @@ fn apply_theme(args: &Args) -> ExitCode {
 fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-tiling")?;
     let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
+    settings.tell(NAME);
     let methods = [exported_methods(), settings::File::<Config>::methods()].concat();
     let rt = Runtime::start(NAME, args.outputs.clone(), &EVENTS, methods)?;
     let mut tiling = Tiling {
