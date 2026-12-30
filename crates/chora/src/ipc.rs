@@ -19,9 +19,10 @@ use std::{
 };
 
 use crate::{
+    client::ClientState,
     output::output_area,
     render::{bounding_box_from, projected_box, window_rect},
-    state::{ClientState, State},
+    state::State,
     uploads::Uploads,
 };
 use chora_scene::{

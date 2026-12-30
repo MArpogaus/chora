@@ -6,7 +6,7 @@ use std::{
     ffi::OsString,
     os::fd::AsFd as _,
     rc::Rc,
-    sync::{PoisonError, atomic::AtomicU32},
+    sync::PoisonError,
     time::Instant,
 };
 
@@ -30,7 +30,7 @@ use chora_scene::{
     Binding, Decoration, Effect, Event, Scene, SurfaceInfo, SurfaceRequest, ToplevelState,
 };
 
-use smithay::wayland::security_context::{SecurityContext, SecurityContextState};
+use smithay::wayland::security_context::SecurityContextState;
 use smithay::{
     backend::input::InputTime,
     desktop::{PopupGrab, PopupManager, Window},
@@ -47,14 +47,13 @@ use smithay::{
             shell::server::xdg_toplevel,
         },
         wayland_server::{
-            BindError, Display, DisplayHandle, ListeningSocket,
-            backend::{ClientData, ClientId, DisconnectReason},
+            BindError, Display, DisplayHandle, ListeningSocket, backend::ClientId,
             protocol::wl_surface::WlSurface,
         },
     },
     utils::{Clock, Logical, Monotonic, Point, SERIAL_COUNTER, Serial},
     wayland::{
-        compositor::{CompositorClientState, CompositorState, with_states},
+        compositor::{CompositorState, with_states},
         cursor_shape::CursorShapeManagerState,
         dmabuf::DmabufState,
         foreign_toplevel_list::{ForeignToplevelHandle, ForeignToplevelListState},
@@ -758,7 +757,7 @@ impl State {
                 toplevel.wl_surface(),
             ))
             .ok()
-            .and_then(|c| c.get_data::<ClientState>()?.name.clone());
+            .and_then(|c| c.get_data::<crate::client::ClientState>()?.name.clone());
         with_states(toplevel.wl_surface(), |states| {
             #[allow(clippy::expect_used, reason = "smithay adds the role data")]
             let data = states
@@ -1455,48 +1454,6 @@ fn add_display(
         .expect("the event loop accepts the display");
     Rc::new(RefCell::new(display))
 }
-
-/// Data of a Wayland client.
-#[derive(Default)]
-pub struct ClientState {
-    /// Where the client says that it ended.
-    pub ended: crate::ended::Ended,
-    pub compositor_state: CompositorClientState,
-    /// The serial of the last key or button press that the client got.
-    pub last_press: AtomicU32,
-    /// The serial of the last key or button event, press or release, that
-    /// the client got.
-    pub last_input: AtomicU32,
-    /// The sandbox of a client that connected through
-    /// `wp-security-context-v1`.
-    pub security_context: Option<SecurityContext>,
-    /// The client name of the client socket that the client connected
-    /// through (D33).
-    pub name: Option<String>,
-    /// The grants of that name when the client connected.
-    pub granted: Vec<chora_scene::ipc::Capability>,
-    /// The place of the client among the clients of its socket; held for
-    /// its drop.
-    pub _slot: Option<Slot>,
-}
-
-/// A place among the Wayland clients of a client socket; it frees itself
-/// when the client goes.
-#[derive(Debug)]
-pub struct Slot(pub std::sync::Arc<AtomicU32>);
-
-impl Drop for Slot {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-impl ClientData for ClientState {
-    fn disconnected(&self, client: ClientId, _reason: DisconnectReason) {
-        self.ended.push(client);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
@@ -1954,7 +1911,10 @@ mod tests {
         let (ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
         core.state
             .display_handle
-            .insert_client(theirs, std::sync::Arc::new(super::ClientState::default()))
+            .insert_client(
+                theirs,
+                std::sync::Arc::new(crate::client::ClientState::default()),
+            )
             .unwrap();
         let mut raw = ours.try_clone().unwrap();
         let mut wayland = Wayland::from_socket(&mut core, ours);

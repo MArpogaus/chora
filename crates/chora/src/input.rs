@@ -9,9 +9,10 @@
 use std::{sync::atomic::Ordering, time::Duration};
 
 use crate::{
+    client::ClientState,
     output::{Spot, output_area, scene_rect},
     render,
-    state::{ButtonGrab, ClientState, Hand, HeldGrab, NodeGrab, Repeat, State, Suppressed},
+    state::{ButtonGrab, Hand, HeldGrab, NodeGrab, Repeat, State, Suppressed},
 };
 use chora_scene::{
     Binding, Event as SceneEvent, GivenGrab, MOVE, NodeKind, ScrollSource, ipc::PressState,

@@ -10,7 +10,7 @@ use std::{
 };
 
 use crate::{
-    state::ClientState,
+    client::ClientState,
     testing::{Core, alone, out_of_descriptors, wayland::Wayland},
 };
 use chora_scene::ipc::RpcError;

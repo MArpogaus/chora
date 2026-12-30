@@ -9,7 +9,7 @@
 
 use std::{cell::Cell, os::unix::net::UnixStream, rc::Rc, sync::Arc};
 
-use crate::state::{ClientState, State};
+use crate::{client::ClientState, state::State};
 use chora_scene::ipc::Capability;
 
 use smithay::{

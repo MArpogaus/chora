@@ -13,7 +13,7 @@ use std::{
 mod trees;
 
 use super::Core;
-use crate::state::ClientState;
+use crate::client::ClientState;
 
 use wayland_client::{
     Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum, delegate_noop,

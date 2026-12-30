@@ -4,9 +4,7 @@
 use std::{any::Any, sync::atomic::Ordering};
 
 use crate::{
-    backend::import::CommitImports,
-    output::output_area,
-    state::{ClientState, State},
+    backend::import::CommitImports, client::ClientState, output::output_area, state::State,
 };
 use chora_scene::{Event, SurfaceInfo, SurfaceRequest, Transform};
 
