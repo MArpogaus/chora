@@ -842,7 +842,7 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
             "Super+F1 shows this list again. Esc closes it.",
             "Mouse",
             "Apps starts a program · click a tag to show it · × closes a window, \
-             the dots drag it · drag the gap to resize · gear: settings · power icon",
+             the dots drag it · drag the gap to resize · gear: settings · power sign: lock or log off",
         )
     };
     let muted = channels(&colors.text);
@@ -1342,7 +1342,7 @@ mod tests {
             "the dots drag it",
             "drag the gap",
             "gear",
-            "power icon",
+            "power sign: lock or log off",
         ] {
             assert!(line.contains(part), "{part} in {line}");
         }

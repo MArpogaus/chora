@@ -56,7 +56,7 @@ for n in mono:
         fail("the keycap %r is %s wide, a monospace face has %s" % (n["text"], got, want))
 ' || fail "the key list is drawn badly"
 ok "no two texts of the key list overlap and the keycaps are monospace"
-for word in "Mouse" "Apps starts a program" "click a tag" "closes a window" "Super+drag" "power icon"; do
+for word in "Mouse" "Apps starts a program" "click a tag" "closes a window" "Super+drag" "power sign"; do
     grep -q "$word" <<<"$shown" || fail "the key list has no mouse line with '$word'"
 done
 ctl query 'kind:rect' >"$XDG_CONFIG_HOME/mouse-rects.json"
