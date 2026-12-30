@@ -151,6 +151,20 @@ impl Wm {
         (true, self.focus(None))
     }
 
+    /// A button went down on a screen of xp. While the desktop does not
+    /// stand yet, as in a face that has just opened, the press meets no
+    /// node: the core took the keyboard for xp from the node that had it,
+    /// so xp takes it, unless somebody has it.
+    pub(super) fn pressed_before_the_desktop(&mut self) -> Vec<Command> {
+        let nobody =
+            self.focused.is_none() && !self.focus_away() && !self.node_away() && !self.own_node();
+        if self.desk.awaited && nobody && !self.joined() {
+            self.focus(None)
+        } else {
+            Vec::new()
+        }
+    }
+
     /// The menu of an icon, or of the desktop.
     fn desktop_menu(&mut self, icon: Option<&str>, point: [i32; 2]) -> Vec<Command> {
         let Some(item) = icon.and_then(|key| self.icon(key)) else {

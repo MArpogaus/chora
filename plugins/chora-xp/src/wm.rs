@@ -136,7 +136,7 @@ const LEAVE_MS: f64 = 500.0;
 const LEAVE_SAFETY: Duration = Duration::from_secs(8);
 
 /// The events of the core that the plugin handles.
-const EVENTS: [&str; 29] = [
+const EVENTS: [&str; 30] = [
     chora_kit::system::EVENT,
     "client.connected",
     "client.disconnected",
@@ -153,6 +153,7 @@ const EVENTS: [&str; 29] = [
     "pointer.left",
     "output.changed",
     "output.removed",
+    "output.pressed",
     "input.key",
     "focus.changed",
     "focus.node",

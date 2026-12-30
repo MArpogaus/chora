@@ -77,6 +77,7 @@ impl Wm {
             {
                 self.request(&node, SurfaceRequest::Close)
             }
+            Event::OutputPressed { .. } => self.pressed_before_the_desktop(), // injected: hears drops an injected press unless xp accepts them
             Event::PointerPressed {
                 node,
                 button,

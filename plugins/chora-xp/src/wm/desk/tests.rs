@@ -178,3 +178,29 @@ fn a_drop_on_a_window_is_refused() {
     assert_eq!(drop([200.0, 200.0]), json!(false));
     assert_eq!(drop([900.0, 600.0]), json!(true));
 }
+
+/// A press on a screen of xp before its desktop stands meets no node: the
+/// core took the keyboard from the walk of the construct for xp, so xp takes
+/// it. A desktop that stands tells its presses itself, and a node that has
+/// the keyboard keeps it.
+#[test]
+fn a_press_before_the_desktop_stands_gives_xp_the_keyboard() {
+    let core = chora_kit::testing::FakeCore::start();
+    let calls = core.record(|method, params| Some(format!("{method} {params}")));
+    let mut wm = super::super::tests::wm_on_kit_core(&core, "desk-early-press");
+    let mut takes_keys = |awaited: bool, walk: Option<&str>| {
+        let owner = walk.map(|_| "construct");
+        let node = json!({"event": "focus.node", "node": walk, "owner": owner});
+        let press = json!({"event": "output.pressed", "output": "X"});
+        wm.desk.awaited = awaited;
+        wm.event(serde_json::from_value(node).unwrap()).unwrap();
+        calls.lock().unwrap().clear();
+        wm.event(serde_json::from_value(press).unwrap()).unwrap();
+        let sent = calls.lock().unwrap().join(" ");
+        sent.contains(super::super::KEYS)
+    };
+    assert!(!takes_keys(false, None), "the desktop stands");
+    assert!(!takes_keys(true, Some("walk")), "the walk has the keys");
+    assert!(takes_keys(true, None), "nobody has the keys");
+    assert!(super::super::EVENTS.contains(&"output.pressed"));
+}
