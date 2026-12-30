@@ -218,15 +218,12 @@ impl Host for Mc {
         Ok(())
     }
 
-    /// Closes the window with the keyboard, when it is one of mc, else the
-    /// window of the page that shows.
+    /// Closes the window with the keyboard, when it is one of mc in sight,
+    /// else the window of the page that shows.
     fn close(&mut self) -> Result<(), Infallible> {
-        let ours = |s: &String| {
-            let mut all = self.windows.values().chain(self.docks.values());
-            all.any(|w| w == s)
-        };
         let focused = self.rt.conn.focused_surface().ok().flatten();
-        let window = (focused.map(|node| node.id).filter(ours))
+        let window = (focused.map(|node| node.id))
+            .filter(|surface| self.in_sight(surface))
             .or_else(|| self.windows.get(self.current.as_deref()?).cloned());
         if let Some(surface) = window
             && let Err(err) = self.apply(vec![Command::Close { surface }])
@@ -271,9 +268,12 @@ impl Host for Mc {
 
     /// Gives the focused window to the look `to`, or, while the page holds
     /// the keyboard (mc-65), the window of the page that shows: the keyboard
-    /// stays with mc, as a give of the person keeps it (D119).
+    /// stays with mc, as a give of the person keeps it (D119). A window of
+    /// a hidden page, which keeps the focus while the chat has the keyboard,
+    /// stays.
     fn give(&mut self, to: &str) -> Result<(), Infallible> {
-        let focused = self.rt.conn.focused_surface().ok().flatten();
+        let focused = (self.rt.conn.focused_surface().ok().flatten())
+            .filter(|node| !self.holds(&node.id) || self.in_sight(&node.id));
         let page = (self.current.as_ref()).and_then(|name| self.windows.get(name).cloned());
         let node = focused.or_else(|| {
             let id = page?;

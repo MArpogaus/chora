@@ -108,7 +108,7 @@ impl Mc {
 
     /// Whether mc holds the surface: in a scene, in a region or on its
     /// way into one.
-    fn holds(&self, surface: &str) -> bool {
+    pub(crate) fn holds(&self, surface: &str) -> bool {
         (self.windows.values())
             .chain(self.docks.values())
             .chain(self.fitting.keys())
