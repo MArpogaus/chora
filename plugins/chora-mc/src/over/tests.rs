@@ -4,7 +4,7 @@ use chora_kit::{
     runtime::Plugin as _,
     testing::{FakeCore, created, surface},
 };
-use chora_scene::{Event, InputMode};
+use chora_scene::{Command, Event, InputMode};
 
 use crate::{Mc, NAME, region::Region, scene_id, testing, wheel_id};
 
@@ -43,9 +43,16 @@ fn a_program_that_keeps_to_its_box_stands_over_the_regions() {
     surface(&core.model(), "s1");
     mc.event(created("s1", None)).unwrap();
     assert_eq!(over(&core, "probe"), (false, false), "it has no size yet");
-    let [_, _, w, h] = mc.window_box("probe").unwrap();
-    #[allow(clippy::cast_possible_truncation, reason = "pixels of a screen")]
-    let size = [w.round() as i32, h.round() as i32];
+    let place = crate::region::place("s1", mc.window_box("probe").unwrap(), Vec::new());
+    let [
+        _,
+        Command::Configure {
+            size: Some(size), ..
+        },
+    ] = place
+    else {
+        unreachable!("a place has a size")
+    };
     takes(&mut mc, size);
     assert_eq!(over(&core, "probe"), (true, true));
     takes(&mut mc, [size[0] + 200, size[1]]);
