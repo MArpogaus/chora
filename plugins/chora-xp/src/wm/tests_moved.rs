@@ -1756,3 +1756,30 @@ fn a_look_that_exports_give_late_is_listed_at_menu_open() {
     wm.open_system("s1", [150, 110]);
     assert_eq!(wm.looks, ["mc"], "the look is listed at the open");
 }
+
+/// A window that was tiled or pulled at its edge jumped back to its size
+/// of before with the next change of the focus.
+#[test]
+fn a_window_keeps_the_size_that_it_was_given() {
+    let asked = |w: &Window| match w.configure(true) {
+        Command::Configure { size, .. } => size,
+        _ => None,
+    };
+    let mut w = Window::new("s1", None, None);
+    w.commit([600, 400]);
+    assert_eq!(asked(&w), None, "its own choice");
+    let _ = w.resize_to([0, 0, 508, 334], true);
+    assert_eq!(asked(&w), Some([500, 300]));
+    w.commit([600, 400]);
+    assert_eq!(asked(&w), Some([500, 300]), "a title before the size");
+    w.commit([497, 290]);
+    assert_eq!(asked(&w), Some([497, 290]), "whole cells");
+    w.commit([700, 500]);
+    assert_eq!(asked(&w), Some([700, 500]), "it grew by itself");
+    let _ = w.fit([0, 0, 640, 770], true);
+    assert_eq!(asked(&w), Some([632, 736]), "tiled");
+    w.maximize([0, 0, 1280, 770]);
+    w.commit([1280, 744]);
+    assert!(w.unmaximize(true).is_some());
+    assert_eq!(asked(&w), Some([632, 736]), "restored");
+}

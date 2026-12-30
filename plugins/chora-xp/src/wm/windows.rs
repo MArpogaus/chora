@@ -88,7 +88,7 @@ impl Wm {
         }
         let first = !self.windows[i].shown;
         let unplaced = first || self.windows[i].size.is_none();
-        self.windows[i].size = Some(size);
+        self.windows[i].commit(size);
         self.anchor(i);
         let kept = first.then(|| self.kept.remove(surface)).flatten();
         let area = match &kept {
@@ -105,6 +105,9 @@ impl Wm {
                 w.restore = Some(restore);
                 w.maximize(area);
                 commands.push(w.configure(active));
+            }
+            if !w.maximized() {
+                w.given = Some(size);
             }
             w.minimized = k.minimized;
         } else if unplaced && !self.windows[i].fills() {
