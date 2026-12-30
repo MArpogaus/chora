@@ -3898,12 +3898,15 @@ while :; do sleep 0.1; done"#;
         }
     }
 
+    /// The power menu, from the folder of the panel.
+    const POWER: &str = "../../shared/power.sh";
+
     #[test]
     fn the_log_out_names_a_session_only_when_there_is_one() {
         let marks = "echo \"$@\" >>\"$(dirname \"$0\")/marks\"";
         let bin = bin("logout", false, &[("loginctl", marks)]);
         let power = |session: Option<&str>| {
-            let mut run = command(&bin, "../../shared/power.sh", &["logout"], "C");
+            let mut run = command(&bin, POWER, &["logout"], "C");
             run.env("USER", "zed");
             if let Some(id) = session {
                 run.env("XDG_SESSION_ID", id);
@@ -3938,7 +3941,7 @@ while :; do sleep 0.1; done"#;
         ];
         let done = |name: &str, first: &str, second: &str, lang: &str| {
             let bin = bin(name, false, &fakes);
-            let mut run = command(&bin, "../../shared/power.sh", &[], lang);
+            let mut run = command(&bin, POWER, &[], lang);
             run.env("FIRST", first).env("SECOND", second);
             run.env("XDG_SESSION_ID", "7").output().expect("sh runs");
             std::fs::read_to_string(bin.join("marks")).unwrap_or_default()

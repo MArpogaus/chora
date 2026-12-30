@@ -86,11 +86,10 @@ ok "the power icon opens the menu 3 of 3 times"
 
 click_xy 1238 24
 wait_menu || fail "the power icon opened no menu"
-sleep 0.5
+settle
 click_xy 1238 24
 until_ok '! menu_open' 20 || fail "a second click on the power icon left the menu open"
-sleep 1
-menu_open && fail "a second click on the power icon opened the menu anew"
+holds '! menu_open' || fail "a second click on the power icon opened the menu anew"
 ok "a second click on the power icon closes the menu"
 
 click_xy 1238 24
