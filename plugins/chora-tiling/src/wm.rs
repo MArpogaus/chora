@@ -1317,6 +1317,7 @@ impl Wm {
             .and_then(|name| self.outputs.iter().position(|o| &o.name == name))
             .unwrap_or(0);
         self.reconfigure(self.config.clone());
+        self.lodge_in(0);
         let names: Vec<String> = self.outputs.iter().map(|o| o.name.clone()).collect();
         for name in names {
             self.bring_back(&name);
