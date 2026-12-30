@@ -535,7 +535,8 @@ The safety layer is the only built-in behavior (see
 - **Emergency reset.** The core disconnects all plugins and ends their
   grace times. It revokes all grants, removes all effects and restores the
   default cameras. It puts all surfaces in a simple grid. This grid is the one layout in the core. It is hardcoded, so a broken
-  configuration cannot break it. The reset also changes the focus (see
+  configuration cannot break it. It closes each launcher and each menu that
+  holds the keyboard, also of a program that hangs. The reset also changes the focus (see
   [Input flow](#input-flow)).
 - **Session lock.** The core enforces `ext-session-lock`. One client owns
   the lock; other clients cannot lock or unlock while it lives. While the
