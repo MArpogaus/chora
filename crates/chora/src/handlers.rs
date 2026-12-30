@@ -28,6 +28,7 @@ use smithay::{
         wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode,
         wayland_server::{
             Client, Resource,
+            backend::DisconnectReason,
             protocol::{
                 wl_buffer::WlBuffer, wl_data_source::WlDataSource, wl_output::WlOutput,
                 wl_seat::WlSeat, wl_surface::WlSurface,
@@ -60,6 +61,37 @@ use smithay::{
     },
 };
 
+/// How many changes of a surface in one reading of the clients, and how much
+/// time of it, make a client one that never pauses. A program that draws as
+/// fast as it can waits for its buffers between two frames.
+const FLOOD: u32 = 10_000;
+const FLOOD_TIME: std::time::Duration = std::time::Duration::from_secs(2);
+
+impl State {
+    /// Disconnects the client of a surface when it alone keeps the core from
+    /// all other work: the clients are read until none has a request left,
+    /// so one that sends without a pause would hold the input, the screen
+    /// and the plugins, until the watchdog ends the session.
+    pub fn end_flood(&mut self, surface: &WlSurface) {
+        let Some(client) = surface.client() else {
+            return;
+        };
+        let count = self.reading.1.entry(client.id()).or_default();
+        *count += 1;
+        let requests = *count;
+        if requests < FLOOD || self.reading.0.elapsed() < FLOOD_TIME {
+            return;
+        }
+        tracing::error!(
+            requests,
+            app_id = ?self.surface_id(surface).and_then(|id| self.surface_info(&id).app_id),
+            "a client sends without a pause and holds the event loop; it is disconnected"
+        );
+        let handle = self.display_handle.backend_handle();
+        handle.kill_client(client.id(), DisconnectReason::ConnectionClosed);
+    }
+}
+
 impl CompositorHandler for State {
     fn compositor_state(&mut self) -> &mut CompositorState {
         &mut self.compositor_state
@@ -77,6 +109,7 @@ impl CompositorHandler for State {
     }
 
     fn commit(&mut self, surface: &WlSurface) {
+        self.end_flood(surface);
         let imports = (!is_sync_subsurface(surface)).then(|| CommitImports::of(surface));
         if let (Some(imports), Some(backend)) = (&imports, &mut self.backend) {
             imports.before(backend);
@@ -574,6 +607,7 @@ impl State {
         let Some(id) = self.surface_id(surface.wl_surface()) else {
             return;
         };
+        self.end_flood(surface.wl_surface());
         let info = self.surface_info(&id);
         self.scene.set_surface_info(&id, info);
         let announced = self.announced(&id);
