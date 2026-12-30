@@ -234,12 +234,11 @@ impl Screens {
         self.0.get(self.most_of(rect))
     }
 
-    /// The screen for a new window: the virtual output that the pointer
-    /// entered last, else the first one. Real screens keep the first one,
-    /// as before virtual outputs.
+    /// The screen for a new window: the output that the pointer entered
+    /// last, else the first one.
     #[must_use]
     pub fn home(&self, entered: Option<&str>) -> Option<&Screen> {
-        let under_the_pointer = |s: &&Screen| s.is_virtual() && Some(s.output.as_str()) == entered;
+        let under_the_pointer = |s: &&Screen| Some(s.output.as_str()) == entered;
         self.iter().find(under_the_pointer).or(self.first())
     }
 
@@ -286,12 +285,12 @@ mod tests {
     }
 
     #[test]
-    fn a_new_window_opens_under_the_pointer_only_on_virtual_outputs() {
+    fn a_new_window_opens_on_the_screen_under_the_pointer() {
         let home = |all: &Screens, entered| all.home(Some(entered)).map(|s| s.output.clone());
         let faces = screens(&[output("V-1", 0, true), output("V-2", 1280, true)]);
         assert_eq!(home(&faces, "V-2").as_deref(), Some("V-2"));
         let real = screens(&[output("DP-1", 0, false), output("DP-2", 1280, false)]);
-        assert_eq!(home(&real, "DP-2").as_deref(), Some("DP-1"), "as before");
+        assert_eq!(home(&real, "DP-2").as_deref(), Some("DP-2"));
         assert_eq!(home(&faces, "gone").as_deref(), Some("V-1"));
     }
 

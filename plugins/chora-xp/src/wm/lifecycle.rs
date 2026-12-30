@@ -163,9 +163,8 @@ impl Wm {
         {
             return Ok(false);
         }
-        let next = self.topmost_except(surface);
-        let mut commands = self.focus(next.as_deref());
-        if next.is_none() {
+        let mut commands = self.focus_after(surface);
+        if self.focused.is_none() && !self.panel_active() {
             commands.push(Command::FocusNode {
                 node: Some(NAME.into()),
             });

@@ -89,6 +89,7 @@ impl Wm {
             slow,
             windows: Vec::new(),
             opened: Vec::new(),
+            over_dialogs: Vec::new(),
             focused: None,
             dropped: None,
             front: 0,

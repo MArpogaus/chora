@@ -64,6 +64,7 @@ impl Wm {
         self.clear_starting();
         self.open.open(Surface::new(id, Kind::Dialog).staying());
         self.panels.push(panel);
+        self.over_dialogs.clear();
     }
 
     /// A menu, a popup or a dialog opens: the messages that a program

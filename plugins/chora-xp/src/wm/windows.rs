@@ -38,7 +38,7 @@ impl Wm {
             window.turn = self.places.turn();
         }
         let desk = desk_id(window.desktop);
-        self.windows.push(window);
+        self.push_window(window);
         self.opened.push(surface.into());
         let mut commands = decoration::create(surface, &desk, false);
         if let Some(look) = self.kept.get(surface).map(|k| k.look.clone()) {
@@ -89,8 +89,9 @@ impl Wm {
         let first = !self.windows[i].shown;
         self.windows[i].size = Some(size);
         self.anchor(i);
-        let area = self.home();
         let kept = first.then(|| self.kept.remove(surface)).flatten();
+        let area = (kept.as_ref())
+            .map_or_else(|| self.home(), |k| screen::usable(self.screens.at(k.frame)));
         let active = self.is_active(surface);
         let mut commands = Vec::new();
         if let Some(k) = kept {
@@ -169,7 +170,7 @@ impl Wm {
         };
         let window = self.windows.remove(i);
         let (desktop, minimized) = (window.desktop, window.minimized);
-        self.windows.push(window);
+        self.push_window(window);
         let mut commands = if desktop == self.desktop {
             Vec::new()
         } else {
@@ -225,6 +226,23 @@ impl Wm {
             .map(|w| w.surface.clone())
     }
 
+    /// The active window leaves: what lies on top next gets the focus, a
+    /// dialog of xp or a window that was raised over the dialogs.
+    pub(super) fn focus_after(&mut self, surface: &str) -> Vec<Command> {
+        let next = self.topmost_except(surface);
+        let over = |next: &String| self.over_dialogs.contains(next);
+        if self.panels.is_empty() || next.as_ref().is_some_and(over) {
+            return self.focus(next.as_deref());
+        }
+        self.keys_to_panel()
+    }
+
+    /// Puts a window on top of the others and of the dialogs.
+    fn push_window(&mut self, window: Window) {
+        self.over_dialogs.push(window.surface.clone());
+        self.windows.push(window);
+    }
+
     /// The task button of a window in scene coordinates.
     pub(super) fn task_button(&mut self, surface: &str) -> [f64; 4] {
         let on = |i: usize| self.screens.most_of(self.windows[i].rect());
@@ -244,8 +262,7 @@ impl Wm {
         let button = self.task_button(surface);
         let mut commands = self.lamp_out(surface, button);
         if self.is_active(surface) {
-            let next = self.topmost_except(surface);
-            commands.extend(self.focus(next.as_deref()));
+            commands.extend(self.focus_after(surface));
         }
         commands
     }
@@ -276,6 +293,7 @@ impl Wm {
         self.floats.forget(surface);
         self.windows.remove(i);
         self.opened.retain(|s| s != surface);
+        self.over_dialogs.retain(|s| s != surface);
         if self.drag.as_ref().is_some_and(|d| d.surface == surface) {
             self.drag = None;
         }
@@ -288,8 +306,7 @@ impl Wm {
             to: None,
         });
         if self.is_active(surface) || self.dropped_by_its_close(surface) {
-            let next = self.topmost_except(surface);
-            commands.extend(self.focus(next.as_deref()));
+            commands.extend(self.focus_after(surface));
         }
         commands
     }
@@ -383,8 +400,7 @@ impl Wm {
             });
         }
         if self.floats.vanished(surface) && self.is_active(surface) {
-            let next = self.topmost_except(surface);
-            commands.extend(self.focus(next.as_deref()));
+            commands.extend(self.focus_after(surface));
         }
         let meta = asked.meta.map(|mut meta| {
             meta.remove(restart::KEY);

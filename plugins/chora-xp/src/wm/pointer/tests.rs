@@ -317,6 +317,22 @@ mod parts {
         }
     }
 
+    /// A window that filled the second output before a restart of xp fills
+    /// it after the restart, wherever the pointer is.
+    #[test]
+    fn a_maximized_window_comes_back_on_its_own_output() {
+        let (mut wm, _methods) = wm_on_fake_core("pointer-kept");
+        own_window(&mut wm, "s1");
+        wm.windows[0].shown = false;
+        wm.screens = two_screens();
+        let kept = json!({"frame": [1400, 0, 1280, 770], "desktop": 0, "z": 0, "opened": 0,
+            "restore": [1500, 100, 300, 200], "minimized": false});
+        let kept = serde_json::from_value(kept).unwrap();
+        wm.kept.insert("s1".into(), kept);
+        wm.resized("s1", [1280, 740]);
+        assert_eq!(wm.windows[0].pos[0], 1400);
+    }
+
     /// A window that hangs over the left edge of an output is one of its
     /// windows: it moves to the output that is left when that one goes.
     #[test]

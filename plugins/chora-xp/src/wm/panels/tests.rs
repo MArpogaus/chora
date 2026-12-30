@@ -457,6 +457,35 @@ mod dialogs {
         );
     }
 
+    /// A dialog that lies over the other windows is the next one when the
+    /// active window closes or shrinks to its button; a window raised over
+    /// the dialog comes before it.
+    #[test]
+    fn a_dialog_on_top_is_next_when_the_active_window_leaves() {
+        for closes in [true, false] {
+            let (mut wm, _methods) = wm_on_fake_core("leave-dialog");
+            for id in ["s1", "s2", "s3"] {
+                own_window(&mut wm, id);
+            }
+            let area = area_of(&wm);
+            wm.open_date_dialog(area);
+            wm.activate("s2");
+            wm.activate("s3");
+            let leaves = |wm: &mut super::Wm, id: &str| {
+                if closes {
+                    wm.forget(id);
+                } else {
+                    wm.minimize(id);
+                }
+            };
+            leaves(&mut wm, "s3");
+            assert_eq!(wm.focused.as_deref(), Some("s2"), "over the dialog");
+            leaves(&mut wm, "s2");
+            assert_eq!(wm.focused, None, "s1 lies under the dialog");
+            assert!(wm.panel_active());
+        }
+    }
+
     /// Display Properties keeps its tab for the next time: closed on the
     /// second tab, it remembers the tab.
     #[test]

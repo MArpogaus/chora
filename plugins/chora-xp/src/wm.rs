@@ -298,6 +298,9 @@ pub struct Wm {
     windows: Vec<Window>,
     /// The surfaces in the order they opened, for the taskbar.
     opened: Vec<String>,
+    /// The windows raised since the last dialog came on top: they lie over
+    /// the dialogs.
+    over_dialogs: Vec<String>,
     focused: Option<String>,
     /// Who holds the keyboard, as the core tells it. xp only listens with
     /// it: which window of its own looks active is `focused`.

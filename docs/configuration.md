@@ -2234,9 +2234,10 @@ window, and a double click maximizes it. `chora-xp` claims the box around the wo
 of its outputs (D55). `--output NAME` limits it to some outputs. A window
 dragged out of these work areas goes to the window manager whose claim
 holds the drop point, with `remove` and `to`. Without one there, or when
-the core refuses, the window stays. A new window opens on the first
-output; when the pointer entered a virtual output of `chora-xp` last, it
-opens there. When `chora-xp` starts on virtual outputs only and has no
+the core refuses, the window stays. A new window opens on the output
+that the pointer entered last, at the start on the first one. When the active
+window goes, the one that lies on top of the rest is next, also a dialog of
+xp. When `chora-xp` starts on virtual outputs only and has no
 window yet, it leaves the keyboard where it is, with the client that
 shows the outputs. A title bar
 dropped on an output of `chora-xp` that shows no part of the window, as
