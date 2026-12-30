@@ -1,7 +1,7 @@
 //! The shared settings as a person changes them: one short list of rows,
 //! the same in every look, which each look draws in its own style (owner,
-//! 12-24). A row is a choice of two words, the volume or the terminal
-//! program. The settings of the system change by their one door
+//! 12-24). A row is a choice of two words, the volume, or a step through
+//! names, such as those of the terminal programs. The settings of the system change by their one door
 //! ([`crate::system`]), the volume by the mixer of the look, and the
 //! microphone by the voice agent, which lets no helper switch it: a
 //! setting of the system would. The list here holds no colour, no size and
@@ -28,6 +28,8 @@ use serde_json::{Value, json};
 pub enum Row {
     /// Light or dark (`appearance.dark`).
     Look,
+    /// The size of the text (`appearance.text_size`).
+    Text,
     /// The volume of the default sound output.
     Sound,
     /// 24 or 12 hours (`clock.hours`).
@@ -47,15 +49,15 @@ pub enum Control {
     Choice([&'static str; 2]),
     /// The volume, from 0 to 100 percent.
     Level,
-    /// The name of one of the installed programs, and a step to the next
-    /// or the one before.
+    /// One name of several, and a step to the next or the one before.
     Steps,
 }
 
 impl Row {
     /// Every row, in the order of the list.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Look,
+        Self::Text,
         Self::Sound,
         Self::Clock,
         Self::Motion,
@@ -68,6 +70,7 @@ impl Row {
     pub const fn id(self) -> &'static str {
         match self {
             Self::Look => "look",
+            Self::Text => "text",
             Self::Sound => "sound",
             Self::Clock => "clock",
             Self::Motion => "motion",
@@ -82,6 +85,8 @@ impl Row {
         match (self, language) {
             (Self::Look, Language::En) => "Theme",
             (Self::Look, Language::De) => "Aussehen",
+            (Self::Text, Language::En) => "Text size",
+            (Self::Text, Language::De) => "Schriftgröße",
             (Self::Sound, Language::En) => "Sound",
             (Self::Sound, Language::De) => "Ton",
             (Self::Clock, Language::En) => "Clock",
@@ -105,7 +110,7 @@ impl Row {
             (Self::Motion | Self::Hears, Language::En) => ["On", "Off"],
             (Self::Motion | Self::Hears, Language::De) => ["An", "Aus"],
             (Self::Sound, _) => return Control::Level,
-            (Self::Terminal, _) => return Control::Steps,
+            (Self::Text | Self::Terminal, _) => return Control::Steps,
         })
     }
 
@@ -117,7 +122,7 @@ impl Row {
             Self::Clock => Change::Setting("clock.hours", json!(if second { 12 } else { 24 })),
             Self::Motion => Change::Setting("effects.motion", json!(!second)),
             Self::Hears => Change::Hears(!second),
-            Self::Sound | Self::Terminal => return None,
+            Self::Text | Self::Sound | Self::Terminal => return None,
         })
     }
 }
@@ -128,6 +133,8 @@ impl Row {
 pub struct Now {
     /// The dark variant shows.
     pub dark: bool,
+    /// The size of the text in percent.
+    pub text: u16,
     /// The clock reads 12 hours.
     pub twelve: bool,
     /// Windows move.
@@ -223,6 +230,7 @@ impl Now {
     ) -> Self {
         Self {
             dark,
+            text: system.appearance.percent(),
             twelve: system.clock.hours == Some(12),
             motion: system.effects.moves(),
             sound,
@@ -239,10 +247,65 @@ impl Now {
             Row::Clock => self.twelve,
             Row::Motion => !self.motion,
             Row::Hears => matches!(self.microphone, Microphone::Off),
-            Row::Sound | Row::Terminal => false,
+            Row::Text | Row::Sound | Row::Terminal => false,
         };
         second as usize
     }
+
+    /// The name that holds in a row with steps; empty in another row.
+    #[must_use]
+    pub fn name(&self, row: Row, language: Language) -> &str {
+        match row {
+            Row::Text => text_name(self.text, language),
+            Row::Terminal => self.terminal.name(),
+            _ => "",
+        }
+    }
+
+    /// The place of what holds among the steps of a row, and how many there
+    /// are; no place for a program that chora does not know.
+    #[must_use]
+    pub fn place(&self, row: Row) -> (Option<usize>, usize) {
+        match row {
+            Row::Text => (Some(self.text_place()), system::TEXT_SIZES.len()),
+            _ => (self.terminal.place(), self.terminal.installed.len()),
+        }
+    }
+
+    /// Whether a row with steps has one to the left or `right`.
+    #[must_use]
+    pub fn steps(&self, row: Row, right: bool) -> bool {
+        step(row, right, self).is_some()
+    }
+
+    /// The place of the text size among [`system::TEXT_SIZES`].
+    fn text_place(&self) -> usize {
+        let place = (system::TEXT_SIZES.iter()).position(|size| *size == self.text);
+        place.unwrap_or(0)
+    }
+
+    /// The change to the text size one step to the left or `right`.
+    fn text_step(&self, right: bool) -> Option<Act> {
+        let at = self.text_place();
+        let to = if right { at + 1 } else { at.checked_sub(1)? };
+        system::TEXT_SIZES.get(to).copied().map(resize)
+    }
+}
+
+/// The name of a text size.
+const fn text_name(percent: u16, language: Language) -> &'static str {
+    match (percent, language) {
+        (125, Language::En) => "Large",
+        (125, Language::De) => "Groß",
+        (150, Language::En) => "Extra large",
+        (150, Language::De) => "Sehr groß",
+        _ => "Normal",
+    }
+}
+
+/// The change to a text size.
+fn resize(percent: u16) -> Act {
+    Act::Change(Change::Setting("appearance.text_size", json!(percent)))
 }
 
 /// The level in percent that a place on the track of the volume stands
@@ -376,7 +439,7 @@ impl List {
 
     /// Acts on a key of the keyboard while the list has it: the arrows up
     /// and down mark a row, left and right change it, Return and the space
-    /// bar take the other word, the next program or mute, Escape closes the
+    /// bar take the other word, the next name or mute, Escape closes the
     /// list.
     pub fn key(&mut self, key: &str, now: &Now) -> Option<Act> {
         let row = self.marked();
@@ -386,6 +449,7 @@ impl List {
             "Left" | "Right" => step(row, key == "Right", now),
             "Return" | "space" => match row {
                 Row::Sound => Some(Act::Change(Change::Sound(volume::Change::Mute))),
+                Row::Text => (now.text_step(true)).or_else(|| Some(resize(system::TEXT_SIZES[0]))),
                 Row::Terminal => now.terminal.next().map(start),
                 _ => row.choose(1 - now.chosen(row)).map(Act::Change),
             },
@@ -426,6 +490,7 @@ impl List {
 /// end of a choice.
 fn step(row: Row, right: bool, now: &Now) -> Option<Act> {
     let change = match row {
+        Row::Text => return now.text_step(right),
         Row::Terminal => return now.terminal.step(right).map(start),
         Row::Sound if right => Change::Sound(volume::Change::Up),
         Row::Sound => Change::Sound(volume::Change::Down),

@@ -1,9 +1,9 @@
 //! The settings of every look in mc: the rows of [`chora_kit::rows`] in the
 //! margin column, in the place and the style of the key list. A choice is
 //! its two words, the one that holds in the color of the text; the volume
-//! is the track of the Volume door, the terminal its name and its place
-//! among the installed ones. A click on a word takes it, one on the name
-//! the next program, a drag on
+//! is the track of the Volume door, the text size and the terminal
+//! their name and its place among the others. A click on a word takes it, one on the name
+//! the next one, a drag on
 //! the track sets the level; the arrows do the same while the page holds
 //! the keyboard, which it takes from a window and gives back.
 
@@ -130,7 +130,7 @@ impl Mc {
                 return items;
             }
             Control::Steps => {
-                items.extend(self.terminal_items(line));
+                items.extend(self.step_items(row, line));
                 return items;
             }
         };
@@ -147,29 +147,31 @@ impl Mc {
         items
     }
 
-    /// The name of the terminal, and which of the installed ones it is when
+    /// The name that holds in a row with steps, and which of them it is when
     /// there is another.
-    fn terminal_items(&self, line: &Line) -> Vec<Item> {
-        let terminal = self.rows_now().terminal;
-        let hit = Some("row:terminal:next".to_owned());
+    fn step_items(&self, row: Row, line: &Line) -> Vec<Item> {
+        let language = Language::of_session();
+        let now = self.rows_now();
+        let id = row.id();
+        let hit = Some(format!("row:{id}:next"));
         let mut items = vec![Item {
             put: Put::FootRow,
             x: FULL_LIST_WORDS,
             hit: hit.clone(),
-            ..line("terminal-program".into(), terminal.name(), true)
+            ..line(format!("{id}-program"), now.name(row, language), true)
         }];
-        let count = terminal.installed.len();
-        let of = match Language::of_session() {
+        let (at, count) = now.place(row);
+        let of = match language {
             Language::En => "of",
             Language::De => "von",
         };
-        if let Some(at) = terminal.place().filter(|_| count > 1) {
+        if let Some(at) = at.filter(|_| count > 1) {
             let place = format!("{} {of} {count}", at + 1);
             items.push(Item {
                 put: Put::FootRow,
                 x: FULL_LIST_WORDS + TRACK + 16.0,
                 hit,
-                ..line("terminal-place".into(), &place, false)
+                ..line(format!("{id}-place"), &place, false)
             });
         }
         items

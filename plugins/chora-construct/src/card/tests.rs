@@ -51,11 +51,14 @@ fn press(construct: &mut Construct, node: &str, x: f64) {
 #[test]
 fn a_second_key_finds_the_change_of_the_first() {
     let mut construct = open_card("card-quick");
-    for name in ["Right", "Left", "Down", "Down", "Right", "Left"] {
+    for name in [
+        "Right", "Left", "Down", "Right", "Down", "Down", "Right", "Left",
+    ] {
         key(&mut construct, name);
     }
     let saved = saved(&construct);
     assert_eq!(saved.appearance.dark, Some(false));
+    assert_eq!(saved.appearance.text_size, Some(125));
     assert_eq!(saved.clock.hours, Some(24));
 }
 
@@ -64,7 +67,9 @@ fn a_second_key_finds_the_change_of_the_first() {
 #[test]
 fn the_keys_of_the_card_change_the_settings_of_the_system() {
     let mut construct = open_card("card-keys");
-    for name in ["Right", "w", "Down", "Down", "Right", "Down", "Right"] {
+    for name in [
+        "Right", "w", "Down", "Down", "Down", "Right", "Down", "Right",
+    ] {
         key(&mut construct, name);
     }
     let saved = saved(&construct);

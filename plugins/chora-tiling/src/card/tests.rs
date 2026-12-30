@@ -34,10 +34,13 @@ fn terminals(program: &str) -> chora_kit::rows::Terminals {
 fn a_second_key_finds_the_change_of_the_first() {
     let (mut tiling, _) = open_card("card-quick");
     tiling.scheme = Scheme::Ink;
-    for key in ["Left", "Right", "Down", "Down", "Right", "Left"] {
+    for key in [
+        "Left", "Right", "Down", "Right", "Down", "Down", "Right", "Left",
+    ] {
         tiling.card_key(key).unwrap();
     }
     assert_eq!(saved(&tiling).appearance.dark, Some(true));
+    assert_eq!(saved(&tiling).appearance.text_size, Some(125));
     assert_eq!(saved(&tiling).clock.hours, Some(24));
 }
 
@@ -48,7 +51,7 @@ fn the_keys_of_the_card_change_the_settings_of_the_system() {
     tiling.scheme = Scheme::Ink;
     tiling.card_key("Left").unwrap();
     assert_eq!(saved(&tiling).appearance.dark, Some(false));
-    for key in ["Down", "Down", "Right", "Down", "Right"] {
+    for key in ["Down", "Down", "Down", "Right", "Down", "Right"] {
         tiling.card_key(key).unwrap();
     }
     assert_eq!(saved(&tiling).clock.hours, Some(12));
@@ -92,6 +95,7 @@ fn a_change_of_the_theme_recolours_every_node() {
     let shown = Shown {
         now: Now {
             dark: false,
+            text: 100,
             twelve: false,
             motion: true,
             sound: Some(Reading::Level(Volume {
@@ -153,6 +157,7 @@ fn the_thumbs_and_the_knob_stand_where_the_state_is() {
     };
     let now = Now {
         dark: false,
+        text: 100,
         twelve: true,
         motion: true,
         sound: sound(100, false),
@@ -188,6 +193,7 @@ fn the_terminal_row_shows_its_name_and_the_steps_that_there_are() {
         let shown = Shown {
             now: Now {
                 dark: true,
+                text: 100,
                 twelve: false,
                 motion: true,
                 sound: None,
@@ -198,7 +204,7 @@ fn the_terminal_row_shows_its_name_and_the_steps_that_there_are() {
             colors: &colors,
             language: Language::En,
         };
-        let updates = steps(&shown);
+        let updates = steps(Row::Terminal, &shown);
         let props = |name: &str| {
             let id = part(Row::Terminal, name);
             let found = updates.iter().find_map(|command| match command {

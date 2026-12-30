@@ -2,6 +2,7 @@ use super::*;
 
 const NOW: Now = Now {
     dark: false,
+    text: 100,
     twelve: false,
     motion: true,
     sound: None,
@@ -66,10 +67,51 @@ fn the_terminal_row_names_the_program_that_starts() {
 }
 
 #[test]
+fn the_text_row_steps_through_three_sizes() {
+    let act = |key, text| {
+        let mut list = List::default();
+        list.point(Row::Text);
+        list.key(key, &Now { text, ..NOW })
+    };
+    let to = |size: u16| {
+        let change = Change::Setting("appearance.text_size", json!(size));
+        Some(Act::Change(change))
+    };
+    assert_eq!(act("Right", 100), to(125));
+    assert_eq!(act("Left", 100), None, "the first");
+    assert_eq!(act("Left", 150), to(125));
+    assert_eq!(act("Right", 150), None, "the last");
+    assert_eq!(act("space", 125), to(150));
+    assert_eq!(act("Return", 150), to(100), "round to the first");
+    let mut list = List::default();
+    let press = |list: &mut List, share| list.press(Row::Text, share, &Now { text: 125, ..NOW });
+    assert_eq!(press(&mut list, 0.9), to(150));
+    assert_eq!(press(&mut list, 0.1), to(100));
+}
+
+#[test]
+fn a_row_with_steps_names_what_holds_and_the_steps_there_are() {
+    let now = |text| Now {
+        text,
+        ..with_terminals("kitty")
+    };
+    let names = |language| system::TEXT_SIZES.map(|s| now(s).name(Row::Text, language).to_owned());
+    assert_eq!(names(Language::En), ["Normal", "Large", "Extra large"]);
+    assert_eq!(names(Language::De), ["Normal", "Groß", "Sehr groß"]);
+    let steps = |text| [false, true].map(|right| now(text).steps(Row::Text, right));
+    assert_eq!([steps(100), steps(150)], [[false, true], [true, false]]);
+    assert_eq!(now(125).place(Row::Text), (Some(1), 3));
+    assert_eq!(now(125).place(Row::Terminal), (Some(1), 3));
+    assert_eq!(now(100).name(Row::Terminal, Language::En), "Kitty");
+    assert!(now(100).steps(Row::Terminal, true));
+}
+
+#[test]
 fn a_row_changes_by_two_words_a_level_or_steps() {
     for (row, control) in [
         (Row::Look, Control::Choice(["Light", "Dark"])),
         (Row::Sound, Control::Level),
+        (Row::Text, Control::Steps),
         (Row::Terminal, Control::Steps),
     ] {
         assert_eq!(row.control(Language::En), control);
@@ -111,13 +153,13 @@ fn the_keys_change_the_marked_row() {
     let seen = acts(&mut list, &["Left", "Right", "Return"]);
     assert_eq!(seen, [None, dark(), dark()], "light is on already");
     let sound = |change| Some(Act::Change(Change::Sound(change)));
-    let seen = acts(&mut list, &["Down", "Right", "Left", "space"]);
+    let seen = acts(&mut list, &["Down", "Down", "Right", "Left", "space"]);
     let changes = [
         volume::Change::Up,
         volume::Change::Down,
         volume::Change::Mute,
     ];
-    assert_eq!(seen[1..], changes.map(sound));
+    assert_eq!(seen[2..], changes.map(sound));
 }
 
 #[test]

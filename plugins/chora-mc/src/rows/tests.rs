@@ -52,11 +52,14 @@ fn column(mc: &Mc) -> Vec<Item> {
 #[test]
 fn a_second_key_finds_the_change_of_the_first() {
     let mut mc = open_rows("rows-quick");
-    for name in ["Left", "Right", "Down", "Down", "Right", "Left"] {
+    for name in [
+        "Left", "Right", "Down", "Right", "Down", "Down", "Right", "Left",
+    ] {
         key(&mut mc, name);
     }
     let saved = saved(&mc);
     assert_eq!(saved.appearance.dark, Some(true));
+    assert_eq!(saved.appearance.text_size, Some(125));
     assert_eq!(saved.clock.hours, Some(24));
 }
 
@@ -65,7 +68,7 @@ fn a_second_key_finds_the_change_of_the_first() {
 #[test]
 fn the_keys_change_the_settings_and_not_the_page() {
     let mut mc = open_rows("rows-keys");
-    for name in ["Left", "Down", "Down", "Right", "Down", "Right"] {
+    for name in ["Left", "Down", "Down", "Down", "Right", "Down", "Right"] {
         key(&mut mc, name);
     }
     let saved = saved(&mc);
@@ -174,7 +177,7 @@ fn only_the_row_of_the_keys_is_bold() {
         .filter(|i| i.id.ends_with("-name"))
         .map(|i| i.props.weight)
         .collect();
-    assert_eq!(names, [400, 400, 500, 400, 400, 400].map(Some));
+    assert_eq!(names, [400, 400, 500, 400, 400, 400, 400].map(Some));
 }
 
 /// A build made the page anew and nobody had the keyboard after it, so

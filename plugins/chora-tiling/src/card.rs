@@ -1,7 +1,7 @@
 //! The card of the shared settings: the rows of [`chora_kit::rows`] on the
 //! glass of the key list, in the middle of the current output. A choice is
 //! two words on a track with a thumb behind the word that holds, the volume
-//! a slider with its words, the terminal its name between two arrows. The nodes are made once; [`paint`] sets every
+//! a slider with its words, a step its name between two arrows. The nodes are made once; [`paint`] sets every
 //! colour, word and place that a change moves.
 
 use std::{collections::HashMap, time::Instant};
@@ -40,7 +40,7 @@ const PLACES: Places = Places {
 const BOTTOM: f64 = 60.0;
 /// The mark around a row: its space to the sides, and its height.
 const MARK: [f64; 2] = [12.0, 44.0];
-/// The word of the name of the terminal in the ids of the nodes.
+/// The word of the name in a row with steps in the ids of the nodes.
 const PROGRAM: &str = "program";
 /// The space between the line of the volume and its words.
 const AIR: f64 = 16.0;
@@ -55,8 +55,8 @@ pub struct Card {
     sound: Option<Reading>,
     /// When it asks for the volume again.
     pub check: Instant,
-    /// The name of the terminal that stands in the middle of its track.
-    terminal: String,
+    /// The names that stand in the middle of the rows with steps.
+    names: Vec<String>,
 }
 
 /// What the card shows, and how.
@@ -65,6 +65,14 @@ struct Shown<'a> {
     marked: Row,
     colors: &'a Colors,
     language: Language,
+}
+
+impl Shown<'_> {
+    /// The names that hold in the rows with steps.
+    fn names(&self) -> Vec<String> {
+        let name = |row| self.now.name(row, self.language).to_owned();
+        stepped().map(name).collect()
+    }
 }
 
 fn node(name: &str) -> String {
@@ -138,7 +146,7 @@ fn control(row: Row, body: &str, shown: &Shown) -> Vec<Command> {
         Control::Steps => {
             let mut nodes = vec![grip(&track, body, PLACES.track(row), 8.0)];
             nodes.extend(["‹", "›"].into_iter().enumerate().map(word));
-            let name = shown.now.terminal.name();
+            let name = shown.now.name(row, shown.language);
             let x = place(row, PROGRAM, 0.0);
             nodes.push(text(&part(row, PROGRAM), body, name, &face(x)));
             nodes
@@ -150,9 +158,9 @@ fn control(row: Row, body: &str, shown: &Shown) -> Vec<Command> {
 /// choice, an arrow, or the name between two arrows.
 fn place(row: Row, name: &str, width: f64) -> f64 {
     let i = usize::from(name == "1");
-    match row {
-        Row::Terminal if name == PROGRAM => PLACES.name(row, width),
-        Row::Terminal => PLACES.arrow(row, i, width),
+    match row.control(Language::En) {
+        Control::Steps if name == PROGRAM => PLACES.name(row, width),
+        Control::Steps => PLACES.arrow(row, i, width),
         _ => PLACES.word(row, i, width),
     }
 }
@@ -250,7 +258,7 @@ fn centre(widths: &HashMap<String, f64>) -> Vec<Command> {
         .into_iter()
         .flat_map(|row| [(row, "0"), (row, "1")]);
     words
-        .chain([(Row::Terminal, PROGRAM)])
+        .chain(stepped().map(|row| (row, PROGRAM)))
         .filter_map(|(row, name)| {
             let id = part(row, name);
             let x = place(row, name, *widths.get(&id)?);
@@ -315,17 +323,22 @@ fn slider(shown: &Shown) -> Vec<Command> {
     .into()
 }
 
-/// The updates of the terminal: its name, and the arrows of the steps that
-/// there are.
-fn steps(shown: &Shown) -> Vec<Command> {
+/// The rows with steps.
+fn stepped() -> impl Iterator<Item = Row> {
+    let steps = |row: &Row| row.control(Language::En) == Control::Steps;
+    Row::ALL.into_iter().filter(steps)
+}
+
+/// The updates of a row with steps: the name that holds, and the arrows of
+/// the steps that there are.
+fn steps(row: Row, shown: &Shown) -> Vec<Command> {
     let c = shown.colors;
-    let terminal = &shown.now.terminal;
     let name = PropsUpdate {
-        text: Some(terminal.name().to_owned()),
+        text: Some(shown.now.name(row, shown.language).to_owned()),
         ..inked(&c.text)
     };
     let arrow = |right| {
-        let there = terminal.step(right).is_some();
+        let there = shown.now.steps(row, right);
         PropsUpdate {
             visible: Some(there),
             ..inked(&c.text)
@@ -338,7 +351,7 @@ fn steps(shown: &Shown) -> Vec<Command> {
         ("1", arrow(true)),
     ]
     .map(|(name, props)| Command::Update {
-        id: part(Row::Terminal, name),
+        id: part(row, name),
         props,
     })
     .into()
@@ -381,7 +394,7 @@ fn paint(shown: &Shown, glide: Option<f64>) -> Vec<Command> {
     };
     updates.push(dress::change(node("mark"), ring, glide));
     updates.extend(slider(shown));
-    updates.extend(steps(shown));
+    updates.extend(stepped().flat_map(|row| steps(row, shown)));
     let choices = |row: &Row| matches!(row.control(shown.language), Control::Choice(_));
     for row in Row::ALL.into_iter().filter(choices) {
         let chosen = shown.now.chosen(row);
@@ -449,7 +462,7 @@ impl Tiling {
             list: List::open(&mut self.rt.conn),
             sound: None,
             check: Instant::now(),
-            terminal: String::new(),
+            names: Vec::new(),
         });
         let nodes = self.shown().map(|shown| {
             let mut nodes = draw(&format!("screen:{output}"), size, &shown);
@@ -466,9 +479,9 @@ impl Tiling {
             let moves = centre(&self.text_widths());
             self.apply(moves)?;
         }
-        let name = self.now().terminal.name().to_owned();
-        if let Some(card) = self.card.as_mut() {
-            card.terminal = name;
+        let names = self.shown().map(|shown| shown.names());
+        if let Some((card, names)) = self.card.as_mut().zip(names) {
+            card.names = names;
         }
         Ok(())
     }
@@ -490,7 +503,7 @@ impl Tiling {
             return Ok(());
         };
         let updates = paint(&shown, glide);
-        let named = (self.card.as_ref()).is_some_and(|c| c.terminal == shown.now.terminal.name());
+        let named = (self.card.as_ref()).is_some_and(|c| c.names == shown.names());
         if named {
             return self.apply(updates);
         }

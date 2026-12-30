@@ -145,19 +145,17 @@ fn stepper(look: &Look, row: Row) -> Vec<Command> {
     nodes
 }
 
-/// The updates of the terminal: its name, and the arrows of the steps that
-/// there are.
-fn steps(look: &Look, shown: &Shown) -> Vec<Command> {
-    let row = Row::Terminal;
-    let terminal = &shown.now.terminal;
-    let name = terminal.name();
+/// The updates of a row with steps: the name that holds, and the arrows of
+/// the steps that there are.
+fn steps(look: &Look, row: Row, shown: &Shown) -> Vec<Command> {
+    let name = shown.now.name(row, shown.language);
     let x = PLACES.name(row, look.size(TEXT, name, None)[0]);
     let named = PropsUpdate {
         text: Some(name.to_owned()),
         ..PropsUpdate::at([x, line_top(row)])
     };
     let arrow = |right| PropsUpdate {
-        visible: Some(terminal.step(right).is_some()),
+        visible: Some(shown.now.steps(row, right)),
         ..PropsUpdate::default()
     };
     [("program", named), ("0", arrow(false)), ("1", arrow(true))]
@@ -296,7 +294,9 @@ fn paint(look: &Look, shown: &Shown, glide: Option<f64>) -> Vec<Command> {
         }));
     }
     updates.extend(slider(look, shown));
-    updates.extend(steps(look, shown));
+    let stepped = |row: &Row| row.control(shown.language) == Control::Steps;
+    let stepped = Row::ALL.into_iter().filter(stepped);
+    updates.extend(stepped.flat_map(|row| steps(look, row, shown)));
     updates
 }
 
