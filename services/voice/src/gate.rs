@@ -107,6 +107,11 @@ impl Gate {
         self.utterance.as_ref().map(|u| u.pcm.as_slice())
     }
 
+    /// Drops the frames before an onset, so that no sentence begins with them.
+    pub fn forget(&mut self) {
+        self.before.clear();
+    }
+
     /// Whether the key started or held the utterance in progress.
     pub fn by_key(&self) -> bool {
         self.utterance.as_ref().is_some_and(|u| u.by_key)
