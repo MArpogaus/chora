@@ -841,7 +841,7 @@ impl Wm {
                 self.config.look.radius,
                 self.config.look.border,
             );
-            placed.push((rank, float(window, output, id == focused, look)));
+            placed.push((rank, self.stepped(window, output, id == focused, look)));
         }
         self.over_parents(placed)
     }
