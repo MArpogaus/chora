@@ -218,7 +218,7 @@ impl Mc {
     /// scene says, else as the settings say. The window of a program
     /// fills the text block of its page, so that the column shows beside
     /// it as beside any page, and its doors stay on the screen (mc-42).
-    pub(super) fn shown(&self, region: Region, name: &str) -> bool {
+    pub(crate) fn shown(&self, region: Region, name: &str) -> bool {
         let scene = self.scenes.get(name);
         let side = matches!(region, Region::Left | Region::Right);
         if side && self.asked.is_some() && self.holds_chat(region, name) {
@@ -595,7 +595,7 @@ impl Mc {
         let full = self.keys == crate::keys::List::All;
         let plain = self.page_keys_work();
         self.keys_plain.set(plain);
-        let window = (self.current.as_ref()).is_some_and(|c| self.windows.contains_key(c));
+        let window = (self.used_page()).is_some_and(|page| self.windows.contains_key(page));
         let holder = crate::keys::Holder::of(plain, window);
         let rows = if full {
             crate::keys::all(config, holder)

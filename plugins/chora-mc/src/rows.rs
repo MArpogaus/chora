@@ -254,9 +254,14 @@ impl Mc {
     /// The settings or the full key list close: the window that gave them
     /// the keyboard has it back.
     pub(crate) fn sheet_gives_keyboard(&mut self) {
-        if self.sheet_window.take().is_some() {
-            self.enter_window();
+        let Some(window) = self.sheet_window.take() else {
+            return;
+        };
+        let page = self.windows.iter().find(|(_, s)| **s == window);
+        if let Some(screen) = page.and_then(|(page, _)| self.screen_of(page)) {
+            self.take_screen(&screen);
         }
+        self.enter_window();
     }
 
     /// A window or another look took the keyboard: the sheet that had it

@@ -15,13 +15,15 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
     vec![
         runtime::method(
             "scene.show",
-            "Shows a scene with a short cross-fade.",
-            json!({"name": {"type": "string"}}),
+            "Shows a scene with a short cross-fade, on the screen `output` or on the one that the \
+             person uses; a scene that another screen shows stays there.",
+            json!({"name": {"type": "string"}, "output": {"type": "string"}}),
             &["name"],
         ),
         runtime::method(
             "scene.list",
-            "Answers the scenes and the one that shows.",
+            "Answers the scenes, the one that shows on the screen that the person uses, and the \
+             one of each screen by its output.",
             json!({}),
             &[],
         ),

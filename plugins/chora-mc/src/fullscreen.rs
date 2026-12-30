@@ -32,10 +32,20 @@ impl Mc {
         !self.is_full(name) || (region == Region::Right && self.column_called())
     }
 
-    /// The box of a window on the full screen: the output, up to the column
+    /// Whether what a person calls into the column has to bring it back: it
+    /// is hidden, and not only away for a full screen.
+    pub(crate) fn column_is_off(&self) -> bool {
+        let page = self.main_page().filter(|name| self.is_full(name));
+        page.map_or_else(
+            || self.column_box().is_none(),
+            |name| !self.shown(Region::Right, name),
+        )
+    }
+
+    /// The box of the window of a page on the full screen: the output, up to the column
     /// `[left, ...]` while that shows.
-    pub(crate) fn full_box(&self, column: bool, [left, ..]: [f64; 4]) -> [f64; 4] {
-        let size = self.output.as_ref().map_or([0; 2], |o| o.size);
+    pub(crate) fn full_box(&self, name: &str, column: bool, [left, ..]: [f64; 4]) -> [f64; 4] {
+        let size = self.home(name).map_or([0; 2], |o| o.size);
         let [w, h] = size.map(f64::from);
         let baseline = self.settings.value.scale.baseline;
         let end = if column { left - 2.0 * baseline } else { w };

@@ -157,7 +157,20 @@ impl Mc {
     /// scene, or to none: a method never takes it from a window.
     /// The regions switch in the same transaction as the scene.
     /// A hidden scene has no layout of the core: its notes align now.
+    /// A page that another screen shows stays there: the user goes to that
+    /// screen.
     pub(crate) fn show(&mut self, name: &str, user: bool) -> Result<(), RpcError> {
+        if let Some(screen) = self.screen_of(name).filter(|_| self.elsewhere(name)) {
+            if !user {
+                return self.on(&screen, |mc| mc.show_here(name, false));
+            }
+            self.take_screen(&screen);
+        }
+        self.show_here(name, user)
+    }
+
+    /// Shows a scene on the screen at hand.
+    fn show_here(&mut self, name: &str, user: bool) -> Result<(), RpcError> {
         if name == crate::agent::SCENE {
             self.fill_agents()?;
         }
@@ -166,46 +179,15 @@ impl Mc {
         };
         let app = scene.app.clone();
         self.plain_start = None;
-        let mut commands = Vec::new();
-        if self.current.as_deref() != Some(name) {
-            if let Some(old) = &self.current {
-                commands.push(Command::Animate {
-                    id: scene_id(old),
-                    props: PropsUpdate {
-                        opacity: Some(0.0),
-                        visible: Some(false),
-                        ..PropsUpdate::default()
-                    },
-                    duration: FADE,
-                    easing: Easing::EaseInOut,
-                });
-            }
-            commands.push(Command::Update {
-                id: scene_id(name),
-                props: PropsUpdate {
-                    visible: Some(true),
-                    ..PropsUpdate::default()
-                },
-            });
-            commands.push(Command::Animate {
-                id: scene_id(name),
-                props: PropsUpdate {
-                    opacity: Some(1.0),
-                    ..PropsUpdate::default()
-                },
-                duration: FADE,
-                easing: Easing::EaseInOut,
-            });
-            let panels: Vec<&Panel> = scene.panels.iter().collect();
-            commands.extend(self.write(name, &panels));
-        }
+        let mut commands = self.bring_page(name);
+        commands.extend(self.fade_to(name));
         let window = self.windows.get(name).cloned();
         let left = self.current.clone().filter(|left| left != name);
         if user {
             commands.extend(self.keyboard_to(name, window.clone()));
         }
         self.step_to(name);
-        commands.push(pane_tag_update(name));
+        commands.extend(self.at_main().then(|| pane_tag_update(name)));
         commands.extend(self.regions().map_err(RpcError::rejected)?);
         self.apply(commands).map_err(RpcError::rejected)?;
         self.after_show(name, left).map_err(RpcError::rejected)?;
@@ -220,14 +202,61 @@ impl Mc {
         Ok(())
     }
 
+    /// The cross-fade from the page that shows to the scene `name`, which
+    /// writes itself; none when it shows already.
+    fn fade_to(&self, name: &str) -> Vec<Command> {
+        if self.current.as_deref() == Some(name) {
+            return Vec::new();
+        }
+        let mut commands = Vec::new();
+        if let Some(old) = &self.current {
+            commands.push(Command::Animate {
+                id: scene_id(old),
+                props: PropsUpdate {
+                    opacity: Some(0.0),
+                    visible: Some(false),
+                    ..PropsUpdate::default()
+                },
+                duration: FADE,
+                easing: Easing::EaseInOut,
+            });
+        }
+        commands.push(Command::Update {
+            id: scene_id(name),
+            props: PropsUpdate {
+                visible: Some(true),
+                ..PropsUpdate::default()
+            },
+        });
+        commands.push(Command::Animate {
+            id: scene_id(name),
+            props: PropsUpdate {
+                opacity: Some(1.0),
+                ..PropsUpdate::default()
+            },
+            duration: FADE,
+            easing: Easing::EaseInOut,
+        });
+        let panels: Vec<&Panel> = (self.scenes.get(name).into_iter())
+            .flat_map(|scene| &scene.panels)
+            .collect();
+        commands.extend(self.write(name, &panels));
+        commands
+    }
+
     /// What follows as scene `name` shows in the place of `left`: a full
-    /// screen of that one ends, and the texts align.
+    /// screen of that one ends, the texts align, and the other screens show
+    /// what it changes for them.
     fn after_show(&mut self, name: &str, left: Option<String>) -> Result<(), ClientError> {
         if let Some(left) = left {
             self.end_full(&left)?;
         }
         self.align(name)?;
-        self.send_line()
+        self.send_line()?;
+        if self.others.is_empty() {
+            return Ok(());
+        }
+        self.render()
     }
 
     /// The keyboard for a scene that the user shows: to its window, or to
@@ -366,8 +395,9 @@ impl Mc {
         }
         self.add_scene(&name, Scene::app(command));
         self.transient.insert(name.clone());
+        self.settle_page(&name);
         let mut commands = self.scene_commands(&name);
-        commands.push(regions_on_top());
+        commands.push(regions_on_top(&self.root_at_hand()));
         self.apply(commands).map_err(RpcError::rejected)?;
         self.renumber().map_err(RpcError::rejected)?;
         Ok(name)

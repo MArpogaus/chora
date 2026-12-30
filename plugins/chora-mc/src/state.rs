@@ -18,15 +18,15 @@ impl Mc {
     /// moves. mc holds the focus only on one of its windows; the one shell
     /// surface it has is the key list with every binding.
     pub(crate) fn state_value(&self) -> Value {
-        let output = self.output.as_ref().map(|o| o.name.as_str());
-        let shown = |scene: &str| self.current.as_deref() == Some(scene);
+        let output = self.main_output().map(|o| o.name.as_str());
+        let home = |scene: &str| self.home(scene).map(|o| o.name.as_str());
         let origin = |surface: &str| self.book.origin(surface).map(chora_kit::wm::Origin::word);
         let mut windows: Vec<Value> = self
             .windows
             .iter()
             .map(|(scene, surface)| {
-                json!({"surface": surface, "scene": scene, "output": output,
-                    "shown": shown(scene), "fullscreen": self.full.contains(surface)})
+                json!({"surface": surface, "scene": scene, "output": home(scene),
+                    "shown": self.shows(scene), "fullscreen": self.full.contains(surface)})
             })
             .chain(self.docks.iter().map(|(content, surface)| {
                 json!({"surface": surface, "dock": content, "output": output, "shown": true})

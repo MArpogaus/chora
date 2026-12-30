@@ -164,6 +164,7 @@ impl Mc {
             return Ok(false);
         }
         let started = token.and_then(|t| self.starting.remove(t));
+        self.follow_person()?;
         let user = !token.is_some_and(|t| self.quiet.remove(t)) && keys;
         if let Some(Target::Dock(content)) = &started
             && !self.docks.contains_key(content)
@@ -181,8 +182,9 @@ impl Mc {
                 }
                 self.add_scene(&name, self.program_scene(app_id));
                 self.transient.insert(name.clone());
+                self.settle_page(&name);
                 commands.extend(self.scene_commands(&name));
-                commands.push(regions_on_top());
+                commands.push(regions_on_top(&self.root_at_hand()));
                 name
             }
         };
@@ -342,7 +344,7 @@ impl Mc {
         let dock = (self.docks.iter()).find(|(_, s)| *s == surface);
         if let Some(content) = dock.map(|(c, _)| c.clone()) {
             self.docks.remove(&content);
-            let name = self.current.clone().unwrap_or_default();
+            let name = self.main_page().cloned().unwrap_or_default();
             if let Some(region) = (self.placed(&name).into_iter())
                 .find(|(_, slots)| slots.iter().any(|(_, c)| *c == content))
                 .map(|(r, _)| r)

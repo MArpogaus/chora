@@ -68,9 +68,18 @@ impl Mc {
             .as_ref()
             .and_then(|c| names.iter().position(|n| n == c))
             .unwrap_or(0);
+        let turned = |step: usize| {
+            let mut round = (1..=names.len()).map(|n| &names[(at + n * step) % names.len()]);
+            round.find(|name| !self.elsewhere(name)).cloned()
+        };
         let next = match look {
-            Look::NextScene => names[(at + 1) % names.len()].clone(),
-            Look::PreviousScene => names[(at + names.len() - 1) % names.len()].clone(),
+            Look::NextScene | Look::PreviousScene => {
+                let back = matches!(look, Look::PreviousScene);
+                let Some(next) = turned(if back { names.len() - 1 } else { 1 }) else {
+                    return;
+                };
+                next
+            }
             Look::Back => return self.step_back(),
             Look::Swallow => return,
             Look::Scene(name) => name,
@@ -104,9 +113,12 @@ impl Mc {
         format!("{}-doors-{door}", self.region_id(Region::Right))
     }
 
-    /// Whether the doors of the column show: the column is not hidden and the
-    /// full key list does not stand in their place.
+    /// Whether the doors of the column show on the screen at hand: the column
+    /// is not hidden and the full key list does not stand in their place.
     fn doors_show(&mut self) -> bool {
+        if !self.at_main() {
+            return false;
+        }
         let query = Query::new(format!("id:{}-hit", self.door_base(DOORS[0])));
         let found: Result<Vec<serde_json::Value>, ClientError> =
             self.rt.conn.call("scene.query", query);
