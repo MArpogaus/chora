@@ -2,7 +2,7 @@
 
 use super::{
     GlesRenderer, GlesTexture, Layers, Node, NodeKind, Parts, Transform, View, flat_elements, mesh,
-    project_point, settle_backdrops,
+    project_point, reserve, settle_backdrops,
 };
 
 /// The scale of the texture of a layer node, in texture pixels per logical
@@ -57,8 +57,9 @@ pub(super) fn node_texture(
     let max = parts.assets.layers.max_side(gles);
     let scale = mesh::fit_scale(node.props.size?, scale, max);
     let size = mesh::texture_size(node, scale, max)?;
-    let textures = 1 + mesh::passes(node, scale).len().min(2);
-    if !parts.assets.layers.spend(&node.id, size, textures) {
+    let pixels = mesh::layer_pixels(node, size, scale);
+    let decoration = reserve::is_decoration(parts.scene, node);
+    if !parts.assets.layers.spend(&node.id, pixels, decoration) {
         return None;
     }
     layer_texture(parts, gles, node, size, (scale, freed))
@@ -175,7 +176,7 @@ fn source_texture(
     let scale = mesh::fit_scale(logical, scale, max);
     let size = mesh::pixel_size(logical, scale, max)?;
     parts.assets.layers.reader = Some(reader.id.clone());
-    let fits = parts.assets.layers.spend(source, size, 1);
+    let fits = parts.assets.layers.spend(source, area(size), false);
     if !fits {
         parts.assets.layers.reader = None;
         return None;
@@ -217,6 +218,11 @@ fn source_texture(
             .freeze(&reader.id, name, (texture.clone(), version));
     }
     Some((name.to_string(), texture, version))
+}
+
+/// The pixels of a texture.
+pub(super) fn area(size: smithay::utils::Size<i32, smithay::utils::Buffer>) -> u64 {
+    u64::try_from(size.w * size.h).unwrap_or(u64::MAX)
 }
 
 /// The logical size of a node as a node texture: its size, or the window

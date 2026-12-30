@@ -52,6 +52,7 @@ use smithay::{
 };
 
 mod picking;
+mod reserve;
 mod textures;
 
 pub use picking::{
@@ -371,6 +372,7 @@ where
     let passes_before = parts.assets.stats.offscreen();
     prune_assets(parts);
     begin_view(parts.assets, output, view);
+    let max = parts.assets.layers.max_side(renderer.gles());
     let scene = parts.scene;
     let screen = View {
         camera: Transform::IDENTITY,
@@ -384,13 +386,16 @@ where
         .overlay_layer_list(&output.name())
         .into_iter()
         .partition(|placed| placed.node.id == chora_scene::INJECTION);
+    let list = scene.layer_list(chora_scene::ROOT);
+    let content = reserve::content_pixels(parts, &overlay, &screen, max)
+        + reserve::content_pixels(parts, &list, view, max);
+    parts.assets.layers.reserve(content);
     let mut out = elements(parts, renderer, &mark, &screen);
     let marks = out.len();
     for part in [layers::FRONT, layers::POPUPS] {
         out.extend(layer_elements(renderer, output, part, view.scale));
     }
     out.extend(elements(parts, renderer, &overlay, &screen));
-    let list = scene.layer_list(chora_scene::ROOT);
     out.extend(elements(parts, renderer, &list, view));
     out.extend(layer_elements(renderer, output, layers::BACK, view.scale));
     settle_backdrops(parts.assets, &mut out, view.scale);
@@ -426,6 +431,7 @@ fn begin_view(assets: &mut Assets, output: &Output, view: &View) {
     let name = format!("{}{shown}", output.name());
     assets.backdrops.begin(&name);
     assets.layers.set_view(name);
+    assets.layers.new_budget(view.size);
 }
 
 /// Settles the backdrops of a list of elements, front first. The draws
@@ -921,7 +927,7 @@ pub fn shown_elements<R: MeshRenderer>(
     id: &str,
     view: &View,
 ) -> Option<Vec<SceneElement<R>>> {
-    parts.assets.layers.new_budget();
+    parts.assets.layers.new_budget(view.size);
     root_elements(parts, renderer, id, view)
 }
 
