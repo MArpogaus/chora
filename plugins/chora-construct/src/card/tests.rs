@@ -145,3 +145,29 @@ fn the_card_reads_over_any_window() {
         }
     }
 }
+
+/// The text size of the person grows the glass over the space at once, the
+/// open card as far as the output has room, and not the space itself.
+#[test]
+fn the_glass_shows_in_the_text_size_of_the_person() {
+    let core = chora_kit::testing::FakeCore::start();
+    let mut construct = crate::lifecycle::tests::flavor(&core, "card-size");
+    let model = core.model();
+    construct.draw_hints().unwrap();
+    let scale = |id: &str| {
+        let model = model.lock().unwrap();
+        let node = model.scene.node(id).unwrap_or_else(|| panic!("no {id}"));
+        node.props.transform.scale_2d().unwrap().0
+    };
+    let doors = crate::doors::DOORS;
+    assert_eq!(scale(doors), 1.0);
+    let file = construct.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut construct, &file, "appearance.text_size", 125);
+    construct.draw_hints().unwrap();
+    assert_eq!(scale(doors), 1.25);
+    construct.toggle_card().unwrap();
+    let fits = construct.lens.h / (height() + 2.0 * UNIT);
+    assert_eq!(scale(CARD), fits.min(1.25));
+    chora_kit::testing::set_system(&mut construct, &file, "appearance.text_size", 100);
+    assert_eq!([CARD, crate::NAME, crate::SPACE].map(scale), [1.0; 3]);
+}

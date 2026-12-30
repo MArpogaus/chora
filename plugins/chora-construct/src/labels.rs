@@ -324,10 +324,10 @@ impl Construct {
         } else {
             2.0 * CLEAR
         };
-        let bar = self.lens.h - crate::hints::BOTTOM;
+        let bar = self.hints_top();
         let free = mine[3] <= bar
             && !(placed.iter().copied())
-                .chain(self.hints.label.map(crate::hints::Label::rect))
+                .chain((self.hints.label).map(|label| label.rect().map(|side| side * self.zoom())))
                 .chain(self.shapes_before(index))
                 .any(|other| crate::frame::overlaps(wider(mine, room), other));
         free.then_some(mine)

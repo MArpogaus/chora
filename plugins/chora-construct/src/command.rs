@@ -254,9 +254,7 @@ fn footer(
 #[must_use]
 pub fn list(look: &Look, model: &ListModel<'_>, parent: &str, out: [f64; 2]) -> Vec<Command> {
     let m = &command_glass(look);
-    let rows = model.rows.len().max(1);
-    #[allow(clippy::cast_precision_loss, reason = "a dozen rows")]
-    let rows_h = rows as f64 * ROW + (rows - 1) as f64 * 2.0;
+    let rows_h = rows_height(model.rows.len());
     let h = UNIT + SEARCH + 1.0 + UNIT + rows_h + FOOTER;
     let x = ((out[0] - LIST_WIDTH) / 2.0).round();
     let y = LIST_TOP.min((out[1] - h) / 2.0).max(UNIT).round();
@@ -304,6 +302,20 @@ pub fn list(look: &Look, model: &ListModel<'_>, parent: &str, out: [f64; 2]) -> 
         (LIST_WIDTH, false),
     ));
     commands
+}
+
+/// The height of the rows of the list; an empty one has room for a line.
+#[allow(clippy::cast_precision_loss, reason = "a dozen rows")]
+fn rows_height(rows: usize) -> f64 {
+    let rows = rows.max(1);
+    rows as f64 * ROW + (rows - 1) as f64 * 2.0
+}
+
+/// The least output that has room for a list of `rows` windows.
+#[must_use]
+pub fn list_needs(rows: usize) -> [f64; 2] {
+    let fixed = UNIT + SEARCH + 1.0 + UNIT + FOOTER;
+    [LIST_WIDTH, fixed + rows_height(rows)].map(|side| side + 2.0 * UNIT)
 }
 
 /// One row of the list at `y` in the body.
@@ -511,6 +523,22 @@ pub fn found<'a>(groups: &'a [KeyGroup], query: &str) -> Vec<(&'a KeyGroup, Vec<
         })
         .filter(|(_, rows)| !rows.is_empty())
         .collect()
+}
+
+/// Whether the help stands in an output of `out` with its margin around it
+/// and with room for each of its rows.
+#[must_use]
+pub fn help_fits(look: &Look, model: &HelpModel<'_>, out: [f64; 2]) -> bool {
+    let fixed = UNIT + SEARCH + 1.0 + UNIT + UNIT + 1.0 + FOOTER;
+    let shown = found(model.groups, model.query);
+    let need = (shown.iter().flat_map(|(_, rows)| rows))
+        .map(|row| row_need(look, row, &model.or))
+        .fold(0.0, f64::max);
+    let narrow = !model.query.is_empty();
+    let (w, columns) = sheet_columns(look, (&model.or, shown), narrow, out, fixed);
+    let col_w = column_width(w, columns.len());
+    let h = fixed + body_height(look, &model.or, &columns, col_w);
+    h <= out[1] - 2.0 * HELP_MARGIN && need <= col_w
 }
 
 /// The help over the scrim, in the group `id` made anew: two columns

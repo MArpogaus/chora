@@ -21,6 +21,7 @@ use chora_kit::{
     system::Clock,
     volume::{Change, Mixer, Reading},
     words::{Language, Word},
+    zoom,
 };
 use chora_scene::{Command, Event, InputMode, PropsUpdate};
 use serde_json::{Value, json};
@@ -153,6 +154,8 @@ fn helper_word(told: &Value) -> Option<String> {
 /// What the capsule shows and how: the draw is repeated when it changes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shown {
+    /// How many times its own size the capsule shows, where it fits.
+    pub zoom: f64,
     pub out: [f64; 2],
     pub dark: bool,
     pub plain: bool,
@@ -313,11 +316,10 @@ pub fn capsule_width(look: &Look, clock: &str, words: &[String]) -> f64 {
 
 /// The capsule in the top left corner of an output of `out`, made anew.
 #[must_use]
-pub fn draw(look: &Look, shown: &Shown) -> Vec<Command> {
+pub fn draw(look: &Look, shown: &Shown, out: [f64; 2]) -> Vec<Command> {
     let m: &Material = &look.glass;
     let w = capsule_width(look, &shown.clock, &shown.words);
-    let x = margin(shown.out[0]);
-    let y = margin(shown.out[0]);
+    let [x, y] = [margin(out[0]); 2];
     let top = (CAPSULE - ITEM) / 2.0;
     let line = top + (ITEM - 20.0) / 2.0;
     let mut commands = surface(
@@ -486,7 +488,18 @@ impl Construct {
             if !shows {
                 self.doors.came = Some(now);
             }
-            commands.extend(self.fitted(|s| draw(&s.styled(), shown))?);
+            let capsule = self.fitted(|s| {
+                let look = s.styled();
+                let wide = capsule_width(&look, &shown.clock, &shown.words);
+                let need = [wide + 2.0 * margin(shown.out[0]), CAPSULE];
+                let zoom = zoom::fitting(shown.zoom, need, shown.out);
+                let mut capsule = draw(&look, shown, shown.out.map(|side| side / zoom));
+                for root in [DOORS, HITS] {
+                    zoom::enlarge(&mut capsule, root, zoom);
+                }
+                capsule
+            })?;
+            commands.extend(capsule);
             commands.extend(self.doors.fade_in(now));
         } else if shows {
             commands.push(hud::fade(DOORS, 0.0, hud::FADE_OUT));
@@ -499,7 +512,8 @@ impl Construct {
     pub(crate) fn doors_shown(&self) -> Shown {
         let language = Language::of_session();
         Shown {
-            out: [self.lens.w, self.lens.h],
+            zoom: self.zoom(),
+            out: self.room(1.0),
             dark: self.settings.value.theme() == crate::config::Theme::Dark,
             plain: self.glass.plain,
             clock: self.doors.clock.clone(),
@@ -612,6 +626,7 @@ mod tests {
         };
         let boxes = |clock: &str| {
             let shown = Shown {
+                zoom: 1.0,
                 out: [1280.0, 800.0],
                 dark: false,
                 plain: false,
@@ -619,11 +634,11 @@ mod tests {
                 words: vec!["Programs".into(), "Keys".into()],
                 hover: None,
             };
-            let mut commands = draw(&look, &shown);
+            let mut commands = draw(&look, &shown, shown.out);
             for probe in metrics.take_misses() {
                 let size = [wide(&probe.text), 20.0];
                 metrics.insert(probe, size);
-                commands = draw(&look, &shown);
+                commands = draw(&look, &shown, shown.out);
             }
             let placed = commands.into_iter().filter_map(|c| match c {
                 Command::Create { id, props, .. } => Some((id, props.size, props.transform)),

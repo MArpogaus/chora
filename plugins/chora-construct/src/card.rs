@@ -1,7 +1,7 @@
 //! The settings of every look on a glass card: the rows of
 //! [`chora_kit::rows`], drawn as the start card is. A choice is two words
 //! in a well with the glass of a keycap behind the word that holds, the
-//! volume a line with a knob, the terminal its name between two arrows. The card is the key sheet with other content:
+//! volume a line with a knob, a step its name between two arrows. The card is the key sheet with other content:
 //! it takes and gives the keyboard as that one does. The nodes are made
 //! once per theme; [`paint`] sets what a change moves.
 
@@ -12,6 +12,7 @@ use chora_kit::{
         places::{Places, share, sounding},
     },
     words::Language,
+    zoom,
 };
 use chora_scene::{Border, Command, Easing, Event, InputMode, PropsUpdate, ipc::ClientError};
 
@@ -366,7 +367,9 @@ impl Construct {
         let Some(list) = self.rows.filter(|_| self.help && self.active) else {
             return Ok(());
         };
-        let out = [self.lens.w, self.lens.h];
+        let need = [PLACES.width, height()].map(|side| side + 2.0 * UNIT);
+        let zoom = zoom::fitting(self.zoom(), need, self.room(1.0));
+        let out = self.room(zoom);
         let mut commands = Vec::new();
         if !self.rt.conn.query(&format!("id:{CARD}"))?.is_empty() {
             commands.push(Command::Remove {
@@ -375,6 +378,7 @@ impl Construct {
             });
         }
         commands.extend(self.fitted(|s| draw(&s.styled(), &s.shown_rows(list), out))?);
+        zoom::enlarge(&mut commands, CARD, zoom);
         if fresh {
             let hidden = PropsUpdate {
                 opacity: Some(0.0),
