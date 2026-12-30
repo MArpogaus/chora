@@ -52,13 +52,18 @@ impl Wm {
             .collect()
     }
 
-    /// Moves dialogs into the new area of their output.
-    pub(super) fn keep_dialogs_inside(&mut self, groups: &[String], area: Rect) -> Vec<Command> {
+    /// Moves dialogs by an offset, and into the new area of their output.
+    pub(super) fn keep_dialogs_inside(
+        &mut self,
+        groups: &[String],
+        area: Rect,
+        by: [i32; 2],
+    ) -> Vec<Command> {
         let away = self.away.iter_mut().map(|a| &mut a.panel);
         let dialogs = self.panels.iter_mut().chain(away).map(Panel::window);
         dialogs
             .filter(|d| groups.contains(&d.group()))
-            .flat_map(|d| d.keep_inside(area))
+            .flat_map(|d| d.keep_inside(area, by))
             .collect()
     }
 

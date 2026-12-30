@@ -867,6 +867,37 @@ mod output {
         win.size = Some(size);
     }
 
+    /// Another scale of the left screen moves the right one in the layout.
+    /// Each window stays at its place on its screen, whichever screen the
+    /// core tells of first.
+    #[test]
+    fn the_windows_of_a_screen_that_moves_in_the_layout_go_along() {
+        let layout = |scale: i32| {
+            let left = output_named("X", [0, 0], [1920 / scale, 1200 / scale]);
+            let right = output_named("Y", [1920 / scale, 0], [1920, 1080]);
+            [left, right]
+        };
+        for order in [[0, 1], [1, 0]] {
+            let core = chora_kit::testing::FakeCore::start().selecting();
+            let now = std::sync::Arc::new(std::sync::Mutex::new(layout(2)));
+            let list = std::sync::Arc::clone(&now);
+            core.outputs_by(move || serde_json::json!(*list.lock().unwrap()));
+            let mut wm = wm_on_kit_core(&core, &format!("layout-{}", order[0]));
+            placed(&mut wm, "left", [100, 100], [400, 300]);
+            placed(&mut wm, "right", [960 + 40, 100], [400, 300]);
+            for (scale, x) in [(1, 1960), (2, 1000)] {
+                let screens = layout(scale);
+                now.lock().unwrap().clone_from(&screens);
+                for i in order {
+                    let output = screens[i].clone();
+                    wm.event(Event::OutputChanged { output }).unwrap();
+                }
+                let places: Vec<_> = wm.windows.iter().map(|w| w.pos).collect();
+                assert_eq!(places, [[100, 100], [x, 100]], "{order:?} at {scale}");
+            }
+        }
+    }
+
     /// A smaller output keeps its windows: one that does not fit shrinks,
     /// one that sticks out moves in, and one that is inside stays.
     #[test]
@@ -934,12 +965,21 @@ mod output {
     /// xp, so a window or a dialog over the edge of the screen stays there.
     #[test]
     fn a_window_over_the_edge_stays_there_as_the_taskbar_comes_and_goes() {
-        let (mut wm, _methods) = wm_on_fake_core("output-auto-hide");
-        let told = |wm: &mut Wm, reserved: i32| {
-            wm.reserved.insert("X".into(), reserved);
+        let with = |reserved: i32| {
             let mut output = output_named("X", [0, 0], [1280, 800]);
             output.work_area[3] -= reserved;
             output.default_work_area = output.work_area;
+            output
+        };
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        let list = std::sync::Arc::new(std::sync::Mutex::new([with(0)]));
+        let now = std::sync::Arc::clone(&list);
+        core.outputs_by(move || serde_json::json!(*now.lock().unwrap()));
+        let mut wm = wm_on_kit_core(&core, "output-auto-hide");
+        let told = |wm: &mut Wm, reserved: i32| {
+            wm.reserved.insert("X".into(), reserved);
+            let output = with(reserved);
+            *list.lock().unwrap() = [output.clone()];
             wm.event(Event::OutputChanged { output }).unwrap();
         };
         told(&mut wm, 30);

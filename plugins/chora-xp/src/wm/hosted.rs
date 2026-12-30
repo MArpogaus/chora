@@ -316,7 +316,7 @@ impl Wm {
             commands.extend(self.move_window(i, from, target));
             commands.extend(to.map(|(_, d)| self.put_on_desk(i, d)).unwrap_or_default());
         }
-        commands.extend(self.keep_dialogs_inside(&dialogs, target));
+        commands.extend(self.keep_dialogs_inside(&dialogs, target, [0, 0]));
         commands
     }
 
