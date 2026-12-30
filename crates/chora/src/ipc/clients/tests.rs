@@ -871,6 +871,13 @@ fn a_client_socket_focuses_a_node_only_after_its_own_press() {
     refused(&mut agent, &mut core);
     click(&mut core, (10.0, 10.0));
     agent.ok(&mut core, "scene.apply", focus.clone());
+    let deaf = core.state.scene.focused_node();
+    assert_eq!(deaf, None, "a press serves no client that listens later");
+    let keys = json!({"events": ["node.key"]});
+    agent.ok(&mut core, "events.subscribe", keys);
+    refused(&mut agent, &mut core);
+    click(&mut core, (10.0, 10.0));
+    agent.ok(&mut core, "scene.apply", focus.clone());
     assert_eq!(core.state.scene.focused_node(), Some("field"));
     agent.ok(&mut core, "scene.apply", focus.clone());
     agent.ok(&mut core, "scene.apply", unfocus);

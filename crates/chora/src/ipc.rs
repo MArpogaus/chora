@@ -604,6 +604,12 @@ impl Ipc {
             .any(|c| c.name.as_deref() == Some(client) && c.wants(event, true))
     }
 
+    /// Whether a connection of a client name is confined; they all are then.
+    pub fn confined_client(&self, name: &str) -> bool {
+        let mut of_name = self.conns_of(name).into_iter();
+        of_name.any(|conn| self.confined(conn))
+    }
+
     /// Whether a client name has a connection.
     pub fn has_client(&self, name: &str) -> bool {
         self.conns.values().any(|c| c.name.as_deref() == Some(name))
