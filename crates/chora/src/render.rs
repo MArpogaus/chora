@@ -1076,6 +1076,8 @@ pub fn send_frames(state: &mut State, output: &Output) {
     state
         .foreign_toplevel_manager_state
         .set_shown(output, &visible);
+    state.shown_windows.insert(output.name(), visible);
+    state.tell_scales(output);
     crate::offscreen::present_virtuals(state);
 }
 
@@ -1290,6 +1292,38 @@ mod tests {
         }
         assert_eq!(wayland.configures(&shown).frames, 3);
         assert!(wayland.configures(&hidden).frames <= 1);
+    }
+
+    /// A laptop at 150 % beside a monitor at 100 %: a program draws for the
+    /// screen that shows its window, the largest scale when two do, and
+    /// goes on so while none does.
+    #[test]
+    fn a_window_hears_the_scale_of_the_output_that_shows_it() {
+        let mut core = Core::with_renderer();
+        let laptop = core.add_output("eDP-1", (1200, 600));
+        let monitor = core.add_output("DP-1", (800, 600));
+        let mut wm = core.named("wm");
+        let scale = json!({"output": "eDP-1", "scale": 1.5});
+        wm.ok(&mut core, "output.configure", scale);
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "window");
+        wayland.attach(&mut core, &window, (100, 100));
+        wayland.ask_scale(&mut core, &window);
+        let create = json!({"commands": [
+            {"create": {"id": "place", "kind": "group", "parent": "root"}},
+            {"attach": {"surface": "s1", "parent": "place"}},
+        ]});
+        wm.ok(&mut core, "scene.apply", create);
+        for (x, scale) in [(900, 1.0), (100, 1.5), (900, 1.0), (750, 1.5), (5000, 1.5)] {
+            let place = json!({"commands": [{"update": {"id": "place",
+                "props": {"transform": {"translate": [x, 0]}}}}]});
+            wm.ok(&mut core, "scene.apply", place);
+            send_frames(&mut core.state, &monitor);
+            send_frames(&mut core.state, &laptop);
+            send_frames(&mut core.state, &monitor);
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.configures(&window).scale, Some(scale), "at {x}");
+        }
     }
 
     #[test]

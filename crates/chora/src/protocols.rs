@@ -10,8 +10,11 @@ use crate::state::{ClientState, State};
 use chora_scene::{Event, SurfaceRequest};
 
 use smithay::{
-    desktop::{PopupKind, PopupManager, Window, layer_map_for_output},
+    desktop::{
+        PopupKind, PopupManager, Window, layer_map_for_output, utils::with_surfaces_surface_tree,
+    },
     input::tablet::TabletSeatHandler,
+    output::Output,
     reexports::wayland_server::{Resource, protocol::wl_surface::WlSurface},
     utils::{Logical, Rectangle},
     wayland::{
@@ -179,33 +182,48 @@ impl InputMethodHandler for State {
 }
 
 impl FractionalScaleHandler for State {
-    /// The preferred scale of a surface is the scale of the first output.
+    /// A new surface hears the scale of the output that the person works on,
+    /// where a window opens; [`State::tell_scales`] tells it the scale of
+    /// the output that then shows it.
     fn new_fractional_scale(&mut self, surface: WlSurface) {
-        with_states(&surface, |states| prefer_scale(states, self.first_scale()));
+        let scale = self
+            .output_in_use()
+            .map_or(1.0, |o| o.current_scale().fractional_scale());
+        with_states(&surface, |states| prefer_scale(states, scale));
     }
 }
 
 impl State {
-    /// The scale of the first output, or 1.
-    fn first_scale(&self) -> f64 {
-        self.outputs
-            .first()
-            .map_or(1.0, |o| o.current_scale().fractional_scale())
+    /// Tells the surfaces their preferred scale after a scale changed.
+    pub fn update_preferred_scales(&self) {
+        for output in &self.all_outputs() {
+            self.tell_scales(output);
+        }
     }
 
-    /// Tells the surfaces their preferred scale after a scale changed: the
-    /// scale of the first output to toplevels, and the scale of their output
-    /// to layer surfaces.
-    pub fn update_preferred_scales(&self) {
-        let scale = self.first_scale();
-        for window in self.windows.values() {
-            window.with_surfaces(|_, states| prefer_scale(states, scale));
-        }
-        for output in &self.all_outputs() {
-            let scale = output.current_scale().fractional_scale();
-            for layer in layer_map_for_output(output).layers() {
-                layer.with_surfaces(|_, states| prefer_scale(states, scale));
+    /// Tells the surfaces that an output shows their preferred scale: the
+    /// scale of the output, and to a window that several outputs show the
+    /// largest of theirs. A window that no output shows keeps its scale.
+    pub fn tell_scales(&self, output: &Output) {
+        let scale = output.current_scale().fractional_scale();
+        let shown: Vec<_> = (self.all_outputs().iter())
+            .filter_map(|o| {
+                let windows = self.shown_windows.get(&o.name())?;
+                Some((windows, o.current_scale().fractional_scale()))
+            })
+            .collect();
+        for id in self.shown_windows.get(&output.name()).into_iter().flatten() {
+            let on = shown.iter().filter(|(windows, _)| windows.contains(id));
+            let scale = on.map(|(_, scale)| *scale).fold(scale, f64::max);
+            if let Some(window) = self.windows.get(id) {
+                window.with_surfaces(|_, states| prefer_scale(states, scale));
             }
+        }
+        for layer in layer_map_for_output(output).layers() {
+            layer.with_surfaces(|_, states| prefer_scale(states, scale));
+        }
+        if let Some(surface) = self.lock.as_ref().and_then(|l| l.surface(output)) {
+            with_surfaces_surface_tree(surface, |_, states| prefer_scale(states, scale));
         }
     }
 }
