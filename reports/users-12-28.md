@@ -292,3 +292,21 @@ Laptop 1920x1200 and a monitor 1920x1080 beside it. The mouse of the test hand c
 | Otto: the tail of a notice points at the wrong button once the clock is hidden | open list |
 | Otto: nothing on desktop 2 says that windows wait on desktop 1; both screens change the desktop together; both taskbars show all windows | as in XP and its desktop manager |
 | Otto: Notepad without a menu, "Move" and "Size" grey, "foot" beside "Terminal", icon labels hard to read | stand-in program of the test; the others known |
+
+## Thirteenth round (7be6dfa3b): two screens in Fedora. Ines in tiling, Kurt in xp. Both "not yet"
+
+Ines reached 7 of 8 goals ("by keyboard I could start on Monday"), Kurt 6, two more with the window on the wrong screen. The mouse on the
+second screen works in both looks; every typed word landed where it was meant. Each fix was replayed in Fedora with the user's own steps.
+
+| Finding | Outcome |
+|---|---|
+| Ines: a tile dragged by its dots to the other screen stays, without a word (decisive) | **a gap**, fixed (f0691ae53): it goes to the tags that show there, in the place of the tile under the pointer; Super+drag too |
+| Kurt: Terminal and Help, started on the monitor, open on the laptop (decisive) | **a bug**, fixed (7118d071b): only virtual outputs followed the pointer, now all do. Found beside it: a maximised window changed the screen when xp started again |
+| Kurt: after a window closes, a window *below* the Control Panel becomes active | **a bug**, fixed (7118d071b): a dialog on top is next |
+| Ines (after Nora): both bars look the same, an empty screen does not show that it is active | fixed (ab65057c9): the tag of the screen not in use is a ring, not a pill |
+| Ines (after Nora): the note of a screenshot shows on the other screen | fixed (4f2d806de): a notice comes on the screen in use and stays there |
+| Ines: the screen keys stand at the end of "Layouts" | the group is called "Layouts and screens" (moving them made the list too long for a low screen) |
+| Ines: "power icon" says not what it does; nothing about screens in the settings | open list |
+| Kurt: nothing says that windows wait on desktop 1 | as in XP; open list (third user) |
+| Kurt: Notepad closes without a question, shows lines twice; "C is not a UTF-8 locale" | stand-in program and test machine |
+| Kurt: "foot", labels on the lawn, one icon for three programs, raw path in the note | known, open list |
