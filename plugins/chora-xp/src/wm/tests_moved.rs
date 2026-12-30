@@ -1864,3 +1864,26 @@ fn a_window_keeps_the_size_that_it_was_given() {
     assert!(w.unmaximize(true).is_some());
     assert_eq!(asked(&w), Some([632, 736]), "restored");
 }
+
+/// At scale 1.5 a dialog at an odd place, and its parts, stood on half
+/// pixels and were soft. A window stays where it is.
+#[test]
+fn a_dialog_stands_on_whole_pixels() {
+    let core = chora_kit::testing::FakeCore::start().selecting();
+    let mut output = fake_output();
+    output.scale = 1.5;
+    core.outputs(json!([output]));
+    let mut wm = wm_on_kit_core(&core, "whole-pixels");
+    let commands = wm.open_display_dialog([0, 0, 1279, 771]);
+    wm.apply(commands).unwrap();
+    let model = core.model();
+    let model = model.lock().unwrap();
+    let mut at = Vec::new();
+    for node in model.scene.nodes().filter(|n| n.id.starts_with("xp-dlg-")) {
+        let place = node.props.transform.matrix();
+        at.extend([place[12], place[13]].map(|side| (node.id.clone(), side * 1.5)));
+    }
+    assert!(at.len() > 20, "{at:?}");
+    at.retain(|(_, side)| (side - side.round()).abs() > 1e-6);
+    assert_eq!(at, []);
+}
