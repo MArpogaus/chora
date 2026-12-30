@@ -1909,7 +1909,7 @@ polkit asks the person through an agent. chora has no agent of its own: the
 unit `chora-<flavor>-polkit.service` starts the one that is installed,
 through `polkit.sh` of the shared folder, which knows those of LXQt, Xfce, MATE,
 GNOME and KDE. Without one, polkit refuses and no window asks. Install one
-([Install](install.md#other-programs)) and log in again.
+([Install](install.md#what-you-install-by-hand)) and log in again.
 
 ### Screen sharing
 
