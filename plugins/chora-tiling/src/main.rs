@@ -356,8 +356,8 @@ fn launch(argv: &[String]) -> ExitCode {
             return cannot_start(program, &err);
         }
     };
-    if program == "power" || program == "looks" || (program == "fuzzel" && rest.is_empty()) {
-        close_key_list();
+    if picker::is_door(program, rest) && picker::toggled(program) {
+        return ExitCode::SUCCESS;
     }
     if program == "looks" {
         return launch_looks(&dirs);
@@ -501,6 +501,7 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
         let _ = stdin.write_all(rows.join("\n").as_bytes());
     }
     picker::close_when_left(|| child.try_wait().is_ok_and(|ended| ended.is_none()));
+    picker::note_end();
     let Ok(out) = child.wait_with_output() else {
         return ExitCode::FAILURE;
     };
