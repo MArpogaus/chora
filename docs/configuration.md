@@ -2129,7 +2129,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   the panel open the menu of `power.sh`, the launcher in menu mode with the
   prompt "Power" and four words: Lock, Log out, Restart and Shut down (swaylock in the palette, with a notice when it does not start,
   the end of chora, or under uwsm `loginctl terminate-session "$XDG_SESSION_ID"`, or `loginctl terminate-user "$USER"` when
-  that is not set, `systemctl reboot`, `systemctl poweroff`).
+  that is not set, `systemctl reboot`, `systemctl poweroff`, with a notice when the system refuses).
   A session with no session bus shows no notice: the line goes to stderr.
   `Print` or `MOD+Print` takes a screenshot of the output and `MOD+Shift+s` of an
   area that slurp lets you select: `screenshot.sh` writes it to

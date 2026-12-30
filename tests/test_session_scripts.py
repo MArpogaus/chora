@@ -200,6 +200,25 @@ class Polkit(Scripts):
         self.assertEqual(self.lines("calls"), ["agent"])
 
 
+class Refused(Scripts):
+    """Restart and Shut down that the system does not do."""
+
+    def test_a_refused_restart_or_shut_down_says_so(self):
+        self.fake("systemctl", "#!/bin/sh\n[ -e \"$FAKES/may\" ]\n")
+        for word, lang, words in (
+            ("restart", "C", "Cannot restart"),
+            ("shutdown", "C", "Cannot shut down"),
+            ("restart", "de_DE.UTF-8", "Neustart nicht möglich"),
+            ("shutdown", "de_DE.UTF-8", "Herunterfahren nicht möglich"),
+        ):
+            self.assertEqual(self.run_script(SHARED / "power.sh", word, LC_ALL=lang), 1)
+            self.assertIn(words, self.lines("calls")[-1])
+        (self.fakes / "may").touch()
+        (self.fakes / "calls").unlink()
+        self.assertEqual(self.run_script(SHARED / "power.sh", "restart"), 0)
+        self.assertEqual(self.lines("calls"), [])
+
+
 SYSTEMCTL = """#!/bin/sh
 echo "systemctl $*" >>"$FAKES/calls"
 case "$*" in *" import-environment "*CHORA_SHARED_DIR*) echo "$CHORA_SHARED_DIR" >"$FAKES/shared-dir" ;; esac
