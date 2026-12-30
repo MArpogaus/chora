@@ -26,4 +26,13 @@
 | performance | P3 the core builds the scene 60 times a second at rest | open, small |
 | clients | E candidate list of an input method covers the text. F2 an input method that starts late gets no `activate` | itself, swarm/clients |
 | clients | F a program that imports a window is not told when it goes; min above max size without an error | open |
+| faults | F3 the reset leaves the keyboard with a hung launcher | input |
+| faults | F4 a crash of swayidle opens the lock screen. F5 a look that dies 5 times in 10 s stays away. F10 two swaybg | session |
+| faults | F6 tiling loses a window when its screen goes while it restarts. F7 a window given away comes back invisible | tiling |
+| faults | F8 a restart of construct leaves the program. F9 `fly_out: Alt+Esc` dead. F11 "Nothing is open yet" over windows | construct |
+| programs-space | 6: Smithay refuses the drag itself, not `drag_allowed()`. Drafts with a gate: origin/swarm/programs-space | to read |
+| performance | P1 also in the xp face of a cube: 42 frames/s, two processors; so test a virtual output too | xp |
+| install | Fedora not yet: wl-copy missing in construct, an old settings file, live-check not in the package. Arch: libdisplay-info 0.4, jq not in the docs | session, docs |
+| render | the GPU reset has never met a real one: ZBook, `amdgpu_gpu_recover` in debugfs on a spare console | owner's check |
+
 Users, both rounds "not yet": Beatrix (tiling) for E and D; Rolf (xp) for A, B, C; Hanna (construct) for 1; Paul (mc) for 7 and 5. Replay all four on the repaired code.
