@@ -1598,7 +1598,7 @@ scale the scene shows:
 | `click` | `button`; presses and releases it |
 | `scroll` | `dx` and `dy` in logical pixels; a positive `dy` scrolls down |
 | `key` | `key`: a keysym name such as `Return`, or a Linux key code such as 28; `state`; `hold`, as for `button` |
-| `shortcut` | `keys`, a binding such as `Ctrl+Shift+t`: the modifiers go down, the key goes down and up, the modifiers go up |
+| `shortcut` | `keys`, a binding such as `Ctrl+Shift+t`: the modifiers go down, the key goes down and up, the modifiers go up; a symbol that the layout has only with Shift, as in `Super+question`, takes that Shift |
 | `text` | `text`; typed as keys, or committed as a whole to an enabled text input, see below; as keys, a newline presses Return, a tab presses Tab |
 
 - `node` and `point` replace `position`. The core maps the point through

@@ -204,9 +204,11 @@ impl Tiling {
         }
         self.hinted = Some(now);
         let config = &self.wm.config;
-        let help = (config.common.bindings.iter())
-            .find(|(_, action)| **action == Action::System(System::Keys))
-            .and_then(|(text, _)| config.binding(text).ok())
+        let keys = (config.common.bindings.iter())
+            .filter(|(_, action)| **action == Action::System(System::Keys))
+            .map(|(text, _)| text.as_str());
+        let help = keysheet::list_key(keys)
+            .and_then(|text| config.binding(text).ok())
             .map(|b| b.to_string());
         let language = chora_kit::words::Language::of_session();
         let chord = keysheet::chord(binding);

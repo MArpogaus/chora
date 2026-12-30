@@ -178,6 +178,7 @@ bindings:
   Super+Down: {toggle: footer}
   Super+F1: keys
   Super+slash: keys
+  Super+question: keys
   Super+comma: settings
   Super+Shift+Escape: lock
   Super+Shift+e: power

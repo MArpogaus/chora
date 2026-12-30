@@ -668,6 +668,7 @@ mod tests {
             "Super+F11",
             "Super+F12",
             "Super+g",
+            "Super+question",
             "Super+r",
             "Super+slash",
             "Super+x",

@@ -1692,6 +1692,40 @@ pub(crate) mod tests {
         assert!(key_stream(&mut help, &mut core).is_empty(), "the exact one");
     }
 
+    /// `Super+question` opens the key list: Shift and the slash on a US
+    /// keyboard, Shift and the key right of 0 on a German one, over the
+    /// swallow of a look that holds the chord with Shift.
+    #[test]
+    fn the_question_mark_is_one_binding_on_the_us_and_the_german_layout() {
+        for (layout, code, name) in [("us", 53, "slash"), ("de", 12, "minus")] {
+            let (mut core, _wayland, _window, mut wm, mut xp) = window_and_menu();
+            let config = smithay::input::keyboard::XkbConfig {
+                layout,
+                ..Default::default()
+            };
+            let keyboard = core.state.keyboard();
+            (keyboard.set_xkb_config(&mut core.state, config)).expect("a layout");
+            let swallow = json!({"binding": format!("Super+Shift+{name}"), "swallow": true});
+            wm.ok(&mut core, "input.grab", swallow);
+            xp.ok(
+                &mut core,
+                "input.grab",
+                json!({"binding": "Super+question"}),
+            );
+            for key in [SUPER, SHIFT, code] {
+                press(&mut core, key, true);
+            }
+            for key in [code, SHIFT, SUPER] {
+                press(&mut core, key, false);
+            }
+            assert_eq!(
+                key_stream(&mut xp, &mut core),
+                ["Super+question pressed", "Super+question released"],
+                "{layout}"
+            );
+        }
+    }
+
     /// Shift with a letter, with the space bar or with Tab types no other
     /// symbol: such a chord never goes to the binding without Shift.
     #[test]

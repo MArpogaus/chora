@@ -831,7 +831,7 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
     let (name, hint, mouse, basics) = if de {
         (
             "Tasten",
-            "Super+F1 zeigt diese Liste wieder. Esc schließt sie.",
+            "Super+? zeigt diese Liste wieder. Esc schließt sie.",
             "Maus",
             "Apps: Programme · Klick zeigt einen Tag · × schließt, Punkte ziehen \
              Fenster · Lücke ziehen teilt neu · Zahnrad: Einstellungen · Ausschalter: Menü",
@@ -839,7 +839,7 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
     } else {
         (
             "Keys",
-            "Super+F1 shows this list again. Esc closes it.",
+            "Super+? shows this list again. Esc closes it.",
             "Mouse",
             "Apps starts a program · click a tag · × closes a window, the dots \
              drag it · drag the gap: resize · gear: settings · power sign: log out, shut down",
@@ -1397,9 +1397,12 @@ mod tests {
             .flat_map(|(_, rows)| rows.iter().map(|(k, _)| k.clone()))
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(!all.contains("BTN_LEFT") && !all.contains("slash"), "{all}");
         assert!(
-            all.contains("Super+drag") && all.contains("Super+/"),
+            !all.contains("BTN_LEFT") && !all.contains("question"),
+            "{all}"
+        );
+        assert!(
+            all.contains("Super+drag") && all.contains("Super+?"),
             "{all}"
         );
     }

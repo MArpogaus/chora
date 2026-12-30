@@ -192,8 +192,9 @@ bindings:
   MOD+Ctrl+r: reload
   MOD+F1: keys
   MOD+slash: keys
+  MOD+question: keys
 
-# The words of a binding in the key list (MOD+F1): the binding as it is
+# The words of a binding in the key list (MOD+question): the binding as it is
 # spelled above, and its words, as in `MOD+Return: Open a terminal`.
 # Without an entry a binding gets the words of its action, in the language
 # of the session, and a program of your own its command.
