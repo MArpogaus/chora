@@ -84,3 +84,12 @@ none red, no refused drawing. For 1000 acts: tiling +49 kB (error 8), notices +3
 4096: large blocks that come and go (173 MB at first, 154 MB at last); its small blocks +60 kB (6).
 - The first run of the seed was red in round 5: a list of the bar that opened while another one closed had its clear area refused, for the
   same name. Fixed (197b7601f), the gate launcher-leaves reads the refusals now.
+
+**xp and mc, 12-30** (the programs of 197b7601f, release build, 35 minutes each at 1920x1200, seed 3013, in Fedora):
+- xp: 119 rounds, 7140 acts, none red. The core +633 kB for 1000 acts (error 446). chora-xp +1231 kB (47), 18.5 to 24.4 MB: **no leak.**
+  Recorded with heaptrack over 1260 and 4140 acts it holds 4.21 and 4.27 MB. What grows are gaps between the blocks: a picture takes up
+  to 10 MB for a moment. January, if at all: large blocks of the looks as in the core (`heap.rs`).
+- mc: 104 rounds, 6240 acts, 3 red, **two bugs.** Round 2: the title of a page stayed in the pale red of the dark theme after the
+  switch to the light one, 2.26:1 (fafe72c27). Rounds 87 and 92: a button of the column that the arrow keys had reached kept Return after
+  the column was hidden (9f90837cf). Memory level: the core +209 kB (946), mc +68 kB (14).
+- An own fault of the net on the way: the check for words of the builders read the random name of a folder (539a1bfe0).
