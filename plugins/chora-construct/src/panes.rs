@@ -332,19 +332,48 @@ impl Construct {
     /// A dialog chooses its size on its own.
     pub(crate) fn asks_to_fill(&self, surface: &str, size: [f64; 2]) -> Command {
         let full = self.full.contains_key(surface);
-        if !full && self.loose.contains(surface) {
-            return Command::Configure {
-                surface: surface.into(),
-                size: None,
-                states: Vec::new(),
-            };
-        }
-        let state = if full {
+        let own_size = !full && self.loose.contains(surface);
+        let fills = if full {
             ToplevelState::Fullscreen
         } else {
             ToplevelState::Maximized
         };
-        sized(surface, size, vec![state])
+        let mut states = Vec::new();
+        if !own_size {
+            states.push(fills);
+        }
+        if self.lit_window.as_deref() == Some(surface) {
+            states.push(ToplevelState::Activated);
+        }
+        if own_size {
+            return Command::Configure {
+                surface: surface.into(),
+                size: None,
+                states,
+            };
+        }
+        sized(surface, size, states)
+    }
+
+    /// Tells the window that has the keyboard that it is the active one, and
+    /// the one before that it is not: a program draws itself pale without.
+    /// A window on its way to a face has the size of the face already.
+    pub(crate) fn light_the_window(&mut self) -> Result<(), ClientError> {
+        let typed = self.core_focus.as_ref().filter(|_| self.keys_with_pane());
+        let now = typed.filter(|s| self.own_window(s)).cloned();
+        if now == self.lit_window {
+            return Ok(());
+        }
+        let before = std::mem::replace(&mut self.lit_window, now.clone());
+        let mut commands = Vec::new();
+        for surface in [before, now].into_iter().flatten() {
+            let pane = |p: &Pane| p.attached && p.window() == Some(&surface);
+            let at = self.panes.iter().position(pane);
+            if let Some(i) = at.filter(|i| self.lands_now(*i).is_none()) {
+                commands.push(self.asks_to_fill(&surface, self.panes[i].size));
+            }
+        }
+        self.rt.conn.try_apply(commands).map(drop)
     }
 
     /// Gives the pane `i` a size, and its window with it.
