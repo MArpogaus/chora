@@ -27,6 +27,7 @@ impl Construct {
         self.settle_plain(changes)?;
         done?;
         self.keys_for_new(created)?;
+        self.overview_follows()?;
         self.list_follows()
     }
 
@@ -95,6 +96,7 @@ impl Construct {
             self.forget_window(surface)?;
         }
         self.walk_gets_keys_after(surface)?;
+        self.overview_follows()?;
         self.list_follows()
     }
 
@@ -169,7 +171,7 @@ impl Construct {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use chora_kit::{
         runtime::Plugin,
         settings,
@@ -183,7 +185,7 @@ mod tests {
     use crate::{Construct, NAME, config};
 
     /// The construct as the flavor, built on a fake core of the test.
-    fn flavor(core: &FakeCore, tag: &str) -> Construct {
+    pub(crate) fn flavor(core: &FakeCore, tag: &str) -> Construct {
         let mut rt = core.runtime(NAME);
         rt.pin_accepts_injected(false);
         let dir = chora_kit::testing::TempDir::unmade(&format!("chora-construct-{tag}")).keep();

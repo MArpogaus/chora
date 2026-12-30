@@ -187,12 +187,16 @@ impl Construct {
     }
 
     /// Where the person stands: the pose to go back to while the camera
-    /// is in a pane or on its way into one, else the end of its way. A new
+    /// is in a pane or on its way into one, or looks at all windows at
+    /// once, else the end of its way. A new
     /// pane is placed from there, so that it stands beside the others and
     /// not out in the space from the pose inside a pane (co-86).
     pub(crate) fn stand(&self) -> Pose {
         let gliding_in = self.glide.as_ref().and_then(|g| g.into.as_ref());
-        (self.flown.as_ref().or(gliding_in)).map_or_else(|| self.target(), |f| f.back)
+        let flown = self.flown.as_ref().or(gliding_in).map(|f| f.back);
+        flown
+            .or_else(|| self.overview.as_ref().map(|o| o.back))
+            .unwrap_or_else(|| self.target())
     }
 
     /// Whether the keyboard is with the window of a pane: the camera is
@@ -235,6 +239,7 @@ impl Construct {
         if into.is_some() {
             self.stride = None;
         }
+        self.overview = None;
         self.glide = Some(Glide {
             from: self.pose,
             to,
@@ -284,6 +289,7 @@ impl Construct {
             pitch: to.pitch.clamp(-1.2, 1.2),
             ..to
         };
+        self.overview = None;
         self.glide = Some(Glide {
             from: self.pose,
             to,
@@ -315,6 +321,7 @@ impl Construct {
                     z: 0.0,
                     yaw,
                     pitch: 0.0,
+                    y: 0.0,
                 };
                 let home = (self.cube.as_ref()).map_or(floor, |cube| cube.overlook(&self.lens));
                 self.stride = None;
@@ -325,6 +332,7 @@ impl Construct {
             | Own::PreviousWindow
             | Own::Cube
             | Own::Cylinder
+            | Own::Overview
             | Own::Labels => return,
             Own::FlyIn => {
                 if let Some(i) = self.pane_ahead()
@@ -569,7 +577,7 @@ impl Construct {
         let seat = self.seat_at_rest(&pane.name);
         let (at, yaw) = seat.unwrap_or((pane.at, pane.yaw));
         let to = space::fly_in(&self.lens, at, yaw);
-        let back = (left.as_ref()).map_or_else(|| self.target(), |f| f.back);
+        let back = (left.as_ref()).map_or_else(|| self.stand(), |f| f.back);
         let into = match &pane.content {
             Content::Window { .. } => Some(Flown {
                 surface: pane.source.clone(),
@@ -893,6 +901,7 @@ impl Construct {
             z: at[1] - yaw.cos() * far,
             yaw,
             pitch: 0.0,
+            y: 0.0,
         };
         if let Some(into) = self.glide.as_mut().and_then(|g| g.into.as_mut()) {
             into.back = before;
@@ -964,6 +973,7 @@ impl Construct {
                 Action::Look(
                     own @ (Own::Cube
                     | Own::Cylinder
+                    | Own::Overview
                     | Own::Labels
                     | Own::Windows
                     | Own::NextWindow

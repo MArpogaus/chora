@@ -42,6 +42,8 @@ pub enum Own {
     Cylinder,
     /// Hides the names of the panes, or shows them again.
     Labels,
+    /// Steps back until all windows are in view, or goes back again.
+    Overview,
 }
 
 impl Own {
@@ -65,6 +67,7 @@ impl Own {
             Self::Cube => "Open the cube",
             Self::Cylinder => "Add a cylinder",
             Self::Labels => "Hide or show the names",
+            Self::Overview => "See all windows at once",
         }
     }
 }
@@ -577,6 +580,11 @@ impl Config {
                     Vec::new(),
                 ),
                 row(
+                    Own::Overview.words(),
+                    one(Action::Look(Own::Overview)),
+                    Vec::new(),
+                ),
+                row(
                     Own::NextWindow.words(),
                     one(Action::Look(Own::NextWindow)),
                     Vec::new(),
@@ -944,7 +952,11 @@ mod tests {
             Some(&Action::System(System::Close))
         );
         assert_eq!(config.action("w", &[]), Some(&Action::Look(Own::Forward)));
-        assert_eq!(config.action("w", &super_), None);
+        assert_eq!(config.action("d", &super_), None);
+        assert_eq!(
+            config.action("w", &super_),
+            Some(&Action::Look(Own::Overview))
+        );
         let shift = ["Shift".to_owned()];
         assert_eq!(
             config.action("Return", &shift),

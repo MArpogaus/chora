@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use crate::{
     BTN_LEFT, ClientError, Construct, NAME,
+    config::{Action, Own},
     glass::{Surface, face, group, rect, surface, text},
     hud::{self, Look},
 };
@@ -57,6 +58,7 @@ const HOST_WAIT: Duration = Duration::from_millis(500);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Door {
     Programs,
+    Windows,
     Keys,
     Lock,
     Power,
@@ -65,8 +67,9 @@ pub enum Door {
     Helper,
 }
 
-const ALL: [Door; 7] = [
+const ALL: [Door; 8] = [
     Door::Programs,
+    Door::Windows,
     Door::Keys,
     Door::Lock,
     Door::Power,
@@ -79,6 +82,7 @@ impl Door {
     fn name(self) -> &'static str {
         match self {
             Self::Programs => "programs",
+            Self::Windows => "windows",
             Self::Helper => "helper",
             Self::Keys => "keys",
             Self::Lock => "lock",
@@ -103,8 +107,9 @@ impl Door {
     /// The key that does what the door does; the volume opens the settings
     /// with the row of the sound marked.
     #[must_use]
-    pub const fn action(self) -> System {
-        match self {
+    pub const fn action(self) -> Action {
+        Action::System(match self {
+            Self::Windows => return Action::Look(Own::Overview),
             Self::Programs => System::Launcher,
             Self::Helper => System::Chat,
             Self::Keys => System::Keys,
@@ -112,7 +117,7 @@ impl Door {
             Self::Power => System::Power,
             Self::Screenshot => System::Screenshot,
             Self::Volume => System::Settings,
-        }
+        })
     }
 
     /// Its word, the volume word with the reading.
@@ -120,6 +125,7 @@ impl Door {
     pub fn word(self, language: Language, volume: Option<Reading>) -> String {
         let (en, de) = match self {
             Self::Programs => ("Programs", "Programme"),
+            Self::Windows => ("All windows", "Alle Fenster"),
             Self::Helper => ("Helper", "Helfer"),
             Self::Keys => ("Keys", "Tasten"),
             Self::Lock => ("Lock", "Sperren"),
@@ -529,7 +535,10 @@ impl Construct {
                     return Ok(false);
                 };
                 if !*injected || self.rt.accepts_injected() {
-                    self.grabbed_key(&door.action())?;
+                    match door.action() {
+                        Action::System(system) => self.grabbed_key(&system)?,
+                        Action::Look(_) => self.toggle_overview()?,
+                    }
                     if let Some(list) = self.rows.as_mut().filter(|_| door == Door::Volume) {
                         list.point(Row::Sound);
                         self.paint_card()?;
@@ -561,7 +570,8 @@ mod tests {
     fn every_door_has_its_node_and_a_key_of_every_look() {
         for door in ALL {
             assert_eq!(Door::of(&door.id()), Some(door));
-            assert!(door.action().in_every_look());
+            let shared = |action| matches!(action, Action::System(s) if s.in_every_look());
+            assert_ne!(shared(door.action()), door == Door::Windows);
         }
         assert_eq!(Door::of("construct-door-clock"), None);
         assert_eq!(Door::of("construct-door-volume-text"), None);
@@ -589,7 +599,7 @@ mod tests {
         assert_eq!(Door::Lock.word(Language::De, None), "Sperren");
         assert_eq!(Door::Helper.word(Language::En, None), "Helper");
         assert_eq!(Door::Helper.word(Language::De, None), "Helfer");
-        assert_eq!(Door::Helper.action(), System::Chat);
+        assert_eq!(Door::Helper.action(), Action::System(System::Chat));
     }
 
     #[test]

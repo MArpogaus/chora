@@ -634,6 +634,16 @@ impl Host {
         (self.centre(), self.shape.reach())
     }
 
+    /// The corners of the cube on the ground, and half of its height.
+    pub(crate) fn solid(&self) -> (Vec<[f64; 2]>, f64) {
+        let [width, height] = self.face_size();
+        let corners = (0..self.outputs.len()).flat_map(|i| {
+            let m = self.world(i);
+            [0.0, width].map(|u| [m[0] * u + m[12], m[2] * u + m[14]])
+        });
+        (corners.collect(), height / 2.0)
+    }
+
     /// The centre of the cube on the ground: a cube stays where it opened,
     /// and only the camera moves.
     fn centre(&self) -> [f64; 2] {
@@ -666,6 +676,7 @@ impl Host {
                 z,
                 yaw: round,
                 pitch: 0.0,
+                y: 0.0,
             },
             away,
         );
@@ -1853,6 +1864,7 @@ mod tests {
             z: -200.0,
             yaw: 0.7,
             pitch: 0.0,
+            y: 0.0,
         };
         host.open_back(&lens, &pose);
         let to = host.overlook(&lens);

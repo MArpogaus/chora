@@ -18,6 +18,10 @@ use chora_kit::{glass::Type, runtime};
 use chora_scene::{InputMode, NodeKind, ipc::RpcError};
 
 const ROLE: Role = Role::Face(Type::Small, 500);
+/// A name while the camera sees all windows at once, which stand small
+/// then, and the least room that it is cut to.
+const LARGE: Role = Role::Face(Type::Text, 500);
+pub(crate) const LARGE_ROOM: f64 = 160.0;
 /// The line of a name.
 pub(crate) const HEIGHT: f64 = 20.0;
 /// The widest name; a longer one ends with an ellipsis.
@@ -39,8 +43,9 @@ pub(crate) struct Label {
     /// The part of the name that is drawn.
     shown: String,
     pub(crate) width: f64,
-    /// The room that the name was cut to.
+    /// The room that the name was cut to, and its role.
     cap: f64,
+    role: Role,
     /// The opacity; 0 while it hides.
     pub(crate) level: f64,
     /// The box where it shows on the screen.
@@ -208,7 +213,7 @@ impl Construct {
         if self.labels_give_way() {
             return Vec::new();
         }
-        if !self.settings.value.labels && !self.asked {
+        if !self.settings.value.labels && !self.asked && self.overview.is_none() {
             return rested.into_iter().collect();
         }
         let mut panes: Vec<(bool, f64, usize)> = (0..self.panes.len())
@@ -247,20 +252,25 @@ impl Construct {
         let name = self.pane_title(k);
         let b = self.screen_box_of(&self.panes[k]);
         let seen = b[2].min(self.lens.w) - b[0].max(0.0);
-        let cap = (seen - 2.0 * CLEAR).clamp(0.0, WIDEST).floor();
+        let (role, least) = if self.overview.is_some() {
+            (LARGE, LARGE_ROOM)
+        } else {
+            (ROLE, 0.0)
+        };
+        let cap = (seen - 2.0 * CLEAR).clamp(least, WIDEST).floor();
         let known = self.labels.get(&k);
-        if known.is_some_and(|label| label.serves(&name, cap)) {
+        if known.is_some_and(|label| label.role == role && label.serves(&name, cap)) {
             return Vec::new();
         }
         let level = known.map(|label| label.level);
-        let (shown, width) = self.cut_name(&name, cap);
+        let (shown, width) = self.cut_name(&name, role, cap);
         let ink = self.glass_now().text;
         let props = PropsUpdate {
             color: Some(ink),
             opacity: Some(level.unwrap_or(0.0)),
             input: Some(InputMode::Pass),
             meta: Some(on_floor()),
-            ..(self.styled()).text_props(ROLE, &shown, crate::glass::rgb(ink))
+            ..(self.styled()).text_props(role, &shown, crate::glass::rgb(ink))
         };
         let label = Label {
             pane: self.panes[k].name.clone(),
@@ -268,6 +278,7 @@ impl Construct {
             shown,
             width,
             cap,
+            role,
             level: level.unwrap_or(0.0),
             place: [0.0; 4],
         };
@@ -285,12 +296,12 @@ impl Construct {
         ]
     }
 
-    /// The start of `name` that fits `cap`, and its width.
-    fn cut_name(&mut self, name: &str, cap: f64) -> (String, f64) {
+    /// The start of `name` that fits `cap` in `role`, and its width.
+    fn cut_name(&mut self, name: &str, role: Role, cap: f64) -> (String, f64) {
         let cut = |s: &Self| {
             let look = s.styled();
-            let shown = look.one_line(ROLE, name, cap);
-            let width = look.size(ROLE, &shown, None)[0].ceil();
+            let shown = look.one_line(role, name, cap);
+            let width = look.size(role, &shown, None)[0].ceil();
             (shown, width)
         };
         self.fitted(|s| cut(s)).unwrap_or_else(|err| {
@@ -302,7 +313,7 @@ impl Construct {
     /// The width of the name of pane `k`, for the slots beside the cube.
     pub(crate) fn label_width(&mut self, k: usize) -> f64 {
         let name = self.pane_title(k);
-        self.cut_name(&name, WIDEST).1
+        self.cut_name(&name, ROLE, WIDEST).1
     }
 
     /// The box of the name of pane `k`; none where it would tell nothing,
@@ -313,24 +324,59 @@ impl Construct {
         if !hud::names(&label.name, &label.shown) {
             return None;
         }
+        let large = label.role == LARGE;
         let pane = &self.panes[index];
-        let matrix = space::pane_matrix(&self.lens, &self.pose, pane.at, pane.size, pane.yaw);
-        let [wide, high] = pane.size;
-        let [near, far] = [0.0, wide].map(|u| space::project(&matrix, u, high));
-        let [left, top] = under_edge(near, far, label.width, self.lens.w);
-        let mine = [left, top, left + label.width, top + HEIGHT];
+        let [under, over] = self.name_boxes(&self.pose, pane, label.width, large);
         let room = if label.level > 0.0 {
             CLEAR
         } else {
             2.0 * CLEAR
         };
         let bar = self.lens.h - crate::hints::BOTTOM;
-        let free = mine[3] <= bar
-            && !(placed.iter().copied())
-                .chain(self.hints.label.map(crate::hints::Label::rect))
-                .chain(self.shapes_before(index))
-                .any(|other| crate::frame::overlaps(wider(mine, room), other));
-        free.then_some(mine)
+        let shapes = if large {
+            Vec::new()
+        } else {
+            self.shapes_before(index)
+        };
+        let free = |mine: &[f64; 4]| {
+            mine[3] <= bar
+                && !(large && self.lies_on_a_pane(&self.pose, index, *mine))
+                && !(placed.iter().copied())
+                    .chain(self.hints.label.map(crate::hints::Label::rect))
+                    .chain(shapes.iter().copied())
+                    .any(|other| crate::frame::overlaps(wider(*mine, room), other))
+        };
+        let above = large.then_some(over);
+        Some(under).filter(free).or_else(|| above.filter(free))
+    }
+
+    /// The boxes of a name `width` wide under a pane and over it, for a
+    /// camera at `pose`.
+    pub(crate) fn name_boxes(
+        &self,
+        pose: &super::Pose,
+        pane: &super::Pane,
+        width: f64,
+        large: bool,
+    ) -> [[f64; 4]; 2] {
+        let matrix = space::pane_matrix(&self.lens, pose, pane.at, pane.size, pane.yaw);
+        let [wide, high] = pane.size;
+        let edge = |v: f64| {
+            let [near, far] = [0.0, wide].map(|u| space::project(&matrix, u, v));
+            (near, far)
+        };
+        let line = if large {
+            Type::Text.face().line
+        } else {
+            HEIGHT
+        };
+        let (near, far) = edge(high);
+        let [left, top] = under_edge(near, far, width, self.lens.w);
+        let under = [left, top, left + width, top + line];
+        let (near, far) = edge(0.0);
+        let [left, _] = under_edge(near, far, width, self.lens.w);
+        let bottom = (near[1].min(far[1]) - CLEAR).round();
+        [under, [left, bottom - line, left + width, bottom]]
     }
 
     /// The boxes of the panes, the cube and the cylinders that stand before
@@ -506,6 +552,7 @@ mod tests {
             shown: shown.into(),
             width: 80.0,
             cap: 84.0,
+            role: ROLE,
             level: 1.0,
             place: [0.0; 4],
         };

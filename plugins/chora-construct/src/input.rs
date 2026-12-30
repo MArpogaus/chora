@@ -148,6 +148,7 @@ impl Construct {
             Some(Action::Look(Own::Cube)) => self.cube_key(),
             Some(Action::Look(Own::Cylinder)) => self.cylinder_key(),
             Some(Action::Look(Own::Labels)) => self.labels_key(),
+            Some(Action::Look(Own::Overview)) => return self.toggle_overview(),
             Some(Action::Look(own @ (Own::Forward | Own::Back | Own::Left | Own::Right))) => {
                 self.stride_press(key, own);
             }
@@ -418,6 +419,7 @@ impl Construct {
             || self.card_input(&event)?
             || self.help_input(&event)?
             || self.list_input(&event)?
+            || self.overview_input(&event)?
             || self.cylinder_input(&event)?
             || self.typed_ahead(&event)
             || self.modes_input(&event)?
@@ -449,6 +451,7 @@ impl Construct {
                         self.labels_key();
                         Ok(())
                     }
+                    Some(Grab::Own(Own::Overview)) => self.toggle_overview(),
                     Some(Grab::Own(_)) => {
                         self.cube_key();
                         Ok(())
@@ -867,7 +870,8 @@ impl Construct {
             return;
         }
         let had = self.cube_window();
-        let opened = (self.open_cube(cube::FACES, true))
+        let opened = (self.leave_overview())
+            .and_then(|()| self.open_cube(cube::FACES, true))
             .and_then(|_| self.take_the_keyboard())
             .and_then(|()| self.regrab())
             .and_then(|()| self.draw_modes());

@@ -200,7 +200,16 @@ impl Plugin for Construct {
                     pitch,
                     ms,
                 } = runtime::params(params)?;
-                self.glide_smoothly(Pose { x, z, yaw, pitch }, ms)?;
+                self.glide_smoothly(
+                    Pose {
+                        x,
+                        z,
+                        yaw,
+                        pitch,
+                        y: 0.0,
+                    },
+                    ms,
+                )?;
                 Ok(Value::Null)
             }
             "pane.fly" => {

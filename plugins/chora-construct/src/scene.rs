@@ -371,10 +371,7 @@ impl Construct {
     /// The construct as a file: the camera, the radius, the cylinders, the
     /// panes and the plugin panes that wait.
     pub(crate) fn snapshot(&self) -> file::File {
-        let camera = self
-            .flown
-            .as_ref()
-            .map_or_else(|| self.target(), |f| f.back);
+        let camera = self.stand();
         let waits = |file: &PaneFile| {
             let mut file = file.clone();
             file.seat.take_if(|seat| self.seat_in_file(seat).is_none());
