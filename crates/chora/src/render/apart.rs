@@ -13,7 +13,8 @@ use smithay::{
         element::{Element, Id, Kind, RenderElement, UnderlyingStorage},
         utils::{CommitCounter, DamageSet, OpaqueRegions},
     },
-    utils::{Buffer, Physical, Point, Rectangle, Scale, Transform, user_data::UserDataMap},
+    output::Output,
+    utils::{Buffer, Physical, Point, Rectangle, Scale, Size, Transform, user_data::UserDataMap},
 };
 
 /// An element whose opaque regions are those that no element in front of
@@ -23,28 +24,49 @@ pub struct Apart<'a, E> {
     opaque: OpaqueRegions<i32, Physical>,
 }
 
-/// The elements of a list, front first, with opaque regions that do not
-/// overlap. Together they cover what the regions of the elements cover.
-pub fn apart<E: Element>(elements: &[E], scale: f64) -> Vec<Apart<'_, E>> {
+/// The elements of a list that show on a screen of a size in pixels, front
+/// first, with opaque regions that do not overlap. Together the regions
+/// cover what those of the elements cover. An element that others hide
+/// stays out: the tracker asks the same with the subtraction that can
+/// leave out a rectangle, and would draw it.
+pub fn apart<E: Element>(
+    elements: &[E],
+    scale: f64,
+    size: Size<i32, Physical>,
+) -> Vec<Apart<'_, E>> {
     let scale = Scale::from(scale);
+    let screen = Rectangle::from_size(size);
     let mut covered: Vec<Rectangle<i32, Physical>> = Vec::new();
-    let mut own = |element: &E| {
-        let at = element.geometry(scale).loc;
+    let mut shown = Vec::with_capacity(elements.len());
+    for element in elements {
+        let place = element.geometry(scale);
+        let seen = place.intersection(screen);
+        if seen.is_none_or(|seen| without(seen, &covered).is_empty()) {
+            continue;
+        }
         let first = covered.len();
         for region in element.opaque_regions(scale) {
-            let free = without(Rectangle::new(region.loc + at, region.size), &covered);
+            let free = without(
+                Rectangle::new(region.loc + place.loc, region.size),
+                &covered,
+            );
             covered.extend(free);
         }
         let own = covered[first..].iter();
-        own.map(|r| Rectangle::new(r.loc - at, r.size)).collect()
-    };
-    elements
-        .iter()
-        .map(|element| Apart {
+        let opaque = own.map(|r| Rectangle::new(r.loc - place.loc, r.size));
+        shown.push(Apart {
             element,
-            opaque: own(element),
-        })
-        .collect()
+            opaque: opaque.collect(),
+        });
+    }
+    shown
+}
+
+/// The size of an output in the pixels of its tracker, after its transform.
+pub fn tracked_size(output: &Output) -> Size<i32, Physical> {
+    let size = output.current_mode().map(|mode| mode.size);
+    let turned = output.current_transform();
+    turned.transform_size(size.unwrap_or_default())
 }
 
 /// The parts of a rectangle outside of all the others.
@@ -219,6 +241,33 @@ mod tests {
         }
     }
 
+    /// A window that others hide draws no frame when it changes, also where
+    /// the window that hides it lies behind small ones itself.
+    #[test]
+    fn a_hidden_window_that_changes_draws_no_frame() {
+        let mut core = Core::with_renderer();
+        let mut wm = core.named("wm");
+        wm.ok(&mut core, "output.add", json!({"spec": "1920x1080"}));
+        let rect = |id: &str, [x, y, w, h]: [i32; 4]| {
+            json!({"create": {"id": id, "kind": "rect", "parent": "root", "props": {
+                "size": [w, h], "color": [0, 0, 1, 1], "transform": {"translate": [x, y]}}}})
+        };
+        let scene = json!({"commands": [
+            rect("hidden", [-200, 0, 1920, 1080]),
+            rect("full", [0, 0, 1920, 1080]),
+            rect("second", [1000, 200, 600, 600]),
+            rect("first", [300, 300, 600, 400]),
+        ]});
+        wm.ok(&mut core, "scene.apply", scene);
+        settle(&mut core);
+        let settled = core.state.assets.stats.damaged_frames;
+        let change = json!({"commands": [
+            {"update": {"id": "hidden", "props": {"color": [1, 0, 0, 1]}}}]});
+        wm.ok(&mut core, "scene.apply", change);
+        settle(&mut core);
+        assert_eq!(core.state.assets.stats.damaged_frames, settled);
+    }
+
     /// Fifty windows over each other stay a short list of regions that do
     /// not overlap, and the subtraction of the tracker leaves nothing.
     #[test]
@@ -240,7 +289,7 @@ mod tests {
             })
             .collect();
         let one = Scale::from(1.0);
-        let regions: Vec<Rectangle<i32, Physical>> = apart(&windows, 1.0)
+        let regions: Vec<Rectangle<i32, Physical>> = apart(&windows, 1.0, (2400, 1600).into())
             .iter()
             .flat_map(|e| {
                 let at = e.geometry(one).loc;

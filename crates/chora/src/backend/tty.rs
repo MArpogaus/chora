@@ -1003,7 +1003,7 @@ fn present<'a>(
         FrameFlags::DEFAULT
     };
     let scale = surface.output.current_scale().fractional_scale();
-    let elements = render::apart(elements, scale);
+    let elements = render::apart(elements, scale, render::tracked_size(&surface.output));
     let frame = surface
         .compositor
         .render_frame(renderer, &elements, BLACK, flags);

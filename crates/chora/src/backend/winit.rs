@@ -256,7 +256,7 @@ fn render_frame(state: &mut State, output: &Output) -> Result<bool, String> {
                 renderer,
                 &mut framebuffer,
                 age,
-                &render::apart(&elements, view.scale),
+                &render::apart(&elements, view.scale, render::tracked_size(output)),
                 [0.0, 0.0, 0.0, 1.0],
             )
             .map_err(|e| format!("rendering failed: {e:?}"))?;
