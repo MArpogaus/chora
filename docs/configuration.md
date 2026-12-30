@@ -1482,7 +1482,8 @@ drawn again each minute) and the words `Programs`, `Keys`,
 `Programme`, `Tasten`, `Sperren`, `Ausschalten`, `Bildschirmfoto`,
 `Lautstärke 50%` and `Helfer`. The words are plain text without button chrome; the pointer over a
 word shows the hover fill. A click does what the key does, and a click
-on the volume word mutes. The capsule shows in the walk. It hides in a
+on the volume word opens the settings with the row of the sound marked.
+The capsule shows in the walk. It hides in a
 pane, whose window gets every click, and while the key list or the
 window list shows; the keys work there too. The word `Helper` opens
 the chat, as `Super+a` does. While the HUD host runs, that word is the
