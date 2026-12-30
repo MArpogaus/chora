@@ -114,6 +114,8 @@ struct App {
     /// until the core answers.
     copy_offered: Option<bool>,
     output: Option<WlOutput>,
+    /// The globals of the outputs that are there, by their number.
+    outputs: Vec<u32>,
     seat: Option<WlSeat>,
     shm: Option<WlShm>,
     data_manager: Option<WlDataDeviceManager>,
@@ -280,6 +282,11 @@ impl Wayland {
     /// The interfaces of the globals that the core offered.
     pub fn interfaces(&self) -> &[String] {
         &self.app.interfaces
+    }
+
+    /// The globals of the outputs that are there, by their number.
+    pub fn outputs(&self) -> &[u32] {
+        &self.app.outputs
     }
 
     fn from_socket(core: &mut Core, ours: UnixStream) -> Self {
@@ -943,15 +950,22 @@ impl Dispatch<WlRegistry, ()> for App {
         _: &Connection,
         qh: &QueueHandle<Self>,
     ) {
-        let wl_registry::Event::Global {
-            name,
-            interface,
-            version,
-        } = event
-        else {
-            return;
+        let (name, interface, version) = match event {
+            wl_registry::Event::Global {
+                name,
+                interface,
+                version,
+            } => (name, interface, version),
+            wl_registry::Event::GlobalRemove { name } => {
+                app.outputs.retain(|output| *output != name);
+                return;
+            }
+            _ => return,
         };
         app.interfaces.push(interface.clone());
+        if interface == "wl_output" {
+            app.outputs.push(name);
+        }
         match interface.as_str() {
             "wl_compositor" => app.compositor = Some(registry.bind(name, version, qh, ())),
             "xdg_wm_base" => app.wm_base = Some(registry.bind(name, version, qh, ())),
