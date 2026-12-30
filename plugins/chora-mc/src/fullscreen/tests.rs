@@ -204,3 +204,27 @@ fn the_key_list_is_drawn_again_as_a_window_takes_the_keyboard() {
         .unwrap();
     assert!(named(&mc)[0].starts_with("Super"), "{:?}", named(&mc));
 }
+
+/// A program that is docked in a region waited for an answer that never
+/// came. It gets the state, and fills its region.
+#[test]
+fn a_docked_program_gets_its_answer_in_its_region() {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, "full-dock", [1280, 800]);
+    mc.show("agenda", true).unwrap();
+    mc.solo("shell", Region::Drawer, None, true).unwrap();
+    surface(&core.model(), "s1");
+    mc.adopt_dock("s1", "shell").unwrap();
+    mc.fit("s1").unwrap();
+    let region = mc.dock_size("shell").unwrap();
+    let said = core.record(|_, params| {
+        let commands = params["commands"].as_array()?;
+        let last = commands.iter().rev().find_map(|c| c.get("configure"))?;
+        (last["surface"] == "s1").then(|| last.to_string())
+    });
+    asks(&mut mc, SurfaceRequest::Fullscreen);
+    assert_eq!(last(&said), (json!(region), json!(["fullscreen"])));
+    assert!(regions(&mc).contains(&Region::Header), "the page stays");
+    asks(&mut mc, SurfaceRequest::Unfullscreen);
+    assert_eq!(last(&said), (json!(region), json!(["tiled"])));
+}
