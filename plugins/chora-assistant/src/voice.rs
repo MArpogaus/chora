@@ -931,7 +931,8 @@ impl Agent {
         self.claim_due = !done && !last;
     }
 
-    /// The voice agent closed its connection.
+    /// The voice agent closed its connection: its question ends with it,
+    /// also beside a figure that stays without an agent.
     pub fn voice_gone(&mut self, name: &str) -> Result<Vec<Command>, ClientError> {
         if name == VOICE {
             self.claim_due = true;
@@ -945,6 +946,9 @@ impl Agent {
         self.helpers.clear();
         self.switcher.set_agents("none", chora_kit::clock::now());
         let mut commands = self.sync_assistant(chora_kit::clock::now())?;
+        if self.card.is_some() {
+            commands.extend(self.close_card());
+        }
         commands.extend(self.sync_row()?);
         Ok(commands)
     }
