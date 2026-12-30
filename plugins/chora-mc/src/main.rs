@@ -1801,6 +1801,36 @@ mod tests {
         assert_eq!(back.first(), Some(&chora_kit::wm::focus::give("s1")));
     }
 
+    /// The HUD host ended with the chat open: the keyboard waited for a
+    /// field that was gone, and the next host did not hear where the chat
+    /// goes.
+    #[test]
+    fn the_chat_goes_with_its_host() {
+        use chora_kit::runtime::Plugin as _;
+        let (mut mc, _) = crate::testing::mc("chat-host-gone", [1280, 800]);
+        mc.windows.insert("agenda".into(), "s1".into());
+        mc.windows.insert("morning".into(), "s2".into());
+        mc.show("agenda", true).unwrap();
+        let chat = serde_json::json!({"output": "test", "open": true});
+        mc.emitted("assistant.chat", "assistant", chat.clone())
+            .unwrap();
+        let keys = serde_json::json!({"on": true});
+        mc.emitted("assistant.chat.keyboard", "assistant", keys)
+            .unwrap();
+        mc.event(chora_scene::Event::ClientDisconnected {
+            name: "assistant".into(),
+        })
+        .unwrap();
+        assert!(!mc.chat.open && !mc.chat.keys);
+        assert_eq!(mc.focus.surface.as_deref(), Some("s1"));
+        assert_eq!(mc.chat_slot(), None);
+        mc.show("morning", true).unwrap();
+        assert_eq!(mc.focus.surface.as_deref(), Some("s2"));
+        mc.emitted("assistant.chat", "assistant", chat).unwrap();
+        let sent = mc.slot_sent.as_ref().and_then(|(_, rect)| *rect);
+        assert!(sent.is_some(), "the next host hears where its chat goes");
+    }
+
     /// With the voice HUD to the host the first line of the column stays
     /// free for its state word, and the helpers are mc's own rows.
     #[test]
