@@ -48,6 +48,13 @@ def stale(folder):
     return bad
 
 
+def other_idle():
+    """Answer the files that start swayidle with the config file of another desktop, which it reads by itself."""
+    starts = re.compile(r"^(?:ExecStart=|exec )\S*swayidle (?!.*-C /dev/null).*$", re.M)
+    files = [f for f in (ROOT / "flavors").rglob("*") if f.suffix in (".service", ".sh")]
+    return [f"{f.name}: swayidle also reads ~/.config/swayidle/config" for f in files if starts.search(f.read_text())]
+
+
 def gaps(look):
     """Answer what the session of a look lacks."""
     target = ROOT / f"flavors/{look}/chora-{look}.target"
@@ -68,7 +75,7 @@ def gaps(look):
 
 def main():
     """Print the gaps of all looks."""
-    bad = [gap for look in LOOKS for gap in gaps(look)]
+    bad = [gap for look in LOOKS for gap in gaps(look)] + other_idle()
     readme = (ROOT / "README.md").read_text()
     row = re.search(r"^\| mc \|.*$", readme, re.M)
     if not row or "chora-notify & exec chora-mc" not in row.group(0):
