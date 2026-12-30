@@ -489,6 +489,22 @@ pub(crate) mod tests {
         assert_eq!(opened, ["s1", "s2"], "each adopted window opens once");
     }
 
+    /// The voice agent died with a question open: the hints stayed hidden
+    /// until the next question, which nobody asked.
+    #[test]
+    fn the_hints_come_back_when_the_voice_agent_goes() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "asker-gone");
+        let ask = serde_json::json!({"prompt": "Close it?", "done": false});
+        construct.follow("voice.confirm", &ask).unwrap();
+        assert!(construct.asked);
+        let gone = |name: &str| Event::ClientDisconnected { name: name.into() };
+        construct.event(gone("other")).unwrap();
+        assert!(construct.asked, "another client");
+        construct.event(gone("voice")).unwrap();
+        assert!(!construct.asked);
+    }
+
     /// Beside another flavor the construct takes no free window of its
     /// own: the book proposes it, the construct refuses, and nothing
     /// opens (F30).
