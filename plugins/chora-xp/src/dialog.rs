@@ -1363,7 +1363,8 @@ impl Dialog {
             reason = "a rounded pointer delta in pixels"
         )]
         let moved = [ox + (px - sx).round() as i32, oy + (py - sy).round() as i32];
-        let origin = crate::wm::reachable(moved, self.frame()[2], area);
+        let title = zoom::pixels([Frame::Window.title(), 0, 0, 0], self.zoom)[0];
+        let origin = crate::wm::reachable(moved, [self.frame()[2], title], area);
         if origin == self.origin {
             return Vec::new();
         }

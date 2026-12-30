@@ -180,7 +180,9 @@ impl Wm {
             let rows = help::rows(&self.settings.value.common.bindings, |binding| {
                 self.rt.holds(binding)
             });
-            let panel = HelpDialog::new(topic, rows, self.units(self.work_area()));
+            let [x, y, w, h] = self.work_area();
+            let [w, h] = Self::unit([w, h], self.zoom());
+            let panel = HelpDialog::new(topic, rows, [x, y, w, h]);
             self.open_panel(Panel::Help(panel))
         })
     }
@@ -333,7 +335,8 @@ impl Wm {
     }
 
     /// What Display Properties asks for: its Effects, or the background, the
-    /// font size of every look and the scale of its output.
+    /// font size of every look and the scale of its output. The font size
+    /// comes first, since xp follows it at once and draws itself anew.
     fn display_asks(&mut self, i: usize, ask: display::Ask) -> Vec<Command> {
         let display::Ask::Apply {
             output,
@@ -345,6 +348,9 @@ impl Wm {
         else {
             return self.open_effects();
         };
+        if let Some(percent) = text {
+            self.take_shared("appearance.text_size", json!(percent));
+        }
         let mut commands = if close {
             self.close_panel(i)
         } else {
@@ -352,9 +358,6 @@ impl Wm {
         };
         if style != self.settings.value.wallpaper.resolved(&self.theme) {
             commands.extend(self.change(json!({ "wallpaper": style })));
-        }
-        if let Some(percent) = text {
-            self.take_shared("appearance.text_size", json!(percent));
         }
         let current = (self.outputs().into_iter())
             .find(|o| o.name == output)

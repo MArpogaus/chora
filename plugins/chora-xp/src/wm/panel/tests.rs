@@ -219,3 +219,36 @@ fn the_captions_follow_the_text_size() {
     assert_eq!(wm.windows[0].outer(), [308, 234]);
     assert_eq!(wm.windows[1].size, Some([area[2], area[3] - 26]));
 }
+
+/// The lamp poured into the units of the taskbar, on another place of the
+/// screen, and Help opened on the screen that lies at those units.
+#[test]
+fn the_lamp_and_help_find_their_screen_in_a_large_text_size() {
+    let (mut wm, _) = wm_on_fake_core("text-size-places");
+    window(&mut wm, "s1", 0);
+    let small = wm.task_button("s1");
+    let file = wm.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut wm, &file, "appearance.text_size", 150);
+    let [x, y, w, _] = wm.task_button("s1");
+    let [_, _, _, height] = wm.screens.first().unwrap().area().map(f64::from);
+    assert!((x - small[0] * 1.5).abs() < 2.0 && (w - small[2] * 1.5).abs() < 2.0);
+    assert!(y > height - 45.0 && y < height, "in the taskbar: {y}");
+
+    let output = |name: &str, position: [i32; 2], size: [i32; 2]| {
+        let mut output = super::super::tests_moved::fake_output();
+        output.name = name.into();
+        (output.position, output.size) = (position, size);
+        output.work_area = [position[0], 0, size[0], size[1]];
+        output.default_work_area = output.work_area;
+        output
+    };
+    let right = Screen::new(&output("R", [1920, 0], [1366, 768]), 45);
+    let left = Screen::new(&output("L", [0, 0], [1920, 1200]), 45);
+    wm.screens = vec![right, left].into();
+    let _ = wm.open_help(0);
+    let [x, _, w, _] = wm.panels[0].window_ref().frame();
+    assert!(
+        x >= 1920 && x + w <= 1920 + 1366,
+        "on the first screen: {x}"
+    );
+}

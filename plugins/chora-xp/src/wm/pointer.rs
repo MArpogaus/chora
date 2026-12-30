@@ -5,8 +5,8 @@ use chora_scene::{Easing, PropsUpdate};
 
 use super::{
     Button, Command, DOUBLE_CLICK, Drag, Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Panel, Part,
-    RIGHT_BUTTON, Rect, RpcError, Screen, Value, Wm, apps, close, context, decoration, dialog,
-    dropped_on, launch, screen, shared, speed, taskbar,
+    RIGHT_BUTTON, Rect, RpcError, Screen, Value, Wm, apps, close, context, dialog, dropped_on,
+    launch, screen, shared, speed, taskbar,
 };
 use crate::theme::pixel;
 
@@ -211,7 +211,8 @@ impl Wm {
         if self.screens.under([px, py]).is_some() {
             let top = self.screens.bounds().map_or(0, |[_, y, ..]| y);
             self.windows[i].pos[1] = pos[1].max(top);
-            self.windows[i].pos[1] = self.above_taskbar(self.windows[i].rect());
+            let title = self.windows[i].frame().title();
+            self.windows[i].pos[1] = self.above_taskbar(self.windows[i].rect(), title);
         }
         let mut commands = vec![self.windows[i].place()];
         commands.extend(self.wobble_mesh(&surface));
@@ -234,12 +235,12 @@ impl Wm {
         }
     }
 
-    /// The top of a window at a place, held so that its title bar stays
+    /// The top of a window at a place, held so that its title bar of a height stays
     /// above the taskbar of the output that shows most of it, as in XP.
-    fn above_taskbar(&self, frame: Rect) -> i32 {
+    fn above_taskbar(&self, frame: Rect, title: i32) -> i32 {
         self.screens.at(frame).map_or(frame[1], |bar| {
             let [_, top, _, height] = bar.usable();
-            frame[1].min(top + height - decoration::Frame::Window.title())
+            frame[1].min(top + height - title)
         })
     }
 
