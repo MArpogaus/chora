@@ -166,7 +166,8 @@ input:
   each login, before the look starts. The touchpad and the key repeat have
   no other setting, and the core forgets them when it ends. A file with
   `name: login` and an `input` like the one above is enough. An error is in
-  the journal of the session: `journalctl --user -u 'chora@*'`.
+  the journal of the session: `journalctl --user -u 'chora@*'`, under uwsm
+  `journalctl --user -u wayland-wm@chora.service`.
 - `choractl view load` also takes the path of a YAML file; the MCP tools
   take names only. From the MCP tools, `input`, plugin starts and
   `config` need grants of `view-NAME` (see
@@ -1850,7 +1851,7 @@ the user manager, because chora would then run nested. When chora ends,
 `chora-session` stops the units of the graphical session. Log out ends
 chora in this way, and `chora-session` ends the login. A chora
 that a login left behind, as `loginctl terminate-session` does, ends at the
-next login; one whose login is still open makes `chora-session` refuse.
+next login of this kind; one whose login is still open makes `chora-session` refuse.
 
 ### The lock
 
@@ -1860,7 +1861,8 @@ before the machine sleeps, as after a closed lid or Stand By, and on
 `idle.sh` of the shared folder, which starts swayidle. swayidle holds the sleep
 back until `power.sh lock` has locked the screen with swaylock, through the
 session lock protocol of the core. When swaylock dies, the session stays
-locked and black, and `power.sh` starts it again after a second. When
+locked and black, and `power.sh` starts it again after a second, unless its
+configuration has `daemonize`, which hides its end. When
 swayidle or swaylock is not installed, a notice says so at the login.
 `systemctl --user edit chora-<flavor>-swayidle.service` with another
 `ExecStart` changes the times.
@@ -2144,7 +2146,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
 
 A copy of the directory in `~/.config/chora/flavors/tiling/` replaces it,
 also the configuration of waybar. The scripts of the folder `shared` still come from
-the package, unless `~/.config/chora/flavors/shared/` exists. `systemctl --user edit UNIT` changes a
+the package. `systemctl --user edit UNIT` changes a
 single unit. A user who enabled `waybar.service` of the waybar package
 gets a second panel; `systemctl --user disable waybar.service` ends it.
 

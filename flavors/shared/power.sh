@@ -11,11 +11,13 @@
 # and shows black when a locker dies: keep-locked, which Lock runs in a unit
 # of its own, as a child where no user manager runs, then starts it again,
 # once a second, until the person unlocks. It writes 0 when the screen is
-# locked, or the status of a locker that never locked it. A restart or a shut
+# locked, or the status of a locker that never locked it. The unit lasts as
+# long as its last process: a locker whose configuration sends it to the
+# background stays, but nobody starts it again. A restart or a shut
 # down that the system refuses is a notice too.
 # Usage: sh power.sh [lock|logout|restart|shutdown]
 #   CHORA_MENU    the menu command (default fuzzel); it gets --dmenu
-#   CHORA_LOCKER  the lock command (default swaylock); it stays in the
+#   CHORA_LOCKER  the lock command (default swaylock, 1.8 or later); it stays in the
 #                 foreground until the person unlocks, and with --ready-fd 1
 #                 it writes an empty line when the screen is locked
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
@@ -68,8 +70,8 @@ fi
 case $choice in
 "$lock" | lock)
     name_locker
-    own_unit="systemd-run --user --quiet --collect --same-dir --pipe -p OOMPolicy=continue"
-    own_unit="$own_unit -E PATH -E WAYLAND_DISPLAY -E CHORA_SOCKET -E CHORA_LOCKER"
+    own_unit="systemd-run --user --quiet --collect --same-dir --pipe -p OOMPolicy=continue -p ExitType=cgroup"
+    own_unit="$own_unit -E PATH -E XDG_RUNTIME_DIR -E WAYLAND_DISPLAY -E CHORA_SOCKET -E CHORA_LOCKER"
     if command exec 8>"$held.start"; then
         flock 8
         flock -n "$held" true
