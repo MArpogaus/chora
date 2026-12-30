@@ -56,8 +56,8 @@ pub fn apps(
             words.extend([e.generic.to_lowercase(), program.to_lowercase()]);
             words.retain(|w| !w.is_empty());
             let app = App {
+                command: e.command(terminal),
                 name: e.name,
-                command: desktop_entry::command(e.exec, e.terminal, terminal),
                 icon: e.icon,
                 words,
             };
