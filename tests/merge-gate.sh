@@ -387,7 +387,7 @@ demo|BIN=$repo/target/debug tests/gate-demo.sh
 effects|BIN=$repo/target/debug tests/gate-effects.sh && BIN=$repo/target/debug tests/gate-effects-fire.sh && BIN=$repo/target/debug tests/gate-effects-looks.sh xp && BIN=$repo/target/debug tests/gate-effects-looks.sh mc && BIN=$repo/target/debug tests/gate-effects-looks.sh construct && BIN=$repo/target/debug tests/gate-effects-construct-panes.sh
 known-red-playbook|BIN=$repo/target/debug tests/gate-playbook.sh
 playbook-tiling|BIN=$repo/target/debug tests/gate-playbook-tiling.sh
-tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/debug tests/gate-tiling-spacing.sh && BIN=$repo/target/debug tests/gate-tiling-notice.sh && BIN=$repo/target/debug tests/gate-tiling-one-bar.sh
+tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/debug tests/gate-tiling-bar-rest.sh && BIN=$repo/target/debug tests/gate-tiling-spacing.sh && BIN=$repo/target/debug tests/gate-tiling-notice.sh && BIN=$repo/target/debug tests/gate-tiling-one-bar.sh
 tiling-theme|BIN=$repo/target/debug tests/gate-tiling-theme.sh
 settings-dark|BIN=$repo/target/debug tests/gate-settings-dark.sh && BIN=$repo/target/debug tests/gate-settings-rows.sh
 settings-dark-paths|BIN=$repo/target/debug tests/gate-settings-dark-paths.sh && BIN=$repo/target/debug tests/gate-settings-dark-paths-selftest.sh

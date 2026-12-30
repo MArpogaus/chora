@@ -1921,9 +1921,9 @@ The package installs the tiling flavor (D51):
     ├── style.css                     # the look of the panel, three islands
     ├── colors.css                    # the palette, Ink; style.css reads it
     ├── icons/                        # apps, keys and power, in the colours of the theme
-    ├── tag.sh                        # one tag module, from the answer of tiling
+    ├── tags.sh                       # the lines of the tag modules, from the answer of tiling
     ├── layout.sh                     # the layout word
-    └── tags.jq                       # the class of a tag module
+    └── tags.jq                       # the number and the class of each tag
 ```
 
 Each unit starts only when its program is installed. The packages
@@ -1946,9 +1946,9 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   the output, the clock, the volume, the network (`Connected`, the name of
   a wireless network or `Offline`, with the address in its tooltip), the
   battery and the tray. In a session with a German locale
-  `waybar/words-de.json` gives its fixed words. Each of the nine tag modules runs `waybar/tag.sh N`,
-  which asks `choractl call tiling get_tags` and lets `jq` with
-  `waybar/tags.jq` turn the answer into the number and a class: `current` for a shown tag, also when empty,
+  `waybar/words-de.json` gives its fixed words. The hidden module `custom/tags` runs `waybar/tags.sh`,
+  which asks `choractl call tiling get_tags` once and lets `jq` with
+  `waybar/tags.jq` write a line for each of the nine tag modules, with the number and a class: `current` for a shown tag, also when empty,
   `occupied`, `empty`, and `urgent` besides; a `current` tag on a screen that is not the one in use is `away`. The classes carry no markup;
   `style.css` draws them.
   The look is `waybar/style.css` with the palette `waybar/colors.css`
@@ -1979,8 +1979,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   marks today in bold and underlined.
   **Looks**, after **Apps**, names where it leads: the word is `Looks` while no
   other look runs, `Looks: xp` while xp runs and `Looks: xp, mc` for several
-  (`waybar/looks.sh`, read every 2 seconds, so a look that joins or leaves
-  shows within 2 seconds). It opens a menu with the prompt `Move this window to `
+  (`waybar/looks.sh`, read again when a look joins or leaves). It opens a menu with the prompt `Move this window to `
   and one row for each other look that runs (a client of the core: xp, mc or
   construct), in the words of the key list: `Move window to the xp desktop`.
   A row hands the focused window over with `give.sh`, as `Super+Alt+2` to `4`
@@ -2006,21 +2005,24 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   `chora-tiling` compares the tags and the layout with what it last
   showed and, when they differ, sends `SIGRTMIN+1` to the waybar that
   `waybar.sh` recorded in `waybar.pid` in `chora-tiling/` of the runtime
-  directory. The tag and layout modules have `"signal": 1` and also ask
-  every 5 seconds, in case a signal is lost.
-  The volume module runs `waybar/volume.sh` each second, which asks
+  directory. The helper word gets `SIGRTMIN+2` and the word of Looks
+  `SIGRTMIN+4` in the same way. These modules also ask
+  every 30 seconds, in case a signal is lost.
+  The volume module runs `waybar/volume.sh`, which waits for a change that
+  PipeWire tells (`pw-dump --monitor`), asks
   `wpctl` of WirePlumber for at most 2 seconds and prints `Volume 40%`,
   `Muted` or `No sound`; the tooltip of `No sound` says
   why: `wpctl not found`, `No output device` or `No answer`, in German
-  with a German locale. Its width stays the same at each level, so no
+  with a German locale. Without `pw-dump` it asks every 5 seconds. Its width stays the same at each level, so no
   other word moves. A click opens the settings at the row of the sound,
   with its slider and the button Mute, and the wheel changes the volume.
-  The helper module runs `waybar/helper.sh` every 2 seconds, which prints
+  The helper module runs `waybar/helper.sh`, which prints
   the word of `chora-chat --door`: `No helper`, or the name and the state
   of a helper, such as `coder · idle`. A click opens the chat.
   The unit starts waybar through `waybar/waybar.sh`, which leaves out
   the outputs that are not tiling's, such as the output of `chora-xp`
-  beside tiling. It reads the outputs again every 2 seconds and starts
+  beside tiling. It reads the outputs again when `chora-tiling` tells with
+  `SIGUSR1` that one came or went, and every 30 seconds, and starts
   waybar again when the left-out ones changed. Without jq it ends with
   an error.
 - **The theme**: `appearance.dark` of the [System settings](#system-settings)

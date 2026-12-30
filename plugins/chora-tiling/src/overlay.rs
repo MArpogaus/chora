@@ -9,9 +9,16 @@ use chora_kit::{
     keysheet,
     wm::open::{Kind, Surface},
 };
-use chora_scene::{Command, PropsUpdate, ipc::ClientError};
+use chora_scene::{Command, Event, PropsUpdate, ipc::ClientError};
 
 use serde_json::Value;
+
+/// Sends a signal to the waybar of the panel, if one runs.
+fn push(signal: &str) {
+    if let Some(pid) = theme::companion("waybar", "waybar") {
+        theme::signal(pid, signal);
+    }
+}
 
 impl Tiling {
     /// When the loop must wake without an event: the next frame of an
@@ -148,17 +155,34 @@ impl Tiling {
         if !self.bar_changed() {
             return;
         }
-        if let Some(pid) = theme::companion("waybar", "waybar") {
-            theme::signal(pid, "RTMIN+1");
-        }
+        push("RTMIN+1");
     }
 
-    /// Tells the panel at once when the word of the helper door changed,
-    /// with `SIGRTMIN+2` to waybar, which the helper module answers by
-    /// asking again; without a panel nothing happens.
-    pub(super) fn push_helper() {
-        if let Some(pid) = theme::companion("waybar", "waybar") {
-            theme::signal(pid, "RTMIN+2");
+    /// Tells the panel at once when an event changed what else it shows;
+    /// without a panel nothing happens. The word of the helper door, also
+    /// when the assistant went, is `SIGRTMIN+2` to waybar, another look
+    /// that came or went is `SIGRTMIN+4`; the module of each asks again.
+    /// An output that came or went is `SIGUSR1` to `waybar.sh`, which reads
+    /// the outputs of tiling again.
+    pub(super) fn tell_panel(&mut self, event: &Event) {
+        let screens = match event {
+            Event::OutputChanged { output } => self.screens.insert(output.name.clone()),
+            Event::OutputRemoved { name } => self.screens.remove(name),
+            Event::Emitted { event, client, .. }
+                if event == "assistant.door" && client == "assistant" =>
+            {
+                return push("RTMIN+2");
+            }
+            Event::ClientDisconnected { name } if name == "assistant" => return push("RTMIN+2"),
+            Event::ClientConnected { name } | Event::ClientDisconnected { name }
+                if crate::looks::OTHERS.contains(&name.as_str()) =>
+            {
+                return push("RTMIN+4");
+            }
+            _ => false,
+        };
+        if screens && let Some(pid) = theme::companion("panel", "waybar.sh") {
+            theme::signal(pid, "USR1");
         }
     }
 
