@@ -795,12 +795,12 @@ turns the dot off for good. The claims do not survive a restart of
 the agent. So a plugin claims again on `client.connected` with the
 name `voice`, or when it gets its first `voice.*` event.
 
-The events (D65): `voice.state {state, task, said}` on each change
+The events (D65): `voice.state {state, task, said, muted}` on each change
 (`state` mapped to the states of mc: `asleep`, `listening`, `thinking`,
 `working`, `question`, `speaking`; `task` the request, `said` the last
-reply), `voice.listen {listen}` when the mode changes and once at the start (not a field of `voice.state`, whose data go to `agent.set` of chora-mc, which refuses unknown fields), and `voice.say {state: speaking, text, duration_ms}` for each
+reply, `muted` the switches `{mic, speaker}` of the method `mute`), `voice.listen {listen}` when the mode changes and once at the start, and `voice.say {state: speaking, text, duration_ms}` for each
 sentence when its sound starts, with the length of its PCM (a late
-sentence gets the rest of its length). The data are the parameters of
+sentence gets the rest of its length). The data of a helper are those of
 `mc agent.set` and `mc hud.say`, and chora-mc subscribes to `voice.*`.
 A coding task is a sub-agent: `voice.state {name: coder, state, task,
 said}` with `state` `working`, then `done` or `blocked` (failed or

@@ -470,13 +470,14 @@ impl Core {
         self.state
     }
 
-    /// The parameters of `mc agent.set` without the name: the state, the
-    /// request and the last reply.
+    /// The data of `voice.state`: the state, the request, the last reply
+    /// and the mute switches.
     pub fn agent(&self) -> Value {
         json!({
             "state": self.state.agent(),
             "task": self.request,
             "said": self.last_reply,
+            "muted": self.muted,
         })
     }
 

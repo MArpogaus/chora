@@ -40,14 +40,12 @@ const DOT_SIZE: i32 = 12;
 pub type Place = (Corner, [i32; 2]);
 
 pub enum Report {
-    /// The state of the agent: `state`, `task` and `said`; with a `name`,
+    /// The state of the agent: `state`, `task`, `said` and `muted`; with a `name`,
     /// that of a sub-agent such as the coder.
     Agent(Value),
     /// A sub-agent is gone.
     Gone(String),
-    /// How the agent listens: `voice.listen {listen}`. It is no field of
-    /// `voice.state`, whose data chora-mc reads as the parameters of
-    /// `agent.set`.
+    /// How the agent listens: `voice.listen {listen}`.
     Listen(crate::config::Listen),
     /// A sentence that plays from `at` for `len`.
     Say {
