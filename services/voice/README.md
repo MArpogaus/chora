@@ -430,7 +430,7 @@ the network needs `sandbox_cmd: [agent-sandbox.sh, --net]`. It then
 reaches the abstract sockets of the host too, so `chora-xwayland` starts
 the X server without one. An X server of another desktop on the same host
 can still have one. The sandbox refuses
-the home directory as a project. `tests/agent-sandbox.sh` checks all
+the home directory and each folder above it as a project. `tests/agent-sandbox.sh` checks all
 that. `{dir}` and
 `{project}` in `agent_cmd` are replaced by the project. The projects
 are those of `agent_projects` and the directories of

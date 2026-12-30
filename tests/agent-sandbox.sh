@@ -55,6 +55,16 @@ check "the variables of AGENT_SANDBOX_UNSET are unset" "|kept" env AGENT_SANDBOX
 check "there is no network" "lo" links
 check "--net keeps the network" "$(sed -n '3,$s/:.*//p' /proc/net/dev | sort | xargs)" links --net
 check "the home directory is no project" 2 refused "$HOME"
+check "a folder above the home directory is no project" 2 refused "$work"
+ln -s "$work" "$work/home/project/up"
+check "a link to a folder above the home directory is no project" 2 refused "$work/home/project/up"
+mkdir "$work/home/beside"
+check "a path that ends above the home directory is no project" 2 refused "$work/home/beside/../.."
+check "a folder with the home directory of the sandbox is no project" 2 refused "$HOME/.config"
+mkdir -p "$work/session/sockets" "$work/session/run"
+check "a folder above the socket of chora is no project" 2 env CHORA_SOCKET="$work/session/sockets/chora.sock" bash -c "cd '$work/session' && '$box' true >/dev/null 2>&1; echo \$?"
+check "a folder above the runtime directory is no project" 2 env XDG_RUNTIME_DIR="$work/session/run" bash -c "cd '$work/session' && '$box' true >/dev/null 2>&1; echo \$?"
+check "a folder beside them is a project" 0 refused "$work/home/beside"
 check "a directory with the socket of chora is no project" 2 refused "$work/sockets"
 check "no command is a usage error" 2 sh -c "'$box' >/dev/null 2>&1; echo \$?"
 exit "$failed"
