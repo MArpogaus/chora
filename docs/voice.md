@@ -221,6 +221,9 @@ also switches the microphone of the machine on (`wpctl`), which the key
 by VAD, and no barge-in; PTT still records, because the key is an
 explicit request. A muted speaker plays no TTS and no earcons; the reply
 text still goes to `last_reply` and to the HUD.
+A restart of the agent turns no muted mic on. The file
+`chora-voice/NAME.mic-off` in the runtime directory keeps the mute until the
+mic is switched on or the login session ends.
 
 ## 4. Speech gate, echo, word matcher
 
