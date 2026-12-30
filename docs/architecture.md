@@ -578,7 +578,7 @@ socket of `choractl` changes grants and makes client sockets (see [API](api.md#c
   `wp-security-context-v1`. Those clients do not see the privileged
   protocols: the layer shell, the session lock, the input method, both
   foreign toplevel protocols, output management, both screencopy protocols
-  with their sources, and the security context manager itself.
+  with their sources, the importer of `xdg-foreign`, and the security context manager itself.
 - The IPC methods `input.inject` and `screen.capture` need a **grant**
   of the user for the client name: `choractl grant NAME CAPABILITY`.
   A grant protects against mistakes of agents. It is no barrier against

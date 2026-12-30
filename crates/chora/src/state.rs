@@ -31,7 +31,6 @@ use chora_scene::{
 };
 
 use smithay::wayland::security_context::{SecurityContext, SecurityContextState};
-use smithay::wayland::xdg_foreign::XdgForeignState;
 use smithay::{
     backend::input::InputTime,
     desktop::{PopupGrab, PopupManager, Window},
@@ -368,7 +367,7 @@ pub struct State {
     /// `ext-image-copy-capture` and its sources.
     pub image_capture: ImageCapture,
     /// The windows that a client names for the dialogs of another one.
-    pub xdg_foreign: XdgForeignState,
+    pub exports: crate::xdg_foreign::Exports,
     /// The screencopy frames that wait for the next tick.
     pub copies: Copies,
     /// The keys and the key grabs that are down.
@@ -396,6 +395,7 @@ fn create_globals(dh: &DisplayHandle, clock: &Clock<Monotonic>) {
     PointerGesturesState::new::<State>(dh);
     PresentationState::new::<State>(dh, clock.id() as u32);
     crate::screencopy::create_global(dh);
+    crate::xdg_foreign::create_globals(dh);
 }
 
 /// The assets, with the worker that decodes images for the event loop.
@@ -563,7 +563,7 @@ impl State {
             grants: Grants::default(),
             methods: Methods::default(),
             image_capture: ImageCapture::new(&dh),
-            xdg_foreign: XdgForeignState::new::<Self>(&dh),
+            exports: crate::xdg_foreign::Exports::default(),
             copies: Copies::default(),
             held: Held::default(),
             input_settings: crate::devices::defaults(),
