@@ -19,7 +19,7 @@ use crate::{
     theme::{Picture, Rect, Theme},
 };
 use chora_draw::menu::{Key, wrap};
-use chora_kit::{clock, icons::Icons, launcher::HELPER_PROGRAM};
+use chora_kit::{clock, icons::Icons, launcher::HELPER_PROGRAM, words::Language};
 use chora_scene::{Command, NodeKind, PropsUpdate, text_meta};
 use serde::{Deserialize, Serialize};
 
@@ -1136,7 +1136,7 @@ fn places(start: &Start, icons: &mut Icons) -> Vec<Entry> {
         }
         y += std::mem::take(&mut gap);
         entries.push(Entry {
-            title: place.title().into(),
+            title: place.title(Language::of_session()).into(),
             subtitle: None,
             icon: icons.find(icon),
             bold,
