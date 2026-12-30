@@ -56,6 +56,8 @@ impl Wm {
             let active = self.focused.as_deref() == Some(self.windows[i].surface.as_str());
             let whole = self.screens.at(area).map_or(area, Screen::whole);
             let w = &mut self.windows[i];
+            let restore = w.restore;
+            w.restore = restore.map(|to| inside_later(to, w.framed, area));
             if let Some(full) = &mut w.fullscreen {
                 full.back = inside_later(full.back, w.framed, area);
                 w.fill(whole);
@@ -63,8 +65,6 @@ impl Wm {
                 commands.extend(w.style(&mut self.theme, active));
                 continue;
             }
-            let restore = w.restore;
-            w.restore = restore.map(|to| inside_later(to, w.framed, area));
             if w.maximized() {
                 w.maximize(area);
                 commands.push(w.configure(active));

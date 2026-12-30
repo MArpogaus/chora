@@ -195,6 +195,24 @@ fn the_full_screen_follows_its_output() {
     );
 }
 
+/// A window on the full screen that was maximized before: Restore after a
+/// change of the scale still finds a place on the screen.
+#[test]
+fn restore_after_the_full_screen_is_on_the_smaller_output() {
+    let (mut wm, _methods) = wm_on_fake_core("full-restore-place");
+    placed(&mut wm, "s1", [900, 500], [300, 200]);
+    wm.request("s1", SurfaceRequest::Maximize);
+    wm.request("s1", SurfaceRequest::Fullscreen);
+    let mut small = fake_output();
+    (small.size, small.work_area) = ([640, 400], [0, 0, 640, 400]);
+    small.default_work_area = small.work_area;
+    wm.output_changed(&small);
+    wm.request("s1", SurfaceRequest::Unfullscreen);
+    wm.request("s1", SurfaceRequest::Unmaximize);
+    let frame = wm.windows[0].rect();
+    assert_eq!(window::inside(frame, wm.work_area()), frame);
+}
+
 /// Restore of the system menu ends the full screen, for a program that
 /// hangs on it; the frame of a drag or a resize is not there.
 #[test]
