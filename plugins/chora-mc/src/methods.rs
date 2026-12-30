@@ -121,10 +121,10 @@ impl Mc {
         if asked.is_none() && self.asked.as_ref().map(|a| &a.id) != ended.as_ref() {
             return Ok(());
         }
-        if asked.is_some() {
-            self.rows = None;
-        }
         self.asked = asked.map(|id| crate::Asked { id, told: false });
+        if self.asked.is_some() {
+            self.rows_close()?;
+        }
         self.render()
     }
 
