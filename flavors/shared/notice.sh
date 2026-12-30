@@ -26,8 +26,9 @@ user_folder() {
             eval "printf '%s' \"\${XDG_$1_DIR:-}\""
         fi
     )
-    [ "$folder" != "$HOME" ] || folder=""
-    eval "printf '%s' \"\${folder:-\${XDG_$1_DIR:-\$HOME/$2}}\""
+    folder=${folder%/}
+    [ "$folder" != "${HOME%/}" ] || folder=""
+    printf '%s' "${folder:-$HOME/$2}"
 }
 place() {
     folder=$(dirname "$1")
