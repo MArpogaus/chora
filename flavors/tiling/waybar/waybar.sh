@@ -32,7 +32,8 @@
 # The clock reads 12 hours when clock.hours of the system settings says so.
 # The bar and its text are as large as appearance.text_size of the system
 # settings says, or as the largest size at which the doors fit beside each
-# other on the narrowest output of tiling (text_percent): they need 1280 pixels
+# other on the narrowest output of tiling, also one that comes later
+# (text_percent): they need 1280 pixels
 # at 100 percent, and 1400 in German. The height and each length of the style
 # are times the percent, the hairlines stay, and the icons come from their
 # large files (sized_style).
@@ -70,9 +71,12 @@ clock_config() {
     echo '{"clock": {"format": "{:%a %d %b %I:%M %p}"}}'
 }
 
+text_size() {
+    size=$(choractl get appearance.text_size 2>/dev/null)
+    case $size in 125 | 150) echo "$size" ;; *) echo 100 ;; esac
+}
+
 text_percent() {
-    wanted=$(choractl get appearance.text_size 2>/dev/null)
-    case $wanted in 125 | 150) ;; *) wanted=100 ;; esac
     case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in de*) need=1400 ;; *) need=1280 ;; esac
     fits=$(choractl outputs 2>/dev/null | jq -r --argjson wanted "$wanted" --argjson need "$need" --argjson tiling "${tiling:-[]}" \
         '[.[] | select(.name as $n | $tiling | index($n)) | .size[0] * 100 / $need | floor] + [$wanted] | [min, 100] | max' 2>/dev/null)
@@ -108,6 +112,7 @@ words_config() {
 }
 
 prepare() {
+    wanted=$(text_size)
     percent=$(text_percent)
     jq -n --arg include "$dir/config.jsonc" --argjson outputs "${outputs:-[\"*\"]}" \
         --argjson clock "$(clock_config)" --argjson size "$(size_config)" --argjson words "$(words_config)" --argjson own "$(own_config)" \
@@ -192,8 +197,9 @@ while :; do
         now=$(tiling_outputs) || now=""
         [ -n "$now" ] || continue
         next=$(panel_outputs "$now")
-        if [ -n "$next" ] && [ "$next" != "$outputs" ]; then
-            tiling=$now
+        tiling=$now
+        if { [ -n "$next" ] && [ "$next" != "$outputs" ]; } ||
+            { [ "$wanted" != 100 ] && [ "$(text_percent)" != "$percent" ]; }; then
             stop_bar
             wait "$pid"
             continue 2

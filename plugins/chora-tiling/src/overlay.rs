@@ -347,6 +347,18 @@ impl Tiling {
         self.redraw_card()
     }
 
+    /// Draws the open sheets anew in another text size than that of the
+    /// `old` settings of the system; another change only paints the card.
+    pub(super) fn follow_size(
+        &mut self,
+        old: &chora_kit::system::System,
+    ) -> Result<(), ClientError> {
+        if old.appearance.percent() == self.wm.config.common.system.appearance.percent() {
+            return self.paint_card();
+        }
+        self.redraw_sheets()
+    }
+
     /// The updates that make the panel of the key list as wide as the
     /// longest word that the renderer drew; none when it reports nothing.
     /// The list shows `zoom` times its own size.

@@ -774,9 +774,10 @@ impl Plugin for Tiling {
     fn system_changed(&mut self) -> Result<(), RpcError> {
         self.theme_query = None;
         self.theme_check = Some(std::time::Instant::now());
-        self.wm.config.common.system = self.settings.value.common.system.clone();
+        let system = self.settings.value.common.system.clone();
+        let old = std::mem::replace(&mut self.wm.config.common.system, system);
         self.effects.set(self.settings.value.kinds());
-        self.redraw_sheets().map_err(RpcError::rejected)
+        self.follow_size(&old).map_err(RpcError::rejected)
     }
 }
 
