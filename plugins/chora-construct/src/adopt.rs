@@ -220,7 +220,7 @@ impl Construct {
                 if self.stood_back_at_a_cube() {
                     return self.launch_onto_the_face(surface);
                 }
-                return self.fly_into_window(surface);
+                return self.fly_into_started(window);
             }
             if free && !self.overlay {
                 return self.show_launcher(surface);
@@ -242,7 +242,8 @@ impl Construct {
         let launched = pane.is_none()
             && window.parent.is_none()
             && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
-        let force = pane.is_some() || launched;
+        let inherits = pane.is_none() && !launched && self.follows_a_splash(window);
+        let force = pane.is_some() || launched || inherits;
         if free && !force && !self.overlay && self.face_takes() {
             return self.hand_to_the_faces(surface);
         }
@@ -252,8 +253,8 @@ impl Construct {
             if launched && self.stood_back_at_a_cube() {
                 return self.launch_onto_the_face(surface);
             }
-            if by_key || launched {
-                return self.fly_into_window(surface);
+            if by_key || launched || inherits {
+                return self.fly_into_started(window);
             }
             if self.flown.is_some() || self.in_a_face() {
                 self.opened_aside = Some((surface.to_owned(), Instant::now()));
