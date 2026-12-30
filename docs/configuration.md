@@ -219,7 +219,7 @@ the error and also stops the saves until the file is correct.
 
 A save also fails while the file has an edit that no `settings.reload`
 took, or one that the plugin could not apply. The change of the save
-applies, and the file keeps your edit. Call `settings.reload` to take the
+applies, and the file keeps your edit. `chora-xp` shows a notice then. Call `settings.reload` to take the
 file as it is. Then make the change again, because it was not saved.
 
 A key name that the core does not know, such as `Super+Enter` for

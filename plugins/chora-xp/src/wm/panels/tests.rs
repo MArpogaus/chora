@@ -100,6 +100,26 @@ mod notices {
         );
     }
 
+    /// The file has an edit that nobody loaded: the choice in a dialog holds,
+    /// and the person learns that the next session forgets it.
+    #[test]
+    fn a_choice_that_is_not_saved_says_so() {
+        let core = chora_kit::testing::FakeCore::start();
+        let mut wm = wm_on_kit_core(&core, "notice-unsaved");
+        let shown = core.record(|method, params| {
+            (method == CALL).then(|| params["params"]["summary"].to_string())
+        });
+        let file = wm.settings.file().to_owned();
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "terminal: mine\n").unwrap();
+        wm.change(json!({"terminal": "foot --mine"}));
+        assert_eq!(wm.settings.value.terminal, "foot --mine");
+        assert_eq!(shown.lock().unwrap().as_slice(), ["\"Setting not saved\""]);
+        std::fs::remove_file(&file).unwrap();
+        wm.change(json!({"terminal": "foot"}));
+        assert_eq!(shown.lock().unwrap().len(), 1, "a saved one is silent");
+    }
+
     /// A finished program closes the message of its start, and a finished
     /// program without a message sends nothing.
     #[test]
