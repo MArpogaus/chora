@@ -91,6 +91,7 @@ tests/gate-construct-pane-keys.sh
 tests/gate-construct-pixels.sh
 tests/gate-construct-placed.sh
 tests/gate-construct-pull.sh
+tests/gate-construct-screens.sh
 tests/gate-construct-walk.sh
 tests/gate-construct-windows.sh
 tests/gate-construct-wm-pane.sh
