@@ -685,7 +685,7 @@ pub fn move_pointer(state: &mut State, layout: Point<f64, Logical>, time: InputT
         return;
     };
     state.drop_stray_grab();
-    if state.node_grab.is_none() && state.button_grab.is_none() {
+    if state.node_grab.is_none() && state.button_grab.is_none() && state.menu_root().is_none() {
         hover(state, &spot, moved);
     }
     if let Some(grab) = state.button_grab.as_ref().filter(|_| moved) {

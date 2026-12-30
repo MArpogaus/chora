@@ -488,7 +488,8 @@ last key or button event that its client got. A release counts, so a menu
 opens on F10 when the key goes up.
 An open menu keeps the keyboard until the focus moves to another window,
 or from its window to none. The menu then closes, so that no key goes to a
-menu out of sight.
+menu out of sight. While it is open, no plugin hears which node the pointer
+enters, so a look with `follow_mouse` leaves the menu open.
 
 ## Safety layer
 

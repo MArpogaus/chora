@@ -34,7 +34,7 @@ use smithay::wayland::security_context::{SecurityContext, SecurityContextState};
 use smithay::wayland::xdg_foreign::XdgForeignState;
 use smithay::{
     backend::input::InputTime,
-    desktop::{PopupGrab, PopupManager, PopupUngrabStrategy, Window},
+    desktop::{PopupGrab, PopupManager, Window},
     input::{
         Seat, SeatState,
         keyboard::{KeyboardHandle, Keycode},
@@ -1337,11 +1337,18 @@ impl State {
         }
         let exclusive = self.exclusive_layer();
         let node = self.key_node().is_some();
+        let taken = node || exclusive.is_some();
+        if taken
+            && self
+                .menu_root()
+                .is_some_and(|root| exclusive.as_ref() != Some(&root))
+        {
+            self.close_grabbed_popups();
+        }
         if popup_grabbed(&keyboard) {
-            if exclusive.is_none() && !node {
+            if !taken {
                 return;
             }
-            self.close_grabbed_popups();
             keyboard.unset_grab(self);
         }
         let window = self
@@ -1360,34 +1367,6 @@ impl State {
             keyboard.set_focus(self, target, SERIAL_COUNTER.next_serial());
         }
         self.release_pointer_constraint();
-    }
-
-    /// Closes the menus of a window when the focus moves on, to another
-    /// surface or to none: the keys go where the focus shows. The menu of
-    /// a layer surface, such as a bar, stays when no surface is next.
-    fn leave_menu(&mut self, next: Option<&str>) {
-        let keyboard = self.keyboard();
-        let Some(root) = keyboard.grab_start_data().and_then(|start| start.focus) else {
-            return;
-        };
-        let stays = match next {
-            Some(next) => self.surface_id(&root).as_deref() == Some(next),
-            None => self.is_layer_surface(&root),
-        };
-        if !stays {
-            self.close_grabbed_popups();
-            keyboard.unset_grab(self);
-        }
-    }
-
-    /// Closes the popups that hold the input, before their grab ends. A
-    /// popup that only lost its grab stays the topmost one for the
-    /// protocol, and the next menu of another program is then an error
-    /// that ends that program.
-    fn close_grabbed_popups(&mut self) {
-        if let Some(mut grab) = self.popup_grab.take() {
-            grab.ungrab(PopupUngrabStrategy::All);
-        }
     }
 }
 
@@ -2402,6 +2381,49 @@ mod tests {
             assert!(wayland.popup_done(&menu), "{next:?} closes the menu");
             assert_eq!(keyboard(&core), next.map(|_| id(&second)), "{next:?}");
         }
+    }
+
+    /// A menu that lost its grab of the keyboard, as an input method that
+    /// goes ends it, is still open and closes with the focus.
+    #[test]
+    fn a_menu_without_its_keyboard_grab_closes_with_the_focus_too() {
+        let (mut core, mut wayland, mut wm, first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let serial = menu_key(&mut core, &mut wayland);
+        let menu = wayland.popup(&mut core, &first, serial);
+        core.state.keyboard().unset_grab(&mut core.state);
+        wm.ok(&mut core, "scene.apply", focus(Some("s2")));
+        wayland.roundtrip(&mut core);
+        assert!(wayland.popup_done(&menu));
+    }
+
+    /// The pointer slips from a menu over another window. The menu holds
+    /// it, so no look that focuses the window under the pointer hears of
+    /// it, and the menu stays; the next move after the menu tells it.
+    #[test]
+    fn a_pointer_that_slips_off_a_menu_enters_no_node() {
+        let (mut core, mut wayland, mut wm, first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+        let create = json!([{"create": {"id": "beside", "kind": "rect", "parent": "root",
+            "props": {"size": [100, 100], "color": [1, 1, 1, 1]}}}]);
+        wm.ok(&mut core, "scene.apply", apply(&create));
+        wm.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["pointer.entered"]}),
+        );
+        let mut entered = |core: &mut Core, x: f64| {
+            crate::input::move_pointer(&mut core.state, (x, 50.0).into(), InputTime::now());
+            wm.events_now(core).len()
+        };
+        entered(&mut core, 500.0);
+        let serial = menu_key(&mut core, &mut wayland);
+        let _menu = wayland.popup(&mut core, &first, serial);
+        assert_eq!(entered(&mut core, 50.0), 0, "the menu is open");
+        core.state.focus(None);
+        assert_eq!(entered(&mut core, 51.0), 1, "the menu is closed");
     }
 
     /// A click opens the menu of a window without the focus, and the look
