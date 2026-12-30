@@ -4,7 +4,7 @@ clippy::allow_attributes_without_reason 4
 clippy::cfg_not_test 1
 clippy::fn_to_numeric_cast_any 1
 clippy::get_unwrap 4
-clippy::iter_over_hash_type 16
+clippy::iter_over_hash_type 15
 clippy::mem_forget 1
 clippy::mod_module_files 2
 clippy::panic_in_result_fn 3
