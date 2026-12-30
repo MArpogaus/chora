@@ -1,0 +1,209 @@
+//! The screen in use. A click on the room of a resting camera, or a key,
+//! makes its screen the one that the person works on: the two cameras
+//! change their places, and the space with the windows and the bar goes to
+//! the other screen in one transaction.
+//!
+//! The change waits until the camera of the person rests: a flight, a walk
+//! and a step of the cube end first, and the camera leaves the window or
+//! the face that it is in. The lists close. While the hand holds a pane, the
+//! space or the cube nothing changes, and the wish is dropped.
+
+use super::{
+    BTN_LEFT, ClientError, Command, Construct, Event, NAME, Pose, config::Own, rest::twin_id,
+};
+use crate::view::Act;
+use chora_kit::wm::focus;
+use chora_scene::overlay_id;
+
+/// How far the pointer moves in a click at most.
+const CLICK: f64 = 8.0;
+
+/// What the person wants to do on the other screen.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Then {
+    Nothing,
+    /// Types into the window of this pane, by the source of the pane.
+    Use(String),
+    /// Flies into the pane of this source.
+    Fly(String),
+}
+
+/// A change of the screen in use that waits for the camera.
+#[derive(Clone, Debug)]
+pub(crate) struct Wish {
+    output: String,
+    then: Then,
+}
+
+/// A press on the room of a resting camera: the node and the point.
+pub(crate) struct Press {
+    node: String,
+    at: [f64; 2],
+}
+
+impl Construct {
+    /// A click on the room of a resting camera makes its screen the one in
+    /// use, and the window of a clicked picture gets the keyboard; whether
+    /// the event was one of such a room. The click itself reaches no
+    /// program.
+    pub(crate) fn rest_input(&mut self, event: &Event) -> Result<bool, ClientError> {
+        match event {
+            Event::PointerPressed {
+                node,
+                button,
+                position,
+                .. // injected: Construct::event drops an injected pointer event first
+            } if self.rests.screen_of(node).is_some() => {
+                self.rests.press = (*button == BTN_LEFT).then(|| Press {
+                    node: node.clone(),
+                    at: *position,
+                });
+                Ok(true)
+            }
+            Event::PointerReleased {
+                node, position, .. // injected: Construct::event drops an injected pointer event first
+            } => {
+                let Some(press) = self.rests.press.take() else {
+                    return Ok(false);
+                };
+                let far = (position[0] - press.at[0]).hypot(position[1] - press.at[1]);
+                if press.node == *node && far <= CLICK {
+                    self.rest_clicked(node)?;
+                }
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
+    fn rest_clicked(&mut self, node: &str) -> Result<(), ClientError> {
+        let Some(output) = self.rests.screen_of(node) else {
+            return Ok(());
+        };
+        let clicked = self.panes.iter().find(|pane| {
+            let picture = crate::rest::picture_of(pane).texture();
+            picture.is_some_and(|id| twin_id(&output, &id) == node)
+        });
+        let then = clicked.map_or(Then::Nothing, |pane| Then::Use(pane.source.clone()));
+        self.use_screen(Wish { output, then })
+    }
+
+    /// The keys of the screens: the next one, the one before, and the next
+    /// one with the window in use. They do nothing with one screen.
+    pub(crate) fn screen_key(&mut self, key: Own) -> Result<(), ClientError> {
+        let Some(output) = self.screen_beside(key != Own::PreviousScreen)? else {
+            return Ok(());
+        };
+        let window = (self.inside())
+            .or_else(|| self.focus().map(|i| self.panes[i].source.clone()))
+            .filter(|_| key == Own::ToNextScreen);
+        let then = window.map_or(Then::Nothing, Then::Fly);
+        self.use_screen(Wish { output, then })
+    }
+
+    /// The screen after the one in use, or before it, in the order of the
+    /// core, among those that a camera of the construct shows.
+    fn screen_beside(&mut self, next: bool) -> Result<Option<String>, ClientError> {
+        let Some(used) = self.output.as_ref().map(|o| o.name.clone()) else {
+            return Ok(None);
+        };
+        let mut names: Vec<String> = (self.rt.outputs()?.into_iter().map(|o| o.name))
+            .filter(|name| *name == used || self.rests.shows(name))
+            .collect();
+        if !next {
+            names.reverse();
+        }
+        let at = names.iter().position(|name| *name == used);
+        let beside = at.map(|at| (at + 1) % names.len());
+        Ok(beside.map(|i| names.swap_remove(i)).filter(|n| *n != used))
+    }
+
+    fn use_screen(&mut self, wish: Wish) -> Result<(), ClientError> {
+        let holds = (self.cube.as_ref()).is_some_and(crate::cube::Host::is_held);
+        if self.drag.is_some() || self.moving.is_some() || holds {
+            return Ok(());
+        }
+        self.close_overlays()?;
+        self.stride = None;
+        self.rests.wish = Some(wish);
+        self.follow_the_wish()
+    }
+
+    /// Changes the screen in use once the camera rests, and sends it out of
+    /// the window or the face that it is in. Called after each event and
+    /// each frame.
+    pub(crate) fn follow_the_wish(&mut self) -> Result<(), ClientError> {
+        if self.rests.wish.is_none() || self.glide.is_some() || self.cube_turns() {
+            return Ok(());
+        }
+        if self.in_pane() {
+            return self.leave_window();
+        }
+        if self.cube_in_use() {
+            return self.mode_act(Act::StepBack, crate::modes::By::Person);
+        }
+        let Some(wish) = self.rests.wish.take() else {
+            return Ok(());
+        };
+        if !self.change_screens(&wish.output)? {
+            return Ok(());
+        }
+        self.then(&wish.then)
+    }
+
+    fn then(&mut self, then: &Then) -> Result<(), ClientError> {
+        let (Then::Use(source) | Then::Fly(source)) = then else {
+            return Ok(());
+        };
+        let Some(i) = self.panes.iter().position(|p| p.source == *source) else {
+            return Ok(());
+        };
+        if matches!(then, Then::Fly(_)) {
+            return self.fly_in(i);
+        }
+        if self.own_window(source) {
+            self.walk_keys = false;
+            return self.rt.conn.apply(vec![focus::give(source.clone())]);
+        }
+        Ok(())
+    }
+
+    /// The camera in use and the one of the screen `name` change their
+    /// places; false when no camera rests there. The room that the person
+    /// leaves shows as pictures before the space goes, and the pictures of
+    /// the other one go after it came, so no screen is ever empty.
+    fn change_screens(&mut self, name: &str) -> Result<bool, ClientError> {
+        let Some(used) = self.output.clone() else {
+            return Ok(false);
+        };
+        let here = (used, self.lens, self.pose);
+        let Some((there, left)) = self.rests.change(name, here) else {
+            return Ok(false);
+        };
+        self.draw_rests()?;
+        let (output, lens, pose): (_, _, Pose) = there;
+        (self.lens, self.pose) = (lens, pose);
+        self.output = Some(output.clone());
+        (self.hovered, self.pointer, self.chat) = (None, None, None);
+        let mut commands = vec![Command::Move {
+            id: NAME.into(),
+            parent: Some(overlay_id(&output.name)),
+            index: None,
+        }];
+        commands.extend(self.sized(&output));
+        commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
+        commands.extend(self.cylinder_places());
+        self.frame_with(commands)?;
+        self.rt
+            .conn
+            .apply(vec![Command::Remove { id: left, to: None }])?;
+        self.build()?;
+        self.regrab()?;
+        self.draw_hints()?;
+        Ok(true)
+    }
+}
+
+#[cfg(test)]
+#[path = "screens_tests.rs"]
+mod tests;

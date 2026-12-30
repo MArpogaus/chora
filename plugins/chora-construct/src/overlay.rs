@@ -359,6 +359,7 @@ impl Construct {
             }
             self.help_now = crate::config::Now {
                 window,
+                screens: self.rests.screens(),
                 gone: crate::config::Now::gone(&self.connected_clients()?),
                 ..crate::config::Now::default()
             };

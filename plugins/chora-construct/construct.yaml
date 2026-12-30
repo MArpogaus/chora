@@ -65,6 +65,9 @@ bindings:
   Super+c: cube
   Super+Shift+y: cylinder
   Super+Shift+n: labels
+  Super+Ctrl+j: next_screen
+  Super+Ctrl+k: previous_screen
+  Super+o: to_next_screen
   Super+a: chat
   Super+Shift+Escape: lock
   Super+Shift+e: power

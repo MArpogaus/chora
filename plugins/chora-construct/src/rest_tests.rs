@@ -15,7 +15,7 @@ use super::{changes, twins};
 use crate::{Construct, Content, NAME, Pane, config, panes::create};
 
 /// The screens of the core, which a test plugs in and out.
-type Screens = Arc<Mutex<Vec<OutputInfo>>>;
+pub(crate) type Screens = Arc<Mutex<Vec<OutputInfo>>>;
 
 /// A screen of 800 by 600 at `x`.
 fn screen(name: &str, x: i32) -> OutputInfo {
@@ -27,7 +27,7 @@ fn screen(name: &str, x: i32) -> OutputInfo {
 
 /// The construct as it starts on the screens `one` and, with `two`, `two`
 /// to the right of it, and the log of its transactions.
-fn started(tag: &str, two: bool) -> (Construct, FakeCore, Screens, Log) {
+pub(crate) fn started(tag: &str, two: bool) -> (Construct, FakeCore, Screens, Log) {
     let core = FakeCore::start().selecting();
     let mut list = vec![screen("one", 0)];
     list.extend(two.then(|| screen("two", 800)));
@@ -52,7 +52,7 @@ fn started(tag: &str, two: bool) -> (Construct, FakeCore, Screens, Log) {
 }
 
 /// A window of the construct ahead of the start.
-fn with_window(construct: &mut Construct, core: &FakeCore) {
+pub(crate) fn with_window(construct: &mut Construct, core: &FakeCore) {
     surface(&core.model(), "s1");
     let pane = Pane {
         name: "foot".into(),
@@ -75,7 +75,7 @@ fn with_window(construct: &mut Construct, core: &FakeCore) {
     construct.frame().unwrap();
 }
 
-fn node(core: &FakeCore, id: &str) -> Option<Node> {
+pub(crate) fn node(core: &FakeCore, id: &str) -> Option<Node> {
     core.model().lock().unwrap().scene.node(id).cloned()
 }
 
@@ -185,12 +185,8 @@ fn a_screen_of_another_look_stays_with_that_look() {
     construct.after_event().unwrap();
     assert!(!has(&core.model(), ROOM), "the screen is xp's");
     assert!(construct.rests.deadline().is_none(), "the watch ends");
-    let gone = Command::Remove {
-        id: "xp".into(),
-        to: None,
-    };
-    core.connect("xp").apply(vec![gone]).unwrap();
     construct.event(Event::ClientDisconnected { name }).unwrap();
+    assert!(has(&core.model(), "xp"), "the core keeps the nodes a while");
     assert!(has(&core.model(), ROOM), "xp went");
 }
 

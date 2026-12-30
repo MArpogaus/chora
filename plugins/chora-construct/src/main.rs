@@ -18,8 +18,8 @@
 //! `adopt`, `camera`, `frame`, `list` (window list and give menu),
 //! `overlay` (HUD glue), `faces` (the card of a face that starts or
 //! failed), `voice` (voice glue), `methods` (the `construct.*`
-//! methods), `rest` (the cameras of the other screens), `space`
-//! (camera math), `hud`, `config` and `file`.
+//! methods), `rest` (the cameras of the other screens), `screens`
+//! (which one is in use), `space` (camera math), `hud`, `config` and `file`.
 //!
 //! Step K2b: a window list shows the windows without a visible pane, and
 //! a choice flies to the pane or takes the window of another client as a
@@ -70,6 +70,7 @@ mod recent;
 mod rest;
 mod ring;
 mod scene;
+mod screens;
 mod shaders;
 mod space;
 mod stand;

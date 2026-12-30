@@ -148,6 +148,7 @@ impl Construct {
         if self.next_frame_in().is_zero() {
             self.moving_frame()?;
         }
+        self.follow_the_wish()?;
         self.recolour()?;
         self.draw_hints()
     }

@@ -692,6 +692,12 @@ impl Construct {
         (0..cylinder.seats.len()).flat_map(place).collect()
     }
 
+    /// The places of all cards and their mirror images, for another lens.
+    pub(crate) fn cylinder_places(&self) -> Vec<Command> {
+        let places = |c| self.card_places(c);
+        self.cylinders.iter().flat_map(places).collect()
+    }
+
     /// Whether a cylinder turns, comes or goes and needs frames.
     pub(crate) fn cylinders_move(&self) -> bool {
         self.cylinders.iter().any(Cylinder::moves)

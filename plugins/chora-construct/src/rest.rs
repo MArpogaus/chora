@@ -56,17 +56,77 @@ pub(crate) struct Rests {
     /// its claim, and when the construct looks again.
     comers: BTreeMap<String, Instant>,
     looks: Option<Instant>,
+    /// The press on a resting room, and the change of the screen in use
+    /// that waits for the camera (`screens`).
+    pub(crate) press: Option<crate::screens::Press>,
+    pub(crate) wish: Option<crate::screens::Wish>,
 }
+
+/// A camera: its screen, its lens and where it stands.
+pub(crate) type Camera = (OutputInfo, Lens, Pose);
 
 impl Rests {
     /// When the construct looks again for the claims of new clients.
     pub(crate) fn deadline(&self) -> Option<Instant> {
         self.looks
     }
+
+    /// Whether a camera rests on another screen.
+    pub(crate) const fn any(&self) -> bool {
+        !self.list.is_empty()
+    }
+
+    /// How many screens show the room, with the one in use.
+    pub(crate) const fn screens(&self) -> usize {
+        1 + self.list.len()
+    }
+
+    /// Whether a camera rests on the screen `name`.
+    pub(crate) fn shows(&self, name: &str) -> bool {
+        self.list.iter().any(|rest| rest.output.name == name)
+    }
+
+    /// Where the camera of the screen `name` rests.
+    #[cfg(test)]
+    pub(crate) fn pose_of(&self, name: &str) -> Option<Pose> {
+        let rest = self.list.iter().find(|rest| rest.output.name == name)?;
+        Some(rest.pose)
+    }
+
+    /// The screen of the resting room that has the node `id`.
+    pub(crate) fn screen_of(&self, id: &str) -> Option<String> {
+        let rest = (self.list.iter()).find(|r| r.sent.iter().any(|twin| twin.id == id))?;
+        Some(rest.output.name.clone())
+    }
+
+    /// The width of the widest screen of a resting camera.
+    pub(crate) fn widest(&self) -> f64 {
+        (self.list.iter()).fold(0.0, |wide, rest| wide.max(rest.lens.w))
+    }
+
+    /// The camera `here` rests from now on instead of the one of the screen
+    /// `name`; answers that one and the root of its room.
+    pub(crate) fn change(
+        &mut self,
+        name: &str,
+        (output, lens, pose): Camera,
+    ) -> Option<(Camera, String)> {
+        let rest = self.list.iter_mut().find(|r| r.output.name == name)?;
+        let sent = Vec::new();
+        let rests = Rest {
+            output,
+            lens,
+            pose,
+            sent,
+        };
+        let was = std::mem::replace(rest, rests);
+        let root = twin_id(&was.output.name, NAME);
+        Some(((was.output, was.lens, was.pose), root))
+    }
 }
 
 /// The id of the node `id` in the room that rests on `output`.
-fn twin_id(output: &str, id: &str) -> String {
+pub(crate) fn twin_id(output: &str, id: &str) -> String {
     format!("construct-rest-{output}-{id}")
 }
 
@@ -164,14 +224,14 @@ fn changes(had: &[Twin], wanted: &[Twin]) -> Vec<Command> {
     commands
 }
 
-/// Whether a claim of another client overlaps the screen `output`.
-fn taken(nodes: &[chora_scene::Node], output: &OutputInfo) -> bool {
+/// Whether a claim of another one of the connected `clients` overlaps the
+/// screen `output`. The core keeps the nodes of a client that went for a
+/// while.
+fn taken(nodes: &[chora_scene::Node], clients: &BTreeSet<String>, output: &OutputInfo) -> bool {
     let [x, y] = output.position.map(f64::from);
     let [w, h] = output.size.map(f64::from);
-    let owners: BTreeSet<&str> = (nodes.iter())
-        .filter_map(|n| n.owner.as_deref().filter(|o| *o != NAME))
-        .collect();
-    (owners.iter()).any(|o| chora_kit::give::claims_over(nodes, o, [x, y, w, h]))
+    (clients.iter().filter(|o| *o != NAME))
+        .any(|o| chora_kit::give::claims_over(nodes, o, [x, y, w, h]))
 }
 
 impl Construct {
@@ -191,8 +251,9 @@ impl Construct {
         if others.is_empty() && self.rests.list.is_empty() {
             return Ok(());
         }
+        let had = self.rests.any();
         let nodes = self.rt.conn.query("*")?;
-        others.retain(|o| !taken(&nodes, o));
+        others.retain(|o| !taken(&nodes, &self.clients, o));
         for rest in std::mem::take(&mut self.rests.list) {
             let stays = others.iter().any(|o| o.name == rest.output.name);
             if stays {
@@ -211,7 +272,7 @@ impl Construct {
             }
             self.remove_left(&nodes, &output.name)?;
             let back = Pose {
-                z: -self.pane_distance(),
+                z: -self.pane_distance() / 2.0,
                 ..Pose::default()
             };
             let pose = self.rests.places.get(&output.name).copied();
@@ -221,6 +282,9 @@ impl Construct {
                 output,
                 sent: Vec::new(),
             });
+        }
+        if had != self.rests.any() {
+            self.regrab()?;
         }
         self.draw_rests()
     }
@@ -315,20 +379,29 @@ impl Construct {
         Ok(())
     }
 
-    /// Sends what changed in the rooms of the resting cameras. A refusal
-    /// drops the room, and the next frame makes it anew.
+    /// Sends what changed in the rooms of the resting cameras. A new room
+    /// goes under what its screen shows, such as the space that leaves it or
+    /// a window that burns there. A refusal drops the room, and the next
+    /// frame makes it anew.
     pub(crate) fn draw_rests(&mut self) -> Result<(), ClientError> {
         for i in 0..self.rests.list.len() {
             let wanted = self.rest_twins(i);
             let Some(rest) = self.rests.list.get_mut(i) else {
                 continue;
             };
-            let commands = changes(&rest.sent, &wanted);
+            let mut commands = changes(&rest.sent, &wanted);
             if commands.is_empty() {
                 continue;
             }
             let had = !std::mem::replace(&mut rest.sent, wanted).is_empty();
             let root = twin_id(&rest.output.name, NAME);
+            if !had {
+                commands.push(Command::Move {
+                    id: root.clone(),
+                    parent: None,
+                    index: Some(0),
+                });
+            }
             let Some(err) = self.rt.conn.try_apply(commands)? else {
                 continue;
             };
@@ -382,17 +455,11 @@ impl Construct {
         if space::shows_back([self.pose.x, self.pose.z], at, yaw) {
             return Vec::new();
         }
-        let content = match &pane.content {
-            Content::Note { .. } => Content::Window { command: None },
-            other => other.clone(),
-        };
         let picture = Pane {
-            content,
             at,
             yaw,
             size,
-            attached: false,
-            ..pane.clone()
+            ..picture_of(pane)
         };
         let mut commands = self.pane_nodes(&picture);
         commands.push(update(
@@ -418,10 +485,23 @@ impl Construct {
     }
 }
 
+/// A pane that shows its source as a picture, whatever it holds.
+pub(crate) fn picture_of(pane: &Pane) -> Pane {
+    let content = match &pane.content {
+        Content::Note { .. } => Content::Window { command: None },
+        other => other.clone(),
+    };
+    Pane {
+        content,
+        attached: false,
+        ..pane.clone()
+    }
+}
+
 fn removed(id: String) -> Command {
     Command::Remove { id, to: None }
 }
 
 #[cfg(test)]
 #[path = "rest_tests.rs"]
-mod tests;
+pub(crate) mod tests;

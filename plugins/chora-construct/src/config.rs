@@ -42,9 +42,24 @@ pub enum Own {
     Cylinder,
     /// Hides the names of the panes, or shows them again.
     Labels,
+    /// Makes the next screen the one in use.
+    NextScreen,
+    /// Makes the screen before this one the one in use.
+    PreviousScreen,
+    /// Takes the window in use to the next screen and flies into it there.
+    ToNextScreen,
 }
 
 impl Own {
+    /// Whether the action needs a second screen.
+    #[must_use]
+    pub const fn is_of_screens(self) -> bool {
+        matches!(
+            self,
+            Self::NextScreen | Self::PreviousScreen | Self::ToNextScreen
+        )
+    }
+
     /// What the action does, in words.
     #[must_use]
     pub const fn words(self) -> &'static str {
@@ -65,6 +80,9 @@ impl Own {
             Self::Cube => "Open the cube",
             Self::Cylinder => "Add a cylinder",
             Self::Labels => "Hide or show the names",
+            Self::NextScreen => "Next or previous screen",
+            Self::PreviousScreen => "Previous screen",
+            Self::ToNextScreen => "Window to next screen",
         }
     }
 }
@@ -125,6 +143,8 @@ pub struct Now {
     pub cylinder: bool,
     /// A window of a pane has the keyboard.
     pub window: bool,
+    /// On how many screens the construct shows its room.
+    pub screens: usize,
     /// The window managers that do not run, by their client names: no
     /// window can go to them.
     pub gone: Vec<&'static str>,
@@ -641,6 +661,25 @@ impl Config {
             ],
         };
         let mut groups = vec![walk, panes];
+        if now.screens > 1 {
+            let own = |own: Own| one(Action::Look(own));
+            groups.push(KeyGroup {
+                head: "Screens".into(),
+                shared: false,
+                rows: vec![
+                    row(
+                        Own::NextScreen.words(),
+                        own(Own::NextScreen),
+                        own(Own::PreviousScreen),
+                    ),
+                    row(
+                        Own::ToNextScreen.words(),
+                        own(Own::ToNextScreen),
+                        Vec::new(),
+                    ),
+                ],
+            });
+        }
         let turn = |what: &str| row(what, chord("Ctrl+Alt+Left"), chord("Ctrl+Alt+Right"));
         if on_a_seat {
             groups.push(KeyGroup {
