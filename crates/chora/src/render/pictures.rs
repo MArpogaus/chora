@@ -1,35 +1,52 @@
-//! The windows that an output shows only as a picture: through a shader
-//! node that reads the window, or a node above it, as a node texture.
+//! The windows that an output shows: themselves, or only as a picture,
+//! through a shader node that reads the window, or a node above it, as a
+//! node texture.
 
-use super::{State, bounding_box, output_area, scene_rect};
+use super::{State, bounding_box, output_area, scene_rect, window_rect};
 
 use chora_scene::{NodeKind, Placed, Scene, Uniform};
-use smithay::{output::Output, utils::Rectangle};
+use smithay::{
+    output::Output,
+    utils::{Logical, Rectangle},
+};
 use std::collections::HashSet;
 
-/// The surface nodes that a shader node on the output reads. A snapshot
-/// keeps its first picture, so it reads nothing any more.
-pub(super) fn pictured_surfaces(state: &State, output: &Output) -> HashSet<String> {
+/// The surface nodes whose rectangle overlaps the output, and those that a
+/// shader node on the output reads. A snapshot keeps its first picture, so
+/// it reads nothing any more. The overlay sits in output coordinates.
+pub(super) fn surfaces_in_sight(
+    state: &State,
+    output: &Output,
+) -> (HashSet<String>, HashSet<String>) {
     let screen = Rectangle::from_size(output_area(output).size);
-    let shown = scene_rect(&state.camera(output), screen);
+    let area = scene_rect(&state.camera(output), screen);
     let overlay = state.scene.overlay_draw_list(&output.name());
     let draw_list = state.scene.draw_list();
-    let mut read = HashSet::new();
-    for placed in draw_list.iter().filter(|p| reads_within(p, shown)) {
-        add_sources(&state.scene, placed, &mut read);
+    let placed = draw_list.iter().map(|p| (p, area));
+    let fixed = overlay.iter().map(|p| (p, screen.to_f64()));
+    let (mut shown, mut read) = (HashSet::new(), HashSet::new());
+    for (placed, within) in placed.chain(fixed) {
+        let node = placed.node;
+        if node.kind == NodeKind::Surface {
+            let window = state.windows.get(&node.id);
+            if window.is_some_and(|w| within.overlaps(window_rect(w, &placed.transform))) {
+                shown.insert(node.id.clone());
+            }
+        } else if reads_within(placed, within) {
+            add_sources(&state.scene, placed, &mut read);
+        }
     }
-    for placed in (overlay.iter()).filter(|p| reads_within(p, screen.to_f64())) {
-        add_sources(&state.scene, placed, &mut read);
-    }
-    read
+    (shown, read)
 }
 
 /// Whether a node is a shader node in `area` whose node textures follow
 /// their sources.
-fn reads_within(placed: &Placed<'_>, area: Rectangle<f64, smithay::utils::Logical>) -> bool {
+fn reads_within(placed: &Placed<'_>, area: Rectangle<f64, Logical>) -> bool {
     let props = &placed.node.props;
+    let reads = |uniform| matches!(uniform, &Uniform::Texture(_));
     placed.node.kind == NodeKind::Shader
         && !props.snapshot
+        && props.uniforms.values().any(reads)
         && (props.size).is_some_and(|size| area.overlaps(bounding_box(&placed.transform, size)))
 }
 

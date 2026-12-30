@@ -1045,8 +1045,7 @@ pub(crate) fn node_size(state: &State, node: &Node) -> [f64; 2] {
 /// Smithay sends every frame to a surface whose primary output is
 /// this one, and applies the throttle only to the others.
 pub fn send_frames(state: &mut State, output: &Output) {
-    let visible = shown_surfaces(state, output);
-    let pictured = pictures::pictured_surfaces(state, output);
+    let (visible, pictured) = pictures::surfaces_in_sight(state, output);
     let time = state.time.now().saturating_duration_since(state.start_time);
     for (id, window) in &state.windows {
         let on_output = visible.contains(id);
@@ -1086,20 +1085,7 @@ pub fn send_frames(state: &mut State, output: &Output) {
 ///
 /// The overlay sits in output coordinates.
 pub(crate) fn shown_surfaces(state: &State, output: &Output) -> HashSet<String> {
-    let screen = Rectangle::from_size(output_area(output).size);
-    let shown = scene_rect(&state.camera(output), screen);
-    let overlay = state.scene.overlay_draw_list(&output.name());
-    let draw_list = state.scene.draw_list();
-    let placed = draw_list.iter().map(|p| (p, shown));
-    placed
-        .chain(overlay.iter().map(|p| (p, screen.to_f64())))
-        .filter(|(p, _)| p.node.kind == NodeKind::Surface)
-        .filter(|(p, within)| {
-            let window = state.windows.get(&p.node.id);
-            window.is_some_and(|w| within.overlaps(window_rect(w, &p.transform)))
-        })
-        .map(|(p, _)| p.node.id.clone())
-        .collect()
+    pictures::surfaces_in_sight(state, output).0
 }
 
 /// Takes the presentation feedback of the surfaces that an output shows,
@@ -1114,8 +1100,7 @@ pub fn take_feedback(state: &State, output: &Output) -> OutputPresentationFeedba
         }
         return feedback;
     }
-    let visible = shown_surfaces(state, output);
-    let pictured = pictures::pictured_surfaces(state, output);
+    let (visible, pictured) = pictures::surfaces_in_sight(state, output);
     for (id, window) in &state.windows {
         if visible.contains(id) || pictured.contains(id) {
             window.take_presentation_feedback(&mut feedback, primary, flags);
