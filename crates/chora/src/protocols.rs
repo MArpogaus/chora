@@ -428,16 +428,37 @@ impl State {
 
     /// Whether the person stands behind an activation and pressed nothing
     /// since, so that it takes the keyboard from no word that they type.
-    /// Many programs that run already lose the token of their second start
-    /// and activate with one of their own: while a start of the person
-    /// waits, such an activation counts as its answer.
+    ///
+    /// Many programs activate with a token of their own, which names no
+    /// press. Such an activation counts as the answer to the last command
+    /// of the person: a start of theirs whose token waits, as a program
+    /// that runs already loses it, or a click on a node or a bar, as on a
+    /// notice or a tray icon. A token that no act of theirs carries, as of
+    /// a script, counts for its own program only.
     fn asked_by_the_person(&self, data: &XdgActivationTokenData) -> bool {
         let press = self.last_real_press.map(u32::from);
         let stands = |data: &XdgActivationTokenData| {
             data.timestamp.elapsed() <= MAX_TOKEN_AGE
                 && (data.user_data.get::<PressStamp>()).is_some_and(|stamp| stamp.0 == press)
         };
-        stands(data) || self.activation_state.tokens().any(|(_, data)| stands(data))
+        let of_an_act = |data: &XdgActivationTokenData| {
+            data.client_id.is_some() || data.user_data.get::<ActStamp>().is_some()
+        };
+        let waits = |data: &XdgActivationTokenData| of_an_act(data) && stands(data);
+        stands(data)
+            || self.last_press_was_a_click_on_a_command()
+            || self.activation_state.tokens().any(|(_, data)| waits(data))
+    }
+
+    /// Whether the last press of the person was a click that a client took
+    /// as a command, at most `MAX_TOKEN_AGE` ago: nobody clicks in the
+    /// middle of a word, as they may press a key of a field.
+    fn last_press_was_a_click_on_a_command(&self) -> bool {
+        self.last_act.as_ref().is_some_and(|act| {
+            Some(act.serial) == self.last_real_press
+                && self.last_hand == crate::state::Hand::Pointer
+                && self.time.now().saturating_duration_since(act.at) <= MAX_TOKEN_AGE
+        })
     }
 
     /// The core forgets the unused tokens of no client that are older than

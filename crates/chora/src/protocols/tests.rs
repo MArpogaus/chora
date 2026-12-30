@@ -2,7 +2,7 @@
 
 use serde_json::json;
 use smithay::{
-    backend::input::{InputTime, KeyState},
+    backend::input::{ButtonState, InputTime, KeyState},
     input::keyboard::Keycode,
 };
 
@@ -47,12 +47,22 @@ impl Typing {
         }
     }
 
+    fn key(&mut self, code: u32, state: KeyState) {
+        let key = Keycode::new(code);
+        crate::input::key(&mut self.core.state, key, state, InputTime::now(), false);
+    }
+
+    /// The token of a start of the window manager.
+    fn start(&mut self) -> String {
+        let start = (self.wm).ok(&mut self.core, "activation.token", json!({}));
+        start["token"].as_str().expect("a token").to_owned()
+    }
+
     /// Types a letter in the editor: the serials of its press and its
     /// release.
     fn letter(&mut self) -> [u32; 2] {
         for state in [KeyState::Pressed, KeyState::Released] {
-            let key = Keycode::new(38);
-            crate::input::key(&mut self.core.state, key, state, InputTime::now(), false);
+            self.key(38, state);
         }
         self.editor.roundtrip(&mut self.core);
         *self.editor.key_serials().last_chunk().expect("a letter")
@@ -101,19 +111,21 @@ fn the_token_of_a_press_asks_until_the_person_types_on() {
     }
 }
 
-/// The person starts a program that runs already. It activates its
-/// window with the token of the start, or loses that token and takes
-/// one of its own. It counts until the person types on.
+/// The person starts a program that runs already with a key of the look.
+/// It activates its window with the token of the start, or loses that
+/// token and takes one of its own. It counts until the person types on.
 #[test]
 fn the_start_of_a_running_program_asks_until_the_person_types_on() {
     for keeps in [true, false] {
-        let mut typing = Typing::new();
-        typing.letter();
         for types_on in [false, true] {
-            let start = typing
-                .wm
-                .ok(&mut typing.core, "activation.token", json!({}));
-            let mut token = start["token"].as_str().expect("a token").to_owned();
+            let mut typing = Typing::new();
+            let binding = json!({"binding": "Alt+y"});
+            typing.wm.ok(&mut typing.core, "input.grab", binding);
+            typing.key(64, KeyState::Pressed);
+            typing.key(29, KeyState::Pressed);
+            typing.key(29, KeyState::Released);
+            typing.key(64, KeyState::Released);
+            let mut token = typing.start();
             if !keeps {
                 token = typing.chat.mint(&mut typing.core, None);
             }
@@ -122,6 +134,43 @@ fn the_start_of_a_running_program_asks_until_the_person_types_on() {
             }
             assert_eq!(typing.asked(&token), !types_on, "keeps {keeps}");
         }
+    }
+}
+
+/// A script starts a program while the person pauses in a word: its token
+/// lets no other program take the keyboard.
+#[test]
+fn a_start_that_no_person_made_asks_for_its_own_program_only() {
+    let mut typing = Typing::new();
+    typing.letter();
+    let start = typing.start();
+    let token = typing.chat.mint(&mut typing.core, None);
+    assert!(!typing.asked(&token), "a chat meanwhile");
+    assert!(typing.asked(&start), "the program itself");
+}
+
+/// A click on a notice of the chat, or on an icon of a tray: the chat
+/// comes with a token of its own, until the person types on. A click into
+/// a window is no command.
+#[test]
+fn a_click_on_a_notice_asks_until_the_person_types_on() {
+    for (on_the_notice, types_on) in [(true, false), (true, true), (false, false)] {
+        let mut typing = Typing::new();
+        let create = json!({"commands": [{"create": {"id": "notice", "kind": "rect",
+            "parent": "root", "props": {"size": [100, 100], "color": [1, 1, 1, 1]}}}]});
+        typing.wm.ok(&mut typing.core, "scene.apply", create);
+        let x = if on_the_notice { 50.0 } else { 500.0 };
+        let state = &mut typing.core.state;
+        crate::input::move_pointer(state, (x, 50.0).into(), InputTime::now());
+        for button in [ButtonState::Pressed, ButtonState::Released] {
+            crate::input::press_button(state, 0x110, button, InputTime::now(), false);
+        }
+        if types_on {
+            typing.letter();
+        }
+        let token = typing.chat.mint(&mut typing.core, None);
+        let asked = on_the_notice && !types_on;
+        assert_eq!(typing.asked(&token), asked, "{on_the_notice} {types_on}");
     }
 }
 

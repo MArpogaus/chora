@@ -1073,6 +1073,23 @@ mod press {
         assert_eq!(wm.focused.as_deref(), Some("s2"), "asked for");
     }
 
+    /// A window of another desktop asks on its own: the desktop stays, and
+    /// its lit button shows here and turns to it.
+    #[test]
+    fn a_window_of_another_desktop_that_asks_shows_its_lit_button_here() {
+        let (mut wm, _methods) = wm_on_fake_core("wants-away");
+        placed(&mut wm, "s1", [100, 100], [300, 200]);
+        wm.windows[0].shown = true;
+        wm.windows[0].desktop = 1;
+        wm.opened.push("s1".into());
+        assert_eq!(wm.bars()[0].tasks.len(), 0, "it is away");
+        let _ = wm.wants("s1");
+        assert_eq!(wm.desktop, 0);
+        assert!(wm.bars()[0].tasks[0].wants);
+        wm.pressed("xp-task-s1-X", LEFT_BUTTON, [0.0, 0.0]);
+        assert_eq!((wm.desktop, wm.focused.as_deref()), (1, Some("s1")));
+    }
+
     /// A press on the title bar starts a drag that moves the window with the
     /// pointer; a release outside every taskbar leaves the window on its
     /// output.
