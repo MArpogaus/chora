@@ -628,6 +628,19 @@ impl Mc {
         self.visible_in(&name, items)
     }
 
+    /// Whether a surface is the window of the current scene, or a docked app
+    /// of a region that shows in it.
+    pub(crate) fn in_sight(&self, surface: &str) -> bool {
+        let Some(name) = self.current.as_deref() else {
+            return false;
+        };
+        let docked = |(region, (_, dock)): (&Region, &(Vec<Item>, Option<String>))| {
+            let app = dock.as_ref().and_then(|content| self.docks.get(content));
+            app.is_some_and(|app| app == surface) && self.shown(*region, name)
+        };
+        self.windows.get(name).is_some_and(|w| w == surface) || self.items(name).iter().any(docked)
+    }
+
     /// The boxes of the regions of a scene, as they show now.
     #[cfg(test)]
     pub fn boxes_of(&self, name: &str) -> BTreeMap<Region, [f64; 4]> {
