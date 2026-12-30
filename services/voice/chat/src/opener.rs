@@ -34,7 +34,7 @@ pub fn show_params(name: Option<&str>, token: Option<&str>) -> Value {
     params
 }
 
-/// Asks the host to show the chat.
+/// Asks the host to show the chat, in the place of an open launcher.
 ///
 /// # Errors
 ///
@@ -42,6 +42,7 @@ pub fn show_params(name: Option<&str>, token: Option<&str>) -> Value {
 pub fn open(name: Option<&str>) -> Result<(), ClientError> {
     let token = std::env::var("XDG_ACTIVATION_TOKEN").ok();
     let params = show_params(name, token.as_deref());
+    let _ = chora_kit::menu::dismiss();
     let mut conn = Conn::visit(NAME)?;
     conn.call_method::<Value>(HOST, "chat.show", params)
         .map(drop)

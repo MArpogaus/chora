@@ -12,7 +12,8 @@
 # list opens and one Escape closes the list. The clear rect that the launcher
 # holds over the screen goes with it at once, for it takes every click.
 # The power menu leaves in the same way, and gives way to the Apps launcher
-# in one press.
+# in one press. The settings and the chat with a helper take the place of an
+# open launcher too: no list lies over them.
 #
 # Usage: tests/gate-tiling-launcher-leaves.sh   BIN: directory with the binaries
 # shellcheck disable=SC2016
@@ -21,7 +22,7 @@ set -u
 need waybar
 need_fuzzel 1.9
 need jq
-need_bins chora choractl chora-tiling chora-probe
+need_bins chora choractl chora-tiling chora-probe chora-chat
 flavor=$repo/flavors/tiling
 export PATH=$bin:$PATH
 export CHORA_FLAVOR_DIR=$flavor
@@ -113,3 +114,16 @@ open_power
 open_apps over
 power_gone || fail "the power menu stays behind the Apps launcher"
 ok "the Apps launcher opens in place of the power menu"
+
+echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject - >/dev/null || fail "inject Escape"
+until_ok gone 20 || fail "Escape did not close the launcher"
+open_apps
+ctl call tiling show_settings >/dev/null || fail "show_settings"
+until_ok gone 20 || fail "the Apps launcher stays over the settings"
+ctl call tiling hide_keys >/dev/null
+ok "the settings take the place of the Apps launcher"
+
+open_apps
+"$bin/chora-chat" >/dev/null 2>&1
+until_ok gone 20 || fail "the Apps launcher stays over the chat with a helper"
+ok "the chat with a helper takes the place of the Apps launcher"

@@ -1168,7 +1168,8 @@ impl Tiling {
             return Ok(Value::Null);
         }
         if method == "get_tags" {
-            return Ok(json!({"outputs": self.wm.tags(), "keys": self.keys_open()}));
+            let (keys, settings) = (self.keys_open(), self.card_open());
+            return Ok(json!({"outputs": self.wm.tags(), "keys": keys, "settings": settings}));
         }
         if method == "show_helper" {
             Host::run(self, chora_kit::launcher::HELPER_PROGRAM).map_err(RpcError::rejected)?;

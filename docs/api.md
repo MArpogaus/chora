@@ -1656,7 +1656,7 @@ lists all of its methods:
 |--------|------------|--------|
 | `set_layout` | `layout` of the current tag: `tile`, `tile_left`, `tile_bottom`, `tile_top`, `fair`, `fair_horizontal`, `spiral`, `dwindle`, `max`, `fullscreen`, `magnifier` or `floating`; `gap` in logical pixels, which stays when the settings change; a missing field keeps its value | the layout, the gap, the gaps in use (`gap_outer` to the edge, `gap_inner` between tiles), `master_width`, `masters` and `columns` of the current tag, the windows that show on the current output, how many of the current tags are `minimized`, and the `keys` of `next_layout` and `restore_minimized` as the key list spells them |
 | `get_layout` | `output`, the current one by default | the same |
-| `get_tags` | none | `outputs`: for each output its `name`, `focused` when it has the focus, and `tags`: for each tag its number `tag`, `shown`, `focused` (shown on the focused output), `occupied` (a window of the output is on it) and `urgent` (such a window asked for attention) |
+| `get_tags` | none | `outputs`: for each output its `name`, `focused` when it has the focus, and `tags`: for each tag its number `tag`, `shown`, `focused` (shown on the focused output), `occupied` (a window of the output is on it) and `urgent` (such a window asked for attention); `keys` and `settings`: whether the key list or the settings show |
 | `window.give` | `surface`, `to`: a client name, and optionally `grab` with `point`, `velocity` and `wobble` | hands the window to `to` with a `remove` with `to`, and answers with its surface id; with `grab` the drag goes too (see [A give during a drag](#a-give-during-a-drag)) |
 
 Window effects need no API of their own. A window manager that sets
