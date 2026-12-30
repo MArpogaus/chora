@@ -402,13 +402,10 @@ fn a_text_that_moves_while_the_theme_changes_ends_in_its_new_color() {
 fn a_restart_knows_the_dialogs_again() {
     use chora_kit::testing::{created_by, created_child, surface};
     let (mut mc, core) = with_terminal("restart-dialog");
-    for event in [
-        created_by("s2", "writer", None, None),
-        created_child("s3", "s2"),
+    for (id, event) in [
+        ("s2", created_by("s2", "writer", None, None)),
+        ("s3", created_child("s3", "s2")),
     ] {
-        let chora_scene::Event::SurfaceCreated { surface: id, .. } = &event else {
-            unreachable!()
-        };
         surface(&core.model(), id);
         chora_kit::runtime::Plugin::event(&mut mc, event).unwrap();
     }

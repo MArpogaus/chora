@@ -788,14 +788,16 @@ impl Plugin for Mc {
             } => self.requested(&surface, request),
             Event::SurfaceChanged {
                 surface,
-                size: Some(size),
+                size,
+                parent,
                 ..
-            } if self.fitting.get(&surface).is_some_and(|(_, s)| *s == size) => self.fit(&surface),
-            Event::SurfaceChanged {
-                surface,
-                size: Some(size),
-                ..
-            } => self.sized(&surface, size),
+            } => {
+                self.parent_told(&surface, size, parent)?;
+                match size {
+                    Some(size) => self.sized(&surface, size),
+                    None => Ok(()),
+                }
+            }
             Event::OutputChanged { output } => self.output_changed(output),
             Event::OutputRemoved { name } => self.output_left(&name),
             Event::AnimationDone {
