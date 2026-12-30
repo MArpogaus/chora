@@ -1,0 +1,3 @@
+Beside `session.json`, decided by the owner on 12-30: the package ships the four files of the font of Morning Column (TeX Gyre Pagella, its free licence beside them) instead of the package that pulls in 330 MB;
+no file manager and no text editor is recommended, "install remaining software manually". So the documents list in one place what a person installs by hand and what does not work without it (file manager, editor, a polkit agent, slurp for
+the picture of an area, ...), and each look says it in plain words at the moment it is missing. Finding 16 comes first: a closed lid must never wake up to an open desktop, in any look.

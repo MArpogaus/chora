@@ -1,0 +1,146 @@
+[
+ {
+  "area": "services",
+  "title": "Text typed to a helper whose process has ended is swallowed and shown as sent and \"working\"",
+  "file": "services/voice/src/agents.rs",
+  "line": 593,
+  "scenario": "1. Open the chat with a helper. Its process ends (crash, or `initialize` or `session/new` fails). The actor sets cmds: None and state \"blocked\", but the helper stays in the list and the chat stays open. 2. Type a long task and press Enter. The field empties its draft. 3. The host calls `agent_say`, and Agents::prompt answers \"atlas has ended; agent_start starts it again\". 4. Session::said (plugins/chora-assistant/src/chat.rs:1082) counts only answers that start with \"error\" as refused, so it calls no say_failed. It shows the text as a sent line and sets the header to \"working\". 5. No further state event comes from the dead helper, so the chat says \"working\" for as long as the person waits. Nobody got the text, and it is not back in the field.",
+  "harm": "loses work",
+  "cause": "The refusal for an ended helper is the only one in Agents::prompt without the \"error\" prefix that the chat uses to tell a refused send from a taken one.",
+  "fix": "Answer \"error: {name} has ended; agent_start starts it again\". The existing say_failed path then gives the draft back and the header stays \"blocked\".",
+  "check": {
+   "verdict": "real",
+   "why": "I followed the whole path. services/voice/src/agents.rs:783-791 sets cmds None and state \"blocked\", and the entry stays in subs. prompt() at agents.rs:592-594 then answers \"{name} has ended; agent_start starts it again\", the only refusal there without \"error\". client.rs:932-946 returns that text as a normal Ok string. In plugins/chora-assistant/src/chat.rs:47-49 and 1085-1096, is_error only tests starts_with(\"error\"), so the text goes to `sent`, busy_until_the_helper_says() sets \"working\" and say_failed is not called. No guard follows: pull() reads only entries, a dead actor sends no more state, and nothing in the field or the chat checks \"blocked\" before a send. The only exits are Stop (cancel sets idle) or closing and reopening the chat.",
+   "harm": "Loses typed work, slightly overstated. The text still stands as a \"You\" line in the open chat, so it can be read and retyped, but it is gone from the field, nobody received it, and the header says \"working\" without end.",
+   "proof_test": "services/voice agents.rs: in the style of notices_have_their_own_role, kill the pid, wait for is_state \"blocked\", then assert agents.prompt(\"coder\", \"x\") starts with \"error\". Red today. For the chat side, add a twin of a_refused_send_shows_the_failure_and_not_working_xp_busy whose fake voice answers with exactly that text: failed == [\"Hello\"] and !session.running()."
+  },
+  "number": 53,
+  "second_report": []
+ },
+ {
+  "area": "services",
+  "title": "The voice agent can close a program with construct's pane.remove without any question",
+  "file": "plugins/chora-construct/src/methods.rs",
+  "line": 239,
+  "scenario": "1. In the construct a terminal pane runs an editor or a long build. 2. The person, or a misheard sentence or another voice in the room, says something like \"take that pane away\". 3. The model calls the plugin tool construct.pane.remove {name}. The method is not privileged, and no default `confirm` rule matches it (services/voice/src/config.rs:373 covers `close` and `remove` only inside apply_commands). 4. remove_pane sends Command::Close to the window (plugins/chora-construct/src/panes.rs:328). A terminal ends at once, with its shell and everything in it. docs/voice.md:381 says \"`close` always asks\", and the same close through apply_commands does ask.",
+  "harm": "loses work",
+  "cause": "pane.remove closes the window's program but is exported with runtime::method instead of runtime::privileged, and the default confirm rules do not name it.",
+  "fix": "Export pane.remove with runtime::privileged and an ask text such as \"Shall I close {name}?\", or add default confirm rules for `*.pane.remove` and for call_method with that method.",
+  "check": {
+   "verdict": "real",
+   "why": "plugins/chora-construct/src/methods.rs:239-244 exports pane.remove with plain runtime::method. plugin.rs:144-152 calls remove_pane, and panes.rs:328 sends Command::Close to an own window. In the voice service a plugin tool asks only through a confirm rule or the privileged flag (chat/gate.rs, Chat::rule). config.rs:374-407 has no rule for it, and `close`/`remove` there match only apply_commands. The default skipped_tools (config.rs:1027) do not hide it. docs/voice.md:381 says \"`close` always asks\". It used to ask: commit ee5a2f26e dropped it from the hand-kept list only because that list mirrors the privileged methods, and I found no decision that it should close without a question. Limits: a taken window and a pulled one are given back, not closed (panes.rs:304-306, list.rs put_out), and a program that asks about unsaved text still asks.",
+   "harm": "Loses work in the construct look only: an own pane with a terminal ends at once with its shell and whatever runs in it, after a misheard sentence or a wrong choice of the model.",
+   "proof_test": "Unit test in chora-construct over exported_methods(): the entry \"pane.remove\" is Described with privileged == true, as the_methods_that_run_or_record_are_privileged does in services/voice/src/client.rs. In services/voice, the rule for construct.pane.remove is Some both as a plugin tool and through call_method."
+  },
+  "number": 54,
+  "second_report": []
+ },
+ {
+  "area": "services",
+  "title": "In xp, a question card survives a restart of the voice agent and its Yes can approve a different, new question",
+  "file": "plugins/chora-assistant/src/voice.rs",
+  "line": 935,
+  "scenario": "1. In the xp look the first question of the voice service (id \"1\", for example \"Write notes.txt?\") shows as a card. 2. chora-voice restarts while the card is open (an audio thread ends and it exits 1, or systemctl restart). No `done` event comes. 3. voice_gone relies on sync_assistant to drop the card. With ChatForm::Xp the figure stays (`heard.or(door.then_some(\"idle\"))`), so drop_top never runs and the old card stays. A click on Yes or No is refused and the card does not go, and the Send button of the chat does nothing (send_draft returns while a card is set). 4. The new service counts its questions from 1 again. Its first question, for example \"Shall I start the program ...\", also has id \"1\". ask() returns early at line 579 because the card with that id already shows, so the old text stays on the screen. 5. The person clicks Yes under the old text. confirm.answer {id: \"1\", yes: true} answers the new, unseen question, also one that takes only a physical act. The test sh_55 covers this only for a look whose figure goes away.",
+  "harm": "security",
+  "cause": "voice_gone ends the card only as a side effect of removing the figure, which xp keeps, and question ids start again at 1 with each voice process.",
+  "fix": "In voice_gone, for the client `voice`, always call close_card() (which also calls chat.question_ended()) and apply its commands, whatever the figure does.",
+  "check": {
+   "verdict": "real",
+   "why": "plugins/chora-assistant/src/voice.rs:935-951: voice_gone clears `placing` but never `card`. It relies on sync_assistant, where door = form Xp gives want = Some(\"idle\") (voice.rs:1028-1031), so the branch that calls drop_top is never taken. voice_connected and ask_state do not touch the card either. press_card (1279-1283) keeps the card when the answer fails. send_draft (chat.rs:1032) and the field's `question(true)` stay held. Voice ids restart: Core::new has confirms: 0 and show() adds 1. ask() returns early when the card has the same id (voice.rs:578-581). confirm_button (services/voice/src/core/confirm.rs:137-153) checks only shown == id and the delay, so a Yes under the old text answers the new question. The sh_55 test uses the non-xp fixture.",
+   "harm": "Certain part: after a voice restart with an open question, xp keeps a dead card and the chat does not send, so it blocks. The wrong approval is rare: the old card must have the same id as the new question (in practice both the first of their process), and the new question is still spoken aloud, unless the speaker is muted.",
+   "proof_test": "Copy the_question_of_a_voice_that_left_ends_with_it_sh_55 with xp_agent(...) in place of on_fake_core: after voice_gone(\"voice\"), card.is_none() and chat.card_place() == None. Red today. Second assert: confirm with id \"1\" and another prompt afterwards shows the new prompt."
+  },
+  "number": 55,
+  "second_report": []
+ },
+ {
+  "area": "services",
+  "title": "Muting the microphone in the middle of a sentence still sends that sentence to the ASR and the model",
+  "file": "services/voice/src/core.rs",
+  "line": 1133,
+  "scenario": "1. The agent is awake and listens. The person starts to talk to somebody (a call, a person in the room), and the VAD opens an utterance. 2. They click the figure to mute, which leaves the hardware source open by design. 3. Call::Mute sets muted.mic and leaves the open utterance in the gate. Gate::push (services/voice/src/gate.rs:166) goes on appending the frames with listen = false, which count as quiet. 4. After silence_ms the gate emits End with everything said before the mute plus the sound after it. The core sends it to the ASR and then to the model as a request, so it can start tools and goes into the history, after the badge already says \"mic off\". sleep(), MicDown and Cancel all reset the gate, but mute does not.",
+  "harm": "security",
+  "cause": "Call::Mute does not end an utterance in progress. The muted flag only keeps a new one from starting.",
+  "fix": "In Call::Mute, when the mic goes from on to muted and the push-to-talk key is not down, call self.gate.reset() and self.barge.reset(). Add a test that mutes after the onset and expects no Utterance.",
+  "check": {
+   "verdict": "real",
+   "why": "services/voice/src/core.rs:1133-1141: Call::Mute only sets the flags. core/frames.rs:62-73 then calls gate.push(frame, vad=false, ..), and with an utterance open gate.rs:166 and following appends the samples, counts them as quiet and emits End after silence_ms. The End arm in frames.rs pushes Pending with heard = awake and returns Effect::Utterance without looking at muted.mic. transcript() does not check it either. sleep(), MicDown and Cancel reset the gate, mute does not. The test mute_switches_mic_and_speaker_separately covers only speech that starts after the mute.",
+   "harm": "Overstated. Everything said before the mute was spoken while the badge said \"listening\", and what is added after it is at most silence_ms of sound. The damage is one unwanted turn: an answer and a history entry, possibly a tool call that asks no question. A small privacy fault, not a security hole. The figure mutes on a click only in mc and the neutral look; elsewhere the mute comes from the settings row or the mic key.",
+   "proof_test": "core.rs test: speak(&mut core, 10); call Mute {mic: Some(true)}; quiet(&mut core, 40) must contain no Effect::Utterance, and state() is Listening. Red today. Keep a second case where the push-to-talk key is held during the mute and the utterance still goes."
+  },
+  "number": 56,
+  "second_report": []
+ },
+ {
+  "area": "services",
+  "title": "A restart of the voice service turns the muted microphone on again",
+  "file": "services/voice/src/core.rs",
+  "line": 422,
+  "scenario": "1. The person clicks the figure to mute only the helper, for example before a confidential call in the browser. The system source stays open on purpose. 2. chora-voice ends: an audio thread ends (\"an audio thread ended\", exit 1), it crashes, or an update restarts it. The unit has Restart=always and RestartSec=5. 3. Core::new starts with muted: Muted::default() and awake: true, and capture runs again. 4. chora-assistant asks for the new state and takes the \"mic off\" badge away. The call is now transcribed, and each sentence can start a turn with the model, without any act of the person.",
+  "harm": "security",
+  "cause": "The mute, a privacy decision of the person, lives only in the memory of the process that systemd restarts on its own.",
+  "fix": "Write the mic mute to a file in $XDG_RUNTIME_DIR on each Call::Mute and read it when the Core is made, so that it holds until the person unmutes or the login session ends.",
+  "check": {
+   "verdict": "real",
+   "why": "Core::new (services/voice/src/core.rs:401-450) starts with awake: true and muted: Muted::default(). Nothing in main.rs run() or client.rs reads or writes a stored mute. The unit has Restart=always, RestartSec=5 (services/voice/systemd/chora-voice.service:20-21). After the reconnect chora-assistant asks for the state and takes muted=false (voice.rs:244), which removes the badge; no plugin mutes again. One detail is wrong: \"an audio thread ended\" cannot fire while Agent holds its own tx (main.rs), so the triggers are a panic, a fatal effect error, a manual restart or a package update. A reconnect to chora inside 30 s keeps the Core and the mute.",
+   "harm": "Privacy fault, real but needs a restart of the service during a mute. If the mic key was used, the hardware source stays off and nothing is heard; only a mute of the helper alone is lost.",
+   "proof_test": "Unit test once the mute is stored: with a runtime directory of the test, handle Call::Mute {mic: true}, build a second Core (or Agent) from the same directory, and assert record()[\"muted\"][\"mic\"] == true. As a gate: voice mute, systemctl --user restart chora-voice, then `choractl call voice state` must still say mic: true."
+  },
+  "number": 57,
+  "second_report": []
+ },
+ {
+  "area": "services",
+  "title": "While the voice agent sleeps, a helper's permission question never shows, yet the chat tells the person to press keys that do nothing",
+  "file": "services/voice/src/core.rs",
+  "line": 651,
+  "scenario": "1. The person says \"go to sleep\" so that the agent stops listening, and works with a helper by typing in the chat. 2. The helper wants to run a command or write a file. Actor::permission sets its state to \"question\" and queues a Note. 3. say_note takes notes only in Listening or Working. In Sleeping no voice.confirm goes out, so there is no card, no buttons, and Alt+y and Alt+n are not grabbed. The agent_permission_s timeout does not start either. 4. The chat reads the state \"question\" and shows the hint \"Typing does not answer. Press Alt+Y or Alt+N, or click Yes or No\", and Enter is held. The keys do nothing and there is no Yes or No to click. 5. The helper stands still without a limit until the person thinks of waking the voice agent. docs/voice.md section 18 says the spoken question waits during sleep, but the screen offers an answer that cannot work.",
+  "harm": "blocks",
+  "cause": "Showing the question (voice.confirm, its keys and its timeout) is tied to speaking it, and speaking waits for the agent to be awake.",
+  "fix": "In State::Sleeping, let say_note take notes that carry an `ask` and show them (self.show, sub_confirm, sub_until) without speaking them. Plain notes go on waiting.",
+  "check": {
+   "verdict": "real",
+   "why": "services/voice/src/core.rs:648-652: say_note runs only in Listening or Working. refresh() gives Sleeping whenever awake is false and no reply, recording or question is active, also with a working helper (core.rs:528-535). So self.show, sub_confirm and sub_until are never set. The helper's state \"question\" still goes out through Event::State. In the chat, field.rs:204 turns that state into question: true and holds Enter, and dialogue.rs hint() with card None says TypedYes: \"Typing does not answer. Press Alt+Y or Alt+N, or click Yes or No.\" (crates/chora-kit/src/words.rs:431). The confirm keys are grabbed only by a voice.confirm event with physical (client.rs:758-767), which never came. docs/voice.md section 18 says the question \"also waits while the agent sleeps\", but that covers the waiting, not a hint that names dead keys.",
+   "harm": "Blocks the helper and its chat until the person wakes the agent; the person can also stop the helper. Nothing is lost and nothing is approved. It needs an agent put to sleep by word or method.",
+   "proof_test": "core.rs test: call(Call::Sleep), then handle Input::Agent(Event::Ask{..physical: true..}); the effects must hold Effect::Confirm and no Effect::Ask, and after BUTTON_DELAY a ConfirmButton with that id must reach the oneshot. Red today: no Confirm effect."
+  },
+  "number": 58,
+  "second_report": []
+ },
+ {
+  "area": "services",
+  "title": "Critical notifications of programs vanish after 10 s and wait behind every ordinary one",
+  "file": "plugins/chora-notify/src/bus.rs",
+  "line": 180,
+  "scenario": "1. On battery, a battery watcher sends `notify-send -u critical \"Battery 5 %\"` with the usual expire time of -1, while the person is away or reads elsewhere. 2. Server::notify sets life to Life::Standard for -1, and the critical hint only sets `urgent`, which changes no time and no order. The card goes after 10 s, and no list outside mc shows it again. 3. If a chat program sent ten messages just before, the warning waits in Queue.waiting behind them, one card at a time for at least 10 s each, so it shows about 100 s late. A critical notice of a plugin through notify.show does stay until a click (plugins/chora-notify/src/main.rs:302), so only programs on the bus lose theirs. The freedesktop specification says critical notifications should not expire by themselves.",
+  "harm": "visible fault",
+  "cause": "The urgency hint of the bus is used for neither the life of the note nor its place in the queue.",
+  "fix": "In Server::notify, use Life::UntilClosed when urgent(&hints) is true and expire_timeout is below 0. In Queue::goes_first and Queue::next, take an urgent note before those that are not.",
+  "check": {
+   "verdict": "real",
+   "why": "plugins/chora-notify/src/bus.rs:173-182: life = Life::of(expire_timeout, ..) and `urgent` is only carried along. -1 gives Life::Standard, 10 s (config.rs test of_bus(-1)). The queue in card.rs never reads note.urgent: goes_first (303) and next (342) look at life only, so a timed critical note is pushed to the back. Only printer.rs:71 uses the flag, for mc's colour. notify.show with critical does get UntilClosed (main.rs:295-307), so the difference is an omission. The docs describe the bus times but do not say that critical ones expire. The product is hit itself: flavors/shared/power.sh:26 sends `notify-send -u critical` when the screen could not be locked. Care with the fix: UntilClosed alone would make it worse, because next() and goes_first() put timed notes before endless ones, so the change of the order must come with it.",
+   "harm": "Visible fault, as claimed. The 100 s delay needs about ten separate notices waiting; the common case is a warning that is gone after 10 s.",
+   "proof_test": "bus.rs test on a private bus: Notify with hint urgency = 2u8 and expire -1 yields a Note with life UntilClosed. card.rs test: push timed notes 1 and 2, then an urgent note 3; after note 1 expires (or at once) current() is 3, and expire() 60 s later leaves it on screen."
+  },
+  "number": 59,
+  "second_report": []
+ },
+ {
+  "area": "services",
+  "title": "No event tells the screen that the microphone was muted, so the mic key leaves the bar, the chat and the badge at \"listening\"",
+  "file": "services/voice/src/core.rs",
+  "line": 475,
+  "scenario": "1. The voice agent listens and the figure and the bar show it. 2. The person presses XF86AudioMicMute. flavors/shared/mic.sh switches the source off and calls `voice mute {\"mic\": true}`, \"so that the bar, the chat and the badge say so too\". 3. Core::agent() reports only state, task and said. main.rs report() compares just those, so nothing changes and no event goes out, and `muted` is never in voice.state at all. 4. chora-assistant (voice.rs:327) and chora_kit::helper (helper.rs:127) wait for data[\"muted\"][\"mic\"] in voice.state, so there is no badge and the words stay \"listening\". 5. The other way round is worse: if chora-assistant restarts while the mic is muted, it reads the state once and shows \"mic off\". The key then switches the mic on, and the badge still says \"mic off\" while the agent listens. The tests pass because they feed in events with `muted`, which the service never sends.",
+  "harm": "visible fault",
+  "cause": "The readers expect the field `muted` in voice.state, but the service puts it only into the answer of the method `state`. docs/voice.md section 10 also forbids extra fields in the event, because chora-mc refuses them.",
+  "fix": "Send an event of its own, such as `voice.muted {mic, speaker}`, from report() at the start and on each change, as voice.listen does, and read it in chora-assistant's voice_event and in chora_kit's Helper::hear.",
+  "check": {
+   "verdict": "real",
+   "why": "services/voice/src/core.rs:475-481: agent() has only state, task and said. main.rs:376-389 reports when that value changes, so a mute sends nothing, and mc.rs:120-160 emits the params unchanged. `muted` exists only in record(), the answer of the method `state`. The readers wait for data[\"muted\"][\"mic\"] in voice.state: chora-assistant voice.rs:327, chora_kit helper.rs:127, chora-mc mic.rs:35. chora-assistant asks for the state only on connect (voice_connected, ask_voice). The figure learns of a mute only from its own click (voice.rs:1211-1246). tests/test_media_keys.py uses a stand-in for voice, and the Rust tests feed invented events. It reaches further than claimed: the microphone row in the settings of every look (crates/chora-kit/src/rows.rs:306) and mc's word \"Mute mic\" also mute without the badge that should turn it on again. In mc, Mic::of reads any later voice.state without the field as On (methods.rs:93), so \"Mute mic\" comes back while the mic is muted.",
+   "harm": "Visible fault with a privacy side: the screen says \"listening\" while muted, and the badge \"Microphone off\" can stay while the agent hears. The short notice of the mic key itself is right.",
+   "proof_test": "main.rs test on Agent with a channel as `mc`: step(Input::Call(Call::Mute{mic: Some(true), speaker: None}, tx)) must send a report that carries the mute; today none is sent. As a gate with the real chora-voice: `choractl call voice mute '{\"mic\": true}'`, then chora-assistant state.get says the muted door and the badge node exists."
+  },
+  "number": 60,
+  "second_report": []
+ }
+]

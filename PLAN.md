@@ -4,22 +4,20 @@ Owner, 12-26: the ZBook daily drive waits; use the holidays until 3 January for 
 every feature and finds glitches, together with simulated users. Faster iterations with constant quality measures. Goals and
 notes tight. Push back on contradictions.
 
-## State (12-30)
-- dev = 9f90837cf (12-30): **frozen but for repairs.** CI, long runs and package are green.
-  What the users found is repaired or in the open list. The core does not leak (`reports/long-runs.md`). The owner's live check starts from dev.
-- **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
-- **Steps 1 to 6 are done, 7 runs:** seventeen rounds, 28 users, each finding with its outcome in `reports/users-12-28.md`. The last
-  fifteen said "not yet". Ivo, Runa, Jonas and Nora lost text typed at a start: measured, mostly the tool.
-- **Long runs** (`reports/long-runs.md`): done in all looks, again on 12-30 with the last code: all four looks green, two bugs of mc repaired.
-- **Package** from 9f90837cf (12-30): installs on a clean Fedora 44, all four looks start from it (gate-package-starts). It lies in
-  `wt/fix/target/rpm-final`; once more only if code changes.
-- **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
-  mc: fine for the ZBook? The font of mc pulls 330 MB of texlive, ruby and perl into the package: ship the font, or take another? In a
-  cube face nothing says how to get out: four seconds of a hint on entering, as in a window? The voice agent starts awake: from login on
-  every sentence is a request. Or asleep, until its name or the key? My Computer opens nothing without a file manager (two users of xp):
-  which one does the package recommend (Thunar, or none)?
-- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Disk: look with
-  `df` before a big build (31 GB on 12-30). The links of `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix`, must exist, else gates find no art.
+## State (12-30, evening)
+- **New order of the owner (12-30):** "double tokens this week, only 25 % used. Ultracode. Massive test swarms in sub sessions. Push towards perfection."
+- **Answers of the owner (dialogs, 12-30, binding):** a second screen in construct and mc: build both. All windows of construct at once, one key: build it.
+  A row "Text size" in the shared settings, all looks: yes. The package ships the four font files of mc; other programs a person installs
+  by hand (no file manager, no editor recommended). Sub-sessions draft repairs on branches `swarm/AREA`; this session reads, tests and takes them; only it
+  touches dev; it deletes the branches at the end.
+- **Review by 26 readers** (12-30, commit 9f90837cf): 73 findings stand, 65 without doubles: `tools/swarm/repair/*.json`. Worst: no lock before suspend in xp, construct and mc,
+  menus cut at the edge of a tile, no full screen in xp and construct, a lid that closes, a stuck modifier.
+- **Swarm** (`tools/swarm/`): repair sessions for input, outputs, render, ipc, session, tiling, xp, construct, mc, services, text-size, space-two; test sessions by area.
+  Tests that need the repaired code wait for it. Users 29 and 30 (Ella tiling, Marek construct): not yet; findings in `repair/tiling.md`, `repair/construct.md`.
+- dev = 9f90837cf, green and ready for the owner's live check at any time: package in `wt/fix/target/rpm-final`, films sent on 12-30.
+- Questions left for the hand-over: hint on a cube face, the voice agent awake or asleep, the judge after 01-03.
+- **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Look with `df` before a big build. The links of
+  `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
 
 ## Why the way of working changes
 | Seen | Consequence |
@@ -45,11 +43,10 @@ notes tight. Push back on contradictions.
 
 | Day | Work |
 |---|---|
-| 12-28 to 12-30 | done: long runs, memory of the core, users in all looks, first takes of the films, five tours at 1920x1200, their pictures |
-| 12-31 | **Two screens** (12-30: Nora, Otto, Ines, Kurt, Selma, Bruno, Toni, Marta, Ravi): done, the decisive findings are fixed; the drag by mouse works |
-| 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora: done on 12-30. Films and hand-over text from here on |
-| 01-02 | final takes: done on 12-30. Only repairs. Hand-over: `reports/handover-01-03.md` |
-| 01-03 | hand-over |
+| 12-30, 12-31 | swarm: repairs drafted, read, taken in small groups, each through the whole CI to dev |
+| 01-01 | the three new things in; second wave of simulated users and real programs on the repaired code |
+| 01-02 | only repairs. Full CI, long runs, package, films, hand-over text (`reports/handover-01-03.md`) |
+| 01-03 | hand-over, nothing new |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
 After 3 January: text typed at a start, only if the ZBook shows it (`reports/design-typed-at-a-start.md`). Then `switch::Walk` (kit) and `Switcher` (xp stack) step and forget windows in the same way: one of them. Windows that made way for the cube go back when it closes (Runa); the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. A view of all windows at once in construct (Emil): a new feature, needs a design and the owner's word. Panel and desktop turn neutral when a second look needs them.

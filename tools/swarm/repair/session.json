@@ -1,0 +1,159 @@
+[
+ {
+  "area": "outputs",
+  "title": "In xp, construct and mc nothing locks the screen before suspend",
+  "file": "/home/user/wt/rev/flavors/xp/chora-xp.target",
+  "line": 8,
+  "scenario": "Log in with the xp, construct or mc look. Close the lid with no monitor attached, or press Stand By in Turn Off Computer (it runs systemctl suspend). Later somebody opens the lid. The desktop with all windows is there at once, no password asked. The same looks also never lock after idle time. Only tiling runs swayidle with 'before-sleep' and 'timeout 300'; the Wants of the other three targets have no idle or sleep unit, and nothing in the core or the plugins listens for the sleep signal of logind.",
+  "harm": "security",
+  "cause": "The lock before sleep exists only as chora-tiling-swayidle.service, which only chora-tiling.target wants. chora-xp.target, chora-construct.target and chora-mc.target have no counterpart.",
+  "fix": "Ship a swayidle unit for the three other looks (before-sleep, lock and timeout, each with 'swaylock -f') and add it to the Wants of their targets.",
+  "check": {
+   "verdict": "real",
+   "harm": "Security, as claimed, and it hits three of the four daily-driver looks (D51). Opening the lid or waking from Stand By shows the open desktop, and there is no idle lock. Locking by hand (Super+Shift+Escape, Log Off > Lock in xp, the power menu) works, so the hole is only the automatic lock.",
+   "why": "flavors/xp/chora-xp.target:8, flavors/construct/chora-construct.target:8 and flavors/mc/chora-mc.target:8 want no idle or sleep unit. Only flavors/tiling/chora-tiling.target:9 wants chora-tiling-swayidle.service, whose line 11 holds the only timeout, before-sleep and lock commands in the repository. A search for PrepareForSleep, login1 and lock-session finds no other listener: the only login1 call is SetBrightness in flavors/shared/brightness.sh:51. xp Stand By runs `systemctl suspend` directly (plugins/chora-xp/xp.yaml:121, src/wm/choices.rs `Choice::StandBy => ... session::run`) with no lock first. flavors/shared/power.sh `lock` runs swaylock directly and only when asked. `loginctl lock-session` also does nothing in these looks. PLAN.md, STRUCTURE.md, RULES.md section 3 and the reports named as known do not list it; only an old archive/baseline.md:275 proposed the units.",
+   "proof_test": "Unit-file gate in tests/flavor-units.py or tests/gate-0.9-session-units.sh: for each flavors/*/chora-*.target, resolve the Wants and require one unit whose ExecStart has swayidle with before-sleep, lock and timeout. Red for xp, construct and mc today. Live variant: start the look's units with a fake swaylock on PATH, send PrepareForSleep(true) on a private bus, and expect swaylock to be called."
+  },
+  "number": 16,
+  "second_report": [
+   {
+    "title": "xp, construct and mc never lock by themselves: a closed lid or Stand By wakes up to the open desktop",
+    "scenario": "Log in to xp, construct or mc. Close the lid, or in xp choose Turn Off, Stand By (it runs plain `systemctl suspend`, plugins/chora-xp/xp.yaml:121). logind suspends. On opening the lid the session shows with all windows and no password question. Walking away for an hour does not lock either. Only chora-tiling.target wants a swayidle unit, with timeout 300, before-sleep and lock. The targets of the other three looks start nothing that locks, and `loginctl lock-session` has no listener there. The hand-over text says to test closing the lid in every look but does not mention this.",
+    "cause": "The idle and before-sleep lock is a unit of the tiling flavor only (flavors/tiling/chora-tiling-swayidle.service), although the daily driver covers all four looks.",
+    "fix": "Move the swayidle unit to the shared files with `swaylock -f` as the default locker, and add it to Wants= of the xp, construct and mc targets."
+   },
+   {
+    "title": "xp, mc and construct never lock: closing the lid and opening it shows the open desktop",
+    "scenario": "Log in to \"chora (Windows XP)\", \"chora (mc)\" or \"chora (construct)\". Close the lid (logind suspends by default), or in xp choose Turn Off Computer, Stand By (`systemctl suspend`). Anyone who opens the lid is in the running session without a password. Leaving the laptop for an hour does not lock it either, and `loginctl lock-session` does nothing. Only chora-tiling.target wants a swayidle unit with before-sleep, lock and timeout. The other three targets have no such unit, and no plugin or core code listens for sleep. docs/configuration.md describes the lock only under tiling and never says that the other looks have none, although D51 makes all four looks the daily driver.",
+    "cause": "The idle and sleep lock exists only as chora-tiling-swayidle.service. The targets of xp, mc and construct want no equivalent.",
+    "fix": "Add a swayidle unit to the other three flavors with the same `timeout 300`, `before-sleep` and `lock` commands running `swaylock -f`, and want it in chora-xp.target, chora-mc.target and chora-construct.target. Let tests/flavor-units.py require it."
+   }
+  ]
+ },
+ {
+  "area": "protocols",
+  "title": "When the lock program dies, the screen stays black and nothing starts a new one: in xp, construct and mc the session is lost",
+  "file": "flavors/shared/power.sh",
+  "line": 24,
+  "scenario": "1. Lock in xp by Log Off, Lock, or by the lock entry of construct or mc: power.sh runs `swaylock -f`, which forks into the background, and exits. 2. swaylock crashes or is killed, for example by the OOM killer or on a change of outputs. The core correctly keeps the session locked, so each output is black (render.rs:346). 3. No key helps: the safety chords Ctrl+Alt+Escape and Ctrl+Alt+BackSpace are off while locked (input.rs:507), and nothing starts another locker. The only ways out are to log in on another virtual terminal and start swaylock there with the right WAYLAND_DISPLAY, or to switch the machine off with all unsaved work. In tiling, swayidle starts swaylock again only after input and then 5 more minutes without input, so the person faces a black screen there too.",
+  "harm": "dead session",
+  "cause": "The core supports a takeover by a new lock client, but no part of the session watches the locker and starts it again.",
+  "fix": "Run the locker without -f under a small supervisor, such as a user unit with Restart=on-failure or a loop in power.sh, that starts it again after a non-zero exit or a signal. The core accepts the new client once the old one is dead.",
+  "check": {
+   "verdict": "real",
+   "why": "lock.rs:87-105: the session stays locked when the owner dies and a new client may take over. render.rs:346 onward draws only the lock surface or nothing (black). tests/nested.sh step 14 proves both on purpose, with a probe as the takeover client. input.rs:507 turns the chords off under the lock; the VT switch at input.rs:501-506 stays available. flavors/shared/power.sh:23-24 runs `swaylock -f`, which forks and returns, so nobody owns the process. A search finds no supervisor and no second starter in the core, plugins or units. The core emits nothing that a look could react to.",
+   "harm": "Overstated as a 'lost session'; the state is recoverable. In every look: Ctrl+Alt+F3, log in, and run `WAYLAND_DISPLAY=... swaylock` as the same user. In tiling also `loginctl lock-session` from that console, a closed and opened lid (before-sleep), or 5 idle minutes. It is a black dead end for a person who does not know this, and it needs a crash or kill of swaylock, which is rare. The core behaves correctly; what is missing is a restart of the locker. Low urgency compared with the other lock faults.",
+   "proof_test": "A cell in tests/doors or nested.sh: lock through `power.sh lock` with the real swaylock (plain color), `kill -KILL` the swaylock process, and wait up to about 5 s for a new swaylock process and a screen that is not black. Red today. As a unit-level gate for the script: a stand-in CHORA_LOCKER that exits by a signal the first time and logs each call; expect two calls."
+  },
+  "number": 7,
+  "second_report": []
+ },
+ {
+  "area": "session",
+  "title": "Log out in every look leaves chora running, and the next login is refused with \"chora runs already\"",
+  "file": "flavors/shared/power.sh",
+  "line": 31,
+  "scenario": "Fedora 44, session \"chora\" (no uwsm, so chora-session). 1. Choose Log out in the power menu, or Log Off in xp (its default runs power.sh logout). 2. power.sh runs `loginctl terminate-session $XDG_SESSION_ID`. That kills the session scope, which holds only the login process and the chora-session script. chora itself runs as chora@tiling.service in the user manager and is not part of that scope. The core reacts to the lost seat only with a pause (backend/tty.rs session_event) and does not quit. chora-session is dead, so lines 32 to 37 never run: no chora-shutdown.target, no unset-environment. 3. The person logs in again within logind's default 10 s stop delay, for example to change the look, as tiling's own notice says (\"log out and choose it at login\"). The user manager is kept, chora@tiling.service is still active, and chora-session line 13 prints \"chora runs already\" and exits 1. The person lands back on the login screen. Each quick retry keeps the manager alive again. With another open login of the same user (SSH, a text console) or with lingering on, the old chora never ends and no chora login works until `systemctl --user stop 'chora@*'` is run elsewhere. A GNOME login in that window meets the old graphical-session.target and stale WAYLAND_DISPLAY, CHORA_SOCKET and XDG_CURRENT_DESKTOP. Found by reading; not run on a real login.",
+  "harm": "dead session",
+  "cause": "Log out ends the logind session, but in the non-uwsm session the compositor is a service of the user manager, and the only script that cleans up is killed by the same call.",
+  "fix": "In power.sh logout, when a chora@*.service is active, run `choractl quit` (or `systemctl --user stop 'chora@*.service'`), so that chora-session finishes its cleanup and the login ends by itself. Keep terminate-session for uwsm and as the fallback. Also let chora-session stop a leftover chora@ unit whose login session is gone instead of refusing.",
+  "check": {
+   "verdict": "real",
+   "why": "flavors/shared/power.sh:31 ends only the logind session. In the Fedora 44 path (no uwsm, docs/configuration.md:1831) dist/session/chora-session:30 runs the compositor as chora@NAME.service in the user manager, outside the session scope. Only the script lies in the scope, and it dies before lines 33-37 (chora-shutdown.target, unset-environment). Nothing in the core reacts to a lost session: crates/chora/src/backend/tty.rs:992-1030 only pauses and resumes. The only calls of quit are input.rs:166, winit.rs:139, ipc.rs:1097 and lib.rs:152. dist/session/chora@.service is bound to graphical-session.target only, not to the login. chora-session:13-16 then refuses the next login while the unit is active. No test covers it: tests/gate-tiling-system.sh:43 and plugins/chora-tiling/src/main.rs:3700 only check that terminate-session is called. uwsm sessions are not affected, because uwsm watches the login process itself. Not run on a real login.",
+   "harm": "Blocks, but usually for a short time. Logging out does end the session, as the user manager stops after logind's 10 s. A new login within those 10 s is thrown back to the login screen, and each quick retry starts the 10 s again. Waiting helps. It is permanent only with lingering on or with another open login of the same user (SSH, text console), and then `systemctl --user stop 'chora@*'` is needed. A fast GNOME login meets the old graphical-session.target and stale variables. Switching looks goes through exactly this path.",
+   "proof_test": "Shell test with stand-ins on PATH. (1) A systemctl stand-in says that chora@tiling.service is active, and choractl and loginctl write marks: `power.sh logout` must call `choractl quit` or stop chora@*. Today only terminate-session is marked. (2) Full proof: a systemd container with a user manager. Start chora-session (headless chora) in a session scope, run `loginctl terminate-session`, then run chora-session again at once. Expect it to start; today it exits 1 with \"chora runs already\"."
+  },
+  "number": 61,
+  "second_report": []
+ },
+ {
+  "area": "session",
+  "title": "Touchpad and key repeat settings are gone after every login, and the docs name no way to load them",
+  "file": "docs/configuration.md",
+  "line": 112,
+  "scenario": "On the laptop, log in to any look. The core starts with libinput's defaults (crates/chora/src/devices.rs, defaults()), so a tap on the touchpad does not click and scrolling is not natural. The only setting for it is a view with `input:`. The person writes ~/.config/chora/views/work.yaml as in the example and runs `choractl view load work`; it works. After the next login, or after a crash of chora, tap to click is off again. No flavor unit, no chora-flavor step and no look loads a view at start, the settings card has no row for it, and neither the Views section nor docs/install.md says that the command must run at every login or how to do that.",
+  "harm": "visible fault",
+  "cause": "The core reads no file by design (D35), but nothing on the session side applies the person's input settings at the start.",
+  "fix": "Let chora-flavor load a view with a fixed name when it exists, for example `~/.config/chora/views/login.yaml` with `choractl view load login || true`, and name that file in the Views section.",
+  "check": {
+   "verdict": "real",
+   "why": "crates/chora/src/devices.rs:190-197 starts with libinput's defaults, and the core reads no file (line 3). The only caller of input.configure outside tests is `choractl view load` (crates/choractl/src/view.rs:195). dist/session/chora-flavor starts the target and loads no view, and no unit in flavors/ does. The settings rows (docs/configuration.md:92-105) have no touchpad row. The Views section (docs/configuration.md:112-180) and docs/install.md do not say that the load must be repeated at each login or how. tests/gate-0.9-hardware.sh:87 checks only a load by hand. libinput leaves tap off on a touchpad that has a button, as the clickpad of a laptop does.",
+   "harm": "Visible fault at every login and after every restart of chora: no tap to click, no natural scrolling, default key repeat, until the person runs `choractl view load NAME` again. The keyboard layout is not affected (env-chora). A person can write an own user unit for it, but no document says so.",
+   "proof_test": "Run dist/session/chora-flavor with stand-ins for systemctl, loginctl and choractl and a ~/.config/chora/views/login.yaml, and expect a mark `choractl view load login`. None today. With a headless core: read input.configure back after chora-flavor and expect the values of the view."
+  },
+  "number": 66,
+  "second_report": []
+ },
+ {
+  "area": "session",
+  "title": "The keyring is not found: Chromium browsers lose the logins saved under GNOME, and Flatpak programs get no Secret portal",
+  "file": "dist/portal/chora-portals.conf",
+  "line": 5,
+  "scenario": "1. A person who used GNOME until now logs in to chora and starts Chromium or another browser based on it, or an Electron program. These choose the password store from XDG_CURRENT_DESKTOP. chora@.service sets it to `chora`, which they do not know, so they take the unencrypted basic store instead of gnome-keyring. Cookies and passwords that were encrypted with the keyring cannot be read: every site is logged out, saved passwords are missing, and new ones are stored without the keyring. 2. A Flatpak program that keeps its login through org.freedesktop.portal.Secret finds no such portal: chora-portals.conf has only default=gtk plus wlr, the GTK backend has no Secret interface, and gnome-keyring.portal is meant for GNOME only. Neither case is mentioned in docs/configuration.md or docs/known-issues.md. The program behaviour here is from general knowledge of Chromium and xdg-desktop-portal, not tested in this repository.",
+  "harm": "visible fault",
+  "cause": "The portal configuration names no backend for Secret, and nothing tells the person that an unknown desktop name makes these browsers skip the keyring.",
+  "fix": "Add `org.freedesktop.impl.portal.Secret=gnome-keyring` to chora-portals.conf and recommend gnome-keyring. In the docs give the flag `--password-store=gnome-libsecret` for Chromium and Electron programs, to be set before their first start in chora.",
+  "check": {
+   "verdict": "real",
+   "why": "Only the second half holds. The first half is refuted for current Chromium: components/os_crypt/async/browser/freedesktop_secret_key_provider.cc:308-318 of 159.0.8154.112 (Linux stable now) sends DESKTOP_ENVIRONMENT_OTHER, which is what `chora` gives, to the freedesktop secret service, as for GNOME. The same mapping is in 138, 142, 145 and 148. The Secret portal is only a second way that is used for decryption and is off for encryption by default, so no login is lost. Current Electron main uses the same provider; only older Electron versions still take basic_text for an unknown desktop. The second half: dist/portal/chora-portals.conf:5-9 has default=gtk and names no Secret backend. In xdg-desktop-portal 1.20 (xdp-portal-impl.c:749-795) the config is tried first, then UseIn of the desktop name, then the GTK fallback. The GTK backend has no Secret and gnome-keyring.portal is meant for GNOME, so the Secret portal is not offered.",
+   "harm": "Minor. Flatpak programs that keep their login through the Secret portal cannot open or save it in chora. Chromium, Chrome and similar current browsers keep their logins. Some programs on an old Electron may use the unprotected store. One line in chora-portals.conf (org.freedesktop.impl.portal.Secret=gnome-keyring) repairs it; the advice about --password-store is not needed for current Chromium.",
+   "proof_test": "A gate that reads dist/portal/chora-portals.conf and requires org.freedesktop.impl.portal.Secret=gnome-keyring. Live: with gnome-keyring installed and XDG_CURRENT_DESKTOP=chora, start xdg-desktop-portal in dbus-run-session and check that /org/freedesktop/portal/desktop has the interface org.freedesktop.portal.Secret. Missing today."
+  },
+  "number": 65,
+  "second_report": []
+ },
+ {
+  "area": "session",
+  "title": "Copying the tiling flavor as the docs say leaves the session without a panel",
+  "file": "flavors/tiling/waybar/waybar.sh",
+  "line": 42,
+  "scenario": "docs/configuration.md line 2117 says: \"A copy of the directory in ~/.config/chora/flavors/tiling/ replaces it, also the configuration of waybar.\" 1. `mkdir -p ~/.config/chora/flavors; cp -r /usr/share/chora/flavors/tiling ~/.config/chora/flavors/` and edit config.jsonc. 2. Log out and in. chora-flavor takes the copy as CHORA_FLAVOR_DIR, and the unit runs `/bin/sh $CHORA_FLAVOR_DIR/waybar/waybar.sh`. 3. Line 42 sources `$(dirname \"$0\")/../../shared/runtime.sh`, which is ~/.config/chora/flavors/shared/runtime.sh and does not exist. In sh mode a failed `.` ends the script (checked with a stand-in script: bash --posix exits 1, dash exits 2). The unit restarts once a second until the start limit and stays failed. The panel that chora-tiling starts itself runs the same copy through `sh` and fails the same way. There is no bar: no Apps button, tags, clock, battery or power icon.",
+  "harm": "blocks",
+  "cause": "The script finds the shared folder only by a path relative to itself, while the documented copy holds the tiling folder alone. The Rust side (chora_kit::shared::dirs) falls back to /usr/share/chora/flavors/shared; the scripts do not.",
+  "fix": "In waybar.sh and wallpaper.sh source runtime.sh from the first folder that has it: $CHORA_SHARED_DIR, the sibling `shared`, then /usr/share/chora/flavors/shared.",
+  "check": {
+   "verdict": "real",
+   "why": "docs/configuration.md:2117 tells the person to copy the tiling directory. dist/session/chora-flavor:15-20 then sets CHORA_FLAVOR_DIR to the copy, and chora-tiling-waybar.service runs its waybar.sh. flavors/tiling/waybar/waybar.sh:42 sources ../../shared/runtime.sh relative to itself, which does not exist there. I ran the same line with stand-in files: dash exits 2, bash as sh exits 1, nothing after the line runs. The second way fails too: plugins/chora-tiling/src/theme.rs:475-512 takes the first folder that has the script, and flavor_dirs (theme.rs:544) puts CHORA_FLAVOR_DIR first. Only the Rust side falls back to the installed shared folder (crates/chora-kit/src/shared.rs:36-54). wallpaper.sh:12 has the same line, but chora-tiling-swaybg.service does not use it, so the wallpaper still shows.",
+   "harm": "Visible fault, only for a person who follows that sentence of the docs: tiling has no bar at all (no Apps button, tags, clock, battery). Keys, launcher, power menu and wallpaper still work, and removing the copy or copying `shared` beside it repairs it.",
+   "proof_test": "In tests/tiling-scripts-selftest.sh copy flavors/tiling alone to a temporary config folder and run its waybar/waybar.sh with the waybar stand-in and CHORA_SHARED_DIR or the installed path pointing at the repository's shared folder. Expect waybar to start; today the script ends with `cannot open .../shared/runtime.sh`."
+  },
+  "number": 64,
+  "second_report": []
+ },
+ {
+  "area": "session",
+  "title": "After the XP session the next look keeps the XP mouse pointer",
+  "file": "dist/session/chora-session",
+  "line": 36,
+  "scenario": "chora-xp.desktop starts `env XCURSOR_THEME=ModernXP chora-session xp`. Line 27 of chora-session imports the whole environment into the user manager. At the end lines 36 and 37 unset only WAYLAND_DISPLAY, CHORA_SOCKET, DISPLAY, CHORA_FLAVOR_DIR, XDG_CURRENT_DESKTOP and XDG_SESSION_TYPE. 1. Log off from xp in a way that lets chora-session finish (Ctrl+Alt+BackSpace or `choractl quit`). 2. Within logind's 10 s stop delay, or while another login of the same user is open, log in to \"chora\" (tiling) or GNOME. The user manager still has XCURSOR_THEME=ModernXP, the new login does not set that variable, and so chora@tiling.service (cursor.rs reads it) and all programs show the XP pointer for the whole session.",
+  "harm": "minor",
+  "cause": "chora-session clears the keyboard variables of the login before but not the cursor theme that its own XP entry sets.",
+  "fix": "Add XCURSOR_THEME to the `unset-environment` line that runs before `import-environment`, beside the XKB variables, so that each login brings its own value or none.",
+  "check": {
+   "verdict": "real",
+   "why": "dist/session/chora-xp.desktop:4 sets XCURSOR_THEME=ModernXP, and chora-session:27 imports the whole environment into the user manager. Neither line 26 (before the import, only the three XKB variables) nor lines 36-37 (at the end) unset it. chora.desktop sets no value, so chora@tiling.service inherits the old one, and crates/chora/src/cursor.rs:45 reads it. The same leftover was already repaired for the keyboard layout (comment in chora-session:7-8), so the case of a surviving user manager is known to happen.",
+   "harm": "Minor, and it needs a narrow case: the user manager must outlive the xp login (a new login within 10 s after a clean quit, or lingering or another open login). Then the pointer is ModernXP in tiling, mc or construct for that session. After an ordinary pause between logins the user manager is new and nothing is left. It would show more often once Log out ends chora cleanly (first finding). Unsetting it before the import helps chora only; for GNOME it must also be unset at the end.",
+   "proof_test": "Run dist/session/chora-session with a systemctl stand-in that keeps the environment in a file: once with XCURSOR_THEME=ModernXP for xp, then without it for tiling. After the second import the file must not hold XCURSOR_THEME. It does today."
+  },
+  "number": 67,
+  "second_report": []
+ },
+ {
+  "area": "session",
+  "title": "No polkit agent in any session: graphical programs that need the password are refused without a dialog",
+  "file": "dist/session/chora@.service",
+  "line": 9,
+  "scenario": "In any chora session from the login screen, start a graphical program that needs an administrator right: a file manager mounting an internal disk, a software centre installing a system package, virt-manager, a system-wide network connection. polkit finds no authentication agent for the session, so no password dialog appears and the action fails with \"not authorized\". The same holds for Restart and Shut down while another user is logged in or a package update holds an inhibitor: power.sh does `exec systemctl reboot`, which has no terminal to ask on, so the click does nothing and no notice says why. No flavor target starts an agent, the RPM recommends none, no document mentions one, and chora@.service does not want xdg-desktop-autostart.target, so an agent that the person installs with an autostart entry does not start either (nor do other autostart programs). uwsm sessions do run autostart entries, but uwsm is not in Fedora 44.",
+  "harm": "blocks",
+  "cause": "The session without uwsm neither starts a polkit agent nor runs the XDG autostart entries that would bring one.",
+  "fix": "Add `Wants=xdg-desktop-autostart.target` and `Before=xdg-desktop-autostart.target` to chora@.service, and recommend one agent package in the RPM and the PKGBUILD, or start it with a small unit in each target. In power.sh show the existing kind of notice when reboot or poweroff fails, instead of exec.",
+  "check": {
+   "verdict": "real",
+   "why": "No match for polkit or autostart in dist, flavors, plugins, docs or the recommends list (crates/chora/Cargo.toml:149, dist/arch/PKGBUILD). The Wants of the four flavor targets name no agent. dist/session/chora@.service:5-8 wants only graphical-session-pre.target, so xdg-desktop-autostart.target is never started without uwsm. flavors/shared/power.sh:35-36 uses `exec systemctl reboot` and `poweroff`, so a refusal reaches no notice (xp starts it with session::run and does not look at the result, plugins/chora-xp/src/wm/choices.rs:151-155). The behaviour of polkit without an agent is general knowledge, not tested here.",
+   "harm": "Blocks single tasks, not the session: graphical programs that need administrator rights (internal disk, virt-manager, system packages) fail without a dialog. Tools in a terminal still work, as they ask there. Restart and Shut down work normally when one user is logged in; they fail silently only with another user logged in or a block inhibitor. The proposed autostart target alone is probably not enough, as many agents carry OnlyShowIn for their own desktop. An own unit per look that starts a named agent is safer.",
+   "proof_test": "tests/flavor-units.py: require that each look starts a polkit agent (red in all four today). For the silent click: run power.sh restart with a systemctl stand-in that exits 1 and a notify-send stand-in, and expect a notice. Today there is none."
+  },
+  "number": 63,
+  "second_report": []
+ }
+]

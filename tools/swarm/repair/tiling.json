@@ -1,0 +1,74 @@
+[
+ {
+  "area": "tiling",
+  "title": "Super+M on a window that only the pointer focused puts it behind another window, and it keeps the keyboard",
+  "file": "plugins/chora-tiling/src/wm.rs",
+  "line": 554,
+  "scenario": "Default settings (focus: follow_mouse, layout tile). 1. Open terminal A, then editor B: B was raised last. 2. Move the pointer onto A without clicking: A gets the keyboard, but `focus_only` does not raise it. 3. Press Super+M. A becomes maximized and leaves the tiles, with rank MAXIMIZED (2), because B is still the last raised window. B is now the only tile, takes the whole work area and has rank TILED_TOP (3). Result: B fills the screen, A lies behind it with only its rim visible, and everything typed goes into the hidden A. The same split of focus and raise shows when the layout changes to max or fullscreen with Super+Shift+Space after step 2: `raised_among` shows B while A keeps the keyboard.",
+  "harm": "blocks",
+  "cause": "ToggleMaximized only runs `with_focused(toggle_maximized)` and never raises the window. ToggleFloating and ToggleFullscreen call `self.focus(&id)` afterwards for exactly this case (test a_window_that_goes_fullscreen_is_raised). A layout change by key does not raise the focused window either.",
+  "fix": "After ToggleMaximized, call `self.focus(&id)` for the focused window, as the other two toggles do. Do the same after NextLayout, PreviousLayout and set_layout. Extend the existing test to maximize.",
+  "check": {
+   "verdict": "real",
+   "why": "All paths are under plugins/chora-tiling/. tiling.yaml:68 sets follow_mouse and :96 binds MOD+m. src/wm.rs:494-498: a hover calls focus_only, so `history` changes and `raised` does not.\n\nwm.rs:554 ToggleMaximized only runs with_focused(toggle_maximized). ToggleFloating and ToggleFullscreen (wm.rs:542-552) call self.focus afterwards. The callers main.rs:1419-1461 (act, turn, relayout) raise nothing either.\n\nA then no longer tiles (fits_tiles, wm.rs:909). cover_on is None because the last raised base window is the tile B, so float_rank (cover.rs:14-22) gives MAXIMIZED = 2. B is the last raised window and the only tile, so tiled_rank gives TILED_TOP = 3 (wm.rs:1303) and B gets the whole tile area. B is drawn over A, and focused() is still A.\n\nMoving the mouse does not repair it. After the transaction the core refreshes the pointer and sends PointerEntered for B with moved=false (crates/chora/src/input.rs:625-629, 1050-1066), which tiling ignores (wm.rs:478). Further movement inside B sends no new entered event, because node == hovered. Only a click, or leaving B and coming back, moves the focus.\n\nThe layout variant is also real. NextLayout, PreviousLayout and set_layout only use with_tag. In max and fullscreen, raised_among (wm.rs:946) shows B while A keeps the keyboard.\n\nNo doc or test makes this deliberate. The test a_window_that_goes_fullscreen_is_raised (cover.rs:115) states the opposite wish for fullscreen. A Maximize request of the client (wm.rs:518) has the same gap, but a click on the title bar has already raised the window.",
+   "harm": "Between a visible fault and blocks. It happens with default settings each time Super+M is pressed on a window that was only hovered and not raised last. Keys go into a hidden window until a click, Alt+Tab, or a second Super+M. Nothing is lost by itself, but text can land in the wrong program.",
+   "proof_test": "Unit test in wm/cover.rs beside a_window_that_goes_fullscreen_is_raised: wm(&[\"a\",\"b\"]); pointer_focus(\"a\", false, true, false); act(&Own::ToggleMaximized); assert focused()==Some(\"a\") and arrange().pop().id==\"a\". Today the last id is \"b\". Second test: the same hover, then set_layout(Layout::Max) or act(NextLayout) up to max, and assert the top id equals focused()."
+  },
+  "number": 32,
+  "second_report": []
+ },
+ {
+  "area": "tiling",
+  "title": "A click on a maximized or fullscreen window hides its own open dialog behind it",
+  "file": "plugins/chora-tiling/src/wm/cover.rs",
+  "line": 14,
+  "scenario": "1. Maximize an office or GTK program (Super+M, or a double click on its title bar). 2. Open a modal dialog in it, such as Save As or \"Save changes?\". It floats on top, because it was raised last. 3. Click once on the document beside the dialog. `pointer_focus(clicked)` raises the parent, which gets rank TOP (7), or FULLSCREEN_TOP (8) in fullscreen. The dialog drops to FLOATING (4). Result: the dialog is wholly covered. The program takes no input, because its modal dialog is still open, so it looks frozen, with an unsaved document in it. Nothing on the screen or in the bar shows the dialog; only Alt+Tab or Super+J brings it back. A parent that is kept on top (Super+T) covers its own dialog in the same way from the moment it opens.",
+  "harm": "blocks",
+  "cause": "The parent of a window is read once in `float_dialog`, only to make the dialog float, and is then forgotten. The ranks know nothing of parent and child, so any raise of a parent that covers the area puts it above its dialog.",
+  "fix": "Keep the parent id in `Window`, and in `arrange_output` give a shown child at least the rank of its parent, placed after it.",
+  "check": {
+   "verdict": "real",
+   "why": "The parent is used once, in float_dialog (plugins/chora-tiling/src/lifecycle.rs:50-58), which calls set_floating. Window (wm.rs:51-85) has no parent field.\n\nA press on the parent reaches Wm::pointer_focus with clicked=true. The parent is not last in `raised`, so focus() raises it (wm.rs:477-499).\n\nMaximized parent: it does not tile and is `top`, so float_rank gives TOP = 7. No tile and no fullscreen window was raised, or one was raised earlier, so the dialog gets FLOATING = 4, or at most OVER_COVER = 6. It lies under a window that fills the work area without gaps.\n\nFullscreen parent: full_rank gives FULLSCREEN_TOP = 8. raised_after(dialog, parent) is now false, so the dialog gets FLOATING = 4.\n\nKept-on-top parent (Super+T): ON_TOP = 9 against TOP = 7 for the new dialog, so the dialog is covered from the moment it opens wherever the two overlap.\n\nThe core has no guard. It uses the toplevel parent only to choose the manager and for surface.created (crates/chora/src/handlers.rs:199, 246), never for stacking.\n\nThe docs (configuration.md:342-345) and the test a_dialog_stands_over_a_fullscreen_window_that_covers_the_rest only cover a dialog raised after the window, not a click on the parent afterwards. An ordinary tiled parent is safe, because TILED_TOP = 3 is below FLOATING = 4.",
+   "harm": "Blocks, but recoverable and without data loss. The program looks frozen with its modal dialog out of sight. Alt+Tab, Super+J or Super+K bring the dialog back, and so does Super+M or Super+F on the parent, because the parent then tiles below floating windows. It needs a maximized, fullscreen or kept-on-top parent.",
+   "proof_test": "Wm unit test in cover.rs: wm(&[\"a\",\"p\"]); act(ToggleMaximized); add_window(\"d\"); set_floating(\"d\", true); pointer_focus(\"p\", true, true, false); assert that arrange().pop().id is \"d\". Today it is \"p\". With the fix the parent must be recorded, so better in lifecycle_tests.rs: open(\"s1\"), maximize it, open_from(\"s2\", Some(\"s1\")), send pointer.pressed on s1, and assert that tiling.order ends with s2. Repeat with fullscreen and on_top."
+  },
+  "number": 33,
+  "second_report": []
+ },
+ {
+  "area": "tiling",
+  "title": "Unplugging a monitor, or switching a screen off, puts all windows of all its tags onto the one tag that shows, for good",
+  "file": "plugins/chora-tiling/src/wm.rs",
+  "line": 305,
+  "scenario": "1. Laptop and monitor. On the monitor, mail is on tag 1, three editors on tag 2, and a browser with terminals on tag 3. 2. Pull the cable, let the monitor drop its link, or have kanshi or wlr-randr turn the internal screen off when docked. The core sends `output.removed`. 3. `remove_output` sets `window.tags = first.selected` for every window of that screen, also for those on tags that did not show. Result: all of them tile at once on the tag that shows on the laptop, on top of what was there, so ten windows become slivers. 4. Plug the monitor back in. `set_output` creates an empty output with default tags and layouts, and takes only windows whose output does not exist, so nothing goes back. The person sorts every window by hand after each trip to a meeting.",
+  "harm": "visible fault",
+  "cause": "`remove_output` overwrites the output and the tags of each window and drops the tag layouts of the output. It does not tell shown windows from hidden ones, and it does not remember where they were.",
+  "fix": "In `remove_output`, let a window keep its own tag bits when its tag did not show, and note its former output and tags. In `set_output`, when an output with that name comes back, give those windows and the kept `Output` (tags and layouts) back.",
+  "check": {
+   "verdict": "real",
+   "why": "The core sends OutputRemoved both for a connector that went (crates/chora/src/backend/tty.rs:698-713 to output.rs remove_output) and for an output that output configuration turned off (output.rs leave_layout). plugins/chora-tiling/src/lifecycle.rs:25 calls Wm::remove_output directly, with no delay and no memory.\n\nwm.rs:298-311 sets output = first, tags = first.selected and at = None for every window of the output, whatever its old tags. The Output with its layouts and selected tags is dropped by retain.\n\nWhen the screen returns, set_output (wm.rs:244-272) pushes a fresh Output with selected = 1 and default tags. It takes only windows whose output name is unknown, so the moved windows stay on the laptop. Nothing else remembers them: group_meta covers only the current outputs, and window_meta is overwritten by the same relayout.\n\nThe doc comment says only that the windows go to the first other output. No test asserts anything about their tags. tests/hotplug.py uses tag 1 only and checks only that windows lie on a screen that exists.\n\nLimit: when the only output goes, windows keep their output name and tags, so a laptop without a second screen is not hit.",
+   "harm": "A visible fault that costs manual work: each unplug, and each time a monitor drops its link or is disabled, mixes all its tags into the tag that shows. The windows and their data are intact, but the arrangement does not come back on replug. It only concerns the times when a second screen is in use.",
+   "proof_test": "Wm unit test: outputs A and B; put w1 on B tag 1 and w2 on B tag 2 (move_to_tag); remove_output(\"B\"); assert w2 does not show on A's selected tag 1. Then set_output(\"B\", same area) and assert that both windows are back on B with tags 1 and 2, and that B has its former layout. Today both have output A and tags 1. Gate: tests/hotplug.py with a window on tag 2 of the second screen before the unplug."
+  },
+  "number": 34,
+  "second_report": []
+ },
+ {
+  "area": "tiling",
+  "title": "A floating window stays as large as the screen after fullscreen or maximize",
+  "file": "plugins/chora-tiling/src/wm.rs",
+  "line": 1354,
+  "scenario": "1. A floating window of 640x400, such as a video player, a calculator or a dialog. 2. Super+F (or Super+M, or the button of the program). The client commits the full size, and `set_size` stores it in `window.size`. 3. Super+F again. `float()` reads this size, finds it at least as large as the room of the tiles (`fills`), and asks the client for the work area minus the gaps. The client obeys, so `size` equals that room, `fills` stays true, and the window is asked for this size from then on. Result: the small window comes back covering all tiles, and its place is lost too, because the place is clamped to the top left corner of the work area. The person has to shrink it with Super+right drag each time.",
+  "harm": "visible fault",
+  "cause": "`window.size` is used both for the last commit in any state and for the size of the window while it floats. A commit made while fullscreen or maximized overwrites the floating size.",
+  "fix": "Keep the floating size in a field of its own that `set_size` does not touch while the window is fullscreen or maximized. When the window leaves that state, ask the client for that size once and use it for the placement.",
+  "check": {
+   "verdict": "real",
+   "why": "plugins/chora-tiling/src/main.rs:1053-1058 passes each surface.changed size to Wm::set_size. That stores window.size in every state (wm.rs:354-362), including the full size committed while fullscreen or maximized.\n\nAfter the toggle back, float() (wm.rs:1335-1365) takes [sw, sh] = window.size. This is at least [rw, rh] = work area minus 2 * gap, so `fills` is true and the client is asked for [rw, rh].\n\nA client that obeys commits exactly rw x rh. `sw >= rw` stays true, so the request stands for good. The test a_floating_window_larger_than_the_screen_is_asked_to_fit (wm.rs, tests) requires this stickiness for a window that was too large at the start, and nothing separates the two cases. No other field keeps the floating size, and `configure` never sends an empty size that would let the client restore its own.\n\nThe same happens through SurfaceRequest::Unfullscreen and Unmaximize, for example the program's own fullscreen button.\n\nTwo corrections. The stored place `window.at` is not lost: the clamp in float() only changes where the window shows, and the old corner returns once the window is made small. A program of fixed size that ignores the request commits its own size and recovers.",
+   "harm": "A visible fault, each time a resizable floating window (a video player, a resizable dialog) leaves fullscreen or maximize. It comes back covering all tiles and must be shrunk with Super+right drag. Nothing is lost.",
+   "proof_test": "Wm unit test: wm(&[\"a\"]) with output work area 100x60 and full 100x80; ToggleFloating; set_size(\"a\", [40, 20]); ToggleFullscreen; set_size(\"a\", [100, 80]); ToggleFullscreen. Assert that arrange() asks for Some([40, 20]) and places it at [30, 20]. Today it is [0, 0] with Some([100, 60]). Then set_size(\"a\", [100, 60]) shows that it sticks. Repeat with ToggleMaximized and set_size [100, 60]."
+  },
+  "number": 35,
+  "second_report": []
+ }
+]

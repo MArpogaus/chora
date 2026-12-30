@@ -1,0 +1,159 @@
+[
+ {
+  "area": "protocols",
+  "title": "Fullscreen does nothing in xp and construct: a video or a presentation keeps the frame and the taskbar",
+  "file": "plugins/chora-xp/src/wm/windows.rs",
+  "line": 373,
+  "scenario": "In xp, open a video in the browser and press its fullscreen button, press F11, or start a presentation. fullscreen_request() in the core emits surface.requested fullscreen and at once answers with a configure without the fullscreen state. xp's request() handles activate, close, minimize, maximize and unmaximize, and drops Fullscreen and Unfullscreen in `_ => Vec::new()`. The window keeps its size with title bar and taskbar, or the page leaves fullscreen again. construct does not subscribe to surface.requested at all (its event list, plugins/chora-construct/src/main.rs, about line 1005), so the request reaches nobody there. No key or menu of xp gives a fullscreen window either.",
+  "harm": "blocks",
+  "cause": "Only chora-tiling implements the fullscreen request. The core has no policy of its own and the other looks ignore it.",
+  "fix": "In xp, answer Fullscreen by remembering the rectangle, hiding the frame, raising the window over the taskbar and configuring it with the output size and ToplevelState::Fullscreen; undo that on Unfullscreen. In construct, subscribe to surface.requested and do the same for the window of the pane in use.",
+  "check": {
+   "verdict": "real",
+   "why": "handlers.rs:464-467 fullscreen_request only emits the request and sends a configure with unchanged states (protocols.rs:73-77). plugins/chora-xp/src/wm/windows.rs:363-375: Fullscreen and Unfullscreen fall into `_ => Vec::new()`. `ToplevelState::Fullscreen` occurs nowhere in chora-xp or chora-construct; xp's exported state is hard-wired to `fullscreen: false` (plugins/chora-xp/src/wm/state.rs:40). The EVENTS list of construct (main.rs:987-1017) has no surface.requested, and only tiling and xp subscribe to it at all. mc sends the Fullscreen state for a window that fills the output (region/fit.rs:195-205), so it is not affected in the same way. An old CHANGELOG entry (about line 2000) named 'fullscreen requests are ignored' as an xp limit from the time when xp was a demo. It is not in docs/known-issues.md, PLAN.md or the hand-over, and since D51 xp is a daily look. STRUCTURE.md:40 plans `fullscreen?` in window.set for January as an interface, without naming this gap.",
+   "harm": "A missing function that blocks in xp: no video, presentation or game over the whole screen; the best is a maximized window with title bar and taskbar. In construct the client is never told fullscreen, so a player keeps its controls and page layout, though a pane can fill the view. No loss of work.",
+   "proof_test": "xp unit test on the fake core: a framed window, `wm.request(\"s1\", SurfaceRequest::Fullscreen)`; assert that the commands hold a Configure with the output size and ToplevelState::Fullscreen, and that Unfullscreen restores the old rectangle. Today the list is empty. Construct: assert `EVENTS.contains(&\"surface.requested\")`, and a cell that sends the event for the pane in use. Gate: `foot --fullscreen` in each look, then `choractl query 'kind:surface'` must show the rectangle of the output, as fullscreen_rests in tests/gate-tiling-audit.sh does for tiling."
+  },
+  "number": 9,
+  "second_report": [
+   {
+    "title": "Fullscreen requests of programs do nothing in the xp look",
+    "scenario": "In the xp look, play a video in the browser and click its full screen button, press F11, or start a presentation. The client asks for fullscreen and the core forwards `surface.requested` with `fullscreen` (crates/chora/src/handlers.rs:457). xp's `request` falls into `_ => Vec::new()`. The window stays in its frame with title bar and taskbar, and it never gets a configure with the fullscreen state. The xp look therefore has no way to show a video or slides on the whole screen, neither on the laptop nor on the second screen. The tiling look handles the same request. docs/known-issues.md has no entry for this.",
+    "cause": "`Wm::request` handles only Activate, Close, Minimize, Maximize and Unmaximize. `wm/state.rs:40` reports `fullscreen: false` as a constant, and no code in chora-xp sends the fullscreen toplevel state.",
+    "fix": "Handle Fullscreen and Unfullscreen in `request`: place the window without a frame over the whole output and above the taskbar, configure it with the fullscreen state, and put its earlier rectangle back on Unfullscreen."
+   },
+   {
+    "title": "Full screen does nothing in the XP look",
+    "scenario": "1. XP session. 2. Press F11 in Firefox, the full screen button of a video, f in mpv, or start an Impress slide show or a full-screen X11 game. 3. The core sends `surface.requested` with Fullscreen and answers the client with a configure that lacks the fullscreen state. 4. `request()` in xp drops it in `_ => Vec::new()`. The window stays in its frame with the title bar and the taskbar, with no message. docs/configuration.md and docs/known-issues.md do not mention it. Found by reading, not run.",
+    "cause": "xp handles Activate, Close, Minimize, Maximize and Unmaximize only. Its window state hard-codes `fullscreen: false` (wm/state.rs:40) and nothing in xp sets `ToplevelState::Fullscreen`.",
+    "fix": "Handle Fullscreen and Unfullscreen like maximize, but over the whole output, without a frame, above the taskbar and with `ToplevelState::Fullscreen`. Restore the earlier rectangle afterwards."
+   }
+  ]
+ },
+ {
+  "area": "xp",
+  "title": "A program's own dialog disappears behind its window, and the program looks frozen",
+  "file": "plugins/chora-xp/src/wm/windows.rs",
+  "line": 164,
+  "scenario": "1. Maximise an editor with unsaved text and press its close button, so that it opens its modal \"Save changes?\" dialog. 2. Click the editor's window beside the dialog, click its task button, or go to it with Alt+Tab. `activate` raises only that window, so the maximised editor now covers the dialog completely. The editor takes no input because its modal dialog is open, and nothing on the desktop shows why. The person has to find the dialog's own task button, or will think the program hangs and kill it. Minimising the parent likewise leaves the dialog standing alone.",
+  "harm": "blocks",
+  "cause": "The core sends the parent of a toplevel with `surface.created`, and the tiling look uses it. chora-xp never reads it, so `activate` moves one group to the top without its child dialogs.",
+  "fix": "Keep the parent on `Window`. In `activate`, raise the children of the window above it and give the focus to the topmost child.",
+  "check": {
+   "verdict": "real",
+   "harm": "Confusing, but not a dead end and no lost work by itself. The dialog keeps its own task button and its entry in Alt+Tab, so the person can bring it back. Only programs whose dialog is a separate xdg toplevel are hit (GTK3, Qt, LibreOffice), not GTK4 dialogs drawn inside the window. It lies between `blocks` and `visible fault`.",
+   "why": "The core sends the parent (handlers.rs:199-210, chora-scene/src/event.rs:40-43) and chora-kit keeps it in Created.parent (wm/book.rs:117-119). Tiling uses it (chora-tiling/src/lifecycle.rs:50-58). In chora-xp the only mention is `parent: None` in startup.rs. Wm::settle (lifecycle.rs:81-86) passes only app_id and title to adopt. A press on a window node goes to activate (press.rs:52-53). activate (windows.rs:164-196) moves only that window's group to the top of its desk group and focuses it. choose_switched and the task button take the same path. Nothing in the core restacks children.",
+   "proof_test": "On wm_on_kit_core: create s1, maximise it, then create s2 with \"parent\":\"s1\" and a size. Call wm.activate(\"s1\") and apply it. Assert that s2 is still last in wm.windows and that its group lies above that of s1 in core.model(). Today s1 is last."
+  },
+  "number": 37,
+  "second_report": []
+ },
+ {
+  "area": "xp",
+  "title": "Control Panel, Display Properties and the other xp dialogs stay off the screen after an unplug or a scale change",
+  "file": "plugins/chora-xp/src/wm/output.rs",
+  "line": 56,
+  "scenario": "Case 1: with a second screen on the right, open the Control Panel there (or drag it there), then unplug the screen. Program windows move to the laptop, but the dialog stays at x >= the laptop's width. Its task button and Start > Control Panel only raise it where it is, so it stays invisible and holds the keyboard until Escape. Case 2: open Display Properties on the laptop, raise the scale (for example 100% to 200%, layout 1920x1200 to 960x600) and press Apply. The dialog was centred for the old size and keeps its coordinates, so its lower right part with OK, Cancel and Apply lies outside the visible area. The person cannot click back to the old scale.",
+  "harm": "blocks",
+  "cause": "`output_removed` and `output_changed` move only `self.windows`. Neither they nor `raise_panel`/`reopen` ever change the origin of a `Dialog`, whether it is in `self.panels` or in `self.away`.",
+  "fix": "In `output_changed` and `output_removed`, also put the origin of every dialog in `panels` and `away` through `window::inside` with the usable area that remains, and send its new position.",
+  "check": {
+   "verdict": "real",
+   "harm": "Visible fault, not a block; the claim overstates it. Case 1 (unplug): the dialog is invisible and its task button only raises it there, but Escape closes it and the next opening is centred on the screen that is left. Super+comma also closes the Control Panel. Case 2 (scale): at 1920x1200 to 960x600 the dialog of about 400x450 stays near x=760, y=360. OK, Cancel and Apply are off the screen, but the left half of its title bar shows and can be dragged, and Escape and Tab/Enter work. So the person can go back.",
+   "why": "wm/output.rs:12-28 (output_changed) and :61-80 (output_removed) use only windows_on, keep_inside and move_windows, all over self.windows. Dialog.origin (dialog.rs:1058) is set in the constructor (:1104) and changed only in drag (:1300-1316). raise_panel (panels.rs:101-114) and reopen send a Move to the desk group and a redraw, no position. rescale (startup.rs:414) only renders images again. Apply with a new scale calls output.configure and leaves the dialog where it is (panels.rs, display_asks).",
+   "proof_test": "In tests_moved.rs, output tests: send OutputChanged for Y at [1280,0], call wm.open_control_panel([1280,0,1280,770]), send OutputRemoved Y, then assert that window_ref().frame() of the panel lies inside wm.work_area(). Second case: open_display_dialog([0,0,1920,1170]), then OutputChanged X to 960x600, same assertion. Both are red today."
+  },
+  "number": 38,
+  "second_report": []
+ },
+ {
+  "area": "xp",
+  "title": "Display Properties opened on a second desktop does not appear and leaves a ghost task button",
+  "file": "plugins/chora-xp/src/wm/panels.rs",
+  "line": 271,
+  "scenario": "1. On desktop 1, right click the desktop > Properties, and leave the dialog open. 2. Go to desktop 2 (pager or Ctrl+Alt+Right). 3. Right click the desktop > Properties. No dialog appears. The core refuses the transaction because node `xp-dlg-display` exists already, and the refusal is only logged. xp still keeps the second dialog as open: the taskbar shows a button for it, and the program window that had the focus is no longer the active one for xp. Closing the ghost removes the nodes of the first dialog, so that one is then broken on desktop 1.",
+  "harm": "visible fault",
+  "cause": "`open_display_dialog` asks `has_dialog`, which looks only in the dialogs of the visible desktop (`self.panels`) and not in `self.away`. It then creates a second dialog with the same node ids. The other dialogs go through `reopen`, which fetches the dialog from the other desktop first.",
+  "fix": "Use `self.reopen(|p| matches!(p, Panel::Display(_)))` at the start of `open_display_dialog`, as the other dialogs do.",
+  "check": {
+   "verdict": "real",
+   "harm": "Visible fault, and worse than claimed. (a) The refused transaction also holds the removal of the context menu, so the menu stays on the screen until another menu is opened and closed. (b) If the ghost is closed with Escape, the nodes of the first dialog go. When that dialog had the keyboard, the switch back to desktop 1 asks FocusNode for a missing node. The whole transaction is refused, and the screen keeps showing desktop 2 while xp believes it is on desktop 1. A way out by chance: a click on the ghost's task button moves the first dialog's nodes to the current desktop.",
+   "why": "open_display_dialog (panels.rs:270-273) asks has_dialog, which reads only self.panels (dialogs.rs:113-115). swap_panels (away.rs:20-34) moved the dialog to self.away on the turn. Date, Sound, Taskbar, Help, Effects and Defaults all go through reopen/fetch_panel. open_panel then sends Create `xp-dlg-display`, but desk 0 is only hidden, so the node still exists (scene.rs:28, `exists already`). Scene::apply is all or nothing (scene.rs:439-448) and Conn::apply only prints the refusal (chora-kit/src/conn.rs:257-264). popup_done (press.rs:309-318) puts close_context and the act into the same transaction. For (b): away.rs keeps `active`, show_desktop appends keys_to_panel (desktops.rs:122-125), and focus_node_command fails for a missing node (scene.rs:1213-1220).",
+   "proof_test": "Extend away.rs a_dialog_stays_on_its_desktop_among_the_windows (kit core with a scene model): open_display_dialog(area) on desktop 0, turn_to(1), open_display_dialog(area) again, applying each. Assert that the node xp-dlg-display has parent xp-desk-1, that wm.away is empty and wm.panels.len() is 1. Today the parent stays xp-desk-0 and a Display panel is still in away."
+  },
+  "number": 39,
+  "second_report": []
+ },
+ {
+  "area": "xp",
+  "title": "Restore of a maximised window after the screen became smaller puts it outside the screen",
+  "file": "plugins/chora-xp/src/wm/output.rs",
+  "line": 34,
+  "scenario": "1. At scale 100% (1920 wide), have a window at x = 1400. 2. Maximise it. 3. Set the scale to 150% (1280 wide) or 200% (960 wide). The maximised window fits the new area. 4. Double click its title or press Restore. The window goes back to x = 1400, entirely to the right of the screen, and has vanished without any animation or message. It comes back only when the person clicks its task button, which minimises it, and then clicks it again.",
+  "harm": "visible fault",
+  "cause": "For a maximised window, `keep_inside` only calls `w.maximize(area)`. The stored restore rectangle keeps the coordinates of the old layout, and `toggle_maximize` (windows.rs:277) applies it without checking it.",
+  "fix": "In the maximised branch of `keep_inside`, also put the stored restore rectangle through `window::inside(…, area)`.",
+  "check": {
+   "verdict": "real",
+   "harm": "Visible fault and rare: it needs a scale rise while a window is maximised whose old place lies beyond the new width or height. The window comes back with two clicks on its task button (minimise, then activate, which runs keep_title), or by choosing it again with Alt+Tab.",
+   "why": "keep_inside (output.rs:36-41): for a maximised window only w.maximize(area), and maximize (stack/src/window.rs:252-256) leaves an existing restore rectangle alone. toggle_maximize (windows.rs:268-284) calls unmaximize, which sets pos from restore (window.rs:267-270), then style, without keep_title or inside. The double click on the title (pointer.rs:107-109), the button (pointer.rs:459) and the menu (press.rs:190-196) all call activate before the toggle or not at all, so keep_title does not run afterwards. Only the unplug path moves the restore rectangle (move_window, output.rs:95-98).",
+   "proof_test": "Beside a_maximized_window_fills_the_smaller_output (tests_moved.rs:792): placed s1 with restore = [1000,100,300,200], OutputChanged X to 640x400, then wm.toggle_maximize(\"s1\"). Assert pos[0] + 64 <= 640. Today pos is [1000,100]."
+  },
+  "number": 40,
+  "second_report": []
+ },
+ {
+  "area": "xp",
+  "title": "A program that starts maximised opens on the first screen, and Restore puts it into the corner",
+  "file": "plugins/chora-xp/src/wm/windows.rs",
+  "line": 279,
+  "scenario": "With two screens, work on the second one and start a program that remembers its maximised state (browser, LibreOffice). It asks for maximize before its first buffer. At that moment its rectangle is position [0,0] with a placeholder size, so `screens.at` picks the screen at the origin, and the window opens maximised on the first screen and not where the pointer is. `resized` then skips the placing of a new window because it is maximised, so its restore position stays [0,0]. A click on Restore puts it at the top left corner of the first screen, over the desktop icons. New windows that are not maximised do open on the pointer's screen.",
+  "harm": "visible fault",
+  "cause": "`toggle_maximize` takes the output from the rectangle of a window that has not been placed yet. The code that places new windows runs only for windows that are not maximised.",
+  "fix": "In `toggle_maximize`, for a window that is not `shown` yet, take the usable area of the home screen (`self.home()`) and store a normal cascade place there as its restore position.",
+  "check": {
+   "verdict": "real",
+   "harm": "Visible fault with two screens: the window opens maximised on the screen at the layout origin and not under the pointer, and it has to be moved. The second half also happens on the laptop alone: the first Restore puts the window at [0,0], over the desktop icons, instead of the normal place for a new window. The title bar stays in reach.",
+   "why": "A maximize before the first commit is kept and sent right after surface.created (handlers.rs:211, protocols.rs:62-69), so xp gets it after adopt and before a size. Window::new has pos [0,0] and size None. toggle_maximize (windows.rs:279) takes screens.at(rect()), which is the screen that holds [0,0] (else the first), and not home(). maximize stores restore [0,0,0,0]. On the first size, resized (windows.rs:107-124) skips places.place because the window is maximised and sets shown = true. After Restore the next size is no longer `first`, so pos stays [0,0]. The fix 7118d071b for new windows on the pointer's screen covers only the not maximised branch; the test a_maximized_window_comes_back_on_its_own_output covers only a restart.",
+   "proof_test": "In pointer/tests.rs with two_screens(): own_window s1 with shown=false, size=None, pos=[0,0]; wm.pointer_output = Some(\"Y\"). Call wm.request(\"s1\", Maximize), then wm.resized(\"s1\", size of the maximised client). Assert that pos[0] is the x of Y. Then request Unmaximize and resized(\"s1\",[300,200]), and assert that pos is inside Y and right of its icon strip. Both are red today."
+  },
+  "number": 41,
+  "second_report": []
+ },
+ {
+  "area": "xp",
+  "title": "Super+D on another desktop jumps back to the first one and does not show the desktop",
+  "file": "plugins/chora-xp/src/wm/press.rs",
+  "line": 350,
+  "scenario": "1. On desktop 1 with open windows, press Super+D; they minimise. 2. Go to desktop 2 (Ctrl+Alt+Right), where other windows are open. 3. Press Super+D to see the desktop there. xp takes it as the second half of the first press: it turns back to desktop 1 and restores its windows, while the windows of desktop 2 stay open.",
+  "harm": "visible fault",
+  "cause": "`toggle_desktop` filters `shown` by the current desktop but builds `away` from the windows of all desktops, and `self.hidden` is one list for all four. The plan is therefore `Back`, and `activate` turns to the desktop of each hidden window.",
+  "fix": "Filter `away` by `w.desktop == self.desktop` as `shown` is, so that windows hidden on another desktop do not make the plan `Back`.",
+  "check": {
+   "verdict": "real",
+   "harm": "Visible fault: the view jumps to the other desktop and its windows come back. Nothing is lost, and a second Super+D after going back to desktop 2 works. It also hits `Show the Desktop` in the taskbar menu.",
+   "why": "press.rs:343-364: `shown` is filtered by w.desktop == self.desktop, `away` is not. self.hidden is one list that is written and cleared only here. desktop_plan (wm.rs:619-631) returns Back as soon as one hidden window anywhere is still minimised. activate (windows.rs:171-181) then calls turn_to(desktop) for a window of another desktop. No desktop switch clears self.hidden. The one test (wm.rs:968) covers only the pure plan without desktops.",
+   "proof_test": "Wm test: s1 on desktop 0 and s2 on desktop 1, both shown. toggle_desktop() on desktop 0, turn_to(1), toggle_desktop(). Assert wm.desktop == 1, s2 minimised and s1 still minimised. Today wm.desktop is 0 and s2 is not minimised."
+  },
+  "number": 42,
+  "second_report": []
+ },
+ {
+  "area": "xp",
+  "title": "With the auto-hide taskbar, windows that hang over a screen edge jump inside each time the bar shows or hides",
+  "file": "plugins/chora-xp/src/wm/output.rs",
+  "line": 21,
+  "scenario": "1. Turn on \"Auto-hide the taskbar\" in Taskbar and Start Menu Properties. 2. Drag a window partly over the right or lower edge, or across the border of two screens; xp lets it stay there. 3. Move the pointer to the bottom edge so that the taskbar slides in, or away so that it hides. The window is moved, and shrunk if it is too big, until it lies wholly inside one screen. This happens at every show and hide, although xp's own usable area has not changed.",
+  "harm": "visible fault",
+  "cause": "The bar changes its reserve with `output.reserve`, so the core sends `output.changed` with a new work area. `output_changed` calls `keep_inside` for every window of the output without comparing the usable area before and after `resize`.",
+  "fix": "In `output_changed`, remember `screen.usable()` before `screen.resize(output)` and call `keep_inside` only when it differs afterwards.",
+  "check": {
+   "verdict": "real",
+   "harm": "Visible fault, only with auto-hide on (it is off by default). A window moves once into its screen at the next show or hide and then stays, so it repeats only after the person hangs it over the edge again. A window across two screens cannot be kept while auto-hide is on.",
+   "why": "auto_hide and rest call reserve_bars, which sends output.reserve with 30 or 2 (panel.rs:306-318, 331-338, 347-365; test a_hiding_taskbar_has_its_room_on_the_output_while_it_shows). ipc_reserve calls output_changed (crates/chora/src/output.rs:349), and since work_area and default_work_area shrink with the reserve (:270-282), the output differs from told_outputs and OutputChanged goes out. xp adds its own reserve back (dispatch.rs:91, wm.rs:640), so its area is the same as before. output_changed (output.rs:21-25) still calls keep_inside for every window, and window::inside (stack/src/window.rs:377) clamps the whole frame. A drop keeps only 64 px of the title bar in reach (wm.rs:840), so hanging over an edge is allowed.",
+   "proof_test": "In tests_moved.rs, output tests: placed s1 at [1100,100] with size [400,300] on X (1280x800), then send OutputChanged for X with the same area. Assert that wm.windows[0].pos is still [1100,100]. Today it is moved left until the frame fits. For the whole path, set wm.reserved[\"X\"]=30 and send work areas of height 770."
+  },
+  "number": 43,
+  "second_report": []
+ }
+]

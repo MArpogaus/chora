@@ -1,0 +1,92 @@
+[
+ {
+  "area": "mc",
+  "title": "Super+x closes the program of a hidden page when the page was turned while the chat field had the keyboard",
+  "file": "plugins/chora-mc/src/acts.rs",
+  "line": 228,
+  "scenario": "1. Page Terminal: foot has the keyboard and a job runs in it. 2. Super+a: the chat opens in the margin column and its field takes the keyboard (assistant.chat.keyboard on, so chat.keys is true). 3. Super+Right to a page with another window, for example a browser. keyboard_to (show.rs:226) returns no commands while chat.keys is true, so the core's focused surface is still the foot of the page before, which is now hidden. 4. Super+x, or Super+x on a plain page such as Agenda. close() takes the core's focused surface first and accepts any window of mc, so it sends Close to the hidden foot. The job in it dies, the window the person sees stays, and nothing on the screen says what was closed. The footer of the page says 'Close window' and means the visible one. give() (acts.rs:276) picks its window the same way and would send the hidden window to the other look. Found by reading, not run; the only close test sets no focus and no chat.",
+  "harm": "loses work",
+  "cause": "close() and give() trust the core's focused surface, but keyboard_to deliberately leaves that surface on the old page while the chat field has the keyboard.",
+  "fix": "In close() and give(), accept the focused surface only when it is the window of the current scene or a dock that shows, and otherwise use the window of the current scene.",
+  "check": {
+   "verdict": "real",
+   "why": "I followed every step and found no guard. (1) The chat field is a layer surface. set_layer_focus (crates/chora/src/state.rs:1239) never touches scene.focused, and update_focus (state.rs:1326-1345) only lets the clicked layer win over the window, so scene.query with focused=true still names s1. (2) assistant.chat.keyboard {on:true} sets chat.keys (methods.rs:143). (3) Super+Right with the chat open is a supported path: tests/gate-mc-paths.sh:420-446 turns the page and then checks that typed text still reaches the chat field. show() calls keyboard_to (show.rs:225), which returns no commands while chat.keys is set, so the core keeps s1 focused. Hiding a scene (visible=false) drops no focus: state.rs has focus(None) only for detached, freed or reserved surfaces and similar, and ipc/query.rs filters on focused, not on visible. (4) Super+x (mc.yaml:178) goes through perform.rs:215 to Host::close (acts.rs:222-237). There ours() accepts any value of self.windows, hidden or not, so Close{s1} is sent, and Effect::Close calls send_close. The footer reads 'Close window' because of windows.contains_key(shown scene) (region/items.rs:348), so it means the other window. give() (acts.rs:276) also takes focused_surface() first, and Windows::has (main.rs, impl Windows) accepts hidden windows. The only close test (acts/tests.rs:204) sets no focus.",
+   "harm": "Loses work, as claimed: a terminal with a running job gets xdg close although another page shows. It needs the chat field to hold the keyboard, a page turn, then Super+x. The same happens after a click on the page with the chat still open, because FocusNode leaves scene.focused on the hidden window. A program that asks before it closes only shows its question on a hidden page. For give(), the hidden window moves to the other look but is not lost.",
+   "proof_test": "In plugins/chora-mc/src/acts/tests.rs, modelled on a_page_with_a_window_has_a_door_that_closes_it: create surfaces s1 and s2, insert windows terminal=s1 and morning=s2, show(\"terminal\", true) so the model focuses s1. Set mc.chat = Chat{open:true, keys:true}, show(\"morning\", true), then close(). Assert that the last recorded close is s2; today it is s1. Second case: turn to agenda, which has no window, and assert that no close is sent. Do the same for give() with the recorded window.give."
+  },
+  "number": 48,
+  "second_report": []
+ },
+ {
+  "area": "mc",
+  "title": "When the HUD host dies with the chat open, mc keeps chat.open and chat.keys, and typed keys go to the program of a hidden page",
+  "file": "plugins/chora-mc/src/methods.rs",
+  "line": 163,
+  "scenario": "1. A program's page shows, Super+a, the chat field has the keyboard. 2. chora-assistant crashes or is restarted (Restart=on-failure, 1 s). client_gone handles only VOICE and SERVER, so chat.open and chat.keys stay true. 3. The new host starts closed, and its restyle and step paths return early for a closed chat, so it never emits open=false or keyboard=false. The assistant.ready arm of mc resets only the spoken line and the theme. 4. The margin column keeps an empty Chat box in place of the keys and the notices. The core has given the keyboard back to the program. 5. Super+Right: keyboard_to returns no command because chat.keys is true, so the new page or window gets no keyboard, and everything typed, Return included, goes to the program of the page before, which is hidden. 6. Super+a opens a new chat, but mc returns early (open == chat.open) and slot_sent is unchanged, so the new host is not told the box and draws the chat outside the column. A click on 'Esc Close' recovers it. Found by reading, not run.",
+  "harm": "blocks",
+  "cause": "client_gone has no arm for ASSISTANT, although chora-tiling clears its panel on the same event.",
+  "fix": "In client_gone, on ASSISTANT with chat.open or chat.keys set, reset chat to its default and slot_sent to None, render, and apply keyboard_back().",
+  "check": {
+   "verdict": "real",
+   "why": "client_gone (methods.rs:163-176) has arms for VOICE and SERVER only. The core emits client.disconnected at the close of the connection, also inside the resume grace (crates/chora/src/ipc/closing.rs:86-98), so mc does hear it and drops it. Only three places change chat.open or chat.keys: chat_drawer, the keyboard event, and lifecycle for a window the person asked for (windows.rs:39). The new host stays silent: chat_restyle returns for a closed chat (host.rs:605), announce_keyboard reports only changes from its own initial false (host.rs:51), and chat_step returns when the chat is closed. The assistant.ready arm (methods.rs:151) resets line_sent and the theme only. When the field goes, update_focus gives the keyboard back to the focused window, and the next page turn sends nothing because keyboard_to sees chat.keys. On the next Super+a, chat_drawer returns at open == self.chat.open (methods.rs:230) and send_slot sees an unchanged box (region.rs:664-672). The new host's slot is None, so it draws the chat outside the column.",
+   "harm": "Overstated as a standing block. It needs a crash or restart of chora-assistant while the chat is open and its field has the keyboard. Until then the column shows an empty Chat box, and after a page turn typed text goes to the program of the page before, unseen, Return included. It recovers with a click on 'Esc Close', with Escape while a page has the keyboard, or by opening and closing the chat once: chat.hide on the new host announces open:false because its last announcement is None. Rare, but typing into a hidden terminal is serious when it happens.",
+   "proof_test": "Unit test in plugins/chora-mc/src/main.rs beside the_keyboard_waits_for_the_chat_and_goes_to_the_page_after: show agenda with window s1, send chat_event(\"assistant\", true, \"test\") and assistant.chat.keyboard {on:true}, then Event::ClientDisconnected{name:\"assistant\"}. Assert !mc.chat.open and !mc.chat.keys, that slot_sent is None or a null box was sent, and that keyboard_to(\"morning\", Some(\"s2\")) gives s2. Gate: in tests/gate-mc-host.sh, kill the host with the chat open, start it again, turn the page, and check which surface is focused and that the reopened chat lies inside the column."
+  },
+  "number": 49,
+  "second_report": []
+ },
+ {
+  "area": "mc",
+  "title": "One unread mail with a wrongly encoded header, or an org file that is not UTF-8, stops the Agenda and Morning pages and restarts the collector for ever",
+  "file": "plugins/chora-mc/collectors/morning.py",
+  "line": 232,
+  "scenario": "Without notmuch, with ~/Maildir or MC_MAIL set: an unread mail has the subject '=?utf-8?Q?Gr=FC=DFe?=' (Latin-1 bytes labelled utf-8, common in spam) or an unknown charset. header() then raises UnicodeDecodeError or LookupError (I ran the same make_header/decode_header line on these subjects and got both). mail_of_files catches only OSError and mailbox.Error, so the script ends before its first choractl call. mail() runs before the loop that sends the agenda, so no panel is filled: after login the Agenda page says 'Nothing planned today.' although there are appointments, and later in the day it keeps old entries, until that mail is read. The same happens without Emacs when gtd.org holds one Latin-1 umlaut: read_text at line 116 raises UnicodeDecodeError, and line 117 catches only OSError. chora-mc-morning.service has Restart=on-failure and RestartSec=2, and one cycle of over 2 s stays under systemd's default limit of 5 starts in 10 s, so it probably loops all day on battery.",
+  "harm": "blocks",
+  "cause": "Decoding errors are ValueError or LookupError and are not caught per source, and one failing source ends the run before the agenda is sent.",
+  "fix": "Decode with replacement in header() (fall back to the raw text on ValueError or LookupError) and read org files with errors='replace'. Send the agenda calls before mail and weather are read.",
+  "check": {
+   "verdict": "real",
+   "why": "I called the shipped functions (imported, no session): mail_of_files on a Maildir with the subject =?utf-8?Q?Gr=FC=DFe?= raises UnicodeDecodeError, and org_day on a Latin-1 file raises UnicodeDecodeError. The header line alone raises LookupError for an unknown charset. header() at morning.py:232 has no guard, mail_of_files catches only OSError and mailbox.Error, and org_day catches only OSError. main() computes lead, weather, mail(), overnight and reading before the loop that calls choractl, so nothing is sent, including the agenda calls. A raw 8-bit header without encoded words is fine, as it comes out with replacement characters. Restart: chora-mc-morning.service is a oneshot with Restart=on-failure and RestartSec=2. The default limit is 5 starts in 10 s, and the sixth start comes after five cycles of more than 2 s, so after 10 s. By that arithmetic the limit never trips and it loops (not run under systemd). tests/test_morning.py has no case with a bad encoding.",
+   "harm": "It blocks the Agenda and Morning pages, not the session. After login Agenda says 'Nothing planned today.' although there are appointments, until the mail is read or the file is converted. A new python start and a read of the whole mailbox follow about every 2 s, on battery too. The condition is narrower than the title: for mail, no notmuch and a ~/Maildir, or MC_MAIL set; for org, no working Emacs. With notmuch and Emacs, neither path runs.",
+   "proof_test": "tests/test_morning.py: in class Mail, add raw bytes with 'Subject: =?utf-8?Q?Gr=FC=DFe?=' and with '=?foo-8?Q?x?=' to a Maildir, and assert that mail_of_files returns 'Mail, 2 new' without raising. In class Org, write a file in latin-1 with an entry of today and assert that org_day returns it. A third test patches mail() to raise and asserts that main() with --agenda --print still prints the agenda panel."
+  },
+  "number": 50,
+  "second_report": []
+ },
+ {
+  "area": "mc",
+  "title": "A helper's question that arrives while the settings are open over a program leaves the keyboard on the page, not in the program",
+  "file": "plugins/chora-mc/src/methods.rs",
+  "line": 125,
+  "scenario": "1. Page with a program that has the keyboard. 2. Open the settings with their key: sheet_takes_keyboard moves the keyboard to the page node and remembers the window in sheet_window. 3. The voice agent asks something (voice.confirm). question_changed sets rows = None directly, so the settings vanish without sheet_gives_keyboard. 4. The person answers and types on in the program they see: the letters are lost, Left and Right turn the page away, and Escape runs back(), which leaves for the page before. Only Return, a click or a page switch gives the program its keys. page_keys_work() is false while sheet_window is set, so the key list shows the keys of the window, which is wrong. If the settings had brought back a hidden margin column, it also stays shown. Found by reading, not run; the tests cover rows_close and a question separately, not together.",
+  "harm": "blocks",
+  "cause": "The question drops the settings by clearing the field in place of closing them, so the borrowed keyboard and column are never returned.",
+  "fix": "Call self.rows_close()? in question_changed in place of self.rows = None.",
+  "check": {
+   "verdict": "real",
+   "why": "rows_toggle calls sheet_takes_keyboard (rows.rs:238), which records sheet_window and sends Focus None plus FocusNode of the page. question_changed (methods.rs:115-127) then sets self.rows = None directly and renders. It calls neither rows_close nor sheet_gives_keyboard, and sheet_window stays Some. All other ways out handle it: rows_close, step_to (show.rs:274), and chat_drawer, which clears sheet_window and calls keyboard_back at the close. The HUD host sends no Focus or FocusNode command for its card (none in plugins/chora-assistant/src), so neither the question nor its answer moves the keyboard or triggers sheet_goes. Afterwards page_key gets the letters and drops them, Left and Right turn the page, and Escape reaches back() (methods.rs:317), since rows is None and keys is Six. page_keys_work() is false because sheet_window is set (methods.rs:371), so the key list shows the wrong keys. Rows.column is lost, so a column that the settings brought back stays shown.",
+   "harm": "Overstated: a visible fault, not a block. It needs a helper's question in the short time that the settings are open over a program. Typed letters are lost and Escape or an arrow leaves the page. One Return, a click into the window or a page turn gives the keyboard back, and nothing in the program is lost. A hidden column that comes back stays until it is toggled.",
+   "proof_test": "plugins/chora-mc/src/rows/tests.rs, from a_window_gives_the_keyboard_to_the_rows_and_has_it_back: insert window s1 for agenda, set core_focus to s1, rows_toggle(), then mc.follow(\"voice.confirm\", \"voice\", <a valid question>). Assert mc.rows.is_none(), mc.sheet_window.is_none() and mc.focus.surface == Some(\"s1\"). Second case: toggle Region::Right off first, open the rows, ask, end the question, and assert column_box().is_none()."
+  },
+  "number": 51,
+  "second_report": []
+ },
+ {
+  "area": "mc",
+  "title": "After the laptop wakes, Agenda, Morning and the footer show the entries of the day before for up to 15 minutes",
+  "file": "flavors/mc/chora-mc-morning.timer",
+  "line": 8,
+  "scenario": "1. In the evening the collector fills the pages, and the lid is closed five minutes later. 2. The next morning the lid is opened. The timer has only OnActiveSec and OnUnitInactiveSec=15min, which count on the monotonic clock, and that clock stands still during suspend, so about 10 minutes still remain. 3. The header clock shows today's date, but the Agenda page, 'The day', the lead and the footer's next entry are those of yesterday, with nothing that says so. A first appointment in that time is missing. The same gap follows a restart of chora-mc alone: panel contents are not kept, so Agenda says 'Nothing planned today.' until the timer runs again. Found by reading the unit, not run on a machine that suspends.",
+  "harm": "visible fault",
+  "cause": "The refresh is tied only to a monotonic interval; neither the wake, the change of the date nor a new start of mc triggers the collector.",
+  "fix": "Use OnCalendar=*:0/15 in place of OnUnitInactiveSec (a calendar timer that passed during suspend fires on wake), and start chora-mc-morning.service from chora-mc.service with ExecStartPost=-systemctl --user start --no-block.",
+  "check": {
+   "verdict": "real",
+   "why": "flavors/mc/chora-mc-morning.timer:7-8 has only OnActiveSec=1 and OnUnitInactiveSec=15min, with no OnCalendar and no WakeSystem. systemd runs monotonic timers on CLOCK_MONOTONIC, which stands still during suspend, so the remaining time continues after the wake. Nothing else fills the pages: a search of plugins/chora-mc, flavors and services for a resume, sleep or midnight trigger finds none, and mc keeps the lines it was given (content.rs:71-93, replace_panel) without a date. The restart case holds too. panel.set changes only memory, scene::save is called for scene.save and not for panel.set, chora-mc.service has Restart=on-failure, and the timer does not depend on it, so 'Nothing planned today.' (scenes/agenda.yaml:8) shows until the next run. Read from the units, not run through a real suspend.",
+   "harm": "A visible fault as claimed, once a morning for the rest of the interval, up to about 15 minutes plus the timer's accuracy of 1 minute. It is misleading rather than only stale: yesterday's appointments stand under today's date in the header, and an early appointment can be missed. The same delay follows midnight and a crash of chora-mc.",
+   "proof_test": "tests/flavor-units.py: for the timer of mc, demand an OnCalendar= line, since a timer with only monotonic settings stands still in suspend, and demand that a start of chora-mc.service starts chora-mc-morning.service. Both are red today. Real proof on the laptop: run the service, then 'rtcwake -m mem -s 1200' and look at 'systemctl --user list-timers chora-mc-morning.timer' and the last start of the service directly after the wake."
+  },
+  "number": 52,
+  "second_report": []
+ }
+]

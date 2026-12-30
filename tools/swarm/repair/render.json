@@ -1,0 +1,124 @@
+[
+ {
+  "area": "render",
+  "title": "Menus of a tiled window are cut off at the edge of its tile, in the picture and for clicks",
+  "file": "crates/chora/src/handlers.rs",
+  "line": 618,
+  "scenario": "Default tiling config (radius 10, plugins/chora-tiling/src/config.rs:278). 1. Open two or three windows so that one is a small tile, e.g. a terminal or file manager in the stack, not maximized. 2. Right-click near the bottom or right edge of that tile, or open a combo box or submenu there. 3. The core places the xdg_popup against the area of the whole output (popup_area -> scene_area_at), so the client is told that the menu fits and does not flip or slide. 4. The surface node sits under the group tc-ID with a clip. That group is a layer whose texture has exactly the size of the tile, and Window::render_elements draws the popups into the same layer. So all of the menu beyond the tile is missing. 5. The hit test cuts at the same clip (render/picking.rs:245, hit_cut), so a click where the missing rows should be goes to the neighbouring window or closes the menu. The rows cannot be reached with the pointer until the window is maximized or the tile grows. Found by reading, not run. No test covers a popup under a clip; there are only tests for planes and 3D contexts. Not in the known lists.",
+  "harm": "blocks",
+  "cause": "popup_area limits popups to the window only under a turned plane. Under a clipping ancestor it still uses the output area, while the renderer and the hit test cut popups together with the window body.",
+  "fix": "Smallest: in popup_area, intersect the area with the clip rectangles of the window's Placed entry (as the under_plane branch does), so menus flip and slide into the tile. Complete, and needed for menus larger than the tile: draw and hit-test the popups of a surface outside the clips of its ancestors.",
+  "check": {
+   "verdict": "real",
+   "why": "I followed the whole chain and found no guard. Area: crates/chora/src/handlers.rs:618-631 limits popups to the window only if under_plane, which means !transform.is_plain() (render/picking.rs:23-28). A tile is a plain translation, so it gets scene_area_at, the area of the whole output. Scene: plugins/chora-tiling/src/wm.rs:819/805 (tiles) and wm.rs:1337-1376 (floating windows) give radius 10 (config.rs:278). commands.rs:226-251 then sets clip and size on tc-ID, the parent of the surface. Only the Max and Fullscreen layouts and maximized or fullscreen windows have radius 0 (wm.rs:888-891, 1348). Draw: a clip makes a layer (crates/chora-scene/src/node.rs:336-347). render.rs:767-793 draws it from a texture of exactly props.size (render/textures.rs:50-64). The surface inside is drawn by smithay Window::render_elements, which puts the popups into the same elements (smithay src/desktop/space/wayland/window.rs:88-140), so everything beyond the tile falls off the texture. Input: scene.rs:742-745 hands the clip to the descendants, and picking.rs:245-250 rejects any point outside it before surface_under is asked. docs/api.md:67 documents clip as cutting the node and its descendants, but nothing says that menus of tiled windows may be cut. docs/api.md:138 states the popup rule only for planes. The only popup_area test (render/planes.rs:285-308) covers a plane and an unclipped window. It is not in known-issues.md or in the known lists.",
+   "harm": "Blocks, in part. Any menu, combo box, submenu or tooltip that reaches past its tile loses the rows outside, in the picture and for the pointer, and a click there can dismiss the menu. The worst case is small stack tiles and small floating dialogs, which are clipped too. A lone tile that fills the screen is hardly affected. Ways around it: maximize the window, use the max layout, use the arrow keys, or set look.radius to 0.",
+   "proof_test": "Core test beside the_popup_area_of_a_window_under_a_plane_is_its_geometry in render/planes.rs. Attach s1 (100x80) under a group with size [100,80], clip {radius:10} and translate [200,100] on an 800x600 output. (a) Smallest fix: open wayland.menu at ((80,60),(40,30)) and expect popup_geometry Some([60,50,40,30]); today it is [80,60,40,30]. (b) Complete fix: attach a buffer to the popup, capture the output and expect popup pixels at (310,170), then move the pointer there and expect an Enter on the popup; today there is neither."
+  },
+  "number": 10,
+  "second_report": [
+   {
+    "title": "Tiling cuts the menus of a program at the edge of its tile",
+    "scenario": "1. Tiling with the default look (`look.radius` 10) and two or more windows, or a small floating dialog. 2. Open a menu longer than the space left in the window: the Firefox main menu in a half-height tile, a combo box in a small GTK or LibreOffice dialog, or a context menu near the lower or right edge. 3. The core places the popup within the whole output (`popup_area` in handlers.rs gives the window's geometry only under a plane, and this window has a plain transform). 4. The popup draws as part of the surface node, inside clip node tc-ID, which has the size of the tile. The part outside the tile is not drawn, and `hit_cut` (render/picking.rs) refuses the pointer there. The entries beyond the edge can be neither seen nor clicked. A click where they should be goes to the neighbour and closes the menu. Found by reading, not run; the popup tests cover windows under a plane, not a flat window in a clip.",
+    "cause": "The clip that rounds the corners holds the surface node, and the popups are elements of that node. The positioner is still given the output as its area, so it does not slide or shrink the menu into the tile.",
+    "fix": "In the core, draw and hit the popups of a surface outside the clips of its ancestors when its transform is plain. The smaller stopgap is to have `popup_area` return the box of the innermost clip, so that menus slide or resize into the tile, but a menu bigger than the tile then stays cut."
+   }
+  ]
+ },
+ {
+  "area": "render",
+  "title": "A GPU reset ends the session or leaves a dead screen",
+  "file": "crates/chora/src/backend/tty.rs",
+  "line": 164,
+  "scenario": "1. A web page, video or game hangs the AMD GPU and amdgpu resets it. 2. The GL context of chora is lost with it. 3. The next frame of chora submits on that context. From memory of Mesa, not checked here: the radeonsi winsys calls abort() for a context that was not created as robust, so chora dies and every open program loses its display. If the driver does not abort, render and draw only log the error and schedule the next frame on the same dead context, so the screen never comes back. Read in the code: the smithay context creation (src/backend/egl/context.rs, 240-303) sets no robustness or reset-notification attribute, and neither chora nor smithay queries the reset status or rebuilds the renderer. How often this laptop resets its GPU is unknown.",
+  "harm": "dead session",
+  "cause": "The EGL context is made without robust access and reset notification, and the tty backend has no path that rebuilds the GpuManager and the textures after a lost context.",
+  "fix": "Create the context with EGL_EXT_create_context_robustness (lose context on reset), check the reset status after a failed or finished frame, and on a reset rebuild the GPU manager and drop all GL caches. This is not a small change; the robust context alone at least avoids the abort.",
+  "check": {
+   "verdict": "real",
+   "why": "smithay src/backend/egl/context.rs:241-296 sets only the version, debug, flags=0 and priority attributes. A grep for robust, reset_notif and ResetStatus in smithay src and in chora finds no use. chora takes that path at backend/tty.rs:164 (Gles::with_context_priority) through multigpu/gbm.rs:186. The part claimed from memory I checked in the Mesa 25.2.8 binary installed here (libgallium-25.2.8): the branch for 'The CS has cancelled because the context is lost. This context is innocent.' calls the function at 0xa64ad0. That function prints the message and calls abort() at 0xa64b9b, unless a context flag (0x40 at offset 0x2c) is set, which from my knowledge of the Mesa source is allow_context_lost of a robust context. So an innocent compositor aborts too. chora has no recovery: tty.rs:745-749 only logs render errors, and tty.rs:865-870 resets the DRM state only for DrmError::TestFailed, not GL. chora@.service has no Restart, and the clients would lose their display in any case.",
+   "harm": "Dead session with loss of unsaved work, but only for a reset that loses chora's own context: a full GPU reset with VRAM loss, or chora being the guilty context. A soft recovery or a per-ring reset that hits only the guilty program should leave chora alive (from knowledge of amdgpu, not checked). With this Mesa it is the abort, not the dead screen. How often it happens on this laptop is unknown. A robust context alone would only swap the abort for a frozen picture; it has to come with a rebuild of the renderer.",
+   "proof_test": "No unit test without a GPU can show the loss itself. A gate on the real AMD machine can: start chora on a spare VT with a client, trigger a reset through /sys/kernel/debug/dri/N/amdgpu_gpu_recover (root), and check that the chora process still lives and that the next screen.capture shows the client. Today the journal shows 'amdgpu: The CS has cancelled because the context is lost' and SIGABRT. After a fix, a cheap unit guard is to query GL_RESET_NOTIFICATION_STRATEGY on the renderer and expect LOSE_CONTEXT_ON_RESET."
+  },
+  "number": 11,
+  "second_report": []
+ },
+ {
+  "area": "render",
+  "title": "Text of tiled windows is blurred at a fractional output scale",
+  "file": "crates/chora/src/mesh.rs",
+  "line": 830,
+  "scenario": "1. Set the internal screen to scale 1.25 or 1.5 (docs/configuration.md:2113 shows `output eDP-1 enable scale 1.25`). 2. Open windows in tiling with the default radius 10: every window that is not maximized or fullscreen sits under a clip group, which is a layer drawn from a texture. 3. Tiles sit on whole logical pixels, so at 1.25 three of four x or y positions, and at 1.5 every odd one, fall between physical pixels. project() puts the quad at hx * scale and hy * scale unrounded, while the texture size is rounded (pixel_size: 516 pixels for a quad of 516.25). 4. The linear filter resamples the whole window, so text is soft, differently for each tile, and turns sharp once the window is maximized (radius 0, no layer). Surfaces outside layers and image cells round to physical pixels. The only sharpness test at 1.25 is for image nodes. Found by reading, not run.",
+  "harm": "visible fault",
+  "cause": "A layer with a plain transform is drawn at unrounded physical corners and an unrounded size, although its texture has a whole number of pixels.",
+  "fix": "For a layer with a plain transform of unit scale and no mesh, round the physical origin and draw the quad at exactly the size of its texture, as cell_area does for images.",
+  "check": {
+   "verdict": "real",
+   "why": "mesh.rs:833-841 and 836-840 put the vertices at hx*scale and hy*scale without rounding; only the bounding box is rounded (mesh.rs:982-990). The texture is rounded (pixel_size, mesh.rs:609-613), and the surface inside it is rounded to whole texture pixels (render.rs:892-898). MeshElement::draw (mesh.rs:1109-1141) sends the unrounded vertices to gl::draw, which sets LINEAR for both filters (gl.rs:228-230). The PLAIN shader takes one linear sample at that place (gl.rs:125-127). I found no snapping: rim.rs only adds strips to slanted edges, and texture_scale gives the output scale for a plain transform (textures.rs:12-27). The default look hits it at once: outer gap 12 plus border 2 puts the first tile at x=14, which is 17.5 physical pixels at scale 1.25, the worst half-pixel blend. At scale 1.5 it depends on the tile (14 gives 21, an odd position gives .5). Windows without a clip are drawn as surfaces at a rounded origin and are sharp. The only sharpness test at 1.25 uses an unclipped image (render/sampling.rs:102-109).",
+   "harm": "Visible fault, all day long, if the internal screen runs at 1.25 or 1.5 in the tiling look: soft text in most tiled and floating windows, different per tile, and sharp when maximized. No fault at scale 1 or 2. The example for eDP-1 in docs/configuration.md:2113 is 1.25.",
+   "proof_test": "In render/sampling.rs with world(1.25): put the checkerboard image (512 px, size 409.6 at [0,0]) into a group with size [420,420], clip {radius:10} and translate [14,14], and expect region(...).1 > 120 as in an_image_of_whole_physical_pixels_at_a_fractional_scale_stays_sharp. Today the half-pixel offset averages neighbours and the deviation falls to near 0. A second case at translate [16,16] (20.0 px) with a size of whole physical pixels isolates the position from the size error."
+  },
+  "number": 12,
+  "second_report": []
+ },
+ {
+  "area": "render",
+  "title": "The click point of theme cursors is off at any output scale above 1, and the cursor is blurred",
+  "file": "crates/chora/src/cursor.rs",
+  "line": 154,
+  "scenario": "1. Run the output at scale 1.25, 1.5 or 2. 2. Move the pointer over text in a client that uses cursor-shape, or over anything that shows a named cursor: the text beam, crosshair and resize cursors have their hotspot near the middle of the 24 px image. 3. The buffer has scale 1 and no given size, so smithay draws it at 24 * scale physical pixels, but named() subtracts the hotspot in unscaled raster pixels. For a hotspot of 12 the picture sits 3, 6 or 12 physical pixels right of and below the real point at scale 1.25, 1.5 or 2, so the caret or drag edge lands beside the place that the beam shows. The arrow, with its hotspot near 0, is almost right. The 24 px raster is also enlarged, so all theme cursors look soft. Cursors that a client draws itself scale the hotspot correctly.",
+  "harm": "visible fault",
+  "cause": "named() gets no scale: position is in physical pixels and the image is enlarged by the output scale, but the hotspot is not.",
+  "fix": "Pass the scale to named() and subtract image.hotspot.to_f64() times the scale. For sharpness, load the theme image nearest to size * scale and give the element its logical size.",
+  "check": {
+   "verdict": "real",
+   "why": "cursor.rs:112 turns the position into physical pixels, and cursor.rs:154 subtracts image.hotspot.to_f64() unscaled. The buffer is made with scale 1 (cursor.rs:86) and from_buffer gets size None (cursor.rs:155-163). smithay therefore takes the raster size as the logical size (renderer/element/memory.rs:497-499) and draws size.to_physical(scale) (memory.rs:523-527), so the picture grows and the hotspot does not. The branch for client surfaces does scale it (cursor.rs:124). The caller tty.rs:818-826 passes view.scale and corrects nothing. The image is chosen by XCURSOR_SIZE or 24 only (cursor.rs:46-49, 80), so the scale never picks a larger raster, although ModernXP, for example, ships 32, 64 and 96.",
+   "harm": "Visible fault at any scale above 1. The offset is hotspot*(scale-1) physical pixels right of and below the true point. With a 12 px hotspot that is 3, 6 or 12 px at 1.25, 1.5 or 2. In the ModernXP files, which the XP session uses, the text beam has hotspot (6,10) and the crosshair (13,13), so the beam is off by up to 6 and 10 px at scale 2. The arrow (3,4) is off by at most 4. Clicks themselves go to the right point; only the picture lies. The soft enlarged cursor is cosmetic.",
+   "proof_test": "Unit test in cursor.rs with Core::with_renderer: insert a CursorImage of 24x24 with hotspot (12,12) into Cursors.images under 'text', then call elements(renderer, Named(Text), cursors, (100,100), scale) for scales 1, 1.25, 1.5 and 2. Expect geometry(scale).loc + (12,12)*scale == (100,100)*scale within one pixel. At scale 2 the loc today is (188,188) instead of (176,176)."
+  },
+  "number": 13,
+  "second_report": [
+   {
+    "title": "On a scaled screen the theme cursor points beside the real click point and is blurry",
+    "scenario": "1. ZBook panel with output scale 2, or any scale other than 1, on the tty backend. 2. Move over a text field or a resize edge; clients that use cursor-shape, and the core's default cursor, go through `named()`. 3. `load()` takes the 24 px image with buffer scale 1, and smithay draws it at size times scale, so 48 physical px and blurry. 4. The hotspot, for example (12,12), is subtracted as 12 physical px instead of 24. The middle of an I-beam, cross or resize cursor then sits 12 physical px (6 logical) right of and below the point that gets the click, so text selection and thin edges are missed. Only the tty backend draws this cursor, so the headless and winit tests never see it. Found by reading, not run.",
+    "cause": "The image grows with the output scale but `position - image.hotspot.to_f64()` does not scale the hotspot. The branch for client cursor surfaces does scale it. The image is also chosen without regard to the output scale.",
+    "fix": "Multiply the hotspot by the output scale in `named()`. For sharpness, load the image nearest `XCURSOR_SIZE * scale` and pass its logical size to `from_buffer`."
+   }
+  ]
+ },
+ {
+  "area": "render",
+  "title": "A screenshot of a rotated screen over wlr-screencopy comes out turned",
+  "file": "crates/chora/src/screencopy.rs",
+  "line": 143,
+  "scenario": "1. Turn the second monitor by 90 degrees (output.configure or an output management client). 2. Take a picture of it with a client that uses wlr-screencopy, such as an older grim. 3. chora sends size and pixels after the output transform. From memory of these clients, not checked here: they expect the untransformed buffer and apply the wl_output transform themselves, so the picture is turned a second time and a region is taken from the wrong place. Clients of ext-image-copy-capture, such as newer grim, get Transform::Normal and are right.",
+  "harm": "minor",
+  "cause": "part() uses render::physical_size, which is already transformed, while the protocol has no field to say so and the wl_output announces a transform.",
+  "fix": "For wlr-screencopy frames, turn the picture and the region back into the untransformed orientation of the output before the copy.",
+  "check": {
+   "verdict": "real",
+   "why": "screencopy.rs:143 uses render::physical_size, which comes from output_area, and that applies current_transform().transform_size (output.rs:509-519). The pixels come from output_pixels with View::of (capture.rs:159-166), an upright picture in that same transformed size. The frame is sent with empty flags (screencopy.rs, Copy::serve) and there is no turn back anywhere. The wl_output announces the transform because output.rs:237-242 sets it with change_current_state. In wlroots the buffer has the untransformed size of the output, and grim and similar clients apply the wl_output transform themselves; that part is from my knowledge of both, not run here. image_capture.rs:141 sends Transform::Normal, so clients of ext-image-copy-capture are right. No test covers a transform; the only unit test uses no transform (screencopy.rs:272-303).",
+   "harm": "Minor. Only a rotated screen together with a client that still uses wlr-screencopy (grim before the ext protocol, OBS wlrobs, wf-recorder, an old xdg-desktop-portal-wlr) gives a turned or distorted picture. The normal landscape setup, the internal screen, and a current grim or portal over the ext protocol are not affected.",
+   "proof_test": "Extend the test in screencopy.rs: an output with mode 200x100 and Transform::_90 must give part(&output, None) == Some([0,0,200,100]); today it is [0,0,100,200]. For the pixels, a core test paints one red rect in the logical top left corner of an output turned by 90 degrees, copies it over wlr-screencopy and expects the red corner where the inverse of the output transform puts it."
+  },
+  "number": 14,
+  "second_report": []
+ },
+ {
+  "area": "render",
+  "title": "Shaders that use `time` move in visible steps after days of uptime",
+  "file": "crates/chora/src/gl.rs",
+  "line": 221,
+  "scenario": "1. Keep the session running (suspended time may not count) for three days. 2. Open the assistant, whose ring.frag computes fract(time / period), or a panel with chora-construct/glass.frag. 3. `time` is seconds since the first draw as f32: above 131072 s (1.5 days) its step is 1/64 s, above 262144 s (3 days) 1/32 s. The ring moves at about 32 steps a second or fewer instead of with each frame, and it gets worse until the core restarts.",
+  "harm": "minor",
+  "cause": "The uniform holds an ever-growing count of seconds in an f32.",
+  "fix": "Take the elapsed seconds as f64 modulo a long common period (for example 3600 s) before the cast to f32.",
+  "check": {
+   "verdict": "real",
+   "why": "gl.rs:220-221 passes START.elapsed().as_secs_f32(), which grows without a bound; START is a process-wide OnceLock (gl.rs:344) and nothing wraps it. layers.clock is None outside of recordings (mesh/passes.rs:170, mesh.rs clock doc). The shaders use the raw value: plugins/chora-assistant/ring.frag:31 and 36, plugins/chora-construct/glass.frag:63, 68 and 76. The step sizes in the claim are right: an f32 has a step of 1/64 s from 131072 s and 1/32 s from 262144 s.",
+   "harm": "Cosmetic, smaller than claimed. Up to three days of running time the step is at most 1/64 s, about one frame at 60 Hz, so at most a slight unevenness. After three days the small ring or the glass bars move at 32 steps a second, after six days at 16. Instant does not count suspended time on Linux, so a laptop that sleeps at night needs well over a week of one session without a logout. No work or input is affected.",
+   "proof_test": "Move the value into a pure function, for example shader_seconds(elapsed: Duration) -> f32, and test that for elapsed = 300000 s and 300000 s + 16 ms the results differ by 16 ms within 1 ms. With as_secs_f32 the difference is 0 or 31 ms. Also test that the wrap period (3600 s) is a multiple of the 1.2 s, 2.4 s and 2 s periods, so that the ring does not jump at the wrap. noise(time * 5.0) in glass.frag jumps once per wrap, which is acceptable."
+  },
+  "number": 15,
+  "second_report": []
+ }
+]

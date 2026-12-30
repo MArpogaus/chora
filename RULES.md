@@ -5,7 +5,7 @@ Sources: `archive/pm/STRATEGY.md` (log of rounds, verbatim orders), `archive/pm/
 
 ## 1. How work goes
 - **Decide, log, go** (12-07). Work alone, note each decision here or in PLAN.md, collect questions for when the owner is there.
-- **One session owns the code.** Helpers only search, review, test or play users; they never own a fix (12-14).
+- **One session owns the code.** Helpers only search, review, test or play users; sub-sessions may draft fixes on `swarm/*` (12-30), this session reads and takes them.
 - **Loop per change:** reproduce on the real path, red test, fix the cause (no visual tuning, no fixed wait, no workaround),
   the tests of the area, commit, push the session branch. One logical change per commit, paths staged by name.
 - **Test levels (12-26).**

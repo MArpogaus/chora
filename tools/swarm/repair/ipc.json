@@ -1,0 +1,177 @@
+[
+ {
+  "area": "ipc",
+  "title": "One failed accept on a sandbox socket (Flatpak) ends the whole compositor",
+  "file": "crates/chora/src/security.rs",
+  "line": 206,
+  "scenario": "Found by reading; I did not run chora. (1) Any Flatpak app runs. Flatpak made its Wayland socket through wp-security-context-v1, and chora put that listener into the event loop. (2) A program in that sandbox opens Wayland connections in a loop. These sockets have no cap, unlike the client sockets with 16. Each connection takes one descriptor of the core. (3) The core runs with the default soft limit of systemd user units, 1024: neither the core nor chora@.service raises it. At the limit accept() returns EMFILE. (4) smithay's SecurityContextListenerSource returns that error, calloop passes it out of EventLoop::run, and the `?` at lib.rs:161 ends chora. Every window and its unsaved work is gone, and the unit has no Restart. The same happens without malice: a client that leaks shm pools or dmabufs (the core holds a descriptor for each) brings the core near 1024, and the next connection of any Flatpak app ends the session.",
+  "harm": "dead session",
+  "cause": "The process_events of smithay's listener source returns every accept error except WouldBlock as an error of the source. calloop treats that as fatal to the loop. The IPC listener in ipc.rs:792 already handles this case ('pauses for a second instead of stopping the compositor'); the sandbox listener does not. The core also stays at the soft limit of 1024 descriptors.",
+  "fix": "Wrap the source in context_created in an own EventSource that turns an error of process_events into a log line and a pause of one second, as ipc_accept_all does, and cap the connections per sandbox socket. Raise the soft RLIMIT_NOFILE to the hard limit at start, with the old value restored for the startup command.",
+  "check": {
+   "verdict": "real",
+   "why": "Followed end to end by reading. security.rs:203-212 puts smithay's SecurityContextListenerSource into the loop unwrapped. Its process_events (smithay src/wayland/security_context/listener_source.rs) loops over accept() and does `Err(e) => return Err(e)` for everything except WouldBlock. calloop 0.14.5 loop_logic.rs:527 `disp.process_events(...)?` passes that out of dispatch and run (loop_logic.rs:669). hang.rs run_beating/run return it, and `hang::run(...)?` in lib.rs run() ends the process. No guard found: `rlimit|NOFILE` appears nowhere in the Rust, service or shell files. dist/session/chora@.service has no LimitNOFILE and no Restart, and chora-session then stops the session units. insert_client on this socket has no cap, unlike clients.rs with MAX_PER_SOCKET. The same class of error is handled for the IPC listener (ipc.rs ipc_accept_all: 'pauses for a second instead of stopping the compositor'), so this is an oversight and not a decision. smithay's InnerPool keeps an OwnedFd per shm pool, and dmabuf planes hold descriptors too, so the count does grow with clients. docs/architecture.md says 'the main Wayland socket has no cap', but does not mention this death.",
+   "harm": "Dead session with all unsaved work. The precondition is that the core sits at its descriptor limit (soft limit 1024 by default for systemd user units; I did not check the value on the ZBook). That is rare in a normal day, but a single leaking client plus any new Flatpak connection is enough, and a hostile sandboxed app can force it.",
+   "proof_test": "Unit test in security.rs or testing: make a wp-security-context listener through the test client, lower the soft RLIMIT_NOFILE of a child test process (or fill descriptors up to the limit), connect to the sandbox socket, dispatch the loop once and assert Ok. Today dispatch returns Err (EMFILE). A gate is also possible: `prlimit --nofile=N chora --headless`, a client that opens connections on a security-context socket until the limit, then assert that chora still answers `choractl` after descriptors are freed."
+  },
+  "number": 24,
+  "second_report": []
+ },
+ {
+  "area": "ipc",
+  "title": "Out of descriptors, the main Wayland socket spins the core at full load and no program can open a window, without a log line",
+  "file": "crates/chora/src/state.rs",
+  "line": 680,
+  "scenario": "Found by reading. (1) The clients together make the core hold about 1024 descriptors: one per connection, per shm pool and per dmabuf plane, for example with a browser or an image program that leaks buffers. (2) The user starts any program. (3) accept() on wayland-N fails with EMFILE; `while let Ok(Some(..))` drops the error and the source answers Continue. (4) The listener is level-triggered and the connection still waits, so the loop wakes again at once and without end: one core of the CPU at 100 %, no idle, and the new program hangs in its connect. Nothing in the journal tells why. It lasts until some client frees descriptors. The Wayland listener of the client sockets (ipc/clients.rs:95) has the same loop.",
+  "harm": "blocks",
+  "cause": "The accept error is neither logged nor answered with a pause, unlike ipc_accept_all for the IPC sockets, and the soft limit of 1024 descriptors is never raised.",
+  "fix": "On an accept error other than WouldBlock, log it and disable the listener for one second, as ipc_pause_listener does, in both places. Raising the soft RLIMIT_NOFILE at start makes the state rare.",
+  "check": {
+   "verdict": "real",
+   "why": "state.rs listen_in: `while let Ok(Some(stream)) = socket.accept()` drops Err and returns PostAction::Continue on a Mode::Level source. wayland-server socket.rs accept() gives Ok(None) only for WouldBlock and Err for EMFILE. The connection stays in the backlog, so epoll is ready again at once. In a stand-alone check with a level-triggered epoll and a listener at the descriptor limit, 1000 of 1000 polls returned ready and accept gave EMFILE each time. Every turn also runs after_events. ipc/clients.rs has the same `while let Ok(..)` loop. There is no pause as in ipc_accept_all, no log line, and no code raises the limit. Side note: at the limit, existing clients that send a descriptor (new shm pool or dmabuf) break as well. The kernel drops the descriptor, and wayland-backend client.rs:361 treats MissingFD as 'need to read more', so that client stalls. The accept fix alone does not cure this; raising the soft limit does most of the work.",
+   "harm": "Blocks: one CPU core at full load, and new programs hang in their first roundtrip until some client frees descriptors. The session and its work survive. Rare, because it needs the core at its descriptor limit (1024 by default). 'No log line' holds for the Wayland sockets; the IPC listener would log if choractl or a plugin connects at that time.",
+   "proof_test": "Unit test in a child process: call listen_in on a temp dir, lower RLIMIT_NOFILE or fill the descriptors, connect one client, then dispatch the loop for 200 ms with a counter in the after-callback. Assert a handful of turns; today it is thousands. Free the descriptors and assert that the client is accepted within about a second. Do the same for the Wayland listener of a client socket."
+  },
+  "number": 26,
+  "second_report": []
+ },
+ {
+  "area": "ipc",
+  "title": "An answer larger than the socket buffer stalls for a second or more while the desktop is still",
+  "file": "crates/chora/src/ipc.rs",
+  "line": 741,
+  "scenario": "(1) Nothing moves on the screen. (2) The user asks the voice agent what is on the screen (describe_screen, 1280 px wide), or runs `choractl capture`. The answer is one line of base64 PNG, some hundred KB to several MB. (3) flush() fills the socket buffer (about 210 KB), gets WouldBlock and stops. (4) The reader empties the buffer at once, but the connection is registered with Interest::READ only (line 881), so nothing wakes the core before the heartbeat of hang::BEAT_EVERY, 1 s later. Each further WouldBlock costs another second. I measured the same write loop with a 1 s turn in a stand-alone program: 150 KB took under 1 ms, 300 KB 1.0 s, 1 MB 1 to 2 s, 2 MB 1 to 4 s, 6.7 MB 1 to 3 s. A snapshot of a large scene for events.subscribe is hit in the same way. While something animates, the loop turns often and the delay does not show.",
+  "harm": "visible fault",
+  "cause": "Pending output is retried only at the next turn of the event loop. There is no write interest on the socket, so an idle loop does not learn that the peer made room.",
+  "fix": "When output is left after flush(), register the connection for writing too (Interest::BOTH) and go back to READ once the output is empty.",
+  "check": {
+   "verdict": "real",
+   "why": "Conn::flush in ipc.rs breaks on WouldBlock. It is called only from ipc_write/ipc_flush (ipc/closing.rs:105-125), which runs only from State::after_events (state.rs:597), once per loop turn. The connection is registered with Interest::READ, Mode::Level in ipc_accept_as and is never changed to include writing. With no other event the next turn comes from the timeout BEAT_EVERY = 1 s (hang.rs:38, 208). There is no timer or idle callback for pending output. capture.rs allows PNGs up to 5 MiB, sent as base64 in one line (output cap 8 MiB), and describe_screen asks for a 1280 px picture (choractl mcp.rs:55, 936), so answers above the default socket buffer of about 200 KB are normal. I did not measure chora itself; the claimed 1 to 4 s fits the code.",
+   "harm": "Visible delay, not a fault of the result: about 1 s, at worst a few seconds, on captures and large query answers or snapshots while nothing moves. Pointer motion, animation or any client commit wakes the loop and hides it. Nothing is lost.",
+   "proof_test": "Unit test with an IPC test connection: queue an answer of about 2 MB (for example a scene.query over many nodes, or respond() with a large value) and read it on a thread as fast as possible, while the loop runs through hang::run_beating or event_loop.run(BEAT_EVERY) with nothing else going on. Assert the whole line within 300 ms; today it takes at least one 1 s beat. Without wall time: after the first WouldBlock, empty the peer, dispatch with a 200 ms timeout and assert that more bytes arrived before the timeout."
+  },
+  "number": 27,
+  "second_report": []
+ },
+ {
+  "area": "protocols",
+  "title": "A program that dies while it inhibits idleness switches the automatic lock off for the rest of the session",
+  "file": "crates/chora/src/protocols.rs",
+  "line": 81,
+  "scenario": "1. Play a video in mpv or the browser; it creates a zwp_idle_inhibitor_v1. 2. The program crashes, is killed (OOM, kill -9), or exits without destroying the inhibitor. Smithay calls uninhibit() only for an explicit destroy request; its trait documentation says that the compositor must handle dead surfaces. 3. idle_inhibitors keeps the dead surface and idle_notifier_state stays inhibited. 4. The person leaves the laptop. swayidle never gets `idled`, so the 5 minute lock never comes. It returns only when some other program creates or destroys an inhibitor.",
+  "harm": "security",
+  "cause": "update_idle_inhibit(), which drops dead surfaces, runs only from inhibit() and uninhibit(), never when a surface or a client goes.",
+  "fix": "Call update_idle_inhibit() when idle_inhibitors holds a dead surface, for example in after_events() behind an `if !self.idle_inhibitors.is_empty()`, or in CompositorHandler::destroyed for the surface.",
+  "check": {
+   "verdict": "real",
+   "why": "smithay src/wayland/idle_inhibit/inhibitor.rs implements only `request` with Destroy -> uninhibit. There is no `destroyed` hook, and mod.rs documents that uninhibit is only called for an explicit request and that the compositor must ignore dead surfaces. crates/chora/src/protocols.rs:81-85 does the retain(is_alive), but its only callers are inhibit (line 141) and uninhibit (line 146). A search for idle_inhibitors finds no other user than the counter in offscreen.rs:492. after_events (state.rs:591-601) and the surface teardown do not touch it. IdleNotifierState::set_is_inhibited(true) removes the timers, reinsert_timer returns early while inhibited (idle_notify/mod.rs:208), and activity does not clear it. So swayidle's timeout never fires again.",
+   "harm": "Security, somewhat narrower than claimed. Only the 5 minute idle lock of tiling is lost, since the other looks have none. The lock before sleep and the lock key still work. It heals as soon as any program creates or destroys an inhibitor, for example the next video. It also stays off after a plain exit that leaves the cleanup to the disconnect, not only after a crash.",
+   "proof_test": "Unit test: bind zwp_idle_inhibit_manager_v1 in testing::wayland, client B creates an inhibitor on a surface, assert `core.state.idle_notifier_state.is_inhibited()`. Drop client B without destroying the inhibitor, dispatch the core (after_events runs), and assert not inhibited. Red today. Variant: a client that lives on destroys only the wl_surface. End to end: `idle_notification(100 ms)` of client A must send idled after B is gone."
+  },
+  "number": 6,
+  "second_report": [
+   {
+    "title": "A program that dies while it inhibits idleness switches the idle lock off for good",
+    "scenario": "In tiling a video plays in a browser or player, which holds an idle inhibitor. The program crashes, is killed (out of memory, kill -9), or exits without destroying the inhibitor. Then the person walks away. The 5-minute lock of swayidle never comes: the idle notifier stays inhibited and its timers are not started again, also after new input. This lasts until some other program creates or destroys an inhibitor. The laptop stands open and unlocked.",
+    "cause": "smithay calls uninhibit only for an explicit Destroy request, not when the client goes. update_idle_inhibit, which drops the dead surfaces, runs only from inhibit() and uninhibit(), so is_inhibited stays true.",
+    "fix": "Call update_idle_inhibit when a surface is destroyed or a client disconnects, or in after_events while idle_inhibitors is not empty."
+   },
+   {
+    "title": "The idle lock never comes again after a video player or browser dies while it inhibits idleness",
+    "scenario": "1. Tiling session; swayidle runs from chora-tiling-swayidle.service with `timeout 300 ... swaylock`. 2. A video plays in mpv or a browser, which holds a zwp_idle_inhibitor_v1. 3. The program crashes, is killed, or exits without destroying the inhibitor object. 4. smithay's inhibitor dispatch calls `uninhibit` only for the Destroy request and has no `destroyed` callback, so nothing calls `update_idle_inhibit`; the dead surface stays in `idle_inhibitors` and `is_inhibited` stays true. 5. The person walks away. The 300 s timer is never set again and the screen stays open, until another client happens to create or destroy an inhibitor. Found by reading, not run.",
+    "cause": "`idle_inhibitors.retain(is_alive)` runs only inside `update_idle_inhibit`, which only `inhibit` and `uninhibit` call. A client that disconnects triggers neither.",
+    "fix": "Call `update_idle_inhibit` when a surface is destroyed or a client disconnects, or in the after-events step while `idle_inhibitors` holds a dead surface."
+   }
+  ]
+ },
+ {
+  "area": "ipc",
+  "title": "agent-sandbox.sh --net leaves the X server of the session reachable for the coding agent",
+  "file": "dist/sandbox/agent-sandbox.sh",
+  "line": 85,
+  "scenario": "(1) The user sets sandbox_cmd: [agent-sandbox.sh, --net], as services/voice/README.md says for an agent that calls its model over the network. (2) The session runs chora-xwayland, which starts `xwayland-satellite $DISPLAY` without authentication. (3) The agent, or a command that a prompt injection makes it run, connects to the abstract socket @/tmp/.X11-unix/Xn. The empty /tmp does not hide it, because abstract sockets belong to the network namespace, which --net shares. DISPLAY is not unset either, so an ordinary X program finds it by itself. (4) The agent can read the content and the keys of X11 programs, read the X clipboard, send them input, and open windows on the desktop that chora treats as unconfined. The README promises that the agent reaches no socket of chora, Wayland or D-Bus, and does not mention X11. Checked with my own bwrap call using the same options and Xvfb 21.1.12: the X server accepted the connection from inside with /tmp empty, and refused it with --unshare-net. Not checked: Xwayland itself on the Fedora of the ZBook.",
+  "harm": "security",
+  "cause": "The sandbox hides sockets only by path. With --net the abstract socket of the X server stays visible, the script keeps DISPLAY, and the X server is started with its abstract socket on and no access control.",
+  "fix": "Start the X server without the abstract socket (`-nolisten local`, passed through by chora-xwayland), and add --unsetenv DISPLAY and --unsetenv XAUTHORITY to the script. Add a check for --net to tests/agent-sandbox.sh.",
+  "check": {
+   "verdict": "real",
+   "why": "agent-sandbox.sh with --net sets net=() and so shares the network namespace. It hides sockets only by --tmpfs on paths, and unsets CHORA_SOCKET, WAYLAND_DISPLAY and DBUS_SESSION_BUS_ADDRESS, but not DISPLAY or XAUTHORITY. chora-flavor:38-40 exports DISPLAY to the user manager, which chora-voice.service inherits. services/voice/src shows no removal of DISPLAY (config.rs:420 removes only API key names). dist/session/chora-xwayland ends in `exec xwayland-satellite \"$DISPLAY\"` with no auth and no -nolisten. I repeated the check with my own bwrap call using the script's namespace options and Xvfb: the server listens on @/tmp/.X11-unix/X77. From inside, with an empty /tmp, an unauthenticated setup request got reply byte 1 (success), and with --unshare-net it got ECONNREFUSED. The default (no --net) is therefore safe. README lines 411-430 promise 'the agent reaches no socket of chora, Wayland or D-Bus' and recommend --net for a cloud model. X11 is not mentioned there or in the listed known-items files. tests/agent-sandbox.sh checks --net only for the interface list. Not verified: xwayland-satellite and Xwayland are not installed here, so the Fedora build's abstract socket is assumed from the shared X server code.",
+   "harm": "Security, only when the user sets --net and xwayland-satellite is installed. The agent can read and drive the X11 programs, read the X selections (the Wayland clipboard only as far as xwayland-satellite bridges it), and open unconfined windows on the desktop. It does not get the keys or contents of Wayland windows, nor the chora socket.",
+   "proof_test": "In tests/agent-sandbox.sh: start `Xvfb :N` (or a plain listener on the abstract socket @/tmp/.X11-unix/XN), then check that `$box --net` cannot connect to it, and that `echo \"${DISPLAY:-}\"` inside is empty. Both are red today. For the start side, a stub xwayland-satellite could assert that chora-xwayland starts the server without the abstract socket. Unsetting DISPLAY alone does not close the hole, because the agent can try the numbers."
+  },
+  "number": 25,
+  "second_report": []
+ },
+ {
+  "area": "kit",
+  "title": "One key name that XKB does not know in `bindings` keeps the look from ever starting",
+  "file": "crates/chora-kit/src/runtime.rs",
+  "line": 511,
+  "scenario": "1. In the tiling look, choose 'Edit settings' in the launcher and add a binding to chora-tiling.yaml with the key spelled as the key list shows it, e.g. `Super+Enter: ...` (docs/configuration.md:384 spells it so; XKB wants `Return`), or `MOD+PageUp` (XKB wants `Page_Up`). 2. Save. Do not press the reload key, or overlook its notice 'unknown key'. 3. Log out and in, or restart. The file parses and passes `check()`, because Binding::from_str checks only the modifiers and that the key is not empty, so File::load does not count it as broken and does not fall back to the defaults. At start, grab_all sends input.grab, the core answers INVALID_PARAMS 'unknown key \"Enter\"', the kit returns it as an error, and start() fails. The plugin retries for 30 s and exits, and systemd (Restart=on-failure, RestartSec=1) starts it again without end. The person has no window manager and no key for a terminal; only the safety keys or a tty help. chora-mc (lifecycle.rs grab_some) and chora-xp (wm.rs grab helper, called from startup.rs) pass the error on in the same way. chora-construct only logs it and survives. docs/configuration.md promises that a wrong file starts the plugin with its default settings. Found by reading the code, not by a run.",
+  "harm": "dead session",
+  "cause": "The settings check validates only the syntax of a binding, never the key name. `grab_as` turns the INVALID_PARAMS of the core into an error that ends the start; that is right for settings.set and settings.reload, but not for the first start.",
+  "fix": "Check the key name with the settings (the same keysym lookup as the core's `trigger`), so that load marks the file as broken and the defaults apply. Or, during the start only, let `grab_as` log and skip an unknown key as construct does, and keep the error for set and reload.",
+  "check": {
+   "verdict": "real",
+   "harm": "Dead look at login, confirmed for tiling, mc and xp. No window manager, no terminal key, and in tiling also no companions, because they start after start(). No running work is lost at a fresh login. Ways out: Ctrl+Alt+F-keys to a text console to mend the file, or Ctrl+Alt+BackSpace and another look, since each look has its own file and construct skips a bad key. It needs an edit by hand that was not reloaded, or whose reload notice was put off. A failed reload leaves the bad file on disk, so that second path is the likely one.",
+   "why": "The settings check never looks at the key name. chora-scene/src/binding.rs:47-65 checks only the modifiers and that the key is not empty. chora-tiling/src/config.rs:392-394 and chora-xp/src/config.rs:204-212 only parse the binding and look for doubles. So File::load (chora-kit/src/settings.rs:161-180) sets no `broken` and takes no defaults. The core answers INVALID_PARAMS for keysym 0 (crates/chora/src/ipc.rs:152-166). I asked libxkbcommon with the same case-insensitive flag: Enter, PageUp, Esc and Del all give 0; Return and Page_Up are known. grab_as returns that code as an error (runtime.rs:511-513), while every other refusal only waits. Tiling: grab_all uses `?` (main.rs:940), start() uses `?` (main.rs:872), play() uses `?` (main.rs:602). mc: lifecycle.rs:285 -> 393 -> grab_some `rt.grab(..)?`. xp: startup.rs:151 grab_without_claim -> wm.rs:946 `?`. runtime::run (runtime.rs:994-1016) retries every 0.5 s for 30 s and exits with FAILURE. The units have Restart=on-failure and RestartSec=1, and runs of 30 s never reach systemd's start limit. I found no fallback to the defaults and no OnFailure. The doc of `grab` gives the error a reason only for settings.set, not for the start. construct logs and goes on (camera.rs:801-803). docs/configuration.md:384 shows the spelling `Super+Enter` for the key list, which invites the error.",
+   "proof_test": "Unit test in chora-tiling (and the same for mc and xp): use the fake core of main.rs `on_fake_core`, let it answer `input.grab` of `Super+Enter` with INVALID_PARAMS 'unknown key', put `MOD+Enter: close` beside good bindings, and assert that tiling.start() is Ok and the other bindings are grabbed. Red today. If the fix is in the check: File::<Config>::load of such a file must give broken() == Some and the default value. Gate: start chora with a chora-tiling.yaml that binds MOD+PageUp and require client `tiling` with exported methods within 5 s."
+  },
+  "number": 28,
+  "second_report": []
+ },
+ {
+  "area": "kit",
+  "title": "A save by the look overwrites hand edits of the settings file that were not reloaded, or whose reload was refused",
+  "file": "crates/chora-kit/src/settings.rs",
+  "line": 291,
+  "scenario": "Case A: 1. Open ~/.config/chora/chora-construct.yaml, add several bindings or rules, save in the editor. 2. Before settings.reload, press the key that shows or hides the names (toggle_labels calls runtime::set_settings), or in xp change something in a settings dialog, or in mc reorder the scenes. The look writes its old in-memory settings over the file. The edits are gone without a message. Case B: 1. Edit chora-tiling.yaml with many good changes and one key name that the core refuses. 2. Press reload: the file parses, so `reload` sets `broken = None`; the apply then fails, `undo()` puts the old values back but does not mark the file as broken. The notice says 'The old settings stay'. 3. Any later settings.set (choractl, the assistant) saves the old values over the file, and all the edits are lost. docs/configuration.md promises that no save writes over your edits while the file is wrong. Found by reading the code, not by a run.",
+  "harm": "loses work",
+  "cause": "`File::write` serializes the in-memory value and renames it over the path, without looking whether the file still is what was last read or written. `reload` (line 337) clears `broken` before the plugin has applied the value, and `undo` (line 343) does not set it again.",
+  "fix": "Remember the text last read or written and have `write` refuse with 'the file changed, call settings.reload' when the file on disk differs. This covers case B too if `undo` after a failed reload keeps the text of the old settings as the last read one.",
+  "check": {
+   "verdict": "real",
+   "harm": "Loses hand edits of one settings file, not documents or program work, and without a message. Case A needs a save by the look between the edit and the reload. Likely in xp, where every properties dialog and pinning a program saves; possible in construct (key for the names) and mc (order of scenes). In tiling no key or menu of the look writes the file, so only an outside settings.set does it. Case B breaks the promise of docs/configuration.md:203-207 most clearly. Case A is close to decision D62 ('The plugin is the only writer of its file', edits apply on reload), but no text says that an unread edit is thrown away.",
+   "why": "File::write (chora-kit/src/settings.rs:283-292) serializes self.value and calls write_file, with no look at the file on disk. save() checks only `broken` (settings.rs:324-327). Case A callers: construct labels.rs:426 set_settings; xp panels.rs:484-494 `change`, called from panels.rs:265, 349, 373, 404, 584 and items.rs:26; mc manage.rs:353-358 save_order. Case B: reload() sets broken = None (settings.rs:334) before the plugin applies. An unknown key passes `read`, then settings_changed fails on the grab. runtime.rs:897-907 `apply` calls undo(), which only puts the old value back (settings.rs:340-344). `broken` stays None, so the next settings.set passes unbroken() and saves the old values over the file. The tests a_reload_after_the_fix_ends_the_refusal and reload_settings_reads_the_file_and_applies_it cover only a file that fails to parse, not one whose apply fails.",
+   "proof_test": "Case B, in chora-kit runtime.rs tests with the plugin `Fake`: set fail = Some(6), write `gap: 6\\nopacity: 0.5\\n` to the file, assert reload_settings is Err, then call set_settings with a change of another key, and assert that it refuses and the file text is unchanged. Red today: the file is rewritten. Case A, in settings.rs tests: File::load, write `gap: 9` to the path from outside, set({opacity: 0.5}) and save(), and assert an error that names settings.reload and an unchanged file. Red today."
+  },
+  "number": 29,
+  "second_report": []
+ },
+ {
+  "area": "kit",
+  "title": "The kernel's OOM kill of one child process ends the whole terminal or browser",
+  "file": "crates/choractl/src/main.rs",
+  "line": 800,
+  "scenario": "1. Start a terminal with the key or from the program list; `choractl run` starts it as a transient systemd user service. 2. In one tab or shell run a large build, with unsaved editors or long-running shells in the same terminal. 3. Memory runs out and the kernel kills one compiler process in that cgroup. The unit has systemd's service default OOMPolicy=stop (nothing in the repository sets it), so systemd then stops the whole unit: the terminal, every shell and every editor in it get SIGTERM. The same happens to a browser when the kernel kills one tab process: all windows close instead of one tab. Based on the unit options in the code and systemd's documented default; not tried in a run, and a changed DefaultOOMPolicy of the user manager would alter it.",
+  "harm": "loses work",
+  "cause": "`systemd_unit` starts programs as a service with ExitType=cgroup but without an OOMPolicy, so the default for services applies: one OOM kill in the cgroup stops the unit.",
+  "fix": "Add `-pOOMPolicy=continue` next to `-pExitType=cgroup` in the arguments of systemd-run.",
+  "check": {
+   "verdict": "real",
+   "harm": "Loses work, but only when memory runs out: one process killed by the kernel in the unit of a terminal or browser ends the whole program with SIGTERM, with every shell, editor and tab in it. Where systemd-oomd is active and picks that unit, it kills the whole unit anyway, and this fix does not change that. Not seen in a run: it rests on the documented and shipped default of systemd.",
+   "why": "choractl/src/main.rs:790-810 starts a transient service with --collect, --same-dir, ExitType=cgroup and unit_env() (main.rs:952-976), and nowhere sets OOMPolicy. A grep of crates, dist, flavors and docs finds no OOMPolicy or DefaultOOMPolicy. The systemd.service default is DefaultOOMPolicy, which is `stop` (/etc/systemd/system.conf here shows `#DefaultOOMPolicy=stop`), except for units with Delegate=, which these are not. With `stop`, systemd ends a running service when memory.events of its cgroup counts an oom_kill; ExitType=cgroup changes only when a normal exit counts, not this. Every look starts programs this way: chora-kit/src/launch.rs run_command and choractl() call `choractl run -- sh -c CMD`. The fallback start_child has no unit and is not affected, but it is used only without a user manager.",
+   "proof_test": "Unit test: move the fixed systemd-run arguments into a function and assert that they contain `-pOOMPolicy=continue` beside `-pExitType=cgroup`; red today. Gate on a machine with a user manager: `choractl run -- sleep 60`, then `systemctl --user show -p OOMPolicy UNIT` must say `continue`; today it says `stop`. Full proof: a unit with MemoryMax set on it whose child allocates too much, while the parent shell must survive."
+  },
+  "number": 30,
+  "second_report": []
+ },
+ {
+  "area": "kit",
+  "title": "The working directory (`Path=`) of a desktop entry is ignored",
+  "file": "crates/chora-kit/src/desktop_entry.rs",
+  "line": 141,
+  "scenario": "1. Install a program whose desktop file has `Path=/opt/game` and an Exec that needs this directory, for example `Exec=./start.sh`, or a program that loads its data by relative paths. 2. Start it from the program list or the xp start menu. It runs in the directory of the look instead (systemd-run --same-dir), so it does not find its files and ends without a window; with a relative Exec the entry may not be listed as installed at all. The same entry works in GNOME or KDE.",
+  "harm": "minor",
+  "cause": "The parser of desktop entries reads Exec, Terminal and the other keys but not `Path`, and the start command carries no directory.",
+  "fix": "Read `Path` and, when it is set, put `cd QUOTED_PATH && ` before the command of the entry; resolve a relative Exec against it in the installed check.",
+  "check": {
+   "verdict": "real",
+   "harm": "Minor. It affects entries that rely on Path=, for example those that Wine writes for its menu, hand-made game entries and unpacked archives. Entries of distribution packages rarely have it. The program starts in the wrong directory and may end without a window, but it can be started from a terminal. The part about a relative Exec is weaker: the desktop entry standard wants a full path or a name on PATH there.",
+   "why": "parse() in chora-kit/src/desktop_entry.rs:141-156 matches Name, Exec, Icon, Categories, GenericName, Keywords, TryExec, Terminal, Type, NoDisplay, Hidden, OnlyShowIn and NotShowIn; `Path` falls to `_ => {}`, and Entry and Launcher have no field for it. Nothing later adds a directory: launch.rs run_command passes only `sh -c COMMAND`, and choractl run uses --same-dir (choractl/src/main.rs:798), which is the directory of the look. installed() tests a word with `/` by Path::new(word).is_file() (desktop_entry.rs, `installed`), relative to the look, so `./start.sh` is filtered out in launcher.rs:51 and in xp panel/src/apps.rs:89. No comment, document or decision calls this deliberate.",
+   "proof_test": "Unit test in desktop_entry.rs: launcher() of a file with `Path=/opt/my game` and `Exec=/opt/my-game/run` must give a command that changes into the quoted directory first; red today because the command is the bare Exec. Second case: in a TempDir with an existing start.sh, an entry with Path=DIR and Exec=./start.sh must count as installed. Third case: with Terminal=true the directory must hold for the program inside the terminal."
+  },
+  "number": 31,
+  "second_report": []
+ }
+]

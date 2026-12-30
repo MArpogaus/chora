@@ -1,0 +1,110 @@
+[
+ {
+  "area": "outputs",
+  "title": "Unplugging the monitor while the laptop screen is turned off leaves no screen at all",
+  "file": "/home/user/wt/rev/crates/chora/src/backend/tty.rs",
+  "line": 712,
+  "scenario": "At the desk: the monitor is plugged in and the internal screen is turned off with 'wlr-randr --output eDP-1 --off' (the only way to work with a closed lid). Then pull the monitor cable and open the laptop. disconnect() removes the only output that is on. eDP-1 stays in device.disabled and nothing turns it on again, so the panel stays black. Opening the lid, suspend and resume, or a VT switch and back do not help; only plugging a monitor in or a command from a text console does. kanshi would repair it, but it runs only in tiling, and only with a config file of the user. In practice the person holds the power button and loses unsaved work.",
+  "harm": "dead session",
+  "cause": "configure_outputs refuses to turn off the last output ('one output must stay on'), but the hot-unplug path (disconnect, then State::remove_output) does not keep that rule when the last lit output goes away.",
+  "fix": "At the end of disconnect(), if state.outputs is empty and a device still has a disabled output, turn that one on through configure_outputs with OutputConfig::Enabled(default), then call outputs_configured().",
+  "check": {
+   "verdict": "real",
+   "harm": "The session has no screen until a monitor is plugged in again. The programs live on, so nothing is lost unless the person powers off. It needs eDP-1 turned off by hand or by a one-profile kanshi config. The documented docked and mobile kanshi pair repairs it, in tiling only. One correction makes it worse: a wlr-randr command from a text console does not help, because the core refuses it while its session is paused. Only a command typed blind in the session, or replugging, does.",
+   "why": "disable_output moves eDP-1 to device.disabled (crates/chora/src/backend/tty.rs:329-345). On unplug, scan() (tty.rs ~600) calls disconnect(), which removes the lit surface and calls State::remove_output. That goes to leave_layout (output.rs:117-163), and neither looks at the disabled outputs. The rule 'one output must stay on' stands only in configure_outputs (output.rs:~207). ActivateSession renders only device.surfaces, and for disabled outputs it only calls reset_state (tty.rs:~1010-1025). State::reset (safety.rs:482) touches no outputs. output.configure searches only self.outputs, so it cannot name eDP-1 (output.rs:~309). test_output returns 'the session is paused' when inactive (tty.rs test_output), so the console route fails too.",
+   "proof_test": "tests/gate-0.9-vkms-hotplug.sh with the configfs device: plug the second connector, run `wlr-randr --output FIRST --off`, unplug the second, then `wait_for count 1`. Red: count stays 0. To test it without DRM, put the rule in a pure State function that takes the disabled outputs, and unit test that it returns one to enable when self.outputs is empty."
+  },
+  "number": 17,
+  "second_report": []
+ },
+ {
+  "area": "outputs",
+  "title": "With the lid closed at a monitor the internal screen stays part of the desktop",
+  "file": "/home/user/wt/rev/crates/chora/src/input.rs",
+  "line": 84,
+  "scenario": "Plug in a monitor and close the lid. With a second display logind does not suspend by default (HandleLidSwitchDocked=ignore). A closed lid does not disconnect eDP-1, so the core keeps the output. In mc and construct, which fill only the first output, the whole look is on the closed panel and the monitor stays black. In xp and tiling the pointer runs onto the invisible screen, and windows, notices and lists open there whenever that screen is the one in use. tests/hotplug.py plays 'the lid closes' as the removal of the output, which real hardware never does, so the green test does not cover this.",
+  "harm": "blocks",
+  "cause": "process() drops the lid switch event of libinput (InputEvent::SwitchToggle) in '_ => {}', and no other part reads the lid. kanshi cannot see a lid either, only which outputs are present.",
+  "fix": "Handle the lid switch in the tty backend: on close, turn the internal connector (eDP or LVDS) off if another output is on; on open, or when the last other output goes, turn it on again.",
+  "check": {
+   "verdict": "real",
+   "harm": "Blocks work with a closed lid. In mc and construct the look stays on the closed panel. The black second screen in those two looks is known, but not that a closed lid leaves only the black one. In xp and tiling the pointer and new windows can go to the invisible screen. Workarounds: wlr-randr --off, or in tiling a kanshi 'docked' profile. With the lid as the only screen nothing is wrong here, since logind suspends.",
+   "why": "crates/chora/src/input.rs:78-85: process() handles keyboard, motion, button and axis; everything else, including SwitchToggle, falls into `_ => {}`. The libinput source closure (tty.rs init) handles only DeviceAdded and DeviceRemoved. No 'SwitchToggle' or lid handling exists elsewhere in crates, plugins or flavors. Outputs change only through scan(), which follows the connector state, and eDP stays connected with the lid closed. plugins/chora-mc/src/lifecycle.rs:262 takes the first output and methods.rs:459 changes it only when an output is gone; construct does the same (scene.rs:29, plugin.rs:419). eDP-1 stays at the front of the list because add_output pushes at the end (output.rs:103-115). tests/hotplug.py 'the lid closes' is session.unplug(first), so it does not cover the real event. docs/roadmap.md:116 puts the lid switch in the 0.9 scope.",
+   "proof_test": "Unit test through a pure rule: feed `lid(closed=true)` to a State with outputs eDP-1 and DP-1 and expect output_info() to list only DP-1; lid open, or DP-1 removed, brings eDP-1 back. On the machine: `choractl outputs` with the lid closed at a monitor still lists eDP-1."
+  },
+  "number": 18,
+  "second_report": []
+ },
+ {
+  "area": "outputs",
+  "title": "A connector whose mode list changes while it stays connected is ignored: dark or wrong-mode monitor",
+  "file": "/home/user/wt/rev/crates/chora/src/backend/tty.rs",
+  "line": 600,
+  "scenario": "Case 1: suspend at work with a 4K monitor on the port, unplug it, plug a 1080p monitor into the same port at home, resume. The scanner sees Connected before and after, with other modes, and reports DrmScanEvent::Changed. scan() drops it, so the output keeps the 4K mode and the old mode list, and the new monitor gets a signal that it cannot show. wlr-randr offers only the modes of the old monitor. Case 2: a dock reports the monitor as connected before its EDID is read. With an empty list create_output fails with 'has no mode' and the monitor stays dark; with a fallback list it stays at a low resolution. The later uevent with the real modes comes as Changed and is dropped too. Only pulling the cable and plugging it in again helps.",
+  "harm": "blocks",
+  "cause": "scan() handles only Connected and Disconnected; DrmScanEvent::Changed falls into '_ => {}'. The scanner of smithay sends Changed for exactly this EDID race, as its own comment says.",
+  "fix": "Handle Changed { connector, crtc: Some(crtc) } as disconnect(state, node, crtc) followed by connect(state, node, &connector, crtc), so that the output gets the new modes and identity.",
+  "check": {
+   "verdict": "real",
+   "harm": "The monitor is dark or in a wrong mode until the cable is pulled and plugged again. That happens on a dock with a late EDID, or when monitors are swapped during suspend; both are occasional. The laptop panel keeps working, so it is an annoyance with a simple cure, not lost work. The black picture in the swap case depends on the monitor and was not measured.",
+   "why": "crates/chora/src/backend/tty.rs scan(): only Connected and Disconnected are matched; `_ => {}` takes Changed. In smithay-drm-extras/src/drm_scanner/connector_scanner.rs, (Connected, Connected) with other modes gives `changed`, with a comment that names this EDID race. drm_scanner.rs passes it on with the crtc still mapped. create_output fails with 'has no mode' on an empty list (tty.rs create_output), and connect() only logs it, so no retry follows. The Surface keeps its stored connector::Info, and test_output, set_mode and drm_mode all look only in that old list, so the new modes cannot be chosen through wlr-randr either. Caution for the fix: disconnect then connect also turns on an output that the person had turned off (device.disabled), and closes the layer surfaces of the output; a disabled output should only get its new connector info.",
+   "proof_test": "Pull the match of scan() into a function from DrmScanEvent to an action, and unit test that Changed with a crtc gives a reconnect. connector::Info is hard to build by hand, so a vkms gate is the live form: give the connector another EDID (debugfs edid_override or configfs) while it stays connected, send the change uevent, and expect `choractl outputs` or wlr-randr to show the new modes. Red today."
+  },
+  "number": 19,
+  "second_report": []
+ },
+ {
+  "area": "outputs",
+  "title": "A new scale of the left screen leaves a gap that the mouse cannot cross, or an overlap",
+  "file": "/home/user/wt/rev/crates/chora/src/output.rs",
+  "line": 227,
+  "scenario": "Laptop 1920x1200 at x=0, monitor to its right at x=1920. In xp open Display Properties > Settings, choose 150 % for the laptop screen, press Apply. The laptop now covers x 0 to 1280, and the monitor stays at 1920. relative_motion clamps each step to the nearest output, so from x=1279 one single motion event must jump more than 320 pixels to reach the monitor. The mouse is stuck on the laptop, and xp has no setting for positions. The other way round: set 150 % first, plug the monitor in (it goes to x=1280), then go back to 100 %. The laptop covers 0 to 1920 and overlaps the monitor by 640 pixels, so both screens show the same strip of the desktop. 'choractl' and 'wlr-randr --scale' without a position do the same.",
+  "harm": "blocks",
+  "cause": "place() keeps the old position when a configuration changes the scale, mode or transform without naming a position. No code moves the neighbours, and clamp_to_outputs cannot carry the pointer over a gap.",
+  "fix": "In configure_outputs, when an output changes its logical width and no target names a position, shift each output that began at or right of its old right edge by the difference.",
+  "check": {
+   "verdict": "real",
+   "harm": "Blocks the use of the second screen by mouse until a position is set with wlr-randr or the monitor is plugged in again. It bites most in xp, which offers a scale and no position. In practice it can recur at each login with the monitor attached, since the scale is not stored. Windows can still be reached by keyboard, and a drag is stuck in the same way.",
+   "why": "target() uses output.current_location() when no position is named, and place() writes only that output (crates/chora/src/output.rs:~560 and :227). ipc_output_configure passes only scale and transform (output.rs:~315). outputs_configured() and output_changed() move no neighbour; add_output sets the position once, when the output appears (output.rs:103). relative_motion computes clamp_to_outputs(pointer_layout + delta) for each event and keeps no rest (input.rs:540). With areas 0..1280 and 1920.., a point from x=1279 is nearer to the right screen only beyond about x=1600, so one event would need about 320 logical pixels. The overlap in the other direction follows from the same code: a monitor added at 1280 stays there when the left screen grows to 1920. No test names two adjacent outputs with a later scale. PLAN.md lists only 'no settings for screens', not this.",
+   "proof_test": "Unit test in crates/chora/src/output.rs or backend/headless.rs: outputs 1920x1200+0+0 and 1920x1080+1920+0, output.configure scale 1.5 on the first, then expect the second at x=1280. Then set scale 1.0 again and expect x=1920. Red: it stays at 1920 (gap), and in the reverse order at 1280 (overlap). For the pointer: put pointer_layout at 1279 and send steps of +20; it must reach the second output."
+  },
+  "number": 20,
+  "second_report": []
+ },
+ {
+  "area": "outputs",
+  "title": "A monitor plugged in while another VT is shown stays dark after the return",
+  "file": "/home/user/wt/rev/crates/chora/src/backend/tty.rs",
+  "line": 1004,
+  "scenario": "Press Ctrl+Alt+F3 for a text console (or switch to another graphical session), plug the monitor in, press Ctrl+Alt+F1 or F2 to come back. The udev event arrives while the session is paused: the scanner records the connector as connected, but connect() fails, because DrmDevice::create_surface answers DeviceInactive. The log says only 'an output failed'. On return nothing scans again, and a later scan sees no change. The monitor stays black until the cable is pulled and plugged in again.",
+  "harm": "visible fault",
+  "cause": "The failed connect is not remembered: DrmScanner already counts the connector as known. The ActivateSession branch renders only the outputs that exist and neither rescans nor retries.",
+  "fix": "Skip scan() in udev_event while the session is paused, and call scan() for every device at the end of the ActivateSession branch, after the devices are active again.",
+  "check": {
+   "verdict": "real",
+   "harm": "Visible fault, rare: the monitor must be plugged in while a text console or another session is shown. It stays dark until the cable is pulled and plugged in again. The other screens work.",
+   "why": "udev_event Changed calls scan() with no check of session.is_active (crates/chora/src/backend/tty.rs:~1033). PauseSession only suspends libinput and pauses the DRM managers; the udev source keeps running. scan_connectors stores the connector as Connected before chora acts (connector_scanner.rs, self.connectors.insert). create_output -> start -> initialize_output -> DrmDevice::create_surface returns Err(DeviceInactive) when paused (smithay backend/drm/device/mod.rs:322), and connect() only logs 'an output failed'. Session::ActivateSession renders the existing device.surfaces and never calls scan or connect (tty.rs:~1004-1030). A later scan sees Connected to Connected and gives no event; even Changed is dropped. If the read without DRM master still shows the old state, the result is the same, since nothing scans at the return.",
+   "proof_test": "vkms gate: start chora on the tty backend with seatd, switch to another VT (chvt), plug the configfs vkms connector, switch back, then `wait_for count 2`. Red: stays 1. The existing gate-0.9-vkms-hotplug.sh has the plug and count helpers. No unit test without a DRM device, unless the decision 'scan every device on activate' is moved into a testable function."
+  },
+  "number": 22,
+  "second_report": []
+ },
+ {
+  "area": "outputs",
+  "title": "The scale of a screen is forgotten at every login and every replug",
+  "file": "/home/user/wt/rev/plugins/chora-xp/src/wm/choices.rs",
+  "line": 27,
+  "scenario": "In xp, on the high-density internal screen, set the scale to 150 % in Display Properties > Settings and press OK. Log out and in again: everything is tiny, at 100 %. Set a monitor to 150 %, pull its cable and plug it in: 100 % again. The wallpaper chosen in the same dialog is kept, so the person expects the scale to be kept too. mc and construct have the same fault, since they start neither kanshi nor anything else that sets a scale.",
+  "harm": "visible fault",
+  "cause": "create_output in the tty backend always makes an output with scale 1. Setting::Scale only calls output.configure and stores nothing, and no look applies a scale when an output appears.",
+  "fix": "Store the chosen scale by output name in the settings of the look, and send output.configure with it at start and when output.changed names an output that is new.",
+  "check": {
+   "verdict": "real",
+   "harm": "Visible fault every day on the high-density panel: each login starts at 100 %, and in xp the person must open Display Properties again. In mc and construct it is not a lost choice, because they have no scale setting; there the person runs choractl or wlr-randr at each login. In tiling a kanshi config solves it. The scale does survive a restart of the look and turning the output off and on, since the core keeps the same Output.",
+   "why": "create_output makes a new Output and calls change_current_state(Some(mode), None, None, None), so the scale is 1 (crates/chora/src/backend/tty.rs create_output); disconnect drops the old Output, so a replug starts anew. Setting::Scale in plugins/chora-xp/src/wm/choices.rs:27-38 only calls output.configure and returns no setting. display_asks (src/wm/panels.rs:~345-356) stores the wallpaper through self.change(...) but sends the scale only to set(). No plugin or kit code sends output.configure elsewhere (the only plugin caller is choices.rs:28), and no settings key for a scale exists. chora-xp.target, chora-mc.target and chora-construct.target start no kanshi. dist/session/env-chora sets only the keyboard. PLAN.md names 'no settings for screens' under two screens, not that the xp setting is lost.",
+   "proof_test": "Unit test in plugins/chora-xp/src/wm/tests_moved.rs, near the test at line 877: after wm.set(&Setting::Scale(150), Some(\"X\")), expect a stored setting for X. Then start a new Wm with those settings, or send output.changed for a new output X at scale 1, and expect an output.configure call with scale 1.5. Red today: nothing is stored and no call is made. Headless gate: set the scale, remove and add the output or restart the session with the same config directory, and compare `choractl outputs` scale."
+  },
+  "number": 23,
+  "second_report": []
+ }
+]
