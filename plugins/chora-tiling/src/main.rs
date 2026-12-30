@@ -602,7 +602,6 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         ask_system: theme::desktop_scheme,
     };
     tiling.adopt_system();
-    tiling.apply_theme(false);
     chora_kit::display::start(&mut tiling)?;
     tiling.start()?;
     theme::start_companions(!args.no_companions);
@@ -612,7 +611,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 
 impl Tiling {
     /// Asks the desktop once for its colour scheme when the settings leave
-    /// dark mode unset.
+    /// dark mode unset, and takes the colours of the scheme.
     fn adopt_system(&mut self) {
         self.system = self
             .settings
@@ -624,6 +623,7 @@ impl Tiling {
             .is_none()
             .then(theme::desktop_scheme)
             .flatten();
+        self.apply_theme(false);
     }
 }
 
