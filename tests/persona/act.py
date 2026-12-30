@@ -8,9 +8,10 @@ Usage: PERSONA_ENV=FILE python3 -I tests/persona/act.py ACTION ...
                              NAME is the screen (default: the first one)
   click X Y [--button left|right] [--double]
   move X Y
-  drag X1 Y1 X2 Y2 [--beyond]
+  drag X1 Y1 X2 Y2 [--beyond] [--look]
                              --beyond: the end may lie outside the capture,
-                             as on the screen beside it
+                             as on the screen beside it; --look: save a
+                             capture before the button goes up, as `look`
   type TEXT...               the rest of the line is the text, also when it
                              starts with a dash
   key COMBO                  for example Super+Return, Return, Ctrl+c
@@ -228,15 +229,20 @@ def do_drag(env, args):
     if not ok:
         return False, text
     time.sleep(APPROACH_PAUSE)
-    return inject(
-        env,
-        [
-            {"button": {"state": "pressed", "hold": True}},
-            move_to(env, (x1 + x2) / 2, (y1 + y2) / 2),
-            move_to(env, x2, y2),
-            {"button": {"state": "released"}},
-        ],
-    )
+    carry = [
+        {"button": {"state": "pressed", "hold": True}},
+        move_to(env, (x1 + x2) / 2, (y1 + y2) / 2),
+        move_to(env, x2, y2),
+    ]
+    release = {"button": {"state": "released"}}
+    if not args.look:
+        return inject(env, [*carry, release])
+    ok, text = inject(env, carry)
+    if not ok:
+        return False, text
+    seen = look(env, args)
+    ok, text = inject(env, [release])
+    return seen if ok else (False, text)
 
 
 def type_takes_the_rest(argv):
@@ -265,6 +271,9 @@ def parser():
     for name in ("x1", "y1", "x2", "y2"):
         s.add_argument(name, type=float)
     s.add_argument("--beyond", action="store_true")
+    s.add_argument("--look", action="store_true")
+    s.add_argument("--max-side", type=int, default=800)
+    s.add_argument("--output")
     s = sub.add_parser("type")
     s.add_argument("text", nargs="*")
     s = sub.add_parser("key")

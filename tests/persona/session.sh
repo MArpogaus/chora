@@ -237,7 +237,7 @@ fi
 grim=$(command -v grim || true)
 # shellcheck disable=SC2016 # the stand-in expands its own arguments
 printf '#!/bin/sh\necho grim "$@" >>"%s"\nfor last; do :; done\n[ -x "%s" ] && exec "%s" "$@"\n: >"$last"\n' "$marks" "$grim" "$grim" >"$fakes/grim"
-mkdir -p "$dir/pictures"
+mkdir -p "$dir/pictures" "$dir/Documents" "$dir/Music"
 printf '#!/bin/sh\necho "%s"\n' "$dir/pictures" >"$fakes/xdg-user-dir"
 chmod +x "$fakes/xdg-user-dir"
 chmod +x "$fakes/xdg-open" "$fakes/swaylock" "$fakes/mousepad" "$fakes/persona-probe" "$fakes/notify-send" "$fakes/loginctl" "$fakes/systemctl" "$fakes/wpctl" "$fakes/grim"
@@ -254,7 +254,8 @@ if has_flavor tiling; then
     export CHORA_FLAVOR_DIR=$repo/flavors/tiling
 fi
 export CHORA_XP_THEME=$repo/flavors/xp/theme
-export XDG_PICTURES_DIR=$dir/pictures
+export XDG_PICTURES_DIR=$dir/pictures XDG_DOCUMENTS_DIR=$dir/Documents XDG_MUSIC_DIR=$dir/Music
+case ${LC_ALL:-${LANG:-C}} in C | POSIX) export LANG=C.UTF-8 ;; esac
 export CHORA_TEST_ACCEPT_INJECTED_KEYS=${CHORA_TEST_ACCEPT_INJECTED_KEYS:-1}
 unset DBUS_SESSION_BUS_ADDRESS
 # A private config home: the settings of the user stay out of the run.
