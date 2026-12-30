@@ -876,6 +876,35 @@ mod tests {
         }
     }
 
+    /// A pane past the leash, where the close of a cube leaves some.
+    fn past_the_leash(construct: &mut Construct, i: usize, x: f64) {
+        construct.panes[i].at = [x, construct.radius() * 1.2];
+        construct.comes.clear();
+        construct.unfilled.clear();
+    }
+
+    /// The user Marek (12-30, C2 and C4): a click on a window that a cube
+    /// had moved past the leash gave it the keyboard, but no frame, and it
+    /// stayed pale in the fog, while the one in the middle looked active.
+    /// The next move of the camera even took the keyboard away.
+    #[test]
+    fn a_far_window_with_the_keyboard_is_marked_and_keeps_it() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "far-marked");
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        past_the_leash(&mut construct, 1, 900.0);
+        construct.event(focus_changed(Some("s2"))).unwrap();
+        construct.walk_keys = false;
+        construct.frame().unwrap();
+        let marked = |c: &Construct| c.sent.as_ref().and_then(|look| look.focus.clone());
+        assert_eq!(marked(&construct), Some(construct.panes[1].name.clone()));
+        construct.unseen_focus_to_walk().unwrap();
+        assert_eq!(construct.typed_into(), Some(1), "it keeps the keyboard");
+    }
+
     /// A new pane that is the child of a window other than the pressed
     /// one is no child of it: the keys go back to the walk.
     #[test]
