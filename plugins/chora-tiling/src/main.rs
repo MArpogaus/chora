@@ -210,9 +210,9 @@ struct Tiling {
     /// Where the person started the programs whose window has not come.
     starts: starts::Starts,
     /// What the panel was last told.
-    bar: Option<overlay::BarState>,
-    /// The outputs of the core that tiling heard of, of every look.
-    screens: HashSet<String>,
+    panel: overlay::PanelNews,
+    /// What tiling told and asked about the colour scheme.
+    scheme_news: overlay::SchemeNews,
     /// The room of the panel while it is away for a moment.
     bar_room: bar_room::BarRoom,
     /// Whether the next placement is a rebuild, not a change a person made:
@@ -581,8 +581,8 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         dropped: false,
         last_tag: 0,
         starts: starts::Starts::default(),
-        bar: None,
-        screens: HashSet::new(),
+        panel: overlay::PanelNews::default(),
+        scheme_news: overlay::SchemeNews::default(),
         bar_room: bar_room::BarRoom::default(),
         still: true,
         open: chora_kit::wm::open::Open::default(),
@@ -625,7 +625,7 @@ impl Tiling {
     }
 }
 
-/// How often the system is asked for its colour scheme.
+/// How often the loop looks whether to ask the system for its colour scheme.
 const THEME_CHECK: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// How often the loop looks for the answer of a question to the system.
@@ -654,6 +654,7 @@ const FRAME: std::time::Duration = std::time::Duration::from_micros(16_667);
 
 /// Handles events; while an effect runs, a frame follows each 16 ms.
 fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
+    theme::watch(&tiling.scheme_news.changed);
     let mut next = std::time::Instant::now();
     loop {
         let now = std::time::Instant::now();
@@ -764,6 +765,7 @@ impl Plugin for Tiling {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
+        self.scheme_news.ask_next();
         self.reconfigure().map_err(RpcError::rejected)
     }
 
@@ -772,6 +774,7 @@ impl Plugin for Tiling {
     /// so its answer is dropped.
     fn system_changed(&mut self) -> Result<(), RpcError> {
         self.theme_query = None;
+        self.scheme_news.ask_next();
         self.theme_check = Some(std::time::Instant::now());
         self.wm.config.common.system = self.settings.value.common.system.clone();
         self.effects.set(self.settings.value.kinds());
@@ -1595,8 +1598,8 @@ mod tests {
             dropped: false,
             last_tag: 0,
             starts: starts::Starts::default(),
-            bar: None,
-            screens: HashSet::new(),
+            panel: overlay::PanelNews::default(),
+            scheme_news: overlay::SchemeNews::default(),
             bar_room: bar_room::BarRoom::default(),
             still: true,
             open: chora_kit::wm::open::Open::default(),

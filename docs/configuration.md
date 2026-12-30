@@ -2030,7 +2030,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   asks the desktop for its colour scheme (`org.freedesktop.appearance`
   `color-scheme` through the settings portal, else `gsettings`
   `org.gnome.desktop.interface color-scheme`) at the start, on reload and
-  every 5 seconds, each time in a thread of its own that gives the portal
+  within 5 seconds after the portal tells of a change (`gdbus monitor`), else
+  every 30 seconds, each time in a thread of its own that gives the portal
   and `gsettings` 2 seconds, so the window manager never waits for the
   answer, and takes Paper, the light palette, when it asks for
   light and Ink, the dark one, when it asks for dark or says nothing. A
