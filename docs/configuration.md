@@ -204,7 +204,8 @@ The plugins `chora-tiling`, `chora-xp`, `chora-notify`,
 `chora-voice` read their settings file (D62) as strict YAML too. If the file does not parse or check, for example because an
 update removed a key, the plugin does not stop. It starts with its
 default settings, writes the error to its log and does not change the
-file. `chora-mc` also shows the error as a critical notice of `chora-notify`.
+file. The four looks also show a notice with the file, the line and the key,
+which stays until you click it.
 `chora-voice` does not start on a broken file. It writes the error to
 its log. The error names the kind of the wrong value or the line of the
 wrong YAML. It does not quote the value or the line, because a value at
@@ -226,6 +227,15 @@ A key name that the core does not know, such as `Super+Enter` for
 `Super+Return`, does not break the file. The plugin starts without this
 binding and writes its name to the log. A change that brings another such
 key later fails.
+
+### An old list of keys
+
+A `bindings` in the settings file of a look replaces the whole list of the
+look. A file from an earlier version thus hides the keys that came later.
+The look then shows a notice with the file and the missing keys, once for each
+file and version. Add the keys that you want, or take `bindings` out of the
+file. To change one key, let the look write the list:
+`choractl call tiling settings.set '{"bindings": {"MOD+x": "close"}}'`.
 
 ### Plugin manifests
 

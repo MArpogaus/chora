@@ -132,8 +132,10 @@ Put the binaries on `PATH`. The plugins start programs with
 | `~/.config/chora/clients.yaml` | names and grants of client sockets |
 | `~/.config/chora/views/` | views; `login.yaml` loads at each login, for example the settings of the touchpad |
 
-`chora-tiling --print-config` prints every option. Copy the output into
-the file and change it there. The full list is in
+`chora-tiling --print-config` prints every option. Write only the options
+that you change to the file. A copy of the whole output also holds the list
+`bindings`, which replaces the keys of the look, so that the new keys of the
+next version do nothing. The full list is in
 [Configuration](configuration.md).
 
 ## First start

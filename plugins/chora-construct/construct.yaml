@@ -1,7 +1,8 @@
 # The settings of chora-construct. `chora-construct --print-config`
-# prints this file. Copy it to ~/.config/chora/chora-construct.yaml and
-# change it there, or change it with the method settings.set, which
-# rewrites the file. Edits by hand apply on the method settings.reload.
+# prints this file. Write the options that you change, and no others, to
+# ~/.config/chora/chora-construct.yaml, or change them with the method
+# settings.set, which rewrites the file. Edits by hand apply on the method
+# settings.reload.
 
 # The construct that the flavor starts into, a file NAME.yaml in
 # ~/.config/chora/constructs/; empty for an empty space.

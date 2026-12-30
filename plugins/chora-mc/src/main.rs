@@ -502,9 +502,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     }
     chora_kit::display::start(&mut mc)?;
     mc.start(methods)?;
-    if let Some(err) = mc.settings.broken().map(str::to_owned) {
-        mc.notice("Settings", &err);
-    }
+    mc.settings.tell(NAME);
     loop {
         let event = mc.rt.conn.next_event()?;
         if let Some((call, err)) = spoofs_voice(&event) {
