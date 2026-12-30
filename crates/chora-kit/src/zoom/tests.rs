@@ -10,10 +10,14 @@ fn a_sheet_takes_the_largest_zoom_that_fits_and_never_shrinks() {
     assert_eq!(fitting(1.5, [500.0, 640.0], laptop), 1.2);
     assert_eq!(fitting(1.5, [1000.0, 900.0], laptop), 1.0);
     assert_eq!(fitting(1.0, [10.0, 10.0], laptop), 1.0);
+    let found = largest(1.5, |zoom| 640.0 * zoom <= laptop[1]);
+    assert!((found - 1.2).abs() < 1e-9, "{found}");
+    assert_eq!(largest(1.5, |_| false), 1.0);
+    assert_eq!(largest(1.0, |_| unreachable!()), 1.0);
 }
 
 #[test]
-fn a_group_grows_from_its_place_and_at_1_nothing_changes() {
+fn a_group_grows_with_its_place_and_at_1_nothing_changes() {
     let create = |id: &str| Command::Create {
         id: id.into(),
         kind: NodeKind::Group,
@@ -29,5 +33,39 @@ fn a_group_grows_from_its_place_and_at_1_nothing_changes() {
     let Command::Create { props, .. } = &commands[0] else {
         unreachable!()
     };
-    assert_eq!(props.transform.unwrap().apply(2.0, 2.0), (13.0, 23.0));
+    assert_eq!(props.transform.unwrap().apply(2.0, 2.0), (18.0, 33.0));
+}
+
+#[test]
+fn an_output_has_less_room_for_what_shows_larger() {
+    let output: OutputInfo = serde_json::from_value(serde_json::json!({
+        "name": "X", "position": [1920, 0], "size": [1366, 768], "scale": 1.0, "camera": {},
+        "work_area": [1920, 45, 1366, 723], "default_work_area": [1920, 0, 1366, 768]
+    }))
+    .unwrap();
+    assert_eq!(within(&output, 1.0), output);
+    let within = within(&output, 1.5);
+    assert_eq!((within.size, within.scale), ([910, 512], 1.5));
+    assert_eq!(within.position, output.position);
+    assert_eq!(within.work_area, [1920, 30, 910, 482]);
+}
+
+#[test]
+fn a_move_of_a_grown_group_lands_in_the_same_units() {
+    let update = |props| Command::Update {
+        id: "card".into(),
+        props,
+    };
+    let clear = PropsUpdate {
+        opacity: Some(0.5),
+        ..PropsUpdate::default()
+    };
+    let mut commands = [update(PropsUpdate::at([10.0, 20.0])), update(clear.clone())];
+    enlarge(&mut commands, "card", 1.5);
+    let Command::Update { props, .. } = &commands[0] else {
+        unreachable!()
+    };
+    assert_eq!(props.transform.unwrap().apply(0.0, 0.0), (15.0, 30.0));
+    assert_eq!(commands[1], update(clear), "a fade moves nothing");
+    assert_eq!(pixels([10, 20, 3, 5], 1.5), [15, 30, 5, 8]);
 }

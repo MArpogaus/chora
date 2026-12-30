@@ -58,6 +58,7 @@ use chora_kit::{
     runtime::{self, Plugin, Runtime},
     settings::{self, Store},
     words::Language,
+    zoom,
 };
 use chora_scene::{
     Command, Event, OutputInfo,
@@ -226,6 +227,9 @@ struct Agent {
     voice: Option<(String, &'static str)>,
     /// The mic is muted.
     muted: bool,
+    /// The text size of the person in percent, at which the host shows: that
+    /// of the last build of the figure.
+    percent: u16,
     /// The question that waits, if one does.
     card: Option<Shown>,
     /// The badge of a muted mic shows.
@@ -399,7 +403,7 @@ impl Plugin for Agent {
 }
 
 impl Agent {
-    /// The outputs changed, or the room that the bars leave on them: the
+    /// The outputs or the text size changed, or the room that the bars leave: the
     /// figure is built again, with a card on the screen only when that is
     /// gone, and an open chat takes its place anew.
     fn outputs_changed(&mut self) -> Result<Vec<Command>, ClientError> {
@@ -431,6 +435,17 @@ impl Agent {
         self.switcher.set_system_dark(dark, clock::now());
     }
 
+    /// The text size in percent by the settings of now.
+    fn wanted_percent(&self) -> u16 {
+        let system = chora_kit::system::load_beside(self.settings.file());
+        system.appearance.percent()
+    }
+
+    /// How many times its own size the host shows.
+    fn zoom(&self) -> f64 {
+        f64::from(self.percent) / 100.0
+    }
+
     /// A look names its theme or its view, with the shared events `look.*`
     /// (the core names the emitter in `look`); a change of the settings of
     /// the system names dark mode for every look at once.
@@ -439,6 +454,9 @@ impl Agent {
         let look = data["look"].as_str().filter(|_| shared).unwrap_or(client);
         if event == chora_kit::system::EVENT {
             self.follow_system();
+            if self.wanted_percent() != self.percent {
+                self.outputs_changed()?;
+            }
         }
         if event == "look.theme" {
             let theme = data["theme"].as_str().unwrap_or_default();
@@ -510,6 +528,7 @@ impl Agent {
             in_pane: false,
             voice: None,
             muted: false,
+            percent: 100,
             card: None,
             badge: false,
             top: None,
@@ -592,6 +611,9 @@ impl Agent {
         }
         self.theme.size_images(&mut commands);
         self.card_theme.size_images(&mut commands);
+        for root in [assistant::GROUP, card::TOP, chat::ROW_GROUP, chat::VIEW] {
+            zoom::enlarge(&mut commands, root, self.zoom());
+        }
         forget_hover(&mut self.hovered, &commands);
         if let Some(node) = &self.hovered {
             chat::keep_mark(&mut commands, node);
@@ -600,10 +622,13 @@ impl Agent {
     }
 
     /// The output of the focused window, which shows the figure (the first
-    /// one before the first evaluation), and the largest scale of the
-    /// outputs.
+    /// one before the first evaluation), in the units of the host, and the
+    /// largest scale of the outputs.
     fn output(&mut self) -> Result<Option<(OutputInfo, f64)>, ClientError> {
         let outputs = self.rt.outputs()?;
+        let outputs: Vec<_> = (outputs.iter())
+            .map(|output| zoom::within(output, self.zoom()))
+            .collect();
         let scale = outputs.iter().map(|o| o.scale).fold(1.0, f64::max);
         let wanted = self.switcher.applied().output.as_str();
         let at = outputs.iter().position(|o| o.name == wanted).unwrap_or(0);
@@ -1220,6 +1245,7 @@ mod tests {
             in_pane: false,
             voice: None,
             muted: false,
+            percent: 100,
             card: None,
             badge: false,
             top: None,
@@ -2032,6 +2058,30 @@ mod tests {
             assert_eq!(agent.outputs_changed().unwrap(), []);
             assert_eq!(top(&agent), whole + y);
         }
+    }
+
+    /// The text size of the person takes the open chat at once: its box is
+    /// told in the pixels of the output, and is the box of its view there.
+    #[test]
+    fn the_chat_shows_in_the_text_size_of_the_person() {
+        let (mut agent, _dirs, core) = on_core("chat-text-size", true);
+        core.outputs_by(|| serde_json::json!([screen("DP-1", [1920, 1200])]));
+        agent.values.quiet = true;
+        let _ = agent.chat_show(Some("atlas"), None);
+        agent.chat_draw().unwrap();
+        let told = |agent: &Agent| agent.announced.as_ref().unwrap().3.unwrap();
+        let before = told(&agent);
+        let file = agent.settings.file().to_owned();
+        chora_kit::testing::set_system(&mut agent, &file, "appearance.text_size", 150);
+        let after = told(&agent);
+        assert_eq!(after[2], before[2] * 3 / 2, "{before:?} {after:?}");
+        assert!(after[0] >= 0 && after[0] + after[2] <= 1920, "{after:?}");
+        assert!(after[1] >= 0 && after[1] + after[3] <= 1200, "{after:?}");
+        let frame = agent.chat_frame().unwrap().unwrap();
+        assert_eq!((frame.scale, frame.percent), (1, 150));
+        assert_eq!(chora_kit::zoom::pixels(frame.rect(), 1.5), after);
+        let place = chat::field_place_for(&frame, None, None);
+        assert_eq!(place["percent"], 150);
     }
 
     /// A click on the figure that muted the mic turns it on again while

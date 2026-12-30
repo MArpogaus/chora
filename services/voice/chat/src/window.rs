@@ -14,13 +14,14 @@ use std::{
 };
 
 use crate::{
-    draw::{Look, Painter},
+    draw::{Look, Painter, Raster},
     host::{Msg, Request, Wake},
     keys::{self, Decoded, Mods},
     paste,
     session::{Effect, Key, Session},
 };
 
+use chora_kit::zoom;
 use rustix::{
     event::{PollFd, PollFlags, Timespec, poll},
     fs::{MemfdFlags, memfd_create},
@@ -91,6 +92,14 @@ pub struct Place {
     /// logical pixel, 1 to 4.
     #[serde(default = "default_scale")]
     pub scale: u32,
+    /// The text size of the person in percent: the margins, the width and
+    /// the height are in units that show so much larger, 100 to 400.
+    #[serde(default = "default_percent")]
+    pub percent: u32,
+}
+
+fn default_percent() -> u32 {
+    100
 }
 
 fn default_scale() -> u32 {
@@ -107,7 +116,16 @@ impl Place {
     pub fn clamped(mut self) -> Self {
         self.width = self.width.clamp(MIN_WIDTH, MAX_WIDTH);
         self.scale = self.scale.clamp(1, 4);
+        self.percent = self.percent.clamp(100, 400);
         self
+    }
+
+    /// How the field goes to the pixels of its buffer.
+    fn raster(&self) -> Raster {
+        Raster {
+            percent: self.percent,
+            scale: self.scale,
+        }
     }
 }
 
@@ -313,7 +331,8 @@ impl Window {
             self.create_surface(&place);
         } else if let Some(shown) = &self.shown {
             shown.layer.set_anchor(anchor_of(&place.anchor));
-            let [top, right, bottom, left] = place.margin;
+            let zoom = f64::from(place.percent) / 100.0;
+            let [top, right, bottom, left] = zoom::pixels(place.margin, zoom);
             shown.layer.set_margin(top, right, bottom, left);
         }
         if place.token.is_some() {
@@ -345,7 +364,7 @@ impl Window {
         layer.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
         layer.set_exclusive_zone(0);
         let layout = self.painter.layout(&self.session, place.width, &place.look);
-        let size = [place.width, layout.height()];
+        let size = [place.width, layout.height()].map(|v| place.raster().logical(v));
         layer.set_size(size[0], size[1]);
         surface.commit();
         self.shown = Some(Shown {
@@ -419,7 +438,9 @@ impl Window {
     /// The pointer moved on the field, or left it.
     pub fn pointer_to(&mut self, at: Option<(f64, f64)>) {
         let before = self.on_send();
-        self.pointer = at;
+        let percent = self.place.as_ref().map_or(100, |place| place.percent);
+        let zoom = f64::from(percent) / 100.0;
+        self.pointer = at.map(|(x, y)| (x / zoom, y / zoom));
         if self.on_send() != before {
             self.changed();
         }
@@ -451,16 +472,17 @@ impl Window {
             return;
         };
         let layout = self.painter.layout(&self.session, place.width, &place.look);
-        let size = [place.width, layout.height()];
+        let raster = place.raster();
+        let size = [place.width, layout.height()].map(|v| raster.logical(v));
         let scale = place.scale;
-        if let Some(news) = height_news(&mut self.told, size[1]) {
+        if let Some(news) = height_news(&mut self.told, layout.height()) {
             self.emit("height", news);
         }
         let hover = self.pointer.is_some_and(|at| layout.on_send(at));
         let pixels = self.painter.paint(
             &layout,
             &place.look,
-            (size[0], scale),
+            (place.width, raster),
             (self.focused, hover),
         );
         let token = self.token.take();

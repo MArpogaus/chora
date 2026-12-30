@@ -119,6 +119,39 @@ impl Default for Look {
     }
 }
 
+/// How the units of a field go to the pixels of its buffer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Raster {
+    /// The text size of the person in percent.
+    pub percent: u32,
+    /// The scale of the output: the buffer has this many pixels for each
+    /// logical pixel.
+    pub scale: u32,
+}
+
+impl Raster {
+    /// A length of the field in logical pixels, at least one.
+    #[must_use]
+    pub fn logical(self, units: u32) -> u32 {
+        ((units * self.percent + 50) / 100).max(1)
+    }
+
+    /// An empty buffer for a field of a size.
+    fn pixmap(self, size: [u32; 2]) -> Option<Pixmap> {
+        let [w, h] = size.map(|v| self.logical(v) * self.scale.max(1));
+        Pixmap::new(w, h)
+    }
+
+    /// The pixels of a unit.
+    fn zoom(self) -> f32 {
+        (self.percent * self.scale.max(1)) as f32 / 100.0
+    }
+
+    fn transform(self) -> Transform {
+        Transform::from_scale(self.zoom(), self.zoom())
+    }
+}
+
 /// The draft in lines, and where the caret sits.
 pub struct Layout {
     /// The lines that show.
@@ -316,28 +349,26 @@ impl Painter {
         &self,
         layout: &Layout,
         look: &Look,
-        (width, scale): (u32, u32),
+        (width, raster): (u32, Raster),
         (focused, hover): (bool, bool),
     ) -> Vec<u8> {
         if let Some(glass) = &look.glass {
-            return self.paint_glass(layout, (look, glass), (width, scale), focused);
+            return self.paint_glass(layout, (look, glass), (width, raster), focused);
         }
         if layout.column.is_some() {
-            return self.paint_column(layout, look, (width, scale), (focused, hover));
+            return self.paint_column(layout, look, (width, raster), (focused, hover));
         }
         let height = layout.height();
-        let Some(mut pixmap) = Pixmap::new(width.max(1), height.max(1)) else {
+        let Some(mut pixmap) = raster.pixmap([width, height]) else {
             return Vec::new();
         };
+        let (at, zoom) = (raster.transform(), raster.zoom());
         if look.radius > 0 {
-            self.rounded_box(&mut pixmap, (width, height), look);
+            self.rounded_box(&mut pixmap, (width, height), look, at);
         } else {
+            let [w, h] = [pixmap.width(), pixmap.height()].map(|v| v as f32 - 2.0);
             pixmap.fill(color(look.border));
-            fill(
-                &mut pixmap,
-                [1, 1, width.saturating_sub(2), height.saturating_sub(2)],
-                look.background,
-            );
+            fill_f(&mut pixmap, [1.0, 1.0, w, h], look.background);
         }
         let text_color = if layout.placeholder {
             look.hint
@@ -346,21 +377,22 @@ impl Painter {
         };
         for (row, line) in layout.lines.iter().enumerate() {
             let rect = row_rect(row, (width, layout.pad_y), layout.text_left());
-            self.line(&mut pixmap, line, rect, text_color);
+            self.line(&mut pixmap, line, (rect, at), text_color);
         }
         let status_row = layout.lines.len();
         for (row, line) in layout.status.iter().enumerate() {
             self.line(
                 &mut pixmap,
                 line,
-                row_rect(status_row + row, (width, layout.pad_y), PAD),
+                (row_rect(status_row + row, (width, layout.pad_y), PAD), at),
                 look.hint,
             );
         }
         if let (true, Some((row, x))) = (focused, layout.caret) {
             let top = layout.pad_y + u32::try_from(row).unwrap_or(0) * LINE + 2;
             let left = PAD + x.round() as u32;
-            fill(&mut pixmap, [left, top, CARET, LINE - 4], look.text);
+            let caret = [left, top, CARET, LINE - 4].map(|v| v as f32 * zoom);
+            fill_f(&mut pixmap, caret, look.text);
         }
         bgra(pixmap.data())
     }
@@ -373,17 +405,15 @@ impl Painter {
         &self,
         layout: &Layout,
         look: &Look,
-        (width, scale): (u32, u32),
+        (width, raster): (u32, Raster),
         (focused, hover): (bool, bool),
     ) -> Vec<u8> {
-        let (height, scale) = (layout.height(), scale.max(1));
         let inset = layout.column.unwrap_or(0);
-        let Some(mut pixmap) = Pixmap::new(width.max(1) * scale, height.max(1) * scale) else {
+        let Some(mut pixmap) = raster.pixmap([width, layout.height()]) else {
             return Vec::new();
         };
         pixmap.fill(color(look.background));
-        let zoom = scale as f32;
-        let at = Transform::from_scale(zoom, zoom);
+        let (at, zoom) = (raster.transform(), raster.zoom());
         let rule = [inset, 0, width.saturating_sub(inset), 1].map(|v| v as f32 * zoom);
         fill_f(&mut pixmap, rule, look.border);
         let text_color = if layout.placeholder {
@@ -439,12 +469,11 @@ impl Painter {
         &self,
         layout: &Layout,
         (look, glass): (&Look, &Glass),
-        (width, scale): (u32, u32),
+        (width, raster): (u32, Raster),
         focused: bool,
     ) -> Vec<u8> {
         let height = layout.height();
-        let scale = scale.max(1);
-        let Some(mut pixmap) = Pixmap::new(width.max(1) * scale, height.max(1) * scale) else {
+        let Some(mut pixmap) = raster.pixmap([width, height]) else {
             return Vec::new();
         };
         let inset = GLASS_INSET as f32;
@@ -491,11 +520,7 @@ impl Painter {
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">{svg}</svg>"#
         );
         match resvg::usvg::Tree::from_str(&document, self.fonts.options()) {
-            Ok(tree) => resvg::render(
-                &tree,
-                Transform::from_scale(scale as f32, scale as f32),
-                &mut pixmap.as_mut(),
-            ),
+            Ok(tree) => resvg::render(&tree, raster.transform(), &mut pixmap.as_mut()),
             Err(error) => eprintln!("chora-chat: {error}"),
         }
         bgra(pixmap.data())
@@ -503,7 +528,13 @@ impl Painter {
 
     /// The box of a field with rounded corners: the ground and a hairline
     /// inside the edge, with the corners left clear.
-    fn rounded_box(&self, pixmap: &mut Pixmap, (width, height): (u32, u32), look: &Look) {
+    fn rounded_box(
+        &self,
+        pixmap: &mut Pixmap,
+        (width, height): (u32, u32),
+        look: &Look,
+        at: Transform,
+    ) {
         let svg = rounded(
             [0.5, 0.5, width as f32 - 1.0, height as f32 - 1.0],
             look.radius as f32,
@@ -517,16 +548,20 @@ impl Painter {
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">{svg}</svg>"#
         );
         match resvg::usvg::Tree::from_str(&document, self.fonts.options()) {
-            Ok(tree) => resvg::render(&tree, Transform::identity(), &mut pixmap.as_mut()),
+            Ok(tree) => resvg::render(&tree, at, &mut pixmap.as_mut()),
             Err(error) => eprintln!("chora-chat: {error}"),
         }
     }
 
-    fn line(&self, pixmap: &mut Pixmap, line: &str, rect: [i32; 4], color: [u8; 4]) {
+    fn line(
+        &self,
+        pixmap: &mut Pixmap,
+        line: &str,
+        (rect, at): ([i32; 4], Transform),
+        color: [u8; 4],
+    ) {
         let text = Text::new(line, Font::Body, color, rect);
-        let drawn = self
-            .fonts
-            .draw(&text, Transform::identity(), &mut pixmap.as_mut());
+        let drawn = self.fonts.draw(&text, at, &mut pixmap.as_mut());
         if let Err(error) = drawn {
             eprintln!("chora-chat: {error}");
         }
@@ -607,15 +642,6 @@ fn fill_f(pixmap: &mut Pixmap, [x, y, w, h]: [f32; 4], rgba: [u8; 4]) {
     pixmap.fill_rect(rect, &paint, Transform::identity(), None);
 }
 
-fn fill(pixmap: &mut Pixmap, [x, y, w, h]: [u32; 4], rgba: [u8; 4]) {
-    let Some(rect) = Rect::from_xywh(x as f32, y as f32, w as f32, h as f32) else {
-        return;
-    };
-    let mut paint = Paint::default();
-    paint.set_color(color(rgba));
-    pixmap.fill_rect(rect, &paint, Transform::identity(), None);
-}
-
 /// Premultiplied RGBA as premultiplied ARGB8888 bytes.
 fn bgra(rgba: &[u8]) -> Vec<u8> {
     (rgba.as_chunks::<4>().0.iter())
@@ -629,6 +655,10 @@ mod tests {
 
     use super::*;
     use crate::session::Key;
+
+    const fn at(percent: u32, scale: u32) -> Raster {
+        Raster { percent, scale }
+    }
 
     #[test]
     fn a_long_draft_wraps_and_the_field_grows_to_four_lines() {
@@ -655,7 +685,7 @@ mod tests {
         let session = Session::new(Language::En);
         let layout = painter.layout(&session, 396, &look);
         assert_eq!(layout.height(), 48 + 2 * GLASS_INSET);
-        let pixels = painter.paint(&layout, &look, (396, 2), (true, false));
+        let pixels = painter.paint(&layout, &look, (396, at(100, 2)), (true, false));
         assert_eq!(pixels.len(), 396 * 2 * 60 * 2 * 4);
         let alpha = |x: usize, y: usize| pixels[(y * 396 * 2 + x) * 4 + 3];
         assert_eq!(alpha(0, 0), 0, "the corner outside the halo is clear");
@@ -691,7 +721,7 @@ mod tests {
         let layout = painter.layout(&session, 300, &Look::default());
         assert!(layout.placeholder);
         assert!(painter.fonts.size(Font::Body) >= 14);
-        let pixels = painter.paint(&layout, &Look::default(), (300, 1), (true, false));
+        let pixels = painter.paint(&layout, &Look::default(), (300, at(100, 1)), (true, false));
         assert_eq!(pixels.len(), 300 * layout.height() as usize * 4);
     }
 
@@ -743,7 +773,8 @@ mod tests {
         let layout = painter.layout(&Session::new(Language::En), 336, &look);
         assert_eq!(layout.height(), 28, "one line of the grid of 28");
         for scale in [1usize, 2] {
-            let pixels = painter.paint(&layout, &look, (336, scale as u32), (false, false));
+            let pixels =
+                painter.paint(&layout, &look, (336, at(100, scale as u32)), (false, false));
             assert_eq!(
                 pixels.len(),
                 336 * 28 * scale * scale * 4,
@@ -752,6 +783,28 @@ mod tests {
             no_box_and_a_hairline(&pixels, scale);
             text_in_place(&pixels, scale);
         }
+    }
+
+    /// A field in the text size of the person has more pixels, and its text
+    /// is as much larger.
+    #[test]
+    fn a_field_grows_with_the_text_size() {
+        let painter = Painter::new();
+        let mut session = Session::new(Language::En);
+        session.commit("Hello");
+        let look = Look::default();
+        let layout = painter.layout(&session, 300, &look);
+        let high = layout.height();
+        let ink = |raster: Raster| {
+            let pixels = painter.paint(&layout, &look, (300, raster), (false, false));
+            let [w, h] = [300, high].map(|v| (raster.logical(v) * raster.scale) as usize);
+            assert_eq!(pixels.len(), w * h * 4);
+            let bright = |x: usize| (h / 4..h * 3 / 4).any(|y| pixels[(y * w + x) * 4] > 200);
+            (4..w - 4).filter(|x| bright(*x)).max().expect("the text")
+        };
+        let (own, grown) = (ink(at(100, 1)), ink(at(150, 1)));
+        assert!(grown.abs_diff(own * 3 / 2) <= 3, "{own} {grown}");
+        assert_eq!(at(125, 2).logical(337), 421);
     }
 
     fn no_box_and_a_hairline(pixels: &[u8], scale: usize) {
@@ -791,7 +844,7 @@ mod tests {
         session.pick_first("word");
         let layout = painter.layout(&session, 336, &look);
         assert!(layout.height() >= 56 && layout.height().is_multiple_of(28));
-        let pixels = painter.paint(&layout, &look, (336, 1), (false, false));
+        let pixels = painter.paint(&layout, &look, (336, at(100, 1)), (false, false));
         let rows =
             |r: std::ops::Range<usize>| ink(&pixels, 336, r).iter().map(|p| p.0).min().unwrap();
         let (first, second) = (rows(2..28), rows(30..56));
@@ -816,7 +869,7 @@ mod tests {
         );
         assert!(!layout.on_send((word, 30.0)), "not the next line");
         let column = |hover| {
-            let pixels = painter.paint(&layout, &look, (336, 1), (false, hover));
+            let pixels = painter.paint(&layout, &look, (336, at(100, 1)), (false, hover));
             let at = |x: usize, y: usize| pixels[(y * 336 + x) * 4..][..3].to_vec();
             let x = left as usize - 12;
             (8..18).map(|y| at(x, y)).collect::<Vec<_>>()
@@ -848,7 +901,7 @@ mod tests {
         };
         let alpha = |look: &Look| {
             let layout = painter.layout(&session, 300, look);
-            painter.paint(&layout, look, (300, 1), (false, false))[3]
+            painter.paint(&layout, look, (300, at(100, 1)), (false, false))[3]
         };
         assert_eq!(alpha(&square), 255, "a square field fills its corner");
         assert_eq!(alpha(&round), 0, "a round field leaves it clear");

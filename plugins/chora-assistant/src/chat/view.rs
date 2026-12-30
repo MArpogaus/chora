@@ -1422,6 +1422,7 @@ mod tests {
             ring: None,
             dark: false,
             scale: 1,
+            percent: 100,
             card: None,
             lift: 0,
         };
@@ -1472,6 +1473,7 @@ mod tests {
             ring: None,
             dark: false,
             scale: 1,
+            percent: 100,
             card: None,
             lift: 0,
         };
@@ -1608,6 +1610,7 @@ mod tests {
                 ring: None,
                 dark: false,
                 scale: 1,
+                percent: 100,
                 card: None,
                 lift: 0,
             };
@@ -1635,6 +1638,7 @@ mod tests {
             ring: None,
             dark: false,
             scale: 1,
+            percent: 100,
             card: None,
             lift: 0,
         }
@@ -1859,6 +1863,7 @@ mod tests {
             area: [0, 0, 640, 372],
             tip: Some([572, 330]),
             scale: 2,
+            percent: 100,
             ..xp_frame(36)
         };
         let mut session = Session::new();

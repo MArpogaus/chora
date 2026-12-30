@@ -37,8 +37,10 @@ mod place;
 mod view;
 
 pub use face::Face;
-pub use host::{Announced, NOTIFY_READY, ShowParams, exported, token_of};
-pub use view::{CHAT, GAP, card_origin, card_width, frame, keep_mark, mark_id, marked, show_mark};
+pub use host::{Announced, NOTIFY_READY, ROW_GROUP, ShowParams, exported, token_of};
+pub use view::{
+    CHAT, GAP, VIEW, card_origin, card_width, frame, keep_mark, mark_id, marked, show_mark,
+};
 
 const PULLS: usize = 8;
 const MAX_STATES: usize = 64;
@@ -71,6 +73,9 @@ pub struct Frame {
     pub dark: bool,
     /// The scale of the output, for the field.
     pub scale: u32,
+    /// The text size of the person in percent: every box here is in units
+    /// that show so much larger on the output.
+    pub percent: u16,
     /// The question card on the output, x, y, width and height: the
     /// transcript of a glass view flows under it.
     pub card: Option<[i32; 4]>,
@@ -571,6 +576,15 @@ fn xp_field_look(dark: bool) -> Value {
 /// column with the name of the helper that it writes to.
 #[must_use]
 pub fn field_place_for(frame: &Frame, token: Option<&str>, to: Option<&str>) -> Value {
+    let mut place = own_place(frame, token, to);
+    if frame.percent != 100 {
+        place["percent"] = json!(frame.percent);
+    }
+    place
+}
+
+/// The `place` line of the field in the units of the frame.
+fn own_place(frame: &Frame, token: Option<&str>, to: Option<&str>) -> Value {
     if frame.look.style == chora_kit::hud::ChatStyle::Glass {
         return glass_field_place(frame, token);
     }
@@ -1270,6 +1284,7 @@ mod tests {
             ring: None,
             dark: false,
             scale: 1,
+            percent: 100,
             card: None,
             lift: 0,
             tip: None,

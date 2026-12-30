@@ -742,6 +742,7 @@ mod tests {
                 ring: None,
                 dark: false,
                 scale: 1,
+                percent: 100,
                 card: None,
                 lift: 0,
             };
@@ -868,6 +869,7 @@ mod tests {
             ring: None,
             dark: false,
             scale: 1,
+            percent: 100,
             card: None,
             lift: 0,
         }
