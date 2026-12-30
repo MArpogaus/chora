@@ -7,7 +7,8 @@
 # "wpctl not found", "No output device" or "No answer". German with a
 # German locale. It runs on and prints the volume again when PipeWire tells of
 # another one (pw-dump --monitor): of a node or a device, whose volume changed,
-# or of the metadata, which name the default output. Without pw-dump or without
+# or of the metadata, which name the default output. After "No answer" it asks
+# again in 5 seconds. Without pw-dump or without
 # PipeWire it ends, and waybar starts it again. It ends with the waybar that
 # started it, and pw-dump with it (setpriv --pdeathsig). The class of a level and of "Muted" is "level-en" or
 # "level-de", for which style.css keeps the width of the longest word.
@@ -53,6 +54,12 @@ tell
 command -v pw-dump >/dev/null 2>&1 || exit 0
 setpriv --pdeathsig TERM pw-dump --monitor 2>/dev/null | while IFS= read -r line; do
     case $line in
-    *'"type": "PipeWire:Interface:Node"'* | *'"type": "PipeWire:Interface:Device"'* | *'"type": "PipeWire:Interface:Metadata"'*) tell ;;
+    *'"type": "PipeWire:Interface:Node"'* | *'"type": "PipeWire:Interface:Device"'* | *'"type": "PipeWire:Interface:Metadata"'*)
+        tell
+        while [ "$now" = "$(say "$unavailable" "$hung")" ]; do
+            sleep 5
+            tell
+        done
+        ;;
     esac
 done

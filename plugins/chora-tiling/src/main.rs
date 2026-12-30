@@ -3424,6 +3424,20 @@ done"#;
         assert_eq!(asked.lines().count(), 3, "at the start and for two events");
     }
 
+    /// An answer that took too long says nothing of the sound, and no event
+    /// may follow, so the volume is asked again.
+    #[test]
+    fn the_volume_is_asked_again_after_no_answer() {
+        let wpctl = r#"echo asked >>"$(dirname "$0")/asked"
+case $(cat "$(dirname "$0")/asked") in *asked*asked*asked*) ;; *asked*asked*) exit 124 ;; esac
+echo "Volume: 0.40""#;
+        let monitor = r#"echo '    "type": "PipeWire:Interface:Node",'"#;
+        let bin = bin("again", false, &[("wpctl", wpctl), ("pw-dump", monitor)]);
+        let told = printed(&run(&bin, "volume.sh", &[], "C"));
+        let told: Vec<String> = told.lines().map(|line| said(line)[0].clone()).collect();
+        assert_eq!(told, ["Volume 40%", "No sound", "Volume 40%"]);
+    }
+
     /// The bar started 22 processes a second at rest: each module asked every
     /// 1 to 5 seconds. Now the signals tell of a change, and a module asks
     /// again every 30 seconds.
