@@ -160,7 +160,8 @@ impl Mc {
         else {
             return Ok(());
         };
-        let mark = vec![mark_shown(base, on)];
+        let mut mark = vec![mark_shown(base, on)];
+        self.keep_colors(&mut mark);
         self.note_writes(&mark);
         self.rt.conn.apply_if_there(mark).map(drop)
     }

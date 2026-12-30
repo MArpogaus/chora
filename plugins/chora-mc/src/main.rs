@@ -368,6 +368,8 @@ struct Mc {
     /// the latest: a fade whose end the core never tells does not keep mc
     /// busy for ever.
     fading: HashMap<String, Instant>,
+    /// The color that each node whose color fades has at the end.
+    tints: HashMap<String, [f64; 4]>,
     /// The rules of `region.put`, before those of the settings.
     put: Vec<Rule>,
     /// The regions that a key or `region.toggle` showed or hid.
@@ -576,6 +578,7 @@ impl Mc {
             shaders: Shaders::On,
             writing: HashMap::new(),
             fading: HashMap::new(),
+            tints: HashMap::new(),
             put: Vec::new(),
             toggled: BTreeMap::new(),
             docks: HashMap::new(),

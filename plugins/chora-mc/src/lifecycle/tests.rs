@@ -354,3 +354,44 @@ fn a_restored_app_that_ends_after_a_restart_starts_again_on_a_show() {
         "the app ended: a show starts it once"
     );
 }
+
+/// What the core gives a text whose colour fades and that then moves: the
+/// move ends the fade where it is, so it takes the last colour along.
+#[test]
+fn a_text_that_moves_while_the_theme_changes_ends_in_its_new_color() {
+    use chora_scene::{Command, PropsUpdate};
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, "moves-in-a-fade", [1280, 800]);
+    mc.show("agenda", true).unwrap();
+    let id = "mc-s-agenda-chapter-title";
+    let accent = mc.settings.value.colors()["accent"];
+    let log = core.record(move |method, params| {
+        let mut commands = params["commands"].as_array()?.iter().rev();
+        let last = commands.find(|c| c["update"]["id"] == id);
+        (method == "scene.apply")
+            .then(|| last.map(|c| c["update"]["props"]["color"].to_string()))?
+    });
+    let last_color = move || log.lock().unwrap().last().cloned();
+    let update = |props| Command::Update {
+        id: id.into(),
+        props,
+    };
+    let step = || PropsUpdate {
+        transform: Some(crate::translate(1.0, 2.0)),
+        ..PropsUpdate::default()
+    };
+    assert!(mc.recolor().unwrap());
+    mc.apply(vec![update(step())]).unwrap();
+    assert_eq!(
+        last_color(),
+        Some(serde_json::json!(accent).to_string()),
+        "a move"
+    );
+    let green = Some([0.0, 1.0, 0.0, 1.0]);
+    let tint = PropsUpdate {
+        color: green,
+        ..step()
+    };
+    mc.try_apply(&[update(tint), update(step())]).unwrap();
+    assert_eq!(last_color().as_deref(), Some("null"), "the color stands");
+}

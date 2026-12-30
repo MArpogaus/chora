@@ -8,10 +8,11 @@ use super::{
 };
 
 impl Mc {
-    pub(crate) fn apply(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
+    pub(crate) fn apply(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
         if commands.is_empty() {
             return Ok(());
         }
+        self.keep_colors(&mut commands);
         self.note_writes(&commands);
         self.rt.conn.apply(commands)
     }
@@ -23,9 +24,11 @@ impl Mc {
         &mut self,
         commands: &[Command],
     ) -> Result<Option<super::RpcError>, ClientError> {
-        let refused = self.rt.conn.try_apply(commands.to_vec())?;
+        let mut commands = commands.to_vec();
+        self.keep_colors(&mut commands);
+        let refused = self.rt.conn.try_apply(commands.clone())?;
         if refused.is_none() {
-            self.note_writes(commands);
+            self.note_writes(&commands);
         }
         Ok(refused)
     }

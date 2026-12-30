@@ -16,6 +16,15 @@ use crate::{Look, windows::Named};
 /// tell its end.
 const FADE_GRACE: Duration = Duration::from_secs(2);
 
+/// Whether an update changes nothing but the meta.
+fn is_note(props: &PropsUpdate) -> bool {
+    let notes = PropsUpdate {
+        meta: props.meta.clone(),
+        ..PropsUpdate::default()
+    };
+    *props == notes
+}
+
 /// Whether `node` is `id` or below it. Inside the scenes (`mc-s-<name>`)
 /// the children have known shapes: the group of the panels, the page, the
 /// wheel, a chapter, a panel, the rule of a panel; a string prefix would
@@ -70,6 +79,7 @@ impl Mc {
     /// something.
     pub(crate) fn timer(&mut self, node: &str) -> Result<(), ClientError> {
         self.fading.remove(node);
+        self.tints.remove(node);
         match node {
             TICK => self.type_next(),
             WAIT => self.look_at_launched(),
@@ -187,6 +197,28 @@ impl Mc {
             self.written(&node)?;
         }
         Ok(())
+    }
+
+    /// Any change of a node ends its fade where it is: one that names no
+    /// color takes along the color that the node fades to. A change of
+    /// nothing but the meta lets the fade go on.
+    pub(crate) fn keep_colors(&mut self, commands: &mut [Command]) {
+        for command in commands {
+            match command {
+                Command::Animate { id, props, .. } => {
+                    props.color = props.color.or_else(|| self.tints.get(id).copied());
+                    let tint = props.color.map(|color| (id.clone(), color));
+                    self.tints.extend(tint);
+                }
+                Command::Update { id, props } if !is_note(props) => {
+                    let end = self.tints.remove(id);
+                    props.color = props.color.or(end);
+                }
+                Command::Create { id, .. } => drop(self.tints.remove(id)),
+                Command::Remove { id, .. } => self.tints.retain(|node, _| !is_part_of(node, id)),
+                _ => {}
+            }
+        }
     }
 
     /// Remembers the panels that the commands start to write and the
