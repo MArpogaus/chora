@@ -43,14 +43,14 @@ until_ok '[ "$(ctl query "app_id:chora-probe kind:surface" | jq length)" = 1 ]' 
 launcher=
 picker() { pgrep -P "$launcher" fuzzel >/dev/null 2>&1; }
 gone() { ! picker; }
-scrim_gone() { [ "$(ctl query id:picker-scrim-HEADLESS-1 | jq length)" = 0 ]; }
+scrim_gone() { [ "$(picker_scrims)" = 0 ]; }
 open_apps() {
     [ "${1:-}" = over ] || until_ok scrim_gone 4 || fail "the scrim of the last picker stays: it takes every click"
     "$bin/chora-tiling" --launch fuzzel >/dev/null 2>&1 &
     launcher=$!
     pids+=("$launcher")
     until_ok picker 80 || fail "the Apps launcher did not open"
-    until_ok '[ "$(ctl query id:picker-scrim-HEADLESS-1 | jq length)" = 1 ]' 40 || fail "the launcher holds no scrim"
+    until_ok '[ "$(picker_scrims)" = 1 ]' 40 || fail "the launcher holds no scrim"
 }
 typed() { echo "[{\"text\": {\"text\": \"ls\"}}]" | ctl inject - >/dev/null; }
 
@@ -105,7 +105,7 @@ open_power() {
     until_ok power_menu 80 || fail "the power menu did not open"
 }
 open_power
-until_ok '[ "$(ctl query id:picker-scrim-HEADLESS-1 | jq length)" = 1 ]' 40 || fail "the power menu holds no scrim"
+until_ok '[ "$(picker_scrims)" = 1 ]' 40 || fail "the power menu holds no scrim"
 click_xy 5 400
 until_ok power_gone 20 || fail "a click on the desktop left the power menu open"
 ok "a click on the desktop closes the power menu"
@@ -127,3 +127,7 @@ open_apps
 "$bin/chora-chat" >/dev/null 2>&1
 until_ok gone 20 || fail "the Apps launcher stays over the chat with a helper"
 ok "the chat with a helper takes the place of the Apps launcher"
+
+refused=$(grep -c 'refused .*client="chora-tiling.launch' "$session_runtime/chora.log")
+[ "$refused" = 0 ] || fail "the core refused $refused drawings of the pickers"
+ok "a picker that opens over a closing one draws nothing twice"

@@ -235,6 +235,9 @@ session_start() {
     until_ok "ctl query 'owner:${owner:-core}' | jq -e 'length > 0' >/dev/null || { [ -z '$owner' ] && ctl query '*' >/dev/null; }" 60 ||
         fail "the nodes of ${owner:-the core} do not answer queries"
 }
+picker_scrims() {
+    ctl query kind:rect | jq '[.[] | select(.id | startswith("picker-scrim-"))] | length'
+}
 core_diag() {
     local dir
     dir=$(dirname "${CHORA_SOCKET:-/none/x}")

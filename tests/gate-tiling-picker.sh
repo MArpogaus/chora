@@ -23,7 +23,7 @@ until_ok '[ "$(ctl query "app_id:chora-probe kind:surface" | jq length)" = 1 ]' 
 launcher=
 picker() { pgrep -P "$launcher" fuzzel >/dev/null 2>&1; }
 open_picker() {
-    open_launch looks picker-scrim-HEADLESS-1
+    open_launch looks
 }
 open_launch() {
     until_ok scrim_gone 80 || fail "the scrim of the last picker stays"
@@ -31,10 +31,10 @@ open_launch() {
     launcher=$!
     pids+=("$launcher")
     until_ok picker 80 || fail "the $1 picker did not open"
-    until_ok "[ \"\$(ctl query id:$2 | jq length)\" = 1 ]" 40 || fail "the $1 picker holds no scrim"
+    until_ok '[ "$(picker_scrims)" = 1 ]' 40 || fail "the $1 picker holds no scrim"
 }
 gone() { ! picker; }
-scrim_gone() { [ "$(ctl query id:picker-scrim-HEADLESS-1 | jq length)" = 0 ]; }
+scrim_gone() { [ "$(picker_scrims)" = 0 ]; }
 
 "$bin/choractl" --name xp wait id:never --timeout 300 >/dev/null 2>&1 &
 pids+=("$!")
@@ -55,7 +55,7 @@ echo '[{"shortcut": {"keys": "Super+2"}}]' | ctl inject - >/dev/null
 until_ok gone 20 || fail "a switch to workspace 2 left the Looks picker open"
 ok "a workspace switch closes the Looks picker"
 
-open_apps() { open_launch fuzzel picker-scrim-HEADLESS-1; }
+open_apps() { open_launch fuzzel; }
 
 open_apps
 echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject - >/dev/null
