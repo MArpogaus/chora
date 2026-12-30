@@ -546,8 +546,12 @@ pub(crate) mod tests {
             construct.event(focus_changed(Some("s1"))).unwrap();
             construct.launched = Some(std::time::Instant::now());
             if goes {
-                let name = chora_kit::launcher::CLIENT.to_owned();
-                construct.event(Event::ClientDisconnected { name }).unwrap();
+                let told = Event::Emitted {
+                    event: chora_kit::launcher::NO_WINDOW.into(),
+                    client: chora_kit::launcher::CLIENT.into(),
+                    data: serde_json::Value::Null,
+                };
+                construct.event(told).unwrap();
             }
             surface(&core.model(), "s3");
             construct.event(event).unwrap();

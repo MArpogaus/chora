@@ -327,6 +327,13 @@ impl Construct {
                 self.hints.stale = true;
                 self.draw_hints()
             }
+            Event::Emitted { event, client, .. }
+                if client == chora_kit::launcher::CLIENT
+                    && event == chora_kit::launcher::NO_WINDOW =>
+            {
+                self.launched = None;
+                Ok(())
+            }
             Event::ClientConnected { ref name } | Event::ClientDisconnected { ref name }
                 if self.manages(name) =>
             {
@@ -349,8 +356,7 @@ impl Construct {
 
     /// A client connected or went: `clients` follows (co-79 r8). When it
     /// is the face manager, what the give key does changed, so the hints
-    /// are drawn anew (rcrr8-1). The program list goes after the window of
-    /// the chosen program, or without a choice: no later window is its.
+    /// are drawn anew (rcrr8-1).
     fn count_client(&mut self, event: &Event) -> Result<(), ClientError> {
         let name = match event {
             Event::ClientConnected { name } => {
@@ -359,8 +365,6 @@ impl Construct {
             }
             Event::ClientDisconnected { name } => {
                 self.clients.remove(name);
-                self.launched
-                    .take_if(|_| name == chora_kit::launcher::CLIENT);
                 name
             }
             _ => return Ok(()),
