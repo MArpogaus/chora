@@ -191,6 +191,7 @@ class Idle(Scripts):
 
 SYSTEMCTL = """#!/bin/sh
 echo "systemctl $*" >>"$FAKES/calls"
+case "$*" in *" import-environment "*CHORA_SHARED_DIR*) echo "$CHORA_SHARED_DIR" >"$FAKES/shared-dir" ;; esac
 case "$*" in
 *" is-active "*) [ -e "$FAKES/chora-runs" ] ;;
 *" show -P ActiveState "*) [ ! -e "$FAKES/chora-runs" ] || echo active ;;
@@ -273,6 +274,14 @@ class Flavor(Scripts):
         (self.fakes / ".config/chora/views").mkdir()
         (self.fakes / ".config/chora/views/login.yaml").write_text("name: login\n")
         self.assertEqual(self.start().count("choractl view load login"), 1)
+
+    def test_a_copy_of_one_flavor_finds_the_shared_scripts(self):
+        self.start()
+        self.assertEqual(self.lines("shared-dir"), ["/usr/share/chora/flavors/shared"])
+        beside = self.fakes / ".config/chora/flavors/shared"
+        beside.mkdir()
+        self.start()
+        self.assertEqual(self.lines("shared-dir"), [str(beside)])
 
     def test_a_broken_view_keeps_nobody_out(self):
         (self.fakes / ".config/chora/views").mkdir()

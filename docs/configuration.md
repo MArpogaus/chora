@@ -1844,7 +1844,8 @@ A flavor is a directory with views, plugin manifests and services, plus a
 systemd user target `chora-<name>.target`. `chora-flavor <name>` looks for
 the directory in `~/.config/chora/flavors/` first and then in
 `/usr/share/chora/flavors/`. It imports `WAYLAND_DISPLAY`, `CHORA_SOCKET`,
-`CHORA_FLAVOR_DIR` (the directory that it found) and the X11 `DISPLAY` of
+`CHORA_FLAVOR_DIR` (the directory that it found), `CHORA_SHARED_DIR` (the
+scripts that every look shares) and the X11 `DISPLAY` of
 `xwayland-satellite` into the systemd user manager. So every unit of the
 flavor starts with them. It links the units of the directory, tells
 systemd that chora is ready, and starts the target. The target starts the
@@ -2163,7 +2164,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   ```
 
 A copy of the directory in `~/.config/chora/flavors/tiling/` replaces it,
-also the configuration of waybar. `systemctl --user edit UNIT` changes a
+also the configuration of waybar. The scripts of the folder `shared` still come from
+the package, unless `~/.config/chora/flavors/shared/` exists. `systemctl --user edit UNIT` changes a
 single unit. A user who enabled `waybar.service` of the waybar package
 gets a second panel; `systemctl --user disable waybar.service` ends it.
 
