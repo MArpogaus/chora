@@ -5,13 +5,12 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-30)
-- dev = 1be212f77 (12-30): Alt+Tab by last use in xp, tiling and construct (mc has pages, no Alt+Tab); what the last five users found
+- dev = 7710d0994 (12-30): Alt+Tab by last use in xp, tiling and construct (mc has pages, no Alt+Tab); what the last five users found
   is repaired or in the open list. The core does not leak (`reports/long-runs.md`). The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
 - **Steps 1 to 6 are done, 7 runs:** eleven rounds, nineteen users, each finding with its outcome in `reports/users-12-28.md`. The last
   six said "not yet". Ivo, Runa and Jonas miss text typed before a new window is there: first item of January.
-- **Long runs** (`reports/long-runs.md`): one short run per look with the stricter check is done; it found one fault in tiling (chat
-  under the bar), fixed in 0ff11758a. The long ones again on 01-01 with the last code.
+- **Long runs** (`reports/long-runs.md`): done in all looks, again on 01-01 with the last code.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
   once more from the final code (source and build cache in `wt/fix/target/pkgsrc`).
 - **Questions to the owner** (hold up nothing; in a dialog when the owner writes next): a second screen is wholly black in construct and
@@ -48,8 +47,8 @@ notes tight. Push back on contradictions.
 |---|---|
 | 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
 | 12-29 | done: microphone, glass chat scrolls, Alt+Tab in tiling; users in all four looks; **first takes of all four films**, looked through |
-| 12-30 | done: memory of the core settled, users in construct and xp, five tours at 1920x1200. A click into a loading face lost the keyboard: fixed |
-| 12-31 | pictures of the tours looked through, what the users find; long run of xp |
+| 12-30 | done: memory of the core settled, users in construct and xp, five tours at 1920x1200. A click into a loading face lost the keyboard: fixed. **Pictures of all five tours looked through** (150): one bug, mc offered to close a window on a page without one: fixed |
+| 12-31 | the films of the tours searched for flashes; two screens by hand; what they find |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
 | 01-02 | final takes; only repairs of what is red. Hand-over written |
 | 01-03 | hand-over |
@@ -74,7 +73,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 
 ## Open list
 - **All:** the notice of a screenshot is gone after 6 to 10 s; helper words (atlas, idle); an appointment needs a file; window titles say "foot" where the lists say "Foot (Terminal)"; 24 h row against XP's 12 h clock.
-- **xp:** no way by mouse to another desktop, "libreoffice" in the notice of a start (Greta); "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
+- **xp:** a notice covers the tooltip of the speaker below the pointer; no way by mouse to another desktop, "libreoffice" in the notice of a start (Greta); "?" button, focus frame, underlined letters, right click on Start and speaker, "keep these settings?" countdown.
 - **tiling:** the hint "Next layout" covers the dots of a window, buttons over those of Document Viewer, layout names, "tags", "Looks", "main area" wording, bar and borders change colour at different speeds, no mark on a window kept on top, bright border while the chat has the keys (the core tells nobody when a layer takes them: needs an event, January).
 - **construct:** a drag of a window's corner does nothing (Emil); the room turns white far out, a letter typed within 50 ms after a choice in the list is lost (software rendering here), "Fly in" without a key in the bar; words "pane", "face"; no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
