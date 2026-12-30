@@ -1297,12 +1297,17 @@ impl State {
     }
 
     /// The node of `focus_node` that gets the keys, and its owner: not while
-    /// the session is locked or a layer surface takes the keyboard.
+    /// the session is locked or a layer surface takes the keyboard, and not
+    /// while no connection of the owner hears them, as what a person types
+    /// would go to nobody.
     pub fn key_node(&self) -> Option<(String, String)> {
         if self.lock.is_some() || self.exclusive_layer().is_some() {
             return None;
         }
         let owner = self.scene.focused_node_owner()?;
+        if !self.ipc.subscribes(owner, "node.key") {
+            return None;
+        }
         Some((self.scene.focused_node()?.into(), owner.into()))
     }
 
@@ -1531,6 +1536,11 @@ mod tests {
         let first = wayland.toplevel(&mut core, "first");
         let second = wayland.toplevel(&mut core, "second");
         let mut wm = core.named("wm");
+        wm.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["node.key"]}),
+        );
         let attach = apply(&json!([
             {"attach": {"surface": "s1", "parent": "root"}},
             {"attach": {"surface": "s2", "parent": "root"}},
@@ -1704,7 +1714,7 @@ mod tests {
         wm.ok(
             &mut core,
             "events.subscribe",
-            json!({"events": ["focus.node"]}),
+            json!({"events": ["focus.node", "node.key"]}),
         );
         let desk = apply(&json!([
             {"create": {"id": "desk", "kind": "rect", "parent": "root", "props": {"size": [1, 1]}}},
@@ -1942,6 +1952,25 @@ mod tests {
             honest.surfaces_that_go(3000);
         }
         honest.roundtrip(&mut core);
+    }
+
+    /// The keys go to the window while nobody hears those of the node: its
+    /// client never subscribed, or its connection that did is gone.
+    #[test]
+    fn a_node_that_nobody_hears_has_no_keyboard() {
+        let mut core = Core::new();
+        let mut speaks = core.named("a");
+        speaks.ok(&mut core, "scene.apply", crate::testing::rect("box"));
+        let focus = json!({"commands": [{"focus_node": {"node": "box"}}]});
+        speaks.ok(&mut core, "scene.apply", focus);
+        assert_eq!(core.state.key_node(), None);
+        let mut hears = core.named("a");
+        let keys = json!({"events": ["node.key"]});
+        hears.ok(&mut core, "events.subscribe", keys);
+        assert!(core.state.key_node().is_some());
+        drop(hears);
+        core.dispatch();
+        assert_eq!(core.state.key_node(), None);
     }
 
     /// One program that never waits must not cost everyone the session.

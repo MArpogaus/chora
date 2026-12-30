@@ -4526,6 +4526,11 @@ mod tests {
         let mut wayland = Wayland::connect(&mut core);
         wayland.toplevel(&mut core, "one");
         let mut a = core.named("a");
+        a.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["node.key"]}),
+        );
         let mut b = core.named("b");
         b.ok(
             &mut core,
@@ -4575,6 +4580,11 @@ mod tests {
         let mut wayland = Wayland::connect(&mut core);
         wayland.toplevel(&mut core, "one");
         let mut a = core.named("a");
+        a.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["node.key"]}),
+        );
         let mut b = core.named("b");
         b.ok(
             &mut core,

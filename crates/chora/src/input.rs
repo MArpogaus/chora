@@ -1549,6 +1549,11 @@ pub(crate) mod tests {
             json!({"name": "panel", "keep_nodes": true}),
         );
         menu(&mut kept, &mut core);
+        kept.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["node.key"]}),
+        );
         apply(&mut kept, &mut core, &focus_node(Some("menu")));
         assert!(!surface_has_keyboard(&core));
         drop(kept);
@@ -2733,6 +2738,11 @@ pub(crate) mod tests {
         let mut face = core.named("face");
         face.ok(
             &mut core,
+            "events.subscribe",
+            json!({"events": ["node.key"]}),
+        );
+        face.ok(
+            &mut core,
             "output.add",
             json!({"spec": "32x32", "virtual": true}),
         );
@@ -3189,6 +3199,11 @@ pub(crate) mod tests {
             apply(&mut face, &mut core, &node("desk", "face", 1));
             apply(&mut face, &mut core, &focus_node(Some("desk")));
             if chat_over == "ground" {
+                space.ok(
+                    &mut core,
+                    "events.subscribe",
+                    json!({"events": ["node.key"]}),
+                );
                 let ground = json!([{"create": {"id": "ground", "kind": "group", "parent": "space"}},
                     {"focus_node": {"node": "ground"}}]);
                 apply(&mut space, &mut core, &ground);
