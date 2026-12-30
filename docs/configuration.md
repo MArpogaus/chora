@@ -2277,14 +2277,20 @@ A right click on a title bar, a click on the icon of a title bar and a
 right click on a task button open XP's system menu, in the look of the
 context menus below: Restore, Move, Size, Minimize, Maximize and Close in
 bold with `Alt+F4`, with XP's glyphs. Restore is gray unless the window is
-maximized or minimized, Minimize is gray for a minimized window and
-Maximize for a maximized one. Move and Size are always gray: `chora-xp`
+maximized, on the full screen or minimized, Minimize is gray for a minimized
+window and Maximize for one that is maximized or on the full screen. Move and
+Size are always gray: `chora-xp`
 moves and sizes windows with the mouse, and does not have XP's keyboard
 commands for them. Send To, under Maximize, hands the window to another
 look with a click, as `Super+Alt+1-4` does: one row each for Tiling desktop,
 Media center and 3D space, gray while that look is not running. The click on the icon opens the menu below the icon, the others at
 the pointer. A double click on the icon closes the window, as on XP. A maximized window fills the work
-area above the taskbar. When an output changes, for example its mode or
+area above the taskbar. A program that asks for the full screen, as a video
+or a presentation does, gets its whole output without a frame, and the
+taskbar of that output is away while nothing lies over the window. The start
+menu, another window or a dialog brings the taskbar back. The program ends the
+full screen, or Restore of the system menu does, and the window returns to its
+place. When an output changes, for example its mode or
 its scale, its shown windows move back into its work area. A window that
 does not fit shrinks to it. A click on a task button shows or minimizes its
 window. Buttons light up under the pointer, and so do the entries of the

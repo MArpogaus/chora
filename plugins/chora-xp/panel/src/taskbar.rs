@@ -216,6 +216,10 @@ impl Part {
 
 /// The taskbar of one output, as the window manager says it: both sides
 /// know from it where each part lies.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent states of a taskbar"
+)]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bar {
     /// The output name.
@@ -235,6 +239,8 @@ pub struct Bar {
     pub tasks: Vec<Task>,
     /// The taskbar slid away until the pointer comes.
     pub hidden: bool,
+    /// A window on the full screen lies over the taskbar.
+    pub covered: bool,
 }
 
 impl Bar {
@@ -504,7 +510,10 @@ impl Strip {
         let [x, y] = self.bar.origin().map(f64::from);
         update(
             group(&self.bar.output),
-            PropsUpdate::at([x, y + self.offset]),
+            PropsUpdate {
+                visible: Some(!self.bar.covered),
+                ..PropsUpdate::at([x, y + self.offset])
+            },
         )
     }
 
@@ -922,6 +931,7 @@ mod tests {
             desktop: 0,
             tasks: (0..tasks).map(task).collect(),
             hidden: false,
+            covered: false,
         }
     }
 

@@ -37,7 +37,7 @@ impl Wm {
                 shown: self.shows(w),
                 minimized: w.minimized,
                 maximized: w.maximized(),
-                fullscreen: false,
+                fullscreen: w.fullscreen.is_some(),
                 floating: self.floats.floats(&w.surface),
                 held: false,
                 z: Some(z),

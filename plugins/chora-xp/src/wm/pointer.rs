@@ -110,7 +110,7 @@ impl Wm {
         self.last_title = Some((surface.into(), now));
         if let Some(i) = self
             .index(surface)
-            .filter(|i| !self.windows[*i].maximized() && !self.windows[*i].held)
+            .filter(|i| !self.windows[*i].fills() && !self.windows[*i].held)
         {
             self.drag = Some(Drag {
                 surface: surface.into(),

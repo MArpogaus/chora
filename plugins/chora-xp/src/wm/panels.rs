@@ -656,7 +656,7 @@ impl Wm {
         for w in self
             .windows
             .iter_mut()
-            .filter(|w| w.maximized() && w.pos == [old[0], old[1]])
+            .filter(|w| w.maximized() && w.fullscreen.is_none() && w.pos == [old[0], old[1]])
         {
             w.maximize(area);
             let active = self.focused.as_deref() == Some(w.surface.as_str());

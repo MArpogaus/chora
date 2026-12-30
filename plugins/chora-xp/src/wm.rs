@@ -12,6 +12,7 @@ mod dialogs;
 mod dispatch;
 mod effects;
 mod float;
+mod fullscreen;
 mod hosted;
 mod items;
 mod keys;
