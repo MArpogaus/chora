@@ -159,7 +159,8 @@ impl Mc {
         }
     }
 
-    /// A client left: the voice agent, or the server of the notices.
+    /// A client left: the voice agent, the server of the notices, or the
+    /// HUD host, whose chat went with it.
     pub(crate) fn client_gone(&mut self, name: &str) -> Result<(), ClientError> {
         match name {
             VOICE => {
@@ -171,6 +172,10 @@ impl Mc {
                 }
             }
             SERVER => self.server_gone(),
+            ASSISTANT => {
+                self.chat.keys = false;
+                self.chat_drawer(&json!({"open": false}))
+            }
             _ => Ok(()),
         }
     }
