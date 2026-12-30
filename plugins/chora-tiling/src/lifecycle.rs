@@ -63,7 +63,7 @@ impl Tiling {
     /// Takes in the size and the parent that the core tells of a window.
     /// True when a window that does not tile must move.
     pub(crate) fn sized(&mut self, surface: &str, size: [i32; 2], parent: Option<&str>) -> bool {
-        self.float_new(surface, parent) || self.wm.set_size(surface, size)
+        self.float_new(surface, parent) | self.wm.set_size(surface, size)
     }
 
     /// A window that gets its parent before it shows for the first time

@@ -198,6 +198,27 @@ fn a_new_tile_brings_a_maximized_window_back_into_the_tiles() {
     assert_eq!(tiles.count(), 3);
 }
 
+/// The parent of a dialog may come together with its first picture. The
+/// dialog floats at its size, over a window that stays maximized.
+#[test]
+fn a_dialog_that_shows_as_it_gets_its_parent_keeps_its_size() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-with-size");
+    open(&core, &mut tiling, "s1");
+    tiling.wm.act(&crate::config::Own::ToggleMaximized);
+    open(&core, &mut tiling, "s2");
+    let event = json!({"event": "surface.changed", "surface": "s2",
+        "app_id": "portal", "title": null, "size": [300, 200], "parent": "s1"});
+    tiling
+        .handle(serde_json::from_value(event).unwrap())
+        .unwrap();
+    assert_eq!(tiling.wm.floats("s2"), Some(true));
+    assert_eq!(tiling.wm.committed("s2"), Some([300, 200]));
+    let placed = tiling.wm.arrange();
+    assert!(placed.iter().any(|p| p.id == "s1" && p.states.maximized));
+    assert_eq!(placed.last().map(|p| p.id.as_str()), Some("s2"));
+}
+
 /// The program list names the token of the program that it starts.
 #[test]
 fn a_program_of_the_list_opens_on_the_tag_where_it_was_chosen() {
