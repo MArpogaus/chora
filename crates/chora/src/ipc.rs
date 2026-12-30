@@ -92,7 +92,7 @@ pub struct Ipc {
     grabs: Vec<(Binding, Trigger, u64)>,
     /// The chords that a client holds as a swallow of a chord that no
     /// binding uses; an explicit grab takes them over.
-    swallow_holds: std::collections::HashSet<String>,
+    swallow_holds: std::collections::HashSet<(Modifiers, Trigger)>,
     anywhere: Vec<(u64, Binding)>,
     /// The client names with `resume` without a connection, and the end of
     /// their grace time.
@@ -120,7 +120,7 @@ impl Ipc {
 }
 
 /// What a grab waits for: a key or a pointer button.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Trigger {
     Key(Keysym),
     Button(u32),
@@ -459,14 +459,8 @@ impl Ipc {
                 .iter()
                 .any(|(gb, t, gc)| gc == c && gb == b && dropped(gb, *t, *gc))
         });
-        let gone: Vec<Binding> = self
-            .grabs
-            .iter()
-            .filter(|(b, t, c)| dropped(b, *t, *c))
-            .map(|(b, _, _)| b.clone())
-            .collect();
-        for b in &gone {
-            self.swallow_holds.remove(&b.to_string());
+        for (b, t, _) in self.grabs.iter().filter(|(b, t, c)| dropped(b, *t, *c)) {
+            self.swallow_holds.remove(&(b.mods, *t));
         }
         self.grabs.retain(|(b, t, c)| {
             let gone = dropped(b, *t, *c);
@@ -509,7 +503,8 @@ impl Ipc {
     /// Whether a client binds the chord; a swallow is no binding.
     pub fn binds(&self, mods: &ModifiersState, syms: &[Keysym]) -> bool {
         self.grab_for_where(mods, syms, |_| true)
-            .is_some_and(|(_, binding)| !self.swallow_holds.contains(&binding.to_string()))
+            .and_then(|(_, binding)| Some((binding.mods, trigger(&binding).ok()?)))
+            .is_some_and(|chord| !self.swallow_holds.contains(&chord))
     }
 
     /// Whether the grab of `binding` by `conn` is a give key: it goes to
@@ -3693,6 +3688,26 @@ mod tests {
             .grab_for_where(&mods, &[smithay::input::keyboard::Keysym::y], |_| true)
             .map(|(conn, _)| core.state.ipc.name(conn).unwrap_or("?").to_owned());
         assert_eq!(holder.as_deref(), Some("construct"));
+    }
+
+    /// Two names of one key, as two looks may write it.
+    #[test]
+    fn an_explicit_grab_displaces_a_swallow_under_another_name() {
+        for (swallowed, bound) in [("Super+y", "Super+Y"), ("Super+Prior", "Super+Page_Up")] {
+            let mut core = Core::new();
+            let mut look = core.named("mc");
+            let mut bind = core.named("construct");
+            look.ok(
+                &mut core,
+                "events.subscribe",
+                json!({"events": ["input.ungrabbed"]}),
+            );
+            let swallow = json!({"binding": swallowed, "swallow": true});
+            look.ok(&mut core, "input.grab", swallow);
+            bind.ok(&mut core, "input.grab", json!({"binding": bound}));
+            let told = look.events_now(&mut core);
+            assert_eq!(told[0]["params"]["binding"], swallowed, "in its own words");
+        }
     }
 
     #[test]
