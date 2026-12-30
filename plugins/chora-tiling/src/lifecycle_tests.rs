@@ -345,6 +345,39 @@ fn a_restart_restores_from_the_versioned_key() {
     restored(&today("kept.1.window", "kept.1.current", "kept.1.tags:A"));
 }
 
+/// Tiling ends while the frame of a window that it gave away fades, with
+/// its clip hidden. The window came back into that frame, out of sight.
+#[test]
+fn a_window_that_comes_back_after_a_crash_gets_a_new_frame() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "crash-given");
+    let node = |id: &str, kind: &str, visible: bool| json!({"id": id, "kind": kind, "visible": visible, "owner": NAME});
+    let model = core.model();
+    let made = Command::Create {
+        id: "tw-s1".into(),
+        kind: NodeKind::Group,
+        parent: NAME.into(),
+        props: PropsUpdate::default(),
+    };
+    let clip = Command::Create {
+        id: "tc-s1".into(),
+        kind: NodeKind::Group,
+        parent: "tw-s1".into(),
+        props: PropsUpdate {
+            visible: Some(false),
+            ..PropsUpdate::default()
+        },
+    };
+    tiling.call_apply(vec![made, clip]).unwrap();
+    tiling.restore(&[
+        node(NAME, "group", true),
+        node("tw-s1", "group", true),
+        node("tc-s1", "group", false),
+    ]);
+    open(&core, &mut tiling, "s1");
+    assert!(props(&model, "tc-s1").visible);
+}
+
 /// The core takes the space between two tiles as a node below both.
 #[test]
 fn the_seam_lies_below_the_tiles() {
