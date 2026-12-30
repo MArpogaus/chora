@@ -825,8 +825,8 @@ def a_answered(take, arg):
 
 def a_notice(take, arg):
     """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording). `notice: {summary:
-    TEXT, names_file: true}` (dm-7): its body is the name of a file, never a path of directories; `{summary, path: PREFIX, dated: TEXT}`
-    (dm-20): the body of a toast of a saved recording starts with the home-relative PREFIX and has the seeded date of the demo in the name."""
+    TEXT, names_file: true}` (dm-7): its body is the name of a file, never a path of directories; `{summary, path: FOLDER, dated: TEXT}`
+    (dm-20): the body of a toast of a saved recording names the file and its home-relative FOLDER and has the seeded date of the demo in the name."""
 
     def check(after):
         want = arg["summary"] if isinstance(arg, dict) else arg
@@ -836,7 +836,7 @@ def a_notice(take, arg):
             return [f"no notice {want!r}: {got}"]
         if isinstance(arg, dict) and (arg.get("path") or arg.get("dated")):
             body = str((next((n for n in shown if n.get("summary") == want), None) or take.seen.get(want) or {}).get("body") or "")
-            red = [] if not arg.get("path") or body.startswith(arg["path"]) else [f"the body of the notice {want!r} is {body!r}, expected a path that starts with {arg['path']}"]
+            red = [] if not arg.get("path") or body.endswith(f" in {arg['path']}") else [f"the body of the notice {want!r} is {body!r}, expected a file in {arg['path']}"]
             return red + ([] if not arg.get("dated") or arg["dated"] in body else [f"the body of the notice {want!r} is {body!r}, expected the seeded date {arg['dated']} in the file name"])
         if isinstance(arg, dict) and arg.get("names_file"):
             body = next(str(n.get("body") or "") for n in shown if n.get("summary") == want)
