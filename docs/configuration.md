@@ -1865,6 +1865,15 @@ swayidle or swaylock is not installed, a notice says so at the login.
 `systemctl --user edit chora-<flavor>-swayidle.service` with another
 `ExecStart` changes the times.
 
+### The password of an administrator
+
+A program that mounts an internal disk or installs a package asks polkit, and
+polkit asks the person through an agent. chora has no agent of its own: the
+unit `chora-<flavor>-polkit.service` starts the one that is installed,
+through `polkit.sh` of the shared folder, which knows those of LXQt, Xfce, MATE,
+GNOME and KDE. Without one, polkit refuses and no window asks. Install one
+([Install](install.md#other-programs)) and log in again.
+
 ### Screen sharing
 
 Browsers and video calls share the screen through `xdg-desktop-portal`,
@@ -1919,6 +1928,7 @@ The package installs the tiling flavor (D51):
 ├── wallpaper.png                     # Ink with two glows
 ├── wallpaper-paper.png               # the same in Paper
 ├── chora-tiling-swayidle.service     # the lock while nobody is there and before sleep
+├── chora-tiling-polkit.service       # the window that asks for the password of an administrator
 ├── chora-tiling-kanshi.service       # the output profiles of the user
 ├── foot.ini                          # the terminal: JetBrains Mono, padding, the palette
 ├── fuzzel.ini                        # the launcher: opaque, the palette
@@ -2095,7 +2105,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   last the folder `shared` beside the flavors
   (`/usr/share/chora/flavors/shared`, or `$CHORA_SHARED_DIR`), which every
   look uses: it holds `power.sh`, `screenshot.sh`, `screencast.sh`, `mic.sh`,
-  `brightness.sh`, `open.sh`, `idle.sh` and `applications/` with
+  `brightness.sh`, `open.sh`, `idle.sh`, `polkit.sh` and `applications/` with
   the entries Chat with a helper, Screenshot and Screenshot of an area.
   A script that is in none of them is an error on stderr and a notice of
   `chora-notify` ("Power menu not installed", "Screenshot not installed";
@@ -2150,6 +2160,7 @@ the style of Windows XP and one of the four looks of the daily driver
 ├── chora-xp.service             # chora-xp
 ├── chora-xp-notify.service      # chora-notify --assets .../assets/notify
 ├── chora-xp-swayidle.service    # the lock while nobody is there and before sleep
+├── chora-xp-polkit.service      # the window that asks for the password of an administrator
 ├── chora-xp-assistant.service   # chora-assistant, the xp folder by the rules of huds
 ├── chora-xp-xwayland.service    # xwayland-satellite, if installed
 ├── assets/notify/               # the XP folder of chora-notify, with a link to the fonts
