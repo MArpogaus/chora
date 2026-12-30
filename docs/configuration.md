@@ -447,13 +447,15 @@ drag in the window itself is the client's (a terminal selects text). The grip
 is the clear `txg-ID`, 24 px high, over the pill `txp-ID` with the dots
 `txh0-ID` to `txh5-ID`; `tests/gate-tiling-drag.sh` checks it.
 
-While the grip is held and the pointer moves, a strip shows at the bottom of
-the screen: a cell for each tag, and one with the word of the floating layout,
+While the grip is held and the pointer moves, a strip shows beside the bar, at
+the end with the numbers of the tags: under a bar at the top of the screen, over
+one at the bottom. It has a cell for each tag, and one with the word of the floating layout,
 or of the tiles when the window floats already. The window goes to the tag, or
 floats or tiles, when the button goes up on a cell, as with `move_to_tag` and
 `toggle_floating`. The strip goes with the pointer to another screen of tiling,
 where its cells then count. A box marks the place that a tile gets when the
-button goes up beside the strip. A window that fills the screen or lies on the floating
+button goes up beside the strip. A cell on which the strip comes up under the
+pointer counts once the pointer left it. A window that fills the screen or lies on the floating
 layout has the numbers only. The nodes are `tiling-strip`, `tiling-strip-1` to
 `tiling-strip-9`, `tiling-strip-float` and `tiling-strip-slot`; the same gate checks them.
 

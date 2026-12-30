@@ -1,11 +1,11 @@
 //! The strip of a window in the hand, on the fake core of the kit.
 
-use super::{Language, Target, cells};
+use super::{HEIGHT, Language, Target, cells, corner};
 use crate::{Tiling, tests::on_fake_core};
 use chora_kit::{runtime::Plugin, testing::Log};
 use serde_json::{Value, json};
 
-const OUTPUT: [f64; 2] = [1280.0, 800.0];
+const AT: [f64; 2] = [12.0, 48.0];
 const TAGS: [(usize, bool); 3] = [(1, true), (2, false), (3, false)];
 
 /// tiling with the tiles s0 and s1 on an output at 100, 50, and the
@@ -41,7 +41,12 @@ fn carried(tiling: &mut Tiling, to: [f64; 2]) {
 /// The middle of a cell of the strip of s1, in scene coordinates.
 fn cell(tiling: &Tiling, target: Target) -> [f64; 2] {
     let floats = tiling.wm.floats("s1");
-    let (_, cells) = cells(OUTPUT, &tiling.wm.tags_of("X"), floats, Language::En);
+    let (_, cells) = cells(
+        corner(&tiling.wm.outputs[0], 12),
+        &tiling.wm.tags_of("X"),
+        floats,
+        Language::En,
+    );
     let found = cells.into_iter().find(|c| c.target == target);
     let [x, y, w, h] = found.expect("the cell").place;
     [100.0 + x + w / 2.0, 50.0 + y + h / 2.0]
@@ -67,22 +72,55 @@ fn tags_of(tiling: &Tiling) -> u16 {
 
 #[test]
 fn the_strip_has_a_cell_for_each_tag_and_one_to_float() {
-    let ([x, y, w, h], found) = cells(OUTPUT, &TAGS, Some(false), Language::En);
+    let ([x, y, w, h], found) = cells(AT, &TAGS, Some(false), Language::En);
     let words: Vec<&str> = found.iter().map(|c| c.word.as_str()).collect();
     assert_eq!(words, ["1", "2", "3", "Floating"]);
     assert_eq!(found[3].target, Target::Float(true));
-    assert!((x + w / 2.0 - 640.0).abs() < 1.0, "in the middle");
-    assert!(y + h < OUTPUT[1], "on the output");
+    assert_eq!([x, y, h], [AT[0], AT[1], HEIGHT]);
     let last = found[3].place;
     assert!(last[0] + last[2] < x + w, "inside the glass");
 }
 
 #[test]
 fn a_floating_window_is_offered_the_tiles_and_a_full_one_nothing() {
-    let (_, floating) = cells(OUTPUT, &TAGS, Some(true), Language::De);
+    let (_, floating) = cells(AT, &TAGS, Some(true), Language::De);
     assert_eq!(floating[3].word, "Kacheln");
     assert_eq!(floating[3].target, Target::Float(false));
-    assert_eq!(cells(OUTPUT, &TAGS, None, Language::En).1.len(), 3);
+    assert_eq!(cells(AT, &TAGS, None, Language::En).1.len(), 3);
+}
+
+/// The bar has the same numbers, and a person dropped the window on them:
+/// the strip was at the other end of the screen (Ella, 12-30).
+#[test]
+fn the_strip_lies_beside_the_bar_at_its_numbers() {
+    let (mut tiling, _methods) = with_two_tiles("strip-bar");
+    let full = [100, 50, 1280, 800];
+    for (bar, area, at) in [
+        ("top", [100, 90, 1280, 760], [12.0, 48.0]),
+        ("bottom", [100, 50, 1280, 760], [12.0, 752.0 - HEIGHT]),
+        ("left", [140, 50, 1240, 800], [52.0, 8.0]),
+        ("none", full, [12.0, 8.0]),
+    ] {
+        tiling.wm.set_output("X", area, full);
+        assert_eq!(corner(&tiling.wm.outputs[0], 12), at, "{bar}");
+    }
+}
+
+/// The strip comes up under a grip near the bar: a short move sent the
+/// window to the tag that happened to lie there.
+#[test]
+fn the_cell_where_the_strip_comes_up_counts_only_after_the_pointer_left_it() {
+    let (mut tiling, _methods) = with_two_tiles("strip-under");
+    let to = cell(&tiling, Target::Tag(3));
+    let beside = cell(&tiling, Target::Tag(4));
+    for (path, tags) in [(vec![to], 1), (vec![to, beside, to], 1 << 2)] {
+        pointer(&mut tiling, "pointer.pressed", [to[0], to[1] - 10.0]);
+        for at in &path {
+            pointer(&mut tiling, "pointer.moved", *at);
+        }
+        pointer(&mut tiling, "pointer.released", to);
+        assert_eq!(tags_of(&tiling), tags, "{path:?}");
+    }
 }
 
 #[test]
@@ -246,7 +284,12 @@ fn a_tile_dragged_with_a_key_goes_to_the_screen_under_the_pointer() {
 
 /// The middle of a cell of the strip of the second screen.
 fn cell_of_the_second(tiling: &Tiling, target: Target) -> [f64; 2] {
-    let (_, cells) = cells(OUTPUT, &tiling.wm.tags_of("Y"), Some(false), Language::En);
+    let (_, cells) = cells(
+        corner(&tiling.wm.outputs[1], 12),
+        &tiling.wm.tags_of("Y"),
+        Some(false),
+        Language::En,
+    );
     let found = cells.into_iter().find(|c| c.target == target);
     let [x, y, w, h] = found.expect("the cell").place;
     [1380.0 + x + w / 2.0, 50.0 + y + h / 2.0]
@@ -339,7 +382,7 @@ fn a_tile_over_its_own_place_marks_nothing() {
 /// Letters between two pixels are drawn soft, each number in another way.
 #[test]
 fn the_words_of_the_cells_start_on_a_whole_pixel() {
-    let (_, cells) = cells(OUTPUT, &TAGS, Some(false), Language::En);
+    let (_, cells) = cells(AT, &TAGS, Some(false), Language::En);
     for cell in cells {
         let moved = serde_json::to_value(cell.centre(9.3)).unwrap();
         let x = &moved["update"]["props"]["transform"]["matrix"][12];
