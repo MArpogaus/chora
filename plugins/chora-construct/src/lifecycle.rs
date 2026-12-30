@@ -474,7 +474,7 @@ pub(crate) mod tests {
             node("s3", None, Some("xp")),
             node("s4", Some("xp"), None),
         ];
-        construct.adopt_free(nodes).unwrap();
+        construct.adopt_free(nodes, None).unwrap();
         let driven = Driven(&mut construct);
         assert!(driven.has("s1"));
         assert!(driven.has("s2"));
@@ -487,26 +487,14 @@ pub(crate) mod tests {
         assert_eq!(opened, ["s1", "s2"], "each adopted window opens once");
     }
 
-    /// The surfaces of the core without an owner, as a core shows them to a
-    /// construct that starts again.
-    fn left_free(core: &FakeCore, ids: &[&str]) -> Vec<Node> {
-        let model = core.model();
-        let model = model.lock().unwrap();
-        let free = |id: &&str| {
-            let mut node = model.scene.node(id).unwrap().clone();
-            node.owner = None;
-            node
-        };
-        ids.iter().map(free).collect()
-    }
-
     /// A construct that started again took the person out of the program
     /// that they typed into. The window says that the camera is in it, and
     /// one that they stepped out of says nothing.
     #[test]
     fn a_restart_leaves_the_person_in_their_program() {
         for left in [false, true] {
-            let core = FakeCore::start();
+            let core = FakeCore::start().selecting();
+            core.outputs(serde_json::json!([output("test")]));
             let mut construct = flavor(&core, &format!("back-in-{left}"));
             for id in ["s1", "s2"] {
                 surface(&core.model(), id);
@@ -517,13 +505,8 @@ pub(crate) mod tests {
             if left {
                 construct.fly_out().unwrap();
             }
-            let nodes = left_free(&core, &["s1", "s2"]);
-            let other = FakeCore::start();
-            let mut again = flavor(&other, &format!("back-in-again-{left}"));
-            for id in ["s1", "s2"] {
-                surface(&other.model(), id);
-            }
-            again.adopt_free(nodes).unwrap();
+            let mut again = flavor(&core, &format!("back-in-again-{left}"));
+            again.start().unwrap();
             assert!(again.glide.is_none(), "without a flight");
             let expected = (!left).then_some("s2");
             assert_eq!(again.inside().as_deref(), expected, "left: {left}");

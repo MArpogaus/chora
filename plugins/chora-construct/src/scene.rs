@@ -33,6 +33,7 @@ impl Construct {
     /// Builds the space, then takes the events and the free windows.
     pub(crate) fn start(&mut self) -> Result<(), ClientError> {
         self.helper.ask(&mut self.rt.conn);
+        let before = self.flown_before()?;
         if !self.rt.conn.query(&format!("id:{NAME}"))?.is_empty() {
             self.rt.conn.apply(vec![Command::Remove {
                 id: NAME.into(),
@@ -55,7 +56,7 @@ impl Construct {
         self.regrab()?;
         self.reopen_left_cube()?;
         let free = self.rt.conn.query("kind:surface")?;
-        self.adopt_free(free)?;
+        self.adopt_free(free, before.as_deref())?;
         let start = self.settings.value.start.clone();
         if !start.is_empty() {
             match file::dir().and_then(|d| file::load(&d, &start)) {
@@ -66,14 +67,25 @@ impl Construct {
         Ok(())
     }
 
+    /// The window that the person was in before a restart. The core forgets
+    /// what the window says when its space goes.
+    fn flown_before(&mut self) -> Result<Option<String>, ClientError> {
+        let windows = self.rt.conn.query("kind:surface")?;
+        let ours = |node: &Node| node.owner.as_deref().is_none_or(|owner| owner == NAME);
+        let flown = |node: &Node| ours(node) && node.props.meta.contains_key(FLOWN);
+        Ok(windows.into_iter().find(flown).map(|node| node.id))
+    }
+
     /// Takes the free surfaces of the core, and those reserved for the
-    /// construct, as panes of the flavor. The one that the person was in
-    /// before a restart comes first, and they are in it again.
-    pub(crate) fn adopt_free(&mut self, mut nodes: Vec<Node>) -> Result<(), ClientError> {
-        nodes.sort_by_key(|node| !node.props.meta.contains_key(FLOWN));
-        let before = (nodes.first())
-            .filter(|node| node.owner.is_none() && node.props.meta.contains_key(FLOWN))
-            .map(|node| node.id.clone());
+    /// construct, as panes of the flavor. The window `before`, which the
+    /// person was in before a restart, comes first, and they are in it
+    /// again.
+    pub(crate) fn adopt_free(
+        &mut self,
+        mut nodes: Vec<Node>,
+        before: Option<&str>,
+    ) -> Result<(), ClientError> {
+        nodes.sort_by_key(|node| Some(node.id.as_str()) != before);
         for node in nodes {
             if node.owner.is_some() {
                 continue;
@@ -89,7 +101,7 @@ impl Construct {
         let Some(window) = before.filter(|_| !self.in_a_face()) else {
             return Ok(());
         };
-        self.fly_into_window(&window)?;
+        self.fly_into_window(window)?;
         self.land_now()
     }
 
