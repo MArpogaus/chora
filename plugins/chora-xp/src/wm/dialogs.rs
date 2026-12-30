@@ -68,7 +68,7 @@ impl Tasked {
     }
 
     /// Whether a panel is this dialog or stands over it, as Effects over Display Properties.
-    const fn covers(self, panel: &Panel) -> bool {
+    pub(super) const fn covers(self, panel: &Panel) -> bool {
         self.is(panel) || matches!((self, panel), (Self::Display, Panel::Effects(_)))
     }
 }

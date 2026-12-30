@@ -145,4 +145,26 @@ mod tests {
         );
         assert_eq!(wm.panels.len(), 1);
     }
+
+    /// Properties of the desktop, asked for on a second desktop while the
+    /// first one has it open: it comes, and there is only one.
+    #[test]
+    fn display_properties_comes_from_the_desktop_where_it_is_open() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        let mut wm = wm_on_kit_core(&core, "away-display");
+        let area = [0, 0, 1280, 770];
+        let open = |wm: &mut Wm| {
+            let commands = wm.open_display_dialog(area);
+            wm.apply(commands).unwrap();
+        };
+        open(&mut wm);
+        let commands = wm.turn_to(1);
+        wm.apply(commands).unwrap();
+        open(&mut wm);
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let node = model.scene.node("xp-dlg-display").expect("the dialog");
+        assert_eq!(node.parent.as_deref(), Some("xp-desk-1"));
+        assert_eq!((wm.panels.len(), wm.away.len()), (1, 0));
+    }
 }
