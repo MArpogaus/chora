@@ -277,3 +277,31 @@ fn it_turns_gray_with_the_dialog_of_the_window_manager() {
     assert!(!desk.fades());
     assert_eq!(effects(DESKTOP), 0, "the colors are back");
 }
+
+/// The icons show in the text size of the person, and the window manager
+/// hears their places in pixels. The wallpaper was drawn for the text size
+/// too, and its last column was dark at 125 percent.
+#[test]
+fn the_icons_take_the_text_size_and_the_wallpaper_does_not() {
+    let (core, _) = core_with(true);
+    let mut desk = desk(&core, "size");
+    let image = |id: &str| {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        model.scene.node(id).unwrap().props.image.clone()
+    };
+    let before = (image("xp-wall-X"), image("xp-icon-0"));
+    let strip = desk.told.strip;
+    show(
+        &mut desk,
+        State {
+            scale: 1.25,
+            zoom: 1.25,
+            ..state()
+        },
+    );
+    assert_eq!(image("xp-wall-X"), before.0, "the wallpaper stays");
+    assert_ne!(image("xp-icon-0"), before.1, "the icons are sharp");
+    assert_eq!(desk.told.area, [0, 0, 1280, 770]);
+    assert!(desk.told.strip > strip, "in pixels: {}", desk.told.strip);
+}

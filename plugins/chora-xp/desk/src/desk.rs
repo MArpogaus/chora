@@ -186,11 +186,16 @@ impl Desk {
         self.show(commands)
     }
 
-    /// The commands from the state that shows to another one.
+    /// The commands from the state that shows to another one. The wallpaper
+    /// has no text: it is drawn for the scale of the outputs alone.
     fn follow(&mut self, state: State) -> Vec<Command> {
         let old = self.state.take();
         self.rt.accept_injected(state.injected);
-        let rescaled = self.theme.set_scale(state.scale);
+        let same = |of: fn(&State) -> f64| {
+            (old.as_ref()).is_none_or(|old| (of(old) - of(&state)).abs() < f64::EPSILON)
+        };
+        let [resized, rescaled] = [!same(|s| s.scale), !same(|s| s.scale / s.zoom)];
+        self.theme.set_scale(state.scale / state.zoom);
         let mut commands = Vec::new();
         if (old.as_ref().map_or(1.0, |s| s.zoom) - state.zoom).abs() > f64::EPSILON {
             commands.push(sized(state.zoom));
@@ -215,7 +220,8 @@ impl Desk {
                 commands.push(look);
             }
         }
-        commands.extend(self.follow_icons(&state, rescaled));
+        self.theme.set_scale(state.scale);
+        commands.extend(self.follow_icons(&state, resized));
         commands.extend((self.fade).set(&mut self.theme, state.gray, &[DESKTOP]));
         self.state = Some(state);
         commands.extend(self.gray());
