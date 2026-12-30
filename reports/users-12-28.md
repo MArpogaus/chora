@@ -275,3 +275,20 @@ He sent keys back to back, with a long run beside him on the machine.
 | No sign while a program starts; names "Tile left", "Tile bottom" read the other way round; "power icon" says not what it does | wishes, open list |
 
 Right every time, also back to back: Alt+Tab, Super+J and K.
+
+## Twelfth round (7710d0994): two screens. Nora in tiling, Otto in xp. Both "not yet"
+
+Laptop 1920x1200 and a monitor 1920x1080 beside it. The mouse of the test hand clicked on the laptop after a look at the monitor (fixed,
+8286954bb), so **the mouse on the second screen is not yet judged by a user**. Replayed in Fedora with the programs that the package brings.
+
+| Finding | Outcome |
+|---|---|
+| Nora: the list of programs comes up on the laptop while the keyboard is on the monitor | **a bug in all looks**, fixed (88bdeb2b6, b6931d3fc): a layer without a wish gets the screen in use, no longer the first |
+| Nora: the bar lies over a full-screen window as soon as one works on the other screen | **a bug**, fixed (ec8a09ee2, 4d5c74ddd): the bar is in the layer below the windows, its calendar and menus stay above them; the signals to waybar and their checks are gone (200 lines less) |
+| Nora: the bar of the laptop shows the workspace of the monitor | this machine only (waybar 0.9.24); right in Fedora. **Users work in Fedora from now on** |
+| Nora: letters right after Super+Return are lost | January, first item; the fourth whom it decides |
+| Notices always come up on the first screen | intended so far; could follow the screen in use, open list |
+| Nora: an empty screen does not show that it has the keyboard; screen keys stand under "Layouts" in the key list | open list |
+| Otto: the tail of a notice points at the wrong button once the clock is hidden | open list |
+| Otto: nothing on desktop 2 says that windows wait on desktop 1; both screens change the desktop together; both taskbars show all windows | as in XP and its desktop manager |
+| Otto: Notepad without a menu, "Move" and "Size" grey, "foot" beside "Terminal", icon labels hard to read | stand-in program of the test; the others known |

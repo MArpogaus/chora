@@ -5,11 +5,11 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-30)
-- dev = 7710d0994 (12-30): Alt+Tab by last use in xp, tiling and construct (mc has pages, no Alt+Tab); what the last five users found
-  is repaired or in the open list. The core does not leak (`reports/long-runs.md`). The owner's live check starts from dev.
+- dev = 7710d0994 (12-30); its own gates run was red once: a check of mc read the header while a page faded, fixed on the session branch.
+  What the last seven users found is repaired or in the open list. The core does not leak (`reports/long-runs.md`). The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
-- **Steps 1 to 6 are done, 7 runs:** eleven rounds, nineteen users, each finding with its outcome in `reports/users-12-28.md`. The last
-  six said "not yet". Ivo, Runa and Jonas miss text typed before a new window is there: first item of January.
+- **Steps 1 to 6 are done, 7 runs:** twelve rounds, 21 users, each finding with its outcome in `reports/users-12-28.md`. The last
+  eight said "not yet". Ivo, Runa, Jonas and Nora miss text typed before a new window is there: first item of January.
 - **Long runs** (`reports/long-runs.md`): done in all looks, again on 01-01 with the last code.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
   once more from the final code (source and build cache in `wt/fix/target/pkgsrc`).
@@ -45,10 +45,8 @@ notes tight. Push back on contradictions.
 
 | Day | Work |
 |---|---|
-| 12-28 | points of the judge; long runs in all four looks; a fresh user each in tiling and mc |
-| 12-29 | done: microphone, glass chat scrolls, Alt+Tab in tiling; users in all four looks; **first takes of all four films**, looked through |
-| 12-30 | done: memory of the core settled, users in construct and xp, five tours at 1920x1200. A click into a loading face lost the keyboard: fixed. **Pictures of all five tours looked through** (150): one bug, mc offered to close a window on a page without one: fixed |
-| 12-31 | the films of the tours searched for flashes; two screens by hand; what they find |
+| 12-28 to 12-30 | done: long runs, memory of the core, users in all looks, first takes of the films, five tours at 1920x1200, their pictures |
+| 12-31 | **Two screens** (12-30, Nora, Otto): launcher on the wrong screen, bar over a film: fixed. Next: two fresh users on two screens **in Fedora** (the host's waybar and foot are too old), then the mouse on the second screen |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
 | 01-02 | final takes; only repairs of what is red. Hand-over written |
 | 01-03 | hand-over |
@@ -78,6 +76,7 @@ Neutral panel and desktop, pixel polish of XP beyond bugs, Volume Control window
 - **construct:** a drag of a window's corner does nothing (Emil); the room turns white far out, a letter typed within 50 ms after a choice in the list is lost (software rendering here), "Fly in" without a key in the bar; words "pane", "face"; no mark that a cube has the keys, no glow under the pointer when stood back, a new cylinder comes in front of
   windows, a dropped window pulls the person into the face, mc pane hides behind a cylinder.
 - **tiling, chat (Petra):** the notice covers a corner of a window.
+- **Two screens:** notices always on the first one; an empty screen does not show that it has the keys; screen keys stand under "Layouts"; the tail of a notice of xp misses its button once the clock is hidden.
 - **mc:** small writing from a sofa; no arrow up, bold Inter in the question, enter shifts on the Agenda page (Anton).
 - **After 3 January:** a click on a row of the key list acts in tiling and construct too, as in mc (shared code). Owner's word: two windows on one page in mc (its design is one).
 - **Tests:** pre-commit in `to_dev.sh` failed once (12-29, clippy-driver of chora-scene, exit 2) and was clean in six runs after it; cause not proven,
