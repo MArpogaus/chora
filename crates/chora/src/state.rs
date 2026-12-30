@@ -1357,7 +1357,8 @@ impl State {
             exclusive.or(clicked).or(window)
         };
         if keyboard.current_focus() != target {
-            keyboard.set_focus(self, target, SERIAL_COUNTER.next_serial());
+            let serial = self.enter_serial(target.as_ref());
+            keyboard.set_focus(self, target, serial);
         }
         self.release_pointer_constraint();
     }

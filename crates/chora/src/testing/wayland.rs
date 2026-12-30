@@ -127,6 +127,8 @@ struct App {
     tool: clipboard::Tool,
     /// The drag and drop events that no test took yet.
     dnd_events: Vec<DndEvent>,
+    /// The serial of the newest enter of the keyboard.
+    keyboard_enter: Option<u32>,
     /// The serials of the key events, press and release, in order.
     key_serials: Vec<u32>,
     /// The modifiers held down of each `modifiers` event, in order.
@@ -594,6 +596,11 @@ impl Wayland {
         source.set_actions(DndAction::Copy);
         device.start_drag(Some(&source), &origin.surface, None, serial);
         self.roundtrip(core);
+    }
+
+    /// The serial of the newest enter of the keyboard.
+    pub fn keyboard_enter(&self) -> u32 {
+        self.app.keyboard_enter.expect("an enter of the keyboard")
     }
 
     /// Takes the drag and drop events that the client got, in order.
@@ -1341,6 +1348,7 @@ impl Dispatch<WlKeyboard, ()> for App {
         _: &QueueHandle<Self>,
     ) {
         match event {
+            wl_keyboard::Event::Enter { serial, .. } => app.keyboard_enter = Some(serial),
             wl_keyboard::Event::Key { serial, .. } => app.key_serials.push(serial),
             wl_keyboard::Event::Modifiers { mods_depressed, .. } => {
                 app.modifiers.push(mods_depressed);

@@ -382,6 +382,23 @@ impl WaylandDndGrabHandler for State {
 }
 
 impl State {
+    /// The serial of the enter that gives the keyboard to `target`. While
+    /// the press of the person on a window of the same client is down, it
+    /// is the serial of that press: a window manager focuses a window after
+    /// the press on it, and GTK starts a drag with the serial of the enter,
+    /// which is no serial of a pointer grab otherwise.
+    pub fn enter_serial(&self, target: Option<&WlSurface>) -> Serial {
+        let press = self.last_real_button.map(|(press, _)| press);
+        let pointer = self.pointer();
+        press
+            .filter(|press| pointer.has_grab(*press) && self.last_real_press == Some(*press))
+            .filter(|_| {
+                let hit = pointer.grab_start_data().and_then(|start| start.focus);
+                target.is_some_and(|t| hit.is_some_and(|(s, _)| s.id().same_client_as(&t.id())))
+            })
+            .unwrap_or_else(|| smithay::utils::SERIAL_COUNTER.next_serial())
+    }
+
     /// Whether the client of `source` may start a drag from the pressed
     /// surface `origin` with `serial`: the newest real press, of a button,
     /// while a button is down.

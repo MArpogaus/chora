@@ -548,6 +548,62 @@ fn an_injected_move_during_a_real_drag_cancels_it() {
     assert!(!windows.0.state.client_drag);
 }
 
+/// Gives the keyboard to a window, as a window manager does.
+fn focus_window(windows: &mut Windows, id: &str) {
+    let focus = json!({"commands": [{"focus": {"surface": id}}]});
+    windows.6.ok(&mut windows.0, "scene.apply", focus);
+    windows.1.roundtrip(&mut windows.0);
+}
+
+/// A window manager gives the keyboard to a window after the press on it,
+/// and GTK then starts the drag with the serial of that enter.
+#[test]
+fn a_drag_out_of_a_window_that_was_not_in_use_starts() {
+    for by_enter in [true, false] {
+        let mut windows = two_windows_in_a_context();
+        let press = press_on_source(&mut windows, false);
+        focus_window(&mut windows, "s1");
+        let enter = windows.1.keyboard_enter();
+        let serial = if by_enter { enter } else { press };
+        windows.1.start_drag(&mut windows.0, &windows.2, serial);
+        assert!(windows.0.state.client_drag, "by_enter: {by_enter}");
+    }
+}
+
+/// An enter from before the press starts no drag, nor does one that came
+/// after the button went up.
+#[test]
+fn a_drag_with_the_enter_of_no_press_does_not_start() {
+    for after in [false, true] {
+        let mut windows = two_windows_in_a_context();
+        if after {
+            press_on_source(&mut windows, false);
+            release_on(&mut windows);
+        }
+        focus_window(&mut windows, "s1");
+        let enter = windows.1.keyboard_enter();
+        press_on_source(&mut windows, false);
+        windows.1.start_drag(&mut windows.0, &windows.2, enter);
+        assert!(!windows.0.state.client_drag, "after: {after}");
+    }
+}
+
+/// The press on one program gives another one no serial for a drag.
+#[test]
+fn the_enter_of_another_client_does_not_carry_the_press() {
+    let mut windows = two_windows_in_a_context();
+    let mut other = Wayland::connect(&mut windows.0);
+    let window = other.toplevel(&mut windows.0, "other");
+    let attach = json!({"commands": [{"attach": {"surface": "s3", "parent": "eye"}}]});
+    windows.6.ok(&mut windows.0, "scene.apply", attach);
+    let press = press_on_source(&mut windows, false);
+    focus_window(&mut windows, "s3");
+    other.roundtrip(&mut windows.0);
+    assert_ne!(other.keyboard_enter(), press);
+    other.start_drag(&mut windows.0, &window, press);
+    assert!(!windows.0.state.client_drag);
+}
+
 #[test]
 fn a_second_start_with_the_same_serial_keeps_the_drag() {
     let mut windows = two_windows_in_a_context();
