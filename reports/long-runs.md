@@ -62,7 +62,11 @@ sessions for the first 20 minutes): 143 rounds, 8580 acts, no crash, no refused 
 - Red in round 38: the word "Keys" of the top capsule at 4.95:1 (the guide wants 7:1), dark mode, the person right up against the lawn
   of xp on the cube. Readable; open list.
 - Memory for 1000 acts: construct +210 kB (error 24), chat server +23 kB (52), notices -129 kB (40); the core **+2076 kB (error 1394):
-  still undecided**, the limit is 4096. xp gave +2903 (1068) before. More minutes do not settle it, so the core runs under heaptrack next.
+  still undecided**, the limit is 4096. xp gave +2903 (1068) before. **settled the same day: no leak.** Two runs
+  under heaptrack (720 and 2460 acts) differ by less than 2 MB of live memory, none of it one place that grows. The scatter comes from the
+  textures in view. The core counts what it holds itself, so the soak reads that now: +338 kB without textures, no table grows.
+- Seed 7, round 7, found on the way: a click into a face whose desktop still loads left nobody with the keyboard. Fixed (1be212f77);
+  four of four replays green, before it about every second red.
 
 New runs only when the core or the focus code of a look changed (judge, 12-27).
 
