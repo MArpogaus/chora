@@ -311,9 +311,13 @@ impl Host for Mc {
             crate::log::log_warn!("settings: {err}");
         }
         self.keys = self.keys.flip();
-        if self.keys == crate::keys::List::Six {
+        let done = if self.keys == crate::keys::List::Six {
             self.sheet_gives_keyboard();
-        } else if let Err(err) = self.sheet_takes_keyboard() {
+            self.sheet_returns_column()
+        } else {
+            (self.sheet_takes_keyboard()).and_then(|()| self.sheet_brings_column())
+        };
+        if let Err(err) = done {
             crate::log::log_warn!("keys: {err}");
         }
         if self.keys == crate::keys::List::All && self.chat.open {

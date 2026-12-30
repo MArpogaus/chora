@@ -250,6 +250,7 @@ impl Mc {
         self.chat.keys &= open;
         if open {
             self.rows = None;
+            self.brought = None;
             self.keys = crate::keys::List::Six;
             self.sheet_window = None;
         }
@@ -470,7 +471,7 @@ impl Mc {
         }
         self.keys = keys::List::Six;
         self.sheet_gives_keyboard();
-        if let Err(err) = self.render() {
+        if let Err(err) = self.sheet_returns_column().and_then(|()| self.render()) {
             crate::log::log_warn!("keys: {err}");
         }
         true
