@@ -555,17 +555,19 @@ fn entry_elements<R: MeshRenderer>(
 
 /// The popups of the windows in a group that only clips, front first: they
 /// show in front of the group, outside its clip. A view whose own popups
-/// show in front of it, and a group that the budget left out, give none.
+/// show in front of it gives none, and a window that the budget left out.
 fn freed_popups<R: MeshRenderer>(
     parts: &mut Parts<'_>,
     renderer: &mut R,
     group: &Placed<'_>,
     view: &View,
 ) -> Vec<SceneElement<R>> {
-    if view.freed || parts.assets.layers.dark.contains(&group.node.id) {
+    if view.freed {
         return Vec::new();
     }
-    let surfaces = parts.scene.freed_surfaces(group);
+    let (scene, dark) = (parts.scene, &parts.assets.layers.dark);
+    let mut surfaces = scene.freed_surfaces(group);
+    surfaces.retain(|p| !dark.iter().any(|out| scene.is_within(&p.node.id, out)));
     let popups = surfaces.iter().rev();
     popups
         .flat_map(|p| window_elements(parts.windows, renderer, p, view, WindowSurfaceType::POPUP))
@@ -678,6 +680,7 @@ fn context_elements<R: MeshRenderer>(
     };
     let view = &View {
         near: space::NEAR_W,
+        freed: false,
         ..*view
     };
     let mut textures = HashMap::new();

@@ -96,12 +96,12 @@ pub struct Placed<'a> {
     pub opacity: f64,
     /// The input mode, after the modes of the ancestors.
     pub input: InputMode,
-    /// The clips of the node and its ancestors: the transform of each node
-    /// with a clip and its size, for hit tests.
+    /// The clips of the node and its ancestors: the transform and the size
+    /// of each node with a clip or a texture of its own, which ends at its
+    /// size, for hit tests.
     pub clips: Vec<(Transform, [f64; 2])>,
-    /// The clip that the popups of the node leave: the outermost group
-    /// around it, or itself, that only clips, up to the next node that
-    /// draws its content as one picture.
+    /// The outermost group around the node, or the node itself, that only
+    /// clips: the popups of its windows show in front of all of it.
     pub freed: Option<Freed<'a>>,
 }
 
@@ -113,6 +113,9 @@ pub struct Freed<'a> {
     /// How many of the clips of a node in it are outside the group and
     /// still cut the popups.
     pub outer: usize,
+    /// Whether the popups of the node itself leave the clip: a node between
+    /// them that draws its content as one picture keeps them.
+    pub leaves: bool,
 }
 
 impl Placed<'_> {
@@ -158,8 +161,8 @@ type Step<'a> = (
 );
 
 impl Node {
-    /// The clip that the popups of the node leave, from that of its parent,
-    /// its place in the list and the number of clips above it. A node that
+    /// The clip that popups leave at the node, from that of its parent, its
+    /// place in the list and the number of clips above it. A node that
     /// draws its content as one picture keeps the popups in it, except a
     /// group that only clips.
     fn freed<'a>(
@@ -174,13 +177,14 @@ impl Node {
             && props.mesh.is_none()
             && props.effects.is_empty();
         if !transform.is_plain() || self.is_context() || (self.is_layer() && !clips) {
-            return None;
+            return parent.map(|p| Freed { leaves: false, ..p });
         }
         let own = self.is_layer().then_some(Freed {
             from: &self.id,
             outer,
+            leaves: true,
         });
-        parent.or(own)
+        parent.filter(|p| p.leaves).or(own).or(parent)
     }
 }
 
@@ -807,7 +811,8 @@ impl Scene {
             }
             let transform = parent.then(&node.props.transform);
             let freed = node.freed(freed, &transform, clips.len());
-            if let (Some(_), Some(size)) = (node.props.clip, node.props.size) {
+            let cuts = node.props.clip.is_some() || (node.is_layer() && transform.is_plain());
+            if let Some(size) = node.props.size.filter(|_| cuts) {
                 clips.push((transform, size));
             }
             let placed = Placed {
