@@ -445,6 +445,7 @@ which says whether the person asked. A window that asks on its own never
 gets the keyboard; tiling and xp mark it. A
 layer surface that takes the keyboard exclusively, for example a launcher,
 has it from its first commit until it goes away, and it closes an open menu.
+A layer surface whose client has no `wl_keyboard` takes none.
 
 A click gives the keyboard to a layer surface that accepts it on demand,
 and ends the keyboard focus of a node.
