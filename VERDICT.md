@@ -23,8 +23,8 @@ Judged up to e06a483ee (code) and 241cd15d4 (notes).
 - [ ] 2026-12-30 Start the long construct run at 1920x1200 on e06a483ee or later today, and record its memory result in `long-runs.md`.
 - [x] 2026-12-30 Replace PLAN's 12-30 row with undone work, pulling the tours of 12-31 forward. End no turn with nothing running while a
   row before 01-03 is undone. (PLAN; RULES 1.)
-- [ ] 2026-12-30 Give construct and xp a fresh user each on the current code: the ninth round found visible faults, so by RULES ("A round
-  is done") it is not the last.
-- [ ] 2026-12-30 Correct `README.md:128` and PLAN's State (open findings, "everywhere"); tell the owner that five questions wait, not one.
+- [x] 2026-12-30 Give construct and xp a fresh user each on the current code: the ninth round found visible faults, so by RULES ("A round
+  is done") it is not the last. (Runa and Milo: tenth round in `reports/users-12-28.md`.)
+- [x] 2026-12-30 Correct `README.md:128` and PLAN's State (open findings, "everywhere"); tell the owner that five questions wait, not one. (0cb039eb6; told on 12-30.)
 - [x] 2026-12-30 Clear old builds in `ct3/target` when no test uses them, and note the free space. Put the doubled walk (`Walk`,
   `Switcher`) into PLAN, "After 3 January". (Cleared: 31 GB free. In PLAN.)

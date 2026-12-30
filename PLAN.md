@@ -8,8 +8,8 @@ notes tight. Push back on contradictions.
 - dev = e06a483ee (12-29): Alt+Tab by last use in xp, tiling and construct (mc has pages, no Alt+Tab). Of what Greta, Ivo and Karl found the bugs are repaired, the rest is in the open list. The red run on 12-28 had a real cause: tiling took the left button before its
   claim, xp beside it lost its drag. The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
-- **Steps 1 to 6 are done, 7 runs:** nine rounds, sixteen users, each finding with its outcome in `reports/users-12-28.md`. The last
-  three (Greta and Karl, xp; Ivo, construct) said "not yet". Alt+Tab held; Ivo misses text typed before a new window is there (January).
+- **Steps 1 to 6 are done, 7 runs:** ten rounds, eighteen users, each finding with its outcome in `reports/users-12-28.md`. The last
+  five (Greta, Karl, Milo in xp; Ivo, Runa in construct) said "not yet". Ivo and Runa miss text typed before a new window is there (January).
 - **Long runs** (`reports/long-runs.md`): one short run per look with the stricter check is done; it found one fault in tiling (chat
   under the bar), fixed in 0ff11758a. The long ones again on 01-01 with the last code.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
@@ -55,7 +55,7 @@ notes tight. Push back on contradictions.
 | 01-03 | hand-over |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
-After 3 January: `switch::Walk` (kit) and `Switcher` (xp stack) step and forget windows in the same way: one of them. Text typed while a program starts goes to its window (construct); the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. A view of all windows at once in construct (Emil): a new feature, needs a design and the owner's word. Panel and desktop turn neutral when a second look needs them.
+After 3 January: `switch::Walk` (kit) and `Switcher` (xp stack) step and forget windows in the same way: one of them. Text typed while a program starts goes to its window (construct, Run in xp); windows that made way for the cube go back when it closes (Runa); the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. A view of all windows at once in construct (Emil): a new feature, needs a design and the owner's word. Panel and desktop turn neutral when a second look needs them.
 
 ## Decided by the session, to be told
 - "Structure first" covers what the owner gave no date; what the owner dated January stays there. Told on 12-26.

@@ -237,3 +237,24 @@ no folder opens, and the Start menu offered to log off when a program's name was
 | Karl: no hourglass while a window opens; names of the icons hard to read on the hills; "foot" for Terminal | open list |
 
 Liked by Karl: Windows key, Print, Escape and arrows as known; the notice names file and folder; both dialogs cancel cleanly.
+
+## Tenth round, 12-30 (e06a483ee): Runa in construct, Milo in xp
+
+**Runa** (keyboard, a new desktop) reached five of seven goals, one in part; the cap came before the last window was closed. "Not yet": words
+typed right after Super+T are lost, and the windows stand elsewhere once the cube was open.
+**Milo** (mouse, years of XP) reached five of seven, one in part; no actions were left for the last. "Not yet": what he typed right after
+Alt+Tab or Run landed in the wrong window.
+
+| Finding | Outcome |
+| --- | --- |
+| Milo: words typed right after Alt+Tab land in the window just left | **a bug**, fixed (399ad9343): xp gave keys back, told others and drew first; for about 50 ms the letters went to the old window. The keyboard comes first now. Measured with a letter each 12 ms: 50 ms after Alt+Tab every letter lands right (4 of 4 runs), before it 2 of 4; a letter in the same instant still goes astray. tiling and construct: right |
+| Milo: the submenu of another folder beside the marked one | **a bug**, fixed (3b20fc143): a key closes the cascade that the pointer had opened |
+| Runa: the step back shows the window just left cut off, another one in the middle | **a bug**, fixed (ac790ef60): the step back turns to it when it would be cut |
+| Runa: the cube moves the windows, and they stay there when it closes | as designed (`docs/cube-modes.md`: "makes way once, and there it stays"). Giving the places back is a new rule: after 3 January |
+| Runa, Milo: text typed right after Super+T, or after a click on Run, is lost or goes into the window behind | January, with the text typed while a program starts; Runa is the second whom it decides |
+| Runa: no sign after Print | works (file and notice); the notice was gone after 9 s: open list |
+| Runa: no hint in a cube face; "Fly in" without a key | question 3 to the owner (fourth user); no key does it while the window has the keyboard, the hint is clickable |
+| Runa: far windows pale; terminals look alike in the list; "foot" beside "Terminal" | known, open list |
+| Milo: the clip over a maximised window; "Move" and "Size" grey; no hourglass; Search answers with the missing file manager | known, open list; file manager: question 5 |
+
+Liked by Runa: search by a digit and Enter, Alt+Tab, `H` when lost. By Milo: moving, sizing and restoring as in XP, the settings with their preview.
