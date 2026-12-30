@@ -33,7 +33,8 @@ The packages require two programs, which the package manager installs:
 - fontconfig: chora-mc looks up its font faces with it.
 
 Every look locks the screen with swaylock, and by itself with swayidle: after
-5 minutes and before sleep. Without them a closed lid opens to your windows.
+5 minutes and before sleep. swaylock has to be 1.8 or later: older ones do
+not say when the screen is locked, and nothing locks. Without them a closed lid opens to your windows.
 The tiling look also starts waybar, fuzzel, swaybg, kanshi and foot. The RPM
 recommends all but fuzzel.
 The terminal of the tiling look and of chora-mc needs foot 1.26 or later:

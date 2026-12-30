@@ -35,6 +35,13 @@ esac
 trap 'exit 0' USR1
 while [ -d "$FAKES" ]; do sleep 0.05; done
 """
+UNIT = """#!/bin/sh
+echo "$*" >"$FAKES/unit"
+while [ "$1" != sh ]; do shift; done
+"$@"
+grep -q "ExitType=cgroup" "$FAKES/unit" || touch "$FAKES/killed"
+touch "$FAKES/unit-ended"
+"""
 CHORACTL = """#!/bin/sh
 echo "choractl $*" >>"$FAKES/calls"
 [ ! -e "$FAKES/no-core" ]
@@ -137,6 +144,18 @@ class Lock(Scripts):
         self.end(self.lockers()[-1], signal.SIGKILL)
         time.sleep(1.5)
         self.assertEqual(len(self.lockers()), 1)
+
+    def test_a_locker_that_goes_to_the_background_outlives_its_unit(self):
+        self.fake("systemd-run", UNIT)
+        self.fake("swaylock", """#!/bin/sh
+"$FAKES/covers" >/dev/null &
+echo
+""")
+        self.fake("covers", SWAYLOCK)
+        self.assertEqual(self.lock(), 0)
+        until(lambda: (self.fakes / "unit-ended").exists() and self.lockers(), "the unit does not end")
+        os.kill(self.lockers()[0], signal.SIGUSR1)
+        self.assertFalse((self.fakes / "killed").exists(), "the end of the unit takes the locker with it")
 
     def test_a_locker_that_never_locks_is_an_error_with_a_notice(self):
         self.fake("swaylock", "#!/bin/sh\necho try >>\"$FAKES/locks\"\nexit 2\n")
