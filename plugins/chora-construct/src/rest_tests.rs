@@ -1,0 +1,241 @@
+//! Tests of the resting cameras: which screens have one, what their rooms
+//! show, and that a still room sends nothing.
+
+use std::sync::{Arc, Mutex};
+
+use chora_kit::{
+    runtime::Plugin,
+    settings,
+    testing::{FakeCore, Log, has, output, surface},
+};
+use chora_scene::{Command, Event, Node, NodeKind, OutputInfo, PropsUpdate, Uniform};
+use serde_json::json;
+
+use super::{changes, twins};
+use crate::{Construct, Content, NAME, Pane, config, panes::create};
+
+/// The screens of the core, which a test plugs in and out.
+type Screens = Arc<Mutex<Vec<OutputInfo>>>;
+
+/// A screen of 800 by 600 at `x`.
+fn screen(name: &str, x: i32) -> OutputInfo {
+    OutputInfo {
+        position: [x, 0],
+        ..output(name)
+    }
+}
+
+/// The construct as it starts on the screens `one` and, with `two`, `two`
+/// to the right of it, and the log of its transactions.
+fn started(tag: &str, two: bool) -> (Construct, FakeCore, Screens, Log) {
+    let core = FakeCore::start().selecting();
+    let mut list = vec![screen("one", 0)];
+    list.extend(two.then(|| screen("two", 800)));
+    let screens: Screens = Arc::new(Mutex::new(list));
+    let listed = screens.clone();
+    core.outputs_by(move || json!(*listed.lock().unwrap()));
+    for name in ["one", "two"] {
+        core.model().lock().unwrap().scene.add_overlay(name);
+    }
+    let applied =
+        core.record(|method, params| (method == "scene.apply").then(|| params.to_string()));
+    let mut rt = core.runtime(NAME);
+    rt.pin_accepts_injected(false);
+    let dir = chora_kit::testing::TempDir::unmade(&format!("chora-construct-{tag}")).keep();
+    let file = dir.join("chora-construct.yaml");
+    let settings = settings::File::load(file, config::DEFAULT).unwrap();
+    let shaders = |name: &str, _: &str| Ok(dir.join(name).to_string_lossy().into_owned());
+    let mut construct = Construct::new(rt, settings, false, &shaders).unwrap();
+    construct.metrics.keep_estimates();
+    construct.start().unwrap();
+    (construct, core, screens, applied)
+}
+
+/// A window of the construct ahead of the start.
+fn with_window(construct: &mut Construct, core: &FakeCore) {
+    surface(&core.model(), "s1");
+    let pane = Pane {
+        name: "foot".into(),
+        source: "s1".into(),
+        content: Content::Window { command: None },
+        at: [0.0, 2000.0],
+        yaw: 0.0,
+        size: [640.0, 400.0],
+        taken: false,
+        attached: true,
+        placed: false,
+    };
+    let mut commands = construct.pane_nodes(&pane);
+    commands.push(Command::Attach {
+        surface: "s1".into(),
+        parent: pane.node(),
+    });
+    construct.rt.conn.apply(commands).unwrap();
+    construct.panes.push(pane);
+    construct.frame().unwrap();
+}
+
+fn node(core: &FakeCore, id: &str) -> Option<Node> {
+    core.model().lock().unwrap().scene.node(id).cloned()
+}
+
+/// How many transactions touch a resting room.
+fn rests(applied: &Log) -> usize {
+    let lines = applied.lock().unwrap();
+    lines
+        .iter()
+        .filter(|l| l.contains("construct-rest-"))
+        .count()
+}
+
+fn plug(construct: &mut Construct, screens: &Screens, output: OutputInfo) {
+    screens.lock().unwrap().push(output.clone());
+    construct.event(Event::OutputChanged { output }).unwrap();
+}
+
+fn unplug(construct: &mut Construct, screens: &Screens, name: &str) {
+    screens.lock().unwrap().retain(|o| o.name != name);
+    construct
+        .event(Event::OutputRemoved { name: name.into() })
+        .unwrap();
+}
+
+/// A window manager `xp` that claims the screen `two`.
+fn xp_claims(core: &FakeCore) {
+    let mut xp = core.connect("xp");
+    let claim = PropsUpdate {
+        claim: Some(Some([800.0, 0.0, 800.0, 600.0])),
+        ..PropsUpdate::default()
+    };
+    xp.apply(vec![create("xp", NodeKind::Group, "root", claim)])
+        .unwrap();
+}
+
+const ROOM: &str = "construct-rest-two-construct";
+
+#[test]
+fn one_screen_has_no_resting_camera() {
+    let (mut construct, core, _, applied) = started("other-screen-one", false);
+    with_window(&mut construct, &core);
+    construct.frame().unwrap();
+    assert_eq!(rests(&applied), 0);
+}
+
+#[test]
+fn a_second_screen_shows_the_room_with_a_picture_of_the_window() {
+    let (mut construct, core, _, _) = started("other-screen-two", true);
+    with_window(&mut construct, &core);
+    let room = node(&core, ROOM).expect("the room of the second screen");
+    assert_eq!(room.parent.as_deref(), Some("screen:two"));
+    assert_eq!(room.props.claim, Some([800.0, 0.0, 800.0, 600.0]));
+    let picture = node(&core, "construct-rest-two-construct-pane-s1-source").expect("a picture");
+    let Some(Uniform::Texture(read)) = picture.props.uniforms.get("win") else {
+        panic!("the picture reads no node");
+    };
+    assert_eq!(read.node, "s1");
+    let window = node(&core, "s1").unwrap();
+    assert_eq!(window.parent.as_deref(), Some("construct-pane-s1"));
+    assert!(!has(&core.model(), "construct-rest-two-construct-front"));
+}
+
+#[test]
+fn a_still_room_sends_nothing_and_a_moved_pane_moves_its_picture() {
+    let (mut construct, core, _, applied) = started("other-screen-still", true);
+    with_window(&mut construct, &core);
+    let before = rests(&applied);
+    for _ in 0..3 {
+        construct.frame().unwrap();
+    }
+    construct.pose.x = 100.0;
+    construct.frame().unwrap();
+    assert_eq!(rests(&applied), before, "the other camera moved alone");
+    let place = |core: &FakeCore| {
+        let node = node(core, "construct-rest-two-construct-pane-s1").unwrap();
+        *node.props.transform.matrix()
+    };
+    let was = place(&core);
+    construct
+        .move_pane_facing(0, [500.0, 2000.0], [0.0, 0.0])
+        .unwrap();
+    assert_ne!(place(&core), was);
+}
+
+#[test]
+fn a_window_that_goes_takes_its_picture_along() {
+    let (mut construct, core, _, _) = started("other-screen-gone", true);
+    with_window(&mut construct, &core);
+    construct.panes.clear();
+    construct.frame().unwrap();
+    assert!(!has(&core.model(), "construct-rest-two-construct-pane-s1"));
+    assert!(has(&core.model(), ROOM));
+}
+
+#[test]
+fn a_screen_of_another_look_stays_with_that_look() {
+    let (mut construct, core, _, _) = started("other-screen-claimed", true);
+    assert!(has(&core.model(), ROOM));
+    let name = "xp".to_owned();
+    construct
+        .event(Event::ClientConnected { name: name.clone() })
+        .unwrap();
+    construct.after_event().unwrap();
+    assert!(has(&core.model(), ROOM), "xp claims nothing yet");
+    xp_claims(&core);
+    construct.rests.looks = Some(std::time::Instant::now());
+    construct.after_event().unwrap();
+    assert!(!has(&core.model(), ROOM), "the screen is xp's");
+    assert!(construct.rests.deadline().is_none(), "the watch ends");
+    let gone = Command::Remove {
+        id: "xp".into(),
+        to: None,
+    };
+    core.connect("xp").apply(vec![gone]).unwrap();
+    construct.event(Event::ClientDisconnected { name }).unwrap();
+    assert!(has(&core.model(), ROOM), "xp went");
+}
+
+#[test]
+fn a_screen_that_comes_back_has_its_camera_where_it_stood() {
+    let (mut construct, core, screens, _) = started("other-screen-back", false);
+    plug(&mut construct, &screens, screen("two", 800));
+    assert!(has(&core.model(), ROOM));
+    construct.rests.list[0].pose.x = 77.0;
+    unplug(&mut construct, &screens, "two");
+    assert!(!has(&core.model(), ROOM));
+    plug(&mut construct, &screens, screen("two", 800));
+    assert!((construct.rests.list[0].pose.x - 77.0).abs() < 1e-9);
+}
+
+#[test]
+fn the_camera_in_use_takes_the_other_screen_when_its_own_goes() {
+    let (mut construct, core, screens, _) = started("other-screen-lost", true);
+    with_window(&mut construct, &core);
+    unplug(&mut construct, &screens, "one");
+    assert!(!has(&core.model(), ROOM));
+    let space = node(&core, NAME).unwrap();
+    assert_eq!(space.parent.as_deref(), Some("screen:two"));
+    assert_eq!(node(&core, "s1").unwrap().owner.as_deref(), Some(NAME));
+}
+
+/// The core refuses a transaction that removes a node twice.
+#[test]
+fn a_node_goes_with_its_parent() {
+    let group =
+        |id: &str, parent: &str| create(id, NodeKind::Group, parent, PropsUpdate::default());
+    let had = twins(
+        "two",
+        vec![group("a", "screen:two"), group("b", "a"), group("c", "a")],
+    );
+    let wanted = twins("two", vec![group("a", "screen:two")]);
+    let gone = |commands: Vec<Command>| -> Vec<String> {
+        let ids = commands.into_iter().filter_map(|c| match c {
+            Command::Remove { id, .. } => Some(id),
+            _ => None,
+        });
+        ids.collect()
+    };
+    let children = ["construct-rest-two-b", "construct-rest-two-c"];
+    assert_eq!(gone(changes(&had, &wanted)), children);
+    assert_eq!(gone(changes(&had, &[])), ["construct-rest-two-a"]);
+    assert_eq!(changes(&had, &had), []);
+}

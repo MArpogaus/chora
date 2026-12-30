@@ -18,7 +18,8 @@
 //! `adopt`, `camera`, `frame`, `list` (window list and give menu),
 //! `overlay` (HUD glue), `faces` (the card of a face that starts or
 //! failed), `voice` (voice glue), `methods` (the `construct.*`
-//! methods), `space` (camera math), `hud`, `config` and `file`.
+//! methods), `rest` (the cameras of the other screens), `space`
+//! (camera math), `hud`, `config` and `file`.
 //!
 //! Step K2b: a window list shows the windows without a visible pane, and
 //! a choice flies to the pane or takes the window of another client as a
@@ -66,6 +67,7 @@ mod plugin;
 mod pull;
 mod put;
 mod recent;
+mod rest;
 mod ring;
 mod scene;
 mod shaders;
@@ -683,6 +685,8 @@ struct Construct {
     /// When the notice of the walk keys last showed.
     keys_walked: Option<Instant>,
     output: Option<OutputInfo>,
+    /// The cameras of the other screens.
+    rests: rest::Rests,
     lens: Lens,
     /// The fraction of the output at which the fog renders.
     fog_scale: f64,
@@ -899,6 +903,7 @@ impl Construct {
             stepped_out: None,
             keys_walked: None,
             output: None,
+            rests: rest::Rests::default(),
             lens: Lens::new(1280.0, 800.0),
             pose: start,
             glide: None,

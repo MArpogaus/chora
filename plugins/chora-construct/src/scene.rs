@@ -40,6 +40,7 @@ impl Construct {
         self.regrab_with(false)?;
         self.build()?;
         self.regrab()?;
+        self.sync_rests()?;
         self.reopen_left_cube()?;
         let free = self.rt.conn.query("kind:surface")?;
         self.adopt_free(free)?;
@@ -100,6 +101,7 @@ impl Construct {
                 chora_kit::clock::real(lift.until()).max(next)
             }))
             .chain(self.hint_deadline())
+            .chain(self.rests.deadline())
             .chain(self.hints.goes.map(chora_kit::clock::real))
             .chain((self.rising()).then(|| Instant::now() + self.next_frame_in()))
             .chain(self.doors.deadline())
@@ -142,6 +144,7 @@ impl Construct {
     pub(crate) fn after_event(&mut self) -> Result<(), ClientError> {
         self.tick()?;
         self.check_cube()?;
+        self.watch_comers()?;
         if self.next_frame_in().is_zero() {
             self.moving_frame()?;
         }

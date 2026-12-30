@@ -5,9 +5,9 @@ use chora_scene::ShaderEffect;
 
 use super::{
     BTreeMap, ClientError, Command, Construct, Content, FOCUS, FOG, FRONT, InputMode, LOOK, Lens,
-    MIRROR_SCALE, MIRRORS, NAME, NodeKind, PANE_MAX, PANE_MIN, PANES, POSE, Pane, PaneFile,
-    PropsUpdate, RpcError, SKY, SPACE, ToplevelState, Transform, Uniform, WINDOWS, overlay_id,
-    space, unique,
+    MIRROR_SCALE, MIRRORS, NAME, NodeKind, OutputInfo, PANE_MAX, PANE_MIN, PANES, POSE, Pane,
+    PaneFile, PropsUpdate, RpcError, SKY, SPACE, ToplevelState, Transform, Uniform, WINDOWS,
+    overlay_id, space, unique,
 };
 
 /// What the effects of the panes and their mirror images show: the
@@ -344,7 +344,6 @@ impl Construct {
             return Ok(());
         }
         let [w, h] = output.size.map(f64::from);
-        let [x, y] = output.position.map(f64::from);
         self.lens = Lens::new(w, h);
         let root = overlay_id(&output.name);
         let mut commands = Vec::new();
@@ -381,8 +380,20 @@ impl Construct {
             }
             Some(_) => {}
         }
+        commands.extend(self.sized(output));
+        commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
+        self.rt.conn.apply(commands)?;
+        self.draw_modes()?;
+        self.frame()
+    }
+
+    /// The claim and the sizes of the nodes of the space for the lens, on
+    /// `output`.
+    pub(crate) fn sized(&self, output: &OutputInfo) -> [Command; 5] {
+        let [w, h] = output.size.map(f64::from);
+        let [x, y] = output.position.map(f64::from);
         let claim = (!self.overlay).then_some([x, y, w, h]);
-        commands.extend([
+        [
             update(
                 NAME,
                 PropsUpdate {
@@ -420,11 +431,7 @@ impl Construct {
                     ..PropsUpdate::default()
                 },
             ),
-        ]);
-        commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
-        self.rt.conn.apply(commands)?;
-        self.draw_modes()?;
-        self.frame()
+        ]
     }
 
     /// A unique label from `base`: the app id or title of a window, or

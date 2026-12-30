@@ -1221,6 +1221,22 @@ back to its owner on such a drop. If the target refuses the window, the
 pane stays. An overlay does not hand over windows.
 `tests/gate-construct-windows.sh` checks the drops.
 
+### More than one screen
+
+The construct works through one camera. Its screen has the capsule, the
+hints, the key list and the windows themselves. On each other screen a
+camera rests and shows the same room from its own place, a few steps back
+from the start, with a live picture of every pane, face and card. A
+picture takes no input: a window is one node of the core, so it can be
+used in one room only. A still room draws no frame.
+
+A screen that another window manager claims stays with that one, also when
+it starts after the construct; the room comes to the screen when that one
+goes. When a screen goes, its camera keeps its place until the screen
+comes back. When it is the screen that the construct works on, the camera
+of the person moves to another one with all that it shows, and no window
+is lost. An overlay takes one screen and leaves the others alone.
+
 ### Constructs
 
 A construct is a file `~/.config/chora/constructs/NAME.yaml` with the

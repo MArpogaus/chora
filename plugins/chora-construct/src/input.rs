@@ -355,6 +355,7 @@ impl Construct {
             }
             _ => return Ok(()),
         };
+        self.client_comes(name, matches!(event, Event::ClientConnected { .. }))?;
         if *name != self.face_manager() {
             return Ok(());
         }

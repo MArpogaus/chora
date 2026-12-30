@@ -11,6 +11,7 @@ mod aside;
 mod construct;
 mod hand;
 mod lay;
+mod picture;
 mod role;
 mod start;
 

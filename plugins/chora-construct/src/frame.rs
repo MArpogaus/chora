@@ -181,27 +181,9 @@ impl Construct {
             };
         }
         self.wait_for_the_way();
-        let mut near: Vec<(&Pane, f64)> = (self.panes.iter())
-            .filter(|p| !self.vanished_at(p))
-            .map(|p| (p, space::depth(&self.pose, p.at)))
-            .filter(|(_, depth)| *depth > 0.0)
-            .collect();
-        if near.len() > SHADOWS {
-            near.select_nth_unstable_by(SHADOWS, |a, b| a.1.total_cmp(&b.1));
-            near.truncate(SHADOWS);
-        }
-        near.sort_by(|a, b| a.1.total_cmp(&b.1));
-        let near: Vec<&Pane> = near.into_iter().map(|(p, _)| p).collect();
+        let near = self.near_panes();
         commands.extend(self.space_frame(&near));
-        commands.push(update(
-            POSE,
-            PropsUpdate {
-                transform: Some(Transform::from_matrix(space::camera(
-                    &self.lens, &self.pose,
-                ))),
-                ..PropsUpdate::default()
-            },
-        ));
+        commands.push(self.posed());
         commands.extend(self.back_faces());
         commands.extend(self.cylinder_frame());
         commands.extend(self.cube_faces());
@@ -229,7 +211,34 @@ impl Construct {
             }
         }
         commands.extend(self.label_commands());
-        self.rt.conn.apply(commands)
+        self.rt.conn.apply(commands)?;
+        self.draw_rests()
+    }
+
+    /// The camera group for the lens and the pose.
+    pub(crate) fn posed(&self) -> Command {
+        let camera = space::camera(&self.lens, &self.pose);
+        let props = PropsUpdate {
+            transform: Some(Transform::from_matrix(camera)),
+            ..PropsUpdate::default()
+        };
+        update(POSE, props)
+    }
+
+    /// The nearest panes ahead of the camera, as many as the fog draws
+    /// shadows of.
+    pub(crate) fn near_panes(&self) -> Vec<&Pane> {
+        let mut near: Vec<(&Pane, f64)> = (self.panes.iter())
+            .filter(|p| !self.vanished_at(p))
+            .map(|p| (p, space::depth(&self.pose, p.at)))
+            .filter(|(_, depth)| *depth > 0.0)
+            .collect();
+        if near.len() > SHADOWS {
+            near.select_nth_unstable_by(SHADOWS, |a, b| a.1.total_cmp(&b.1));
+            near.truncate(SHADOWS);
+        }
+        near.sort_by(|a, b| a.1.total_cmp(&b.1));
+        near.into_iter().map(|(p, _)| p).collect()
     }
 
     /// The effects of the panes whose look changed: of the old and the new
