@@ -56,7 +56,7 @@ This table is the one list of node properties.
 
 | Property | Nodes | Meaning |
 |----------|-------|---------|
-| `id` | all | stable id; ids of the form `s1`, `s2` belong to surfaces, and the core assigns them; `chora:inject` belongs to the injection mark of the core |
+| `id` | all | stable id, at most 1024 bytes; ids of the form `s1`, `s2` belong to surfaces, and the core assigns them; `chora:inject` belongs to the injection mark of the core |
 | `owner` | all | client name of the owner; read-only |
 | `focused` | all | `true` in `scene.query` on the surface with the keyboard focus and on the node of `focus_node`; read-only, left out on all other nodes |
 | `rects` | all | in `scene.query`: the output name maps to `[x, y, w, h]` in logical pixels of that output. The core applies all parent transforms and the camera, and projects like the renderer. The query leaves out outputs where the node does not show. The box holds the drawn shape under rotation, perspective or a mesh. A clip, an ancestor layer or an ancestor plane cuts the box to its own box. In a 3D context the box ends at the near plane of the context. The mesh of a layer does not move the boxes of its descendants. Read-only. |

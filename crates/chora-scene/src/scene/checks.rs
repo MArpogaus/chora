@@ -9,6 +9,9 @@ use super::{
 
 pub(super) const MAX_PATH: usize = 4096;
 
+/// The most bytes of the id of a node: each query answers it, and the core
+/// holds it three times.
+pub(super) const MAX_ID: usize = 1024;
 /// The most bytes of the text and the family of a text node.
 pub(super) const MAX_TEXT: usize = 4096;
 /// The most keys in the meta data of a node.
