@@ -28,6 +28,7 @@ impl Wm {
 
     pub(super) fn output_changed(&mut self, output: &OutputInfo) -> Vec<Command> {
         let mine = self.windows_on(&output.name);
+        let dialogs = self.dialogs_on(&output.name);
         let Some(screen) = self.screens.named_mut(&output.name) else {
             self.add_output(output);
             self.sync_cube_keys();
@@ -37,6 +38,7 @@ impl Wm {
         screen.resize(output);
         let area = screen.usable();
         let mut commands = self.keep_inside(&mine, area);
+        commands.extend(self.keep_dialogs_inside(&dialogs, area));
         commands.extend(self.claim());
         commands
     }
@@ -77,7 +79,7 @@ impl Wm {
         commands
     }
 
-    /// An output went, and its windows move to another one. When the last
+    /// An output went, and its windows and dialogs move to another one. When the last
     /// face of a hosted cube goes, its host closed the cube: the plugin ends.
     pub(super) fn output_removed(&mut self, name: &str) -> Vec<Command> {
         let mut commands = Vec::new();
@@ -85,10 +87,12 @@ impl Wm {
             commands.extend(self.close_menu());
         }
         let mine = self.windows_on(name);
+        let dialogs = self.dialogs_on(name);
         if let Some(screen) = self.screens.remove(name) {
             if let Some(target) = self.screens.first().map(Screen::usable) {
                 commands.extend(self.move_windows(&mine, screen.usable(), target));
                 commands.extend(self.keep_inside(&mine, target));
+                commands.extend(self.keep_dialogs_inside(&dialogs, target));
             }
             commands.extend(self.claim());
             if self.screens.is_empty() && self.host.is_some() {

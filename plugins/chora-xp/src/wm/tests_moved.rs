@@ -894,6 +894,56 @@ mod output {
         }
     }
 
+    /// The frames of the dialogs of every desktop.
+    fn dialogs(wm: &mut Wm) -> Vec<Rect> {
+        let mut frames = Vec::new();
+        for desktop in 0..DESKTOPS {
+            wm.show_desktop(desktop);
+            frames.extend(wm.panels.iter().map(|p| p.window_ref().frame()));
+        }
+        frames
+    }
+
+    /// The Control Panel on the monitor that goes, and Help there on another
+    /// desktop, show on the screen that is left; the core hears it.
+    #[test]
+    fn the_dialogs_of_a_monitor_that_goes_show_whole() {
+        let (mut wm, _methods) = wm_on_fake_core("output-dialogs");
+        let far = output_named("Y", [1280, 0], [1280, 800]);
+        wm.event(Event::OutputChanged { output: far }).unwrap();
+        wm.open_date_dialog([1280, 0, 1280, 770]);
+        wm.show_desktop(1);
+        wm.open_control_panel([1280, 0, 1280, 770]);
+        let commands = wm.output_removed("Y");
+        for dialog in ["xp-dlg-datetime", "xp-dlg-control"] {
+            let told = |c: &Command| {
+                matches!(c, Command::Update { id, props } if id == dialog
+                    && props.transform.is_some())
+            };
+            assert!(commands.iter().any(told), "{dialog}: {commands:?}");
+        }
+        let area = wm.work_area();
+        for frame in dialogs(&mut wm) {
+            assert_eq!(window::inside(frame, area), frame, "in {area:?}");
+        }
+    }
+
+    /// Apply of a larger scale in Display Properties: its buttons are still
+    /// on the screen. A dialog that is inside stays where it is.
+    #[test]
+    fn a_dialog_stays_on_an_output_that_becomes_smaller() {
+        let (mut wm, _methods) = wm_on_fake_core("output-dialog-scale");
+        wm.open_display_dialog([0, 0, 1280, 770]);
+        let before = wm.panels[0].window_ref().frame();
+        let output = output_named("X", [0, 0], [1200, 760]);
+        wm.event(Event::OutputChanged { output }).unwrap();
+        assert_eq!(wm.panels[0].window_ref().frame(), before);
+        let output = output_named("X", [0, 0], [640, 500]);
+        wm.event(Event::OutputChanged { output }).unwrap();
+        let frame = wm.panels[0].window_ref().frame();
+        assert_eq!(window::inside(frame, wm.work_area()), frame);
+    }
+
     /// The windows of a removed output go to the output that remains, to
     /// the same place as far as it fits; a maximized one fills it. The
     /// menu of the removed output closes.

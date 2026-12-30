@@ -1,7 +1,7 @@
 //! The settings dialogs belong to the desktop where they opened, as the
 //! windows do: they stay behind when another one shows, among its windows.
 
-use super::{Command, Panel, Wm, desktops::desk_id};
+use super::{Command, Panel, Rect, Wm, desktops::desk_id};
 
 /// A dialog on a desktop that does not show.
 pub(super) struct Away {
@@ -35,6 +35,28 @@ impl Wm {
         let (here, away) = (self.away.drain(..)).partition(|a| kind(&a.panel));
         self.away = away;
         self.set_down(here).1
+    }
+
+    /// The dialogs of every desktop, by their groups, that an output shows
+    /// most of.
+    pub(super) fn dialogs_on(&self, output: &str) -> Vec<String> {
+        let away = self.away.iter().map(|a| &a.panel);
+        let dialogs = self.panels.iter().chain(away).map(Panel::window_ref);
+        let on = |frame| (self.screens.at(frame)).is_some_and(|s| s.output == output);
+        dialogs
+            .filter(|d| on(d.frame()))
+            .map(crate::dialog::Dialog::group)
+            .collect()
+    }
+
+    /// Moves dialogs into the new area of their output.
+    pub(super) fn keep_dialogs_inside(&mut self, groups: &[String], area: Rect) -> Vec<Command> {
+        let away = self.away.iter_mut().map(|a| &mut a.panel);
+        let dialogs = self.panels.iter_mut().chain(away).map(Panel::window);
+        dialogs
+            .filter(|d| groups.contains(&d.group()))
+            .flat_map(|d| d.keep_inside(area))
+            .collect()
     }
 
     /// Puts dialogs on the desktop that shows, as they are now: the time, the

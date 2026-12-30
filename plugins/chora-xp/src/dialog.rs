@@ -1305,7 +1305,17 @@ impl Dialog {
             reason = "a rounded pointer delta in pixels"
         )]
         let moved = [ox + (px - sx).round() as i32, oy + (py - sy).round() as i32];
-        let origin = crate::wm::reachable(moved, self.outer()[0], area);
+        self.place(crate::wm::reachable(moved, self.outer()[0], area))
+    }
+
+    /// Moves the dialog, when it is not there already, to where all of it
+    /// shows in the work area `area`, as far as it fits.
+    pub fn keep_inside(&mut self, area: Rect) -> Vec<Command> {
+        let [x, y, ..] = crate::window::inside(self.frame(), area);
+        self.place([x, y])
+    }
+
+    fn place(&mut self, origin: [i32; 2]) -> Vec<Command> {
         if origin == self.origin {
             return Vec::new();
         }
