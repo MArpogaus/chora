@@ -26,6 +26,11 @@ const DISC: &str = "txd-";
 /// The id prefix of the target of the grip of a window.
 const GRIP: &str = "txg-";
 
+/// How long after a press on a close button the button of another window
+/// takes none: the second press of a double click, as long as GTK takes two
+/// presses for one.
+pub(crate) const AGAIN: std::time::Duration = std::time::Duration::from_millis(400);
+
 /// The size of the grip, and the gap between it and the button.
 const GRIP_SIZE: [f64; 2] = [36.0, 20.0];
 const GRIP_GAP: f64 = 4.0;

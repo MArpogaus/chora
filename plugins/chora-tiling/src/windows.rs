@@ -457,12 +457,26 @@ impl Tiling {
         };
         let surface = closer::window_of(node).filter(|id| self.wm.has(id))?;
         let commands = match over {
+            None if self.closes_too_soon(surface) => Vec::new(),
             None => vec![Command::Close {
                 surface: surface.into(),
             }],
             Some(over) => closer::hover(surface, &self.close_look(), over),
         };
         Some(self.apply(commands))
+    }
+
+    /// Whether a press on the close button of a window is the second of a
+    /// double click that closed another one: the tiles moved, and the button
+    /// of the next window came under the pointer.
+    fn closes_too_soon(&mut self, surface: &str) -> bool {
+        let now = std::time::Instant::now();
+        let soon = (self.closed.as_ref())
+            .is_some_and(|(id, at)| id != surface && now.duration_since(*at) < closer::AGAIN);
+        if !soon {
+            self.closed = Some((surface.to_owned(), now));
+        }
+        soon
     }
 
     /// The meta of the group and of each window, by node, under the

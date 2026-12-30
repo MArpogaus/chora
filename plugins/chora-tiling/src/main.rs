@@ -172,6 +172,8 @@ struct Tiling {
     resize: Option<Resize>,
     /// The window whose grip is held down (ti-60).
     gripped: Option<strip::Held>,
+    /// The window whose close button was pressed last, and when.
+    closed: Option<(String, std::time::Instant)>,
     /// The space between the masters and the stack of each output.
     seams: seam::Seams,
     /// The springs of a window that came with its drag from another
@@ -389,19 +391,9 @@ fn launch(argv: &[String]) -> ExitCode {
     if program == "fuzzel" {
         let data = chora_kit::shared::data_dirs(&dirs);
         command.envs(data.map(|dirs| ("XDG_DATA_DIRS", dirs)));
-        return watched(command);
+        return picker::watched(command);
     }
     cannot_start(program, &command.exec())
-}
-
-/// Runs a fuzzel that asks for a script, as the power menu does, and closes
-/// it when the person leaves it.
-fn watched(mut fuzzel: std::process::Command) -> ExitCode {
-    match picker::ask_while_watched(|| fuzzel.status()) {
-        Ok(status) if status.success() => ExitCode::SUCCESS,
-        Ok(_) => ExitCode::FAILURE,
-        Err(err) => cannot_start("fuzzel", &err),
-    }
 }
 
 /// Says on stderr why a program of a launch did not start.
@@ -572,6 +564,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         dragged: None,
         resize: None,
         gripped: None,
+        closed: None,
         seams: seam::Seams::default(),
         springs: None,
         bent: HashMap::new(),
@@ -1584,6 +1577,7 @@ mod tests {
             dragged: None,
             resize: None,
             gripped: None,
+            closed: None,
             seams: seam::Seams::default(),
             springs: None,
             effects: Driver::new(effects),

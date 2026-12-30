@@ -101,6 +101,16 @@ pub(crate) fn ask_while_watched<T: Send>(ask: impl FnOnce() -> T + Send) -> T {
     })
 }
 
+/// Runs a fuzzel that asks for a script, as the power menu does, and closes
+/// it when the person leaves it.
+pub(crate) fn watched(mut fuzzel: std::process::Command) -> std::process::ExitCode {
+    match ask_while_watched(|| fuzzel.status()) {
+        Ok(status) if status.success() => std::process::ExitCode::SUCCESS,
+        Ok(_) => std::process::ExitCode::FAILURE,
+        Err(err) => crate::cannot_start("fuzzel", &err),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

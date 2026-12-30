@@ -346,3 +346,28 @@ fn the_words_of_the_cells_start_on_a_whole_pixel() {
         assert_eq!(x.as_f64().map(f64::fract), Some(0.0), "{moved}");
     }
 }
+
+/// The window below moves up and its close button comes under the pointer:
+/// the second press of a double click closes no second window.
+#[test]
+fn a_double_click_on_a_close_button_closes_one_window() {
+    let (mut tiling, methods) = with_two_tiles("strip-close-twice");
+    let press = |tiling: &mut Tiling, id: &str| {
+        let event = json!({"event": "pointer.pressed", "node": format!("txd-{id}"), "button": 272,
+            "position": [500.0, 60.0], "local": [5.0, 5.0], "output": "X"});
+        tiling
+            .event(serde_json::from_value(event).unwrap())
+            .unwrap();
+        let closed = sent(&methods, "close").into_iter();
+        closed.map(|c| c["surface"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(press(&mut tiling, "s1"), ["s1"]);
+    assert_eq!(
+        press(&mut tiling, "s0"),
+        ["s1"],
+        "too soon for another window"
+    );
+    let (_, at) = tiling.closed.as_mut().expect("the last close");
+    *at -= crate::closer::AGAIN;
+    assert_eq!(press(&mut tiling, "s0"), ["s1", "s0"]);
+}
