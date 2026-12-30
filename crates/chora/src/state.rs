@@ -27,9 +27,7 @@ use crate::{
     time::Time,
     transaction::Transactions,
 };
-use chora_scene::{
-    Binding, Decoration, Effect, Event, Scene, SurfaceInfo, SurfaceRequest, ToplevelState,
-};
+use chora_scene::{Binding, Decoration, Effect, Event, Scene, SurfaceInfo, ToplevelState};
 
 use smithay::wayland::security_context::{SecurityContext, SecurityContextState};
 use smithay::{
@@ -346,7 +344,7 @@ pub struct State {
     pub foreign_toplevel_manager_state: ForeignToplevelManagerState,
     pub activation_state: XdgActivationState,
     /// Requests of surfaces before their `surface.created`.
-    pub early_requests: HashMap<String, Vec<SurfaceRequest>>,
+    pub early_requests: HashMap<String, Vec<Event>>,
     /// Toplevels after their first commit whose `surface.created` waits
     /// for the end of the batch of requests, with their window manager.
     pub unannounced: Vec<(String, Option<String>)>,

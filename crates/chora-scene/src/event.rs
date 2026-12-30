@@ -100,6 +100,10 @@ pub enum Event {
         surface: String,
         /// The change.
         request: SurfaceRequest,
+        /// The output that the client names for a `fullscreen`, when it
+        /// names one. A plugin may use it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        output: Option<String>,
         /// Whether the person stands behind an `activate`: a taskbar asks,
         /// or a client with a press of theirs, and they pressed nothing
         /// since. Else the client asks on its own, maybe in the middle of
