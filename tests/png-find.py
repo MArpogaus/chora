@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-"""Print the first column of a row of an 8-bit RGBA PNG that holds a colour.
+"""Print the first column of a row of an 8-bit RGBA PNG that holds a colour,
+within two levels a channel: the glow of a window tints the bar above it.
 
 Prints nothing when no column from X0 to X1 has the colour.
 
@@ -18,7 +19,7 @@ def main():
     with open(path, "rb") as f:
         line = list(pnglib.rows(f.read()))[y]
     for x in range(x0, x1 + 1):
-        if tuple(line[x * 4:x * 4 + 3]) == (r, g, b):
+        if all(abs(have - want) <= 2 for have, want in zip(line[x * 4:x * 4 + 3], (r, g, b))):
             print(x)
             return
 

@@ -13,9 +13,10 @@
 // (SIGRTMIN+2) and every 2 seconds in case a signal is lost, and a click
 // opens the chat and a right click switches the microphone, as its key does.
 // waybar.sh starts waybar with this file on the
-// outputs of chora-tiling only.
+// outputs of chora-tiling only. The bar is in the bottom layer, so that a
+// full-screen window covers it on its own output.
 {
-  "layer": "top",
+  "layer": "bottom",
   "position": "top",
   "height": 32,
   "margin-top": 8,

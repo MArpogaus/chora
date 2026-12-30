@@ -1,9 +1,9 @@
 //! The scrim and the fuzzel of the pickers that the bar starts (the Looks menu, the Apps launcher): a press outside or a switch of
 //! workspace ends the picker (ti-63, ti-65).
 
-use crate::{NAME, launch_conn, looks};
+use crate::{NAME, keys, launch_conn, looks};
 use chora_kit::conn::Conn;
-use chora_scene::{Command, Event, NodeKind, PropsUpdate};
+use chora_scene::{Command, Event, NodeKind};
 
 use serde_json::{Value, json};
 
@@ -45,8 +45,8 @@ pub(crate) fn close_fuzzel() {
 
 /// Waits while `running` and closes the fuzzel when the picker (the Looks menu,
 /// the Apps launcher) is left: a press
-/// anywhere on the screen outside it (a clear rect over each output, below
-/// the layers, takes the press as the scrim of the key list does) or a
+/// anywhere on the screen outside it and the bar (a clear rect over each
+/// output takes the press, as the scrim of the key list does) or a
 /// switch to another workspace. Escape and a row end it as before. The
 /// rects go with the connection. Without a connection it only waits
 /// (ti-63, ti-65).
@@ -63,11 +63,7 @@ pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
         id: format!("picker-scrim-{}", output.name),
         kind: NodeKind::Rect,
         parent: format!("screen:{}", output.name),
-        props: PropsUpdate {
-            size: Some(output.size.map(f64::from)),
-            color: Some([0.0, 0.0, 0.0, 0.0]),
-            ..PropsUpdate::default()
-        },
+        props: keys::scrim(output.size.map(f64::from)),
     });
     let _ = conn.apply(scrims.collect());
     let view = |conn: &mut Conn| looks::view(&tags(conn));

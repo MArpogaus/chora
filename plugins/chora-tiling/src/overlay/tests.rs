@@ -70,7 +70,6 @@ fn pushing_the_bar_takes_the_state_once() {
     );
     tiling.push_bar();
     assert!(!tiling.bar_changed(), "an unchanged state stays taken");
-    assert_eq!(tiling.bar_hidden, None, "no fullscreen, no hiding");
 }
 
 /// The host is named the theme of the scheme: once with the theme of the
@@ -315,79 +314,4 @@ fn the_method_hide_keys_closes_the_key_list_and_is_idempotent() {
     assert!(!tiling.keys_open(), "hide_keys closes the list");
     tiling.tune("hide_keys", json!({})).unwrap();
     assert!(!tiling.keys_open(), "and again nothing happens");
-}
-
-/// The first fullscreen window toggles the panel once, and the panel that
-/// was told to hide is not told again.
-#[test]
-fn the_panel_is_toggled_once_for_a_fullscreen_window() {
-    let (record, toggle) = super::bar_step(None, true, || Some(10));
-    assert_eq!(toggle, Some(10), "the first fullscreen hides the panel");
-    let (record, toggle) = super::bar_step(record, true, || Some(10));
-    assert_eq!(toggle, None, "a hidden panel is not toggled again");
-    let (record, toggle) = super::bar_step(record, false, || Some(10));
-    assert_eq!(toggle, Some(10), "leaving fullscreen shows the panel");
-    let (_, toggle) = super::bar_step(record, false, || Some(10));
-    assert_eq!(toggle, None, "a shown panel is not toggled");
-}
-
-/// A panel that starts again under a fullscreen window has a new pid and is
-/// visible: it gets the toggle too, or the bar floats over the window (the
-/// work area keeps its 40 px) until the window ends.
-#[test]
-fn a_panel_that_starts_again_under_a_fullscreen_window_is_hidden() {
-    let (record, _) = super::bar_step(None, true, || Some(10));
-    let (record, toggle) = super::bar_step(record, true, || Some(11));
-    assert_eq!(toggle, Some(11), "the new panel is visible: toggle it");
-    assert_eq!(record, Some((11, true)), "the new panel is the one told");
-}
-
-/// A panel that ends under a fullscreen window leaves nothing to toggle,
-/// and its successor is told when the window still stands.
-#[test]
-fn a_panel_that_ends_under_a_fullscreen_window_is_forgotten() {
-    let (record, _) = super::bar_step(None, true, || Some(10));
-    let (record, toggle) = super::bar_step(record, true, || None);
-    assert_eq!((record, toggle), (None, None), "no panel, no record");
-    let (_, toggle) = super::bar_step(record, true, || Some(12));
-    assert_eq!(toggle, Some(12), "the successor is hidden");
-}
-
-/// sh-53: `SIGUSR1` toggles, and two of them that wait at a slow panel are
-/// one, so a hide can fail to take. The output that still keeps the room of
-/// the bar under a fullscreen window says so: once the check is due, the
-/// panel gets the toggle again, and not before.
-#[test]
-fn a_toggle_that_did_not_take_is_sent_again_sh_53() {
-    let pid = Some(10);
-    assert_eq!(
-        super::bar_retry(true, true, true, pid),
-        Some(10),
-        "a bar over the window"
-    );
-    assert_eq!(
-        super::bar_retry(true, true, false, pid),
-        None,
-        "the check is not due"
-    );
-    assert_eq!(
-        super::bar_retry(true, false, true, pid),
-        None,
-        "the bar hid"
-    );
-    assert_eq!(
-        super::bar_retry(false, false, true, pid),
-        Some(10),
-        "no bar after the window"
-    );
-    assert_eq!(
-        super::bar_retry(false, true, true, pid),
-        None,
-        "the bar shows"
-    );
-    assert_eq!(
-        super::bar_retry(true, true, true, None),
-        None,
-        "no panel to tell"
-    );
 }

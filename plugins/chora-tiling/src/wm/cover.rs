@@ -90,10 +90,10 @@ mod tests {
         let mut wm = wm(&["a", "b"]);
         wm.act(&Own::ToggleFullscreen);
         order(&mut wm);
-        assert!(full(&wm, "b") && wm.fullscreen_shown());
+        assert!(full(&wm, "b"));
         wm.add_window("c");
         order(&mut wm);
-        assert!(!full(&wm, "b") && !wm.fullscreen_shown());
+        assert!(!full(&wm, "b"));
         assert_eq!(wm.focused(), Some("c"));
     }
 

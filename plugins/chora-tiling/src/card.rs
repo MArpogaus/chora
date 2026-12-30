@@ -173,11 +173,12 @@ fn draw(parent: &str, output: [f64; 2], shown: &Shown) -> Vec<Command> {
     let mut nodes = vec![
         create(CARD, NodeKind::Group, parent, hidden),
         create(
-            &node("scrim"),
+            &node("shade"),
             NodeKind::Rect,
             CARD,
-            keys::scrim(output, shown.colors),
+            keys::shade(output, shown.colors),
         ),
+        create(&node("scrim"), NodeKind::Rect, CARD, keys::scrim(output)),
         keys::glass(&node("panel"), CARD, origin, size(), shown.colors),
         create(&body, NodeKind::Group, CARD, PropsUpdate::at(origin)),
         text(
@@ -345,14 +346,14 @@ fn steps(shown: &Shown) -> Vec<Command> {
 
 /// The updates of the colours that only the theme changes.
 fn tones(c: &Colors) -> Vec<Command> {
-    let scrim = PropsUpdate {
+    let shade = PropsUpdate {
         size: None,
-        ..keys::scrim([0.0; 2], c)
+        ..keys::shade([0.0; 2], c)
     };
     let words = ["title", "hint", "file-key", "file-words"].map(node);
     let names = Row::ALL.map(|row| part(row, "name"));
     let mut tones = vec![
-        (node("scrim"), scrim),
+        (node("shade"), shade),
         (node("panel"), keys::tint(c)),
         (node("file-cap"), inked(&c.surface_2)),
     ];

@@ -62,7 +62,7 @@ drawn() {
         [ "$(pixel "$3" "$2" 24)" != "$(pixel "$3" "$2" 300)" ]
 }
 keep() { [ -z "${SHOT:-}" ] || cp "$1" "$SHOT/$2"; }
-black() { [ "$(pixel "$1" 100 300)" = "#000000" ]; }
+black() { [ "$(pixel "$1" 100 300)" = "0 0 0 255" ]; }
 
 if [ "$1" = outputs ]; then
 session_start "1280x800,1280x800+1280+0" -- sh -c "$bin/chora-xp --output HEADLESS-1 --theme $repo/flavors/xp/theme & $bin/chora-tiling --output HEADLESS-2 & wait"

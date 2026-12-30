@@ -26,12 +26,6 @@
 #   CELLS   a regular expression of the cells that run (default all)
 #   SHOTS   a directory that keeps a capture and the nodes of each cell,
 #           and the logs of waybar and of the core of each round
-#   BAR_FLIP  a toggle of the bar before the fullscreen window, as a
-#           doubled or lost SIGUSR1 leaves it (sh-53): the bar must hide
-#           all the same (default 1; empty leaves it out)
-#   BAR_STALL  seconds that waybar stands stopped from the start of the
-#           fullscreen window: the reproducer of F29, a panel that hides
-#           late under load
 #   CHORA_FRAME_BUDGET_US  the frame budget of the watchdog of the core
 #           (default 500000): the audit checks the look, and a watchdog
 #           that drops the effects of a slow software renderer at
@@ -75,12 +69,12 @@ fullscreen_state() {
     ctl query kind:surface | jq -c --argjson outputs "$outputs" '
         ($outputs[0]) as $o
         | {window: ([.[] | select(.surface.title == "fullscreen") | .rects[$o.name]][0]),
-           output: $o.size, work_area: $o.work_area}'
+           output: $o.size}'
 }
 fullscreen_rests() {
     local end=$((SECONDS + 20))
     while [ "$SECONDS" -lt "$end" ]; do
-        fullscreen_state | jq -e '.window == [0, 0] + .output and .work_area[1] == 0' >/dev/null 2>&1 &&
+        fullscreen_state | jq -e '.window == [0, 0] + .output' >/dev/null 2>&1 &&
             return 0
         sleep 0.25
     done
@@ -191,26 +185,9 @@ round() {
     echo '[{"shortcut": {"keys": "Escape"}}]' | ctl inject - >/dev/null
     [ -z "$launcher" ] || kill "$launcher" 2>/dev/null
     sleep 1
-    if [ -n "${BAR_FLIP-1}" ]; then
-        kill -USR1 "$(cat "$XDG_RUNTIME_DIR/chora-tiling/waybar.pid")"
-        until_ok 'fullscreen_state | jq -e ".work_area[1] == 0" >/dev/null 2>&1' 40
-    fi
-    if [ -n "${BAR_STALL:-}" ]; then
-        stalled=$(cat "$XDG_RUNTIME_DIR/chora-tiling/waybar.pid")
-        kill -STOP "$stalled"
-        (sleep "$BAR_STALL" && kill -CONT "$stalled") &
-    fi
     ctl run "$bin/chora-tiling" --launch foot -F -T fullscreen sh -c 'printf "\\n\\n\\n\\n\\n\\n\\n\\n"; echo fullscreen; sleep 600' >/dev/null || fail "$tag: foot"
-    if [ -n "${BAR_FLIP-1}" ]; then
-        until_ok 'fullscreen_state | jq -e ".work_area[1] != 0" >/dev/null 2>&1' 40
-    fi
     if [[ fullscreen =~ ^(${CELLS:-.*})$ ]] && ! fullscreen_rests; then
-        echo "FAIL: fullscreen $tag: the bar does not hide over the fullscreen window within 20 s: $(fullscreen_state)"
-        bar_pid=$(cat "$XDG_RUNTIME_DIR/chora-tiling/waybar.pid" 2>/dev/null)
-        echo "  the bar: waybar.pid ${bar_pid:-none}, $(grep -E 'Sig(Ign|Cgt)' "/proc/${bar_pid:-0}/status" 2>/dev/null | tr -s '\t\n' ' ')"
-        echo "  the fullscreen flag: $(ctl query kind:surface | jq -c '[.[] | {title: .surface.title, fullscreen: .surface.fullscreen}]' 2>&1)"
-        echo "  the outputs: $(ctl outputs 2>&1 | jq -c . 2>&1)"
-        tail -n 5 "$shots/waybar-$tag.log" | sed 's/^/  waybar: /'
+        echo "FAIL: fullscreen $tag: the window does not fill the output within 20 s: $(fullscreen_state)"
         failed=1
     fi
     audit fullscreen "$tag" "$theme" "$scale"

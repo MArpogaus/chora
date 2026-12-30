@@ -209,10 +209,6 @@ struct Tiling {
     starts: starts::Starts,
     /// What the panel was last told: the layout and the tags.
     bar: Option<(Option<Layout>, usize, Vec<OutputTags>)>,
-    /// The pid of the panel and whether it was told to hide for a
-    /// fullscreen window.
-    bar_hidden: Option<(u32, bool)>,
-    bar_check: Option<(std::time::Instant, u8)>,
     /// The room of the panel while it is away for a moment.
     bar_room: bar_room::BarRoom,
     /// Whether the next placement is a rebuild, not a change a person made:
@@ -581,8 +577,6 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         last_tag: 0,
         starts: starts::Starts::default(),
         bar: None,
-        bar_hidden: None,
-        bar_check: None,
         bar_room: bar_room::BarRoom::default(),
         still: true,
         open: chora_kit::wm::open::Open::default(),
@@ -649,11 +643,6 @@ const HINT_TIME: std::time::Duration = std::time::Duration::from_secs(8);
 /// How long after a hint the next one may show.
 const HINT_AGAIN: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// How long after a toggle of the panel the output must show it, and how
-/// often it looks again (sh-53).
-const BAR_CHECK: std::time::Duration = std::time::Duration::from_secs(3);
-const BAR_TRIES: u8 = 3;
-
 /// The time between two frames of the effects, 60 Hz.
 const FRAME: std::time::Duration = std::time::Duration::from_micros(16_667);
 
@@ -684,7 +673,6 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
         tiling.end_chip(now)?;
         tiling.follow_card(now)?;
         tiling.follow_system(now)?;
-        tiling.check_bar(now);
         tiling.end_bar_room(now)?;
     }
 }
@@ -1601,8 +1589,6 @@ mod tests {
             last_tag: 0,
             starts: starts::Starts::default(),
             bar: None,
-            bar_hidden: None,
-            bar_check: None,
             bar_room: bar_room::BarRoom::default(),
             still: true,
             open: chora_kit::wm::open::Open::default(),

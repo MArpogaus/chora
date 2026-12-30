@@ -11,7 +11,7 @@ use crate::{
     theme::{Colors, channels},
 };
 use chora_kit::{actions::System, keysheet, volume::Change, words::Language};
-use chora_scene::{Backdrop, Border, Command, NodeKind, PropsUpdate, Transform};
+use chora_scene::{Backdrop, Border, Command, InputMode, NodeKind, PropsUpdate, Transform};
 
 /// The group of the key list, and of the layout chip.
 pub const KEYS: &str = "tiling-keys";
@@ -672,10 +672,8 @@ fn best_split(all: &[&(&str, Vec<(String, String)>)], pitch: f64) -> u32 {
         .unwrap_or(0)
 }
 
-/// The alpha of the scrim in the `base` colour of the theme: little enough
-/// that the bar, which no scrim reaches, stays within a few levels of the
-/// surfaces below it.
-const SCRIM: f64 = 0.20;
+/// The alpha of the shade in the `base` colour of the theme.
+const SHADE: f64 = 0.20;
 
 /// The height that the panel may have on an output.
 fn room(output: [f64; 2]) -> f64 {
@@ -689,12 +687,24 @@ pub(crate) fn origin(output: [f64; 2], size: [f64; 2]) -> [f64; 2] {
     [x, y.max(BAR_CLEARANCE)]
 }
 
-/// The scrim over an output, under a panel.
-pub(crate) fn scrim(output: [f64; 2], colors: &Colors) -> PropsUpdate {
+/// The shade over an output, under a panel: it darkens the bar too and
+/// lets the pointer through.
+pub(crate) fn shade(output: [f64; 2], colors: &Colors) -> PropsUpdate {
     PropsUpdate {
         size: Some(output),
-        color: Some(color(channels(&colors.base), SCRIM)),
+        color: Some(color(channels(&colors.base), SHADE)),
+        input: Some(InputMode::Pass),
         ..PropsUpdate::default()
+    }
+}
+
+/// The clear area that takes a press beside a panel. It leaves out the
+/// bar, whose doors work while a panel is open.
+pub(crate) fn scrim(output: [f64; 2]) -> PropsUpdate {
+    PropsUpdate {
+        size: Some([output[0], output[1] - BAR_CLEARANCE]),
+        color: Some([0.0; 4]),
+        ..PropsUpdate::at([0.0, BAR_CLEARANCE])
     }
 }
 
@@ -722,10 +732,16 @@ pub fn key_list(
             },
         ),
         create(
+            &format!("{KEYS}-shade"),
+            NodeKind::Rect,
+            KEYS,
+            shade(output, colors),
+        ),
+        create(
             &format!("{KEYS}-scrim"),
             NodeKind::Rect,
             KEYS,
-            scrim(output, colors),
+            scrim(output),
         ),
         glass(&format!("{KEYS}-panel"), KEYS, origin, plan.size, colors),
         create(&body, NodeKind::Group, KEYS, PropsUpdate::at(origin)),
@@ -1422,7 +1438,7 @@ mod tests {
     }
 
     #[test]
-    fn the_scrim_is_tinted_from_the_base_token_of_each_theme() {
+    fn the_shade_is_tinted_from_the_base_token_of_each_theme() {
         for scheme in [Scheme::Ink, Scheme::Paper] {
             let colors = Colors::of(scheme);
             let list = key_list(
@@ -1435,12 +1451,12 @@ mod tests {
             let color = list
                 .iter()
                 .find_map(|c| match c {
-                    Command::Create { id, props, .. } if id == "tiling-keys-scrim" => props.color,
+                    Command::Create { id, props, .. } if id == "tiling-keys-shade" => props.color,
                     _ => None,
                 })
-                .expect("a scrim");
+                .expect("a shade");
             let [r, g, b] = channels(&colors.base);
-            assert_eq!(color, [r, g, b, SCRIM], "{scheme:?}");
+            assert_eq!(color, [r, g, b, SHADE], "{scheme:?}");
         }
     }
 

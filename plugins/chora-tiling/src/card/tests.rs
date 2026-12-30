@@ -121,7 +121,8 @@ fn a_change_of_the_theme_recolours_every_node() {
             _ => None,
         })
         .collect();
-    let takes = |id: &str| id.ends_with("sound-track") || id == node("file");
+    let clear = [node("scrim"), node("file")];
+    let takes = |id: &String| id.ends_with("sound-track") || clear.contains(id);
     for command in draw("screen:X", [1280.0, 720.0], &shown) {
         if let Command::Create { id, kind, .. } = command
             && kind != NodeKind::Group

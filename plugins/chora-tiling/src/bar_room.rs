@@ -1,6 +1,6 @@
 //! The room of the panel while the panel is away for a moment: a new theme
-//! starts waybar again, and a fullscreen window hides it. The windows keep
-//! their places meanwhile, so none slides under the strip and back.
+//! starts waybar again. The windows keep their places meanwhile, so none
+//! slides under the strip and back.
 
 use crate::{Tiling, full_area, layout::Rect};
 use chora_scene::{OutputInfo, ipc::ClientError};
@@ -27,12 +27,6 @@ impl BarRoom {
         self.back_by = Some(Instant::now() + AWAY);
     }
 
-    /// Whether tiling keeps the room of the panel on an output that has
-    /// none now.
-    pub fn holds(&self, output: &str) -> bool {
-        self.held.contains_key(output)
-    }
-
     /// When the wait for the panel ends, while an area waits.
     pub fn wake(&self) -> Option<Instant> {
         self.back_by.filter(|_| !self.held.is_empty())
@@ -55,7 +49,7 @@ impl Tiling {
     /// away for a moment.
     pub(crate) fn take_area(&mut self, output: &OutputInfo) {
         let (area, full) = (output.layout_area(), full_area(output));
-        let away = self.bar_room.waits(Instant::now()) || self.wm.fullscreen_shown();
+        let away = self.bar_room.waits(Instant::now());
         let mut known = self.wm.outputs.iter();
         let grew = known.any(|o| o.name == output.name && o.full == full && grows(o.area, area));
         if away && grew {
@@ -69,7 +63,7 @@ impl Tiling {
     /// Gives the windows the room of a panel that did not come back.
     pub(crate) fn end_bar_room(&mut self, now: Instant) -> Result<(), ClientError> {
         let room = &mut self.bar_room;
-        if room.held.is_empty() || room.waits(now) || self.wm.fullscreen_shown() {
+        if room.held.is_empty() || room.waits(now) {
             return Ok(());
         }
         room.back_by = None;

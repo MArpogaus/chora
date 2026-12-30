@@ -159,6 +159,7 @@ tests/gate-tiling-empty-output.sh
 tests/gate-tiling-focus-key.sh
 tests/gate-tiling-focus.sh
 tests/gate-tiling-follow.sh
+tests/gate-tiling-full-two.sh
 tests/gate-tiling-gaps.sh
 tests/gate-tiling-keycaps.sh
 tests/gate-tiling-keys.sh

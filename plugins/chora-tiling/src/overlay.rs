@@ -18,7 +18,6 @@ impl Tiling {
     /// effect, or the end of the layout chip.
     pub(super) fn wake(&self, frame: std::time::Instant) -> Option<std::time::Instant> {
         let frame = self.effects.animating().then_some(frame);
-        let bar = self.bar_check.map(|(at, _)| at);
         let held = (self.held.values().chain(self.leaving.values()))
             .min()
             .copied()
@@ -26,20 +25,12 @@ impl Tiling {
             .chain(self.snapshots.next())
             .min()
             .map(chora_kit::clock::real);
-        let room = self.bar_room.wake().filter(|_| !self.wm.fullscreen_shown());
+        let room = self.bar_room.wake();
         let card = self.card.as_ref().map(|card| card.check);
-        [
-            frame,
-            self.chip_until,
-            self.theme_check,
-            bar,
-            room,
-            held,
-            card,
-        ]
-        .into_iter()
-        .flatten()
-        .min()
+        [frame, self.chip_until, self.theme_check, room, held, card]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     /// Takes the colours of the theme and writes the files of the flavor
@@ -154,7 +145,6 @@ impl Tiling {
     /// `SIGRTMIN+1` to waybar, which the modules of the tags and of the
     /// layout answer by asking again; without a panel nothing happens.
     pub(super) fn push_bar(&mut self) {
-        self.hide_bar_for_fullscreen();
         if !self.bar_changed() {
             return;
         }
@@ -178,44 +168,6 @@ impl Tiling {
         let dark = self.scheme == theme::Scheme::Ink;
         let look = chora_kit::hud::look_theme_event(dark);
         self.rt.conn.call::<_, Value>("events.emit", look).map(drop)
-    }
-
-    /// Hides the panel with `SIGUSR1` while a window is fullscreen and shows
-    /// it again after: the islands never float over the content.
-    pub(super) fn hide_bar_for_fullscreen(&mut self) {
-        let want = self.wm.fullscreen_shown();
-        let (record, toggle) = bar_step(self.bar_hidden, want, || {
-            theme::companion("waybar", "waybar")
-        });
-        self.bar_hidden = record;
-        if let Some(pid) = toggle {
-            theme::signal(pid, "USR1");
-            self.bar_room.leaves();
-            self.bar_check = Some((std::time::Instant::now() + crate::BAR_CHECK, 0));
-        }
-    }
-
-    /// The check after a toggle of the panel: the output keeps the room of
-    /// the bar exactly while the bar shows. It looks [`crate::BAR_TRIES`]
-    /// times, [`crate::BAR_CHECK`] apart, since a panel that is slow to
-    /// answer shows its change late; a toggle that did not take is sent
-    /// again.
-    pub(super) fn check_bar(&mut self, now: std::time::Instant) {
-        let Some((at, tries)) = self.bar_check else {
-            return;
-        };
-        if at > now {
-            return;
-        }
-        let want = self.wm.fullscreen_shown();
-        let held = (self.wm.current_output()).is_some_and(|(name, _)| self.bar_room.holds(&name));
-        let reserved = self.wm.bar_reserved() && !held;
-        let panel = theme::companion("waybar", "waybar");
-        if let Some(pid) = bar_retry(want, reserved, true, panel) {
-            theme::signal(pid, "USR1");
-        }
-        self.bar_check =
-            (tries + 1 < crate::BAR_TRIES).then(|| (now + crate::BAR_CHECK, tries + 1));
     }
 
     /// Whether the layout or the tags differ from what the panel was last
@@ -443,36 +395,6 @@ impl Tiling {
         }
         Ok(())
     }
-}
-
-/// What the bar needs after an event: the new record of the panel that was
-/// told to hide (its pid; none while it shows) and the pid that gets
-/// `SIGUSR1`, which toggles the panel, when its state is not the wanted
-/// one. `panel` names the running panel. It is asked at each event while a
-/// window is fullscreen or the record names a hidden panel, and the pid is
-/// compared each time: a panel that started again under a fullscreen
-/// window shows, whatever the record says, and is told anew.
-pub(super) fn bar_step(
-    record: Option<(u32, bool)>,
-    want: bool,
-    panel: impl FnOnce() -> Option<u32>,
-) -> (Option<(u32, bool)>, Option<u32>) {
-    if !want && record.is_none() {
-        return (None, None);
-    }
-    let Some(pid) = panel() else {
-        return (None, None);
-    };
-    let hidden = record
-        .filter(|(old, _)| *old == pid)
-        .is_some_and(|(_, hidden)| hidden);
-    (want.then_some((pid, true)), (hidden != want).then_some(pid))
-}
-
-/// The pid that gets `SIGUSR1` again: the check after a toggle is due and
-/// the room of the bar is not what the window wants (sh-53).
-pub(super) fn bar_retry(want: bool, reserved: bool, due: bool, panel: Option<u32>) -> Option<u32> {
-    panel.filter(|_| due && want == reserved)
 }
 
 #[cfg(test)]
