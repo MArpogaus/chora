@@ -95,6 +95,9 @@ pub struct Window {
     pub framed: bool,
     /// The window shows: it has a size and a place.
     pub shown: bool,
+    /// The window has no place: it never had a size outside the maximized
+    /// state or the full screen, and gets its place with its first one.
+    pub placeless: bool,
     /// The turn of the window among the new windows, for its place.
     pub turn: i32,
     /// The button of the title bar that is down.
@@ -124,6 +127,7 @@ impl Window {
             held: false,
             framed: true,
             shown: false,
+            placeless: false,
             turn: 0,
             pressed: None,
             hovered: None,
@@ -319,6 +323,7 @@ impl Window {
         self.pos = [x, y];
         let size = (w > 0 && h > 0).then_some([w, h]);
         (self.size, self.given) = (size, size);
+        self.placeless = size.is_none();
         let states = if active {
             vec![ToplevelState::Activated]
         } else {
@@ -348,6 +353,7 @@ impl Window {
         self.pos = [x, y];
         self.size = (w > 0 && h > 0).then_some([w, h]);
         self.given = self.size;
+        self.placeless = self.size.is_none();
         if self.maximized() {
             self.maximize(usable);
         }
