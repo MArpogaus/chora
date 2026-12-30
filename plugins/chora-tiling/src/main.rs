@@ -314,7 +314,7 @@ fn launch_conn() -> Result<Conn, chora_scene::ipc::ClientError> {
 }
 
 /// The client name of a launch. It carries the process id: the word of the
-/// bar asks every 2 seconds, and a click must not meet the name of a launch
+/// bar asks on its own, and a click must not meet the name of a launch
 /// that is still open.
 fn launch_name(pid: u32) -> String {
     format!("chora-tiling.launch-{pid}")
@@ -669,8 +669,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
             Some(tiling.rt.conn.next_event()?)
         };
         if let Some(event) = event {
-            runtime::dispatch(tiling, event)?;
-            tiling.push_bar();
+            tiling.hear(event)?;
         }
         let now = std::time::Instant::now();
         if tiling.effects.animating() && now >= next {
@@ -979,7 +978,6 @@ impl Tiling {
     }
 
     fn handle(&mut self, event: Event) -> Result<(), ClientError> {
-        self.tell_panel(&event);
         if self.helper.hear_asking(&event, &mut self.rt.conn) {
             self.card_follows()?;
         }
@@ -2991,7 +2989,7 @@ mod tests {
         std::fs::write(
             &script,
             format!(
-                "trap 'echo door >{0}' RTMIN+2\ntrap 'echo looks >{0}' RTMIN+4\n\
+                "trap '' RTMIN+1\ntrap 'echo door >{0}' RTMIN+2\ntrap 'echo looks >{0}' RTMIN+4\n\
                  trap 'echo end >{0}' RTMIN+6\n\
                  exec 3<>{1}\necho up >{0}\nwhile :; do read -r -u 3 -t 30 _; done\n",
                 lines.display(),
@@ -3056,7 +3054,7 @@ mod tests {
         use std::{io::BufRead as _, os::unix::fs::PermissionsExt as _};
         if let Ok(client) = std::env::var(DOOR_FROM) {
             let (mut tiling, _) = on_fake_core("door-signal");
-            tiling.handle(heard(client)).unwrap();
+            tiling.hear(heard(client)).unwrap();
             return;
         }
         let dir = chora_kit::testing::TempDir::new("chora-door-signal").keep();
@@ -3722,6 +3720,51 @@ exec sleep 30"#;
         let _ = script.wait();
         assert!(followed, "{}", seen());
         seen()
+    }
+
+    /// A second change of the outputs while waybar still ends, as with a dock
+    /// of two screens, starts no second panel beside it.
+    #[test]
+    fn a_new_panel_waits_for_the_end_of_the_old_one() {
+        if !has_jq() {
+            return;
+        }
+        let waybar = r#"dir=$(dirname "$0")
+trap 'echo leaves >>"$dir/log"; while [ -d "$dir" ] && [ ! -e "$dir/go" ]; do sleep 0.1; done; echo ends >>"$dir/log"; exit 0' TERM
+echo starts >>"$dir/log"
+while :; do sleep 0.1; done"#;
+        let bin = bin("dock", true, &[("choractl", CHORACTL), ("waybar", waybar)]);
+        outputs(&bin, &["A"], &["A", "B"]);
+        let dir = waybar_dir();
+        let mut script = command(&bin, "waybar.sh", &[dir.to_str().expect("a path")], "C")
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("the script starts");
+        let log = || std::fs::read_to_string(bin.join("log")).unwrap_or_default();
+        let reaches = |text: &str, seconds: u64| {
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(seconds) && log() != text {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            log() == text
+        };
+        let started = reaches("starts\n", 10);
+        outputs(&bin, &["A"], &["A", "B", "C"]);
+        crate::theme::signal(script.id(), "USR1");
+        let left = reaches("starts\nleaves\n", 10);
+        crate::theme::signal(script.id(), "USR1");
+        let second = reaches("starts\nleaves\nstarts\n", 1);
+        std::fs::write(bin.join("go"), "").expect("go");
+        let again = reaches("starts\nleaves\nends\nstarts\n", 10);
+        let pid = bin.join("chora-tiling/waybar.pid");
+        while again && !pid.exists() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        crate::theme::signal(script.id(), "TERM");
+        let _ = script.wait();
+        assert!(started && left, "{}", log());
+        assert!(!second, "a second panel beside the first");
+        assert!(again, "{}", log());
     }
 
     /// When the outputs change, waybar starts again with the outputs of

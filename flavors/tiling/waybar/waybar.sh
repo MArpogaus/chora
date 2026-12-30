@@ -92,6 +92,20 @@ prepare() {
     cp "$from"/icons/*.svg "$style/icons/" 2>/dev/null || cp "$dir"/icons/*.svg "$style/icons/"
 }
 
+first_tags() {
+    printf '%s' "$tiling" | jq -r '.[]' | while IFS= read -r name; do
+        WAYBAR_OUTPUT_NAME=$name sh "$dir/tags.sh" 2>/dev/null
+    done
+}
+
+bar_ends() {
+    while :; do
+        wait "$pid"
+        ended=$?
+        kill -0 "$pid" 2>/dev/null || return 0
+    done
+}
+
 stop_bar() {
     rm -f "$pids/waybar.pid"
     kill "$pid" 2>/dev/null
@@ -141,8 +155,11 @@ if [ -z "$tiling" ]; then
 fi
 
 while :; do
+    pid=""
+    again=""
     if [ -n "$tiling" ]; then
         outputs=$(panel_outputs "$tiling")
+        first_tags
     else
         outputs='["*"]'
     fi
@@ -170,12 +187,10 @@ while :; do
         if [ -n "$next" ] && [ "$next" != "$outputs" ]; then
             tiling=$now
             stop_bar
-            wait "$pid"
+            bar_ends
             continue 2
         fi
     done
-    wait "$pid"
-    ended=$?
+    bar_ends
     [ -n "$again" ] || exit "$ended"
-    again=""
 done

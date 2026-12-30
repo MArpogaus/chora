@@ -153,6 +153,16 @@ impl Tiling {
         Ok(())
     }
 
+    /// Handles one event, and tells the panel what changed with it. The
+    /// panel hears of every output here, also of one that `--output` leaves
+    /// to another look, which `runtime::dispatch` keeps from the plugin.
+    pub(super) fn hear(&mut self, event: Event) -> Result<(), ClientError> {
+        self.tell_panel(&event);
+        chora_kit::runtime::dispatch(self, event)?;
+        self.push_bar();
+        Ok(())
+    }
+
     /// Tells the panel at once when the tags or the layout changed, with
     /// `SIGRTMIN+1` to waybar, which the modules of the tags and of the
     /// layout answer by asking again; without a panel nothing happens.

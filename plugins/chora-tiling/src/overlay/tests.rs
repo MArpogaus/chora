@@ -73,6 +73,22 @@ fn the_bar_state_changes_with_a_hidden_window_of_another_output() {
     assert!(tiling.bar_changed(), "a window that hides on X");
 }
 
+/// `--output` leaves an output to another look, whose bar must not be
+/// there: the panel hears of it although tiling does not.
+#[test]
+fn the_panel_hears_of_an_output_of_another_look() {
+    let (mut tiling, _) = on_fake_core("overlay-foreign");
+    tiling.rt.set_outputs(vec!["X".into()]);
+    let output = json!({"name": "Y", "size": [800, 600], "position": [0, 0], "scale": 1.0,
+        "camera": chora_scene::Transform::default(),
+        "work_area": [0, 0, 800, 600], "default_work_area": [0, 0, 800, 600]});
+    let output = serde_json::from_value(output).unwrap();
+    tiling
+        .hear(chora_scene::Event::OutputChanged { output })
+        .unwrap();
+    assert!(tiling.screens.contains("Y"));
+}
+
 /// Pushing the bar records the state once; nothing is fullscreen, so
 /// the bar is not hidden.
 #[test]
