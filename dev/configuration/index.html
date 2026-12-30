@@ -2521,11 +2521,13 @@ and the two strokes <code>txa-ID</code> and <code>txb-ID</code> of the cross. <c
 <p>Left of the close button the focused window wears a grip, a pill of 36 by 20
 px in the same colours with six dots in it, so that the mouse moves a tile
 as the keys that swap a window do: press on the grip, move over another
-tile and let go, and the two swap their places. A floating window follows
-the pointer from its grip, as with <code>Super+drag</code>. A drag in the window itself
-is the client's (a terminal selects text). The grip is the
-clear <code>txg-ID</code>, 24 px high, over the pill <code>txp-ID</code> with the
-dots <code>txh0-ID</code> to <code>txh5-ID</code>; <code>tests/gate-tiling-drag.sh</code> checks it.</p>
+tile and let go, and the two swap their places. Let go on another screen of
+tiling, the tile goes there, as with <code>Super+drag</code> and <code>move_to_next_output</code>:
+to the tags that show, and in the place of the tile under the pointer. A
+floating window follows the pointer from its grip, as with <code>Super+drag</code>. A
+drag in the window itself is the client's (a terminal selects text). The grip
+is the clear <code>txg-ID</code>, 24 px high, over the pill <code>txp-ID</code> with the dots
+<code>txh0-ID</code> to <code>txh5-ID</code>; <code>tests/gate-tiling-drag.sh</code> checks it.</p>
 <p>While the grip is held and the pointer moves, a strip shows at the bottom of
 the screen: a cell for each tag, and one with the word of the floating layout,
 or of the tiles when the window floats already. The window goes to the tag, or
@@ -4011,7 +4013,7 @@ comments, and edits by hand apply with <code>settings.reload</code> or at the ne
 <tr>
 <td><code>position</code></td>
 <td><code>null</code></td>
-<td>the corner of the first output where the card shows: <code>top_left</code>, <code>top_right</code>, <code>bottom_left</code> or <code>bottom_right</code>; <code>null</code>: the corner of the look, the top right in the construct and the bottom right in the others</td>
+<td>the corner of the card, on the output that the person works on when the notice comes, where it stays: <code>top_left</code>, <code>top_right</code>, <code>bottom_left</code> or <code>bottom_right</code>; <code>null</code>: the corner of the look, the top right in the construct and the bottom right in the others</td>
 </tr>
 <tr>
 <td><code>shortest</code></td>
@@ -4449,7 +4451,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   <code>waybar/words-de.json</code> gives its fixed words. Each of the nine tag modules runs <code>waybar/tag.sh N</code>,
   which asks <code>choractl call tiling get_tags</code> and lets <code>jq</code> with
   <code>waybar/tags.jq</code> turn the answer into the number and a class: <code>current</code> for a shown tag, also when empty,
-  <code>occupied</code>, <code>empty</code>, and <code>urgent</code> besides. The classes carry no markup;
+  <code>occupied</code>, <code>empty</code>, and <code>urgent</code> besides; a <code>current</code> tag on a screen that is not the one in use is <code>away</code>. The classes carry no markup;
   <code>style.css</code> draws them.
   The look is <code>waybar/style.css</code> with the palette <code>waybar/colors.css</code>
   (<code>@define-color</code> tokens: <code>base</code>, <code>surface</code>, <code>surface-2</code>, <code>line</code>, <code>text</code>,
@@ -4462,7 +4464,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   edge in a gradient from <code>accent</code> at the left to <code>accent-2</code> at the right, the
   colours of the border of the focused window, and a soft inner glow of
   <code>accent</code>. The current tag is an <code>accent</code> pill with a line of <code>accent-2</code> on its
-  top edge, an occupied tag has a line of <code>accent</code> under it, and a hovered
+  top edge, on a screen that is not in use only a 1 px ring of <code>accent</code>; an occupied tag has a line of <code>accent</code> under it, and a hovered
   door gets a 1 px ring of <code>accent</code>. The tooltips that remain, of the clock, the
   network and the volume, have the same edge.
   Separators are 1 x 16 px bars of <code>line</code> that leave the edge clear. The
@@ -4734,9 +4736,10 @@ window, and a double click maximizes it. <code>chora-xp</code> claims the box ar
 of its outputs (D55). <code>--output NAME</code> limits it to some outputs. A window
 dragged out of these work areas goes to the window manager whose claim
 holds the drop point, with <code>remove</code> and <code>to</code>. Without one there, or when
-the core refuses, the window stays. A new window opens on the first
-output; when the pointer entered a virtual output of <code>chora-xp</code> last, it
-opens there. When <code>chora-xp</code> starts on virtual outputs only and has no
+the core refuses, the window stays. A new window opens on the output
+that the pointer entered last, at the start on the first one. When the active
+window goes, the one that lies on top of the rest is next, also a dialog of
+xp. When <code>chora-xp</code> starts on virtual outputs only and has no
 window yet, it leaves the keyboard where it is, with the client that
 shows the outputs. A title bar
 dropped on an output of <code>chora-xp</code> that shows no part of the window, as
