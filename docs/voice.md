@@ -1020,8 +1020,8 @@ stdin and stdout of the agent, one message per line. Module `agents.rs`.
 - Questions: a permission request is spoken as `agent_asks` ("Atlas
   möchte notes.txt ändern. Erlauben?": the file name of a path title
   and a verb for the kind). It waits from when it is spoken. While
-  the agent sleeps, the question shows without a word and waits from then;
-  the state is `confirming`. Yes and no words, `voice.confirm`, or "NAME, ja"
+  the agent sleeps, the question shows without a word and waits without an
+  end; its time runs from when the agent wakes. The state is `confirming`. Yes and no words, `voice.confirm`, or "NAME, ja"
   answer it, with the exception below; two unclear answers or
   `agent_permission_s` without one are a no. A request of the kind
   `read`, `search` or `think` that offers `allow_once` is a normal
