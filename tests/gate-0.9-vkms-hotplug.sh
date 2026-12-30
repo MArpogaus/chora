@@ -229,13 +229,13 @@ if declare -F cable >/dev/null && cable 2; then
     wait_for event output.changed ".output.name == \"$second\""
     shot "$second" second-again.png
     ok "the connector came back as $second"
-    if away cable 2; then
+    if [ "$mode" = vkms ] && away cable 2; then
         wait_for count 1
         away cable 1
         wait_for count 2
         ok "the connector of $second went and came while another VT showed"
     fi
-    if command -v wlr-randr >/dev/null; then
+    if [ "$mode" = vkms ] && command -v wlr-randr >/dev/null; then
         wlr-randr --output "$first" --off || fail "$first off"
         wait_for count 1
         cable 2
