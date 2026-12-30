@@ -111,7 +111,7 @@ impl Construct {
             b[0].min(x),
             b[1],
             b[2].max(x + label),
-            b[3] + crate::labels::CLEAR + crate::labels::HEIGHT,
+            b[3] + crate::labels::CLEAR + crate::labels::HEIGHT * self.zoom(),
         ]
     }
 

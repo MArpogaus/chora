@@ -14,11 +14,12 @@ use super::{
     space, update,
 };
 use crate::view::Mode;
+use chora_kit::zoom;
 use chora_kit::{glass::Type, runtime};
 use chora_scene::{InputMode, NodeKind, ipc::RpcError};
 
 const ROLE: Role = Role::Face(Type::Small, 500);
-/// The line of a name.
+/// The line of a name, which shows in the text size of the person.
 pub(crate) const HEIGHT: f64 = 20.0;
 /// The widest name; a longer one ends with an ellipsis.
 pub(crate) const WIDEST: f64 = 320.0;
@@ -41,6 +42,8 @@ pub(crate) struct Label {
     pub(crate) width: f64,
     /// The room that the name was cut to.
     cap: f64,
+    /// The factor of the text size in which it shows.
+    zoom: f64,
     /// The opacity; 0 while it hides.
     pub(crate) level: f64,
     /// The box where it shows on the screen.
@@ -49,9 +52,10 @@ pub(crate) struct Label {
 
 impl Label {
     /// Whether it still serves its pane, called `name` and `cap` wide now.
-    fn serves(&self, name: &str, cap: f64) -> bool {
+    fn serves(&self, name: &str, cap: f64, zoom: f64) -> bool {
         let grew = self.shown != self.name && cap >= self.cap + REGROW;
-        self.name == name && self.width <= cap && !grew
+        let sized = (self.zoom - zoom).abs() < f64::EPSILON;
+        sized && self.name == name && self.width <= cap && !grew
     }
 }
 
@@ -134,7 +138,11 @@ impl Construct {
             if let Some(label) = self.labels.get_mut(&k) {
                 label.place = at;
             }
-            commands.push(update(&id(k), PropsUpdate::at([at[0], at[1]])));
+            let place = PropsUpdate {
+                transform: Some(zoom::at([at[0], at[1]], self.zoom())),
+                ..PropsUpdate::default()
+            };
+            commands.push(update(&id(k), place));
             let level = if focus == Some(k) { 1.0 } else { quiet };
             commands.extend(self.fade_label(k, level));
         }
@@ -247,9 +255,10 @@ impl Construct {
         let name = self.pane_title(k);
         let b = self.screen_box_of(&self.panes[k]);
         let seen = b[2].min(self.lens.w) - b[0].max(0.0);
-        let cap = (seen - 2.0 * CLEAR).clamp(0.0, WIDEST).floor();
+        let zoom = self.zoom();
+        let cap = (seen - 2.0 * CLEAR).clamp(0.0, WIDEST * zoom).floor();
         let known = self.labels.get(&k);
-        if known.is_some_and(|label| label.serves(&name, cap)) {
+        if known.is_some_and(|label| label.serves(&name, cap, zoom)) {
             return Vec::new();
         }
         let level = known.map(|label| label.level);
@@ -268,6 +277,7 @@ impl Construct {
             shown,
             width,
             cap,
+            zoom,
             level: level.unwrap_or(0.0),
             place: [0.0; 4],
         };
@@ -285,12 +295,14 @@ impl Construct {
         ]
     }
 
-    /// The start of `name` that fits `cap`, and its width.
+    /// The start of `name` that fits `cap`, and its width, in the text size
+    /// of the person.
     fn cut_name(&mut self, name: &str, cap: f64) -> (String, f64) {
+        let zoom = self.zoom();
         let cut = |s: &Self| {
             let look = s.styled();
-            let shown = look.one_line(ROLE, name, cap);
-            let width = look.size(ROLE, &shown, None)[0].ceil();
+            let shown = look.one_line(ROLE, name, cap / zoom);
+            let width = (look.size(ROLE, &shown, None)[0].ceil() * zoom).ceil();
             (shown, width)
         };
         self.fitted(|s| cut(s)).unwrap_or_else(|err| {
@@ -302,7 +314,7 @@ impl Construct {
     /// The width of the name of pane `k`, for the slots beside the cube.
     pub(crate) fn label_width(&mut self, k: usize) -> f64 {
         let name = self.pane_title(k);
-        self.cut_name(&name, WIDEST).1
+        self.cut_name(&name, WIDEST * self.zoom()).1
     }
 
     /// The box of the name of pane `k`; none where it would tell nothing,
@@ -318,7 +330,7 @@ impl Construct {
         let [wide, high] = pane.size;
         let [near, far] = [0.0, wide].map(|u| space::project(&matrix, u, high));
         let [left, top] = under_edge(near, far, label.width, self.lens.w);
-        let mine = [left, top, left + label.width, top + HEIGHT];
+        let mine = [left, top, left + label.width, top + HEIGHT * self.zoom()];
         let room = if label.level > 0.0 {
             CLEAR
         } else {
@@ -501,6 +513,7 @@ mod tests {
     #[test]
     fn a_cut_name_is_cut_anew_once_its_pane_has_grown() {
         let label = |shown: &str| Label {
+            zoom: 1.0,
             pane: "p".into(),
             name: "Index of /home".into(),
             shown: shown.into(),
@@ -510,10 +523,11 @@ mod tests {
             place: [0.0; 4],
         };
         let (cut, whole) = (label("Index of\u{2026}"), label("Index of /home"));
-        assert!(cut.serves("Index of /home", 90.0));
-        assert!(!cut.serves("Index of /home", 100.0), "room for more");
-        assert!(whole.serves("Index of /home", 300.0));
-        assert!(!whole.serves("Index of /home", 79.0), "too wide now");
-        assert!(!whole.serves("Index of /tmp", 90.0), "another title");
+        assert!(cut.serves("Index of /home", 90.0, 1.0));
+        assert!(!cut.serves("Index of /home", 100.0, 1.0), "room for more");
+        assert!(whole.serves("Index of /home", 300.0, 1.0));
+        assert!(!whole.serves("Index of /home", 300.0, 1.5), "a new size");
+        assert!(!whole.serves("Index of /home", 79.0, 1.0), "too wide now");
+        assert!(!whole.serves("Index of /tmp", 90.0, 1.0), "another title");
     }
 }
