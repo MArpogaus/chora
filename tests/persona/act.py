@@ -248,6 +248,7 @@ def do_drag(env, args):
     release = {"button": {"state": "released"}}
     ok, text = carry(env, (x1, y1), (x2, y2))
     if not ok:
+        inject(env, [release])
         return False, text
     seen = look(env, args) if args.look else (True, "")
     time.sleep(APPROACH_PAUSE)
