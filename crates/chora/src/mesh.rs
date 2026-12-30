@@ -17,7 +17,7 @@
 //! and the built-in shape of a clip. The raw GL calls are in [`crate::gl`].
 
 use std::{
-    collections::{HashMap, hash_map::Entry},
+    collections::{HashMap, HashSet, hash_map::Entry},
     time::{Duration, Instant},
 };
 
@@ -192,6 +192,8 @@ pub struct Layers {
     /// The pixels that the layers with content of this frame still take:
     /// no decoration takes one of them.
     reserved: u64,
+    /// The views whose last frame left layers out.
+    short: HashSet<String>,
     /// The budget of every frame, in a test.
     #[cfg(test)]
     fixed: Option<u64>,
@@ -359,6 +361,26 @@ impl Layers {
     /// Keeps pixels of the budget for the layers with content.
     pub fn reserve(&mut self, pixels: u64) {
         self.reserved = pixels;
+    }
+
+    /// Whether pixels are kept for layers with content.
+    pub fn reserves(&self) -> bool {
+        self.reserved > 0
+    }
+
+    /// Whether the last frame of the view left layers out.
+    pub fn was_short(&self) -> bool {
+        self.short.contains(&self.view)
+    }
+
+    /// Notes for the next frame of the view whether this one left layers
+    /// out.
+    pub fn note_short(&mut self) {
+        if self.left_out.is_empty() {
+            self.short.remove(&self.view);
+        } else {
+            self.short.insert(self.view.clone());
+        }
     }
 
     /// Sets the budget of every frame.

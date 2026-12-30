@@ -294,10 +294,16 @@ fn five_dressed_tiles_fit_the_budget_of_a_4k_screen() {
 fn a_short_budget_leaves_out_decorations_before_any_window() {
     let (mut core, _wm, _dir) = dressed_tiles(5);
     core.state.assets.layers.set_frame_budget(30 << 20);
-    let dropped = dropped(&mut core);
-    assert!(!dropped.is_empty(), "the budget is short");
-    let windows: Vec<_> = dropped.iter().filter(|id| id.starts_with("tc-")).collect();
-    assert!(windows.is_empty(), "{dropped:?}");
+    for _ in 0..3 {
+        let dropped = dropped(&mut core);
+        assert!(!dropped.is_empty(), "the budget is short");
+        let windows: Vec<_> = dropped.iter().filter(|id| id.starts_with("tc-")).collect();
+        assert!(windows.is_empty(), "{dropped:?}");
+    }
+    core.state.assets.layers.set_frame_budget(128 << 20);
+    for _ in 0..2 {
+        assert_eq!(dropped(&mut core), Vec::<String>::new(), "all fit again");
+    }
 }
 
 #[test]
