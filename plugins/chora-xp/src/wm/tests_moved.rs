@@ -1272,6 +1272,61 @@ mod press {
         assert!(!wm.windows[0].minimized, "and comes back");
     }
 
+    /// A program activates its minimized window on its own while the person
+    /// types in another one: its task button is lit, and nothing moves.
+    /// The person comes to it with the button, and it goes dark. A window
+    /// that they asked for, as with a start of a program that runs
+    /// already, comes at once.
+    #[test]
+    fn a_window_that_asks_on_its_own_lights_its_button_and_takes_no_focus() {
+        let (mut wm, _methods) = wm_on_fake_core("wants");
+        for surface in ["s1", "s2"] {
+            placed(&mut wm, surface, [100, 100], [300, 200]);
+            wm.windows.last_mut().unwrap().shown = true;
+            wm.opened.push(surface.into());
+        }
+        wm.focus(Some("s2"));
+        let ask = |wm: &mut Wm, surface: &str, asked: bool| {
+            let event = json!({"event": "surface.requested", "surface": surface,
+                "request": "activate", "asked": asked});
+            wm.handle(serde_json::from_value(event).unwrap()).unwrap();
+        };
+        let lit = |wm: &mut Wm| -> Vec<String> {
+            let tasks = wm.bars().remove(0).tasks.into_iter();
+            tasks.filter(|t| t.wants).map(|t| t.surface).collect()
+        };
+        let at = wm.index("s1").unwrap();
+        wm.windows[at].minimized = true;
+        ask(&mut wm, "s1", false);
+        ask(&mut wm, "s2", false);
+        assert_eq!(wm.focused.as_deref(), Some("s2"));
+        let at = wm.index("s1").unwrap();
+        assert!(wm.windows[at].minimized, "it stays in its button");
+        assert_eq!(lit(&mut wm), ["s1"], "the focused window needs no light");
+        wm.pressed("xp-task-s1-X", LEFT_BUTTON, [0.0, 0.0]);
+        assert_eq!(wm.focused.as_deref(), Some("s1"));
+        assert!(lit(&mut wm).is_empty(), "the person came");
+        ask(&mut wm, "s2", true);
+        assert_eq!(wm.focused.as_deref(), Some("s2"), "asked for");
+    }
+
+    /// A window of another desktop asks on its own: the desktop stays, and
+    /// its lit button shows here and turns to it.
+    #[test]
+    fn a_window_of_another_desktop_that_asks_shows_its_lit_button_here() {
+        let (mut wm, _methods) = wm_on_fake_core("wants-away");
+        placed(&mut wm, "s1", [100, 100], [300, 200]);
+        wm.windows[0].shown = true;
+        wm.windows[0].desktop = 1;
+        wm.opened.push("s1".into());
+        assert_eq!(wm.bars()[0].tasks.len(), 0, "it is away");
+        let _ = wm.wants("s1");
+        assert_eq!(wm.desktop, 0);
+        assert!(wm.bars()[0].tasks[0].wants);
+        wm.pressed("xp-task-s1-X", LEFT_BUTTON, [0.0, 0.0]);
+        assert_eq!((wm.desktop, wm.focused.as_deref()), (1, Some("s1")));
+    }
+
     /// A press on the title bar starts a drag that moves the window with the
     /// pointer; a release outside every taskbar leaves the window on its
     /// output.

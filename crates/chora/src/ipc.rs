@@ -502,6 +502,12 @@ impl Ipc {
         )
     }
 
+    /// Whether a client binds the chord; a swallow is no binding.
+    pub fn binds(&self, mods: &ModifiersState, syms: &[Keysym]) -> bool {
+        self.grab_for_where(mods, syms, |_| true)
+            .is_some_and(|(_, binding)| !self.swallow_holds.contains(&binding.to_string()))
+    }
+
     /// Whether the grab of `binding` by `conn` is a give key: it goes to
     /// the grab wherever the keyboard is.
     pub fn is_anywhere(&self, conn: u64, binding: &Binding) -> bool {
@@ -1068,6 +1074,9 @@ impl State {
         conn: u64,
     ) -> smithay::wayland::xdg_activation::XdgActivationTokenData {
         let data = smithay::wayland::xdg_activation::XdgActivationTokenData::default();
+        let press = self.last_real_press.map(u32::from);
+        data.user_data
+            .insert_if_missing_threadsafe(|| crate::protocols::PressStamp(press));
         let now = self.time.now();
         let confined = self.ipc.confined(conn) || self.methods.serves_confined(conn);
         let act = self.last_act.as_mut().filter(|a| {
@@ -3075,11 +3084,13 @@ mod tests {
             "security_context",
             "idle_inhibit",
             "idle_notifier",
+            "zxdg_importer",
         ];
         for part in hidden {
             assert!(!offers(part), "{part}: {:?}", agent.interfaces());
         }
         assert!(offers("zwlr_layer_shell"), "panels in containers");
+        assert!(offers("zxdg_exporter"), "a dialog of the portal");
         drop(core);
         std::fs::remove_dir_all(&dir).unwrap();
     }

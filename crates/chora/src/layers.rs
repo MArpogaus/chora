@@ -259,17 +259,53 @@ impl State {
     }
 
     /// The topmost layer surface that takes the keyboard as long as it is
-    /// mapped, as a launcher does.
+    /// mapped, as a launcher does. A layer whose client has no keyboard
+    /// takes none, since nobody would hear a key, Escape too: Smithay
+    /// gives a client with an old `wl_seat` no keyboard when the runtime
+    /// directory is full.
     pub fn exclusive_layer(&self) -> Option<WlSurface> {
         self.all_outputs().iter().find_map(|output| {
             let map = layer_map_for_output(output);
             ABOVE.iter().find_map(|layer| {
                 map.layers_on(*layer)
                     .rev()
-                    .find(|l| self.interactivity(l) == KeyboardInteractivity::Exclusive)
+                    .find(|l| {
+                        self.interactivity(l) == KeyboardInteractivity::Exclusive
+                            && self.hears_keys(l.wl_surface())
+                    })
                     .map(|l| l.wl_surface().clone())
             })
         })
+    }
+
+    /// Takes the keyboard from every layer surface and menu, for the
+    /// emergency reset. A launcher that hangs answers no request to close,
+    /// so it leaves its output at once, and the person can type again.
+    pub fn free_keyboard(&mut self) {
+        for output in self.all_outputs() {
+            let map = layer_map_for_output(&output);
+            let holds = |l: &&LayerSurface| {
+                self.interactivity(l) == KeyboardInteractivity::Exclusive
+                    && ABOVE.contains(&l.layer())
+            };
+            let launchers: Vec<LayerSurface> = map.layers().filter(holds).cloned().collect();
+            drop(map);
+            for launcher in &launchers {
+                launcher.layer_surface().send_close();
+                layer_map_for_output(&output).unmap_layer(launcher);
+            }
+            if !launchers.is_empty() {
+                self.layers_changed(&output);
+            }
+        }
+        self.set_layer_focus(None);
+        self.close_menu();
+    }
+
+    /// Whether the client of a surface has a keyboard that Smithay knows.
+    fn hears_keys(&self, surface: &WlSurface) -> bool {
+        let client = smithay::reexports::wayland_server::Resource::client(surface);
+        client.is_some_and(|client| self.keyboard().client_keyboards(&client).next().is_some())
     }
 }
 

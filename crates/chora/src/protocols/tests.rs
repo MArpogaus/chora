@@ -1,0 +1,227 @@
+//! What a token of `xdg-activation` allows, and who stands behind it.
+
+use serde_json::json;
+use smithay::{
+    backend::input::{ButtonState, InputTime, KeyState},
+    input::keyboard::Keycode,
+};
+
+use super::*;
+use crate::testing::{
+    Client, Core,
+    wayland::{Toplevel, Wayland},
+};
+
+/// A person who types in the editor `s1`, while a chat has the window
+/// `s2`, and the window manager that hears what the chat asks for.
+struct Typing {
+    core: Core,
+    wm: Client,
+    editor: Wayland,
+    chat: Wayland,
+    window: Toplevel,
+}
+
+impl Typing {
+    fn new() -> Self {
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut editor = Wayland::connect(&mut core);
+        let _ = editor.toplevel(&mut core, "editor");
+        let mut chat = Wayland::connect(&mut core);
+        let window = chat.toplevel(&mut core, "chat");
+        let mut wm = core.named("wm");
+        let commands = json!({"commands": [
+            {"attach": {"surface": "s1", "parent": "root"}},
+            {"attach": {"surface": "s2", "parent": "root"}},
+            {"focus": {"surface": "s1"}},
+        ]});
+        wm.ok(&mut core, "scene.apply", commands);
+        wm.ok(&mut core, "events.subscribe", json!({"events": []}));
+        Self {
+            core,
+            wm,
+            editor,
+            chat,
+            window,
+        }
+    }
+
+    fn key(&mut self, code: u32, state: KeyState) {
+        let key = Keycode::new(code);
+        crate::input::key(&mut self.core.state, key, state, InputTime::now(), false);
+    }
+
+    /// The token of a start of the window manager.
+    fn start(&mut self) -> String {
+        let start = (self.wm).ok(&mut self.core, "activation.token", json!({}));
+        start["token"].as_str().expect("a token").to_owned()
+    }
+
+    /// Types a letter in the editor: the serials of its press and its
+    /// release.
+    fn letter(&mut self) -> [u32; 2] {
+        for state in [KeyState::Pressed, KeyState::Released] {
+            self.key(38, state);
+        }
+        self.editor.roundtrip(&mut self.core);
+        *self.editor.key_serials().last_chunk().expect("a letter")
+    }
+
+    /// Whether the window manager hears that the person asked for the
+    /// window of the chat, which activates it with a token.
+    fn asked(&mut self, token: &str) -> bool {
+        self.chat.activate(&mut self.core, &self.window, token);
+        let events = self.wm.events_now(&mut self.core);
+        let request = (events.iter())
+            .map(|event| &event["params"])
+            .find(|params| params["event"] == "surface.requested")
+            .expect("the request of the chat");
+        assert_eq!(request["request"], "activate");
+        request["asked"] == true
+    }
+}
+
+/// A chat gets a message and activates its window while the person
+/// types in the editor. No serial, or a guessed one, makes it a wish
+/// of the person.
+#[test]
+fn a_window_that_activates_itself_is_not_asked_for() {
+    let mut typing = Typing::new();
+    let [press, _] = typing.letter();
+    for serial in [None, Some(press)] {
+        let token = typing.chat.mint(&mut typing.core, serial);
+        assert!(!typing.asked(&token), "{serial:?}");
+    }
+}
+
+/// A link in the editor opens in the program that runs already: the
+/// editor hands over a token with the serial of the press or of the
+/// release. It counts until the person types on.
+#[test]
+fn the_token_of_a_press_asks_until_the_person_types_on() {
+    for which in [0, 1] {
+        let mut typing = Typing::new();
+        let serial = typing.letter()[which];
+        let token = typing.editor.mint(&mut typing.core, Some(serial));
+        assert!(typing.asked(&token), "serial {which}");
+        let token = typing.editor.mint(&mut typing.core, Some(serial));
+        typing.letter();
+        assert!(!typing.asked(&token), "serial {which}, typed on");
+    }
+}
+
+/// The person starts a program that runs already with a key of the look.
+/// It activates its window with the token of the start, or loses that
+/// token and takes one of its own. It counts until the person types on.
+#[test]
+fn the_start_of_a_running_program_asks_until_the_person_types_on() {
+    for keeps in [true, false] {
+        for types_on in [false, true] {
+            let mut typing = Typing::new();
+            let binding = json!({"binding": "Alt+y"});
+            typing.wm.ok(&mut typing.core, "input.grab", binding);
+            typing.key(64, KeyState::Pressed);
+            typing.key(29, KeyState::Pressed);
+            typing.key(29, KeyState::Released);
+            typing.key(64, KeyState::Released);
+            let mut token = typing.start();
+            if !keeps {
+                token = typing.chat.mint(&mut typing.core, None);
+            }
+            if types_on {
+                typing.letter();
+            }
+            assert_eq!(typing.asked(&token), !types_on, "keeps {keeps}");
+        }
+    }
+}
+
+/// A script starts a program while the person pauses in a word: its token
+/// lets no other program take the keyboard.
+#[test]
+fn a_start_that_no_person_made_asks_for_its_own_program_only() {
+    let mut typing = Typing::new();
+    typing.letter();
+    let start = typing.start();
+    let token = typing.chat.mint(&mut typing.core, None);
+    assert!(!typing.asked(&token), "a chat meanwhile");
+    assert!(typing.asked(&start), "the program itself");
+}
+
+/// A click on a notice of the chat, or on an icon of a tray: the chat
+/// comes with a token of its own, until the person types on. A click into
+/// a window is no command.
+#[test]
+fn a_click_on_a_notice_asks_until_the_person_types_on() {
+    for (on_the_notice, types_on) in [(true, false), (true, true), (false, false)] {
+        let mut typing = Typing::new();
+        let create = json!({"commands": [{"create": {"id": "notice", "kind": "rect",
+            "parent": "root", "props": {"size": [100, 100], "color": [1, 1, 1, 1]}}}]});
+        typing.wm.ok(&mut typing.core, "scene.apply", create);
+        let x = if on_the_notice { 50.0 } else { 500.0 };
+        let state = &mut typing.core.state;
+        crate::input::move_pointer(state, (x, 50.0).into(), InputTime::now());
+        for button in [ButtonState::Pressed, ButtonState::Released] {
+            crate::input::press_button(state, 0x110, button, InputTime::now(), false);
+        }
+        if types_on {
+            typing.letter();
+        }
+        let token = typing.chat.mint(&mut typing.core, None);
+        let asked = on_the_notice && !types_on;
+        assert_eq!(typing.asked(&token), asked, "{on_the_notice} {types_on}");
+    }
+}
+
+#[test]
+fn a_taskbar_asks_for_the_person() {
+    for (request, by_the_person) in [
+        (SurfaceRequest::Activate, true),
+        (SurfaceRequest::Close, false),
+    ] {
+        let event = requested("s1".into(), request);
+        assert!(matches!(event, Event::SurfaceRequested { asked, .. } if asked == by_the_person));
+    }
+}
+
+#[test]
+fn a_client_socket_keeps_a_token_only_with_its_last_press_and_the_focus() {
+    let named = ClientState {
+        name: Some("agent".into()),
+        ..ClientState::default()
+    };
+    named.last_press.store(7, Ordering::Relaxed);
+    assert!(!token_allowed(&named, None, true, Some(7)));
+    assert!(!token_allowed(&named, Some(6), true, Some(7)));
+    assert!(
+        !token_allowed(&named, Some(7), false, Some(7)),
+        "without the focus"
+    );
+    assert!(
+        !token_allowed(&named, Some(7), true, Some(6)),
+        "an injected press"
+    );
+    assert!(!token_allowed(&named, Some(7), true, None), "no real press");
+    assert!(token_allowed(&named, Some(7), true, Some(7)));
+    named.last_press.store(0, Ordering::Relaxed);
+    assert!(
+        !token_allowed(&named, Some(0), true, Some(0)),
+        "no press at all"
+    );
+    assert!(
+        token_allowed(&ClientState::default(), None, false, None),
+        "other clients"
+    );
+}
+
+#[test]
+fn a_token_used_late_or_without_the_focus_does_not_activate() {
+    let fresh = std::time::Duration::from_secs(9);
+    assert!(token_focused_and_fresh(true, fresh));
+    assert!(!token_focused_and_fresh(false, fresh), "without the focus");
+    assert!(
+        !token_focused_and_fresh(true, std::time::Duration::from_secs(11)),
+        "too old"
+    );
+}

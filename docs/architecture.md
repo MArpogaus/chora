@@ -418,6 +418,8 @@ sequenceDiagram
 4. The focused surface gets each event that no plugin consumed. Pointer
    events go to the topmost node under the cursor that accepts input. The
    inverse of the camera maps the cursor to scene coordinates.
+   The pinch, the swipe and the hold of a touchpad go to that surface too;
+   no plugin gets them.
 
 Plugins set the focus. The core changes it in three cases only:
 
@@ -429,9 +431,12 @@ The core still implements the protocol mechanisms around focus: popup
 grabs, the keyboard interactivity of `wlr-layer-shell` and
 `ext-session-lock`, the locks and confinements of `pointer-constraints`,
 and `text-input` with `input-method`. Activation requests of
-`xdg-activation` and of taskbars go to plugins as `surface.requested`. A
+`xdg-activation` and of taskbars go to plugins as `surface.requested`,
+which says whether the person asked. A window that asks on its own never
+gets the keyboard; tiling and xp mark it. A
 layer surface that takes the keyboard exclusively, for example a launcher,
-has it from its first commit until it goes away, and it ends a popup grab.
+has it from its first commit until it goes away, and it closes an open menu.
+A layer surface whose client has no `wl_keyboard` takes none.
 
 A click gives the keyboard to a layer surface that accepts it on demand,
 and ends the keyboard focus of a node.
@@ -473,6 +478,10 @@ a client socket client no token. A layer surface never waits for
 A popup grabs the input only with the serial of the last press, or of the
 last key or button event that its client got. A release counts, so a menu
 opens on F10 when the key goes up.
+An open menu keeps the keyboard until the focus moves to another window,
+or from its window to none. The menu then closes, so that no key goes to a
+menu out of sight. While it is open, no plugin hears which node the pointer
+enters, so a look with `follow_mouse` leaves the menu open.
 
 ## Safety layer
 
@@ -512,12 +521,13 @@ The safety layer is the only built-in behavior (see
 - **Emergency reset.** The core disconnects all plugins and ends their
   grace times. It revokes all grants, removes all effects and restores the
   default cameras. It puts all surfaces in a simple grid. This grid is the one layout in the core. It is hardcoded, so a broken
-  configuration cannot break it. The reset also changes the focus (see
+  configuration cannot break it. It closes each launcher and each menu that
+  holds the keyboard, also of a program that hangs. The reset also changes the focus (see
   [Input flow](#input-flow)).
 - **Session lock.** The core enforces `ext-session-lock`. One client owns
   the lock; other clients cannot lock or unlock while it lives. While the
   session is locked, each output shows only its lock surface, or black.
-  Only the lock client gets input; popup and pointer grabs end, and plugin
+  Only the lock client gets input; menus close, pointer grabs end, and plugin
   grabs pause; a keyboard grab, for example of an input method, ends before
   each key. The core confirms the lock after each output showed a frame
   that it rendered under this lock. When the lock client crashes, the
@@ -570,7 +580,7 @@ socket of `choractl` changes grants and makes client sockets (see [API](api.md#c
   `wp-security-context-v1`. Those clients do not see the privileged
   protocols: the layer shell, the session lock, the input method, both
   foreign toplevel protocols, output management, both screencopy protocols
-  with their sources, and the security context manager itself.
+  with their sources, the importer of `xdg-foreign`, and the security context manager itself.
 - The IPC methods `input.inject` and `screen.capture` need a **grant**
   of the user for the client name: `choractl grant NAME CAPABILITY`.
   A grant protects against mistakes of agents. It is no barrier against

@@ -4,8 +4,8 @@
 //!
 //! Hidden are the layer shell, the session lock, the input method, both
 //! foreign toplevel protocols, output management, both screencopy
-//! protocols with their sources, and the security context manager itself,
-//! so that a sandboxed client cannot nest a context of its own.
+//! protocols with their sources, the importer of `xdg-foreign`, and the
+//! security context manager itself, so that a sandboxed client cannot nest a context of its own.
 
 use std::{os::unix::net::UnixStream, sync::Arc};
 
@@ -193,8 +193,8 @@ pub fn may_inject(client: &Client) -> bool {
 }
 
 /// Whether a client sees the protocols that no grant covers: output
-/// management, the session lock, both foreign toplevel protocols and the
-/// security context manager. A client of a client socket never sees them.
+/// management, the session lock, both foreign toplevel protocols, the
+/// importer of `xdg-foreign` and the security context manager. A client of a client socket never sees them.
 pub fn unrestricted(client: &Client) -> bool {
     allowed(client, None)
 }

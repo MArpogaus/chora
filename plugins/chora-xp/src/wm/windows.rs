@@ -126,6 +126,9 @@ impl Wm {
     /// Moves the focus: the old and the new window change their look.
     pub(super) fn focus(&mut self, target: Option<&str>) -> Vec<Command> {
         let previous = std::mem::replace(&mut self.focused, target.map(String::from));
+        if let Some(i) = target.and_then(|surface| self.index(surface)) {
+            self.windows[i].wants = false;
+        }
         self.arrival = super::Arrival::Settled;
         self.grab_system_key(target.is_some());
         let mut commands = self.close_context();
@@ -414,6 +417,17 @@ impl Wm {
         self.windows[i].framed = framed;
         let active = self.is_active(surface);
         self.windows[i].style(&mut self.theme, active)
+    }
+
+    /// A window that asks for the person without a press of theirs lights
+    /// its task button, unless it has the focus: they may type elsewhere.
+    pub(super) fn wants(&mut self, surface: &str) -> Vec<Command> {
+        if self.focused.as_deref() != Some(surface)
+            && let Some(i) = self.index(surface)
+        {
+            self.windows[i].wants = true;
+        }
+        Vec::new()
     }
 
     pub(super) fn request(&mut self, surface: &str, request: SurfaceRequest) -> Vec<Command> {

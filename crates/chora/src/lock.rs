@@ -252,7 +252,81 @@ mod tests {
         input::keyboard::Keycode,
     };
 
-    use crate::testing::{Core, wayland::Wayland};
+    use serde_json::json;
+
+    use crate::testing::{
+        Client, Core,
+        wayland::{Popup, Toplevel, Wayland},
+    };
+
+    /// Gives the keyboard to a window and presses a key in it: the serial
+    /// of the release, as a menu key sends it.
+    fn key_in(core: &mut Core, wm: &mut Client, wayland: &mut Wayland, window: &str) -> u32 {
+        let focus = json!({"commands": [
+            {"attach": {"surface": window, "parent": "root"}},
+            {"focus": {"surface": window}},
+        ]});
+        wm.ok(core, "scene.apply", focus);
+        for state in [KeyState::Pressed, KeyState::Released] {
+            let f10 = Keycode::new(76);
+            crate::input::key(&mut core.state, f10, state, InputTime::now(), false);
+        }
+        wayland.roundtrip(core);
+        *wayland.key_serials().last().expect("a key in the window")
+    }
+
+    /// Opens a menu by key in the first window, with a client that keeps
+    /// it open when it loses the keyboard.
+    fn open_menu() -> (Core, Client, Wayland, Toplevel, Popup) {
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut wm = core.named("wm");
+        let mut files = Wayland::connect(&mut core);
+        let window = files.toplevel(&mut core, "files");
+        let serial = key_in(&mut core, &mut wm, &mut files, "s1");
+        let menu = files.popup(&mut core, &window, serial);
+        assert!(!files.popup_done(&menu), "the menu is open");
+        (core, wm, files, window, menu)
+    }
+
+    /// Opens a menu by key in a new window of another program, which must
+    /// live on: a menu that another program left open is none of its
+    /// faults.
+    fn assert_editor_opens_a_menu(core: &mut Core, wm: &mut Client) {
+        let mut editor = Wayland::connect(core);
+        let window = editor.toplevel(core, "editor");
+        let serial = key_in(core, wm, &mut editor, "s2");
+        let menu = editor.popup(core, &window, serial);
+        assert!(!editor.closed(core), "the core killed the editor");
+        assert!(!editor.popup_done(&menu), "the menu of the editor is open");
+    }
+
+    /// A menu that is open when the session locks is closed, not only
+    /// parted from the keyboard: else the next menu of another program
+    /// is no child of the topmost popup, a protocol error that ends that
+    /// program with its unsaved work.
+    #[test]
+    fn a_lock_closes_an_open_menu_and_the_next_program_with_a_menu_lives() {
+        let (mut core, mut wm, mut files, _window, menu) = open_menu();
+        let mut locker = Wayland::connect(&mut core);
+        let _lock = locker.lock(&mut core);
+        files.roundtrip(&mut core);
+        assert!(files.popup_done(&menu), "the lock closes the menu");
+        smithay::wayland::session_lock::SessionLockHandler::unlock(&mut core.state);
+        assert_editor_opens_a_menu(&mut core, &mut wm);
+    }
+
+    /// A launcher ends the menu in the same way.
+    #[test]
+    fn a_launcher_closes_an_open_menu_and_the_next_program_with_a_menu_lives() {
+        let (mut core, mut wm, mut files, _window, menu) = open_menu();
+        let mut fuzzel = Wayland::connect(&mut core);
+        let launcher = fuzzel.launcher(&mut core);
+        files.roundtrip(&mut core);
+        assert!(files.popup_done(&menu), "the launcher closes the menu");
+        fuzzel.destroy_layer(&mut core, &launcher);
+        assert_editor_opens_a_menu(&mut core, &mut wm);
+    }
 
     /// Nobody at the lock screen ends or resets the session of the
     /// person: the chords of the safety layer wait for the unlock.

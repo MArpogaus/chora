@@ -87,6 +87,8 @@ pub struct Window {
     pub fullscreen: Option<Fullscreen>,
     /// The window is minimized.
     pub minimized: bool,
+    /// The window asked for the person, who was not there since.
+    pub wants: bool,
     /// The desktop of the window.
     pub desktop: usize,
     /// An effect moves the group: the magic lamp.
@@ -123,6 +125,7 @@ impl Window {
             restore: None,
             fullscreen: None,
             minimized: false,
+            wants: false,
             desktop: 0,
             held: false,
             framed: true,

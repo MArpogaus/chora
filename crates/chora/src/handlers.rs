@@ -8,7 +8,7 @@ use crate::{
     output::output_area,
     state::{ClientState, State},
 };
-use chora_scene::{Event, SurfaceRequest};
+use chora_scene::{Event, SurfaceInfo, SurfaceRequest};
 
 use smithay::{
     backend::renderer::utils::on_commit_buffer_handler,
@@ -196,7 +196,7 @@ impl State {
             let info = self.surface_info(&id);
             let (pid, activation) = self.created_origin(toplevel.wl_surface());
             let asked = activation.as_ref().is_some_and(|a| a.asked);
-            let parent = toplevel.parent().and_then(|p| self.surface_id(&p));
+            let parent = self.parent_of(&toplevel);
             self.emit(&Event::SurfaceCreated {
                 surface: id.clone(),
                 app_id: info.app_id,
@@ -243,7 +243,7 @@ impl State {
             let host = (spot.as_ref().and_then(|s| s.via.as_deref()))
                 .and_then(|pane| self.scene.node(pane)?.owner.clone());
             let focused = self.focused_surface().map(String::from);
-            let parent = toplevel.parent().and_then(|p| self.surface_id(&p));
+            let parent = self.parent_of(&toplevel);
             let first = self.first_manager();
             let ipc = &self.ipc;
             let own = |n: &str| !ipc.has_socket(n) || info.client.as_deref() == Some(n);
@@ -275,14 +275,25 @@ impl State {
             .is_some_and(|old| old.size != info.size);
         self.scene.set_surface_info(id, info.clone());
         if resized {
-            self.emit(&Event::SurfaceChanged {
-                surface: id.into(),
-                app_id: info.app_id,
-                title: info.title,
-                size: info.size,
-                decoration: info.decoration,
-            });
+            self.tell_changed(id.into(), info, &toplevel);
         }
+    }
+
+    /// Sends the `surface.changed` of a toplevel.
+    fn tell_changed(&mut self, surface: String, info: SurfaceInfo, toplevel: &ToplevelSurface) {
+        self.emit(&Event::SurfaceChanged {
+            surface,
+            app_id: info.app_id,
+            title: info.title,
+            size: info.size,
+            decoration: info.decoration,
+            parent: self.parent_of(toplevel),
+        });
+    }
+
+    /// The surface node of the xdg parent of a toplevel.
+    fn parent_of(&self, toplevel: &ToplevelSurface) -> Option<String> {
+        self.surface_id(&toplevel.parent()?)
     }
 }
 
@@ -470,6 +481,10 @@ impl XdgShellHandler for State {
         }
     }
 
+    fn parent_changed(&mut self, surface: ToplevelSurface) {
+        self.surface_changed(&surface);
+    }
+
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
         self.request(&surface, SurfaceRequest::Unfullscreen);
         Self::answer(&surface);
@@ -539,8 +554,9 @@ impl XdgShellHandler for State {
             }
             keyboard.set_focus(self, grab.current_grab(), serial);
             keyboard.set_grab(self, PopupKeyboardGrab::new(&grab), serial);
-            let grab = crate::input::PlaneGrab::popup(PopupPointerGrab::new(&grab));
-            pointer.set_grab(self, grab, serial, Focus::Keep);
+            let plane = crate::input::PlaneGrab::popup(PopupPointerGrab::new(&grab));
+            pointer.set_grab(self, plane, serial, Focus::Keep);
+            self.popup_grab = Some(grab);
         }
     }
 }
@@ -570,7 +586,7 @@ impl State {
     /// window before its `surface.created`, which says all of it: a plugin
     /// that has the window by then took such an old change for a new one,
     /// and drew it without its frame for a moment.
-    fn surface_changed(&mut self, surface: &ToplevelSurface) {
+    pub(crate) fn surface_changed(&mut self, surface: &ToplevelSurface) {
         let Some(id) = self.surface_id(surface.wl_surface()) else {
             return;
         };
@@ -580,13 +596,7 @@ impl State {
         if !self.announced(&id) {
             return;
         }
-        self.emit(&Event::SurfaceChanged {
-            surface: id,
-            app_id: info.app_id,
-            title: info.title,
-            size: info.size,
-            decoration: info.decoration,
-        });
+        self.tell_changed(id, info, surface);
     }
 
     /// Keeps a popup inside the output that shows its toplevel or its

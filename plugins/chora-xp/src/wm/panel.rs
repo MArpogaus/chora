@@ -147,14 +147,15 @@ impl Wm {
     /// The taskbars, in the order of the screens. The taskbar of a virtual
     /// output lists the windows of that output, as each face of a cube is a
     /// desktop of its own; the taskbar of a screen lists all windows, or
-    /// with the setting `tasks_per_output` those of its screen. The dialogs
+    /// with the setting `tasks_per_output` those of its screen. A window of
+    /// another desktop has a button while it asks for the person. The dialogs
     /// follow the windows by the same rule.
     pub(super) fn bars(&mut self) -> Vec<Bar> {
         let mut bars: Vec<Bar> = self.screens.iter().map(|s| self.bar(s)).collect();
         let per_output = self.settings.value.tasks_per_output;
         let shown = (self.opened.iter())
             .filter_map(|surface| self.windows.iter().find(|w| w.surface == *surface))
-            .filter(|w| w.shown && w.desktop == self.desktop);
+            .filter(|w| w.shown && (w.desktop == self.desktop || w.wants));
         let windows = shown.map(|window| {
             let task = Task {
                 surface: window.surface.clone(),
@@ -162,6 +163,7 @@ impl Wm {
                 icon: window.icon.clone(),
                 active: self.is_active(&window.surface),
                 minimized: window.minimized,
+                wants: window.wants,
             };
             (task, window.rect())
         });
