@@ -5,11 +5,11 @@ every feature and finds glitches, together with simulated users. Faster iteratio
 notes tight. Push back on contradictions.
 
 ## State (12-30)
-- dev = 4c7f786db (12-30). On top: the Apps list makes way for settings and chat.
+- dev = 4c7f786db (12-30). On top: lists that make way, clicks beside a panel.
   What the users found is repaired or in the open list. The core does not leak (`reports/long-runs.md`). The owner's live check starts from dev.
 - **The screen of the ZBook is tested now:** the five tours of the gate and the soak run at 1920x1200 (films stay at 1280x720).
-- **Steps 1 to 6 are done, 7 runs:** sixteen rounds, 27 users, each finding with its outcome in `reports/users-12-28.md`. The last
-  fourteen said "not yet". Ivo, Runa, Jonas and Nora miss text typed before a new window is there: first item of January.
+- **Steps 1 to 6 are done, 7 runs:** seventeen rounds, 28 users, each finding with its outcome in `reports/users-12-28.md`. The last
+  fifteen said "not yet". Ivo, Runa, Jonas and Nora miss text typed before a new window is there: first item of January.
 - **Long runs** (`reports/long-runs.md`): done in all looks, again on 01-01 with the last code.
 - **Package:** built early from 61b03b2e7 (12-28), all four looks start from it on a clean Fedora 44, the new files are in it. Before step 8
   once more from the final code (source and build cache in `wt/fix/target/pkgsrc`).
@@ -46,7 +46,7 @@ notes tight. Push back on contradictions.
 | Day | Work |
 |---|---|
 | 12-28 to 12-30 | done: long runs, memory of the core, users in all looks, first takes of the films, five tours at 1920x1200, their pictures |
-| 12-31 | **Two screens** (12-30: Nora, Otto, Ines, Kurt, Selma, Bruno, Toni, Marta): the decisive findings are fixed. One more user for the drag |
+| 12-31 | **Two screens** (12-30: Nora, Otto, Ines, Kurt, Selma, Bruno, Toni, Marta, Ravi): done, the decisive findings are fixed; the drag by mouse works |
 | 01-01 | last code; full CI, long runs, package from the final code on a clean Fedora |
 | 01-02 | final takes; only repairs of what is red. Hand-over written |
 | 01-03 | hand-over |

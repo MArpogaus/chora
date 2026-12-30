@@ -363,3 +363,16 @@ never saw the strip. **The answers on tags and floating therefore do not count; 
 | "Tile" changes at once, "Volume" mutes at once, "Connected" and the clock are dead | open list, known |
 | After a close the next × lies under the pointer | open list, new: a double click might close two |
 | "Log off" in the key list, "Log out" in the menu; "tag" | open list, new |
+
+## Seventeenth round (4b3d0d7fd): Ravi, the drags of rounds fourteen to sixteen again, with the mended test hand. 7 of 7 goals by mouse
+
+"Carrying windows between laptop and monitor is good enough for me today." Still "not yet", for one thing: "with that fixed, yes".
+
+| Finding | Outcome |
+|---|---|
+| A click into a window that closes the settings leaves the keyboard elsewhere (decisive) | **a bug**, fixed (cab2548a3), for the key list, Apps, Looks and the power menu too; four of four right in the replay |
+| Text typed while a program starts goes to the old window | known, first in January |
+| After a close the next × lies under the pointer | a double click closes one window only (ec1664046); two slow clicks close two, as meant |
+| A floating window leaves the pointer at the bottom edge | meant: it never ends off the screen |
+| "Sound" comes a moment after the rest, the first time | open list |
+| No × on Settings and Keys; "tag"; the gap shows no handle; the helper covers the right side | open list, known |
