@@ -29,7 +29,8 @@ impl Mc {
                     "shown": self.shows(scene), "fullscreen": self.full.contains(surface)})
             })
             .chain(self.docks.iter().map(|(content, surface)| {
-                json!({"surface": surface, "dock": content, "output": output, "shown": true})
+                json!({"surface": surface, "dock": content, "output": output, "shown": true,
+                    "fullscreen": self.full.contains(surface)})
             }))
             .collect();
         for window in &mut windows {

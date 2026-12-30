@@ -98,22 +98,27 @@ impl Mc {
     }
 
     /// A client asks for the full screen, or ends it: its window gets the
-    /// answer at once, also on a page that does not show.
+    /// answer at once, also on a page that does not show. A docked program
+    /// has the state in its region.
     pub(crate) fn requested(
         &mut self,
         surface: &str,
         request: SurfaceRequest,
     ) -> Result<(), ClientError> {
         let page = self.windows.iter().find(|(_, s)| *s == surface);
-        let Some(name) = page.map(|(name, _)| name.clone()) else {
+        let page = page.map(|(name, _)| name.clone());
+        if page.is_none() && !self.docks.values().any(|s| s == surface) {
             return Ok(());
-        };
+        }
         match request {
             SurfaceRequest::Fullscreen => self.full.insert(surface.into()),
             SurfaceRequest::Unfullscreen => self.full.remove(surface),
             _ => return Ok(()),
         };
-        self.answer_full(&name)
+        match page {
+            Some(name) => self.answer_full(&name),
+            None => self.apply(self.configure(surface).into_iter().collect()),
+        }
     }
 
     /// Ends the full screen of the page `name`. Whether it had one.

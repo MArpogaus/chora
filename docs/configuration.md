@@ -976,7 +976,7 @@ A program that asks for the full screen, as a video or a browser on `F11`
 does, gets the whole output: the header, the footer and the column go. The
 column comes back beside the window while the chat, a question, the settings
 or the full key list stands in it. The program ends the full screen, and so
-does a turn of the page. A program that is docked in a region stays there.
+does a turn of the page. A docked program fills its region.
 
 A dialog of a program gets a page of its own with the name of the program,
 and stands in the middle of it in its own size. One that is larger than the
