@@ -753,7 +753,8 @@ fn task_fallback(x: i32, y: i32) -> String {
 }
 
 /// The picture of a task button of a width: the frame of its look, the
-/// icon and the title on one centre line.
+/// icon and the title on one centre line. It goes on without a pixel to the
+/// edge of the screen, so that the button takes a click on the last row.
 fn task_picture(w: i32, task: &Task, hovered: bool) -> Picture {
     let prefix = match (task.active && !task.minimized, task.minimized, hovered) {
         (false, _, false) if task.wants => "attention",
@@ -765,7 +766,7 @@ fn task_picture(w: i32, task: &Task, hovered: bool) -> Picture {
     };
     let shift = i32::from(task.active && !task.minimized);
     let mut picture =
-        Picture::new(w, TASK_HEIGHT).frame(sheets::TASKS, prefix, [0, 0, w, TASK_HEIGHT]);
+        Picture::new(w, HEIGHT - TASK_TOP).frame(sheets::TASKS, prefix, [0, 0, w, TASK_HEIGHT]);
     let left = 25;
     match &task.icon {
         Some(icon) => {
@@ -938,6 +939,19 @@ mod tests {
             hidden: false,
             covered: false,
         }
+    }
+
+    /// The lowest rows of the taskbar take a click for the button above
+    /// them, and they show the taskbar as before.
+    #[test]
+    fn a_task_button_reaches_the_edge_of_the_screen() {
+        let picture = task_picture(160, &task(1), false);
+        assert_eq!(TASK_TOP + picture.size[1], HEIGHT);
+        let drawn = |layer: &chora_draw::theme::Layer| match layer {
+            chora_draw::theme::Layer::Frame { rect, .. } => rect[3],
+            _ => 0,
+        };
+        assert_eq!(picture.layers.iter().map(drawn).max(), Some(TASK_HEIGHT));
     }
 
     #[test]
