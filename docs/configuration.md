@@ -1108,7 +1108,8 @@ pane of a window that the person opened, so that it shows at 1:1 and
 has the keyboard; the fly-out key leaves it. A dialog that the window
 with the camera in it opens takes the camera, which goes back into the
 window when the dialog closes. A program that asks for full screen fills
-the output while the camera is in it. The space lies on
+the output while the camera is in it, `state.get` says `fullscreen`, and
+the pane has its size again when the program ends it. The space lies on
 the screen root of the output (`screen:NAME`), not under `root`, so it
 needs no camera. As the flavor, it claims the output (D55), so that new
 windows come to it also when another window manager runs beside it.

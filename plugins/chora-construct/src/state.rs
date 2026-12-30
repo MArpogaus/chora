@@ -29,7 +29,8 @@ impl Construct {
             let owner = match &pane.content {
                 Content::Window { .. } if pane.attached => {
                     let mut window = json!({"surface": pane.source, "output": output,
-                        "shown": self.active && in_sight(pane)});
+                        "shown": self.active && in_sight(pane),
+                        "fullscreen": self.full.contains_key(&pane.source)});
                     if let Some(word) = origin(&pane.source) {
                         window["origin"] = json!(word);
                     }
@@ -44,7 +45,8 @@ impl Construct {
             views.push(json!({"surface": pane.source, "owner": owner, "pane": pane.name}));
         }
         for surface in &self.hidden {
-            let mut window = json!({"surface": surface, "output": output, "shown": false});
+            let mut window = json!({"surface": surface, "output": output, "shown": false,
+                "fullscreen": self.full.contains_key(surface)});
             if let Some(word) = origin(surface) {
                 window["origin"] = json!(word);
             }
