@@ -331,6 +331,19 @@ impl Ipc {
         self.send_subscribed(Some(client), event, |_| None);
     }
 
+    /// Tells the owner of a node what another client asks of it, unless
+    /// that much output waits for the owner that the rest belongs to its own
+    /// events: no other client may close its connection with requests.
+    pub fn ask_owner(&mut self, owner: &str, event: &Event) {
+        let full = (self.conns.values())
+            .any(|c| c.name.as_deref() == Some(owner) && c.output.len() > MAX_OUTPUT / 2);
+        if full {
+            tracing::debug!(owner, "a request of another client is dropped");
+        } else {
+            self.send_to_client(owner, event);
+        }
+    }
+
     /// Sends an event to the subscribed connections, of a client name or
     /// all. A connection of a client socket gets a `surface.*` event only
     /// when `window_client` gives its name for the surface.
@@ -3680,6 +3693,32 @@ mod tests {
             let told = look.events_now(&mut core);
             assert_eq!(told[0]["params"]["binding"], swallowed, "in its own words");
         }
+    }
+
+    /// A client without any grant sends a line of requests to the owner of a
+    /// node: they reach it as far as they fit, and its connection stays.
+    #[test]
+    fn requests_of_another_client_close_no_connection() {
+        let mut core = Core::new();
+        let mut wm = core.named("wm");
+        wm.ok(&mut core, "events.subscribe", json!({"events": []}));
+        wm.ok(&mut core, "scene.apply", rect("bar"));
+        let mut other = core.named("a-client-with-a-name-that-is-rather-long");
+        let moves = vec![json!({"move": {"id": "bar"}}); 45_000];
+        let request = json!({"jsonrpc": "2.0", "id": 1, "method": "scene.apply",
+            "params": {"commands": moves}});
+        let lines = format!("{request}\n{request}\n");
+        let mut rest = lines.as_bytes();
+        while !rest.is_empty() {
+            rest = &rest[other.write(rest).unwrap_or(0)..];
+            core.dispatch();
+        }
+        core.dispatch();
+        assert!(!wm.closed(&mut core));
+        let answers = other.responses();
+        assert!(answers[0].get("error").is_none(), "{}", answers[0]);
+        let asked = wm.events_now(&mut core).len();
+        assert!(asked > 1000, "{asked} requests arrive");
     }
 
     #[test]
