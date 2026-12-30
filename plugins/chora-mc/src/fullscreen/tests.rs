@@ -157,3 +157,25 @@ fn the_full_screen_follows_its_output_and_goes_with_its_window() {
     assert!(mc.full.is_empty());
     assert!(regions(&mc).contains(&Region::Header));
 }
+
+/// Every GTK program drew itself pale, as a window that is not in use: the
+/// state for the one with the keyboard was never sent.
+#[test]
+fn the_window_with_the_keyboard_is_told_so() {
+    let (mut mc, _core, said) = window("used");
+    let focus = |mc: &mut Mc, surface| {
+        mc.event(chora_kit::testing::focus_changed(surface))
+            .unwrap();
+    };
+    focus(&mut mc, Some("s1"));
+    assert_eq!(last(&said).1, json!(["tiled", "activated"]));
+    asks(&mut mc, SurfaceRequest::Fullscreen);
+    assert_eq!(last(&said).1, json!(["fullscreen", "activated"]));
+    asks(&mut mc, SurfaceRequest::Unfullscreen);
+    focus(&mut mc, Some("other"));
+    assert_eq!(last(&said).1, json!(["tiled"]));
+    focus(&mut mc, None);
+    let told = said.lock().unwrap().len();
+    focus(&mut mc, None);
+    assert_eq!(said.lock().unwrap().len(), told, "nothing new to say");
+}

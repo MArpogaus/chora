@@ -525,7 +525,9 @@ impl Mc {
         let Some(surface) = focus else {
             return Ok(false);
         };
+        let before = self.core_focus.take();
         self.core_focus = surface.map(String::from);
+        self.tell_used(before)?;
         if let Some(surface) = self.core_focus.clone() {
             self.follow_window(&surface)?;
         }
