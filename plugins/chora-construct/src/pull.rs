@@ -526,6 +526,20 @@ impl Construct {
         Ok(())
     }
 
+    /// The cube closes: each drop that waits ends without its face, and the
+    /// pane goes back to where the drag took it.
+    pub(crate) fn end_drops(&mut self) -> Result<(), ClientError> {
+        let language = chora_kit::words::Language::of_session();
+        let why = crate::names::Unput::Closed.words(language);
+        let waiting = (self.cube.as_mut()).map(|host| std::mem::take(&mut host.drops_later));
+        for late in waiting.unwrap_or_default() {
+            if let Some(name) = self.lands_still(&late.surface) {
+                self.snap_back(&name, &late, why)?;
+            }
+        }
+        Ok(())
+    }
+
     /// The name of the pane of a window that lands, unless a hand took it
     /// again or it is no pane any more.
     fn lands_still(&mut self, surface: &str) -> Option<String> {
