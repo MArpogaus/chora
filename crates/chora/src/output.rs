@@ -14,7 +14,7 @@ use std::{
 
 use crate::{backend::Backend, state::State};
 use chora_scene::{
-    Event, OutputInfo, Transform,
+    Event, ListedOutput, OutputInfo, Transform,
     ipc::{Capability, Edges, OutputConfigure, OutputTransform, Reserve, RpcError},
 };
 
@@ -282,6 +282,16 @@ impl State {
                 }
             })
             .collect()
+    }
+
+    /// The answer of `output.list`.
+    pub fn listed_outputs(&self) -> Vec<ListedOutput> {
+        let used = self.output_in_use().map(|output| output.name());
+        let listed = |info: OutputInfo| ListedOutput {
+            in_use: Some(&info.name) == used.as_ref(),
+            info,
+        };
+        self.output_info().into_iter().map(listed).collect()
     }
 
     /// `output.configure`: scale and transform of an output, through the

@@ -1,6 +1,6 @@
 //! chora-notify: the notification server of the freedesktop specification
 //! on the session bus. It shows each notification as a card in a corner of
-//! the first output, drawn into the root `screen:NAME`, and sends the
+//! the output in use, drawn into the root `screen:NAME`, and sends the
 //! signals of the specification for a click or the end of the time.
 //!
 //! A block of the XP split (D73, `docs/xp-split.md`). Its look comes from
@@ -512,11 +512,13 @@ impl Notify {
         self.theme.apply(&mut self.rt.conn, commands)
     }
 
-    /// The first output, which shows the card, and the largest scale of
-    /// the outputs.
-    fn output(&mut self) -> Result<Option<(OutputInfo, f64)>, ClientError> {
-        let outputs = self.rt.outputs()?;
+    /// The output that shows the card, and the largest scale of the
+    /// outputs: the output `on` of a card drawn again, else the one that
+    /// the person works on.
+    fn output(&mut self, on: Option<&str>) -> Result<Option<(OutputInfo, f64)>, ClientError> {
+        let mut outputs = self.rt.outputs_in_use_first()?;
         let scale = outputs.iter().map(|o| o.scale).fold(1.0, f64::max);
+        outputs.sort_by_key(|o| Some(o.name.as_str()) != on);
         Ok(outputs.into_iter().next().map(|o| (o, scale)))
     }
 
@@ -603,7 +605,7 @@ impl Notify {
                 if had {
                     commands.push(Card::remove());
                 }
-                let shown = self.show(note)?;
+                let shown = self.show(note, None)?;
                 commands.extend(if had { shown } else { card::fade_in(shown) });
             }
             None if had => {
@@ -621,9 +623,10 @@ impl Notify {
         self.printer.prints(&self.looks.shown)
     }
 
-    /// The commands that create the card of a notification.
-    fn show(&mut self, note: Note) -> Result<Vec<Command>, ClientError> {
-        let Some((output, scale)) = self.output()? else {
+    /// The commands that create the card of a notification, on the output
+    /// `on` when it is there.
+    fn show(&mut self, note: Note, on: Option<&str>) -> Result<Vec<Command>, ClientError> {
+        let Some((output, scale)) = self.output(on)? else {
             return Ok(Vec::new());
         };
         self.theme.set_scale(scale);
@@ -680,7 +683,7 @@ impl Notify {
     /// Draws the card again, after a change of the outputs, of the corner
     /// or of a box of the HUD host.
     fn redraw(&mut self) -> Result<Vec<Command>, ClientError> {
-        let Some((note, _)) = self.card.take() else {
+        let Some((note, card)) = self.card.take() else {
             return Ok(Vec::new());
         };
         let mut commands = Vec::new();
@@ -692,7 +695,7 @@ impl Notify {
         {
             commands.push(Card::remove());
         }
-        commands.extend(self.show(note)?);
+        commands.extend(self.show(note, Some(card.output()))?);
         Ok(commands)
     }
 }
@@ -790,6 +793,7 @@ fn load_assets(dir: &Path, cache: &Path) -> Result<(Theme, Values), String> {
 mod tests {
     use super::*;
     use crate::bus::tests::{KillOnDrop, connect, private_bus};
+    use std::sync::{Arc, Mutex};
 
     fn cache(test: &str) -> chora_kit::testing::TempDir {
         chora_kit::testing::TempDir::new(&format!("chora-notify-{test}"))
@@ -906,6 +910,39 @@ mod tests {
         let signals = notify.queue.click(Instant::now());
         let end = json!({"id": shown["id"], "pressed": true});
         assert_eq!(ends(&signals).collect::<Vec<_>>(), [end]);
+    }
+
+    /// A notice shows on the screen that the person works on when it comes,
+    /// and stays there while they go on to another one.
+    #[test]
+    fn a_notice_shows_on_the_screen_in_use_and_stays_there() {
+        let dir = cache("in-use");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let core = chora_kit::testing::FakeCore::start();
+        let used = Arc::new(Mutex::new("monitor"));
+        let told = Arc::clone(&used);
+        core.outputs_by(move || {
+            let output = |name: &str, x: i32| {
+                json!({"name": name, "position": [x, 0], "size": [1920, 1080], "scale": 1.0,
+                    "camera": {}, "work_area": [x, 0, 1920, 1080],
+                    "in_use": *told.lock().unwrap() == name})
+            };
+            json!([output("laptop", 0), output("monitor", 1920)])
+        });
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let assets = load_assets(&assets, &dir.join("cache")).expect("the assets load");
+        let settings =
+            settings::File::<Config>::load(dir.join("chora-notify.yaml"), config::DEFAULT).unwrap();
+        let (rt, taken) = (core.runtime(NAME), Err(StartError::Taken));
+        let mut notify = Notify::on(rt, taken, Ids::default(), assets, settings);
+        let on = |notify: &Notify| notify.card.as_ref().map(|(_, c)| c.output().to_owned());
+        (notify.method(kit_notice::SHOW, json!({"summary": "Saved"}))).expect("an id");
+        notify.step(Instant::now()).unwrap();
+        assert_eq!(on(&notify).as_deref(), Some("monitor"));
+        *used.lock().unwrap() = "laptop";
+        notify.redraw().unwrap();
+        assert_eq!(on(&notify).as_deref(), Some("monitor"), "it stays");
     }
 
     /// The film of 12-24, 22.3 s: a take lasts longer than its film, and the card of the saved

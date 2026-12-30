@@ -1007,7 +1007,7 @@ impl State {
             "input.ungrab" => {
                 params_of::<Grab>(params).and_then(|g| self.ipc_ungrab(conn, &g.binding))
             }
-            "output.list" => Ok(serde_json::json!(self.output_info())),
+            "output.list" => Ok(serde_json::json!(self.listed_outputs())),
             "output.reserve" => params_of(params).and_then(|r| self.ipc_reserve(conn, &r)),
             "output.configure" => {
                 params_of(params).and_then(|c| self.ipc_output_configure(conn, &c))

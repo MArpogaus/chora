@@ -19,7 +19,9 @@ mod transform;
 pub use animation::{Easing, MAX_DURATION};
 pub use binding::{Binding, BindingError, MOVE, Modifiers};
 pub use command::{Command, Effect, GivenGrab, ToplevelState};
-pub use event::{Event, NAMES as EVENT_NAMES, OutputInfo, ScrollSource, SurfaceRequest};
+pub use event::{
+    Event, ListedOutput, NAMES as EVENT_NAMES, OutputInfo, ScrollSource, SurfaceRequest,
+};
 pub use node::{
     Backdrop, Border, Clip, Decoration, FontStyle, InputMode, MAX_EFFECTS, MAX_MESH_CELLS,
     MAX_META_VALUE, MAX_NODE_TEXTURES, MAX_UNIFORMS, Mesh, Node, NodeKind, NodeTexture, Order,

@@ -628,6 +628,11 @@ impl Card {
         }
     }
 
+    /// The name of the output that shows the card.
+    pub fn output(&self) -> &str {
+        &self.output
+    }
+
     /// The box of the card on its output: x, y, width and height.
     pub fn rect(&self) -> [i32; 4] {
         let ([x, y], [w, h]) = (self.origin, self.size);

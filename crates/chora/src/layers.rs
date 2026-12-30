@@ -143,10 +143,10 @@ impl State {
         true
     }
 
-    /// The output of a layer surface that names none, such as a launcher:
-    /// the one that the person works on. That is the output of the window or
+    /// The output of a layer surface that names none, such as a launcher,
+    /// and the one `in_use` of `output.list`: where the person works. That is the output of the window or
     /// node with the keyboard after a key, else the one under the pointer.
-    fn output_in_use(&self) -> Option<Output> {
+    pub fn output_in_use(&self) -> Option<Output> {
         let keyboard = (self.scene.focused_node()).or(self.focused_surface());
         let typed = (keyboard.filter(|_| self.last_hand == Hand::Keys))
             .and_then(|id| self.output_showing(id));

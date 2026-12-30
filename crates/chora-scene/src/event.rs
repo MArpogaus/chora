@@ -526,6 +526,18 @@ pub struct OutputInfo {
     pub owner: Option<String>,
 }
 
+/// An output as `output.list` answers it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ListedOutput {
+    /// The output.
+    #[serde(flatten)]
+    pub info: OutputInfo,
+    /// Whether the person works on it: it has the keyboard after a key,
+    /// else the pointer. One screen at most.
+    #[serde(default)]
+    pub in_use: bool,
+}
+
 impl OutputInfo {
     /// The area for the windows of a plugin: `default_work_area`, or the
     /// `work_area` of a core that does not send it yet.

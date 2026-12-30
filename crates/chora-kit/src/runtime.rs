@@ -12,7 +12,7 @@ use std::{
 
 use crate::{conn::Conn, settings::Store};
 use chora_scene::{
-    Binding, Event, OutputInfo,
+    Binding, Event, ListedOutput, OutputInfo,
     ipc::{
         ClientError, DescribedMethod, Export, ExportMethod, Grab, PressState, RpcError, Subscribe,
     },
@@ -437,6 +437,20 @@ impl<A> Runtime<A> {
         let mut outputs = self.all_outputs()?;
         outputs.retain(|o| self.manages(&o.name));
         Ok(outputs)
+    }
+
+    /// The outputs of the plugin, the one that the person works on first:
+    /// for what comes by itself, such as a notice. A core that does not say
+    /// which one leaves them as they are.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails.
+    pub fn outputs_in_use_first(&mut self) -> Result<Vec<OutputInfo>, ClientError> {
+        let mut outputs: Vec<ListedOutput> = self.conn.call("output.list", Value::Null)?;
+        outputs.retain(|o| self.manages(&o.info.name));
+        outputs.sort_by_key(|o| !o.in_use);
+        Ok(outputs.into_iter().map(|o| o.info).collect())
     }
 
     /// All outputs of the core, whatever `--output` names.

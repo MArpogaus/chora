@@ -78,6 +78,11 @@ fn a_launcher_shows_where_the_person_works() {
     assert_eq!(launcher_output(&mut core, &mut wayland), on("laptop"));
     click(&mut core, (1500.0, 500.0));
     assert_eq!(launcher_output(&mut core, &mut wayland), on("monitor"));
+    let listed = wm.ok(&mut core, "output.list", json!(null));
+    let used = |o: &serde_json::Value| (o["name"].clone(), o["in_use"].clone());
+    let listed: Vec<_> = listed.as_array().unwrap().iter().map(used).collect();
+    let expected = [("laptop", false), ("monitor", true)].map(|(n, on)| (json!(n), json!(on)));
+    assert_eq!(listed, expected);
 }
 
 /// A window covers a panel of the bottom layer, as a full-screen window

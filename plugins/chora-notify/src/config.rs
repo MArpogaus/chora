@@ -18,7 +18,7 @@ pub const DEFAULT: &str = include_str!("../notify.yaml");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
-    /// The corner of the first output where the notifications show; none
+    /// The corner of the output where the notifications show; none
     /// is the corner of the look.
     pub position: Option<Corner>,
     /// The shortest time that a notification shows, in seconds.

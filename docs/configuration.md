@@ -1618,7 +1618,7 @@ comments, and edits by hand apply with `settings.reload` or at the next start.
 
 | Option | Default | Meaning |
 |--------|---------|---------|
-| `position` | `null` | the corner of the first output where the card shows: `top_left`, `top_right`, `bottom_left` or `bottom_right`; `null`: the corner of the look, the top right in the construct and the bottom right in the others |
+| `position` | `null` | the corner of the card, on the output that the person works on when the notice comes, where it stays: `top_left`, `top_right`, `bottom_left` or `bottom_right`; `null`: the corner of the look, the top right in the construct and the bottom right in the others |
 | `shortest` | `10` | the shortest time that a notification shows, in seconds, at least 1 |
 | `longest` | `30` | the longest time, not less than `shortest` |
 
