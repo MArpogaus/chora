@@ -656,11 +656,13 @@ impl Core {
 
     /// Says the next note when the agent listens: a coding result waits,
     /// so it cuts no speech of the user.
-    /// The question waits from when it is spoken.
+    /// The question waits from when it is spoken. While the agent sleeps, a
+    /// question shows without a word: the screen names its keys.
     fn say_note(&mut self) -> Vec<Effect> {
         let mut effects = Vec::new();
-        if matches!(self.state, State::Listening | State::Working)
-            && let Some(note) = self.next_note()
+        let asleep = self.state == State::Sleeping;
+        if (asleep || matches!(self.state, State::Listening | State::Working))
+            && let Some(note) = self.next_note(asleep)
         {
             let keys = &self.config.confirm_keys;
             let spoken = if note.physical {
@@ -671,11 +673,13 @@ impl Core {
             } else {
                 note.text.clone()
             };
-            let mut ask = self.ask(spoken, true);
-            if let Some(Effect::Ask { voice, .. }) = ask.first_mut() {
-                *voice = note.voice;
+            if !asleep {
+                let mut ask = self.ask(spoken, true);
+                if let Some(Effect::Ask { voice, .. }) = ask.first_mut() {
+                    *voice = note.voice;
+                }
+                effects.extend(ask);
             }
-            effects.extend(ask);
             if note.ask.is_some() {
                 self.confirm_from = Some(Instant::now());
                 let name = note.ask.as_ref().map(|(name, _)| agents::title(name));
@@ -739,16 +743,14 @@ impl Core {
         Vec::new()
     }
 
-    /// The next text to say; a question that its agent dropped, for
-    /// example after a cancel, is gone.
-    fn next_note(&mut self) -> Option<Note> {
+    /// The next text to say, or the next question alone; a question that
+    /// its agent dropped, for example after a cancel, is gone.
+    fn next_note(&mut self, question: bool) -> Option<Note> {
         let closed = |n: &Note| n.ask.as_ref().is_some_and(|(_, a)| a.is_closed());
-        while let Some(note) = self.notes.pop_front() {
-            if !closed(&note) {
-                return Some(note);
-            }
-        }
-        None
+        self.notes.retain(|note| !closed(note));
+        let wanted = |n: &Note| !question || n.ask.is_some();
+        let at = self.notes.iter().position(wanted)?;
+        self.notes.remove(at)
     }
 
     /// The sub-agents by name, for the HUD.
@@ -1603,6 +1605,40 @@ mod tests {
 
     /// An always word is no bare yes to a question of a sub-agent, and a
     /// plain yes still answers one that only looks.
+    /// The agent sleeps and its person types with a helper: the question
+    /// shows with its keys, without a word, and what the helper says waits
+    /// until the agent wakes.
+    #[test]
+    fn a_question_of_a_helper_shows_while_the_agent_sleeps() {
+        let mut core = Core::new(Config::default());
+        call(&mut core, Call::Sleep);
+        let said = Input::Agent(agents::Event::Said {
+            voice: "ryan".into(),
+            text: "Fertig.".into(),
+        });
+        assert_eq!(core.handle(said), []);
+        let (answer, mut answered) = oneshot::channel();
+        let effects = core.handle(Input::Agent(agents::Event::Ask {
+            name: "coder".into(),
+            voice: "ryan".into(),
+            prompt: "Coder fragt: ls. Erlauben?".into(),
+            detail: "ls -la /home".into(),
+            physical: true,
+            answer,
+        }));
+        let [Effect::Confirm { physical: true, .. }] = effects[..] else {
+            panic!("{effects:?}");
+        };
+        assert_eq!(core.state(), State::Confirming);
+        wait_for_key(&mut core);
+        let effects = core.handle(Input::ConfirmKey(true));
+        assert_eq!(effects, [Effect::ConfirmDone(1)]);
+        assert_eq!(answered.try_recv(), Ok(true));
+        assert_eq!(core.state(), State::Sleeping);
+        let (effects, _) = call(&mut core, Call::Wake);
+        assert_eq!(asks(&effects), [(1, "Fertig.")]);
+    }
+
     #[test]
     fn an_always_word_does_not_answer_a_sub_agent_question() {
         let mut core = with_coder();
@@ -1616,12 +1652,12 @@ mod tests {
 
     /// A looping sub-agent: its new question replaces its old ones, a
     /// dropped question is not spoken, and the texts that wait are few.
-    /// Awake, it says the sentences one by one, but not the dropped
-    /// question.
+    /// They wait while the person speaks; then it says the sentences one by
+    /// one, but not the dropped question.
     #[test]
     fn the_texts_of_sub_agents_are_bounded() {
         let mut core = with_coder();
-        call(&mut core, Call::Sleep);
+        speak(&mut core, 10);
         let ask = |prompt: &str| {
             let (answer, rx) = oneshot::channel();
             let name = "coder".into();
@@ -1657,7 +1693,8 @@ mod tests {
         let texts: Vec<&str> = core.notes.iter().map(|n| n.text.as_str()).collect();
         assert_eq!(texts.last(), Some(&"Drei?"));
         core.notes.retain(|n| n.ask.is_some());
-        let (effects, _) = call(&mut core, Call::Wake);
+        let (effects, _) = call(&mut core, Call::Cancel);
+        assert_eq!(core.state(), State::Working);
         assert!(no_ask(&effects), "{effects:?}");
         assert!(core.notes.is_empty());
     }
