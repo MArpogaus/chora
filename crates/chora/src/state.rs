@@ -34,7 +34,7 @@ use smithay::wayland::security_context::{SecurityContext, SecurityContextState};
 use smithay::wayland::xdg_foreign::XdgForeignState;
 use smithay::{
     backend::input::InputTime,
-    desktop::{PopupManager, Window},
+    desktop::{PopupGrab, PopupManager, PopupUngrabStrategy, Window},
     input::{
         Seat, SeatState,
         keyboard::{KeyboardHandle, Keycode},
@@ -242,6 +242,8 @@ pub struct State {
     pub data_device_state: DataDeviceState,
     pub primary_selection_state: PrimarySelectionState,
     pub popups: PopupManager,
+    /// The newest grab of a popup, with which the core closes its menus.
+    pub popup_grab: Option<PopupGrab<Self>>,
     pub seat: Seat<State>,
 
     pub backend: Option<Backend>,
@@ -502,6 +504,7 @@ impl State {
             data_device_state: DataDeviceState::new::<Self>(&dh),
             primary_selection_state: PrimarySelectionState::new::<Self>(&dh),
             popups: PopupManager::default(),
+            popup_grab: None,
             seat_state,
             seat,
             display_handle: dh.clone(),
@@ -1316,6 +1319,7 @@ impl State {
         if self.lock.is_some() {
             self.scene.unfocus_node();
             let target = self.lock_focus();
+            self.close_grabbed_popups();
             keyboard.unset_grab(self);
             if keyboard.current_focus() != target {
                 keyboard.set_focus(self, target, SERIAL_COUNTER.next_serial());
@@ -1329,6 +1333,7 @@ impl State {
             if exclusive.is_none() && !node {
                 return;
             }
+            self.close_grabbed_popups();
             keyboard.unset_grab(self);
         }
         let window = self
@@ -1347,6 +1352,16 @@ impl State {
             keyboard.set_focus(self, target, SERIAL_COUNTER.next_serial());
         }
         self.release_pointer_constraint();
+    }
+
+    /// Closes the popups that hold the input, before their grab ends. A
+    /// popup that only lost its grab stays the topmost one for the
+    /// protocol, and the next menu of another program is then an error
+    /// that ends that program.
+    fn close_grabbed_popups(&mut self) {
+        if let Some(mut grab) = self.popup_grab.take() {
+            grab.ungrab(PopupUngrabStrategy::All);
+        }
     }
 }
 

@@ -434,7 +434,7 @@ grabs, the keyboard interactivity of `wlr-layer-shell` and
 and `text-input` with `input-method`. Activation requests of
 `xdg-activation` and of taskbars go to plugins as `surface.requested`. A
 layer surface that takes the keyboard exclusively, for example a launcher,
-has it from its first commit until it goes away, and it ends a popup grab.
+has it from its first commit until it goes away, and it closes an open menu.
 
 A click gives the keyboard to a layer surface that accepts it on demand,
 and ends the keyboard focus of a node.
@@ -520,7 +520,7 @@ The safety layer is the only built-in behavior (see
 - **Session lock.** The core enforces `ext-session-lock`. One client owns
   the lock; other clients cannot lock or unlock while it lives. While the
   session is locked, each output shows only its lock surface, or black.
-  Only the lock client gets input; popup and pointer grabs end, and plugin
+  Only the lock client gets input; menus close, pointer grabs end, and plugin
   grabs pause; a keyboard grab, for example of an input method, ends before
   each key. The core confirms the lock after each output showed a frame
   that it rendered under this lock. When the lock client crashes, the

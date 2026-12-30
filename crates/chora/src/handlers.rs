@@ -546,8 +546,9 @@ impl XdgShellHandler for State {
             }
             keyboard.set_focus(self, grab.current_grab(), serial);
             keyboard.set_grab(self, PopupKeyboardGrab::new(&grab), serial);
-            let grab = crate::input::PlaneGrab::popup(PopupPointerGrab::new(&grab));
-            pointer.set_grab(self, grab, serial, Focus::Keep);
+            let plane = crate::input::PlaneGrab::popup(PopupPointerGrab::new(&grab));
+            pointer.set_grab(self, plane, serial, Focus::Keep);
+            self.popup_grab = Some(grab);
         }
     }
 }
