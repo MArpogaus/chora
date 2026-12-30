@@ -647,9 +647,9 @@ impl State {
 
     /// Refreshes the pointer after a step of the animations, at most
     /// every `POINTER_REFRESH`: the loop can run far more often than
-    /// frames show.
+    /// frames show. The last step refreshes it always: no later step does.
     fn refresh_pointer_at(&mut self, now: Instant) {
-        if now - self.pointer_refreshed >= POINTER_REFRESH {
+        if now - self.pointer_refreshed >= POINTER_REFRESH || !self.scene.animating() {
             self.pointer_refreshed = now;
             self.refresh_pointer();
         }
@@ -2365,5 +2365,38 @@ mod tests {
         wm.ok(&mut core, "scene.apply", focus(Some("s2")));
         assert_eq!(keyboard(&core), Some(id(&second)));
         assert!(keyboard_handle.is_grabbed());
+    }
+
+    #[test]
+    fn the_last_step_of_an_animation_moves_the_pointer_to_what_lies_below() {
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut look = core.named("look");
+        let page = |id: &str| {
+            json!({"create": {"id": id, "parent": "root", "kind": "rect",
+                "props": {"size": [100, 100], "color": [1, 1, 1, 1]}}})
+        };
+        let pages = apply(&json!([page("below"), page("page")]));
+        look.ok(&mut core, "scene.apply", pages);
+        crate::input::move_pointer(&mut core.state, (50.0, 50.0).into(), InputTime::now());
+        let turn = apply(&json!([{"animate": {"id": "page", "duration": 10_000.0,
+            "props": {"transform": {"translate": [400, 0]}}}}]));
+        look.ok(&mut core, "scene.apply", turn);
+        look.ok(&mut core, "events.subscribe", json!({"events": []}));
+        look.events_now(&mut core);
+        let now = std::time::Instant::now();
+        core.state.pointer_refreshed = now + super::POINTER_REFRESH;
+        core.state.animated_at = now
+            .checked_sub(std::time::Duration::from_secs(20))
+            .expect("a machine that runs for 20 seconds");
+        core.state.advance_animations();
+        assert!(!core.state.scene.animating(), "that was the last step");
+        let nodes: Vec<Value> = look
+            .events_now(&mut core)
+            .into_iter()
+            .filter(|e| e["params"]["event"] == "pointer.entered")
+            .map(|e| e["params"]["node"].clone())
+            .collect();
+        assert_eq!(nodes, [json!("below")]);
     }
 }
