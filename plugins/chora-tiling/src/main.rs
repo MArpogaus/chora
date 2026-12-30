@@ -3580,7 +3580,7 @@ esac"#;
         assert_eq!(config["battery"]["format"], "Akku {capacity}%");
         let keys = config["custom/keys"]["exec"].as_str().unwrap_or_default();
         assert!(keys.contains("Tasten"), "{config}");
-        assert_eq!(config["clock"]["format"], "{:%a %d %b %I:%M %p}");
+        assert_eq!(config["clock"]["format"], "{:L%a %d %b %I:%M %p}");
         let english = panel_config("words-en", "24", "C");
         assert!(english["network"].is_null() && english["custom/keys"].is_null());
     }
@@ -3593,7 +3593,7 @@ esac"#;
             return;
         }
         let format = |hours: &str| panel_config("hours", hours, "C")["clock"]["format"].clone();
-        assert_eq!(format("12"), "{:%a %d %b %I:%M %p}");
+        assert_eq!(format("12"), "{:L%a %d %b %I:%M %p}");
         assert!(format("24").is_null(), "the format of the flavor has 24");
         assert!(format("null").is_null());
     }

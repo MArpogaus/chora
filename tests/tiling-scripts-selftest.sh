@@ -61,6 +61,26 @@ echo '{"modules-center": ["custom/clock"], "custom/clock": {"exec": "date"}, "ou
 own=$(jq -c '[.["modules-center"], .["custom/clock"].exec, .output]' "$work/run-own/chora-tiling-waybar.json" 2>&1)
 [ "$own" = '[["custom/clock"],"date",["*"]]' ] || fail "waybar.json of the config folder is not merged over the flavor, nor does it keep include and output: $own"
 
+fresh_runtime run-german
+cat >"$work/bin/waybar" <<'FAKE'
+#!/bin/sh
+cp "$2" "$SEEN"
+FAKE
+for hours in 24 12; do
+    sed "s/^call)/get) echo $hours ;;\n&/" "$work/bin/choractl" >"$work/clock-choractl"
+    mkdir -p "$work/clock"
+    install -m 755 "$work/clock-choractl" "$work/clock/choractl"
+    SEEN=$work/seen.json PATH=$work/clock:$work/bin:$PATH XDG_RUNTIME_DIR=$work/run-german HOME=$work/home \
+        timeout 20 sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >"$work/german.out" 2>&1
+    format=$(jq -r '.clock.format // empty' "$work/seen.json")
+    [ -n "$format" ] || format=$(sed -n 's/^ *"format": "\({:.*%H:%M}\)".*/\1/p' "$flavor/waybar/config.jsonc")
+    case $format in
+    "{:L%a "*) ;;
+    *) fail "the clock of $hours hours has the English names of the days in every language: $format" ;;
+    esac
+done
+printf '#!/bin/sh\nexit 0\n' >"$work/bin/waybar"
+
 fresh_runtime run-wallpaper
 (
     umask 022
