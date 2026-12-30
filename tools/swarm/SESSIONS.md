@@ -37,10 +37,10 @@ Run the ratchets after each combination, before the push. What runs per frame is
 | text-size | design agreed: 100, 125, 150; no GSettings; scale on the root group, text sharp in the core (49 lines) | all |
 | space-two | steps 1 to 3 drafted, tip 7f42d7c8 | step 4 a window on each screen; merges swarm/construct when that is done; the burn on a change of screen is unproven |
 
-On dev since 21:42: groups 1 to 5 = c32eefafa. **Group 6 = 65dab0a2f** (services, input, outputs and render whole, xp, ipc, session, the endless redraw), on
-the session branch, base of every `swarm/AREA-2`. **Group 7 = branch hold/g7, local, on it:** session whole, services whole, input F3 and M, xp to 0838ff80, ipc whole,
-clipboard to fe395d1c, programs-space whole; `client.rs` split off state.rs.
-Group 8, asked for rebased branches: tiling (22 commits read, all good; plus e857a80fb), input-2 139a40ec (Super+question), rest-2, desk (21 commits, fold the pairs),
-clipboard c4e8f22b. Group 9: construct (head 9932ad95, read up to 570a9e75), mc-2 (head 183602cc8), then text-size-2, space-two (merges construct-2).
+On dev since 22:52: groups 1 to 6 = **65dab0a2f**, base of every `swarm/AREA-2`. **Group 7 = hold/g7 = 6832d8245**, all local checks green, to the session branch after dev's run.
+**Group 8 = hold/g8** on it: input 139a40ec5, xp a8a9cdb8d, rest (11), desk-2 (15, without the German names of xp), tiling-2 (18; its clock commit is desk's), two repairs of mine.
+**Group 9:** construct-2 (plus the click on a face in flight), mc-2, space-two (merges construct-2), text-size (merges both), clipboard (link into a running browser). All read and accepted.
+New areas since 22:46, faults only: render: one draw list per frame; outputs: a random walk over screens; ipc: the update from rc.3 and back (retired keys are ignored and named: my decision);
+session: each sentence of the docs tried; services: a day with the agent; tiling: replay of Beatrix and Una. Left out for good: clipboard d914d746, c4e8f22b.
 Some sessions may push only their first branch: they merge the base into it, without force.
 For the live check of the owner: two screens with printing windows (space-two: +71 % per frame against a black second screen; shaders went once with the normal frame limit).
