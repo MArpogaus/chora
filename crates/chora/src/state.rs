@@ -1363,7 +1363,6 @@ impl State {
         }
 
         if self.lock.is_some() {
-            self.scene.unfocus_node();
             let target = self.lock_focus();
             self.close_grabbed_popups();
             keyboard.unset_grab(self);
