@@ -3439,6 +3439,29 @@ echo "Volume: 0.40""#;
         assert_eq!(told, ["Volume 40%", "No sound", "Volume 40%"]);
     }
 
+    /// While no answer comes the script asks again, but not when the waybar
+    /// that ran it is gone.
+    #[test]
+    fn a_volume_without_an_answer_ends_with_its_waybar() {
+        let wpctl = r#"echo asked >>"$(dirname "$0")/asked"; exit 124"#;
+        let monitor = r#"echo '    "type": "PipeWire:Interface:Node",'; exec sleep 60"#;
+        let bin = bin("gone", false, &[("wpctl", wpctl), ("pw-dump", monitor)]);
+        let asked = || std::fs::read_to_string(bin.join("asked")).unwrap_or_default();
+        let mut script = command(&bin, "volume.sh", &[], "C")
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("sh runs");
+        let start = Instant::now();
+        while asked().lines().count() < 2 && start.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        crate::theme::signal(script.id(), "TERM");
+        let _ = script.wait();
+        let before = asked().lines().count();
+        std::thread::sleep(Duration::from_secs(6));
+        assert_eq!((before, asked().lines().count()), (2, 2));
+    }
+
     /// The bar started 22 processes a second at rest: each module asked every
     /// 1 to 5 seconds. Now the signals tell of a change, and a module asks
     /// again every 30 seconds.

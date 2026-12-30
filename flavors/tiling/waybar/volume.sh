@@ -58,6 +58,7 @@ setpriv --pdeathsig TERM pw-dump --monitor 2>/dev/null | while IFS= read -r line
         tell
         while [ "$now" = "$(say "$unavailable" "$hung")" ]; do
             sleep 5
+            kill -0 "$$" 2>/dev/null || exit 0
             tell
         done
         ;;
