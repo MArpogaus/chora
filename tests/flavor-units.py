@@ -6,7 +6,8 @@ Usage: tests/flavor-units.py   (from any directory; exits 1 on a gap)
 Each look has a target in flavors/*/ and two sessions of the login screen,
 with and without uwsm. The target wants units of its own flavor only, and
 among them the look, chora-notify, the one server of notices, the assistant,
-the lock before sleep (idle.sh) and X11 programs: chora-flavor gives every session a DISPLAY, which nothing
+the lock before sleep (idle.sh), the question for the password of an
+administrator (polkit.sh) and X11 programs: chora-flavor gives every session a DISPLAY, which nothing
 serves without the last one. The collectors of chora-mc run in its session,
 as its pages stay empty without them, and run as mc starts again and as the
 machine wakes. The start of mc in README.md, which is
@@ -19,7 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOOKS = ("construct", "mc", "tiling", "xp")
 NEEDS = ("/usr/bin/chora-notify", "/usr/bin/chora-assistant", "/usr/libexec/chora/chora-xwayland")
-LOCK = "ExecStart=/bin/sh /usr/share/chora/flavors/shared/idle.sh"
+SHARED = "ExecStart=/bin/sh /usr/share/chora/flavors/shared/"
+SCRIPTS = {"idle.sh": "nothing locks before sleep", "polkit.sh": "nothing asks for the password of an administrator"}
 COLLECTORS = ("morning.py", "system.py")
 
 
@@ -58,8 +60,8 @@ def gaps(look):
     bad = [f"{look}: no unit {unit.name}" for unit in units if not unit.is_file()]
     runs = {program for unit in units if unit.is_file() for program in programs(unit)}
     needs = [f"/usr/bin/chora-{look}", *NEEDS]
-    if not any(LOCK in unit.read_text().splitlines() for unit in units if unit.is_file()):
-        bad.append(f"{look}: nothing locks before sleep")
+    lines = {line for unit in units if unit.is_file() for line in unit.read_text().splitlines()}
+    bad += [f"{look}: {gap}" for script, gap in SCRIPTS.items() if SHARED + script not in lines]
     if look == "mc":
         needs += [f"/usr/share/chora/mc/collectors/{name}" for name in COLLECTORS]
         bad += stale(target.parent)

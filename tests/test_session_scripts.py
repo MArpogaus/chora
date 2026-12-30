@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The scripts of a session: the lock, the log out, the next login and its view.
+"""The scripts of a session: the lock, the password, the log out, the next login
+and its view.
 
-flavors/shared/power.sh and idle.sh and dist/session/chora-session and
+flavors/shared/power.sh, idle.sh and polkit.sh, and dist/session/chora-session and
 chora-flavor run with stand-ins of the programs of the system in a
 folder of the test. The stand-in of swaylock covers the screen until it gets
 SIGUSR1, as the real one does, and writes one line for each start.
@@ -187,6 +188,16 @@ class Idle(Scripts):
         self.assertIn("swaylock ist nicht installiert", self.lines("calls")[-1])
         (self.fakes / "no-core").touch()
         self.assertEqual(self.idle(**self.only()), 1, "the unit does not try again")
+
+
+class Polkit(Scripts):
+    """The window that asks for the password of an administrator."""
+
+    def test_the_agent_that_is_installed_starts(self):
+        self.assertEqual(self.run_script(SHARED / "polkit.sh"), 0)
+        self.fake("polkit-mate-authentication-agent-1", "#!/bin/sh\necho agent >>\"$FAKES/calls\"\nexit 3\n")
+        self.assertEqual(self.run_script(SHARED / "polkit.sh"), 3, "the unit does not see that the agent ended")
+        self.assertEqual(self.lines("calls"), ["agent"])
 
 
 SYSTEMCTL = """#!/bin/sh
