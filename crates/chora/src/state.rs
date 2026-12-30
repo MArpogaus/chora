@@ -1344,9 +1344,22 @@ impl State {
             exclusive.or(clicked).or(window)
         };
         if keyboard.current_focus() != target {
-            keyboard.set_focus(self, target, SERIAL_COUNTER.next_serial());
+            let serial = self.enter_serial(target.as_ref());
+            keyboard.set_focus(self, target, serial);
         }
         self.release_pointer_constraint();
+    }
+
+    /// The serial of the keyboard enter of `target`: that of the real button
+    /// press that is still down when its client got that press, for the press
+    /// brings the window into use. A client that starts a drag with the newest
+    /// serial that it has, as GTK does, then names its press. Every other
+    /// enter has a serial of its own.
+    fn enter_serial(&self, target: Option<&WlSurface>) -> Serial {
+        self.last_real_button
+            .map(|(press, _)| press)
+            .filter(|press| target.is_some_and(|t| self.pressed(t, *press)))
+            .unwrap_or_else(|| SERIAL_COUNTER.next_serial())
     }
 }
 

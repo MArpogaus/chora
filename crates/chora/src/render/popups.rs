@@ -522,6 +522,73 @@ fn a_drag_started_with_the_press_of_another_client_is_cancelled() {
     assert!(!windows.0.state.client_drag);
 }
 
+fn focus(windows: &mut Windows, surface: &str) {
+    let focus = json!({"commands": [{"focus": {"surface": surface}}]});
+    windows.6.ok(&mut windows.0, "scene.apply", focus);
+    windows.1.roundtrip(&mut windows.0);
+}
+
+/// GTK starts a drag with the newest serial that it got: in a window that a
+/// press brings into use, that of the keyboard enter after the press.
+#[test]
+fn a_drag_with_the_enter_that_the_press_caused_starts() {
+    let mut windows = two_windows_in_a_context();
+    focus(&mut windows, "s2");
+    press_on_source(&mut windows, false);
+    focus(&mut windows, "s1");
+    let serial = windows.1.enter_serial();
+    windows.1.start_drag(&mut windows.0, &windows.2, serial);
+    assert!(windows.0.state.client_drag, "the enter is of this press");
+}
+
+#[test]
+fn a_drag_with_an_enter_from_before_the_press_is_refused() {
+    let mut windows = two_windows_in_a_context();
+    focus(&mut windows, "s1");
+    let serial = windows.1.enter_serial();
+    press_on_source(&mut windows, false);
+    windows.1.start_drag(&mut windows.0, &windows.2, serial);
+    assert!(!windows.0.state.client_drag, "the enter is older");
+}
+
+#[test]
+fn a_drag_with_an_enter_after_the_release_is_refused() {
+    let mut windows = two_windows_in_a_context();
+    press_on_source(&mut windows, false);
+    release_on(&mut windows);
+    focus(&mut windows, "s1");
+    let serial = windows.1.enter_serial();
+    windows.1.start_drag(&mut windows.0, &windows.2, serial);
+    assert!(!windows.0.state.client_drag, "no button is down");
+}
+
+#[test]
+fn a_drag_with_the_enter_of_an_injected_press_is_refused() {
+    let mut windows = two_windows_in_a_context();
+    press_on_source(&mut windows, true);
+    focus(&mut windows, "s1");
+    let serial = windows.1.enter_serial();
+    windows.1.start_drag(&mut windows.0, &windows.2, serial);
+    assert!(!windows.0.state.client_drag, "nobody pressed");
+}
+
+#[test]
+fn the_enter_of_a_client_that_got_no_press_tells_nothing_of_the_press() {
+    let mut windows = two_windows_in_a_context();
+    let mut other = Wayland::connect(&mut windows.0);
+    let window = other.toplevel(&mut windows.0, "other");
+    other.attach(&mut windows.0, &window, (100, 80));
+    let attach = json!({"commands": [{"attach": {"surface": "s3", "parent": "eye"}}]});
+    windows.6.ok(&mut windows.0, "scene.apply", attach);
+    let press = press_on_source(&mut windows, false);
+    focus(&mut windows, "s3");
+    other.roundtrip(&mut windows.0);
+    let serial = other.enter_serial();
+    assert_ne!(serial, press, "the enter has a serial of its own");
+    other.start_drag(&mut windows.0, &window, serial);
+    assert!(!windows.0.state.client_drag, "the press is not its");
+}
+
 #[test]
 fn a_drag_started_at_an_injected_press_is_cancelled() {
     let mut windows = two_windows_in_a_context();
