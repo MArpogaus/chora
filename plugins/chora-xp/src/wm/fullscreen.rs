@@ -17,10 +17,7 @@ impl Wm {
         let Some(i) = self.index(surface) else {
             return commands;
         };
-        if !self.windows[i].shown {
-            let [x, y, ..] = self.home();
-            self.windows[i].pos = [x, y];
-        }
+        self.start_at_home(i);
         let active = self.is_active(surface);
         let w = &mut self.windows[i];
         if let Some(screen) = self.screens.at(w.rect()) {
