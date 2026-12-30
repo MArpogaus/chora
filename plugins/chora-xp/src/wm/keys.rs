@@ -463,8 +463,28 @@ impl Wm {
         self.choose_switched()
     }
 
+    /// Gives the keyboard to a window that shows before anything else is
+    /// sent or drawn: what a person types right after the choice of a window
+    /// must not land in the window that they left.
+    fn keyboard_first(&mut self, surface: &str) {
+        let shows = (self.index(surface))
+            .map(|i| &self.windows[i])
+            .is_some_and(|w| w.shown && !w.minimized && w.desktop == self.desktop);
+        if shows
+            && let Err(err) = self
+                .rt
+                .conn
+                .apply(vec![chora_kit::wm::focus::give(surface)])
+        {
+            chora_kit::runtime::report(crate::wm::NAME, &err);
+        }
+    }
+
     /// Activates the window that the switcher marks, and closes it.
     pub(super) fn choose_switched(&mut self) -> Vec<Command> {
+        if let Some(chosen) = self.switcher.as_ref().map(|s| s.chosen().to_owned()) {
+            self.keyboard_first(&chosen);
+        }
         let Some(switcher) = self.end_switch() else {
             return Vec::new();
         };

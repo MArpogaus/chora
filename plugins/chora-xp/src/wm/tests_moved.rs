@@ -497,6 +497,30 @@ mod keys {
         assert!(chosen.is_some(), "a window was chosen");
     }
 
+    /// Letters typed right after Alt+Tab belong to the chosen window: once
+    /// Alt goes up, the keyboard is the first thing that xp sends, before
+    /// it gives a key back, tells the others or draws.
+    #[test]
+    fn the_keyboard_moves_before_the_switcher_closes() {
+        let core = chora_kit::testing::FakeCore::start();
+        let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = calls.clone();
+        core.respond(move |method, params| {
+            log.lock().unwrap().push(format!("{method} {params}"));
+            None
+        });
+        let mut wm = wm_on_kit_core(&core, "alt-tab-first");
+        own_window(&mut wm, "s1");
+        own_window(&mut wm, "s2");
+        wm.key("Alt+Tab");
+        let chosen = wm.switcher.as_ref().unwrap().chosen().to_owned();
+        calls.lock().unwrap().clear();
+        wm.key_released("Alt+Tab");
+        let first = calls.lock().unwrap().first().cloned().unwrap_or_default();
+        let given = first.starts_with("scene.apply") && first.contains("focus");
+        assert!(given && first.contains(&chosen), "{first}");
+    }
+
     /// The construct holds Alt+Tab over a face of its cube and asks for the
     /// same switcher with `xp.switch`.
     #[test]
