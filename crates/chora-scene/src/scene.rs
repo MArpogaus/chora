@@ -15,6 +15,7 @@ use imbl::OrdMap;
 
 mod checks;
 mod commands;
+mod rest;
 mod tree;
 
 use checks::{backdrop_units, check_forward, check_meta, check_props, strip};

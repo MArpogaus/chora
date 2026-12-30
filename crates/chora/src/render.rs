@@ -922,6 +922,7 @@ fn node_elements<R: MeshRenderer>(
             &parts.assets.texts,
             renderer,
             placed.node,
+            parts.scene.resting_scale(&placed.node.id),
             &Placement {
                 origin: offset,
                 scale: (sx, sy),
