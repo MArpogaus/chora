@@ -21,6 +21,7 @@ mod ipc;
 mod layers;
 mod lock;
 mod log;
+mod menus;
 mod mesh;
 mod methods;
 mod offscreen;
