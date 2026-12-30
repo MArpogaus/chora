@@ -98,7 +98,7 @@ card, mc in its margin column. `Up` and `Down` choose a row, `Left` and
 `Right` change it, `Enter` takes the other word or the next program or
 mutes, `Esc` or the same
 key closes them; the pointer takes a word or a place on the track of the
-volume. A change is saved in `settings.yaml` and every look follows at once;
+volume, and in tiling the button Mute beside it. A change is saved in `settings.yaml` and every look follows at once;
 the microphone is not in that file, which a helper can change.
 
 xp keeps the dialogs of XP: there `Super+comma` opens the Control Panel, and
@@ -502,7 +502,7 @@ later `settings.set` or `settings.reload` leaves it as it is.
 | `set_layout`, `get_layout` | see [API](api.md#plugin-methods) | the layout of the current tag |
 | `next_layout` | none | `next_layout` of the bindings: the next layout of the current tag, and shows the layout chip |
 | `show_keys` | none | `MOD+F1` and `MOD+slash`: shows the key list, or hides it |
-| `show_settings` | none | `MOD+s` and `MOD+comma`: shows the settings of every view, or hides them |
+| `show_settings` | `row`, none by default | `MOD+s` and `MOD+comma`: shows the settings of every view, or hides them; with a `row` (`look`, `sound`, `clock`, `motion`, `terminal` or `hears`) it shows them with that row chosen, as the volume word of the bar does |
 | `show_helper` | none | as `MOD+a` (`run: chora-chat`) does: opens the chat with the helper and gives its field the keyboard; the helper word of the bar calls it, and the click that did so counts as the act of the person |
 | `hide_keys` | none | hides the key list or the settings when they show, else nothing; the Apps list (`chora-tiling --launch fuzzel`) and the power menu call it before they open, so one overlay shows at a time |
 | `get_tags` | none, see [API](api.md#plugin-methods) | the tags of each output, for a panel |
@@ -2007,8 +2007,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   `Muted` or `No sound`; the tooltip of `No sound` says
   why: `wpctl not found`, `No output device` or `No answer`, in German
   with a German locale. Its width stays the same at each level, so no
-  other word moves. A click mutes or unmutes, and the wheel changes
-  the volume.
+  other word moves. A click opens the settings at the row of the sound,
+  with its slider and the button Mute, and the wheel changes the volume.
   The helper module runs `waybar/helper.sh` every 2 seconds, which prints
   the word of `chora-chat --door`: `No helper`, or the name and the state
   of a helper, such as `coder · idle`. A click opens the chat.
