@@ -21,6 +21,7 @@ use chora_kit::{
     launcher::HELPER_PROGRAM,
     notice::{self, Notice, Urgency},
     rows::Terminals,
+    words::{Language, Word, say},
 };
 
 /// How far the right edge of the volume popup reaches past the left edge
@@ -489,8 +490,17 @@ impl Wm {
         let commands = self.configure();
         if let Err(err) = self.settings.save() {
             crate::log::log_error!("the change applies but is not saved: {err}");
+            self.tell_not_saved();
         }
         commands
+    }
+
+    /// Tells the person that a setting ends with the session.
+    fn tell_not_saved(&mut self) {
+        let word = |word, file: &str| say(Language::of_session(), word, &[("file", file)]);
+        let file = self.settings.file().file_name().unwrap_or_default();
+        let body = word(Word::NotSavedFile, &file.to_string_lossy());
+        self.notice(None, &word(Word::NotSaved, ""), &body, -1);
     }
 
     /// Applies the settings; the desktop and the panel follow with their
