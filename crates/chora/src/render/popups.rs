@@ -615,6 +615,35 @@ fn an_injected_move_during_a_real_drag_cancels_it() {
     assert!(!windows.0.state.client_drag);
 }
 
+/// Only in the test mode of `--test-injected-press-is-real`; without it an
+/// injected move cancels a drag ([`an_injected_move_during_a_real_drag_cancels_it`]).
+#[test]
+fn injected_input_of_the_test_mode_drags_and_drops() {
+    let mut windows = two_windows_in_a_context();
+    windows.0.state.injected_press_is_real = true;
+    let grant = json!({"client": "agent", "capabilities": ["input.inject"]});
+    windows.0.admin().ok(&mut windows.0, "grants.set", grant);
+    let mut agent = windows.0.named("agent");
+    let mut send = |core: &mut Core, event: serde_json::Value| {
+        agent.ok(core, "input.inject", json!({"events": [event]}));
+    };
+    let at = |point: Point<f64, Logical>| json!({"pointer_move": {"position": [point.x, point.y]}});
+    send(&mut windows.0, at((windows.4)(50.0, 40.0)));
+    let press = json!({"button": {"state": "pressed", "hold": true}});
+    send(&mut windows.0, press);
+    windows.1.roundtrip(&mut windows.0);
+    let serial = pressed(&windows.1.take_pointer_events());
+    windows.1.start_drag(&mut windows.0, &windows.2, serial);
+    send(&mut windows.0, at((windows.5)(30.0, 50.0)));
+    send(&mut windows.0, at((windows.5)(60.0, 40.0)));
+    windows.1.roundtrip(&mut windows.0);
+    windows.1.roundtrip(&mut windows.0);
+    send(&mut windows.0, json!({"button": {"state": "released"}}));
+    windows.1.roundtrip(&mut windows.0);
+    let events = windows.1.take_dnd_events();
+    assert!(events.contains(&DndEvent::Drop), "{events:?}");
+}
+
 #[test]
 fn a_second_start_with_the_same_serial_keeps_the_drag() {
     let mut windows = two_windows_in_a_context();
