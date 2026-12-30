@@ -5,6 +5,7 @@ Usage: python3 -I tests/test_morning.py [-v]
 """
 
 import importlib.util
+import json
 import mailbox
 import pathlib
 import sys
@@ -94,6 +95,20 @@ class Org(unittest.TestCase):
         self.assertEqual(footer[1]["lines"], [])
         self.assertEqual(morning.agenda([])[0][1]["lines"], [], "a file with nothing today")
 
+    def test_a_file_that_is_not_utf_8_keeps_its_day(self):
+        """One umlaut in Latin-1 ended the collector, and the pages stayed empty."""
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.dict(morning.os.environ, CHORA_NOW="1796370120"):
+            path = pathlib.Path(tmp) / "a.org"
+            path.write_bytes("* Grüße\n  <2026-12-04 Fri 09:30>\n".encode("latin-1"))
+            self.assertEqual(morning.org_day([path]), ["09:30\tGr\ufffd\ufffde"])
+
+    def test_a_reading_list_that_is_not_utf_8_shows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "reading.md"
+            path.write_bytes("- Grüße\n".encode("latin-1"))
+            with unittest.mock.patch.dict(morning.os.environ, MC_READING=str(path)):
+                self.assertEqual(morning.reading(), ["Gr\ufffd\ufffde"])
+
     def test_a_file_that_is_not_there_is_no_agenda(self):
         self.assertIsNone(morning.org_day(["/nonexistent.org"]))
 
@@ -117,6 +132,17 @@ class Mail(unittest.TestCase):
             self.write(box, "new", "C <c@x.org>", "Fri, 04 Dec 2026 08:00:00 +0100")
             self.assertEqual(morning.mail_of_files(path), ("Mail, 2 new", ["C: new", "A: old"]))
 
+    def test_a_header_in_a_wrong_or_unknown_charset_shows(self):
+        """One such mail, common in spam, ended the collector before it sent the agenda."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "Maildir"
+            box = mailbox.Maildir(path)
+            for subject in (b"=?utf-8?Q?Gr=FC=DFe?=", b"=?foo-8?Q?x?="):
+                box.add(b"From: A <a@x.org>\nSubject: " + subject + b"\n\nbody\n")
+            title, lines = morning.mail_of_files(path)
+        self.assertEqual(title, "Mail, 2 new")
+        self.assertEqual(sorted(lines), ["A: =?foo-8?Q?x?=", "A: Gr\ufffd\ufffde"])
+
     def test_an_mbox_file_shows_what_has_no_read_flag(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "inbox"
@@ -132,6 +158,22 @@ class Mail(unittest.TestCase):
         title, lines = morning.mail_of_files("/nonexistent/Maildir")
         self.assertEqual(title, "Mail")
         self.assertIn("/nonexistent/Maildir", lines[0])
+
+
+class Main(unittest.TestCase):
+    def test_the_agenda_goes_out_before_the_other_sources_are_read(self):
+        """A source that fails takes the appointments of nobody."""
+        sent = []
+        with (
+            unittest.mock.patch.object(morning.sys, "argv", ["morning.py", "--agenda"]),
+            unittest.mock.patch.object(morning, "day", return_value=["09:30\tStandup"]),
+            unittest.mock.patch.object(morning, "weather", side_effect=ValueError),
+            unittest.mock.patch.object(morning, "run", lambda *args, **_: sent.append(json.loads(args[-1])) or ""),
+            self.assertRaises(ValueError),
+        ):
+            morning.main()
+        self.assertEqual(sent[0]["panel"], "today")
+        self.assertEqual(sent[0]["lines"], ["09:30\tStandup"])
 
 
 if __name__ == "__main__":
