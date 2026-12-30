@@ -507,6 +507,20 @@ fn a_failed_accept_on_a_sandbox_socket_ends_no_session() {
     creator.roundtrip(&mut core);
 }
 
+#[test]
+fn a_client_socket_without_descriptors_serves_a_new_program_later() {
+    let test = "a_client_socket_without_descriptors_serves_a_new_program_later";
+    if !alone(&format!("ipc::clients::tests::{test}")) {
+        return;
+    }
+    let (mut core, dir) = socket_dir("accept");
+    let mut admin = core.admin();
+    let created = admin.ok(&mut core, "clients.create", json!({"name": "agent"}));
+    let path = PathBuf::from(created["wayland"].as_str().unwrap());
+    out_of_descriptors(&mut core, &path);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// The main socket keeps the idle globals and the security context
 /// manager, and a sandbox keeps the idle globals.
 ///

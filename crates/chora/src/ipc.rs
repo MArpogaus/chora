@@ -14,13 +14,14 @@ use std::{
         net::{UnixListener, UnixStream},
     },
     path::{Path, PathBuf},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
 use crate::{
     output::output_area,
     render::{bounding_box_from, projected_box, window_rect},
-    state::State,
+    state::{ClientState, State},
     uploads::Uploads,
 };
 use chora_scene::{
@@ -42,6 +43,7 @@ use smithay::{
         timer::{TimeoutAction, Timer},
     },
     reexports::rustix::{net::sockopt::socket_peercred, process::Pid},
+    reexports::wayland_server::ListeningSocket,
 };
 
 mod clients;
@@ -817,6 +819,17 @@ impl State {
                 }
             }
         }
+    }
+
+    /// Accepts every waiting client of the Wayland socket.
+    pub fn accept_clients(&mut self, socket: &ListeningSocket) -> std::io::Result<()> {
+        while let Some(stream) = socket.accept()? {
+            let data = Arc::new(ClientState::default());
+            if let Err(err) = self.display_handle.insert_client(stream, data) {
+                tracing::warn!(?err, "a wayland client failed to connect");
+            }
+        }
+        Ok(())
     }
 
     /// Lets a listener rest for a second, after an accept that failed: the

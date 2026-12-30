@@ -1,12 +1,12 @@
 //! The state of the compositor.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashMap,
     ffi::OsString,
     os::fd::AsFd as _,
     rc::Rc,
-    sync::{Arc, PoisonError, atomic::AtomicU32},
+    sync::{PoisonError, atomic::AtomicU32},
     time::Instant,
 };
 
@@ -679,19 +679,19 @@ impl State {
             .map_err(std::io::Error::other)?;
         self.socket_name = OsString::from(name);
         let source = Generic::new(socket, Interest::READ, Mode::Level);
-        self.loop_handle
-            .insert_source(source, |_, socket, state| {
-                while let Ok(Some(stream)) = socket.accept() {
-                    if let Err(err) = state
-                        .display_handle
-                        .insert_client(stream, Arc::new(ClientState::default()))
-                    {
-                        tracing::warn!(?err, "a wayland client failed to connect");
-                    }
+        let own = Rc::new(Cell::new(None));
+        let token = own.clone();
+        let inserted = self
+            .loop_handle
+            .insert_source(source, move |_, socket, state| {
+                if let Err(err) = state.accept_clients(socket) {
+                    tracing::warn!("accepting fails, pausing for a second: {err}");
+                    state.pause_listener(own.get());
                 }
                 Ok(PostAction::Continue)
             })
             .map_err(|err| std::io::Error::other(err.to_string()))?;
+        token.set(Some(inserted));
         Ok(())
     }
 
@@ -1500,7 +1500,7 @@ mod tests {
     };
 
     use crate::testing::{
-        Client, Core,
+        Client, Core, TempDir, alone, out_of_descriptors,
         wayland::{LayerSurface, Toplevel, Wayland},
     };
 
@@ -1933,6 +1933,18 @@ mod tests {
         for button_state in [ButtonState::Pressed, ButtonState::Released] {
             crate::input::press_button(&mut core.state, 272, button_state, InputTime::now(), false);
         }
+    }
+
+    #[test]
+    fn a_core_without_descriptors_serves_a_new_program_later() {
+        if !alone("state::tests::a_core_without_descriptors_serves_a_new_program_later") {
+            return;
+        }
+        let dir = TempDir::new("main-accept");
+        let mut core = Core::new();
+        core.state.listen_in(dir.path()).unwrap();
+        let path = dir.path().join(&core.state.socket_name);
+        out_of_descriptors(&mut core, &path);
     }
 
     #[test]
