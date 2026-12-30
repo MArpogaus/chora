@@ -300,7 +300,7 @@ impl Construct {
         let to = if on {
             let before = off_the_seat.unwrap_or(size);
             self.full.entry(surface.into()).or_insert(before);
-            [self.lens.w, self.lens.h]
+            self.size_of_its_screen(surface)
         } else {
             (self.full.remove(surface)).unwrap_or(off_the_seat.unwrap_or(size))
         };

@@ -68,6 +68,31 @@ impl Construct {
         self.panes.iter().position(is)
     }
 
+    /// The size of the screen that shows the window `surface` in full view:
+    /// of the other one that has it, else of the one in use.
+    pub(crate) fn size_of_its_screen(&self, surface: &str) -> [f64; 2] {
+        let held = (self.rests.list.iter()).find(|rest| rest.window() == Some(surface));
+        let lens = held.map_or(&self.lens, |rest| &rest.lens);
+        [lens.w, lens.h]
+    }
+
+    /// The screen of a resting camera has the size `now` instead of `was`:
+    /// the window in full view there that filled it fills it again.
+    pub(crate) fn fit_held(
+        &mut self,
+        name: &str,
+        [was, now]: [[f64; 2]; 2],
+    ) -> Result<(), ClientError> {
+        let same = |a, b| follows_buffer(a, b).is_none();
+        let window = self.rests.on(name).and_then(Rest::window);
+        let filled = |p: &Pane| p.window() == window && same(p.size, was);
+        let held = window.and_then(|_| self.panes.iter().position(filled));
+        match held.filter(|_| !same(was, now)) {
+            Some(i) => self.size_pane(i, now),
+            None => Ok(()),
+        }
+    }
+
     /// The commands of a change of the screens for the windows in full view:
     /// the one that the person leaves on `left` stays there, and the one of
     /// the camera that they take over comes with the space.
@@ -181,7 +206,8 @@ impl Construct {
         let same = |a, b| follows_buffer(a, b).is_none();
         let filled = |rest: &Rest| same(pane.size, [rest.lens.w, rest.lens.h]);
         let fits = same(pane.size, here) || !self.rests.list.iter().any(filled);
-        if fits || !pane.attached || self.seated(&pane.name) {
+        let own_size = self.loose.contains(&pane.source) && !self.full.contains_key(&pane.source);
+        if fits || own_size || !pane.attached || self.seated(&pane.name) {
             return Ok(());
         }
         self.panes[i].size = here;

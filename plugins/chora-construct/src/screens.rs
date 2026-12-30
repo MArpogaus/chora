@@ -6,7 +6,8 @@
 //!
 //! The change waits until the camera of the person rests: a flight, a walk
 //! and a step of the cube end first, and the camera leaves the face that it
-//! is in, or the window that the person takes along. The lists close. While the hand holds a pane, the
+//! is in, the view of all windows, or the window that the person takes
+//! along. The lists close. While the hand holds a pane, the
 //! space or the cube nothing changes, and the wish is dropped.
 
 use super::{
@@ -174,6 +175,9 @@ impl Construct {
     pub(crate) fn follow_the_wish(&mut self) -> Result<(), ClientError> {
         if self.rests.wish.is_none() || self.glide.is_some() || self.cube_turns() {
             return Ok(());
+        }
+        if self.overview.is_some() {
+            return self.leave_overview();
         }
         if self.cube_in_use() {
             return self.mode_act(Act::StepBack, crate::modes::By::Person);

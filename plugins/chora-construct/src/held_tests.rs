@@ -292,3 +292,83 @@ fn a_click_on_a_picture_beside_a_window_in_full_view_flies_into_that_pane() {
     assert_eq!(used(&construct), "one");
     assert_eq!(construct.inside().as_deref(), Some("s2"));
 }
+
+/// A program on the screen that is not in use fills its own one.
+#[test]
+fn a_window_that_asks_for_full_screen_fills_the_screen_that_has_it() {
+    let (mut construct, core, screens) = both("held-full");
+    let mut wide = screen("one", 0);
+    wide.size = [1600, 900];
+    screens.lock().unwrap()[0] = wide.clone();
+    construct
+        .event(Event::OutputChanged { output: wide })
+        .unwrap();
+    construct.full_screen("s1", true).unwrap();
+    assert!((construct.panes[0].size[0] - 1600.0).abs() < 1e-9);
+    let place = node(&core, "s1").unwrap().props.transform.translation_2d();
+    assert_eq!(place, (0.0, 0.0));
+    fly(&mut construct, 0);
+    assert!((construct.panes[0].size[0] - 800.0).abs() < 1e-9);
+    assert!(construct.full.contains_key("s1"), "still in full screen");
+}
+
+#[test]
+fn a_window_that_fills_the_other_screen_follows_its_size() {
+    let (mut construct, core, screens) = both("held-resized");
+    construct.size_pane(0, [800.0, 600.0]).unwrap();
+    let mut wide = screen("one", 0);
+    wide.size = [1600, 900];
+    screens.lock().unwrap()[0] = wide.clone();
+    construct
+        .event(Event::OutputChanged { output: wide })
+        .unwrap();
+    assert!((construct.panes[0].size[0] - 1600.0).abs() < 1e-9);
+    let place = node(&core, "s1").unwrap().props.transform.translation_2d();
+    assert_eq!(place, (0.0, 0.0));
+}
+
+#[test]
+fn a_dialog_keeps_its_own_size_on_every_screen() {
+    let (mut construct, core, screens, _) = started("held-dialog", true);
+    let mut wide = screen("two", 800);
+    wide.size = [640, 400];
+    screens.lock().unwrap()[1] = wide.clone();
+    construct
+        .event(Event::OutputChanged { output: wide })
+        .unwrap();
+    with_window(&mut construct, &core);
+    construct.loose.insert("s1".into());
+    fly(&mut construct, 0);
+    assert!((construct.panes[0].size[0] - 640.0).abs() < 1e-9);
+    assert!((construct.panes[0].size[1] - 400.0).abs() < 1e-9);
+}
+
+/// The view of all windows ends first, so that no camera is left in it.
+#[test]
+fn a_change_of_the_screen_ends_the_view_of_all_windows() {
+    let (mut construct, core, _) = both("held-overview");
+    construct.toggle_overview().unwrap();
+    settle(&mut construct);
+    assert!(construct.overview.is_some());
+    key(&mut construct, Own::NextScreen);
+    assert_eq!(used(&construct), "one");
+    assert!(construct.overview.is_none());
+    assert_eq!(parent(&core, "s2"), "construct-rest-two-construct-front");
+    assert_eq!(construct.inside().as_deref(), Some("s1"));
+}
+
+#[test]
+fn a_window_in_use_is_in_the_middle_of_the_screen_that_is_left() {
+    let (mut construct, core, screens, _) = started("held-middle", true);
+    let mut wide = screen("one", 0);
+    wide.size = [1600, 900];
+    screens.lock().unwrap()[0] = wide.clone();
+    construct
+        .event(Event::OutputChanged { output: wide })
+        .unwrap();
+    with_window(&mut construct, &core);
+    fly(&mut construct, 0);
+    unplug(&mut construct, &screens, "one");
+    let place = node(&core, "s1").unwrap().props.transform.translation_2d();
+    assert_eq!(place, (80.0, 100.0));
+}

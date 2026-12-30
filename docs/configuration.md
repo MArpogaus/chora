@@ -1288,12 +1288,13 @@ wheel and the keys, so you can work in a window on each screen. The room
 shows a picture in its place meanwhile. A flight into that picture takes
 the window to your screen, and the camera that was in it steps back;
 `Alt+Tab` to such a window goes to its screen. A window that filled a
-screen of another size gets the size of the screen where you enter it.
+screen of another size gets the size of the screen where you enter it. A
+program that asks for full screen fills the screen that shows it.
 
 A change of the screen waits until the camera rests: a flight and a turn
 of the cube end first, and the camera steps out of a face, and out of a
-window that it entered from one. An open list
-closes. While you hold a pane, the space or the cube, nothing changes.
+window that it entered from one. The view of all windows ends, as with its
+key. An open list closes. While you hold a pane, the space or the cube, nothing changes.
 
 A screen that another window manager claims stays with that one, also when
 it starts after the construct; the room comes to the screen when that one

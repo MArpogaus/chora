@@ -293,10 +293,8 @@ impl Construct {
         let mut new = false;
         for output in others {
             let [w, h] = output.size.map(f64::from);
-            let known = (self.rests.list.iter_mut()).find(|r| r.output.name == output.name);
-            if let Some(rest) = known {
-                rest.lens = Lens::new(w, h);
-                rest.output = output;
+            if self.rests.shows(&output.name) {
+                self.rest_screen_changed(&output)?;
                 continue;
             }
             new = true;
@@ -323,6 +321,19 @@ impl Construct {
             self.regrab()?;
         }
         self.draw_rests()
+    }
+
+    /// The screen of a resting camera is as `output` says now.
+    fn rest_screen_changed(&mut self, output: &OutputInfo) -> Result<(), ClientError> {
+        let known = (self.rests.list.iter_mut()).find(|r| r.output.name == output.name);
+        let Some(rest) = known else {
+            return Ok(());
+        };
+        let [w, h] = output.size.map(f64::from);
+        let was = [rest.lens.w, rest.lens.h];
+        rest.lens = Lens::new(w, h);
+        rest.output = output.clone();
+        self.fit_held(&output.name, [was, [w, h]])
     }
 
     /// A screen changed: the space follows its own, the resting cameras the
