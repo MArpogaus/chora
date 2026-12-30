@@ -59,6 +59,7 @@ TICKET = "checks.ticket"
 TURN_POLL = 0.05
 TURN_LIMIT = 4 * CHECK_TIMEOUT
 APPROACH_STEPS = 3
+DRAG_STEPS = 8
 APPROACH_PAUSE = 0.05
 SETTLE_PAUSE = 0.1
 SETTLE_LIMIT = 1.5
@@ -221,6 +222,21 @@ def do_click(env, args):
     return inject(env, events)
 
 
+def carry(env, start, end):
+    """Press at the start and move to the end in small moves, each sent alone:
+    a program starts its drag, and the one under the pointer accepts it, only
+    between two moves."""
+    (x1, y1), (x2, y2) = start, end
+    ok, text = inject(env, [{"button": {"state": "pressed", "hold": True}}])
+    for n in range(1, DRAG_STEPS + 1):
+        if not ok:
+            break
+        time.sleep(APPROACH_PAUSE)
+        part = n / DRAG_STEPS
+        ok, text = inject(env, [move_to(env, x1 + (x2 - x1) * part, y1 + (y2 - y1) * part)])
+    return ok, text
+
+
 def do_drag(env, args):
     """Approach the start, press, move to the end, release."""
     x1, y1 = to_screen(env, args.x1, args.y1)
@@ -229,18 +245,12 @@ def do_drag(env, args):
     if not ok:
         return False, text
     time.sleep(APPROACH_PAUSE)
-    carry = [
-        {"button": {"state": "pressed", "hold": True}},
-        move_to(env, (x1 + x2) / 2, (y1 + y2) / 2),
-        move_to(env, x2, y2),
-    ]
     release = {"button": {"state": "released"}}
-    if not args.look:
-        return inject(env, [*carry, release])
-    ok, text = inject(env, carry)
+    ok, text = carry(env, (x1, y1), (x2, y2))
     if not ok:
         return False, text
-    seen = look(env, args)
+    seen = look(env, args) if args.look else (True, "")
+    time.sleep(APPROACH_PAUSE)
     ok, text = inject(env, [release])
     return seen if ok else (False, text)
 
