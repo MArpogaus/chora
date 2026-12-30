@@ -427,7 +427,7 @@ installed in your home directory is not there. `/tmp`, `/run` and the
 runtime directory are empty, so the agent reaches no socket of chora,
 Wayland or D-Bus. It has no network: an agent that calls its model over
 the network needs `sandbox_cmd: [agent-sandbox.sh, --net]`. It refuses
-the home directory as a project. `tests/agent-sandbox.sh` checks all
+the home directory and each folder above it as a project. `tests/agent-sandbox.sh` checks all
 that. `{dir}` and
 `{project}` in `agent_cmd` are replaced by the project. The projects
 are those of `agent_projects` and the directories of
