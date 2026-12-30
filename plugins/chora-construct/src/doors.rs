@@ -156,6 +156,8 @@ fn helper_word(told: &Value) -> Option<String> {
 pub struct Shown {
     /// How many times its own size the capsule shows, where it fits.
     pub zoom: f64,
+    /// The width that an open chat leaves it.
+    pub free: f64,
     pub out: [f64; 2],
     pub dark: bool,
     pub plain: bool,
@@ -492,7 +494,7 @@ impl Construct {
                 let look = s.styled();
                 let wide = capsule_width(&look, &shown.clock, &shown.words);
                 let need = [wide + 2.0 * margin(shown.out[0]), CAPSULE];
-                let zoom = zoom::fitting(shown.zoom, need, shown.out);
+                let zoom = zoom::fitting(shown.zoom, need, [shown.free, shown.out[1]]);
                 let mut capsule = draw(&look, shown, shown.out.map(|side| side / zoom));
                 for root in [DOORS, HITS] {
                     zoom::enlarge(&mut capsule, root, zoom);
@@ -513,6 +515,7 @@ impl Construct {
         let language = Language::of_session();
         Shown {
             zoom: self.zoom(),
+            free: self.chat.unwrap_or(self.lens.w),
             out: self.room(1.0),
             dark: self.settings.value.theme() == crate::config::Theme::Dark,
             plain: self.glass.plain,
@@ -627,6 +630,7 @@ mod tests {
         let boxes = |clock: &str| {
             let shown = Shown {
                 zoom: 1.0,
+                free: 1280.0,
                 out: [1280.0, 800.0],
                 dark: false,
                 plain: false,

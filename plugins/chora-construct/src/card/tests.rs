@@ -147,7 +147,8 @@ fn the_card_reads_over_any_window() {
 }
 
 /// The text size of the person grows the glass over the space at once, the
-/// open card as far as the output has room, and not the space itself.
+/// open card as far as the output has room and the doors as far as an open
+/// chat leaves it, and not the space itself.
 #[test]
 fn the_glass_shows_in_the_text_size_of_the_person() {
     let core = chora_kit::testing::FakeCore::start();
@@ -165,6 +166,9 @@ fn the_glass_shows_in_the_text_size_of_the_person() {
     chora_kit::testing::set_system(&mut construct, &file, "appearance.text_size", 125);
     construct.draw_hints().unwrap();
     assert_eq!(scale(doors), 1.25);
+    construct.chat = Some(300.0);
+    construct.draw_hints().unwrap();
+    assert_eq!(scale(doors), 1.0, "an open chat stands over no door");
     construct.toggle_card().unwrap();
     let fits = construct.lens.h / (height() + 2.0 * UNIT);
     assert_eq!(scale(CARD), fits.min(1.25));
