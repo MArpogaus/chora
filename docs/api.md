@@ -151,7 +151,9 @@ pins the popup, and its drag keeps sending points outside the plane.
 The core runs the drag and drop of a client, without an icon; before, it
 cancelled every drag. Only the client under the real button press of the
 person can start a drag, with the serial of that press, while the button is
-down; a key press starts no drag. Injected input never
+down; a key press starts no drag. The keyboard enter of a window that the
+press brought into use carries the serial of the press, so a client that
+takes its newest serial, as GTK does, can start the drag too. Injected input never
 starts, moves or drops a drag: an injected button or move cancels one that
 runs. A lock, an emergency reset or another grab cancels a drag too. Every
 unconfined client that the drag crosses can read its data. Confined clients

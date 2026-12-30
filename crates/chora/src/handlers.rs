@@ -628,7 +628,7 @@ impl State {
     /// Whether a serial is the one of the last press or of the last key or
     /// button event that the client of a surface got. A client of a client
     /// socket needs its last press, as for a token.
-    fn pressed(&self, surface: &WlSurface, serial: Serial) -> bool {
+    pub(crate) fn pressed(&self, surface: &WlSurface, serial: Serial) -> bool {
         let client = self.display_handle.get_client(surface.id()).ok();
         let serial = u32::from(serial);
         client

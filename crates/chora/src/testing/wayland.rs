@@ -163,6 +163,8 @@ struct App {
     key_serials: Vec<u32>,
     /// The modifiers held down of each `modifiers` event, in order.
     modifiers: Vec<u32>,
+    /// The serials of the keyboard enters that the client got.
+    enter_serials: Vec<u32>,
     /// The newest `repeat_info`: rate and delay.
     repeat_info: Option<(i32, i32)>,
     /// The pointer events that the core sent and that no test took yet.
@@ -774,6 +776,11 @@ impl Wayland {
     /// as the bits of the keymap.
     pub fn modifiers(&self) -> &[u32] {
         &self.app.modifiers
+    }
+
+    /// The serial of the newest keyboard enter that the client got.
+    pub fn enter_serial(&self) -> u32 {
+        *self.app.enter_serials.last().expect("a keyboard enter")
     }
 
     /// Enables a text input of the seat, as a text field does; the core
@@ -1626,6 +1633,7 @@ impl Dispatch<WlKeyboard, ()> for App {
             wl_keyboard::Event::Modifiers { mods_depressed, .. } => {
                 app.modifiers.push(mods_depressed);
             }
+            wl_keyboard::Event::Enter { serial, .. } => app.enter_serials.push(serial),
             wl_keyboard::Event::RepeatInfo { rate, delay } => app.repeat_info = Some((rate, delay)),
             _ => {}
         }
