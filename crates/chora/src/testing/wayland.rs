@@ -54,6 +54,10 @@ use wayland_protocols::ext::session_lock::v1::client::{
     ext_session_lock_surface_v1::{self, ExtSessionLockSurfaceV1},
     ext_session_lock_v1::{self, ExtSessionLockV1},
 };
+use wayland_protocols::wp::fractional_scale::v1::client::{
+    wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1,
+    wp_fractional_scale_v1::{self, WpFractionalScaleV1},
+};
 use wayland_protocols::wp::idle_inhibit::zv1::client::{
     zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1, zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1,
 };
@@ -144,6 +148,7 @@ struct App {
     output: Option<WlOutput>,
     /// The globals of the outputs that are there, by their number.
     outputs: Vec<u32>,
+    scales: Option<WpFractionalScaleManagerV1>,
     seat: Option<WlSeat>,
     keyboard: Option<WlKeyboard>,
     shm: Option<WlShm>,
@@ -229,6 +234,8 @@ pub struct Configures {
     pub popup: Option<[i32; 4]>,
     /// How many frame callbacks the core sent.
     pub frames: usize,
+    /// The newest scale that the core prefers.
+    pub scale: Option<f64>,
 }
 
 /// A toplevel of the client.
@@ -325,6 +332,15 @@ impl Wayland {
     /// The globals of the outputs that are there, by their number.
     pub fn outputs(&self) -> &[u32] {
         &self.app.outputs
+    }
+
+    /// Asks for the preferred scale of a toplevel, which
+    /// [`Self::configures`] then has.
+    pub fn ask_scale(&mut self, core: &mut Core, toplevel: &Toplevel) {
+        let qh = self.queue.handle();
+        let scales = (self.app.scales.as_ref()).expect("wp_fractional_scale_manager_v1");
+        scales.get_fractional_scale(&toplevel.surface, &qh, toplevel.index);
+        self.roundtrip(core);
     }
 
     fn from_socket(core: &mut Core, ours: UnixStream) -> Self {
@@ -1079,6 +1095,30 @@ impl Wayland {
     }
 }
 
+impl App {
+    /// Binds a global that a capture of a screen needs.
+    fn bind_capture(
+        &mut self,
+        registry: &WlRegistry,
+        name: u32,
+        interface: &str,
+        qh: &QueueHandle<Self>,
+    ) {
+        match interface {
+            "zwlr_screencopy_manager_v1" => {
+                self.screencopy = Some(registry.bind(name, 1, qh, ()));
+            }
+            "ext_output_image_capture_source_manager_v1" => {
+                self.capture_sources = Some(registry.bind(name, 1, qh, ()));
+            }
+            "ext_image_copy_capture_manager_v1" => {
+                self.capture = Some(registry.bind(name, 1, qh, ()));
+            }
+            _ => {}
+        }
+    }
+}
+
 impl Dispatch<WlRegistry, ()> for App {
     fn event(
         app: &mut Self,
@@ -1134,21 +1174,32 @@ impl Dispatch<WlRegistry, ()> for App {
             "wl_data_device_manager" => {
                 app.data_manager = Some(registry.bind(name, version.min(3), qh, ()));
             }
-            "zwlr_screencopy_manager_v1" => {
-                app.screencopy = Some(registry.bind(name, 1, qh, ()));
-            }
-            "ext_output_image_capture_source_manager_v1" => {
-                app.capture_sources = Some(registry.bind(name, 1, qh, ()));
-            }
-            "ext_image_copy_capture_manager_v1" => {
-                app.capture = Some(registry.bind(name, 1, qh, ()));
-            }
             "wl_shm" => app.shm = Some(registry.bind(name, 1, qh, ())),
             "wl_seat" => app.seat = Some(registry.bind(name, version.min(7), qh, ())),
+            "wp_fractional_scale_manager_v1" => {
+                app.scales = Some(registry.bind(name, version, qh, ()));
+            }
             "wl_output" if app.output.is_none() => {
                 app.output = Some(registry.bind(name, version, qh, ()));
             }
-            _ => {}
+            _ => app.bind_capture(registry, name, &interface, qh),
+        }
+    }
+}
+
+delegate_noop!(App: WpFractionalScaleManagerV1);
+
+impl Dispatch<WpFractionalScaleV1, usize> for App {
+    fn event(
+        app: &mut Self,
+        _: &WpFractionalScaleV1,
+        event: wp_fractional_scale_v1::Event,
+        index: &usize,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wp_fractional_scale_v1::Event::PreferredScale { scale } = event {
+            app.surfaces[*index].scale = Some(f64::from(scale) / 120.0);
         }
     }
 }

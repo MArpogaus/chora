@@ -172,6 +172,7 @@ impl State {
         self.assets.stats.by_output.remove(&output.name());
         self.assets.backdrops.forget(&output.name());
         self.watchdog.forget(&output.name());
+        self.shown_windows.remove(&output.name());
         self.told_outputs.retain(|o| o.name != output.name());
         self.emit(&Event::OutputRemoved {
             name: output.name(),

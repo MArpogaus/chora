@@ -2,7 +2,7 @@
 
 use std::{
     cell::{Cell, RefCell},
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     ffi::OsString,
     os::fd::AsFd as _,
     rc::Rc,
@@ -256,6 +256,9 @@ pub struct State {
     pub outputs: Vec<Output>,
     /// The outputs as the clients last heard of them.
     pub(crate) told_outputs: Vec<chora_scene::OutputInfo>,
+    /// The windows that each output showed with its last frame, by the
+    /// name of the output.
+    pub shown_windows: HashMap<String, HashSet<String>>,
     pub output_management: OutputManagement,
     /// Whether the lid of the laptop is closed, and what went out with it.
     pub lid: crate::output::Lid,
@@ -527,6 +530,7 @@ impl State {
             dmabuf_state: DmabufState::new(),
             outputs: Vec::new(),
             told_outputs: Vec::new(),
+            shown_windows: HashMap::new(),
             lid: crate::output::Lid::default(),
             output_management: OutputManagement::new(&dh),
             pointer_layout: Point::default(),
