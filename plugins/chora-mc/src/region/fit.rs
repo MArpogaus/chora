@@ -264,6 +264,45 @@ mod tests {
         );
     }
 
+    /// At 1366x768 the line above the settings struck through the second
+    /// line of the text of a notice.
+    #[test]
+    fn the_text_of_a_notice_gives_way_to_the_settings() {
+        let core = chora_kit::testing::FakeCore::start();
+        let mut mc = crate::testing::mc_on(&core, "fit-settings", [1366, 768]);
+        mc.show("agenda", false).unwrap();
+        mc.rows_toggle().unwrap();
+        let notice = |body| serde_json::json!([{"id": 1, "summary": "Backup", "body": body, "urgent": false}]);
+        let data = serde_json::json!({"view": "mc", "notices": notice("two lines")});
+        mc.notices_changed(&data).unwrap();
+        let (items, _) = mc
+            .items("agenda")
+            .remove(&super::super::Region::Right)
+            .unwrap();
+        let heights: Vec<f64> = (items.iter())
+            .map(|i| {
+                if i.id.ends_with("-0-text") {
+                    56.0
+                } else {
+                    28.0
+                }
+            })
+            .collect();
+        let all = vec![true; items.len()];
+        let end = |foot, keep: &[bool]| lines_of(&items, &heights, foot, 28.0, keep).1;
+        let needed = end(false, &all) + end(true, &all);
+        let keep = fit(&items, &heights, needed, 28.0);
+        assert!(end(false, &keep) + 28.0 + end(true, &keep) <= needed);
+        let gone: Vec<_> = (items.iter().zip(&keep))
+            .filter(|(_, k)| !**k)
+            .map(|(i, _)| i.id.as_str())
+            .collect();
+        assert!(
+            matches!(gone[..], [id] if id.ends_with("-0-text")),
+            "{gone:?}"
+        );
+    }
+
     #[test]
     fn the_column_grows_with_the_output_in_whole_lines() {
         assert_eq!(column_width(12.0, 28.0, 1280.0), 336.0);
