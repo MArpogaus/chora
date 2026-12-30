@@ -330,3 +330,21 @@ Selma 5, two more only with a key. What decides now is something else.
 | Three users: the locale warning in each terminal | the test machine, gone now (ff8200fee) |
 | Bruno: the paperclip covers a corner of a maximised window; one wallpaper, "Browse..." grey | open list |
 | Bruno: "foot", names and icon of Thunar's programs, path in the note, only × on the Control Panel | known |
+
+## Fifteenth round (ff8200fee): Toni, tiling by mouse on two screens. "Not yet"
+
+7 of 8 goals, the last one only short of actions. The fixes of round fourteen hold: a window let go on the other screen lands under the
+pointer and takes the typing; the helper answers where it was clicked.
+
+| Finding | Outcome |
+|---|---|
+| The strip of a drag stays on the screen that the window came from (decisive) | **a bug**, fixed (8c9f856b8): it goes with the pointer, and its cells count there |
+| Nothing shows where a tile will land (decisive) | **a gap**, fixed (8c9f856b8): a box marks the slot, worked out by the drop itself |
+| The first click on Apps after the power menu does nothing | **a bug**, four of four: the power menu ignored the click beside it, and Apps then only closed it. Fixed in the kit (4c7f786db), so in construct and mc too |
+| The numbers in the strip look uneven | **a bug**, fixed (8c9f856b8): they stood between two pixels |
+| "Sound" is empty in the settings | the picture came before the value; it stands there a moment later |
+| Text typed while a program starts goes to the old window | known, first in January |
+| After a drop the window is on neither screen for a moment | open list |
+| The open helper covers the dots and × of a window, their tops stick out | open list |
+| A floating window leaves the pointer at the bottom edge | meant: it never ends off the screen |
+| "Looks", "Tile left", tags; no × on Keys and Settings; "Connected" is dead | open list, known |
