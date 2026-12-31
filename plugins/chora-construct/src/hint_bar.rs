@@ -367,6 +367,14 @@ impl Construct {
             .or_else(|| self.pane_window())
     }
 
+    /// The window `surface` of the construct when the key to the window
+    /// manager `to` has to open the cube for it: `to` is the face manager
+    /// and does not run, so that a give is refused.
+    pub(crate) fn cube_for(&self, surface: Option<String>, to: &str) -> Option<String> {
+        let opens = self.cube.is_none() && to == self.face_manager();
+        surface.filter(|w| opens && !self.face_manager_elsewhere() && self.own_window(w))
+    }
+
     /// The window of the put that waits (`put_pane`), out of the panes.
     pub(crate) fn put_waiting(&self) -> Option<String> {
         let put = self.cube.as_ref()?.put_later.as_ref()?;

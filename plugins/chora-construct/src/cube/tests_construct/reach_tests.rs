@@ -430,6 +430,24 @@ fn the_wait_never_waits_on_the_face_manager() {
     );
 }
 
+/// The key in the walk, where no window has the keyboard: the window ahead
+/// went to an xp that did not run, and the core refused it.
+#[test]
+fn the_key_with_no_cube_and_a_pane_ahead_opens_the_cube_for_it() {
+    let (mut construct, core, lines) = super::with_hint_bar("reach-ahead");
+    the_pane_window(&mut construct, &core);
+    construct.book.keep("s1");
+    construct.cube = None;
+    construct.core_focus = None;
+    core.model().lock().unwrap().scene.set_focused(None);
+    assert_eq!(construct.pane_ahead(), Some(0));
+    lines.lock().unwrap().clear();
+    construct.give_key("xp").unwrap();
+    let said = lines.lock().unwrap().join("\n");
+    assert!(!said.contains(r#""to":"xp""#), "no xp runs: {said}");
+    assert!(said.contains("output.add"), "the cube opens: {said}");
+}
+
 /// The window of the put that waits.
 fn waiting(construct: &crate::Construct) -> Option<String> {
     let host = construct.cube.as_ref()?;

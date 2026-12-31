@@ -205,6 +205,9 @@ impl Construct {
     fn give_row(&mut self, sel: usize, to: &str) -> Result<(), ClientError> {
         let chosen = self.rows()?.into_iter().nth(sel).map(|row| row.target);
         self.close_list()?;
+        if let Some(surface) = self.cube_for(chosen.clone(), to) {
+            return self.put_pane(&surface);
+        }
         if let Some(surface) = chosen {
             match self.give(&surface, to) {
                 Ok(_) => self.tell_if_on_another_screen(to),
@@ -224,7 +227,8 @@ impl Construct {
     /// back, in the pane or stepped out of it, the key of the face manager
     /// puts it into the face at the front (`put_pane`, co-79), and gives
     /// it to that manager while it runs beside with no cube
-    /// (`pane_to_manager`, r8). A refusal is a notice.
+    /// (`pane_to_manager`, r8). While it does not run, the cube opens for
+    /// the window ahead too. A refusal is a notice.
     pub(crate) fn give_key(&mut self, to: &str) -> Result<(), ClientError> {
         self.close_sheet()?;
         if let Some(sel) = (self.list.as_ref())
@@ -244,6 +248,9 @@ impl Construct {
         let before = (self.cube.as_ref()).and_then(crate::cube::Host::noted_focus);
         let ahead = (self.pane_ahead()).and_then(|i| self.panes[i].window().map(String::from));
         let ahead = before.or(ahead);
+        if let Some(surface) = self.cube_for(ahead.clone().filter(|_| focused.is_none()), to) {
+            return self.put_pane(&surface);
+        }
         let node = match (focused, ahead) {
             (Some(node), _) => Some(node),
             (None, Some(surface)) => self.rt.conn.query(&format!("id:{surface}"))?.pop(),
