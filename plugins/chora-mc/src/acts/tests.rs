@@ -361,6 +361,56 @@ fn a_click_in_the_full_key_list_closes_it_and_acts() {
     }
 }
 
+/// The lines of the lock and of the power menu only closed the list: the
+/// file spells `Super+Shift+e`, and the core says `Shift+Super+e`.
+#[test]
+fn each_line_of_the_full_key_list_has_the_action_of_its_key() {
+    let (mut mc, _) = testing::mc("acts-lines", [1280, 800]);
+    mc.manage_windows = true;
+    mc.built = true;
+    mc.grab_all().unwrap();
+    let rows = crate::keys::all(&mc.settings.value, crate::keys::Holder::Page);
+    let bound: Vec<String> = rows.into_iter().filter_map(|row| row.binding).collect();
+    assert!(bound.iter().any(|b| b == "Super+Shift+e"), "{bound:?}");
+    for binding in bound {
+        let action = mc.settings.value.common.bindings.get(&binding).cloned();
+        assert_eq!(mc.action_of(&binding), action, "{binding}");
+    }
+}
+
+/// The line of the settings only closed the list over a window: the list
+/// gave the window the keyboard back, and a sheet goes as a window takes
+/// the keyboard. The settings take the place of the list, and their end
+/// gives the window the keyboard.
+#[test]
+fn a_click_on_the_settings_in_the_key_list_opens_them_over_a_window() {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, "acts-settings", [1280, 800]);
+    mc.manage_windows = true;
+    mc.grab_all().unwrap();
+    surface(&core.model(), "s1");
+    mc.event(created("s1", None)).unwrap();
+    let used = |mc: &mut Mc, surface| {
+        let told = chora_kit::testing::focus_changed(surface);
+        mc.event(told).unwrap();
+    };
+    used(&mut mc, Some("s1"));
+    let focused = || {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        model.scene.focused_surface().map(str::to_owned)
+    };
+    mc.keys().unwrap();
+    used(&mut mc, None);
+    mc.click_key("Super+comma");
+    if let Some(surface) = focused() {
+        used(&mut mc, Some(&surface));
+    }
+    assert!(mc.rows.is_some() && mc.keys == List::Six);
+    mc.rows_close().unwrap();
+    assert_eq!(focused().as_deref(), Some("s1"));
+}
+
 /// Escape puts a content away that shows alone in a region, such as the
 /// test overlay in the drawer, and leaves the page where it is.
 #[test]
