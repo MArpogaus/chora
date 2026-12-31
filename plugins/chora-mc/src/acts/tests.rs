@@ -560,9 +560,7 @@ fn the_page_has_the_keys_again_after_the_drawer() {
         mc.focus(Some("s1".into())).unwrap();
         if ends {
             core.model().lock().unwrap().scene.remove_surface("s1");
-            let gone = "s1".into();
-            mc.event(chora_scene::Event::SurfaceDestroyed { surface: gone })
-                .unwrap();
+            mc.forget("s1").unwrap();
         } else {
             assert!(!mc.toggle(Region::Drawer, None, true).unwrap());
         }
