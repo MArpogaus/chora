@@ -559,12 +559,21 @@ pub(crate) mod tests {
         let applied = core.record(|method, params| {
             (method == "scene.apply").then(|| params["commands"].to_string())
         });
+        core.model().lock().unwrap().scene.set_focused(Some("s1"));
         let mut again = flavor(&core, "no-gap-again");
         again.start().unwrap();
         assert_eq!(again.panes.len(), 2);
         let lines = applied.lock().unwrap();
         let freed = lines.iter().find(|l| l.contains(r#""attach""#));
         assert_eq!(freed, None, "only a free window is attached");
+        let goes = lines
+            .iter()
+            .find(|l| l.contains(r#"{"remove":{"id":"construct"}}"#));
+        let lets_go = r#""focus":{"surface":null}"#;
+        assert!(
+            goes.unwrap().contains(lets_go),
+            "the new one hears of no keyboard that never left its window"
+        );
         assert_eq!(again.book.has("s1"), again.owns("s1"));
         assert!(!chora_kit::testing::has(&core.model(), "construct-kept"));
         assert_eq!(again.hidden, Vec::<String>::new());
