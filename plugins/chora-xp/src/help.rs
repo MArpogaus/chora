@@ -204,7 +204,7 @@ fn lines(topic: usize) -> &'static [&'static str] {
     match topic {
         0 => &[
             "Click Start in the bottom left corner and click a program.",
-            "Programs you used lately are listed below the two pinned ones.",
+            "More programs are listed below the two pinned ones.",
             "All Programs lists every program that is installed.",
         ],
         1 => &[
