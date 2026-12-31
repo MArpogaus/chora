@@ -526,9 +526,10 @@ impl State {
         held
     }
 
-    /// Whether an output is a virtual one.
-    pub fn is_virtual(&self, output: &Output) -> bool {
-        self.assets.virtuals.iter().any(|v| v.output() == output)
+    /// Whether an output is a screen of the backend, on or off, and there: a
+    /// client copies no virtual output and none that went.
+    pub fn is_screen(&self, output: &Output) -> bool {
+        self.output_management.outputs().contains(output)
     }
 
     /// Gives the virtual outputs the refresh rate of the fastest screen,

@@ -46,8 +46,9 @@ use smithay::{
             shell::server::xdg_toplevel,
         },
         wayland_server::{
-            BindError, Display, DisplayHandle, ListeningSocket, backend::ClientId,
-            protocol::wl_surface::WlSurface,
+            BindError, Display, DisplayHandle, ListeningSocket, Weak,
+            backend::ClientId,
+            protocol::{wl_output::WlOutput, wl_surface::WlSurface},
         },
     },
     utils::{Clock, Logical, Monotonic, Point, SERIAL_COUNTER, Serial},
@@ -260,6 +261,10 @@ pub struct State {
     /// The outputs that are on, in the order of their arrival. Outputs that
     /// a client turned off have a head in `output_management` only.
     pub outputs: Vec<Output>,
+    /// The output of every `wl_output` that a client holds, also when the
+    /// output went: smithay panics when a client asks for the `xdg_output` of
+    /// one whose output is dropped.
+    pub bound_outputs: Vec<(Weak<WlOutput>, Output)>,
     /// The outputs as the clients last heard of them.
     pub(crate) told_outputs: Vec<chora_scene::OutputInfo>,
     /// The windows that each output showed with its last frame, by the
@@ -538,6 +543,7 @@ impl State {
             backend: None,
             dmabuf_state: DmabufState::new(),
             outputs: Vec::new(),
+            bound_outputs: Vec::new(),
             told_outputs: Vec::new(),
             shown_windows: HashMap::new(),
             lid: crate::output::Lid::default(),

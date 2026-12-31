@@ -1,9 +1,11 @@
 //! An output that a client turns off and on again.
 
 use serde_json::json;
+use smithay::output::Output;
 
 use crate::{
     output::{OutputChanges, OutputConfig},
+    state::State,
     testing::{Core, wayland::Wayland},
 };
 
@@ -66,6 +68,24 @@ fn a_window_enters_a_screen_that_comes_back_by_its_new_global_only() {
         assert_eq!(entered, screens[1..], "turn {turn}: only the new global");
         assert_eq!(core.state.output_info(), before, "place, scale and mode");
     }
+}
+
+/// A client that slept while a screen went asks for its `xdg_output` when
+/// the screen is long gone.
+#[test]
+fn a_late_request_for_a_screen_that_went_is_no_end_of_the_session() {
+    let mut core = Core::with_renderer();
+    let screen = core.add_output("DP-1", (64, 48));
+    let gone = Output::new("DP-2".into(), screen.physical_properties());
+    gone.change_current_state(screen.current_mode(), None, None, None);
+    let display = core.state.display_handle.clone();
+    let global = gone.create_global::<State>(&display);
+    core.state.add_output(gone.clone());
+    let mut sleeper = Wayland::connect(&mut core);
+    core.state.remove_output(&gone);
+    display.remove_global::<State>(global);
+    drop(gone);
+    sleeper.asks_for_xdg_outputs(&mut core);
 }
 
 /// A look knows a monitor by its serial number, on every connector.
