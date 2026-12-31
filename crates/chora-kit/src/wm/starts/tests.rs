@@ -66,16 +66,17 @@ fn the_window_after_a_picture_belongs_to_the_start() {
         goes(&mut starts, "a");
         starts.hear(&focus_changed(Some("e")));
         starts.last[1].at = ago(LATE);
-        starts.last[1].picture = Some(ago(NEXT));
         assert_eq!(comes(&mut starts, "b", SLOW, token), Some((7, true)));
     }
 }
 
 /// The person waits: they asked for the picture, and the window that
-/// takes its place brings no token to tell so.
+/// takes its place brings no token to tell so. When it takes long again, they
+/// went on typing meanwhile, as far as anybody knows.
 #[test]
 fn a_person_who_waits_gets_the_window_after_the_picture() {
-    for pid in [SLOW, 3] {
+    let soon = LATE / 2;
+    for (pid, since) in [(SLOW, soon), (3, soon), (SLOW, LATE), (3, LATE)] {
         let mut starts = Starts::default();
         starts.note("t", ago(LATE), 7);
         let mut event = created_by("a", "app", None, Some("t"));
@@ -87,7 +88,9 @@ fn a_person_who_waits_gets_the_window_after_the_picture() {
         assert_eq!(picture, Some((false, 7)));
         starts.hear(&focus_changed(Some("a")));
         goes(&mut starts, "a");
-        assert_eq!(comes(&mut starts, "b", pid, None), Some((7, false)));
+        starts.last[0].picture = Some(ago(since));
+        let late = since == LATE;
+        assert_eq!(comes(&mut starts, "b", pid, None), Some((7, late)));
     }
 }
 

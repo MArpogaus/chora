@@ -26,8 +26,7 @@ const KNOWN: Duration = Duration::from_secs(300);
 /// A window that goes sooner than this was a picture that the program showed
 /// while it loads: no person closes a window that soon.
 const PICTURE: Duration = Duration::from_secs(1);
-/// How soon after a picture the next window takes its place, also one of
-/// another process.
+/// How soon after a picture the window of another process belongs to it.
 const NEXT: Duration = Duration::from_secs(5);
 
 #[derive(Debug)]
@@ -39,8 +38,8 @@ struct Start<T> {
     pid: Option<u32>,
     /// The person went to a window of it.
     seen: bool,
-    /// Whether its last window came late.
-    late: bool,
+    /// The person asked for its last window with their last press.
+    asked: bool,
     /// When its picture went, until the next window.
     picture: Option<Instant>,
 }
@@ -78,7 +77,7 @@ impl<T: Clone> Starts<T> {
             home,
             pid: None,
             seen: false,
-            late: false,
+            asked: false,
             picture: None,
         });
     }
@@ -109,8 +108,8 @@ impl<T: Clone> Starts<T> {
 
     /// The home of the start that a new window belongs to, and whether the
     /// window comes late to a person who went on with something else
-    /// ([`Created::late`]). The one that takes the place of a picture comes
-    /// as that did: nothing but the picture tells that the person waits.
+    /// ([`Created::late`]). After a picture that the person waited for, the
+    /// time counts from its end: nothing else tells that they still wait.
     /// `None` when the look does not know the start.
     pub fn comes(&mut self, new: &Created) -> Option<(bool, T)> {
         self.last
@@ -124,14 +123,13 @@ impl<T: Clone> Starts<T> {
             start.pid = None;
         }
         let start = &mut self.last[at];
-        let of_the_picture = start.picture.take().is_some_and(|at| at.elapsed() < NEXT);
-        if new.asked || !of_the_picture {
-            start.late = new.late(start.at.elapsed());
-        }
+        let waited_for = start.picture.take().filter(|_| start.asked);
+        let late = new.late(waited_for.unwrap_or(start.at).elapsed());
+        start.asked = new.asked || waited_for.is_some() && !late;
         if new.pid != self.in_use {
             (start.pid, start.seen) = (new.pid, new.asked);
         }
-        Some((start.late, start.home.clone()))
+        Some((late, start.home.clone()))
     }
 
     /// The start whose picture went just before the first window of another
