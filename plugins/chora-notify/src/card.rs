@@ -226,8 +226,10 @@ pub struct Queue {
     closed: VecDeque<u32>,
     /// The ids of the critical notifications whose turn is not over.
     owed: Vec<u32>,
-    /// Nobody sees the notification that shows: its time stands.
-    unseen: bool,
+    /// The view that prints them only counts them.
+    folded: bool,
+    /// The session is locked.
+    locked: bool,
 }
 
 /// How many ids of accepted and closed notifications the queue keeps for
@@ -246,8 +248,12 @@ fn remember(list: &mut VecDeque<u32>, id: u32) {
 /// both answer what the person did, with the same title, as two screenshots
 /// one after the other do.
 fn succeeds(note: &Note, shown: &Note) -> bool {
-    let answers = |n: &Note| matches!(n.life, Life::Own(_));
-    answers(note) && answers(shown) && note.summary == shown.summary
+    is_own(note) && is_own(shown) && note.summary == shown.summary
+}
+
+/// Whether a notification answers what the person just did.
+const fn is_own(note: &Note) -> bool {
+    matches!(note.life, Life::Own(_))
 }
 
 impl Queue {
@@ -260,7 +266,8 @@ impl Queue {
             accepted: VecDeque::new(),
             closed: VecDeque::new(),
             owed: Vec::new(),
-            unseen: false,
+            folded: false,
+            locked: false,
         }
     }
 
@@ -300,21 +307,35 @@ impl Queue {
 
     /// When the notification that shows expires; not while nobody sees it.
     pub fn due(&self) -> Option<Instant> {
-        self.until().filter(|_| !self.unseen)
+        self.until().filter(|_| !self.stands())
     }
 
     fn until(&self) -> Option<Instant> {
         self.shown.as_ref().and_then(|(_, until)| *until)
     }
 
-    /// Whether the view that prints the notifications folds them away. The
-    /// one whose turn it is starts its time when it comes into sight.
-    pub fn set_unseen(&mut self, unseen: bool, now: Instant) {
-        if std::mem::replace(&mut self.unseen, unseen)
-            && !unseen
-            && let Some((note, _)) = self.shown.take()
-        {
-            self.show(note, now);
+    /// Whether the time of the notification whose turn it is stands. The
+    /// answer of a plugin to what the person did runs out behind the lock.
+    fn stands(&self) -> bool {
+        self.folded || (self.locked && !self.current().is_some_and(is_own))
+    }
+
+    /// Whether the view that prints the notifications folds them away, and
+    /// whether the session is locked. The time starts when the person sees
+    /// the notification, a critical one that had no turn yet first.
+    pub fn set_unseen(&mut self, folded: bool, locked: bool, now: Instant) {
+        let stood = self.stands();
+        (self.folded, self.locked) = (folded, locked);
+        if !stood || self.stands() {
+            return;
+        }
+        if let Some((note, _)) = self.shown.take() {
+            self.waiting.push_front(note);
+            let owed = |note: &Note| self.owed.contains(&note.id);
+            let first = self.waiting.iter().position(owed).unwrap_or(0);
+            if let Some(note) = self.waiting.remove(first) {
+                self.show(note, now);
+            }
         }
     }
 
@@ -371,12 +392,15 @@ impl Queue {
 
     /// The notification that shows next: a critical one that had no
     /// turn yet, then the first that ends by itself, before those that stay until
-    /// something closes them.
+    /// something closes them. Behind the lock the answers of the plugins run
+    /// out before any other.
     fn next(&mut self) -> Option<Note> {
         let first = |wanted: &dyn Fn(&Note) -> bool| self.waiting.iter().position(wanted);
         let owed = first(&|note| self.owed.contains(&note.id));
         let timed = || first(&|note| self.ends(note));
-        self.waiting.remove(owed.or_else(timed).unwrap_or(0))
+        let own = first(&|note| self.locked && is_own(note));
+        self.waiting
+            .remove(own.or(owed).or_else(timed).unwrap_or(0))
     }
 
     /// Closes a notification; the next one shows.

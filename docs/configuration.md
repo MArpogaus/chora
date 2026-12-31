@@ -1835,7 +1835,8 @@ card closes after its time: the shortest time by default, a time of the
 client between the shortest and the longest time, and never for a time
 of 0, until a click. A critical notification without a time of the client
 stays until a click too. It has the next turn, for the shortest time while
-others wait, and comes back after them. The time that a plugin names in `notify.show` is
+others wait, and comes back after them. While the session is locked the
+time stands, and it starts in full at the unlock. The time that a plugin names in `notify.show` is
 kept as it is, and that card shows at once: it answers what you just
 did, such as a key for the volume. Such a card ends the one before it with
 the same title, as of the screenshot before. A card that ends by itself shows

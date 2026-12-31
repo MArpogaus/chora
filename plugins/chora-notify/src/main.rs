@@ -239,6 +239,8 @@ struct Notify {
     looks: Looks,
     /// The view that prints the notices itself.
     printer: Printer,
+    /// The session is locked: nobody sees a notice.
+    locked: bool,
     /// The notices that come back after a crash.
     kept: Kept,
 }
@@ -287,6 +289,10 @@ impl Plugin for Notify {
                 let mut commands = self.wear(&data)?;
                 commands.extend(self.after(&[])?);
                 commands
+            }
+            Event::SessionLock { locked } => {
+                self.locked = locked;
+                Vec::new()
             }
             Event::ClientDisconnected { name } => {
                 self.printer.gone(&name);
@@ -434,8 +440,10 @@ impl Notify {
         if let Err(err) = rt.conn.call::<_, Value>("events.emit", ready) {
             crate::log::log_warn!("{READY}: {err}");
         }
+        let state = rt.conn.call::<_, Value>("session.state", Value::Null);
         let mut notify = Self::on(rt, bus, ids, (theme, values), settings);
         (notify.kept, notify.pending) = (kept, back);
+        notify.locked = state.is_ok_and(|state| state["locked"] == true);
         Ok(Some(notify))
     }
 
@@ -494,6 +502,7 @@ impl Notify {
             question: None,
             looks: Looks::default(),
             printer: Printer::default(),
+            locked: false,
             kept: Kept::default(),
         }
     }
@@ -604,8 +613,8 @@ impl Notify {
 
     /// Takes the calls of the clients and closes an expired card.
     fn step(&mut self, now: Instant) -> Result<(), ClientError> {
-        let unseen = self.printed() && self.printer.folds();
-        self.queue.set_unseen(unseen, now);
+        let folded = self.printed() && self.printer.folds();
+        self.queue.set_unseen(folded, self.locked, now);
         let mut requests = std::mem::take(&mut self.pending);
         if let Some(bus) = &self.bus {
             requests.extend(bus.requests.try_iter());
@@ -795,6 +804,7 @@ const EVENTS: &[&str] = &[
     "output.changed",
     "output.removed",
     "client.disconnected",
+    "session.lock",
     CHAT,
     QUESTION,
     LOOK,
@@ -1424,6 +1434,46 @@ mod tests {
         assert!(notify.queue.current().is_some(), "in sight for 9 s of 10");
         notify.step(after(72)).unwrap();
         assert!(notify.queue.current().is_none(), "its time is over");
+    }
+
+    /// A notice came and went behind the lock, and the person never knew.
+    /// Its time starts at the unlock, a critical one first; the answers of
+    /// the keys run out there, so that they do not pile up.
+    #[test]
+    fn a_notice_behind_the_lock_waits_for_the_person() {
+        let mut notify = on_fake_core("locked", Err(StartError::Taken), Ids::default());
+        let start = Instant::now();
+        let after = |s: u64| start + Duration::from_secs(s);
+        let lock = |notify: &mut Notify, locked: bool| {
+            notify.event(Event::SessionLock { locked }).unwrap();
+        };
+        let kind = |id: u32, summary: &str, life| Note {
+            life,
+            ..note(id, summary)
+        };
+        lock(&mut notify, true);
+        notify.step(start).unwrap();
+        notify.queue.push(kind(1, "Mail", Life::Standard), start);
+        for (id, key) in [(2, "Volume"), (3, "Screenshot")] {
+            notify.queue.push(kind(id, key, Life::Own(2000)), start);
+        }
+        let disk = Note {
+            urgent: true,
+            ..note(4, "Disk full")
+        };
+        notify.queue.push(disk, start);
+        for s in 1..60 {
+            notify.step(after(s)).unwrap();
+        }
+        assert_eq!(said(&notify), ["1 Mail", "4 Disk full"]);
+        lock(&mut notify, false);
+        let shows = |notify: &Notify| notify.queue.current().map(|note| note.id);
+        notify.step(after(60)).unwrap();
+        assert_eq!(shows(&notify), Some(4), "the critical one first");
+        notify.step(after(71)).unwrap();
+        assert_eq!(shows(&notify), Some(1), "then the other, in full");
+        notify.step(after(80)).unwrap();
+        assert_eq!(shows(&notify), Some(1));
     }
 
     /// `state.get` lists the notification on screen with the node of its
