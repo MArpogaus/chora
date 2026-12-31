@@ -7,15 +7,12 @@ use super::{
 };
 
 /// The place and the client size that a window takes later, moved into an
-/// area as [`window::inside`] moves a frame. A size of 0 is the client's
-/// choice and stays.
-fn inside_later([x, y, w, h]: Rect, framed: bool, area: Rect) -> Rect {
+/// area as [`window::inside`] moves a frame. `percent` is the size of its
+/// caption, if xp draws its frame. A size of 0 is the client's choice and
+/// stays.
+fn inside_later([x, y, w, h]: Rect, percent: Option<i32>, area: Rect) -> Rect {
     let of = |size: [i32; 2]| -> [i32; 2] {
-        if framed {
-            Frame::Window.outer(size)
-        } else {
-            size
-        }
+        percent.map_or(size, |percent| Frame::Window.sized(percent).outer(size))
     };
     let [fw, fh] = of([w, h]);
     let [x, y, fw, fh] = window::inside([x, y, fw, fh], area);
@@ -170,10 +167,11 @@ impl Wm {
             let active = self.focused.as_deref() == Some(self.windows[i].surface.as_str());
             let whole = self.screens.at(area).map_or(area, Screen::whole);
             let w = &mut self.windows[i];
+            let percent = w.framed.then_some(w.percent);
             let restore = w.restore;
-            w.restore = restore.map(|to| inside_later(to, w.framed, area));
+            w.restore = restore.map(|to| inside_later(to, percent, area));
             if let Some(full) = &mut w.fullscreen {
-                full.back = inside_later(full.back, w.framed, area);
+                full.back = inside_later(full.back, percent, area);
                 w.fill(whole);
                 commands.push(w.configure(active));
                 commands.extend(w.style(&mut self.theme, active));
@@ -276,5 +274,25 @@ impl Wm {
         }
         commands.push(w.place());
         commands
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A maximized window that is restored on a smaller screen stood under
+    /// the taskbar by what its title bar grows in a large text size.
+    #[test]
+    fn a_window_restored_later_fits_with_a_large_caption() {
+        let area = [0, 0, 1000, 700];
+        for percent in [100, 150] {
+            let frame = Frame::Window.sized(percent);
+            let [x, y, w, h] = inside_later([500, 500, 900, 900], Some(percent), area);
+            let [fw, fh] = frame.outer([w, h]);
+            assert_eq!([x + fw, y + fh], [1000, 700], "{percent}");
+        }
+        let own = [10, 20, 300, 200];
+        assert_eq!(inside_later(own, None, area), own);
     }
 }
