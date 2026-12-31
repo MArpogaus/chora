@@ -118,7 +118,7 @@ EOF
         push _llm "{\"tool\": \"set_setting\", \"args\": {\"key\": \"appearance.dark\", \"value\": $value}}"
         push _llm '{"text": "Done."}'
         say "$(cut -d: -f1 <<<"$words")"
-        until_ok "grep -q 'Shall I change the setting appearance.dark to $value' '$work/tts.log'" 100 ||
+        until_ok "grep -q 'Shall I switch to ${words##*:}?' '$work/tts.log'" 100 ||
             fail "voice: no question before the change to $value: $(tail -n 3 "$work/tts.log" 2>&1)"
         dark_is "$value" && fail "voice: appearance.dark is $value before the person said yes"
         pace 3
