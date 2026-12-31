@@ -422,8 +422,8 @@ fn the_seam_lies_below_the_tiles() {
 }
 
 /// A player names the second screen for its full screen and goes there. One
-/// that the person does not use takes the keyboard to no other window, and
-/// an output that is none of tiling changes nothing.
+/// that the person does not use stays, and takes the keyboard from no other
+/// window; an output that is none of tiling changes nothing.
 #[test]
 fn a_full_screen_goes_to_the_output_that_it_names() {
     let core = FakeCore::start();
@@ -438,7 +438,7 @@ fn a_full_screen_goes_to_the_output_that_it_names() {
         open(&core, &mut tiling, id);
     }
     assert_eq!(tiling.wm.focused(), Some("s2"));
-    for (id, names, there) in [("s2", "C", "A"), ("s1", "B", "B"), ("s2", "B", "B")] {
+    for (id, names, there) in [("s2", "C", "A"), ("s1", "B", "A"), ("s2", "B", "B")] {
         let request = json!({"event": "surface.requested", "surface": id,
             "request": "fullscreen", "output": names});
         tiling

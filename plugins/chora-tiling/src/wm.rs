@@ -1055,31 +1055,18 @@ impl Wm {
         self.move_to_output(&id, next);
     }
 
-    /// A window that asks for the full screen goes to the output that it
-    /// names, when tiling has it. The window in use stays the one in use.
+    /// The window in use goes to the output that it names for its full
+    /// screen, when tiling has it.
     pub fn goes_to(&mut self, id: &str, output: &str) {
-        let used = self.focused() == Some(id);
-        if let Some(index) = self.outputs.iter().position(|o| o.name == output)
-            && self.put_on_output(id, index)
-            && used
-        {
-            self.focus(id);
+        let index = self.outputs.iter().position(|o| o.name == output);
+        if let Some(index) = index.filter(|_| self.focused() == Some(id)) {
+            self.move_to_output(id, index);
         }
     }
 
     /// Moves a window to another output, on the tags that it shows, and
     /// focuses it there. False on the same output.
     fn move_to_output(&mut self, id: &str, index: usize) -> bool {
-        let moved = self.put_on_output(id, index);
-        if moved {
-            self.focus(id);
-        }
-        moved
-    }
-
-    /// Puts a window on another output, on the tags that it shows. False on
-    /// the same output.
-    fn put_on_output(&mut self, id: &str, index: usize) -> bool {
         let Some(to) = self.outputs.get(index) else {
             return false;
         };
@@ -1088,6 +1075,7 @@ impl Wm {
             return false;
         };
         (window.output, window.tags, window.at) = (name, tags, None);
+        self.focus(id);
         true
     }
 
