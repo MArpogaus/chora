@@ -102,7 +102,7 @@ card, mc in its margin column. `Up` and `Down` choose a row, `Left` and
 `Right` change it, `Enter` takes the other word or the next program or
 mutes, `Esc` or the same
 key closes them; the pointer takes a word or a place on the track of the
-volume, and in tiling the button Mute beside it. A change is saved in `settings.yaml` and every look follows at once;
+volume, and in tiling and the construct the button Mute beside it. A change is saved in `settings.yaml` and every look follows at once;
 the microphone is not in that file, which a helper can change.
 
 xp keeps the dialogs of XP: there `Super+comma` opens the Control Panel, and
@@ -1122,10 +1122,17 @@ pane of a construct file and a choice in the window list come also when
 the view is full: beside the panes in the way or, with no room there,
 round the person at `pane_distance`. The camera flies into the
 pane of a window that the person opened, so that it shows at 1:1 and
-has the keyboard; the fly-out key leaves it. A dialog that the window
-with the camera in it opens takes the camera, which goes back into the
-window when the dialog closes. A program that asks for full screen fills
-the output while the camera is in it. The space lies on
+has the keyboard; the fly-out key leaves it. A dialog stands before
+the window that opened it, at the size that it chooses, also when the view
+is full. It takes the camera and the keyboard, unless the person is in
+another program, a face, a list, the view of all windows or the chat,
+and the camera goes into the window when it closes. A construct that
+starts again, as after a crash, goes back into the window that the person
+was in, without a flight. The window that
+follows the splash screen of a program that the person opened takes them
+as the splash did. A program that asks for full screen fills
+the output while the camera is in it, `state.get` says `fullscreen`, and
+the pane has its size again when the program ends it. The space lies on
 the screen root of the output (`screen:NAME`), not under `root`, so it
 needs no camera. As the flavor, it claims the output (D55), so that new
 windows come to it also when another window manager runs beside it.
@@ -1192,10 +1199,10 @@ The settings file is `~/.config/chora/chora-construct.yaml` (D62);
 | `start` | empty | the construct that the flavor starts into; empty for an empty space |
 | `radius` | `6000` | the leash radius R around the start point, in logical pixels, for a construct without its own; a wider output than 1280 scales it with its width |
 | `pane_distance` | `2000` | how far ahead a new pane appears, in logical pixels; a wider output than 1280 scales it with its width, so that a pane takes the same part of every view |
-| `bindings` | `w a s d`, arrows, `q e`, `r f`, `h`, `Return`, `Super+t`, `Super+Return`, `Super+space`, `Super+x`, `Tab`, `Alt+Tab`, `Alt+Shift+Tab`, `Super+question`, `Super+F1`, `F1`, `Super+slash`, `Super+comma`, `Super+c`, `Super+Shift+y`, `Super+Shift+n`, `Super+a`, `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print`, `Print`, `Super+Shift+Print`, `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`, `XF86AudioMicMute`, `XF86MonBrightnessUp`, `XF86MonBrightnessDown` | keysym name to `forward`, `back`, `left`, `right`, `turn_left`, `turn_right`, `look_up`, `look_down`, `home`, `fly_in`, `windows`, `next_window` and `previous_window` (see [the last window](#the-last-window)), `cube` (opens the cube of `cube_manager`), `cylinder` (puts a new cylinder two steps ahead, see [cube modes](cube-modes.md#cylinders)), `labels` (hides the names of the panes, or shows them again) or one of the actions that every look has: `terminal`, `launcher`, `close`, `keys` (the key list), `chat` (runs `chora-chat`), `lock`, `power` (the power menu), `screenshot`, `screencast`, `settings`, `volume: up`, `volume: down`, `volume: mute`, `microphone`, `brightness: up`, or `brightness: down`, spelled as in mc; the construct does not act on `run`, `give`, `desk`, `cube` as a turn, or `drag`: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names `help`, `volume_up`, `volume_down` and `mute` of earlier versions still load for one release. `F1` is bound to `keys` too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant `input.grab-any`, else F1 reaches the program there, and `Super+?` or the hint `All keys` (which names the key that works) opens the list by a click. The walk keys `forward`, `back`, `left` and `right` walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in `Super+t`; with Shift, `Super+Shift+e` is tried first and then the key as the keymap shifts it, as in `Super+E`. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+? shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning |
+| `bindings` | `w a s d`, arrows, `q e`, `r f`, `h`, `Return`, `Super+t`, `Super+Return`, `Super+space`, `Super+x`, `Tab`, `Alt+Tab`, `Alt+Shift+Tab`, `Super+question`, `Super+F1`, `F1`, `Super+slash`, `Super+comma`, `Super+c`, `Super+Shift+y`, `Super+Shift+n`, `Super+w`, `Super+a`, `Super+Shift+Escape`, `Super+Shift+e`, `Super+Print`, `Print`, `Super+Shift+Print`, `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`, `XF86AudioMicMute`, `XF86MonBrightnessUp`, `XF86MonBrightnessDown` | keysym name to `forward`, `back`, `left`, `right`, `turn_left`, `turn_right`, `look_up`, `look_down`, `home`, `fly_in`, `windows`, `next_window` and `previous_window` (see [the last window](#the-last-window)), `cube` (opens the cube of `cube_manager`), `cylinder` (puts a new cylinder two steps ahead, see [cube modes](cube-modes.md#cylinders)), `labels` (hides the names of the panes, or shows them again), `overview` (see [all windows at once](#all-windows-at-once)) or one of the actions that every look has: `terminal`, `launcher`, `close`, `keys` (the key list), `chat` (runs `chora-chat`), `lock`, `power` (the power menu), `screenshot`, `screencast`, `settings`, `volume: up`, `volume: down`, `volume: mute`, `microphone`, `brightness: up`, or `brightness: down`, spelled as in mc; the construct does not act on `run`, `give`, `desk`, `cube` as a turn, or `drag`: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names `help`, `volume_up`, `volume_down` and `mute` of earlier versions still load for one release. `F1` is bound to `keys` too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant `input.grab-any`, else F1 reaches the program there, and `Super+?` or the hint `All keys` (which names the key that works) opens the list by a click. The walk keys `forward`, `back`, `left` and `right` walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in `Super+t`; with Shift, `Super+Shift+e` is tried first and then the key as the keymap shifts it, as in `Super+E`. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+? shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning |
 | `terminal` | `foot -o pad=12x12` | the shell command of the key `terminal`; its window becomes a pane. `programs.terminal` of the system wins over it |
 | `launcher` | `fuzzel` | the shell command of the key `launcher`; the first window that it starts becomes a pane. `fuzzel` alone is the Apps list in the glass of the theme, and the power menu is drawn the same; another command runs as it is |
-| `fly_out` | `Alt+Escape` | the binding that flies out of a pane |
+| `fly_out` | `Alt+Escape` | the binding that flies out of a pane; `Alt+Esc` is the same key |
 | `modifier` | `Super` | `Ctrl`, `Alt`, `Shift` or `Super`: with a drag it moves a pane, with the wheel it resizes one |
 | `managers` | `xp: chora-xp`, `tiling: chora-tiling`, `mc: chora-mc --manage-windows` | the window managers of `pane.manager` and of manager panes: the client name of each and its command, which gets `--output NAME` (`chora-tiling` starts the panel and the wallpaper of its flavor, `waybar.sh` and `wallpaper.sh`, once, unless their pid files name running ones, so a tiling pane is no black screen; `--with-companions` is accepted and does nothing); the manager must connect as the client of its name within 10 s, or its pane and its output go; an empty command is an error, and a manager pane of a construct file whose name is missing here goes with one message |
 | `cube_manager` | `chora-xp` | the command of the window manager of the cube of `cube.open`; it connects as the client of its program without the prefix `chora-`, `xp` for `chora-xp`; it outlives the construct: a construct that dies leaves it flat on the screens with every window, and a construct that starts again opens the cube around it again; an empty command is an error |
@@ -1348,7 +1355,7 @@ windows of the other flavor.
 |--------|------------|
 | `construct.load` | privileged. `name`: loads the file and starts its programs. An overlay takes the output; the flavor keeps its windows as panes. The panes of the construct before go, its open windows stay. Answers as `construct.list` |
 | `construct.save` | privileged. `name`: writes the camera, R, the panes and the cylinders with who sits on them; not the cube. A window that the construct did not start has no command and stays out |
-| `construct.list` | none; answers `constructs`, the `current` one, `overlay`, `shown`, the `camera` pose (`x`, `z`, `yaw`, `pitch`), the `panes` with `name`, `kind`, content, `at`, `yaw` and `size`, the `cylinders`, and the panes that still wait |
+| `construct.list` | none; answers `constructs`, the `current` one, `overlay`, `shown`, the `camera` pose (`x`, `z`, `yaw`, `pitch`, and `y`, its height over the walk, while it sees [all windows at once](#all-windows-at-once)), the `panes` with `name`, `kind`, content, `at`, `yaw` and `size`, the `cylinders`, and the panes that still wait |
 | `construct.leave` | none; an overlay gives the output and the keyboard back. The flavor refuses it |
 | `pane.move` | `name`, and `right` and `ahead`: an offset in logical pixels as the camera looks, which adds to the place; inside the leash. The pane then faces the camera; answers the new `at` |
 | `pane.resize` | `name` and `scale`, for example 1.25 |
@@ -1361,7 +1368,7 @@ windows of the other flavor.
 | `cube.list` | none; answers the faces with their output, manager and health, the front face, whether the cube turns and the mode, as the cube role of the [API](api.md#plugin-methods) says; no faces without a cube |
 | `cube.pull` | `surface`: the window on a face of the cube becomes a pane in the space, where the camera stays; it goes back to the window manager of the faces when the pane or the construct goes. Answers `{pane}`, the name of the new pane, which `pane.remove` takes. Refused for a window that is not on a face, and while no cube is open |
 | `view.step_back` | none; with a cube open, stands back from the front face into navigate mode ([cube modes](cube-modes.md)): the cube shows whole, no face takes the pointer, and the chips `TURN LEFT`, `TURN RIGHT` and `STEP IN` show at the bottom right, above the taskbar of the face. The method leaves the keyboard where it is; the key and the chip of a person move it to the construct. From inside a pane, the camera flies out first. Answers the `mode`, `use` or `navigate`. Refused without a cube |
-| `view.step_in` | none; steps into the front face, into use mode: the camera goes back to where the face shows at 1:1, the face takes the pointer, and the chip `STEP BACK` shows with its key. When the person steps in, by `Return`, a click or a chip, the window that had the keyboard before the person stepped back gets it again, if its face is at the front again; the method moves no keyboard. Answers the `mode`. Refused without a cube |
+| `view.step_in` | none; steps into the front face, into use mode: the camera goes back to where the face shows at 1:1, the face takes the pointer, and the chip `STEP BACK` shows with its key. When the person steps in, by `Return`, a click or a chip, the window that had the keyboard before the person stepped back gets it again, if its face is at the front again, else the look of the face takes it at the end of the flight; the method moves no keyboard. Answers the `mode`. Refused without a cube |
 | `geometry.spawn` | `shape`: `cylinder`, and `slots`, 3 to 12, 8 by default: puts a new cylinder of that many seats two steps ahead of the person (D76), or at the nearest free place around them, and the camera turns to it. Each seat is a card, `construct-cylinder-NAME-N`, which says `Drop a window here` while it is free; a click on it turns the seat to the front. The person steps out of a pane or back from a face first. Refused when there is no room. Answers `name` and `slots`. `construct.list` lists the `cylinders` with `name`, `at`, `seats` (the name of the pane on each, or null), the `front` seat and whether it is `turning` |
 | `geometry.seat` | `pane`, and optionally `name`, a cylinder, by default the one that the person looks at: the pane glides to the free seat nearest the front, which turns to the person. A window is asked for the size of the seat; any other pane fits whole on it. Answers `name` and `seat` |
 | `geometry.turn` | `by`: turns a cylinder by that many seats, positive to the right; optionally its `name` |
@@ -1456,7 +1463,8 @@ in the lifted glass, so a click always finds the way out and the key
 list (co-42, co-76);
 stood back from a cube, `Ctrl Alt ← Turn left`, `Return Step in` and
 `Turn right Ctrl Alt →`, whose hints are the chips of the cube, and
-`Esc Close`. The
+`Esc Close`; and while all windows show at once, `Return Fly in`,
+`Tab Next window`, `Esc Back` and `Super F1 All keys`. The
 keys of the hints are those of the settings. A click on a hint
 does its act: the capsule lets a click through, and the node of each
 hint takes it. The hints hide while the window list or the help shows, a
@@ -1530,9 +1538,9 @@ beside the column of mc. A script or program that does not start gives a notice.
 
 Each key has a door that a click works. One glass capsule in the top
 left corner, 32 from the edges, shows the clock (`HH:MM`, local time,
-drawn again each minute) and the words `Programs`, `Keys`,
+drawn again each minute) and the words `Programs`, `All windows`, `Keys`,
 `Lock`, `Power`, `Screenshot`, `Volume 50%` and `Helper`, in German
-`Programme`, `Tasten`, `Sperren`, `Ausschalten`, `Bildschirmfoto`,
+`Programme`, `Alle Fenster`, `Tasten`, `Sperren`, `Ausschalten`, `Bildschirmfoto`,
 `Lautstärke 50%` and `Helfer`. The words are plain text without button chrome; the pointer over a
 word shows the hover fill. A click does what the key does, and a click
 on the volume word opens the settings with the row of the sound marked.
@@ -1559,6 +1567,23 @@ window manager of the face, through its method `switch`.
 The window list (`Tab`) marks the window before the last one, so `Tab`
 and `Return` go back too. A letter typed while the camera still flies
 to a window walks nowhere.
+
+### All windows at once
+
+`Super+w` and the word `All windows` in the top left corner show every
+window, the cube and the cylinders at once: the camera steps back, rises
+and looks down as far as it takes, and turns only when that hides fewer
+windows. The room does not move. Each window has its name under it, larger
+than on the walk and also while the names are hidden.
+
+`Tab` and the arrows mark the next window, and `Return` flies into the
+marked one. A click on a window flies into it, and one on a face of the
+cube steps into that face. `Escape`, `Super+w` or `All windows` go back to
+where the person was: the place in the walk, the window with its keyboard,
+or the face. The step out of a window that was chosen here goes to that
+place too. The keys of the walk do nothing here. A window that shows its
+back to the camera shows mirrored, since a window never turns on its own.
+A window that found no room has no pane and shows only in the window list.
 
 ### The pane label
 
@@ -2759,7 +2784,7 @@ caller on a client socket needs `methods.privileged` besides
 |--------|------------|------------------|
 | `start_menu` | `open`: whether the menu should be open afterwards | a click on the start button of the first output |
 | `minimize` | `surface` | a click on the task button of the active window |
-| `restore`, `activate` | `surface` | a click on the task button: the window comes back, is raised and focused, and its desktop shows |
+| `restore`, `activate` | `surface` | a click on the task button: the window comes back, is raised and focused, and its desktop shows; `activate` without `surface` gives the keyboard to the topmost window, or to the desktop without one, as the construct asks when the person steps into a face |
 | `restart` | none | `chora-xp` runs again and reads its settings file |
 | `switch` | `step`: `next`, `previous` or `choose` | `Alt+Tab`, `Alt+Shift+Tab` and the release of Alt; the construct, which holds the key, asks for it over a face |
 | `turn_to` | `desktop`: a number from 0 to 3 | a click on the desktop button; nothing while all outputs are virtual ones |

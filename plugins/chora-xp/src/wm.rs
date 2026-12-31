@@ -673,8 +673,9 @@ enum Call {
     },
     /// Raises a window and focuses it, like a click on its task button.
     Activate {
-        /// The surface.
-        surface: String,
+        /// The surface; without one xp takes the keyboard, for its topmost
+        /// window or for its desktop.
+        surface: Option<String>,
     },
     /// Restarts the plugin, like Restart in the Turn Off dialog.
     Restart,
@@ -721,11 +722,18 @@ struct StartMenu {
     open: bool,
 }
 
-/// Parameters of `xp.minimize`, `xp.restore` and `xp.activate`.
+/// Parameters of `xp.minimize` and `xp.restore`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ForSurface {
     surface: String,
+}
+
+/// Parameters of `xp.activate`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Activate {
+    surface: Option<String>,
 }
 
 /// Parameters of `xp.turn_to`.
@@ -748,7 +756,7 @@ fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
             surface: parse::<ForSurface>(params)?.surface,
         },
         "activate" => Call::Activate {
-            surface: parse::<ForSurface>(params)?.surface,
+            surface: parse::<Activate>(params)?.surface,
         },
         "restart" => Call::Restart,
         chora_desk::talk::TOPIC => Call::Desk(parse(params)?),
@@ -1474,12 +1482,10 @@ mod tests {
             parse_call("start_menu", serde_json::json!({"open": true})),
             Ok(Call::StartMenu { open: true })
         ));
-        for method in ["minimize", "restore", "activate"] {
+        for method in ["minimize", "restore"] {
             let call = parse_call(method, serde_json::json!({"surface": "s1"})).expect(method);
             match call {
-                Call::Minimize { surface }
-                | Call::Restore { surface }
-                | Call::Activate { surface } => assert_eq!(surface, "s1"),
+                Call::Minimize { surface } | Call::Restore { surface } => assert_eq!(surface, "s1"),
                 _ => panic!("{method} parsed as another call"),
             }
         }
@@ -1491,6 +1497,14 @@ mod tests {
             parse_call("turn_to", serde_json::json!({"desktop": 2})),
             Ok(Call::TurnTo { desktop: 2 })
         ));
+    }
+
+    #[test]
+    fn activate_names_a_window_or_none() {
+        for named in [Some("s1"), None] {
+            let call = parse_call("activate", serde_json::json!({"surface": named}));
+            assert!(matches!(call, Ok(Call::Activate { surface }) if surface.as_deref() == named));
+        }
     }
 
     /// The cube has four faces.

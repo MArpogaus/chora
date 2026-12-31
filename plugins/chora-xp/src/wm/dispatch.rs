@@ -158,7 +158,14 @@ impl Wm {
                 known(self.index(&surface).is_some(), &surface)?;
                 self.minimize(&surface)
             }
-            Call::Restore { surface } | Call::Activate { surface } => {
+            Call::Activate { surface: None } => {
+                let top = self.topmost_except("");
+                self.focus(top.as_deref())
+            }
+            Call::Restore { surface }
+            | Call::Activate {
+                surface: Some(surface),
+            } => {
                 known(self.index(&surface).is_some(), &surface)?;
                 self.activate(&surface)
             }

@@ -197,6 +197,7 @@ impl Construct {
             view: View::default(),
             far: STAND * self.lens.focal,
             stand: 0.0,
+            owes_keys: false,
             step: None,
             home: self.pose,
             focus: None,

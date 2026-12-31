@@ -201,3 +201,34 @@ fn a_window_of_a_closed_cube_comes_back_while_the_camera_stays() {
     let told = log.lock().unwrap().join("\n");
     assert!(told.contains(&walk), "no window has the keyboard: {told}");
 }
+
+/// The steps of the user Marek (12-30) once more: the windows that made way
+/// for the cube are home again and fill the view, and the window that the
+/// closed cube leaves gets a pane beside them; it was only a row of the list.
+#[test]
+fn a_window_of_a_closed_cube_gets_a_pane_in_a_full_view() {
+    let (mut construct, core, _log) = in_a_face_beside_a_pane("close-full", true);
+    construct.cube.as_mut().unwrap().program = "xp".into();
+    core.model().lock().unwrap().selects = true;
+    construct.close_cube().unwrap();
+    construct.pose = crate::Pose::default();
+    for (name, at) in [
+        ("a", [0.0, 2000.0]),
+        ("b", [2250.0, 4000.0]),
+        ("c", [-2250.0, 4000.0]),
+    ] {
+        let whole = [1280.0, 800.0];
+        construct.panes.push(super::terminal(name, at, whole));
+    }
+    let size = [construct.lens.w, construct.lens.h];
+    assert_eq!(construct.in_view(size, false), None, "the view is full");
+    let mut xp = core.connect("xp");
+    let gone = Command::Remove {
+        id: "s2".into(),
+        to: None,
+    };
+    xp.apply(vec![gone]).unwrap();
+    construct.window_detached("s2").unwrap();
+    let pane = |p: &crate::Pane| p.window() == Some("s2");
+    assert!(construct.panes.iter().any(pane), "it is a pane");
+}

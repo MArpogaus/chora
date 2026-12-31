@@ -210,7 +210,9 @@ cell_volume_door() {
     until_ok settings_open 20 || return 1
     grep -q '^wpctl set-' "$marks" && return 1
     key Right
-    marked '^wpctl set-volume'
+    marked '^wpctl set-volume' &&
+        click_door construct-settings-sound-mute &&
+        marked '^wpctl set-mute'
     local status=$?
     key Escape
     until_ok '! settings_open' 20 && return "$status"
