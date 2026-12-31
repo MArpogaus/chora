@@ -56,6 +56,8 @@ pub fn reset_on_signal(
     Ok(())
 }
 
+/// How long an output rests before its slow frames count anew.
+const REST: Duration = Duration::from_secs(1);
 /// How long frames stay slow before the watchdog acts.
 const SLOW_FOR: Duration = Duration::from_secs(2);
 /// How long frames stay fast before removed effects may come back without
@@ -260,6 +262,8 @@ struct Run {
     /// Whether the newest frame took longer than the budget, with the
     /// time that it waited for a CPU.
     over: bool,
+    /// Since when the output rests.
+    rests: Option<Instant>,
 }
 
 impl Watchdog {
@@ -287,11 +291,12 @@ impl Watchdog {
         self.outputs.remove(output);
     }
 
-    /// Ends the run of slow frames of an output that rests: a slow frame
-    /// after a rest is not the second one of two slow seconds.
-    pub fn rested(&mut self, output: &str) {
+    /// Notes that an output rests: a slow frame after a rest of `REST` is
+    /// not the last one of two slow seconds. A scene that changes a few times
+    /// a second and is slow each time still is.
+    pub fn rested(&mut self, output: &str, now: Instant) {
         if let Some(run) = self.outputs.get_mut(output) {
-            run.since = None;
+            run.rests.get_or_insert(now);
         }
     }
 
@@ -328,6 +333,9 @@ impl Watchdog {
     ) -> Option<Action> {
         let budget = self.budget.unwrap_or(budget);
         let run = self.outputs.entry(output.into()).or_default();
+        if run.rests.take().is_some_and(|since| now - since >= REST) {
+            run.since = None;
+        }
         let measured = run.over;
         run.over = took > budget;
         if took.saturating_sub(waited) <= budget {
@@ -701,8 +709,24 @@ mod tests {
             let now = start + Duration::from_secs(seconds);
             let action = watchdog.note("out", REFRESH, (SLOW, Duration::ZERO), now);
             assert_eq!(action, None, "after {seconds} s");
-            watchdog.rested("out");
+            for beat in 1..4 {
+                watchdog.rested("out", now + Duration::from_secs(beat));
+            }
         }
+    }
+
+    /// A slow frame ten times a second, with a short rest after each.
+    #[test]
+    fn slow_frames_with_short_rests_still_blame() {
+        let mut watchdog = Watchdog::default();
+        let start = Instant::now();
+        let blamed = (0..30).any(|frame| {
+            let now = start + Duration::from_millis(frame * 100);
+            let action = watchdog.note("out", REFRESH, (SLOW, Duration::ZERO), now);
+            watchdog.rested("out", now + Duration::from_millis(50));
+            action == Some(Action::Blame)
+        });
+        assert!(blamed);
     }
 
     #[test]

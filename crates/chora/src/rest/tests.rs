@@ -166,6 +166,43 @@ fn an_animation_that_changes_nothing_ends_in_time_and_draws_nothing() {
     assert_eq!(wm.events_now(&mut core).len(), 1, "the client hears it");
 }
 
+/// A recording holds the clock of the scene, so the end of the animation
+/// never comes, also with next to nothing left.
+#[test]
+fn an_animation_under_a_held_clock_wakes_nothing() {
+    let (mut core, mut wm) = resting();
+    let mut admin = core.admin();
+    admin.ok(&mut core, "record.hold", json!({"on": true}));
+    wm.ok(&mut core, "scene.apply", animate(&json!({}), 1000));
+    core.state.animate_by(1000.0 - 1e-9);
+    assert!(core.state.scene.animating());
+    let rounds = rounds_in(&mut core, ms(1000));
+    assert!(rounds < 10, "{rounds} rounds");
+    std::thread::sleep(ms(200));
+    admin.ok(&mut core, "record.hold", json!({"on": false}));
+    run(&mut core, ms(100));
+    assert!(!core.state.scene.animating(), "it ends when the clock runs");
+}
+
+/// The nodes of a client that reads nothing go at the write of an event,
+/// after the rounds of that turn.
+#[test]
+fn the_nodes_of_a_client_that_went_leave_the_screen_at_once() {
+    let (mut core, _wm) = resting();
+    let mut panel = core.named("panel");
+    let bar = json!({"commands": [{"create": {"id": "bar", "kind": "rect", "parent": "root",
+        "props": {"size": [90, 20], "color": [0, 1, 0, 1]}}}]});
+    panel.ok(&mut core, "scene.apply", bar);
+    run(&mut core, ms(300));
+    let before = drawn(&core);
+    core.state.clocked(super::Screen::Headless);
+    core.state.overflow_output("panel");
+    core.state.after_events();
+    assert!(core.state.scene.node("bar").is_none(), "its nodes went");
+    run(&mut core, ms(40));
+    assert_eq!(drawn(&core) - before, 1, "and the screen shows it");
+}
+
 #[test]
 fn a_hidden_window_gets_its_frame_callback_during_a_rest() {
     let (mut core, _wm) = resting();

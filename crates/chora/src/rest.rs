@@ -18,7 +18,9 @@ use std::time::{Duration, Instant};
 
 use crate::{
     backend::{Backend, headless, tty, winit},
+    hang::BEAT_EVERY,
     output::frame_duration,
+    record::SceneClock,
     state::State,
 };
 
@@ -49,6 +51,8 @@ pub struct Rest {
     clocked: bool,
     /// The screens whose clock ran in this turn.
     due: Vec<Screen>,
+    /// When a wake or a beat gave all screens rounds last.
+    woken_at: Instant,
     /// The timer of the end of an animation that changes nothing.
     alarm: Option<RegistrationToken>,
 }
@@ -60,6 +64,7 @@ impl Rest {
             never: std::env::var("CHORA_SLEEP").is_ok_and(|v| v == "0"),
             clocked: false,
             due: Vec::new(),
+            woken_at: Instant::now(),
             alarm: None,
         }
     }
@@ -184,7 +189,8 @@ impl State {
     /// Runs the rounds of this turn of the event loop. A turn without a
     /// clock of the frames wakes the screens instead. Before the last
     /// screen rests, all others look once more: a change that came with its
-    /// clock woke none of them.
+    /// clock woke none of them. While something moves no screen rests, and
+    /// the clock of one screen never keeps the others from the beat.
     pub fn run_rounds(&mut self) {
         if !std::mem::take(&mut self.rest.clocked) {
             self.wake_screens();
@@ -193,6 +199,9 @@ impl State {
         let due = std::mem::take(&mut self.rest.due);
         for screen in &due {
             screen.round(self);
+        }
+        if self.scene.moves() || self.rest.woken_at.elapsed() >= BEAT_EVERY {
+            self.wake_screens();
         }
         let mut others = screens(self);
         let rest = |screen: &Screen, state: &mut Self| screen.pace(state).is_none_or(|p| p.rests());
@@ -208,6 +217,7 @@ impl State {
 
     /// Something may have changed: each screen gets its rounds.
     pub fn wake_screens(&mut self) {
+        self.rest.woken_at = Instant::now();
         for screen in screens(self) {
             let Some(pace) = screen.pace(self) else {
                 continue;
@@ -230,7 +240,7 @@ impl State {
         if goes_on {
             self.start_clock(screen);
         } else if round == Round::Quiet {
-            self.watchdog.rested(&output.name());
+            self.watchdog.rested(&output.name(), self.time.now());
         }
     }
 
@@ -265,12 +275,14 @@ impl State {
 
     /// Wakes the loop at the end of the first animation that changes
     /// nothing: plugins wait with them. It counts as a clock with no screen
-    /// of its own, so each screen looks once.
+    /// of its own, so each screen looks once. A clock of the scene that
+    /// stands still never comes to the end.
     fn set_alarm(&mut self) {
         if let Some(old) = self.rest.alarm.take() {
             self.loop_handle.remove(old);
         }
-        let Some(ms) = self.scene.next_end() else {
+        let runs = self.recording.is_none() && self.scene_clock == SceneClock::Running;
+        let Some(ms) = self.scene.next_end().filter(|_| runs) else {
             return;
         };
         let end = self.animated_at + Duration::from_secs_f64(ms.max(0.0) / 1000.0);
@@ -283,9 +295,9 @@ impl State {
         self.rest.alarm = started.ok();
     }
 
-    /// Brings the clock of the animations to now before a transaction
-    /// starts one: after a rest a new animation would lose the time since
-    /// the last wake.
+    /// Brings the clock of the animations to now, before a transaction
+    /// starts one and before the clock of the scene stops or runs again:
+    /// after a rest they would lose or gain the time since the last wake.
     pub fn catch_up_animations(&mut self) {
         if self.animated_at.elapsed() >= STALE {
             self.advance_animations();

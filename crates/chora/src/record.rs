@@ -232,6 +232,7 @@ impl State {
         let held = (self.assets.layers.clock)
             .filter(|_| self.scene_clock == SceneClock::Held)
             .map_or(0.0, |clock| f64::from(clock) - frame_time);
+        self.catch_up_animations();
         let recording = self.recording.get_or_insert(Recording {
             conn,
             fps: step.fps,
@@ -261,6 +262,7 @@ impl State {
     /// again. A hold belongs to no connection and ends only with
     /// `record.hold` or with the session.
     fn record_hold(&mut self, hold: &Hold) {
+        self.catch_up_animations();
         self.scene_clock = if hold.on {
             SceneClock::Held
         } else {
@@ -275,6 +277,7 @@ impl State {
     /// `record.hold` keeps it still.
     pub fn recording_closed(&mut self, conn: u64) {
         if self.recording.as_ref().is_some_and(|r| r.conn == conn) {
+            self.catch_up_animations();
             self.recording = None;
             if self.scene_clock == SceneClock::Running {
                 self.assets.layers.clock = None;

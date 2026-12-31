@@ -102,7 +102,8 @@ impl State {
     /// Writes all pending IPC output. Closes the connections that failed or
     /// overflowed, and those without a reader once their answers are out. A
     /// close can send events to the other connections, so this repeats until
-    /// no connection closes.
+    /// no connection closes. The nodes of a closed one go after the rounds of
+    /// this turn, so the loop turns once more.
     pub fn ipc_flush(&mut self) {
         loop {
             let closing = self.ipc_write();
@@ -113,7 +114,16 @@ impl State {
             for conn in closing {
                 self.ipc_close(conn);
             }
+            self.loop_signal.wakeup();
         }
+    }
+
+    /// Lets the output of a client overflow.
+    #[cfg(test)]
+    pub fn overflow_output(&mut self, client: &str) {
+        let mut conns = self.ipc.conns.values_mut();
+        let conn = conns.find(|c| c.name.as_deref() == Some(client));
+        conn.expect("the client is there").overflow = true;
     }
 
     /// Wakes the event loop when a client took some of the output that its
