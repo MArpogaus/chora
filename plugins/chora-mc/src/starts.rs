@@ -33,9 +33,12 @@ impl Mc {
         types && start.is_some_and(|(late, ())| late)
     }
 
-    /// Says on which page the window that came late waits.
+    /// Says on which page the window that came late waits, once for a window
+    /// and its dialogs.
     pub(crate) fn tell_late(&mut self, page: &str) {
-        let Some(window) = self.windows.get(page).cloned() else {
+        let program = self.windows.get(self.program_of(page));
+        let told = program.is_some_and(|window| self.waits.values().any(|w| w == window));
+        let Some(window) = self.windows.get(page).filter(|_| !told).cloned() else {
             return;
         };
         let scene = self.scenes.get(page);
@@ -50,6 +53,19 @@ impl Mc {
         match self.push(&push) {
             Ok(id) => drop(self.waits.insert(id, window)),
             Err(err) => crate::log::log_warn!("{page}: {}", err.message),
+        }
+    }
+
+    /// A window that came late ends, as the picture that a program shows
+    /// while it loads: the notice of it goes too.
+    pub(crate) fn late_goes(&mut self, surface: &str) {
+        let told = self.waits.iter().find(|(_, window)| *window == surface);
+        let Some(id) = told.map(|(id, _)| *id) else {
+            return;
+        };
+        self.waits.remove(&id);
+        if let Err(err) = chora_kit::notice::dismiss(&mut self.rt.conn, id) {
+            crate::log::log_warn!("{surface}: {err}");
         }
     }
 }
