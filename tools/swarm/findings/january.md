@@ -65,3 +65,9 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - The paperclip has no "Hide". A right click on the desktop has no "New". No picture viewer: a double click on a photo offers "Foot Server".
 - LibreOffice reuses its minimized start screen for a new document and takes no letters until a click into the page (3 of 3; the keys arrive, so
   probably its own fault; not tried in another compositor).
+
+## Red once, not explained (12-31)
+- `gate-construct-wm-pane`: "the outputs of still panes draw: VIRTUAL-1 7, VIRTUAL-2 14", then 5 of 5 green. It wants one quiet spell of 2 s out of two; a clock
+  that turns its minute and a hint of tiling could fill both. Next time: note which node drew.
+- A frame past the layer budget when the screen in use went during `home` (construct, 1 of 35).
+- After a half failed configuration of the screens the way back uses the old output object (the fault of mpv, rare).
