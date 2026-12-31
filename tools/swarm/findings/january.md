@@ -85,3 +85,9 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - Gone: the wrong program after the wheel (4 of 4). In work until 01-01: a question beside its program, the pointer on another row after "Text size".
 - Program list: far from its button; "18/18" does not tell that nine more rows are below; the grey bar stands on another row than the pointer after the wheel.
 - The text size does not reach the programs. For GTK `gsettings set org.gnome.desktop.interface text-scaling-factor 1.25` does it, but for every desktop of the person: the owner's word.
+
+## Rolf and Ben in tiling (12-31, e6c0f5ec8): Rolf not yet, Ben yes with two screens, not yet with the laptop alone
+- In work until 01-01: the close button over "Save" of a dialog; a film that covers the window in use when its screen goes.
+- Five windows on the laptop: four strips, the window in use has no readable line. Ben asks for a plain button "make this one big" (the key and the layouts exist; he found neither).
+- New programs take the big left place and push the letter away. The words "Tile", "Looks", "atlas, listening" say nothing to them.
+- The splash of LibreOffice over its own import window. A chora inside another compositor does not end when that one dies.
