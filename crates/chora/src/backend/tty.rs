@@ -413,6 +413,15 @@ impl Tty {
         Ok(())
     }
 
+    /// Puts a new output in the place of one that is off.
+    pub fn replace_output(&mut self, old: &Output, new: &Output) {
+        let devices = self.devices.values_mut();
+        let mut disabled = devices.flat_map(|d| d.disabled.values_mut());
+        if let Some((output, _)) = disabled.find(|(o, _)| o == old) {
+            *output = new.clone();
+        }
+    }
+
     /// The GPU and the CRTC of an output that is on.
     fn find_on(&self, output: &Output) -> Result<(DrmNode, crtc::Handle), String> {
         self.devices

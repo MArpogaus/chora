@@ -60,6 +60,11 @@ struct Head {
     sent: HeadState,
 }
 
+/// The data of a head object: the name of its output, which no other head
+/// has. The output itself is another one after each time it was off.
+#[derive(PartialEq)]
+pub struct HeadName(String);
+
 /// The properties of a head that can change.
 #[derive(Clone, PartialEq)]
 struct HeadState {
@@ -153,13 +158,30 @@ impl OutputManagement {
         self.dirty = true;
     }
 
+    /// Gives a head another output with the same name and state. The clients
+    /// keep their objects of the head.
+    pub fn replace_output(&mut self, old: &Output, new: &Output) {
+        let mut heads = self.heads.iter_mut();
+        if let Some(head) = heads.find(|h| h.output == *old) {
+            head.output = new.clone();
+        }
+    }
+
+    /// The output of a head object, while the head is there.
+    fn output_of(&self, head: &ZwlrOutputHeadV1) -> Option<Output> {
+        let HeadName(name) = head.data()?;
+        let mut outputs = self.heads.iter().map(|h| &h.output);
+        outputs.find(|o| o.name() == *name).cloned()
+    }
+
     /// Removes the head of an output that went away. [`Self::update`] sends
     /// `done`.
     pub fn remove_head(&mut self, output: &Output) {
         self.heads.retain(|h| h.output != *output);
+        let name = HeadName(output.name());
         for manager in &mut self.managers {
             manager.heads.retain(|(head, modes)| {
-                let other = head.data::<Output>() != Some(output);
+                let other = head.data() != Some(&name);
                 if !other {
                     finish(head, modes);
                 }
@@ -244,9 +266,11 @@ impl Manager {
             return;
         };
         let version = self.manager.version();
-        let Ok(head) =
-            client.create_resource::<ZwlrOutputHeadV1, _, State>(display, version, output.clone())
-        else {
+        let Ok(head) = client.create_resource::<ZwlrOutputHeadV1, _, State>(
+            display,
+            version,
+            HeadName(output.name()),
+        ) else {
             return;
         };
         self.manager.head(&head);
@@ -272,8 +296,9 @@ impl Manager {
         new: &HeadState,
     ) {
         let preferred = output.preferred_mode();
+        let name = HeadName(output.name());
         for (head, modes) in &mut self.heads {
-            if head.data::<Output>() == Some(output) {
+            if head.data() == Some(&name) {
                 sync_modes(display, head, modes, &new.modes, preferred);
                 send_state(head, modes, new, Some(old));
             }
@@ -405,7 +430,7 @@ fn finish(head: &ZwlrOutputHeadV1, modes: &[ZwlrOutputModeV1]) {
 impl Pending {
     /// The configuration of each output, or `None` while a head has no
     /// choice.
-    fn config(&self) -> Option<Vec<(Output, OutputConfig)>> {
+    fn config(&self, outputs: &OutputManagement) -> Option<Vec<(Output, OutputConfig)>> {
         self.heads
             .iter()
             .map(|(head, choice)| {
@@ -419,7 +444,7 @@ impl Pending {
                             .clone(),
                     ),
                 };
-                Some((head.data::<Output>()?.clone(), config))
+                Some((outputs.output_of(head)?, config))
             })
             .collect()
     }
@@ -475,7 +500,7 @@ impl State {
                 return;
             }
             pending.used = true;
-            pending.config()
+            pending.config(&self.output_management)
         };
         let Some(config) = config else {
             object.post_error(config::Error::UnconfiguredHead, "a head is not configured");
@@ -560,13 +585,13 @@ impl Dispatch<ZwlrOutputManagerV1, ()> for State {
     }
 }
 
-impl Dispatch<ZwlrOutputHeadV1, Output> for State {
+impl Dispatch<ZwlrOutputHeadV1, HeadName> for State {
     fn request(
         state: &mut Self,
         _client: &Client,
         resource: &ZwlrOutputHeadV1,
         request: zwlr_output_head_v1::Request,
-        _output: &Output,
+        _name: &HeadName,
         _handle: &DisplayHandle,
         _data_init: &mut DataInit<'_, Self>,
     ) {
@@ -579,7 +604,7 @@ impl Dispatch<ZwlrOutputHeadV1, Output> for State {
         state: &mut Self,
         _client: ClientId,
         resource: &ZwlrOutputHeadV1,
-        _output: &Output,
+        _name: &HeadName,
     ) {
         forget_head(state, resource);
     }
