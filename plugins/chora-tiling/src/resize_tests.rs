@@ -124,3 +124,25 @@ fn a_window_that_tiles_or_is_maximized_keeps_its_size() {
         assert!(asked(&methods).is_empty(), "{tag}");
     }
 }
+
+/// A window that was asked to leave the desk in sight is asked for each size
+/// that it has. In a resize that size is an old step, and the window would
+/// jump between it and the newest one.
+#[test]
+fn a_window_that_was_made_smaller_is_asked_for_the_newest_step_only() {
+    let (mut tiling, methods) = with_a_window("resize-less", true);
+    tiling.wm.act(&Own::ToggleFloating);
+    commit(&mut tiling, [400, 300]);
+    tiling.wm.act(&Own::ToggleFloating);
+    tiling.relayout().unwrap();
+    commit(&mut tiling, [380, 290]);
+    commit(&mut tiling, [320, 240]);
+    asked(&methods);
+    button(&mut tiling, PressState::Pressed, [350.0, 260.0]);
+    pull(&mut tiling, [340.0, 250.0]);
+    assert_eq!(asked(&methods), [json!([310, 230])]);
+    commit(&mut tiling, [310, 230]);
+    pull(&mut tiling, [330.0, 240.0]);
+    commit(&mut tiling, [300, 220]);
+    assert_eq!(asked(&methods), [json!([300, 220])]);
+}

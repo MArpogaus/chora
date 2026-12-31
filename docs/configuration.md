@@ -374,7 +374,9 @@ program that a binding or the program list starts opens its window on the
 tag that showed at that moment, also when the person goes on to another tag before it comes. A
 floating, maximized or fullscreen window leaves the tiles. A floating
 window that nobody placed stands in the centre, and each further one a step
-to the right and down. One that filled the screen has its size and its place again afterwards. It
+to the right and down. One that chooses nearly the whole screen when it starts to float is asked for
+four fifths of the width and the height, unless it is a dialog; a person can make it larger.
+One that filled the screen has its size and its place again afterwards. It
 stays above the tiles, also when one of them has the focus, and
 above a fullscreen window when it was raised after it. A tile that is
 raised over a fullscreen window ends the fullscreen, and a new tile puts a

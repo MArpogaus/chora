@@ -96,7 +96,8 @@ impl Tiling {
     }
 
     /// The client of the resized window committed a size: the corner across
-    /// from the pointer stays where it is, at once and without a slide.
+    /// from the pointer stays where it is, at once and without a slide. That
+    /// size counts as asked, so no old step goes out after the newest one.
     fn follow_resize(&mut self, id: &str, size: [i32; 2]) -> bool {
         let Some(mut resize) = self.resize.take_if(|r| r.surface == id) else {
             return false;
@@ -108,6 +109,9 @@ impl Tiling {
         };
         let middle = [0, 1].map(|axis| f64::from(to[axis]) + f64::from(size[axis]) / 2.0);
         self.wm.set_size(id, size);
+        if let Some(asked) = self.sent.get_mut(id).and_then(|sent| sent.size.as_mut()) {
+            *asked = size;
+        }
         self.wm.place(id, to, middle);
         if !resize.ends_with(Some(size)) {
             self.resize = Some(resize);

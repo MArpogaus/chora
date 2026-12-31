@@ -90,6 +90,12 @@ pub struct Window {
     /// The size that a window which fills the screen has afterwards.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     free: Option<[i32; 2]>,
+    /// Whether the window has not chosen a size as a floating one yet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    loose: bool,
+    /// The size that it is asked for, as it chose nearly the screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    less: Option<[i32; 2]>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -316,6 +322,8 @@ impl Wm {
             away: None,
             fresh: true,
             free: None,
+            loose: true,
+            less: None,
         };
         match self.config.new_window {
             NewWindow::Master => self.windows.insert(0, window),
@@ -366,12 +374,16 @@ impl Wm {
         let Some(window) = self.window_mut(id) else {
             return false;
         };
-        let changed = window.size != Some(size);
-        window.size = Some(size);
+        let before = window.size.replace(size);
+        let changed = before != Some(size);
         if changed && !window.fills() && (!fills || window.free == Some(size)) {
             window.free = None;
         }
-        changed && (floats || (window.fresh && shown(size)))
+        let moves = changed && (floats || (window.fresh && shown(size)));
+        if changed {
+            self.chose_size(id, before, size, floats);
+        }
+        moves
     }
 
     /// The place that a drag gave a window in the work area; none for one in
@@ -1359,57 +1371,6 @@ fn tiled_rank(window: &Window, front: bool) -> u8 {
     }
 }
 
-/// The placement of a window that does not tile: the whole output for a
-/// fullscreen one, else inside the work area; a window as large as the room of the tiles or
-/// larger is asked to fit there, and one that does not obey is at the top
-/// left of that room.
-fn float(
-    window: &Window,
-    output: &Output,
-    activated: bool,
-    (gap, radius, border): (i32, u16, u16),
-) -> Placement {
-    if window.fullscreen {
-        let [x, y, w, h] = output.full;
-        let states = States {
-            fullscreen: true,
-            activated,
-            ..States::default()
-        };
-        return placement(window, [x, y], Some([w, h]), states);
-    }
-    let (radius, border) = if window.maximized == (true, true) {
-        (0, 0)
-    } else {
-        (radius, border)
-    };
-    let [ax, ay, aw, ah] = output.area;
-    let [sw, sh] = window.free.or(window.size).unwrap_or([aw / 2, ah / 2]);
-    let (mx, my) = window.maximized;
-    let (rw, rh) = (aw - 2 * gap, ah - 2 * gap);
-    let asks = mx || my || sw >= rw || sh >= rh || window.free.is_some();
-    let (w, h) = (
-        if mx { aw } else { sw.min(rw) },
-        if my { ah } else { sh.min(rh) },
-    );
-    let at = match window.at {
-        Some([x, y]) if !(mx || my) => [
-            (ax + x).min(ax + aw - w).max(ax),
-            (ay + y).min(ay + ah - h).max(ay),
-        ],
-        _ => [ax + (aw - w) / 2, ay + (ah - h) / 2],
-    };
-    let states = States {
-        maximized: mx && my,
-        activated,
-        ..States::default()
-    };
-    let mut placed = placement(window, at, asks.then_some([w, h]), states);
-    placed.radius = radius;
-    placed.border = border;
-    placed
-}
-
 /// Adds or removes a tag of a window, but keeps its last tag.
 fn toggle_tag(window: &mut Window, n: usize) {
     if window.tags != bit(n) {
@@ -1871,7 +1832,7 @@ mod tests {
     #[test]
     fn a_floating_window_larger_than_the_screen_is_asked_to_fit() {
         let mut wm = wm(&["a"]);
-        wm.act(&Own::ToggleFloating);
+        wm.float_over("a", "opener");
         let asked = |wm: &Wm| {
             let placed = wm.arrange().pop().unwrap();
             (placed.at.unwrap(), placed.size)
