@@ -158,6 +158,40 @@ fn a_window_that_stayed_once_is_not_taken_away_later() {
     assert_eq!(place(&wm, "edit"), on("A", 1));
 }
 
+/// "Save as" opened on the train, and the cable came: the letter went back
+/// to the monitor and left its dialog, with the keyboard, on the laptop.
+#[test]
+fn a_dialog_that_opened_meanwhile_goes_back_with_its_window() {
+    let mut wm = desk();
+    wm.remove_output("B");
+    for (id, parent) in [("save", "edit"), ("replace", "save"), ("about", "a")] {
+        wm.add_window(id);
+        wm.float_over(id, parent);
+    }
+    wm.focus("replace");
+    wm.set_output("B", B, B);
+    assert_eq!(place(&wm, "save"), on("B", 2));
+    assert_eq!(place(&wm, "replace"), on("B", 2), "a dialog of a dialog");
+    assert_eq!(place(&wm, "about"), on("A", 1), "of a window that stays");
+    assert_eq!(wm.focused(), Some("replace"));
+    assert_eq!(wm.current().unwrap().0, Layout::Fair, "on the monitor");
+}
+
+/// A dialog that waits for an answer stays in sight.
+#[test]
+fn a_dialog_does_not_go_out_of_sight_with_its_window() {
+    let mut wm = desk();
+    wm.act(&Own::ViewTag(1));
+    wm.act(&Own::ViewTag(3));
+    wm.remove_output("B");
+    wm.add_window("save");
+    wm.float_over("save", "edit");
+    wm.set_output("B", B, B);
+    assert_eq!(place(&wm, "edit"), on("B", 2));
+    assert_eq!(place(&wm, "save"), on("A", 1));
+    assert_eq!(wm.focused(), Some("save"));
+}
+
 /// The window with the keyboard goes back to a tag that does not show:
 /// the keyboard stays on the output where the person is.
 #[test]

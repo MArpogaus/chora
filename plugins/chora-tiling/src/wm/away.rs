@@ -50,13 +50,15 @@ impl Window {
         (self.output, self.tags, self.at) = (to.output, to.tags, None);
     }
 
-    /// Goes back to the output `name` if it was there before.
-    fn go_back(&mut self, name: &str) {
+    /// Goes back to the output `name` if it was there before; whether it did.
+    fn go_back(&mut self, name: &str) -> bool {
         let place = self.place();
         let back = Lodging::go_home(&mut self.away, &place, |(home, _)| home.output == name);
+        let goes = back.is_some();
         if let Some((home, at)) = back {
             (self.output, self.tags, self.at) = (home.output, home.tags, at);
         }
+        goes
     }
 }
 
@@ -200,18 +202,41 @@ impl Wm {
         }
     }
 
-    /// Puts the windows of an output that is there again back on it. The
-    /// keyboard goes along with its window, if that one shows there.
+    /// Puts the windows of an output that is there again back on it, and the
+    /// dialogs that they opened meanwhile, if they show there. The keyboard
+    /// goes along with its window, if that one shows there.
     pub(super) fn bring_back(&mut self, name: &str) {
         let focused = self.focused().map(String::from);
-        for window in &mut self.windows {
-            window.go_back(name);
+        let windows = self.windows.iter_mut();
+        let back = windows.filter_map(|w| w.go_back(name).then(|| w.id.clone()));
+        let mut back: Vec<String> = back.collect();
+        while let Some(parent) = back.pop() {
+            back.extend(self.bring_dialogs(&parent));
         }
         let focused = focused.and_then(|id| self.window(&id).filter(|w| self.shows(w)));
         let output = focused.map(|w| &w.output);
         if let Some(index) = (self.outputs.iter()).position(|o| Some(&o.name) == output) {
             self.current = index;
         }
+    }
+
+    /// Puts the dialogs that `parent` opened on another output beside it, if
+    /// it shows; their names.
+    fn bring_dialogs(&mut self, parent: &str) -> Vec<String> {
+        let shown = self.window(parent).filter(|w| self.shows(w));
+        let Some((output, tags)) = shown.map(|w| (w.output.clone(), w.tags)) else {
+            return Vec::new();
+        };
+        let dialogs = self.windows.iter_mut();
+        let left = dialogs.filter(|w| {
+            let away = w.floating && w.away.is_none() && w.output != output;
+            away && w.parent.as_deref() == Some(parent)
+        });
+        left.map(|w| {
+            (w.output, w.tags, w.at) = (output.clone(), tags, None);
+            w.id.clone()
+        })
+        .collect()
     }
 
     /// Reads the outputs that went from the meta of the group, which keeps
