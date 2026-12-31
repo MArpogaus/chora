@@ -405,12 +405,17 @@ impl Plugin for Agent {
     }
 }
 
+/// The groups of the host on a screen.
+const ROOTS: [&str; 4] = [assistant::GROUP, card::TOP, chat::ROW_GROUP, chat::VIEW];
+
 impl Agent {
     /// The outputs or the text size changed, or the room that the bars leave: the
     /// figure is built again, with a card on the screen only when that is
-    /// gone, and an open chat takes its place anew.
+    /// gone, and an open chat takes its place anew. Both stay under what was
+    /// over them.
     fn outputs_changed(&mut self) -> Result<Vec<Command>, ClientError> {
         self.switcher.touch(clock::now());
+        let (_, over) = self.on_the_screen()?;
         if self.card.is_some() {
             self.deferred.push("outputs");
         } else {
@@ -418,6 +423,7 @@ impl Agent {
             self.apply(commands)?;
         }
         self.chat_restyle()?;
+        self.go_under(&over)?;
         Ok(Vec::new())
     }
 
@@ -442,6 +448,41 @@ impl Agent {
     fn wanted_percent(&self) -> u16 {
         let system = chora_kit::system::load_beside(self.settings.file());
         system.appearance.percent()
+    }
+
+    /// The nodes on the screen of the host, bottom first, and those of
+    /// others over the lowest one of its own.
+    fn on_the_screen(&mut self) -> Result<(Vec<String>, Vec<String>), ClientError> {
+        let ours = |id: &String| ROOTS.contains(&id.as_str());
+        for root in ROOTS {
+            let node = self.rt.conn.query(&format!("id:{root}"))?.pop();
+            let Some(screen) = node.and_then(|node| node.parent) else {
+                continue;
+            };
+            let screen = self.rt.conn.query(&format!("id:{screen}"))?.pop();
+            let all = screen.map_or_else(Vec::new, |node| node.children);
+            let over = all.iter().skip_while(|id| !ours(id));
+            let over = over.filter(|id| !ours(id)).cloned().collect();
+            return Ok((all, over));
+        }
+        Ok((Vec::new(), Vec::new()))
+    }
+
+    /// The host that was built again goes under the nodes that were `over`
+    /// it, such as the settings that a person has open.
+    fn go_under(&mut self, over: &[String]) -> Result<(), ClientError> {
+        let (all, _) = self.on_the_screen()?;
+        let Some(at) = all.iter().position(|id| over.contains(id)) else {
+            return Ok(());
+        };
+        let high = all[at..].iter().filter(|id| ROOTS.contains(&id.as_str()));
+        let moves = high.zip(at..).map(|(id, index)| Command::Move {
+            id: id.clone(),
+            parent: None,
+            index: Some(index),
+        });
+        let moves = moves.collect();
+        self.rt.conn.apply(moves)
     }
 
     /// How many times its own size the host shows.
@@ -623,7 +664,7 @@ impl Agent {
         }
         self.theme.size_images(&mut commands);
         self.card_theme.size_images(&mut commands);
-        for root in [assistant::GROUP, card::TOP, chat::ROW_GROUP, chat::VIEW] {
+        for root in ROOTS {
             zoom::enlarge(&mut commands, root, self.zoom());
         }
         forget_hover(&mut self.hovered, &commands);
@@ -2217,6 +2258,31 @@ mod tests {
         assert_eq!(chora_kit::zoom::pixels(frame.rect(), 1.5), after);
         let place = chat::field_place_for(&frame, None, None);
         assert_eq!(place["percent"], 150);
+    }
+
+    /// The chat that another text size built again lay over the settings
+    /// where the person had chosen the size.
+    #[test]
+    fn a_new_text_size_keeps_the_chat_under_what_was_over_it() {
+        let (mut agent, _dirs, core) = on_core("chat-under", true);
+        core.outputs_by(|| serde_json::json!([screen("DP-1", [1920, 1200])]));
+        agent.values.quiet = true;
+        let _ = agent.chat_show(Some("atlas"), None);
+        agent.chat_draw().unwrap();
+        let mut look = core.connect("tiling");
+        let card = Command::Create {
+            id: "settings".into(),
+            kind: chora_scene::NodeKind::Group,
+            parent: "screen:DP-1".into(),
+            props: chora_scene::PropsUpdate::default(),
+        };
+        look.apply(vec![card]).unwrap();
+        let file = agent.settings.file().to_owned();
+        chora_kit::testing::set_system(&mut agent, &file, "appearance.text_size", 150);
+        let (all, over) = agent.on_the_screen().unwrap();
+        assert!(all.iter().any(|id| id == chat::VIEW), "{all:?}");
+        assert_eq!(over, ["settings"], "{all:?}");
+        assert_eq!(all.last().unwrap(), "settings");
     }
 
     /// A click on the figure that muted the mic turns it on again while
