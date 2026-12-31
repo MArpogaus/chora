@@ -18,6 +18,7 @@ mod cover;
 mod drop;
 mod free;
 mod switch;
+mod wait;
 
 /// The stacking ranks, from the bottom. As in awesome, the last raised
 /// window of an output covers the others, and only windows on top cover a
@@ -84,6 +85,9 @@ pub struct Window {
     /// Where the window goes back to when its output is there again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     away: Option<away::Away>,
+    /// The window came late and nobody went to it yet, see [`Wm::waits`].
+    #[serde(skip)]
+    waits: bool,
     /// The window did not show yet, see [`Wm::make_room`].
     #[serde(skip)]
     fresh: bool,
@@ -317,6 +321,7 @@ impl Wm {
             at: None,
             parent: None,
             away: None,
+            waits: false,
             fresh: true,
             free: None,
         };
@@ -404,7 +409,9 @@ impl Wm {
         if let Some(window) = self.window_mut(id) {
             window.floating = floating;
         }
-        self.focus(id);
+        if self.window(id).is_some_and(|w| !w.waits) {
+            self.focus(id);
+        }
     }
 
     /// Lets a window float over the one that opened it.
@@ -455,30 +462,13 @@ impl Wm {
         }
     }
 
-    /// A window that asks for the person without a press of theirs gets the
-    /// urgent mark, unless it has the focus: they may type elsewhere.
-    pub fn wants(&mut self, id: &str) {
-        if self.focused() == Some(id) {
-            return;
-        }
-        if let Some(window) = self.window_mut(id) {
-            window.urgent = true;
-        }
-    }
-
-    /// The mark of a window that asks for the person goes once they are
-    /// there: on a tag that they come to, the focused window has it no
-    /// more.
-    pub fn answer_urgent(&mut self) {
-        self.with_focused(|window| window.urgent = false);
-    }
-
     /// Focuses a window and its output, without a raise.
     fn focus_only(&mut self, id: &str) {
         let Some(window) = self.window_mut(id) else {
             return;
         };
         window.urgent = false;
+        window.waits = false;
         let output = window.output.clone();
         if self.walk.chosen() != Some(id) {
             self.switched();
@@ -542,7 +532,7 @@ impl Wm {
             SurfaceRequest::Activate | SurfaceRequest::Close => {}
         });
         let raises = match request {
-            SurfaceRequest::Fullscreen => self.has(id),
+            SurfaceRequest::Fullscreen => self.window(id).is_some_and(|w| !w.waits),
             SurfaceRequest::Maximize => self.focused() == Some(id),
             _ => false,
         };
@@ -841,7 +831,9 @@ impl Wm {
         }
         for window in windows.iter().filter(|w| !self.tiles(w)) {
             let id = Some(&*window.id);
-            let rank = if window.fullscreen {
+            let rank = if stacks && window.waits {
+                TILED
+            } else if window.fullscreen {
                 cover::full_rank(window, id == top, id == cover)
             } else {
                 let over = cover.is_some_and(|c| self.raised_after(&window.id, c));

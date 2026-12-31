@@ -80,49 +80,40 @@ impl Wm {
         placed
     }
 
-    /// A window that came late to a person who types in another one takes
-    /// its place behind the others, with the urgent mark.
-    pub fn waits(&mut self, id: &str) {
-        for order in [&mut self.history, &mut self.raised] {
-            order.retain(|h| h != id);
-            order.insert(0, id.into());
-        }
-        self.wants(id);
-    }
-
     /// Puts the maximized windows of an output back into the tiles when a
     /// new tile shows its first picture there: it would lie over a part of
     /// them, and the other tiles behind them. By then a dialog floats, and
-    /// a program is on the tag where it was started. One that asks for the
-    /// person waits until they come ([`Wm::waits`]).
+    /// a program is on the tag where it was started. For one
+    /// that waits they do so when the person comes ([`Wm::waits`]).
     pub fn make_room(&mut self) {
-        let comes =
-            |w: &&Window| w.fresh && !w.urgent && w.size.is_some_and(shown) && self.shows(w);
+        let comes = |w: &&Window| w.fresh && w.size.is_some_and(shown) && self.shows(w);
         let new: Vec<String> = (self.windows.iter().filter(comes))
             .map(|w| w.id.clone())
             .collect();
         for id in new {
+            let full = self.maximized_beside(&id);
+            if !full.is_empty() && self.window(&id).is_some_and(|w| w.waits) {
+                continue;
+            }
             if let Some(window) = self.window_mut(&id) {
                 window.fresh = false;
             }
-            self.make_room_for(&id);
+            for id in &full {
+                self.change(id, |window| window.maximized = (false, false));
+            }
         }
     }
 
-    fn make_room_for(&mut self, id: &str) {
-        let tile = self.window(id).filter(|w| self.tiles(w));
-        let Some(output) = tile.map(|w| w.output.clone()) else {
-            return;
+    /// The maximized windows that a tile lies over.
+    fn maximized_beside(&self, id: &str) -> Vec<String> {
+        let Some(tile) = self.window(id).filter(|w| self.tiles(w)) else {
+            return Vec::new();
         };
         let fills = |w: &&Window| {
-            w.output == output && w.maximized == (true, true) && !w.on_top && self.shows(w)
+            w.output == tile.output && w.maximized == (true, true) && !w.on_top && self.shows(w)
         };
-        let full: Vec<String> = (self.windows.iter().filter(fills))
-            .map(|w| w.id.clone())
-            .collect();
-        for id in &full {
-            self.change(id, |window| window.maximized = (false, false));
-        }
+        let full = self.windows.iter().filter(fills);
+        full.map(|w| w.id.clone()).collect()
     }
 
     /// Ends the fullscreen of the windows that a tile was raised over.
