@@ -56,7 +56,7 @@ This table is the one list of node properties.
 
 | Property | Nodes | Meaning |
 |----------|-------|---------|
-| `id` | all | stable id; ids of the form `s1`, `s2` belong to surfaces, and the core assigns them; `chora:inject` belongs to the injection mark of the core |
+| `id` | all | stable id, at most 1024 bytes; ids of the form `s1`, `s2` belong to surfaces, and the core assigns them; `chora:inject` belongs to the injection mark of the core |
 | `owner` | all | client name of the owner; read-only |
 | `focused` | all | `true` in `scene.query` on the surface with the keyboard focus and on the node of `focus_node`; read-only, left out on all other nodes |
 | `rects` | all | in `scene.query`: the output name maps to `[x, y, w, h]` in logical pixels of that output. The core applies all parent transforms and the camera, and projects like the renderer. The query leaves out outputs where the node does not show. The box holds the drawn shape under rotation, perspective or a mesh. A clip, an ancestor layer or an ancestor plane cuts the box to its own box. In a 3D context the box ends at the near plane of the context. The mesh of a layer does not move the boxes of its descendants. Read-only. |
@@ -151,7 +151,9 @@ pins the popup, and its drag keeps sending points outside the plane.
 The core runs the drag and drop of a client, without an icon; before, it
 cancelled every drag. Only the client under the real button press of the
 person can start a drag, with the serial of that press, while the button is
-down; a key press starts no drag. Injected input never
+down; a key press starts no drag. The keyboard enter of a window that the
+press brought into use carries the serial of the press, so a client that
+takes its newest serial, as GTK does, can start the drag too. Injected input never
 starts, moves or drops a drag: an injected button or move cancels one that
 runs. A lock, an emergency reset or another grab cancels a drag too. Every
 unconfined client that the drag crosses can read its data. Confined clients
@@ -418,7 +420,9 @@ cases:
 - The owner sends `{"focus_node": {}}`.
 - The node goes.
 - Its client disconnects, also with `keep_nodes` or `resume`.
-- The session locks.
+- No connection of its owner subscribes to `node.key`: the keys go to the
+  surface until one does. A confined client loses the focus for good, so
+  it subscribes before it asks.
 - A surface gets the focus, by a command or by the core.
 
 A layer surface that takes the keyboard exclusively, for example a
@@ -426,7 +430,9 @@ launcher, gets the keys before the node. The node keeps the focus under
 it: `focus.node` tells no node while the layer has the keys and the node
 again when the layer goes, so a look that holds the keyboard with a node
 asks `scene.query` with the filter `focused` before it says that it lost
-it (kit `Focus::refresh_node`, I3). Some layer surfaces take the
+it (kit `Focus::refresh_node`, I3). A lock of the session does the same:
+no key reaches the node behind it, and the unlock gives the keyboard
+back. Some layer surfaces take the
 keyboard on demand, for example the search field of a panel. A click on
 such a surface ends the focus of the node and gives it the keyboard. When
 the surface goes, the node gets the keyboard back, as a focused surface
@@ -724,7 +730,8 @@ the choice of the window manager of a new window (see
 [Window managers](#window-managers)), and as the act of the person that
 an activation token carries, so that a token minted after an injected
 `Super+a` gives the chat field the keyboard, and for a drag, which stays
-on the screen or behind the pane where it started. The `pointer.pressed` of
+on the screen or behind the pane where it started. Injected input also moves
+and drops the drag and drop of a client there. The `pointer.pressed` of
 such a press on a node has no `injected`, so a gate can click the
 answer button of a question. It also turns off the rule that no input was injected
 since the press, as every input of a gate is injected. The core logs a
@@ -809,7 +816,7 @@ node; a plugin reports such runs in the `texts` of its `state.get`.
 | `surface.changed` | surface id, `app_id`, title, size, `decoration` and `parent`, after any of them changed; `parent` is the surface of the xdg parent now, and absent without one: the desktop portal names the window that asks only after the first commit of its dialog; never before the `surface.created` of the surface, which holds what it is by then |
 | `surface.destroyed`, `surface.detached` | surface id. `surface.destroyed` follows only a `surface.created`. A toplevel that its client unmaps with a commit without a buffer also counts as destroyed. At its next initial commit, the core sends `surface.created` with the same id. After a `remove` with `to`, only `to` gets `surface.detached`. When `to` disconnects, or does not attach the surface within 5 seconds, the surface is free again, and all clients get `surface.detached`. With `resume`, a disconnect frees it at the end of the grace time. |
 | `focus.changed` | the focused surface changed, by a `focus` of a client or by the core: `surface`, or `null`. Window managers draw their frames from it (D55). A node that takes the keyboard with `focus_node` sends none: the focused surface stays, and the keyboard returns to it when the node lets go. |
-| `focus.node` | a node took the keyboard with `focus_node`, or no node has it any more (its client let go, a click, the lock, its client went): `node` and its `owner`, or both `null`. The focused surface stays, so a window manager whose window is that surface learns here that another client holds the keys meanwhile, and says so in `state.get` (one holder, I3). |
+| `focus.node` | a node took the keyboard with `focus_node`, or no node has it any more (its client let go, a click, the lock until the unlock, its client went): `node` and its `owner`, or both `null`. The focused surface stays, so a window manager whose window is that surface learns here that another client holds the keys meanwhile, and says so in `state.get` (one holder, I3). |
 | `surface.requested` | surface id and `request`: `activate`, `close`, `fullscreen`, `unfullscreen`, `maximize`, `unmaximize` or `minimize`; a client or a taskbar asks, and plugins decide. `asked: true` on an `activate` says that the person stands behind it and pressed nothing since: a taskbar asks, the activation token names the last press that its client got, or it answers their last command, a click on a node or a bar or a start whose token still waits, for at most 10 s. Without `asked`, the client asks on its own, maybe while the person types elsewhere, so a look only marks the window |
 | `node.requested` | a client asks to change a node of another client: `node`, the asking `client`, `action` and `args`. The actions are `focus`, `move`, `resize`, `close` and `update`, with the arguments of the command; the arguments of `update` are its props. The core checks the props before it sends the request. Only the owner of the node gets it, and decides by doing the change or not (D31). An `update` of an owner that does not subscribe to `node.requested` fails with the error `belongs to`. Other changes of a foreign node stay refused. |
 | `input.key` | the grabbed `binding` and its `state`: `pressed` each time its key goes down with its modifiers, `released` once when Ctrl, Alt or Super of the binding goes up; the press of a button or key binding of another client ends a binding of a lone modifier, such as `Super+Super_L`, without a `released`, so a drag or a chord with Super is no tap of Super; `injected: true` when the key came from `input.inject`, which a client that takes a key for the user, such as a confirmation, must ignore (see [IPC methods](#ipc-methods)) |
@@ -1012,7 +1019,8 @@ position of the failed command in the transaction.
 
 A request is one line of at most 1 MiB (`MAX_LINE`). The core reads a
 longer line to its end, answers it with code 6 and the id `null`, and
-closes the connection. The core holds at most 8 MiB (`MAX_OUTPUT`) of
+closes the connection. The core works on the requests of a connection for
+about 50 ms in a turn, then the others have theirs. It holds at most 8 MiB (`MAX_OUTPUT`) of
 answers and events that a connection did not read yet; a connection that
 passes this limit closes, so a client reads its socket while it waits. An
 answer that does not fit, for example of a query of all nodes, fails with
@@ -1354,7 +1362,8 @@ socket, with these exceptions:
   name.
 - The input method needs the grant `input.inject`.
 - Output management, the session lock, both foreign toplevel protocols,
-  the importer of `xdg-foreign`, the security context manager, idle inhibit and idle notify are not
+  the importer of `xdg-foreign`, both data control protocols, the security
+  context manager, idle inhibit and idle notify are not
   offered. On Wayland the client cannot lock the session, list the
   windows, control the windows of others, open a socket of its own or
   keep the screen awake. On `ipc.sock`, `focus_node` and `focus` take the
@@ -1381,7 +1390,7 @@ A recreate with changed capabilities disconnects it, and so does the
 emergency reset. Its frames of screencopy and image capture that wait
 then get nothing. Its socket closes at its next request. Its windows carry the name: a query shows it in
 `surface.client`. It reads the clipboard only while it has the keyboard
-focus, as every Wayland client does.
+focus: the protocols of clipboard tools are hidden from it.
 
 A container that mounts only its client directory cannot take another
 name or give itself capabilities.
@@ -1589,7 +1598,7 @@ scale the scene shows:
 | `click` | `button`; presses and releases it |
 | `scroll` | `dx` and `dy` in logical pixels; a positive `dy` scrolls down |
 | `key` | `key`: a keysym name such as `Return`, or a Linux key code such as 28; `state`; `hold`, as for `button` |
-| `shortcut` | `keys`, a binding such as `Ctrl+Shift+t`: the modifiers go down, the key goes down and up, the modifiers go up |
+| `shortcut` | `keys`, a binding such as `Ctrl+Shift+t`: the modifiers go down, the key goes down and up, the modifiers go up; a symbol that the layout has only with Shift, as in `Super+question`, takes that Shift |
 | `text` | `text`; typed as keys, or committed as a whole to an enabled text input, see below; as keys, a newline presses Return, a tab presses Tab |
 
 - `node` and `point` replace `position`. The core maps the point through

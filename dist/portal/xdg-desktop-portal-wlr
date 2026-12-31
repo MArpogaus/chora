@@ -2,8 +2,9 @@
 # /etc/xdg/xdg-desktop-portal-wlr/chora when XDG_CURRENT_DESKTOP is chora;
 # ~/.config/xdg-desktop-portal-wlr/chora comes first.
 #
-# fuzzel asks which output or window to share. Without fuzzel, set
-# chooser_type=none: it shares the output in output_name, else any output.
+# fuzzel asks which output or window to share, in the style of the look that
+# runs (share.sh). Without fuzzel, set chooser_type=none: it shares the output
+# in output_name, else any output.
 [screencast]
 chooser_type=dmenu
-chooser_cmd=fuzzel --dmenu --prompt "Share: "
+chooser_cmd=sh /usr/share/chora/flavors/shared/share.sh

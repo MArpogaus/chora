@@ -3,13 +3,19 @@
 
 Usage: tests/flavor-units.py   (from any directory; exits 1 on a gap)
 
+The look and the lock come back however often they die, at growing intervals:
+with the limit of systemd five deaths in ten seconds would end them for the
+rest of the session.
+
 Each look has a target in flavors/*/ and two sessions of the login screen,
 with and without uwsm. The target wants units of its own flavor only, and
 among them the look, chora-notify, the one server of notices, the assistant,
-the lock before sleep (idle.sh) and X11 programs: chora-flavor gives every session a DISPLAY, which nothing
+the lock before sleep (idle.sh), the question for the password of an
+administrator (polkit.sh) and X11 programs: chora-flavor gives every session a DISPLAY, which nothing
 serves without the last one. The collectors of chora-mc run in its session,
 as its pages stay empty without them, and run as mc starts again and as the
-machine wakes. The start of mc in README.md, which is
+machine wakes. The bar and the wallpaper of tiling have units, so the look
+must not start its own: each would be there twice. The start of mc in README.md, which is
 no session, runs chora-notify too.
 """
 import re
@@ -19,7 +25,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOOKS = ("construct", "mc", "tiling", "xp")
 NEEDS = ("/usr/bin/chora-notify", "/usr/bin/chora-assistant", "/usr/libexec/chora/chora-xwayland")
-LOCK = "ExecStart=/bin/sh /usr/share/chora/flavors/shared/idle.sh"
+SHARED = "ExecStart=/bin/sh /usr/share/chora/flavors/shared/"
+SCRIPTS = {"idle.sh": "nothing locks before sleep", "polkit.sh": "nothing asks for the password of an administrator"}
+COMES_BACK = {"StartLimitIntervalSec=0", "Restart=on-failure", "RestartSec=1", "RestartSteps=4", "RestartMaxDelaySec=10"}
 COLLECTORS = ("morning.py", "system.py")
 
 
@@ -49,6 +57,13 @@ def stale(folder):
     return bad
 
 
+def other_idle():
+    """Answer the files that start swayidle with the config file of another desktop, which it reads by itself."""
+    starts = re.compile(r"^(?:ExecStart=|exec )\S*swayidle (?!.*-C /dev/null).*$", re.M)
+    files = [f for f in (ROOT / "flavors").rglob("*") if f.suffix in (".service", ".sh")]
+    return [f"{f.name}: swayidle also reads ~/.config/swayidle/config" for f in files if starts.search(f.read_text())]
+
+
 def gaps(look):
     """Answer what the session of a look lacks."""
     target = ROOT / f"flavors/{look}/chora-{look}.target"
@@ -58,12 +73,19 @@ def gaps(look):
     bad = [f"{look}: no unit {unit.name}" for unit in units if not unit.is_file()]
     runs = {program for unit in units if unit.is_file() for program in programs(unit)}
     needs = [f"/usr/bin/chora-{look}", *NEEDS]
-    if not any(LOCK in unit.read_text().splitlines() for unit in units if unit.is_file()):
-        bad.append(f"{look}: nothing locks before sleep")
+    lines = {line for unit in units if unit.is_file() for line in unit.read_text().splitlines()}
+    bad += [f"{look}: {gap}" for script, gap in SCRIPTS.items() if SHARED + script not in lines]
     if look == "mc":
         needs += [f"/usr/share/chora/mc/collectors/{name}" for name in COLLECTORS]
         bad += stale(target.parent)
     bad += [f"{look}: no unit runs {program}" for program in needs if program not in runs]
+    bad += [
+        f"{unit}: may stay away after it died"
+        for unit in (f"chora-{look}.service", f"chora-{look}-swayidle.service")
+        if not COMES_BACK <= set((target.parent / unit).read_text().splitlines())
+    ]
+    if look == "tiling" and "ExecStart=/usr/bin/chora-tiling --no-companions" not in lines:
+        bad.append("tiling: the bar and the wallpaper start twice")
     session = "chora" if look == "tiling" else f"chora-{look}"
     files = [ROOT / f"dist/session/{session}{kind}.desktop" for kind in ("", "-uwsm")]
     return bad + [f"{look}: no {file.name}" for file in files if not file.is_file()]
@@ -71,7 +93,7 @@ def gaps(look):
 
 def main():
     """Print the gaps of all looks."""
-    bad = [gap for look in LOOKS for gap in gaps(look)]
+    bad = [gap for look in LOOKS for gap in gaps(look)] + other_idle()
     readme = (ROOT / "README.md").read_text()
     row = re.search(r"^\| mc \|.*$", readme, re.M)
     if not row or "chora-notify & exec chora-mc" not in row.group(0):

@@ -42,6 +42,20 @@ fn a_failed_command_rolls_back_the_whole_transaction() {
     assert_eq!(scene, before);
 }
 
+/// Queries copy the ids of all nodes, so none is a text of its own.
+#[test]
+fn an_id_has_a_limit() {
+    let mut scene = Scene::default();
+    scene
+        .apply("wm", &[group(&"i".repeat(1024), ROOT)])
+        .unwrap();
+    assert!(
+        scene
+            .apply("wm", &[group(&"i".repeat(1025), ROOT)])
+            .is_err()
+    );
+}
+
 /// An empty update is no request of the look (D58).
 #[test]
 fn only_the_owner_changes_a_node() {

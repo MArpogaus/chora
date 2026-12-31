@@ -33,7 +33,8 @@ fi
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
 still_bar=$XDG_CONFIG_HOME/still-bar
 cp -r "$flavor/waybar" "$still_bar"
-sed -i 's/"interval": [2-9],/"interval": 3600,/' "$still_bar/config.jsonc"
+sed -i 's/"interval": [0-9][0-9]*,/"interval": 3600,/' "$still_bar/config.jsonc"
+[ "$(grep -c '"interval": 3600,' "$still_bar/config.jsonc")" -ge 4 ] || fail "the panel of the gate still polls"
 PATH=$bar_path CHORA_FLAVOR_DIR=$flavor setsid dbus-run-session -- sh "$flavor/waybar/waybar.sh" "$still_bar" >/dev/null 2>&1 &
 run_pid $!
 grant screen.capture

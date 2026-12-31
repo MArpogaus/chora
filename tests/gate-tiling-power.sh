@@ -2,7 +2,7 @@
 # The power and screenshot doors of tiling,
 # in a session where chora-tiling has no CHORA_FLAVOR_DIR, as in a test
 # session: Super+Shift+e opens the power menu within 2 s, three clicks on
-# the power icon open it three times, Super+Print writes a file and says so
+# the power icon open it three times, a click on it while it is open closes it, Super+Print writes a file and says so
 # in a notice, the Apps list has an entry "Screenshot" that takes one, and
 # a missing script is an error on stderr and a notice, never a silent
 # `true`. Needs fuzzel, grim, waybar and jq; notify-send is a stand-in
@@ -83,6 +83,28 @@ for n in 1 2 3; do
     close_menu
 done
 ok "the power icon opens the menu 3 of 3 times"
+
+click_xy 1238 24
+wait_menu || fail "the power icon opened no menu"
+settle
+click_xy 1238 24
+until_ok '! menu_open' 20 || fail "a second click on the power icon left the menu open"
+holds '! menu_open' || fail "a second click on the power icon opened the menu anew"
+ok "a second click on the power icon closes the menu"
+
+click_xy 1238 24
+wait_menu || fail "the power icon opened no menu"
+settle
+echo '[{"text": {"text": "Shut"}}]' | ctl inject - >/dev/null || fail "typing Shut"
+settle
+key Return
+until_ok 'pgrep -f -- "--prompt Shut down" >/dev/null' 40 || fail "Shut down asks nothing"
+wait_menu || fail "the question of Shut down does not show"
+settle
+click_xy 1238 24
+until_ok '! pgrep -f -- "--prompt Shut down" >/dev/null' 20 || fail "a click on the power icon left the question open"
+until_ok '! menu_open' 20 || fail "a click on the power icon under the question opened the menu"
+ok "a click on the power icon closes the question of Shut down"
 
 list_open() { ctl query 'kind:text' 2>/dev/null | grep -q "Move focus"; }
 open_list() {

@@ -15,7 +15,7 @@ tags() {
     local answer
     answer=$(ctl call tiling get_tags) || return 1
     WAYBAR_OUTPUT_NAME=$1 \
-        jq -c --argjson n "${2:-1}" -f "$repo/flavors/tiling/waybar/tags.jq" <<<"$answer"
+        jq -c -f "$repo/flavors/tiling/waybar/tags.jq" <<<"$answer" | sed -n "${2:-1}p"
 }
 
 started=$(ctl run "$bin/chora-probe" window 255 0 0) || fail "the run of the window"

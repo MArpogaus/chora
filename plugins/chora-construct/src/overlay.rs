@@ -502,7 +502,7 @@ impl Construct {
     }
 
     /// The sheet that shows made anew.
-    fn draw_sheet(&mut self, fresh: bool) -> Result<(), ClientError> {
+    pub(crate) fn draw_sheet(&mut self, fresh: bool) -> Result<(), ClientError> {
         if self.rows.is_some() {
             return self.draw_card(fresh);
         }

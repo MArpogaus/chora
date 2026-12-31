@@ -8,7 +8,7 @@
 
 use std::sync::atomic::Ordering;
 
-use crate::state::{ClientState, State};
+use crate::{client::ClientState, state::State};
 use chora_scene::{Event, SurfaceRequest};
 
 use smithay::{

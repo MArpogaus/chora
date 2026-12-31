@@ -49,7 +49,7 @@ pub fn apps(
     terminal: &str,
     on_path: impl Fn(&str) -> bool,
 ) -> Vec<App> {
-    let mut apps: Vec<(App, String)> = entries
+    let mut apps: Vec<(App, String, String)> = entries
         .into_iter()
         .filter(|e| !e.hidden && !is_a_part(&e.exec) && e.installed(&on_path))
         .map(|e| {
@@ -58,6 +58,11 @@ pub fn apps(
             let mut words: Vec<String> = e.keywords.iter().map(|k| k.to_lowercase()).collect();
             words.extend([e.generic.to_lowercase(), program.to_lowercase()]);
             words.retain(|w| !w.is_empty());
+            let family = first_word(if e.plain_name.is_empty() {
+                &e.name
+            } else {
+                &e.plain_name
+            });
             let app = App {
                 page: e.categories.iter().any(|c| c == "Settings"),
                 command: e.command(terminal),
@@ -65,23 +70,30 @@ pub fn apps(
                 icon: e.icon,
                 words,
             };
-            (app, e.generic)
+            (app, e.generic, family)
         })
         .collect();
-    apps.sort_by_cached_key(|(app, _)| app.name.to_lowercase());
-    apps.dedup_by(|(b, _), (a, _)| a.name == b.name);
-    let programs: HashSet<String> = (apps.iter().filter(|(app, _)| !app.page))
-        .map(|(app, _)| app.first_word())
+    apps.sort_by_cached_key(|(app, ..)| app.name.to_lowercase());
+    apps.dedup_by(|(b, ..), (a, ..)| a.name == b.name);
+    let programs: HashSet<String> = (apps.iter().filter(|(app, ..)| !app.page))
+        .map(|(.., family)| family.clone())
         .collect();
-    for (app, _) in &mut apps {
-        app.page &= programs.contains(&app.first_word());
+    for (app, _, family) in &mut apps {
+        app.page &= programs.contains(family);
     }
     (apps.into_iter())
-        .map(|(app, generic)| App {
+        .map(|(app, generic, _)| App {
             name: with_kind(app.name, &generic),
             ..app
         })
         .collect()
+}
+
+/// The first word of a name without a language, which a program shares with
+/// its settings page: `Thunar File Manager` and `Thunar Preferences`.
+fn first_word(name: &str) -> String {
+    let word = name.split_whitespace().next().unwrap_or_default();
+    word.to_lowercase()
 }
 
 /// The name of a program with what it is, `Foot (Terminal)`, so that a
@@ -110,13 +122,6 @@ fn is_a_part(exec: &str) -> bool {
 }
 
 impl App {
-    /// The first word of the name, which a program shares with its settings
-    /// page: `Thunar File Manager` and `Thunar Preferences`.
-    fn first_word(&self) -> String {
-        let word = self.name.split_whitespace().next().unwrap_or_default();
-        word.to_lowercase()
-    }
-
     /// The row for fuzzel's dmenu: the name, and when the entry has an icon
     /// the rofi syntax `name\0icon\x1fICON` that fuzzel (1.7 and later)
     /// draws as the icon of the row. It prints the name only, so the line it
@@ -905,7 +910,10 @@ mod tests {
         let list = apps(
             [
                 page("Thunar Preferences"),
-                entry("Thunar File Manager", "foot"),
+                Entry {
+                    plain_name: "Thunar File Manager".into(),
+                    ..entry("Dateimanager Thunar", "foot")
+                },
                 page("Display"),
             ],
             "foot",
@@ -915,7 +923,7 @@ mod tests {
         let rows: Vec<&App> = list.iter().collect();
         let order = Order::of(dir.path(), None, &rows).unwrap();
         let text = std::fs::read_to_string(&order.0).unwrap();
-        assert_eq!(text, "Display|1\nThunar File Manager|1\n");
+        assert_eq!(text, "Dateimanager Thunar|1\nDisplay|1\n");
         assert!(Order::of(dir.path(), None, &rows[..1]).is_none(), "no page");
         let found = |text| match answer(&list, text, None, on_path) {
             Answer::Narrow(found) => found.iter().map(|a| a.name.clone()).collect(),
@@ -923,7 +931,7 @@ mod tests {
         };
         assert_eq!(
             found("thunar"),
-            ["Thunar File Manager", "Thunar Preferences"]
+            ["Dateimanager Thunar", "Thunar Preferences"]
         );
         assert_eq!(found("dis"), ["Display", "Thunar Preferences"]);
     }

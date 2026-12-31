@@ -15,7 +15,10 @@ use std::{
 };
 
 use super::{RpcError, Socket, private_dir, socket_rule};
-use crate::state::{ClientState, Slot, State};
+use crate::{
+    client::{ClientState, Slot},
+    state::State,
+};
 use chora_scene::Command;
 use chora_scene::ipc::Capability;
 

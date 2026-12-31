@@ -4,9 +4,7 @@
 use std::{any::Any, sync::atomic::Ordering};
 
 use crate::{
-    backend::import::CommitImports,
-    output::output_area,
-    state::{ClientState, State},
+    backend::import::CommitImports, client::ClientState, output::output_area, state::State,
 };
 use chora_scene::{Event, SurfaceInfo, SurfaceRequest, Transform};
 
@@ -29,6 +27,7 @@ use smithay::{
         wayland_protocols::xdg::shell::server::xdg_toplevel,
         wayland_server::{
             Client, Resource,
+            backend::DisconnectReason,
             protocol::{
                 wl_buffer::WlBuffer, wl_data_source::WlDataSource, wl_output::WlOutput,
                 wl_seat::WlSeat, wl_surface::WlSurface,
@@ -61,6 +60,40 @@ use smithay::{
     },
 };
 
+/// The most surfaces of a client.
+const MAX_SURFACES: u32 = 8192;
+/// How many changes of a surface in one reading of the clients, and how much
+/// time of it, make a client one that never pauses. A program that draws as
+/// fast as it can waits for its buffers after a few frames, and the core
+/// releases them only after the reading.
+const FLOOD: u32 = 1000;
+const FLOOD_TIME: std::time::Duration = std::time::Duration::from_secs(2);
+
+impl State {
+    /// Disconnects the client of a surface when it alone keeps the core from
+    /// all other work: the clients are read until none has a request left,
+    /// so one that sends without a pause would hold the input, the screen
+    /// and the plugins, until the watchdog ends the session.
+    pub fn end_flood(&mut self, surface: &WlSurface) {
+        let Some(client) = surface.client() else {
+            return;
+        };
+        let count = self.reading.1.entry(client.id()).or_default();
+        *count += 1;
+        let requests = *count;
+        if requests < FLOOD || self.reading.0.elapsed() < FLOOD_TIME {
+            return;
+        }
+        tracing::error!(
+            requests,
+            app_id = ?self.surface_id(surface).and_then(|id| self.surface_info(&id).app_id),
+            "a client sends without a pause and holds the event loop; it is disconnected"
+        );
+        let handle = self.display_handle.backend_handle();
+        handle.kill_client(client.id(), DisconnectReason::ConnectionClosed);
+    }
+}
+
 impl CompositorHandler for State {
     fn compositor_state(&mut self) -> &mut CompositorState {
         &mut self.compositor_state
@@ -81,7 +114,29 @@ impl CompositorHandler for State {
         self.check_subsurface(surface, parent);
     }
 
+    /// A client with more surfaces than any honest program ends here: each
+    /// surface that goes looks through all of them.
+    fn new_surface(&mut self, surface: &WlSurface) {
+        let Some(client) = surface.client() else {
+            return;
+        };
+        let count = |data: &ClientState| data.surfaces.fetch_add(1, Ordering::Relaxed);
+        if client.get_data::<ClientState>().map(count) == Some(MAX_SURFACES) {
+            tracing::error!("a client has more than {MAX_SURFACES} surfaces; it is disconnected");
+            let handle = self.display_handle.backend_handle();
+            handle.kill_client(client.id(), DisconnectReason::ConnectionClosed);
+        }
+    }
+
+    fn destroyed(&mut self, surface: &WlSurface) {
+        let client = surface.client();
+        if let Some(data) = client.as_ref().and_then(Client::get_data::<ClientState>) {
+            data.surfaces.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+
     fn commit(&mut self, surface: &WlSurface) {
+        self.end_flood(surface);
         let imports = (!is_sync_subsurface(surface)).then(|| CommitImports::of(surface));
         if let (Some(imports), Some(backend)) = (&imports, &mut self.backend) {
             imports.before(backend);
@@ -278,9 +333,9 @@ impl State {
             .node(id)
             .and_then(|n| n.surface.as_ref())
             .is_some_and(|old| old.size != info.size);
-        self.scene.set_surface_info(id, info.clone());
+        self.scene.set_surface_info(id, info);
         if resized {
-            self.tell_changed(id.into(), info, &toplevel);
+            self.note_change(id.to_owned());
         }
     }
 
@@ -573,7 +628,7 @@ impl State {
     /// Whether a serial is the one of the last press or of the last key or
     /// button event that the client of a surface got. A client of a client
     /// socket needs its last press, as for a token.
-    fn pressed(&self, surface: &WlSurface, serial: Serial) -> bool {
+    pub(crate) fn pressed(&self, surface: &WlSurface, serial: Serial) -> bool {
         let client = self.display_handle.get_client(surface.id()).ok();
         let serial = u32::from(serial);
         client
@@ -598,13 +653,38 @@ impl State {
         let Some(id) = self.surface_id(surface.wl_surface()) else {
             return;
         };
+        self.end_flood(surface.wl_surface());
         let info = self.surface_info(&id);
-        self.scene.set_surface_info(&id, info.clone());
-        self.relist_toplevel(&id);
-        if !self.announced(&id) {
-            return;
+        self.scene.set_surface_info(&id, info);
+        self.note_change(id);
+    }
+
+    /// Notes a window for [`Self::tell_changed_surfaces`].
+    fn note_change(&mut self, id: String) {
+        let announced = self.announced(&id);
+        *self.changed_surfaces.entry(id).or_default() |= announced;
+    }
+
+    /// Tells the task bars and the plugins of the windows that changed in
+    /// this turn of the event loop, each once with its newest state: a
+    /// program that changes its title without a pause must not fill the
+    /// output of every plugin.
+    pub fn tell_changed_surfaces(&mut self) {
+        for (id, announced) in std::mem::take(&mut self.changed_surfaces) {
+            let window = self
+                .windows
+                .get(&id)
+                .filter(|_| self.scene.node(&id).is_some());
+            let Some(toplevel) = window.and_then(Window::toplevel).cloned() else {
+                continue;
+            };
+            self.relist_toplevel(&id);
+            if !announced {
+                continue;
+            }
+            let info = self.surface_info(&id);
+            self.tell_changed(id, info, &toplevel);
         }
-        self.tell_changed(id, info, surface);
     }
 
     /// Keeps a popup inside the output that shows its toplevel or its

@@ -10,10 +10,12 @@ use std::{
     sync::Arc,
 };
 
+mod clipboard;
 mod trees;
 
 use super::Core;
-use crate::state::ClientState;
+use crate::client::ClientState;
+use smithay::wayland::security_context::SecurityContext;
 
 use wayland_client::{
     Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum, delegate_noop,
@@ -154,12 +156,15 @@ struct App {
     shm: Option<WlShm>,
     data_manager: Option<WlDataDeviceManager>,
     data_device: Option<WlDataDevice>,
+    tool: clipboard::Tool,
     /// The drag and drop events that no test took yet.
     dnd_events: Vec<DndEvent>,
     /// The serials of the key events, press and release, in order.
     key_serials: Vec<u32>,
     /// The modifiers held down of each `modifiers` event, in order.
     modifiers: Vec<u32>,
+    /// The serials of the keyboard enters that the client got.
+    enter_serials: Vec<u32>,
     /// The newest `repeat_info`: rate and delay.
     repeat_info: Option<(i32, i32)>,
     /// The pointer events that the core sent and that no test took yet.
@@ -247,6 +252,11 @@ pub struct Toplevel {
 }
 
 impl Toplevel {
+    /// Names the window; the next roundtrip sends it.
+    pub fn set_title(&self, title: &str) {
+        self.role.set_title(title.into());
+    }
+
     /// Sets the window geometry for the next commit, as a window with a
     /// drop shadow does: `(x, y, w, h)` in its buffer.
     pub fn set_geometry(&self, (x, y, w, h): (i32, i32, i32, i32)) {
@@ -276,8 +286,30 @@ impl Wayland {
     /// Connects to the core and binds the globals.
     pub fn connect(core: &mut Core) -> Self {
         let (ours, theirs) = UnixStream::pair().expect("a socket pair");
+        core.state
+            .display_handle
+            .insert_client(theirs, Arc::new(core.state.new_client()))
+            .expect("the core takes the client");
+        Self::from_socket(core, ours)
+    }
+
+    /// Connects as the program of a sandbox does.
+    pub fn sandboxed(core: &mut Core) -> Self {
+        let creator = (core.state.display_handle)
+            .insert_client(
+                UnixStream::pair().expect("a socket pair").0,
+                Arc::new(ClientState::default()),
+            )
+            .expect("the core takes the sandbox");
+        let (ours, theirs) = UnixStream::pair().expect("a socket pair");
+        let context = SecurityContext {
+            sandbox_engine: Some("org.flatpak".into()),
+            app_id: Some("org.example.app".into()),
+            instance_id: None,
+            creator_client_id: creator.id(),
+        };
         let data = ClientState {
-            ended: core.state.ended.clone(),
+            security_context: Some(context),
             ..ClientState::default()
         };
         core.state
@@ -343,7 +375,8 @@ impl Wayland {
         self.roundtrip(core);
     }
 
-    fn from_socket(core: &mut Core, ours: UnixStream) -> Self {
+    /// The client of a connection that the core took already.
+    pub fn from_socket(core: &mut Core, ours: UnixStream) -> Self {
         let conn = Connection::from_socket(ours).expect("a connection");
         let queue = conn.new_event_queue();
         conn.display().get_registry(&queue.handle(), ());
@@ -377,6 +410,25 @@ impl Wayland {
             }
         }
         panic!("the core did not answer the client");
+    }
+
+    /// Makes surfaces without a role; the next roundtrip sends them.
+    pub fn surfaces(&self, count: usize) {
+        let compositor = self.app.compositor.as_ref().expect("wl_compositor");
+        for _ in 0..count {
+            compositor.create_surface(&self.queue.handle(), ());
+        }
+    }
+
+    /// Makes surfaces and destroys them, as a program that opens and closes
+    /// windows for a day.
+    pub fn surfaces_that_go(&self, count: usize) {
+        let compositor = self.app.compositor.as_ref().expect("wl_compositor");
+        for _ in 0..count {
+            compositor
+                .create_surface(&self.queue.handle(), ())
+                .destroy();
+        }
     }
 
     /// A toplevel after its first commit, which creates its surface node.
@@ -724,6 +776,11 @@ impl Wayland {
     /// as the bits of the keymap.
     pub fn modifiers(&self) -> &[u32] {
         &self.app.modifiers
+    }
+
+    /// The serial of the newest keyboard enter that the client got.
+    pub fn enter_serial(&self) -> u32 {
+        *self.app.enter_serials.last().expect("a keyboard enter")
     }
 
     /// Enables a text input of the seat, as a text field does; the core
@@ -1144,6 +1201,7 @@ impl Dispatch<WlRegistry, ()> for App {
         if interface == "wl_output" {
             app.outputs.push(name);
         }
+        app.tool.bind(registry, (name, &interface), qh);
         match interface.as_str() {
             "wl_compositor" => app.compositor = Some(registry.bind(name, version, qh, ())),
             "wl_subcompositor" => app.subcompositor = Some(registry.bind(name, version, qh, ())),
@@ -1575,6 +1633,7 @@ impl Dispatch<WlKeyboard, ()> for App {
             wl_keyboard::Event::Modifiers { mods_depressed, .. } => {
                 app.modifiers.push(mods_depressed);
             }
+            wl_keyboard::Event::Enter { serial, .. } => app.enter_serials.push(serial),
             wl_keyboard::Event::RepeatInfo { rate, delay } => app.repeat_info = Some((rate, delay)),
             _ => {}
         }

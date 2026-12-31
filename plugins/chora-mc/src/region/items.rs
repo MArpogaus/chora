@@ -479,9 +479,11 @@ impl Mc {
             return items;
         }
         items.push(end("state", &self.helper_state_word(), None));
+        let language = chora_kit::words::Language::of_session();
+        let chat = chora_kit::keysheet::words(&System::Chat, language).unwrap_or_default();
         let door = self
             .content_type(content, false)
-            .props("Chat with a helper ...");
+            .props(&format!("{chat} ..."));
         items.push(Item {
             hit: Some("chat:open".into()),
             ..Item::text(format!("{id}-door"), slot, door, false)
@@ -603,7 +605,7 @@ impl Mc {
             crate::keys::short(config, holder)
         };
         let id = format!("{}-{name}", self.region_id(region));
-        let title = if full { "All keys" } else { "Keys" };
+        let title = crate::keys::title(full);
         let head = self.content_type(content, true).props(title);
         let mut items = vec![Item {
             put: if full { Put::Foot } else { Put::FootRule },
@@ -660,17 +662,19 @@ impl Mc {
             .copied()
             .unwrap_or(ty.color);
         let volume = self.volume_words();
-        let settings = match chora_kit::words::Language::of_session() {
-            chora_kit::words::Language::En => "Settings",
-            chora_kit::words::Language::De => "Einstellungen",
-        };
+        let german = chora_kit::words::Language::of_session() == chora_kit::words::Language::De;
         let words = DOORS.map(|door| {
             let text = match door {
+                "programs" if german => "Programme",
                 "programs" => "Programs",
+                "lock" if german => "Sperren",
                 "lock" => "Lock",
+                "power" if german => "Ausschalten",
                 "power" => "Power",
+                "screenshot" if german => "Bild",
                 "screenshot" => "Screenshot",
-                "settings" => settings,
+                "settings" if german => "Einstellungen",
+                "settings" => "Settings",
                 _ => volume.as_str(),
             };
             (door, text)

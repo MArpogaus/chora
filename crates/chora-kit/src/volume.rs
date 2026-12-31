@@ -48,7 +48,9 @@ pub enum Reading {
     NoWpctl,
     /// `wpctl` runs, but there is no output device.
     NoOutput,
-    /// A change or a reading failed or took too long.
+    /// `wpctl` does not answer.
+    NoAnswer,
+    /// A change failed or took too long.
     Failed,
 }
 
@@ -79,19 +81,20 @@ impl Reading {
                 percent,
             }) => return format!("{percent}%"),
             Self::Level(_) => Word::SoundMuted,
-            Self::NoWpctl | Self::NoOutput => Word::SoundUnavailable,
+            Self::NoWpctl | Self::NoOutput | Self::NoAnswer => Word::SoundUnavailable,
             Self::Failed => Word::ChangeFailed,
         };
         word.text(language).to_owned()
     }
 
-    /// Why there is no sound, for the details: `wpctl not found` or `No
-    /// output device`; none for a reading with sound.
+    /// Why there is no sound, for the details: `wpctl not found`, `No
+    /// output device` or `No answer`; none for a reading with sound.
     #[must_use]
     pub fn why(self, language: Language) -> Option<String> {
         let word = match self {
             Self::NoWpctl => Word::NoWpctl,
             Self::NoOutput => Word::NoOutputDevice,
+            Self::NoAnswer => Word::NoSoundAnswer,
             _ => return None,
         };
         Some(word.text(language).to_owned())
@@ -190,7 +193,7 @@ fn read(program: &PathBuf, wait: Duration) -> Reading {
         Ran::Done(answer) => parse(&answer).map_or(Reading::NoOutput, Reading::Level),
         Ran::Refused => Reading::NoOutput,
         Ran::Missing => Reading::NoWpctl,
-        Ran::Hung => Reading::Failed,
+        Ran::Hung => Reading::NoAnswer,
     }
 }
 
@@ -324,9 +327,20 @@ impl Mixer {
         Self::with("wpctl".into(), app, WAIT)
     }
 
+    /// As [`Self::new`], and calls `changed` on the thread of the mixer after
+    /// each change that `wpctl` made, for who shows the volume elsewhere.
+    #[must_use]
+    pub fn telling(app: &str, changed: fn()) -> Self {
+        Self::start("wpctl".into(), app, WAIT, changed)
+    }
+
     /// A mixer of another `wpctl` program and wait, for tests.
     #[must_use]
     pub fn with(program: PathBuf, app: &str, wait: Duration) -> Self {
+        Self::start(program, app, wait, || {})
+    }
+
+    fn start(program: PathBuf, app: &str, wait: Duration, changed: fn()) -> Self {
         let (jobs, inbox) = channel();
         let shared = Arc::new(Mutex::new(Shared::default()));
         let told = Arc::clone(&shared);
@@ -343,7 +357,11 @@ impl Mixer {
                 for (job, number) in waiting.flatten() {
                     let (reading, indicate) = match job {
                         Job::Read => (read(&program, wait), false),
-                        Job::Change(change, indicate) => (apply(&program, change, wait), indicate),
+                        Job::Change(change, indicate) => {
+                            let reading = apply(&program, change, wait);
+                            changed();
+                            (reading, indicate)
+                        }
                     };
                     if indicate {
                         let language = Language::of_session();

@@ -2,6 +2,7 @@
 Description=swayidle, the lock of the tiling flavor while nobody is there and before sleep
 PartOf=graphical-session.target
 After=graphical-session.target chora-tiling-notify.service
+StartLimitIntervalSec=0
 
 [Service]
 # chora-tiling --launch starts swaylock with swaylock.conf in the palette.
@@ -9,3 +10,5 @@ Environment="CHORA_LOCKER=/usr/bin/chora-tiling --launch swaylock"
 ExecStart=/bin/sh /usr/share/chora/flavors/shared/idle.sh
 Restart=on-failure
 RestartSec=1
+RestartSteps=4
+RestartMaxDelaySec=10

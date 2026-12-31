@@ -203,6 +203,7 @@ inject '[{"pointer_move": {"position": [640, 400]}}]'
 first_probe=$!
 pids+=($!)
 until_ok 'probe | grep -q " xp VIRTUAL"' 80 || fail "the probe window came to no xp face: $(probe)"
+until_ok 'call state.get "{}" | python3 -I -c "import json, sys; sys.exit(1 if json.load(sys.stdin)[\"busy\"] else 0)"' 80 || fail "the cube is still busy: $(call state.get "{}")"
 read -r surface _ out x y <<<"$(probe)"
 front=$(echo "$opened" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["outputs"][0])')
 [ "$out" = "$front" ] || fail "the probe window went to $out, not to the front face $front"

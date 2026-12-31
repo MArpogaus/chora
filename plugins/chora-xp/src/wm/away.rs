@@ -40,6 +40,15 @@ impl Wm {
         self.set_down(here).1
     }
 
+    /// The dialogs of a desktop by their groups, bottom first.
+    pub(super) fn dialogs_of(&self, desktop: usize) -> Vec<String> {
+        let away = (self.away.iter()).filter(|a| a.desktop == desktop);
+        let here = (self.panels.iter()).filter(|_| desktop == self.desktop);
+        (here.chain(away.map(|a| &a.panel)))
+            .map(|panel| panel.window_ref().group())
+            .collect()
+    }
+
     /// The dialogs of every desktop, by their groups, that an output shows
     /// most of.
     pub(super) fn dialogs_on(&self, output: &str) -> Vec<String> {
@@ -134,7 +143,7 @@ mod tests {
         apply(&mut wm, commands);
         assert!(wm.panels.is_empty() && !wm.panel_active());
         assert!(wm.escape_target().is_none(), "Escape does not reach it");
-        let commands = wm.open_help(0);
+        let commands = wm.open_help(0, None);
         apply(&mut wm, commands);
         let tasks = |wm: &mut Wm| wm.bars()[0].tasks.len();
         assert_eq!(tasks(&mut wm), 1, "{HELP_TASK} is here");
