@@ -117,7 +117,6 @@ fn the_pill_shows_under_the_pointer() {
     assert_eq!(shows(&methods), Some(json!(false)));
 }
 
-/// A restart finds the node that stands and makes no second one.
 /// The cable goes while the pointer rests between two tiles: the core
 /// tells that it left after tiling removed the seam.
 #[test]
@@ -132,6 +131,7 @@ fn a_seam_of_a_screen_that_went_hears_nothing() {
     assert_eq!(commands(&methods), Vec::<Value>::new());
 }
 
+/// A restart finds the node that stands and makes no second one.
 #[test]
 fn a_restart_keeps_the_seam() {
     let (mut tiling, methods) = with_tiles("seam-restart", 0);
