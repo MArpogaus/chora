@@ -71,3 +71,7 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
   that turns its minute and a hint of tiling could fill both. Next time: note which node drew.
 - A frame past the layer budget when the screen in use went during `home` (construct, 1 of 35).
 - After a half failed configuration of the screens the way back uses the old output object (the fault of mpv, rare).
+
+## A late window and the keyboard (input, 12-31)
+- In xp, mc and construct (from the program list) any new window takes the keyboard from a person who types elsewhere, 4 s after its start as well as 13 s.
+  tiling keeps it with the person on another tag. The core tells `asked: false` after 10 s or when the person typed on: the looks could follow it, one rule for all.
