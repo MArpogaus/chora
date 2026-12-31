@@ -9,7 +9,8 @@
   Windows XP, 150 acts, LibreOffice, dock and undock) not yet: `Win+L` does not lock, and words typed at once are lost when Writer reuses its window. **tiling** Una yes with one reservation, Beatrix
   "not yet, but close", Jon not yet. **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul "not yet, but closer"
   (left: a question stands far from its program, in work; the text size does not reach the programs), Vera not yet (agenda, mail). Each is one simulated day, not a week.
-- Two persons with weak eyes, text size "Largest": yes for the desktop on the large screen in tiling, construct and mc; programs keep their own size.
+- Two persons with weak eyes chose the text size themselves: yes in tiling, xp ("Extra large"), and on 1366x768 in construct and mc ("Large"). Not yet in
+  construct and mc on 1920x1200: the Power menu did not close by a click beside it (in work), and no way out of a full window by mouse (question 3).
 - Not tested by anyone: a real screen, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
 
 ## First: the ZBook
@@ -46,7 +47,7 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 ## Questions, answers wanted
 1. Nothing in a face of the cube says how to get out. Four seconds of "Alt+Esc Step back" on entering? Recommended.
 2. The voice agent listens from login on, once you switched it on. Or asleep until its name or its key? A mute does not hold over a logout.
-3. Construct: a full-screen window shows no way out to other programs. A small sign at the edge?
+3. Construct: a full-screen window shows no way out to other programs. A small sign at the edge? Recommended: it decided Vera's "not yet" twice.
 4. Construct: a click on a window always goes into it? Two users expected that.
 5. `docs/rig.md` describes `tools/rig`, which is in no commit. Delete the page?
 6. Does the daily judge go on?

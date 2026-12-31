@@ -98,3 +98,14 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
   then stays after `systemctl stop` and holds the name `xp` for the next look. Wanted: a scope of its own that ends with the session and with a change of the look.
 - After more than 10 s without a construct its xp keeps the windows that stood in the room.
 - Under load "windows.float VIRTUAL-1: Resource temporarily unavailable" in the log at a step into a face, no effect seen.
+
+## Two persons with weak eyes, text size 125 and 150 (scale, 12-31, e6c0f5ec8)
+| | tiling | xp | construct | mc |
+|---|---|---|---|---|
+| 1366x768 | Vera: Large yes | Vera: Extra large yes | Karl: Large yes | Karl: Large yes |
+| 1920x1200 | Karl: both yes | Karl: Extra large yes | Vera: not yet | Vera: not yet |
+
+- In work until 01-01: title over the column and the date (mc), Power menu by a click beside it (mc, construct), chat and notice over the settings (tiling), the
+  row that runs away, scroll bar of Help (xp), two doors of the key list (construct, mc).
+- Later: key lists that must fit one page grow only by 1.08 to 1.25 on 1366x768 (two pages or scrolling); mc grows by 1.32 instead of 1.5 there; the path in the
+  notice of a screenshot breaks inside a word; no sign of more rows in the program list (5 of 8 reports); "No window to move" among the programs of tiling.

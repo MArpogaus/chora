@@ -56,3 +56,12 @@ The branch of the text size (group 13) was read without its tests and docs too: 
 On dev already (63 commits, 470 lines): a55084f6c a867bc3fb 94e729bd2 679cef248 cae6d06dc 6fbb6118d eb49f488e 62682ff0a 40ad1c7a4 f8324cd8f 1c85b8994 989aa0011 ee7266b9b 887efb4ea fe286e128 a59b89000 761958721 3187e9689 e37437fa0 b353b0597 f23dd4417 db5f2126e 3799157c6 121a1a8d3 aa3ddd0eb 1d424dbf7 759c9a7d0 c36b00671 d4cd0617b aa5c4b873 fbf143dce d7f1a142e bc38ca945 a5b2e6ca3 aeee8bafa 72c6a0943 decf7a5e9 2fe13b02b 421958194 898e7c81c 65dab0a2f e3e716fa0 44f9280a8 10bb4453a 98a46b0bc e03ba05b2 bf2c2f1e2 69770347b 4c246a608 d2c996036 a1d9171fe 4fffd3695 a6efb7f6a 69cecc0c3 bb6cb2114 dc100c7ae 023179577 9f59b067d eadbf2388 0810a5331 5b353f34c 2d46217bb 8e8cf9b03.
 
 In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3491 0f1d09ef0 225ee16dd df21d554e ecddbe528 55914ecb5 2d3bc7fc9 6ac77664c f83298bb9 ae11de051 9bd700f4e 558a86860 30925affd fb9cd14b8 c89253083 99dc7ea46 04a2c2e36 1691e04e4 a4c998c50 3c33bcb3c 592b5b791 8b1e633bb f218cc963 4d04147e8 367236244 c55a21c9d fe05a5f00 d6de585e7 0e59baa5d 7f825e11a 37a95c4dd df4759d70 381a54fb5 81d814cde ef6c65306 f8ce29c0b 616e01ac4 c85eab36a 3dd1de08b 083562168 c20ad7e27 fdae7b721 50813f87f c399e2ea3 92c78535e c23d69c2a e42a1a2b4 8e10fa735 510848eff 36069aa32 742d74f0a aa37b02aa.
+
+## Orders of 12-31, 09:40 UTC (group 18; base dev e6c0f5ec8, xp and outputs on c2a1df24c)
+- Late windows, one rule (start over 3 s old, `asked: false`, a window in use: no keyboard, no view). Kit: ecc1fbb97 `late`, 957a98f44 list tells the start (both
+  swarm/mc-3); xp: `took`, `told`, core `asked` up to 5 minutes. All four looks, then programs-space replays both directions.
+- tiling: first the close button over "Save", then the film that covers the window in use. xp: b784c2216 onto c2a1df24c, scroll bar of Help.
+- mc: late, dialog page beside its program, rows of the key list. construct: late, Super+comma in the list, then two gates (k2a, wm-pane).
+- text-size: row runs away, title and date in mc, chat and notice over the settings. services: Power menu closes by a click beside it (mc, construct).
+- outputs: walk of construct, seeds 51-62 by hand, 71-78 with the unit. render: sleep at rest (not to dev). All drafts by 01-01 14:00, last 20:00.
+- Replays on one SHA of 01-01: programs-space (slow starts, Paul's two), programs-flat (Rolf), scale (1 to 4, 11), construct (Tomas, Mira), tiling (Una, Beatrix, Jon).
