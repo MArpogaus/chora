@@ -35,8 +35,9 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 ## What will annoy first
 - The program list: after the wheel a click can start another program (fuzzel 1.14 of Fedora 44). Type a part of the name, or install fuzzel 1.15.1
   (tried with chora from source, 6 of 6 right; Arch has it).
-- A slow program: a window that comes more than 3 seconds after its start, while you type elsewhere, opens without the keyboard and marks itself; in
-  tiling as a tag with a mark, in xp as a lit task button. Within 3 seconds it takes the keyboard. LibreOffice and Inkscape keep to it with each window; GIMP on a very slow start does not yet.
+- A slow program: a window that comes 1 second or more after its start, while you type elsewhere, opens without the keyboard and marks itself; in
+  tiling as a tag with a mark, in xp as a lit task button. Within the first second it takes the keyboard, so that you can type ahead into a terminal.
+  If you waited, you get the window, however long it took. Go to a dialog of such a program and close it: you stay in that program. LibreOffice and Inkscape keep to it with each window; GIMP on a very slow start does not yet.
 - A file manager, an editor with a window and an agenda are not in the package: install them by hand.
 - Lock the screen: `Super+Shift+Escape` in every look. `Win+L` does nothing in xp; `bindings: {Super+l: lock}` in `chora-xp.yaml` makes it lock.
 - One keyboard layout for all keyboards; a change of it needs a new login.
@@ -52,7 +53,7 @@ Start with **tiling**: it has the shared window code and the most rounds of user
   session), and who typed on lost the words and walked the camera away.
 - In construct a window always gets a pane; "No room in view" is only for the overlay.
 - Retired keys of rc.3 are ignored and named in a notice.
-- The rule of 3 seconds above, in all four looks.
+- The rule of 1 second above, in all four looks. It was 3 seconds until 12-31: LibreOffice needs 1.5 s here, and two simulated users lost 12 of 14 words to it.
 - tiling: when a monitor goes, the window with the keyboard comes to the front of the other one. With the monitor back all lies as before, films too.
 - The settings open in nano where `EDITOR` is not set, before vi.
 
