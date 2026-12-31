@@ -2,8 +2,11 @@
 Description=The state of the machine for the page Mission Control of mc
 PartOf=graphical-session.target
 After=graphical-session.target chora-mc.service
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/usr/share/chora/mc/collectors/system.py
 Restart=on-failure
-RestartSec=2
+RestartSec=1
+RestartSteps=4
+RestartMaxDelaySec=10
