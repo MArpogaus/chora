@@ -102,7 +102,9 @@ card, mc in its margin column. `Up` and `Down` choose a row, `Left` and
 `Right` change it, `Enter` takes the other word or the next program or
 mutes, `Esc` or the same
 key closes them; the pointer takes a word or a place on the track of the
-volume, and in tiling and the construct the button Mute beside it. A change is saved in `settings.yaml` and every look follows at once;
+volume, and in tiling and the construct the button Mute beside it. A change is saved
+in `settings.yaml` and every look follows at once; one that cannot be saved,
+for example on a full disk, does not apply, and a notice says why;
 the microphone is not in that file, which a helper can change.
 
 xp keeps the dialogs of XP: there `Super+comma` opens the Control Panel, and

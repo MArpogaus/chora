@@ -382,7 +382,9 @@ impl Wm {
             self.take_shared("appearance.dark", json!(choices.dark));
         }
         let mut commands = self.close_panel(i);
-        commands.extend(self.change(json!({ "effects": choices.toggles })));
+        if choices.toggles != held.toggles {
+            commands.extend(self.change(json!({ "effects": choices.toggles })));
+        }
         commands
     }
 
