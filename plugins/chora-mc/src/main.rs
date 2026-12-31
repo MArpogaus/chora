@@ -445,6 +445,8 @@ struct Mc {
     /// The surface that has the keyboard focus of the core, from
     /// `focus.changed`.
     core_focus: Option<String>,
+    /// The node of mc that has the keyboard, as the core told.
+    keys_node: Option<String>,
     /// The window that had the keyboard last, and the one that it took it
     /// from.
     used_before: Option<[String; 2]>,
@@ -654,6 +656,7 @@ impl Mc {
             rendered: None,
             focus: Focus::default(),
             core_focus: None,
+            keys_node: None,
             used_before: None,
             app_ids: HashMap::new(),
             helper: chora_kit::helper::Helper::default(),
