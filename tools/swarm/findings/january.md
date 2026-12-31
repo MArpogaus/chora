@@ -149,3 +149,14 @@ So the parent tells a dialog at once; a start picture and a password window diff
 a rule by process does not find its start; a rule by "the started program's picture has just gone" would.
 - Construct (Mira): the "Welcome to LibreOffice!" box hides behind the full Writer window on the first start; no notice when the document window comes late;
   from the fourth pane on (1280x800) a new one stands outside the view and nothing says so; title bar pale with the keyboard, once, not seen again.
+
+## mc, second wave: Ruth (bookkeeper, Windows for 20 years), 12-31, 92147db12d
+"Not yet, but I am closer than at noon." 180 acts on one and two screens, no typed text lost. The reasons:
+1. The text of the chat cannot be selected or copied (the chat program); the old clipboard then went into the note.
+2. A photo did not open: Thunar offered no picture viewer, Firefox said "already running, but is not responding". The container has no viewer and runs
+   as root. NOT EXPLAINED: to try on 01-02 with the packages of the install list (install or faults).
+3. (repaired, 26a3d8531) A window did not go to the other screen by its title bar.
+4. The page list names the program only ("Writer" twice), not the file nor the screen. 40 to 60 lines. Paul and Vera wished it too.
+5. The microphone listens from the first minute (question 2 of the hand-over).
+- A German session is half English in mc: "Mute mic", "Helpers", "Chat", "Notices", "Close window", the page titles. 60 to 100 lines.
+- agenda.sh, called alone with Emacs, still sends more than 4 KiB. With the column hidden the open chat covers the end of the date.

@@ -81,3 +81,4 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
   xp session, swarm/xp-6, with I and K. N4 the cross on a password window: tiling. Users: Ben yes with two screens and now with the laptop alone, Rolf, Milan (tiling), Vera (xp): not yet.
 - construct, 14:22: J f946664a9 and K d50c88f7e on swarm/construct-6, 39 gates run there before its push. Mira, second evening: not yet (words lost after a close: question 8; LibreOffice).
 - Group 19 = hold/g19 on 92147db12: 92a2f8c0f (Help of xp spoke of a cube that is not there). Films of group 18: all 153 stills looked at, no other fault.
+- mc, 14:37: swarm/mc-5 (five repairs) read and taken: 57aa01986..44ca34d5c, with 39caf21a1 of mine (ratchet). A drag from mc into tiling and xp by eye: asked.
