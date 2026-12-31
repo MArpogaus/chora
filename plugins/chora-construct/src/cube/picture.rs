@@ -4,7 +4,7 @@
 
 use super::{
     CUBE, Command, Construct, Health, Host, NodeKind, PANES, PropsUpdate, Transform, face_id,
-    mirror_id, placement,
+    fill_id, mirror_id, placement,
 };
 use crate::{
     float::plane_id,
@@ -48,7 +48,7 @@ impl Construct {
                 transform: place,
                 ..PropsUpdate::default()
             };
-            return vec![create(&face_id(i), NodeKind::Rect, CUBE, plain)];
+            return vec![create(&fill_id(i), NodeKind::Rect, CUBE, plain)];
         }
         let win = Uniform::Output(OutputTexture {
             output: host.outputs[i].clone(),
@@ -96,5 +96,49 @@ impl Construct {
             ..PropsUpdate::default()
         };
         create(&mirror_id(i), NodeKind::Shader, crate::MIRRORS, props)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chora_scene::{Node, NodeKind};
+
+    use super::super::{Health, tests::host_of};
+    use crate::rest::tests::started;
+
+    /// A face is plain until its window manager is up; the core refused the
+    /// picture in its place, and the whole room was made anew.
+    #[test]
+    fn a_face_that_comes_up_keeps_the_room() {
+        let (mut construct, core, _, applied) = started("other-screen-face", true);
+        let mut host = host_of(4);
+        host.health.fill(Health::Starting);
+        for face in &host.outputs {
+            let model = core.model();
+            let scene = &mut model.lock().unwrap().scene;
+            scene.set_output_owner(face, Some(crate::NAME));
+        }
+        construct.cube = Some(host);
+        construct.frame().unwrap();
+        let faces = |kind: NodeKind| {
+            let model = core.model();
+            let nodes = &model.lock().unwrap().scene;
+            let shown = nodes.query(&"owner:construct".parse().unwrap());
+            let of_a_face = |n: &&Node| n.id.starts_with("construct-rest-two-construct-cube-f");
+            shown
+                .iter()
+                .filter(|n| of_a_face(n) && n.kind == kind)
+                .count()
+        };
+        assert!(faces(NodeKind::Rect) > 0);
+        let host = construct.cube.as_mut().unwrap();
+        host.health.fill(Health::Up);
+        applied.lock().unwrap().clear();
+        construct.frame().unwrap();
+        assert!(faces(NodeKind::Shader) > 0);
+        assert_eq!(faces(NodeKind::Rect), 0);
+        let lines = applied.lock().unwrap();
+        let anew = |l: &String| l.contains(r#""remove":{"id":"construct-rest-two-construct"}"#);
+        assert!(!lines.iter().any(anew), "the room went");
     }
 }
