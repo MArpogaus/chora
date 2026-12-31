@@ -440,29 +440,31 @@ impl Mc {
     }
 
     /// Grabs the bindings that `wanted` accepts.
-    #[allow(clippy::expect_used, reason = "the settings check their bindings")]
     pub(crate) fn grab_some(&mut self, wanted: impl Fn(&str) -> bool) -> Result<(), ClientError> {
         let bindings = self.settings.value.common.bindings.clone();
         for (text, action) in bindings.into_iter().filter(|(key, _)| wanted(key)) {
-            let binding = text.parse().expect("the settings check their bindings");
-            self.rt.grab(binding, action)?;
+            self.grab_named(&text, action)?;
         }
         Ok(())
     }
 
+    /// Grabs one binding of the settings or of the core.
+    #[allow(clippy::expect_used, reason = "the settings check their bindings")]
+    fn grab_named(&mut self, text: &str, action: Action) -> Result<(), ClientError> {
+        let binding = text.parse().expect("a checked binding");
+        self.rt.grab(binding, action).map(drop)
+    }
+
     /// Grabs the pointer buttons, the drags of the title bars and the media
-    /// keys, after the build that sets
-    /// the claim: only window managers with a claim share a pointer button
-    /// (D55) and grab a media key without a grant, so mc grabs none unless
-    /// it manages windows.
-    #[allow(clippy::expect_used, reason = "move is a binding of the core")]
+    /// keys, after the build that sets the claim: only window managers with a
+    /// claim share a pointer button (D55) and grab a media key without a
+    /// grant, so mc grabs none unless it manages windows.
     pub(crate) fn grab_claimed(&mut self) -> Result<(), ClientError> {
         if !self.manage_windows {
             return Ok(());
         }
         self.grab_some(needs_claim)?;
-        let moves = MOVE.parse().expect("move is a binding");
-        self.rt.grab(moves, Action::System(System::Drag)).map(drop)
+        self.grab_named(MOVE, Action::System(System::Drag))
     }
 }
 
