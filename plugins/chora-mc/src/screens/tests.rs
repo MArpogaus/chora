@@ -829,3 +829,31 @@ fn a_page_asked_for_as_its_screen_goes_comes_to_the_one_that_stays() {
     assert_eq!(pages(&mc)[0], Some(asked.as_str()), "it stays");
     assert!(pages(&mc)[1].is_some(), "the free screen has a page");
 }
+
+/// The core keeps the claim of a look that ended for ten seconds, and mc
+/// looked for it for just as long: the screen stayed empty for ever.
+#[test]
+fn the_screen_of_a_look_that_ended_has_a_page_again() {
+    let (mut mc, core, _desk) = two("claim-grace");
+    let mut other = core.connect("tiling");
+    let claim = PropsUpdate {
+        claim: Some(Some([1280.0, 0.0, 1000.0, 700.0])),
+        ..PropsUpdate::default()
+    };
+    let group = crate::create("tiling", NodeKind::Group, ROOT, claim);
+    other.apply(vec![group]).unwrap();
+    let name = "tiling".to_owned();
+    mc.event(Event::ClientDisconnected { name }).unwrap();
+    let ticks_of_ten_seconds = 20;
+    for _ in 0..=ticks_of_ten_seconds {
+        mc.volume_tick().unwrap();
+    }
+    assert_eq!(pages(&mc)[1], None, "the claim is still there");
+    let gone = Command::Remove {
+        id: "tiling".into(),
+        to: None,
+    };
+    other.apply(vec![gone]).unwrap();
+    mc.volume_tick().unwrap();
+    assert!(pages(&mc)[1].is_some(), "mc fills it");
+}

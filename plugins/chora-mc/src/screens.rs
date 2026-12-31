@@ -29,8 +29,10 @@ pub(crate) const SCREEN: &str = "screen.name";
 const PAGE: &str = "screen.page";
 
 /// For how many turns of the volume timer, of half a second each, mc looks
-/// for the claim of a window manager that came.
-const CLAIM_TURNS: u32 = 20;
+/// for the claim of a window manager that came or went. The core keeps the
+/// nodes of one that went for 10 s, and its claim with them, so mc looks for
+/// longer than that.
+const CLAIM_TURNS: u32 = 30;
 
 /// What a screen showed before a restart of mc.
 pub(crate) struct Before {
