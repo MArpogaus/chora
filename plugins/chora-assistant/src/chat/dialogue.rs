@@ -90,15 +90,17 @@ impl Session {
     }
 
     /// A question of `agent` is about to show, before its card is placed:
-    /// when it is the open helper's, or names none, the state is question
-    /// at once, so the card and the hint show in the same frame.
+    /// when it is the open helper's, the state is question at once, so the
+    /// card and the hint show in the same frame. One that names none is of
+    /// the voice agent, and the state of the helper stays.
     pub fn question_of(&mut self, agent: Option<&str>) {
-        let ours = match (&self.mode, agent) {
-            (Mode::Chat(open), Some(agent)) => open.eq_ignore_ascii_case(agent),
-            (Mode::Chat(_), None) => true,
-            _ => false,
+        self.answered = match agent {
+            Some(_) => Answered::No,
+            None => Answered::NoOfVoice,
         };
-        if ours {
+        if let (Mode::Chat(open), Some(agent)) = (&self.mode, agent)
+            && open.eq_ignore_ascii_case(agent)
+        {
             "question".clone_into(&mut self.status.state);
         }
     }
@@ -108,7 +110,9 @@ impl Session {
     /// list does not, as in a list that opens after the question: the
     /// list has no helper whose question it could be, and its Enter picks.
     pub fn question_asked(&mut self) -> Where {
-        self.answered = Answered::No;
+        if self.answered != Answered::NoOfVoice {
+            self.answered = Answered::No;
+        }
         if self.helper().is_some()
             && let Some(link) = self.link.as_mut()
         {
