@@ -29,7 +29,13 @@ fn keyboard_leaves_with_the_node(core: &FakeCore) {
     });
     core.respond(move |method, params| {
         let asked = method == "scene.query" && params["filter"]["focused"].as_bool() == Some(true);
-        (asked && taken.load(Ordering::SeqCst)).then(|| json!([]))
+        let look = params["selector"] == format!("id:{}", crate::LOOK);
+        let holder = if look {
+            json!([{"id": crate::LOOK}])
+        } else {
+            json!([])
+        };
+        (asked && taken.load(Ordering::SeqCst)).then_some(holder)
     });
 }
 
@@ -95,15 +101,38 @@ fn the_window_of_a_pane_is_kept_when_the_list_opens_on_the_way_into_it() {
     assert_eq!(construct.put_window().as_deref(), Some("s1"));
 }
 
+/// The desktop of xp took the keyboard, as at each pull.
+fn desktop_of_xp() -> chora_scene::Event {
+    chora_scene::Event::FocusNode {
+        node: Some("xp-keys".into()),
+        owner: Some("xp".into()),
+    }
+}
+
+/// A window took the keyboard from the key list and closed at once: nobody
+/// has the keyboard, and Escape reaches no list. The list goes.
+#[test]
+fn the_key_list_goes_when_a_window_took_its_keyboard_and_closed() {
+    let (mut construct, core, _lines) = in_a_face_beside_a_pane("help-pane-gone", false);
+    construct.fly_in(0).unwrap();
+    construct.grabbed_key(&System::Keys).unwrap();
+    assert!(construct.help);
+    core.model().lock().unwrap().scene.unfocus_node();
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s1"))).unwrap();
+    assert!(!construct.help, "nobody has the keyboard");
+}
+
 /// The key list opens right after a pull, before the construct hears that
-/// the window of the pane got the keyboard: that word is old by then, as the
-/// list has it. The list stays, and its close gives the window the keyboard.
+/// the desktop of xp and then the window of the pane got the keyboard: each
+/// word is old by then, as the list has it. The list stays, and its close gives the window the keyboard.
 #[test]
 fn an_old_word_of_the_focus_does_not_close_the_key_list() {
     let (mut construct, core) = in_the_pane("help-pane-old-word");
     construct.grabbed_key(&System::Keys).unwrap();
-    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s1"))).unwrap();
-    assert!(construct.help, "the key list shows");
+    for word in [desktop_of_xp(), focus_changed(Some("s1"))] {
+        chora_kit::runtime::Plugin::event(&mut construct, word).unwrap();
+        assert!(construct.help, "the key list shows");
+    }
     let before = core.model().lock().unwrap().focuses.len();
     construct.close_help_by_escape().unwrap();
     let given = core.model().lock().unwrap().focuses.split_off(before);

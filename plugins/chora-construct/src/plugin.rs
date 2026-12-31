@@ -264,7 +264,7 @@ impl Construct {
     /// pane window has them, and a window of a face that takes them from
     /// the open key sheet is the sheet's to take back (co-78).
     fn focus_heard(&mut self, surface: Option<&str>) -> Result<(), ClientError> {
-        if self.sheet_took_it_since(surface)? {
+        if surface.is_some() && self.a_sheet_has_keys()? {
             return Ok(());
         }
         let before = self.core_focus.take();
@@ -285,16 +285,23 @@ impl Construct {
         self.walk_keeps_keys(surface.filter(|_| walked))
     }
 
-    /// Whether the key list, the settings or the window list took the
-    /// keyboard after the core gave it to `surface`: the word of it comes
-    /// late when the list opens right after a pull, and would close the list
-    /// and leave the keyboard with nobody.
-    fn sheet_took_it_since(&mut self, surface: Option<&str>) -> Result<bool, ClientError> {
-        let open = self.help || self.list.is_some();
-        let Some(surface) = surface.filter(|s| open && self.own_window(s)) else {
+    /// Whether the key list, the settings or the window list has the
+    /// keyboard now. The word that another one got it is old then, as when
+    /// the list opens right after a pull: it would close the list and leave
+    /// the keyboard with nobody.
+    fn a_sheet_has_keys(&mut self) -> Result<bool, ClientError> {
+        if !self.help && self.list.is_none() {
             return Ok(false);
+        }
+        let query = crate::Query {
+            selector: format!("id:{}", crate::LOOK),
+            filter: Some(crate::Filter {
+                focused: true,
+                ..crate::Filter::default()
+            }),
         };
-        Ok(self.focused_surface()?.as_deref() != Some(surface))
+        let look: Vec<serde_json::Value> = self.rt.conn.call("scene.query", query)?;
+        Ok(!look.is_empty())
     }
 
     /// A window has the keyboard: the walk lets go of the keys for one of a
@@ -388,7 +395,7 @@ impl Construct {
         } = event
         {
             self.walk_had_keys = owner == crate::NAME;
-            if chora_kit::wm::focus::taken(event, crate::NAME) {
+            if chora_kit::wm::focus::taken(event, crate::NAME) && !self.a_sheet_has_keys()? {
                 self.sheet_goes()?;
             }
         }
