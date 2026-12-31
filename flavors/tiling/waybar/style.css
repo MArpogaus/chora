@@ -282,6 +282,20 @@ tooltip label {
   background: @surface-2;
 }
 
+#custom-tag1.current.urgent,
+#custom-tag2.current.urgent,
+#custom-tag3.current.urgent,
+#custom-tag4.current.urgent,
+#custom-tag5.current.urgent,
+#custom-tag6.current.urgent,
+#custom-tag7.current.urgent,
+#custom-tag8.current.urgent,
+#custom-tag9.current.urgent {
+  background: @urgent;
+  color: @on-accent;
+  text-shadow: none;
+}
+
 #battery.warning {
   color: @text;
 }

@@ -50,6 +50,11 @@ for sel in ["#custom-tag1.empty", "#custom-tag3.empty", "#custom-tag1.urgent", "
     c["probe"] = fg
     r = ratio("probe", "surface")
     assert r >= 4.5, f"{sel} is {fg} on the surface: {r:.2f}"
+marked = [body for sel, body in blocks if "#custom-tag1.current.urgent" in [x.strip() for x in sel.split(",")]]
+assert marked and "background: @urgent" in marked[-1] and "color: @on-accent" in marked[-1], \
+    "the number of a shown tag with the urgent mark is red on the accent"
+r = ratio("on-accent", "urgent")
+assert r >= 4.5, f"on-accent on urgent: {r:.2f}"
 PY
 ok "every label of the bar, empty tags included, passes 4.5:1"
 
