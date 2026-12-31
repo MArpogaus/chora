@@ -381,7 +381,9 @@ the method: it calls no method of NAME (see "Own settings").
 The rule of `apply_commands` with `remove` asks only when a target is
 not a node of the agent's own client (`NAME-mcp`), or has a node of
 another client under it; the agent reads the owners and parents with
-`query_scene`, and any doubt asks. `close` always asks.
+`query_scene`, and any doubt asks. `close` asks for a window of the
+agent's own client. The core refuses the LLM the `close` of a window of
+another program, so the agent asks nobody and tells the LLM so.
 
 Own settings: the LLM may call `settings.get`, `settings.set` and
 `settings.reload` of the agent's own client NAME, also when

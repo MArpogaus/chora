@@ -55,7 +55,7 @@ pub struct Tools {
     pub specs: Vec<Value>,
     /// The function name of the LLM and the MCP name: function names
     /// take no dots, plugin methods have one.
-    names: HashMap<String, String>,
+    pub(crate) names: HashMap<String, String>,
     pub skipped: Vec<String>,
     pub timeout: Duration,
     /// The LLM reads the pictures of the results.
@@ -759,14 +759,15 @@ pub mod tests {
     use crate::config::Config;
 
     /// The scene of the fake: two groups of `voice-mcp`, one with a node
-    /// of `mc` under it, and a region of `mc`.
+    /// of `mc` under it, and a region of `mc` with a window.
     pub const SCENE: &str = r#"[
         {"id": "root", "owner": null, "parent": null},
         {"id": "voice-a", "owner": "voice-mcp", "parent": "root"},
         {"id": "voice-b", "owner": "voice-mcp", "parent": "voice-a"},
         {"id": "voice-g", "owner": "voice-mcp", "parent": "root"},
         {"id": "mc-x", "owner": "mc", "parent": "voice-g"},
-        {"id": "mc-r0-drawer", "owner": "mc", "parent": "root"}
+        {"id": "mc-r0-drawer", "owner": "mc", "parent": "root"},
+        {"id": "s1", "owner": "mc", "parent": "mc-r0-drawer", "surface": {"app_id": "foot"}}
     ]"#;
 
     /// A fake `choractl mcp`: `echo` answers its arguments, `sleep`
