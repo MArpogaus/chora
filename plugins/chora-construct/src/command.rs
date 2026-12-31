@@ -898,7 +898,12 @@ fn head(
 }
 
 /// A box of a radius that takes a click, filled with `color`.
-fn click_target(id: &str, parent: &str, (at, radius): ([f64; 4], f64), color: [f64; 4]) -> Command {
+pub(crate) fn click_target(
+    id: &str,
+    parent: &str,
+    (at, radius): ([f64; 4], f64),
+    color: [f64; 4],
+) -> Command {
     let mut target = rect(id, parent, at, radius, color);
     if let Command::Create { props, .. } = &mut target {
         props.input = Some(InputMode::Accept);
