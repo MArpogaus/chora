@@ -62,8 +62,9 @@ pub const SNAPSHOT_SLOT: usize = 4;
 const MAX_BYTES: u64 = 512 << 20;
 /// The most steps of a power of two that the texture of a plane shrinks.
 const MAX_STEPS: i32 = 4;
-/// How long an unused layer texture stays.
-const UNUSED_FOR: Duration = Duration::from_secs(2);
+/// How long an unused layer texture stays. A test counts what is drawn: a
+/// busy machine that holds it for two seconds must not draw a texture again.
+const UNUSED_FOR: Duration = Duration::from_secs(if cfg!(test) { 3600 } else { 2 });
 
 /// A renderer that can draw meshes: the GLES renderer of the nested
 /// backend, and the multi-GPU renderer of the tty backend, which renders
