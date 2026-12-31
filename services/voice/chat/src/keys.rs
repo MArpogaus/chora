@@ -69,12 +69,8 @@ impl Compose {
     /// key does nothing.
     #[must_use]
     pub fn of_session(context: &Context) -> Self {
-        let locale = ["LC_ALL", "LC_CTYPE", "LANG"]
-            .into_iter()
-            .filter_map(std::env::var_os)
-            .find(|name| !name.is_empty())
-            .unwrap_or_else(|| "C".into());
-        let table = Table::new_from_locale(context, &locale, compose::COMPILE_NO_FLAGS);
+        let locale = chora_kit::words::locale("LC_CTYPE").unwrap_or_else(|| "C".into());
+        let table = Table::new_from_locale(context, locale.as_ref(), compose::COMPILE_NO_FLAGS);
         Self(
             table
                 .ok()

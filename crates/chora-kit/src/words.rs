@@ -35,11 +35,23 @@ impl Language {
     /// `LC_MESSAGES`, then `LANG`; an empty value is unset.
     #[must_use]
     pub fn of_env(get: impl Fn(&str) -> Option<String>) -> Self {
-        let tag = ["LC_ALL", "LC_MESSAGES", "LANG"]
-            .into_iter()
-            .find_map(|name| get(name).filter(|value| !value.is_empty()));
+        let tag = locale_by("LC_MESSAGES", get);
         tag.map_or(Self::En, |tag| Self::from_tag(&tag))
     }
+}
+
+/// The locale of the session for a category, such as `LC_MESSAGES` for its
+/// words or `LC_CTYPE` for its characters. None without one.
+#[must_use]
+pub fn locale(category: &str) -> Option<String> {
+    locale_by(category, |name| std::env::var(name).ok())
+}
+
+/// The first of `LC_ALL`, the category and `LANG` that `get` answers; an
+/// empty value is unset.
+fn locale_by(category: &str, get: impl Fn(&str) -> Option<String>) -> Option<String> {
+    (["LC_ALL", category, "LANG"].into_iter())
+        .find_map(|name| get(name).filter(|value| !value.is_empty()))
 }
 
 /// A word of the screen.
@@ -845,6 +857,22 @@ mod tests {
                 .find(|(key, _)| *key == name)
                 .map(|(_, value)| (*value).to_owned())
         }
+    }
+
+    /// A category has its own variable between `LC_ALL` and `LANG`: German
+    /// characters with English words.
+    #[test]
+    fn the_locale_of_a_category_goes_before_the_language() {
+        let get = |name: &str| match name {
+            "LC_ALL" => Some(String::new()),
+            "LC_CTYPE" => Some("de_CH.UTF-8".to_owned()),
+            "LANG" => Some("en_US.UTF-8".to_owned()),
+            _ => None,
+        };
+        let of = |category| locale_by(category, get);
+        assert_eq!(of("LC_CTYPE").as_deref(), Some("de_CH.UTF-8"));
+        assert_eq!(of("LC_MESSAGES").as_deref(), Some("en_US.UTF-8"));
+        assert_eq!(locale_by("LC_CTYPE", |_| None), None);
     }
 
     #[test]

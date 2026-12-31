@@ -31,9 +31,7 @@ fn names_of(locale: &str) -> Vec<String> {
 
 /// The [`names_of`] the locale of the session, for its messages.
 pub(super) fn session_locale() -> Vec<String> {
-    let set = |name: &&str| std::env::var(name).ok().filter(|v| !v.is_empty());
-    let locale = (["LC_ALL", "LC_MESSAGES", "LANG"].iter()).find_map(set);
-    names_of(&locale.unwrap_or_default())
+    names_of(&crate::words::locale("LC_MESSAGES").unwrap_or_default())
 }
 
 /// A value of a desktop file that has translations.

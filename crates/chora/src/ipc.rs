@@ -542,7 +542,7 @@ impl Ipc {
             (m.ctrl, m.alt, m.shift, m.logo) == (mods.ctrl, mods.alt, mods.shift, mods.logo)
                 && matches!(t, Trigger::Key(_))
                 && allowed(*conn)
-                && self.swallow_holds.contains(&b.to_string())
+                && self.swallow_holds.contains(&(m, *t))
         };
         let (held, _, conn) = self.grabs.iter().find(holds)?;
         let binding = Binding {
