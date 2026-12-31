@@ -212,15 +212,13 @@ impl Construct {
         if let Some(&(_, launcher_pid)) = started {
             self.launcher = None;
             if !launchers_own(pid, launcher_pid) {
+                let late = self.comes_late(window, self.launched);
                 self.launched = None;
                 if !free {
                     return Ok(());
                 }
                 self.adopt(surface, label, None, self.started(), true)?;
-                if self.stood_back_at_a_cube() {
-                    return self.launch_onto_the_face(surface);
-                }
-                return self.fly_into_started(window);
+                return self.launched_goes(window, late);
             }
             if free && !self.overlay {
                 return self.show_launcher(surface);
@@ -233,8 +231,9 @@ impl Construct {
         }
         let i = (self.waiting.iter()).position(|w| token.is_some() && w.token.as_deref() == token);
         let waited = i.map(|i| self.waiting.remove(i));
-        let busy = self.window_in_use().is_some() || self.is_elsewhere();
-        let by_key = (waited.as_ref()).is_some_and(|w| w.key && !(busy && w.late()));
+        let since = (waited.as_ref()).map_or(self.launched, |w| Some(w.since));
+        let late = self.comes_late(window, since);
+        let by_key = (waited.as_ref()).is_some_and(|w| w.key);
         let pane = waited.map(|w| w.pane);
         let parent = window.parent.as_deref().filter(|p| self.own_window(p));
         if let Some(parent) = parent.filter(|_| free && !self.overlay && pane.is_none()) {
@@ -253,10 +252,10 @@ impl Construct {
         if shown_not_owned || free && (pane.is_some() || launched || !self.overlay) {
             let placed = force || !self.overlay;
             self.adopt(surface, label, pane.as_ref(), self.started(), placed)?;
-            if launched && self.stood_back_at_a_cube() {
-                return self.launch_onto_the_face(surface);
+            if launched || by_key && late {
+                return self.launched_goes(window, late);
             }
-            if by_key || launched || inherits || asked {
+            if by_key || inherits || asked {
                 return self.fly_into_started(window);
             }
             if self.flown.is_some() || self.in_a_face() {
@@ -264,6 +263,37 @@ impl Construct {
             }
         }
         Ok(())
+    }
+
+    /// Whether the window of a program that started at `since` comes to a
+    /// person who went on with something else: they type into a window, are
+    /// where no window takes them from, or look at a cube that stands back.
+    /// Nothing tells the start of a window without a token.
+    fn comes_late(&self, window: &chora_kit::wm::Created, since: Option<Instant>) -> bool {
+        let busy =
+            self.window_in_use().is_some() || self.is_elsewhere() || self.stood_back_at_a_cube();
+        busy && window.token.is_some() && since.is_some_and(|since| window.late(since.elapsed()))
+    }
+
+    /// The person goes to the window of a program that they started: onto
+    /// the face ahead of a cube that stands back, else into its pane. A
+    /// `late` one takes neither the view nor the keyboard, and a notice
+    /// names it.
+    fn launched_goes(
+        &mut self,
+        window: &chora_kit::wm::Created,
+        late: bool,
+    ) -> Result<(), ClientError> {
+        let surface = window.surface.as_str();
+        if late {
+            self.opened_aside = Some((surface.to_owned(), Instant::now()));
+            self.calls_the_person(surface);
+            return Ok(());
+        }
+        if self.stood_back_at_a_cube() {
+            return self.launch_onto_the_face(surface);
+        }
+        self.fly_into_started(window)
     }
 
     /// Whether the person opened a window from another program, as with a
