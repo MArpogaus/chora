@@ -38,6 +38,7 @@ mod scene;
 mod screencast;
 mod screens;
 mod show;
+mod starts;
 mod state;
 mod windows;
 
@@ -363,6 +364,10 @@ struct Mc {
     pids: HashMap<String, Option<u32>>,
     /// Where an app that starts goes, by its activation token.
     starting: HashMap<String, Target>,
+    /// When the person or mc started the programs, by their tokens.
+    starts: starts::Starts,
+    /// The new window that comes late ([`Mc::comes_late`]).
+    late: Option<String>,
     /// The app scenes that wait for their window, with the process of
     /// the app; `None` for one that ended before its pid was known.
     launched: Vec<(String, Option<u32>)>,
@@ -527,7 +532,7 @@ struct Mc {
 }
 
 fn main() -> ExitCode {
-    chora_kit::menu::or_launch(menus::PROGRAM, None, || {
+    chora_kit::menu::or_launch(menus::PROGRAM, Some(NAME), || {
         let args = Args::parse();
         runtime::start(NAME, (args.print_config, config::DEFAULT), || play(&args))
     })
@@ -620,6 +625,8 @@ impl Mc {
             programs: chora_kit::xdg::data_dirs(),
             pids: HashMap::new(),
             starting: HashMap::new(),
+            starts: starts::Starts::default(),
+            late: None,
             launched: Vec::new(),
             current: None,
             mic: mic::Mic::default(),
@@ -959,6 +966,7 @@ impl Plugin for Mc {
                 self.say(say).map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
+            chora_kit::launcher::STARTS_HERE => self.starts_here(params),
             "app.open" => {
                 let Open { command } = runtime::params(params)?;
                 let name = self.app_scene(&command)?;

@@ -87,6 +87,13 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
             json!({"name": {"type": "string"}}),
             &["name"],
         ),
+        runtime::method(
+            chora_kit::launcher::STARTS_HERE,
+            "The window that comes with this activation token starts now. The program list \
+             calls it before it starts a program.",
+            json!({"token": {"type": "string"}}),
+            &["token"],
+        ),
         runtime::privileged(["Shall I run the command {command}?", "Soll ich den Befehl {command} ausführen?"], runtime::method(
             "app.open",
             "Starts a shell command as an app in a full-screen scene of its own.",

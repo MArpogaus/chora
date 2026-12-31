@@ -764,6 +764,7 @@ gets or loses the keyboard, each change in its order, also a loss and a return t
 | `panel.set` | `scene`, `panel`, `lines` and an optional `title`; until the next start; not for the scenes `agents` and `overview`, whose panels mc writes itself. A line with a tab puts the part before the first tab in the margin |
 | `hud.set` | privileged. `state`, for example `listening`, `thinking` or `working`, and `text`; both empty hide the line. The line shows the last 160 characters of the text, from a word on |
 | `hud.say` | privileged. `text`, `duration_ms` and an optional `state`: the text shows word by word over the duration, the time that the voice takes to speak it; past 160 characters the first words leave the line |
+| `starts_here` | `token`: the activation token of a start; nothing by hand: the program list calls it, so that mc knows when the program of the window with that token started |
 | `app.open` | privileged. `command`: a shell command that starts in a scene of its own, with a head and the next number. The scene goes when the program has no window left and has ended, so `ls` leaves no scene behind |
 | `region.list` | none; answers the current `scene`, each region with `shown`, `visible` and its `contents`, and each content with its `kind`, `title`, `text` and whether its app runs |
 | `region.toggle` | privileged, because a docked app starts. `region` and an optional `shown`; without it the region flips. Answers `shown` |
@@ -811,9 +812,11 @@ others to other window managers.
 
 A new window takes the keyboard. The exception is a window that an
 `app.open` call started: voice and agents make these calls, and such a
-window takes the keyboard only with a click. A binding that shows a
-scene gives the keyboard to the window of that scene, or to none. A
-click on a line of the overview does the same. When a window closes,
+window takes the keyboard only with a click. So does the window of a
+program that needs 3 seconds or more to open while you go on in another
+window: it waits on its page in the list, and your page stays. A
+binding that shows a scene gives the keyboard to the window of that
+scene, or to none. A click on a line of the overview does the same. When a window closes,
 the scene that shows next takes the keyboard. A link that you click in
 one program and that opens in another one, as in a browser that runs
 already, turns to the page of that window. A click on a window or a
