@@ -473,7 +473,7 @@ fn a_restart_asks_the_voice_agent_for_its_state() {
     let agents = serde_json::json!([{"name": "atlas", "state": "working", "task": "Tidy up"}]);
     let state = serde_json::json!({"state": "listening", "agents": agents,
         "muted": {"mic": false, "speaker": false}});
-    core.answer_with("methods.call", state);
+    core.answer_with("state", state);
     let mut mc = restarted(&core, "restart-voice");
     mc.start(Vec::new()).unwrap();
     assert_eq!(mc.mic, crate::mic::Mic::On);
