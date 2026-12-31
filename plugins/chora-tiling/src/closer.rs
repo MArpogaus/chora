@@ -49,7 +49,8 @@ const REACH: f64 = 2.0;
 
 /// How far the button sits from the right edge of the frame, and how far
 /// it reaches over the top edge: half its height, so that it straddles the
-/// border and takes 10 px of the gap, which is 12.
+/// border and takes 10 px of the gap, which is 12. In a larger size it
+/// reaches lower, and goes aside for the close button of the program.
 const INSET: f64 = 16.0;
 
 /// The gap between two windows, which the button may fill.
@@ -253,7 +254,8 @@ fn place(placement: &Placement, zoom: f64) -> Transform {
     } else {
         (-SIZE * zoom / 2.0).max(-GAP)
     };
-    let left = f64::from(placement.frame[0]) - SIZE * zoom - INSET;
+    let inset = INSET * (2.0 * zoom - 1.0);
+    let left = f64::from(placement.frame[0]) - SIZE * zoom - inset;
     chora_kit::zoom::at([left, top], zoom)
 }
 

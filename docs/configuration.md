@@ -2113,7 +2113,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   the output, the clock, the volume, the network (`Connected`, the name of
   a wireless network or `Offline`, with the address in its tooltip), the
   battery and the tray. In a large text size that has no room for all of
-  them it leaves out the date, which the tooltip of the clock has, the
+  them it leaves out the month, which the tooltip of the clock has, the
   layout and the network. In a session with a German locale
   `waybar/words-de.json` gives its fixed words. The hidden module `custom/tags` runs `waybar/tags.sh`,
   which asks `choractl call tiling get_tags` once and lets `jq` with

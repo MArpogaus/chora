@@ -34,10 +34,10 @@
 # The bar and its text are as large as appearance.text_size of the system
 # settings says. Where the doors would not fit beside each other on the
 # narrowest output of tiling, also one that comes later, the bar is short: it
-# leaves out the date, which the tooltip of the clock has, the layout and the
+# leaves out the month, which the tooltip of the clock has, the layout and the
 # network, and takes the largest size that fits then (bar_form). The whole bar
-# needs 1280 pixels at 100 percent, and 1400 in German; the short one 905, and
-# 960 with a battery. The height and each length of the style are times the
+# needs 1280 pixels at 100 percent, and 1400 in German; the short one 955, and
+# 1010 with a battery. The height and each length of the style are times the
 # percent, the hairlines stay, and the icons come from their large files
 # (sized_style).
 # The file waybar.json in chora/tiling of the config directory, when it holds a
@@ -90,9 +90,9 @@ fitting_percent() {
 bar_form() {
     case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in de*) need=1400 ;; *) need=1280 ;; esac
     whole=$(fitting_percent "$need")
-    need=905
+    need=955
     for battery in /sys/class/power_supply/BAT*; do
-        [ ! -e "$battery" ] || need=960
+        [ ! -e "$battery" ] || need=1010
     done
     if [ "$whole" -lt "$wanted" ]; then
         echo "$(fitting_percent "$need") short"
@@ -110,7 +110,7 @@ size_config() {
         '$height + {
             "modules-left": (["custom/apps", "custom/looks", "custom/sep1", "custom/tags"] + [range(1; 10) | "custom/tag\(.)"]),
             "modules-right": ["custom/helper", "custom/volume", "battery", "tray", "custom/sep3", "custom/keys", "custom/settings", "custom/power"],
-            clock: {format: (if $clock == {} then "{:%H:%M}" else "{:%I:%M %p}" end)}
+            clock: {format: (if $clock == {} then "{:L%a %d %H:%M}" else "{0:L%a %d} {0:%I:%M %p}" end)}
         }' ;;
     esac
 }

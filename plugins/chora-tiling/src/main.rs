@@ -3868,6 +3868,7 @@ esac"#;
         }
         let whole = std::fs::read_to_string(waybar_dir().join("config.jsonc")).expect("config");
         let (short, _) = bar_of("150", 1366);
+        assert_eq!(short["clock"]["format"], "{:L%a %d %H:%M}", "with the day");
         for side in ["modules-left", "modules-right"] {
             let start = format!("\"{side}\": ");
             let line = whole.lines().find_map(|l| l.trim().strip_prefix(&start));

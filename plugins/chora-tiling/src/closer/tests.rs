@@ -172,7 +172,8 @@ fn the_button_is_found_by_its_id() {
 }
 
 /// The button and the grip kept their size in a large text size. They grow
-/// into the window and stay off the bar and the window above.
+/// into the window, beside the close button that a program draws there, and
+/// stay off the bar and the window above.
 #[test]
 fn the_button_grows_and_stays_in_the_gap() {
     let corner = |zoom: f64| {
@@ -186,5 +187,5 @@ fn the_button_grows_and_stays_in_the_gap() {
     let width = f64::from(placed(Mark::Focus).frame[0]);
     let own = [(width - 36.0, -10.0), (width - 16.0, 10.0)];
     assert_eq!(corner(1.0), own);
-    assert_eq!(corner(1.5), [(width - 46.0, -12.0), (width - 16.0, 18.0)]);
+    assert_eq!(corner(1.5), [(width - 62.0, -12.0), (width - 32.0, 18.0)]);
 }
