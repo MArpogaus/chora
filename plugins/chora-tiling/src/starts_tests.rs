@@ -16,7 +16,7 @@ use crate::{
 /// person presses something else, or not when they `asked` for it.
 fn comes(core: &FakeCore, tiling: &mut Tiling, took: Duration, asked: bool) {
     tiling.starts_here("t");
-    tiling.starts.0[0].at = Instant::now().checked_sub(took).unwrap();
+    tiling.starts.last[0].at = Instant::now().checked_sub(took).unwrap();
     open_with(core, tiling, "s2", &json!({"token": "t", "asked": asked}));
     let event = json!({"event": "surface.changed", "surface": "s2", "app_id": "slow",
         "title": null, "size": [300, 200]});
@@ -51,6 +51,37 @@ fn a_late_window_leaves_the_keyboard_to_a_person_who_types() {
         assert_eq!(tiling.wm.tags()[0].tags[0].urgent, focused == "s1", "{tag}");
         tiling.wm.focus("s2");
         assert!(!tiling.wm.tags()[0].tags[0].urgent, "{tag}: seen");
+    }
+}
+
+/// The late program opens a second window, plain or a dialog of the first:
+/// it brings no token, and leaves the keyboard too, until the person has
+/// gone to a window of that program.
+#[test]
+fn a_second_window_of_a_late_program_leaves_the_keyboard_too() {
+    for (tag, parent) in [("late-second", None), ("late-dialog", Some("s2"))] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, tag);
+        open_with(&core, &mut tiling, "s1", &json!({"pid": 1}));
+        tell(
+            &mut tiling,
+            json!({"event": "focus.changed", "surface": "s1"}),
+        );
+        tiling.starts_here("t");
+        tiling.starts.last[0].at = Instant::now().checked_sub(LATE).unwrap();
+        open_with(&core, &mut tiling, "s2", &json!({"token": "t", "pid": 2}));
+        let second = json!({"pid": 2, "parent": parent});
+        open_with(&core, &mut tiling, "s3", &second);
+        assert_eq!(tiling.focus.core(), Some("s1"), "{tag}");
+        assert_eq!(tiling.wm.focused(), Some("s1"), "{tag}");
+        for surface in ["s2", "s1"] {
+            tell(
+                &mut tiling,
+                json!({"event": "focus.changed", "surface": surface}),
+            );
+        }
+        open_with(&core, &mut tiling, "s4", &second);
+        assert_eq!(tiling.focus.core(), Some("s4"), "{tag}: they were there");
     }
 }
 
@@ -142,7 +173,7 @@ fn a_late_window_that_floats_with_its_picture_waits_too() {
         let mut tiling = on_kit_core(&core, tag);
         open(&core, &mut tiling, "s1");
         tiling.starts_here("t");
-        tiling.starts.0[0].at = Instant::now().checked_sub(LATE).unwrap();
+        tiling.starts.last[0].at = Instant::now().checked_sub(LATE).unwrap();
         open_with(&core, &mut tiling, "s2", &json!({"token": "t"}));
         let mut event = json!({"event": "surface.changed", "surface": "s2",
             "app_id": "slow", "title": null, "size": [300, 200]});
@@ -189,7 +220,7 @@ fn a_late_window_of_a_fixed_size_lies_below_the_shown_tile() {
         open(&core, &mut tiling, "s1");
         tiling.wm.set_layout(layout);
         tiling.starts_here("t");
-        tiling.starts.0[0].at = Instant::now().checked_sub(LATE).unwrap();
+        tiling.starts.last[0].at = Instant::now().checked_sub(LATE).unwrap();
         open_with(
             &core,
             &mut tiling,
@@ -240,7 +271,7 @@ fn a_window_that_comes_on_another_tag_does_not_wait() {
         open(&core, &mut tiling, "s1");
         tiling.wm.act(&Own::ToggleMaximized);
         tiling.starts_here("t");
-        tiling.starts.0[0].at = Instant::now().checked_sub(took).unwrap();
+        tiling.starts.last[0].at = Instant::now().checked_sub(took).unwrap();
         tiling.wm.act(&Own::ViewTag(2));
         open(&core, &mut tiling, "s5");
         open_with(&core, &mut tiling, "s2", &json!({"token": "t"}));
@@ -291,7 +322,7 @@ fn a_late_window_stays_below_a_window_that_only_the_pointer_focused() {
     open_with(&core, &mut tiling, "s0", &json!({"fixed": true}));
     tiling.wm.pointer_focus("s1", false, true, false);
     tiling.starts_here("t");
-    tiling.starts.0[0].at = Instant::now().checked_sub(LATE).unwrap();
+    tiling.starts.last[0].at = Instant::now().checked_sub(LATE).unwrap();
     open_with(
         &core,
         &mut tiling,

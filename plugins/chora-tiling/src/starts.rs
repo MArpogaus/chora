@@ -3,7 +3,7 @@
 
 use std::{collections::VecDeque, time::Instant};
 
-use chora_kit::wm::Created;
+use chora_kit::wm::{Created, Late};
 use chora_scene::Event;
 
 use crate::{Tiling, wm::Home};
@@ -20,16 +20,19 @@ struct Start {
     at: Instant,
 }
 
-/// The last starts.
+/// The last starts, and the programs whose windows came late.
 #[derive(Debug, Default)]
-pub(crate) struct Starts(VecDeque<Start>);
+pub(crate) struct Starts {
+    last: VecDeque<Start>,
+    pub(crate) late: Late,
+}
 
 impl Starts {
     fn note(&mut self, token: &str, home: Home) {
-        if self.0.len() == KEPT {
-            self.0.pop_front();
+        if self.last.len() == KEPT {
+            self.last.pop_front();
         }
-        self.0.push_back(Start {
+        self.last.push_back(Start {
             token: token.to_owned(),
             home,
             at: Instant::now(),
@@ -37,8 +40,8 @@ impl Starts {
     }
 
     fn take(&mut self, token: &str) -> Option<Start> {
-        let at = self.0.iter().position(|start| start.token == token)?;
-        self.0.remove(at)
+        let at = self.last.iter().position(|start| start.token == token)?;
+        self.last.remove(at)
     }
 }
 
@@ -69,15 +72,18 @@ impl Tiling {
     }
 
     /// A new window goes to the tag where its program was started. Answers
-    /// the window when it comes late ([`Created::late`]).
+    /// the window when it comes late ([`Late`]).
     pub(crate) fn bring_home(&mut self, event: &Event) -> Option<String> {
         let new = Created::of(event)?;
-        let start = self.starts.take(new.token.as_ref()?)?;
+        let start = (new.token.as_ref()).and_then(|token| self.starts.take(token));
         if !self.wm.has(&new.surface) {
             return None;
         }
-        self.wm.send_home(&new.surface, start.home);
-        new.late(start.at.elapsed()).then_some(new.surface)
+        let took = start.as_ref().map(|start| start.at.elapsed());
+        if let Some(start) = start {
+            self.wm.send_home(&new.surface, start.home);
+        }
+        self.starts.late.comes(&new, took).then_some(new.surface)
     }
 }
 

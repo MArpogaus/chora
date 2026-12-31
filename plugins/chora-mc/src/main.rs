@@ -370,6 +370,8 @@ struct Mc {
     starts: starts::Starts,
     /// The new window that comes late ([`Mc::comes_late`]).
     late: Option<String>,
+    /// The programs whose windows came late.
+    late_programs: chora_kit::wm::Late,
     /// The app scenes that wait for their window, with the process of
     /// the app; `None` for one that ended before its pid was known.
     launched: Vec<(String, Option<u32>)>,
@@ -630,6 +632,7 @@ impl Mc {
             starting: HashMap::new(),
             starts: starts::Starts::default(),
             late: None,
+            late_programs: chora_kit::wm::Late::default(),
             launched: Vec::new(),
             current: None,
             mic: mic::Mic::default(),
@@ -798,6 +801,7 @@ impl Plugin for Mc {
 
     #[allow(clippy::too_many_lines, reason = "one arm per event")]
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
+        self.late_programs.hear(&event);
         if self.taken(&event)? {
             return Ok(());
         }

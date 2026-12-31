@@ -2563,7 +2563,8 @@ place. When an output changes, for example its mode or
 its scale, its shown windows and dialogs move back into its work area. A window that
 does not fit shrinks to it. A window that comes 3 s or more after its start,
 while the person went on in another window, opens behind that window, and its
-task button lights up. A click on a task button shows or minimizes its
+task button lights up. So does each further window of that program, until
+the person goes to one of them. A click on a task button shows or minimizes its
 window. Buttons light up under the pointer, and so do the entries of the
 start menu. All Programs and its groups open their cascading menus when
 the pointer rests on them for 400 ms, on the label of a row as well as

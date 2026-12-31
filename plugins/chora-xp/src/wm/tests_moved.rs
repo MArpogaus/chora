@@ -892,7 +892,11 @@ mod family {
             assert_eq!(wm.launches.collect(), []);
         }
         let new = if asked { created_asked } else { created };
-        wm.event(new("s2", None)).unwrap();
+        let mut event = new("s2", None);
+        if let Event::SurfaceCreated { pid, .. } = &mut event {
+            *pid = Some(2);
+        }
+        wm.event(event).unwrap();
         if first != Value::Null {
             wm.event(wire(first)).unwrap();
         }
@@ -938,6 +942,43 @@ mod family {
             assert!(wm.windows[at].fullscreen.is_some() && wm.windows[at].wants);
             wm.pressed("xp-task-s2-X", LEFT_BUTTON, [0.0, 0.0]);
             assert_eq!(wm.focused.as_deref(), Some("s2"), "{name}");
+        }
+    }
+
+    /// The late program opens a second window, plain, a dialog of the first
+    /// or one that names its parent afterwards: it brings no token, and
+    /// stays behind too, until the person has gone to that program.
+    #[test]
+    fn a_second_window_of_a_late_program_stays_behind_too() {
+        for (name, parent, afterwards) in [
+            ("late-second", None, None),
+            ("late-dialog", Some("s2"), None),
+            ("late-named", None, Some("s2")),
+        ] {
+            let (core, mut wm) = a_window_after(name, Duration::from_secs(12), false, Value::Null);
+            let comes = |wm: &mut Wm, id: &str| {
+                surface(&core.model(), id);
+                wm.event(wire(
+                    json!({"event": "surface.created", "surface": id, "app_id": "slow",
+                    "pid": 2, "parent": parent}),
+                ))
+                .unwrap();
+                wm.event(wire(
+                    json!({"event": "surface.changed", "surface": id, "app_id": "slow",
+                    "size": [400, 300], "parent": afterwards.or(parent)}),
+                ))
+                .unwrap();
+            };
+            comes(&mut wm, "s3");
+            assert_eq!(wm.focused.as_deref(), Some("s1"), "{name}");
+            assert_eq!(stack(&core).last().unwrap(), "xp-win-s1", "{name}");
+            assert!(wm.windows[wm.index("s3").unwrap()].wants, "{name}");
+            for id in ["s2", "s1"] {
+                wm.event(chora_kit::testing::focus_changed(Some(id)))
+                    .unwrap();
+            }
+            comes(&mut wm, "s4");
+            assert_eq!(wm.focused.as_deref(), Some("s4"), "{name}: they were there");
         }
     }
 
