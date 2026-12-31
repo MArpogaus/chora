@@ -291,7 +291,7 @@ pub struct Launches {
     /// The tokens of the latest windows, for a window that shows before
     /// the answer of its start arrives.
     opened: Vec<String>,
-    /// The latest starts, for [`Self::took`].
+    /// The latest starts, for [`Self::late`].
     begun: Starts,
     failed: Vec<Change>,
     heard: Receiver<Heard>,
@@ -542,11 +542,11 @@ impl Launches {
         self.begun.note(token, now, ());
     }
 
-    /// How long ago the start of a new window was ([`Starts::comes`]), after
-    /// [`Self::hear`]. `None` for a start that the look did not make and was
-    /// not told of.
-    pub fn took(&mut self, new: &Created) -> Option<Duration> {
-        self.begun.comes(new).map(|(took, ())| took)
+    /// Whether a new window comes late ([`Starts::comes`]), after
+    /// [`Self::hear`]. `None` for a start that the look did not make and
+    /// was not told of.
+    pub fn late(&mut self, new: &Created) -> Option<bool> {
+        self.begun.comes(new).map(|(late, ())| late)
     }
 
     /// A window opened, with the activation token that started it if it
@@ -1138,25 +1138,21 @@ mod tests {
     /// The time counts from the start, for each of two starts that wait at
     /// once and for the main window after the splash of one.
     #[test]
-    fn a_window_of_a_start_tells_how_long_it_took() {
-        let secs = Duration::from_secs;
-        let ago = |s| Instant::now().checked_sub(secs(s)).unwrap();
-        let took = |launches: &mut Launches, token: &str| {
+    fn a_window_of_a_start_tells_whether_it_is_late() {
+        let ago = |s| Instant::now().checked_sub(Duration::from_secs(s)).unwrap();
+        let late = |launches: &mut Launches, token: &str| {
             let event = crate::testing::created_by("s", "app", None, Some(token));
             launches.hear(&event);
-            launches.took(&Created::of(&event).unwrap())
+            launches.late(&Created::of(&event).unwrap())
         };
         let mut launches = Launches::new();
         launches.add(started(ago(12)));
         launches.told("t2", ago(2));
         for _splash_and_main_window in 0..2 {
-            let took = took(&mut launches, "t1").unwrap();
-            assert!((secs(12)..secs(60)).contains(&took), "{took:?}");
+            assert_eq!(late(&mut launches, "t1"), Some(true));
         }
-        let other = took(&mut launches, "t2").unwrap();
-        assert!(other < secs(12), "the other start");
-        let unknown = took(&mut launches, "t3");
-        assert_eq!(unknown, None, "a start of somebody else");
+        assert_eq!(late(&mut launches, "t2"), Some(false), "the other start");
+        assert_eq!(late(&mut launches, "t3"), None, "a start of somebody else");
     }
 
     #[test]

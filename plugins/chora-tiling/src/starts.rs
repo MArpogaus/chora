@@ -38,12 +38,12 @@ impl Tiling {
     /// the window when it comes late ([`Created::late`]).
     pub(crate) fn bring_home(&mut self, event: &Event) -> Option<String> {
         let new = Created::of(event)?;
-        let (took, home) = self.starts.comes(&new)?;
+        let (late, home) = self.starts.comes(&new)?;
         if !self.wm.has(&new.surface) {
             return None;
         }
         self.wm.send_home(&new.surface, home);
-        new.late(took).then_some(new.surface)
+        late.then_some(new.surface)
     }
 }
 
