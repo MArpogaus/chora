@@ -184,6 +184,9 @@ const BTN_LEFT: u32 = 272;
 /// pane also beside another flavor, and how long a program pane waits
 /// for its window.
 const LAUNCHED: Duration = Duration::from_secs(60);
+
+/// How long after a start its window takes the person from another one.
+const ANSWERS: Duration = Duration::from_secs(10);
 /// One step of a walk key, in logical pixels, and one turn, in radians.
 const STEP: f64 = 90.0;
 const TURN: f64 = 0.06;
@@ -472,6 +475,12 @@ impl Waiting {
     /// never matches. A plugin pane waits for its plugin.
     fn stale(&self) -> bool {
         self.pane.kind == Kind::Program && self.since.elapsed() >= LAUNCHED
+    }
+
+    /// Whether the person may be at something else by now: the core counts
+    /// a window as the answer to a press for as long.
+    fn late(&self) -> bool {
+        self.since.elapsed() >= ANSWERS
     }
 
     /// The pane to save: a plugin pane only. A program that waits may

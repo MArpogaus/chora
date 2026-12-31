@@ -179,6 +179,8 @@ pub(crate) mod tests {
     };
     use chora_scene::{Event, Node, SurfaceRequest};
 
+    use std::time::{Duration, Instant};
+
     use crate::{Construct, NAME, config};
 
     /// The construct as the flavor, built on a fake core of the test.
@@ -973,6 +975,37 @@ pub(crate) mod tests {
         );
         assert_eq!(owner(&core.model(), "s1"), None);
         assert_eq!(chora_kit::testing::phases(&core.model(), NAME).len(), 0);
+    }
+
+    /// The window of a slow terminal comes to its place, but the camera
+    /// leaves no window that the person works in by then. A quick one, and
+    /// a slow one for a person who waits in the walk, take the keyboard.
+    #[test]
+    fn a_late_window_takes_nobody_from_the_window_they_use() {
+        for (seconds, works, flies) in [(1, true, true), (15, false, true), (15, true, false)] {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, "late-start");
+            surface(&core.model(), "s1");
+            construct.event(created("s1", None)).unwrap();
+            if works {
+                construct.fly_into_window("s1").unwrap();
+            }
+            let since = Instant::now().checked_sub(Duration::from_secs(seconds));
+            construct.waiting.push(crate::Waiting {
+                key: true,
+                since: since.unwrap(),
+                ..crate::Waiting::new(Some("t1".into()), crate::PaneFile::default())
+            });
+            surface(&core.model(), "s2");
+            let late = chora_kit::testing::created_by("s2", "slow", None, Some("t1"));
+            construct.event(late).unwrap();
+            assert!(construct.panes.iter().any(|p| p.window() == Some("s2")));
+            let there = construct.window_in_use().as_deref() == Some("s2");
+            assert_eq!(
+                there, flies,
+                "after {seconds} s, works in a window: {works}"
+            );
+        }
     }
 
     /// The guard of co-27 (rv-2): an overlay shows a window that the core
