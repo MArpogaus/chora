@@ -1042,7 +1042,7 @@ impl Tiling {
     }
 
     /// Gives the width of the helper panel back on every output.
-    fn clear_panel(&mut self) -> Result<(), ClientError> {
+    pub(crate) fn clear_panel(&mut self) -> Result<(), ClientError> {
         if self.wm.set_panel("", None) {
             self.relayout()?;
             return self.redraw_card();

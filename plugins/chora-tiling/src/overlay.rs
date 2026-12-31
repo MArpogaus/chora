@@ -12,7 +12,7 @@ use chora_kit::{
 };
 use chora_scene::{Command, Event, PropsUpdate, ipc::ClientError};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// What the panel shows of tiling: the layout and the number of the hidden
 /// windows of each output, the keys that the tooltip of the layout names,
@@ -404,16 +404,39 @@ impl Tiling {
         let Some((output, size, zoom)) = self.sheet_room(need) else {
             return Ok(());
         };
+        let aside = self.beside_chat(need[0], size[0], zoom)?;
         let parent = format!("screen:{output}");
         let mut commands = keys::key_list(&parent, size, &rows, &self.colors, lang);
+        keys::aside(&mut commands, aside);
         enlarge(&mut commands, keys::KEYS, zoom);
         if self.apply_report(commands)? {
-            let fit = self.key_list_fit(size, zoom);
+            let mut fit = self.key_list_fit(size, zoom);
+            keys::aside(&mut fit, aside);
             if !fit.is_empty() {
                 self.apply(fit)?;
             }
         }
         self.raise_sheet(keys::KEYS)
+    }
+
+    /// How far the key list stands from the middle of its output, `full`
+    /// wide in its units, so that it stands beside the open chat. Without
+    /// the room `need` there the chat closes: it would lie over the list,
+    /// or take the keyboard with it as it closes later.
+    fn beside_chat(&mut self, need: f64, full: f64, zoom: f64) -> Result<f64, ClientError> {
+        let Some(room) = self.wm.beside_panel() else {
+            return Ok(0.0);
+        };
+        let [left, wide] = room.map(|side| side / zoom);
+        if wide >= need.min(full) {
+            return Ok(left - (full - wide) / 2.0);
+        }
+        let conn = &mut self.rt.conn;
+        if let Err(err) = conn.call_method::<Value>("assistant", "chat.hide", json!({})) {
+            crate::log::log_warn!("chora-tiling: chat.hide: {err}");
+        }
+        self.clear_panel()?;
+        Ok(0.0)
     }
 
     /// Shows the sheet that was drawn, with a fade, and gives it the

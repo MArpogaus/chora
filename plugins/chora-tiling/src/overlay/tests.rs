@@ -390,6 +390,67 @@ fn an_opening_helper_panel_closes_the_key_list() {
     assert!(!tiling.keys_open(), "an open panel closes the key list");
 }
 
+/// The open chat lay over the right column of the key list. The list stands
+/// beside the chat, or takes its place where both have no room.
+#[test]
+fn the_key_list_and_the_open_chat_do_not_overlap() {
+    for (tag, [width, height], percent, x, beside) in [
+        ("beside", [1920, 1200], 100, 1500, true),
+        ("large", [1920, 1200], 150, 1400, false),
+        ("small", [1366, 768], 100, 954, false),
+    ] {
+        let (mut tiling, log) = on_fake_core(&format!("keys-chat-{tag}"));
+        let area = [0, 48, width, height - 48];
+        tiling.wm.set_output("X", area, [0, 0, width, height]);
+        let mut system = tiling.settings.value.common.system.clone();
+        system.appearance.text_size = Some(percent);
+        tiling.settings.value.common.system = system;
+        let chat = json!({"output": "X", "open": true, "rect": [x, 56, width - x, height - 64]});
+        let told = chora_scene::Event::Emitted {
+            event: "assistant.chat".into(),
+            client: "assistant".into(),
+            data: chat,
+        };
+        tiling.handle(told).unwrap();
+        tiling.toggle_keys().unwrap();
+        assert!(tiling.keys_open(), "{tag}");
+        let hides = |line: &&String| line.contains("chat.hide");
+        let hidden = log.lock().unwrap().iter().filter(hides).count();
+        assert_eq!(hidden == 0, beside, "{tag}: the chat stays");
+        assert_eq!(tiling.wm.panel_open(), beside, "{tag}: its room");
+        let (left, right) = list_sides(&log);
+        let room = f64::from(if beside { x } else { width });
+        assert!((left + right - room).abs() < 4.0, "{tag}: {left} {right}");
+        assert!(left > 0.0, "{tag}: {left} {right}");
+    }
+}
+
+/// Where the panel of the key list was drawn from left to right, in the
+/// pixels of the output.
+fn list_sides(log: &chora_kit::testing::Log) -> (f64, f64) {
+    use chora_scene::{Command, PropsUpdate};
+    let made = |node: &str| -> PropsUpdate {
+        let log = log.lock().unwrap();
+        let sent = log
+            .iter()
+            .filter_map(|line| line.strip_prefix("scene.apply "));
+        let sent = sent.map(|sent| serde_json::from_str::<Value>(sent).unwrap());
+        let mut commands = sent.flat_map(|sent| {
+            serde_json::from_value::<Vec<Command>>(sent["commands"].clone()).unwrap()
+        });
+        let found = commands.find_map(|command| match command {
+            Command::Create { id, props, .. } if id == node => Some(props),
+            _ => None,
+        });
+        found.unwrap()
+    };
+    let group = made(crate::keys::KEYS).transform.unwrap_or_default();
+    let (scale, _) = group.scale_2d().unwrap();
+    let panel = made("tiling-keys-panel");
+    let (left, _) = panel.transform.unwrap().translation_2d();
+    (left * scale, (left + panel.size.unwrap()[0]) * scale)
+}
+
 /// The bar restarts with a change of the clock, the open helper panel tells
 /// its new box, and the settings where the person made the change closed.
 #[test]
