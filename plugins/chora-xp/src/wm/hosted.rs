@@ -19,6 +19,9 @@ use crate::decoration;
 /// 10 s.
 const AWAY: Duration = Duration::from_secs(11);
 
+/// How long xp leaves a host alone that did not say which faces it has.
+const ASK_AGAIN: Duration = Duration::from_secs(1);
+
 /// The client that hosts the faces, and the virtual outputs of its faces
 /// in turn order.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,9 +100,14 @@ impl Wm {
 
     /// The exporter of the cube role and its listing.
     fn listing(&mut self) -> Option<(String, cube::Listing)> {
-        let client = cube::exporter(&mut self.rt.conn).ok().flatten()?;
-        let listing = cube::list(&mut self.rt.conn, &client).ok()?;
-        Some((client, listing))
+        let conn = &mut self.rt.conn;
+        let listed = cube::exporter(conn).and_then(|client| {
+            client
+                .map(|client| cube::list(conn, &client).map(|faces| (client, faces)))
+                .transpose()
+        });
+        self.ask_again = listed.is_err().then(|| Instant::now() + ASK_AGAIN);
+        listed.ok().flatten()
     }
 
     /// The desktop that the pager of a taskbar lights: the face of its
@@ -206,15 +214,18 @@ impl Wm {
     /// A client went: when it hosted the faces, `chora-xp` goes flat on
     /// the screens, and the windows of face `i` go to desktop `i`.
     pub(super) fn host_gone(&mut self, name: &str) -> Vec<Command> {
-        if self.host.as_ref().is_none_or(|h| h.client != name) {
+        let known = self.host.take_if(|h| h.client == name);
+        let silent = self.host.is_none() && self.ask_again.is_some();
+        if known.is_none() && !silent {
             return Vec::new();
         }
-        let Some(host) = self.host.take() else {
+        let (faces, screens): (Vec<OutputInfo>, Vec<OutputInfo>) =
+            (self.rt.all_outputs().unwrap_or_default().into_iter())
+                .partition(|o| o.is_virtual == Some(true));
+        let Some(host) = known.or_else(|| self.silent_host(name, &faces)) else {
             return Vec::new();
         };
-        let screens: Vec<OutputInfo> = (self.rt.all_outputs().unwrap_or_default().into_iter())
-            .filter(|o| o.is_virtual != Some(true))
-            .collect();
+        self.ask_again = None;
         if screens.is_empty() {
             self.host = Some(host);
             return Vec::new();
@@ -280,6 +291,29 @@ impl Wm {
         self.front = front;
         commands.extend(self.after_move(0));
         commands
+    }
+
+    /// The host that ended before it said which faces it has: its virtual
+    /// outputs are the faces, when xp shows on no other output.
+    fn silent_host(&self, name: &str, virtuals: &[OutputInfo]) -> Option<Host> {
+        let of_it = |o: &&OutputInfo| o.owner.as_deref() == Some(name);
+        let faces: Vec<String> = (virtuals.iter().filter(of_it))
+            .map(|o| o.name.clone())
+            .collect();
+        let screens = self.screens.names();
+        let held = !screens.is_empty() && screens.iter().all(|s| faces.contains(s));
+        held.then(|| Host {
+            client: name.to_owned(),
+            faces,
+        })
+    }
+
+    /// Asks the host again that gave no answer, because it was busy as its
+    /// cube opened: without its faces xp would stay on them when it ends.
+    pub(super) fn ask_the_host_again(&mut self, now: Instant) {
+        if self.ask_again.take_if(|at| *at <= now).is_some() {
+            self.sync_cube_keys();
+        }
     }
 
     /// The commands for the keyboard once the host stays away: the window
@@ -557,15 +591,57 @@ mod tests {
 
     /// An xp that the construct started on its faces beside the screen `X`.
     fn on_faces(tag: &str) -> Wm {
+        let mut wm = on_faces_asked(tag, false);
+        assert!(wm.host.is_some(), "xp finds no host");
+        window_on(&mut wm, "s0", "V-1", 0);
+        wm
+    }
+
+    /// The same, before its first window; a `busy` construct does not say
+    /// which faces it has.
+    fn on_faces_asked(tag: &str, busy: bool) -> Wm {
         let core = construct_core(0, true);
         let mut wm = super::super::tests::wm_on_kit_core(&core, tag);
         wm.rt
             .set_outputs((1..=4).map(|i| format!("V-{i}")).collect());
         let _ = wm.leave_output("X", None);
+        if busy {
+            core.refuse_next("methods.call");
+        }
         wm.find_host();
-        assert!(wm.host.is_some(), "xp finds no host");
+        wm
+    }
+
+    /// xp on the faces of a construct that was busy as they came and did
+    /// not say which it has.
+    fn on_faces_of_a_busy_host(tag: &str) -> Wm {
+        let mut wm = on_faces_asked(tag, true);
+        assert!(wm.host.is_none(), "the host said nothing");
         window_on(&mut wm, "s0", "V-1", 0);
         wm
+    }
+
+    #[test]
+    fn a_host_that_was_busy_is_asked_again() {
+        let mut wm = on_faces_of_a_busy_host("host-busy");
+        let now = std::time::Instant::now();
+        wm.ask_the_host_again(now);
+        assert!(wm.host.is_none(), "too early");
+        wm.ask_the_host_again(now + 2 * super::ASK_AGAIN);
+        assert_eq!(wm.host.map(|h| h.faces.len()), Some(4));
+    }
+
+    /// The construct was busy as its cube opened, and died later. xp stayed
+    /// on faces that were gone, and the person saw a black screen.
+    #[test]
+    fn a_host_that_ends_before_it_answered_leaves_the_windows_on_the_screen() {
+        let mut wm = on_faces_of_a_busy_host("host-busy-gone");
+        assert!(wm.host_gone("chat").is_empty(), "another client");
+        let _ = wm.host_gone("construct");
+        assert_eq!(wm.screens.names(), ["X"]);
+        let screen = wm.screens.first().unwrap();
+        assert!(screen.contains(wm.windows[0].pos));
+        assert_eq!(wm.left.map(|h| h.faces.len()), Some(4));
     }
 
     /// Walk of 12-31: the construct started again while the person walked,

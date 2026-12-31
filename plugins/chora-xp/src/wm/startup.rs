@@ -107,6 +107,7 @@ impl Wm {
             cube_keys: CubeKeys::Own,
             host: None,
             left: None,
+            ask_again: None,
             keys_wait: None,
             floats: float::Floats::default(),
             dialog: None,

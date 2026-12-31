@@ -341,6 +341,8 @@ pub struct Wm {
     /// one that went, until it lists the same faces again.
     host: Option<Host>,
     left: Option<Host>,
+    /// When xp asks the host again that did not say which faces it has.
+    ask_again: Option<Instant>,
     /// When xp takes the keyboard that nobody has after the host went.
     keys_wait: Option<Instant>,
     /// The windows that float off their virtual output.

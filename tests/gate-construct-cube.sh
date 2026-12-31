@@ -1030,6 +1030,26 @@ call cube.close >/dev/null || fail "cube.close after the restart"
 until_ok 'test -z "$(virtuals)"' || fail "cube.close after the restart left $(virtuals)"
 until_ok 'test -z "$(pid_of chora-xp)"' 40 || fail "the xp of the reopened cube outlived cube.close: $(pid_of chora-xp)"
 
+host=$(pid_of chora-construct)
+call cube.open '{}' >/dev/null 2>&1 &
+opens=$!
+quick 'test "$(virtuals | wc -w)" = 4' || fail "no outputs before the pause"
+kill -STOP "$host"
+until_ok 'test "$(bars)" = 4' 80 || fail "no xp taskbars while the construct stands still: $(bars)"
+kill -9 "$host"
+wait "$opens"
+until_ok "ctl query id:xp-bar-HEADLESS-1 | jq -e 'length == 1' >/dev/null" 16 ||
+    fail "the construct stood still as the cube opened, and died: xp stays on faces that go, the screen is black"
+ok "a construct that dies as its cube opens leaves a flat xp on the screen"
+"$bin/chora-construct" >"$work/construct3.log" 2>&1 &
+pids+=($!)
+until_ok 'test "$(call cube.list 2>/dev/null | jq ".faces | length")" = 4' 80 ||
+    fail "a construct after the pause did not reopen the cube: $(call cube.list 2>&1)"
+until_ok 'test "$(bars)" = 4' 80 || fail "xp does not go back to the faces: $(bars)"
+call cube.close >/dev/null || fail "cube.close after the pause"
+until_ok 'test -z "$(virtuals)"' || fail "cube.close after the pause left $(virtuals)"
+until_ok 'test -z "$(pid_of chora-xp)"' 40 || fail "the xp after the pause outlived cube.close: $(pid_of chora-xp)"
+
 "$bin/chora-probe" window 300 200 --report >"$work/pane.log" 2>&1 &
 pids+=($!)
 until_ok 'call construct.list | grep -q "\"surface\""' 40 || fail "a window became no pane before the cube"
