@@ -461,3 +461,46 @@ fn the_row_of_the_text_size_stays_under_the_pointer() {
         }
     }
 }
+
+/// With the helper open the card lay half under the chat, and the arrow of
+/// the text size with it: it stands in the middle of the room beside the
+/// chat, and moves with it as the chat grows.
+#[test]
+fn the_card_stands_beside_the_open_chat() {
+    let (mut tiling, log) = open_card("card-chat");
+    tiling
+        .wm
+        .set_output("X", [0, 48, 1366, 720], [0, 0, 1366, 768]);
+    let chat = |tiling: &mut Tiling, x: i32| {
+        let told = chora_scene::Event::Emitted {
+            event: "assistant.chat".into(),
+            client: "assistant".into(),
+            data: serde_json::json!({"output": "X", "open": true, "rect": [x, 56, 1354 - x, 704]}),
+        };
+        tiling.handle(told).unwrap();
+    };
+    chat(&mut tiling, 954);
+    assert!(!tiling.card_open(), "the chat that opens closes the card");
+    tiling.toggle_card().unwrap();
+    let sides = |log: &_| {
+        let (at, zoom) = drawn_at(log);
+        [at[0], at[0] + size()[0] * zoom]
+    };
+    let [left, right] = sides(&log);
+    assert!(
+        (left + right - 954.0).abs() < 4.0,
+        "in the middle: {left} {right}"
+    );
+    let track = part(Row::Text, "track");
+    for (x, percent) in [(851, 125), (748, 150)] {
+        tiling.card_pressed(&track, [200.0, 16.0], false).unwrap();
+        chat(&mut tiling, x);
+        assert_eq!(saved(&tiling).appearance.text_size, Some(percent));
+        let [left, right] = sides(&log);
+        assert!(
+            left >= 0.0 && right <= f64::from(x),
+            "{left} {right} beside {x}"
+        );
+        assert!(tiling.card_open());
+    }
+}

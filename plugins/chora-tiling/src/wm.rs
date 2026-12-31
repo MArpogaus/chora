@@ -17,6 +17,7 @@ mod away;
 mod cover;
 mod drop;
 mod free;
+mod panel;
 mod switch;
 
 /// The stacking ranks, from the bottom. As in awesome, the last raised
@@ -282,18 +283,6 @@ impl Wm {
     /// Whether the helper panel is open on an output.
     pub fn panel_open(&self) -> bool {
         self.outputs.iter().any(|output| output.panel.is_some())
-    }
-
-    /// Reserves the width of the helper panel `rect` on the output `name`
-    /// (none gives it back); whether anything changed.
-    pub fn set_panel(&mut self, name: &str, rect: Option<Rect>) -> bool {
-        let mut changed = false;
-        for output in &mut self.outputs {
-            let wanted = if output.name == name { rect } else { None };
-            changed |= output.panel != wanted;
-            output.panel = wanted;
-        }
-        changed
     }
 
     /// Adds a new window on the shown tags of the current output, and
