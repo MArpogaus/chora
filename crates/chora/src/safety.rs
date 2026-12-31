@@ -56,7 +56,7 @@ pub fn reset_on_signal(
     Ok(())
 }
 
-/// How long an output rests before its slow frames count anew.
+/// How long an output has no frame before its slow frames count anew.
 const REST: Duration = Duration::from_secs(1);
 /// How long frames stay slow before the watchdog acts.
 const SLOW_FOR: Duration = Duration::from_secs(2);
@@ -262,8 +262,8 @@ struct Run {
     /// Whether the newest frame took longer than the budget, with the
     /// time that it waited for a CPU.
     over: bool,
-    /// Since when the output rests.
-    rests: Option<Instant>,
+    /// The end of the newest frame.
+    seen: Option<Instant>,
 }
 
 impl Watchdog {
@@ -291,15 +291,6 @@ impl Watchdog {
         self.outputs.remove(output);
     }
 
-    /// Notes that an output rests: a slow frame after a rest of `REST` is
-    /// not the last one of two slow seconds. A scene that changes a few times
-    /// a second and is slow each time still is.
-    pub fn rested(&mut self, output: &str, now: Instant) {
-        if let Some(run) = self.outputs.get_mut(output) {
-            run.rests.get_or_insert(now);
-        }
-    }
-
     /// The clock for the next frame of an output.
     pub fn clock(&self, output: &str) -> FrameClock {
         self.clock_in(output, tasks())
@@ -321,6 +312,9 @@ impl Watchdog {
     /// The part of the time that the thread `waited` for a CPU does not
     /// count: a frame that is over the budget only with it is not slow,
     /// and one that waited for half its time is not calm either.
+    /// A slow frame after a pause of `REST` starts the time again: it is
+    /// not the last one of two slow seconds. On the hardware a round
+    /// without damage brings no note, so the pause is all that tells.
     /// A disconnect helps once, but not again and again, for example on
     /// a slow GPU. Another client must not wait for the pause: while the
     /// watchdog holds back, its nodes starve the core.
@@ -333,7 +327,7 @@ impl Watchdog {
     ) -> Option<Action> {
         let budget = self.budget.unwrap_or(budget);
         let run = self.outputs.entry(output.into()).or_default();
-        if run.rests.take().is_some_and(|since| now - since >= REST) {
+        if (run.seen.replace(now)).is_some_and(|seen| now - seen >= took + REST) {
             run.since = None;
         }
         let measured = run.over;
@@ -698,37 +692,36 @@ mod tests {
         actions
     }
 
-    /// Slow again soon after: a blame, but no second disconnect.
-    /// A single slow frame every few seconds, with a rest between them, is
-    /// no slow scene.
-    #[test]
-    fn slow_frames_with_a_rest_between_them_blame_nobody() {
+    /// The blames of an output whose frames take `took`, each with a pause
+    /// of `pause` before it.
+    fn blames_with_pauses(took: Duration, pause: Duration) -> usize {
         let mut watchdog = Watchdog::default();
         let start = Instant::now();
-        for seconds in (0..60).step_by(5) {
-            let now = start + Duration::from_secs(seconds);
-            let action = watchdog.note("out", REFRESH, (SLOW, Duration::ZERO), now);
-            assert_eq!(action, None, "after {seconds} s");
-            for beat in 1..4 {
-                watchdog.rested("out", now + Duration::from_secs(beat));
-            }
+        (1..40)
+            .map(|frame| start + (took + pause) * frame)
+            .filter_map(|now| watchdog.note("out", REFRESH, (took, Duration::ZERO), now))
+            .filter(|action| *action == Action::Blame)
+            .count()
+    }
+
+    /// The quiet rounds between them bring no note on the hardware, also
+    /// not those of an output that never rests.
+    #[test]
+    fn slow_frames_with_a_long_pause_between_them_blame_nobody() {
+        assert_eq!(blames_with_pauses(SLOW, Duration::from_secs(5)), 0);
+    }
+
+    /// Frames of a second are no pause.
+    #[test]
+    fn slow_frames_with_short_pauses_still_blame() {
+        for (took, pause) in [(50, 50), (600, 450), (1000, 200)] {
+            let blames =
+                blames_with_pauses(Duration::from_millis(took), Duration::from_millis(pause));
+            assert!(blames > 0, "{took} ms after {pause} ms");
         }
     }
 
-    /// A slow frame ten times a second, with a short rest after each.
-    #[test]
-    fn slow_frames_with_short_rests_still_blame() {
-        let mut watchdog = Watchdog::default();
-        let start = Instant::now();
-        let blamed = (0..30).any(|frame| {
-            let now = start + Duration::from_millis(frame * 100);
-            let action = watchdog.note("out", REFRESH, (SLOW, Duration::ZERO), now);
-            watchdog.rested("out", now + Duration::from_millis(50));
-            action == Some(Action::Blame)
-        });
-        assert!(blamed);
-    }
-
+    /// Slow again soon after: a blame, but no second disconnect.
     #[test]
     fn slow_frames_blame_a_client_and_then_disconnect_it_once() {
         let mut watchdog = Watchdog::default();

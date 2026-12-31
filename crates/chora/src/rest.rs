@@ -239,8 +239,6 @@ impl State {
             .is_some_and(|pace| pace.ends(round, moves, next));
         if goes_on {
             self.start_clock(screen);
-        } else if round == Round::Quiet {
-            self.watchdog.rested(&output.name(), self.time.now());
         }
     }
 
