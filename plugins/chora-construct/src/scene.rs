@@ -85,7 +85,8 @@ impl Construct {
     /// Builds the space, on the screen that an earlier construct had in use,
     /// then takes the events and the free windows. The windows that the
     /// earlier one had are never free meanwhile, so that no other look, as
-    /// the xp of an open cube, takes them.
+    /// the xp of an open cube, takes them. The keyboard leaves them, so that
+    /// the core tells who has it next.
     pub(crate) fn start(&mut self) -> Result<(), ClientError> {
         self.helper.ask(&mut self.rt.conn);
         let before = self.before()?;
@@ -96,6 +97,12 @@ impl Construct {
             let mut commands = Vec::new();
             if kept {
                 commands = keep_windows(&before.windows);
+                let focused = self.focused_surface()?;
+                commands.extend(
+                    focused
+                        .filter(|s| before.windows.contains(s))
+                        .map(|_| chora_kit::wm::focus::release()),
+                );
                 self.hidden.clone_from(&before.windows);
             }
             commands.push(removed(NAME));
