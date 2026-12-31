@@ -516,6 +516,32 @@ pub(crate) mod tests {
         }
     }
 
+    /// The xp of an open cube took the windows of the room as they were
+    /// free for a moment, so they stood in a face after a restart.
+    #[test]
+    fn a_restart_leaves_no_window_to_another_look() {
+        let core = FakeCore::start().selecting();
+        core.outputs(serde_json::json!([output("test")]));
+        let mut construct = flavor(&core, "no-gap");
+        construct.build().unwrap();
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        let applied = core.record(|method, params| {
+            (method == "scene.apply").then(|| params["commands"].to_string())
+        });
+        let mut again = flavor(&core, "no-gap-again");
+        again.start().unwrap();
+        assert_eq!(again.panes.len(), 2);
+        let lines = applied.lock().unwrap();
+        let freed = lines.iter().find(|l| l.contains(r#""attach""#));
+        assert_eq!(freed, None, "only a free window is attached");
+        assert_eq!(again.book.has("s1"), again.owns("s1"));
+        assert!(!chora_kit::testing::has(&core.model(), "construct-kept"));
+        assert_eq!(again.hidden, Vec::<String>::new());
+    }
+
     /// G6: six windows stood round the person, who had put one aside and
     /// walked away from where they began. A construct that starts again has every window
     /// where it stood, and the person too.
