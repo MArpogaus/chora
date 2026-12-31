@@ -986,11 +986,12 @@ impl Content {
         &mut self,
         theme: &mut Theme,
         node: &str,
-        [x, _]: [i32; 2],
+        [x, y]: [i32; 2],
     ) -> Option<Vec<Command>> {
         let name = self.name_of(node)?;
         let control = &self.page.controls[self.index(node)?];
-        self.down = Some(slider::Held::new(control, x - control.rect[0]));
+        let [left, top, ..] = control.rect;
+        self.down = Some(slider::Held::new(control, [x - left, y - top]));
         Some(self.focus_on(theme, &name, false))
     }
 
@@ -1005,6 +1006,15 @@ impl Content {
             held.name.clone(),
             [held.thumb(px - x), py - y],
         ))
+    }
+
+    /// The heights in the control `name` where the button went down and
+    /// where the pointer at a point of the group is now. `None` while it is
+    /// not down.
+    fn pull(&self, name: &str, [_, y]: [i32; 2]) -> Option<[i32; 2]> {
+        let held = self.down.as_ref().filter(|held| held.name == name)?;
+        let control = self.page.controls.iter().find(|c| c.name == name)?;
+        Some([held.at[1], y - control.rect[1]])
     }
 
     /// The release of the button at a point of the group: what was
@@ -1333,6 +1343,13 @@ impl Dialog {
     /// scene. `None` without one.
     pub fn slide(&self, position: [f64; 2]) -> Option<Hit> {
         self.content.slide(self.in_client(position))
+    }
+
+    /// The heights in the control `name` where the button went down and
+    /// where the pointer at a point of the scene is now. `None` while it is
+    /// not down.
+    pub fn pull(&self, name: &str, position: [f64; 2]) -> Option<[i32; 2]> {
+        self.content.pull(name, self.in_client(position))
     }
 
     /// The size of the frame.
