@@ -353,6 +353,8 @@ struct Mc {
     large: BTreeSet<String>,
     /// The dialogs that the person left for the window that opened them.
     behind: BTreeSet<String>,
+    /// The windows that came late, by the notices that tell of them.
+    waits: BTreeMap<u32, String>,
     /// The pages that stand over the regions (see [`over`]).
     over: BTreeSet<String>,
     /// The windows that have the full screen (see [`fullscreen`]).
@@ -624,6 +626,7 @@ impl Mc {
             dialogs: HashMap::new(),
             large: BTreeSet::new(),
             behind: BTreeSet::new(),
+            waits: BTreeMap::new(),
             over: BTreeSet::new(),
             full: BTreeSet::new(),
             book: chora_kit::wm::Book::new(NAME, false),

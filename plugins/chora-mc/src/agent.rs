@@ -598,14 +598,14 @@ impl Mc {
     }
 
     /// Shows a notice of the notification server; a critical one stays until the
-    /// person closes it.
-    pub fn push(&mut self, push: &Push) -> Result<(), RpcError> {
+    /// person closes it. Answers its id.
+    pub fn push(&mut self, push: &Push) -> Result<u32, RpcError> {
         let title = urgent_title(&push.title, push.urgency);
         let notice = Self::notice_of(&title, &push.body, push.urgency);
         let id = notice::show(&mut self.rt.conn, None, &notice)
             .map_err(|err| RpcError::rejected(&err))?;
         (self.notices).remember(id, push.urgency == Urgency::Critical);
-        Ok(())
+        Ok(id)
     }
 
     fn notice_of<'a>(summary: &'a str, body: &'a str, urgency: Urgency) -> Notice<'a> {

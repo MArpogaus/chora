@@ -585,7 +585,7 @@ impl Mc {
             "notify.push" => {
                 let pushed = self.push(&runtime::params(params)?);
                 self.learn_card();
-                pushed
+                pushed.map(drop)
             }
             "notify.clear" => {
                 let cleared = self.clear_notices();
