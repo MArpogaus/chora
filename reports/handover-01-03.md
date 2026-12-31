@@ -8,7 +8,8 @@
 - Simulated users, last word of each: **xp** Rolf and Ben (two screens) yes, both "not yet" the day before; Agnes (10 years of
   Windows XP, 150 acts, LibreOffice, dock and undock) not yet: `Win+L` does not lock, and words typed at once are lost when Writer reuses its window. **tiling** Una yes with one reservation, Beatrix
   "not yet, but close", Jon not yet. **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul "close"
-  (one reason left: a click after the wheel in the program list starts another program), Vera not yet (agenda, mail). Each is one simulated day, not a week.
+  (one reason left: a click after the wheel in the program list starts another program;
+  fuzzel 1.14 of Fedora 44 does that, 1.15.1 does not), Vera not yet (agenda, mail). Each is one simulated day, not a week.
 - Two persons with weak eyes, text size "Largest": yes for the desktop on the large screen in tiling, construct and mc; programs keep their own size.
 - Not tested by anyone: a real screen, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
 
@@ -26,6 +27,8 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 repair for the locked screen is on `dev`.
 
 ## What will annoy first
+- The program list: after the wheel a click can start another program (fuzzel 1.14 of Fedora 44). Type a part of the name, or install fuzzel 1.15.1
+  (tried with chora from source, 6 of 6 right; Arch has it).
 - Typing before the window of a slow program (browser, office) is there: the letters land in the old one. Wait for the window.
 - A file manager, an editor with a window and an agenda are not in the package: install them by hand.
 - One keyboard layout for all keyboards; a change of it needs a new login.
