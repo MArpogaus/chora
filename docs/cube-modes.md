@@ -153,7 +153,8 @@ the notice "XP did not place the window in time.", and earlier, with
 "XP did not place the window:" and the reason, when the face fails,
 the window closes, the cube closes or the person moves on by a step
 into a face, a fly into a pane or another window chosen at the cube,
-co-79 r8). While the face manager runs already with no cube, in a
+co-79 r8). The key does the same for the pane ahead while no window has
+the keyboard, and for the marked row of the window list. While the face manager runs already with no cube, in a
 manager pane or as a client of its own, no cube can start beside it:
 the bar names `Super Alt 2 To XP` instead (no `Super C Cube`), and the
 key gives the window of the pane to that xp, as before r7. The face
