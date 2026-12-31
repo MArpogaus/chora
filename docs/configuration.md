@@ -2117,7 +2117,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   the output, the clock, the volume, the network (`Connected`, the name of
   a wireless network or `Offline`, with the address in its tooltip), the
   battery and the tray. In a session with a German locale
-  `waybar/words-de.json` gives its fixed words. The hidden module `custom/tags` runs `waybar/tags.sh`,
+  `waybar/words-de.json` gives its fixed words. Without the locale of the session on the
+  machine the clock has English words. The hidden module `custom/tags` runs `waybar/tags.sh`,
   which asks `choractl call tiling get_tags` once and lets `jq` with
   `waybar/tags.jq` write a line for each of the nine tag modules, with the number and a class: `current` for a shown tag, also when empty,
   `occupied`, `empty`, and `urgent` besides; a `current` tag on a screen that is not the one in use is `away`. The classes carry no markup;
