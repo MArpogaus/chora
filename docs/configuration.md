@@ -468,6 +468,8 @@ click outside closes it, and the window that had the keys gets them back.
 the slash on Shift and 7, as the German one, `MOD+slash` is `MOD+Shift+7`,
 which moves the window to tag 7.
 
+The list stands beside the open chat; where it has no room there, the chat closes.
+
 In tiling, mc and the construct the key list and the settings also close when
 a window takes the keyboard, such as a terminal that you start while they
 show, or another look, such as the desktop in a face that you click. In mc a window lends them its keyboard and has it back when they close.

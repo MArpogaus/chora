@@ -782,6 +782,20 @@ pub fn key_list(
     commands
 }
 
+/// Moves the panel of the key list, which `commands` create or place, `by` to
+/// the right.
+pub(crate) fn aside(commands: &mut [Command], by: f64) {
+    let moved = [format!("{KEYS}-panel"), format!("{KEYS}-body")];
+    for command in commands {
+        if let Command::Create { id, props, .. } | Command::Update { id, props } = command
+            && moved.contains(id)
+        {
+            let place = props.transform.unwrap_or_default();
+            props.transform = Some(Transform::translate(by, 0.0, 0.0).then(&place));
+        }
+    }
+}
+
 /// Whether the renderer's size of the text node `id` counts for the width of
 /// the panel: the labels of the rows and the Mouse line.
 #[must_use]
