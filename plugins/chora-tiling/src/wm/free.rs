@@ -26,9 +26,14 @@ impl Wm {
             return;
         };
         let free = window.size.filter(|_| floats && !window.fills());
+        let full = window.fullscreen;
         change(window);
+        let turned = window.fullscreen != full;
         if window.fills() {
             window.free = window.free.or(free);
+        }
+        if let Some(desk) = self.desk.as_mut().filter(|_| turned) {
+            desk.full.retain(|known| known != id);
         }
         let tiles = self.window(id).is_some_and(|w| self.tiles(w));
         if let Some(window) = self.window_mut(id).filter(|_| tiles) {

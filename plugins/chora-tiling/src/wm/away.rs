@@ -14,6 +14,19 @@ type Place = (Home, Option<[i32; 2]>);
 /// A window whose output went.
 pub(super) type Away = Lodging<Place, Place>;
 
+/// How the windows lay before an output went, for the time when all that
+/// went are back.
+#[derive(Clone, Debug)]
+pub(super) struct Desk {
+    /// The outputs that went since.
+    gone: Vec<String>,
+    /// The windows by their last raise, as it was and as the trip left it.
+    raised: Vec<String>,
+    left: Vec<String>,
+    /// The windows in full screen.
+    pub(super) full: Vec<String>,
+}
+
 /// Leaves only the tags that the configuration has.
 pub(super) fn mask(away: &mut Away, mask: u16) {
     for place in [&mut away.home.0, &mut away.spot.0] {
@@ -101,6 +114,59 @@ impl Wm {
         });
         self.lodge_in(self.outputs.len() - 1);
         self.bring_back(name);
+        self.set_desk(name);
+    }
+
+    /// Notes how the windows lie before the output `name` goes.
+    fn note_desk(&mut self, name: &str) {
+        let full = self.windows.iter().filter(|w| w.fullscreen);
+        let full = full.map(|w| w.id.clone()).collect();
+        let raised = &self.raised;
+        let desk = self.desk.get_or_insert_with(|| Desk {
+            gone: Vec::new(),
+            raised: raised.clone(),
+            left: raised.clone(),
+            full,
+        });
+        desk.gone.push(name.into());
+    }
+
+    /// Puts the window with the keyboard in front of those that an output
+    /// that went brought together. The focus that follows the pointer raised
+    /// nothing, and the keys would go on into a hidden window.
+    fn keyed_in_front(&mut self) {
+        let same = self.desk.as_ref().is_some_and(|d| d.left == self.raised);
+        if let Some(id) = self.focused().map(String::from) {
+            self.raise(&id);
+        }
+        if let Some(desk) = self.desk.as_mut().filter(|_| same) {
+            desk.left.clone_from(&self.raised);
+        }
+    }
+
+    /// The output `name` came. With the last one that went all lies as
+    /// before, except what the person raised or took out of the full screen
+    /// meanwhile. Another output is another desk.
+    fn set_desk(&mut self, name: &str) {
+        let Some(mut desk) = self.desk.take() else {
+            return;
+        };
+        let known = desk.gone.len();
+        desk.gone.retain(|gone| gone != name);
+        if desk.gone.len() == known {
+            return;
+        }
+        if !desk.gone.is_empty() {
+            self.desk = Some(desk);
+            self.keyed_in_front();
+            return;
+        }
+        if desk.left == self.raised {
+            self.raised = desk.raised;
+        }
+        for window in &mut self.windows {
+            window.fullscreen |= desk.full.contains(&window.id);
+        }
     }
 
     /// Reads the monitors before a new output comes.
@@ -127,6 +193,10 @@ impl Wm {
             for name in names.into_iter().filter(|name| **name == from) {
                 *name = to.into();
             }
+        }
+        let desk = self.desk.iter_mut().flat_map(|desk| &mut desk.gone);
+        for name in desk.filter(|name| **name == from) {
+            *name = to.into();
         }
     }
 
@@ -170,6 +240,7 @@ impl Wm {
         let Some(at) = self.outputs.iter().position(|o| o.name == name) else {
             return;
         };
+        self.note_desk(name);
         let current = self.outputs.get(self.current).map(|o| o.name.clone());
         self.gone.push(self.outputs.remove(at));
         self.current = self
@@ -178,6 +249,7 @@ impl Wm {
             .position(|o| Some(&o.name) == current.as_ref())
             .unwrap_or(0);
         self.lodge_in(0);
+        self.keyed_in_front();
     }
 
     /// Puts the windows that have no output on this one. A window keeps

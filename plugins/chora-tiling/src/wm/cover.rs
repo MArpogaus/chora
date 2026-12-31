@@ -40,20 +40,6 @@ impl Wm {
             .map(|w| w.id.as_str())
     }
 
-    /// Whether a window that fills the screen steps aside for the one with
-    /// the keyboard, as long as one of the two is there only until its own
-    /// output is back: nobody put them over each other. The order stays, so
-    /// all is as before then.
-    pub(super) fn yields(&self, window: &Window) -> bool {
-        let fills = window.fullscreen || window.maximized == (true, true);
-        let keyed = self.focused().filter(|id| fills && *id != window.id);
-        keyed.and_then(|id| self.window(id)).is_some_and(|keyed| {
-            let guest = window.away.is_some() || keyed.away.is_some();
-            let over = !self.tiles(keyed) && self.raised_after(&keyed.id, &window.id);
-            guest && keyed.output == window.output && !window.on_top && !over
-        })
-    }
-
     /// The last raised window of an output that floats over no other: a
     /// tile or a fullscreen window.
     fn base_on(&self, index: usize) -> Option<&Window> {
@@ -61,7 +47,6 @@ impl Wm {
         let raised = self.raised.iter().rev().filter_map(|id| self.window(id));
         raised
             .filter(|w| &w.output == name && self.shows(w) && !w.on_top)
-            .filter(|w| !self.yields(w))
             .find(|w| w.fullscreen || self.tiles(w))
     }
 
@@ -138,8 +123,8 @@ impl Wm {
                 continue;
             }
             for i in self.shown_on(index) {
-                let stays = self.windows[i].on_top || self.yields(&self.windows[i]);
-                self.windows[i].fullscreen &= stays;
+                let window = &mut self.windows[i];
+                window.fullscreen &= window.on_top;
             }
         }
     }

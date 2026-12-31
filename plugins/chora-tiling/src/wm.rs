@@ -265,6 +265,8 @@ pub struct Wm {
     /// the window that it focuses; the focus that follows the pointer does
     /// not.
     raised: Vec<String>,
+    /// How the windows lay before an output went.
+    desk: Option<away::Desk>,
     /// The gap that `set_layout` set; a new configuration keeps it, as it
     /// keeps the layouts of the tags.
     gap: Option<u16>,
@@ -283,6 +285,7 @@ impl Wm {
             history: Vec::new(),
             walk: Walk::default(),
             raised: Vec::new(),
+            desk: None,
         }
     }
 
@@ -793,8 +796,7 @@ impl Wm {
         let top = self.last_on(index, &self.raised);
         let cover = self.cover_on(index);
         let shown = self.shown_on(index).into_iter();
-        let shown = shown.map(|i| &self.windows[i]);
-        let windows: Vec<&Window> = shown.filter(|w| !self.yields(w)).collect();
+        let windows: Vec<&Window> = shown.map(|i| &self.windows[i]).collect();
         let tiled = self.tiled_on(index);
         let top_at = self.focused_among(&tiled);
         let stacks = matches!(
@@ -858,7 +860,7 @@ impl Wm {
         let shown = self.shown_on(index).into_iter();
         shown
             .map(|i| &self.windows[i])
-            .filter(|w| self.fits_tiles(w) && (!w.fullscreen || covers(w)) && !self.yields(w))
+            .filter(|w| self.fits_tiles(w) && (!w.fullscreen || covers(w)))
             .collect()
     }
 
