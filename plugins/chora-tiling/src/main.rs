@@ -109,8 +109,8 @@ struct Args {
     /// launcher, the terminal and the lock screen) and exit.
     #[arg(long)]
     apply_theme: bool,
-    /// The directory that --apply-theme writes; by default `chora-tiling/
-    /// theme` in the runtime directory.
+    /// The directory that --apply-theme writes; by default
+    /// `chora-tiling/theme` in the runtime directory.
     #[arg(long, value_name = "DIR", requires = "apply_theme")]
     theme_dir: Option<PathBuf>,
 }

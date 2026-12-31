@@ -70,8 +70,7 @@ struct Args {
     /// it exists, or the default.
     #[arg(long)]
     config: Option<PathBuf>,
-    /// Stretches the time of the magic lamp and of the cube by a factor,
-    /// to show them slowly.
+    /// Stretches the time of the magic lamp by a factor, to show it slowly.
     #[arg(long, value_name = "FACTOR", default_value_t = 1.0)]
     slow_motion: f64,
     /// Manages only this output, by name, and leaves the others to other
