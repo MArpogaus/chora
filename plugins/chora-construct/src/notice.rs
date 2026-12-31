@@ -52,6 +52,25 @@ mod tests {
         assert_eq!(calls[0]["params"]["expire_ms"], 4000);
     }
 
+    /// The key of the names hides them also when the file is read-only, and
+    /// the person learns that they come back.
+    #[test]
+    fn names_that_a_read_only_file_forgets_are_told() {
+        let (mut c, core) = construct("notice-names", false);
+        core.answer_with(notice::SHOW, json!({"id": 3}));
+        let file = c.settings.file().to_owned();
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "{}\n").unwrap();
+        let mut mode = std::fs::metadata(&file).unwrap().permissions();
+        mode.set_readonly(true);
+        std::fs::set_permissions(&file, mode).unwrap();
+        c.labels_key();
+        assert!(!c.settings.value.labels);
+        let calls = shown(&core);
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0]["params"]["body"], "chora-construct.yaml");
+    }
+
     /// A window that waits in the window list tells the key of the list
     /// that the settings name; without one it names no key.
     #[test]

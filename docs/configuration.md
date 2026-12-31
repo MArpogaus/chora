@@ -218,7 +218,7 @@ When the reload succeeds, the plugin applies the file and saves again. A
 the error and also stops the saves until the file is correct.
 
 A save also fails for a file that you made read-only: the file stays, and
-a notice of the look says it. It also fails while the file has an edit that no `settings.reload`
+a notice says it when you made the change on the screen. It also fails while the file has an edit that no `settings.reload`
 took, or one that the plugin could not apply. The change of the save
 applies, and the file keeps your edit. `chora-xp` shows a notice then. Call `settings.reload` to take the
 file as it is. Then make the change again, because it was not saved.
