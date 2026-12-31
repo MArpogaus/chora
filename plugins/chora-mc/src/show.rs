@@ -1,7 +1,7 @@
 use super::{
     ClientError, Command, Easing, FADE, Kind, Mc, Panel, PropsUpdate, RpcError, Scene,
-    ShaderEffect, Shaders, TRAIL, Target, Uniform, keys, launch, name_of, page_id, pane_tag_update,
-    panel_id, region, scene_id, wait,
+    ShaderEffect, Shaders, TRAIL, Target, Uniform, keys, launch, name_of, page_id, panel_id,
+    region, scene_id, wait,
 };
 
 /// What of a panel stays as it is while the rest of it writes itself.
@@ -187,7 +187,7 @@ impl Mc {
             commands.extend(self.keyboard_to(name, window.clone()));
         }
         self.step_to(name);
-        commands.extend(self.at_main().then(|| pane_tag_update(name)));
+        commands.extend(self.note_page(name));
         commands.extend(self.regions().map_err(RpcError::rejected)?);
         self.apply(commands).map_err(RpcError::rejected)?;
         self.after_show(name, left).map_err(RpcError::rejected)?;

@@ -7,13 +7,15 @@
 //! wait in [`Screen`]. At rest the screen that the person uses is at hand, as
 //! the core tells it (`in_use` of `output.list`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use chora_kit::wm::focus::Holder;
 use chora_scene::{
-    Command, Node, OutputInfo, ROOT, claimant_at,
+    Command, Node, OutputInfo, PropsUpdate, ROOT, claimant_at,
     ipc::{ClientError, RpcError},
 };
+
+use serde_json::Value;
 
 use crate::{Mc, NAME, region::Region, scene_id};
 
@@ -21,9 +23,38 @@ use crate::{Mc, NAME, region::Region, scene_id};
 /// one; the name of its output follows.
 pub(crate) const SIDE: &str = "mc-screen-";
 
+/// The key in the meta of a root group with the name of its screen.
+pub(crate) const SCREEN: &str = "screen.name";
+/// The key with the page that the screen shows.
+const PAGE: &str = "screen.page";
+
 /// For how many turns of the volume timer, of half a second each, mc looks
 /// for the claim of a window manager that came.
 const CLAIM_TURNS: u32 = 20;
+
+/// What a screen showed before a restart of mc.
+pub(crate) struct Before {
+    screen: String,
+    page: String,
+    window: Option<String>,
+}
+
+/// The page of each screen in the nodes that the core kept over a restart,
+/// with its window.
+pub(crate) fn before(kept: &[Value], surfaces: &[Value]) -> Vec<Before> {
+    let noted = kept.iter().filter_map(|root| {
+        let note = |key: &str| root["meta"][key].as_str();
+        let (screen, page) = note(SCREEN).zip(note(PAGE))?;
+        let group = scene_id(page);
+        let window = surfaces.iter().find(|s| s["parent"] == group.as_str());
+        Some(Before {
+            screen: screen.into(),
+            page: page.into(),
+            window: window.and_then(|s| s["id"].as_str()).map(Into::into),
+        })
+    });
+    noted.collect()
+}
 
 /// A screen that is not at hand.
 pub(crate) struct Screen {
@@ -605,6 +636,91 @@ impl Mc {
                 }
             });
         }
+    }
+
+    /// After a restart each screen shows again what it showed `before`, and
+    /// the window `held` that had the keyboard has it, or the page of the
+    /// screen in use. A page whose program ended does not start it again.
+    pub(crate) fn show_again(
+        &mut self,
+        before: &[Before],
+        held: Option<String>,
+    ) -> Result<(), ClientError> {
+        let page = |before: &Before| match &before.window {
+            Some(window) => self.page_of(window),
+            None => (self.scenes.contains_key(&before.page) && !self.starts_program(&before.page))
+                .then(|| before.page.clone()),
+        };
+        let pages: HashMap<String, String> = (before.iter())
+            .filter_map(|before| Some((before.screen.clone(), page(before)?)))
+            .collect();
+        let screens: Vec<String> = self.screens().map(|(o, _)| o.name.clone()).collect();
+        if !screens.iter().any(|screen| pages.contains_key(screen)) {
+            return Ok(());
+        }
+        for screen in screens {
+            self.take_screen(&screen);
+            if let Some(page) = pages.get(&screen) {
+                self.step_to(page);
+                self.settle_page(page);
+            } else if self
+                .current
+                .as_ref()
+                .is_some_and(|p| pages.values().any(|q| q == p))
+            {
+                self.current = None;
+                self.current = self.free_page();
+            }
+        }
+        self.build()?;
+        let held = held.filter(|surface| self.in_sight(surface));
+        let used = match held.as_ref().map(|surface| self.page_of(surface)) {
+            Some(page) => page.and_then(|page| self.screen_of(&page)),
+            None => self.screen_in_use()?,
+        };
+        if let Some(used) = used {
+            self.take_screen(&used);
+        }
+        let commands = match held {
+            Some(surface) => vec![self.focus.to(Some(surface))],
+            None => self.keyboard_back(),
+        };
+        self.apply(commands)?;
+        self.render()
+    }
+
+    /// The meta of the root group of a screen that shows `page`: what a
+    /// restart reads back, and the tag of a pane on the main one.
+    pub(crate) fn root_meta(
+        &self,
+        output: &OutputInfo,
+        page: Option<&str>,
+    ) -> BTreeMap<String, String> {
+        let page = page.unwrap_or_default().to_owned();
+        let mut meta = BTreeMap::from([(SCREEN.into(), output.name.clone())]);
+        if self.root_of(output) == NAME {
+            meta.insert("pane".into(), page.clone());
+        }
+        meta.insert(PAGE.into(), page);
+        meta
+    }
+
+    /// The root group of the screen at hand notes the page that shows now.
+    pub(crate) fn note_page(&self, page: &str) -> Option<Command> {
+        let output = self.output.as_ref()?;
+        Some(Command::Update {
+            id: self.root_of(output),
+            props: PropsUpdate {
+                meta: Some(self.root_meta(output, Some(page))),
+                ..PropsUpdate::default()
+            },
+        })
+    }
+
+    /// The page of a window.
+    fn page_of(&self, surface: &str) -> Option<String> {
+        let page = self.windows.iter().find(|(_, s)| *s == surface);
+        page.map(|(page, _)| page.clone())
     }
 
     /// `scene.show`: shows a page on the screen `output`, or on the one that

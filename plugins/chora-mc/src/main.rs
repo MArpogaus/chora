@@ -1020,21 +1020,6 @@ fn panels_id(name: &str) -> String {
     format!("mc-s-{name}-panels")
 }
 
-/// The tag `pane` of the root group: the scene that shows.
-fn pane_tag(scene: Option<&str>) -> BTreeMap<String, String> {
-    BTreeMap::from([("pane".into(), scene.unwrap_or_default().into())])
-}
-
-fn pane_tag_update(scene: &str) -> Command {
-    Command::Update {
-        id: NAME.into(),
-        props: PropsUpdate {
-            meta: Some(pane_tag(Some(scene))),
-            ..PropsUpdate::default()
-        },
-    }
-}
-
 /// The id of the page of a scene: its head and its panels, clipped.
 fn page_id(name: &str) -> String {
     format!("{}-page", scene_id(name))
