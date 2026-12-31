@@ -19,6 +19,7 @@ fn placed(mark: Mark) -> Placement {
         frame: [300, 200],
         border: 2,
         mark,
+        room: None,
     }
 }
 
@@ -177,7 +178,8 @@ fn the_button_is_found_by_its_id() {
 #[test]
 fn the_button_grows_and_stays_in_the_gap() {
     let corner = |zoom: f64| {
-        let Command::Update { props, .. } = resize(&placed(Mark::Focus), &Look { zoom, ..LOOK })
+        let Command::Update { props, .. } =
+            &resize(&placed(Mark::Focus), &Look { zoom, ..LOOK })[0]
         else {
             unreachable!()
         };
@@ -188,4 +190,54 @@ fn the_button_grows_and_stays_in_the_gap() {
     let own = [(width - 36.0, -10.0), (width - 16.0, 10.0)];
     assert_eq!(corner(1.0), own);
     assert_eq!(corner(1.5), [(width - 62.0, -12.0), (width - 32.0, 18.0)]);
+}
+
+/// The target of the button of a window as the core has it: its rect.
+fn target_of(placement: &Placement, zoom: f64) -> [f64; 4] {
+    let look = Look { zoom, ..LOOK };
+    let transform = nodes("s1", "g").into_iter().find_map(|c| match c {
+        Command::Create { id, props, .. } if id == "txd-s1" => props.transform.zip(props.size),
+        _ => None,
+    });
+    let (own, [w, h]) = transform.expect("the target");
+    let (x, y) = own.translation_2d();
+    let (left, top) = place(placement, look.zoom).translation_2d();
+    [left + x * zoom, top + y * zoom, w * zoom, h * zoom]
+}
+
+/// The button lay on the upper edge of Save in a dialog of GTK: a click
+/// closed it, no file was there, and the person believed that it was saved.
+#[test]
+fn the_targets_of_a_dialog_lie_above_it() {
+    for (zoom, need) in [(1.0, 24), (1.25, 30), (1.5, 36)] {
+        let dialog = Placement {
+            room: Some(200),
+            ..placed(Mark::Focus)
+        };
+        let [_, y, _, h] = target_of(&dialog, zoom);
+        assert!(y + h <= 0.0, "{zoom}: {y} {h}");
+        assert!(y >= -h - 0.01, "{zoom}: right above the edge");
+        let look = Look { zoom, ..LOOK };
+        let room = |room| Placement {
+            room: Some(room),
+            ..dialog.clone()
+        };
+        assert_eq!(
+            visible(&updates(None, &room(need), &look, false)),
+            Some(true)
+        );
+        let low = room(need - 1);
+        assert_eq!(visible(&updates(None, &low, &look, false)), Some(false));
+        assert_eq!(
+            visible(&updates(Some(&dialog), &low, &look, false)),
+            Some(false),
+            "{zoom}: a drag under the bar hides them"
+        );
+        assert_eq!(
+            visible(&resize(&low, &look)),
+            Some(false),
+            "{zoom}: the text grew"
+        );
+        assert_eq!(visible(&resize(&dialog, &look)), Some(true));
+    }
 }

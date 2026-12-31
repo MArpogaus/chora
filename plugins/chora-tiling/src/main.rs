@@ -3201,6 +3201,7 @@ mod tests {
             frame: [10, 10],
             border: 0,
             mark: Mark::Line,
+            room: None,
         };
         assert!(
             changes(None, &placed, &Dress::default())
@@ -3228,6 +3229,7 @@ mod tests {
             frame: [10, 10],
             border: 0,
             mark: Mark::Line,
+            room: None,
         };
         let commands = changes(None, &hidden, &Dress::default());
         assert!(matches!(
@@ -3257,6 +3259,7 @@ mod tests {
             frame: [100, 80],
             border: 2,
             mark: Mark::Focus,
+            room: None,
         };
         let line = Placement {
             mark: Mark::Line,

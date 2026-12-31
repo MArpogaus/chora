@@ -455,7 +455,7 @@ impl Tiling {
             return self.paint_card();
         }
         let look = self.close_look();
-        let buttons = self.sent.values().map(|p| crate::closer::resize(p, &look));
+        let buttons = (self.sent.values()).flat_map(|p| crate::closer::resize(p, &look));
         let buttons = buttons.collect();
         self.apply(buttons)?;
         self.redraw_sheets()
