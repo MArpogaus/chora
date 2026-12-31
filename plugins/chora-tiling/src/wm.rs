@@ -85,6 +85,9 @@ pub struct Window {
     /// Where the window goes back to when its output is there again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     away: Option<away::Away>,
+    /// Whether it filled the screen that went, and does so again on it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    filled: bool,
     /// The window did not show yet, see [`Wm::make_room`].
     #[serde(skip)]
     fresh: bool,
@@ -309,6 +312,7 @@ impl Wm {
             at: None,
             parent: None,
             away: None,
+            filled: false,
             fresh: true,
             free: None,
         };

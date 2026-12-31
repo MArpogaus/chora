@@ -35,6 +35,7 @@ impl Window {
         let left = self.place();
         Lodging::lodge(&mut self.away, left.clone(), &left, (to.clone(), None));
         (self.output, self.tags, self.at) = (to.output, to.tags, None);
+        self.filled |= self.fullscreen;
     }
 
     /// Goes back to the output `name` if it was there before.
@@ -43,6 +44,7 @@ impl Window {
         let back = Lodging::go_home(&mut self.away, &place, |(home, _)| home.output == name);
         if let Some((home, at)) = back {
             (self.output, self.tags, self.at) = (home.output, home.tags, at);
+            self.fullscreen |= std::mem::take(&mut self.filled);
         }
     }
 }
@@ -165,7 +167,8 @@ impl Wm {
     }
 
     /// Removes an output; its windows go to the first other output until
-    /// it is back, or wait for the next new output.
+    /// it is back, or wait for the next new output. What has the keyboard is
+    /// in front of them.
     pub fn remove_output(&mut self, name: &str) {
         let Some(at) = self.outputs.iter().position(|o| o.name == name) else {
             return;
@@ -178,6 +181,9 @@ impl Wm {
             .position(|o| Some(&o.name) == current.as_ref())
             .unwrap_or(0);
         self.lodge_in(0);
+        if let Some(id) = self.focused().map(String::from) {
+            self.raise(&id);
+        }
     }
 
     /// Puts the windows that have no output on this one. A window keeps
