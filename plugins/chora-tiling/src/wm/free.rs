@@ -49,7 +49,8 @@ impl Wm {
         let look = (self.config.gaps().0, style.radius, style.border);
         let mut placed = float(window, output, activated, look);
         let [ax, ay, aw, ah] = output.area;
-        let asks = window.parent.is_some() && !window.fullscreen && !window.maximized.1;
+        let asks =
+            window.parent.is_some() && !window.fullscreen && window.maximized != (true, true);
         let room = |at: Option<[i32; 2]>| at.filter(|_| asks).map(|[_, y]| y - ay);
         placed.room = room(placed.at);
         let Some([x, y]) = placed.at.filter(|_| window.at.is_none() && !window.fills()) else {

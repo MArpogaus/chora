@@ -808,7 +808,7 @@ impl Wm {
             Some(top_at),
             tag.params,
         );
-        let filled = windows.iter().any(|w| Some(&*w.id) == focused && w.fills());
+        let filled = windows.iter().any(|w| w.fills() && !w.waits);
         let mut placed = Vec::new();
         let placed_in = tiled.iter().zip(cells);
         for (window, cell) in placed_in.filter(|(w, _)| !w.fullscreen) {
