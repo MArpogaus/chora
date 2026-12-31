@@ -2736,6 +2736,7 @@ click outside closes it, and the window that had the keys gets them back.
 <code>MOD+F1</code> and <code>MOD+slash</code> do the same as silent aliases. On a keyboard with
 the slash on Shift and 7, as the German one, <code>MOD+slash</code> is <code>MOD+Shift+7</code>,
 which moves the window to tag 7.</p>
+<p>The list stands beside the open chat; where it has no room there, the chat closes.</p>
 <p>In tiling, mc and the construct the key list and the settings also close when
 a window takes the keyboard, such as a terminal that you start while they
 show, or another look, such as the desktop in a face that you click. In mc a window lends them its keyboard and has it back when they close.
@@ -2765,8 +2766,8 @@ on the top edge of the window, 16 px from its right corner, half of it over
 the edge. A click of the left button closes the window; under the pointer
 the cross turns <code>urgent</code>. It fades in with the focus, shows on no other
 window. In fullscreen it sits inside the top right corner of the screen, 8 px
-down, since half of it would be off the screen. On a dialog the button and the grip lie wholly above the
-edge, off the buttons of the program, and do not show where there is no room for them. It is the group <code>tx-ID</code> after <code>tc-ID</code>, with
+down, since half of it would be off the screen. On a window that floats the button and the grip lie wholly above the
+edge, off the buttons of the program. Without the room for that they do not show on a dialog, and stay on the edge of another window. It is the group <code>tx-ID</code> after <code>tc-ID</code>, with
 the clear square <code>txd-ID</code> of 24 px that takes the click, the disc <code>txc-ID</code>
 and the two strokes <code>txa-ID</code> and <code>txb-ID</code> of the cross. <code>tests/gate-tiling-close.sh</code> and
 <code>tests/gate-tiling-close-full.sh</code> check it.</p>
@@ -4951,7 +4952,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   an error. <code>chora-tiling</code> looks 4 seconds after a screen came whether waybar
   has a panel there, or once waybar ran for 10 seconds; without one it sends
   <code>SIGRTMIN+6</code> to <code>waybar.sh</code>, which ends that waybar and starts the next,
-  once for each screen that comes. A panel that does not run stays away.</li>
+  once for each screen that comes. It does so as well when a screen goes, since
+  waybar can hang then. A panel that does not run stays away.</li>
 <li><strong>The theme</strong>: <code>appearance.dark</code> of the <a href="#system-settings">System settings</a>
   picks the palette: <code>true</code> Ink, <code>false</code> Paper. Unset, the default, the look
   asks the desktop for its colour scheme (<code>org.freedesktop.appearance</code>
@@ -5001,7 +5003,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
 <li><strong>The power menu and screenshots</strong>: <code>MOD+Shift+e</code> and the power icon of
   the panel open the menu of <code>power.sh</code>, the launcher in menu mode with the
   prompt "Power" and four words: Lock, Log out, Restart and Shut down. The last three
-  ask once, with Cancel first. A second click on the icon closes the menu (swaylock in the palette, with a notice when it does not start,
+  say that unsaved work will be lost and ask once, with Cancel first. A second click on the icon closes the menu (swaylock in the palette, with a notice when it does not start,
   the end of chora, or under uwsm <code>loginctl terminate-session "$XDG_SESSION_ID"</code>, or <code>loginctl terminate-user "$USER"</code> when
   that is not set, <code>systemctl reboot</code>, <code>systemctl poweroff</code>, with a notice when the system refuses).
   A session with no session bus shows no notice: the line goes to stderr.
@@ -5223,7 +5225,8 @@ look with a click, as <code>Super+Alt+1-4</code> does: one row each for Tiling d
 Media center and 3D space, gray while that look is not running. The click on the icon opens the menu below the icon, the others at
 the pointer. A double click on the icon closes the window, as on XP. A maximized window fills the work
 area above the taskbar. A program that asks for the full screen, as a video
-or a presentation does, gets its whole output without a frame, and the
+or a presentation does, gets its whole output without a frame, or the output
+that the program names, and the
 taskbar of that output is away while nothing lies over the window. The start
 menu, another window or a dialog brings the taskbar back. The program ends the
 full screen, or Restore of the system menu does, and the window returns to its
@@ -5231,7 +5234,8 @@ place. When an output changes, for example its mode or
 its scale, its shown windows and dialogs move back into its work area. A window that
 does not fit shrinks to it. A window that comes 3 s or more after its start,
 while the person went on in another window, opens behind that window, and its
-task button lights up. A click on a task button shows or minimizes its
+task button lights up. So does each further window of that program, until
+the person goes to one of them. A click on a task button shows or minimizes its
 window. Buttons light up under the pointer, and so do the entries of the
 start menu. All Programs and its groups open their cascading menus when
 the pointer rests on them for 400 ms, on the label of a row as well as
