@@ -7,7 +7,7 @@ norm=lambda s:re.sub(r'\s+',' ',s).strip()
 strip=re.compile(r'^(\s*\d+[\t→:|-])?\s*([+-]{1,2})?')
 def add(t):
     for l in t.split('\n'):
-        seen.add(norm(l)); seen.add(norm(re.sub(r'^\s*[+\- ]{1,2}','',l))); seen.add(norm(re.sub(r'^\s*\d+[\t→:|-]','',l))); seen.add(norm(re.sub(r'^[^\s:]+[:-]\d+[:-]','',l)))
+        seen.add(norm(l)); seen.add(norm(l[1:])); seen.add(norm(re.sub(r'^\s*[+\- ]{1,2}','',l))); seen.add(norm(re.sub(r'^\s*\d+[\t→:|-]','',l))); seen.add(norm(re.sub(r'^[^\s:]+[:-]\d+[:-]','',l)))
 def walk(c):
     if isinstance(c,str): add(c)
     elif isinstance(c,list):

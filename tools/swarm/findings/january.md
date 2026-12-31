@@ -37,3 +37,10 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - xp: dark mode and an effect changed together on a full disk give two notices.
 - tiling: the password window of lxqt and xfce fills a tile (nothing but its name sets it apart); on a 1024 px screen the bar was once 1082 px wide.
 - A waybar that crashes in a panel started by tiling itself (without its unit) stays away.
+
+## xp, voice agent (12-31)
+- xp dies inside a cube of the construct: the cube closes, no window is lost, nobody starts xp again. `retry_cube` in place of `close_cube` starts it (3 of 3), but needs a limit on the
+  starts, and an xp that ends by itself still closes the cube.
+- xp: the muted badge can stay after the voice agent died; Stop moves up as the balloon grows.
+- Voice: "The language model does not answer." shows 2 to 3 s; words of the agent stand without a name in an open helper chat; a sound that becomes no words can show "Thinking" for a moment.
+- Tiling: "a window that starts to float leaves the desk visible" (d1ef750d0, 41be06742, 2f15d79b0) was drafted and left out: three repairs in a row. Simple form: ask once, take what comes.
