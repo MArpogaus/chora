@@ -23,8 +23,11 @@ use serde_json::{Value, json};
 
 pub mod look;
 mod script;
+mod stand_ins;
 
 pub use chora_scene::testing::TempDir;
+
+pub use stand_ins::stand_ins;
 
 pub use script::{
     Script, Subject, created, created_asked, created_by, created_child, detach, output, owner,

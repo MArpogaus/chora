@@ -3303,7 +3303,6 @@ mod kept_tests;
 #[cfg(test)]
 mod panel {
     use std::{
-        os::unix::fs::PermissionsExt,
         path::{Path, PathBuf},
         process::{Command, Output, Stdio},
         time::{Duration, Instant},
@@ -3347,11 +3346,7 @@ mod panel {
                 std::os::unix::fs::symlink(path, dir.join(tool)).expect("a link");
             }
         }
-        for (fake, code) in fakes {
-            let path = dir.join(fake);
-            std::fs::write(&path, format!("#!/bin/sh\n{code}\n")).expect("a stand-in");
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("mode");
-        }
+        chora_kit::testing::stand_ins(&dir, fakes);
         dir
     }
 
