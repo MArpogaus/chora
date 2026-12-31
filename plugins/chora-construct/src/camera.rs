@@ -237,8 +237,12 @@ impl Construct {
         self.glide.as_ref().map_or(self.pose, |g| g.to)
     }
 
+    /// Starts a flight of the camera. One to another place ends a step of
+    /// the walk that still runs, which would take the goal along; a turn
+    /// goes on with it.
     pub(crate) fn glide_to(&mut self, to: Pose, ms: f64, into: Option<Flown>) {
-        if into.is_some() {
+        let from = self.target();
+        if into.is_some() || (to.x - from.x).hypot(to.z - from.z) > 1e-6 {
             self.stride = None;
         }
         self.overview = None;
