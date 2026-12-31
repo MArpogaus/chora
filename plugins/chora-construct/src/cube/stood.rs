@@ -12,8 +12,9 @@ use serde::{Deserialize, Serialize};
 /// The key of the note in the `meta` of the cube.
 const STOOD: &str = "stood";
 
-/// Where the cube stands, its front face, and whether the person stepped
-/// back from it.
+/// Where the cube stands, how large its faces are, which a change of the
+/// screen leaves alone, its front face, and whether the person stepped back
+/// from it, and how far that is.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Stood {
     at: [f64; 2],
@@ -21,6 +22,8 @@ pub(crate) struct Stood {
     front: usize,
     home: Pose,
     back: bool,
+    size: [f64; 2],
+    far: f64,
 }
 
 impl Host {
@@ -32,6 +35,8 @@ impl Host {
             front: self.front,
             home: self.home,
             back: self.view.mode() == Mode::Navigate,
+            size: self.shape.size,
+            far: self.far,
         }
     }
 
@@ -53,6 +58,7 @@ impl Host {
     /// The cube stands as the one of an earlier construct did.
     pub(super) fn stand_as(&mut self, stood: &Stood) {
         (self.at, self.yaw, self.home) = (stood.at, stood.yaw, stood.home);
+        (self.shape.size, self.far) = (stood.size, stood.far);
         if stood.front < self.outputs.len() {
             self.front = stood.front;
             self.angle = Host::rest_angle(stood.front);
@@ -88,6 +94,22 @@ mod tests {
         host.front = 2;
         assert!(host.note_stood().is_some(), "another face");
         let _ = host.child.as_mut().map(std::process::Child::wait);
+    }
+
+    /// Walk of 12-31: the scale of the screen changed, which leaves the faces
+    /// as they are, and the construct started again: the person stepped in and
+    /// stood far from a face of another size.
+    #[test]
+    fn a_cube_keeps_its_size_when_the_screen_has_another_one() {
+        let mut was = host_of(4);
+        (was.shape.size, was.far) = ([640.0, 360.0], 500.0);
+        let mut now = host_of(4);
+        now.stand_as(&was.stood());
+        assert!((now.shape.size[0] - 640.0).abs() < 1e-9);
+        assert!((now.far - 500.0).abs() < 1e-9);
+        for host in [&mut was, &mut now] {
+            let _ = host.child.as_mut().map(std::process::Child::wait);
+        }
     }
 
     #[test]
