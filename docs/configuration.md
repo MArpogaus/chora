@@ -1471,7 +1471,7 @@ windows of the other flavor.
 | `settings.toggle` | none; shows or hides the settings of every look on a glass card, as the key `settings` does, and answers `shown` |
 | `help.toggle` | none; shows or hides the help panel, as the key `help` does, and answers `shown` |
 | `clock.step` | `ms`, and optionally `hold` for a take of several recordings: stops the clock of the glide and the wobble at that time of a recording, and draws one frame; `null` lets it run again; privileged; `choractl record` calls it (see [Recording](api.md#recording)) |
-| `window.list` | none; answers all `windows` with `name`, `surface`, `owner` and `pane`: `shown`, `behind`, `far`, `aside`, `covered` or `none` |
+| `window.list` | none; answers all `windows` with `name`, `surface`, `owner` and `pane`: `shown`, `behind`, `far`, `aside` (also when only its back is ahead, which is not drawn), `covered` or `none` |
 | `window.show` | `name`, a label or a surface of `window.list`: flies to the pane of the window; a window without a pane becomes one first |
 | `window.give` | privileged. `surface`, and `to`, a window manager such as tiling or mc: gives an own window to `to` (D55), and answers with its id; its pane goes |
 
@@ -1552,7 +1552,10 @@ gave the keyboard has it where its pane stands, as long as it has it,
 pane or a face of the cube, `Alt Esc Step back` and `Super F1 All keys`,
 for 3 seconds from the start of the fly-in, then as the resting chip
 in the lifted glass, so a click always finds the way out and the key
-list (co-42, co-76);
+list (co-42, co-76). The hints of the walk stay longer after a window of
+the construct closed, and after typed letters, while a pane is ahead: a
+person may mean to type into a window. They stay until the person clicks,
+walks with an arrow or a held key, or goes into a window. The other sets:
 stood back from a cube, `Ctrl Alt ← Turn left`, `Return Step in` and
 `Turn right Ctrl Alt →`, whose hints are the chips of the cube, and
 `Esc Close`; and while all windows show at once, `Return Fly in`,
@@ -1757,6 +1760,7 @@ edit `~/.config/chora/chora-voice.yaml` and restart the agent.
 The focused pane is the one that the camera flew into, else the one
 where the pointer last pressed or let go, else the pane ahead. It shows
 clear, without the fog of its distance, with an accent hairline and a soft glow under it.
+Round the pane ahead, which has no keyboard, the hairline is quieter.
 
 The glow of the panels is one shader, `glass.frag`. When the watchdog
 takes the shaders (`effects.dropped`), the panels and their labels stay,

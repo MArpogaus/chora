@@ -37,7 +37,8 @@ impl Construct {
 
     /// All windows (F29): the panes first, then the windows of any
     /// owner that have no pane, but not the launcher's own window. A pane
-    /// behind the resting front face of the cube is `covered`.
+    /// behind the resting front face of the cube is `covered`, and one seen
+    /// from its back, which is not drawn, is `aside`.
     pub(crate) fn windows(&mut self) -> Result<Vec<Entry>, ClientError> {
         self.windows_from(&self.pose.clone())
     }
@@ -45,7 +46,8 @@ impl Construct {
     /// The windows as [`Self::windows`] has them, in sight or not from `pose`.
     pub(crate) fn windows_from(&mut self, pose: &Pose) -> Result<Vec<Entry>, ClientError> {
         let nodes = self.rt.conn.query("kind:surface")?;
-        let far = self.radius();
+        let (far, eye) = (self.radius(), [pose.x, pose.z]);
+        let back = |p: &super::Pane| self.overview.is_none() && space::shows_back(eye, p.at, p.yaw);
         let mut out: Vec<Entry> = (self.panes.iter())
             .filter_map(|p| {
                 let surface = p.window()?;
@@ -57,7 +59,10 @@ impl Construct {
                     pane: if self.cube.as_ref().is_some_and(|c| c.covers(pose, p.at)) {
                         "covered"
                     } else {
-                        space::sight(&self.lens, pose, p.spot(), far)
+                        match space::sight(&self.lens, pose, p.spot(), far) {
+                            "shown" if back(p) => "aside",
+                            sight => sight,
+                        }
                     },
                     size: None,
                 })

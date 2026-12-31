@@ -67,6 +67,7 @@ impl Construct {
             self.hints.until = Some(now + if engaged { FLOWN } else { WALK });
         }
         self.hints.engaged = engaged;
+        self.hints.stays &= !engaged && self.typed_into().is_none();
         if self.hint_deadline().is_some_and(|t| t <= now) {
             self.hints.until = None;
         }
@@ -103,7 +104,7 @@ impl Construct {
         if engaged {
             return (flown && self.hints.until.is_some()).then_some(Set::Flown);
         }
-        let shows = self.hints.until.is_some() || self.hints.low;
+        let shows = self.hints.until.is_some() || self.hints.low || self.hints.stays;
         (shows && (stood_back || self.cube_shown().is_none())).then_some(Set::Walk)
     }
 
@@ -898,6 +899,35 @@ impl Construct {
         }
         self.hints.label = Some(crate::hints::Label { at, ..label });
         self.rt.conn.apply(vec![crate::hints::face_label_move(at)])
+    }
+
+    /// A person may type on into nothing: the keys walk, while a pane has
+    /// the frame. The hints that say so stay until [`Self::strip_goes`] or
+    /// until a window has the keyboard.
+    pub(crate) fn strip_stays(&mut self) -> Result<(), ClientError> {
+        if self.hints.stays || self.pane_ahead().is_none() {
+            return Ok(());
+        }
+        self.hints.stays = true;
+        self.draw_hints()
+    }
+
+    /// The person clicked or walks on purpose: the hints go after their time.
+    pub(crate) fn strip_goes(&mut self) {
+        if std::mem::take(&mut self.hints.stays) {
+            self.hints.until = Some(Instant::now() + crate::hints::WALK);
+        }
+    }
+
+    /// A key that the walk hears: a letter may be meant for a window, an
+    /// arrow is not.
+    pub(crate) fn strip_hears(&mut self, text: Option<&str>) -> Result<(), ClientError> {
+        match text {
+            Some(text) if text.chars().any(char::is_control) => {}
+            Some(_) => return self.strip_stays(),
+            None => self.strip_goes(),
+        }
+        Ok(())
     }
 
     /// The pointer rests low or not: the hints of the walk follow it.

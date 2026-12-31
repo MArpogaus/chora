@@ -322,9 +322,7 @@ ctl wait --timeout 10 id:construct-look >/dev/null || fail "no space: $(tail -n 
 call construct.load '{"name": "flav"}' >/dev/null || fail "construct.load flav"
 until_ok 'test "$(panes)" = "f1 f2 f3 f4 f5 f6"' 80 || fail "flav: the panes are $(panes); windows: $(geometry)"
 ctl run sh "$work/probe.sh" >/dev/null || fail "the run of the probe"
-# The probe comes without the token of the file, as a free window; the
-# view is full, so it waits in the window list (C7) until a choice.
-until_ok 'test "$(state chora-probe)" = none' || fail "the probe is $(state chora-probe), not in the list"
+until_ok 'test "$(panes)" = "chora-probe f1 f2 f3 f4 f5 f6"' || fail "the probe has no pane: $(panes)"
 call window.show '{"name": "chora-probe"}' 2>"$work/err.txt" >/dev/null || fail "window.show chora-probe: $(cat "$work/err.txt")"
 sleep 1.5
 key Alt+Escape
