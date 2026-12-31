@@ -5,7 +5,7 @@
 # (`xdg-user-dir PICTURES` when that is installed, else XDG_PICTURES_DIR,
 # else ~/Pictures) and has the time as its name; a second one in the same
 # second gets a number. A copy goes to the clipboard when wl-copy is there, as
-# a picture by name: wl-copy alone needs the program `file` to see that, and
+# a picture by name: wl-copy alone guesses it with the help of other programs, and
 # a notice names the file and its folder, or the reason when grim fails or
 # slurp is missing. German with a German locale. grim is needed, and slurp for
 # an area. A press on the notice opens the picture; the script waits for that
