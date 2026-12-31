@@ -44,7 +44,8 @@ the experiments `chora-mc` and `chora-construct`.
 The packages require these programs, which the package manager installs:
 
 - fuzzel 1.11 or later: the launcher of the tiling look; 1.11 is the
-  first version with mouse selection.
+  first version with mouse selection. Take 1.15.1 or later if you can: in
+  older ones a click after the wheel can start the wrong program.
 - fontconfig: chora-mc looks up its font faces with it.
 - on Arch Linux also foot, waybar and jq: without them the tiling look has no
   terminal and no bar. The RPM recommends them.

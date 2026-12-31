@@ -2266,7 +2266,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   `SIGUSR1` (dark) or `SIGUSR2` (light), when they handle it. Other running
   programs keep the palette that they started with. `chora-assistant` draws the chat panel in the theme that tiling
   names with `look.theme`.
-- **The launcher**: `MOD+space` starts fuzzel in every look (fuzzel 1.11 or later: from 1.11 a left click selects and starts an entry and the wheel scrolls; 1.9.2 and older ignore the pointer, so the Apps button opens a list that answers keys only; 1.15 also fixes a click that started the wrong entry), and `MOD+r`
+- **The launcher**: `MOD+space` starts fuzzel in every look (fuzzel 1.11 or later: from 1.11 a left click selects and starts an entry and the wheel scrolls; 1.9.2 and older ignore the pointer, so the Apps button opens a list that answers keys only; before 1.15.1 a click after the wheel can start the wrong entry), and `MOD+r`
   does too, as the default bindings of `chora-tiling` say. The bindings
   start the programs of the flavor with `chora-tiling --launch PROGRAM`, which
   adds the config file of the palette: `foot.ini` for foot, `fuzzel.ini` for
