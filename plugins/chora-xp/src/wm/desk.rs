@@ -30,6 +30,9 @@ pub(super) struct Desktop {
     /// The last press was for the desktop while a node of another client
     /// had the keyboard in the events so far.
     wants_keys: bool,
+    /// The window of another look that xp took the focus from, for the
+    /// desktop.
+    pub(super) let_go: Option<String>,
 }
 
 impl Desktop {
@@ -40,6 +43,7 @@ impl Desktop {
             layout: Layout::default(),
             focused: true,
             wants_keys: false,
+            let_go: None,
         }
     }
 }

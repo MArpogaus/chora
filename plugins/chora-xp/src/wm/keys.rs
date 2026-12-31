@@ -385,10 +385,14 @@ impl Wm {
     /// itself, as its open Start menu, the desktop icons get them again: a
     /// click on the desktop could not give them while that window still
     /// had the focus. Not while xp has had no keys since it joined beside
-    /// another look: the keys stay there. Who had the focus is read before
-    /// the kit takes in who has it now.
+    /// another look: the keys stay there. On the faces of a cube only after
+    /// such a click: else the host let the window go, and gives the keys to
+    /// what shows. Who had the focus is read before the kit takes in who has
+    /// it now.
     pub(super) fn focus_moved(&mut self, surface: Option<&str>) -> Vec<Command> {
         let left_foreign = self.focus_away();
+        let clicked = self.desk.let_go.take().is_some();
+        let on_a_cube = self.host.is_some() || self.left.is_some();
         let mut commands = self.window_focus_moved(surface);
         if left_foreign
             && self.focused.is_none()
@@ -396,6 +400,7 @@ impl Wm {
             && !self.node_away()
             && !self.own_node()
             && !self.joined()
+            && (clicked || !on_a_cube)
         {
             commands.push(self.desktop_keys());
         }

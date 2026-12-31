@@ -585,6 +585,37 @@ mod tests {
         assert!(!back.iter().any(lets_go), "xp lets nothing go: {back:?}");
     }
 
+    /// Walk of 12-31: the person was in a program of the room when the
+    /// construct died. The new one let the window go for a moment; xp took
+    /// the keyboard for its icons, and then from the window again.
+    #[test]
+    fn a_window_of_the_room_that_the_host_lets_go_gives_xp_no_keys() {
+        for gone in [false, true] {
+            let mut wm = on_faces(&format!("host-room-window-{gone}"));
+            wm.windows.clear();
+            let _ = wm.focus_moved(Some("t1"));
+            if gone {
+                let _ = wm.host_gone("construct");
+            }
+            let commands = wm.focus_moved(None);
+            assert!(!takes_keys(&commands), "gone: {gone}: {commands:?}");
+        }
+    }
+
+    /// A click on the desktop of a face while a window of the room has the
+    /// keyboard: the icons get it once the window lost it.
+    #[test]
+    fn a_click_on_a_face_takes_the_keys_from_a_window_of_the_room() {
+        let mut wm = on_faces("host-room-click");
+        wm.windows.clear();
+        let _ = wm.focus_moved(Some("t1"));
+        let _ = wm.focus(None);
+        let commands = wm.focus_moved(None);
+        assert!(commands.contains(&icons()), "{commands:?}");
+        let _ = wm.focus_moved(Some("t1"));
+        assert!(!takes_keys(&wm.focus_moved(None)), "once for a click");
+    }
+
     #[test]
     fn a_window_of_a_face_keeps_the_keys_while_the_host_starts_again() {
         let mut wm = on_faces("host-again-window");

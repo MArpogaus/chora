@@ -176,6 +176,8 @@ impl Wm {
         self.grab_system_key(target.is_some());
         let mut commands = self.close_context();
         self.desk.focused = target.is_none();
+        let foreign = (self.focus.core()).filter(|_| target.is_none() && self.focus_away());
+        self.desk.let_go = foreign.map(String::from);
         if previous.as_deref() != target {
             for surface in [previous.as_deref(), target].into_iter().flatten() {
                 commands.extend(self.restyle(surface));
