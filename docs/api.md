@@ -65,13 +65,13 @@ This table is the one list of node properties.
 | `transform` | all | a 4x4 matrix in column-major order, with the translation at the indices 12 to 14, or the short form translate, scale, rotate |
 | `opacity`, `visible` | all | |
 | `clip` | group, rect, image, shader | `{"radius": r}`: the node and its descendants show only inside its size, with corners rounded by `r` logical pixels, and take pointer input only there; the node becomes a layer; the popups of the windows in a group that only clips show in front of the group and outside its size; a mesh, an effect, a plane or a 3D context between or around them keeps them inside its own size; `null` removes the clip |
-| `effects` | group, rect, image | up to 8 effects `{"shader": path, "uniforms": {name: number or 2 to 4 numbers}}`; the node becomes a layer, and the core applies the shaders in order; `[]` removes them |
+| `effects` | group, rect, image, shader | up to 8 effects `{"shader": path, "uniforms": {name: number or 2 to 4 numbers}}`; the node becomes a layer, and the core applies the shaders in order; `[]` removes them |
 | `input` | all | `accept`, `pass` or `block`; `pass` and `block` apply to all descendants |
 | `meta` | all | free key/value pairs to tag and find nodes; an empty value removes a key; at most 32 keys, 1 KiB per key or value and 4 KiB in all per node |
 | `size` | group, rect, image, shader | width and height; an image without a size has the size of its file; for a group, the area of its layer |
 | `order` | group | `background`, `normal` (the default, left out), `held`, `overlay`; for a group under `root`, the band it draws in (see above): background for a page under the windows of other window managers, held for the window a person drags, overlay for bars and menus; `lock` fails |
 | `perspective` | group | from 1 to 10^6 logical pixels, on a group with a `size`: the distance of the eye in front of the centre of the group, which makes it a 3D context (see below); `null` removes it |
-| `mesh` | group, rect, image | `cols` and `rows` from 1 to 64, and `points`: the place of each grid point in node coordinates, row by row from the top left; optional `depth`: the z of each point, which the transform of the node projects; the node becomes a layer that shows through the grid; `points: []` removes the mesh |
+| `mesh` | group, rect, image, shader | `cols` and `rows` from 1 to 64, and `points`: the place of each grid point in node coordinates, row by row from the top left; optional `depth`: the z of each point, which the transform of the node projects; the node becomes a layer that shows through the grid; `points: []` removes the mesh |
 | `color` | rect, shader, text | RGBA, each from 0 to 1, with straight alpha: `[1, 1, 1, 0.5]` is white at half opacity |
 | `radius` | rect, shader | the radius of the corners in logical pixels; the rect becomes a layer |
 | `border` | rect, shader | `{"width": w, "color": [r, g, b, a]}`: a line of `w` logical pixels along the inner edge; the rect becomes a layer; `null` removes it. A shader node keeps its `color`, `radius` and `border` as its plain form: they show once the watchdog took its shader (`effects.dropped`), under the node texture that it reads, if its `uniforms` name exactly one |
@@ -292,8 +292,7 @@ A client that shares no directory with the core, for example an agent in
 another container, hands its files to the core with `assets.put`. The
 core stores them in `$XDG_RUNTIME_DIR/chora/` and answers with the absolute
 path for `image`, `shader` and effects. A file has at most 512 KiB, a
-client at most 64 files, all clients together at most 64 MiB. A client
-name with assets has at most 120 bytes. A second put
+client at most 64 files, all clients together at most 64 MiB. A second put
 of a name replaces the file, and the nodes that use it load it again. The
 files of a client go with its nodes. With `keep_nodes`, they go when
 chora exits. With `resume` only, they go after the grace time. Otherwise,
@@ -315,7 +314,7 @@ path.
 | `focus` | set the keyboard focus to an own surface, or clear it without a surface. A surface of another client answers with `node.requested` to its owner (D31). A client that cleared the focus may give it back once to the surface that had it, also of another client. A focus on another surface since then ends this return. |
 | `focus_node` | give the keyboard to an own node that is no surface, or without a node give it back (see [Keyboard focus of nodes](#keyboard-focus-of-nodes)) |
 | `close` | ask a client to close a surface |
-| `camera` | set the camera of an output that is or was plugged in, or restore its default camera without a transform; with a `duration`, move it there; the first client that sets the camera owns it, and a `camera` without a transform gives it up |
+| `camera` | set the camera of an output, also of a monitor that is unplugged, or restore its default camera without a transform; with a `duration`, move it there; the first client that sets the camera owns it, and a `camera` without a transform gives it up |
 
 `animate` lets plugins and agents animate without code in every frame:
 
@@ -564,12 +563,13 @@ window over.
 
 The actions that every look shares are one enum, `chora_kit::actions::System`
 (`run`, `terminal`, `launcher`, `keys`, `chat`, `lock`, `power`, `screenshot`,
-`volume`, `close`, `give`, `drag`, `desk`, `cube`), with one spelling in a
+`volume`, `close`, `give`, `drag`, `desk`, `cube`, `settings`, `screencast`,
+`microphone`, `brightness`), with one spelling in a
 binding. A look adds its own actions as a second enum and binds both with
 `chora_kit::actions::Action<Look>`; its settings take the shared keys
 `bindings` and `test_accept_injected_keys` from `chora_kit::settings::Common`
-through `#[serde(flatten)]`. A look drops a binding to a `System` value that
-it has no act for, with one warning that names the key. No look acts on
+through `#[serde(flatten)]`. tiling, xp and the construct drop a binding to a `System` value that
+they have no act for, with one warning that names the key; mc refuses the file. No look acts on
 `desk` yet, and only xp acts on `cube: left` and `cube: right`, which show the
 previous and the next desktop. All four looks read `bindings`.
 
@@ -898,7 +898,7 @@ voice agent that tells a HUD its state:
 
 The response of `scene.apply` reports the result of a transaction. When
 the transaction applied, the result is `{"warnings": [...]}`. When it did
-not apply, the response is an error with the index of the failed command.
+not apply, the response is an error.
 A warning does not stop the transaction. It tells the client that a
 command applied but does not give the result that the client probably
 expects (D59). Each warning has a stable `code`, the `node` and a short
@@ -925,8 +925,8 @@ the event `layers.dropped` tells them when the frame shows.
 `choractl apply FILE` reads one list of commands as JSON, from standard
 input when the file is `-`. It prints nothing when it applied and the
 reason when not, so the exit code is the answer. It prints each warning
-on standard error and exits with success. Only the `view` subcommand
-reads YAML.
+on standard error and exits with success. Only `view` and `clients up`
+read YAML.
 A request that a client makes before its `surface.created` follows
 that event. A taskbar asks through `wlr-foreign-toplevel-management`.
 The core does not act on a request, also not on `close`. A plugin answers
@@ -946,7 +946,7 @@ list of a plugin scrolls:
  "dx": 0, "dy": 15, "discrete": [0, 1], "source": "wheel", "modifiers": []}
 ```
 
-The number of nodes has no limit. The watchdog limits their cost: when
+The scene holds at most 16,384 nodes besides the surfaces. The watchdog limits their cost: when
 frames stay slow, the effects of the client whose nodes cost the most go, or
 the client itself (see `effects.dropped`, and the watchdog of the
 [safety layer](architecture.md#safety-layer) for the budget). Later milestones add events for size limits.
@@ -1197,8 +1197,9 @@ message.
 
 Code 1 stays for every refusal the table has no own code for, for
 example a scene rule. The message always names the rule. A plugin can
-ignore code 2. A rejected transaction, so codes 1, 2, 5 and 6, carries
-the index of the failed command in `data`.
+ignore code 2. A transaction that a rule of the scene rejects carries
+the index of the failed command in `data`; a bad file, shader, asset path or
+`give_grab` has only the message.
 
 ## Protocol versions
 
@@ -1552,7 +1553,7 @@ that exports it, then `record.frame`. A plugin whose parts are programs
 of their own, as those of `chora-xp`, names them in its answer
 (`{"parts": ["desk", "panel"]}`): they are stepped once more after it, so
 that the frame shows what it told them.
-At the end, also after a failure, it lets all clocks run again. With
+At the end, also after a failure, it lets all clocks run again, but not with `--hold`. With
 `--pointer arrow` or `--pointer none`, the frames show an arrow or
 nothing in place of the mark of injected input. With `--script FILE`,
 it sends requests at given frames, before the step of
@@ -1784,8 +1785,8 @@ the window showed, or null (mc and the construct tell no rect: their
 windows lie in a scene or a pane; xp tells none while the window has no
 size yet). Such a look applies a foreign `update` of opacity,
 effects and meta (D58) on its windows, on the groups that carry them and
-on its root group, without its own meta keys. It keeps its restart state
-in node meta under the keys `kept.1.*` and reads the keys of before. Its focus
+on its root group, without its own meta keys. tiling keeps its restart state
+in node meta under the keys `kept.1.*`, xp under `xp`. Its focus
 comes from `chora_kit::wm::focus` (tiling, mc): after another window
 manager took the keyboard the look holds no focus and sends none until
 one of its windows takes it back, and the look's policy names the window
