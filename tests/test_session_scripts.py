@@ -202,7 +202,7 @@ class Idle(Scripts):
     def test_the_lock_stays_when_the_idle_program_dies(self):
         """The unit of the idle program ends with each process in it."""
         self.fake("systemd-run", '#!/bin/sh\nwhile [ "$1" != sh ]; do shift; done\nexec setsid "$@"\n')
-        self.fake("swayidle", """#!/bin/sh\nsh -c "$4" && touch "$FAKES/locked"\nexec sleep 20\n""")
+        self.fake("swayidle", """#!/bin/sh\nshift 5\nsh -c "$1" && touch "$FAKES/locked"\nexec sleep 20\n""")
         idle = subprocess.Popen(
             ["sh", SHARED / "idle.sh"], env=self.env(), start_new_session=True,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

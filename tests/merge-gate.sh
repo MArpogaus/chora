@@ -100,7 +100,7 @@
 # script has its own sockets and runtime directory and judges its
 # programs by pid (the hook no-foreign-kill), and the steps mostly wait,
 # so N=3 on 4 CPUs keeps their times. red-first to clippy and 2d-guard (a
-# cold cargo build of its base) run one at a time, and gate-lib too (its self-test runs a gate that refuses while a compositor lives); pre-commit and docs wait for little CPU and run with the others. A line is printed when
+# cold cargo build of its base) run one at a time, and gate-lib too (its self-test runs a gate that refuses while a compositor lives) and tiling-bar-rest (it counts the new processes of the container); pre-commit and docs wait for little CPU and run with the others. A line is printed when
 # a step ends; after a failed step no further step starts and the running
 # ones are stopped: each step runs in its own process group, and the gate ends
 # the whole group of each running step on exit (TERM, KILL after 5 s) and waits.
@@ -388,7 +388,8 @@ demo|BIN=$repo/target/debug tests/gate-demo.sh
 effects|BIN=$repo/target/debug tests/gate-effects.sh && BIN=$repo/target/debug tests/gate-effects-fire.sh && BIN=$repo/target/debug tests/gate-effects-looks.sh xp && BIN=$repo/target/debug tests/gate-effects-looks.sh mc && BIN=$repo/target/debug tests/gate-effects-looks.sh construct && BIN=$repo/target/debug tests/gate-effects-construct-panes.sh
 known-red-playbook|BIN=$repo/target/debug tests/gate-playbook.sh
 playbook-tiling|BIN=$repo/target/debug tests/gate-playbook-tiling.sh
-tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/debug tests/gate-tiling-bar-rest.sh && BIN=$repo/target/debug tests/gate-tiling-spacing.sh && BIN=$repo/target/debug tests/gate-tiling-notice.sh && BIN=$repo/target/debug tests/gate-tiling-one-bar.sh
+tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/debug tests/gate-tiling-spacing.sh && BIN=$repo/target/debug tests/gate-tiling-notice.sh && BIN=$repo/target/debug tests/gate-tiling-one-bar.sh
+tiling-bar-rest|BIN=$repo/target/debug tests/gate-tiling-bar-rest.sh
 tiling-theme|BIN=$repo/target/debug tests/gate-tiling-theme.sh
 settings-dark|BIN=$repo/target/debug tests/gate-settings-dark.sh && BIN=$repo/target/debug tests/gate-settings-rows.sh
 settings-dark-paths|BIN=$repo/target/debug tests/gate-settings-dark-paths.sh && BIN=$repo/target/debug tests/gate-settings-dark-paths-selftest.sh
@@ -773,7 +774,7 @@ wait_step() {
     fi
 }
 
-serial_steps=",red-first,identity,ratchets,gate-lib,build,test,clippy,2d-guard,launcher-click,"
+serial_steps=",red-first,identity,ratchets,gate-lib,build,test,clippy,2d-guard,launcher-click,tiling-bar-rest,"
 for i in "${!step_names[@]}"; do
     selected "${step_names[$i]}" || continue
     if [ "$jobs_max" = 1 ] || [[ $serial_steps == *",${step_names[$i]},"* ]]; then
