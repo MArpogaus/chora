@@ -16,4 +16,4 @@ Verdict: CORRECT
   on dev or in groups 9 to 12. List the commits in `SESSIONS.md` and tell the owner the claim was wrong.
 - [x] 2026-12-31 Write into PLAN the hour after which no new draft is taken, and tell all sessions.
 - [x] 2026-12-31 Make `owner_words.py` print results beginning "The user answered:"; the four answers of 12-30 18:52 must appear.
-- [ ] 2026-12-31 Correct the stale lines named under 4 and 5.
+- [x] 2026-12-31 Correct the stale lines named under 4 and 5.

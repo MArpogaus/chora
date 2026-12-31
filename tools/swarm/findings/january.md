@@ -44,3 +44,10 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - xp: the muted badge can stay after the voice agent died; Stop moves up as the balloon grows.
 - Voice: "The language model does not answer." shows 2 to 3 s; words of the agent stand without a name in an open helper chat; a sound that becomes no words can show "Thinking" for a moment.
 - Tiling: "a window that starts to float leaves the desk visible" (d1ef750d0, 41be06742, 2f15d79b0) was drafted and left out: three repairs in a row. Simple form: ask once, take what comes.
+
+## Small screens, mc, two screens (12-31)
+- Text size: the card should say that programs keep their own size; the row of mc moves from under the pointer as the size changes;
+  xp at 1366x768: the helper field lies over the window Turn Off, and "Run..." does not find Notepad.
+- mc: a click beside the power menu does not close it, and it opens far on the left; an open terminal stays black after the choice of Light.
+- construct, two screens: `state.get` says `shown` false for the strip of a window that a click can hit; a restart with a cube that
+  stood back puts the person into its face.
