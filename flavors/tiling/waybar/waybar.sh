@@ -93,7 +93,7 @@ prepare() {
 }
 
 first_tags() {
-    printf '%s' "$tiling" | jq -r '.[]' | while IFS= read -r name; do
+    printf '%s' "$tiling" | jq -r '"", .[]' | while IFS= read -r name; do
         WAYBAR_OUTPUT_NAME=$name sh "$dir/tags.sh" 2>/dev/null
     done
 }
