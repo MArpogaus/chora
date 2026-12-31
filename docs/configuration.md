@@ -2044,7 +2044,8 @@ GNOME and KDE. Without one, polkit refuses and no window asks. Install one
 
 Browsers and video calls share the screen through `xdg-desktop-portal`,
 which hands the work to `xdg-desktop-portal-wlr` (D37). Both sessions set
-`XDG_CURRENT_DESKTOP=chora`, and `chora-flavor` gives it and
+`XDG_CURRENT_DESKTOP=chora`, and `chora-flavor` adds the name of the look to
+it, for example `chora:chora-xp`, and gives it and
 `WAYLAND_DISPLAY` to systemd and D-Bus, so that the portals start with
 them. `chora-flavor` also stops a portal that an earlier session in the
 same user manager started. The next call starts it again with the
@@ -2068,6 +2069,23 @@ each frame takes a copy on the CPU, and the shared picture has no
 cursor. The portal runs on the Wayland socket of the session, which has
 every capture protocol. A client of a client socket needs the grant
 `screen.capture` (see [API](api.md)).
+
+### The buttons of a window
+
+GTK programs, Firefox and LibreOffice that draw their own title bar show only
+Close, unless a setting of GNOME, `button-layout`, names more. In the XP
+session they show Minimize, Maximize and Close: the packages install
+`/usr/share/glib-2.0/schemas/chora-xp.gschema.override`, a default for the
+desktop `chora-xp`. chora writes nothing into your settings, and a layout that
+you set yourself comes first:
+
+```sh
+gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:close'
+```
+
+Without a package, copy the file from `dist/session` and run
+`glib-compile-schemas` on the folder. The faces of XP in the construct have the
+buttons of the construct session, only Close.
 
 ### X11 programs
 

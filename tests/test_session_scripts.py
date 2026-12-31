@@ -259,6 +259,7 @@ class Refused(Scripts):
 SYSTEMCTL = """#!/bin/sh
 echo "systemctl $*" >>"$FAKES/calls"
 case "$*" in *" import-environment "*CHORA_SHARED_DIR*) echo "$CHORA_SHARED_DIR" >"$FAKES/shared-dir" ;; esac
+case "$*" in *" import-environment "*XDG_CURRENT_DESKTOP*) echo "$XDG_CURRENT_DESKTOP" >"$FAKES/desktop" ;; esac
 [ "$*" != "--user import-environment" ] || env | grep "^XCURSOR_THEME=" >>"$FAKES/manager"
 case "$*" in
 *" is-active "*) [ -e "$FAKES/chora-runs" ] ;;
@@ -367,6 +368,19 @@ class Flavor(Scripts):
         beside.mkdir()
         self.start()
         self.assertEqual(self.lines("shared-dir"), [str(beside)])
+
+    def test_the_programs_of_xp_draw_the_three_buttons_of_a_window(self):
+        """GTK reads the default of a schema that an override gives the desktop of the session."""
+        (self.fakes / ".config/chora/flavors/xp").mkdir()
+        self.assertEqual(self.run_script(ROOT / "dist" / "session" / "chora-flavor", "xp", XDG_CURRENT_DESKTOP="chora"), 0)
+        desktops = self.lines("desktop")[-1].split(":")
+        self.assertEqual(desktops[0], "chora", "the files of the portals have its name")
+        override = (ROOT / "dist" / "session" / "chora-xp.gschema.override").read_text().splitlines()
+        self.assertIn("button-layout=':minimize,maximize,close'", override)
+        named = [line for line in override if line.startswith("[")]
+        self.assertEqual(named, [f"[org.gnome.desktop.wm.preferences:{desktops[-1]}]"])
+        self.start()
+        self.assertNotIn(desktops[-1], self.lines("desktop")[-1].split(":"), "another look")
 
     def test_a_broken_view_keeps_nobody_out(self):
         (self.fakes / ".config/chora/views").mkdir()
