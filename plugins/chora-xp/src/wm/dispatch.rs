@@ -107,14 +107,15 @@ impl Wm {
             }
             Event::OutputRemoved { name } => [self.rescale()?, self.output_removed(&name)].concat(),
             Event::InputUngrabbed { binding } => self.ungrabbed(&binding),
-            Event::ClientConnected { .. } => {
+            Event::ClientConnected { name } => {
+                self.look_ended.take_if(|ended| *ended == name);
                 self.refresh_looks();
                 Vec::new()
             }
             Event::ClientDisconnected { name } => {
                 self.floats.owner_gone(&name);
                 self.refresh_looks();
-                let mut commands = self.look_gone();
+                let mut commands = self.look_gone(&name);
                 commands.extend(self.host_gone(&name));
                 commands
             }
@@ -225,6 +226,9 @@ impl Wm {
         self.check_launches();
         self.watch_desktop();
         let mut commands = self.watch_panel();
+        if let Some(look) = self.look_ended.clone() {
+            commands.extend(self.look_gone(&look));
+        }
         let clock = self.now();
         let minute = std::mem::replace(&mut self.clock, clock.clone()) != clock;
         for i in 0..self.panels.len() {
