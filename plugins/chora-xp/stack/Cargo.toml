@@ -2,6 +2,7 @@
 chora-draw.workspace = true
 chora-kit.workspace = true
 chora-scene.workspace = true
+serde = { workspace = true }
 
 [dev-dependencies]
 chora-draw = { workspace = true, features = ["testing"] }

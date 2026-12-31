@@ -94,25 +94,15 @@ impl Wm {
         let kept = first.then(|| self.kept.remove(surface)).flatten();
         let opener = self.opener(i).filter(|_| unplaced);
         let area = match (&kept, opener) {
-            (Some(k), _) => screen::usable(self.screens.at(k.frame)),
+            (Some(k), _) => screen::usable(self.screens.at(k.fullscreen.unwrap_or(k.frame))),
             (None, Some(opener)) => screen::usable(self.screens.at(opener)),
             (None, None) if first => self.home(),
             (None, None) => screen::usable(self.screens.at(self.windows[i].rect())),
         };
         let active = self.is_active(surface);
         let mut commands = Vec::new();
-        if let Some(k) = kept {
-            let w = &mut self.windows[i];
-            w.pos = [k.frame[0], k.frame[1]];
-            if let Some(restore) = k.restore {
-                w.restore = Some(restore);
-                w.maximize(area);
-                commands.push(w.configure(active));
-            }
-            if !w.maximized() {
-                w.given = Some(size);
-            }
-            w.minimized = k.minimized;
+        if let Some(kept) = kept {
+            commands.extend(self.put_back(i, kept, area));
         } else if unplaced && !self.windows[i].fills() {
             let (turn, outer) = (self.windows[i].turn, self.windows[i].outer());
             self.windows[i].pos = if let Some(opener) = opener {
@@ -129,6 +119,37 @@ impl Wm {
             commands.push(self.windows[i].place());
         }
         commands.extend(self.windows[i].style(&mut self.theme, active));
+        commands
+    }
+
+    /// Puts a window back as it was before a restart, on a screen with `area`
+    /// for windows.
+    fn put_back(&mut self, i: usize, k: restart::KeptWindow, area: Rect) -> Vec<Command> {
+        let whole = self.screens.at(area).map_or(area, Screen::whole);
+        let active = self.is_active(&self.windows[i].surface);
+        let mut commands = Vec::new();
+        let w = &mut self.windows[i];
+        w.pos = [k.frame[0], k.frame[1]];
+        w.restore = k.restore;
+        if k.fullscreen.is_some() {
+            w.size = Some([k.frame[2], k.frame[3]]).filter(|size| *size != [0, 0]);
+            w.fill(whole);
+            commands.push(w.configure(active));
+        } else if w.maximized() {
+            w.maximize(area);
+            commands.push(w.configure(active));
+        } else {
+            w.given = w.size;
+        }
+        w.minimized = k.minimized;
+        w.away = k.away;
+        if self
+            .screens
+            .iter()
+            .all(|s| s.shows(k.fullscreen.unwrap_or(k.frame)) == 0)
+        {
+            commands.extend(self.keep_inside(&[i], area));
+        }
         commands
     }
 
@@ -544,7 +565,7 @@ impl Wm {
             commands.extend(self.focus_after(surface));
         }
         let meta = asked.meta.map(|mut meta| {
-            meta.remove(restart::KEY);
+            meta.retain(|key, _| ![restart::KEY, restart::OLD_KEY].contains(&key.as_str()));
             meta
         });
         if let Some(meta) = meta.filter(|m| !m.is_empty()) {

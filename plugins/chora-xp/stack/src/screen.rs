@@ -138,7 +138,8 @@ impl Screen {
     }
 
     /// How many pixels of a rectangle lie on the screen.
-    fn shows(&self, [rx, ry, rw, rh]: Rect) -> i64 {
+    #[must_use]
+    pub fn shows(&self, [rx, ry, rw, rh]: Rect) -> i64 {
         let [x, y, w, h] = self.area;
         let side = |at: i32, long: i32, to: i32, end: i32| {
             i64::from(((at + long).min(to + end) - at.max(to)).max(0))

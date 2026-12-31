@@ -304,8 +304,8 @@ fn the_system_menu_restores_from_the_full_screen() {
     assert_eq!(wm.windows[0].pos, [100, 100]);
 }
 
-/// Restart of xp ends the full screen: the window comes back in the place
-/// that it had before.
+/// Restart of xp keeps the full screen and the place that the window had
+/// before.
 #[test]
 fn a_restart_keeps_the_place_from_before_the_full_screen() {
     let (mut wm, _methods) = wm_on_fake_core("full-restart");
@@ -313,6 +313,7 @@ fn a_restart_keeps_the_place_from_before_the_full_screen() {
     wm.request("s1", SurfaceRequest::Fullscreen);
     let kept = serde_json::to_string(&wm.keep_for_restart()).unwrap();
     assert!(kept.contains(r#"\"frame\":[100,100,"#), "{kept}");
+    assert!(kept.contains(r#"\"fullscreen\":[0,0,1280,800]"#), "{kept}");
 }
 
 /// The person hears of it over the socket as well.

@@ -2706,15 +2706,18 @@ The method `restart` runs `chora-xp` again in the same process, with the
 same arguments, and so reads the settings file again. The core keeps
 the nodes of `chora-xp` for the grace time of `resume` (see
 [API](api.md#ipc-methods)). The windows keep their places, desktops,
-maximized state and stacking, and the opacity and effects that other
+maximized state, full screen and stacking, and the opacity and effects that other
 clients asked for. The current desktop stays, and its top
-window gets the focus.
+window gets the focus. So it is when `chora-xp` ends in another way and starts
+again within the grace time: it writes each change into its nodes. A window
+whose screen is away goes back to it when the screen returns on the same
+connector.
 
 Another client changes the opacity, the effects or the meta of an XP
 window with an `update` of the surface or of its group `xp-win-ID`
 (D58). `chora-xp` puts the opacity and the effects on the group, so the
 frame looks the same as the window, and the meta on the node that the
-client named, except the key `xp`. The meta of a surface does not stay
+client named, except the keys `xp` and `xp.kept`. The meta of a surface does not stay
 over a restart.
 
 Notifications and the assistant are blocks of their own, `chora-notify` and

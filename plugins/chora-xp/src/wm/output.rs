@@ -105,7 +105,7 @@ impl Wm {
     }
 
     /// The windows of a screen that is there again go back to their seats.
-    fn bring_home(&mut self, name: &str) -> Vec<Command> {
+    pub(super) fn bring_home(&mut self, name: &str) -> Vec<Command> {
         let Some(area) = self.screens.named(name).map(Screen::usable) else {
             return Vec::new();
         };
