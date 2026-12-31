@@ -1177,7 +1177,9 @@ is full. It takes the camera and the keyboard, unless the person is in
 another program, a face, a list, the view of all windows or the chat,
 and the camera goes into the window when it closes. A construct that
 starts again, as after a crash, goes back into the window that the person
-was in, without a flight. The window that
+was in, without a flight, and opens its cube again around the window
+manager of the faces, also when that one put the windows on the screen
+meanwhile. The window that
 follows the splash screen of a program that the person opened takes them
 as the splash did. A link that you click in one program and that opens in
 another one, as in a browser that runs already, takes you into the pane of
