@@ -1920,7 +1920,8 @@ nodes that it does not need (D61).
 The input schemas of `apply_commands` and `inject_input` come from the
 types of `chora-scene`. They list every command, every input event and
 every field, with its description, so the model sees the shape of a call
-before the first try. A test checks that the schemas, the types and the
+before the first try. A wrong or unknown argument of `query_scene` or
+`describe_screen` is an error that names it. A test checks that the schemas, the types and the
 examples of this page agree.
 
 The screenshot of `describe_screen`, `capture` and `inject_input` need

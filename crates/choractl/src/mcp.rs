@@ -689,6 +689,41 @@ fn arg<T: serde::de::DeserializeOwned>(args: &Value) -> Result<T, Failure> {
         .map_err(|e| Failure::Tool(format!("invalid arguments: {e}")))
 }
 
+/// The argument `key`, none when it is missing; a wrong one is an error
+/// that names it.
+fn optional<T: serde::de::DeserializeOwned>(args: &Value, key: &str) -> Result<Option<T>, Failure> {
+    serde_json::from_value(args[key].clone()).map_err(|e| Failure::Tool(format!("{key}: {e}")))
+}
+
+/// Refuses an argument that the tool does not know.
+fn takes_only(args: &Value, known: &[&str]) -> Result<(), Failure> {
+    let mut names = args.as_object().into_iter().flat_map(|map| map.keys());
+    names
+        .find(|name| !known.contains(&name.as_str()))
+        .map_or(Ok(()), |name| {
+            Err(Failure::Tool(format!(
+                "unknown argument {name}; the tool takes {}",
+                known.join(" and ")
+            )))
+        })
+}
+
+/// The selector of `query_scene`: every node if it is missing.
+fn selector(args: &Value) -> Result<String, Failure> {
+    takes_only(args, &["selector"])?;
+    Ok(optional(args, "selector")?.unwrap_or_default())
+}
+
+/// The picture of `describe_screen`.
+fn described(args: &Value) -> Result<Capture, Failure> {
+    takes_only(args, &["output", "max_side"])?;
+    Ok(Capture {
+        output: optional(args, "output")?,
+        node: None,
+        max_side: optional(args, "max_side")?.or(Some(DESCRIBE_SIDE)),
+    })
+}
+
 /// An agent loads views by name only, not any file by path.
 ///
 /// Confined as the server: see `view::connect`.
@@ -708,8 +743,7 @@ fn run_tool(core: &mut Core, name: &str, args: &Value) -> Result<Vec<ContentBloc
             Ok(vec![image(&picture), json_text(&picture_info(&picture))])
         }
         "query_scene" => {
-            let selector = args["selector"].as_str().unwrap_or_default().to_string();
-            let nodes: Value = core.call("scene.query", Query::new(selector))?;
+            let nodes: Value = core.call("scene.query", Query::new(selector(args)?))?;
             Ok(vec![json_text(&nodes)])
         }
         "apply_commands" => {
@@ -921,16 +955,7 @@ fn picture_info(picture: &Picture) -> Value {
 
 /// A screenshot, if the grant allows it, and the scene in words.
 fn describe(core: &mut Core, args: &Value) -> Result<Vec<ContentBlock>, Failure> {
-    let capture = Capture {
-        output: args["output"].as_str().map(String::from),
-        node: None,
-        max_side: Some(
-            args["max_side"]
-                .as_u64()
-                .and_then(|v| u32::try_from(v).ok())
-                .unwrap_or(DESCRIBE_SIDE),
-        ),
-    };
+    let capture = described(args)?;
     let mut content = Vec::new();
     let mut description = describe_scene(core)?;
     match core.call::<_, Picture>("screen.capture", capture) {
@@ -1011,6 +1036,36 @@ mod tests {
 
     fn names(tools: &[Tool]) -> Vec<&str> {
         tools.iter().map(|t| t.name.as_ref()).collect()
+    }
+
+    /// A wrong selector answered every node as a success, and a wrong
+    /// `max_side` was ignored: the model learned nothing of its mistake.
+    #[test]
+    fn a_wrong_argument_of_the_screen_tools_is_an_error_that_names_it() {
+        let error = |failure| match failure {
+            Failure::Tool(text) | Failure::UnknownTool(text) => text,
+        };
+        for (args, name) in [
+            (json!({"selector": 3}), "selector"),
+            (json!({"query": "kind:surface"}), "query"),
+        ] {
+            let text = error(selector(&args).unwrap_err());
+            assert!(text.contains(name), "{args}: {text}");
+        }
+        for (args, name) in [
+            (json!({"max_side": "big"}), "max_side"),
+            (json!({"max_side": -1}), "max_side"),
+            (json!({"output": 1}), "output"),
+            (json!({"side": 100}), "side"),
+        ] {
+            let text = error(described(&args).unwrap_err());
+            assert!(text.contains(name), "{args}: {text}");
+        }
+        assert_eq!(selector(&json!({})).ok().as_deref(), Some(""));
+        let small = described(&json!({"max_side": 100})).ok().unwrap();
+        assert_eq!(small.max_side, Some(100));
+        let default = described(&json!({})).ok().unwrap();
+        assert_eq!(default.max_side, Some(DESCRIBE_SIDE));
     }
 
     #[test]
