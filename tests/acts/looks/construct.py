@@ -99,16 +99,28 @@ def box(s, node):
 
 
 def tab_after_a_new_window(s):
-    """kit7-a2 (rw-5): after a press on a pane, Tab right after a new
-    window opens the window list, without a flight into a pane first."""
+    """D116: a new window leaves the keyboard with the window of the pane
+    that a press gave it, and Tab goes there. After the step back Tab opens
+    the window list, without a flight into a pane first."""
     want = {"app_id": "chora-probe", "owner": s.label}
     window = [program("chora-probe", "window", "40", "120", "200")]
     s.act("a window opens to point at", window, expect=Expect(new_window=want))
     s.act("a press on its pane", [press_the_pane])
+    pressed = s.state(s.label)["focus"].get("surface")
+
+    def stays(after):
+        has = after.states[s.label]["focus"].get("surface")
+        return [] if pressed and has == pressed else [f"{has} has the keys, not {pressed}"]
+
     s.act("a window opens for the list", window, expect=Expect(new_window=want))
     s.act(
-        "Tab right after a new window opens the window list",
+        "Tab right after a new window goes to the pressed one",
         [key("Tab")],
+        expect=Expect(open=[], verify=stays),
+    )
+    s.act(
+        "Tab after the step back opens the window list",
+        [key("Alt+Escape"), key("Tab")],
         opens=[LIST],
         expect=Expect(open=[LIST]),
     )
