@@ -555,6 +555,14 @@ impl Settings for Config {
                 !gone
             });
         }
+        let contents = &self.contents;
+        warnings.extend(self.common.drop_unfit("chora-mc", |_, action| {
+            let Action::Look(Look::Solo { content, .. }) = action else {
+                return None;
+            };
+            (GONE.contains(&content.as_str()) && !contents.contains_key(content))
+                .then(|| format!("{content} stands in the margin"))
+        }));
         warnings
     }
 
@@ -691,8 +699,9 @@ mod tests {
         }
     }
 
-    /// The plugin reads the style of the margin labels, so a file without
-    /// it is refused with a message instead of panicking the plugin.
+    /// The plugin reads the style of the margin labels, so settings
+    /// without it are refused instead of panicking the plugin; a file
+    /// without it takes the one of the default.
     #[test]
     fn a_styles_map_without_the_label_style_is_refused() {
         let mut config = parse::<Config>(DEFAULT).unwrap();
@@ -821,6 +830,13 @@ mod tests {
     fn the_settings_file_of_0_9_0_rc_3_loads() {
         let config: Config = chora_kit::testing::release_settings("chora-mc.yaml", DEFAULT);
         assert_eq!(config.scale.base, 18.0, "as the file says");
+        let dir = chora_kit::testing::TempDir::new("chora-mc-solo");
+        let path = dir.path().join("mc.yaml");
+        let solo =
+            "scale: {base: 20}\nbindings:\n  Super+m: {solo: {content: notify, region: right}}\n";
+        std::fs::write(&path, solo).unwrap();
+        let file = chora_kit::settings::File::<Config>::load(path, DEFAULT).unwrap();
+        assert_eq!((file.broken(), file.value.scale.base), (None, 20.0));
     }
 
     /// A `settings.set` of a binding merges into the common settings that
