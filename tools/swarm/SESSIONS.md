@@ -87,6 +87,10 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - long-runs, 14:49: nobody has the keyboard in construct (r69, r114 of seed 5031). Three holes proven live (gate red before, green after) and closed in
   e8bbcb6c6: step into a face from a window of the space, a noted window that closed, the cube closed in use. r69 may have a second cause; two long runs on 1c1e1997d ordered.
 - services, 14:58: db2abf160 (a notice behind the lock waits) taken as 1c1e1997d. mc, services rest.
+- 18:10: GROUP 20 is 306167710 now: the CI was red once at tiling-bar (the picture was taken before the layout word came; the gate waits 20 s and prints the time; 60 fresh bars are
+  measured after the round, /tmp/xr/chiprun.sh). programs-flat: N1, N5, Help proven; Milan YES; Rolf not yet (small writing in programs, letter does not stay put).
+  GROUP 21 ordered until 01-01 14:00: swarm/xp-8 (LATE 3 s to 1 s, Start menu opened after a start stays), swarm/tiling-7 (the dialog of a late program gives the keyboard to its
+  own program). Then replay by programs-flat: both, Vera's last word, Rolf ten minutes.
 - 17:40: dev's own run on 4cd3f16a1 is green, 51 of 51. GROUP 20 is def29350a (one more test commit: clippy ratchet), pushed, CI and the Fedora round run. Replay ordered on it until
   01-01 12:00 UTC: programs-flat (N1, N2, Help, Milan, Rolf, newcomer), programs-space (second window, one day in mc), clients (I, J, K, not-run cells), scale (A, B, C, new things
   for the eye). long-runs: finds what grows in the core with mc (+299 kB per 1000 acts), then last hours on group 20, until 01-01 18:00.
