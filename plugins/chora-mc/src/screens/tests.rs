@@ -652,3 +652,22 @@ fn a_full_screen_covers_no_window_in_use_on_another_screen() {
     assert_eq!(pages(&mc).map(|p| p.map(str::to_owned)), before);
     assert_eq!(focused(&core).as_deref(), Some("s2"));
 }
+
+/// A player that the person starts from a terminal goes to the second
+/// screen: the first one shows the terminal again, not the agenda.
+#[test]
+fn a_full_screen_on_another_screen_leaves_the_page_from_before() {
+    let (mut mc, core, _desk) = two("full-before");
+    opens(&mut mc, &core, "s1");
+    let terminal = mc.current.clone();
+    opens(&mut mc, &core, "s2");
+    mc.event(Event::SurfaceRequested {
+        surface: "s2".into(),
+        request: chora_scene::SurfaceRequest::Fullscreen,
+        output: Some("side".into()),
+        asked: false,
+    })
+    .unwrap();
+    assert_eq!(pages(&mc)[0], terminal.as_deref());
+    assert_eq!(focused(&core).as_deref(), Some("s2"));
+}
