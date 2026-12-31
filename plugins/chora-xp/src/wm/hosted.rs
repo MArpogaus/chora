@@ -284,7 +284,8 @@ impl Wm {
 
     /// The commands for the keyboard once the host stays away: the window
     /// that shows, or the desktop, gets it as at the start of xp, unless
-    /// somebody has it.
+    /// somebody has it. [`Self::look_gone`] gives it for a look that ended
+    /// too, but not while a third look still holds a claim.
     pub(super) fn keys_without_the_host(&mut self, now: Instant) -> Vec<Command> {
         if self.keys_wait.take_if(|end| *end <= now).is_none()
             || self.holds_keys()
