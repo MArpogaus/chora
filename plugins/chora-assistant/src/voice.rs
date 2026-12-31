@@ -943,6 +943,7 @@ impl Agent {
             return Ok(Vec::new());
         }
         self.voice = None;
+        self.chat.voice_left();
         self.helpers.clear();
         self.switcher.set_agents("none", chora_kit::clock::now());
         let mut commands = self.sync_assistant(chora_kit::clock::now())?;
