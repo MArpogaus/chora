@@ -416,13 +416,19 @@ impl Panel {
     /// window manager, so that no dialog opens beside it. When the window
     /// manager does not answer, the panel asks it again what shows.
     fn act(&mut self, action: Action, token: Option<String>) -> Result<(), ClientError> {
-        let state = self.shown.as_ref().map(|(state, _)| state.clone());
+        let shown = self.shown.as_ref();
+        let name = shown.and_then(|(_, menu)| menu.program_name(&action));
+        let state = shown.map(|(state, _)| state.clone());
         let commands = state.map_or_else(Vec::new, |state| {
             self.acted = state.menu.as_ref().map(|menu| menu.number);
             self.follow(state)
         });
         self.apply(commands)?;
-        let act = Say::Act { action, token };
+        let act = Say::Act {
+            action,
+            token,
+            name,
+        };
         if self.link.say::<Value>(&mut self.rt.conn, &act).is_none() {
             self.shown = None;
         }

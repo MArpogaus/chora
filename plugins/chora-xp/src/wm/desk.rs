@@ -248,12 +248,15 @@ impl Wm {
         };
         let fm = self.settings.value.file_manager.clone();
         let folder = |path: &std::path::Path| chora_kit::shared::open_with(&fm, path);
-        let mut name = None;
+        let (mut name, mut program) = (None, None);
         let command = match item.open {
             Open::Folder(path) => folder(&path),
             Open::Computer => folder(std::path::Path::new("/")),
             Open::Trash => folder(&icons::trash_to_open()),
-            Open::Run(command) => command,
+            Open::Run(command) => {
+                program = Some(item.title);
+                command
+            }
             Open::File(path) => {
                 name = path.file_name().map(|n| n.to_string_lossy().into_owned());
                 chora_kit::shared::xdg_open(&path)
@@ -264,7 +267,7 @@ impl Wm {
         } else if let Some(name) = name {
             self.start_named(&command, name, token);
         } else {
-            self.start_with(&command, token);
+            self.start_as(&command, program, token);
         }
         Vec::new()
     }

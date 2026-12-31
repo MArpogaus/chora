@@ -85,6 +85,7 @@ fn an_entry_of_the_start_menu_acts_and_shuts_the_menu() {
     let act = Say::Act {
         action: Action::TurnOff,
         token: None,
+        name: None,
     };
     says(&mut wm, &act).unwrap();
     assert!(wm.panel.menu.is_none());
@@ -93,6 +94,7 @@ fn an_entry_of_the_start_menu_acts_and_shuts_the_menu() {
     let help = Say::Act {
         action: Action::Set(crate::wm::Setting::DateTime),
         token: None,
+        name: None,
     };
     says(&mut wm, &help).unwrap();
     assert!(wm.panels.is_empty(), "nothing acts behind the dialog");

@@ -264,7 +264,7 @@ fn a_click_on_an_entry_of_the_start_menu_acts() {
     press(&mut panel, &node, LEFT_BUTTON);
     release(&mut panel, &node, at);
     let last = said.lock().unwrap().last().cloned();
-    let Some(Say::Act { action, token }) = last else {
+    let Some(Say::Act { action, token, .. }) = last else {
         panic!("nothing acts: {last:?}");
     };
     assert_eq!(action, Action::Run("fuzzel".into()));
@@ -346,6 +346,7 @@ fn the_keys_work_the_start_menu() {
     let act = Say::Act {
         action: Action::Set(control::Setting::DateTime),
         token: None,
+        name: None,
     };
     assert_eq!(last, Some(act));
     show(&mut panel, state());

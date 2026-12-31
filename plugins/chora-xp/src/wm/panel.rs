@@ -193,9 +193,13 @@ impl Wm {
                 return self.panel.host.asked(state);
             }
             Say::Act { .. } | Say::Item { .. } if self.dialog.is_some() => Vec::new(),
-            Say::Act { action, token } => {
+            Say::Act {
+                action,
+                token,
+                name,
+            } => {
                 let token = token.or_else(|| self.rt.conn.activation_token());
-                self.close_and_run(&action, token)
+                self.close_and_run(&action, token, name)
             }
             Say::Item { node, item, at } => self.open_item_menu(node, item, pixel(at)),
             Say::Helper { token } => {
@@ -244,10 +248,15 @@ impl Wm {
 
     /// An entry of the start menu acts on its output: the menu closes
     /// first.
-    pub(super) fn close_and_run(&mut self, action: &Action, token: Option<String>) -> Vec<Command> {
+    pub(super) fn close_and_run(
+        &mut self,
+        action: &Action,
+        token: Option<String>,
+        name: Option<String>,
+    ) -> Vec<Command> {
         let output = self.menu_output().map(String::from);
         let mut commands = self.close_menu();
-        commands.extend(self.run(action, token, output.as_deref()));
+        commands.extend(self.run_named(action, name, token, output.as_deref()));
         commands
     }
 
