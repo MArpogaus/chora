@@ -188,6 +188,7 @@ impl Construct {
         self.keys_to_the_face()?;
         self.watch_comers()?;
         self.overview_follows()?;
+        self.sheets_follow()?;
         if self.next_frame_in().is_zero() {
             self.moving_frame()?;
         }

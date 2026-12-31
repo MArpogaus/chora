@@ -685,6 +685,9 @@ struct Construct {
     /// The dialogs of windows of the construct, each with its window: the
     /// camera goes from a dialog that closes back into that window.
     dialogs: BTreeMap<String, String>,
+    /// The clear sheets over the windows while all show at once, by the
+    /// node of their pane.
+    sheets: BTreeMap<String, [f64; 2]>,
     /// The size that each window was asked for last.
     asked_sizes: BTreeMap<String, [f64; 2]>,
     /// The window that was told that it is the active one.
@@ -923,6 +926,7 @@ impl Construct {
             way_back: None,
             opened_aside: None,
             dialogs: BTreeMap::new(),
+            sheets: BTreeMap::new(),
             asked_sizes: BTreeMap::new(),
             lit_window: None,
             started: None,
