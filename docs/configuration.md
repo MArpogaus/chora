@@ -255,6 +255,10 @@ file and version. Add the keys that you want, or take `bindings` out of the
 file. To change one key, let the look write the list:
 `choractl call tiling settings.set '{"bindings": {"MOD+x": "close"}}'`.
 
+A `confirm` list in `chora-voice.yaml` replaces the default list in the same way
+([Voice](voice.md)). The agent then does without a question what your list leaves
+out. A notice names the missing questions, once for each version and file.
+
 ### Plugin manifests
 
 A manifest tells `choractl` how to start and how to configure a plugin. It

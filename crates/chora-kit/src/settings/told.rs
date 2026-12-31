@@ -38,36 +38,11 @@ impl<S: Settings> File<S> {
     /// the look.
     pub fn tell(&self, name: &'static str) {
         let language = Language::of_session();
-        let record = |of: &str| {
-            chora_scene::paths::state_home()
-                .map(|state| state.join(format!("chora/{name}-{of}-told")))
-        };
-        let news: Vec<(News, Option<PathBuf>)> = [
-            (self.moved(name, language), record("moved")),
-            (self.news(name, language), record("keys")),
-        ]
-        .into_iter()
-        .filter_map(|(news, record)| Some((due(news, record.as_deref())?, record)))
-        .collect();
-        if news.is_empty() {
-            return;
-        }
-        for (news, _) in news.iter().filter(|(news, _)| news.once.is_some()) {
-            eprintln!("chora-{name}: {}: {}", news.title, news.text);
-        }
-        std::thread::spawn(move || {
-            for (news, record) in news {
-                if !show(name, &news) {
-                    return;
-                }
-                let (Some(file), Some(once)) = (record, news.once) else {
-                    continue;
-                };
-                if let Err(err) = crate::write_file(&file, once.as_bytes()) {
-                    eprintln!("chora-{name}: {}: {err}", file.display());
-                }
-            }
-        });
+        let news = [
+            ("moved", self.moved(name, language)),
+            ("keys", self.news(name, language)),
+        ];
+        deliver(name, news.into_iter());
     }
 
     /// The notice for the settings of the file that moved to another place.
@@ -111,6 +86,58 @@ impl<S: Settings> File<S> {
             .cloned()
             .collect()
     }
+}
+
+/// Tells the person with a notice once for each version and file what
+/// `title_and_text` says of the settings file `path`, which it gets as a
+/// person writes it; `of` names the record of it.
+pub fn tell_once(
+    name: &'static str,
+    of: &str,
+    path: &Path,
+    title_and_text: impl FnOnce(&str, Language) -> (String, String),
+) {
+    let (title, text) = title_and_text(&written(path), Language::of_session());
+    let news = News {
+        title,
+        text,
+        urgency: Urgency::Normal,
+        once: Some(once(path)),
+    };
+    deliver(name, std::iter::once((of, Some(news))));
+}
+
+/// Shows the news that the person has not had, each with the name of its
+/// record, from a thread.
+fn deliver<'a>(name: &'static str, news: impl Iterator<Item = (&'a str, Option<News>)>) {
+    let record = |of: &str| {
+        chora_scene::paths::state_home().map(|state| state.join(format!("chora/{name}-{of}-told")))
+    };
+    let news: Vec<(News, Option<PathBuf>)> = news
+        .filter_map(|(of, news)| {
+            let record = record(of);
+            Some((due(news, record.as_deref())?, record))
+        })
+        .collect();
+    if news.is_empty() {
+        return;
+    }
+    for (news, _) in news.iter().filter(|(news, _)| news.once.is_some()) {
+        eprintln!("chora-{name}: {}: {}", news.title, news.text);
+    }
+    std::thread::spawn(move || {
+        for (news, record) in news {
+            if !show(name, &news) {
+                return;
+            }
+            let (Some(file), Some(once)) = (record, news.once) else {
+                continue;
+            };
+            if let Err(err) = crate::write_file(&file, once.as_bytes()) {
+                eprintln!("chora-{name}: {}: {err}", file.display());
+            }
+        }
+    });
 }
 
 /// The news, unless `record` says that the person had it.
