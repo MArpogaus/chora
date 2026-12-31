@@ -272,20 +272,122 @@ fn what_has_the_keyboard_is_in_front_while_an_output_is_away() {
     }
 }
 
-/// The person goes to the film and back while the monitor is away.
+/// What the person does meanwhile counts: a film that they took out of the
+/// full screen stays so, and a window that they raised stays raised.
 #[test]
-fn a_film_that_steps_aside_comes_with_the_focus() {
+fn the_person_changes_the_desk_while_a_monitor_is_away() {
     let mut wm = cinema("B", false);
     wm.remove_output("B");
+    shown(&mut wm);
     wm.focus("film");
-    let (id, _, _, fullscreen) = shown(&mut wm).pop().unwrap();
-    assert!(id == "film" && fullscreen);
-    wm.focus("text");
-    assert_eq!(
-        shown(&mut wm).len(),
-        1,
-        "the tile alone, and no film behind it"
-    );
+    shown(&mut wm);
+    wm.act(&Own::ToggleFullscreen);
+    wm.act(&Own::ToggleFullscreen);
+    wm.set_output("B", B, B);
+    assert_eq!(wm.raised.last().map(String::as_str), Some("film"));
+    assert!(!wm.window("film").unwrap().fullscreen);
+}
+
+/// Another monitor is another desk: the next trip starts anew.
+#[test]
+fn another_monitor_starts_another_desk() {
+    let mut wm = cinema("B", false);
+    wm.remove_output("B");
+    shown(&mut wm);
+    wm.set_output("C", B, B);
+    assert!(wm.desk.is_none());
+    wm.remove_output("C");
+    assert_eq!(wm.desk.as_ref().unwrap().gone, ["C"]);
+}
+
+/// A row of numbers that looks like chance and is the same each time.
+struct Dice(u32);
+
+impl Dice {
+    fn roll(&mut self, sides: usize) -> usize {
+        self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (self.0 >> 16) as usize % sides
+    }
+}
+
+/// Up to six windows on two or three outputs in any state, the last focus by
+/// the pointer or by a click.
+fn any_desk(dice: &mut Dice) -> Wm {
+    let mut wm = wm(&[]);
+    wm.set_output("B", B, B);
+    if dice.roll(2) == 0 {
+        wm.set_output("C", [200, 0, 100, 60], [200, 0, 100, 60]);
+    }
+    for id in ["1", "2", "3", "4", "5", "6"].iter().take(2 + dice.roll(5)) {
+        wm.current = dice.roll(wm.outputs.len());
+        wm.add_window(id);
+        wm.set_size(id, [30, 20]);
+        match dice.roll(6) {
+            0 => drop(wm.act(&Own::ToggleFullscreen)),
+            1 => drop(wm.act(&Own::ToggleMaximized)),
+            2 => drop(wm.act(&Own::ToggleFloating)),
+            _ => {}
+        }
+        shown(&mut wm);
+    }
+    let on: Vec<String> = shown(&mut wm).into_iter().map(|(id, ..)| id).collect();
+    let id = on[dice.roll(on.len())].clone();
+    wm.pointer_focus(&id, dice.roll(2) == 0, true, false);
+    shown(&mut wm);
+    wm
+}
+
+/// Outputs go and come in any order, from any desk: the window with the
+/// keyboard is on top of its output all the time, and all is as before.
+#[test]
+fn any_desk_is_the_same_after_its_outputs_were_away() {
+    let mut dice = Dice(7);
+    for round in 0..1000 {
+        let mut wm = any_desk(&mut dice);
+        let (before, focused) = (shown(&mut wm), wm.focused().map(String::from));
+        let full = format!("{before:?} {focused:?}");
+        let areas: Vec<_> = (wm.outputs.iter())
+            .map(|o| (o.name.clone(), o.area, o.full))
+            .collect();
+        let mut away: Vec<_> = Vec::new();
+        for _ in 0..=dice.roll(areas.len()) {
+            let at = dice.roll(wm.outputs.len());
+            let name = wm.outputs[at].name.clone();
+            wm.remove_output(&name);
+            away.push(areas.iter().find(|a| a.0 == name).unwrap().clone());
+            keyed_on_top(&mut wm, &format!("{round} {full}"));
+        }
+        while !away.is_empty() {
+            let (name, area, whole) = away.remove(dice.roll(away.len()));
+            wm.set_output(&name, area, whole);
+            if !away.is_empty() {
+                keyed_on_top(&mut wm, &format!("{round} {full}"));
+            }
+        }
+        let by_id = |mut shown: Vec<_>| {
+            shown.sort();
+            shown
+        };
+        let after = shown(&mut wm);
+        assert_eq!(by_id(after), by_id(before), "{round} {full}");
+        assert_eq!(wm.focused(), focused.as_deref(), "{round} {full}");
+    }
+}
+
+/// No window lies over the one with the keyboard, but a dialog or one that
+/// floats beside it may.
+fn keyed_on_top(wm: &mut Wm, what: &str) {
+    let shown = shown(wm);
+    let Some(focused) = wm.focused().map(String::from) else {
+        return;
+    };
+    let at = shown.iter().position(|(id, ..)| *id == focused);
+    let (_, [x, y], [w, h], _) = &shown[at.expect(what)];
+    let hides = |(_, [x2, y2], [w2, h2], _): &&(String, [i32; 2], [i32; 2], bool)| {
+        x2 <= x && y2 <= y && x2 + w2 >= x + w && y2 + h2 >= y + h
+    };
+    let over = shown[at.unwrap() + 1..].iter().find(hides);
+    assert_eq!(over, None, "{what}: over {focused}");
 }
 
 /// A window that lies over the one with the keyboard lies there again.
