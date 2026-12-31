@@ -51,7 +51,10 @@ fn the_notices_stand_in_the_margin_urgent_ones_first() {
     mc.show("agenda", false).unwrap();
     hear(&mut mc, "notify.ready", json!({}));
     let said = sent(&core, "notify.print");
-    assert_eq!(said.last(), Some(&json!({"view": "mc", "on": true})));
+    assert_eq!(
+        said.last(),
+        Some(&json!({"view": "mc", "on": true, "folded": false}))
+    );
     assert_eq!(words(&mc, "-notices"), Vec::<String>::new());
     show(
         &mut mc,
@@ -89,6 +92,12 @@ fn an_open_chat_folds_the_notices_into_a_line() {
     show(&mut mc, &[(1, "Mail", false), (3, "Rain", false)]);
     mc.chat.open = true;
     assert_eq!(words(&mc, "-notices"), ["2 notices", "Show"]);
+    mc.render().unwrap();
+    let folded = |core: &FakeCore| sent(core, "notify.print").last().unwrap()["folded"].clone();
+    assert_eq!(folded(&core), true, "nobody sees them: their time stands");
+    mc.chat.open = false;
+    mc.render().unwrap();
+    assert_eq!(folded(&core), false, "Show");
 }
 
 /// Without the column the server shows its card.
@@ -101,7 +110,10 @@ fn a_hidden_column_leaves_the_notices_to_the_card() {
     mc.toggled.insert(Region::Right, false);
     mc.render().unwrap();
     let said = sent(&core, "notify.print");
-    assert_eq!(said.last(), Some(&json!({"view": "mc", "on": false})));
+    assert_eq!(
+        said.last(),
+        Some(&json!({"view": "mc", "on": false, "folded": false}))
+    );
 }
 
 #[test]

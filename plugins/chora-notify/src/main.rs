@@ -149,6 +149,8 @@ struct Close {
 struct Print {
     view: String,
     on: bool,
+    #[serde(default)]
+    folded: bool,
 }
 
 /// The asset folders of the looks and the one that shows.
@@ -330,7 +332,7 @@ impl Plugin for Notify {
             }
             printer::PRINT => {
                 let call: Print = runtime::params(params)?;
-                self.printer.set(&call.view, call.on);
+                self.printer.set(&call.view, call.on, call.folded);
                 Ok(Value::Null)
             }
             clock::METHOD => {
@@ -530,8 +532,10 @@ impl Notify {
         methods.push(runtime::method(
             printer::PRINT,
             "Says whether `view` prints the notices itself while its look is on the screen; \
-             it hears them as `notify.changed`.",
-            json!({"view": {"type": "string"}, "on": {"type": "boolean"}}),
+             it hears them as `notify.changed`. With `folded` it shows only that some wait, \
+             and their time stands.",
+            json!({"view": {"type": "string"}, "on": {"type": "boolean"},
+                "folded": {"type": "boolean"}}),
             &["view", "on"],
         ));
         methods
@@ -600,6 +604,8 @@ impl Notify {
 
     /// Takes the calls of the clients and closes an expired card.
     fn step(&mut self, now: Instant) -> Result<(), ClientError> {
+        let unseen = self.printed() && self.printer.folds();
+        self.queue.set_unseen(unseen, now);
         let mut requests = std::mem::take(&mut self.pending);
         if let Some(bus) = &self.bus {
             requests.extend(bus.requests.try_iter());
@@ -1388,6 +1394,36 @@ mod tests {
         let gone = Event::ClientDisconnected { name: "mc".into() };
         notify.event(gone).unwrap();
         assert!(!notify.printed(), "the card is back");
+    }
+
+    /// mc folds its notices into `1 notice  Show` while the chat is open.
+    /// Their time ran on, and a person who pressed Show saw nothing: it
+    /// starts when the notice comes into sight.
+    #[test]
+    fn the_time_of_a_folded_notice_starts_when_it_shows() {
+        let mut notify = on_fake_core("folded", Err(StartError::Taken), Ids::default());
+        notify.looks.shown = "mc".into();
+        let print = |notify: &mut Notify, folded: bool| {
+            let say = json!({"view": "mc", "on": true, "folded": folded});
+            notify.method(printer::PRINT, say).unwrap();
+        };
+        let start = Instant::now();
+        let after = |s: u64| start + Duration::from_secs(s);
+        print(&mut notify, true);
+        notify.step(start).unwrap();
+        let backup = Note {
+            life: Life::Standard,
+            ..note(7, "Backup is done")
+        };
+        notify.queue.push(backup, start);
+        notify.step(after(60)).unwrap();
+        assert!(notify.queue.current().is_some(), "folded for a minute");
+        print(&mut notify, false);
+        notify.step(after(61)).unwrap();
+        notify.step(after(70)).unwrap();
+        assert!(notify.queue.current().is_some(), "in sight for 9 s of 10");
+        notify.step(after(72)).unwrap();
+        assert!(notify.queue.current().is_none(), "its time is over");
     }
 
     /// `state.get` lists the notification on screen with the node of its

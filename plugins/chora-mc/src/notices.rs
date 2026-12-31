@@ -34,7 +34,8 @@ struct Notice {
 #[derive(Debug, Default)]
 pub struct Printed {
     notices: Vec<Notice>,
-    told: Option<bool>,
+    /// Whether it prints them, and whether the chat folds them.
+    told: Option<[bool; 2]>,
 }
 
 fn cut(text: &str) -> String {
@@ -59,15 +60,16 @@ impl Mc {
                 .is_some_and(|slots| slots.iter().any(|(_, c)| contents[c].kind == Kind::Notices))
     }
 
-    /// Tells the server when the column begins or ends to print notices. A
-    /// server that is not there says `notify.ready` when it comes.
+    /// Tells the server when the column begins or ends to print notices, and
+    /// when an open chat folds them, so that their time stands. A server that is not there says `notify.ready` when it comes.
     pub(crate) fn tell_printer(&mut self) {
         let on = self.prints_notices();
-        if self.printed.told.unwrap_or(false) == on {
+        let folded = on && self.chat.open;
+        if self.printed.told.unwrap_or_default() == [on, folded] {
             return;
         }
-        self.printed.told = Some(on);
-        let say = json!({"view": NAME, "on": on});
+        self.printed.told = Some([on, folded]);
+        let say = json!({"view": NAME, "on": on, "folded": folded});
         let said: Result<Value, _> = self.rt.conn.call_method(SERVER, "notify.print", say);
         if let Err(err) = said {
             crate::log::log_warn!("notices: {err}");

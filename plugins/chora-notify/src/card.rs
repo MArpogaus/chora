@@ -226,6 +226,8 @@ pub struct Queue {
     closed: VecDeque<u32>,
     /// The ids of the critical notifications whose turn is not over.
     owed: Vec<u32>,
+    /// Nobody sees the notification that shows: its time stands.
+    unseen: bool,
 }
 
 /// How many ids of accepted and closed notifications the queue keeps for
@@ -258,6 +260,7 @@ impl Queue {
             accepted: VecDeque::new(),
             closed: VecDeque::new(),
             owed: Vec::new(),
+            unseen: false,
         }
     }
 
@@ -295,9 +298,24 @@ impl Queue {
         self.shown.as_ref().map(|(note, _)| note)
     }
 
-    /// When the notification that shows expires.
+    /// When the notification that shows expires; not while nobody sees it.
     pub fn due(&self) -> Option<Instant> {
+        self.until().filter(|_| !self.unseen)
+    }
+
+    fn until(&self) -> Option<Instant> {
         self.shown.as_ref().and_then(|(_, until)| *until)
+    }
+
+    /// Whether the view that prints the notifications folds them away. The
+    /// one whose turn it is starts its time when it comes into sight.
+    pub fn set_unseen(&mut self, unseen: bool, now: Instant) {
+        if std::mem::replace(&mut self.unseen, unseen)
+            && !unseen
+            && let Some((note, _)) = self.shown.take()
+        {
+            self.show(note, now);
+        }
     }
 
     /// Whether a new notification shows before the one on screen: the
@@ -306,7 +324,7 @@ impl Queue {
     /// comes back after it.
     fn goes_first(&self, note: &Note) -> bool {
         let ends = self.ends(note);
-        matches!(note.life, Life::Own(_)) || (self.due().is_none() && (ends || note.urgent))
+        matches!(note.life, Life::Own(_)) || (self.until().is_none() && (ends || note.urgent))
     }
 
     fn ends(&self, note: &Note) -> bool {

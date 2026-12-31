@@ -1879,6 +1879,8 @@ tail. `flavors/xp/assets/notify` is the balloon of XP.
 A view that has a place for the notices in its own page prints them there:
 it calls `notify.print` and hears them as `notify.changed`, and no card shows
 while its look is on the screen. `chora-mc` does so with its margin column.
+While its chat is open it shows only their number and `Show`, and the time of a
+notice starts when you see it.
 
 ## chora-effects
 
