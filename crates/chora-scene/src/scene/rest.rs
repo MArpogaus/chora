@@ -9,9 +9,16 @@ impl Scene {
     /// uniform scale: a turned node or a plane in space.
     #[must_use]
     pub fn resting_scale(&self, id: &str) -> f64 {
-        let chain = self.ancestors(id).filter_map(|id| self.nodes.get(id));
-        let scales = chain.map(|node| {
-            let target = self.animations.get(&node.id).and_then(|a| a.to.transform);
+        let mut next = self.nodes.get(id);
+        let nodes = std::iter::from_fn(|| {
+            let node = next?;
+            next = node.parent.as_ref().and_then(|id| self.nodes.get(id));
+            Some(node)
+        });
+        let moves = !self.animations.is_empty();
+        let scales = nodes.map(|node| {
+            let animation = moves.then(|| self.animations.get(&node.id)).flatten();
+            let target = animation.and_then(|a| a.to.transform);
             let transform = target.unwrap_or(node.props.transform);
             let (x, y) = transform.scale_2d()?;
             let context = node.props.perspective.is_some();
