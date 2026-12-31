@@ -338,6 +338,8 @@ pub struct Wm {
     /// one that went, until it lists the same faces again.
     host: Option<Host>,
     left: Option<Host>,
+    /// When xp takes the keyboard that nobody has after the host went.
+    keys_wait: Option<Instant>,
     /// The windows that float off their virtual output.
     floats: float::Floats,
     effects: Effects,

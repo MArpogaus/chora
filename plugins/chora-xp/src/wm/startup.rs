@@ -106,6 +106,7 @@ impl Wm {
             cube_keys: CubeKeys::Own,
             host: None,
             left: None,
+            keys_wait: None,
             floats: float::Floats::default(),
             dialog: None,
             open: chora_kit::wm::open::Open::default(),
