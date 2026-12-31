@@ -1,7 +1,7 @@
 //! Windows that ask for the person, and those that came late and wait for
 //! them behind the window in use.
 
-use super::Wm;
+use super::{Window, Wm};
 
 impl Wm {
     /// Notes the window that opened another one.
@@ -13,8 +13,9 @@ impl Wm {
 
     /// A window that came late to a person who types in another one takes
     /// its place behind the others, with the urgent mark. On a tag that does
-    /// not show it disturbs nobody and needs no wait.
-    pub fn waits(&mut self, id: &str) {
+    /// not show it disturbs nobody and needs no wait. `process`: that of its
+    /// program.
+    pub fn waits(&mut self, id: &str, process: Option<u32>) {
         if !self.window(id).is_some_and(|w| self.shows(w)) {
             return;
         }
@@ -24,8 +25,27 @@ impl Wm {
         }
         if let Some(window) = self.window_mut(id) {
             window.waits = true;
+            window.process = process;
         }
         self.wants(id);
+    }
+
+    /// The windows of the program of a late window `id` that wait as it
+    /// does, the one that opened it last: who goes to it goes to the
+    /// program, and the next one gets the keyboard as it closes.
+    pub(super) fn waiting_kin(&self, id: &str) -> Vec<String> {
+        let Some(late) = self.window(id).filter(|w| w.waits) else {
+            return Vec::new();
+        };
+        let opened = |w: &Window| late.parent.as_ref() == Some(&w.id);
+        let kin = |w: &&Window| {
+            let same = w.process.is_some() && w.process == late.process;
+            w.waits && w.id != id && (same || opened(w) || w.parent.as_deref() == Some(id))
+        };
+        let waiting = self.history.iter().filter_map(|id| self.window(id));
+        let mut kin: Vec<&Window> = waiting.filter(kin).collect();
+        kin.sort_by_key(|w| opened(w));
+        kin.into_iter().map(|w| w.id.clone()).collect()
     }
 
     /// A window that asks for the person without a press of theirs gets the

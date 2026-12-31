@@ -89,6 +89,9 @@ pub struct Window {
     /// The window came late and nobody went to it yet, see [`Wm::waits`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     waits: bool,
+    /// The process of a window that came late.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    process: Option<u32>,
     /// The window did not show yet, see [`Wm::make_room`].
     #[serde(skip)]
     fresh: bool,
@@ -317,6 +320,7 @@ impl Wm {
             parent: None,
             away: None,
             waits: false,
+            process: None,
             fresh: true,
             free: None,
         };
@@ -457,6 +461,7 @@ impl Wm {
 
     /// Focuses a window and its output, without a raise.
     fn focus_only(&mut self, id: &str) {
+        let kin = self.waiting_kin(id);
         let Some(window) = self.window_mut(id) else {
             return;
         };
@@ -466,7 +471,9 @@ impl Wm {
         if self.walk.chosen() != Some(id) {
             self.switched();
         }
-        self.focused_last(id);
+        for id in kin.iter().map(String::as_str).chain([id]) {
+            self.focused_last(id);
+        }
         if let Some(index) = self.outputs.iter().position(|o| o.name == output) {
             self.current = index;
         }
