@@ -119,7 +119,7 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:28: this machine was restarted at about 19:15 and dockerd went with it: the first round of group 21 is void (no container). Unit tests before it: 4629, one known red.
   Started again: `(setsid nohup dockerd --data-root /tmp/xr/docker >> /tmp/xr/dockerd.log 2>&1 &)`, `docker start chora-fedora`. A round stops now when its build fails.
 - 19:25: PACKAGE of dev (306167710): `chora-0.9.0-rc.4-1.7465.g306167710.fc44`; dnf takes it as an update of the package without a number, `rpm -V` is silent, tiling, xp,
-  construct and mc start from it as a user. Again on 01-02 with `tools/package-round.sh hold/gNN` (new, not run as a whole yet). Not covered: dnf with its repositories, Arch.
+  construct and mc start from it as a user. Again on 01-02 with `tools/package-round.sh hold/gNN` (ran whole at 22:25 on group 22: 1.7477 replaces 1.7465, four looks start). Not covered: dnf with its repositories, Arch.
 - 19:05: dev's own run on 306167710 is green, 51 of 51. Cost over ten pairs: 67.5 new, 67.8 old, so equal. The package builds from a clone with the whole history
   (wt/fix/target/rpmrepo, /tmp/xr/rpm.sh): the first with the new release number. GROUP 21 so far: outputs-7 4091f4f3e (a sheet open at a crash of tiling goes) and c819bc6f0
   (a new cylinder leaves no keys out of sight), both read, found by the step `still`; tiling-7 b50b239e5 and 3de1aa4f3 read; the four stand on hold/g21; still to come xp-8. tiling rests.
