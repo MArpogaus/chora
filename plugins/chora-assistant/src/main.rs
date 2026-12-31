@@ -2074,10 +2074,8 @@ mod tests {
         hears(&mut agent, "voice.say", line);
         assert!(shows(), "with its sentence");
         let later = Instant::now() + Duration::from_secs(60);
-        let figure = agent.assistant.as_mut().unwrap();
-        let _ = figure.step(&mut agent.theme, later);
-        agent.chat_step(Instant::now()).unwrap();
-        assert!(!shows(), "gone with its sentence");
+        agent.assistant_step(later).unwrap();
+        assert!(!shows(), "gone with its sentence, before any other event");
         hears(&mut agent, "voice.state", own("listening", true));
         assert!(shows(), "with the badge of the muted mic");
         hears(&mut agent, "voice.state", own("listening", false));
