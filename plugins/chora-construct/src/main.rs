@@ -19,7 +19,8 @@
 //! `overlay` (HUD glue), `faces` (the card of a face that starts or
 //! failed), `voice` (voice glue), `methods` (the `construct.*`
 //! methods), `rest` (the cameras of the other screens), `screens`
-//! (which one is in use), `held` (a window in full view on another one), `space` (camera math), `hud`, `config` and `file`.
+//! (which one is in use), `held` (a window in full view on another one),
+//! `space` (camera math), `hud`, `config` and `file`.
 //!
 //! Step K2b: a window list shows the windows without a visible pane, and
 //! a choice flies to the pane or takes the window of another client as a

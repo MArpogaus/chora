@@ -7,8 +7,8 @@
 //! The change waits until the camera of the person rests: a flight, a walk
 //! and a step of the cube end first, and the camera leaves the face that it
 //! is in, the view of all windows, or the window that the person takes
-//! along. The lists close. While the hand holds a pane, the
-//! space or the cube nothing changes, and the wish is dropped.
+//! along. The lists close. While the hand holds a pane, the space or the
+//! cube nothing changes, and the wish is dropped.
 
 use super::{
     BTN_LEFT, ClientError, Command, Construct, Event, NAME, PressState, config::Own, rest::twin_id,
@@ -170,8 +170,8 @@ impl Construct {
     }
 
     /// Changes the screen in use once the camera rests, and sends it out of
-    /// the face that it is in, or of the window that goes along. Called after each event and
-    /// each frame.
+    /// the face that it is in, or of the window that goes along. Called
+    /// after each event and each frame.
     pub(crate) fn follow_the_wish(&mut self) -> Result<(), ClientError> {
         if self.rests.wish.is_none() || self.glide.is_some() || self.cube_turns() {
             return Ok(());

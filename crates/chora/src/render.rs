@@ -1155,7 +1155,8 @@ pub(crate) fn node_size(state: &State, node: &Node) -> [f64; 2] {
 
 /// Sends frame callbacks for one output: every frame to the toplevels that
 /// it shows, itself or as a picture, once per second to the others, so that
-/// hidden clients do not draw for nothing. Taskbars learn the toplevels on the output too.
+/// hidden clients do not draw for nothing. Taskbars learn the toplevels on
+/// the output too.
 ///
 /// Smithay sends every frame to a surface whose primary output is
 /// this one, and applies the throttle only to the others.
