@@ -87,4 +87,6 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - long-runs, 14:49: nobody has the keyboard in construct (r69, r114 of seed 5031). Three holes proven live (gate red before, green after) and closed in
   e8bbcb6c6: step into a face from a window of the space, a noted window that closed, the cube closed in use. r69 may have a second cause; two long runs on 1c1e1997d ordered.
 - services, 14:58: db2abf160 (a notice behind the lock waits) taken as 1c1e1997d. mc, services rest.
+- 15:15: construct-6 (d50c88f7e, f946664a9, 0049f6581) and tiling-6 (1836163d0, a19a853bd, b60b06c1e) taken. GROUP 19 IS CUT at 9cb3673f2 (hold/g19, 18 commits):
+  local round, then session branch, CI, dev. What comes later (xp-6, tiling-6 after b60b06c1e, outputs-7) is group 20. long-runs replays its 11 acts on 1c1e1997d.
 - Session branch 15:0x: 1c1e1997d, eleven commits of group 19, CI running. construct asked to merge it into construct-6 and to read e8bbcb6c6 cold.
