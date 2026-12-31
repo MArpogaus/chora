@@ -72,3 +72,6 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - construct (Tomas, Mira; swarm/construct-6), tiling (Una, Beatrix, Jon; swarm/tiling-6), mc (mc-day; swarm/mc-5), outputs (seeds; swarm/outputs-7): may draft, last 01-01 20:00.
 - F3 and F3b of the long runs: repaired by fdae7b721, on dev since group 9 to 12.
 - Rest: input, render (swarm/render-sleep waits for the owner), ipc, session, xp, services, text-size, space-two, clipboard, rest, desk, tiling-day, faults (01-02), install (01-02), agents-api, performance.
+- Found by clients at 14:02 on 92147db12: J construct, a new window takes the keyboard from a clicked one (construct, first of all); I, the second window of a late program
+  takes the keyboard in tiling, xp, mc (xp session, in the kit, swarm/xp-6); K, xp and construct ignore the screen that a full screen names. After it clients replays these.
+- construct also prepares swarm/construct-back (question 8 of the hand-over); not to dev without the owner's yes.
