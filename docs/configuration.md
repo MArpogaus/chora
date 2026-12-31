@@ -1643,7 +1643,9 @@ key list and the settings show over a pane that the person is in, and its
 window gets the keyboard back when they close. One overlay shows at a
 time in every look: the launcher, the power menu, the key list, the
 settings and the window list each close the one that shows, and the key
-of the launcher closes an open launcher. The chat closes them as it
+of the launcher closes an open launcher. In tiling, mc and the
+construct a click beside the launcher or the power menu closes it and does
+nothing else; only the bar of tiling works on. The chat closes them as it
 opens, and the launcher and the power menu show beside an open chat and
 beside the column of mc. A script or program that does not start gives a notice.
 

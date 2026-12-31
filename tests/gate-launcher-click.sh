@@ -27,6 +27,9 @@
 #    that of the session and not of the machine), with the programs alpha, mid and zebra
 #    (foot with their app id) and the launcher of the look.
 #
+# In the construct the Power menu and the launcher then close at a click beside
+# them, on the Programs door, which opens nothing.
+#
 # Usage: tests/gate-launcher-click.sh   BIN: directory with the binaries
 #   row LOOK DOOR_X DOOR_Y ROW_X ROW_Y takes the positions of the door and of
 #   the Mid row on a capture with the longest side 800, the first look.
@@ -94,6 +97,9 @@ row() {
     until_ok '[ "$(shown mid)" -gt 0 ]' 120 ||
         fail "$look: a click on the Mid row of the launcher did not start mid (alpha, the first row: $(shown alpha), the chat: $(shown chora-chat))"
     [ "$(shown alpha)" = 0 ] || fail "$look: a click on the Mid row started alpha, the first row"
+    [ "$look" = tiling ] || for menu in Super+Shift+e Super+space; do
+        beside_closes "$look" "$menu" "$door_x" "$door_y"
+    done
     ok "$look: a click by act.py on the Mid row of the launcher starts mid and not the first row"
     stop_session
 }
