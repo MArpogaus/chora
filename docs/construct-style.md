@@ -216,8 +216,8 @@ mockups rendered over real captures.
     the hints at the bottom centre; the notices are cards of `chora-notify`
     in the same glass, under the voice island.
     One more capsule in the top left corner holds the clock and the
-    doors, plain words on glass that a click works: `Programs`, `Keys`,
-    `Lock`, `Power`, `Screenshot`, the volume word and the word of the
+    doors, plain words on glass that a click works: `Programs`,
+    `All windows`, `Keys`, `Lock`, `Power`, `Screenshot`, the volume word and the word of the
     helper with its state, `atlas · listening`. It hides in a
     face of a cube, whose look has its own doors, and shows again stood
     back from the cube, as in the walk. It hides

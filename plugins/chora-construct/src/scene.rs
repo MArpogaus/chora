@@ -8,6 +8,29 @@ use super::{
 };
 use chora_kit::wm::focus;
 
+/// The meta of a window that the camera is in: a construct that starts
+/// again goes back into it.
+pub(crate) const FLOWN: &str = "kept.1.flown";
+
+/// What an earlier construct left in the core, read before its room goes:
+/// the window that the person was in, the camera group, and each window
+/// where its pane stood.
+#[derive(Default)]
+pub(crate) struct Before {
+    flown: Option<String>,
+    camera: Option<[f64; 16]>,
+    places: std::collections::BTreeMap<String, PaneFile>,
+}
+
+/// The props that note on a window whether the camera is in it.
+pub(crate) fn notes_flown(on: bool) -> chora_scene::PropsUpdate {
+    let value = if on { "1" } else { "" };
+    chora_scene::PropsUpdate {
+        meta: Some([(FLOWN.to_owned(), value.to_owned())].into()),
+        ..chora_scene::PropsUpdate::default()
+    }
+}
+
 impl Construct {
     /// Names the theme of the space to the HUD host, which colours its
     /// look by it.
@@ -17,16 +40,24 @@ impl Construct {
         self.rt.conn.call::<_, Value>("events.emit", emit).map(drop)
     }
 
-    /// Builds the space, then takes the events and the free windows.
+    /// Builds the space, on the screen that an earlier construct had in use,
+    /// then takes the events and the free windows.
     pub(crate) fn start(&mut self) -> Result<(), ClientError> {
         self.helper.ask(&mut self.rt.conn);
-        if !self.rt.conn.query(&format!("id:{NAME}"))?.is_empty() {
+        let before = self.before()?;
+        let left = self.rt.conn.query(&format!("id:{NAME}"))?.pop();
+        let used = left.as_ref().and_then(|node| node.parent.clone());
+        if left.is_some() {
             self.rt.conn.apply(vec![Command::Remove {
                 id: NAME.into(),
                 to: None,
             }])?;
         }
-        self.output = (self.rt.outputs()?.into_iter()).find(|o| o.is_virtual != Some(true));
+        self.remove_left_rooms()?;
+        let mut outputs = self.rt.outputs()?;
+        outputs.retain(|o| o.is_virtual != Some(true));
+        outputs.sort_by_key(|o| used != Some(chora_scene::overlay_id(&o.name)));
+        self.output = outputs.into_iter().next();
         let mut methods = exported_methods();
         methods.extend(settings::File::<Config>::methods());
         self.rt.announce(&EVENTS, methods)?;
@@ -39,10 +70,14 @@ impl Construct {
         self.active = true;
         self.regrab_with(false)?;
         self.build()?;
+        if let Some(camera) = &before.camera {
+            self.pose = crate::space::stood_at(&self.lens, camera);
+        }
         self.regrab()?;
+        self.sync_rests()?;
         self.reopen_left_cube()?;
         let free = self.rt.conn.query("kind:surface")?;
-        self.adopt_free(free)?;
+        self.adopt_free(free, &before)?;
         let start = self.settings.value.start.clone();
         if !start.is_empty() {
             match file::dir().and_then(|d| file::load(&d, &start)) {
@@ -53,9 +88,46 @@ impl Construct {
         Ok(())
     }
 
+    /// Reads what an earlier construct left. The core forgets what a window
+    /// says, and where its pane stood, when its space goes.
+    fn before(&mut self) -> Result<Before, ClientError> {
+        let mut before = Before::default();
+        let camera = self.rt.conn.query(&format!("id:{}", crate::POSE))?.pop();
+        before.camera = camera.map(|node| *node.props.transform.matrix());
+        let windows = self.rt.conn.query("kind:surface")?;
+        let ours = |node: &Node| node.owner.as_deref().is_none_or(|owner| owner == NAME);
+        for node in windows.into_iter().filter(ours) {
+            let pane = self
+                .rt
+                .conn
+                .query(&format!("id:{}", crate::window_pane(&node.id)))?;
+            if let Some((size, pane)) = pane.first().and_then(|p| Some((p.props.size?, p))) {
+                let (at, yaw) = crate::space::stands_at(pane.props.transform.matrix(), size);
+                let place = PaneFile {
+                    at: Some(at),
+                    yaw: Some(yaw),
+                    size: Some(size),
+                    ..PaneFile::default()
+                };
+                before.places.insert(node.id.clone(), place);
+            }
+            if node.props.meta.contains_key(FLOWN) {
+                before.flown = Some(node.id);
+            }
+        }
+        Ok(before)
+    }
+
     /// Takes the free surfaces of the core, and those reserved for the
-    /// construct, as panes of the flavor.
-    pub(crate) fn adopt_free(&mut self, nodes: Vec<Node>) -> Result<(), ClientError> {
+    /// construct, as panes of the flavor, each where it stood `before` a
+    /// restart. The window that the person was in comes first, and they are
+    /// in it again.
+    pub(crate) fn adopt_free(
+        &mut self,
+        mut nodes: Vec<Node>,
+        before: &Before,
+    ) -> Result<(), ClientError> {
+        nodes.sort_by_key(|node| Some(&node.id) != before.flown.as_ref());
         for node in nodes {
             if node.owner.is_some() {
                 continue;
@@ -64,11 +136,15 @@ impl Construct {
             let info = node.surface.unwrap_or_default();
             let label = info.app_id.or(info.title).unwrap_or_default();
             let adopt = &mut |construct: &mut Self, id: &str| {
-                construct.adopt(id, &label, None, Hold::Own, false)
+                construct.adopt(id, &label, before.places.get(id), Hold::Own, true)
             };
             self.settle(changes, adopt)?;
         }
-        Ok(())
+        let Some(window) = before.flown.as_deref().filter(|_| !self.in_a_face()) else {
+            return Ok(());
+        };
+        self.fly_into_window(window)?;
+        self.land_now()
     }
 
     /// A pane waits for its plugin or its window manager.
@@ -100,6 +176,7 @@ impl Construct {
                 chora_kit::clock::real(lift.until()).max(next)
             }))
             .chain(self.hint_deadline())
+            .chain(self.rests.deadline())
             .chain(self.hints.goes.map(chora_kit::clock::real))
             .chain((self.rising()).then(|| Instant::now() + self.next_frame_in()))
             .chain(self.doors.deadline())
@@ -142,9 +219,14 @@ impl Construct {
     pub(crate) fn after_event(&mut self) -> Result<(), ClientError> {
         self.tick()?;
         self.check_cube()?;
+        self.keys_to_the_face()?;
+        self.watch_comers()?;
+        self.overview_follows()?;
+        self.sheets_follow()?;
         if self.next_frame_in().is_zero() {
             self.moving_frame()?;
         }
+        self.follow_the_wish()?;
         self.recolour()?;
         self.draw_hints()
     }
@@ -196,6 +278,7 @@ impl Construct {
             self.fly_out()?;
         }
         self.close_list()?;
+        self.overview = None;
         if self.overlay && !self.active {
             self.focus_before = self.focused_surface()?;
         }
@@ -281,6 +364,7 @@ impl Construct {
         self.glow = None;
         self.backs.clear();
         self.flown = None;
+        self.overview = None;
         self.glide = None;
         self.stride = None;
         self.moving = None;
@@ -371,10 +455,7 @@ impl Construct {
     /// The construct as a file: the camera, the radius, the cylinders, the
     /// panes and the plugin panes that wait.
     pub(crate) fn snapshot(&self) -> file::File {
-        let camera = self
-            .flown
-            .as_ref()
-            .map_or_else(|| self.target(), |f| f.back);
+        let camera = self.stand();
         let waits = |file: &PaneFile| {
             let mut file = file.clone();
             file.seat.take_if(|seat| self.seat_in_file(seat).is_none());

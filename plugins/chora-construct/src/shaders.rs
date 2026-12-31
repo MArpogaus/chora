@@ -6,7 +6,7 @@
 use super::{ClientError, Command, Construct, FOCUS, FOG, MIRRORS, PropsUpdate, update};
 
 /// The images in the floor, shown or not.
-fn mirrors(visible: bool) -> Command {
+pub(crate) fn mirrors(visible: bool) -> Command {
     let props = PropsUpdate {
         visible: Some(visible),
         ..PropsUpdate::default()
@@ -28,7 +28,8 @@ impl Construct {
         self.glass.plain = true;
         self.effects.dropped();
         self.bends_dropped();
-        self.rt.conn.apply_if_there(vec![mirrors(false)]).map(drop)
+        self.rt.conn.apply_if_there(vec![mirrors(false)])?;
+        self.draw_rests()
     }
 
     /// The settings changed: the floor, its images, the glow of the focus
@@ -57,6 +58,7 @@ impl Construct {
             }
         }
         self.sent = None;
+        self.rests_shaded();
         self.rt.conn.apply_if_there(commands).map(drop)
     }
 }

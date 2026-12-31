@@ -126,6 +126,7 @@ def play(t, S, L):
     key("Alt+Tab", "back to the first terminal", "It fills the screen", wait=1.5, expect=Expect(verify=types_into(first)))
     key("Alt+Shift+Tab", "and to the second again", "It fills the screen", wait=1.5, expect=Expect(verify=types_into(second)))
     key("Alt+Escape", "steps out", "Both windows stand in the space", wait=1.2, still="04-33-two-windows", expect=Expect(verify=holds(False)))
+    overview(t, S, act, key, camera, holds)
     dialogs(t, S, key, wpctl_state)
     key("Super+Shift+n", "hides the names", "No name stands under a window", scene="c7", expect=Expect(verify=lambda after: [] if S.call("construct", "settings.get")["labels"] is False else ["the names still show"]))
     key("Super+Shift+n", "shows them again", "Each window has its name", scene="c7", expect=Expect(verify=lambda after: [] if S.call("construct", "settings.get")["labels"] is True else ["no names"]))
@@ -140,6 +141,31 @@ def owned_by(S, surface, owner):
         return [] if got == owner else [f"{surface} belongs to {got}, expected {owner}"]
 
     return check
+
+
+def overview(t, S, act, key, camera, holds):
+    """All windows at once: the camera steps back from the room and goes back to the person."""
+    t.flush("overview")
+    stood = camera()
+
+    def from_everything(want):
+        def check(after):
+            now = camera()
+            away = math.dist((now["x"], now["z"], now.get("y", 0)), (stood["x"], stood["z"], 0)) > 1
+            return [] if away is want else [f"the camera is at {now}"]
+
+        return check
+
+    def door():
+        t.reach(*S.centre("id:construct-door-windows", O))
+        t.click()
+
+    key("Super+w", "all windows at once", "Every window is in view with its name", wait=1.4, still="04-33-all-windows", expect=Expect(verify=both(from_everything(True), shown("construct-hint-overview"))))
+    key("Super+w", "back again", "The person stands where they stood", wait=1.0, expect=Expect(verify=from_everything(False)))
+    act("click", "All windows, the word in the corner", "Every window is in view", door, wait=1.4, expect=Expect(verify=from_everything(True)))
+    key("Tab", "marks the next window", "Its frame is lit", expect=Expect(verify=from_everything(True)))
+    key("Return", "flies into it", "The window fills the screen", wait=1.4, expect=Expect(verify=holds(True)))
+    key("Alt+Escape", "steps out", "Both windows stand in the space", wait=1.2, expect=Expect(verify=holds(False)))
 
 
 def dialogs(t, S, key, wpctl_state):

@@ -25,6 +25,15 @@ pub struct Pose {
     pub yaw: f64,
     /// Positive looks up.
     pub pitch: f64,
+    /// How far the eye is over its height on the walk: only where the
+    /// camera sees all windows at once.
+    #[serde(skip_serializing_if = "is_default")]
+    pub y: f64,
+}
+
+/// Whether a field has its default, as the height of the eye on the walk.
+fn is_default<T: Default + PartialEq>(field: &T) -> bool {
+    *field == T::default()
 }
 
 impl Pose {
@@ -45,6 +54,7 @@ impl Pose {
             z: self.z + (to.z - self.z) * k,
             yaw: self.yaw + turn * k,
             pitch: self.pitch + (to.pitch - self.pitch) * k,
+            y: self.y + (to.y - self.y) * k,
         }
     }
 }
@@ -108,7 +118,7 @@ fn view(pose: &Pose) -> Mat {
     let (s, c) = pose.yaw.sin_cos();
     let yaw = [
         [c, 0.0, -s, -c * pose.x + s * pose.z],
-        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, -pose.y],
         [s, 0.0, c, -s * pose.x - c * pose.z],
         [0.0, 0.0, 0.0, 1.0],
     ];
@@ -159,6 +169,23 @@ pub fn camera(lens: &Lens, pose: &Pose) -> [f64; 16] {
         [0.0, 0.0, 0.0, 1.0],
     ];
     column_major(&mul(&context, &view(pose)))
+}
+
+/// Where a camera stood on the walk whose group has the transform `group`,
+/// as [`camera`] made it: the pose without its height and its pitch.
+#[must_use]
+pub fn stood_at(lens: &Lens, group: &[f64; 16]) -> Pose {
+    let (yaw, pitch) = ((-group[8]).atan2(group[0]), group[6].atan2(-group[5]));
+    let across = group[12] - lens.w / 2.0;
+    let up = lens.h / 2.0 - group[13];
+    let ahead = pitch.cos() * (group[14] + lens.focal) - pitch.sin() * up;
+    let (s, c) = yaw.sin_cos();
+    Pose {
+        x: -(c * across + s * ahead),
+        z: s * across - c * ahead,
+        yaw,
+        ..Pose::default()
+    }
 }
 
 /// The transform of a pane node in the camera group.
@@ -322,6 +349,7 @@ pub fn fly_in(lens: &Lens, at: [f64; 2], yaw: f64) -> Pose {
         z: at[1] - fz * lens.focal,
         yaw,
         pitch: 0.0,
+        y: 0.0,
     }
 }
 
@@ -653,7 +681,7 @@ pub fn hit(
     let t = ((at[0] - eye[0]) * n[0] + (at[1] - eye[1]) * n[1]) / denom;
     let hit = [
         eye[0] + ray[0] * t - at[0],
-        ray[1] * t,
+        pose.y + ray[1] * t,
         eye[1] + ray[2] * t - at[1],
     ];
     let u = hit[0] * r[0] + hit[2] * r[1];
@@ -674,6 +702,22 @@ mod tests {
 
     fn close(a: [f64; 2], b: [f64; 2]) -> bool {
         (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6
+    }
+
+    /// The camera group tells where the person stood, from any height and at
+    /// any pitch.
+    #[test]
+    fn the_camera_group_tells_where_the_camera_stood() {
+        let pose = Pose {
+            x: 320.0,
+            z: -1500.0,
+            yaw: 2.6,
+            pitch: -0.3,
+            y: 240.0,
+        };
+        let stood = stood_at(&LENS, &camera(&LENS, &pose));
+        assert!(close([stood.x, stood.z], [pose.x, pose.z]), "{stood:?}");
+        assert!(close([stood.yaw, stood.y], [pose.yaw, 0.0]), "{stood:?}");
     }
 
     /// dj1-2 (take, beat 3): a window dragged out of its face lifts from where it showed: the
@@ -742,6 +786,7 @@ mod tests {
                 z: at[1] - yaw.cos() * 1500.0,
                 yaw,
                 pitch: 0.0,
+                y: 0.0,
             };
             let face = facing([pose.x, pose.z], at);
             let m = pane_matrix(&LENS, &pose, at, [1280.0, 800.0], face);
@@ -803,6 +848,7 @@ mod tests {
             z: -300.0,
             yaw: 0.2,
             pitch: 0.1,
+            y: 0.0,
         };
         let model = pane_model(at, size, yaw);
         let m = pane_matrix(&LENS, &pose, at, size, yaw);
@@ -912,6 +958,7 @@ mod tests {
             z: 0.0,
             yaw: 0.0,
             pitch: 0.0,
+            y: 0.0,
         };
         let at = [0.0, 1664.0];
         let size = [1280.0, 800.0];
@@ -1024,6 +1071,7 @@ mod tests {
             z: 0.0,
             yaw: 3.0,
             pitch: 0.0,
+            y: 0.0,
         };
         let b = Pose { yaw: -3.0, ..a };
         let mid = a.lerp(&b, 0.5);

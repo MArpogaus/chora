@@ -148,6 +148,8 @@ impl Construct {
             Some(Action::Look(Own::Cube)) => self.cube_key(),
             Some(Action::Look(Own::Cylinder)) => self.cylinder_key(),
             Some(Action::Look(Own::Labels)) => self.labels_key(),
+            Some(Action::Look(own)) if own.is_of_screens() => return self.screen_key(own),
+            Some(Action::Look(Own::Overview)) => return self.toggle_overview(),
             Some(Action::Look(own @ (Own::Forward | Own::Back | Own::Left | Own::Right))) => {
                 self.stride_press(key, own);
             }
@@ -159,14 +161,17 @@ impl Construct {
         Ok(())
     }
 
+    /// The key of `act` in the settings, as a person reads it.
+    pub(crate) fn key_of(&self, act: Own) -> Option<String> {
+        (self.settings.value.common.bindings.iter())
+            .find(|(_, action)| **action == Action::Look(act))
+            .map(|(key, _)| chora_kit::keysheet::chord(key))
+    }
+
     /// Tells the first words with the key of `act`, or the second where no
     /// key does it.
     pub(crate) fn tell_with_key(&mut self, act: Option<Own>, [named, bare]: [Word; 2]) {
-        let key = act.and_then(|act| {
-            (self.settings.value.common.bindings.iter())
-                .find(|(_, action)| **action == Action::Look(act))
-                .map(|(key, _)| chora_kit::keysheet::chord(key))
-        });
+        let key = act.and_then(|act| self.key_of(act));
         let language = Language::of_session();
         let words = key.map_or_else(
             || bare.text(language).to_owned(),
@@ -326,10 +331,29 @@ impl Construct {
                 self.hints.stale = true;
                 self.draw_hints()
             }
+            Event::Emitted { event, client, .. }
+                if client == chora_kit::launcher::CLIENT
+                    && event == chora_kit::launcher::NO_WINDOW =>
+            {
+                self.launched = None;
+                Ok(())
+            }
             Event::ClientConnected { ref name } | Event::ClientDisconnected { ref name }
                 if self.manages(name) =>
             {
                 self.manager_client(&event)
+            }
+            Event::SurfaceRequested {
+                surface,
+                request: SurfaceRequest::Activate,
+                asked,
+                ..
+            } => {
+                if asked {
+                    return self.asked_for(&surface);
+                }
+                self.calls_the_person(&surface);
+                Ok(())
             }
             Event::SurfaceRequested {
                 surface,
@@ -349,8 +373,7 @@ impl Construct {
 
     /// A client connected or went: `clients` follows (co-79 r8). When it
     /// is the face manager, what the give key does changed, so the hints
-    /// are drawn anew (rcrr8-1). The program list goes after the window of
-    /// the chosen program, or without a choice: no later window is its.
+    /// are drawn anew (rcrr8-1).
     fn count_client(&mut self, event: &Event) -> Result<(), ClientError> {
         let name = match event {
             Event::ClientConnected { name } => {
@@ -359,12 +382,11 @@ impl Construct {
             }
             Event::ClientDisconnected { name } => {
                 self.clients.remove(name);
-                self.launched
-                    .take_if(|_| name == chora_kit::launcher::CLIENT);
                 name
             }
             _ => return Ok(()),
         };
+        self.client_comes(name, matches!(event, Event::ClientConnected { .. }))?;
         if *name != self.face_manager() {
             return Ok(());
         }
@@ -412,13 +434,15 @@ impl Construct {
         if let Some(done) = self.plane_drag(&event) {
             return done;
         }
-        if self.start_input(&event)?
+        if self.rest_input(&event)?
+            || self.start_input(&event)?
             || self.door_input(&event)?
             || self.hint_input(&event)?
             || self.sheet_volume(&event)?
             || self.card_input(&event)?
             || self.help_input(&event)?
             || self.list_input(&event)?
+            || self.overview_input(&event)?
             || self.cylinder_input(&event)?
             || self.typed_ahead(&event)
             || self.modes_input(&event)?
@@ -442,6 +466,7 @@ impl Construct {
                     Some(Grab::Own(own @ (Own::NextWindow | Own::PreviousWindow))) => {
                         self.switch_by(own)
                     }
+                    Some(Grab::Own(own)) if own.is_of_screens() => self.screen_key(own),
                     Some(Grab::Own(Own::Cylinder)) => {
                         self.cylinder_key();
                         Ok(())
@@ -450,6 +475,7 @@ impl Construct {
                         self.labels_key();
                         Ok(())
                     }
+                    Some(Grab::Own(Own::Overview)) => self.toggle_overview(),
                     Some(Grab::Own(_)) => {
                         self.cube_key();
                         Ok(())
@@ -544,7 +570,8 @@ impl Construct {
 
     /// The pane whose shader node of its source is `node`.
     pub(crate) fn texture_pane(&self, node: &str) -> Option<usize> {
-        (self.panes.iter()).position(|p| p.texture().as_deref() == Some(node))
+        let texture = |p: &crate::Pane| p.texture().as_deref() == Some(node);
+        (self.panes.iter().position(texture)).or_else(|| self.held_pane(node))
     }
 
     /// A press on the space or on a pane that shows a node texture, at a
@@ -868,7 +895,8 @@ impl Construct {
             return;
         }
         let had = self.cube_window();
-        let opened = (self.open_cube(cube::FACES, true))
+        let opened = (self.leave_overview())
+            .and_then(|()| self.open_cube(cube::FACES, true))
             .and_then(|_| self.take_the_keyboard())
             .and_then(|()| self.regrab())
             .and_then(|()| self.draw_modes());

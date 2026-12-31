@@ -373,7 +373,7 @@ fn launch(argv: &[String]) -> ExitCode {
         let window = window_has_focus(&mut launch_conn());
         picker::ask_while_watched(|| {
             chora_kit::launcher::run_ordered(
-                &line,
+                &chora_kit::launcher::counting(line),
                 "chora-tiling --launch foot",
                 flavor.cloned(),
                 Some(chora_kit::launcher::Tiling {
@@ -1095,8 +1095,9 @@ impl Tiling {
             Event::SurfaceRequested {
                 surface,
                 request,
+                output,
                 asked,
-            } => return self.answer_surface(&surface, request, asked),
+            } => return self.answer_surface(&surface, request, output.as_deref(), asked),
             Event::NodeRequested {
                 node, action, args, ..
             } => {
@@ -1112,6 +1113,7 @@ impl Tiling {
         &mut self,
         surface: &str,
         request: SurfaceRequest,
+        output: Option<&str>,
         asked: bool,
     ) -> Result<(), ClientError> {
         if !self.wm.has(surface) {
@@ -1121,6 +1123,9 @@ impl Tiling {
             return self.apply(vec![Command::Close {
                 surface: surface.into(),
             }]);
+        }
+        if let Some(output) = output.filter(|_| request == SurfaceRequest::Fullscreen) {
+            self.wm.goes_to(surface, output);
         }
         if request == SurfaceRequest::Activate && !asked {
             self.wm.wants(surface);

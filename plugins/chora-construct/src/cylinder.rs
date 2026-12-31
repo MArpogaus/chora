@@ -161,6 +161,16 @@ impl Cylinder {
         self.at
     }
 
+    /// The corners of the seats on the ground, and half of their height.
+    pub(crate) fn solid(&self) -> (Vec<[f64; 2]>, f64) {
+        let corners = (0..self.seats.len()).flat_map(|i| {
+            let ([x, z], yaw) = self.place_at_rest(i);
+            let [rx, rz] = space::right(yaw).map(|v| v * self.size[0] / 2.0);
+            [[x - rx, z - rz], [x + rx, z + rz]]
+        });
+        (corners.collect(), self.size[1] / 2.0)
+    }
+
     /// The angle between two neighbour seats.
     fn step(&self) -> f64 {
         TAU / count(self.seats.len())
@@ -253,6 +263,29 @@ impl Cylinder {
 
     fn card(&self, i: usize) -> String {
         format!("{CARD}{}-{i}", self.name)
+    }
+
+    /// The updates that show the cards whose front an eye at `eye` sees,
+    /// with the word on those that are free, and hide the others.
+    pub(crate) fn shown_from(&self, eye: [f64; 2]) -> Vec<Command> {
+        let shows = |id: &str, visible| {
+            let props = PropsUpdate {
+                visible: Some(visible),
+                ..PropsUpdate::default()
+            };
+            update(id, props)
+        };
+        (0..self.seats.len())
+            .flat_map(|i| {
+                let (at, yaw) = self.place(i, BEHIND);
+                let (id, front) = (self.card(i), !space::shows_back(eye, at, yaw));
+                [
+                    shows(&mirror(&id), front),
+                    shows(&word(&id), self.seats[i].is_none()),
+                    shows(&id, front),
+                ]
+            })
+            .collect()
     }
 
     /// The place of the word on a card, for its size as `look` draws it: in the middle.
@@ -392,6 +425,7 @@ impl Construct {
 
     /// The person stands in the space: out of a pane and back from a face.
     fn leave_for_the_space(&mut self) -> Result<(), ClientError> {
+        self.leave_overview()?;
         if self.in_pane() {
             self.step_out()?;
         }
@@ -563,7 +597,7 @@ impl Construct {
 
     /// The cards of `cylinder` and their mirror images, clear until the
     /// first frame of its fade.
-    fn cylinder_nodes(&self, cylinder: &Cylinder) -> Vec<Command> {
+    pub(crate) fn cylinder_nodes(&self, cylinder: &Cylinder) -> Vec<Command> {
         let look = self.current_look();
         let free = Word::DropHere.text(Language::of_session());
         let nodes = (0..cylinder.seats.len()).flat_map(|i| {
@@ -667,6 +701,12 @@ impl Construct {
             ]
         };
         (0..cylinder.seats.len()).flat_map(place).collect()
+    }
+
+    /// The places of all cards and their mirror images, for another lens.
+    pub(crate) fn cylinder_places(&self) -> Vec<Command> {
+        let places = |c| self.card_places(c);
+        self.cylinders.iter().flat_map(places).collect()
     }
 
     /// Whether a cylinder turns, comes or goes and needs frames.
@@ -784,6 +824,14 @@ impl Construct {
     /// Whether the pane `name` has a seat.
     pub(crate) fn seated(&self, name: &str) -> bool {
         self.cylinder_of(name).is_some()
+    }
+
+    /// The size that the pane `name` had before it took its seat.
+    pub(crate) fn size_off_the_seat(&mut self, name: &str) -> Option<&mut [f64; 2]> {
+        (self.cylinders.iter_mut())
+            .flat_map(|c| c.seats.iter_mut().flatten())
+            .find(|s| s.pane == name)
+            .map(|s| &mut s.was)
     }
 
     /// The cylinder that the pane `name` sits on.
@@ -926,8 +974,8 @@ impl Construct {
         (pane.at, pane.yaw, pane.size, pane.placed) = (at, yaw, size, true);
         let pane = &self.panes[i];
         let mut commands = self.placed(pane);
-        commands
-            .extend((pane.window().filter(|_| pane.attached)).map(|s| self.asks_to_fill(s, size)));
+        let window = (pane.window().filter(|_| pane.attached)).map(str::to_owned);
+        commands.extend(window.map(|s| self.asks_to_fill(&s, size)));
         commands.extend(self.note_words(Some(i))?);
         self.rt.conn.apply(commands)?;
         if kept.is_none() {

@@ -1058,6 +1058,15 @@ impl Wm {
         self.move_to_output(&id, next);
     }
 
+    /// The window in use goes to the output that it names for its full
+    /// screen, when tiling has it.
+    pub fn goes_to(&mut self, id: &str, output: &str) {
+        let index = self.outputs.iter().position(|o| o.name == output);
+        if let Some(index) = index.filter(|_| self.focused() == Some(id)) {
+            self.move_to_output(id, index);
+        }
+    }
+
     /// Moves a window to another output, on the tags that it shows, and
     /// focuses it there. False on the same output.
     fn move_to_output(&mut self, id: &str, index: usize) -> bool {

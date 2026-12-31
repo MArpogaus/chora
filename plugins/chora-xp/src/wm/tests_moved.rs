@@ -104,6 +104,25 @@ mod dispatch {
         assert_eq!(wm.focused.as_deref(), Some("s2"), "s2 has the focus");
     }
 
+    /// `activate` without a window gives xp the keyboard, for its topmost
+    /// window, and for the desktop when it has none: the host of a face
+    /// asks for it when the person steps in.
+    #[test]
+    fn activate_without_a_window_takes_the_keyboard() {
+        let core = chora_kit::testing::FakeCore::start();
+        let calls = core.record(|method, params| Some(format!("{method} {params}")));
+        let mut wm = wm_on_kit_core(&core, "calls-activate");
+        wm.method("activate", json!({})).unwrap();
+        assert!(calls.lock().unwrap().join(" ").contains(super::super::KEYS));
+        for id in ["s1", "s2"] {
+            own_window(&mut wm, id);
+        }
+        wm.method("activate", json!({"surface": "s1"})).unwrap();
+        wm.focused = None;
+        wm.method("activate", json!({})).unwrap();
+        assert_eq!(wm.focused.as_deref(), Some("s1"), "the topmost one");
+    }
+
     /// Turn to a desktop of the four, and a desktop that is not one of
     /// them, which is refused as bad parameters.
     #[test]

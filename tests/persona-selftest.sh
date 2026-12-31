@@ -35,7 +35,7 @@ mkdir "$kept"
 ok "a green gate leaves nothing of its persona session"
 
 start() {
-    PERSONA_DIR=$dir CHORA_BIN=$bin "$repo/tests/persona/session.sh" "$@" >"$dir.out" 2>"$dir.err" &
+    PERSONA_STAND_INS=${stand_ins-all} PERSONA_DIR=$dir CHORA_BIN=$bin "$repo/tests/persona/session.sh" "$@" >"$dir.out" 2>"$dir.err" &
     persona_up "the session $*"
 }
 
@@ -303,6 +303,18 @@ ok "the checker counts the windows of the xp child of a cube as shown (no I1, no
 python3 -I "$repo/tests/test_acts.py" WithChildren >/dev/null 2>"$dir/unit" ||
     fail "the checker reads a child that is no face manager, or shows a face behind the front: $(tail -n 5 "$dir/unit")"
 ok "the checker reads a child only as a face manager, and shows only the front face (negative cases)"
+
+stop_session
+rm -rf "$dir"
+mkdir -p "$dir/host"
+printf '#!/bin/sh\n' >"$dir/host/mousepad"
+chmod +x "$dir/host/mousepad"
+stand_ins='' PATH=$dir/host:$PATH start tiling
+found=$(PATH=$(env_of PATH) command -v mousepad || true)
+[ "$found" = "$dir/host/mousepad" ] || fail "a person meets '$found' in the place of the mousepad of the machine"
+found=$(PATH=$(env_of PATH) command -v systemctl || true)
+[ "$found" = "$dir/fake/systemctl" ] || fail "with the real editor systemctl is '$found', not a stand-in"
+ok "a person gets the editor of the machine, and systemctl stays a stand-in"
 
 stop_session
 ok "persona session"
