@@ -292,7 +292,9 @@ impl Watchdog {
         if now - since < SLOW_FOR {
             return None;
         }
-        run.since = None;
+        for run in self.outputs.values_mut() {
+            run.since = None;
+        }
         let Some(client) = self.suspect.take() else {
             return Some(Action::Blame);
         };
@@ -1176,5 +1178,17 @@ mod tests {
         slow_outputs(&mut core, &["out"], 8000);
         let node = core.state.scene.node("side0");
         assert_eq!(node.map(|n| n.props.effects.len()), Some(0));
+    }
+
+    /// Two slow outputs do not shorten the time that a client has after its
+    /// effects went.
+    #[test]
+    fn a_second_slow_output_disconnects_no_client_early() {
+        let (mut core, _wm, _loader, _heavy) = three_clients();
+        slow_outputs(&mut core, &["out", "side"], 3600);
+        let node = core.state.scene.node("h0");
+        assert_eq!(node.map(|n| n.props.effects.len()), Some(0));
+        slow_outputs(&mut core, &["out", "side"], 600);
+        assert!(core.state.scene.node("h0").is_none(), "it goes");
     }
 }
