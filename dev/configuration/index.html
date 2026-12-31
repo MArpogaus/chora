@@ -1057,6 +1057,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-password-of-an-administrator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The password of an administrator
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#screen-sharing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1954,6 +1965,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-password-of-an-administrator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The password of an administrator
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#screen-sharing" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2234,7 +2256,8 @@ Time, so xp has none yet; its clock follows <code>clock.hours</code>.</p>
   each login, before the look starts. The touchpad and the key repeat have
   no other setting, and the core forgets them when it ends. A file with
   <code>name: login</code> and an <code>input</code> like the one above is enough. An error is in
-  the journal of the session: <code>journalctl --user -u 'chora@*'</code>.</li>
+  the journal of the session: <code>journalctl --user -u 'chora@*'</code>, under uwsm
+  <code>journalctl --user -u wayland-wm@chora.service</code>.</li>
 <li><code>choractl view load</code> also takes the path of a YAML file; the MCP tools
   take names only. From the MCP tools, <code>input</code>, plugin starts and
   <code>config</code> need grants of <code>view-NAME</code> (see
@@ -2276,7 +2299,7 @@ When the reload succeeds, the plugin applies the file and saves again. A
 the error and also stops the saves until the file is correct.</p>
 <p>A save also fails while the file has an edit that no <code>settings.reload</code>
 took, or one that the plugin could not apply. The change of the save
-applies, and the file keeps your edit. Call <code>settings.reload</code> to take the
+applies, and the file keeps your edit. <code>chora-xp</code> shows a notice then. Call <code>settings.reload</code> to take the
 file as it is. Then make the change again, because it was not saved.</p>
 <p>A key name that the core does not know, such as <code>Super+Enter</code> for
 <code>Super+Return</code>, does not break the file. The plugin starts without this
@@ -4392,7 +4415,8 @@ scripts that every look shares) and the X11 <code>DISPLAY</code> of
 flavor starts with them. It links the units of the directory, tells
 systemd that chora is ready, and starts the target. The target starts the
 services and the plugins. systemd handles start, restart and order, so
-chora needs no service manager. <code>chora-flavor</code> is not for nested use:
+chora needs no service manager. A look and the lock that die start again after
+a second, and after some deaths in one session after up to 10 seconds; they never stay away. <code>chora-flavor</code> is not for nested use:
 its variables would reach the units of the host session.</p>
 <h3 id="sessions">Sessions<a class="headerlink" href="#sessions" title="Permanent link">&para;</a></h3>
 <p>The login screen shows a session per flavor, twice:</p>
@@ -4432,7 +4456,7 @@ the user manager, because chora would then run nested. When chora ends,
 <code>chora-session</code> stops the units of the graphical session. Log out ends
 chora in this way, and <code>chora-session</code> ends the login. A chora
 that a login left behind, as <code>loginctl terminate-session</code> does, ends at the
-next login; one whose login is still open makes <code>chora-session</code> refuse.</p>
+next login of this kind; one whose login is still open makes <code>chora-session</code> refuse.</p>
 <h3 id="the-lock">The lock<a class="headerlink" href="#the-lock" title="Permanent link">&para;</a></h3>
 <p>The screen of every look locks by itself: after 5 minutes without input,
 before the machine sleeps, as after a closed lid or Stand By, and on
@@ -4440,10 +4464,18 @@ before the machine sleeps, as after a closed lid or Stand By, and on
 <code>idle.sh</code> of the shared folder, which starts swayidle. swayidle holds the sleep
 back until <code>power.sh lock</code> has locked the screen with swaylock, through the
 session lock protocol of the core. When swaylock dies, the session stays
-locked and black, and <code>power.sh</code> starts it again after a second. When
+locked and black, and <code>power.sh</code> starts it again after a second, unless its
+configuration has <code>daemonize</code>, which hides its end. When
 swayidle or swaylock is not installed, a notice says so at the login.
 <code>systemctl --user edit chora-&lt;flavor&gt;-swayidle.service</code> with another
 <code>ExecStart</code> changes the times.</p>
+<h3 id="the-password-of-an-administrator">The password of an administrator<a class="headerlink" href="#the-password-of-an-administrator" title="Permanent link">&para;</a></h3>
+<p>A program that mounts an internal disk or installs a package asks polkit, and
+polkit asks the person through an agent. chora has no agent of its own: the
+unit <code>chora-&lt;flavor&gt;-polkit.service</code> starts the one that is installed,
+through <code>polkit.sh</code> of the shared folder, which knows those of LXQt, Xfce, MATE,
+GNOME and KDE. Without one, polkit refuses and no window asks. Install one
+(<a href="../install/#what-you-install-by-hand">Install</a>) and log in again.</p>
 <h3 id="screen-sharing">Screen sharing<a class="headerlink" href="#screen-sharing" title="Permanent link">&para;</a></h3>
 <p>Browsers and video calls share the screen through <code>xdg-desktop-portal</code>,
 which hands the work to <code>xdg-desktop-portal-wlr</code> (D37). Both sessions set
@@ -4491,6 +4523,7 @@ all others, so <code>chora-tiling</code> tiles them.</p>
 ├── wallpaper.png                     # Ink with two glows
 ├── wallpaper-paper.png               # the same in Paper
 ├── chora-tiling-swayidle.service     # the lock while nobody is there and before sleep
+├── chora-tiling-polkit.service       # the window that asks for the password of an administrator
 ├── chora-tiling-kanshi.service       # the output profiles of the user
 ├── foot.ini                          # the terminal: JetBrains Mono, padding, the palette
 ├── fuzzel.ini                        # the launcher: opaque, the palette
@@ -4653,20 +4686,21 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   the panel open the menu of <code>power.sh</code>, the launcher in menu mode with the
   prompt "Power" and four words: Lock, Log out, Restart and Shut down (swaylock in the palette, with a notice when it does not start,
   the end of chora, or under uwsm <code>loginctl terminate-session "$XDG_SESSION_ID"</code>, or <code>loginctl terminate-user "$USER"</code> when
-  that is not set, <code>systemctl reboot</code>, <code>systemctl poweroff</code>).
+  that is not set, <code>systemctl reboot</code>, <code>systemctl poweroff</code>, with a notice when the system refuses).
   A session with no session bus shows no notice: the line goes to stderr.
   <code>Print</code> or <code>MOD+Print</code> takes a screenshot of the output and <code>MOD+Shift+s</code> of an
   area that slurp lets you select: <code>screenshot.sh</code> writes it to
   <code>Screenshots</code> in the folder that <code>xdg-user-dir PICTURES</code> names (else
-  <code>$XDG_PICTURES_DIR</code>, else <code>~/Pictures</code>), copies it with <code>wl-copy</code> when that is there and
-  names the file in a notice of <code>chora-notify</code> (<code>notify.show</code>, else <code>notify-send</code>). A click on
+  <code>$XDG_PICTURES_DIR</code>, else <code>~/Pictures</code>), names
+  the file in a notice of <code>chora-notify</code> (<code>notify.show</code>, else <code>notify-send</code>) and copies
+  it with <code>wl-copy</code> when that is there. A click on
   the notice opens the picture with <code>xdg-open</code>, in every look, and a notice says so when no
   program opens it (<code>open.sh</code>). grim is needed, and slurp for an area. Both scripts are found like the config
   files, <code>chora/tiling/</code> of the config directory first, then the flavor, and
   last the folder <code>shared</code> beside the flavors
   (<code>/usr/share/chora/flavors/shared</code>, or <code>$CHORA_SHARED_DIR</code>), which every
   look uses: it holds <code>power.sh</code>, <code>screenshot.sh</code>, <code>screencast.sh</code>, <code>mic.sh</code>,
-  <code>brightness.sh</code>, <code>open.sh</code>, <code>idle.sh</code> and <code>applications/</code> with
+  <code>brightness.sh</code>, <code>open.sh</code>, <code>idle.sh</code>, <code>polkit.sh</code> and <code>applications/</code> with
   the entries Chat with a helper, Screenshot and Screenshot of an area.
   A script that is in none of them is an error on stderr and a notice of
   <code>chora-notify</code> ("Power menu not installed", "Screenshot not installed";
@@ -4702,7 +4736,7 @@ profile mobile {
 </code></pre></div>
 <p>A copy of the directory in <code>~/.config/chora/flavors/tiling/</code> replaces it,
 also the configuration of waybar. The scripts of the folder <code>shared</code> still come from
-the package, unless <code>~/.config/chora/flavors/shared/</code> exists. <code>systemctl --user edit UNIT</code> changes a
+the package. <code>systemctl --user edit UNIT</code> changes a
 single unit. A user who enabled <code>waybar.service</code> of the waybar package
 gets a second panel; <code>systemctl --user disable waybar.service</code> ends it.</p>
 <h3 id="the-xp-flavor">The XP flavor<a class="headerlink" href="#the-xp-flavor" title="Permanent link">&para;</a></h3>
@@ -4714,6 +4748,7 @@ the style of Windows XP and one of the four looks of the daily driver
 ├── chora-xp.service             # chora-xp
 ├── chora-xp-notify.service      # chora-notify --assets .../assets/notify
 ├── chora-xp-swayidle.service    # the lock while nobody is there and before sleep
+├── chora-xp-polkit.service      # the window that asks for the password of an administrator
 ├── chora-xp-assistant.service   # chora-assistant, the xp folder by the rules of huds
 ├── chora-xp-xwayland.service    # xwayland-satellite, if installed
 ├── assets/notify/               # the XP folder of chora-notify, with a link to the fonts
@@ -5455,7 +5490,7 @@ that the file leaves out takes its default:</p>
 <tr>
 <td><code>launcher</code></td>
 <td><code>fuzzel</code></td>
-<td>Run in the start menu, and All Programs when no desktop file lists a program. With <code>fuzzel</code> alone, Run is a box in the look of XP that lists the installed programs in the language of the session, sorted by name, the settings page of a program at the end; text that matches no row finds programs by their keywords or runs as a command when its program is installed, and after any other text the list shows again under the row <code>Nothing found for "TEXT"</code>. Another command runs as it is</td>
+<td>Run in the start menu, and All Programs when no desktop file lists a program. With <code>fuzzel</code> alone, Run is a box in the look of XP that lists the installed programs in the language of the session, sorted by name, the settings page of a program at the end; text that only a keyword of a program knows shows no row, and Return then runs the program or lists those that have it; text that matches no row finds programs by their keywords or runs as a command when its program is installed, and after any other text the list shows again under the row <code>Nothing found for "TEXT"</code>. Another command runs as it is</td>
 </tr>
 <tr>
 <td><code>file_manager</code></td>

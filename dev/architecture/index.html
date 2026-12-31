@@ -2163,7 +2163,8 @@ enters, so a look with <code>follow_mouse</code> leaves the menu open.</p>
 <li><strong>Emergency reset.</strong> The core disconnects all plugins and ends their
   grace times. It revokes all grants, removes all effects and restores the
   default cameras. It puts all surfaces in a simple grid. This grid is the one layout in the core. It is hardcoded, so a broken
-  configuration cannot break it. The reset also changes the focus (see
+  configuration cannot break it. It closes each launcher and each menu that
+  holds the keyboard, also of a program that hangs. The reset also changes the focus (see
   <a href="#input-flow">Input flow</a>).</li>
 <li><strong>Session lock.</strong> The core enforces <code>ext-session-lock</code>. One client owns
   the lock; other clients cannot lock or unlock while it lives. While the
@@ -2210,7 +2211,12 @@ message. The caps of the IPC socket (16 connections per process, 128
 in total) and of the client sockets (16) bound the harm; the main
 Wayland socket has no cap. The core raises its limit of file descriptors
 to the most that the system allows. When it has none left all the same, a
-listener pauses for a second and tries again. Client sockets fix the name and the
+listener pauses for a second and tries again. A client that commits or
+renames its surfaces for two seconds without a pause holds up all others,
+so the core disconnects it. The Wayland backend reads each client until it
+has nothing left, so other requests without a pause still hold the core.
+The core also disconnects a client with more than 8192 surfaces. Client
+sockets fix the name and the
 capabilities of a client (D33, D40). The Wayland socket of a client
 socket offers the privileged protocols only with grants. Only the admin
 socket of <code>choractl</code> changes grants and makes client sockets (see <a href="../api/#client-sockets">API</a>).</p>
@@ -2222,7 +2228,10 @@ socket of <code>choractl</code> changes grants and makes client sockets (see <a 
   <code>wp-security-context-v1</code>. Those clients do not see the privileged
   protocols: the layer shell, the session lock, the input method, both
   foreign toplevel protocols, output management, both screencopy protocols
-  with their sources, the importer of <code>xdg-foreign</code>, and the security context manager itself.</li>
+  with their sources, the importer of <code>xdg-foreign</code>, both data control
+  protocols of clipboard tools, and the security context manager itself.
+  A client that connects while the session is locked does not see the data
+  control protocols either.</li>
 <li>The IPC methods <code>input.inject</code> and <code>screen.capture</code> need a <strong>grant</strong>
   of the user for the client name: <code>choractl grant NAME CAPABILITY</code>.
   A grant protects against mistakes of agents. It is no barrier against

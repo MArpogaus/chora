@@ -370,6 +370,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Other programs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-you-install-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you install by hand
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1289,6 +1306,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Other programs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-you-install-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you install by hand
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1379,7 +1413,8 @@ the experiments <code>chora-mc</code> and <code>chora-construct</code>.</p>
 <li>fontconfig: chora-mc looks up its font faces with it.</li>
 </ul>
 <p>Every look locks the screen with swaylock, and by itself with swayidle: after
-5 minutes and before sleep. Without them a closed lid opens to your windows.
+5 minutes and before sleep. swaylock has to be 1.8 or later: older ones do
+not say when the screen is locked, and nothing locks. Without them a closed lid opens to your windows.
 The tiling look also starts waybar, fuzzel, swaybg, kanshi and foot. The RPM
 recommends all but fuzzel.
 The terminal of the tiling look and of chora-mc needs foot 1.26 or later:
@@ -1387,10 +1422,6 @@ older versions do not know the sections for the colors of the themes.
 On Arch Linux, install them as optional dependencies:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>pacman<span class="w"> </span>-S<span class="w"> </span>--asdeps<span class="w"> </span>uwsm<span class="w"> </span>foot<span class="w"> </span>waybar<span class="w"> </span>swaybg<span class="w"> </span>swayidle<span class="w"> </span>swaylock<span class="w"> </span>kanshi
 </code></pre></div>
-<p>Notepad of the xp look opens a text editor with a window, for example
-mousepad (recommended by the packages); it never opens a terminal editor
-unless the setting <code>editor</code> names one. On Arch Linux: <code>sudo pacman -S
---asdeps mousepad</code>.</p>
 <p><a href="https://github.com/Vladimir-csp/uwsm">uwsm</a> is optional. The session
 "chora (uwsm)" shows on the login screen only when uwsm is installed.
 uwsm is not in Fedora 44; there the session "chora" is the way in.</p>
@@ -1400,6 +1431,87 @@ Inter. On Arch Linux, install <code>inter-font</code>.</p>
 Mono when a look names no font. The RPM recommends <code>dejavu-sans-fonts</code>,
 <code>dejavu-serif-fonts</code> and <code>dejavu-sans-mono-fonts</code>; on Arch Linux,
 install <code>ttf-dejavu</code>.</p>
+<h3 id="what-you-install-by-hand">What you install by hand<a class="headerlink" href="#what-you-install-by-hand" title="Permanent link">&para;</a></h3>
+<p>The packages choose no program for you where many serve. Install these
+yourself:</p>
+<table>
+<thead>
+<tr>
+<th>Program</th>
+<th>Without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a file manager; xp starts <code>thunar</code> unless <code>file_manager</code> in <code>chora-xp.yaml</code> names another</td>
+<td>My Documents, My Computer and <code>Super+e</code> of the xp look open nothing; a balloon says so</td>
+</tr>
+<tr>
+<td>a text editor with a window, for example <code>mousepad</code>; the setting <code>editor</code> of the xp look names another</td>
+<td>Notepad of the xp look does not open; a balloon says so. It never opens a terminal editor by itself</td>
+</tr>
+<tr>
+<td>a polkit agent, for example <code>lxqt-policykit</code> or <code>mate-polkit</code></td>
+<td>no window asks for the password of an administrator: mounting an internal disk or installing a package from a window is refused. chora cannot see this and shows no notice</td>
+</tr>
+<tr>
+<td><code>gnome-keyring</code></td>
+<td>Flatpak programs cannot keep their logins</td>
+</tr>
+<tr>
+<td><code>wf-recorder</code></td>
+<td>the screen does not record; a notice says so</td>
+</tr>
+</tbody>
+</table>
+<p>The RPM recommends the next ones, so <code>dnf</code> installs them with chora. Install
+them by hand on Arch Linux, or when you switched the recommended packages off:</p>
+<table>
+<thead>
+<tr>
+<th>Program</th>
+<th>Without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>swayidle</code>, <code>swaylock</code></td>
+<td>a closed lid opens to your windows, and Lock does not lock; a notice says so</td>
+</tr>
+<tr>
+<td><code>slurp</code></td>
+<td>no picture of an area of the screen; a notice says so</td>
+</tr>
+<tr>
+<td><code>grim</code></td>
+<td>no picture of the screen at all; a notice says so</td>
+</tr>
+<tr>
+<td><code>wl-clipboard</code></td>
+<td>the picture is in its file, not in the clipboard</td>
+</tr>
+<tr>
+<td><code>foot</code></td>
+<td>no terminal in the tiling look and in chora-mc</td>
+</tr>
+<tr>
+<td><code>waybar</code>, <code>jq</code></td>
+<td>no bar in the tiling look</td>
+</tr>
+<tr>
+<td><code>xwayland-satellite</code></td>
+<td>X11 programs do not start</td>
+</tr>
+<tr>
+<td><code>xdg-desktop-portal-wlr</code>, <code>xdg-desktop-portal-gtk</code></td>
+<td>no shared screen in a call, and no window to choose a file in Flatpak programs</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>thunar<span class="w"> </span>mousepad<span class="w"> </span>lxqt-policykit<span class="w"> </span>gnome-keyring<span class="w"> </span>wf-recorder<span class="w">    </span><span class="c1"># Fedora</span>
+sudo<span class="w"> </span>pacman<span class="w"> </span>-S<span class="w"> </span>thunar<span class="w"> </span>mousepad<span class="w"> </span>lxqt-policykit<span class="w"> </span>gnome-keyring<span class="w"> </span>wf-recorder<span class="w">      </span><span class="c1"># Arch Linux</span>
+</code></pre></div>
+<p>A polkit agent starts at the next login.</p>
 <h2 id="optional-user-import">Optional user import<a class="headerlink" href="#optional-user-import" title="Permanent link">&para;</a></h2>
 <p>The XP look can use pictures and fonts that you install yourself in the
 XDG data directory. chora does not ship them. Without them, the look

@@ -1954,7 +1954,7 @@ the LLM nor an instruction; so do the words and questions of the ACP agents.</p>
 <p>Mute: <code>voice.mute</code> has two separate switches. <code>mic: false</code>
 also switches the microphone of the machine on (<code>wpctl</code>), which the key
 <code>XF86AudioMicMute</code> may have switched off. A muted mic starts no turn
-by VAD, and no barge-in, and a mute drops the sentence in progress; PTT still records, because the key is an
+by VAD, and no barge-in, and a mute drops the sentence in progress. No sentence begins with sound from the muted time. PTT still records, because the key is an
 explicit request. A muted speaker plays no TTS and no earcons; the reply
 text still goes to <code>last_reply</code> and to the HUD.
 A restart of the agent turns no muted mic on. The file
@@ -2844,7 +2844,8 @@ per turn is not built; <code>tests/live-gate.sh</code> reads the log.</p>
 <p>With <code>record_dir</code>, each run writes a directory <code>DIR/YYYYMMDD-HHMMSS/</code>
 (mode 0700, its files 0600: a recording has the voice of the user):</p>
 <ul>
-<li><code>mic.wav</code>: all mic frames, 24 kHz, without gaps.</li>
+<li><code>mic.wav</code>: all mic frames, 24 kHz, without gaps; silence while the mic
+  is muted, also for the push-to-talk key.</li>
 <li><code>played.wav</code>: all played sound (earcons and replies), one piece after
   the other.</li>
 <li><code>events.jsonl</code>: one line per gate event and per played piece, with

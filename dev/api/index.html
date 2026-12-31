@@ -1792,7 +1792,7 @@ group deeper in the tree has no effect.</p>
 <tr>
 <td><code>id</code></td>
 <td>all</td>
-<td>stable id; ids of the form <code>s1</code>, <code>s2</code> belong to surfaces, and the core assigns them; <code>chora:inject</code> belongs to the injection mark of the core</td>
+<td>stable id, at most 1024 bytes; ids of the form <code>s1</code>, <code>s2</code> belong to surfaces, and the core assigns them; <code>chora:inject</code> belongs to the injection mark of the core</td>
 </tr>
 <tr>
 <td><code>owner</code></td>
@@ -1983,7 +1983,9 @@ pins the popup, and its drag keeps sending points outside the plane.</p>
 <p>The core runs the drag and drop of a client, without an icon; before, it
 cancelled every drag. Only the client under the real button press of the
 person can start a drag, with the serial of that press, while the button is
-down; a key press starts no drag. Injected input never
+down; a key press starts no drag. The keyboard enter of a window that the
+press brought into use carries the serial of the press, so a client that
+takes its newest serial, as GTK does, can start the drag too. Injected input never
 starts, moves or drops a drag: an injected button or move cancels one that
 runs. A lock, an emergency reset or another grab cancels a drag too. Every
 unconfined client that the drag crosses can read its data. Confined clients
@@ -2257,7 +2259,9 @@ cases:</p>
 <li>The owner sends <code>{"focus_node": {}}</code>.</li>
 <li>The node goes.</li>
 <li>Its client disconnects, also with <code>keep_nodes</code> or <code>resume</code>.</li>
-<li>The session locks.</li>
+<li>No connection of its owner subscribes to <code>node.key</code>: the keys go to the
+  surface until one does. A confined client loses the focus for good, so
+  it subscribes before it asks.</li>
 <li>A surface gets the focus, by a command or by the core.</li>
 </ul>
 <p>A layer surface that takes the keyboard exclusively, for example a
@@ -2265,7 +2269,9 @@ launcher, gets the keys before the node. The node keeps the focus under
 it: <code>focus.node</code> tells no node while the layer has the keys and the node
 again when the layer goes, so a look that holds the keyboard with a node
 asks <code>scene.query</code> with the filter <code>focused</code> before it says that it lost
-it (kit <code>Focus::refresh_node</code>, I3). Some layer surfaces take the
+it (kit <code>Focus::refresh_node</code>, I3). A lock of the session does the same:
+no key reaches the node behind it, and the unlock gives the keyboard
+back. Some layer surfaces take the
 keyboard on demand, for example the search field of a panel. A click on
 such a surface ends the focus of the node and gives it the keyboard. When
 the surface goes, the node gets the keyboard back, as a focused surface
@@ -2540,7 +2546,8 @@ the choice of the window manager of a new window (see
 <a href="#window-managers">Window managers</a>), and as the act of the person that
 an activation token carries, so that a token minted after an injected
 <code>Super+a</code> gives the chat field the keyboard, and for a drag, which stays
-on the screen or behind the pane where it started. The <code>pointer.pressed</code> of
+on the screen or behind the pane where it started. Injected input also moves
+and drops the drag and drop of a client there. The <code>pointer.pressed</code> of
 such a press on a node has no <code>injected</code>, so a gate can click the
 answer button of a question. It also turns off the rule that no input was injected
 since the press, as every input of a gate is injected. The core logs a
@@ -2661,7 +2668,7 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 </tr>
 <tr>
 <td><code>focus.node</code></td>
-<td>a node took the keyboard with <code>focus_node</code>, or no node has it any more (its client let go, a click, the lock, its client went): <code>node</code> and its <code>owner</code>, or both <code>null</code>. The focused surface stays, so a window manager whose window is that surface learns here that another client holds the keys meanwhile, and says so in <code>state.get</code> (one holder, I3).</td>
+<td>a node took the keyboard with <code>focus_node</code>, or no node has it any more (its client let go, a click, the lock until the unlock, its client went): <code>node</code> and its <code>owner</code>, or both <code>null</code>. The focused surface stays, so a window manager whose window is that surface learns here that another client holds the keys meanwhile, and says so in <code>state.get</code> (one holder, I3).</td>
 </tr>
 <tr>
 <td><code>surface.requested</code></td>
@@ -3016,7 +3023,8 @@ rejected transaction carries <code>{"command": INDEX}</code> in <code>data</code
 position of the failed command in the transaction.</p>
 <p>A request is one line of at most 1 MiB (<code>MAX_LINE</code>). The core reads a
 longer line to its end, answers it with code 6 and the id <code>null</code>, and
-closes the connection. The core holds at most 8 MiB (<code>MAX_OUTPUT</code>) of
+closes the connection. The core works on the requests of a connection for
+about 50 ms in a turn, then the others have theirs. It holds at most 8 MiB (<code>MAX_OUTPUT</code>) of
 answers and events that a connection did not read yet; a connection that
 passes this limit closes, so a client reads its socket while it waits. An
 answer that does not fit, for example of a query of all nodes, fails with
@@ -3380,7 +3388,8 @@ socket, with these exceptions:</p>
   name.</li>
 <li>The input method needs the grant <code>input.inject</code>.</li>
 <li>Output management, the session lock, both foreign toplevel protocols,
-  the importer of <code>xdg-foreign</code>, the security context manager, idle inhibit and idle notify are not
+  the importer of <code>xdg-foreign</code>, both data control protocols, the security
+  context manager, idle inhibit and idle notify are not
   offered. On Wayland the client cannot lock the session, list the
   windows, control the windows of others, open a socket of its own or
   keep the screen awake. On <code>ipc.sock</code>, <code>focus_node</code> and <code>focus</code> take the
@@ -3405,7 +3414,7 @@ A recreate with changed capabilities disconnects it, and so does the
 emergency reset. Its frames of screencopy and image capture that wait
 then get nothing. Its socket closes at its next request. Its windows carry the name: a query shows it in
 <code>surface.client</code>. It reads the clipboard only while it has the keyboard
-focus, as every Wayland client does.</p>
+focus: the protocols of clipboard tools are hidden from it.</p>
 <p>A container that mounts only its client directory cannot take another
 name or give itself capabilities.</p>
 <h2 id="programs">Programs<a class="headerlink" href="#programs" title="Permanent link">&para;</a></h2>
