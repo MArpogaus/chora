@@ -287,7 +287,7 @@ impl Change {
                 let value = match store.set_system(key, value) {
                     Ok(value) => value,
                     Err(err) => {
-                        not_saved(&mut look.runtime().conn);
+                        not_saved(&mut look.runtime().conn, "settings.yaml");
                         return Err(err);
                     }
                 };
@@ -300,14 +300,13 @@ impl Change {
     }
 }
 
-/// Tells the person that a choice in the list is not in the file of the
-/// system, and so in no look.
-fn not_saved(conn: &mut Conn) {
+/// Tells the person that a choice is not in the settings file `file`.
+pub fn not_saved(conn: &mut Conn, file: &str) {
     let shown = Notice {
         app: "settings",
         icon: "",
         summary: Word::NotSaved.text(Language::of_session()),
-        body: "settings.yaml",
+        body: file,
         expire_ms: -1,
         urgency: Urgency::Normal,
     };
