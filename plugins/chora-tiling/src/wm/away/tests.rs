@@ -62,6 +62,18 @@ fn a_window_that_the_person_moved_meanwhile_stays() {
     assert_eq!(place(&wm, "edit"), on("A", 8));
 }
 
+/// A floating window that the person dragged on the laptop.
+#[test]
+fn a_floating_window_that_the_person_dragged_stays() {
+    let mut wm = desk();
+    wm.act(&Own::ToggleFloating);
+    wm.remove_output("B");
+    let window = wm.windows.iter_mut().find(|w| w.id == "edit").unwrap();
+    window.at = Some([20, 10]);
+    wm.set_output("B", B, B);
+    assert_eq!(place(&wm, "edit"), on("A", 1));
+}
+
 /// The dock gives the monitor another connector; at home another monitor
 /// has the one that it had.
 #[test]

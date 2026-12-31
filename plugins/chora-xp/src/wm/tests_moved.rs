@@ -978,6 +978,7 @@ mod output {
         placed(&mut wm, "here", [50, 60], [300, 200]);
         placed(&mut wm, "plain", [3000, 900], [600, 400]);
         placed(&mut wm, "large", [1300, 20], [2000, 1200]);
+        placed(&mut wm, "over", [3700, 1300], [600, 400]);
         placed(&mut wm, "max", [1400, 100], [500, 300]);
         placed(&mut wm, "full", [1500, 200], [500, 300]);
         wm.toggle_maximize("max");
@@ -1002,6 +1003,13 @@ mod output {
         comes(&mut wm, "Y", [1280, 0], [2560, 1440]);
         placed(&mut wm, "plain", [1380, 100], [600, 400]);
         goes(&mut wm, "Y");
+        wm.start_resize(
+            "plain",
+            chora_kit::wm::resize::Edges::default(),
+            [0; 4],
+            [0.0, 0.0],
+        );
+        wm.resize = None;
         comes(&mut wm, "Y", [-2560, 0], [2560, 1440]);
         assert_eq!(wm.windows[0].pos, [-2460, 100]);
     }
@@ -1023,6 +1031,7 @@ mod output {
             ..Default::default()
         };
         wm.start_resize("sized", right, from, [0.0, 0.0]);
+        wm.pull_resize([50.0, 0.0]);
         wm.resize = None;
         wm.forget("closed");
         wm.toggle_maximize("maxed");
