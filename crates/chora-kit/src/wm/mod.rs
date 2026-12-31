@@ -16,4 +16,4 @@ pub mod open;
 pub mod resize;
 pub mod state;
 
-pub use book::{Book, Change, Created, Origin, Phase, Why};
+pub use book::{Book, Change, Created, LATE, Origin, Phase, Why};
