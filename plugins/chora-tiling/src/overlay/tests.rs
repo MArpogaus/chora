@@ -428,6 +428,35 @@ fn the_key_list_and_the_open_chat_do_not_overlap() {
     }
 }
 
+/// The chat grew under the open list, or left it beside a room that was
+/// free again.
+#[test]
+fn the_open_key_list_follows_the_width_of_the_chat() {
+    let (mut tiling, log) = on_fake_core("keys-chat-follows");
+    let full = [0, 0, 2560, 1440];
+    tiling.wm.set_output("X", [0, 48, 2560, 1392], full);
+    let mut chat = |x: i32, open: bool| {
+        let told = chora_scene::Event::Emitted {
+            event: "assistant.chat".into(),
+            client: "assistant".into(),
+            data: json!({"output": "X", "open": open, "rect": [x, 56, 2560 - x, 1376]}),
+        };
+        tiling.handle(told).unwrap();
+        if !tiling.keys_open() {
+            tiling.toggle_keys().unwrap();
+        }
+        list_sides(&log)
+    };
+    for (x, open, room) in [
+        (2100, true, 2100.0),
+        (1900, true, 1900.0),
+        (1900, false, 2560.0),
+    ] {
+        let (left, right) = chat(x, open);
+        assert!((left + right - room).abs() < 4.0, "{room}: {left} {right}");
+    }
+}
+
 /// Where the panel of the key list was drawn from left to right, in the
 /// pixels of the output.
 fn list_sides(log: &chora_kit::testing::Log) -> (f64, f64) {
@@ -438,10 +467,10 @@ fn list_sides(log: &chora_kit::testing::Log) -> (f64, f64) {
             .iter()
             .filter_map(|line| line.strip_prefix("scene.apply "));
         let sent = sent.map(|sent| serde_json::from_str::<Value>(sent).unwrap());
-        let mut commands = sent.flat_map(|sent| {
+        let commands = sent.flat_map(|sent| {
             serde_json::from_value::<Vec<Command>>(sent["commands"].clone()).unwrap()
         });
-        let found = commands.find_map(|command| match command {
+        let found = commands.rev().find_map(|command| match command {
             Command::Create { id, props, .. } if id == node => Some(props),
             _ => None,
         });
