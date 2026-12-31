@@ -141,7 +141,7 @@ fn start(
     region: Option<[i32; 4]>,
 ) {
     let target = Output::from_resource(output)
-        .filter(|output| !state.is_virtual(output))
+        .filter(|output| state.is_screen(output))
         .and_then(|output| {
             let area = part(&output, region)?;
             let transform = output.current_transform();
