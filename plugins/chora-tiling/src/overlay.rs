@@ -2,7 +2,8 @@
 
 use crate::{
     ANSWER_CHECK, Action, CHIP_TIME, HINT_AGAIN, HINT_TIME, PANEL_UNIT, THEME_CHECK, Tiling,
-    WALLPAPER_UNIT, card::CARD, config::Own, dress, keys, layout::Layout, theme, wm::OutputTags,
+    WALLPAPER_UNIT, card::CARD, config::Own, dress, keys, layout::Layout, strip::STRIP, theme,
+    wm::OutputTags,
 };
 use chora_kit::{
     actions::System,
@@ -390,6 +391,20 @@ impl Tiling {
             }])?;
         }
         Ok(())
+    }
+
+    /// Takes away the chip, the sheets and the strip that the core kept from
+    /// a tiling which crashed: nothing would close them, and the next ones
+    /// have the same names.
+    pub(super) fn clear_kept(&mut self, kept: &[Value]) -> Result<(), ClientError> {
+        let old = [keys::CHIP, keys::KEYS, CARD, STRIP]
+            .into_iter()
+            .filter(|id| kept.iter().any(|node| node["id"] == *id));
+        let gone = old.map(|id| Command::Remove {
+            id: id.into(),
+            to: None,
+        });
+        self.apply(gone.collect())
     }
 
     /// Shows the key list when it is hidden, and hides it when it shows.

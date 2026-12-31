@@ -25,7 +25,7 @@ use crate::{
 };
 
 /// The group of the strip.
-const STRIP: &str = "tiling-strip";
+pub(super) const STRIP: &str = "tiling-strip";
 
 /// How far the pointer goes from the press before the strip shows: a press
 /// that is no drag shows nothing.
