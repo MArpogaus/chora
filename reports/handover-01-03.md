@@ -45,6 +45,8 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 
 ## Decided by the session, tell me if it is wrong
 - The voice agent hears nothing and does nothing at a locked screen.
+- In construct a new window leaves the keyboard with the window that you clicked. Before, it gave the keys to the walk (decision D116 of an earlier
+  session), and who typed on lost the words and walked the camera away.
 - In construct a window always gets a pane; "No room in view" is only for the overlay.
 - Retired keys of rc.3 are ignored and named in a notice.
 - The rule of 3 seconds above, in all four looks.
