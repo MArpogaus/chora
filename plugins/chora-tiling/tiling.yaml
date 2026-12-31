@@ -166,8 +166,7 @@ bindings:
   MOD+space: {run: chora-tiling --launch fuzzel}
   MOD+r: {run: chora-tiling --launch fuzzel}
   MOD+a: {run: chora-chat}
-  # swayidle of the tiling flavor runs swaylock on this request
-  MOD+Shift+Escape: {run: loginctl lock-session}
+  MOD+Shift+Escape: {run: chora-tiling --launch power lock}
   # The power menu: Lock, Log out, Restart, Shut down.
   MOD+Shift+e: {run: chora-tiling --launch power}
   # A screenshot of the output, or of an area, in ~/Pictures/Screenshots and

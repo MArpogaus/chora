@@ -170,7 +170,7 @@ fn program_words(action: &Action, de: bool) -> Option<String> {
         "chora-tiling --launch foot" => System::Terminal,
         "chora-tiling --launch fuzzel" => System::Launcher,
         chora_kit::launcher::HELPER_PROGRAM => System::Chat,
-        "loginctl lock-session" => System::Lock,
+        "chora-tiling --launch power lock" | "loginctl lock-session" => System::Lock,
         "chora-tiling --launch power" => System::Power,
         "chora-tiling --launch screenshot" => System::Screenshot,
         "chora-tiling --launch screenshot area" => {
