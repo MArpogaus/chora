@@ -992,7 +992,8 @@ those keys `Vol+ Vol-`, with the words "Volume up or down", and `Mute`,
 `input.grab-any`, so the key list is on `Super+?`.
 
 A program that asks for the full screen, as a video or a browser on `F11`
-does, gets the whole output: the header, the footer and the column go. The
+does, gets the whole output: the header, the footer and the column go. When
+it names another screen of mc, its page goes there first. The
 column comes back beside the window while the chat, a question, the settings
 or the full key list stands in it. The program ends the full screen, and so
 does a turn of the page. A docked program fills its region.

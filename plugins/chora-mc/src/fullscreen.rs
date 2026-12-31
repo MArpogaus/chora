@@ -104,7 +104,11 @@ impl Mc {
         &mut self,
         surface: &str,
         request: SurfaceRequest,
+        output: Option<&str>,
     ) -> Result<(), ClientError> {
+        if request == SurfaceRequest::Fullscreen {
+            self.goes_to(surface, output);
+        }
         let page = self.windows.iter().find(|(_, s)| *s == surface);
         let page = page.map(|(name, _)| name.clone());
         if page.is_none() && !self.docks.values().any(|s| s == surface) {
