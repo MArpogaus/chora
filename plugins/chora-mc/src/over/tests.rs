@@ -28,6 +28,7 @@ fn takes(mc: &mut Mc, size: [i32; 2]) {
         size: Some(size),
         decoration: None,
         parent: None,
+        fixed: false,
     })
     .unwrap();
 }

@@ -270,6 +270,7 @@ impl State {
                 token: activation.map(|a| a.token),
                 asked,
                 parent,
+                fixed: info.fixed,
             });
             self.send_early_requests(&id);
         }
@@ -331,13 +332,13 @@ impl State {
             return;
         }
         let info = self.surface_info(id);
-        let resized = self
+        let reshaped = self
             .scene
             .node(id)
             .and_then(|n| n.surface.as_ref())
-            .is_some_and(|old| old.size != info.size);
+            .is_some_and(|old| old.size != info.size || old.fixed != info.fixed);
         self.scene.set_surface_info(id, info);
-        if resized {
+        if reshaped {
             self.note_change(id.to_owned());
         }
     }
@@ -351,6 +352,7 @@ impl State {
             size: info.size,
             decoration: info.decoration,
             parent: self.parent_of(toplevel),
+            fixed: info.fixed,
         });
     }
 

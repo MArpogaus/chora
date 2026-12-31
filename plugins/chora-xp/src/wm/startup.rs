@@ -213,6 +213,7 @@ impl Wm {
                 token: None,
                 asked: false,
                 parent: self.kept.get(&node.id).and_then(|k| k.parent.clone()),
+                fixed: info.fixed,
             };
             let changes = self.book.claim(&node.id, node.to.as_deref(), None);
             self.settle(changes, Some(&facts))?;

@@ -117,6 +117,8 @@ pub struct Created {
     /// The surface of its xdg parent (a dialog, or a window that the app
     /// of another window opened as its child).
     pub parent: Option<String>,
+    /// Whether it cannot change its size.
+    pub fixed: bool,
 }
 
 impl Created {
@@ -133,6 +135,7 @@ impl Created {
                 token,
                 asked,
                 parent,
+                fixed,
                 ..
             } => Some(Self {
                 surface: surface.clone(),
@@ -143,6 +146,7 @@ impl Created {
                 token: token.clone(),
                 asked: *asked,
                 parent: parent.clone(),
+                fixed: *fixed,
             }),
             _ => None,
         }

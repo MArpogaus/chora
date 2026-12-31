@@ -281,6 +281,10 @@ pub struct SurfaceInfo {
     /// (D33).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client: Option<String>,
+    /// Whether the smallest and the largest size of the window are one, so
+    /// that it cannot change its size.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fixed: bool,
 }
 
 /// One element of the scene.

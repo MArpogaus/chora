@@ -39,6 +39,7 @@ fn a_dialog_keeps_its_size_in_the_middle_of_its_page() {
             size: Some(size),
             decoration: None,
             parent: Some("s1".into()),
+            fixed: false,
         })
         .unwrap();
         mc.window_box(&page).unwrap()
@@ -82,6 +83,7 @@ fn a_dialog_that_names_its_parent_late_is_one() {
             size,
             decoration: None,
             parent: parent.map(Into::into),
+            fixed: false,
         })
         .unwrap();
         said.lock().unwrap().last().cloned()

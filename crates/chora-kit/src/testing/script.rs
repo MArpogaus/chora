@@ -226,6 +226,7 @@ pub fn created_by(id: &str, app_id: &str, to: Option<&str>, token: Option<&str>)
         token: token.map(Into::into),
         asked: false,
         parent: None,
+        fixed: false,
     }
 }
 
@@ -265,6 +266,7 @@ pub fn created_child(id: &str, parent: &str) -> Event {
             token,
             asked,
             parent: Some(parent.into()),
+            fixed: false,
         },
         other => other,
     }

@@ -61,6 +61,7 @@ impl Wm {
                 size,
                 decoration,
                 parent,
+                ..
             } => {
                 let mut commands = self.reparent(&surface, parent);
                 commands.extend(self.redecorate(&surface, decoration));
