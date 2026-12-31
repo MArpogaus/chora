@@ -227,7 +227,12 @@ impl Tiling {
         done
     }
 
+    /// Shows or hides the pill. The pointer also leaves a seam whose screen
+    /// went, and its nodes with it.
     fn show_pill(&mut self, output: &str, shows: bool) -> Result<(), ClientError> {
+        if !self.seams.made.contains(output) {
+            return Ok(());
+        }
         let [r, g, b] = theme::channels(&self.colors.muted);
         self.apply(vec![Command::Update {
             id: pill_of(output),

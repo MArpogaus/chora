@@ -131,3 +131,20 @@ fn a_restart_keeps_the_seam() {
     let shown = |c: &Value| c["update"]["id"] == GROUP && c["update"]["props"]["visible"] == true;
     assert!(sent.iter().any(shown));
 }
+
+/// The pointer leaves a seam as its screen goes: the nodes went, and the
+/// core refused the update of the pill.
+#[test]
+fn the_pill_of_a_screen_that_went_is_left_alone() {
+    let (mut tiling, methods) = with_tiles("seam-gone", 2);
+    pointer(&mut tiling, "pointer.entered", [200.0, 150.0]);
+    tiling.wm.remove_output("X");
+    tiling.relayout().unwrap();
+    commands(&methods);
+    send(&mut tiling, json!({"event": "pointer.left", "node": NODE}));
+    let sent = commands(&methods);
+    assert!(
+        sent.iter().all(|c| c["update"]["id"] != "tsm-X"),
+        "{sent:?}"
+    );
+}
