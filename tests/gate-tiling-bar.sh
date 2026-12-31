@@ -107,6 +107,13 @@ chip_centred() {
     [ -z "$chipw" ] && chipw=$gw
     [ "$gw" = "$chipw" ] || fail "the layout chip is $gw wide with $1, $chipw with tile"
 }
+chip_shows() {
+    ctl capture --output HEADLESS-1 "$shot" >/dev/null 2>&1 || return 1
+    python3 -I "$repo/tests/chip-gaps.py" "$shot" "${chip[@]}" >/dev/null 2>&1
+}
+bar=$(date +%s%N)
+until_ok chip_shows 40 || fail "the bar stands and has no layout chip $((($(date +%s%N) - bar) / 1000000)) ms later"
+echo "the layout chip $((($(date +%s%N) - bar) / 1000000)) ms after the check of the islands"
 chip_centred tile
 isend=$(for x in $(seq 160 600); do [ "$(pixel "$shot" "$x" 24)" = "$bg" ] && { echo "$x"; break; }; done)
 for layout in tile_left fair spiral max; do
