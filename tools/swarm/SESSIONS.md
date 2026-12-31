@@ -65,3 +65,10 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - text-size: row runs away, title and date in mc, chat and notice over the settings. services: Power menu closes by a click beside it (mc, construct).
 - outputs: walk of construct, seeds 51-62 by hand, 71-78 with the unit. render: sleep at rest (not to dev). All drafts by 01-01 14:00, last 20:00.
 - Replays on one SHA of 01-01: programs-space (slow starts, Paul's two), programs-flat (Rolf), scale (1 to 4, 11), construct (Tomas, Mira), tiling (Una, Beatrix, Jon).
+
+## Orders of 12-31, 13:30 UTC (second wave; base 92147db12, tip of the session branch)
+- programs-space: slow starts, dialogs in mc, Paul. programs-flat: Rolf, Ben, a new person each in xp and tiling. scale: points 1 to 4 and 11, Vera, Karl. clients: late and bad clients.
+  long-runs: F3, F3b, F2, then 90 minutes each. All only report, last 01-01 16:00 (long-runs 18:00).
+- construct (Tomas, Mira; swarm/construct-6), tiling (Una, Beatrix, Jon; swarm/tiling-6), mc (mc-day; swarm/mc-5), outputs (seeds; swarm/outputs-7): may draft, last 01-01 20:00.
+- F3 and F3b of the long runs: repaired by fdae7b721, on dev since group 9 to 12.
+- Rest: input, render (swarm/render-sleep waits for the owner), ipc, session, xp, services, text-size, space-two, clipboard, rest, desk, tiling-day, faults (01-02), install (01-02), agents-api, performance.
