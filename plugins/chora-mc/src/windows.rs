@@ -401,6 +401,7 @@ impl Mc {
         self.back_to_the_program(surface);
         self.dialogs.remove(surface);
         self.behind.remove(surface);
+        self.late_goes(surface);
         self.large.remove(surface);
         self.app_ids.remove(surface);
         if self.fitting.remove(surface).is_some() {

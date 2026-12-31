@@ -225,3 +225,29 @@ fn a_click_on_the_notice_of_a_late_window_goes_there() {
     mc.click_notice("4");
     assert_eq!(sees(&mc), "box");
 }
+
+/// One start said twice that it is open.
+#[test]
+fn one_notice_tells_of_a_late_window_and_its_box() {
+    let (_mc, core) = blocked("late-notice");
+    let shown = || {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let of = |call: &&serde_json::Value| call["method"] == chora_kit::notice::SHOW;
+        model.called.iter().filter(of).cloned().collect::<Vec<_>>()
+    };
+    assert_eq!(shown().len(), 1, "{:?}", shown());
+}
+
+/// The picture that an office program shows while it loads came late and
+/// went, and its notice said on that it is open on page 7.
+#[test]
+fn the_notice_of_a_window_goes_with_the_window() {
+    let (mut mc, core) = blocked("late-picture");
+    let surface = "slow".into();
+    mc.event(Event::SurfaceDestroyed { surface }).unwrap();
+    let model = core.model();
+    let model = model.lock().unwrap();
+    let closed = (model.called.iter()).find(|c| c["method"] == chora_kit::notice::CLOSE);
+    assert_eq!(closed.unwrap()["params"]["id"], 4);
+}
