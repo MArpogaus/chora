@@ -76,7 +76,7 @@ COSMETIC
 ## All looks and shared doors
 
 MINOR
-- The program list (fuzzel 1.14.0, the same in sway): after the wheel moved the selection to rows that do not show yet, the list still shows the old rows, and a click on a row does nothing or starts another entry. Type a part of the name, or press Escape and open the list again.
+- With fuzzel older than 1.15.1 a click in the program list after the wheel can start another program than the one under the pointer, or do nothing. This is a fault of fuzzel: 1.14.0 and 1.15.0 have it in sway too, and 1.15.1 has it no more. Fedora 44 has 1.14.0. With an older one, type a part of the name after the wheel, or move the pointer to another row before the click.
 - sh-12: the question card shows no time left; xp and mc add no transcript line after an answer.
 - sh-14: the mute state has no word in tiling and xp (a dot or red sign only).
 - sh-15: Esc differs between looks; the keys sheet is blocked while the chat is open.
