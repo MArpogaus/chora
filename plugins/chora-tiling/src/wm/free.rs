@@ -26,9 +26,7 @@ impl Wm {
             return;
         };
         let free = window.size.filter(|_| floats && !window.fills());
-        let full = window.fullscreen;
         change(window);
-        window.filled &= window.fullscreen == full;
         if window.fills() {
             window.free = window.free.or(free);
         }
