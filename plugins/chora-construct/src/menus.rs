@@ -44,7 +44,8 @@ impl Construct {
         let percent = config.common.system.appearance.percent();
         let file = style(config.theme(), percent).write(PROGRAM);
         let terminal = self.settings.value.terminal();
-        menu::themed(PROGRAM, file.as_deref(), &terminal, command)
+        let command = menu::themed(PROGRAM, file.as_deref(), &terminal, command);
+        menu::from_door(command, self.rt.door())
     }
 }
 
