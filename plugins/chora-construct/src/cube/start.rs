@@ -167,7 +167,11 @@ impl Construct {
     /// show the cube again when its window manager still runs on them, as
     /// after a crash; else they go. A window of that manager may have the
     /// focus already, which no `focus.changed` tells a new construct.
-    pub(crate) fn reopen_left_cube(&mut self) -> Result<(), ClientError> {
+    /// The cube stands as it `stood`, else before the person.
+    pub(crate) fn reopen_left_cube(
+        &mut self,
+        stood: Option<&super::Stood>,
+    ) -> Result<(), ClientError> {
         let outputs = self.rt.all_outputs()?;
         let left: Vec<String> = (outputs.into_iter())
             .filter(|o| o.is_virtual == Some(true) && o.owner.as_deref() == Some(crate::NAME))
@@ -191,6 +195,9 @@ impl Construct {
         let mut host = self.host(left.clone(), None, (&manager, &command), shape);
         host.health.fill(Health::Up);
         host.fill = super::Fill::Gone;
+        if let Some(stood) = stood {
+            host.stand_as(stood);
+        }
         let mut commands = vec![create(CUBE, NodeKind::Group, PANES, PropsUpdate::default())];
         commands.extend(self.face_nodes(&left, &host.shape));
         commands.extend(self.edge_nodes());
