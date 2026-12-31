@@ -319,6 +319,8 @@ pub struct Wm {
     front: usize,
     /// Whether xp joined beside another look and has had no keys since.
     arrival: Arrival,
+    /// The look that ended and whose claim the core still keeps.
+    look_ended: Option<String>,
     /// The outputs as the windows see them, in the order of the taskbars.
     screens: Screens,
     drag: Option<Drag>,
