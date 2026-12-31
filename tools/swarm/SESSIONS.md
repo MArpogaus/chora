@@ -90,6 +90,8 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 19:28: this machine was restarted at about 19:15 and dockerd went with it: the first round of group 21 is void (no container). Unit tests before it: 4629, one known red.
+  Started again: `(setsid nohup dockerd --data-root /tmp/xr/docker >> /tmp/xr/dockerd.log 2>&1 &)`, `docker start chora-fedora`. A round stops now when its build fails.
 - 19:25: PACKAGE of dev (306167710): `chora-0.9.0-rc.4-1.7465.g306167710.fc44`; dnf takes it as an update of the package without a number, `rpm -V` is silent, tiling, xp,
   construct and mc start from it as a user. Again on 01-02 with `tools/package-round.sh hold/gNN` (new, not run as a whole yet). Not covered: dnf with its repositories, Arch.
 - 19:05: dev's own run on 306167710 is green, 51 of 51. Cost over ten pairs: 67.5 new, 67.8 old, so equal. The package builds from a clone with the whole history
