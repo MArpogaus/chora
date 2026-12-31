@@ -243,7 +243,8 @@ impl Construct {
             && window.parent.is_none()
             && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
         let inherits = pane.is_none() && !launched && self.follows_a_splash(window);
-        let force = pane.is_some() || launched || inherits;
+        let asked = pane.is_none() && self.goes_along(window);
+        let force = pane.is_some() || launched || inherits || asked;
         if free && !force && !self.overlay && self.face_takes() {
             return self.hand_to_the_faces(surface);
         }
@@ -253,7 +254,7 @@ impl Construct {
             if launched && self.stood_back_at_a_cube() {
                 return self.launch_onto_the_face(surface);
             }
-            if by_key || launched || inherits {
+            if by_key || launched || inherits || asked {
                 return self.fly_into_started(window);
             }
             if self.flown.is_some() || self.in_a_face() {
@@ -261,6 +262,13 @@ impl Construct {
             }
         }
         Ok(())
+    }
+
+    /// Whether the person opened a window from another program, as with a
+    /// double click on a file, and is not where no window takes them from.
+    fn goes_along(&self, window: &chora_kit::wm::Created) -> bool {
+        let new = window.asked && window.parent.is_none();
+        new && self.moving.is_none() && !self.is_elsewhere()
     }
 
     /// Whether the person is in a face, or on the way there, and its

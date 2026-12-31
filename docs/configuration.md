@@ -1142,7 +1142,8 @@ that the person opens with `Super+t`, `Super+space` or the launcher, a
 pane of a construct file and a choice in the window list come also when
 the view is full: beside the panes in the way or, with no room there,
 round the person at `pane_distance`. The camera flies into the
-pane of a window that the person opened, so that it shows at 1:1 and
+pane of a window that the person opened, also from another program, as
+with a double click on a file, so that it shows at 1:1 and
 has the keyboard; the fly-out key leaves it. A dialog stands before
 the window that opened it, at the size that it chooses, also when the view
 is full. It takes the camera and the keyboard, unless the person is in
