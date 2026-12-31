@@ -138,8 +138,8 @@ pub(super) fn clock_gives_way(end: &mut [(&Item, f64, f64)], over: f64) -> Vec<C
 }
 
 /// Cuts the text of an item to a share of its letters from the front, by
-/// whole words: a date gives up its weekday first and keeps its time. The
-/// last word stays, however narrow the room.
+/// whole words: a date gives up its weekday first, then its day with the
+/// month, and keeps its time. The last word stays, however narrow the room.
 pub(super) fn shorten_front(item: &Item, share: f64) -> Command {
     let text = item.props.text.as_deref().unwrap_or_default();
     let count = text.chars().count();
@@ -147,7 +147,13 @@ pub(super) fn shorten_front(item: &Item, share: f64) -> Command {
     let mut rest = text;
     while rest.chars().count() > keep {
         match rest.split_once(char::is_whitespace) {
-            Some((_, tail)) if !tail.trim().is_empty() => rest = tail.trim_start(),
+            Some((day, tail)) if !tail.trim().is_empty() => {
+                rest = tail.trim_start();
+                let day = day.trim_end_matches('.').parse::<u8>().is_ok();
+                if let Some((_, time)) = rest.split_once(char::is_whitespace).filter(|_| day) {
+                    rest = time.trim_start();
+                }
+            }
             _ => break,
         }
     }
@@ -304,5 +310,28 @@ mod tests {
         assert_eq!(column_width(12.0, 28.0, 1920.0), 448.0);
         assert_eq!(column_width(12.0, 28.0, 1440.0), 364.0);
         assert_eq!(column_width(12.0, 28.0, 800.0), 336.0);
+    }
+
+    /// A date that gives way kept its month without its day: "DECEMBER
+    /// 09:10". The weekday goes, then the day with its month.
+    #[test]
+    fn a_date_gives_up_its_day_with_its_month() {
+        let date = "THURSDAY 31 DECEMBER  09:10";
+        let text = |share: f64| {
+            let props = PropsUpdate {
+                text: Some(date.into()),
+                ..PropsUpdate::default()
+            };
+            let item = Item::text("clock".into(), 0, props, true);
+            let Command::Update { props, .. } = shorten_front(&item, share) else {
+                unreachable!()
+            };
+            props.text.unwrap()
+        };
+        assert_eq!(text(1.0), date);
+        assert_eq!(text(0.7), "31 DECEMBER  09:10");
+        for share in [0.6, 0.5, 0.3, 0.0] {
+            assert_eq!(text(share), "09:10", "{share}");
+        }
     }
 }
