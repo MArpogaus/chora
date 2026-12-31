@@ -265,7 +265,7 @@ impl Mc {
         clippy::cast_sign_loss,
         reason = "a few columns"
     )]
-    pub(crate) fn place(&self, name: &str, panel: &Panel) -> Option<[f64; 4]> {
+    fn cell_place(&self, name: &str, panel: &Panel) -> Option<[f64; 4]> {
         let scene = self.scenes.get(name)?;
         let geo = self.geometry(name)?;
         let config = &self.settings.value;
@@ -401,6 +401,28 @@ impl Mc {
         (top + ((h - top) / line).floor() * line).clamp(0.0, h)
     }
 
+    /// The box of a panel: that of its cells. One that stands alone on its
+    /// page is as high as its lines when they need more, so that the page
+    /// scrolls to the last one.
+    pub(crate) fn place(&self, name: &str, panel: &Panel) -> Option<[f64; 4]> {
+        let [x, y, w, h] = self.cell_place(name, panel)?;
+        let alone = self.scenes.get(name)?.panels.len() == 1;
+        let need = if alone {
+            self.lines_need(panel, [y, w])
+        } else {
+            0.0
+        };
+        Some([x, y, w, h.max(need)])
+    }
+
+    /// The height that the lines of a panel at `y` with the width `w` take,
+    /// the lift of the first baseline included.
+    fn lines_need(&self, panel: &Panel, [y, w]: [f64; 2]) -> f64 {
+        let body = self.ty("body", panel.style.as_ref());
+        let top = self.lines_top(panel);
+        self.lift(y, top, &body) + self.text_height(panel, w) - top
+    }
+
     /// How far the content of a panel reaches down from the top of its
     /// box: its lines and their lift, at most the height of the box.
     fn extent(&self, name: &str, panel: &Panel) -> Option<f64> {
@@ -416,9 +438,7 @@ impl Mc {
         let [_, y, w, _] = self
             .place(name, panel)
             .filter(|_| !panel.lines.is_empty())?;
-        let body = self.ty("body", panel.style.as_ref());
-        let top = self.lines_top(panel);
-        Some(self.lift(y, top, &body) + self.text_height(panel, w) - top)
+        Some(self.lines_need(panel, [y, w]))
     }
 
     /// The height of the clip of a panel at `y` with the height `h`: whole
@@ -459,14 +479,18 @@ impl Mc {
     }
 
     /// Whether the page edge takes a panel whole: its box holds all its
-    /// lines and the room above the edge does not (mc-63).
+    /// lines and the room above the edge does not (mc-63). The box of its cells
+    /// counts, not one that grew with its lines.
     pub(crate) fn edge_takes(&self, name: &str, panel: &Panel, [y, h]: [f64; 2]) -> bool {
         let (Some(geo), Some(whole)) = (self.geometry(name), self.lines_whole(name, panel)) else {
             return false;
         };
+        let cell = self
+            .cell_place(name, panel)
+            .map_or(h, |[_, _, _, cell]| cell);
         let scroll = self.scroll.get(name).copied().unwrap_or_default();
         let room = geo.text[1] + geo.text[3] - (y - scroll);
-        whole <= h && room + EDGE_SLACK < whole
+        whole <= h.min(cell) && room + EDGE_SLACK < whole
     }
 
     /// Sets the clip of every panel of the current page again: the page

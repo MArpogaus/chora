@@ -707,7 +707,9 @@ styles of its lines, its title and its notes with `style`, `title_style`
 and `note_style`; each takes a `base` (by default `body`, `heading` and
 `margin`) and changes single fields. A panel may set `empty`, words that
 show in `muted` while it has no lines, so that a page without data says
-what it is for: the agenda says `Nothing planned today.`
+what it is for: the agenda says `Nothing planned today.` A panel that
+stands alone on its page, as that of the agenda, grows with its lines, and
+the page scrolls to the last one.
 
 All scenes share the `page` of the settings, so that the text block
 and the head stay in place from scene to scene. A scene may set its own

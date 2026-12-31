@@ -688,3 +688,35 @@ fn the_page_has_the_keys_again_after_the_drawer() {
         assert_eq!(node, Some(crate::page_id("agenda")), "ends {ends}");
     }
 }
+
+/// A person with a full day saw the first entries of it and no sign of
+/// the others: the page of the agenda ended where the screen did. It
+/// scrolls to its last line, as the list of the pages does.
+#[test]
+fn a_page_of_one_long_list_scrolls_to_its_last_line() {
+    for size in [[1366, 768], [1920, 1200]] {
+        let (mut mc, _) = testing::mc(&format!("long-{}", size[0]), size);
+        mc.show("agenda", true).unwrap();
+        let few = mc.scroll_most("agenda");
+        assert!(few.abs() < 1.0, "a short day fits");
+        let lines: Vec<String> = (0..60).map(|n| format!("09:{n:02}\tCall {n}")).collect();
+        let set = serde_json::json!({"scene": "agenda", "panel": "today", "lines": lines});
+        mc.method("panel.set", set).unwrap();
+        assert!(mc.scroll_most("agenda") > 100.0, "{size:?}");
+        let panel = mc.scenes["agenda"].panels[0].clone();
+        let [_, y, _, h] = mc.place("agenda", &panel).unwrap();
+        let line = mc.ty("body", panel.style.as_ref()).line;
+        assert!(
+            mc.clip_height("agenda", &panel, [y, h]) > 5.0 * line,
+            "the first lines show"
+        );
+        mc.scroll_current(1e6).unwrap();
+        let end = y + mc.lines_whole("agenda", &panel).unwrap() - mc.scroll["agenda"];
+        let geo = mc.geometry("agenda").unwrap();
+        let foot = geo.text[1] + geo.text[3];
+        assert!(
+            end <= foot && foot - end < 60.0,
+            "{size:?}: {end} of {foot}"
+        );
+    }
+}
