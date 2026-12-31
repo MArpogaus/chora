@@ -291,7 +291,10 @@ impl Mc {
     /// Takes the screen that the person uses now at hand, after a key or a
     /// press: the column names the keys that work there. Whether another one
     /// was at hand.
+    /// While a claim is expected, mc looks for it first: a screen that
+    /// another look took is no place for the page that the person asks for.
     pub(crate) fn follow_person(&mut self) -> Result<bool, ClientError> {
+        self.sync_expected()?;
         let hand = self.output.as_ref().map(|o| o.name.clone());
         let used = self.screen_in_use()?.filter(|_| !self.others.is_empty());
         let Some(used) = used.filter(|used| Some(used) != hand.as_ref()) else {
@@ -475,6 +478,14 @@ impl Mc {
         if look && client != NAME {
             self.claims_due = CLAIM_TURNS;
         }
+    }
+
+    /// Looks for the claims that are expected, before mc acts on a page.
+    fn sync_expected(&mut self) -> Result<(), ClientError> {
+        if self.claims_due == 0 {
+            return Ok(());
+        }
+        self.sync_screens()
     }
 
     /// Looks for the claims that are expected, at each turn of a timer.
@@ -729,6 +740,7 @@ impl Mc {
     /// `scene.show`: shows a page on the screen `output`, or on the one that
     /// the person uses; a page that another screen shows stays there.
     pub(crate) fn show_on(&mut self, name: &str, output: Option<&str>) -> Result<(), RpcError> {
+        self.sync_expected().map_err(RpcError::rejected)?;
         let used = self.screen_in_use().map_err(RpcError::rejected)?;
         let Some(output) = output.map(str::to_owned).or(used) else {
             return self.show(name, false);

@@ -769,3 +769,38 @@ fn a_restart_shows_the_page_in_front_of_a_hidden_program() {
     assert_eq!(pages(&again).map(|page| page.map(str::to_owned)), before);
     assert_eq!(focused(&core), Some(page_id("agents")), "it has the keys");
 }
+
+/// Another look took the second screen, and the person asked for the page
+/// that stood there before mc looked for the claim: mc went to that screen
+/// and lost it a moment later, and the page never came. The key looks first.
+/// As that look goes, the next key finds the screen again.
+#[test]
+fn a_page_asked_for_as_its_screen_goes_comes_to_the_one_that_stays() {
+    let (mut mc, core, desk) = two("claim-key");
+    let asked = pages(&mc)[1].unwrap().to_owned();
+    mc.show("overview", true).unwrap();
+    let mut other = core.connect("tiling");
+    let name = || "tiling".to_owned();
+    mc.event(Event::ClientConnected { name: name() }).unwrap();
+    let claim = PropsUpdate {
+        claim: Some(Some([1280.0, 0.0, 1000.0, 700.0])),
+        ..PropsUpdate::default()
+    };
+    let group = crate::create("tiling", NodeKind::Group, ROOT, claim);
+    other.apply(vec![group]).unwrap();
+    desk.uses("side");
+    mc.follow_person().unwrap();
+    mc.show(&asked, true).unwrap();
+    mc.volume_tick().unwrap();
+    assert_eq!(pages(&mc), [Some(asked.as_str()), None]);
+    let gone = Command::Remove {
+        id: "tiling".into(),
+        to: None,
+    };
+    other.apply(vec![gone]).unwrap();
+    mc.event(Event::ClientDisconnected { name: name() })
+        .unwrap();
+    mc.follow_person().unwrap();
+    assert_eq!(pages(&mc)[0], Some(asked.as_str()), "it stays");
+    assert!(pages(&mc)[1].is_some(), "the free screen has a page");
+}
