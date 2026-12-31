@@ -87,6 +87,7 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - long-runs, 14:49: nobody has the keyboard in construct (r69, r114 of seed 5031). Three holes proven live (gate red before, green after) and closed in
   e8bbcb6c6: step into a face from a window of the space, a noted window that closed, the cube closed in use. r69 may have a second cause; two long runs on 1c1e1997d ordered.
 - services, 14:58: db2abf160 (a notice behind the lock waits) taken as 1c1e1997d. mc, services rest.
+- 18:30: scale: A, B, C fixed on group 20 (A 18 of 18, B 84 of 84, C 12 of 12), the new things look right; two small points in january.md; rests.
 - 18:20: CI of 306167710 is green. clients: the cells I, J, K are fixed in every look that was red, 30 further cells run, no new fault; rests.
 - 18:10: GROUP 20 is 306167710 now: the CI was red once at tiling-bar (the picture was taken before the layout word came; the gate waits 20 s and prints the time; 60 fresh bars are
   measured after the round, /tmp/xr/chiprun.sh). programs-flat: N1, N5, Help proven; Milan YES; Rolf not yet (small writing in programs, letter does not stay put).

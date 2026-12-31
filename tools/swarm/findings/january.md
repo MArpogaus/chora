@@ -186,3 +186,8 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   up to three crosses close together; the settings card wanders left. With the chat open the letter keeps its lit frame; the warning at Log out is paler than its buttons.
 - Construct: the full screen button of a video in a window that is only clicked in the room fills nothing until the person flies in (clients, 4 of 4).
 - xp: 60 windows of one program cover the one in use, and two presses of Alt+Tab do not reach it (1 of 1).
+- Tiling: key list and chat both open, then `choractl set appearance.text_size 125`: both close (6 of 6); the chat should close for the list. Not reachable from the settings,
+  which replace the list. Probably `beside_chat` (overlay.rs) redraws the sheets from within a redraw.
+- xp: `hud-figure`, the box of the paperclip, takes clicks wider than the drawn clip; on 1366x768 at 1.5 it takes those on the lower arrow of Help (5 of 5). Belongs to the
+  question about the clip in the hand-over.
+- mc, German: the question of the power menu covers the first words of some rows of "Tasten" at text 150 while it is open.
