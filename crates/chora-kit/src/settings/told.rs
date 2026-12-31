@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{File, Settings, completed, retired::Retired, written as parsed};
+use super::{File, Settings, completed, retired::Retired, without_value, written as parsed};
 use crate::{
     conn::Conn,
     notice::{self, Notice, Urgency},
@@ -82,7 +82,7 @@ impl<S: Settings> File<S> {
         let path = self.file();
         if let Some(err) = self.broken() {
             let text = crate::read_text(path, crate::MAX_TEXT).unwrap_or_default();
-            let place = place::<S>(&text, self.default);
+            let place = place::<S>(&text, self.default, err);
             return Some(refused(name, path, err, &place, language));
         }
         let missing = self.missing_keys();
@@ -235,11 +235,17 @@ struct Place {
     line: Option<usize>,
 }
 
-/// The value that makes a settings file wrong: the one that is wrong also
-/// when it stands alone. Empty for a file that is no YAML, whose error
-/// names the line itself.
-fn place<S: Settings>(text: &str, default: &str) -> Place {
+/// The value that `err`, the error of the whole file, is about: the
+/// deepest one that gives the same error when it stands alone. Empty for a
+/// file that is no YAML, whose error names the line itself, for an error of
+/// more than one value, and for a text that changed since.
+fn place<S: Settings>(text: &str, default: &str, err: &str) -> Place {
     let Ok((mut value, _)) = parsed::<S>(text) else {
+        return Place::default();
+    };
+    let fault = |value: Value| completed::<S>(value, default, |_| {}).err();
+    let Some(whole) = fault(value.clone()).filter(|whole| err.ends_with(&without_value(whole)))
+    else {
         return Place::default();
     };
     let mut key: Vec<String> = Vec::new();
@@ -249,7 +255,7 @@ fn place<S: Settings>(text: &str, default: &str) -> Place {
                 serde_json::json!({ name: value }),
                 |inner, outer| serde_json::json!({ outer: inner }),
             );
-            completed::<S>(alone, default, |_| {}).is_err()
+            fault(alone).as_ref() == Some(&whole)
         });
         let Some((name, inner)) = wrong else {
             break;
@@ -365,6 +371,29 @@ mod tests {
         let spelled = |key| parse::<Demo>(DEFAULT).unwrap().spelled(key);
         assert_eq!(spelled("shift+super+q"), spelled("Super+Shift+q"));
         assert_ne!(spelled("Super+q"), spelled("Super+Shift+q"));
+    }
+
+    /// Of a file with two faults the notice names one, with the reason and
+    /// the place of that one.
+    #[test]
+    fn a_file_with_two_faults_is_told_with_the_reason_of_the_named_place() {
+        for (text, told) in [
+            (
+                "opacity: 2.0\nspacing: far\n",
+                "Line 2, spacing: invalid type: string, expected u16",
+            ),
+            (
+                "bindings: {MOD+q: SECRET}\nopacity: 2.0\nframe: {width: wide}\n",
+                "Line 1, bindings.MOD+q: unknown variant",
+            ),
+            (
+                "frame: {width: 1, title: 4}\nbindings: {MOD+q: close}\nopacity: 3.0\n",
+                "Line 1, frame.title: invalid type: integer",
+            ),
+        ] {
+            let news = news(text, Language::En).expect("a notice");
+            assert!(news.text.starts_with(told), "{text}: {}", news.text);
+        }
     }
 
     /// The notice of a refused file names the key and the line, for each
