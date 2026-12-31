@@ -91,3 +91,10 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - Five windows on the laptop: four strips, the window in use has no readable line. Ben asks for a plain button "make this one big" (the key and the layouts exist; he found neither).
 - New programs take the big left place and push the letter away. The words "Tile", "Looks", "atlas, listening" say nothing to them.
 - The splash of LibreOffice over its own import window. A chora inside another compositor does not end when that one dies.
+
+## The cube over a restart of construct (outputs, 12-31)
+- With the installed unit systemd ends the cube's xp with the construct (KillMode=control-group): after a restart or a crash the cube is closed, its windows
+  stand as panes in the room, nothing is lost (24 of 24). Without the unit all comes back (201 of 201). `KillMode=process` makes it right (20 of 20), but the xp
+  then stays after `systemctl stop` and holds the name `xp` for the next look. Wanted: a scope of its own that ends with the session and with a change of the look.
+- After more than 10 s without a construct its xp keeps the windows that stood in the room.
+- Under load "windows.float VIRTUAL-1: Resource temporarily unavailable" in the log at a step into a face, no effect seen.
