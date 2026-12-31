@@ -424,7 +424,7 @@ fn new_assets(loop_handle: &LoopHandle<'static, State>) -> Assets {
             }
         })
         .expect("the event loop takes the channel of the images");
-    assets.images.start_worker(done);
+    assets.images.start_workers(&done);
     assets
 }
 
