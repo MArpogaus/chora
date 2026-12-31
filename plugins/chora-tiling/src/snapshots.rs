@@ -18,6 +18,9 @@ use chora_scene::{Command, Easing, InputMode, NodeKind, NodeTexture, PropsUpdate
 /// The text of the shader of the snapshots.
 pub const SHADER: &str = include_str!("../snapshot.frag");
 
+/// The start of the node of a snapshot; the window and a number follow.
+const NODE: &str = "tn-";
+
 /// How long the snapshot stands over the surface before the client is asked for the new size: the core draws it in that time.
 const SETTLE: Duration = Duration::from_millis(60);
 
@@ -46,6 +49,8 @@ pub struct Snapshots {
     /// The snapshots that fade out, by window: the node and when it goes.
     fading: HashMap<String, (String, Instant)>,
     made: u64,
+    /// The nodes of before a restart, which [`Self::rest`] removes.
+    kept: Vec<String>,
 }
 
 impl Snapshots {
@@ -55,6 +60,19 @@ impl Snapshots {
         Self {
             shader,
             ..Self::default()
+        }
+    }
+
+    /// Notes a snapshot that a restart found on one of the `windows` that are there: nobody would take it away, and a new one
+    /// needs another name. That of another window goes with the window.
+    pub fn keep(&mut self, node: &str, windows: &[(String, String)]) {
+        let Some((window, count)) = (node.strip_prefix(NODE)).and_then(|n| n.rsplit_once('-'))
+        else {
+            return;
+        };
+        self.made = self.made.max(count.parse().unwrap_or(0));
+        if windows.iter().any(|(id, _)| id == window) {
+            self.kept.push(node.into());
         }
     }
 
@@ -123,7 +141,7 @@ impl Snapshots {
             return Vec::new();
         }
         self.made += 1;
-        let node = format!("tn-{window}-{}", self.made);
+        let node = format!("{NODE}{window}-{}", self.made);
         self.windows.insert(
             window.into(),
             Snap {
@@ -173,7 +191,9 @@ impl Snapshots {
     /// The commands that fade the released snapshots whose box rests with its new size, and remove the ones that have faded.
     pub fn rest(&mut self, now: Instant) -> Vec<Command> {
         let mut commands: Vec<Command> = (self.fading.extract_if(|_, (_, until)| *until <= now))
-            .map(|(_, (id, _))| Command::Remove { id, to: None })
+            .map(|(_, (id, _))| id)
+            .chain(self.kept.drain(..))
+            .map(|id| Command::Remove { id, to: None })
             .collect();
         for (window, (node, _)) in self.standing.extract_if(|_, (_, until)| *until <= now) {
             commands.push(Command::Animate {

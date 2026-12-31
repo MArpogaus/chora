@@ -45,7 +45,7 @@ use std::{
 };
 
 use crate::{
-    commands::{GROUP, answers, leaves_tiling, runtime_shader},
+    commands::{answers, leaves_tiling, runtime_shader},
     config::{Action, Config, Own},
     layout::Layout,
     methods::exported_methods,
@@ -911,11 +911,7 @@ impl Tiling {
         let windows: Vec<(String, String)> = (kept.windows.into_iter())
             .map(|(id, mut meta)| (id, meta.remove(WINDOW_KEY).unwrap_or_default()))
             .collect();
-        for node in nodes {
-            let surface = node["id"].as_str().and_then(|id| id.strip_prefix(GROUP));
-            self.keep_frame(surface, &windows);
-            self.seams.keep(node["id"].as_str().unwrap_or_default());
-        }
+        self.keep_nodes(nodes, &windows);
         self.wm.restore(&kept.root, &windows);
         for (id, _) in &windows {
             self.book.keep(id);
