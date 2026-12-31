@@ -485,7 +485,7 @@ class SceneIds(unittest.TestCase):
     def test_the_off_design_ids_are_three_acts_of_xp_and_the_design_has_not_caught_up(self):
         known = self.design_scenes()
         self.assertEqual(known & {"x12"}, set(), "archive/design/tour-v9.md names x12 now: empty OFF_DESIGN")
-        self.assertEqual([d[:20] for d, scene in self.acts("xp") if scene == "x12"], ["'Ctrl+Alt+Right: tur", "'Ctrl+Alt+Left: back", "'Super held, drags o"])
+        self.assertEqual([d[:20] for d, scene in self.acts("xp") if scene == "x12"], ["'Ctrl+Alt+Right: the", "'Ctrl+Alt+Left: back", "'Super held, drags o"])
 
     def test_the_send_to_act_is_h2_and_start_is_h1(self):
         scene = {d: s for d, s in self.acts("handover")}
