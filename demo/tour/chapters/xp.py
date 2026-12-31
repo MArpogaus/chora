@@ -228,7 +228,7 @@ def run(ctx):
         t.tap("Return", 0.3); t.done()
         t.flush("ask2")
         L.emit("voice.state", {"name": "Atlas", "state": "question", "task": "Copy the letter", "seq": 3})
-        L.emit("voice.confirm", {"id": "61", "prompt": "Atlas wants to copy letter.txt to My Documents.", "detail": "~/notes/letter.txt (92 bytes)", "physical": True, "keys": {"yes": "Alt+y", "no": "Alt+n"}, "buttons": True})
+        L.emit("voice.confirm", {"id": "61", "name": "Atlas", "prompt": "Atlas wants to copy letter.txt to My Documents.", "detail": "~/notes/letter.txt (92 bytes)", "physical": True, "keys": {"yes": "Alt+y", "no": "Alt+n"}, "buttons": True})
         t.wait(0.6)
         t.act("look", "The helper asks before it touches a file", "A question card with Yes and No", scene="x6", still="01-12-question", settle=0.8, lead=0.1, contract="T3", cells=["act: the helper asks", "gate-xp-question.sh"], capture="Q", expect=Expect(helper="answered", verify=shown("hud-card-yes")))
         t.done()

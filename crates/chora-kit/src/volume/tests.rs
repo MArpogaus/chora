@@ -1,5 +1,3 @@
-use std::os::unix::fs::PermissionsExt;
-
 use super::*;
 
 #[test]
@@ -118,9 +116,8 @@ fn a_call_ends_after_its_wait() {
 /// every call.
 fn fake_wpctl(name: &str, code: &str) -> (crate::testing::TempDir, PathBuf) {
     let dir = crate::testing::TempDir::new(&format!("chora-wpctl-{name}"));
+    crate::testing::stand_ins(&dir, &[("wpctl", code)]);
     let path = dir.join("wpctl");
-    std::fs::write(&path, format!("#!/bin/sh\n{code}\n")).expect("a stand-in");
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("mode");
     (dir, path)
 }
 

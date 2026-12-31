@@ -993,15 +993,13 @@ mod tests {
         );
     }
 
-    /// A stand-in for fuzzel: a shell script with the `body`, run by `sh`
-    /// (as a program, a script that a parallel test just wrote can fail
-    /// to exec with "text file busy").
+    /// A stand-in for fuzzel with the shell code `body`.
     fn stand_in(name: &str, body: &str) -> (crate::testing::TempDir, Vec<String>) {
         let dir = crate::testing::TempDir::new(name);
         std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("fuzzel");
-        std::fs::write(&file, format!("#!/bin/sh\ncat >/dev/null\n{body}\n")).unwrap();
-        let command = vec!["sh".to_owned(), file.to_string_lossy().into_owned()];
+        let code = format!("cat >/dev/null\n{body}");
+        crate::testing::stand_ins(&dir, &[("fuzzel", &code)]);
+        let command = vec![dir.join("fuzzel").to_string_lossy().into_owned()];
         (dir, command)
     }
 
@@ -1022,18 +1020,10 @@ mod tests {
             "foot",
             on_path,
         );
-        let (dir, mut fuzzel) = stand_in("chora-launcher-icons", "echo Pad");
+        let (dir, fuzzel) = stand_in("chora-launcher-icons", "");
         let rows = dir.join("rows");
-        let script = std::fs::read_to_string(&fuzzel[1]).unwrap();
-        std::fs::write(
-            &fuzzel[1],
-            script.replace(
-                "cat >/dev/null",
-                &format!("cat >'{}'", rows.to_string_lossy()),
-            ),
-        )
-        .unwrap();
-        fuzzel.truncate(2);
+        let code = format!("cat >'{}'\necho Pad", rows.display());
+        crate::testing::stand_ins(&dir, &[("fuzzel", &code)]);
         let got = choose_reporting(&fuzzel, &apps, &mut |_| {});
         assert_eq!(got.as_deref(), Some("pad"));
         assert_eq!(

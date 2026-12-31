@@ -4,9 +4,9 @@
 //! English reason.
 #![allow(clippy::unwrap_used, reason = "a failure is a failed test")]
 
-use std::{os::unix::fs::PermissionsExt as _, path::PathBuf, process::Command};
+use std::{path::PathBuf, process::Command};
 
-use chora_scene::testing::TempDir;
+use chora_kit::testing::{TempDir, stand_ins};
 
 fn flavor_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../flavors/tiling")
@@ -42,7 +42,7 @@ fn notice_in(
     let script = path.file_name().unwrap().to_string_lossy().into_owned();
     let bin = TempDir::new(&format!("chora-notice-{script}-{lang}"));
     std::fs::create_dir_all(&bin).unwrap();
-    for (name, code) in [
+    let fakes = [
         (
             "choractl",
             r#"echo "choractl: no focused window" >&2; exit 1"#,
@@ -51,11 +51,8 @@ fn notice_in(
             "notify-send",
             r#"for a in "$@"; do echo "$a"; done >"$(dirname "$0")/notice""#,
         ),
-    ] {
-        let path = bin.join(name);
-        std::fs::write(&path, format!("#!/bin/sh\n{code}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    ];
+    stand_ins(&bin, &fakes);
     let out = Command::new("sh")
         .arg(path)
         .arg(arg)
