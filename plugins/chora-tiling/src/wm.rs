@@ -122,7 +122,7 @@ pub struct Output {
 impl Output {
     /// The area that the tiles share, beside the open helper panel.
     fn tiles(&self, edge: [i32; 2]) -> Rect {
-        layout::shrink(layout::beside(self.area, self.panel), edge)
+        layout::shrink(self.beside_panel(), edge)
     }
 
     /// Whether a window of its shown tags is minimized.
