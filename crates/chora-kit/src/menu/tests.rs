@@ -126,6 +126,22 @@ fn the_commands_get_the_config_of_the_menus() {
     );
 }
 
+/// A door that was pressed goes with both menus and no other command.
+#[test]
+fn a_menu_hears_of_its_door() {
+    let told = |command: &str, door| from_door(command.to_owned(), door);
+    let list = "chora-look --launch fuzzel";
+    let power = "CHORA_MENU='chora-look --launch fuzzel' sh '/s/power.sh'";
+    for command in [list, power] {
+        let with = format!("CHORA_MENU_DOOR=1812,1132 {command}");
+        assert_eq!(told(command, Some([1812.4, 1131.6])), with);
+        assert_eq!(told(command, None), command, "opened by a key");
+    }
+    assert_eq!(told("foot", Some([1.0, 2.0])), "foot");
+    assert_eq!(door_of("1812,1132"), Some([1812.0, 1132.0]));
+    assert_eq!(door_of("here"), None);
+}
+
 /// The power script asks through the look with `--dmenu`, a prompt and
 /// the lines: fuzzel gets every word, and the Apps list is no such menu.
 #[test]

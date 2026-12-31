@@ -103,6 +103,9 @@ pub fn hears_pointer(event: &Event, accepts_injected: bool) -> bool {
     }
 }
 
+/// How long after a press what opens is that of the pressed door.
+const DOOR: Duration = Duration::from_secs(1);
+
 /// The time between two tries to grab give keys that another client held.
 const REGRAB: Duration = Duration::from_secs(2);
 
@@ -231,6 +234,8 @@ pub struct Runtime<A> {
     /// The last key that the core sent beside the grabs: one that no US
     /// keyboard has, as a part of the swallow.
     pub(crate) beside: Option<String>,
+    /// The last press of a button, until a key: see [`Self::door`].
+    press: Option<([f64; 2], Instant)>,
     /// The held grabs that the core knows as give keys (`anywhere`).
     anywhere: std::collections::HashSet<String>,
     /// The window managers that connected after the plugin.
@@ -303,6 +308,7 @@ impl<A> Runtime<A> {
             swallow: None,
             swallowed: std::collections::HashSet::new(),
             beside: None,
+            press: None,
             anywhere: std::collections::HashSet::new(),
             after: std::collections::BTreeSet::new(),
             joined: std::collections::BTreeSet::new(),
@@ -670,6 +676,24 @@ impl<A> Runtime<A> {
         refused.map_or(Ok(()), |err| Err(err.into()))
     }
 
+    /// Notes a press for [`Self::door`]; a key after it forgets it.
+    fn note_press(&mut self, event: &Event) {
+        let door = match event {
+            Event::PointerPressed { position, .. } => Some(*position), // injected: only a place
+            Event::InputKey { .. } | Event::NodeKey { .. } => None,    // injected: only forgets
+            _ => return,
+        };
+        self.press = door.map(|at| (at, Instant::now()));
+    }
+
+    /// Where the person pressed the door of what opens now; none when a key
+    /// or a program opens it.
+    #[must_use]
+    pub fn door(&self) -> Option<[f64; 2]> {
+        let (at, when) = self.press?;
+        (when.elapsed() < DOOR).then_some(at)
+    }
+
     /// Lets a binding go at the core. The core refuses that for one that
     /// it gave to another client meanwhile, as a swallowed chord that the
     /// client binds: it is gone, as asked.
@@ -797,6 +821,7 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, mut event: Event) -> Result<(), Clien
             rt.regrab_give_keys()?;
             rt.swallow_event(&event)?;
             rt.note_beside(&event);
+            rt.note_press(&event);
             if crate::swallow::is_said(&event) {
                 return Ok(());
             }
@@ -1878,6 +1903,20 @@ mod tests {
         rt.end_grabs().unwrap();
         assert!(rt.holds("Alt+Super+2"), "a give key stays with the plugin");
         assert!(!rt.holds("Super+t"), "another binding goes");
+    }
+
+    /// A menu learns where its door was pressed, and that a key opened it.
+    #[test]
+    fn a_door_is_the_last_press_until_a_key() {
+        let mut plugin = recorder();
+        assert_eq!(plugin.rt.door(), None);
+        let press = json!({"event": "pointer.pressed", "node": "door", "button": 272,
+            "position": [40.0, 20.0]});
+        dispatch(&mut plugin, serde_json::from_value(press).unwrap()).unwrap();
+        assert_eq!(plugin.rt.door(), Some([40.0, 20.0]));
+        let key = json!({"event": "input.key", "binding": "Super+Shift+E", "state": "pressed"});
+        dispatch(&mut plugin, serde_json::from_value(key).unwrap()).unwrap();
+        assert_eq!(plugin.rt.door(), None, "a key has no door");
     }
 
     /// The Enter of the keypad does what Enter does in every look: none of

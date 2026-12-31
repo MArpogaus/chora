@@ -158,6 +158,31 @@ pub fn themed(program: &str, file: Option<&Path>, terminal: &str, command: &str)
     }
 }
 
+/// The variable that tells a menu where the person pressed its door.
+const DOOR_ENV: &str = "CHORA_MENU_DOOR";
+
+/// A menu of [`themed`] that a press at `door` opens, in the coordinates of
+/// that press ([`crate::runtime::Runtime::door`]): the second press of a
+/// double click there does not close it again. Without a door, or for
+/// another command, the command stays as it is.
+#[must_use]
+pub fn from_door(command: String, door: Option<[f64; 2]>) -> String {
+    match door.filter(|_| command.contains(&format!("--launch {MENU}"))) {
+        Some([x, y]) => format!("{DOOR_ENV}={x:.0},{y:.0} {command}"),
+        None => command,
+    }
+}
+
+/// The place that [`from_door`] told this menu.
+fn door() -> Option<[f64; 2]> {
+    door_of(&std::env::var(DOOR_ENV).ok()?)
+}
+
+fn door_of(told: &str) -> Option<[f64; 2]> {
+    let (x, y) = told.split_once(',')?;
+    Some([x.parse().ok()?, y.parse().ok()?])
+}
+
 /// The start of a look with these menus: `--launch fuzzel [--terminal
 /// COMMAND] [--config FILE]` shows the Apps list, the installed programs and those of the
 /// shared entries, so that text that finds nothing shows the list again

@@ -78,6 +78,7 @@ if [ -z "$choice" ]; then
     "$shutdown") choice=shutdown ;;
     *) exit 0 ;;
     esac
+    unset CHORA_MENU_DOOR
     [ "$choice" = lock ] || [ "$(ask "$row?  " "$cancel" "$row")" = "$row" ] || exit 0
 fi
 case $choice in

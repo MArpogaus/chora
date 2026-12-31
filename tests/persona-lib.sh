@@ -10,7 +10,7 @@
 #   act, admin          the hands of a person; choractl as an administrator
 #   env_of NAME         a value of the environment of the session
 #   launcher_up         whether its launcher is open
-#   beside_closes WHAT KEYS X Y  the menu of KEYS closes at a click on X Y
+#   beside_closes WHAT KEYS X Y  the menu of KEYS closes at once at a click on X Y
 #                       beside it, and the door that stands there does nothing
 spid=
 dir=
@@ -37,7 +37,6 @@ admin() { CHORA_SOCKET=$(env_of CHORA_SOCKET) XDG_RUNTIME_DIR=$(env_of XDG_RUNTI
 beside_closes() {
     act key "$2" >/dev/null || fail "$1: $2"
     until_ok launcher_up 80 || fail "$1: no menu after $2"
-    pace 1
     act click "$3" "$4" >/dev/null || fail "$1: click beside the menu"
     until_ok '! launcher_up' 40 || fail "$1: a click beside the menu of $2 does not close it"
     pace 1

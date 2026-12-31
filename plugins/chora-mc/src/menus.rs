@@ -40,7 +40,8 @@ impl Mc {
         });
         let file = style.and_then(|s| s.write(PROGRAM));
         let terminal = crate::region::terminal(&self.settings.value);
-        menu::themed(PROGRAM, file.as_deref(), &terminal, command)
+        let command = menu::themed(PROGRAM, file.as_deref(), &terminal, command);
+        menu::from_door(command, self.rt.door())
     }
 }
 
