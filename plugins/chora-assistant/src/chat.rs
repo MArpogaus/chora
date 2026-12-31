@@ -769,6 +769,7 @@ impl Session {
         if self.keyboard != on {
             self.keyboard = on;
             self.edges.push(on);
+            self.dirty = true;
         }
     }
 
