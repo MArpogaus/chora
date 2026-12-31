@@ -390,6 +390,13 @@ mod tests {
         assert_eq!(wm.desktop, 0, "the desktop of the focused window shows");
         let on_screen = |w: &Window| wm.screens.first().unwrap().contains(w.pos);
         assert!(wm.windows.iter().all(on_screen));
+        let state = chora_kit::runtime::Plugin::state(&wm).expect("xp has a state");
+        let faces = ["V-1", "V-2", "V-3", "V-4"];
+        assert_eq!(
+            state[cube::LEFT],
+            serde_json::json!({"client": "construct", "faces": faces}),
+            "a host that starts again learns which faces xp waits for"
+        );
     }
 
     fn listing(faces: &[&str]) -> cube::Listing {

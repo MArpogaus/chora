@@ -351,6 +351,38 @@ fn a_cube_left_by_a_running_manager_reopens_on_its_faces() {
     );
 }
 
+/// The answers of a core on which the window manager of the cube still
+/// runs, and its virtual outputs went with the grace time (F11).
+fn after_the_grace(method: &str, params: &Value) -> Option<Value> {
+    static ADDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let next = || ADDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 2 + 1;
+    match method {
+        "output.list" => Some(json!([])),
+        "output.add" => {
+            Some(virtual_outputs(&[&format!("VIRTUAL-{}", next())]).as_array()?[0].clone())
+        }
+        "clients.list" => Some(json!([{"name": "cube-test"}])),
+        "methods.call" if params["method"] == "state.get" => Some(json!({
+            "left_cube": {"client": NAME, "faces": ["VIRTUAL-1", "VIRTUAL-2"]}
+        })),
+        _ => None,
+    }
+}
+
+/// F11: a construct that starts again after the grace time opens the cube
+/// around the window manager that its cube left, on outputs of the names
+/// that the manager waits for.
+#[test]
+fn a_cube_whose_outputs_went_with_the_grace_time_opens_again() {
+    let (mut construct, methods) = on_core("start-after-grace", after_the_grace);
+    construct.settings.value.cube_manager = "chora-cube-test".into();
+    construct.reopen_left_cube().unwrap();
+    let host = construct.cube.as_ref().expect("the cube opens again");
+    assert_eq!(host.outputs, ["VIRTUAL-1", "VIRTUAL-2"]);
+    assert!(host.health.iter().all(|h| matches!(h, Health::Up)));
+    assert_eq!(count(&methods, "output.remove"), 0, "the outputs stay");
+}
+
 /// Without a running manager, the left outputs go: no cube reopens.
 #[test]
 #[allow(

@@ -1739,7 +1739,9 @@ switchers that show: each entry has `id`, `kind` (`menu`, `popup`,
 surface that belongs to a window, `by` (the surface of that window).
 The list runs newest first, the order in which Escape shuts the
 surfaces: a surface that opens again moves to the front. xp and tiling
-add `desks` (counted from 1) and `z`, xp also `title` and `app_id`;
+add `desks` (counted from 1) and `z`, xp also `title` and `app_id`, and
+`left_cube`, the `client` and the `faces` of a cube that went and that it
+waits for;
 the construct adds `views`, the panes of windows, plugin nodes and
 virtual outputs that it shows but does not own. Every look adds the
 `origin` of each window: `new`, `given` (another window manager gave it)
