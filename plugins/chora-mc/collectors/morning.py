@@ -48,6 +48,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CACHE_SECONDS = 3600
+MOST_BYTES = 4000
+LONGEST = 500
 RAIN_CHANCE = 50  # percent
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "chora-mc"
 
@@ -251,7 +253,7 @@ def mail_title(count):
 
 
 def more(count):
-    """Answer the line for the mails that have none."""
+    """Answer the line for the mails or the entries that have none."""
     return say("… and {} more.", "… und {} weitere.").format(count)
 
 
@@ -331,10 +333,32 @@ def agenda(lines):
     ]
 
 
+def short(line):
+    """Answer a line without its end when it is very long."""
+    return line if len(line) <= LONGEST else f"{line[: LONGEST - 1]}…"
+
+
+def fit(lines):
+    """Answer the lines that a panel holds, the last one with the number of those left out.
+
+    mc refuses a panel with more than 4 KiB.
+    """
+    cut = [short(line) for line in lines]
+    size = 0
+    for n, line in enumerate(cut):
+        size += len(line.encode()) + 1
+        if size > MOST_BYTES:
+            return [*cut[:n], more(len(cut) - n)]
+    return cut
+
+
 def send(calls, show):
     """Send the calls to mc, or print their parameters."""
     for method, params in calls:
-        text = json.dumps(params, ensure_ascii=False)
+        fitting = {**params, "lines": fit(params["lines"])}
+        if "title" in params:
+            fitting["title"] = short(params["title"])
+        text = json.dumps(fitting, ensure_ascii=False)
         if show:
             print(text)
         elif run("choractl", "call", "mc", method, text, timeout=5) is None:

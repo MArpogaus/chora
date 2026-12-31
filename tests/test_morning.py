@@ -186,6 +186,22 @@ class Main(unittest.TestCase):
         self.assertEqual(sent[0]["panel"], "today")
         self.assertEqual(sent[0]["lines"], ["09:30\tStandup"])
 
+    def test_a_long_day_shows_as_far_as_the_page_holds_it(self):
+        """mc refuses a panel with more than 4 KiB: the page said that there are no appointments at all."""
+        for day in ([f"\tTask {n} für heute" for n in range(300)], ["23:59\t" + "Wörter " * 20000]):
+            sent = []
+            with unittest.mock.patch.object(morning, "run", lambda *args, sent=sent, **_: sent.append(json.loads(args[-1])) or ""):
+                title, text = morning.lead(day)
+                lead = {"scene": "morning", "panel": "lead", "title": title, "lines": text}
+                morning.send([*morning.agenda(day), ("panel.set", lead)], show=False)
+            for call in sent:
+                self.assertLessEqual(len("\n".join(call["lines"]).encode()), 4096)
+                self.assertLessEqual(len(call.get("title", "").encode()), 4096)
+            shown = sent[0]["lines"]
+            self.assertEqual(shown[0][:5], day[0][:5])
+            if len(day) > 1:
+                self.assertEqual(shown[-1], morning.more(300 - (len(shown) - 1)))
+
 
 if __name__ == "__main__":
     unittest.main()
