@@ -142,9 +142,8 @@ fn a_window_that_starts_to_float_leaves_the_desk_visible() {
         let mut wm = wm(&["a", "b"]);
         wm.set_layout(layout);
         if layout == Layout::Tile {
-            wm.set_size("b", [50, 50]);
+            wm.set_size("b", [50, 60]);
             wm.act(&Own::ToggleFloating);
-            assert_eq!(placed(&wm).1, None, "it may choose");
         }
         wm.set_size("b", [96, 58]);
         assert_eq!(placed(&wm).1, Some([80, 48]), "asked for less");

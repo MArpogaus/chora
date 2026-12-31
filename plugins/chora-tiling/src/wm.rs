@@ -374,14 +374,14 @@ impl Wm {
         let Some(window) = self.window_mut(id) else {
             return false;
         };
-        let changed = window.size != Some(size);
-        window.size = Some(size);
+        let before = window.size.replace(size);
+        let changed = before != Some(size);
         if changed && !window.fills() && (!fills || window.free == Some(size)) {
             window.free = None;
         }
         let moves = changed && (floats || (window.fresh && shown(size)));
         if changed {
-            self.chose_size(id, size, floats);
+            self.chose_size(id, before, size, floats);
         }
         moves
     }
@@ -410,9 +410,7 @@ impl Wm {
 
     /// Takes a window out of the tiles, or puts it back into them.
     pub fn set_floating(&mut self, id: &str, floating: bool) {
-        if let Some(window) = self.window_mut(id) {
-            window.floating = floating;
-        }
+        self.change(id, |window| window.floating = floating);
         self.focus(id);
     }
 
@@ -1837,7 +1835,7 @@ mod tests {
     #[test]
     fn a_floating_window_larger_than_the_screen_is_asked_to_fit() {
         let mut wm = wm(&["a"]);
-        wm.float_over("a", "opener");
+        wm.act(&Own::ToggleFloating);
         let asked = |wm: &Wm| {
             let placed = wm.arrange().pop().unwrap();
             (placed.at.unwrap(), placed.size)

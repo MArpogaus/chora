@@ -69,15 +69,15 @@ impl Tiling {
     /// True when a window that does not tile must move.
     pub(crate) fn sized(&mut self, surface: &str, size: [i32; 2], parent: Option<&str>) -> bool {
         let moves = self.float_new(surface, parent) | self.wm.set_size(surface, size);
-        self.settle_size(surface);
+        self.settle_size(surface, false);
         moves
     }
 
     /// The size that a window answered with counts as the one that it was
     /// asked for: asked for it again it would go back and forth between two
     /// sizes that are on the way.
-    pub(crate) fn settle_size(&mut self, surface: &str) {
-        let settled = self.wm.settled(surface);
+    pub(crate) fn settle_size(&mut self, surface: &str, by_hand: bool) {
+        let settled = self.wm.settled(surface, by_hand);
         if let (Some(size), Some(sent)) = (settled, self.sent.get_mut(surface)) {
             sent.size = Some(size);
         }

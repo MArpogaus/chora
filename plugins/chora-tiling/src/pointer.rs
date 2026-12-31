@@ -8,9 +8,8 @@ impl Tiling {
     pub(crate) fn window_at(&self, [px, py]: [f64; 2]) -> Option<String> {
         let rect = |id: &String| {
             let placement = self.sent.get(id)?;
-            let window = self.wm.windows.iter().find(|w| &w.id == id)?;
             let [x, y] = placement.at?;
-            let [w, h] = placement.size.or(window.size)?;
+            let [w, h] = placement.frame;
             Some([x, y, w, h].map(f64::from))
         };
         let hit = |id: &&String| rect(id).is_some_and(|r| inside(r, [px, py]));

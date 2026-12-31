@@ -138,7 +138,7 @@ fn may_choose(methods: &Log) -> bool {
 /// and was asked for less: 320 by 240 of 400 by 300.
 fn made_smaller(tag: &str) -> (Tiling, Log) {
     let (mut tiling, methods) = with_a_window(tag, false);
-    commit(&mut tiling, [360, 260]);
+    commit(&mut tiling, [372, 272]);
     tiling.wm.act(&Own::ToggleFloating);
     tiling.relayout().unwrap();
     asked(&methods);
@@ -175,12 +175,12 @@ fn a_window_that_was_asked_for_less_is_asked_once() {
 #[test]
 fn a_window_that_refuses_to_be_smaller_shows_whole() {
     let (mut tiling, methods) = made_smaller("less-refused");
+    let frame = |tiling: &Tiling| tiling.wm.arrange()[0].frame;
+    assert_eq!(frame(&tiling), [360, 276], "it did not answer yet");
     commit(&mut tiling, [350, 260]);
-    let frame = |tiling: &Tiling| tiling.sent["s1"].frame;
     assert_eq!((frame(&tiling), asked(&methods)), ([350, 260], Vec::new()));
-    assert_eq!(place(&tiling), [25, 20], "in the middle");
-    button(&mut tiling, PressState::Pressed, [370.0, 275.0]);
-    pull(&mut tiling, [380.0, 285.0]);
+    button(&mut tiling, PressState::Pressed, [360.0, 270.0]);
+    pull(&mut tiling, [370.0, 280.0]);
     assert_eq!(asked(&methods), [json!([360, 270])]);
     commit(&mut tiling, [360, 270]);
     assert_eq!((frame(&tiling), asked(&methods)), ([360, 270], Vec::new()));
@@ -198,4 +198,45 @@ fn a_resize_past_the_room_of_the_tiles_does_not_go_back() {
         commit(&mut tiling, size);
         assert_eq!(asked(&methods), Vec::<Value>::new(), "{size:?}");
     }
+}
+
+/// tiling with the tile s1 of 372 by 272 that a person lets float.
+fn let_go(tag: &str, size: [i32; 2]) -> (Tiling, Log) {
+    let (mut tiling, methods) = with_a_window(tag, false);
+    commit(&mut tiling, size);
+    tiling.wm.act(&Own::ToggleFloating);
+    tiling.relayout().unwrap();
+    asked(&methods);
+    (tiling, methods)
+}
+
+/// The size of its cell came late and passed for the choice of the window,
+/// which ended at four fifths of the screen in the place of its small size.
+#[test]
+fn a_late_size_of_the_tile_is_no_choice() {
+    let (mut tiling, methods) = let_go("less-late", [190, 272]);
+    for size in [[372, 272], [120, 90]] {
+        commit(&mut tiling, size);
+        assert_eq!(asked(&methods), Vec::<Value>::new(), "{size:?}");
+    }
+}
+
+/// A window that kept the size of its cell was made lower in the middle of
+/// the first resize.
+#[test]
+fn the_first_resize_of_a_window_is_no_choice() {
+    let (mut tiling, methods) = let_go("less-by-hand", [372, 272]);
+    button(&mut tiling, PressState::Pressed, [380.0, 280.0]);
+    pull(&mut tiling, [360.0, 278.0]);
+    commit(&mut tiling, [352, 270]);
+    assert_eq!(asked(&methods).len(), 1, "the step of the pointer");
+}
+
+/// It stayed cut at the size of the screen.
+#[test]
+fn a_window_that_grows_past_the_screen_is_asked_to_fit() {
+    let (mut tiling, methods) = made_smaller("less-grows");
+    commit(&mut tiling, [320, 240]);
+    commit(&mut tiling, [500, 400]);
+    assert_eq!(asked(&methods), [json!([376, 276])]);
 }
