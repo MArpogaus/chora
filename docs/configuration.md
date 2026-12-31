@@ -1783,6 +1783,10 @@ The cards wear the look on the screen: the HUD host names it in the event
 `assistant.look {folder, dark}`, when it changes and when `chora-notify`
 starts. A look without a folder leaves the cards as they are.
 
+When `chora-notify` dies while cards show, the next one removes them. It
+shows a notice without an end again under its old id, so that a sender can
+still close it.
+
 `plugins/chora-notify/notify.yaml` of the source tree is the default and
 lists every option. The settings file works as that of
 [chora-tiling](#chora-tiling): `settings.set` writes it again without its

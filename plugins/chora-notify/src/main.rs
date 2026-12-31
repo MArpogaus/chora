@@ -16,6 +16,7 @@
 mod bus;
 mod card;
 mod config;
+mod kept;
 mod log;
 mod printer;
 
@@ -30,6 +31,7 @@ use crate::{
     bus::{Bus, DEFAULT, Ids, Life, Note, Reason, Request, Signal, StartError, next_id},
     card::{Card, Queue, Values},
     config::Config,
+    kept::Kept,
     printer::Printer,
 };
 use chora_draw::{
@@ -232,6 +234,8 @@ struct Notify {
     looks: Looks,
     /// The view that prints the notices itself.
     printer: Printer,
+    /// The notices that come back after a crash.
+    kept: Kept,
 }
 
 impl Plugin for Notify {
@@ -408,7 +412,6 @@ impl Notify {
         settings: settings::File<Config>,
     ) -> Result<Option<Self>, Box<dyn std::error::Error>> {
         let ids = Ids::default();
-        let bus = Bus::start(ids.clone());
         let mut rt = match Runtime::start(NAME, Vec::new(), EVENTS, Self::methods()) {
             Ok(rt) => rt,
             Err(err) if another_serves(&err) => {
@@ -419,11 +422,29 @@ impl Notify {
             }
             Err(err) => return Err(err.into()),
         };
+        let (kept, back) = Self::take_back(&mut rt, &ids)?;
+        let bus = Bus::start(ids.clone());
         let ready = json!({"event": READY, "data": {}});
         if let Err(err) = rt.conn.call::<_, Value>("events.emit", ready) {
             crate::log::log_warn!("{READY}: {err}");
         }
-        Ok(Some(Self::on(rt, bus, ids, (theme, values), settings)))
+        let mut notify = Self::on(rt, bus, ids, (theme, values), settings);
+        (notify.kept, notify.pending) = (kept, back);
+        Ok(Some(notify))
+    }
+
+    /// Removes the card of a server that died, and shows its notices without
+    /// an end again. They keep their ids, and a new notice gets another one,
+    /// so this comes before the first call of the bus.
+    fn take_back(rt: &mut Runtime<()>, ids: &Ids) -> Result<(Kept, Vec<Request>), ClientError> {
+        let last_run = rt.conn.take_kept()?;
+        let mut kept = Kept::default();
+        let notes = kept.back(&last_run);
+        if let Some(last) = notes.last() {
+            ids.fetch_max(last.id, std::sync::atomic::Ordering::Relaxed);
+        }
+        rt.conn.apply(kept.follow(notes.iter()))?;
+        Ok((kept, notes.into_iter().map(Request::Notify).collect()))
     }
 
     /// The plugin on a connection, with the outcome of taking the bus
@@ -466,6 +487,7 @@ impl Notify {
             question: None,
             looks: Looks::default(),
             printer: Printer::default(),
+            kept: Kept::default(),
         }
     }
 
@@ -570,6 +592,8 @@ impl Notify {
             }
         }
         signals.extend(self.queue.expire(now));
+        let kept = self.kept.follow(self.queue.all());
+        self.apply(kept)?;
         let mut commands = self.after(&signals)?;
         if self.leaving.is_some_and(|at| at <= now) {
             self.leaving = None;
@@ -876,6 +900,101 @@ mod tests {
         let mut rt = core.runtime(NAME);
         rt.pin_accepts_injected(false);
         Notify::on(rt, bus, ids, assets, settings)
+    }
+
+    /// The ids and the titles of the notices of a server, by id.
+    fn said(notify: &Notify) -> Vec<String> {
+        let notes = notify.queue.all();
+        let mut said: Vec<_> = notes.map(|n| format!("{} {}", n.id, n.summary)).collect();
+        said.sort();
+        said
+    }
+
+    /// A server that dies while a notice shows leaves its card behind. The
+    /// next one takes it away and shows the notices without an end again,
+    /// with their ids; the others had their time.
+    #[test]
+    fn a_new_server_shows_the_notices_of_the_one_that_died() {
+        let dir = cache("died");
+        std::fs::create_dir_all(&dir).unwrap();
+        let core = chora_kit::testing::FakeCore::start();
+        core.model().lock().unwrap().selects = true;
+        core.outputs_by(|| {
+            json!([{"name": "laptop", "position": [0, 0], "size": [1920, 1080], "scale": 1.0,
+                "camera": {}, "work_area": [0, 0, 1920, 1080], "in_use": true}])
+        });
+        let start = || {
+            let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+            let assets = load_assets(&assets, &dir.join("cache")).expect("the assets load");
+            let file = dir.join("chora-notify.yaml");
+            let settings = settings::File::<Config>::load(file, config::DEFAULT).unwrap();
+            let (mut rt, ids) = (core.runtime(NAME), Ids::default());
+            let (kept, back) = Notify::take_back(&mut rt, &ids).unwrap();
+            let mut notify = Notify::on(rt, Err(StartError::Taken), ids, assets, settings);
+            (notify.kept, notify.pending) = (kept, back);
+            notify.step(clock::now()).unwrap();
+            notify
+        };
+        let show = |notify: &mut Notify, summary: &str, expire_ms: i32| {
+            let call = json!({"summary": summary, "expire_ms": expire_ms});
+            let id = notify.method(kit_notice::SHOW, call).expect("an id")["id"].clone();
+            notify.step(clock::now()).unwrap();
+            id
+        };
+        let mut first = start();
+        show(&mut first, "The disk is full", 0);
+        show(&mut first, "Battery low", 0);
+        show(&mut first, "Saved", 4000);
+        assert_eq!(
+            said(&first),
+            ["1 The disk is full", "2 Battery low", "3 Saved"]
+        );
+        drop(first);
+        assert!(
+            chora_kit::testing::has(&core.model(), card::GROUP),
+            "the card stays"
+        );
+        for _ in 0..3 {
+            let mut next = start();
+            assert_eq!(said(&next), ["1 The disk is full", "2 Battery low"]);
+            assert_eq!(show(&mut next, "Another", 4000), json!(3), "a free id");
+            let card = next.card.as_ref().expect("a card");
+            assert!(
+                chora_kit::testing::has(&core.model(), card::GROUP),
+                "{:?}",
+                card.0
+            );
+        }
+        assert!(
+            said(&start()).is_empty(),
+            "a notice does not end the server for ever"
+        );
+    }
+
+    /// A server that dies before it shows its first card, for example since
+    /// a notice makes it fail there, leaves the notices to the next one.
+    #[test]
+    fn a_server_that_dies_at_its_start_loses_no_notice() {
+        let core = chora_kit::testing::FakeCore::start();
+        core.model().lock().unwrap().selects = true;
+        let note = Note {
+            id: 7,
+            icon: String::new(),
+            summary: "The disk is full".into(),
+            body: String::new(),
+            actions: Vec::new(),
+            life: crate::bus::Life::UntilClosed,
+            urgent: true,
+        };
+        let mut first = core.runtime::<()>(NAME);
+        let told = Kept::default().follow([&note].into_iter());
+        first.conn.apply(told).unwrap();
+        drop(first);
+        let back = || {
+            let mut rt = core.runtime(NAME);
+            Notify::take_back(&mut rt, &Ids::default()).unwrap().1.len()
+        };
+        assert_eq!([back(), back(), back(), back()], [1, 1, 1, 0]);
     }
 
     /// A notify on a private session bus whose name it owns.

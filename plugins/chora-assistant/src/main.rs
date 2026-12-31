@@ -584,21 +584,7 @@ impl Agent {
     /// figure, card and chat again from the config it has now, and a kept
     /// node of the old config would make that create fail.
     fn drop_kept_nodes(&mut self) -> Result<(), ClientError> {
-        let kept = self.rt.conn.query(&format!("owner:{NAME}"))?;
-        let ids: Vec<&str> = kept.iter().map(|node| node.id.as_str()).collect();
-        let roots = kept
-            .iter()
-            .filter(|node| {
-                node.parent
-                    .as_deref()
-                    .is_none_or(|parent| !ids.contains(&parent))
-            })
-            .map(|node| Command::Remove {
-                id: node.id.clone(),
-                to: None,
-            })
-            .collect();
-        self.rt.conn.apply(roots)
+        self.rt.conn.take_kept().map(drop)
     }
 
     /// Applies a transaction, with the logical sizes of the pictures of

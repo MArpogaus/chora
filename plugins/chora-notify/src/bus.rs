@@ -38,7 +38,7 @@ pub fn next_id(ids: &Ids, replaces: u32) -> u32 {
 }
 
 /// A notification as the main loop gets it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Note {
     /// Its id, which `replaces_id` names.
     pub id: u32,
@@ -58,7 +58,7 @@ pub struct Note {
 }
 
 /// How long a notification shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Life {
     /// The shortest time of the settings.
     Standard,
