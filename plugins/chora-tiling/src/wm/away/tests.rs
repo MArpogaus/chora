@@ -190,6 +190,20 @@ fn a_dialog_that_opened_meanwhile_goes_back_with_its_window() {
     assert_eq!(wm.current().unwrap().0, Layout::Fair, "on the monitor");
 }
 
+/// The person had put it on the laptop before the trip.
+#[test]
+fn a_dialog_that_was_there_before_stays_where_the_person_put_it() {
+    let mut wm = desk();
+    wm.add_window("tools");
+    wm.float_over("tools", "edit");
+    wm.act(&Own::MoveToNextOutput);
+    assert_eq!(place(&wm, "tools"), on("A", 1));
+    wm.remove_output("B");
+    wm.set_output("B", B, B);
+    assert_eq!(place(&wm, "edit"), on("B", 2));
+    assert_eq!(place(&wm, "tools"), on("A", 1));
+}
+
 /// A dialog that waits for an answer stays in sight.
 #[test]
 fn a_dialog_does_not_go_out_of_sight_with_its_window() {
