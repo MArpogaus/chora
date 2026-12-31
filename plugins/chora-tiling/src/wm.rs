@@ -419,9 +419,7 @@ impl Wm {
 
     /// Lets a window float over the one that opened it.
     pub fn float_over(&mut self, id: &str, parent: &str) {
-        if let Some(window) = self.window_mut(id) {
-            window.parent = Some(parent.into());
-        }
+        self.opened_by(id, parent);
         self.set_floating(id, true);
     }
 

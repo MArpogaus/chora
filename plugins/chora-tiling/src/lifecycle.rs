@@ -107,10 +107,17 @@ impl Tiling {
     fn float_new(&mut self, surface: &str, parent: Option<&str>, fixed: bool) -> bool {
         let shows = |[w, h]: [i32; 2]| w > 0 && h > 0;
         let seen = self.wm.committed(surface).is_some_and(shows);
-        if seen || self.wm.floats(surface) != Some(false) {
+        if seen {
             return false;
         }
-        match parent.filter(|parent| self.wm.has(parent)) {
+        let parent = parent.filter(|parent| self.wm.has(parent));
+        if self.wm.floats(surface) != Some(false) {
+            if let Some(parent) = parent {
+                self.wm.opened_by(surface, parent);
+            }
+            return false;
+        }
+        match parent {
             Some(parent) => self.wm.float_over(surface, parent),
             None if fixed => self.wm.set_floating(surface, true),
             None => return false,
