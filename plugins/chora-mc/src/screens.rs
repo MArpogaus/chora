@@ -344,12 +344,8 @@ impl Mc {
             return;
         }
         let left = self.on(&from, |mc| {
-            let shows = |next: &String| {
-                let other = mc.current.as_ref() != Some(next) && !mc.elsewhere(next);
-                other && mc.scenes.contains_key(next) && !mc.starts_program(next)
-            };
-            let before = mc.trail.iter().rev().find(|next| shows(next)).cloned();
-            let next = before.or_else(|| mc.free_page().filter(shows));
+            let next = Some(mc.after(&page)).filter(|next| *next != page);
+            let next = next.filter(|next| !mc.elsewhere(next) && !mc.starts_program(next));
             next.map(|next| mc.show(&next, false))
         });
         let Some(left) = left else {
