@@ -7,9 +7,8 @@
 - Long runs, package on a clean system, films: from the last code, on 01-02.
 - Simulated users, last word of each: **xp** Rolf and Ben (two screens) yes, both "not yet" the day before; Agnes (10 years of
   Windows XP, 150 acts, LibreOffice, dock and undock) not yet: `Win+L` does not lock, and words typed at once are lost when Writer reuses its window. **tiling** Una yes with one reservation, Beatrix
-  "not yet, but close", Jon not yet. **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul "close"
-  (one reason left: a click after the wheel in the program list starts another program;
-  fuzzel 1.14 of Fedora 44 does that, 1.15.1 does not), Vera not yet (agenda, mail). Each is one simulated day, not a week.
+  "not yet, but close", Jon not yet. **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul "not yet, but closer"
+  (left: a question stands far from its program, in work; the text size does not reach the programs), Vera not yet (agenda, mail). Each is one simulated day, not a week.
 - Two persons with weak eyes, text size "Largest": yes for the desktop on the large screen in tiling, construct and mc; programs keep their own size.
 - Not tested by anyone: a real screen, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
 
@@ -33,7 +32,7 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 - A file manager, an editor with a window and an agenda are not in the package: install them by hand.
 - Lock the screen: `Super+Shift+Escape` in every look. `Win+L` does nothing in xp; `bindings: {Super+l: lock}` in `chora-xp.yaml` makes it lock.
 - One keyboard layout for all keyboards; a change of it needs a new login.
-- Windows of GTK programs keep their own text size. xp speaks English in a German session.
+- Windows of GTK programs keep their own text size. `gsettings set org.gnome.desktop.interface text-scaling-factor 1.25` makes them larger, in every desktop of yours. xp speaks English in a German session.
 - The notice of a screenshot is gone after 6 to 10 seconds.
 - `display.scales` goes by the name of the connector, not by the monitor.
 - An older chora refuses a `settings.yaml` with `display:` or `text_size`; a saved setting drops the comments of the file.

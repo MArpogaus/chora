@@ -80,3 +80,8 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - xp lets a window shrink to 1 px of height (its title bar stays to grab).
 - construct: `shown` in `state.get` is false for a small pane at the side that a person sees and can click.
 - waybar hung once within 300 steps of docking; the watcher of group 12 brings the bar back.
+
+## Paul in mc, last visit (12-31, e6c0f5ec8, fuzzel 1.15.1): "not yet, but closer"
+- Gone: the wrong program after the wheel (4 of 4). In work until 01-01: a question beside its program, the pointer on another row after "Text size".
+- Program list: far from its button; "18/18" does not tell that nine more rows are below; the grey bar stands on another row than the pointer after the wheel.
+- The text size does not reach the programs. For GTK `gsettings set org.gnome.desktop.interface text-scaling-factor 1.25` does it, but for every desktop of the person: the owner's word.
