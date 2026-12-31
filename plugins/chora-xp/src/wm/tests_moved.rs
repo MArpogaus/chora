@@ -784,9 +784,7 @@ mod fake_core_with_scene {
 /// The dialogs that a program opens over its window.
 mod family {
     use super::*;
-    use chora_kit::testing::{
-        FakeCore, created, created_asked, created_by, created_child, surface,
-    };
+    use chora_kit::testing::{FakeCore, created, created_by, created_child, surface};
 
     /// An editor with its question, and another program over both.
     fn editor_and_question(core: &FakeCore, tag: &str) -> Wm {
@@ -891,12 +889,9 @@ mod family {
         while wm.launches.check(start + Duration::from_secs(3)).is_empty() {
             assert_eq!(wm.launches.collect(), []);
         }
-        let new = if asked { created_asked } else { created };
-        let mut event = new("s2", None);
-        if let Event::SurfaceCreated { pid, .. } = &mut event {
-            *pid = Some(2);
-        }
-        wm.event(event).unwrap();
+        let second = json!({"event": "surface.created", "surface": "s2", "app_id": "probe",
+            "pid": 2, "token": "t1", "asked": asked});
+        wm.event(wire(second)).unwrap();
         if first != Value::Null {
             wm.event(wire(first)).unwrap();
         }

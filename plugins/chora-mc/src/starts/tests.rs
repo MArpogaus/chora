@@ -84,19 +84,14 @@ fn a_second_window_of_a_late_program_waits_too() {
             if !first {
                 surface(&core.model(), id);
             }
-            let mut event = created(id, None);
-            if let Event::SurfaceCreated {
-                pid,
-                token,
-                parent: of,
-                ..
-            } = &mut event
-            {
-                *pid = Some(2);
-                if !first {
-                    (*token, *of) = (None, parent.map(Into::into));
-                }
-            }
+            let (token, parent) = if first {
+                (Some("t1"), None)
+            } else {
+                (None, parent)
+            };
+            let event = json!({"event": "surface.created", "surface": id, "app_id": "probe",
+                "pid": 2, "token": token, "parent": parent});
+            let event = serde_json::from_value(event).unwrap();
             mc.event(event).unwrap();
         };
         comes(&mut mc, "slow", true);

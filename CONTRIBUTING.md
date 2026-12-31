@@ -67,6 +67,7 @@ One line per module of `crates/chora-kit/src/wm`, the window bookkeeping of a lo
 - `lodging`: windows whose screen went, until it is back, and the monitors by their serial number; the look says what a place is.
 - `open`: the list of open menus, popups, dialogs, sheets and launchers; use it for Escape and for what a drag shuts (D108).
 - `resize`: the size of a window that the pointer pulls at its edges, and when the client gets the next one.
+- `starts`: the programs that the person started: which start a new window is of, and whether it comes late.
 - `state`: the typed answer of `state.get`; every look answers the same keys.
 
 The decision records are in [docs/decisions.md](docs/decisions.md#decisions-of-the-shared-core); the layout is in [docs/project-structure.md](docs/project-structure.md).
