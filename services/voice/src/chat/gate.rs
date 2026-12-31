@@ -82,8 +82,33 @@ pub(crate) fn detail(tool: &str, patch: Option<&Value>, args: &Value) -> String 
             let name = format!("{}.{}", text(&args["client"]), text(&args["method"]));
             call_words(&name, &args["params"])
         }
+        ("apply_commands", _) => command_words(args).unwrap_or_else(|| call_words(tool, args)),
         _ => call_words(tool, args),
     }
+}
+
+/// The commands of `apply_commands` as plain words, one on each line:
+/// `remove: id voice-a`. None when one has a value without plain words:
+/// the call then shows whole.
+fn command_words(args: &Value) -> Option<String> {
+    let commands = args["commands"].as_array().filter(|c| !c.is_empty())?;
+    if args.as_object()?.len() > 1 {
+        return None;
+    }
+    let words = |command: &Value| {
+        let mut kinds = command.as_object()?.iter();
+        let (kind, body) = kinds.next().filter(|_| kinds.len() == 0)?;
+        let one_line = |v: &Value| is_plain(v) && !v.as_str().is_some_and(|t| t.contains('\n'));
+        let plain = body.as_object()?.values().all(one_line);
+        plain.then(|| call_words(kind, body))
+    };
+    let lines: Option<Vec<String>> = commands.iter().map(words).collect();
+    Some(lines?.join("\n"))
+}
+
+/// Whether a value has plain words: a text, a number or a boolean.
+fn is_plain(v: &Value) -> bool {
+    v.is_string() || v.is_number() || v.is_boolean()
 }
 
 /// A call as plain words (dj3b-20): its name as words and its params as
@@ -93,11 +118,10 @@ pub(crate) fn detail(tool: &str, patch: Option<&Value>, args: &Value) -> String 
 /// as it is, the name and the JSON whole.
 fn call_words(name: &str, params: &Value) -> String {
     let words = name.replace(['.', '_'], " ");
-    let scalar = |v: &Value| v.is_string() || v.is_number() || v.is_boolean();
     match params {
         Value::Null => words,
         Value::Object(map) if map.is_empty() => words,
-        Value::Object(map) if map.values().all(scalar) => {
+        Value::Object(map) if map.values().all(is_plain) => {
             let list = map.iter().map(|(k, v)| {
                 let value = v.as_str().map_or_else(|| v.to_string(), str::to_owned);
                 format!("{} {value}", k.replace('_', " "))
@@ -424,6 +448,18 @@ async fn answered(rx: oneshot::Receiver<Option<bool>>, wait: Duration) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// "Shall I remove that?" stood over the JSON of the call. A person reads
+    /// what goes; a call with more than plain words still shows whole.
+    #[test]
+    fn a_remove_shows_its_words_and_no_json() {
+        let shows =
+            |commands: Value| detail("apply_commands", None, &json!({"commands": commands}));
+        let two = json!([{"remove": {"id": "mc-note"}}, {"close": {"surface": "s3"}}]);
+        assert_eq!(shows(two), "remove: id mc-note\nclose: surface s3");
+        let deep = shows(json!([{"remove": {"id": "a"}}, {"update": {"id": "b", "props": {}}}]));
+        assert!(deep.contains(r#""props":{}"#), "{deep}");
+    }
 
     /// The end of the demo on 12-23: the question showed for minutes, as
     /// the recording held the scene, and the click on Yes burned nothing.

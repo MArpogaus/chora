@@ -304,7 +304,10 @@ program of `run_program` in place of `{program}`, the argument `NAME`
 in place of `{NAME}` (a missing one stays as it is) and all text,
 number and boolean arguments in place of `{args}` ("Shall I change the
 screen to output winit, scale 1.5?"), and waits for
-yes or no. `{program}` is the file name of a program without arguments
+yes or no. With the default prompt of `set_setting`, a setting of the
+system asks in the words of a person ("Shall I switch to dark?", "Shall I
+set the clocks to 24 hours?"); one without words of its own asks "Shall I
+change the setting new.key to x?". `{program}` is the file name of a program without arguments
 and without a path, else the whole command line ("Shall I start the
 program /tmp/x/firefox -e sh?"). `{input}` is what `inject_input` types
 or presses ("Shall I type or click: the text ls Return?"). `{params}`
