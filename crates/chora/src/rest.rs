@@ -187,10 +187,10 @@ impl State {
     }
 
     /// Runs the rounds of this turn of the event loop. A turn without a
-    /// clock of the frames wakes the screens instead. Before the last
-    /// screen rests, all others look once more: a change that came with its
-    /// clock woke none of them. While something moves no screen rests, and
-    /// the clock of one screen never keeps the others from the beat.
+    /// clock of the frames wakes the screens instead. The screens that rest
+    /// look once with each clock of another one: a change that came with it
+    /// woke none of them. While something moves no screen rests, and the
+    /// clock of one screen never keeps the others from the beat.
     pub fn run_rounds(&mut self) {
         if !std::mem::take(&mut self.rest.clocked) {
             self.wake_screens();
@@ -204,15 +204,16 @@ impl State {
             self.wake_screens();
         }
         let mut others = screens(self);
-        let rest = |screen: &Screen, state: &mut Self| screen.pace(state).is_none_or(|p| p.rests());
-        if !others.iter().all(|screen| rest(screen, self)) {
-            return;
-        }
+        let on = others.len();
+        others.retain(|screen| screen.pace(self).is_none_or(|pace| pace.rests()));
+        let all_rest = others.len() == on;
         others.retain(|screen| !due.contains(screen));
         for screen in others {
             screen.round(self);
         }
-        self.set_alarm();
+        if all_rest {
+            self.set_alarm();
+        }
     }
 
     /// Something may have changed: each screen gets its rounds.
