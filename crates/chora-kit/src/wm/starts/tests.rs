@@ -21,7 +21,7 @@ fn comes(starts: &mut Starts<u8>, id: &str, pid: u32, token: Option<&str>) -> Op
         *of = Some(pid);
     }
     starts.hear(&event);
-    let new = Created::of(&event).unwrap();
+    let new = Created::of(&event)?;
     (starts.comes(&new)).map(|(late, home)| (home, late))
 }
 
