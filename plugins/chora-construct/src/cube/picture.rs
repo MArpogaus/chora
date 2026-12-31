@@ -35,8 +35,8 @@ impl Construct {
     }
 
     /// A face that shows: a plain one while its output does not work, else
-    /// its output, the windows that float on it, and its mirror image while
-    /// the cube stands back.
+    /// its output, the windows that float on it, and its mirror image, also
+    /// while the person stands in a face.
     fn face_picture(&self, host: &Host, i: usize, look: &PaneLook) -> Vec<Command> {
         let size = host.face_size();
         let place = Some(Transform::from_matrix(host.face_at(i, host.angle)));
@@ -66,7 +66,7 @@ impl Construct {
             CUBE,
             picture(size, win.clone(), place),
         )];
-        commands.extend((host.stand > 0.0).then(|| self.face_mirror(host, i, (win, look))));
+        commands.push(self.face_mirror(host, i, (win, look)));
         let places = host.planes(i, true);
         for (window, place) in host.floats_of(i).unwrap_or_default().iter().zip(places) {
             let win = Uniform::Texture(NodeTexture {
@@ -103,7 +103,7 @@ impl Construct {
 mod tests {
     use chora_scene::{Node, NodeKind};
 
-    use super::super::{Health, tests::host_of};
+    use super::super::{Command, Health, mirror_id, tests::host_of};
     use crate::rest::tests::started;
 
     /// A face is plain until its window manager is up; the core refused the
@@ -140,5 +140,19 @@ mod tests {
         let lines = applied.lock().unwrap();
         let anew = |l: &String| l.contains(r#""remove":{"id":"construct-rest-two-construct"}"#);
         assert!(!lines.iter().any(anew), "the room went");
+    }
+
+    /// The person stands in a face, and the camera of the other screen still
+    /// sees the cube on the floor.
+    #[test]
+    fn a_step_in_leaves_the_mirror_image_in_the_other_room() {
+        let (mut construct, ..) = started("other-screen-mirror", true);
+        let host = host_of(1);
+        assert!(host.stand.abs() < f64::EPSILON, "in the face");
+        construct.cube = Some(host);
+        let look = construct.current_look();
+        let commands = construct.cube_picture(&look);
+        let image = |c: &Command| matches!(c, Command::Create { id, .. } if *id == mirror_id(0));
+        assert!(commands.iter().any(image));
     }
 }
