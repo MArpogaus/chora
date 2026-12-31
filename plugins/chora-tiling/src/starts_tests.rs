@@ -12,11 +12,18 @@ use crate::{
     lifecycle::tests::{on_kit_core, open, open_with},
 };
 
+/// The person started a program with the token `t` so long ago, on the tag
+/// that shows.
+fn started(tiling: &mut Tiling, ago: Duration) {
+    let home = tiling.wm.home().unwrap();
+    let at = Instant::now().checked_sub(ago).unwrap();
+    tiling.starts.note("t", at, home);
+}
+
 /// Starts a program that takes `took` to show its window `s2`, while the
 /// person presses something else, or not when they `asked` for it.
 fn comes(core: &FakeCore, tiling: &mut Tiling, took: Duration, asked: bool) {
-    tiling.starts_here("t");
-    tiling.starts.last[0].at = Instant::now().checked_sub(took).unwrap();
+    started(tiling, took);
     open_with(core, tiling, "s2", &json!({"token": "t", "asked": asked}));
     let event = json!({"event": "surface.changed", "surface": "s2", "app_id": "slow",
         "title": null, "size": [300, 200]});
@@ -67,8 +74,7 @@ fn a_second_window_of_a_late_program_leaves_the_keyboard_too() {
             &mut tiling,
             json!({"event": "focus.changed", "surface": "s1"}),
         );
-        tiling.starts_here("t");
-        tiling.starts.last[0].at = Instant::now().checked_sub(LATE).unwrap();
+        started(&mut tiling, LATE);
         open_with(&core, &mut tiling, "s2", &json!({"token": "t", "pid": 2}));
         let second = json!({"pid": 2, "parent": parent});
         open_with(&core, &mut tiling, "s3", &second);
@@ -82,6 +88,31 @@ fn a_second_window_of_a_late_program_leaves_the_keyboard_too() {
         }
         open_with(&core, &mut tiling, "s4", &second);
         assert_eq!(tiling.focus.core(), Some("s4"), "{tag}: they were there");
+    }
+}
+
+/// Inkscape shows a picture for half a second, closes it and opens its
+/// window with the same token. The person had gone on to another tag: the
+/// window opens on the tag of the start, and the word goes on.
+#[test]
+fn the_window_after_a_picture_goes_to_the_tag_of_its_start() {
+    for (tag, token) in [("picture", Some("t")), ("picture-bare", None)] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, tag);
+        tiling.starts_here("t");
+        tiling.wm.act(&Own::ViewTag(2));
+        open(&core, &mut tiling, "s1");
+        open_with(&core, &mut tiling, "s2", &json!({"token": "t", "pid": 2}));
+        tell(
+            &mut tiling,
+            json!({"event": "surface.destroyed", "surface": "s2"}),
+        );
+        open_with(&core, &mut tiling, "s3", &json!({"token": token, "pid": 2}));
+        let tags = &tiling.wm.tags()[0].tags;
+        assert!(tags[0].occupied && tags[1].shown, "{tag}: {tags:?}");
+        let there = tiling.wm.arrange().into_iter().find(|p| p.id == "s3");
+        assert!(there.is_none_or(|p| p.at.is_none()), "{tag}: not here");
+        assert_eq!(tiling.focus.core(), Some("s1"), "{tag}");
     }
 }
 
@@ -172,8 +203,7 @@ fn a_late_window_that_floats_with_its_picture_waits_too() {
         let core = FakeCore::start();
         let mut tiling = on_kit_core(&core, tag);
         open(&core, &mut tiling, "s1");
-        tiling.starts_here("t");
-        tiling.starts.last[0].at = Instant::now().checked_sub(LATE).unwrap();
+        started(&mut tiling, LATE);
         open_with(&core, &mut tiling, "s2", &json!({"token": "t"}));
         let mut event = json!({"event": "surface.changed", "surface": "s2",
             "app_id": "slow", "title": null, "size": [300, 200]});
@@ -219,8 +249,7 @@ fn a_late_window_of_a_fixed_size_lies_below_the_shown_tile() {
         let mut tiling = on_kit_core(&core, &format!("late-small-{layout:?}"));
         open(&core, &mut tiling, "s1");
         tiling.wm.set_layout(layout);
-        tiling.starts_here("t");
-        tiling.starts.last[0].at = Instant::now().checked_sub(LATE).unwrap();
+        started(&mut tiling, LATE);
         open_with(
             &core,
             &mut tiling,
@@ -270,8 +299,7 @@ fn a_window_that_comes_on_another_tag_does_not_wait() {
         let mut tiling = on_kit_core(&core, &format!("late-tag-{took:?}"));
         open(&core, &mut tiling, "s1");
         tiling.wm.act(&Own::ToggleMaximized);
-        tiling.starts_here("t");
-        tiling.starts.last[0].at = Instant::now().checked_sub(took).unwrap();
+        started(&mut tiling, took);
         tiling.wm.act(&Own::ViewTag(2));
         open(&core, &mut tiling, "s5");
         open_with(&core, &mut tiling, "s2", &json!({"token": "t"}));
@@ -321,8 +349,7 @@ fn a_late_window_stays_below_a_window_that_only_the_pointer_focused() {
     tiling.wm.act(&Own::ToggleMaximized);
     open_with(&core, &mut tiling, "s0", &json!({"fixed": true}));
     tiling.wm.pointer_focus("s1", false, true, false);
-    tiling.starts_here("t");
-    tiling.starts.last[0].at = Instant::now().checked_sub(LATE).unwrap();
+    started(&mut tiling, LATE);
     open_with(
         &core,
         &mut tiling,

@@ -1391,7 +1391,7 @@ impl Mc {
         let command = app_command(config, &config.contents[app]);
         let mint = self.rt.conn.activation_token();
         if let Some((token, _)) = crate::launch::start(&command, mint.as_deref()) {
-            self.starts.note(&token);
+            self.starts.note(&token, std::time::Instant::now(), ());
             self.starting.insert(token, crate::Target::Dock(app.into()));
         }
     }

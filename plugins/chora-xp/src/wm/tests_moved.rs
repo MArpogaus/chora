@@ -989,7 +989,8 @@ mod family {
         let mut wm = wm_on_kit_core(&FakeCore::start().selecting(), "told");
         let told = wm.method("starts_here", json!({"token": "t3"}));
         assert_eq!(told, Ok(Value::Null));
-        assert!(wm.launches.took("t3").is_some());
+        let new = chora_kit::wm::Created::of(&created_by("s3", "slow", None, Some("t3"))).unwrap();
+        assert!(wm.launches.took(&new).is_some());
     }
 
     /// One that comes soon, or that the person waited for, takes the keys.

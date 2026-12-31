@@ -20,12 +20,12 @@ fn typing(tag: &str, ago: u64) -> (Mc, FakeCore) {
     surface(&core.model(), "letter");
     mc.event(created("letter", None)).unwrap();
     mc.event(focus_changed(Some("letter"))).unwrap();
-    mc.method(chora_kit::launcher::STARTS_HERE, json!({"token": "t1"}))
-        .unwrap();
-    let start = &mut mc.starts.0.back_mut().unwrap().1;
-    *start = Instant::now()
+    let start = Instant::now()
         .checked_sub(Duration::from_secs(ago))
         .unwrap();
+    mc.method(chora_kit::launcher::STARTS_HERE, json!({"token": "t1"}))
+        .unwrap();
+    mc.starts.note("t1", start, ());
     surface(&core.model(), "slow");
     (mc, core)
 }
@@ -119,7 +119,7 @@ fn a_late_window_shows_when_no_window_is_in_use() {
         if known {
             mc.event(focus_changed(None)).unwrap();
         } else {
-            mc.starts.0.clear();
+            mc.starts = chora_kit::wm::Starts::default();
         }
         mc.event(created("slow", None)).unwrap();
         assert!(has_keys(&core, "slow"), "{tag}");

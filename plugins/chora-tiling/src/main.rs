@@ -210,7 +210,7 @@ struct Tiling {
     /// placed, to know the direction of a tag switch.
     last_tag: usize,
     /// Where the person started the programs whose window has not come.
-    starts: starts::Starts,
+    starts: chora_kit::wm::Starts<wm::Home>,
     /// What the panel was last told.
     panel: overlay::PanelNews,
     /// What tiling told and asked about the colour scheme.
@@ -586,7 +586,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         shadow: runtime_shader("shadow.frag", dress::SHADOW_SHADER),
         dropped: false,
         last_tag: 0,
-        starts: starts::Starts::default(),
+        starts: chora_kit::wm::Starts::default(),
         panel: overlay::PanelNews::default(),
         scheme_news: overlay::SchemeNews::default(),
         bar_room: bar_room::BarRoom::default(),
@@ -988,7 +988,7 @@ impl Tiling {
     }
 
     fn handle(&mut self, event: Event) -> Result<(), ClientError> {
-        self.starts.late.hear(&event);
+        self.starts.hear(&event);
         if self.helper.hear_asking(&event, &mut self.rt.conn) {
             self.card_follows()?;
         }
@@ -1587,7 +1587,7 @@ mod tests {
             shadow: None,
             dropped: false,
             last_tag: 0,
-            starts: starts::Starts::default(),
+            starts: chora_kit::wm::Starts::default(),
             panel: overlay::PanelNews::default(),
             scheme_news: overlay::SchemeNews::default(),
             bar_room: bar_room::BarRoom::default(),
