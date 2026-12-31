@@ -518,6 +518,8 @@ struct Mc {
     scroll: BTreeMap<String, f64>,
     /// The height of a line in which the pages scrolled.
     scrolled_in: f64,
+    /// Where the pointer rested as it changed the text size in the settings.
+    resized_at: Option<[f64; 2]>,
     /// The steps of the wheel over the volume door.
     wheel: chora_kit::wheel::Wheel,
 }
@@ -686,6 +688,7 @@ impl Mc {
             printed: notices::Printed::default(),
             scroll: BTreeMap::new(),
             scrolled_in: 0.0,
+            resized_at: None,
             wheel: chora_kit::wheel::Wheel::default(),
         };
         mc.keep_texts();

@@ -747,6 +747,8 @@ struct Construct {
     help: bool,
     /// The list of the settings, while they are what shows.
     rows: Option<chora_kit::rows::List>,
+    /// Where the settings stand.
+    card_spot: card::Spot,
     /// The search of the help and its chosen row.
     help_query: String,
     help_sel: usize,
@@ -961,6 +963,7 @@ impl Construct {
             metrics: Metrics::default(),
             help: false,
             rows: None,
+            card_spot: card::Spot::default(),
             help_query: String::new(),
             help_sel: 0,
             help_back: None,

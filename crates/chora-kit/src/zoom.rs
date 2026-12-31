@@ -94,6 +94,29 @@ pub fn pixels(rect: [i32; 4], zoom: f64) -> [i32; 4] {
     rect.map(|side| whole((f64::from(side) * zoom).round()))
 }
 
+/// The place on an output of a box of `size` that stood at `at` in the
+/// first of two zooms and shows in the second: the point of it under the
+/// pointer stays there, as far as the output has room for all of the box.
+#[must_use]
+pub fn held(
+    at: [f64; 2],
+    [from, to]: [f64; 2],
+    pointer: [f64; 2],
+    [size, output]: [[f64; 2]; 2],
+) -> [f64; 2] {
+    [0, 1].map(|i| {
+        let place = pointer[i] - (pointer[i] - at[i]) / from * to;
+        place.min(output[i] - size[i] * to).max(0.0)
+    })
+}
+
+/// Whether a press is where the pointer `rested` as the text size changed,
+/// so that what grew under it was not meant.
+#[must_use]
+pub fn rests(rested: Option<[f64; 2]>, at: [f64; 2]) -> bool {
+    rested.is_some_and(|[x, y]| (at[0] - x).hypot(at[1] - y) < 4.0)
+}
+
 /// The transform of a group that shows `zoom` times as large, with its
 /// corner at a place in the pixels of its parent.
 #[must_use]

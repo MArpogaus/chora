@@ -266,3 +266,67 @@ fn the_button_beside_the_slider_mutes() {
     assert_eq!(act, Some(Act::Change(change)));
     assert_eq!(list.marked(), Row::Sound);
 }
+
+/// The rows whose controls, with the button that mutes, are under a pointer
+/// on the output, for a card that
+/// stands at `at` and shows `zoom` times its own size.
+fn under(pointer: [f64; 2], (at, zoom): ([f64; 2], f64)) -> Vec<Row> {
+    let [x, y] = [0, 1].map(|i| (pointer[i] - at[i]) / zoom);
+    let on = |row: &Row| {
+        let [left, top, _, height] = PLACES.track(*row);
+        let width = PLACES.track(Row::Text)[2];
+        (left..=left + width).contains(&x) && (top..=top + height).contains(&y)
+    };
+    Row::ALL.into_iter().filter(on).collect()
+}
+
+/// The card grew under the pointer of a person who clicked the size larger,
+/// and the next click changed the clock.
+#[test]
+fn the_row_of_the_text_size_stays_under_the_pointer() {
+    let core = chora_kit::testing::FakeCore::start();
+    let mut construct = crate::lifecycle::tests::flavor(&core, "card-stays");
+    let file = construct.settings.file().to_owned();
+    let model = core.model();
+    let drawn = || {
+        let model = model.lock().unwrap();
+        let place = model.scene.node(CARD).unwrap().props.transform;
+        let (x, y) = place.translation_2d();
+        ([x, y], place.scale_2d().unwrap().0)
+    };
+    let [left, top, width, height] = PLACES.track(Row::Text);
+    for out in [[1366.0, 768.0], [1920.0, 1200.0]] {
+        [construct.lens.w, construct.lens.h] = out;
+        for x in [0.55, 0.75, 0.98].map(|share| share * width) {
+            for y in [2.0, height / 2.0, height - 2.0] {
+                chora_kit::testing::set_system(&mut construct, &file, "appearance.text_size", 100);
+                construct.toggle_card().unwrap();
+                let (at, zoom) = drawn();
+                let pointer = [at[0] + (left + x) * zoom, at[1] + (top + y) * zoom];
+                for size in [125, 150] {
+                    let (at, zoom) = drawn();
+                    let local = [0, 1].map(|i| (pointer[i] - at[i]) / zoom - [left, top][i]);
+                    let on = [width / 2.0..=width, 0.0..=height];
+                    let on = [0, 1].map(|i| on[i].contains(&local[i]));
+                    assert_eq!(on, [true; 2], "{out:?} from {x} {y} to {size}: {local:?}");
+                    let press = Event::PointerPressed {
+                        node: part(Row::Text, "track"),
+                        button: BTN_LEFT,
+                        position: pointer,
+                        local,
+                        modifiers: Vec::new(),
+                        injected: false,
+                    };
+                    assert!(construct.card_input(&press).unwrap());
+                    let system = chora_kit::system::load_beside(&file);
+                    assert_eq!(system.appearance.text_size, Some(size));
+                    assert_eq!(construct.rows.map(List::marked), Some(Row::Text));
+                }
+                let mut last = under(pointer, drawn());
+                last.retain(|row| *row != Row::Text);
+                assert_eq!(last, [], "{x} {y}: a third click hits nothing else");
+                construct.toggle_card().unwrap();
+            }
+        }
+    }
+}

@@ -77,3 +77,24 @@ fn a_group_grows_at_a_place_in_pixels() {
     let covered = around([1366, 0, 1366, 768], 1.25);
     assert_eq!(covered, [1092, 0, 1094, 615], "to the last pixel");
 }
+
+/// The point under the pointer stays, and the box stays on the output.
+#[test]
+fn a_box_grows_around_the_pointer_and_stays_on_the_output() {
+    let sizes = [[400.0, 300.0], [1000.0, 700.0]];
+    let grown = held([200.0, 100.0], [1.0, 1.5], [300.0, 200.0], sizes);
+    assert_eq!(grown, [150.0, 50.0]);
+    let back = held(grown, [1.5, 1.0], [300.0, 200.0], sizes);
+    assert_eq!(back, [200.0, 100.0]);
+    let low = held([500.0, 390.0], [1.0, 1.5], [510.0, 400.0], sizes);
+    assert_eq!(low, [400.0, 250.0], "it ends with the output");
+    let high = held([0.0, 10.0], [1.0, 1.5], [390.0, 290.0], sizes);
+    assert_eq!(high, [0.0, 0.0], "it starts with the output");
+}
+
+#[test]
+fn a_pointer_rests_until_it_moves() {
+    assert!(!rests(None, [0.0; 2]));
+    assert!(rests(Some([10.0, 10.0]), [12.0, 9.0]));
+    assert!(!rests(Some([10.0, 10.0]), [15.0, 10.0]));
+}

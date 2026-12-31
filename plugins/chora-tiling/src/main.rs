@@ -1330,12 +1330,12 @@ impl Tiling {
             Event::PointerPressed { node, local, .. } // injected: as below
                 if self.card_open() && node.starts_with(card::CARD) =>
             {
-                Some(self.card_pressed(node, local[0], false))
+                Some(self.card_pressed(node, *local, false))
             }
             Event::PointerMoved { node, local, .. } // injected: as below
                 if self.card_open() && node.starts_with(card::CARD) =>
             {
-                Some(self.card_pressed(node, local[0], true))
+                Some(self.card_pressed(node, *local, true))
             }
             Event::PointerPressed { node, .. } // injected: hears drops an injected press unless tiling accepts them
                 if self.keys_open() && node.starts_with(keys::KEYS) =>

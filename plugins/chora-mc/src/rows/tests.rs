@@ -310,3 +310,24 @@ fn a_scrolled_page_stays_on_its_line_in_another_text_size() {
     assert!(at <= mc.scroll_most("agenda"), "beyond the end: {at}");
     assert!(!far || at > 0.0, "it stays scrolled");
 }
+
+/// A person clicked the size larger until it was large enough: the rows
+/// grew upwards from the foot of the column, and the next click changed the
+/// clock. A pointer that moved takes what is under it.
+#[test]
+fn a_second_click_on_the_text_size_changes_nothing_else() {
+    let mut mc = open_rows("rows-again");
+    let click = |mc: &mut Mc, part: &str, at: [f64; 2]| {
+        let node = format!("{}-settings-{part}-hit", mc.region_id(Region::Right));
+        mc.press(&node, [at, [3.0, 4.0]], false).unwrap();
+        (saved(mc).appearance.text_size, saved(mc).clock.hours)
+    };
+    let at = [900.0, 400.0];
+    assert_eq!(click(&mut mc, "clock-1", at), (None, Some(12)));
+    assert_eq!(click(&mut mc, "text-program", at), (Some(125), Some(12)));
+    assert_eq!(click(&mut mc, "clock-0", at), (Some(150), Some(12)));
+    assert_eq!(mc.rows_hit().as_deref(), Some("row:text"));
+    let moved = [900.0, 420.0];
+    assert_eq!(click(&mut mc, "clock-0", moved), (Some(150), Some(24)));
+    assert_eq!(click(&mut mc, "clock-1", at), (Some(150), Some(12)));
+}

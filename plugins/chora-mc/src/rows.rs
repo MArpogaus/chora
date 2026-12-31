@@ -349,6 +349,33 @@ impl Mc {
         true
     }
 
+    /// A press where the pointer rested as it changed the text size takes
+    /// the next size, whatever row grew under it: the rows stand on the foot
+    /// of the column, and none can stay in its place.
+    pub(crate) fn rows_press_again(&mut self, at: [f64; 2]) -> bool {
+        if !chora_kit::zoom::rests(self.resized_at.take(), at) {
+            return false;
+        }
+        let now = self.rows_now();
+        let Some(open) = &mut self.rows else {
+            return false;
+        };
+        open.list.point(Row::Text);
+        let act = open.list.key("Return", &now);
+        self.rows_act(act);
+        self.resized_at = Some(at);
+        true
+    }
+
+    /// A press of the pointer that rests at `at`, as [`Self::rows_press`].
+    pub(crate) fn rows_press_at(&mut self, node: &str, x: f64, at: [f64; 2]) -> bool {
+        let zoom = self.settings.value.zoom();
+        let taken = self.rows_press(node, x);
+        let resized = (self.settings.value.zoom() - zoom).abs() > f64::EPSILON;
+        self.resized_at = resized.then_some(at);
+        taken
+    }
+
     /// A press or a drag on the control of a row, `x` from the start of
     /// its node; whether the node is of the settings.
     pub(crate) fn rows_press(&mut self, node: &str, x: f64) -> bool {
