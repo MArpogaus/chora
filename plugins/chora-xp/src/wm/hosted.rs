@@ -615,6 +615,21 @@ mod tests {
         }
     }
 
+    /// Walk of 12-31: the person turned the cube with the keys and opened a
+    /// program. Its window came on the first face, where the pointer had
+    /// been, and took the keyboard out of sight.
+    #[test]
+    fn a_new_window_opens_on_the_face_at_the_front() {
+        let mut wm = hosted("host-new-window");
+        wm.pointer_output = Some("V-1".into());
+        let _ = wm.host_turned(turned(2));
+        let front = wm.screens.named("V-3").unwrap().usable();
+        assert_eq!(wm.home(), front);
+        wm.host = None;
+        let pointed = wm.screens.named("V-1").unwrap().usable();
+        assert_eq!(wm.home(), pointed, "without a cube the pointer tells");
+    }
+
     /// A turn while another client holds the keys, as the walk of the
     /// construct in navigate mode, leaves them there.
     #[test]
