@@ -427,7 +427,8 @@ steps in the mono family with a check, the running one with an arc. The
 field is a well of 48 with the focus ring while it has the keyboard; the
 key line under it names Return (send), Ctrl+. (stop) and Esc (close),
 and a click on the words of Stop or Close does the same, without a
-button. The island of the folder hides while the chat is open: the
+button. While the field has no keyboard, as after a click beside the
+chat, the line has only the words Stop and Close. The island of the folder hides while the chat is open: the
 header takes its place, and the meta `text` of the node `hud-chat`
 starts with the words of the header. A header without a state word,
 such as `No helper is set up.` and its second sentence, wraps at its
