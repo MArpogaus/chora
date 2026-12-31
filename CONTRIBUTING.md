@@ -213,9 +213,6 @@ print lints for its crate or module, for example `choractl` and the
 plugins, which log to stderr. Use `unwrap_or_else(PoisonError::into_inner)`
 for a lock.
 
-`services/voice` and `choractl` still allow `unwrap_used` and `expect_used`
-for the whole crate, until a later change removes the remaining calls.
-
 ### Coverage
 
 The `coverage` job of CI runs the tests with
@@ -340,7 +337,7 @@ contracts (`tests/gate-acts.sh`: acts per look with the invariants of
 `tests/acts/known-red.toml`),
 `tests/last-words.sh` and the cube gate
 of the construct, one log per step
-in a run directory. `tests/gate-watchdog-starved.sh` is not a step: it
+in a run directory. The step `watchdog-starved`
 loads every CPU for half a minute, so run it alone. A
 step fails on a non-zero exit code, on a line that starts with `FAIL:` or
 `MISMATCH`, or on `test result: FAILED`. `--only STEP,...` runs some steps
@@ -357,8 +354,8 @@ lock of `tests/gate-lock.sh`, `${XDG_RUNTIME_DIR:-/tmp}/chora-gate.lock`,
 and a second gate prints `waits for` and waits. The scripts that the
 gate runs share its lock.
 
-The workflow `gates.yaml` runs the same steps on every push, spread over
-machines by look, on Fedora 44. dev takes a commit whose run there is
+The workflow `gates.yaml` runs the gates of the looks on a push to dev, main
+or `ccr-*` and on a pull request, on Fedora 44. dev takes a commit whose run there is
 green. `tests/fedora.sh COMMAND` runs a command in that container on this
 machine, with podman or docker, so that a red gate can be seen again:
 
@@ -374,16 +371,14 @@ the step when a listed text did not fire. `--keep-going` runs every selected
 step and lists every red at the end.
 
 The gate checks the tools of its steps at the start: a fuzzel of at least
-1.11 in `CHORA_TOOLS_BIN` (default `$HOME/.local/bin`, where `setup.sh`
-puts it) goes first on `PATH`; with none the gate prints one line and
+1.11 in `CHORA_TOOLS_BIN` (default `$HOME/.local/bin`) goes first on `PATH`; with none the gate prints one line and
 exits 1 before any step runs, unless `--allow-skip STEP` names a step that
 may be SKIP.
 
 The other gate scripts `tests/gate-*.sh` take the binaries from
 `target/debug`, or from the directory in `BIN`. Their EXIT trap ends
 every program that they started, also one that a gate stopped with
-`SIGSTOP`; `tests/gate-lib-selftest.sh`, the first step of the merge
-gate, proves it. The list of the scripts
+`SIGSTOP`; `tests/gate-lib-selftest.sh`, the step `gate-lib`, proves it. The list of the scripts
 that CI runs is `.github/workflows/ci.yaml`, and its `dnf install` line
 names the packages that they need. A script without its tools answers
 `SKIP`. `tests/gate-0.9-daily.sh` and `tests/gate-0.9-hardware.sh` run by
