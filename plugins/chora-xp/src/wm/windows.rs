@@ -561,7 +561,7 @@ impl Wm {
     }
 
     /// The work area for a new window: on the output that the pointer
-    /// entered last, else on the first one.
+    /// entered last or dropped a window on, else on the first one.
     pub(super) fn home(&self) -> Rect {
         screen::usable(self.screens.home(self.pointer_output.as_deref()))
     }
