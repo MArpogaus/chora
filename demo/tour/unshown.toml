@@ -47,6 +47,7 @@ xp = [
 "action brightness up" = "the screen of a tour has no brightness: tests/test_media_keys.py"
 "action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
 "method restart" = "ends the program that the tour runs: tests/gate-xp-faces.sh"
+"method starts_here" = "the program list calls it for each start: plugins/chora-xp/src/wm/tests_moved.rs"
 "method turn_to" = "the construct calls it for the desktops on its cube: chapter construct"
 "method window.give" = "a window goes to another look: chapter handover"
 "method window.move" = "needs a second screen: tests/gate-handover.sh"

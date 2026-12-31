@@ -231,8 +231,12 @@ def i8(_before, after, _act):
     return out
 
 
+MENU = re.compile(r"menu-\d+")
+
+
 def i14(before, after, act):
-    """No failed effect, no panic line, no undeclared disconnect."""
+    """No failed effect, no panic line, no undeclared disconnect. The visitor beside an open menu
+    (crates/chora-kit/src/menu/leave.rs) ends with its menu."""
     out = [
         f"effect.failed: {str(e.get('error'))[:200]}"
         for e in after.events
@@ -241,7 +245,7 @@ def i14(before, after, act):
     for name, text in sorted(after.logs.items()):
         lines = [line for line in text.splitlines() if PANIC.search(line)]
         out += [f"{name} log: {line[:200]}" for line in lines[:3]]
-    gone = before.clients - after.clients - set(act.disconnects)
+    gone = {c for c in before.clients - after.clients - set(act.disconnects) if not MENU.fullmatch(c)}
     ended = "; ".join(f"{name} {how}" for name, how in sorted(after.exits.items()))
     cause = ended or "no program of the session had ended: the connection was lost while it ran"
     out += [f"{client} disconnected, the act did not declare it ({cause})" for client in sorted(gone)]

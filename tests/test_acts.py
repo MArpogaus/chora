@@ -358,6 +358,12 @@ class I14(unittest.TestCase):
         act = Act("restart", disconnects=["xp"])
         self.assertEqual(breaches("I14", snap(), snap(clients={"acts"}), act), [])
 
+    def test_the_visitor_of_a_menu_leaves_with_it(self):
+        """The program beside an open menu, `menu-` and its process number, ends with the menu; no other name may."""
+        for name, may in [("menu-735", True), ("menu", False), ("menu-x", False), ("xp-menu-735", False)]:
+            out = breaches("I14", snap(clients={"acts", name}), snap(clients={"acts"}))
+            self.assertEqual(out == [], may, name)
+
     def test_an_undeclared_disconnect_names_the_exit_of_the_core(self):
         """The line of the breach says that the core ended, with its code
         and its last lines, so that a crash is no lost client (sh-32)."""
