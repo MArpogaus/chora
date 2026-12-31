@@ -55,6 +55,7 @@ repair for the locked screen is on `dev`.
 8. Construct: after a window closes, back into the window used before? Recommended (Mira stood outside each time).
 
 ## January, in this order
+0. The core sleeps at rest: about 4 % of a processor becomes 0.5 % (`reports/design-sleep-at-rest.md`). Try the branch on the ZBook before it goes to `dev`.
 1. What the four tables of the ZBook show as slow.
 2. Text typed while a program starts goes to its window, if step 4 on the ZBook loses letters (`reports/design-typed-at-a-start.md`).
 3. Structure (decided 12-26): the stacking seam inside xp, one command for windows in every look (`window.set`), the kit in its own folder.
