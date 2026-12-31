@@ -111,6 +111,8 @@ cell() {
     shows "$what" mouse
     pace 1
     shows "$what" keys
+    [ "$fuzzel" = old ] || grep -q '^fuzzel .*--counter' "$dir/fake/calls.log" ||
+        fail "$what: the list does not count its rows: $(grep '^fuzzel' "$dir/fake/calls.log")"
     ok "$what: the launcher opens by a click on Programs and by Super+Space, and closes by Escape"
     stop_session
 }
