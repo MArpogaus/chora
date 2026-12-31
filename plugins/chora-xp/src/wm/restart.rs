@@ -52,6 +52,9 @@ pub(super) struct KeptWindow {
     /// Its seat on its own screen, while that is away.
     #[serde(default)]
     pub away: Option<Lodging<Seat, Spot>>,
+    /// Show Desktop put it away, and brings it back.
+    #[serde(default)]
+    pub put_away: bool,
     /// The window that opened this one as its dialog.
     #[serde(default)]
     pub parent: Option<String>,
@@ -101,6 +104,7 @@ impl Wm {
                 fullscreen: w.fullscreen.map(|_| w.rect()),
                 lands: self.floats.lands(&w.surface),
                 away: w.away.clone(),
+                put_away: self.hidden.contains(&w.surface),
                 parent: w.parent.clone(),
                 look: PropsUpdate::default(),
             };
@@ -228,6 +232,7 @@ mod tests {
                 home: seat,
                 spot: ([-12800, -12800], true, true),
             }),
+            put_away: true,
             parent: Some("s1".into()),
             look: PropsUpdate::default(),
         };

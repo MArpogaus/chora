@@ -143,6 +143,9 @@ impl Wm {
         }
         w.minimized = k.minimized;
         w.away = k.away;
+        if k.put_away {
+            self.hidden.push(w.surface.clone());
+        }
         if self
             .screens
             .iter()
