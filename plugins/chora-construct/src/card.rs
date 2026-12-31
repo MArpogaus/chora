@@ -201,8 +201,10 @@ fn footer(look: &Look, language: Language) -> Vec<Command> {
     let divider = [PAD, top, 2.0f64.mul_add(-PAD, PLACES.width), 1.0];
     let mut nodes = vec![rect(&node("divider"), CARD, divider, 0.0, m.separator)];
     let mut x = PLACES.side;
+    let mut last = x;
     for (word, (name, keys)) in words.into_iter().zip(FOOT.into_iter().zip(keys)) {
         let id = node(name);
+        last = x;
         let keys: Vec<String> = keys.iter().map(|k| (*k).to_owned()).collect();
         let (caps, width) = keycaps(look, m, (&id, CARD), &keys, [x, top + 16.0]);
         nodes.extend(caps);
@@ -218,6 +220,13 @@ fn footer(look: &Look, language: Language) -> Vec<Command> {
         ));
         x += look.size(SMALL, word, None)[0].ceil() + PAD;
     }
+    let place = [last - UNIT, top + 12.0, x - PAD + 2.0 * UNIT - last, 32.0];
+    nodes.push(crate::command::click_target(
+        &format!("{}-hit", node(CLOSE)),
+        CARD,
+        (place, UNIT),
+        [0.0; 4],
+    ));
     nodes
 }
 

@@ -123,9 +123,15 @@ fn a_click_on_close_closes_the_settings() {
     for (foot, open) in [
         ("Choose", true),
         ("Change-word", true),
-        ("Close-word", false),
+        ("Close-hit", false),
     ] {
         let mut construct = open_card("card-close-click");
+        let look = construct.styled();
+        let takes = (footer(&look, Language::En).iter()).any(|command| {
+            matches!(command, Command::Create { id, props, .. }
+                if *id == node("foot-Close-hit") && props.input == Some(InputMode::Accept))
+        });
+        assert!(takes, "the words have a node that takes the click");
         press(&mut construct, &node(&format!("foot-{foot}")), 4.0);
         assert_eq!(construct.help, open, "{foot}");
     }
