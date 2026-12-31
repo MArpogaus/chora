@@ -4,6 +4,11 @@
 //! panel starts again as a screen goes. Tiling looks a moment after each
 //! screen that comes too, and has the panel start again when it is missing
 //! there.
+//!
+//! Where waybar 0.15.0 hangs: `Client::handleDeferredMonitorRemoval`,
+//! `Bar::~Bar`, `Custom::~Custom`, `std::thread::join`; the thread of the
+//! module waits in `__malloc_arena_thread_freeres`, `_int_free_chunk`,
+//! `__lll_lock_wait_private` of glibc for a lock that nobody gives back.
 
 use crate::{Tiling, theme};
 use chora_scene::{boxes::Boxes, ipc::ClientError};
