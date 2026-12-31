@@ -1168,6 +1168,23 @@ impl Dialog {
         }
     }
 
+    /// Shows a page in a client area of another size, whole in the work
+    /// area `area` as far as it fits.
+    pub fn resize(
+        &mut self,
+        theme: &mut Theme,
+        size: [i32; 2],
+        page: Page,
+        (zoom, area): (f64, Rect),
+    ) -> Vec<Command> {
+        self.size = size;
+        self.grow(zoom, area);
+        let mut commands = vec![self.place()];
+        commands.extend(self.frame_look(theme));
+        commands.extend(self.show(theme, page));
+        commands
+    }
+
     /// The mesh of an effect on the dialog, from the pixels of the scene
     /// into the units of its group.
     pub fn bend(&self, commands: &mut [Command]) {
