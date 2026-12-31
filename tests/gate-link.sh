@@ -55,10 +55,8 @@ settled "seen foot" 40
 
 ctl events surface.requested >"$work/events" 2>&1 &
 pids+=($!)
-until_ok 'test -e "$work/events"' 8
 key a
-echo >&3
-until_ok 'grep -q activate "$work/events"' 40 || fail "the program does not activate itself: $(cat "$work/link.log")"
+until_ok 'echo >&3; grep -q activate "$work/events"' 40 || fail "the program does not activate itself: $(cat "$work/link.log")"
 settled "seen foot" 40
 has_keys foot || fail "$look: a program that activates itself takes the person away"
 ok "$look: a program that activates itself leaves the person in the terminal"
