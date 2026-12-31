@@ -33,6 +33,7 @@ impl Mc {
         }
         if let Some(created) = &created {
             self.note_dialog(&created.surface, created.parent.clone());
+            self.late = self.comes_late(created).then(|| created.surface.clone());
         }
         let token = created.and_then(|created| created.token);
         let named = Book::announced_app(event).map_or(Named::Ask, |app_id| Named::Is {
@@ -148,7 +149,8 @@ impl Mc {
     /// other new window takes the keyboard, except one of app.open, or one
     /// without `keys`.
     /// Another window manager took it first; the new scene goes.
-    /// The overview lists the new scene.
+    /// The overview lists the new scene. A window that comes late
+    /// ([`Self::comes_late`]) only waits in its scene.
     pub(crate) fn adopt(
         &mut self,
         surface: &str,
@@ -160,13 +162,15 @@ impl Mc {
             return Ok(false);
         }
         let started = token.and_then(|t| self.starting.remove(t));
-        let user = !token.is_some_and(|t| self.quiet.remove(t)) && keys;
+        let late = self.late.take_if(|late| late == surface).is_some();
+        let user = !token.is_some_and(|t| self.quiet.remove(t)) && keys && !late;
         if user {
             self.follow_person()?;
         }
         if let Some(Target::Dock(content)) = &started
             && !self.docks.contains_key(content)
         {
+            self.dock_focus.take_if(|_| late);
             self.adopt_dock(surface, content)?;
             return Ok(true);
         }
@@ -205,14 +209,21 @@ impl Mc {
         self.windows.insert(name.clone(), surface.into());
         self.note_window(&name)?;
         self.plain_turn = self.take_plain_start(&name) || self.door_started(new && user);
-        if let Err(err) = self.show(&name, user) {
-            chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
+        if !late || self.screen_of(&name).is_some() {
+            self.show_new(&name, user);
         }
         self.plain_turn = false;
         if new {
             self.renumber()?;
         }
         Ok(true)
+    }
+
+    /// Shows the scene of a new window.
+    fn show_new(&mut self, name: &str, user: bool) {
+        if let Err(err) = self.show(name, user) {
+            chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
+        }
     }
 
     /// The scene of a window that no scene started. Its page has the name
