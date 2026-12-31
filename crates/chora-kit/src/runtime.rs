@@ -209,6 +209,8 @@ pub struct Runtime<A> {
     refused: std::collections::HashSet<String>,
     /// Where the plugin is between its start and its first event.
     phase: Phase,
+    /// Why the last choice was not saved, as the person read it.
+    pub(crate) unsaved: Option<RpcError>,
     /// The bindings of the start whose key the core does not know: the
     /// plugin runs without them.
     unknown: std::collections::HashSet<String>,
@@ -294,6 +296,7 @@ impl<A> Runtime<A> {
             old_grabs: Vec::new(),
             refused: std::collections::HashSet::new(),
             phase: Phase::Start,
+            unsaved: None,
             unknown: std::collections::HashSet::new(),
             refusals: None,
             waiting: Vec::new(),
@@ -919,7 +922,10 @@ pub fn set_settings<P: Plugin>(plugin: &mut P, changes: Value) -> Result<Value, 
         .settings()
         .ok_or_else(no_settings)?
         .save()
-        .map_err(|e| RpcError::new(e.code, format!("applied, not saved: {}", e.message)))?;
+        .map_err(|e| RpcError {
+            message: format!("applied, not saved: {}", e.message),
+            ..e
+        })?;
     Ok(plugin.shown_settings(answer))
 }
 

@@ -20,7 +20,7 @@
 use std::path::PathBuf;
 
 use crate::settings::{File, Settings, Store};
-use chora_scene::Event;
+use chora_scene::{Event, ipc::RpcError};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -273,7 +273,7 @@ pub fn get(key: Option<&str>) -> Result<Value, String> {
 /// The key is unknown, the value is wrong, the file is broken or cannot
 /// be written; the file stays.
 pub fn set(key: &str, value: Value) -> Result<Value, String> {
-    set_at(path()?, key, value)
+    set_at(path()?, key, value).map_err(|err| err.message)
 }
 
 /// The settings of the file `settings.yaml` in the folder of `file`, which
@@ -290,7 +290,7 @@ pub fn load_beside(file: &std::path::Path) -> System {
 /// # Errors
 ///
 /// As for [`set`].
-pub fn set_beside(file: &std::path::Path, key: &str, value: Value) -> Result<Value, String> {
+pub fn set_beside(file: &std::path::Path, key: &str, value: Value) -> Result<Value, RpcError> {
     set_at(beside(file), key, value)
 }
 
@@ -315,20 +315,19 @@ fn get_at(system: &System, key: Option<&str>) -> Result<Value, String> {
         .ok_or_else(|| unknown(key))
 }
 
-fn set_at(path: PathBuf, key: &str, value: Value) -> Result<Value, String> {
+fn set_at(path: PathBuf, key: &str, value: Value) -> Result<Value, RpcError> {
     let names: Vec<&str> = key.split('.').collect();
     if names.iter().any(|n| n.is_empty()) {
-        return Err(unknown(key));
+        return Err(RpcError::rejected(unknown(key)));
     }
-    let mut file = File::<System>::load(path, DEFAULT)?;
-    get_at(&file.value, Some(key))?;
+    let mut file = File::<System>::load(path, DEFAULT).map_err(RpcError::rejected)?;
+    get_at(&file.value, Some(key)).map_err(RpcError::rejected)?;
     let change = names.iter().rev().fold(value, |inner, name| {
         Value::Object(Map::from_iter([((*name).to_owned(), inner)]))
     });
-    file.set(change)
-        .and_then(|_| file.save())
-        .map_err(|e| e.message)?;
-    get_at(&file.value, Some(key))
+    file.set(change)?;
+    file.save()?;
+    get_at(&file.value, Some(key)).map_err(RpcError::rejected)
 }
 
 /// The params of `events.emit` that tell the looks of a change.
@@ -399,6 +398,14 @@ mod tests {
         assert_eq!(load_at(path).appearance.dark, None);
     }
 
+    /// The cause of a failed save goes on, for the notice.
+    #[test]
+    fn a_failed_save_names_the_error_of_the_system() {
+        let path = PathBuf::from("/proc/chora/settings.yaml");
+        let err = set_at(path, "appearance.dark", json!(true)).unwrap_err();
+        assert_eq!(err.data, Some(json!({"os_error": libc::ENOENT})));
+    }
+
     #[test]
     fn the_terminal_of_the_person_takes_the_place_of_that_of_a_look() {
         let own = "foot -o pad=12x12";
@@ -432,7 +439,7 @@ mod tests {
     fn an_empty_terminal_is_refused() {
         let (_dir, path) = file("system-terminal");
         let err = set_at(path.clone(), "programs.terminal", json!(" ")).unwrap_err();
-        assert!(err.contains("empty"), "{err}");
+        assert!(err.message.contains("empty"), "{err}");
         let set = set_at(path, "programs.terminal", json!("kitty"));
         assert_eq!(set, Ok(json!("kitty")));
     }
@@ -442,7 +449,7 @@ mod tests {
         let (_dir, path) = file("system-wrong");
         set_at(path.clone(), "appearance.dark", json!(false)).unwrap();
         let err = set_at(path.clone(), "appearance.darkness", json!(true)).unwrap_err();
-        assert!(err.contains("appearance.dark"), "{err}");
+        assert!(err.message.contains("appearance.dark"), "{err}");
         assert!(set_at(path.clone(), "appearance", json!(true)).is_err());
         assert!(set_at(path.clone(), "appearance.dark", json!("yes")).is_err());
         assert!(set_at(path.clone(), "", json!(true)).is_err());
@@ -464,7 +471,7 @@ mod tests {
             assert_eq!(kept, Ok(json!(hours)));
         }
         let err = set_at(path.clone(), "clock.hours", json!(13)).unwrap_err();
-        assert!(err.contains("12 or 24"), "{err}");
+        assert!(err.message.contains("12 or 24"), "{err}");
         assert_eq!(load_at(path).clock.hours, Some(24), "the file stays");
     }
 
@@ -477,7 +484,12 @@ mod tests {
             set(json!({"DP-1": 125})),
             Ok(json!({"DP-1": 125, "eDP-1": 150}))
         );
-        assert!(set(json!({"DP-1": 5})).unwrap_err().contains("DP-1: 5"));
+        assert!(
+            set(json!({"DP-1": 5}))
+                .unwrap_err()
+                .message
+                .contains("DP-1: 5")
+        );
         assert_eq!(set(json!({"DP-1": null})), Ok(json!({"eDP-1": 150})));
         assert_eq!(set(Value::Null), Ok(json!({})));
     }

@@ -15,6 +15,7 @@ use crate::{
     helper::Helper,
     notice::{self, Notice, Urgency},
     runtime::{Plugin, follow_system},
+    settings::tell_unsaved,
     system,
     terminal::{self, Terminal},
     volume::{self, Mixer, Reading},
@@ -273,8 +274,8 @@ impl Change {
     ///
     /// # Errors
     ///
-    /// The setting is not saved, the core does not tell the looks, or the
-    /// voice agent does not switch the microphone, which a notice says.
+    /// The setting is not saved or the voice agent does not switch the
+    /// microphone, which a notice says, or the core does not tell the looks.
     pub fn apply<P: Plugin>(self, look: &mut P, mixer: fn(&P) -> &Mixer) -> Result<(), String> {
         match self {
             Self::Sound(change) => {
@@ -284,13 +285,9 @@ impl Change {
             Self::Hears(on) => hear(&mut look.runtime().conn, on),
             Self::Setting(key, value) => {
                 let store = look.settings().ok_or("the look has no settings")?;
-                let value = match store.set_system(key, value) {
-                    Ok(value) => value,
-                    Err(err) => {
-                        not_saved(&mut look.runtime().conn, "settings.yaml");
-                        return Err(err);
-                    }
-                };
+                let saved = store.set_system(key, value);
+                tell_unsaved(look.runtime(), &saved);
+                let value = saved.map_err(|err| err.message)?;
                 let event = system::changed_event(key, &value);
                 let told = look.runtime().conn.call::<_, Value>("events.emit", event);
                 follow_system(look);
@@ -298,19 +295,6 @@ impl Change {
             }
         }
     }
-}
-
-/// Tells the person that a choice is not in the settings file `file`.
-pub fn not_saved(conn: &mut Conn, file: &str) {
-    let shown = Notice {
-        app: "settings",
-        icon: "",
-        summary: Word::NotSaved.text(Language::of_session()),
-        body: file,
-        expire_ms: -1,
-        urgency: Urgency::Normal,
-    };
-    notice::show_or_log(conn, None, &shown);
 }
 
 /// The voice agent.

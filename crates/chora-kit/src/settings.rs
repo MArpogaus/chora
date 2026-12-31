@@ -29,8 +29,10 @@ use std::path::{Path, PathBuf};
 
 mod retired;
 mod told;
+pub(crate) mod unsaved;
 
 pub use told::tell_once;
+pub use unsaved::tell_unsaved;
 
 use crate::runtime;
 use chora_scene::ipc::{DescribedMethod, ExportMethod, RpcError};
@@ -184,7 +186,7 @@ pub trait Store {
     /// # Errors
     ///
     /// As for [`crate::system::set_beside`].
-    fn set_system(&self, key: &str, value: Value) -> Result<Value, String>;
+    fn set_system(&self, key: &str, value: Value) -> Result<Value, RpcError>;
 }
 
 impl<S: Settings> File<S> {
@@ -246,14 +248,17 @@ impl<S: Settings> File<S> {
         let path = self.path.display();
         match crate::read_text(&self.path, crate::MAX_TEXT) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Ok(_) if self.locked() => Err(RpcError::rejected(format!(
-                "the settings file {path} is read-only and stays: allow writing to save"
-            ))),
+            Ok(_) if self.locked() => Err(RpcError {
+                data: Some(unsaved::cause(libc::EACCES)),
+                ..RpcError::rejected(format!(
+                    "the settings file {path} is read-only and stays: allow writing to save"
+                ))
+            }),
             Ok(text) if self.has_settings_of(&text) => Ok(()),
             Ok(_) => Err(RpcError::rejected(format!(
                 "the settings file {path} has an edit and stays: call settings.reload to take it"
             ))),
-            Err(e) => Err(RpcError::rejected(format!("{path}: {e}"))),
+            Err(e) => Err(unsaved::error(&self.path, &e)),
         }
     }
 
@@ -345,17 +350,18 @@ impl<S: Settings> File<S> {
     }
 
     /// Writes the changes with [`crate::write_file`].
-    fn write(&mut self) -> Result<(), String> {
-        let value = serde_json::to_value(&self.value).map_err(|e| e.to_string())?;
-        let default = serde_json::to_value(parse::<S>(self.default)?).map_err(|e| e.to_string())?;
+    fn write(&mut self) -> Result<(), RpcError> {
+        let value = serde_json::to_value(&self.value).map_err(RpcError::rejected)?;
+        let default = parse::<S>(self.default).map_err(RpcError::rejected)?;
+        let default = serde_json::to_value(default).map_err(RpcError::rejected)?;
         let schema = schema::<S>();
         let mut saved = diff(value, &default, &schema, &schema);
         if let Some(Ok(old)) = self.text.as_deref().map(value_of) {
             retired::keep::<S>(&old, &mut saved);
         }
-        let text = serde_saphyr::to_string(&saved).map_err(|e| e.to_string())?;
+        let text = serde_saphyr::to_string(&saved).map_err(RpcError::rejected)?;
         crate::write_file(&self.path, text.as_bytes())
-            .map_err(|e| format!("{}: {e}", self.path.display()))?;
+            .map_err(|e| unsaved::error(&self.path, &e))?;
         self.text = Some(text);
         Ok(())
     }
@@ -389,7 +395,7 @@ impl<S: Settings> Store for File<S> {
     fn save(&mut self) -> Result<(), RpcError> {
         self.unbroken()?;
         self.unedited()?;
-        self.write().map_err(RpcError::rejected)
+        self.write()
     }
 
     fn reload(&mut self) -> Result<Value, RpcError> {
@@ -410,7 +416,7 @@ impl<S: Settings> Store for File<S> {
         }
     }
 
-    fn set_system(&self, key: &str, value: Value) -> Result<Value, String> {
+    fn set_system(&self, key: &str, value: Value) -> Result<Value, RpcError> {
         crate::system::set_beside(&self.path, key, value)
     }
 
@@ -1037,6 +1043,7 @@ pub(crate) mod tests {
         file.set(json!({"gap": 5})).unwrap();
         let err = file.save().unwrap_err();
         assert!(err.message.contains("read-only"), "{}", err.message);
+        assert_eq!(err.data, Some(unsaved::cause(libc::EACCES)));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "gap: 9\n");
     }
 
