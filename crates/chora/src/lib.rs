@@ -55,7 +55,7 @@ use crate::state::State;
 use smithay::reexports::{calloop::EventLoop, wayland_server::Display};
 
 const USAGE: &str = "usage: chora [--version] \
-     [--headless WxH[@SCALE][+X+Y][,...] [--test-injected-press-is-real]] [-- COMMAND [ARGS...]]";
+     [--headless WxH[@SCALE][+X+Y][#SERIAL][,...] [--test-injected-press-is-real]] [-- COMMAND [ARGS...]]";
 
 /// The flag of the headless backend, for tests: an injected key or button
 /// press counts as a press and an act of the user.

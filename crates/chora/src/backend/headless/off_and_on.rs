@@ -31,3 +31,15 @@ fn an_output_that_turns_off_and_on_is_a_new_one_for_the_clients() {
     assert_eq!(bar.outputs().len(), 2);
     assert!(!before.contains(&bar.outputs()[1]), "a new global");
 }
+
+/// A look knows a monitor by its serial number, on every connector.
+#[test]
+fn the_list_of_the_outputs_names_the_monitors() {
+    let mut core = Core::with_renderer();
+    let mut wm = core.named("wm");
+    wm.ok(&mut core, "output.add", json!({"spec": "64x48"}));
+    wm.ok(&mut core, "output.add", json!({"spec": "64x48+64+0#desk"}));
+    let listed = wm.ok(&mut core, "output.list", json!({}));
+    assert_eq!(listed[0]["monitor"], json!(null), "no serial number");
+    assert_eq!(listed[1]["monitor"], "chora headless desk");
+}

@@ -7,7 +7,7 @@ use crate::{
     decoration::{self, Button, Frame, Look, SHADOW},
     theme::{Rect, Theme, pixel},
 };
-use chora_kit::wm::resize::Edges;
+use chora_kit::wm::{lodging::Lodging, resize::Edges};
 use chora_scene::{Command, Mesh, PropsUpdate, ToplevelState, Transform};
 
 /// How far beyond its frame a window still takes a press on an edge, the
@@ -54,6 +54,24 @@ pub struct Fullscreen {
     /// size that the client chooses.
     pub back: Rect,
 }
+
+/// The place of a window on a screen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seat {
+    /// The name of the output.
+    pub screen: String,
+    /// The part of the output for windows.
+    pub area: Rect,
+    pos: [i32; 2],
+    size: Option<[i32; 2]>,
+    given: Option<[i32; 2]>,
+    restore: Option<Rect>,
+    fullscreen: Option<Fullscreen>,
+}
+
+/// What tells that the person moved a window: its corner, and whether it is
+/// maximized or on the full screen.
+pub type Spot = ([i32; 2], bool, bool);
 
 /// A window that the plugin manages.
 #[allow(
@@ -109,6 +127,8 @@ pub struct Window {
     pub pressed: Option<Button>,
     /// The button of the title bar under the pointer.
     pub hovered: Option<Button>,
+    /// The seat of the window on its screen, which went.
+    pub away: Option<Lodging<Seat, Spot>>,
 }
 
 impl Window {
@@ -138,7 +158,40 @@ impl Window {
             cascaded: None,
             pressed: None,
             hovered: None,
+            away: None,
         }
+    }
+
+    /// The seat of the window on a screen with an area for windows.
+    #[must_use]
+    pub fn seat(&self, screen: &str, area: Rect) -> Seat {
+        Seat {
+            screen: screen.into(),
+            area,
+            pos: self.pos,
+            size: self.size,
+            given: self.given,
+            restore: self.restore,
+            fullscreen: self.fullscreen,
+        }
+    }
+
+    /// Takes a seat again whose screen lies `by` pixels from where it was.
+    pub fn sit(&mut self, seat: &Seat, by: [i32; 2]) {
+        let moved = |[x, y, w, h]: Rect| [x + by[0], y + by[1], w, h];
+        self.pos = [seat.pos[0] + by[0], seat.pos[1] + by[1]];
+        (self.size, self.given) = (seat.size, seat.given);
+        self.restore = seat.restore.map(moved);
+        self.fullscreen = seat.fullscreen.map(|full| Fullscreen {
+            area: moved(full.area),
+            back: moved(full.back),
+        });
+    }
+
+    /// Where the window is now.
+    #[must_use]
+    pub fn spot(&self) -> Spot {
+        (self.pos, self.maximized(), self.fullscreen.is_some())
     }
 
     /// Whether the window is maximized.

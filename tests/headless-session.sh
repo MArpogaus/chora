@@ -5,7 +5,7 @@
 # WAYLAND_DISPLAY or DISPLAY of the host.
 #
 # Usage: tests/headless-session.sh [OUTPUTS] [-- STARTUP [ARGS...]]
-#   OUTPUTS  virtual outputs, WxH[@SCALE][+X+Y] comma separated
+#   OUTPUTS  virtual outputs, WxH[@SCALE][+X+Y][#SERIAL] comma separated
 #            (default 1280x800)
 #   STARTUP  the startup command, for example a window manager plugin
 #

@@ -5,8 +5,8 @@
 
 After each change every window belongs to the look and lies on a screen that is there, a window with the keyboard shows, no
 program of chora ended and no error is in the log. In xp and tiling a window lies on the second screen before it goes, in xp
-in its far corner, and every window shows whole all the time; in tiling it is back there when the screen is switched off and on. mc and the construct show their windows on the first screen
-only. A window that opens with the lid closed shows. Red is exit 1, with the state at the red step.
+in its far corner, and every window shows whole all the time; it is back at its place there when the screen is switched off and on, and when its
+monitor comes back on another connector. mc and the construct show their windows on the first screen only. A window that opens with the lid closed shows. Red is exit 1, with the state at the red step.
 """
 
 import json
@@ -19,7 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import soak  # noqa: E402
 
-SECOND = "2560x1440@1.5+1280+0"
+SECOND = "2560x1440@1.5+1280+0#desk"
 FIRST = "1280x720+0+0"
 ALL_SHOW = {"xp", "tiling"}
 
@@ -73,6 +73,17 @@ class Plugged(soak.Soak):
 
     def shows_on(self, screen):
         return any(screen in (w.get("rects") or {}) for w in self.windows())
+
+    def lies_on(self, screen):
+        """The windows on a screen with their places."""
+        return sorted((w["id"], w["rects"][screen]) for w in self.windows() if screen in (w.get("rects") or {}))
+
+    def is_back(self, screen, before):
+        """Whether the windows of a screen lie on it again as before."""
+        self.wait_until(lambda: self.lies_on(screen) == before)
+        now = self.lies_on(screen)
+        print(f"{'ok' if now == before else 'RED'}: {self.look}: its windows are back on it", *([before, now] if now != before else []))
+        return now == before
 
     def shows(self, window):
         return any(w["id"] == window and w.get("rects") for w in self.windows())
@@ -131,17 +142,18 @@ def run(look):
             session.wait_until(lambda: session.shows_on(second))
             held.append(session.shows_on(second))
             print(f"{'ok' if held[-1] else 'RED'}: {look}: a window lies on it")
-        if look == "tiling":
+            before = session.lies_on(second)
             session.switch(second, "--off")
             held.append(session.holds("the second screen is switched off", 2))
             session.switch(second, "--on")
-            session.wait_until(lambda: session.shows_on(second))
-            held.append(session.holds("the second screen is switched on", 2) and session.shows_on(second))
-            print(f"{'ok' if held[-1] else 'RED'}: {look}: its window is back on it")
+            held.append(session.holds("the second screen is switched on", 2))
+            held.append(session.is_back(second, before))
         session.unplug(second)
         held.append(session.holds("the second screen goes", 2))
         session.plug(SECOND)
         held.append(session.holds("the second screen comes again", 2))
+        if look in ALL_SHOW:
+            held.append(session.is_back(next(name for name in session.screens() if name != first), before))
         session.unplug(first)
         held.append(session.holds("the lid closes", 2))
         new = session.opens()

@@ -118,6 +118,8 @@ impl Wm {
             last_icon: None,
             panels: Vec::new(),
             away: Vec::new(),
+            monitors: chora_kit::wm::lodging::Monitors::default(),
+            last_area: None,
             hide_at: None,
             display_tab: 0,
             control_view: super::View::Categories,
@@ -313,6 +315,7 @@ impl Wm {
                 });
             }
         }
+        self.meet_monitors();
         for output in &outputs {
             self.add_output(output);
         }
