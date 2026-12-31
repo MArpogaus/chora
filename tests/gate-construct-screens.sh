@@ -39,6 +39,11 @@ window_on() {
 windows() { ctl query 'kind:surface owner:construct' | jq length; }
 rests() { ctl state construct | jq -e '.busy == []' >/dev/null; }
 click_on() { inject "[{\"pointer_move\": {\"position\": [$2, $3], \"output\": \"$1\"}}, {\"click\": {}}]"; }
+picture_click() {
+    local x y
+    read -r x y < <(ctl query "id:construct-rest-$1-construct-pane-$2" | jq -r --arg o "$1" '.[0].rects[$o] | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"')
+    click_on "$1" "$x" "$y"
+}
 in_the_middle() {
     local size
     size=$(ctl outputs | jq -c --arg o "$2" '.[] | select(.name == $o) | .size')
@@ -93,11 +98,24 @@ until_ok 'rests && [ "$(parent s1)" = construct-pane-s1 ]' || fail "Alt+Escape d
 key Super+Ctrl+j
 until_ok 'space_on HEADLESS-2 && rests' || fail "no way to the second screen"
 clicks=$(heard 1 press)
-read -r x y < <(ctl query 'id:construct-rest-HEADLESS-1-construct-pane-s1' | jq -r '.[0].rects["HEADLESS-1"] | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"')
-click_on HEADLESS-1 "$x" "$y"
+picture_click HEADLESS-1 s1
 until_ok "space_on HEADLESS-1 && ctl state construct | jq -e '.focus.surface == \"s1\"' >/dev/null" || fail "a click on the picture did not give its window the keyboard"
 [ "$(heard 1 press)" = "$clicks" ] || fail "the click on a picture reached the program, which the docs deny"
 ok "a click on a picture gives its window the keyboard and goes to no program"
+
+pose() { ctl query "id:$1-pose" | jq -ce '.[0].transform'; }
+all_windows() { ctl query id:construct-hint-overview | jq -e '.[0].visible' >/dev/null; }
+rested=$(pose construct-rest-HEADLESS-2-construct) || fail "the camera of the second screen has no place"
+key Super+w
+until_ok 'rests && all_windows' || fail "Super+w does not show all windows"
+[ "$(pose construct-rest-HEADLESS-2-construct)" = "$rested" ] || fail "Super+w moved the camera of the second screen"
+key Super+Ctrl+j
+until_ok 'space_on HEADLESS-2 && rests && ! all_windows' || fail "Super+Ctrl+j did not end the view of all windows, or stayed"
+key Super+w
+until_ok 'rests && all_windows' || fail "Super+w does not show all windows on the second screen"
+picture_click HEADLESS-1 s1
+until_ok "space_on HEADLESS-1 && rests && ! all_windows && ctl state construct | jq -e '.focus.surface == \"s1\"' >/dev/null" || fail "a click on a picture did not end the view of all windows, or did not reach its window"
+ok "the view of all windows stays on its screen and ends with a change of the screen"
 
 key Super+o
 until_ok 'space_on HEADLESS-2 && window_on s1 HEADLESS-2 && rests && in_the_middle s1 HEADLESS-2' || fail "Super+o did not take the window to the second screen: $(ctl query id:s1 | jq -c '.[0].rects')"
@@ -134,7 +152,7 @@ construct=$(session_pids -x chora-construct)
 kill -KILL "$construct"
 "$bin/chora-construct" >"$work/again.log" 2>&1 &
 pids+=($!)
-until_ok "[ \"\$(windows)\" = 2 ] && room $new && ctl state construct | jq -e '.windows | length == 2' >/dev/null" 60 ||
+until_ok "[ \"\$(windows)\" = 2 ] && room HEADLESS-1 && ctl state construct | jq -e '.windows | length == 2' >/dev/null" 60 ||
     fail "a construct that starts after a crash has $(windows) of 2 windows: $(tail -n 3 "$work/again.log")"
 until_ok "space_on $new && rests && window_on $used $new && ctl state construct | jq -e '.focus.surface == \"$used\"' >/dev/null" ||
     fail "after the crash the person is not in $used on $new: $(ctl state construct | jq -c '[.windows, .focus]')"
