@@ -175,7 +175,7 @@ const EVENTS: [&str; 31] = [
 
 /// The methods that other clients call with the client name, as
 /// `xp.turn_to`.
-const METHODS: [&str; 8] = [
+const METHODS: [&str; 9] = [
     chora_desk::talk::TOPIC,
     chora_panel::talk::TOPIC,
     "start_menu",
@@ -184,6 +184,7 @@ const METHODS: [&str; 8] = [
     "activate",
     "restart",
     "turn_to",
+    chora_kit::launcher::STARTS_HERE,
 ];
 
 /// The export of `window.move`. It is privileged, as `window.give` is: it
@@ -700,6 +701,11 @@ enum Call {
         /// The desktop, from 0 to 3.
         desktop: usize,
     },
+    /// The program list starts a program with this activation token now.
+    StartsHere {
+        /// The activation token.
+        token: String,
+    },
     /// Alt+Tab, for a client that holds the key over a face of xp.
     Switch(chora_kit::switch::Step),
     /// Lets the windows of a virtual output float, or land.
@@ -759,6 +765,12 @@ struct TurnTo {
     desktop: usize,
 }
 
+/// Parameters of `xp.starts_here`.
+#[derive(Deserialize)]
+struct StartsHere {
+    token: String,
+}
+
 /// Parses the method and the parameters of a `method.called` event.
 fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
     Ok(match method {
@@ -775,6 +787,9 @@ fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
             surface: parse::<Activate>(params)?.surface,
         },
         "restart" => Call::Restart,
+        chora_kit::launcher::STARTS_HERE => Call::StartsHere {
+            token: parse::<StartsHere>(params)?.token,
+        },
         chora_desk::talk::TOPIC => Call::Desk(parse(params)?),
         chora_panel::talk::TOPIC => Call::Panel(parse(params)?),
         "window.move" => {

@@ -190,6 +190,10 @@ impl Wm {
                 self.keep_for_restart()
             }
             Call::TurnTo { desktop } => self.turn_to(desktop),
+            Call::StartsHere { token } => {
+                self.launches.told(&token, Instant::now());
+                Vec::new()
+            }
             Call::Switch(Step::Next) => self.switch(1),
             Call::Switch(Step::Previous) => self.switch(-1),
             Call::Switch(Step::Choose) => self.choose_switched(),
