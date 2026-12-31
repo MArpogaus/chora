@@ -84,5 +84,7 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - mc, 14:37: swarm/mc-5 (five repairs) read and taken: 57aa01986..44ca34d5c, with 39caf21a1 of mine (ratchet). A drag from mc into tiling and xp by eye: asked.
 - services, 14:46: B and C read and taken into hold/g19 (a230efc93, b5b93ad39); the notices behind the lock ordered (last 01-01 12:00).
 - programs-space, 14:54: second wave done, replay of the second window and of GIMP when a SHA is there; rests.
-- long-runs, 14:49: nobody has the keyboard in construct (r69, r114 of seed 5031). Draft of the repair, not compiled yet: `drafts/keys-with-nobody.patch` on b5b93ad39.
-  r114: a window of the space keeps the keyboard at a step into a face and ends there. r69: cause open; long-runs records and tries the steps live.
+- long-runs, 14:49: nobody has the keyboard in construct (r69, r114 of seed 5031). Three holes proven live (gate red before, green after) and closed in
+  e8bbcb6c6: step into a face from a window of the space, a noted window that closed, the cube closed in use. r69 may have a second cause; two long runs on 1c1e1997d ordered.
+- services, 14:58: db2abf160 (a notice behind the lock waits) taken as 1c1e1997d. mc, services rest.
+- Session branch 15:0x: 1c1e1997d, eleven commits of group 19, CI running. construct asked to merge it into construct-6 and to read e8bbcb6c6 cold.
