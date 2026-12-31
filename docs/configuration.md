@@ -1256,7 +1256,12 @@ program can ask about unsaved work first: the pane with the focus ring
 the one under the pointer or nearest the middle of the view), and in a face of the cube the window of the face
 with the keyboard. A window out of view never closes: in a face a pane
 waiting beside the cube stays, and with no window focused nothing
-closes. The pane goes when the window closes.
+closes. The pane goes when the window closes, and the camera goes into
+the window used before it; when another screen shows that one in full
+view, only the keyboard goes there. The person stays where they are when
+they had left the window, type into the chat or look at a list, when a
+helper closed it, when a splash screen ends and when no window is left; a
+window entered from a face gives way to the face.
 `tests/gate-construct-keys.sh` checks the three keys and
 `tests/gate-construct-close.sh` the close in a face (co-75).
 

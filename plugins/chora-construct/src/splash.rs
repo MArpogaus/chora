@@ -12,6 +12,8 @@ pub(crate) struct Started {
     pid: u32,
     at: Instant,
     closed: bool,
+    /// Whether it has one size only, as a splash screen has.
+    fixed: bool,
     /// A window of the same process that opened meanwhile.
     beside: Option<String>,
 }
@@ -26,9 +28,25 @@ impl Construct {
             pid,
             at,
             closed: false,
+            fixed: window.fixed,
             beside: None,
         });
         self.fly_into_window(&window.surface)
+    }
+
+    /// The window `surface` tells whether it has one size only, which its
+    /// first picture shows.
+    pub(crate) fn splash_shows(&mut self, surface: &str, fixed: bool) {
+        if let Some(started) = self.started.as_mut().filter(|s| s.surface == surface) {
+            started.fixed = fixed;
+        }
+    }
+
+    /// Whether `surface` is the splash screen of a program that the person
+    /// just started.
+    pub(crate) fn is_splash(&self, surface: &str) -> bool {
+        (self.started.as_ref())
+            .is_some_and(|s| s.surface == surface && s.fixed && s.at.elapsed() < LAUNCHED)
     }
 
     /// Whether a new window comes in the place of a splash screen of its

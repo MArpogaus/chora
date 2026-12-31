@@ -18,7 +18,8 @@
 #    overlay; kill -9 of chora-construct.
 # 3. Flavor: a pane far behind the camera shows in the list, and
 #    window.show flies to it; the window list flies to it as well; lose
-#    cases as in 2; window.give and Super+Alt+1 in the list hand panes
+#    cases as in 2, and after the kill of the window in use the window
+#    used before has the keys; window.give and Super+Alt+1 in the list hand panes
 #    to tiling; kill -9 of the flavor leaves its windows to tiling.
 # 4. One adoption and leave round over chora-xp and over chora-mc.
 # 5. Drops with Super: the flavor on one output, tiling on a second and
@@ -376,7 +377,11 @@ call window.show '{"name": "f4"}' >/dev/null || fail "window.show f4"
 sleep 1.5
 kill9 f4
 until_ok '! panes | grep -qw f4' || fail "the pane of the killed f4 stays"
-until_ok 'test "$(focused id:construct-look)" = True' || fail "the space has no keyboard after f4 died"
+until_ok 'test "$(focused "id:$(surface f1)")" = True' || fail "f1, the window used before, has no keyboard after f4 died"
+settled camera
+[ "$(state f1)" = shown ] || fail "the camera did not go back into f1 after f4 died: $(state f1)"
+key Alt+Escape
+until_ok 'test "$(focused id:construct-look)" = True' || fail "the space has no keyboard after the step back out of f1"
 no_lost "flavor kill flown"
 call pane.move '{"name": "f5", "ahead": -6000}' >/dev/null || fail "pane.move f5"
 sleep 0.5

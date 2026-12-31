@@ -180,6 +180,27 @@ fn a_window_that_closes_on_the_other_screen_sends_its_camera_back() {
     assert_eq!(construct.inside().as_deref(), Some("s2"));
 }
 
+/// The window in use closes, and the one used before shows on the other
+/// screen: the keyboard goes there, and both cameras stay.
+#[test]
+fn a_close_gives_the_keyboard_to_the_window_on_the_other_screen() {
+    let (mut construct, core, _) = both("held-close-back");
+    for id in ["s1", "s2"] {
+        construct.recent.noted(id);
+    }
+    let stood = construct.stand();
+    core.model().lock().unwrap().scene.remove_surface("s2");
+    let surface = "s2".to_owned();
+    construct
+        .event(Event::SurfaceDestroyed { surface })
+        .unwrap();
+    assert_eq!(used(&construct), "one");
+    assert_eq!(construct.inside().as_deref(), Some("s1"));
+    assert_eq!(construct.core_focus.as_deref(), Some("s1"));
+    assert!(construct.glide.is_none(), "no camera moves");
+    assert_eq!(construct.rests.pose_of("two"), Some(stood));
+}
+
 /// The windows that a crash leaves in a resting room are taken again.
 #[test]
 fn a_new_construct_takes_the_window_of_a_room_that_was_left() {

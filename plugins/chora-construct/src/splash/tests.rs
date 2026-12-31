@@ -94,3 +94,35 @@ fn a_late_splash_or_an_open_list_moves_nobody() {
         assert_eq!(construct.inside(), None, "late: {late}");
     }
 }
+
+/// The splash screen of a program, which has one size, closes while the
+/// person waits for the program: they do not go back into the window used
+/// before, so the program still gets them. Any other window that they
+/// started and close takes them back.
+#[test]
+fn the_end_of_a_splash_is_no_close_of_the_person() {
+    for fixed in [false, true] {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, &format!("splash-back-{fixed}"));
+        surface(&core.model(), "s0");
+        construct.event(created("s0", None)).unwrap();
+        construct.fly_in(0).unwrap();
+        construct.event(focus_changed(Some("s0"))).unwrap();
+        construct.launched = Some(Instant::now());
+        let splash = of_seven(&core, "s1");
+        construct.event(splash).unwrap();
+        assert_eq!(construct.inside().as_deref(), Some("s1"));
+        let picture = serde_json::json!({"event": "surface.changed", "surface": "s1",
+            "app_id": null, "title": null, "size": [644, 236], "fixed": fixed});
+        construct
+            .event(serde_json::from_value(picture).unwrap())
+            .unwrap();
+        closes(&mut construct, "s1");
+        let back = (!fixed).then_some("s0");
+        assert_eq!(construct.inside().as_deref(), back, "fixed: {fixed}");
+        let window = of_seven(&core, "s2");
+        construct.event(window).unwrap();
+        let wanted = if fixed { "s2" } else { "s0" };
+        assert_eq!(construct.inside().as_deref(), Some(wanted));
+    }
+}

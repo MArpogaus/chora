@@ -738,6 +738,7 @@ impl Construct {
         args: &serde_json::Value,
     ) -> Result<(), ClientError> {
         if action == "close" {
+            self.recent.a_helper_closes(surface);
             return self.rt.conn.apply(vec![Command::Close {
                 surface: surface.into(),
             }]);

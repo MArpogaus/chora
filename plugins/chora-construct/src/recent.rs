@@ -17,6 +17,10 @@ use super::Construct;
 pub(crate) struct Recent {
     order: Vec<String>,
     walk: Walk,
+    /// The window that closed last, unless a helper closed it.
+    closed: Option<String>,
+    /// The window that a helper asked to close last.
+    asked: Option<String>,
 }
 
 impl Recent {
@@ -37,6 +41,13 @@ impl Recent {
     pub(crate) fn gone(&mut self, surface: &str) {
         self.order.retain(|s| s != surface);
         self.walk.gone(surface);
+        let helper = self.asked.take_if(|s| s == surface).is_some();
+        self.closed = (!helper).then(|| surface.to_owned());
+    }
+
+    /// A helper asks the window `surface` to close.
+    pub(crate) fn a_helper_closes(&mut self, surface: &str) {
+        self.asked = Some(surface.to_owned());
     }
 
     /// The window `by` steps after the one that the person is in, `at`, or
@@ -64,6 +75,22 @@ impl Recent {
 }
 
 impl Construct {
+    /// The window that the person goes on in as `gone` closes: the one used
+    /// before it. None unless they are in `gone` and closed it, or its
+    /// program did; none after a splash screen, whose program still comes,
+    /// and in a face, which has them again.
+    pub(crate) fn goes_on_in(&mut self, gone: &str) -> Option<String> {
+        let closed = self.recent.closed.take_if(|s| s == gone).is_some();
+        let there = self.inside().as_deref() == Some(gone);
+        if !closed || !there || self.cube_in_use() || self.is_elsewhere() || self.is_splash(gone) {
+            return None;
+        }
+        let shows = |s: &&String| {
+            !self.vanished.contains(*s) && self.panes.iter().any(|p| p.window() == Some(s))
+        };
+        self.recent.order.iter().find(shows).cloned()
+    }
+
     /// Alt+Tab, `by` one window on or back.
     pub(crate) fn switch_window(&mut self, by: isize) -> Result<(), ClientError> {
         if self.in_a_face() {

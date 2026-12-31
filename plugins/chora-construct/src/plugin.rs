@@ -149,7 +149,10 @@ impl Plugin for Construct {
                 let Named { name } = runtime::params(params)?;
                 let i = self.pane_named(&name)?;
                 let window = self.panes[i].window().map(String::from);
-                let back = window.map_or(Ok(false), |surface| self.put_out(&surface));
+                let back = window.map_or(Ok(false), |surface| {
+                    self.recent.a_helper_closes(&surface);
+                    self.put_out(&surface)
+                });
                 if !back.map_err(RpcError::rejected)? {
                     self.remove_pane(i).map_err(RpcError::rejected)?;
                 }
@@ -437,7 +440,13 @@ impl Construct {
                 let surface = surface.clone();
                 self.window_destroyed(&event, &surface)
             }
-            Event::SurfaceChanged { surface, size, .. } => {
+            Event::SurfaceChanged {
+                surface,
+                size,
+                fixed,
+                ..
+            } => {
+                self.splash_shows(&surface, fixed);
                 if let Some(size) = size {
                     self.resize(&surface, size.map(f64::from))?;
                 }

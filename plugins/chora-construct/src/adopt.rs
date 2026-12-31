@@ -572,12 +572,15 @@ impl Construct {
     /// it, goes back, and the keyboard to the walk when `walk` is set and
     /// nobody types into the chat. After a dialog the camera goes back into
     /// the window that opened it, unless another screen has that in full
-    /// view. A window given away leaves the keyboard to
+    /// view, and after the close of any other window into the one used
+    /// before; when another screen has that one in full view, only the
+    /// keyboard goes there. A window given away leaves the keyboard to
     /// its new owner.
     pub(crate) fn forget_with(&mut self, surface: &str, walk: bool) -> Result<(), ClientError> {
         let Some(i) = (self.panes.iter()).position(|p| p.window() == Some(surface)) else {
             return Ok(());
         };
+        let before = self.goes_on_in(surface).filter(|_| walk);
         let pane = self.panes.remove(i);
         self.unfilled.retain(|s| s != surface);
         self.comes.remove(surface);
@@ -589,8 +592,9 @@ impl Construct {
         self.rt.conn.apply(pane.remove().into())?;
         let opener = (self.dialogs.remove(surface))
             .filter(|_| walk && !self.chat_types && self.inside().as_deref() == Some(surface))
-            .filter(|opener| self.rests.screen_with(opener).is_none())
-            .and_then(|opener| self.panes.iter().position(|p| p.window() == Some(&opener)));
+            .or_else(|| before.clone())
+            .filter(|next| self.rests.screen_with(next).is_none())
+            .and_then(|next| self.panes.iter().position(|p| p.window() == Some(&next)));
         if let Some(i) = opener {
             return self.fly_in(i);
         }
@@ -601,6 +605,9 @@ impl Construct {
         if let Some(left) = flown.or(flight) {
             self.unsnap(None, walk && !self.chat_types)?;
             self.pose = left.back;
+        }
+        if let Some(before) = before {
+            self.goes_to_its_screen(&before)?;
         }
         self.frame()
     }
