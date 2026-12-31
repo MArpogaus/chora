@@ -109,3 +109,10 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
   row that runs away, scroll bar of Help (xp), two doors of the key list (construct, mc).
 - Later: key lists that must fit one page grow only by 1.08 to 1.25 on 1366x768 (two pages or scrolling); mc grows by 1.32 instead of 1.5 there; the path in the
   notice of a screenshot breaks inside a word; no sign of more rows in the program list (5 of 8 reports); "No window to move" among the programs of tiling.
+- **Splash screens (12-31):** the core takes the token of a start away at its first window, so the main window after a splash (LibreOffice) comes
+  as an unknown start and takes the keyboard, also late. All four looks. The doc line of `Launches::took` promises more.
+- **Power menu with a fuzzel before 1.11:** no entry shows at all. Fedora 44 has 1.14.
+- **construct:** a notice lies over the settings on very small screens. The key list at 150 % could turn pages in the size asked for, not shrink.
+- **xp:** the list of pictures in Display Properties: its scroll bar takes clicks and no drag (same fault as Help, repaired there).
+- **Sleep at rest** (`swarm/render-sleep`, 15eefffa6): not on dev before the owner tried it on the laptop. List of what is unproven: in the report
+  of the render session of 12-31, in short: real AMD timing, suspend, GPU reset, mixed refresh rates. `CHORA_SLEEP=0` turns it off.
