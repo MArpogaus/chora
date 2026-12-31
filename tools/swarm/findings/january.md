@@ -126,3 +126,6 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - Core: single `input.ungrab` calls, 555 in one long run; could go in one transaction.
 - Sleeping core: no unit test for the rule of two separate screens.
 - The tours run only in CI and in the Fedora round: a new helper program or method shows there first. `demo/tour/gaps.py` alone does not find a method that only the running look names.
+- Construct (Tomas, 92147db12): the start picture of LibreOffice takes the view 0.4 s after Return, nobody has the keyboard until 2.0 s; 12 of 14 words typed on were lost.
+- Construct: the sign "Step back" goes after some seconds and nothing brings it back; a double click in "All windows" sets the text cursor with its second click;
+  after a close the frame can be on another window than the one used before (3 of 8); two empty screens with one document out of sight, only "H" helps.
