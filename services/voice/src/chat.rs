@@ -1329,8 +1329,10 @@ mod tests {
     /// until the agent restarts; another tool asks again.
     /// Review rc3 round 2, 1.4: a tool such as `inject_input` takes an
     /// always word as a single yes.
+    /// The log names the tool, never its arguments: they are private.
     #[tokio::test]
     async fn an_always_yes_allows_the_action_for_the_session() {
+        let (_guard, lines) = crate::log::capture::all();
         let args = r#"{"layout": "grid"}"#;
         let script = [
             Reply::Tool("tiling__set_layout", args),
@@ -1365,6 +1367,9 @@ mod tests {
             said.contains(&"Allowed for this session.".to_owned()),
             "{said:?}"
         );
+        let log = lines.text();
+        assert!(log.contains("tiling.set_layout: allowed"), "{log}");
+        assert!(!log.contains("grid"), "an argument in the log: {log}");
         let (_, events) = turn(&mut chat, "Noch mal.", false).await;
         assert!(
             !events.iter().any(|e| e.starts_with("confirm")),

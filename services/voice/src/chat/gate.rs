@@ -316,7 +316,7 @@ impl Chat {
             result.as_ref().map_or_else(String::as_str, |()| "yes")
         ));
         if let (Ok(()), true, Some(key)) = (&result, always, key) {
-            crate::log::info(&format!("confirm {name}: allowed for the session as {key}"));
+            crate::log::info(&format!("confirm {name}: allowed for the session"));
             self.allowed.insert(key);
             out(Event::Sentence(self.config.phrases.allowed.clone()));
         }
