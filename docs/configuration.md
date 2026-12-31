@@ -232,13 +232,15 @@ key later fails.
 
 A look reads past the few keys that an earlier version had, and applies
 the rest of the file. A notice names each with its new place, once for each
-version. The value does not move by itself, and the file stays as it is.
+version. The value does not move by itself. The old key stays in the file, also
+when the look saves, until you take it out.
 
 | Key | Now |
 |-----|-----|
 | `theme` of `chora-mc` and `chora-construct`, `look.theme` of `chora-tiling` | `appearance.dark` in `settings.yaml`, for every look |
 | `keys` of `chora-construct` | `bindings`; the keys of the old list do not apply |
 | `assistant` of `chora-xp` | `enabled` in `chora-assistant.yaml` |
+| `effects.cube: false` of `chora-xp` | none; xp has no cube of its own |
 | `voice_hud: true`, `false` or `own` | none; `enabled` in `chora-assistant.yaml` turns the helper off |
 
 A key with a typing error still breaks the file. An empty file, or one with
@@ -879,7 +881,8 @@ with `settings.reload`:
   the agent columns its pointer presses (see
   [Injected keys](#injected-keys)).
 - `voice_hud`: the only value is `host`, the HUD host `chora-assistant`
-  (see above); every other value is refused.
+  (see above). The old values `true`, `false` and `own` do nothing
+  ([Keys that moved](#keys-that-moved)); every other value is refused.
 - `states`: the states of `agent.set`, each with a `sign`, a `color` of
   the theme and an optional `label` for the agents scene. The default has
   `idle` ○, `listening` ◉, `thinking` ◌, `working` ●, `speaking` ◐,

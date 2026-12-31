@@ -347,8 +347,11 @@ impl<S: Settings> File<S> {
         let value = serde_json::to_value(&self.value).map_err(|e| e.to_string())?;
         let default = serde_json::to_value(parse::<S>(self.default)?).map_err(|e| e.to_string())?;
         let schema = schema::<S>();
-        let text = serde_saphyr::to_string(&diff(value, &default, &schema, &schema))
-            .map_err(|e| e.to_string())?;
+        let mut saved = diff(value, &default, &schema, &schema);
+        if let Some(Ok(old)) = self.text.as_deref().map(value_of) {
+            retired::keep::<S>(&old, &mut saved);
+        }
+        let text = serde_saphyr::to_string(&saved).map_err(|e| e.to_string())?;
         crate::write_file(&self.path, text.as_bytes())
             .map_err(|e| format!("{}: {e}", self.path.display()))?;
         self.text = Some(text);
@@ -447,12 +450,16 @@ fn settings_of<S: Settings>(text: &str, default: &str) -> Result<S, String> {
     complete(written::<S>(text)?.0, default)
 }
 
+/// The YAML of the text of a file.
+fn value_of(text: &str) -> Result<Value, String> {
+    serde_saphyr::from_str_with_options(text, options()).map_err(|e| e.to_string())
+}
+
 /// What the text of a file says, without the keys that no look reads any
 /// more, and those keys. A text that is empty or has only comments says
 /// nothing.
 fn written<S: Settings>(text: &str) -> Result<(Value, Vec<&'static retired::Retired>), String> {
-    let mut value: Value =
-        serde_saphyr::from_str_with_options(text, options()).map_err(|e| e.to_string())?;
+    let mut value = value_of(text)?;
     if value.is_null() {
         value = json!({});
     }

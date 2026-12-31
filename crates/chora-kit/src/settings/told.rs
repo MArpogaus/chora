@@ -34,7 +34,7 @@ impl<S: Settings> File<S> {
     /// Tells the person with a notice that the look `name` cannot read its
     /// settings file, at each start, or which settings of the file moved and
     /// which keys of the default its `bindings` lack, once for each file and
-    /// version. A thread shows it, since the notice server may start after
+    /// version, also in the log. A thread shows it, since the notice server may start after
     /// the look.
     pub fn tell(&self, name: &'static str) {
         let language = Language::of_session();
@@ -51,6 +51,9 @@ impl<S: Settings> File<S> {
         .collect();
         if news.is_empty() {
             return;
+        }
+        for (news, _) in news.iter().filter(|(news, _)| news.once.is_some()) {
+            eprintln!("chora-{name}: {}: {}", news.title, news.text);
         }
         std::thread::spawn(move || {
             for (news, record) in news {
@@ -182,11 +185,12 @@ fn moved(name: &str, path: &Path, retired: &[&Retired], language: Language) -> N
         Language::De => format!("Einstellungen von {name} sind umgezogen: {}", retired.len()),
     };
     let sentences: Vec<String> = retired.iter().map(|r| r.sentence(language)).collect();
+    let keys: Vec<String> = retired.iter().map(|r| r.key()).collect();
     News {
         title,
         text: format!("{} ({})", sentences.join(" "), written(path)),
         urgency: Urgency::Normal,
-        once: Some(once(path)),
+        once: Some(format!("{}{}\n", once(path), keys.join(" "))),
     }
 }
 
@@ -331,6 +335,21 @@ mod tests {
         std::fs::write(&path, "gap: far\n").unwrap();
         file.reload().unwrap_err();
         assert!(due(&file).is_some_and(|news| news.once.is_none()));
+    }
+
+    /// A key that came into the file later is told too.
+    #[test]
+    fn each_set_of_moved_keys_is_told_once() {
+        let dir = dir("told-moved");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("demo.yaml");
+        let once = |text: &str| {
+            std::fs::write(&path, text).unwrap();
+            let file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
+            file.moved("demo", Language::En).unwrap().once
+        };
+        assert_eq!(once("theme: dark\n"), once("theme: light\n"));
+        assert_ne!(once("theme: dark\n"), once("theme: dark\nkeys: {}\n"));
     }
 
     #[test]
