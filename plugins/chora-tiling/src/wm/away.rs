@@ -235,12 +235,16 @@ impl Wm {
     }
 
     /// Removes an output; its windows go to the first other output until
-    /// it is back, or wait for the next new output.
+    /// it is back, or wait for the next new output. The window with the
+    /// keyboard keeps it.
     pub fn remove_output(&mut self, name: &str) {
         let Some(at) = self.outputs.iter().position(|o| o.name == name) else {
             return;
         };
         self.note_desk(name);
+        if let Some(id) = self.focused().map(String::from) {
+            self.focused_last(&id);
+        }
         let current = self.outputs.get(self.current).map(|o| o.name.clone());
         self.gone.push(self.outputs.remove(at));
         self.current = self
