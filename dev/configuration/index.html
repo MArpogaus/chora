@@ -2661,13 +2661,16 @@ default map:</p>
 </table>
 <p>The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
-When an output goes, its windows go to another one. Those that showed join the
+When an output goes, its windows go to another one. The window with the
+keyboard comes to the front. When all outputs that went are back, the windows lie as before, also in full screen. Those that showed join the
 tag that shows there, and the others keep the number of their tag. They go back when the output
 returns, except those that you moved meanwhile. A monitor that tells its
 serial number is known on every connector, another one by the name of its output.
 A window can be on several tags, and an output can show several tags. A
 program that a binding or the program list starts opens its window on the
-tag that showed at that moment, also when the person goes on to another tag before it comes. A
+tag that showed at that moment, also when the person goes on to another tag before it comes. When it
+comes 3 seconds or more after the start and the person went on in another window, it takes its place
+without the keyboard, covers no window that fills the screen, and has the mark of one that asks for attention. A
 floating, maximized or fullscreen window leaves the tiles. A floating
 window that nobody placed stands in the centre, and each further one a step
 to the right and down. One that filled the screen has its size and its place again afterwards. It
@@ -2762,7 +2765,8 @@ on the top edge of the window, 16 px from its right corner, half of it over
 the edge. A click of the left button closes the window; under the pointer
 the cross turns <code>urgent</code>. It fades in with the focus, shows on no other
 window. In fullscreen it sits inside the top right corner of the screen, 8 px
-down, since half of it would be off the screen. It is the group <code>tx-ID</code> after <code>tc-ID</code>, with
+down, since half of it would be off the screen. On a dialog the button and the grip lie wholly above the
+edge, off the buttons of the program, and do not show where there is no room for them. It is the group <code>tx-ID</code> after <code>tc-ID</code>, with
 the clear square <code>txd-ID</code> of 24 px that takes the click, the disc <code>txc-ID</code>
 and the two strokes <code>txa-ID</code> and <code>txb-ID</code> of the cross. <code>tests/gate-tiling-close.sh</code> and
 <code>tests/gate-tiling-close-full.sh</code> check it.</p>
@@ -3107,6 +3111,10 @@ gets or loses the keyboard, each change in its order, also a loss and a return t
 <td>privileged. <code>text</code>, <code>duration_ms</code> and an optional <code>state</code>: the text shows word by word over the duration, the time that the voice takes to speak it; past 160 characters the first words leave the line</td>
 </tr>
 <tr>
+<td><code>starts_here</code></td>
+<td><code>token</code>: the activation token of a start; nothing by hand: the program list calls it, so that mc knows when the program of the window with that token started</td>
+</tr>
+<tr>
 <td><code>app.open</code></td>
 <td>privileged. <code>command</code>: a shell command that starts in a scene of its own, with a head and the next number. The scene goes when the program has no window left and has ended, so <code>ls</code> leaves no scene behind</td>
 </tr>
@@ -3190,9 +3198,11 @@ window goes with it, and the scene before shows, without the keyboard.
 others to other window managers.</p>
 <p>A new window takes the keyboard. The exception is a window that an
 <code>app.open</code> call started: voice and agents make these calls, and such a
-window takes the keyboard only with a click. A binding that shows a
-scene gives the keyboard to the window of that scene, or to none. A
-click on a line of the overview does the same. When a window closes,
+window takes the keyboard only with a click. So does the window of a
+program that needs 3 seconds or more to open while you go on in another
+window: your page stays, and a notice names the page where it waits. A
+binding that shows a scene gives the keyboard to the window of that
+scene, or to none. A click on a line of the overview does the same. When a window closes,
 the scene that shows next takes the keyboard. A link that you click in
 one program and that opens in another one, as in a browser that runs
 already, turns to the page of that window. A click on a window or a
@@ -3439,9 +3449,10 @@ the window in use names another screen of mc, its page goes there first. The
 column comes back beside the window while the chat, a question, the settings
 or the full key list stands in it. The program ends the full screen, and so
 does a turn of the page. A docked program fills its region.</p>
-<p>A dialog of a program gets a page of its own with the name of the program,
-and stands in the middle of it in its own size. One that is larger than the
-page fills it.</p>
+<p>A dialog of a program gets a page of its own with the name and the number
+of the program, directly behind the page of the program, and stands in the
+middle of it in its own size. One that is larger than the page fills it.
+When it closes, the program shows again.</p>
 <p>The default <code>desk</code> setup: the header shows the running head left, and
 the clock right; the footer shows
 the words of the agent left and the next entry of the agenda right (the collector fills the
@@ -3614,7 +3625,10 @@ pane of a window that the person opened, also from another program, as
 with a double click on a file, so that it shows at 1:1 and
 has the keyboard; the fly-out key leaves it. A window that asks for the
 person on its own, as a document that is open already, moves nobody: a
-notice names it, with the key that shows all windows. A dialog stands before
+notice names it, with the key that shows all windows. So does a program
+whose window comes 3 seconds or more after its start, when the person
+pressed something meanwhile and types into a window, is in a face or looks
+at a cube that stands back. A dialog stands before
 the window that opened it, at the size that it chooses, also when the view
 is full. It takes the camera and the keyboard, unless the person is in
 another program, a face, a list, the view of all windows or the chat,
@@ -4040,6 +4054,10 @@ windows of the other flavor.</p>
 <td><code>ms</code>, and optionally <code>hold</code> for a take of several recordings: stops the clock of the glide and the wobble at that time of a recording, and draws one frame; <code>null</code> lets it run again; privileged; <code>choractl record</code> calls it (see <a href="../api/#recording">Recording</a>)</td>
 </tr>
 <tr>
+<td><code>starts_here</code></td>
+<td><code>token</code>, the activation token of a start: not for use by hand, the program list calls it, so that the construct knows how long the window with that token took</td>
+</tr>
+<tr>
 <td><code>window.list</code></td>
 <td>none; answers all <code>windows</code> with <code>name</code>, <code>surface</code>, <code>owner</code> and <code>pane</code>: <code>shown</code>, <code>behind</code>, <code>far</code>, <code>aside</code> (also when only its back is ahead, which is not drawn), <code>covered</code> or <code>none</code></td>
 </tr>
@@ -4188,7 +4206,9 @@ key list and the settings show over a pane that the person is in, and its
 window gets the keyboard back when they close. One overlay shows at a
 time in every look: the launcher, the power menu, the key list, the
 settings and the window list each close the one that shows, and the key
-of the launcher closes an open launcher. The chat closes them as it
+of the launcher closes an open launcher. In tiling, mc and the
+construct a click beside the launcher or the power menu closes it and does
+nothing else; only the bar of tiling works on. The chat closes them as it
 opens, and the launcher and the power menu show beside an open chat and
 beside the column of mc. A script or program that does not start gives a notice.</p>
 <p>Each key has a door that a click works. One glass capsule in the top
@@ -5199,7 +5219,9 @@ menu, another window or a dialog brings the taskbar back. The program ends the
 full screen, or Restore of the system menu does, and the window returns to its
 place. When an output changes, for example its mode or
 its scale, its shown windows and dialogs move back into its work area. A window that
-does not fit shrinks to it. A click on a task button shows or minimizes its
+does not fit shrinks to it. A window that comes 3 s or more after its start,
+while the person went on in another window, opens behind that window, and its
+task button lights up. A click on a task button shows or minimizes its
 window. Buttons light up under the pointer, and so do the entries of the
 start menu. All Programs and its groups open their cascading menus when
 the pointer rests on them for 400 ms, on the label of a row as well as
@@ -5663,7 +5685,7 @@ binding of <a href="../architecture/#safety-layer">Safety layer</a>. When anothe
 holds one of the four arrow keys, <code>chora-xp</code> binds <code>Super+Ctrl</code> with the same
 arrow instead; a key that <code>bindings</code> moves has no such stand-in.</p>
 <p><code>chora-xp</code> exports methods for other clients (see
-<a href="../api/#plugin-methods">Plugin methods</a>). Those from <code>start_menu</code> to <code>turn_to</code>
+<a href="../api/#plugin-methods">Plugin methods</a>). Those from <code>start_menu</code> to <code>starts_here</code>
 answer with nothing. For a privileged one a caller on a client socket needs
 <code>methods.privileged</code> besides <code>methods.call</code>; <code>window.give</code>, <code>settings.set</code>
 and <code>settings.reload</code> are privileged too.</p>
@@ -5705,6 +5727,11 @@ and <code>settings.reload</code> are privileged too.</p>
 <td><code>turn_to</code></td>
 <td><code>desktop</code>: a number from 0 to 3</td>
 <td>a click on the desktop button; nothing while all outputs are virtual ones</td>
+</tr>
+<tr>
+<td><code>starts_here</code></td>
+<td><code>token</code>: the activation token of a start</td>
+<td>nothing by hand: the program list calls it, so that <code>chora-xp</code> knows how long the window with that token takes</td>
 </tr>
 <tr>
 <td><code>clock.step</code></td>
