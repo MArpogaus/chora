@@ -50,3 +50,26 @@
 | desk | Arch has libdisplay-info 0.4, smithay-drm-extras takes only 0.3: Arch waits | hand-over |
 
 Users, both rounds "not yet": Beatrix (tiling) for E and D; Rolf (xp) for A, B, C; Hanna (construct) for 1; Paul (mc) for 7 and 5. Replay all four on the repaired code.
+
+## 12-31, second round (on 568e0b2b0 and 592b5b791)
+
+| From | What | Where it is |
+|---|---|---|
+| faults | G1: the session bus ends or restarts, chora ends the whole session (`chora-session`, `--wait start ... || true`), 5 of 5 | session |
+| faults | G2: `chora-notify` dies with a card on the screen: the card stays, no later notice shows. The first report was wrong here | rest |
+| faults | F1 rest: the launcher stays after a kill of the look; F11 still red | rest, faults |
+| install | Fedora yes, with one guess (the text does not name the sessions). A newer rpm of the same version changes nothing; the bar of `chora -- chora-tiling` has holes; wrong line in the settings notice | session, ipc |
+| programs-flat | xp: windows stay when a screen returns; only a cross on GTK title bars; next program on the old screen after a drag; tall windows on each other; paperclip on a film; dialog far from its window | outputs (first), xp |
+| clients | candidate list over the caret; hung program delays the keyboard; two log lines | done on swarm/rest |
+| outputs | random walk: nobody has the keys in mc after back, lock, unlock; `Super+Alt+2` without a cube refused; `Super+c` after a plug refused; tiling draws on a screen that went | mc, space-two, tiling |
+| mc | words lost after a film on the other screen; page called Soffice | group 10 |
+| construct | from the fourth big window on, a window that a program opens gets no pane | decided: it always gets one, swarm/construct-3 |
+| CI | gate cube red once in 592b5b791: a step of the walk moved the goal of the step in | fb9cd14b8, group 10 |
+| performance | tiling at rest 9.7 to 4.4 % of a processor, xp 16680 to 139 frames in 5 minutes; nothing dearer | 592b5b791 next |
+
+Users: Jon (tiling, from GNOME) not yet: Files did not open (the container is root), Ctrl+V of a screenshot (repaired). Rolf (xp) not yet:
+buttons on program title bars. Ben (xp, two screens) not yet: windows back after the cable. Paul (mc) closer to yes: words lost (repaired),
+"Listening" from the first minute, settings kept overnight (test set-up). Hanna (construct) not yet: the letter that never came back.
+
+For the hand-over (ipc, install): copy `~/.config/chora` before the update; an own copy of the flavor moves away; mako away if only for chora;
+an own `confirm` list hides new questions; a save drops comments; the way back to rc.3 works, changed keys fall to defaults.
