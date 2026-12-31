@@ -125,20 +125,31 @@ class Plugged(soak.Soak):
         the headless backend adds again."""
         subprocess.run(["wlr-randr", "--output", name, state], env=self.session.env, check=True, timeout=20)
 
-    def faults(self):
+    def faults(self, windows, screens):
         alive = self.programs.of_chora()
         ended = [f"{name} ended" for pid, name in self.first.items() if pid not in alive]
-        return ended or wrong_windows(self.look, self.windows(), self.screens()) + self.unseen()
+        return ended or wrong_windows(self.look, windows, screens) + self.unseen()
 
     def holds(self, step, count):
-        """Whether the look has `count` windows and no fault after a step; says so."""
-        self.wait_until(lambda: len(self.windows()) == count and not self.faults())
-        faults = self.faults()
-        if len(self.windows()) != count:
-            faults.append(f"{len(self.windows())} windows, not {count}")
+        """Whether the look has `count` windows and no fault after a step; says so. The last look decides: a window that goes
+        to its screen glides over the edge, so it counts once two looks in a row find every window at one place."""
+        seen = [None, None]
+        faults, screens, windows = [], {}, []
+
+        def good():
+            screens.clear()
+            screens.update(self.screens())
+            windows[:] = self.windows()
+            faults[:] = self.faults(windows, screens)
+            if len(windows) != count:
+                faults.append(f"{len(windows)} windows, not {count}")
+            seen[:] = [seen[1], sorted((w["id"], sorted((w.get("rects") or {}).items())) for w in windows)]
+            return seen[0] == seen[1] and not faults
+
+        self.wait_until(good)
         print(f"{'RED' if faults else 'ok'}: {self.look}: {step}", *faults, sep="\n  " if faults else "", flush=True)
         if faults:
-            print(f"  screens: {self.screens()}\n  windows: {json.dumps(self.windows())[:1500]}")
+            print(f"  screens: {screens}\n  windows: {json.dumps(windows)[:1500]}")
         return not faults
 
 

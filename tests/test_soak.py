@@ -4,9 +4,12 @@
 Usage: python3 -I tests/test_soak.py [-v]
 """
 
+import contextlib
+import io
 import pathlib
 import random
 import sys
+import types
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -101,6 +104,43 @@ class TestSoak(unittest.TestCase):
         ):
             windows = [{"id": "s1", "owner": owner, "rects": rects}]
             self.assertEqual(bool(hotplug.wrong_windows(look, windows, screens)), red, (look, owner, rects))
+
+    def test_a_window_that_glides_to_its_screen_is_no_fault_and_one_that_hangs_is(self):
+        left, right = {"A": [10, 10, 100, 80]}, {"B": [10, 10, 180, 180]}
+        glides = {"A": [150, 10, 140, 130], "B": [-50, 10, 140, 130]}
+        for looks, holds in (
+            ([left, glides, right, right], True),
+            ([left, left], True),
+            ([right, right, glides], True),
+            ([left, glides], False),
+            ([glides], False),
+        ):
+            plugged = Glides(looks)
+            with contextlib.redirect_stdout(io.StringIO()) as told:
+                self.assertEqual(plugged.holds("a step", 1), holds, looks)
+            self.assertEqual("over the edge" in told.getvalue(), not holds, looks)
+
+
+class Glides(hotplug.Plugged):
+    """A look with one window that shows each of `looks` in turn and then stays at the last one."""
+
+    def __init__(self, looks):
+        self.looks, self.look, self.first = list(looks), "tiling", {}
+        self.programs = types.SimpleNamespace(of_chora=dict)
+
+    def screens(self):
+        return {"A": [200, 200], "B": [200, 200]}
+
+    def windows(self):
+        rects = self.looks.pop(0) if len(self.looks) > 1 else self.looks[0]
+        return [{"id": "s1", "owner": "tiling", "rects": rects}]
+
+    def unseen(self):
+        return []
+
+    @staticmethod
+    def wait_until(done, seconds=8):
+        any(done() for _ in range(seconds))
 
 
 if __name__ == "__main__":
