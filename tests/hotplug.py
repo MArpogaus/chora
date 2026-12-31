@@ -81,6 +81,17 @@ class Plugged(soak.Soak):
         """The windows on a screen with their places."""
         return sorted((w["id"], w["rects"][screen]) for w in self.windows() if screen in (w.get("rects") or {}))
 
+    def rests_on(self, screen):
+        """The windows on a screen with their places, once a window that opens stands still."""
+        seen = [None, None]
+
+        def still():
+            seen[:] = [seen[1], self.lies_on(screen)]
+            return seen[0] == seen[1]
+
+        self.wait_until(still)
+        return seen[1]
+
     def is_back(self, screen, before):
         """Whether the windows of a screen lie on it again as before."""
         self.wait_until(lambda: self.lies_on(screen) == before)
@@ -148,7 +159,7 @@ def run(look):
             held.append(session.shows_on(second))
             print(f"{'ok' if held[-1] else 'RED'}: {look}: a window lies on it")
         if look in ALL_SHOW:
-            before = session.lies_on(second)
+            before = session.rests_on(second)
             session.switch(second, "--off")
             held.append(session.holds("the second screen is switched off", 2))
             session.switch(second, "--on")
