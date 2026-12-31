@@ -176,3 +176,7 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - Log out, Restart and Shut down do not wait for programs with unsaved work; the question says that it will be lost. A real wait asks each window to close first.
 - A program that asks for full screen on another screen after the flight ended: the window before goes back to the room (needs a new field in `Flown`).
 - mc with the chat open: answers to keys wait too, and can pile up while a person chats for long.
+- Tiling, from Una, Beatrix and Jon (each yes at the end): docking while the window in use belongs to a tag that the monitor does not show takes it out of sight; no way out of
+  full screen with the mouse for a normal program; "pdf" in Apps shows an empty list though Return starts the right program; "No window to move" stands there like a program;
+  seven windows on the laptop are strips without a line of text, and the bar has no list of windows; "Tile left" has the large window on the right; the words "tag", "Looks",
+  "atlas"; a floating window resizes only with Super+right drag, not at its edge; `wl_surface.leave` comes after the global of a screen is gone (no harm measured).
