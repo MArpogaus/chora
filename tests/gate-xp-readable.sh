@@ -182,10 +182,14 @@ fi
 kill "$foot1" "$foot2" 2>/dev/null
 sleep 1
 
+datetime_open() { [ "$(ctl query 'id:xp-dlg-datetime-content-c-ok' | jq length)" = 1 ]; }
+datetime_gone() { ! datetime_open; }
+clicked=$(date +%s%N)
 inject '[{"pointer_move": {"position": [1250, 788]}}, {"click": {}}]'
-sleep 1.5
-[ "$(ctl query 'id:xp-dlg-datetime-content-c-ok' | jq length)" = 1 ] ||
-    red "datetime-click: one click on the clock of the tray opens no Date and Time (xp-10)"
+until_ok datetime_open 12 ||
+    red "datetime-click: one click on the clock of the tray opens no Date and Time in $((($(date +%s%N) - clicked) / 1000000)) ms (xp-10)"
+echo "Date and Time after $((($(date +%s%N) - clicked) / 1000000)) ms"
+settle
 [ "$(ctl query kind:image | jq '[.[] | select(.id | startswith("xp-task-datetimepanel-"))] | length')" -ge 1 ] ||
     red "datetime-click: Date and Time shows no taskbar button (xp-10)"
 ctl capture "$shots/datetime.png" >/dev/null || fail "no capture of Date and Time"
@@ -193,8 +197,6 @@ for b in ok cancel apply; do
     read -r x y w h <<<"$(rect "xp-dlg-datetime-content-c-$b")"
     { [ "${w:-0}" = 75 ] && [ "${h:-0}" = 23 ]; } || red "datetime-metrics: $b is ${w:-?} x ${h:-?}, XP has 75 x 23"
 done
-datetime_open() { [ "$(ctl query 'id:xp-dlg-datetime-content-c-ok' | jq length)" = 1 ]; }
-datetime_gone() { ! datetime_open; }
 key Escape
 until_ok datetime_gone 8 || red "datetime-keys: Date and Time stays after Escape (xp-51)"
 inject '[{"pointer_move": {"position": [1250, 788]}}, {"click": {}}]'
