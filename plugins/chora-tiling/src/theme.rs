@@ -985,8 +985,8 @@ mod tests {
         line.to_owned()
     }
 
-    /// The terminal that the person chose takes the arguments of foot, with
-    /// its own word before the command that it runs.
+    /// Foot starts with the font of its line in the text size of the person;
+    /// another program keeps its line.
     #[test]
     fn foot_starts_with_the_text_size_of_the_person() {
         let dir = chora_kit::testing::TempDir::new("tiling-text-size");
@@ -1003,6 +1003,8 @@ mod tests {
         assert_eq!(with_text_size(other.clone(), 150), other);
     }
 
+    /// The terminal that the person chose takes the arguments of foot, with
+    /// its own word before the command that it runs.
     #[test]
     fn the_chosen_terminal_starts_in_the_place_of_foot() {
         let mut system = chora_kit::system::System::default();

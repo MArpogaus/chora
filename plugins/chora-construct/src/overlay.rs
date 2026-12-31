@@ -188,8 +188,7 @@ impl Construct {
     }
 
     /// How many times its own size the glass over the space shows, by the
-    /// text size of the person. The names of the panes keep theirs: they
-    /// stand in the space.
+    /// text size of the person. The names under the panes take it too.
     pub(crate) fn zoom(&self) -> f64 {
         self.settings.value.common.system.appearance.zoom()
     }
