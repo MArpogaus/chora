@@ -542,6 +542,9 @@ impl Mc {
             self.lifecycle(event)?;
         }
         let focus = self.focus.hear(event);
+        if let chora_scene::Event::FocusNode { node, owner } = event {
+            self.note_keys(node.as_deref(), owner.as_deref())?;
+        }
         if chora_kit::wm::focus::taken(event, NAME) {
             self.sheet_goes()?;
         }

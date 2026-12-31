@@ -272,6 +272,7 @@ impl Mc {
             (self.rt.conn).call("scene.query", Query::new("kind:surface"))?;
         self.restore_apps(&kept, &surfaces);
         let before = crate::screens::before(&kept, &surfaces);
+        let keys = crate::screens::keys_before(&kept);
         let held = (self.rt.conn.focused_surface()?).map(|node| node.id);
         let old = kept
             .iter()
@@ -313,7 +314,7 @@ impl Mc {
         let adopted = self.adopt_free(&free);
         self.starting.retain(|token, _| !token.starts_with(KEPT));
         adopted?;
-        self.show_again(&before, held)
+        self.show_again(&before, keys.as_deref(), held)
     }
 
     /// The meta of the group of scene `name` that a restart reads back:

@@ -27,6 +27,10 @@ pub(crate) const SIDE: &str = "mc-screen-";
 pub(crate) const SCREEN: &str = "screen.name";
 /// The key with the page that the screen shows.
 const PAGE: &str = "screen.page";
+/// The key in the meta of the root group of mc with the page that has the
+/// keyboard. The core forgets it with the connection of mc, and then names
+/// the window that had the keyboard before.
+const KEYS: &str = "keys.page";
 
 /// For how many turns of the volume timer, of half a second each, mc looks
 /// for the claim of a window manager that came or went. The core keeps the
@@ -56,6 +60,12 @@ pub(crate) fn before(kept: &[Value], surfaces: &[Value]) -> Vec<Before> {
         })
     });
     noted.collect()
+}
+
+/// The node of the page that had the keyboard before the restart.
+pub(crate) fn keys_before(kept: &[Value]) -> Option<String> {
+    let page = kept.iter().find_map(|root| root["meta"][KEYS].as_str());
+    page.filter(|page| !page.is_empty()).map(Into::into)
 }
 
 /// A screen that is not at hand.
@@ -655,11 +665,13 @@ impl Mc {
     }
 
     /// After a restart each screen shows again what it showed `before`, and
-    /// the window `held` that had the keyboard has it, or the page of the
-    /// screen in use. A page whose program ended does not start it again.
+    /// the page `keys` or the window `held` that had the keyboard has it, or
+    /// the page of the screen in use. A page whose program ended does not
+    /// start it again.
     pub(crate) fn show_again(
         &mut self,
         before: &[Before],
+        keys: Option<&str>,
         held: Option<String>,
     ) -> Result<(), ClientError> {
         let page = |before: &Before| match &before.window {
@@ -689,17 +701,26 @@ impl Mc {
             }
         }
         self.build()?;
-        let held = held.filter(|surface| self.in_sight(surface));
+        let had_keys = |before: &&Before| Some(self.page_node(&before.page).as_str()) == keys;
+        let page = before.iter().find(had_keys);
+        let held = held.filter(|surface| page.is_none() && self.in_sight(surface));
         let used = match held.as_ref().map(|surface| self.page_of(surface)) {
             Some(page) => page.and_then(|page| self.screen_of(&page)),
-            None => self.screen_in_use()?,
+            None => match page.filter(|page| self.screens().any(|(o, _)| o.name == page.screen)) {
+                Some(page) => Some(page.screen.clone()),
+                None => self.screen_in_use()?,
+            },
         };
         if let Some(used) = used {
             self.take_screen(&used);
         }
-        let commands = match held {
-            Some(surface) => vec![self.focus.to(Some(surface))],
-            None => self.keyboard_back(),
+        let commands = match (held, page) {
+            (Some(surface), _) => vec![self.focus.to(Some(surface))],
+            (None, Some(page)) if self.current.as_ref() == Some(&page.page) => {
+                let node = keys.map(Into::into);
+                vec![self.focus.to(None), self.focus.to_node(node)]
+            }
+            _ => self.keyboard_back(),
         };
         self.apply(commands)?;
         self.render()
@@ -716,9 +737,38 @@ impl Mc {
         let mut meta = BTreeMap::from([(SCREEN.into(), output.name.clone())]);
         if self.root_of(output) == NAME {
             meta.insert("pane".into(), page.clone());
+            meta.insert(KEYS.into(), self.keys_node.clone().unwrap_or_default());
         }
         meta.insert(PAGE.into(), page);
         meta
+    }
+
+    /// The core told which node has the keyboard: the root group of mc notes
+    /// it for a restart. A layer surface or the lock takes the keys from a
+    /// page for a while, and the core still focuses the page under it.
+    pub(crate) fn note_keys(
+        &mut self,
+        node: Option<&str>,
+        owner: Option<&str>,
+    ) -> Result<(), ClientError> {
+        self.keys_node = if node.is_some() {
+            node.filter(|_| owner == Some(NAME)).map(Into::into)
+        } else {
+            let mut focus = self.focus.clone();
+            focus.refresh_node(&mut self.rt.conn, NAME);
+            focus.node().map(Into::into)
+        };
+        if !self.built {
+            return Ok(());
+        }
+        let page = self.keys_node.clone().unwrap_or_default();
+        self.apply(vec![Command::Update {
+            id: NAME.into(),
+            props: PropsUpdate {
+                meta: Some(BTreeMap::from([(KEYS.into(), page)])),
+                ..PropsUpdate::default()
+            },
+        }])
     }
 
     /// The root group of the screen at hand notes the page that shows now.
