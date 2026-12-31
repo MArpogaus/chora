@@ -536,7 +536,7 @@ fn room_window() -> chora_scene::Node {
 /// the front and the person `back` from it.
 fn died_beside_a_cube(method: &str, params: &Value, back: bool) -> Option<Value> {
     let note = json!({"at": [40.0, 900.0], "yaw": 0.5, "front": 2, "home": {"x": 7.0},
-        "back": back});
+        "back": back, "size": [800.0, 600.0], "far": 900.0});
     let cube = chora_scene::Node {
         id: super::CUBE.into(),
         kind: chora_scene::NodeKind::Group,
