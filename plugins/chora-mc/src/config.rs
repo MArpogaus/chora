@@ -219,6 +219,17 @@ pub struct Type {
 }
 
 impl Type {
+    /// This type with letters and lines of another height: `size` and
+    /// `line` times its own.
+    #[must_use]
+    pub fn times(&self, size: f64, line: f64) -> Self {
+        Self {
+            size: self.size * size,
+            line: self.line * line,
+            ..self.clone()
+        }
+    }
+
     /// The family of this type, as written in the style.
     pub fn family(&self) -> Option<&str> {
         self.style.family.as_deref()
@@ -404,6 +415,9 @@ pub struct Config {
     pub preset: String,
     /// Arrangements of the regions by name.
     pub presets: BTreeMap<String, Preset>,
+    /// The width of the output that the page shows on, once it is known.
+    #[serde(skip)]
+    pub room: Option<f64>,
 }
 
 impl Config {
@@ -422,6 +436,43 @@ impl Config {
         match self.theme() {
             Theme::Light => &self.themes.light,
             Theme::Dark => &self.themes.dark,
+        }
+    }
+
+    /// How many times its own size the text shows, by the text size of the
+    /// person: a line of the grid stays whole pixels, and on a narrow output
+    /// the text grows only while the margin column, which has the settings,
+    /// fits beside it.
+    pub fn zoom(&self) -> f64 {
+        let wanted = self.common.system.appearance.zoom();
+        if wanted <= 1.0 {
+            return 1.0;
+        }
+        let room = self
+            .room
+            .map_or(f64::MAX, |width| width / self.least_width());
+        let line = self.scale.baseline;
+        ((line * wanted.min(room)).floor() / line).max(1.0)
+    }
+
+    /// The least width of an output, at the size of the settings, that shows
+    /// the margin column beside a whole column of text, so that the lines of
+    /// the page and of its footer have room.
+    fn least_width(&self) -> f64 {
+        let (page, Scale { base, baseline, .. }) = (&self.page, &self.scale);
+        let ems = 2.0f64.mul_add(page.margin, 3.0f64.mul_add(page.gap, page.measure));
+        let column = self.regions.get(Region::Right).size;
+        ems.mul_add(*base, (4.0 + column) * baseline)
+    }
+
+    /// The scale in the text size of the person: every size of the page and
+    /// of its regions comes from it.
+    pub fn scale(&self) -> Scale {
+        let zoom = self.zoom();
+        Scale {
+            base: self.scale.base * zoom,
+            baseline: self.scale.baseline * zoom,
+            ..self.scale
         }
     }
 
@@ -464,8 +515,8 @@ impl Config {
             base,
             ratio,
             baseline,
-        } = self.scale;
-        let size = (style.size)
+        } = self.scale();
+        let size = (style.size.map(|size| size * self.zoom()))
             .or(style.em.map(|em| base * em))
             .unwrap_or_else(|| base * ratio.powi(style.step.unwrap_or(0)));
         if !(4.0..=512.0).contains(&size) {

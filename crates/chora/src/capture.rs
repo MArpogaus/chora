@@ -322,13 +322,7 @@ impl State {
     /// screen left out stay as they were.
     fn render_shot(&mut self, shot: &Shot) -> Result<Pixels, String> {
         let backend = self.backend.as_mut().ok_or("no renderer yet")?;
-        let mut parts = Parts {
-            scene: &self.scene,
-            windows: &self.windows,
-            assets: &mut self.assets,
-            lock: None,
-            depth: 0,
-        };
+        let mut parts = Parts::new(&self.scene, &self.windows, &mut self.assets, None);
         let screen = parts.assets.frame_left_out.clone();
         let dark = parts.assets.frame_dark.clone();
         let pixels = backend.with_gles(|gles| render_pixels(gles, &mut parts, shot));

@@ -58,6 +58,7 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 - `wobbly`: the model of wobbly windows, a spring grid.
 - `words`: the word tables and `Language` (D102, D105); use them for every word on the screen.
 - `xdg`: the XDG base directories, where empty and relative values do not count; the runtime and cache directories are `chora_scene::paths` (D101).
+- `zoom`: how many times its own size a look draws, for the text size of the person: what fits an output, and the way between its units and pixels.
 
 One line per module of `crates/chora-kit/src/wm`, the window bookkeeping of a look, without IO (D99):
 

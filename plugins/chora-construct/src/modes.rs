@@ -13,7 +13,10 @@ use super::{
     input::walk_key,
 };
 use crate::view::{Act, Mode, View};
-use chora_kit::words::{Language, Word};
+use chora_kit::{
+    words::{Language, Word},
+    zoom,
+};
 use chora_scene::{Event, ipc::PressState};
 
 use serde_json::{Value, json};
@@ -161,6 +164,7 @@ impl Construct {
         for (word, text) in self.chip_texts() {
             commands.extend(self.styled().chip(&chip_id(word), MODES, &text));
         }
+        self.hints.chips_zoom = 1.0;
         self.rt.conn.try_apply(commands)?;
         self.regrab()?;
         self.draw_help(false)?;
@@ -252,9 +256,11 @@ impl Construct {
         };
         let texts = self.chip_texts();
         let in_hints = shown.contains(&Word::StepIn) || self.hints.holds_chips();
-        let (width, bottom) = (self.lens.w, self.bar_top()?);
-        let icons = self.face_icons()?;
-        let commands = self.fitted(|s| {
+        let zoom = self.zoom();
+        let (width, bottom) = (self.lens.w / zoom, self.bar_top()? / zoom);
+        let mut icons = self.face_icons()?;
+        icons.iter_mut().flatten().for_each(|side| *side /= zoom);
+        let mut commands = self.fitted(|s| {
             let look = s.styled();
             let mut right = clear_right(width, look.chip_row(bottom), &icons);
             let mut commands = Vec::new();
@@ -269,6 +275,11 @@ impl Construct {
             }
             commands
         })?;
+        let before = std::mem::replace(&mut self.hints.chips_zoom, zoom);
+        if (before - zoom).abs() > f64::EPSILON {
+            commands.push(super::update(MODES, PropsUpdate::at([0.0, 0.0])));
+            zoom::enlarge(&mut commands, MODES, zoom);
+        }
         self.rt.conn.try_apply(commands)?;
         self.hints.stale = true;
         self.draw_hints()

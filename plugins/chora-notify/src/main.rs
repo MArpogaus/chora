@@ -44,6 +44,7 @@ use chora_kit::{
     notice as kit_notice,
     runtime::{self, Plugin, Runtime},
     settings::{self, Store},
+    system, zoom,
 };
 use chora_scene::{
     Command, Event, OutputInfo,
@@ -223,6 +224,8 @@ struct Notify {
     pending: Vec<Request>,
     queue: Queue,
     card: Option<(Note, Card)>,
+    /// The factor of the text size in which the card shows.
+    zoom: f64,
     /// When the card that fades out is taken away.
     leaving: Option<Instant>,
     /// The output and the box of the open chat of the HUD host, which the
@@ -287,6 +290,7 @@ impl Plugin for Notify {
                 self.printer.gone(&name);
                 self.after(&[])?
             }
+            event if system::changed(&event) && self.is_resized() => self.redraw()?,
             _ => Vec::new(),
         };
         self.apply(commands)
@@ -482,6 +486,7 @@ impl Notify {
             ids,
             pending: Vec::new(),
             card: None,
+            zoom: 1.0,
             leaving: None,
             chat: None,
             question: None,
@@ -537,11 +542,27 @@ impl Notify {
         self.theme.apply(&mut self.rt.conn, commands)
     }
 
-    /// The output that shows the card, and the largest scale of the
+    /// The factor of the text size of the person.
+    fn zoom(&self) -> f64 {
+        system::load_beside(self.settings.file()).appearance.zoom()
+    }
+
+    /// Whether the card shows in another text size than the settings say.
+    fn is_resized(&self) -> bool {
+        (self.zoom() - self.zoom).abs() > f64::EPSILON
+    }
+
+    /// The output that shows the card, in the units of the card, which
+    /// shows `zoom` times its own size, and the largest scale of the
     /// outputs: the output `on` of a card drawn again, else the one that
     /// the person works on.
-    fn output(&mut self, on: Option<&str>) -> Result<Option<(OutputInfo, f64)>, ClientError> {
-        let mut outputs = self.rt.outputs_in_use_first()?;
+    fn output(
+        &mut self,
+        on: Option<&str>,
+        zoom: f64,
+    ) -> Result<Option<(OutputInfo, f64)>, ClientError> {
+        let outputs = self.rt.outputs_in_use_first()?;
+        let mut outputs: Vec<_> = outputs.iter().map(|o| zoom::within(o, zoom)).collect();
         let scale = outputs.iter().map(|o| o.scale).fold(1.0, f64::max);
         outputs.sort_by_key(|o| Some(o.name.as_str()) != on);
         Ok(outputs.into_iter().next().map(|o| (o, scale)))
@@ -675,7 +696,9 @@ impl Notify {
     /// The commands that create the card of a notification, on the output
     /// `on` when it is there.
     fn show(&mut self, note: Note, on: Option<&str>) -> Result<Vec<Command>, ClientError> {
-        let Some((output, scale)) = self.output(on)? else {
+        let zoom = self.zoom();
+        self.zoom = zoom;
+        let Some((output, scale)) = self.output(on, zoom)? else {
             return Ok(Vec::new());
         };
         self.theme.set_scale(scale);
@@ -687,7 +710,7 @@ impl Notify {
             .into_iter()
             .flatten()
             .filter(|(on, _)| *on == output.name)
-            .map(|(_, rect)| *rect)
+            .map(|(_, rect)| rect.map(|side| zoom::units(side, zoom)))
             .collect();
         let card = Card::new(
             &mut self.theme,
@@ -696,7 +719,8 @@ impl Notify {
             &self.values,
             (&output, corner, &taken),
         );
-        let commands = card.create(&mut self.theme);
+        let mut commands = card.create(&mut self.theme);
+        zoom::enlarge(&mut commands, card::GROUP, zoom);
         self.card = Some((note, card));
         Ok(commands)
     }
@@ -760,6 +784,7 @@ const EVENTS: &[&str] = &[
     CHAT,
     QUESTION,
     LOOK,
+    system::EVENT,
 ];
 
 /// The method that does what a click on the card does, by id.
@@ -1090,17 +1115,28 @@ mod tests {
         assert_eq!(ends(&signals).collect::<Vec<_>>(), [end]);
     }
 
+    /// The plugin without a bus on a fake core with some outputs.
+    fn on_outputs(tag: &str, outputs: impl Fn() -> Value + Send + Sync + 'static) -> Notify {
+        let dir = cache(tag);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let core = chora_kit::testing::FakeCore::start();
+        core.outputs_by(outputs);
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let assets = load_assets(&assets, &dir.join("cache")).expect("the assets load");
+        let settings =
+            settings::File::<Config>::load(dir.join("chora-notify.yaml"), config::DEFAULT).unwrap();
+        let (rt, taken) = (core.runtime(NAME), Err(StartError::Taken));
+        Notify::on(rt, taken, Ids::default(), assets, settings)
+    }
+
     /// A notice shows on the screen that the person works on when it comes,
     /// and stays there while they go on to another one.
     #[test]
     fn a_notice_shows_on_the_screen_in_use_and_stays_there() {
-        let dir = cache("in-use");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let core = chora_kit::testing::FakeCore::start();
         let used = Arc::new(Mutex::new("monitor"));
         let told = Arc::clone(&used);
-        core.outputs_by(move || {
+        let mut notify = on_outputs("in-use", move || {
             let output = |name: &str, x: i32| {
                 json!({"name": name, "position": [x, 0], "size": [1920, 1080], "scale": 1.0,
                     "camera": {}, "work_area": [x, 0, 1920, 1080],
@@ -1108,12 +1144,6 @@ mod tests {
             };
             json!([output("laptop", 0), output("monitor", 1920)])
         });
-        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-        let assets = load_assets(&assets, &dir.join("cache")).expect("the assets load");
-        let settings =
-            settings::File::<Config>::load(dir.join("chora-notify.yaml"), config::DEFAULT).unwrap();
-        let (rt, taken) = (core.runtime(NAME), Err(StartError::Taken));
-        let mut notify = Notify::on(rt, taken, Ids::default(), assets, settings);
         let on = |notify: &Notify| notify.card.as_ref().map(|(_, c)| c.output().to_owned());
         (notify.method(kit_notice::SHOW, json!({"summary": "Saved"}))).expect("an id");
         notify.step(Instant::now()).unwrap();
@@ -1121,6 +1151,36 @@ mod tests {
         *used.lock().unwrap() = "laptop";
         notify.redraw().unwrap();
         assert_eq!(on(&notify).as_deref(), Some("monitor"), "it stays");
+    }
+
+    /// The notice shows in the text size of the person, in its corner and
+    /// clear of the chat, whose box is told in the pixels of the output; a
+    /// new size takes the open notice too.
+    #[test]
+    fn a_notice_shows_in_the_text_size_of_the_person() {
+        let mut notify = on_outputs("text-size", || {
+            json!([{"name": "X", "position": [0, 0], "size": [1366, 768], "scale": 1.0,
+                "camera": {}, "work_area": [0, 0, 1366, 768]}])
+        });
+        (notify.method(kit_notice::SHOW, json!({"summary": "Saved"}))).expect("an id");
+        notify.step(Instant::now()).unwrap();
+        let ends = |notify: &Notify, zoom: f64| {
+            let [x, y, w, h] = notify.card.as_ref().unwrap().1.rect().map(f64::from);
+            [(x + w) * zoom, (y + h) * zoom]
+        };
+        let [right, _] = ends(&notify, 1.0);
+        let file = notify.settings.file().to_owned();
+        system::set_beside(&file, "appearance.text_size", json!(150)).unwrap();
+        let event = system::changed_event("appearance.text_size", &json!(150));
+        let told = Event::Emitted {
+            event: system::EVENT.into(),
+            client: "choractl".into(),
+            data: event["data"].clone(),
+        };
+        notify.event(told).unwrap();
+        let [grown, _] = ends(&notify, 1.5);
+        assert!((1.0..60.0).contains(&(right - grown)), "{right} {grown}");
+        assert_eq!(notify.theme.scale(), 1.5, "its picture is sharp");
     }
 
     /// The film of 12-24, 22.3 s: a take lasts longer than its film, and the card of the saved

@@ -64,7 +64,7 @@ impl Mc {
         } else {
             self.foot_room()
         };
-        let (b, phase) = (self.settings.value.scale.baseline, self.phase());
+        let (b, phase) = (self.settings.value.scale().baseline, self.phase());
         let room = h - foot - DESCENT;
         phase + b * ((room - phase) / b).floor() + DESCENT
     }
@@ -82,7 +82,7 @@ impl Mc {
     pub(crate) fn geometry_of(&self, name: &str, scene: &Scene) -> Option<Geometry> {
         let [w, h] = self.home(name)?.size.map(f64::from);
         let config = &self.settings.value;
-        let (em, b) = (config.scale.base, config.scale.baseline);
+        let (em, b) = (config.scale().base, config.scale().baseline);
         let page = &config.page;
         let (note, gap) = (page.margin * em, (page.gap * em).floor());
         let cols = f64::from(scene.grid()[0]);
@@ -250,7 +250,7 @@ impl Mc {
         let scene = self.scenes.get(name)?;
         let geo = self.geometry(name)?;
         let config = &self.settings.value;
-        let [min_w, min_h] = config.min_panel.map(|m| m * config.scale.base);
+        let [min_w, min_h] = config.min_panel.map(|m| m * config.scale().base);
         let gap = [geo.columns(), geo.baseline];
         let [x, y, w, h] = geo.text;
         let [cols, rows] = scene.grid();
@@ -369,7 +369,7 @@ impl Mc {
             return 0.0;
         }
         let title = self.ty("heading", panel.title_style.as_ref()).line;
-        title + self.settings.value.scale.baseline
+        title + self.settings.value.scale().baseline
     }
 
     /// The height of a panel cut to whole lines of its text, so that its
@@ -427,7 +427,7 @@ impl Mc {
     /// lifts a text by up to half a line, and the clip of the group, which
     /// starts at its top, never cuts what the lift raised (dj1-12).
     pub(crate) fn clip_pad(&self) -> f64 {
-        (self.settings.value.scale.baseline / 2.0).ceil()
+        (self.settings.value.scale().baseline / 2.0).ceil()
     }
 
     /// The height of the group of a panel: its clip and the pad above; none
@@ -751,7 +751,7 @@ impl Mc {
         }
         self.end_writes()?;
         self.scroll.insert(name.clone(), new);
-        let b = self.settings.value.scale.baseline;
+        let b = self.settings.value.scale().baseline;
         let mut commands = vec![move_to(panels_id(&name), 0.0, -2.0 * b - new)];
         commands.extend(self.clip_panels(&name));
         self.apply(commands)?;
@@ -781,7 +781,7 @@ impl Mc {
                 Some(y + self.extent(name, p)?)
             })
             .fold(0.0, f64::max);
-        let b = self.settings.value.scale.baseline;
+        let b = self.settings.value.scale().baseline;
         ((bottom - geo.text[1] - geo.text[3]) / b).ceil().max(0.0) * b
     }
 
@@ -793,7 +793,7 @@ impl Mc {
         let Some(geo) = self.geometry(name) else {
             return Vec::new();
         };
-        let b = self.settings.value.scale.baseline;
+        let b = self.settings.value.scale().baseline;
         let mut ty = self.ty("data", None);
         ty.color = (self.settings.value.colors().get("muted").copied()).unwrap_or(ty.color);
         let x = geo.text[0] + geo.text[2] + 4.0;

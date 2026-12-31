@@ -158,7 +158,7 @@ impl Mc {
             return Ok(());
         };
         let config = &self.settings.value;
-        let baseline = config.scale.baseline;
+        let baseline = config.scale().baseline;
         let Level { track, origin } = Level::over(column, doors_top, baseline);
         let frame = Frame {
             origin,

@@ -16,7 +16,10 @@ use imbl::OrdMap;
 mod checks;
 mod commands;
 mod freed;
+mod rest;
 mod tree;
+
+pub use rest::Resting;
 
 use checks::{backdrop_units, check_forward, check_meta, check_props, strip};
 pub use freed::Freed;

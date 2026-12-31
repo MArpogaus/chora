@@ -369,13 +369,7 @@ fn render_frame(state: &mut State, output: &Output, index: usize) -> Result<bool
     let Some(target) = headless.outputs.get_mut(index) else {
         return Ok(false);
     };
-    let mut parts = render::Parts {
-        scene,
-        windows,
-        assets,
-        lock: lock.as_ref(),
-        depth: 0,
-    };
+    let mut parts = render::Parts::new(scene, windows, assets, lock.as_ref());
     target
         .texture
         .render(&mut headless.renderer, &mut parts, &view)

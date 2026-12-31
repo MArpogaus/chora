@@ -34,6 +34,8 @@ pub struct State {
     pub menu: Option<Open>,
     /// The scale of the pictures.
     pub scale: f64,
+    /// How many times its own size it shows: the text size of the person.
+    pub zoom: f64,
     /// The dialog in front of it.
     pub behind: Behind,
     /// Injected input counts as the person's, in a test session.

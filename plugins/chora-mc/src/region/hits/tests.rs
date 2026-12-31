@@ -28,6 +28,7 @@ fn item(mark: bool, put: Put, x: f64) -> Item {
         mark,
         shed: false,
         bar: None,
+        line: 1.0,
     }
 }
 

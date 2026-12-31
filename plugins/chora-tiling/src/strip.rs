@@ -13,7 +13,7 @@
 //! output, where its cells then count, and a box marks the slot that a tile
 //! gets at the pointer.
 
-use chora_kit::words::Language;
+use chora_kit::{words::Language, zoom::enlarge};
 use chora_scene::{Border, Command, Event, InputMode, NodeKind, PropsUpdate, ipc::ClientError};
 
 use crate::{
@@ -119,17 +119,17 @@ impl Cell {
 
 /// The left top corner of the strip on an output, whose bar is what the
 /// work area leaves free: under a bar at the top, over one at the bottom,
-/// and as far from the side as the tiles.
-fn corner(output: &Output, gap: i32) -> [f64; 2] {
+/// and as far from the side as the tiles. It is in units of the zoom.
+fn corner(output: &Output, gap: i32, zoom: f64) -> [f64; 2] {
     let [x, y, _, h] = output.area;
     let [left, top, _, height] = output.full;
     let (over, under) = (y - top, top + height - y - h);
     let down = if under > over {
-        f64::from(over + h) - HEIGHT - AIR
+        f64::from(over + h) / zoom - HEIGHT - AIR
     } else {
-        f64::from(over) + AIR
+        f64::from(over) / zoom + AIR
     };
-    [f64::from(x - left + gap), down]
+    [f64::from(x - left + gap) / zoom, down]
 }
 
 /// The strip at a place: its box, and its cells from left to
@@ -230,6 +230,8 @@ struct Strip {
     output: String,
     /// The left top corner of its output in scene coordinates.
     origin: [f64; 2],
+    /// How many times its own size the strip shows, by the text size.
+    zoom: f64,
     cells: Vec<Cell>,
     /// The cell under the pointer as the strip came up, until the pointer
     /// leaves it.
@@ -241,9 +243,14 @@ struct Strip {
 }
 
 impl Strip {
+    /// A point in scene coordinates in the units of the strip.
+    fn local(&self, point: [f64; 2]) -> [f64; 2] {
+        [0, 1].map(|axis| (point[axis] - self.origin[axis]) / self.zoom)
+    }
+
     /// The cell under a point in scene coordinates.
     fn at(&self, point: [f64; 2]) -> Option<usize> {
-        let local = [point[0] - self.origin[0], point[1] - self.origin[1]];
+        let local = self.local(point);
         self.cells
             .iter()
             .position(|c| crate::inside(c.place, local))
@@ -386,12 +393,14 @@ impl Tiling {
         let Some(screen) = self.wm.outputs.iter().find(|o| o.name == output) else {
             return Ok(());
         };
-        let at = corner(screen, self.wm.config.gaps().0);
         let tags = self.wm.tags_of(&output);
+        let zoom = self.settings.value.common.system.appearance.zoom();
+        let at = corner(screen, self.wm.config.gaps().0, zoom);
         let (place, cells) = cells(at, &tags, floats, Language::of_session());
-        let nodes = draw(&format!("screen:{output}"), place, &cells, &self.colors);
+        let mut nodes = draw(&format!("screen:{output}"), place, &cells, &self.colors);
+        enlarge(&mut nodes, STRIP, zoom);
         if self.apply_report(nodes)? {
-            let widths = self.text_widths();
+            let widths = self.text_widths(zoom);
             let mut shown: Vec<Command> = (cells.iter())
                 .filter_map(|c| Some(c.centre(*widths.get(&c.word_node())?)))
                 .collect();
@@ -407,6 +416,7 @@ impl Tiling {
             held.strip = Some(Strip {
                 output,
                 origin,
+                zoom,
                 cells,
                 under: None,
                 lit: None,
@@ -432,10 +442,9 @@ impl Tiling {
         if std::mem::replace(&mut strip.slot, now) == now {
             return Ok(());
         }
-        let [left, top] = strip.origin;
         let props = now.map_or_else(PropsUpdate::default, |[x, y, w, h]| PropsUpdate {
-            size: Some([w, h]),
-            ..PropsUpdate::at([x - left, y - top])
+            size: Some([w, h].map(|side| side / strip.zoom)),
+            ..PropsUpdate::at(strip.local([x, y]))
         });
         self.apply(vec![Command::Update {
             id: slot_node(),

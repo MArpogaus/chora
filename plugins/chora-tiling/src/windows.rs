@@ -460,6 +460,7 @@ impl Tiling {
             line,
             cross,
             hot,
+            zoom: self.wm.config.common.system.appearance.zoom(),
         }
     }
 

@@ -53,7 +53,7 @@ impl Tiling {
         self.bring_home(event);
         self.relayout()?;
         if matches!(event, Event::OutputChanged { .. }) && self.wm.current_output() != current {
-            return self.place_sheets();
+            return self.redraw_sheets();
         }
         Ok(())
     }

@@ -47,7 +47,7 @@ impl Mc {
     pub(crate) fn full_box(&self, name: &str, column: bool, [left, ..]: [f64; 4]) -> [f64; 4] {
         let size = self.home(name).map_or([0; 2], |o| o.size);
         let [w, h] = size.map(f64::from);
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let end = if column { left - 2.0 * baseline } else { w };
         [0.0, 0.0, end.max(baseline), h]
     }

@@ -177,8 +177,11 @@ fn the_layout_chip_shows_for_its_time_and_then_goes() {
 #[test]
 fn without_a_renderer_the_key_list_is_not_fitted_and_no_text_is_measured() {
     let (mut tiling, _) = on_fake_core("overlay-fit");
-    assert_eq!(format!("{:?}", tiling.key_list_fit([1280.0, 800.0])), "[]");
-    assert_eq!(tiling.measured("chip-word"), None);
+    assert_eq!(
+        format!("{:?}", tiling.key_list_fit([1280.0, 800.0], 1.0)),
+        "[]"
+    );
+    assert_eq!(tiling.measured("chip-word", 1.0), None);
 }
 
 /// The key list opens on a screen, holds the keyboard, and closes again
@@ -349,7 +352,7 @@ fn drawn(selector: &str) -> Value {
 fn the_key_list_is_fitted_to_the_word_that_sizes_it() {
     let mut tiling = on_scene("fit", drawn);
     let size = [1280.0, 800.0];
-    let fit = tiling.key_list_fit(size);
+    let fit = tiling.key_list_fit(size, 1.0);
     assert!(!fit.is_empty(), "a drawn panel is fitted");
     assert_eq!(
         format!("{fit:?}"),
@@ -363,8 +366,8 @@ fn the_key_list_is_fitted_to_the_word_that_sizes_it() {
 #[test]
 fn the_renderer_sizes_the_chip_word_and_names_no_missing_word() {
     let mut tiling = on_scene("measure", drawn);
-    assert_eq!(tiling.measured("tiling-chip-word"), Some([64.0, 24.0]));
-    assert_eq!(tiling.measured("tiling-chip-missing"), None);
+    assert_eq!(tiling.measured("tiling-chip-word", 1.0), Some([64.0, 24.0]));
+    assert_eq!(tiling.measured("tiling-chip-missing", 1.0), None);
 }
 
 /// One tiling overlay at a time (ti-27): the helper panel that opens takes

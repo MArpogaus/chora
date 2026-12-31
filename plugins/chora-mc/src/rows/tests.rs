@@ -52,11 +52,14 @@ fn column(mc: &Mc) -> Vec<Item> {
 #[test]
 fn a_second_key_finds_the_change_of_the_first() {
     let mut mc = open_rows("rows-quick");
-    for name in ["Left", "Right", "Down", "Down", "Right", "Left"] {
+    for name in [
+        "Left", "Right", "Down", "Right", "Down", "Down", "Right", "Left",
+    ] {
         key(&mut mc, name);
     }
     let saved = saved(&mc);
     assert_eq!(saved.appearance.dark, Some(true));
+    assert_eq!(saved.appearance.text_size, Some(125));
     assert_eq!(saved.clock.hours, Some(24));
 }
 
@@ -65,7 +68,7 @@ fn a_second_key_finds_the_change_of_the_first() {
 #[test]
 fn the_keys_change_the_settings_and_not_the_page() {
     let mut mc = open_rows("rows-keys");
-    for name in ["Left", "Down", "Down", "Right", "Down", "Right"] {
+    for name in ["Left", "Down", "Down", "Down", "Right", "Down", "Right"] {
         key(&mut mc, name);
     }
     let saved = saved(&mc);
@@ -198,7 +201,7 @@ fn only_the_row_of_the_keys_is_bold() {
         .filter(|i| i.id.ends_with("-name"))
         .map(|i| i.props.weight)
         .collect();
-    assert_eq!(names, [400, 400, 500, 400, 400, 400].map(Some));
+    assert_eq!(names, [400, 400, 500, 400, 400, 400, 400].map(Some));
 }
 
 /// A build made the page anew and nobody had the keyboard after it, so
@@ -239,4 +242,71 @@ fn the_open_settings_show_another_terminal_at_once() {
     let file = mc.settings.file().to_owned();
     chora_kit::testing::set_system(&mut mc, &file, "programs.terminal", "kitty");
     assert_eq!(name(&mc).as_deref(), Some("Kitty"));
+}
+
+/// In a large text size the column kept no room for the settings, which
+/// stood over the chat, and on a narrow output there was no column: the
+/// row that changes the size back was out of reach.
+#[test]
+fn the_settings_and_all_keys_fit_the_column_in_every_text_size() {
+    for output in [[1366, 768], [1280, 720], [1920, 1200]] {
+        for percent in [125, 150] {
+            let case = format!("rows-size-{}-{percent}", output[0]);
+            let (mut mc, _) = crate::testing::mc(&case, output);
+            mc.show("agenda", true).unwrap();
+            let file = mc.settings.file().to_owned();
+            chora_kit::testing::set_system(&mut mc, &file, "appearance.text_size", percent);
+            let grown = mc.settings.value.scale().baseline / mc.settings.value.scale.baseline;
+            assert!(grown > 1.0, "{case}: the text grew");
+            mc.rows_toggle().unwrap();
+            assert_eq!(overrun(&mc), None, "{case}: the settings");
+            mc.rows_toggle().unwrap();
+            mc.keys = crate::keys::List::All;
+            assert_eq!(overrun(&mc), None, "{case}: all keys");
+        }
+    }
+}
+
+/// How far the texts of the margin column are too high for it, or its
+/// height when it does not show.
+fn overrun(mc: &Mc) -> Option<f64> {
+    let column = mc.boxes_of("agenda")[&Region::Right];
+    if mc.side_widths("agenda")[1] <= 0.0 {
+        return Some(column[3]);
+    }
+    let (items, _) = &mc.items("agenda")[&Region::Right];
+    let baseline = mc.settings.value.scale().baseline;
+    let ty = mc.ty("margin", None);
+    let heights = items.iter().map(|item| {
+        let words = item.props.text.as_deref().unwrap_or_default();
+        let size = item.props.font_size.unwrap_or(ty.size) / ty.size;
+        let lines = ty.times(size, 1.0).lines_at(words, column[2] - item.x);
+        baseline * item.line * f64::from(u32::try_from(lines).unwrap().max(1))
+    });
+    let heights: Vec<f64> = heights.collect();
+    let keep: Vec<bool> = items.iter().map(|i| !i.shed).collect();
+    let lines = |foot| crate::region::lines_of(items, &heights, foot, baseline, &keep).1;
+    let over = lines(false) + baseline + lines(true) - column[3];
+    (over > 0.5).then_some(over)
+}
+
+/// A page that was scrolled in one text size stood between two lines in
+/// another, or beyond its end.
+#[test]
+fn a_scrolled_page_stays_on_its_line_in_another_text_size() {
+    let (mut mc, _) = crate::testing::mc("rows-scrolled", [1366, 768]);
+    mc.show("agenda", true).unwrap();
+    let lines = (0..60)
+        .map(|n| format!("Call number {n}"))
+        .collect::<Vec<_>>();
+    mc.set_text("notes", None, |_| lines).unwrap();
+    let file = mc.settings.file().to_owned();
+    let line = |mc: &Mc| mc.settings.value.scale().baseline;
+    mc.scroll.insert("agenda".into(), 2.0 * line(&mc));
+    let far = mc.scroll_most("agenda") >= 2.0 * line(&mc);
+    chora_kit::testing::set_system(&mut mc, &file, "appearance.text_size", 125);
+    let at = mc.scroll["agenda"];
+    assert_eq!(at % line(&mc), 0.0, "between two lines: {at}");
+    assert!(at <= mc.scroll_most("agenda"), "beyond the end: {at}");
+    assert!(!far || at > 0.0, "it stays scrolled");
 }

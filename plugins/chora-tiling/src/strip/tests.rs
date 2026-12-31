@@ -42,7 +42,7 @@ fn carried(tiling: &mut Tiling, to: [f64; 2]) {
 fn cell(tiling: &Tiling, target: Target) -> [f64; 2] {
     let floats = tiling.wm.floats("s1");
     let (_, cells) = cells(
-        corner(&tiling.wm.outputs[0], 12),
+        corner(&tiling.wm.outputs[0], 12, 1.0),
         &tiling.wm.tags_of("X"),
         floats,
         Language::En,
@@ -102,7 +102,7 @@ fn the_strip_lies_beside_the_bar_at_its_numbers() {
         ("none", full, [12.0, 8.0]),
     ] {
         tiling.wm.set_output("X", area, full);
-        assert_eq!(corner(&tiling.wm.outputs[0], 12), at, "{bar}");
+        assert_eq!(corner(&tiling.wm.outputs[0], 12, 1.0), at, "{bar}");
     }
 }
 
@@ -285,7 +285,7 @@ fn a_tile_dragged_with_a_key_goes_to_the_screen_under_the_pointer() {
 /// The middle of a cell of the strip of the second screen.
 fn cell_of_the_second(tiling: &Tiling, target: Target) -> [f64; 2] {
     let (_, cells) = cells(
-        corner(&tiling.wm.outputs[1], 12),
+        corner(&tiling.wm.outputs[1], 12, 1.0),
         &tiling.wm.tags_of("Y"),
         Some(false),
         Language::En,

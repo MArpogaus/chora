@@ -352,7 +352,7 @@ pub fn command(command: &str, colors: &BTreeMap<String, [f64; 4]>, section: &str
 /// terminal that the person chose takes the place of a terminal.
 pub fn app_command(config: &crate::config::Config, content: &Content) -> String {
     let own = command(&content.command, config.colors(), config.section());
-    config.common.system.programs.shell(&own)
+    config.common.system.shell(&own)
 }
 
 /// The terminal of mc: the command of the first content that starts one,
@@ -361,7 +361,7 @@ pub fn terminal(config: &crate::config::Config) -> String {
     let apps = config.contents.values().filter(|c| c.kind == Kind::App);
     (apps.map(|content| app_command(config, content)))
         .find(|command| chora_kit::terminal::of(command).is_some())
-        .unwrap_or_else(|| config.common.system.programs.terminal("foot"))
+        .unwrap_or_else(|| config.common.system.terminal("foot"))
 }
 
 /// The milliseconds to the next full minute, and a little more, never
@@ -516,7 +516,7 @@ impl Mc {
             return [0.0, 0.0];
         };
         let config = &self.settings.value;
-        let (em, b) = (config.scale.base, config.scale.baseline);
+        let (em, b) = (config.scale().base, config.scale().baseline);
         let page = &config.page;
         let gap = page.gap * em;
         let room = f64::from(output.size[0]) - 4.0 * b - 2.0 * (page.margin * em + gap);
@@ -547,7 +547,7 @@ impl Mc {
     /// of that column, shown or not.
     fn app_lines(&self, width: f64, word: bool, column: bool) -> [(f64, f64); 2] {
         let config = &self.settings.value;
-        let b = config.scale.baseline;
+        let b = config.scale().baseline;
         let beside = column_width(config.regions.get(Region::Right).size, b, width) + 2.0 * b;
         [word, column].map(|ends| {
             let end = if ends { beside } else { 0.0 };
@@ -562,7 +562,7 @@ impl Mc {
         if !column || beside == 0.0 {
             return [left, end - left];
         }
-        let free = beside + 4.0 * self.settings.value.scale.baseline;
+        let free = beside + 4.0 * self.settings.value.scale().baseline;
         [left, end.min(self.width_of(name) - free) - left]
     }
 
@@ -595,7 +595,7 @@ impl Mc {
     fn page_boxes(&self, name: &str, visible: &[Region]) -> Option<Boxes> {
         let [w, h] = self.home(name)?.size.map(f64::from);
         let config = &self.settings.value;
-        let b = config.scale.baseline;
+        let b = config.scale().baseline;
         let size = |region: Region| config.regions.get(region).size;
         let on = |region: Region| visible.contains(&region);
         let line = |region: Region| if on(region) { size(region) * b } else { 0.0 };
@@ -748,7 +748,7 @@ impl Mc {
         let text = self.geometry(&name)?.text;
         let visible = self.visible_in(&name, &self.items(&name));
         let footer = self.boxes(&name, &visible)?.regions[&Region::Footer];
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let foot = (footer[1] / baseline).ceil() * baseline;
         Some([text[0], text[1], text[2], foot - text[1]])
     }
@@ -936,7 +936,7 @@ impl Mc {
                 ..PropsUpdate::default()
             },
         });
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let mut placed = Vec::new();
         for (region, (region_items, dock)) in items {
             let id = self.region_id(*region);
@@ -974,7 +974,7 @@ impl Mc {
         let boxes = self.boxes(&name, &visible)?;
         let [_, _, width, height] = boxes.regions[region];
         let text = items.get(region).is_some_and(|(i, _)| !i.is_empty());
-        let [_, _, w, h] = dock_box(width, height, text, self.settings.value.scale.baseline);
+        let [_, _, w, h] = dock_box(width, height, text, self.settings.value.scale().baseline);
         #[allow(clippy::cast_possible_truncation, reason = "pixels of a screen")]
         Some([w.round() as i32, h.round() as i32])
     }
@@ -987,7 +987,7 @@ impl Mc {
     /// hairline above it.
     fn drawer_sheet(&self, id: &str, [left, _, width, height]: [f64; 4]) -> [Command; 2] {
         let config = &self.settings.value;
-        let (b, ground) = (config.scale.baseline, config.background());
+        let (b, ground) = (config.scale().baseline, config.background());
         let screen = f64::from(self.output_size()[0]);
         let end = (self.column_box().filter(|column| column[2] > 0.0))
             .map_or(screen, |column| column[0] - b);
@@ -1026,7 +1026,7 @@ impl Mc {
         let config = &self.settings.value;
         let colors = config.colors();
         if region == Region::Right {
-            let baseline = config.scale.baseline;
+            let baseline = config.scale().baseline;
             let faint = colors.get("faint").copied().unwrap_or(config.background());
             let caps = self.ty("margin", None).ink().height;
             let first = self.phase() - caps;
@@ -1116,7 +1116,7 @@ impl Mc {
             lefts,
         }: Measures,
     ) -> Vec<Command> {
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let keep = fit(items, &heights, height, baseline);
         let (flow, end) = lines_of(items, &heights, false, baseline, &keep);
         let (foot, foot_end) = lines_of(items, &heights, true, baseline, &keep);
@@ -1155,12 +1155,12 @@ impl Mc {
         width: f64,
         measure: impl Fn(&Item) -> Option<[f64; 4]>,
     ) -> Measures {
-        let baseline = self.settings.value.scale.baseline;
-        let gap = self.settings.value.page.gap * self.settings.value.scale.base;
+        let baseline = self.settings.value.scale().baseline;
+        let gap = self.settings.value.page.gap * self.settings.value.scale().base;
         let (mut heights, mut widths, mut lefts) = (Vec::new(), Vec::new(), Vec::new());
         for item in items {
             let [_, _, w, h] = measure(item).unwrap_or_default();
-            heights.push(h.max(baseline));
+            heights.push(h.max(baseline * item.line));
             widths.push(w);
             let after = lefts.last().zip(widths.last()).map(|(l, w)| l + w + gap);
             let at = left_of(item, width - w + trailing(&item.props), after);
@@ -1175,7 +1175,7 @@ impl Mc {
 
     /// The commands that put item `idx` of a side at `y`.
     fn stack_item(&self, items: &[Item], idx: usize, y: f64, side: &Side) -> Vec<Command> {
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let Side {
             top,
             width,
@@ -1185,7 +1185,11 @@ impl Mc {
         } = *side;
         let item = &items[idx];
         let ink = props_ink(&item.props);
-        let shift = self.to_grid(top + y + ink.top + ink.height);
+        let shift = if item.line < 1.0 {
+            y.round() - y
+        } else {
+            self.to_grid(top + y + ink.top + ink.height)
+        };
         let mut commands = vec![move_to(item.id.clone(), lefts[idx] + lead(item), y + shift)];
         let centre = y + shift + ink.top + ink.height / 2.0;
         commands.extend(close_place(item, [lefts[idx], centre]));
@@ -1193,7 +1197,7 @@ impl Mc {
             let [x, w] = if item.put.own_width() {
                 [
                     lefts[idx],
-                    item.bar.map_or(widths[idx], |_| crate::rows::TRACK),
+                    item.bar.map_or(widths[idx], |_| self.rows_track()),
                 ]
             } else {
                 [0.0, width]
@@ -1212,7 +1216,7 @@ impl Mc {
             commands.extend(hit_place(&item.id, [x, y, w, beside], at, ink));
         }
         if let Some(bar) = item.bar {
-            let place = [lefts[idx], y + heights[idx] / 2.0, crate::rows::TRACK];
+            let place = [lefts[idx], y + heights[idx] / 2.0, self.rows_track()];
             commands.extend(crate::level::bar_place(&item.id, place, self.bar_look(bar)));
         }
         if item.put == Put::FootRule {
@@ -1248,7 +1252,8 @@ impl Mc {
     /// cut.
     fn line(&self, sizes: &[(&Item, f64, f64)], [top, width, height]: [f64; 3]) -> Vec<Command> {
         let config = &self.settings.value;
-        let (baseline, gap) = (config.scale.baseline, config.page.gap * config.scale.base);
+        let crate::config::Scale { baseline, base, .. } = config.scale();
+        let gap = config.page.gap * base;
         let group = |pick: fn(i32) -> bool| -> Vec<(&Item, f64, f64)> {
             (sizes.iter())
                 .filter(|(i, _, _)| pick(i.slot))
@@ -1945,7 +1950,7 @@ mod tests {
     #[test]
     fn a_window_that_no_scene_started_keeps_off_the_edge() {
         let (mc, _) = crate::testing::mc("window-inset", [1280, 720]);
-        let b = mc.settings.value.scale.baseline;
+        let b = mc.settings.value.scale().baseline;
         let window = mc.window_box("window-without-scene").unwrap();
         assert!(window[0] >= 2.0 * b, "the window starts at x {}", window[0]);
     }

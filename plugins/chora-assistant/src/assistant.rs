@@ -22,7 +22,7 @@ use chora_scene::{
 };
 
 /// The group of the HUD folder under `screen:OUTPUT`.
-const GROUP: &str = "hud";
+pub const GROUP: &str = "hud";
 /// The group that moves: leans, wobbles and bounces.
 const BODY: &str = "hud-body";
 /// The image of the figure, which takes the clicks.

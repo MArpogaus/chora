@@ -564,11 +564,17 @@ impl Host {
     /// Where the face label hangs: on the view axis at the bottom edge
     /// of the screen, 8 over the capsule of the hints (the label stands 8
     /// below the anchor and is 32 high), never in the middle of the
-    /// screen (dm-1). `None` while the cube shows nowhere.
-    pub(crate) fn label_anchor(&self, lens: &super::space::Lens, pose: &Pose) -> Option<[f64; 2]> {
+    /// screen (dm-1), in the units of the hints, where the output has the
+    /// size `[wide, high]`. `None` while the cube shows nowhere.
+    pub(crate) fn label_anchor(
+        &self,
+        lens: &super::space::Lens,
+        pose: &Pose,
+        [wide, high]: [f64; 2],
+    ) -> Option<[f64; 2]> {
         self.outline(lens, pose, self.angle)?;
-        let capsule = lens.h - chora_kit::glass::margin(lens.w) - chora_kit::glass::CAPSULE;
-        Some([lens.w / 2.0, capsule - 8.0 - LABEL_HIGH - 8.0])
+        let capsule = high - chora_kit::glass::margin(wide) - chora_kit::glass::CAPSULE;
+        Some([wide / 2.0, capsule - 8.0 - LABEL_HIGH - 8.0])
     }
 
     /// The place of face `i` in the camera group: the cube group over the
@@ -2155,7 +2161,7 @@ mod tests {
             host.angle = QUARTER * f64::from(front);
             let lens = lens_of(&host);
             let at = host
-                .label_anchor(&lens, &host.overlook(&lens))
+                .label_anchor(&lens, &host.overlook(&lens), [lens.w, lens.h])
                 .expect("an anchor");
             assert!((at[0] - lens.w / 2.0).abs() < 1e-9, "on the view axis");
             let place = crate::hints::face_label_place(200.0, at);

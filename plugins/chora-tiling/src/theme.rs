@@ -329,9 +329,9 @@ pub(crate) fn bare(hex: &str) -> &str {
 
 /// The files of the flavor that carry the palette, by name: the colours
 /// of the panel, the launcher, the terminal and the lock screen. The file
-/// of the terminal has both schemes.
+/// of the terminal has both schemes. The launcher has its text at `percent`.
 #[must_use]
-pub fn files(palette: &Palette, scheme: Scheme) -> Vec<(&'static str, String)> {
+pub fn files(palette: &Palette, scheme: Scheme, percent: u16) -> Vec<(&'static str, String)> {
     let colors = &palette.over(scheme);
     let mut css = String::from(
         "/* The palette of the tiling flavor. One accent; accent-2 is only the far end\n \
@@ -343,7 +343,7 @@ pub fn files(palette: &Palette, scheme: Scheme) -> Vec<(&'static str, String)> {
     }
     vec![
         ("colors.css", css),
-        ("fuzzel.ini", fuzzel(colors)),
+        ("fuzzel.ini", fuzzel(colors, percent)),
         ("foot.ini", terminal::ini(palette, scheme)),
         ("swaylock.conf", swaylock(colors)),
         ("icons/apps.svg", icon(&colors.text, APPS, 16)),
@@ -375,7 +375,7 @@ fn icon(color: &str, shapes: &str, size: u32) -> String {
     )
 }
 
-fn fuzzel(c: &Colors) -> String {
+fn fuzzel(c: &Colors, percent: u16) -> String {
     let opaque = |color: &str| {
         let [r, g, b] = channels(color);
         [r, g, b, 1.0]
@@ -389,6 +389,7 @@ fn fuzzel(c: &Colors) -> String {
         border: opaque(&c.line),
         radius: 12,
         words_at: None,
+        percent,
     };
     style.config(
         "The launcher of the tiling flavor, themed and opaque. Written by\n\
@@ -458,8 +459,8 @@ fn write_changed(path: &Path, text: &str) -> std::io::Result<()> {
 /// # Errors
 ///
 /// A file cannot be written.
-pub fn apply(dir: &Path, palette: &Palette, scheme: Scheme) -> std::io::Result<()> {
-    for (name, text) in files(palette, scheme) {
+pub fn apply(dir: &Path, palette: &Palette, scheme: Scheme, percent: u16) -> std::io::Result<()> {
+    for (name, text) in files(palette, scheme, percent) {
         write_changed(&dir.join(name), &text)?;
     }
     write_changed(&dir.join("scheme"), &format!("{}\n", scheme.name()))
@@ -779,10 +780,10 @@ pub fn launch_line(
 /// command to run.
 #[must_use]
 pub fn chosen_terminal(system: &chora_kit::system::System, rest: &[String]) -> Option<Vec<String>> {
-    let command = system.programs.terminal("foot");
-    if command == "foot" {
+    if system.programs.terminal("foot") == "foot" {
         return None;
     }
+    let command = system.terminal("foot");
     let mut rest = rest.to_vec();
     if let Some(run) = rest.iter_mut().find(|word| *word == "-e") {
         chora_kit::terminal::run_word(&command).clone_into(run);
@@ -790,6 +791,29 @@ pub fn chosen_terminal(system: &chora_kit::system::System, rest: &[String]) -> O
     let start = format!("exec {command} \"$@\"");
     let shell = ["sh".to_owned(), "-c".to_owned(), start, "sh".to_owned()];
     Some(shell.into_iter().chain(rest).collect())
+}
+
+/// The `line` of [`launch_line`] with the letters of foot in the text size
+/// of the person.
+#[must_use]
+pub fn in_text_size(line: Vec<String>) -> Vec<String> {
+    with_text_size(line, chora_kit::system::load().appearance.percent())
+}
+
+/// The `line` with the letters of foot at `percent` of the size that its
+/// config file gives them; an option of the caller wins.
+fn with_text_size(mut line: Vec<String>, percent: u16) -> Vec<String> {
+    if percent == 100 || line.first().is_none_or(|program| program != "foot") {
+        return line;
+    }
+    let file = match line.get(1..3) {
+        Some([option, file]) if option == "-c" => std::fs::read_to_string(file).ok(),
+        _ => None,
+    };
+    let at = if file.is_some() { 3 } else { 1 };
+    let font = chora_kit::terminal::font_option(&file.unwrap_or_default(), percent);
+    line.splice(at..at, ["-o".to_owned(), font]);
+    line
 }
 
 /// The file name of the wallpaper of a scheme.
@@ -962,7 +986,7 @@ mod tests {
     #[test]
     fn the_files_of_the_flavor_are_the_ink_palette() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/tiling");
-        for (name, text) in files(&Palette::default(), Scheme::Ink) {
+        for (name, text) in files(&Palette::default(), Scheme::Ink, 100) {
             let path = match name {
                 "colors.css" => dir.join("waybar/colors.css"),
                 icons if icons.starts_with("icons/") => dir.join("waybar").join(icons),
@@ -1016,6 +1040,24 @@ mod tests {
         line.to_owned()
     }
 
+    /// Foot starts with the font of its line in the text size of the person;
+    /// another program keeps its line.
+    #[test]
+    fn foot_starts_with_the_text_size_of_the_person() {
+        let dir = chora_kit::testing::TempDir::new("tiling-text-size");
+        let file = dir.path().join("foot.ini");
+        std::fs::write(&file, terminal::ini(&Palette::default(), Scheme::Ink)).unwrap();
+        let file = file.to_string_lossy().into_owned();
+        let line = ["foot", "-c", &file, "-e", "top"].map(str::to_owned);
+        assert_eq!(with_text_size(line.to_vec(), 100), line);
+        assert_eq!(
+            with_text_size(line.to_vec(), 150)[3..],
+            ["-o", "font=JetBrains Mono:size=15.75", "-e", "top"]
+        );
+        let other = vec!["fuzzel".to_owned()];
+        assert_eq!(with_text_size(other.clone(), 150), other);
+    }
+
     /// The terminal that the person chose takes the arguments of foot, with
     /// its own word before the command that it runs.
     #[test]
@@ -1033,7 +1075,7 @@ mod tests {
     #[test]
     fn the_selected_row_of_the_launcher_stands_out_from_the_panel() {
         for scheme in [Scheme::Ink, Scheme::Paper] {
-            let all = files(&Palette::default(), scheme);
+            let all = files(&Palette::default(), scheme, 100);
             let file = &all.iter().find(|(n, _)| *n == "fuzzel.ini").unwrap().1;
             let hex = |key: &str| format!("#{}", &fuzzel_value(file, key)[..6]);
             let ratio = contrast(&hex("selection"), &hex("background"));
@@ -1060,13 +1102,13 @@ mod tests {
         use std::os::unix::fs::MetadataExt;
         let dir = chora_kit::testing::TempDir::unmade("tiling-apply");
         let palette = Palette::default();
-        apply(&dir, &palette, Scheme::Ink).unwrap();
+        apply(&dir, &palette, Scheme::Ink, 100).unwrap();
         let inode = |name: &str| std::fs::metadata(dir.join(name)).unwrap().ino();
         let names = ["colors.css", "scheme"];
         let before = names.map(inode);
-        apply(&dir, &palette, Scheme::Ink).unwrap();
+        apply(&dir, &palette, Scheme::Ink, 100).unwrap();
         assert_eq!(names.map(inode), before, "the same theme rewrote a file");
-        apply(&dir, &palette, Scheme::Paper).unwrap();
+        apply(&dir, &palette, Scheme::Paper, 100).unwrap();
         assert_ne!(inode("colors.css"), before[0]);
         assert_eq!(
             std::fs::read_to_string(dir.join("scheme")).unwrap(),
@@ -1105,7 +1147,7 @@ mod tests {
 
     #[test]
     fn the_launcher_has_a_prompt_and_14_pixel_text() {
-        let all = files(&Palette::default(), Scheme::Ink);
+        let all = files(&Palette::default(), Scheme::Ink, 100);
         let file = &all.iter().find(|(n, _)| *n == "fuzzel.ini").unwrap().1;
         assert!(fuzzel_value(file, "prompt").trim_matches('"').trim().len() > 1);
         assert_eq!(fuzzel_value(file, "font"), "Inter:pixelsize=14");
@@ -1222,7 +1264,7 @@ mod tests {
 
     #[test]
     fn the_launcher_is_opaque_and_the_terminal_is_padded() {
-        let all = files(&Palette::default(), Scheme::Ink);
+        let all = files(&Palette::default(), Scheme::Ink, 100);
         let text = |n: &str| all.iter().find(|(k, _)| *k == n).unwrap().1.clone();
         assert!(text("fuzzel.ini").contains("background=1a1d27ff"));
         assert!(!text("fuzzel.ini").contains("selection-radius"));
@@ -1234,7 +1276,7 @@ mod tests {
     fn the_three_icons_of_the_panel_have_the_colour_of_its_text() {
         for scheme in [Scheme::Ink, Scheme::Paper] {
             let colors = Colors::of(scheme);
-            for (name, svg) in files(&Palette::default(), scheme)
+            for (name, svg) in files(&Palette::default(), scheme, 100)
                 .iter()
                 .filter(|(k, _)| k.starts_with("icons/"))
             {
@@ -1248,7 +1290,7 @@ mod tests {
 
     #[test]
     fn the_palette_files_are_those_of_the_programs_the_flavor_starts() {
-        let names: Vec<&str> = files(&Palette::default(), Scheme::Ink)
+        let names: Vec<&str> = files(&Palette::default(), Scheme::Ink, 100)
             .iter()
             .map(|(k, _)| *k)
             .collect();

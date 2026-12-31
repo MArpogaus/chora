@@ -6,7 +6,7 @@
 //! the group, for the effects, holds the whole window. [`Frame`] has the
 //! measures.
 
-pub use crate::frame::Frame;
+pub use crate::frame::{Frame, Sized};
 
 use std::path::Path;
 
@@ -17,6 +17,7 @@ use crate::{
     theme::{Picture, Rect, Sheet, Theme},
     window::GRIP,
 };
+use chora_kit::zoom;
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate};
 
 /// The shadow around the frame in the frame elements.
@@ -141,11 +142,18 @@ pub struct Look<'a> {
     pub hovered: Option<Button>,
     /// The plugin draws the frame; a client that draws its own gets none.
     pub framed: bool,
+    /// The text size of the caption, in percent.
+    pub percent: i32,
 }
 
 impl Look<'_> {
-    fn frame(&self) -> Frame {
-        Frame::of(self.maximized)
+    fn frame(&self) -> Sized {
+        Frame::of(self.maximized).sized(self.percent)
+    }
+
+    /// The factor of the text size of the caption.
+    fn zoom(&self) -> f64 {
+        f64::from(self.percent) / 100.0
     }
 
     /// The width and height of the frame.
@@ -330,11 +338,12 @@ pub fn title_text(title: &str, rect: Rect, active: bool) -> Text {
 }
 
 /// The title bar left of the buttons, from the margin of the caption: the
-/// text, and the handle to drag the window.
+/// text, and the handle to drag the window. It is laid out at the size of
+/// XP, and its node shows it in the text size.
 fn title_picture(look: &Look<'_>) -> Picture {
-    let frame = look.frame();
-    let [buttons, ..] = frame.button(look.outer()[0], Button::Minimize);
-    let width = (buttons - 2 * frame.margin()).max(1);
+    let (sized, frame) = (look.frame(), Frame::of(look.maximized));
+    let [buttons, ..] = sized.button(look.outer()[0], Button::Minimize);
+    let width = zoom::units(buttons - 2 * sized.margin(), look.zoom()).max(1);
     let mut picture = Picture::new(width, frame.title());
     let mut left = 0;
     if let Some(icon) = look.icon {
@@ -347,12 +356,19 @@ fn title_picture(look: &Look<'_>) -> Picture {
 
 fn title(theme: &mut Theme, surface: &str, look: &Look<'_>) -> Command {
     let picture = title_picture(look);
+    let border = f64::from(look.frame().border());
     Command::Update {
         id: title_id(surface),
         props: PropsUpdate {
             image: Some(theme.render(&picture)),
             visible: Some(true),
-            ..at([f64::from(look.frame().margin()), 0.0])
+            ..grown(
+                [
+                    f64::from(look.frame().margin()),
+                    border * (1.0 - look.zoom()),
+                ],
+                look.zoom(),
+            )
         },
     }
 }
@@ -378,7 +394,7 @@ fn button(theme: &mut Theme, surface: &str, look: &Look<'_>, button: Button) -> 
             image: Some(theme.render(&picture)),
             input: Some(InputMode::Accept),
             visible: Some(true),
-            ..at([x, y].map(f64::from))
+            ..grown([x, y].map(f64::from), look.zoom())
         },
     }
 }
@@ -423,6 +439,15 @@ fn at([x, y]: [f64; 2]) -> PropsUpdate {
     PropsUpdate::at([x + shadow, y + shadow])
 }
 
+/// As [`at`], with a picture that shows `zoom` times as large.
+fn grown([x, y]: [f64; 2], zoom: f64) -> PropsUpdate {
+    let shadow = f64::from(SHADOW);
+    PropsUpdate {
+        transform: Some(zoom::at([x + shadow, y + shadow], zoom)),
+        ..PropsUpdate::default()
+    }
+}
+
 /// The size of the group of a frame of a size: the frame with its shadow.
 #[must_use]
 pub fn area([w, h]: [i32; 2]) -> [f64; 2] {
@@ -456,6 +481,40 @@ mod tests {
         for frame in [Frame::Window, Frame::Dialog, Frame::Maximized] {
             assert_eq!(frame.inner(frame.outer([640, 480])), [640, 480]);
         }
+    }
+
+    /// The caption and what stands in it grow with the text size, the edges
+    /// do not. At 100 percent every measure and every row is that of XP.
+    #[test]
+    fn the_caption_grows_and_the_edges_stay() {
+        let (own, large) = (Frame::Window.sized(100), Frame::Window.sized(150));
+        assert_eq!(own.outer([640, 480]), Frame::Window.outer([640, 480]));
+        assert_eq!(large.outer([640, 480]), [648, 480 + 4 + 39 + 4]);
+        assert_eq!(large.client(), [4, 43]);
+        assert_eq!(large.button(684, Button::Close), [645, 7, 32, 32]);
+        assert_eq!(large.icon(), [7, 9, 24, 24]);
+        assert_eq!(large.inner(large.outer([640, 480])), [640, 480]);
+        let (mut theme, cache) = crate::sheets::tests::theme("luna-large");
+        let image = crate::sheets::tests::draw(&mut theme, &large.picture([200, 80], true));
+        let row = |y| crate::sheets::tests::rgb(&image, 100, y);
+        assert_eq!(row(0), [0x00, 0x58, 0xee], "the light edge");
+        assert_eq!(row(42), [0x00, 0x43, 0xcf], "the dark line over the client");
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// The desktop shone through between the rows of the title bar of a
+    /// maximized window at a scale of 1.5.
+    #[test]
+    fn the_title_bar_of_a_maximized_window_is_opaque_at_every_scale() {
+        let (mut theme, cache) = crate::sheets::tests::theme("luna-column");
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            theme.set_scale(scale);
+            let image = crate::sheets::tests::draw(&mut theme, &Frame::column(true));
+            let rows = 0..image.height() - 1;
+            let clear = rows.filter(|y| image.pixel(0, *y).is_none_or(|p| p.alpha() < 255));
+            assert_eq!(clear.count(), 0, "at {scale}");
+        }
+        let _ = std::fs::remove_dir_all(cache);
     }
 
     /// The buttons of the pictures of XP, and the icon beside the title.
@@ -506,6 +565,7 @@ mod tests {
             pressed: None,
             hovered: None,
             framed: true,
+            percent: 100,
         }
     }
 

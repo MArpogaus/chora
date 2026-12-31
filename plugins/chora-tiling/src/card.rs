@@ -1,7 +1,7 @@
 //! The card of the shared settings: the rows of [`chora_kit::rows`] on the
 //! glass of the key list, in the middle of the current output. A choice is
 //! two words on a track with a thumb behind the word that holds, the volume
-//! a slider with its words, the terminal its name between two arrows. The nodes are made once; [`paint`] sets every
+//! a slider with its words, a step its name between two arrows. The nodes are made once; [`paint`] sets every
 //! colour, word and place that a change moves.
 
 use std::{collections::HashMap, time::Instant};
@@ -20,6 +20,7 @@ use chora_kit::{
     runtime,
     volume::Reading,
     words::{Language, Word},
+    zoom::enlarge,
 };
 use chora_scene::{
     Border, Command, InputMode, NodeKind, PropsUpdate,
@@ -47,7 +48,7 @@ const PLACES: Places = Places {
 const BOTTOM: f64 = 60.0;
 /// The mark around a row: its space to the sides, and its height.
 const MARK: [f64; 2] = [12.0, 44.0];
-/// The word of the name of the terminal in the ids of the nodes.
+/// The word of the name in a row with steps in the ids of the nodes.
 const PROGRAM: &str = "program";
 /// The space between the line of the volume and its words.
 const AIR: f64 = 12.0;
@@ -66,10 +67,14 @@ pub struct Card {
     sound: Option<Reading>,
     /// When it asks for the volume again.
     pub check: Instant,
-    /// The name of the terminal that stands in the middle of its track, and
+    /// The names that stand in the middle of the rows with steps, and
     /// whether the button beside the volume has the word of a muted one;
     /// none while there is no button.
-    centred: (String, Option<bool>),
+    centred: (Vec<String>, Option<bool>),
+    /// How many times its own size the card shows.
+    zoom: f64,
+    /// The size of the output that it stands on, in its own units.
+    room: [f64; 2],
 }
 
 /// Parameters of `tiling.show_settings`.
@@ -86,6 +91,14 @@ struct Shown<'a> {
     marked: Row,
     colors: &'a Colors,
     language: Language,
+}
+
+impl Shown<'_> {
+    /// The names that hold in the rows with steps.
+    fn names(&self) -> Vec<String> {
+        let name = |row| self.now.name(row, self.language).to_owned();
+        stepped().map(name).collect()
+    }
 }
 
 fn node(name: &str) -> String {
@@ -161,7 +174,7 @@ fn control(row: Row, body: &str, shown: &Shown) -> Vec<Command> {
         Control::Steps => {
             let mut nodes = vec![grip(&track, body, PLACES.track(row), 8.0)];
             nodes.extend(["‹", "›"].into_iter().enumerate().map(word));
-            let name = shown.now.terminal.name();
+            let name = shown.now.name(row, shown.language);
             let x = place(row, PROGRAM, 0.0);
             nodes.push(text(&part(row, PROGRAM), body, name, &face(x)));
             nodes
@@ -180,10 +193,10 @@ fn mute_button() -> [f64; 4] {
 /// choice, an arrow, the name between two arrows, or the word that mutes.
 fn place(row: Row, name: &str, width: f64) -> f64 {
     let i = usize::from(name == "1");
-    match row {
-        Row::Terminal if name == PROGRAM => PLACES.name(row, width),
-        Row::Terminal => PLACES.arrow(row, i, width),
-        Row::Sound => ((MUTE_WIDTH - width).mul_add(0.5, mute_button()[0])).round(),
+    match row.control(Language::En) {
+        Control::Steps if name == PROGRAM => PLACES.name(row, width),
+        Control::Steps => PLACES.arrow(row, i, width),
+        _ if row == Row::Sound => ((MUTE_WIDTH - width).mul_add(0.5, mute_button()[0])).round(),
         _ => PLACES.word(row, i, width),
     }
 }
@@ -209,7 +222,12 @@ fn draw(parent: &str, output: [f64; 2], shown: &Shown) -> Vec<Command> {
             CARD,
             keys::shade(output, shown.colors),
         ),
-        create(&node("scrim"), NodeKind::Rect, CARD, keys::scrim(output)),
+        create(
+            &node("scrim"),
+            NodeKind::Rect,
+            CARD,
+            keys::scrim(output, 1.0),
+        ),
         keys::glass(&node("panel"), CARD, origin, size(), shown.colors),
         create(&body, NodeKind::Group, CARD, PropsUpdate::at(origin)),
         text(
@@ -281,7 +299,8 @@ fn centre(widths: &HashMap<String, f64>) -> Vec<Command> {
         .into_iter()
         .flat_map(|row| [(row, "0"), (row, "1")]);
     words
-        .chain([(Row::Terminal, PROGRAM), (Row::Sound, MUTE[1])])
+        .chain(stepped().map(|row| (row, PROGRAM)))
+        .chain([(Row::Sound, MUTE[1])])
         .filter_map(|(row, name)| {
             let id = part(row, name);
             let x = place(row, name, *widths.get(&id)?);
@@ -352,17 +371,22 @@ fn slider(shown: &Shown) -> Vec<Command> {
     .into()
 }
 
-/// The updates of the terminal: its name, and the arrows of the steps that
-/// there are.
-fn steps(shown: &Shown) -> Vec<Command> {
+/// The rows with steps.
+fn stepped() -> impl Iterator<Item = Row> {
+    let steps = |row: &Row| row.control(Language::En) == Control::Steps;
+    Row::ALL.into_iter().filter(steps)
+}
+
+/// The updates of a row with steps: the name that holds, and the arrows of
+/// the steps that there are.
+fn steps(row: Row, shown: &Shown) -> Vec<Command> {
     let c = shown.colors;
-    let terminal = &shown.now.terminal;
     let name = PropsUpdate {
-        text: Some(terminal.name().to_owned()),
+        text: Some(shown.now.name(row, shown.language).to_owned()),
         ..inked(&c.text)
     };
     let arrow = |right| {
-        let there = terminal.step(right).is_some();
+        let there = shown.now.steps(row, right);
         PropsUpdate {
             visible: Some(there),
             ..inked(&c.text)
@@ -375,7 +399,7 @@ fn steps(shown: &Shown) -> Vec<Command> {
         ("1", arrow(true)),
     ]
     .map(|(name, props)| Command::Update {
-        id: part(Row::Terminal, name),
+        id: part(row, name),
         props,
     })
     .into()
@@ -418,7 +442,7 @@ fn paint(shown: &Shown, glide: Option<f64>) -> Vec<Command> {
     };
     updates.push(dress::change(node("mark"), ring, glide));
     updates.extend(slider(shown));
-    updates.extend(steps(shown));
+    updates.extend(stepped().flat_map(|row| steps(row, shown)));
     let choices = |row: &Row| matches!(row.control(shown.language), Control::Choice(_));
     for row in Row::ALL.into_iter().filter(choices) {
         let chosen = shown.now.chosen(row);
@@ -478,18 +502,30 @@ impl Tiling {
             return self.hide_sheets();
         }
         self.hide_sheets()?;
-        let Some((output, size)) = self.wm.current_output() else {
-            return Ok(());
-        };
         self.volume.refresh();
         self.card = Some(Card {
             list: List::open(&mut self.rt.conn),
             sound: None,
             check: Instant::now(),
-            centred: (String::new(), None),
+            centred: (Vec::new(), None),
+            room: [0.0; 2],
+            zoom: 1.0,
         });
+        self.show_card()
+    }
+
+    /// Draws the card on the current output and gives it the keyboard.
+    fn show_card(&mut self) -> Result<(), ClientError> {
+        let Some((output, size, zoom)) = self.sheet_room(keys::needs(size())) else {
+            self.card = None;
+            return Ok(());
+        };
+        if let Some(card) = self.card.as_mut() {
+            (card.room, card.zoom) = (size, zoom);
+        }
         let nodes = self.shown().map(|shown| {
             let mut nodes = draw(&format!("screen:{output}"), size, &shown);
+            enlarge(&mut nodes, CARD, zoom);
             nodes.extend(paint(&shown, None));
             nodes
         });
@@ -497,18 +533,20 @@ impl Tiling {
         self.raise_sheet(CARD)
     }
 
-    /// Draws the open card anew in the middle of the output, with its mark
-    /// and its volume; does nothing without one.
-    pub(super) fn place_card(&mut self) -> Result<(), ClientError> {
-        let Some(old) = self.card.take() else {
+    /// Draws the open card again after a change of the settings: anew in
+    /// another text size or on an output of another size, with the mark where
+    /// it was.
+    pub(super) fn redraw_card(&mut self) -> Result<(), ClientError> {
+        let now = (self.sheet_room(keys::needs(size()))).map(|(_, room, zoom)| (room, zoom));
+        if self.card.as_ref().map(|card| (card.room, card.zoom)) == now {
+            return self.paint_card();
+        }
+        let Some(card) = self.card.take() else {
             return Ok(());
         };
         self.hide_sheets()?;
-        self.toggle_card()?;
-        if let Some(card) = self.card.as_mut() {
-            (card.list, card.sound) = (old.list, old.sound);
-        }
-        self.paint_card()
+        self.card = Some(card);
+        self.show_card()
     }
 
     /// The method `show_settings`: shows the shared settings or hides them.
@@ -536,16 +574,18 @@ impl Tiling {
     }
 
     /// The words of now that stand in the middle of their parts and change.
-    fn centred(&self) -> (String, Option<bool>) {
+    fn centred(&self) -> (Vec<String>, Option<bool>) {
         let now = self.now();
+        let names = self.shown().map(|shown| shown.names()).unwrap_or_default();
         let muted = sounding(&now).map(|v| v.muted);
-        (now.terminal.name().to_owned(), muted)
+        (names, muted)
     }
 
     /// Applies the commands and puts the words in the middle of their parts.
     fn lay_out(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
         if self.apply_report(commands)? {
-            let moves = centre(&self.text_widths());
+            let zoom = self.card.as_ref().map_or(1.0, |card| card.zoom);
+            let moves = centre(&self.text_widths(zoom));
             self.apply(moves)?;
         }
         let centred = self.centred();
@@ -555,12 +595,13 @@ impl Tiling {
         Ok(())
     }
 
-    /// The width that the renderer gave each text node, by its id.
-    pub(super) fn text_widths(&mut self) -> HashMap<String, f64> {
+    /// The width that the renderer gave each text node, by its id, in the
+    /// units of a sheet that shows `zoom` times its own size.
+    pub(super) fn text_widths(&mut self, zoom: f64) -> HashMap<String, f64> {
         let nodes = self.query("kind:text").unwrap_or_default();
         let width = |n: &serde_json::Value| {
             let rect = n["rects"].as_object()?.values().next()?;
-            Some((n["id"].as_str()?.to_owned(), rect.get(2)?.as_f64()?))
+            Some((n["id"].as_str()?.to_owned(), rect.get(2)?.as_f64()? / zoom))
         };
         nodes.iter().filter_map(width).collect()
     }

@@ -92,6 +92,22 @@ fn every_window_is_in_view_and_none_moves() {
     }
 }
 
+/// The names of all windows at once show in the text size of the person,
+/// each in a place of its own.
+#[test]
+fn the_names_of_all_windows_take_the_text_size() {
+    let (mut construct, _core) = room("overview-text-size", 3);
+    let file = construct.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut construct, &file, "appearance.text_size", 150);
+    key(&mut construct, "w", &["Super"]);
+    lands(&mut construct);
+    assert_eq!(construct.hidden_from(&construct.pose), 0);
+    let line = chora_kit::glass::Type::Text.face().line * 1.5;
+    let shown = construct.labels.values().filter(|label| label.level > 0.0);
+    let heights: Vec<f64> = shown.map(|label| label.place[3] - label.place[1]).collect();
+    assert_eq!(heights, [line; 3]);
+}
+
 /// The person at a place of their own among three windows.
 fn standing(tag: &str) -> (Construct, FakeCore, Pose) {
     let (mut construct, core) = room(tag, 3);

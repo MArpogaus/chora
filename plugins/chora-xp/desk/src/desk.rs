@@ -16,9 +16,10 @@ use chora_kit::{
     icons::Icons,
     part::Link,
     runtime::{self, Plugin, Runtime},
+    zoom,
 };
 use chora_scene::{
-    Command, Event, NodeKind, Order, PropsUpdate, ROOT,
+    Command, Event, NodeKind, Order, PropsUpdate, ROOT, Transform,
     ipc::{ClientError, RpcError},
 };
 use serde_json::{Value, json};
@@ -53,6 +54,17 @@ fn remove(id: &str) -> Command {
     Command::Remove {
         id: id.into(),
         to: None,
+    }
+}
+
+/// The icons in the text size of the person.
+fn sized(zoom: f64) -> Command {
+    Command::Update {
+        id: GROUP.into(),
+        props: PropsUpdate {
+            transform: Some(Transform::scale(zoom, zoom, 1.0)),
+            ..PropsUpdate::default()
+        },
     }
 }
 
@@ -105,11 +117,38 @@ impl Desk {
         self.fade.frame(&[DESKTOP], &areas, clock::now())
     }
 
+    /// The factor of the text size of the person.
+    fn zoom(&self) -> f64 {
+        self.state.as_ref().map_or(1.0, |state| state.zoom)
+    }
+
+    /// A point of the scene in the units of the icons.
+    fn units(&self, at: [f64; 2]) -> [f64; 2] {
+        at.map(|side| side / self.zoom())
+    }
+
+    /// How the icons stand, in the pixels of the scene.
+    fn stand(&self) -> Layout {
+        let stand = self.icons.stand();
+        let Some(area) = self.state.as_ref().and_then(|state| state.icons) else {
+            return stand;
+        };
+        let pixels = |[x, y]: [i32; 2]| {
+            let [x, y, ..] = zoom::pixels([x, y, 0, 0], self.zoom());
+            [x, y]
+        };
+        Layout {
+            area,
+            strip: pixels([stand.strip, 0])[0],
+            selected: stand.selected.map(|(key, at)| (key, pixels(at))),
+        }
+    }
+
     /// Applies commands and tells the window manager how the icons stand
     /// now; not in the middle of a drag, which moves them on.
     fn show(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
         self.theme.apply(&mut self.rt.conn, commands)?;
-        let stand = self.icons.stand();
+        let stand = self.stand();
         if !self.icons.pressed() && stand != self.told {
             self.told = stand.clone();
             let _: Option<Value> = self.link.say(&mut self.rt.conn, &Say::Icons(stand));
@@ -147,12 +186,20 @@ impl Desk {
         self.show(commands)
     }
 
-    /// The commands from the state that shows to another one.
+    /// The commands from the state that shows to another one. The wallpaper
+    /// has no text: it is drawn for the scale of the outputs alone.
     fn follow(&mut self, state: State) -> Vec<Command> {
         let old = self.state.take();
         self.rt.accept_injected(state.injected);
-        let rescaled = self.theme.set_scale(state.scale);
+        let same = |of: fn(&State) -> f64| {
+            (old.as_ref()).is_none_or(|old| (of(old) - of(&state)).abs() < f64::EPSILON)
+        };
+        let [resized, rescaled] = [!same(|s| s.scale), !same(|s| s.scale / s.zoom)];
+        self.theme.set_scale(state.scale / state.zoom);
         let mut commands = Vec::new();
+        if (old.as_ref().map_or(1.0, |s| s.zoom) - state.zoom).abs() > f64::EPSILON {
+            commands.push(sized(state.zoom));
+        }
         for gone in old.iter().flat_map(|s| &s.outputs) {
             if state.outputs.iter().all(|o| o.name != gone.name) {
                 commands.push(remove(&wallpaper::id(&gone.name)));
@@ -173,7 +220,8 @@ impl Desk {
                 commands.push(look);
             }
         }
-        commands.extend(self.follow_icons(&state, rescaled));
+        self.theme.set_scale(state.scale);
+        commands.extend(self.follow_icons(&state, resized));
         commands.extend((self.fade).set(&mut self.theme, state.gray, &[DESKTOP]));
         self.state = Some(state);
         commands.extend(self.gray());
@@ -185,6 +233,7 @@ impl Desk {
         self.icons.terminal.clone_from(&state.terminal);
         let mut commands = self.icons.focus(theme, images, state.focused);
         if let Some(area) = state.icons {
+            let area = zoom::around(area, state.zoom);
             commands.extend(self.icons.refresh(theme, images, area));
         }
         if rescaled {
@@ -209,6 +258,7 @@ impl Desk {
         if self.link.say(&mut self.rt.conn, &press) != Some(true) {
             return Vec::new();
         }
+        let at = self.units(at);
         let (theme, images) = (&mut self.theme, &mut self.images);
         match (button, icon) {
             (LEFT_BUTTON, Some(_)) => {
@@ -230,13 +280,14 @@ impl Desk {
     /// or on the Recycle Bin go back to their places, as XP shows "not
     /// allowed" there; else they go into their cells.
     fn released(&mut self, at: [f64; 2]) -> Vec<Command> {
-        let point = chora_draw::theme::pixel(at);
+        let place = self.units(at);
+        let point = chora_draw::theme::pixel(place);
         let refused =
             |desk: &mut Self| desk.link.say(&mut desk.rt.conn, &Say::Drop { at }) == Some(false);
         if self.icons.moves() && (self.icons.on_trash(point) || refused(self)) {
             return self.icons.drop_out().unwrap_or_default();
         }
-        self.icons.release(&mut self.theme, &mut self.images, at)
+        self.icons.release(&mut self.theme, &mut self.images, place)
     }
 }
 
@@ -256,7 +307,8 @@ impl Plugin for Desk {
                 .. // injected: from_person drops an injected press unless the desktop accepts them
             } => self.pressed(&node, button, position),
             Event::PointerMoved { position, .. } if self.icons.pressed() => { // injected: from_person drops an injected move unless the desktop accepts them
-                self.icons.drag(&mut self.theme, &mut self.images, position)
+                let at = self.units(position);
+                self.icons.drag(&mut self.theme, &mut self.images, at)
             }
             Event::PointerReleased { position, .. } => self.released(position), // injected: from_person drops an injected release unless the desktop accepts them
             _ => return Ok(()),
@@ -309,6 +361,7 @@ impl Block for Desk {
             self.ask();
             return Ok(());
         };
+        let area = area.map(|area| zoom::around(area, self.zoom()));
         let commands = area.map(|area| self.icons.refresh(&mut self.theme, &mut self.images, area));
         self.show(commands.unwrap_or_default())
     }

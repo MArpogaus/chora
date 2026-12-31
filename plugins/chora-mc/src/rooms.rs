@@ -59,7 +59,7 @@ impl Mc {
     /// while no card shows there (rv9ka-1).
     pub(crate) fn foot_room(&self) -> f64 {
         let config = &self.settings.value;
-        config.regions.get(Region::Footer).size * config.scale.baseline
+        config.regions.get(Region::Footer).size * config.scale().baseline
     }
 
     /// Where the header of a page ends at the right: a baseline before the
@@ -68,7 +68,7 @@ impl Mc {
         if !self.at_home_on_main(name) {
             return width;
         }
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         (self.rooms.pill_left).map_or(width, |left| left - baseline)
     }
 
@@ -317,7 +317,7 @@ mod tests {
         mc.learn_rooms().unwrap();
         let cut = cut_unseen(&mc, &want);
         assert!(cut.is_empty(), "lines cut with no card: {}", cut.join(", "));
-        let (h, b) = (720.0, mc.settings.value.scale.baseline);
+        let (h, b) = (720.0, mc.settings.value.scale().baseline);
         for (scene, panel, n) in want {
             let [_, top, _, height] = mc.geometry(scene).unwrap().text;
             assert!(top + height + b >= h - mc.foot_room(), "{scene} ends short");
@@ -346,7 +346,7 @@ mod tests {
         let hit = format!("{}-hit", crate::layout::more_id("boil"));
         mc.click(&hit, [0.0; 2], false).unwrap();
         assert!(!more_shows(mc, "boil"), "a click on the mark goes on");
-        let steps = mc.scroll["boil"] / mc.settings.value.scale.baseline;
+        let steps = mc.scroll["boil"] / mc.settings.value.scale().baseline;
         assert!(steps > 0.0 && steps.fract() == 0.0, "whole lines: {steps}");
     }
 

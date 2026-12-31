@@ -25,6 +25,7 @@ mod pointer;
 mod press;
 mod resize;
 mod restart;
+mod size;
 mod startup;
 mod state;
 mod surfaces;
@@ -356,6 +357,8 @@ pub struct Wm {
     panel: panel::Panel,
     /// The open context menu, and the work area of its output.
     context: Option<(crate::popup::Popup, Rect)>,
+    /// The factor of the text size in which the open parts show.
+    sized: f64,
     /// The window of the open system menu.
     sys_window: Option<String>,
     /// The client names of the looks that take a window, as of the last
@@ -834,34 +837,40 @@ fn dropped_on(frame: Rect, area: Rect, point: [i32; 2], grab: [i32; 2]) -> Optio
     (apart(0) || apart(1)).then(|| [point[0] - grab[0], point[1] - grab[1]])
 }
 
-/// The place of a frame of a width whose title bar was dropped at a point
+/// The place of a frame of a width with a title bar of a height that was dropped at a point
 /// of an output with the area `area`: the middle of the title bar under
 /// the point, at least a part of the title bar inside the area, and the
 /// frame right of `icons` pixels of desktop icons on the left of the
 /// area, so the title bar never lands over an icon label.
-pub(crate) fn dropped_at(area: Rect, width: i32, [px, py]: [i32; 2], icons: i32) -> [i32; 2] {
+pub(crate) fn dropped_at(
+    area: Rect,
+    [width, title]: [i32; 2],
+    [px, py]: [i32; 2],
+    icons: i32,
+) -> [i32; 2] {
     let [ax, ay, ..] = area;
     let [x, y] = reachable(
-        [
-            ax + px - width / 2,
-            ay + py - decoration::Frame::Window.title() / 2,
-        ],
-        width,
+        [ax + px - width / 2, ay + py - title / 2],
+        [width, title],
         area,
     );
     let x = if icons == 0 { x } else { x.max(ax + icons) };
     [x, y]
 }
 
-/// The place of a frame of a width that XP keeps in reach: at least a
+/// The place of a frame of a width, with a title bar of a height, that XP
+/// keeps in reach: at least a
 /// part of the title bar inside the area, and the title bar above the
 /// bottom edge of the area, which is the top of the taskbar.
-pub(crate) fn reachable([x, y]: [i32; 2], width: i32, [ax, ay, aw, ah]: Rect) -> [i32; 2] {
+pub(crate) fn reachable(
+    [x, y]: [i32; 2],
+    [width, title]: [i32; 2],
+    [ax, ay, aw, ah]: Rect,
+) -> [i32; 2] {
     let keep = 64;
     [
         x.max(ax + keep - width).min(ax + (aw - keep).max(0)),
-        y.max(ay)
-            .min(ay + (ah - decoration::Frame::Window.title()).max(0)),
+        y.max(ay).min(ay + (ah - title).max(0)),
     ]
 }
 
@@ -1447,13 +1456,13 @@ mod tests {
     fn a_dropped_window_has_its_title_bar_under_the_drop_point() {
         let area = [-262_144, -262_144, 1280, 770];
         let title = decoration::Frame::Window.title();
-        let at = dropped_at(area, 228, [700, 400], 0);
+        let at = dropped_at(area, [228, title], [700, 400], 0);
         assert_eq!(at, [-262_144 + 586, -262_144 + 400 - title / 2]);
-        let corner = dropped_at(area, 228, [-500, -500], 0);
+        let corner = dropped_at(area, [228, title], [-500, -500], 0);
         assert_eq!(corner, [-262_144 + 64 - 228, -262_144]);
-        let far = dropped_at(area, 228, [5000, 5000], 0);
+        let far = dropped_at(area, [228, title], [5000, 5000], 0);
         assert_eq!(far, [-262_144 + 1280 - 64, -262_144 + 770 - title]);
-        let over_icons = dropped_at(area, 228, [100, 300], 168);
+        let over_icons = dropped_at(area, [228, title], [100, 300], 168);
         assert_eq!(over_icons, [-262_144 + 168, -262_144 + 300 - title / 2]);
     }
 
@@ -1463,12 +1472,18 @@ mod tests {
     fn a_title_bar_out_of_reach_comes_back_above_the_taskbar() {
         let area = [0, 0, 1280, 770];
         let title = decoration::Frame::Window.title();
-        assert_eq!(reachable([100, 773], 228, area), [100, 770 - title]);
-        assert_eq!(reachable([100, 5000], 228, area), [100, 770 - title]);
-        assert_eq!(reachable([100, -40], 228, area), [100, 0]);
-        assert_eq!(reachable([-900, 300], 228, area), [64 - 228, 300]);
-        assert_eq!(reachable([2000, 300], 228, area), [1280 - 64, 300]);
-        assert_eq!(reachable([100, 300], 228, area), [100, 300]);
+        assert_eq!(
+            reachable([100, 773], [228, title], area),
+            [100, 770 - title]
+        );
+        assert_eq!(
+            reachable([100, 5000], [228, title], area),
+            [100, 770 - title]
+        );
+        assert_eq!(reachable([100, -40], [228, title], area), [100, 0]);
+        assert_eq!(reachable([-900, 300], [228, title], area), [64 - 228, 300]);
+        assert_eq!(reachable([2000, 300], [228, title], area), [1280 - 64, 300]);
+        assert_eq!(reachable([100, 300], [228, title], area), [100, 300]);
     }
 
     /// The drag that goes with a window carries the speed of the pointer:

@@ -62,10 +62,115 @@ impl Frame {
         }
     }
 
+    /// The frame in a text size, in percent.
+    #[must_use]
+    pub const fn sized(self, percent: i32) -> Sized {
+        Sized {
+            frame: self,
+            percent,
+        }
+    }
+
     /// The height of the title bar, with the edge above it.
     #[must_use]
     pub const fn title(self) -> i32 {
-        self.border() + CAPTION
+        self.sized(100).title()
+    }
+
+    /// The width and height of the frame around a client.
+    #[must_use]
+    pub const fn outer(self, client: [i32; 2]) -> [i32; 2] {
+        self.sized(100).outer(client)
+    }
+
+    /// The client size in a frame of a size.
+    #[must_use]
+    pub fn inner(self, outer: [i32; 2]) -> [i32; 2] {
+        self.sized(100).inner(outer)
+    }
+
+    /// The place of the client in the frame.
+    #[must_use]
+    pub const fn client(self) -> [i32; 2] {
+        self.sized(100).client()
+    }
+
+    /// The space between the edge of the frame and what stands in the
+    /// caption.
+    #[must_use]
+    pub const fn margin(self) -> i32 {
+        self.sized(100).margin()
+    }
+
+    /// The icon of the application in the title bar; a click on it opens
+    /// the system menu.
+    #[must_use]
+    pub const fn icon(self) -> Rect {
+        self.sized(100).icon()
+    }
+
+    /// The line of the title in the frame, `left` pixels from its edge and
+    /// up to `right`: a pixel or two below the middle of the caption.
+    #[must_use]
+    pub const fn line(self, left: i32, right: i32) -> Rect {
+        [left, self.border(), right - left, CAPTION]
+    }
+
+    /// The rectangle of a button in a frame of a width.
+    #[must_use]
+    pub const fn button(self, width: i32, button: Button) -> Rect {
+        self.sized(100).button(width, button)
+    }
+
+    /// The frame with its shadow as one picture, with the insets for the
+    /// `slice` of an image node.
+    pub fn sliced(self, theme: &mut Theme, active: bool) -> Sliced {
+        self.sized(100).sliced(theme, active)
+    }
+
+    /// The title bar of a maximized window as one column of pixels. Every
+    /// row reaches to the bottom under the next ones, so that nothing
+    /// shines through between two rows at a scale that is not whole.
+    #[must_use]
+    pub fn column(active: bool) -> Picture {
+        let mut rows = String::new();
+        for (y, colour) in (0..).zip(&Luna::of(active).rows[4..]) {
+            bar(&mut rows, [0, y, 1, CAPTION - y], colour);
+        }
+        Picture::new(1, CAPTION).svg(rows)
+    }
+
+    /// The frame of an outer size as a picture, see [`Sized::picture`].
+    #[must_use]
+    pub fn picture(self, size: [i32; 2], active: bool) -> Picture {
+        self.sized(100).picture(size, active)
+    }
+}
+
+/// A frame in the text size of a person: the caption grows with what
+/// stands in it, and the edges keep their width.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sized {
+    frame: Frame,
+    percent: i32,
+}
+
+impl Sized {
+    /// A length of the caption in pixels.
+    pub(crate) const fn pixels(self, length: i32) -> i32 {
+        (length * self.percent + 50) / 100
+    }
+
+    /// The width of the left, right and bottom edges.
+    #[must_use]
+    pub const fn border(self) -> i32 {
+        self.frame.border()
+    }
+
+    /// The height of the title bar, with the edge above it.
+    #[must_use]
+    pub const fn title(self) -> i32 {
+        self.border() + self.pixels(CAPTION)
     }
 
     /// The width and height of the frame around a client.
@@ -91,21 +196,14 @@ impl Frame {
     /// caption.
     #[must_use]
     pub const fn margin(self) -> i32 {
-        self.border() + GAP
+        self.border() + self.pixels(GAP)
     }
 
-    /// The icon of the application in the title bar; a click on it opens
-    /// the system menu.
+    /// The icon of the application in the title bar.
     #[must_use]
     pub const fn icon(self) -> Rect {
-        [self.margin(), self.border() + 3, 16, 16]
-    }
-
-    /// The line of the title in the frame, `left` pixels from its edge and
-    /// up to `right`: a pixel or two below the middle of the caption.
-    #[must_use]
-    pub const fn line(self, left: i32, right: i32) -> Rect {
-        [left, self.border(), right - left, CAPTION]
+        let side = self.pixels(16);
+        [self.margin(), self.border() + self.pixels(3), side, side]
     }
 
     /// The rectangle of a button in a frame of a width.
@@ -116,15 +214,16 @@ impl Frame {
             Button::Maximize => 2,
             Button::Minimize => 3,
         };
-        let left = width - self.border() - index * (BUTTON + GAP);
-        [left, self.margin(), BUTTON, BUTTON]
+        let side = self.pixels(BUTTON);
+        let left = width - self.border() - index * (side + self.pixels(GAP));
+        [left, self.margin(), side, side]
     }
 
     /// The frame with its shadow as one picture, with the insets for the
     /// `slice` of an image node.
     pub fn sliced(self, theme: &mut Theme, active: bool) -> Sliced {
         let [end, top] = [SHADOW + CORNER, SHADOW + self.title()];
-        let bottom = SHADOW + Self::Window.border();
+        let bottom = SHADOW + Frame::Window.border();
         let size = [2 * end + 1, top + 1 + bottom];
         let picture = Picture::new(size[0], size[1]).layers_of(
             self.picture(size.map(|side| side - 2 * SHADOW), active),
@@ -136,14 +235,15 @@ impl Frame {
         }
     }
 
-    /// The title bar of a maximized window as one column of pixels.
-    #[must_use]
-    pub fn column(active: bool) -> Picture {
-        let mut rows = String::new();
-        for (y, colour) in (0..).zip(&Luna::of(active).rows[4..]) {
-            bar(&mut rows, [0, y, 1, 1], colour);
+    /// Where a row of the title bar at its own size begins: the rows of
+    /// the edge stay, those of the caption grow.
+    const fn row(self, row: i32) -> i32 {
+        let edge = self.border();
+        if row <= edge {
+            row
+        } else {
+            edge + self.pixels(row - edge)
         }
-        Picture::new(1, CAPTION).svg(rows)
     }
 
     /// The frame of an outer size as a picture; its shadow lies outside. The
@@ -172,17 +272,18 @@ impl Frame {
         let (border, title) = (self.border(), self.title());
         let mut out = String::new();
         let rows = (luna.rows.iter().enumerate())
-            .filter(|(row, _)| self != Self::Dialog || *row != SPARE_ROW);
+            .filter(|(row, _)| self.frame != Frame::Dialog || *row != SPARE_ROW);
         let cuts = CUT.into_iter().chain(std::iter::repeat(0));
         for ((y, (_, colour)), cut) in (0..).zip(rows).zip(cuts) {
-            bar(&mut out, [cut, y, w - 2 * cut, 1], colour);
+            let (top, end) = (self.row(y), self.row(y + 1));
+            bar(&mut out, [cut, top, w - 2 * cut, end - top], colour);
         }
         self.shade(&mut out, w, luna);
         for (y, cut) in (0..).zip(CUT) {
             bar(&mut out, [cut, y, 1, 1], luna.left[1]);
             bar(&mut out, [w - cut - 1, y, 1, 1], luna.right[2]);
         }
-        let skip = usize::from(self == Self::Dialog);
+        let skip = usize::from(self.frame == Frame::Dialog);
         for (x, colour) in (0..).zip(&luna.left[skip..]) {
             bar(&mut out, [x, title, 1, h - title], colour);
         }

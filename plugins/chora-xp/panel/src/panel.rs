@@ -23,7 +23,7 @@ use chora_panel::{
     tooltip::Tooltip,
 };
 use chora_scene::{
-    Command, Event, NodeKind, Order, PropsUpdate, ROOT,
+    Command, Event, NodeKind, Order, PropsUpdate, ROOT, Transform,
     ipc::{ClientError, RpcError},
 };
 use serde_json::{Value, json};
@@ -81,6 +81,15 @@ fn update(id: &str, props: PropsUpdate) -> Command {
         id: id.into(),
         props,
     }
+}
+
+/// The two root groups in the text size of the person.
+fn sized(zoom: f64) -> [Command; 2] {
+    let grown = PropsUpdate {
+        transform: Some(Transform::scale(zoom, zoom, 1.0)),
+        ..PropsUpdate::default()
+    };
+    [BARS, FRONT].map(|id| update(id, grown.clone()))
 }
 
 /// A root group above the windows.
@@ -209,6 +218,7 @@ impl Panel {
             .collect();
         commands.extend([BARS, FRONT].map(root));
         commands.extend(layer(state.on_top));
+        commands.extend(sized(state.zoom).into_iter().filter(|_| state.zoom > 1.0));
         self.theme.set_scale(state.scale);
         self.strips.clear();
         self.tip = Tooltip::default();
@@ -245,6 +255,9 @@ impl Panel {
         }
         if old.on_top != state.on_top {
             commands.extend(layer(state.on_top));
+        }
+        if (old.zoom - state.zoom).abs() > f64::EPSILON {
+            commands.extend(sized(state.zoom));
         }
         let rescaled = self.theme.set_scale(state.scale);
         if rescaled {
@@ -381,11 +394,12 @@ impl Panel {
     /// The person clicked an entry: its program gets the token of the
     /// click, which the core gave to the client of the clicked node.
     fn released(&mut self, at: [f64; 2]) -> Result<(), ClientError> {
-        let Some((_, menu)) =
+        let Some((state, menu)) =
             (self.shown.as_mut()).filter(|(state, _)| state.behind == Behind::Nothing)
         else {
             return Ok(());
         };
+        let at = at.map(|side| side / state.zoom);
         let (commands, action) = menu.release(&mut self.theme, &mut self.images, at);
         self.apply(commands)?;
         let Some(action) = action else {

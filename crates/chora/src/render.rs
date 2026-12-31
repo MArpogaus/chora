@@ -17,7 +17,7 @@ use crate::{
     state::State,
     text::{self, Texts},
 };
-use chora_scene::{InputMode, Node, NodeKind, Placed, ROOT, Scene, Transform, overlay_id};
+use chora_scene::{InputMode, Node, NodeKind, Placed, ROOT, Resting, Scene, Transform, overlay_id};
 
 use smithay::{
     backend::allocator::Fourcc,
@@ -324,6 +324,27 @@ pub struct Parts<'a> {
     pub lock: Option<&'a Lock>,
     /// How deep inside node textures the rendering is; 0 at the top.
     pub depth: u8,
+    /// The scale of the group of the last text.
+    resting: Resting,
+}
+
+impl<'a> Parts<'a> {
+    /// The parts for one frame.
+    pub fn new(
+        scene: &'a Scene,
+        windows: &'a HashMap<String, Window>,
+        assets: &'a mut Assets,
+        lock: Option<&'a Lock>,
+    ) -> Self {
+        Self {
+            scene,
+            windows,
+            assets,
+            lock,
+            depth: 0,
+            resting: Resting::default(),
+        }
+    }
 }
 
 /// The render elements of one output without a cursor, as
@@ -1038,6 +1059,7 @@ fn node_elements<R: MeshRenderer>(
             &parts.assets.texts,
             renderer,
             placed.node,
+            parts.scene.resting_scale(placed.node, &mut parts.resting),
             &Placement {
                 origin: offset,
                 scale: (sx, sy),

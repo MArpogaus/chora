@@ -7,7 +7,7 @@ use chora_desk::{
     icons::{self, Item, Open},
     talk::{Layout, Order, Output, Say, State, TOPIC},
 };
-use chora_kit::part::Host;
+use chora_kit::{part::Host, zoom};
 use chora_scene::{Command, ipc::RpcError};
 use serde_json::{Value, json};
 
@@ -85,7 +85,9 @@ impl Wm {
         if told || !self.desk.host.runs() || front != Some(area) {
             return self.desk.layout.strip(area);
         }
-        icons::reach(&self.settings.value.terminal(), &mut self.icons, area)
+        let units = self.units(area);
+        let reach = icons::reach(&self.settings.value.terminal(), &mut self.icons, units);
+        zoom::pixels([reach, 0, 0, 0], self.zoom())[0]
     }
 
     /// What the desktop shows: the wallpaper on every output, the icons on
@@ -101,6 +103,7 @@ impl Wm {
             outputs: self.screens.iter().map(output).collect(),
             icons: self.front_screen().map(Screen::usable),
             scale: self.theme.scale(),
+            zoom: self.zoom(),
             wallpaper: config.wallpaper.clone(),
             terminal: config.terminal(),
             focused: self.desk.focused,
@@ -196,7 +199,7 @@ impl Wm {
         };
         let mut commands = self.focus(None);
         let area = screen::area(self.screens.near(point));
-        let menu = context::Menu::new(&self.theme, context::item(kind), point, area, 0);
+        let menu = self.menu_at(context::item(kind), point, area);
         commands.extend(self.show_context(menu, area));
         self.item = Some(Target::Icon(item.key));
         commands

@@ -325,7 +325,7 @@ impl Wm {
         };
         let picture = switcher.picture(&self.theme);
         let [w, h] = picture.size;
-        let [x, y, aw, ah] = self.work_area();
+        let [x, y, aw, ah] = self.units(self.work_area());
         let image = self.theme.render(&picture);
         let props = PropsUpdate {
             image: Some(image),

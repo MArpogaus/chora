@@ -63,6 +63,8 @@ pub enum Set {
     reason = "independent states of the hints"
 )]
 pub struct State {
+    /// How many times its own size the group of the chips of the cube shows.
+    pub chips_zoom: f64,
     /// The set on the screen, if any, the hint under the pointer, and
     /// what the set shows: the front face of a cube, or the panes and
     /// the pane ahead of the walk.
