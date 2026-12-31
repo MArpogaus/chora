@@ -21,7 +21,7 @@ use std::{
 use crate::{
     output::output_area,
     render::{bounding_box_from, projected_box, window_rect},
-    state::{ClientState, State},
+    state::State,
     uploads::Uploads,
 };
 use chora_scene::{
@@ -67,6 +67,9 @@ const KEPT_FOR_NEW_PROCESSES: usize = 8;
 const MAX_LINE: usize = 1 << 20;
 const MAX_OUTPUT: usize = 8 << 20;
 const READ_PER_WAKEUP: usize = 64 << 10;
+/// How long the core handles the lines of one connection in a turn of the
+/// event loop.
+const WORK_PER_WAKEUP: Duration = Duration::from_millis(50);
 /// How long a new connection may wait before its `hello`, so that idle
 /// connections cannot take every slot.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -92,7 +95,7 @@ pub struct Ipc {
     grabs: Vec<(Binding, Trigger, u64)>,
     /// The chords that a client holds as a swallow of a chord that no
     /// binding uses; an explicit grab takes them over.
-    swallow_holds: std::collections::HashSet<String>,
+    swallow_holds: std::collections::HashSet<(Modifiers, Trigger)>,
     anywhere: Vec<(u64, Binding)>,
     /// The client names with `resume` without a connection, and the end of
     /// their grace time.
@@ -120,7 +123,7 @@ impl Ipc {
 }
 
 /// What a grab waits for: a key or a pointer button.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Trigger {
     Key(Keysym),
     Button(u32),
@@ -210,6 +213,8 @@ struct Conn {
     overflow: bool,
     /// The event loop watches for room in the socket of the client.
     awaits_room: bool,
+    /// A timer goes on with the lines that a turn left.
+    goes_on: bool,
     /// A line passed `MAX_LINE`: the core skips the rest of it, answers
     /// with an error and closes the connection.
     too_long: bool,
@@ -331,6 +336,19 @@ impl Ipc {
     /// subscribed to it, for example the keys of a focused node to its owner.
     pub fn send_to_client(&mut self, client: &str, event: &Event) {
         self.send_subscribed(Some(client), event, |_| None);
+    }
+
+    /// Tells the owner of a node what another client asks of it, unless
+    /// that much output waits for the owner that the rest belongs to its own
+    /// events: no other client may close its connection with requests.
+    pub fn ask_owner(&mut self, owner: &str, event: &Event) {
+        let full = (self.conns.values())
+            .any(|c| c.name.as_deref() == Some(owner) && c.output.len() > MAX_OUTPUT / 2);
+        if full {
+            tracing::debug!(owner, "a request of another client is dropped");
+        } else {
+            self.send_to_client(owner, event);
+        }
     }
 
     /// Sends an event to the subscribed connections, of a client name or
@@ -459,14 +477,8 @@ impl Ipc {
                 .iter()
                 .any(|(gb, t, gc)| gc == c && gb == b && dropped(gb, *t, *gc))
         });
-        let gone: Vec<Binding> = self
-            .grabs
-            .iter()
-            .filter(|(b, t, c)| dropped(b, *t, *c))
-            .map(|(b, _, _)| b.clone())
-            .collect();
-        for b in &gone {
-            self.swallow_holds.remove(&b.to_string());
+        for (b, t, _) in self.grabs.iter().filter(|(b, t, c)| dropped(b, *t, *c)) {
+            self.swallow_holds.remove(&(b.mods, *t));
         }
         self.grabs.retain(|(b, t, c)| {
             let gone = dropped(b, *t, *c);
@@ -509,7 +521,8 @@ impl Ipc {
     /// Whether a client binds the chord; a swallow is no binding.
     pub fn binds(&self, mods: &ModifiersState, syms: &[Keysym]) -> bool {
         self.grab_for_where(mods, syms, |_| true)
-            .is_some_and(|(_, binding)| !self.swallow_holds.contains(&binding.to_string()))
+            .and_then(|(_, binding)| Some((binding.mods, trigger(&binding).ok()?)))
+            .is_some_and(|chord| !self.swallow_holds.contains(&chord))
     }
 
     /// Whether the grab of `binding` by `conn` is a give key: it goes to
@@ -598,6 +611,12 @@ impl Ipc {
         self.conns
             .values()
             .any(|c| c.name.as_deref() == Some(client) && c.wants(event, true))
+    }
+
+    /// Whether a connection of a client name is confined; they all are then.
+    pub fn confined_client(&self, name: &str) -> bool {
+        let mut of_name = self.conns_of(name).into_iter();
+        of_name.any(|conn| self.confined(conn))
     }
 
     /// Whether a client name has a connection.
@@ -774,6 +793,11 @@ impl Conn {
         true
     }
 
+    /// Whether a complete line waits.
+    fn has_line(&self) -> bool {
+        self.input.contains(&b'\n')
+    }
+
     /// The next complete line, without its newline.
     fn next_line(&mut self) -> Option<Vec<u8>> {
         let end = self.input.iter().position(|b| *b == b'\n')?;
@@ -832,10 +856,7 @@ impl State {
     /// Accepts every waiting client of the Wayland socket.
     pub fn accept_clients(&mut self, socket: &ListeningSocket) -> std::io::Result<()> {
         while let Some(stream) = socket.accept()? {
-            let data = ClientState {
-                ended: self.ended.clone(),
-                ..ClientState::default()
-            };
+            let data = self.new_client();
             if let Err(err) = self.display_handle.insert_client(stream, Arc::new(data)) {
                 tracing::warn!(?err, "a wayland client failed to connect");
             }
@@ -919,6 +940,7 @@ impl State {
             output: Vec::new(),
             overflow: false,
             awaits_room: false,
+            goes_on: false,
             too_long: false,
             name: None,
             hello_by,
@@ -936,24 +958,32 @@ impl State {
     }
 
     /// Reads at most `READ_PER_WAKEUP` bytes and handles the complete
-    /// lines. After the end of the stream, the requests that arrived still
+    /// lines, for at most `WORK_PER_WAKEUP`: a few bytes can ask for much
+    /// work. What is left goes on in the next turn, before more is read. After the end of the stream, the requests that arrived still
     /// get their answers, also from waiting transactions. A line longer than
     /// `MAX_LINE` is read to its end and dropped, so that the client can
     /// finish its write and read the error; then the connection closes.
     fn ipc_readable(&mut self, id: u64) -> PostAction {
-        let open = self.ipc.conns.get_mut(&id).is_some_and(Conn::read);
-        while let Some(line) = self
-            .ipc
-            .conns
-            .get_mut(&id)
-            .filter(|c| !c.too_long)
-            .and_then(Conn::next_line)
+        let start = Instant::now();
+        let conn = self.ipc.conns.get_mut(&id);
+        let open = conn.is_some_and(|c| c.has_line() || c.read());
+        while start.elapsed() < WORK_PER_WAKEUP
+            && let Some(line) = self
+                .ipc
+                .conns
+                .get_mut(&id)
+                .filter(|c| !c.too_long)
+                .and_then(Conn::next_line)
         {
             self.ipc_handle_line(id, &line);
         }
         let Some(conn) = self.ipc.conns.get_mut(&id) else {
             return PostAction::Remove;
         };
+        if conn.has_line() && !conn.too_long {
+            self.ipc_go_on(id);
+            return PostAction::Continue;
+        }
         conn.too_long |= conn.input.len() > MAX_LINE;
         if conn.too_long {
             let ended = conn.input.contains(&b'\n');
@@ -974,6 +1004,26 @@ impl State {
             self.ipc.respond(id, &Message::error(Value::Null, error));
         }
         PostAction::Remove
+    }
+
+    /// Handles the lines that a turn left in the next one: the socket may
+    /// have nothing more that would wake the event loop.
+    fn ipc_go_on(&mut self, id: u64) {
+        let Some(conn) = self.ipc.conns.get_mut(&id).filter(|c| !c.goes_on) else {
+            return;
+        };
+        let timer = self
+            .loop_handle
+            .insert_source(Timer::immediate(), move |_, (), state| {
+                if let Some(conn) = state.ipc.conns.get_mut(&id) {
+                    conn.goes_on = false;
+                    if conn.has_line() {
+                        state.ipc_readable(id);
+                    }
+                }
+                TimeoutAction::Drop
+            });
+        conn.goes_on = timer.is_ok();
     }
 
     fn ipc_handle_line(&mut self, conn: u64, line: &[u8]) {
@@ -3695,6 +3745,52 @@ mod tests {
         assert_eq!(holder.as_deref(), Some("construct"));
     }
 
+    /// Two names of one key, as two looks may write it.
+    #[test]
+    fn an_explicit_grab_displaces_a_swallow_under_another_name() {
+        for (swallowed, bound) in [("Super+y", "Super+Y"), ("Super+Prior", "Super+Page_Up")] {
+            let mut core = Core::new();
+            let mut look = core.named("mc");
+            let mut bind = core.named("construct");
+            look.ok(
+                &mut core,
+                "events.subscribe",
+                json!({"events": ["input.ungrabbed"]}),
+            );
+            let swallow = json!({"binding": swallowed, "swallow": true});
+            look.ok(&mut core, "input.grab", swallow);
+            bind.ok(&mut core, "input.grab", json!({"binding": bound}));
+            let told = look.events_now(&mut core);
+            assert_eq!(told[0]["params"]["binding"], swallowed, "in its own words");
+        }
+    }
+
+    /// A client without any grant sends a line of requests to the owner of a
+    /// node: they reach it as far as they fit, and its connection stays.
+    #[test]
+    fn requests_of_another_client_close_no_connection() {
+        let mut core = Core::new();
+        let mut wm = core.named("wm");
+        wm.ok(&mut core, "events.subscribe", json!({"events": []}));
+        wm.ok(&mut core, "scene.apply", rect("bar"));
+        let mut other = core.named("a-client-with-a-name-that-is-rather-long");
+        let moves = vec![json!({"move": {"id": "bar"}}); 45_000];
+        let request = json!({"jsonrpc": "2.0", "id": 1, "method": "scene.apply",
+            "params": {"commands": moves}});
+        let lines = format!("{request}\n{request}\n");
+        let mut rest = lines.as_bytes();
+        while !rest.is_empty() {
+            rest = &rest[other.write(rest).unwrap_or(0)..];
+            core.dispatch();
+        }
+        core.dispatch();
+        assert!(!wm.closed(&mut core));
+        let answers = other.responses();
+        assert!(answers[0].get("error").is_none(), "{}", answers[0]);
+        let asked = wm.events_now(&mut core).len();
+        assert!(asked > 1000, "{asked} requests arrive");
+    }
+
     #[test]
     fn a_swallow_stays_refused_over_an_explicit_grab() {
         let mut core = Core::new();
@@ -4239,6 +4335,60 @@ mod tests {
         assert_eq!(ids(&mut c, &mut core, "id:none"), Vec::<String>::new());
     }
 
+    /// A client that asks without waiting for its answers, on a scene of a
+    /// few thousand nodes, leaves the turns of the event loop short, and gets
+    /// all its answers in order.
+    #[test]
+    fn many_large_queries_leave_the_event_loop_free() {
+        let mut core = Core::new();
+        let mut wm = core.named("wm");
+        let nodes: Vec<Value> = (0..2000)
+            .map(|n| rect(&format!("n{n}"))["commands"][0].clone())
+            .collect();
+        for some in nodes.chunks(200) {
+            wm.ok(&mut core, "scene.apply", json!({"commands": some}));
+        }
+        let ask: Vec<u64> = (0..40).map(|_| wm.send("scene.query", json!({}))).collect();
+        let start = Instant::now();
+        let mut longest = Duration::ZERO;
+        let mut answered = Vec::new();
+        while answered.len() < ask.len() {
+            let turn = Instant::now();
+            core.dispatch();
+            longest = longest.max(turn.elapsed());
+            answered.extend(wm.responses().iter().filter_map(|r| r["id"].as_u64()));
+        }
+        let all = start.elapsed();
+        assert_eq!(answered, ask);
+        assert!(longest * 3 < all, "a turn took {longest:?} of {all:?}");
+    }
+
+    /// A script asks much, changes the scene and ends without a look at the
+    /// answers: its last line counts, however long the others take.
+    #[test]
+    fn the_last_line_of_a_client_that_is_gone_still_counts() {
+        let mut core = Core::new();
+        let mut script = core.named("script");
+        for some in (0..2000).collect::<Vec<_>>().chunks(200) {
+            let nodes: Vec<Value> = (some.iter())
+                .map(|n| rect(&format!("n{n}"))["commands"][0].clone())
+                .collect();
+            script.ok(&mut core, "scene.apply", json!({"commands": nodes}));
+        }
+        let mut ends = core.connect();
+        ends.send("hello", json!({"name": "ends", "keep_nodes": true}));
+        for _ in 0..20 {
+            ends.send("scene.query", json!({}));
+        }
+        ends.send("scene.apply", rect("mark"));
+        drop(ends);
+        core.dispatch();
+        while !core.state.ipc.conns_of("ends").is_empty() {
+            core.dispatch();
+        }
+        assert!(core.state.scene.node("mark").is_some());
+    }
+
     #[test]
     fn a_connection_without_hello_closes_at_its_deadline() {
         let mut core = Core::new();
@@ -4500,6 +4650,11 @@ mod tests {
         let mut wayland = Wayland::connect(&mut core);
         wayland.toplevel(&mut core, "one");
         let mut a = core.named("a");
+        a.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["node.key"]}),
+        );
         let mut b = core.named("b");
         b.ok(
             &mut core,
@@ -4549,6 +4704,11 @@ mod tests {
         let mut wayland = Wayland::connect(&mut core);
         wayland.toplevel(&mut core, "one");
         let mut a = core.named("a");
+        a.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["node.key"]}),
+        );
         let mut b = core.named("b");
         b.ok(
             &mut core,

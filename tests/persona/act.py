@@ -31,7 +31,10 @@ wait for the checks before them.
 A click, and the press of a drag, come after four small moves that end on
 the target, each sent alone, as a hand moves: a launcher (fuzzel) selects the
 row under the pointer only from its second motion on, and a click after one
-move starts the row that was highlighted before.
+move starts the row that was highlighted before. A drag carries in small
+steps, each sent alone, and settles at the end, and a double click pauses between its clicks: a word
+processor selects up to the last motion that it saw before the release, and a
+file manager does not open at two clicks in one instant.
 
 Coordinates of click, move and drag are pixels of the last capture, as the
 persona sees them on the PNG; act.py scales them to the logical pixels of
@@ -60,6 +63,11 @@ TURN_POLL = 0.05
 TURN_LIMIT = 4 * CHECK_TIMEOUT
 APPROACH_STEPS = 3
 APPROACH_PAUSE = 0.05
+CARRY_STEPS = 12
+CARRY_PAUSE = 0.03
+SETTLE_MOVES = 3
+SETTLE_STEP = 0.08
+DOUBLE_PAUSE = 0.12
 SETTLE_PAUSE = 0.1
 SETTLE_LIMIT = 1.5
 
@@ -215,10 +223,30 @@ def do_click(env, args):
     if not ok:
         return False, text
     time.sleep(APPROACH_PAUSE)
-    events = [{"click": {"button": b}}]
-    if args.double:
-        events.append({"click": {"button": b}})
-    return inject(env, events)
+    ok, text = inject(env, [{"click": {"button": b}}])
+    if ok and args.double:
+        time.sleep(DOUBLE_PAUSE)
+        ok, text = inject(env, [{"click": {"button": b}}])
+    return ok, text
+
+
+def carry(env, start, end):
+    """Press at the start and move to the end in small steps, each sent alone
+    with a pause, and settle on it with small moves, as a hand does: a file
+    manager reads what is dragged first and takes the drop only at a later
+    motion. The button stays down."""
+    (x1, y1), (x2, y2) = start, end
+    ok, text = inject(env, [{"button": {"state": "pressed", "hold": True}}])
+    parts = [i / CARRY_STEPS for i in range(1, CARRY_STEPS + 1)]
+    way = [(x1 + (x2 - x1) * p, y1 + (y2 - y1) * p, CARRY_PAUSE) for p in parts]
+    way += [(x2 - d, y2 - d, SETTLE_STEP) for d in range(SETTLE_MOVES - 1, -1, -1)]
+    for x, y, pause in way:
+        if not ok:
+            break
+        time.sleep(pause)
+        ok, text = inject(env, [move_to(env, x, y)])
+    time.sleep(CARRY_PAUSE)
+    return ok, text
 
 
 def do_drag(env, args):
@@ -229,17 +257,13 @@ def do_drag(env, args):
     if not ok:
         return False, text
     time.sleep(APPROACH_PAUSE)
-    carry = [
-        {"button": {"state": "pressed", "hold": True}},
-        move_to(env, (x1 + x2) / 2, (y1 + y2) / 2),
-        move_to(env, x2, y2),
-    ]
     release = {"button": {"state": "released"}}
-    if not args.look:
-        return inject(env, [*carry, release])
-    ok, text = inject(env, carry)
+    ok, text = carry(env, (x1, y1), (x2, y2))
     if not ok:
+        inject(env, [release])
         return False, text
+    if not args.look:
+        return inject(env, [release])
     seen = look(env, args)
     ok, text = inject(env, [release])
     return seen if ok else (False, text)

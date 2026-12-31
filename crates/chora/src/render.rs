@@ -1219,10 +1219,9 @@ pub fn take_feedback(state: &State, output: &Output) -> OutputPresentationFeedba
         return feedback;
     }
     let (visible, pictured) = pictures::surfaces_in_sight(state, output);
-    for (id, window) in &state.windows {
-        if visible.contains(id) || pictured.contains(id) {
-            window.take_presentation_feedback(&mut feedback, primary, flags);
-        }
+    let seen = visible.union(&pictured);
+    for window in seen.filter_map(|id| state.windows.get(id)) {
+        window.take_presentation_feedback(&mut feedback, primary, flags);
     }
     for layer in layer_map_for_output(output).layers() {
         layer.take_presentation_feedback(&mut feedback, primary, flags);

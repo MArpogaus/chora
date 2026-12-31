@@ -60,19 +60,21 @@ impl Wm {
                 title,
                 size,
                 decoration,
-                ..
+                parent,
             } => {
                 let mut commands = self.redecorate(&surface, decoration);
                 commands.extend(self.retitle(&surface, app_id, title.as_deref()));
                 if let Some(size) = size.filter(|[w, h]| *w > 0 && *h > 0) {
                     commands.extend(self.resized(&surface, size));
                 }
+                commands.extend(self.reparent(&surface, parent));
                 commands
             }
             Event::SurfaceRequested {
                 surface,
                 request: SurfaceRequest::Activate,
                 asked: false,
+                ..
             } => self.wants(&surface),
             Event::SurfaceRequested {
                 surface, request, ..
@@ -157,7 +159,14 @@ impl Wm {
                 known(self.index(&surface).is_some(), &surface)?;
                 self.minimize(&surface)
             }
-            Call::Restore { surface } | Call::Activate { surface } => {
+            Call::Activate { surface: None } => {
+                let top = self.topmost_except("");
+                self.focus(top.as_deref())
+            }
+            Call::Restore { surface }
+            | Call::Activate {
+                surface: Some(surface),
+            } => {
                 known(self.index(&surface).is_some(), &surface)?;
                 self.activate(&surface)
             }

@@ -27,6 +27,8 @@
 
 use std::path::{Path, PathBuf};
 
+mod told;
+
 use crate::runtime;
 use chora_scene::ipc::{DescribedMethod, ExportMethod, RpcError};
 
@@ -96,6 +98,13 @@ pub trait Settings: Serialize + DeserializeOwned + schemars::JsonSchema {
     /// has [`Common`], which [`Store::follow_system`] then fills.
     fn system_mut(&mut self) -> Option<&mut crate::system::System> {
         None
+    }
+
+    /// A binding in the one spelling of the core, to compare it with others;
+    /// one that the core cannot read stays as it is.
+    fn spelled(&self, binding: &str) -> String {
+        (binding.parse::<chora_scene::Binding>())
+            .map_or_else(|_| binding.to_owned(), |known| known.to_string())
     }
 
     /// Drops what the plugin cannot act on, before [`Settings::check`];
@@ -479,16 +488,25 @@ fn schema<S: Settings>() -> Value {
 
 /// Settings that may leave keys of structs out, which take their values
 /// of the default file; then checked.
-fn complete<S: Settings>(mut value: Value, default: &str) -> Result<S, String> {
+fn complete<S: Settings>(value: Value, default: &str) -> Result<S, String> {
+    completed(value, default, |warning| eprintln!("{warning}"))
+}
+
+/// As [`complete`]; `warn` takes what the settings lose on the way.
+fn completed<S: Settings>(
+    mut value: Value,
+    default: &str,
+    warn: impl Fn(&str),
+) -> Result<S, String> {
     let default = serde_json::to_value(parse::<S>(default)?).map_err(|e| e.to_string())?;
     let schema = schema::<S>();
     if let Value::Object(map) = &mut value {
         for (old, new) in S::renamed() {
             if let Some(kept) = map.remove(*old) {
                 if map.contains_key(*new) {
-                    eprintln!(
+                    warn(&format!(
                         "`{old}` is the old name of `{new}`: `{new}` wins, `{old}` is dropped"
-                    );
+                    ));
                 } else {
                     map.insert((*new).to_owned(), kept);
                 }
@@ -498,7 +516,7 @@ fn complete<S: Settings>(mut value: Value, default: &str) -> Result<S, String> {
     fill(&mut value, &default, &schema, &schema);
     let mut value: S = serde_json::from_value(value).map_err(|e| e.to_string())?;
     for warning in value.refuse() {
-        eprintln!("{warning}");
+        warn(&warning);
     }
     value.check()?;
     Ok(value)

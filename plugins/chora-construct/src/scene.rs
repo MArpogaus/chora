@@ -185,6 +185,7 @@ impl Construct {
     pub(crate) fn after_event(&mut self) -> Result<(), ClientError> {
         self.tick()?;
         self.check_cube()?;
+        self.keys_to_the_face()?;
         self.watch_comers()?;
         self.overview_follows()?;
         if self.next_frame_in().is_zero() {

@@ -486,6 +486,7 @@ impl Construct {
         commands.extend(self.launcher_place());
         self.rt.conn.apply(commands)?;
         self.draw_modes()?;
+        self.draw_sheet(false)?;
         self.frame()
     }
 

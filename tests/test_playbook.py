@@ -704,6 +704,18 @@ class Asserts(unittest.TestCase):
         self.assertTrue(any("no path" in m for m in shows("/tmp/claude-0/tour/x/Screencasts/a.mp4")))
         self.assertTrue(shows(""))
 
+    def test_the_notice_of_a_saved_recording_names_its_file_and_its_folder(self):
+        take = Take()
+        want = [{"notice": {"summary": "Screencast saved", "path": "~/Videos/Screencasts", "dated": "2026-12-06_07-4"}}]
+
+        def shows(body):
+            take.notices = lambda: [{"summary": "Screencast saved", "body": body}]
+            return self.check(want, snap(), take)
+
+        self.assertEqual(shows("2026-12-06_07-42-00.mp4 in ~/Videos/Screencasts"), [])
+        self.assertTrue(shows("2026-12-06_07-42-00.mp4 in /tmp/tour/Videos/Screencasts"))
+        self.assertTrue(shows("2026-12-30_07-42-00.mp4 in ~/Videos/Screencasts"))
+
     def film_of(self, boxes):
         """Six seconds of a white 1280x720 picture with black boxes, each as (x, y, w, h, when it shows)."""
         out = os.path.join(self.enterContext(tempfile.TemporaryDirectory()), "film.mkv")

@@ -2,16 +2,77 @@
 
 use crate::{
     ANSWER_CHECK, Action, CHIP_TIME, HINT_AGAIN, HINT_TIME, PANEL_UNIT, THEME_CHECK, Tiling,
-    WALLPAPER_UNIT, card::CARD, dress, keys, theme,
+    WALLPAPER_UNIT, card::CARD, config::Own, dress, keys, layout::Layout, theme, wm::OutputTags,
 };
 use chora_kit::{
     actions::System,
     keysheet,
     wm::open::{Kind, Surface},
 };
-use chora_scene::{Command, PropsUpdate, ipc::ClientError};
+use chora_scene::{Command, Event, PropsUpdate, ipc::ClientError};
 
 use serde_json::Value;
+
+/// What the panel shows of tiling: the layout and the number of the hidden
+/// windows of each output, the keys that the tooltip of the layout names,
+/// and the tags.
+type BarState = (Vec<(Layout, usize)>, [Option<String>; 2], Vec<OutputTags>);
+
+/// What the panel was last told.
+#[derive(Default)]
+pub(super) struct PanelNews {
+    /// What it shows of tiling; none before the first time.
+    pub(super) bar: Option<BarState>,
+    /// The outputs of the core, of every look.
+    pub(super) screens: std::collections::HashSet<String>,
+}
+
+/// How long the system is not asked for its colour scheme while it tells of
+/// no change: a question starts up to two programs.
+const ASK_AGAIN: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// What tiling told the HUD host and asked the system about the scheme.
+#[derive(Default)]
+pub(super) struct SchemeNews {
+    /// The scheme that the host was last told.
+    told: Option<theme::Scheme>,
+    /// The desktop told of a change ([`theme::watch`]).
+    pub(super) changed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// When the system was last asked.
+    asked: Option<std::time::Instant>,
+}
+
+impl SchemeNews {
+    /// The next look asks the system, whenever it was asked before.
+    pub(super) fn ask_next(&mut self) {
+        self.asked = None;
+    }
+
+    /// Whether to ask the system now: after a change, or after a long time
+    /// in case the desktop tells of none.
+    fn due(&mut self, now: std::time::Instant) -> bool {
+        let told = std::sync::atomic::Ordering::Relaxed;
+        let changed = self.changed.swap(false, told);
+        let due = changed || self.asked.is_none_or(|at| now >= at + ASK_AGAIN);
+        if due {
+            self.asked = Some(now);
+        }
+        due
+    }
+}
+
+/// Has the bar ask for the volume after a key or the slider changed it, as
+/// its own wheel does. It asks only every 5 seconds without `pw-dump`.
+pub(super) fn push_volume() {
+    push("RTMIN+3");
+}
+
+/// Sends a signal to the waybar of the panel, if one runs.
+fn push(signal: &str) {
+    if let Some(pid) = theme::companion("waybar", "waybar") {
+        theme::signal(pid, signal);
+    }
+}
 
 impl Tiling {
     /// When the loop must wake without an event: the next frame of an
@@ -54,7 +115,9 @@ impl Tiling {
             .then(|| std::time::Instant::now() + THEME_CHECK);
         self.scheme = scheme;
         self.colors = colors;
-        let _ = self.name_theme();
+        if self.scheme_news.told != Some(scheme) && self.name_theme().is_ok() {
+            self.scheme_news.told = Some(scheme);
+        }
         let Some(dir) = theme::default_dir() else {
             return;
         };
@@ -102,6 +165,10 @@ impl Tiling {
             if self.theme_check.is_none_or(|at| now < at) {
                 return Ok(());
             }
+            if !self.scheme_news.due(now) {
+                self.theme_check = Some(now + THEME_CHECK);
+                return Ok(());
+            }
             let (send, receive) = std::sync::mpsc::channel();
             let ask = self.ask_system;
             std::thread::spawn(move || {
@@ -141,6 +208,16 @@ impl Tiling {
         Ok(())
     }
 
+    /// Handles one event, and tells the panel what changed with it. The
+    /// panel hears of every output here, also of one that `--output` leaves
+    /// to another look, which `runtime::dispatch` keeps from the plugin.
+    pub(super) fn hear(&mut self, event: Event) -> Result<(), ClientError> {
+        self.tell_panel(&event);
+        chora_kit::runtime::dispatch(self, event)?;
+        self.push_bar();
+        Ok(())
+    }
+
     /// Tells the panel at once when the tags or the layout changed, with
     /// `SIGRTMIN+1` to waybar, which the modules of the tags and of the
     /// layout answer by asking again; without a panel nothing happens.
@@ -148,17 +225,34 @@ impl Tiling {
         if !self.bar_changed() {
             return;
         }
-        if let Some(pid) = theme::companion("waybar", "waybar") {
-            theme::signal(pid, "RTMIN+1");
-        }
+        push("RTMIN+1");
     }
 
-    /// Tells the panel at once when the word of the helper door changed,
-    /// with `SIGRTMIN+2` to waybar, which the helper module answers by
-    /// asking again; without a panel nothing happens.
-    pub(super) fn push_helper() {
-        if let Some(pid) = theme::companion("waybar", "waybar") {
-            theme::signal(pid, "RTMIN+2");
+    /// Tells the panel at once when an event changed what else it shows;
+    /// without a panel nothing happens. The word of the helper door, also
+    /// when the assistant went, is `SIGRTMIN+2` to waybar, another look
+    /// that came or went is `SIGRTMIN+4`; the module of each asks again.
+    /// An output that came or went is `SIGUSR1` to `waybar.sh`, which reads
+    /// the outputs of tiling again.
+    pub(super) fn tell_panel(&mut self, event: &Event) {
+        let screens = match event {
+            Event::OutputChanged { output } => self.panel.screens.insert(output.name.clone()),
+            Event::OutputRemoved { name } => self.panel.screens.remove(name),
+            Event::Emitted { event, client, .. }
+                if event == "assistant.door" && client == "assistant" =>
+            {
+                return push("RTMIN+2");
+            }
+            Event::ClientDisconnected { name } if name == "assistant" => return push("RTMIN+2"),
+            Event::ClientConnected { name } | Event::ClientDisconnected { name }
+                if crate::looks::OTHERS.contains(&name.as_str()) =>
+            {
+                return push("RTMIN+4");
+            }
+            _ => false,
+        };
+        if screens && let Some(pid) = theme::companion("panel", "waybar.sh") {
+            theme::signal(pid, "USR1");
         }
     }
 
@@ -173,12 +267,12 @@ impl Tiling {
     /// Whether the layout or the tags differ from what the panel was last
     /// told; takes the new state.
     pub(super) fn bar_changed(&mut self) -> bool {
-        let layout = self.wm.current().map(|(layout, _)| layout);
-        let state = (layout, self.wm.minimized(), self.wm.tags());
-        if self.bar.as_ref() == Some(&state) {
+        let keys = [&Own::NextLayout, &Own::RestoreMinimized].map(|act| self.key_of(act));
+        let state = (self.wm.layouts(), keys, self.wm.tags());
+        if self.panel.bar.as_ref() == Some(&state) {
             return false;
         }
-        self.bar = Some(state);
+        self.panel.bar = Some(state);
         true
     }
 
@@ -204,9 +298,11 @@ impl Tiling {
         }
         self.hinted = Some(now);
         let config = &self.wm.config;
-        let help = (config.common.bindings.iter())
-            .find(|(_, action)| **action == Action::System(System::Keys))
-            .and_then(|(text, _)| config.binding(text).ok())
+        let keys = (config.common.bindings.iter())
+            .filter(|(_, action)| **action == Action::System(System::Keys))
+            .map(|(text, _)| text.as_str());
+        let help = keysheet::list_key(keys)
+            .and_then(|text| config.binding(text).ok())
             .map(|b| b.to_string());
         let language = chora_kit::words::Language::of_session();
         let chord = keysheet::chord(binding);
@@ -316,8 +412,19 @@ impl Tiling {
                 node: Some(id.into()),
             },
         ])?;
+        self.sheet_on = self.wm.current_output().unwrap_or_default().0;
         self.open.open(Surface::new(id, Kind::Sheet).modal());
         Ok(())
+    }
+
+    /// Draws the open sheet anew in the middle of an output that has another
+    /// size.
+    pub(super) fn place_sheets(&mut self) -> Result<(), ClientError> {
+        if self.keys_open() {
+            self.toggle_keys()?;
+            self.toggle_keys()?;
+        }
+        self.place_card()
     }
 
     /// Draws the open sheet again in the colours and the words of now.
@@ -397,10 +504,16 @@ impl Tiling {
     }
 
     /// A press beside a sheet or a picker closes it and goes on to the
-    /// window under it, which takes the keyboard as from any click.
-    pub(super) fn press_beside(&mut self, point: [f64; 2]) -> Result<(), ClientError> {
+    /// window under it, which takes the keyboard as from any click. The
+    /// `point` is that of the output with the clear area `node`.
+    pub(super) fn press_beside(&mut self, node: &str, [x, y]: [f64; 2]) -> Result<(), ClientError> {
         self.hide_sheets()?;
-        let Some(under) = self.window_at(point) else {
+        let output = crate::picker::output_of(node).unwrap_or(&self.sheet_on);
+        let Some(output) = self.wm.outputs.iter().find(|o| o.name == output) else {
+            return Ok(());
+        };
+        let [left, top, ..] = output.full.map(f64::from);
+        let Some(under) = self.window_at([left + x, top + y]) else {
             return Ok(());
         };
         self.wm.focus(&under);

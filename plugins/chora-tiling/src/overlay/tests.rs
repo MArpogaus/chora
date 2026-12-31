@@ -56,6 +56,39 @@ fn the_bar_state_changes_only_with_the_tags_or_the_layout() {
     assert!(tiling.bar_changed(), "a window that hides is a change");
 }
 
+/// The bar of each output shows its own layout and its own hidden windows,
+/// also while another output is the current one.
+#[test]
+fn the_bar_state_changes_with_a_hidden_window_of_another_output() {
+    let (mut tiling, _) = on_fake_core("overlay-other");
+    one_window(&mut tiling);
+    tiling.wm.add_window("s2");
+    let area = [400, 0, 400, 300];
+    tiling.wm.set_output("Y", area, area);
+    tiling.wm.press_output("Y");
+    assert!(tiling.bar_changed());
+    tiling
+        .wm
+        .request("s2", chora_scene::SurfaceRequest::Minimize);
+    assert!(tiling.bar_changed(), "a window that hides on X");
+}
+
+/// `--output` leaves an output to another look, whose bar must not be
+/// there: the panel hears of it although tiling does not.
+#[test]
+fn the_panel_hears_of_an_output_of_another_look() {
+    let (mut tiling, _) = on_fake_core("overlay-foreign");
+    tiling.rt.set_outputs(vec!["X".into()]);
+    let output = json!({"name": "Y", "size": [800, 600], "position": [0, 0], "scale": 1.0,
+        "camera": chora_scene::Transform::default(),
+        "work_area": [0, 0, 800, 600], "default_work_area": [0, 0, 800, 600]});
+    let output = serde_json::from_value(output).unwrap();
+    tiling
+        .hear(chora_scene::Event::OutputChanged { output })
+        .unwrap();
+    assert!(tiling.panel.screens.contains("Y"));
+}
+
 /// Pushing the bar records the state once; nothing is fullscreen, so
 /// the bar is not hidden.
 #[test]
@@ -63,7 +96,7 @@ fn pushing_the_bar_takes_the_state_once() {
     let (mut tiling, _) = on_fake_core("overlay-push");
     one_window(&mut tiling);
     tiling.push_bar();
-    assert!(tiling.bar.is_some(), "the state is taken");
+    assert!(tiling.panel.bar.is_some(), "the state is taken");
     assert!(
         !tiling.bar_changed(),
         "the panel was told the state just pushed"
@@ -190,6 +223,58 @@ fn the_system_is_asked_only_when_the_check_is_due() {
     assert_eq!(tiling.theme_check, Some(now + crate::ANSWER_CHECK));
 }
 
+/// The host is told of a scheme once: tiling sent `look.theme` every 5
+/// seconds.
+#[test]
+fn an_unchanged_theme_is_told_once() {
+    let (mut tiling, methods) = on_fake_core("overlay-rest");
+    tiling.system = Some(theme::Scheme::Paper);
+    for _ in 0..3 {
+        tiling.apply_theme(true);
+    }
+    assert_eq!(calls(&methods, "events.emit"), 1, "one scheme, told once");
+    tiling.system = Some(theme::Scheme::Ink);
+    tiling.apply_theme(true);
+    assert_eq!(calls(&methods, "events.emit"), 2, "the new scheme is told");
+}
+
+/// The system is asked rarely, and at the next look after the desktop told
+/// of a change: tiling started busctl and gsettings every 5 seconds.
+#[test]
+fn the_system_is_asked_after_a_change_and_else_rarely() {
+    let (mut tiling, _) = on_fake_core("overlay-asks");
+    let changed = std::sync::Arc::clone(&tiling.scheme_news.changed);
+    let start = Instant::now();
+    let mut asks = |seconds: u64| {
+        let now = start + Duration::from_secs(seconds);
+        tiling.theme_query = None;
+        tiling.theme_check = Some(now);
+        tiling.follow_system(now).unwrap();
+        tiling.theme_query.is_some()
+    };
+    assert!(asks(0), "the first question");
+    assert!(!asks(5) && !asks(25), "nothing changed");
+    assert!(asks(30), "the desktop may tell of no change");
+    assert!(!asks(35));
+    changed.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(asks(40), "the desktop told of a change");
+    assert!(!asks(45), "once");
+}
+
+/// Dark mode that follows the system again asks at the next turn, also
+/// right after another question.
+#[test]
+fn dark_mode_that_follows_the_system_again_asks_at_once() {
+    use chora_kit::runtime::Plugin as _;
+    let (mut tiling, _) = on_fake_core("overlay-unset");
+    tiling.theme_check = Some(Instant::now());
+    tiling.follow_system(Instant::now()).unwrap();
+    assert!(tiling.theme_query.is_some());
+    tiling.system_changed().unwrap();
+    tiling.follow_system(Instant::now()).unwrap();
+    assert!(tiling.theme_query.is_some(), "it asks again");
+}
+
 /// A change of dark mode takes effect at the next turn of the loop, and
 /// drops the answer of a question that is still on its way.
 #[test]
@@ -300,6 +385,27 @@ fn an_opening_helper_panel_closes_the_key_list() {
     assert!(tiling.keys_open(), "a closed panel leaves the key list");
     tiling.handle(chat(true)).unwrap();
     assert!(!tiling.keys_open(), "an open panel closes the key list");
+}
+
+/// The bar restarts with a change of the clock, the open helper panel tells
+/// its new box, and the settings where the person made the change closed.
+#[test]
+fn a_helper_panel_that_is_open_already_leaves_the_settings() {
+    use chora_scene::Event;
+    let (mut tiling, _) = on_fake_core("overlay-helper-again");
+    one_window(&mut tiling);
+    let chat = |open: bool, y: i32| Event::Emitted {
+        event: "assistant.chat".into(),
+        client: "assistant".into(),
+        data: json!({"output": "X", "open": open, "rect": [300, y, 100, 300]}),
+    };
+    tiling.handle(chat(true, 0)).unwrap();
+    tiling.toggle_card().unwrap();
+    tiling.handle(chat(true, 40)).unwrap();
+    assert!(tiling.card_open(), "it only moved");
+    tiling.handle(chat(false, 40)).unwrap();
+    tiling.handle(chat(true, 40)).unwrap();
+    assert!(!tiling.card_open(), "it opened");
 }
 
 /// The launcher and the power menu ask tiling to close the key list

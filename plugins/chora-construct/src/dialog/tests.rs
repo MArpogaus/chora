@@ -111,3 +111,50 @@ fn a_dialog_that_gets_a_size_is_asked_for_it() {
         "{said}"
     );
 }
+
+/// A link that the person clicks in a terminal opens a tab in the browser
+/// of another pane, and nothing showed it. The camera flies there, but not
+/// for a program that comes by itself, from a list or with a pane in the
+/// hand.
+#[test]
+fn a_clicked_link_flies_to_the_browser() {
+    for (asked, list, holds, goes) in [
+        (true, false, false, true),
+        (false, false, false, false),
+        (true, true, false, false),
+        (true, false, true, false),
+    ] {
+        let tag = format!("link-{asked}-{list}-{holds}");
+        let (mut construct, _core) = full_view(&tag);
+        construct.fly_in(1).unwrap();
+        construct.help = list;
+        if holds {
+            let pane = &construct.panes[0];
+            construct.moving = Some(crate::Moving::starting(
+                &pane.name, [0.0; 2], pane.at, pane.yaw,
+            ));
+        }
+        construct
+            .event(Event::SurfaceRequested {
+                surface: "s1".into(),
+                request: chora_scene::SurfaceRequest::Activate,
+                output: None,
+                asked,
+            })
+            .unwrap();
+        let there = if goes { "s1" } else { "s2" };
+        assert_eq!(construct.inside().as_deref(), Some(there), "{tag}");
+    }
+}
+
+/// A program activates its window with the click that the person types in it
+/// with, where its pane stands in the walk: they stay in the walk.
+#[test]
+fn a_window_that_the_person_types_into_takes_no_camera() {
+    let (mut construct, _core) = full_view("link-typed");
+    construct.event(focus_changed(Some("s1"))).unwrap();
+    construct.walk_keys = false;
+    assert_eq!(construct.typed_into(), Some(0));
+    construct.asked_for("s1").unwrap();
+    assert_eq!(construct.inside(), None);
+}

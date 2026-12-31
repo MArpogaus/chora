@@ -1011,6 +1011,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings::File::<Config>::path(args.config.clone(), "chora-construct")?;
     let settings = settings::File::<Config>::load(path, config::DEFAULT)?;
     config::log_warnings(&settings.value);
+    settings.tell(NAME);
     let rt = Runtime::connect(NAME, Vec::new())?;
     let mut construct = Construct::new(rt, settings, args.overlay, &shader)?;
     chora_kit::display::start(&mut construct)?;

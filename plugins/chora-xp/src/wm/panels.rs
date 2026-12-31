@@ -21,6 +21,7 @@ use chora_kit::{
     launcher::HELPER_PROGRAM,
     notice::{self, Notice, Urgency},
     rows::Terminals,
+    words::{Language, Word, say},
 };
 
 /// How far the right edge of the volume popup reaches past the left edge
@@ -94,7 +95,7 @@ impl Wm {
             Action::LogOff => self.open_dialog(Mode::LogOff, output),
             Action::TurnOff => self.open_dialog(Mode::TurnOff, output),
             Action::Set(setting) => self.set(setting, output),
-            Action::Help => self.open_help(0),
+            Action::Help => self.open_help(0, output),
         }
     }
 
@@ -163,9 +164,16 @@ impl Wm {
         })
     }
 
-    /// Help and Support on a topic, in the middle of the work area, or the
-    /// open one on top, showing that topic.
-    pub(super) fn open_help(&mut self, topic: usize) -> Vec<Command> {
+    /// The output that the person works on, for what a key opens.
+    fn output_in_use(&mut self) -> Option<String> {
+        let first = self.rt.outputs_in_use_first().ok()?.into_iter().next();
+        first.map(|output| output.name)
+    }
+
+    /// Help and Support on a topic, in the middle of the work area of an
+    /// output, without one of the one in use, or the open one on top,
+    /// showing that topic.
+    pub(super) fn open_help(&mut self, topic: usize, output: Option<&str>) -> Vec<Command> {
         let is_open = |p: &Panel| matches!(p, Panel::Help(_));
         self.fetch_panel(is_open);
         for panel in &mut self.panels {
@@ -177,7 +185,9 @@ impl Wm {
             let rows = help::rows(&self.settings.value.common.bindings, |binding| {
                 self.rt.holds(binding)
             });
-            let panel = HelpDialog::new(topic, rows, self.work_area());
+            let output = output.map(String::from).or_else(|| self.output_in_use());
+            let area = screen::usable(self.screens.on(output.as_deref()));
+            let panel = HelpDialog::new(topic, rows, area);
             self.open_panel(Panel::Help(panel))
         })
     }
@@ -206,7 +216,7 @@ impl Wm {
                 let icon = self.icons.find_sized("audio-volume-medium", 32);
                 let mut playable = Sound::ALL.to_vec();
                 playable.retain(|event| sound::found(*event).is_some());
-                let reading = self.volume.unwrap_or(volume::Reading::Failed);
+                let reading = self.volume.unwrap_or(volume::Reading::NoAnswer);
                 let mut panel = SoundDialog::new(choice, reading, (icon, playable), area);
                 panel.listens(self.helper.hears());
                 self.open_panel(Panel::Sound(panel))
@@ -491,8 +501,17 @@ impl Wm {
         let commands = self.configure();
         if let Err(err) = self.settings.save() {
             crate::log::log_error!("the change applies but is not saved: {err}");
+            self.tell_not_saved();
         }
         commands
+    }
+
+    /// Tells the person that a setting ends with the session.
+    fn tell_not_saved(&mut self) {
+        let word = |word, file: &str| say(Language::of_session(), word, &[("file", file)]);
+        let file = self.settings.file().file_name().unwrap_or_default();
+        let body = word(Word::NotSavedFile, &file.to_string_lossy());
+        self.notice(None, &word(Word::NotSaved, ""), &body, -1);
     }
 
     /// Applies the settings; the desktop and the panel follow with their

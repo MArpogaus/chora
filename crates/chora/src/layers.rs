@@ -278,6 +278,30 @@ impl State {
         })
     }
 
+    /// Takes the keyboard from every layer surface and menu, for the
+    /// emergency reset. A launcher that hangs answers no request to close,
+    /// so it leaves its output at once, and the person can type again.
+    pub fn free_keyboard(&mut self) {
+        for output in self.all_outputs() {
+            let map = layer_map_for_output(&output);
+            let holds = |l: &&LayerSurface| {
+                self.interactivity(l) == KeyboardInteractivity::Exclusive
+                    && ABOVE.contains(&l.layer())
+            };
+            let launchers: Vec<LayerSurface> = map.layers().filter(holds).cloned().collect();
+            drop(map);
+            for launcher in &launchers {
+                launcher.layer_surface().send_close();
+                layer_map_for_output(&output).unmap_layer(launcher);
+            }
+            if !launchers.is_empty() {
+                self.layers_changed(&output);
+            }
+        }
+        self.set_layer_focus(None);
+        self.close_menu();
+    }
+
     /// Whether the client of a surface has a keyboard that Smithay knows.
     fn hears_keys(&self, surface: &WlSurface) -> bool {
         let client = smithay::reexports::wayland_server::Resource::client(surface);

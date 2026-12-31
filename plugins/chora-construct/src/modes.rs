@@ -438,13 +438,52 @@ impl Construct {
 
     /// The window that had the keyboard before the step back gets it
     /// again, through its window manager, when the person steps in and
-    /// the face of then is at the front again. After a turn to another
-    /// face it stays without. A step in by a method moves no keyboard.
+    /// the face of then is at the front again. Else the look of the face
+    /// gets it at the end of the flight. A step in by a method moves no
+    /// keyboard.
     pub(crate) fn give_the_keyboard_back(&mut self) {
-        let Some(surface) = self.cube.as_mut().and_then(cube::Host::take_focus) else {
+        let Some(host) = self.cube.as_mut() else {
             return;
         };
-        self.activate_in_face(&surface);
+        match host.take_focus() {
+            Some(surface) => self.activate_in_face(&surface),
+            None => host.owes_keys = true,
+        }
+    }
+
+    /// The look of the face that the person stepped into takes the
+    /// keyboard, once the flight has ended and the look is up: what the
+    /// person types must not end in the walk behind the face.
+    pub(crate) fn keys_to_the_face(&mut self) -> Result<(), ClientError> {
+        let flies = self.glide.is_some();
+        let Some(host) = (self.cube.as_mut()).filter(|host| host.owes_keys) else {
+            return Ok(());
+        };
+        if host.view().mode() != Mode::Use {
+            host.owes_keys = false;
+            return Ok(());
+        }
+        if flies || host.steps() || !host.works() {
+            return Ok(());
+        }
+        if self.help || self.list.is_some() || self.chat_types {
+            return Ok(());
+        }
+        host.owes_keys = false;
+        if !self.walk_had_keys {
+            return Ok(());
+        }
+        self.rt
+            .conn
+            .apply(vec![Command::FocusNode { node: None }])?;
+        let call = json!({"client": self.face_manager(), "method": "activate", "params": {}});
+        let taken: Result<Value, _> =
+            (self.rt.conn).call_within("methods.call", call, super::float::ANSWER);
+        let Err(err) = taken else {
+            return Ok(());
+        };
+        crate::log::log_warn!("chora-construct: the keyboard of the face: {err}");
+        self.rt.conn.apply(the_keyboard_to_the_look())
     }
 
     /// The window of a face gets the keyboard, through the window manager

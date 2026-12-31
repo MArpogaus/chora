@@ -49,6 +49,21 @@ impl Construct {
         Ok(())
     }
 
+    /// The person asked for a window that is open already, as with a link
+    /// that they clicked in another program: the camera flies into its pane,
+    /// but not from where no window takes them, nor with a pane in the hand.
+    pub(crate) fn asked_for(&mut self, surface: &str) -> Result<(), ClientError> {
+        let typed = self.typed_into().and_then(|i| self.panes[i].window());
+        let there = self.inside().as_deref() == Some(surface) || typed == Some(surface);
+        if there || self.moving.is_some() || self.is_elsewhere() {
+            return Ok(());
+        }
+        if self.goes_to_its_screen(surface)? {
+            return Ok(());
+        }
+        self.fly_into_window(surface)
+    }
+
     /// Whether the person is where no window that opens may take them from:
     /// in a face, a list, the settings, the view of all windows, the chat,
     /// the launcher or a window of another window manager.

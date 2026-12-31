@@ -139,7 +139,7 @@ header_states() {
 }
 
 cell_keys_key() {
-    key Super+F1
+    key Super+question
     until_ok keys_open 20 && keys_close
 }
 cell_keys_alias() {
@@ -148,7 +148,7 @@ cell_keys_alias() {
 }
 cell_keys_names() {
     local chord bad=0
-    until_ok 'shows "Super+F1"' 20 || return 1
+    until_ok 'shows "Super+?"' 20 || return 1
     key Super+F1
     until_ok keys_open 20 || return 1
     [ -z "${KEYS_LATE:-}" ] || until_ok '! shows "All keys"' 40

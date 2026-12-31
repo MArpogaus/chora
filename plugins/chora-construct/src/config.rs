@@ -1194,7 +1194,7 @@ mod tests {
             keys(&config, "Walk forward, back, sideways").unwrap(),
             ["W", "A", "S", "D"]
         );
-        assert_eq!(keys(&config, "All keys").unwrap(), ["Super", "F1"]);
+        assert_eq!(keys(&config, "All keys").unwrap(), ["Super", "?"]);
         assert_eq!(keys(&config, "Move or resize a pane").unwrap(), ["Super"]);
         config.modifier = "Alt".into();
         config.common.bindings.remove("h");
@@ -1253,9 +1253,9 @@ mod tests {
         }
     }
 
-    /// `F1` and `Super+F1` show the help, the row stands in the group
-    /// Everywhere under `Super+F1`, `Super+/` is the silent alias, and no
-    /// row stands twice.
+    /// The row of the help stands in the group Everywhere under `Super+?`;
+    /// `F1`, `Super+F1` and `Super+/` show it too and are silent aliases,
+    /// and no row stands twice.
     #[test]
     fn f1_and_super_f1_show_the_help() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
@@ -1271,13 +1271,17 @@ mod tests {
             config.common.bindings.get("F1"),
             Some(&Action::System(System::Keys))
         );
+        assert_eq!(
+            config.common.bindings.get("Super+question"),
+            Some(&Action::System(System::Keys))
+        );
         let groups = config.help_groups(&Now::default());
         let keys_of = |head: &str| -> Vec<Vec<String>> {
             (groups.iter().filter(|g| g.head == head))
                 .flat_map(|g| g.rows.iter().map(|r| r.keys.clone()))
                 .collect()
         };
-        assert!(keys_of("Everywhere").contains(&vec!["Super".to_owned(), "F1".to_owned()]));
+        assert!(keys_of("Everywhere").contains(&vec!["Super".to_owned(), "?".to_owned()]));
         assert!(!keys_of("Walk").iter().any(|k| k.contains(&"F1".to_owned())));
         let mut whats: Vec<&str> = (groups.iter())
             .flat_map(|g| g.rows.iter().map(|r| r.what.as_str()))
@@ -1323,7 +1327,7 @@ mod tests {
             .flat_map(|g| g.rows.iter().map(|r| r.keys.join("+")))
             .collect();
         for chord in [
-            "Super+F1",
+            "Super+?",
             "Super+Space",
             "Super+A",
             "Super+Shift+Esc",

@@ -142,17 +142,19 @@ pub enum Walking {
 
 /// The chord of the hint `All keys` in a face or a cube stood back: a bound
 /// key of the list, a bare one only while `holds` says its grab held, else
-/// one with a modifier.
+/// one with a modifier. The bar is narrow, and the bare key is the
+/// shortest.
 pub fn keys_chord(
     bindings: &std::collections::BTreeMap<String, crate::config::Action>,
     holds: impl Fn(&str) -> bool,
 ) -> Vec<String> {
     let keys = crate::config::Action::System(chora_kit::actions::System::Keys);
-    (bindings.iter())
+    let bound = (bindings.iter())
         .filter(|(key, action)| **action == keys && (key.contains('+') || holds(key)))
-        .map(|(key, _)| crate::glass::chord(key))
-        .next()
-        .unwrap_or_default()
+        .map(|(key, _)| key.as_str());
+    let bare = bound.clone().find(|key| !key.contains('+'));
+    (bare.or_else(|| chora_kit::keysheet::list_key(bound)))
+        .map_or_else(Vec::new, crate::glass::chord)
 }
 
 /// The hints of the walk that apply: the keys to walk and to start a
@@ -1089,6 +1091,8 @@ mod tests {
         use chora_kit::actions::System;
         let mut bindings = bound(DEFAULT);
         assert_eq!(keys_chord(&bindings, |k| k == "F1"), ["F1"]);
+        assert_eq!(keys_chord(&bindings, |_| false), ["Super", "?"]);
+        bindings.remove("Super+question");
         assert_eq!(keys_chord(&bindings, |_| false), ["Super", "F1"]);
         let keys = Action::System(System::Keys);
         bindings.remove("F1");

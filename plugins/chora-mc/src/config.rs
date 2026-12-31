@@ -748,6 +748,7 @@ mod tests {
         let config = parse::<Config>(DEFAULT).unwrap();
         let keys = &config.common.bindings;
         assert_eq!(keys["Super+slash"], Action::System(System::Keys));
+        assert_eq!(keys["Super+question"], Action::System(System::Keys));
         assert_eq!(keys["Super+Shift+Escape"], Action::System(System::Lock));
         assert_eq!(keys["Super+Shift+e"], Action::System(System::Power));
         assert_eq!(keys["Super+Print"], Action::System(System::Screenshot));
