@@ -30,17 +30,24 @@ impl Construct {
         self.rt.conn.call::<_, Value>("events.emit", emit).map(drop)
     }
 
-    /// Builds the space, then takes the events and the free windows.
+    /// Builds the space, on the screen that an earlier construct had in use,
+    /// then takes the events and the free windows.
     pub(crate) fn start(&mut self) -> Result<(), ClientError> {
         self.helper.ask(&mut self.rt.conn);
         let before = self.flown_before()?;
-        if !self.rt.conn.query(&format!("id:{NAME}"))?.is_empty() {
+        let left = self.rt.conn.query(&format!("id:{NAME}"))?.pop();
+        let used = left.as_ref().and_then(|node| node.parent.clone());
+        if left.is_some() {
             self.rt.conn.apply(vec![Command::Remove {
                 id: NAME.into(),
                 to: None,
             }])?;
         }
-        self.output = (self.rt.outputs()?.into_iter()).find(|o| o.is_virtual != Some(true));
+        self.remove_left_rooms()?;
+        let mut outputs = self.rt.outputs()?;
+        outputs.retain(|o| o.is_virtual != Some(true));
+        outputs.sort_by_key(|o| used != Some(chora_scene::overlay_id(&o.name)));
+        self.output = outputs.into_iter().next();
         let mut methods = exported_methods();
         methods.extend(settings::File::<Config>::methods());
         self.rt.announce(&EVENTS, methods)?;
@@ -54,6 +61,7 @@ impl Construct {
         self.regrab_with(false)?;
         self.build()?;
         self.regrab()?;
+        self.sync_rests()?;
         self.reopen_left_cube()?;
         let free = self.rt.conn.query("kind:surface")?;
         self.adopt_free(free, before.as_deref())?;
@@ -134,6 +142,7 @@ impl Construct {
                 chora_kit::clock::real(lift.until()).max(next)
             }))
             .chain(self.hint_deadline())
+            .chain(self.rests.deadline())
             .chain(self.hints.goes.map(chora_kit::clock::real))
             .chain((self.rising()).then(|| Instant::now() + self.next_frame_in()))
             .chain(self.doors.deadline())
@@ -177,10 +186,12 @@ impl Construct {
         self.tick()?;
         self.check_cube()?;
         self.keys_to_the_face()?;
+        self.watch_comers()?;
         self.overview_follows()?;
         if self.next_frame_in().is_zero() {
             self.moving_frame()?;
         }
+        self.follow_the_wish()?;
         self.recolour()?;
         self.draw_hints()
     }

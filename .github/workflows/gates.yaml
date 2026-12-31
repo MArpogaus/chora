@@ -72,7 +72,7 @@ jobs:
         - name: construct 1
           steps: acts-construct-cube,acts-construct-keys,acts-construct-panes,pane-keys,walk
         - name: construct 2
-          steps: construct-extra,cube,cylinder,one-cube,placed
+          steps: construct-extra,cube,cylinder,one-cube,placed,screens
         - name: construct 3
           steps: layout-light-l,layout-dark-l,layout-light-s,layout-dark-s,winit
         - name: construct 4

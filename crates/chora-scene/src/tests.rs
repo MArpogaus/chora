@@ -1265,7 +1265,7 @@ fn the_watchdog_weighs_the_visible_nodes_of_each_owner() {
     scene
         .apply("loader", &[create("d", "group", &effect)])
         .unwrap();
-    let load = scene.load_by_owner();
+    let load = scene.load_by_owner("out");
     assert_eq!(load.get("wm"), Some(&1), "a hidden node costs nothing");
     assert_eq!(load.get("panel"), Some(&26));
     assert_eq!(load.get("loader"), Some(&51));
@@ -1312,14 +1312,14 @@ fn the_watchdog_counts_planes_and_keeps_the_perspective() {
             ],
         )
         .unwrap();
-    let load = scene.load_by_owner();
+    let load = scene.load_by_owner("out");
     assert_eq!(load.get("wm"), Some(&(1 + 26 + 1 + 26 + 26)));
     assert!(
         !scene.drop_effects("wm"),
         "a perspective alone is nothing to drop"
     );
     assert_eq!(scene.node("space").unwrap().props.perspective, Some(500.0));
-    assert_eq!(scene.load_by_owner().get("wm"), load.get("wm"));
+    assert_eq!(scene.load_by_owner("out").get("wm"), load.get("wm"));
 }
 
 #[test]
@@ -1924,7 +1924,7 @@ fn the_watchdog_turns_a_backdrop_into_its_plain_tint() {
     scene
         .apply("wm", &[create("glass", "rect", &glass)])
         .unwrap();
-    let load = scene.load_by_owner()["wm"];
+    let load = scene.load_by_owner("out")["wm"];
     assert_eq!(load, 26, "a backdrop costs as much as an effect");
     assert!(scene.drop_effects("wm"));
     let node = scene.node("glass").unwrap();
@@ -1979,7 +1979,7 @@ fn the_watchdog_charges_a_backdrop_by_its_area() {
     scene
         .apply("panel", &[create("large", "rect", &large)])
         .unwrap();
-    let load = scene.load_by_owner();
+    let load = scene.load_by_owner("out");
     assert_eq!(
         load["wm"],
         1 + 25,

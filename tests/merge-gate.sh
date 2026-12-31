@@ -352,6 +352,7 @@ cube|BIN=$repo/target/debug tests/gate-construct-cube.sh
 one-cube|BIN=$repo/target/debug tests/gate-one-cube.sh
 cylinder|BIN=$repo/target/debug tests/gate-cylinder.sh
 placed|BIN=$repo/target/debug tests/gate-construct-placed.sh
+screens|BIN=$repo/target/debug tests/gate-construct-screens.sh
 construct-hud-light|THEMES=light BIN=$repo/target/debug tests/gate-construct-hud.sh
 construct-hud-dark|THEMES=dark BIN=$repo/target/debug tests/gate-construct-hud.sh
 construct-extra|BIN=$repo/target/debug tests/gate-construct-k1.sh && BIN=$repo/target/debug tests/gate-construct-mcpane.sh && BIN=$repo/target/debug tests/gate-construct-nested.sh && BIN=$repo/target/debug tests/gate-construct-k2a.sh && BIN=$repo/target/debug tests/gate-construct-windows.sh && BIN=$repo/target/debug tests/gate-construct-3d.sh && BIN=$repo/target/debug tests/gate-construct-i3.sh && BIN=$repo/target/debug tests/gate-construct-focus.sh && BIN=$repo/target/debug tests/gate-construct-close.sh && BIN=$repo/target/debug tests/gate-construct-screenshot.sh && BIN=$repo/target/debug tests/gate-construct-drop.sh && BIN=$repo/target/debug tests/gate-construct-handover.sh

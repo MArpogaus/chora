@@ -176,9 +176,11 @@ impl Construct {
     /// The settings measure the space for an output of 1280; a pane is as
     /// wide as the output, so a wider one has as much more room and as
     /// much longer steps, and a pane there takes the same part of the
-    /// view.
+    /// view. Of several screens the widest counts, whichever is in use.
     fn room_scale(&self) -> f64 {
-        (self.lens.w / 1280.0).max(1.0)
+        let own = self.output.as_ref().map_or(0.0, |o| f64::from(o.size[0]));
+        let wide = self.lens.w.max(own).max(self.rests.widest());
+        (wide / 1280.0).max(1.0)
     }
 
     /// Whether the camera is in a pane or on its way into one.
@@ -333,7 +335,10 @@ impl Construct {
             | Own::Cube
             | Own::Cylinder
             | Own::Overview
-            | Own::Labels => return,
+            | Own::Labels
+            | Own::NextScreen
+            | Own::PreviousScreen
+            | Own::ToNextScreen => return,
             Own::FlyIn => {
                 if let Some(i) = self.pane_ahead()
                     && let Err(err) = self.fly_in(i)
@@ -424,10 +429,14 @@ impl Construct {
         if done {
             self.stride = None;
         }
-        if self.glide.is_none() {
-            return self.frame();
+        if self.glide.is_some() {
+            return Ok(());
         }
-        Ok(())
+        if done {
+            self.frame()
+        } else {
+            self.camera_frame()
+        }
     }
 
     /// Walks `ahead` forward and `aside` to the right, on the leash.
@@ -460,7 +469,7 @@ impl Construct {
         self.glide.take_if(|g| g.into.is_some());
         turn(&mut self.pose, self.glide.as_mut(), dx, dy);
         self.unseen_focus_to_walk()?;
-        self.frame()
+        self.camera_frame()
     }
 
     /// The keyboard goes back to the walk when a look or a step has taken
@@ -572,6 +581,7 @@ impl Construct {
     /// `fly_in` in `ms` milliseconds.
     pub(crate) fn fly_in_for(&mut self, i: usize, ms: f64) -> Result<(), ClientError> {
         self.seen_aside(&self.panes[i].source.clone());
+        self.comes_here(i)?;
         let left = self.flown.take().or_else(|| take_flight(&mut self.glide));
         let pane = &self.panes[i];
         let seat = self.seat_at_rest(&pane.name);
@@ -632,7 +642,7 @@ impl Construct {
             self.pose = host.clear_of_the_turn(&self.pose, share);
         }
         if k < 1.0 {
-            return self.frame();
+            return self.camera_frame();
         }
         let into = self.glide.take().and_then(|g| g.into);
         if into.is_none() {
@@ -991,6 +1001,9 @@ impl Construct {
                     | Own::NextWindow
                     | Own::PreviousWindow),
                 ) => Some((key.clone(), Grab::Own(*own))),
+                Action::Look(own) if own.is_of_screens() && self.rests.any() => {
+                    Some((key.clone(), Grab::Own(*own)))
+                }
                 Action::System(_) | Action::Look(_) => None,
             })
             .collect()
