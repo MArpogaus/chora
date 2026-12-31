@@ -7,7 +7,8 @@ use wayland_client::{
     protocol::{wl_output, wl_surface},
 };
 use wayland_protocols::xdg::xdg_output::zv1::client::{
-    zxdg_output_manager_v1::ZxdgOutputManagerV1, zxdg_output_v1::ZxdgOutputV1,
+    zxdg_output_manager_v1::ZxdgOutputManagerV1,
+    zxdg_output_v1::{self, ZxdgOutputV1},
 };
 
 /// The outputs of the client, and those that its surfaces entered.
@@ -18,6 +19,9 @@ pub struct Screens {
     kept: Vec<WlOutput>,
     /// The global of each output that a surface entered, in order.
     entered: Vec<u32>,
+    /// The outputs that got a place by their `xdg_output` after their
+    /// global went.
+    placed_late: Vec<u32>,
     manager: Option<ZxdgOutputManagerV1>,
 }
 
@@ -48,12 +52,18 @@ impl Wayland {
         std::mem::take(&mut self.app.screens.entered)
     }
 
+    /// The outputs whose `xdg_output` got a place after their global went.
+    pub fn placed_late(&self) -> &[u32] {
+        &self.app.screens.placed_late
+    }
+
     /// Asks for the `xdg_output` of every output that the client ever bound.
     pub fn asks_for_xdg_outputs(&mut self, core: &mut Core) {
         let screens = &self.app.screens;
         let manager = screens.manager.as_ref().expect("zxdg_output_manager_v1");
         for output in &screens.kept {
-            manager.get_xdg_output(output, &self.queue.handle(), ());
+            let name = output.data::<u32>().expect("the global of the output");
+            manager.get_xdg_output(output, &self.queue.handle(), *name);
         }
         self.roundtrip(core);
     }
@@ -72,7 +82,23 @@ impl Dispatch<WlOutput, u32> for App {
 }
 
 delegate_noop!(App: ZxdgOutputManagerV1);
-delegate_noop!(App: ignore ZxdgOutputV1);
+
+impl Dispatch<ZxdgOutputV1, u32> for App {
+    fn event(
+        app: &mut Self,
+        _: &ZxdgOutputV1,
+        event: zxdg_output_v1::Event,
+        name: &u32,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        let screens = &mut app.screens;
+        let place = matches!(event, zxdg_output_v1::Event::LogicalPosition { .. });
+        if place && !screens.there.contains(name) {
+            screens.placed_late.push(*name);
+        }
+    }
+}
 
 impl Dispatch<WlSurface, ()> for App {
     fn event(
