@@ -634,7 +634,8 @@ pids+=("$events_pid")
 sleep 0.3
 echo '[{"create": {"id": "wobbly", "kind": "rect", "parent": "root",
         "props": {"size": [100, 100], "color": [1, 1, 1, 1],
-                  "mesh": {"cols": 1, "rows": 1, "points": [[0, 0], [100, 0], [0, 100], [90, 110]]}}}}]' |
+                  "mesh": {"cols": 1, "rows": 1, "points": [[0, 0], [100, 0], [0, 100], [90, 110]]}}}},
+       {"animate": {"id": "wobbly", "duration": 30000, "props": {"transform": {"translate": [900, 0]}}}}]' |
     CHORA_SOCKET=$socket2 "$bin/choractl" --name e2e apply || fail "the mesh failed"
 wait_for grep -q '"event":"effects.dropped"' "$out/watchdog.jsonl"
 CHORA_SOCKET=$socket2 "$bin/choractl" query id:wobbly | jq -e '.[0].mesh == null' >/dev/null ||
