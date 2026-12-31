@@ -87,6 +87,9 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - long-runs, 14:49: nobody has the keyboard in construct (r69, r114 of seed 5031). Three holes proven live (gate red before, green after) and closed in
   e8bbcb6c6: step into a face from a window of the space, a noted window that closed, the cube closed in use. r69 may have a second cause; two long runs on 1c1e1997d ordered.
 - services, 14:58: db2abf160 (a notice behind the lock waits) taken as 1c1e1997d. mc, services rest.
+- 19:05: dev's own run on 306167710 is green, 51 of 51. Cost over ten pairs: 67.5 new, 67.8 old, so equal. The package builds from a clone with the whole history
+  (wt/fix/target/rpmrepo, /tmp/xr/rpm.sh): the first with the new release number. GROUP 21 so far: outputs-7 4091f4f3e (a sheet open at a crash of tiling goes) and c819bc6f0
+  (a new cylinder leaves no keys out of sight), both read, found by the step `still`; still to come xp-8, tiling-7.
 - 18:42: GROUP 20 is on dev (306167710, 26 commits): CI 25 of 25, Fedora round of 43 gates, hotplug, e2e and four tours green; cost of a frame 68.9 to 67.6 ms (+1.9 %, the limit
   is 2; the round before it was equal). The layout word of the bar: 60 of 60 fresh starts have it, 10 of them 0.14 to 0.47 s after the bar.
 - 18:30: scale: A, B, C fixed on group 20 (A 18 of 18, B 84 of 84, C 12 of 12), the new things look right; two small points in january.md; rests.
