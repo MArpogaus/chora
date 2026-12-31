@@ -129,3 +129,5 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - Construct (Tomas, 92147db12): the start picture of LibreOffice takes the view 0.4 s after Return, nobody has the keyboard until 2.0 s; 12 of 14 words typed on were lost.
 - Construct: the sign "Step back" goes after some seconds and nothing brings it back; a double click in "All windows" sets the text cursor with its second click;
   after a close the frame can be on another window than the one used before (3 of 8); two empty screens with one document out of sight, only "H" helps.
+- mc, page 2 scrolled down at text 150, then "Large": the first line is cut through its upper half (build.rs 120 to 130, limit to the end of the page after rounding to lines).
+- mc at Extra large on 1366x768: no date on pages 3 and 4, the column is hardly larger than at Large.

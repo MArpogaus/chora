@@ -75,3 +75,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - Found by clients at 14:02 on 92147db12: J construct, a new window takes the keyboard from a clicked one (construct, first of all); I, the second window of a late program
   takes the keyboard in tiling, xp, mc (xp session, in the kit, swarm/xp-6); K, xp and construct ignore the screen that a full screen names. After it clients replays these.
 - construct also prepares swarm/construct-back (question 8 of the hand-over); not to dev without the owner's yes.
+- Found by scale at 14:05: A tiling, the chat lies over the key list (tiling, swarm/tiling-6); B kit, a click beside a menu within 400 ms is swallowed; C mc, the time of a hidden
+  notice runs (both services, swarm/services-4). J of construct: D116 is turned round (my word). Then scale and clients replay.

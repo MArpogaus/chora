@@ -9,8 +9,8 @@
   Windows XP, 150 acts, LibreOffice, dock and undock) not yet: `Win+L` does not lock, and words typed at once are lost when Writer reuses its window. **tiling** Una yes with one reservation, Beatrix
   "not yet, but close", Jon not yet. **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul "not yet, but closer"
   (left: a question stands far from its program, in work; the text size does not reach the programs), Vera not yet (agenda, mail). Each is one simulated day, not a week.
-- Two persons with weak eyes chose the text size themselves: yes in tiling, xp ("Extra large"), and on 1366x768 in construct and mc ("Large"). Not yet in
-  construct and mc on 1920x1200: the Power menu did not close by a click beside it (in work), and no way out of a full window by mouse (question 3).
+- Two persons with weak eyes chose the text size themselves. Yes in xp ("Extra large"), in mc on 1920x1200, and with "Large" in tiling, construct and mc on
+  1366x768. Not yet in construct on 1920x1200, only for the ways by mouse (question 3), and with "Extra large" on 1366x768 in tiling (in work) and mc.
 - Screens tried (headless): 1366x768 to 3840x2160, scale 1 to 2, text 100 to 150, two screens with different scales, docking: nothing cut or left out but
   the title of mc over its column (in work) and Help of xp by 2 px.
 - Install: Fedora 44 yes. Arch no: its libdisplay-info 0.4 is newer than what the graphics crate of chora takes (0.3).
@@ -56,7 +56,8 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 ## Questions, answers wanted
 1. Nothing in a face of the cube says how to get out. Four seconds of "Alt+Esc Step back" on entering? Recommended.
 2. The voice agent listens from login on, once you switched it on. Or asleep until its name or its key? A mute does not hold over a logout.
-3. Construct: a full-screen window shows no way out to other programs. A small sign at the edge? Recommended: it decided Vera's "not yet" twice.
+3. Construct: a full-screen window shows no way out to other programs. A small sign at the edge? Recommended: it decided Vera's "not yet" three
+   times. The other half of it: no door leads to the settings by mouse (29 actions until Vera found the text size, 2 clicks in mc). A door in the bar?
 4. Construct: a click on a window always goes into it? Two users expected that.
 5. `docs/rig.md` describes `tools/rig`, which is in no commit. Delete the page?
 6. Does the daily judge go on?
