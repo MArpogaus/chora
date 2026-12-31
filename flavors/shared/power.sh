@@ -2,8 +2,8 @@
 # The power menu of every look: the launcher in menu mode with the
 # prompt Power and four words, Lock, Log out, Restart and Shut down (German
 # with a German locale), and the action of the one that you choose. Log out,
-# Restart and Shut down end the programs, so each asks once, with Cancel
-# first: Return alone keeps the session. A word as the argument skips the
+# Restart and Shut down end the programs, so each says that unsaved work will
+# be lost and asks once, with Cancel first: Return alone keeps the session. A word as the argument skips the
 # menu and the question: lock, logout, restart or shutdown. Log out ends
 # chora where chora-session runs it, which then ends the login; elsewhere the
 # session in XDG_SESSION_ID, else all sessions of the user. Lock ends
@@ -24,10 +24,10 @@
 #                 foreground until the person unlocks, and with --ready-fd 1
 #                 it writes an empty line when the screen is locked
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
-de*) lock="Sperren" logout="Abmelden" restart="Neustart" shutdown="Herunterfahren" prompt="Ausschalten  " cancel="Abbrechen" nolock="Sperren fehlgeschlagen" unlocked="Der Bildschirm ist nicht gesperrt."
+de*) lock="Sperren" logout="Abmelden" restart="Neustart" shutdown="Herunterfahren" prompt="Ausschalten  " cancel="Abbrechen" lost="Nicht Gespeichertes geht verloren." nolock="Sperren fehlgeschlagen" unlocked="Der Bildschirm ist nicht gesperrt."
     norestart="Neustart nicht möglich" noshutdown="Herunterfahren nicht möglich"
     refused="Das System hat es abgelehnt. Vielleicht ist noch jemand angemeldet, oder es wird gerade etwas installiert." ;;
-*) lock="Lock" logout="Log out" restart="Restart" shutdown="Shut down" prompt="Power  " cancel="Cancel" nolock="Cannot lock the screen" unlocked="The screen is not locked."
+*) lock="Lock" logout="Log out" restart="Restart" shutdown="Shut down" prompt="Power  " cancel="Cancel" lost="Unsaved work will be lost." nolock="Cannot lock the screen" unlocked="The screen is not locked."
     norestart="Cannot restart" noshutdown="Cannot shut down"
     refused="The system refused it. Maybe someone else is logged in, or something is being installed." ;;
 esac
@@ -69,7 +69,8 @@ keep_locked() {
 ask() {
     question=$1
     shift
-    printf '%s\n' "$@" | ${CHORA_MENU:-fuzzel} --dmenu --prompt "$question" --lines $# --width 20
+    width=$((${#question} > 18 ? ${#question} + 2 : 20))
+    printf '%s\n' "$@" | ${CHORA_MENU:-fuzzel} --dmenu --prompt "$question" --lines $# --width "$width"
 }
 choice=$1
 if [ -z "$choice" ]; then
@@ -81,7 +82,7 @@ if [ -z "$choice" ]; then
     "$shutdown") choice=shutdown ;;
     *) exit 0 ;;
     esac
-    [ "$choice" = lock ] || [ "$(ask "$row?  " "$cancel" "$row")" = "$row" ] || exit 0
+    [ "$choice" = lock ] || [ "$(ask "$lost $row?  " "$cancel" "$row")" = "$row" ] || exit 0
 fi
 case $choice in
 lock)
