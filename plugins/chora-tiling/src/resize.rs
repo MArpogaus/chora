@@ -67,8 +67,6 @@ impl Tiling {
             let from = [x, y, w, h];
             Resize::new(&id, Edges::nearest(from, point), from, point)
         });
-        self.wm.held_by_hand(&id);
-        self.settle_size(&id, true);
         self.wm.focus(&id);
         self.relayout()
     }
@@ -110,7 +108,6 @@ impl Tiling {
         };
         let middle = [0, 1].map(|axis| f64::from(to[axis]) + f64::from(size[axis]) / 2.0);
         self.wm.set_size(id, size);
-        self.settle_size(id, true);
         self.wm.place(id, to, middle);
         if !resize.ends_with(Some(size)) {
             self.resize = Some(resize);

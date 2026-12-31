@@ -63,7 +63,7 @@ impl Tiling {
         if let Some(parent) = new.parent.filter(|p| self.wm.has(p)) {
             self.wm.float_over(&new.surface, &parent);
         } else if new.fixed {
-            self.wm.float_fixed(&new.surface);
+            self.wm.set_floating(&new.surface, true);
         }
     }
 
@@ -77,19 +77,7 @@ impl Tiling {
         parent: Option<&str>,
         fixed: bool,
     ) -> bool {
-        let moves = self.float_new(surface, parent, fixed) | self.wm.set_size(surface, size);
-        self.settle_size(surface, false);
-        moves
-    }
-
-    /// The size that a window answered with counts as the one that it was
-    /// asked for: asked for it again it would go back and forth between two
-    /// sizes that are on the way.
-    pub(crate) fn settle_size(&mut self, surface: &str, by_hand: bool) {
-        let settled = self.wm.settled(surface, by_hand);
-        if let (Some(size), Some(sent)) = (settled, self.sent.get_mut(surface)) {
-            sent.size = Some(size);
-        }
+        self.float_new(surface, parent, fixed) | self.wm.set_size(surface, size)
     }
 
     /// A window that gets its parent before it shows for the first time
@@ -98,17 +86,16 @@ impl Tiling {
     /// first picture. One that shows already stays where the person has it.
     fn float_new(&mut self, surface: &str, parent: Option<&str>, fixed: bool) -> bool {
         let shows = |[w, h]: [i32; 2]| w > 0 && h > 0;
-        if self.wm.committed(surface).is_some_and(shows) {
+        let seen = self.wm.committed(surface).is_some_and(shows);
+        if seen || self.wm.floats(surface) != Some(false) {
             return false;
         }
-        let tiles = self.wm.floats(surface) == Some(false);
         match parent.filter(|parent| self.wm.has(parent)) {
-            Some(parent) if tiles => self.wm.float_over(surface, parent),
-            Some(parent) => self.wm.opened_by(surface, parent),
-            None if fixed => self.wm.float_fixed(surface),
+            Some(parent) => self.wm.float_over(surface, parent),
+            None if fixed => self.wm.set_floating(surface, true),
             None => return false,
         }
-        tiles
+        true
     }
 
     /// Does what the book says, in order. A detached window of tiling
