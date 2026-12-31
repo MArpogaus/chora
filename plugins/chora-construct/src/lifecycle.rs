@@ -26,29 +26,8 @@ impl Construct {
         let done = self.created(created, free);
         self.settle_plain(changes)?;
         done?;
-        self.keys_for_new(created)?;
         self.overview_follows()?;
         self.list_follows()
-    }
-
-    /// A new window came as a pane and the camera is in no window, while
-    /// a window of a pane has the keyboard from a press. A child of that
-    /// window (a dialog with an xdg parent at its first commit) gets the
-    /// keyboard, as a new window takes it in the other looks; any other
-    /// new pane gives it back to the walk (D116). A focus of another
-    /// window manager, of the launcher or of a window that the camera
-    /// flies into stays.
-    fn keys_for_new(&mut self, created: &Created) -> Result<(), ClientError> {
-        let surface = created.surface.as_str();
-        let pane = (self.panes.iter()).any(|p| p.window() == Some(surface));
-        let pressed = (self.core_focus.as_deref()).filter(|f| *f != surface && self.own_window(f));
-        let dialog = pressed.is_some() && created.parent.as_deref() == pressed;
-        let stays = dialog || self.chat_types || !pane || self.inside().is_some();
-        if stays || pressed.is_none() {
-            return Ok(());
-        }
-        self.walk_keys = true;
-        self.rt.conn.apply(crate::modes::the_keyboard_to_the_look())
     }
 
     /// A surface lost its parent and owner: an own window leaves the
@@ -1407,13 +1386,12 @@ pub(crate) mod tests {
         );
     }
 
-    /// kit7-a2 (D116): a press on the window of a pane gives it the
-    /// keyboard; a new window that comes as a pane without a flight takes
-    /// the keyboard back to the walk, as a new window takes it in the
-    /// other looks, so that Tab opens the window list and no key goes to
-    /// the window pointed at before.
+    /// A press on the window of a pane gives it the keyboard, with a frame
+    /// and a mark that show it (D116). An unrelated window that opens then,
+    /// on its own or late, leaves the keyboard there: the person is in the
+    /// middle of a word, and the walk took the rest of it.
     #[test]
-    fn a_new_pane_takes_the_keyboard_back_to_the_walk_after_a_press() {
+    fn a_new_pane_leaves_the_keyboard_with_the_pressed_window() {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "press-then-new");
         surface(&core.model(), "s1");
@@ -1434,10 +1412,10 @@ pub(crate) mod tests {
         surface(&core.model(), "s2");
         construct.event(created("s2", None)).unwrap();
         assert!(Driven(&mut construct).has("s2"));
-        assert_eq!(last(), Some(None), "the new pane gives no surface the keys");
-        construct.event(focus_changed(None)).unwrap();
+        assert_eq!(last(), Some(Some("s1".into())), "nobody took the keys");
+        assert_eq!(construct.window_in_use().as_deref(), Some("s1"));
         let focus = construct.state().unwrap()["focus"].clone();
-        assert_eq!(focus, serde_json::json!({"holder": NAME}), "the walk");
+        assert_eq!(focus["surface"], "s1");
     }
 
     /// kit7-a2, rc-1 (D116): a window that the pressed window opens as its
@@ -1592,9 +1570,9 @@ pub(crate) mod tests {
     }
 
     /// A new pane that is the child of a window other than the pressed
-    /// one is no child of it: the keys go back to the walk.
+    /// one is no child of it: the keys stay with the pressed one (D116).
     #[test]
-    fn a_child_of_another_window_gives_the_keyboard_to_the_walk() {
+    fn a_child_of_another_window_leaves_the_keyboard_with_the_pressed_one() {
         let core = FakeCore::start();
         let mut construct = flavor(&core, "press-then-other-child");
         for id in ["s1", "s2"] {
@@ -1615,11 +1593,11 @@ pub(crate) mod tests {
         surface(&core.model(), "s3");
         construct.event(created_child("s3", "s2")).unwrap();
         let last = core.model().lock().unwrap().focuses.last().cloned();
-        assert_eq!(last, Some(None));
+        assert_eq!(last, Some(Some("s1".into())));
     }
 
     /// A new pane leaves the keyboard where another window manager put
-    /// it: the construct takes it only from its own window.
+    /// it.
     #[test]
     fn a_new_pane_leaves_a_foreign_focus() {
         let core = FakeCore::start();
