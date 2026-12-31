@@ -25,6 +25,7 @@ mod pointer;
 mod press;
 mod resize;
 mod restart;
+mod size;
 mod startup;
 mod state;
 mod surfaces;
@@ -138,8 +139,9 @@ const LEAVE_MS: f64 = 500.0;
 const LEAVE_SAFETY: Duration = Duration::from_secs(8);
 
 /// The events of the core that the plugin handles.
-const EVENTS: [&str; 30] = [
+const EVENTS: [&str; 31] = [
     chora_kit::system::EVENT,
+    "assistant.ready",
     "client.connected",
     "client.disconnected",
     "surface.created",
@@ -255,6 +257,8 @@ struct Drag {
     /// the time of its last move.
     speed: [f64; 2],
     moved_at: Instant,
+    /// The window was maximized at the press.
+    loose: bool,
 }
 
 /// Puts Help and Support into the entries of the switcher: first while it
@@ -353,6 +357,8 @@ pub struct Wm {
     panel: panel::Panel,
     /// The open context menu, and the work area of its output.
     context: Option<(crate::popup::Popup, Rect)>,
+    /// The factor of the text size in which the open parts show.
+    sized: f64,
     /// The window of the open system menu.
     sys_window: Option<String>,
     /// The client names of the looks that take a window, as of the last
@@ -371,6 +377,10 @@ pub struct Wm {
     panels: Vec<Panel>,
     /// Those of the other desktops.
     away: Vec<away::Away>,
+    /// The monitors that were there.
+    monitors: chora_kit::wm::lodging::Monitors,
+    /// The area of the last screen that went, while none is there.
+    last_area: Option<Rect>,
     /// When a taskbar that hides itself slides away.
     hide_at: Option<Instant>,
     /// The tab of Display Properties when it last closed, as XP keeps it.
@@ -399,6 +409,8 @@ pub struct Wm {
     /// The windows of clients before a restart, by surface, until they
     /// show again.
     kept: HashMap<String, restart::KeptWindow>,
+    /// The model as the nodes have it, for the instance after a crash.
+    written: restart::Model,
     /// Which surfaces are xp's windows, and where they came from
     /// (`kit::wm::book`).
     book: chora_kit::wm::Book,
@@ -673,8 +685,9 @@ enum Call {
     },
     /// Raises a window and focuses it, like a click on its task button.
     Activate {
-        /// The surface.
-        surface: String,
+        /// The surface; without one xp takes the keyboard, for its topmost
+        /// window or for its desktop.
+        surface: Option<String>,
     },
     /// Restarts the plugin, like Restart in the Turn Off dialog.
     Restart,
@@ -721,11 +734,18 @@ struct StartMenu {
     open: bool,
 }
 
-/// Parameters of `xp.minimize`, `xp.restore` and `xp.activate`.
+/// Parameters of `xp.minimize` and `xp.restore`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ForSurface {
     surface: String,
+}
+
+/// Parameters of `xp.activate`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Activate {
+    surface: Option<String>,
 }
 
 /// Parameters of `xp.turn_to`.
@@ -748,7 +768,7 @@ fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
             surface: parse::<ForSurface>(params)?.surface,
         },
         "activate" => Call::Activate {
-            surface: parse::<ForSurface>(params)?.surface,
+            surface: parse::<Activate>(params)?.surface,
         },
         "restart" => Call::Restart,
         chora_desk::talk::TOPIC => Call::Desk(parse(params)?),
@@ -817,34 +837,40 @@ fn dropped_on(frame: Rect, area: Rect, point: [i32; 2], grab: [i32; 2]) -> Optio
     (apart(0) || apart(1)).then(|| [point[0] - grab[0], point[1] - grab[1]])
 }
 
-/// The place of a frame of a width whose title bar was dropped at a point
+/// The place of a frame of a width with a title bar of a height that was dropped at a point
 /// of an output with the area `area`: the middle of the title bar under
 /// the point, at least a part of the title bar inside the area, and the
 /// frame right of `icons` pixels of desktop icons on the left of the
 /// area, so the title bar never lands over an icon label.
-pub(crate) fn dropped_at(area: Rect, width: i32, [px, py]: [i32; 2], icons: i32) -> [i32; 2] {
+pub(crate) fn dropped_at(
+    area: Rect,
+    [width, title]: [i32; 2],
+    [px, py]: [i32; 2],
+    icons: i32,
+) -> [i32; 2] {
     let [ax, ay, ..] = area;
     let [x, y] = reachable(
-        [
-            ax + px - width / 2,
-            ay + py - decoration::Frame::Window.title() / 2,
-        ],
-        width,
+        [ax + px - width / 2, ay + py - title / 2],
+        [width, title],
         area,
     );
     let x = if icons == 0 { x } else { x.max(ax + icons) };
     [x, y]
 }
 
-/// The place of a frame of a width that XP keeps in reach: at least a
+/// The place of a frame of a width, with a title bar of a height, that XP
+/// keeps in reach: at least a
 /// part of the title bar inside the area, and the title bar above the
 /// bottom edge of the area, which is the top of the taskbar.
-pub(crate) fn reachable([x, y]: [i32; 2], width: i32, [ax, ay, aw, ah]: Rect) -> [i32; 2] {
+pub(crate) fn reachable(
+    [x, y]: [i32; 2],
+    [width, title]: [i32; 2],
+    [ax, ay, aw, ah]: Rect,
+) -> [i32; 2] {
     let keep = 64;
     [
         x.max(ax + keep - width).min(ax + (aw - keep).max(0)),
-        y.max(ay)
-            .min(ay + (ah - decoration::Frame::Window.title()).max(0)),
+        y.max(ay).min(ay + (ah - title).max(0)),
     ]
 }
 
@@ -1430,13 +1456,13 @@ mod tests {
     fn a_dropped_window_has_its_title_bar_under_the_drop_point() {
         let area = [-262_144, -262_144, 1280, 770];
         let title = decoration::Frame::Window.title();
-        let at = dropped_at(area, 228, [700, 400], 0);
+        let at = dropped_at(area, [228, title], [700, 400], 0);
         assert_eq!(at, [-262_144 + 586, -262_144 + 400 - title / 2]);
-        let corner = dropped_at(area, 228, [-500, -500], 0);
+        let corner = dropped_at(area, [228, title], [-500, -500], 0);
         assert_eq!(corner, [-262_144 + 64 - 228, -262_144]);
-        let far = dropped_at(area, 228, [5000, 5000], 0);
+        let far = dropped_at(area, [228, title], [5000, 5000], 0);
         assert_eq!(far, [-262_144 + 1280 - 64, -262_144 + 770 - title]);
-        let over_icons = dropped_at(area, 228, [100, 300], 168);
+        let over_icons = dropped_at(area, [228, title], [100, 300], 168);
         assert_eq!(over_icons, [-262_144 + 168, -262_144 + 300 - title / 2]);
     }
 
@@ -1446,12 +1472,18 @@ mod tests {
     fn a_title_bar_out_of_reach_comes_back_above_the_taskbar() {
         let area = [0, 0, 1280, 770];
         let title = decoration::Frame::Window.title();
-        assert_eq!(reachable([100, 773], 228, area), [100, 770 - title]);
-        assert_eq!(reachable([100, 5000], 228, area), [100, 770 - title]);
-        assert_eq!(reachable([100, -40], 228, area), [100, 0]);
-        assert_eq!(reachable([-900, 300], 228, area), [64 - 228, 300]);
-        assert_eq!(reachable([2000, 300], 228, area), [1280 - 64, 300]);
-        assert_eq!(reachable([100, 300], 228, area), [100, 300]);
+        assert_eq!(
+            reachable([100, 773], [228, title], area),
+            [100, 770 - title]
+        );
+        assert_eq!(
+            reachable([100, 5000], [228, title], area),
+            [100, 770 - title]
+        );
+        assert_eq!(reachable([100, -40], [228, title], area), [100, 0]);
+        assert_eq!(reachable([-900, 300], [228, title], area), [64 - 228, 300]);
+        assert_eq!(reachable([2000, 300], [228, title], area), [1280 - 64, 300]);
+        assert_eq!(reachable([100, 300], [228, title], area), [100, 300]);
     }
 
     /// The drag that goes with a window carries the speed of the pointer:
@@ -1474,12 +1506,10 @@ mod tests {
             parse_call("start_menu", serde_json::json!({"open": true})),
             Ok(Call::StartMenu { open: true })
         ));
-        for method in ["minimize", "restore", "activate"] {
+        for method in ["minimize", "restore"] {
             let call = parse_call(method, serde_json::json!({"surface": "s1"})).expect(method);
             match call {
-                Call::Minimize { surface }
-                | Call::Restore { surface }
-                | Call::Activate { surface } => assert_eq!(surface, "s1"),
+                Call::Minimize { surface } | Call::Restore { surface } => assert_eq!(surface, "s1"),
                 _ => panic!("{method} parsed as another call"),
             }
         }
@@ -1491,6 +1521,14 @@ mod tests {
             parse_call("turn_to", serde_json::json!({"desktop": 2})),
             Ok(Call::TurnTo { desktop: 2 })
         ));
+    }
+
+    #[test]
+    fn activate_names_a_window_or_none() {
+        for named in [Some("s1"), None] {
+            let call = parse_call("activate", serde_json::json!({"surface": named}));
+            assert!(matches!(call, Ok(Call::Activate { surface }) if surface.as_deref() == named));
+        }
     }
 
     /// The cube has four faces.

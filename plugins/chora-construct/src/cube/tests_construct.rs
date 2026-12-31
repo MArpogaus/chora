@@ -1596,6 +1596,7 @@ fn back_to_the_start_shows_the_cube_in_the_middle() {
         z: 400.0,
         yaw: 1.5,
         pitch: 0.2,
+        y: 0.0,
     };
     construct.act(crate::config::Own::Home);
     assert_eq!(construct.target(), start);
@@ -1885,6 +1886,7 @@ fn free_window(surface: &str, app: &str) -> chora_kit::wm::Created {
         token: None,
         asked: false,
         parent: None,
+        fixed: false,
     }
 }
 
@@ -2196,6 +2198,37 @@ fn a_cube_open_levels_a_camera_that_looks_down() {
     construct.pose.pitch = 0.3;
     construct.open_cube(2, false).unwrap();
     assert_eq!(construct.target().pitch, 0.0, "the camera stays tilted");
+}
+
+/// A step of the walk still runs when the person steps in with Return: the
+/// camera arrives before the face all the same, not beside it.
+#[test]
+fn a_step_in_during_a_step_of_the_walk_arrives_at_the_face() {
+    let (mut construct, _core, _lines) = on_core("step-in-stride", cube_core(json!([])));
+    chora_kit::clock::set(Some(0.0));
+    with_cube(&mut construct);
+    stepped_back(&mut construct);
+    let runs_until = |construct: &mut Construct, from: i32, to: i32| {
+        for ms in (from..=to).step_by(16) {
+            chora_kit::clock::set(Some(f64::from(ms)));
+            construct.animation_frame().unwrap();
+        }
+    };
+    runs_until(&mut construct, 16, 4000);
+    construct.stride_press("a", crate::config::Own::Left);
+    construct.stride_release("a");
+    runs_until(&mut construct, 4016, 4100);
+    assert!(construct.stride.is_some(), "the step runs");
+    let by = crate::modes::By::Person;
+    construct.mode_act(Act::StepIn, by).unwrap();
+    runs_until(&mut construct, 4116, 8000);
+    let home = construct.cube.as_ref().unwrap().home;
+    let (at, face) = (construct.pose, home);
+    assert!(
+        (at.x - face.x).hypot(at.z - face.z) < 0.01,
+        "the camera stands at {at:?}, the face shows from {face:?}"
+    );
+    chora_kit::clock::set(None);
 }
 
 /// A cube open while a glide runs must not jump the camera: the picture

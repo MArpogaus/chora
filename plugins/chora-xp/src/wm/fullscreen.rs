@@ -85,6 +85,30 @@ impl Wm {
         self.menu_output() != Some(screen.output.as_str())
             && top.is_some_and(|w| w.fullscreen.is_some() && !under_a_dialog(w))
     }
+
+    /// Tells the HUD host which screens a window on the full screen covers,
+    /// when that changed, so that its figure does not lie over a film.
+    pub(super) fn tell_covered(&mut self) {
+        let covered: Vec<String> = (self.screens.iter())
+            .filter(|screen| self.covered(screen))
+            .map(|screen| screen.output.clone())
+            .collect();
+        if self.panel.covered_told.as_ref() == Some(&covered) {
+            return;
+        }
+        let event = chora_kit::hud::look_covered_event(&covered);
+        self.panel.covered_told = match self
+            .rt
+            .conn
+            .call::<_, serde_json::Value>("events.emit", event)
+        {
+            Ok(_) => Some(covered),
+            Err(err) => {
+                chora_kit::runtime::report(super::NAME, &err);
+                None
+            }
+        };
+    }
 }
 
 #[cfg(test)]

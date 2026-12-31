@@ -38,6 +38,9 @@
 #                rows that it gets, as a product that adds a program to a launcher
 #   PERSONA_CHECK  1: act.py runs tests/persona/check.py after each action
 #                (written to the env file, so the driver need not export it)
+#   PERSONA_STAND_INS  all: mousepad is a stand-in also where the machine has
+#                it, for a test of the stand-in (default: a person meets the
+#                real editor, and the stand-in only without it)
 #   CHORA_BIN    the directory with the binaries (default: target/debug); a
 #                snapshot is fine, the session gives chora-xp its theme
 #                (CHORA_XP_THEME) for the xp of a cube too
@@ -241,6 +244,9 @@ mkdir -p "$dir/pictures" "$dir/Documents" "$dir/Music"
 printf '#!/bin/sh\necho "%s"\n' "$dir/pictures" >"$fakes/xdg-user-dir"
 chmod +x "$fakes/xdg-user-dir"
 chmod +x "$fakes/xdg-open" "$fakes/swaylock" "$fakes/mousepad" "$fakes/persona-probe" "$fakes/notify-send" "$fakes/loginctl" "$fakes/systemctl" "$fakes/wpctl" "$fakes/grim"
+if [[ ${PERSONA_STAND_INS:-} != all ]] && command -v mousepad >/dev/null; then
+    rm "$fakes/mousepad"
+fi
 while read -r name hud; do
     ln -sfn "$hud" "$dir/data/chora/huds/$name"
 done < <("$repo/tests/hud-folders.sh")
@@ -254,7 +260,7 @@ if has_flavor tiling; then
     export CHORA_FLAVOR_DIR=$repo/flavors/tiling
 fi
 export CHORA_XP_THEME=$repo/flavors/xp/theme
-export XDG_PICTURES_DIR=$dir/pictures XDG_DOCUMENTS_DIR=$dir/Documents XDG_MUSIC_DIR=$dir/Music
+export XDG_PICTURES_DIR=$dir/pictures XDG_DOCUMENTS_DIR=${XDG_DOCUMENTS_DIR:-$dir/Documents} XDG_MUSIC_DIR=$dir/Music
 case ${LC_ALL:-${LANG:-C}} in C | POSIX) export LANG=C.UTF-8 ;; esac
 export CHORA_TEST_ACCEPT_INJECTED_KEYS=${CHORA_TEST_ACCEPT_INJECTED_KEYS:-1}
 unset DBUS_SESSION_BUS_ADDRESS

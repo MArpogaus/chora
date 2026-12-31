@@ -5,6 +5,7 @@ use super::{
     BTreeMap, ClientError, Command, Construct, LIST, LIST_ROWS, Look, NAME, NodeKind, PropsUpdate,
     Query, Value, create, hud,
 };
+use chora_kit::zoom;
 
 impl Construct {
     /// The window list over the scrim (construct HUD spec, section 5):
@@ -43,7 +44,9 @@ impl Construct {
             rows.into_iter().skip(first).take(LIST_ROWS).collect();
         let language = Language::of_session();
         let count = rows_count(found, language, giving);
-        let out = [self.lens.w, self.lens.h];
+        let need = crate::command::list_needs(shown.len());
+        let zoom = zoom::fitting(self.zoom(), need, self.room(1.0));
+        let out = self.room(zoom);
         let thumb = self.thumb_shader.clone();
         let mut commands = Vec::new();
         if !self
@@ -113,6 +116,7 @@ impl Construct {
             ));
         }
         commands.extend(self.label_commands());
+        zoom::enlarge(&mut commands, LIST, zoom);
         self.rt.conn.apply(commands)?;
         self.draw_modes()
     }
@@ -181,6 +185,18 @@ impl Construct {
             }
             None => now,
         }
+    }
+
+    /// How many times its own size the glass over the space shows, by the
+    /// text size of the person. The names under the panes take it too.
+    pub(crate) fn zoom(&self) -> f64 {
+        self.settings.value.common.system.appearance.zoom()
+    }
+
+    /// The size of the output in the units of a glass that shows `zoom`
+    /// times its own size.
+    pub(crate) fn room(&self, zoom: f64) -> [f64; 2] {
+        [self.lens.w / zoom, self.lens.h / zoom]
     }
 
     /// What the elements over the space draw with.
@@ -282,6 +298,10 @@ impl Construct {
         self.face_card = None;
         self.face_place = None;
         self.doors.stale = true;
+        self.hints.stale = true;
+        if self.cube.is_some() {
+            self.draw_modes()?;
+        }
         if self.list.is_some() {
             self.draw_list(true)?;
         }
@@ -359,6 +379,7 @@ impl Construct {
             }
             self.help_now = crate::config::Now {
                 window,
+                screens: self.rests.screens(),
                 gone: crate::config::Now::gone(&self.connected_clients()?),
                 ..crate::config::Now::default()
             };
@@ -560,7 +581,7 @@ impl Construct {
         } else {
             "Construct · walking"
         };
-        let model = crate::command::HelpModel {
+        let mut model = crate::command::HelpModel {
             groups: &groups,
             query: &query,
             sel: self.help_sel,
@@ -570,8 +591,23 @@ impl Construct {
             or: "or".into(),
             note: Word::OnlyNow.text(language).to_owned(),
             footer,
+            row: crate::command::KEY_ROW,
         };
-        let out = [self.lens.w, self.lens.h];
+        let (wanted, whole) = (self.zoom(), self.room(1.0));
+        let fitting = |s: &mut Self, model: &crate::command::HelpModel<'_>| {
+            s.fitted(|s| {
+                zoom::largest(wanted, |zoom| {
+                    let out = whole.map(|side| side / zoom);
+                    crate::command::help_fits(&s.styled(), model, out)
+                })
+            })
+        };
+        let mut zoom = fitting(self, &model)?;
+        if zoom < wanted {
+            model.row = crate::command::KEY_ROW_LEAST;
+            zoom = fitting(self, &model)?;
+        }
+        let out = self.room(zoom);
         let mut commands = Vec::new();
         if !self.rt.conn.query(&format!("id:{}", hud::HELP))?.is_empty() {
             commands.push(Command::Remove {
@@ -582,6 +618,7 @@ impl Construct {
         commands.extend(
             self.fitted(|s| crate::command::help(&s.styled(), &model, (hud::HELP, NAME), out))?,
         );
+        zoom::enlarge(&mut commands, hud::HELP, zoom);
         if fresh {
             commands.push(crate::panes::update(
                 hud::HELP,
@@ -636,9 +673,15 @@ fn close_word(query: &str, language: chora_kit::words::Language) -> String {
 }
 
 impl Construct {
-    /// Whether the start card shows: the floor is empty and nothing else
-    /// takes the screen.
+    /// Whether the start card shows: the floor is empty, nothing else takes
+    /// the screen, and no other client has a window, which the list of the
+    /// windows would show (F11).
     pub(crate) fn shows_start(&self) -> bool {
+        self.start_card.others == 0 && self.floor_is_empty()
+    }
+
+    /// Whether the floor is empty and nothing else takes the screen.
+    fn floor_is_empty(&self) -> bool {
         self.active
             && !self.overlay
             && self.output.is_some()
@@ -651,6 +694,28 @@ impl Construct {
             && self.launcher_window.is_none()
     }
 
+    /// The command that removes the node `id`, if it is there.
+    fn removal(&mut self, id: &str) -> Result<Vec<Command>, ClientError> {
+        let there = !self.rt.conn.query(&format!("id:{id}"))?.is_empty();
+        let to = None;
+        let id = id.into();
+        Ok(there
+            .then_some(Command::Remove { id, to })
+            .into_iter()
+            .collect())
+    }
+
+    /// Counts the windows of other clients while the floor is empty, and
+    /// answers whether the start card shows.
+    fn start_wanted(&mut self) -> Result<bool, ClientError> {
+        self.start_card.others = if self.floor_is_empty() {
+            self.windows()?.len()
+        } else {
+            0
+        };
+        Ok(self.shows_start())
+    }
+
     /// The start card made anew when it appears or its output changes,
     /// faded out when it stops showing. It stands in the middle of what an
     /// open chat leaves.
@@ -658,8 +723,9 @@ impl Construct {
         use crate::{config::Own, start};
         use chora_kit::actions::System;
         use chora_kit::words::Language;
-        let wanted = self.shows_start();
+        let wanted = self.start_wanted()?;
         let out = [self.chat.unwrap_or(self.lens.w), self.lens.h];
+        let zoom = zoom::fitting(self.zoom(), start::NEEDS, out);
         if !wanted {
             self.start_card.hover = None;
             if std::mem::take(&mut self.start_card.up) {
@@ -680,18 +746,7 @@ impl Construct {
         ];
         let help = self.help_chord();
         let hovered = self.start_card.hover;
-        let mut commands = Vec::new();
-        if !self
-            .rt
-            .conn
-            .query(&format!("id:{}", start::START))?
-            .is_empty()
-        {
-            commands.push(Command::Remove {
-                id: start::START.into(),
-                to: None,
-            });
-        }
+        let mut commands = self.removal(start::START)?;
         commands.extend(self.fitted(|s| {
             let model = start::Model {
                 words: &words,
@@ -699,8 +754,9 @@ impl Construct {
                 help: help.clone(),
                 hovered,
             };
-            start::draw(&s.styled(), &model, out)
+            start::draw(&s.styled(), &model, out.map(|side| side / zoom))
         })?);
+        zoom::enlarge(&mut commands, start::START, zoom);
         if !again {
             commands.push(crate::panes::update(
                 start::START,
@@ -780,6 +836,7 @@ impl Construct {
         }
         let words = faces::words(Language::of_session(), &name, &health);
         let centre = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
+        let zoom = self.zoom();
         let mut commands = Vec::new();
         if !self
             .rt
@@ -793,8 +850,10 @@ impl Construct {
             });
         }
         commands.extend(self.fitted(|s| {
+            let [centre, out] = [centre, out].map(|at| at.map(|side| side / zoom));
             faces::draw(&s.styled(), &words, health == Health::Starting, centre, out)
         })?);
+        zoom::enlarge(&mut commands, faces::CARD, zoom);
         commands.push(crate::panes::update(
             faces::CARD,
             PropsUpdate {
@@ -826,6 +885,7 @@ mod tests {
             z: 0.0,
             yaw: 0.0,
             pitch: 0.0,
+            y: 0.0,
         }
         .forward();
         assert_eq!(super::side(forward, [0.0, 1500.0]), "ahead");

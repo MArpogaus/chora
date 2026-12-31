@@ -7,9 +7,9 @@ use crate::adopt::follows_buffer;
 
 use super::{
     BTreeMap, ClientError, Command, Construct, Content, FOCUS, FOG, FRONT, InputMode, LOOK, Lens,
-    MIRROR_SCALE, MIRRORS, NAME, NodeKind, PANE_MAX, PANE_MIN, PANES, POSE, Pane, PaneFile,
-    PropsUpdate, RpcError, SKY, SPACE, ToplevelState, Transform, Uniform, WINDOWS, overlay_id,
-    space, unique,
+    MIRROR_SCALE, MIRRORS, NAME, NodeKind, OutputInfo, PANE_MAX, PANE_MIN, PANES, POSE, Pane,
+    PaneFile, PropsUpdate, RpcError, SKY, SPACE, ToplevelState, Transform, Uniform, WINDOWS,
+    overlay_id, space, unique,
 };
 
 /// What the effects of the panes and their mirror images show: the
@@ -19,6 +19,9 @@ use super::{
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PaneLook {
     pub focus: Option<String>,
+    /// The pane in focus is only the one that Return flies into: the keys
+    /// walk.
+    pub ahead: bool,
     pub fog: [f64; 3],
     pub accent: [f64; 3],
     pub gloss: f64,
@@ -107,17 +110,21 @@ pub(crate) fn shadow_w(lift: f64, yaw: f64) -> f64 {
 }
 
 /// The effect of a pane: pane.frag over its layer, with the fog, the
-/// accent and whether the pane has the focus, and the haze distance.
+/// accent and whether the pane has the focus, and the haze distance. The
+/// line round a pane that is only ahead is quieter than the one round the
+/// window that has the keyboard.
 pub(crate) fn pane_effect(shader: &str, look: &PaneLook, focused: bool) -> ShaderEffect {
     let [r, g, b] = look.accent;
+    let line = match (focused, look.ahead) {
+        (false, _) => 0.0,
+        (true, true) => QUIET,
+        (true, false) => 1.0,
+    };
     ShaderEffect {
         shader: shader.into(),
         uniforms: BTreeMap::from([
             ("fog".into(), vec3(look.fog)),
-            (
-                "edge".into(),
-                Uniform::Vector(vec![r, g, b, if focused { 1.0 } else { 0.0 }]),
-            ),
+            ("edge".into(), Uniform::Vector(vec![r, g, b, line])),
             ("reach".into(), Uniform::Float(look.reach)),
             (
                 "fade".into(),
@@ -126,6 +133,10 @@ pub(crate) fn pane_effect(shader: &str, look: &PaneLook, focused: bool) -> Shade
         ]),
     }
 }
+
+/// The line round the pane ahead, of the one round the window with the
+/// keyboard.
+const QUIET: f64 = 0.35;
 
 /// The haze of a pane in the distance: it starts at half of the
 /// leash radius, so the neighbours of a pane in the walk keep their
@@ -225,11 +236,6 @@ pub(crate) fn mirror_size(size: [f64; 2]) -> [f64; 2] {
     size.map(|s| (s / MIRROR_SCALE).ceil())
 }
 
-/// Asks the window to fill a pane of `size`.
-pub(crate) fn configure(surface: &str, size: [f64; 2]) -> Command {
-    sized(surface, size, vec![ToplevelState::Maximized])
-}
-
 /// Asks the window for a size and its `states`.
 pub(crate) fn sized(surface: &str, size: [f64; 2], states: Vec<ToplevelState>) -> Command {
     #[allow(clippy::cast_possible_truncation, reason = "clamped to PANE_MAX")]
@@ -286,6 +292,8 @@ impl Construct {
     /// again as a pane that moves is (sh-89).
     pub(crate) fn resize_pane(&mut self, i: usize, scale: f64) -> Result<(), ClientError> {
         let grown = |s: f64| (s * scale).round().clamp(PANE_MIN, PANE_MAX);
+        let source = self.panes[i].source.clone();
+        self.loose.remove(&source);
         self.size_pane(i, self.panes[i].size.map(grown))
     }
 
@@ -296,39 +304,103 @@ impl Construct {
     pub(crate) fn full_screen(&mut self, surface: &str, on: bool) -> Result<(), ClientError> {
         let own = |p: &Pane| p.attached && p.window() == Some(surface);
         let Some(i) = self.panes.iter().position(own) else {
-            return Ok(());
+            return self.hidden_full_screen(surface, on);
         };
-        let pane = &self.panes[i];
-        let size = if on {
-            self.full.entry(surface.into()).or_insert(pane.size);
-            [self.lens.w, self.lens.h]
+        let (name, size) = (self.panes[i].name.clone(), self.panes[i].size);
+        let off_the_seat = self.size_off_the_seat(&name).copied();
+        let to = if on {
+            let before = off_the_seat.unwrap_or(size);
+            self.full.entry(surface.into()).or_insert(before);
+            self.size_of_its_screen(surface)
         } else {
-            self.full.remove(surface).unwrap_or(pane.size)
+            (self.full.remove(surface)).unwrap_or(off_the_seat.unwrap_or(size))
         };
-        let kept = self.seated(&pane.name).then_some(pane.size);
-        self.size_pane(i, kept.unwrap_or(size))
+        let Some(before) = self.size_off_the_seat(&name) else {
+            return self.size_pane(i, to);
+        };
+        *before = to;
+        self.size_pane(i, size)
+    }
+
+    /// As [`Self::full_screen`], for a window that found no room and has no
+    /// pane yet: a program may wait for the answer.
+    fn hidden_full_screen(&mut self, surface: &str, on: bool) -> Result<(), ClientError> {
+        if !self.hidden.iter().any(|h| h == surface) {
+            return Ok(());
+        }
+        let whole = [self.lens.w, self.lens.h];
+        if on {
+            self.full.insert(surface.into(), whole);
+        } else {
+            self.full.remove(surface);
+        }
+        let asks = self.asks_to_fill(surface, whole);
+        self.rt.conn.apply(vec![asks])
     }
 
     /// Asks the window to fill its pane of `size`, in full screen where it
     /// asked for that.
-    pub(crate) fn asks_to_fill(&self, surface: &str, size: [f64; 2]) -> Command {
-        let state = if self.full.contains_key(surface) {
+    /// A dialog chooses its size on its own.
+    pub(crate) fn asks_to_fill(&mut self, surface: &str, size: [f64; 2]) -> Command {
+        let full = self.full.contains_key(surface);
+        let own_size = !full && self.loose.contains(surface);
+        let fills = if full {
             ToplevelState::Fullscreen
         } else {
             ToplevelState::Maximized
         };
-        sized(surface, size, vec![state])
+        let mut states = Vec::new();
+        if !own_size {
+            states.push(fills);
+        }
+        if self.lit_window.as_deref() == Some(surface) {
+            states.push(ToplevelState::Activated);
+        }
+        if own_size {
+            return Command::Configure {
+                surface: surface.into(),
+                size: None,
+                states,
+            };
+        }
+        self.asked_sizes.insert(surface.into(), size);
+        sized(surface, size, states)
+    }
+
+    /// Tells the window that has the keyboard that it is the active one, and
+    /// the one before that it is not: a program draws itself pale without.
+    /// The size is the one it was asked for last, which its buffer may not
+    /// have yet. A window on its way to a face has the size of the face.
+    pub(crate) fn light_the_window(&mut self) -> Result<(), ClientError> {
+        let typed = self.core_focus.as_ref().filter(|_| self.keys_with_pane());
+        let now = typed.filter(|s| self.own_window(s)).cloned();
+        if now == self.lit_window {
+            return Ok(());
+        }
+        let before = std::mem::replace(&mut self.lit_window, now.clone());
+        let mut commands = Vec::new();
+        for surface in [before, now].into_iter().flatten() {
+            let pane = |p: &Pane| p.attached && p.window() == Some(&surface);
+            let at = self.panes.iter().position(pane);
+            if let Some(i) = at.filter(|i| self.lands_now(*i).is_none()) {
+                let asked = self.asked_sizes.get(&surface).copied();
+                let size = asked.unwrap_or(self.panes[i].size);
+                commands.push(self.asks_to_fill(&surface, size));
+            }
+        }
+        self.rt.conn.try_apply(commands).map(drop)
     }
 
     /// Gives the pane `i` a size, and its window with it.
-    fn size_pane(&mut self, i: usize, size: [f64; 2]) -> Result<(), ClientError> {
+    pub(crate) fn size_pane(&mut self, i: usize, size: [f64; 2]) -> Result<(), ClientError> {
         self.panes[i].size = size;
         let pane = &self.panes[i];
         let mut commands = self.placed(pane);
-        if let Some(surface) = pane.window().filter(|_| pane.attached) {
-            commands.push(self.asks_to_fill(surface, size));
+        let window = (pane.window().filter(|_| pane.attached)).map(str::to_owned);
+        if let Some(surface) = window {
+            commands.push(self.asks_to_fill(&surface, size));
             if self.flown.as_ref().is_some_and(|f| f.surface == surface) {
-                commands.push(self.snap_place(size, surface));
+                commands.push(self.snap_place(size, &surface));
             }
         }
         commands.extend(self.note_words(Some(i))?);
@@ -383,7 +455,6 @@ impl Construct {
             return Ok(());
         }
         let [w, h] = output.size.map(f64::from);
-        let [x, y] = output.position.map(f64::from);
         let was = [self.lens.w, self.lens.h];
         self.lens = Lens::new(w, h);
         let root = overlay_id(&output.name);
@@ -416,6 +487,7 @@ impl Construct {
                 self.backs.clear();
                 commands.extend(self.styled().groups(NAME));
                 self.labels.clear();
+                self.sheets.clear();
                 self.start_card = crate::start::State::default();
             }
             Some(node) if node.parent.as_deref() != Some(root.as_str()) => {
@@ -423,8 +495,23 @@ impl Construct {
             }
             Some(_) => {}
         }
+        commands.extend(self.sized(output));
+        commands.extend(self.fit_the_output(was));
+        commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
+        commands.extend(self.launcher_place());
+        self.rt.conn.apply(commands)?;
+        self.draw_modes()?;
+        self.draw_sheet(false)?;
+        self.frame()
+    }
+
+    /// The claim and the sizes of the nodes of the space for the lens, on
+    /// `output`.
+    pub(crate) fn sized(&self, output: &OutputInfo) -> [Command; 5] {
+        let [w, h] = output.size.map(f64::from);
+        let [x, y] = output.position.map(f64::from);
         let claim = (!self.overlay).then_some([x, y, w, h]);
-        commands.extend([
+        [
             update(
                 NAME,
                 PropsUpdate {
@@ -462,13 +549,7 @@ impl Construct {
                     ..PropsUpdate::default()
                 },
             ),
-        ]);
-        commands.extend(self.fit_the_output(was));
-        commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
-        self.rt.conn.apply(commands)?;
-        self.draw_modes()?;
-        self.draw_sheet(false)?;
-        self.frame()
+        ]
     }
 
     /// After the output, of the size `was` before, got another one: each
@@ -481,17 +562,25 @@ impl Construct {
         if same(was, now) {
             return Vec::new();
         }
-        for before in self.full.values_mut().filter(|size| same(**size, was)) {
-            *before = now;
+        let rests = &self.rests;
+        for (surface, before) in &mut self.full {
+            if same(*before, was) && rests.screen_with(surface).is_none() {
+                *before = now;
+            }
         }
         let mut commands = Vec::new();
         for i in 0..self.panes.len() {
+            let name = self.panes[i].name.clone();
+            if let Some(size) = (self.size_off_the_seat(&name)).filter(|size| same(**size, was)) {
+                *size = now;
+            }
             let pane = &self.panes[i];
-            if let Some(surface) = pane.window()
+            if let Some(surface) = pane.window().map(str::to_owned)
                 && pane.attached
                 && same(pane.size, was)
+                && self.rests.screen_with(&surface).is_none()
             {
-                commands.push(self.asks_to_fill(surface, now));
+                commands.push(self.asks_to_fill(&surface, now));
                 self.panes[i].size = now;
             }
         }

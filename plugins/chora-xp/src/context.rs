@@ -67,6 +67,8 @@ pub enum Act {
     Month(u32),
     /// A position of the wallpaper in Display Properties, by index.
     Position(usize),
+    /// A font size in Display Properties, by index.
+    FontSize(usize),
     /// A color of the desktop in Display Properties.
     Color([u8; 3]),
     /// A row of the system menu of a window.

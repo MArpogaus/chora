@@ -25,6 +25,9 @@ const NEEDED: [&str; 8] = [
     "hud",
     "label",
 ];
+/// The contents of 0.9.0-rc.3 that are none any more: the notices, the urgent
+/// ones and the questions stand in the margin without a rule.
+const GONE: [&str; 3] = ["notify", "urgent", "confirm"];
 /// The most styles that one style can build on, in a row.
 const MAX_DEPTH: usize = 8;
 
@@ -216,6 +219,17 @@ pub struct Type {
 }
 
 impl Type {
+    /// This type with letters and lines of another height: `size` and
+    /// `line` times its own.
+    #[must_use]
+    pub fn times(&self, size: f64, line: f64) -> Self {
+        Self {
+            size: self.size * size,
+            line: self.line * line,
+            ..self.clone()
+        }
+    }
+
     /// The family of this type, as written in the style.
     pub fn family(&self) -> Option<&str> {
         self.style.family.as_deref()
@@ -401,6 +415,9 @@ pub struct Config {
     pub preset: String,
     /// Arrangements of the regions by name.
     pub presets: BTreeMap<String, Preset>,
+    /// The width of the output that the page shows on, once it is known.
+    #[serde(skip)]
+    pub room: Option<f64>,
 }
 
 impl Config {
@@ -419,6 +436,43 @@ impl Config {
         match self.theme() {
             Theme::Light => &self.themes.light,
             Theme::Dark => &self.themes.dark,
+        }
+    }
+
+    /// How many times its own size the text shows, by the text size of the
+    /// person: a line of the grid stays whole pixels, and on a narrow output
+    /// the text grows only while the margin column, which has the settings,
+    /// fits beside it.
+    pub fn zoom(&self) -> f64 {
+        let wanted = self.common.system.appearance.zoom();
+        if wanted <= 1.0 {
+            return 1.0;
+        }
+        let room = self
+            .room
+            .map_or(f64::MAX, |width| width / self.least_width());
+        let line = self.scale.baseline;
+        ((line * wanted.min(room)).floor() / line).max(1.0)
+    }
+
+    /// The least width of an output, at the size of the settings, that shows
+    /// the margin column beside a whole column of text, so that the lines of
+    /// the page and of its footer have room.
+    fn least_width(&self) -> f64 {
+        let (page, Scale { base, baseline, .. }) = (&self.page, &self.scale);
+        let ems = 2.0f64.mul_add(page.margin, 3.0f64.mul_add(page.gap, page.measure));
+        let column = self.regions.get(Region::Right).size;
+        ems.mul_add(*base, (4.0 + column) * baseline)
+    }
+
+    /// The scale in the text size of the person: every size of the page and
+    /// of its regions comes from it.
+    pub fn scale(&self) -> Scale {
+        let zoom = self.zoom();
+        Scale {
+            base: self.scale.base * zoom,
+            baseline: self.scale.baseline * zoom,
+            ..self.scale
         }
     }
 
@@ -461,8 +515,8 @@ impl Config {
             base,
             ratio,
             baseline,
-        } = self.scale;
-        let size = (style.size)
+        } = self.scale();
+        let size = (style.size.map(|size| size * self.zoom()))
             .or(style.em.map(|em| base * em))
             .unwrap_or_else(|| base * ratio.powi(style.step.unwrap_or(0)));
         if !(4.0..=512.0).contains(&size) {
@@ -525,6 +579,42 @@ impl Config {
 impl Settings for Config {
     fn system_mut(&mut self) -> Option<&mut chora_kit::system::System> {
         Some(&mut self.common.system)
+    }
+
+    /// A list of the file replaces the one of the default, so one of an
+    /// earlier version lacks what mc draws with today: the default gives it.
+    fn refuse(&mut self) -> Vec<String> {
+        let Ok(default) = serde_saphyr::from_str::<Self>(DEFAULT) else {
+            return Vec::new();
+        };
+        for (name, style) in default.styles {
+            if NEEDED.contains(&name.as_str()) {
+                self.styles.entry(name).or_insert(style);
+            }
+        }
+        let mut warnings = Vec::new();
+        let presets = self.presets.values_mut().map(|preset| &mut preset.rules);
+        for rules in presets.chain([&mut self.rules]) {
+            rules.retain(|rule| {
+                let name = rule.content.as_deref().unwrap_or_default();
+                let gone = GONE.contains(&name) && !self.contents.contains_key(name);
+                if gone {
+                    warnings.push(format!("chora-mc: a rule for {name} is dropped: {name} stands in the margin without one"));
+                } else if let Some(content) = default.contents.get(name) {
+                    (self.contents.entry(name.to_owned())).or_insert_with(|| content.clone());
+                }
+                !gone
+            });
+        }
+        let contents = &self.contents;
+        warnings.extend(self.common.drop_unfit("chora-mc", |_, action| {
+            let Action::Look(Look::Solo { content, .. }) = action else {
+                return None;
+            };
+            (GONE.contains(&content.as_str()) && !contents.contains_key(content))
+                .then(|| format!("{content} stands in the margin"))
+        }));
+        warnings
     }
 
     /// Both themes, so that a switch of the theme cannot fail.
@@ -660,8 +750,9 @@ mod tests {
         }
     }
 
-    /// The plugin reads the style of the margin labels, so a file without
-    /// it is refused with a message instead of panicking the plugin.
+    /// The plugin reads the style of the margin labels, so settings
+    /// without it are refused instead of panicking the plugin; a file
+    /// without it takes the one of the default.
     #[test]
     fn a_styles_map_without_the_label_style_is_refused() {
         let mut config = parse::<Config>(DEFAULT).unwrap();
@@ -781,9 +872,37 @@ mod tests {
         }
     }
 
+    /// The file that the docs show for the regions loads as it stands.
+    #[test]
+    fn the_example_of_the_docs_loads() {
+        let docs = chora_kit::testing::docs_page("configuration.md");
+        let from = docs.find("# ~/.config/chora/chora-mc.yaml").unwrap();
+        let example = docs[from..].split("```").next().unwrap();
+        let dir = chora_kit::testing::TempDir::new("chora-mc-docs");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("mc.yaml");
+        std::fs::write(&path, example).unwrap();
+        let file = chora_kit::settings::File::<Config>::load(path, DEFAULT).unwrap();
+        file.value.check().unwrap();
+    }
+
     #[test]
     fn one_binding_gives_the_same_system_action_in_every_look() {
         look::one_binding_gives_the_same_system_action::<Look>();
+    }
+
+    /// A person who updates from 0.9.0-rc.3 keeps the settings of its file.
+    #[test]
+    fn the_settings_file_of_0_9_0_rc_3_loads() {
+        let config: Config = chora_kit::testing::release_settings("chora-mc.yaml", DEFAULT);
+        assert_eq!(config.scale.base, 18.0, "as the file says");
+        let dir = chora_kit::testing::TempDir::new("chora-mc-solo");
+        let path = dir.path().join("mc.yaml");
+        let solo =
+            "scale: {base: 20}\nbindings:\n  Super+m: {solo: {content: notify, region: right}}\n";
+        std::fs::write(&path, solo).unwrap();
+        let file = chora_kit::settings::File::<Config>::load(path, DEFAULT).unwrap();
+        assert_eq!((file.broken(), file.value.scale.base), (None, 20.0));
     }
 
     /// A `settings.set` of a binding merges into the common settings that

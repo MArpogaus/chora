@@ -100,12 +100,8 @@ impl Resize {
     }
 
     /// The pointer moved to `point`; `min` is the smallest frame.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a rounded pointer delta in pixels"
-    )]
     pub fn pull(&mut self, point: [f64; 2], min: [i32; 2]) {
-        let delta = [0, 1].map(|axis| (point[axis] - self.start[axis]).round() as i32);
+        let delta = [0, 1].map(|axis| crate::zoom::whole((point[axis] - self.start[axis]).round()));
         let target = resized(self.from, self.edges, delta, min);
         self.due |= target != self.target;
         self.target = target;

@@ -16,6 +16,7 @@
 mod bus;
 mod card;
 mod config;
+mod kept;
 mod log;
 mod printer;
 
@@ -30,6 +31,7 @@ use crate::{
     bus::{Bus, DEFAULT, Ids, Life, Note, Reason, Request, Signal, StartError, next_id},
     card::{Card, Queue, Values},
     config::Config,
+    kept::Kept,
     printer::Printer,
 };
 use chora_draw::{
@@ -42,6 +44,7 @@ use chora_kit::{
     notice as kit_notice,
     runtime::{self, Plugin, Runtime},
     settings::{self, Store},
+    system, zoom,
 };
 use chora_scene::{
     Command, Event, OutputInfo,
@@ -215,10 +218,14 @@ struct Notify {
     values: Values,
     icons: Icons,
     bus: Option<Bus>,
+    /// When a server whose bus ended asks for the new one.
+    rejoin: Option<Instant>,
     ids: Ids,
     pending: Vec<Request>,
     queue: Queue,
     card: Option<(Note, Card)>,
+    /// The factor of the text size in which the card shows.
+    zoom: f64,
     /// When the card that fades out is taken away.
     leaving: Option<Instant>,
     /// The output and the box of the open chat of the HUD host, which the
@@ -230,6 +237,8 @@ struct Notify {
     looks: Looks,
     /// The view that prints the notices itself.
     printer: Printer,
+    /// The notices that come back after a crash.
+    kept: Kept,
 }
 
 impl Plugin for Notify {
@@ -281,6 +290,7 @@ impl Plugin for Notify {
                 self.printer.gone(&name);
                 self.after(&[])?
             }
+            event if system::changed(&event) && self.is_resized() => self.redraw()?,
             _ => Vec::new(),
         };
         self.apply(commands)
@@ -406,7 +416,6 @@ impl Notify {
         settings: settings::File<Config>,
     ) -> Result<Option<Self>, Box<dyn std::error::Error>> {
         let ids = Ids::default();
-        let bus = Bus::start(ids.clone());
         let mut rt = match Runtime::start(NAME, Vec::new(), EVENTS, Self::methods()) {
             Ok(rt) => rt,
             Err(err) if another_serves(&err) => {
@@ -417,11 +426,29 @@ impl Notify {
             }
             Err(err) => return Err(err.into()),
         };
+        let (kept, back) = Self::take_back(&mut rt, &ids)?;
+        let bus = Bus::start(ids.clone());
         let ready = json!({"event": READY, "data": {}});
         if let Err(err) = rt.conn.call::<_, Value>("events.emit", ready) {
             crate::log::log_warn!("{READY}: {err}");
         }
-        Ok(Some(Self::on(rt, bus, ids, (theme, values), settings)))
+        let mut notify = Self::on(rt, bus, ids, (theme, values), settings);
+        (notify.kept, notify.pending) = (kept, back);
+        Ok(Some(notify))
+    }
+
+    /// Removes the card of a server that died, and shows its notices without
+    /// an end again. They keep their ids, and a new notice gets another one,
+    /// so this comes before the first call of the bus.
+    fn take_back(rt: &mut Runtime<()>, ids: &Ids) -> Result<(Kept, Vec<Request>), ClientError> {
+        let last_run = rt.conn.take_kept()?;
+        let mut kept = Kept::default();
+        let notes = kept.back(&last_run);
+        if let Some(last) = notes.last() {
+            ids.fetch_max(last.id, std::sync::atomic::Ordering::Relaxed);
+        }
+        rt.conn.apply(kept.follow(notes.iter()))?;
+        Ok((kept, notes.into_iter().map(Request::Notify).collect()))
     }
 
     /// The plugin on a connection, with the outcome of taking the bus
@@ -455,14 +482,17 @@ impl Notify {
             values,
             icons: Icons::new(icons::THEMES),
             bus,
+            rejoin: None,
             ids,
             pending: Vec::new(),
             card: None,
+            zoom: 1.0,
             leaving: None,
             chat: None,
             question: None,
             looks: Looks::default(),
             printer: Printer::default(),
+            kept: Kept::default(),
         }
     }
 
@@ -512,11 +542,27 @@ impl Notify {
         self.theme.apply(&mut self.rt.conn, commands)
     }
 
-    /// The output that shows the card, and the largest scale of the
+    /// The factor of the text size of the person.
+    fn zoom(&self) -> f64 {
+        system::load_beside(self.settings.file()).appearance.zoom()
+    }
+
+    /// Whether the card shows in another text size than the settings say.
+    fn is_resized(&self) -> bool {
+        (self.zoom() - self.zoom).abs() > f64::EPSILON
+    }
+
+    /// The output that shows the card, in the units of the card, which
+    /// shows `zoom` times its own size, and the largest scale of the
     /// outputs: the output `on` of a card drawn again, else the one that
     /// the person works on.
-    fn output(&mut self, on: Option<&str>) -> Result<Option<(OutputInfo, f64)>, ClientError> {
-        let mut outputs = self.rt.outputs_in_use_first()?;
+    fn output(
+        &mut self,
+        on: Option<&str>,
+        zoom: f64,
+    ) -> Result<Option<(OutputInfo, f64)>, ClientError> {
+        let outputs = self.rt.outputs_in_use_first()?;
+        let mut outputs: Vec<_> = outputs.iter().map(|o| zoom::within(o, zoom)).collect();
         let scale = outputs.iter().map(|o| o.scale).fold(1.0, f64::max);
         outputs.sort_by_key(|o| Some(o.name.as_str()) != on);
         Ok(outputs.into_iter().next().map(|o| (o, scale)))
@@ -528,6 +574,28 @@ impl Notify {
         let poll = now + card::POLL;
         let due = self.queue.due().map_or(poll, |due| due.min(poll));
         self.leaving.map_or(due, |at| at.min(due))
+    }
+
+    /// Takes the name again when the session bus ended and came back, asked
+    /// for with `join` once a second: else each program would lose its
+    /// notices until the log out. Another server that was faster keeps it.
+    fn follow_bus(&mut self, now: Instant, join: impl FnOnce(Ids) -> Result<Bus, StartError>) {
+        let waits = self.rejoin.is_some_and(|at| now < at);
+        if waits || !self.bus.as_ref().is_some_and(Bus::is_lost) {
+            return;
+        }
+        match join(self.ids.clone()) {
+            Ok(bus) => {
+                crate::log::log_warn!("the session bus came back");
+                self.bus = Some(bus);
+                self.rejoin = None;
+            }
+            Err(err @ StartError::Taken) => {
+                crate::log::log_warn!("{err}, which stays its owner; only the plugins are served");
+                self.bus = None;
+            }
+            Err(StartError::Failed(_)) => self.rejoin = Some(now + Duration::from_secs(1)),
+        }
     }
 
     /// Takes the calls of the clients and closes an expired card.
@@ -545,6 +613,8 @@ impl Notify {
             }
         }
         signals.extend(self.queue.expire(now));
+        let kept = self.kept.follow(self.queue.all());
+        self.apply(kept)?;
         let mut commands = self.after(&signals)?;
         if self.leaving.is_some_and(|at| at <= now) {
             self.leaving = None;
@@ -626,7 +696,9 @@ impl Notify {
     /// The commands that create the card of a notification, on the output
     /// `on` when it is there.
     fn show(&mut self, note: Note, on: Option<&str>) -> Result<Vec<Command>, ClientError> {
-        let Some((output, scale)) = self.output(on)? else {
+        let zoom = self.zoom();
+        self.zoom = zoom;
+        let Some((output, scale)) = self.output(on, zoom)? else {
             return Ok(Vec::new());
         };
         self.theme.set_scale(scale);
@@ -638,7 +710,7 @@ impl Notify {
             .into_iter()
             .flatten()
             .filter(|(on, _)| *on == output.name)
-            .map(|(_, rect)| *rect)
+            .map(|(_, rect)| rect.map(|side| zoom::units(side, zoom)))
             .collect();
         let card = Card::new(
             &mut self.theme,
@@ -647,7 +719,8 @@ impl Notify {
             &self.values,
             (&output, corner, &taken),
         );
-        let commands = card.create(&mut self.theme);
+        let mut commands = card.create(&mut self.theme);
+        zoom::enlarge(&mut commands, card::GROUP, zoom);
         self.card = Some((note, card));
         Ok(commands)
     }
@@ -711,6 +784,7 @@ const EVENTS: &[&str] = &[
     CHAT,
     QUESTION,
     LOOK,
+    system::EVENT,
 ];
 
 /// The method that does what a click on the card does, by id.
@@ -776,6 +850,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         {
             runtime::dispatch(&mut notify, event)?;
         }
+        notify.follow_bus(clock::now(), Bus::start);
         notify.step(clock::now())?;
     }
 }
@@ -792,7 +867,7 @@ fn load_assets(dir: &Path, cache: &Path) -> Result<(Theme, Values), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bus::tests::{KillOnDrop, connect, private_bus};
+    use crate::bus::tests::{KillOnDrop, bus_at, connect, private_bus};
     use std::sync::{Arc, Mutex};
 
     fn cache(test: &str) -> chora_kit::testing::TempDir {
@@ -852,6 +927,101 @@ mod tests {
         Notify::on(rt, bus, ids, assets, settings)
     }
 
+    /// The ids and the titles of the notices of a server, by id.
+    fn said(notify: &Notify) -> Vec<String> {
+        let notes = notify.queue.all();
+        let mut said: Vec<_> = notes.map(|n| format!("{} {}", n.id, n.summary)).collect();
+        said.sort();
+        said
+    }
+
+    /// A server that dies while a notice shows leaves its card behind. The
+    /// next one takes it away and shows the notices without an end again,
+    /// with their ids; the others had their time.
+    #[test]
+    fn a_new_server_shows_the_notices_of_the_one_that_died() {
+        let dir = cache("died");
+        std::fs::create_dir_all(&dir).unwrap();
+        let core = chora_kit::testing::FakeCore::start();
+        core.model().lock().unwrap().selects = true;
+        core.outputs_by(|| {
+            json!([{"name": "laptop", "position": [0, 0], "size": [1920, 1080], "scale": 1.0,
+                "camera": {}, "work_area": [0, 0, 1920, 1080], "in_use": true}])
+        });
+        let start = || {
+            let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+            let assets = load_assets(&assets, &dir.join("cache")).expect("the assets load");
+            let file = dir.join("chora-notify.yaml");
+            let settings = settings::File::<Config>::load(file, config::DEFAULT).unwrap();
+            let (mut rt, ids) = (core.runtime(NAME), Ids::default());
+            let (kept, back) = Notify::take_back(&mut rt, &ids).unwrap();
+            let mut notify = Notify::on(rt, Err(StartError::Taken), ids, assets, settings);
+            (notify.kept, notify.pending) = (kept, back);
+            notify.step(clock::now()).unwrap();
+            notify
+        };
+        let show = |notify: &mut Notify, summary: &str, expire_ms: i32| {
+            let call = json!({"summary": summary, "expire_ms": expire_ms});
+            let id = notify.method(kit_notice::SHOW, call).expect("an id")["id"].clone();
+            notify.step(clock::now()).unwrap();
+            id
+        };
+        let mut first = start();
+        show(&mut first, "The disk is full", 0);
+        show(&mut first, "Battery low", 0);
+        show(&mut first, "Saved", 4000);
+        assert_eq!(
+            said(&first),
+            ["1 The disk is full", "2 Battery low", "3 Saved"]
+        );
+        drop(first);
+        assert!(
+            chora_kit::testing::has(&core.model(), card::GROUP),
+            "the card stays"
+        );
+        for _ in 0..3 {
+            let mut next = start();
+            assert_eq!(said(&next), ["1 The disk is full", "2 Battery low"]);
+            assert_eq!(show(&mut next, "Another", 4000), json!(3), "a free id");
+            let card = next.card.as_ref().expect("a card");
+            assert!(
+                chora_kit::testing::has(&core.model(), card::GROUP),
+                "{:?}",
+                card.0
+            );
+        }
+        assert!(
+            said(&start()).is_empty(),
+            "a notice does not end the server for ever"
+        );
+    }
+
+    /// A server that dies before it shows its first card, for example since
+    /// a notice makes it fail there, leaves the notices to the next one.
+    #[test]
+    fn a_server_that_dies_at_its_start_loses_no_notice() {
+        let core = chora_kit::testing::FakeCore::start();
+        core.model().lock().unwrap().selects = true;
+        let note = Note {
+            id: 7,
+            icon: String::new(),
+            summary: "The disk is full".into(),
+            body: String::new(),
+            actions: Vec::new(),
+            life: crate::bus::Life::UntilClosed,
+            urgent: true,
+        };
+        let mut first = core.runtime::<()>(NAME);
+        let told = Kept::default().follow([&note].into_iter());
+        first.conn.apply(told).unwrap();
+        drop(first);
+        let back = || {
+            let mut rt = core.runtime(NAME);
+            Notify::take_back(&mut rt, &Ids::default()).unwrap().1.len()
+        };
+        assert_eq!([back(), back(), back(), back()], [1, 1, 1, 0]);
+    }
+
     /// A notify on a private session bus whose name it owns.
     fn on_private_bus(tag: &str) -> Option<(Notify, KillOnDrop)> {
         let (address, daemon) = private_bus()?;
@@ -860,6 +1030,39 @@ mod tests {
         assert!(bus.is_ok(), "the name is free");
         let notify = on_fake_core(tag, bus, ids);
         Some((notify, daemon))
+    }
+
+    /// The session bus ends and comes back at the same address: a program
+    /// reaches the server again, and the count of the ids goes on.
+    #[test]
+    fn a_bus_that_comes_back_gets_its_server_back() {
+        let dir = cache("bus-back");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = format!("unix:path={}", dir.join("bus").display());
+        let Some((_, daemon)) = bus_at(&at) else {
+            return;
+        };
+        let ids = Ids::default();
+        let bus = Bus::on(connect(&at), ids.clone());
+        let mut notify = on_fake_core("bus-back-notify", bus, ids);
+        let joins = |ids| Bus::on(connect(&at), ids);
+        notify.follow_bus(clock::now(), |_| panic!("the bus is there"));
+        drop(daemon);
+        let end = Instant::now() + Duration::from_secs(10);
+        while !notify.bus.as_ref().unwrap().is_lost() {
+            assert!(Instant::now() < end, "the end of the bus is not seen");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let now = clock::now();
+        notify.follow_bus(now, |_| Err(StartError::Failed("no bus".into())));
+        notify.follow_bus(now, |_| panic!("asked twice within a second"));
+        std::fs::remove_file(dir.join("bus")).unwrap();
+        let (_, _daemon) = bus_at(&at).unwrap();
+        notify.follow_bus(now + Duration::from_secs(1), joins);
+        assert!(!notify.bus.as_ref().unwrap().is_lost());
+        let other = Bus::on(connect(&at), Ids::default());
+        assert_eq!(other.err(), Some(StartError::Taken), "the name is taken");
     }
 
     /// Another server owns the name on the bus, as mako when its
@@ -912,17 +1115,28 @@ mod tests {
         assert_eq!(ends(&signals).collect::<Vec<_>>(), [end]);
     }
 
+    /// The plugin without a bus on a fake core with some outputs.
+    fn on_outputs(tag: &str, outputs: impl Fn() -> Value + Send + Sync + 'static) -> Notify {
+        let dir = cache(tag);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let core = chora_kit::testing::FakeCore::start();
+        core.outputs_by(outputs);
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let assets = load_assets(&assets, &dir.join("cache")).expect("the assets load");
+        let settings =
+            settings::File::<Config>::load(dir.join("chora-notify.yaml"), config::DEFAULT).unwrap();
+        let (rt, taken) = (core.runtime(NAME), Err(StartError::Taken));
+        Notify::on(rt, taken, Ids::default(), assets, settings)
+    }
+
     /// A notice shows on the screen that the person works on when it comes,
     /// and stays there while they go on to another one.
     #[test]
     fn a_notice_shows_on_the_screen_in_use_and_stays_there() {
-        let dir = cache("in-use");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let core = chora_kit::testing::FakeCore::start();
         let used = Arc::new(Mutex::new("monitor"));
         let told = Arc::clone(&used);
-        core.outputs_by(move || {
+        let mut notify = on_outputs("in-use", move || {
             let output = |name: &str, x: i32| {
                 json!({"name": name, "position": [x, 0], "size": [1920, 1080], "scale": 1.0,
                     "camera": {}, "work_area": [x, 0, 1920, 1080],
@@ -930,12 +1144,6 @@ mod tests {
             };
             json!([output("laptop", 0), output("monitor", 1920)])
         });
-        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-        let assets = load_assets(&assets, &dir.join("cache")).expect("the assets load");
-        let settings =
-            settings::File::<Config>::load(dir.join("chora-notify.yaml"), config::DEFAULT).unwrap();
-        let (rt, taken) = (core.runtime(NAME), Err(StartError::Taken));
-        let mut notify = Notify::on(rt, taken, Ids::default(), assets, settings);
         let on = |notify: &Notify| notify.card.as_ref().map(|(_, c)| c.output().to_owned());
         (notify.method(kit_notice::SHOW, json!({"summary": "Saved"}))).expect("an id");
         notify.step(Instant::now()).unwrap();
@@ -943,6 +1151,36 @@ mod tests {
         *used.lock().unwrap() = "laptop";
         notify.redraw().unwrap();
         assert_eq!(on(&notify).as_deref(), Some("monitor"), "it stays");
+    }
+
+    /// The notice shows in the text size of the person, in its corner and
+    /// clear of the chat, whose box is told in the pixels of the output; a
+    /// new size takes the open notice too.
+    #[test]
+    fn a_notice_shows_in_the_text_size_of_the_person() {
+        let mut notify = on_outputs("text-size", || {
+            json!([{"name": "X", "position": [0, 0], "size": [1366, 768], "scale": 1.0,
+                "camera": {}, "work_area": [0, 0, 1366, 768]}])
+        });
+        (notify.method(kit_notice::SHOW, json!({"summary": "Saved"}))).expect("an id");
+        notify.step(Instant::now()).unwrap();
+        let ends = |notify: &Notify, zoom: f64| {
+            let [x, y, w, h] = notify.card.as_ref().unwrap().1.rect().map(f64::from);
+            [(x + w) * zoom, (y + h) * zoom]
+        };
+        let [right, _] = ends(&notify, 1.0);
+        let file = notify.settings.file().to_owned();
+        system::set_beside(&file, "appearance.text_size", json!(150)).unwrap();
+        let event = system::changed_event("appearance.text_size", &json!(150));
+        let told = Event::Emitted {
+            event: system::EVENT.into(),
+            client: "choractl".into(),
+            data: event["data"].clone(),
+        };
+        notify.event(told).unwrap();
+        let [grown, _] = ends(&notify, 1.5);
+        assert!((1.0..60.0).contains(&(right - grown)), "{right} {grown}");
+        assert_eq!(notify.theme.scale(), 1.5, "its picture is sharp");
     }
 
     /// The film of 12-24, 22.3 s: a take lasts longer than its film, and the card of the saved

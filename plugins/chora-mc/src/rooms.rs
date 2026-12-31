@@ -59,13 +59,16 @@ impl Mc {
     /// while no card shows there (rv9ka-1).
     pub(crate) fn foot_room(&self) -> f64 {
         let config = &self.settings.value;
-        config.regions.get(Region::Footer).size * config.scale.baseline
+        config.regions.get(Region::Footer).size * config.scale().baseline
     }
 
-    /// Where the header ends at the right: a baseline before the pill, or
-    /// at the output width `width` when the host draws none.
-    pub(crate) fn header_end(&self, width: f64) -> f64 {
-        let baseline = self.settings.value.scale.baseline;
+    /// Where the header of a page ends at the right: a baseline before the
+    /// pill, or at the output width `width` when the host draws none there.
+    pub(crate) fn header_end(&self, name: &str, width: f64) -> f64 {
+        if !self.at_home_on_main(name) {
+            return width;
+        }
+        let baseline = self.settings.value.scale().baseline;
         (self.rooms.pill_left).map_or(width, |left| left - baseline)
     }
 
@@ -81,7 +84,7 @@ impl Mc {
     /// Where the text of the page that shows ends at the right: a card
     /// beyond it stands in the margin column.
     fn page_right(&self) -> Option<f64> {
-        let [x, _, w, _] = self.geometry(self.current.as_deref()?)?.text;
+        let [x, _, w, _] = self.geometry(self.main_page()?)?.text;
         Some(x + w)
     }
 
@@ -90,7 +93,7 @@ impl Mc {
     /// tells mc only after it (`assistant.chat`), so the node is the truth
     /// of the moment, and the event comes later (sh-50).
     fn chat_drawn(&mut self) -> Result<bool, ClientError> {
-        let Some(output) = self.output.as_ref().map(|o| o.name.clone()) else {
+        let Some(output) = self.main_output().map(|o| o.name.clone()) else {
             return Ok(false);
         };
         let nodes: Vec<Value> =
@@ -123,7 +126,7 @@ impl Mc {
     /// rect is output-local already (rmm3-1); a card is at the foot by its
     /// bottom in the lower third, and its room is clamped to a third (rmm3-2).
     pub(crate) fn read_rooms(&mut self) -> Result<Rooms, ClientError> {
-        let Some(output) = self.output.clone() else {
+        let Some(output) = self.main_output().cloned() else {
             return Ok(self.rooms);
         };
         let [width, height] = output.size.map(f64::from);
@@ -314,7 +317,7 @@ mod tests {
         mc.learn_rooms().unwrap();
         let cut = cut_unseen(&mc, &want);
         assert!(cut.is_empty(), "lines cut with no card: {}", cut.join(", "));
-        let (h, b) = (720.0, mc.settings.value.scale.baseline);
+        let (h, b) = (720.0, mc.settings.value.scale().baseline);
         for (scene, panel, n) in want {
             let [_, top, _, height] = mc.geometry(scene).unwrap().text;
             assert!(top + height + b >= h - mc.foot_room(), "{scene} ends short");
@@ -343,7 +346,7 @@ mod tests {
         let hit = format!("{}-hit", crate::layout::more_id("boil"));
         mc.click(&hit, [0.0; 2], false).unwrap();
         assert!(!more_shows(mc, "boil"), "a click on the mark goes on");
-        let steps = mc.scroll["boil"] / mc.settings.value.scale.baseline;
+        let steps = mc.scroll["boil"] / mc.settings.value.scale().baseline;
         assert!(steps > 0.0 && steps.fract() == 0.0, "whole lines: {steps}");
     }
 

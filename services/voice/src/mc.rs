@@ -39,6 +39,8 @@ const DOT_SIZE: i32 = 12;
 /// The corner of the dot and its distance from it.
 pub type Place = (Corner, [i32; 2]);
 
+/// What the thread of the HUD shows or emits.
+#[derive(Clone)]
 pub enum Report {
     /// The state of the agent: `state`, `task`, `said` and `muted`; with a `name`,
     /// that of a sub-agent such as the coder.
@@ -222,6 +224,8 @@ impl Reporter {
         if hud {
             let line = keys_line(keys.as_ref());
             self.question(Some(&question_text(&prompt, &detail, &line)));
+        } else {
+            self.question(None);
         }
         let mut data = json!({"id": id.to_string(), "prompt": prompt, "detail": detail});
         if !hud {

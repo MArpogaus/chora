@@ -26,6 +26,7 @@ use crate::{
     theme::{Picture, Rect, Theme},
 };
 use chora_draw::theme::Layer;
+use chora_kit::zoom;
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, text_meta};
 
 /// The face of dialogs.
@@ -1056,6 +1057,9 @@ pub struct Dialog {
     size: [i32; 2],
     /// The top-left corner of the frame in scene coordinates.
     origin: [i32; 2],
+    /// How many times its own size it shows: the text size of the person,
+    /// or less where it would not fit.
+    zoom: f64,
     content: Content,
     /// It has the keyboard: it is on top, and no window is active.
     active: bool,
@@ -1102,6 +1106,7 @@ impl Dialog {
             frame,
             size,
             origin: [x + (w - ow) / 2, (y + (h - oh) / 2).max(y)],
+            zoom: 1.0,
             active: true,
             close_hot: false,
             down: None,
@@ -1123,10 +1128,58 @@ impl Dialog {
         format!("{}-{part}", self.prefix)
     }
 
-    /// The top-left corner of the client area in the scene.
-    pub fn client(&self) -> [i32; 2] {
-        let [x, y] = self.frame.client();
+    /// The point of the scene at a point of the client area.
+    pub fn point(&self, [x, y]: [i32; 2]) -> [i32; 2] {
+        let [left, top] = self.frame.client();
+        let [x, y, ..] = zoom::pixels([x + left, y + top, 0, 0], self.zoom);
         [self.origin[0] + x, self.origin[1] + y]
+    }
+
+    /// Takes the text size of the person as far as it fits a work area. It
+    /// moves only as much as it must to stay whole in the area.
+    pub fn grow(&mut self, zoom: f64, area: Rect) {
+        let room = [f64::from(area[2]), f64::from(area[3])];
+        self.zoom = zoom::fitting(zoom, self.outer().map(f64::from), room);
+        let [left, top, w, h] = area;
+        let [x, y, width, height] = self.frame();
+        self.origin = [
+            x.min(left + w - width).max(left),
+            y.min(top + h - height).max(top),
+        ];
+    }
+
+    /// Takes the text size of the person before it opens, in the middle of
+    /// a work area.
+    pub fn open_at(&mut self, zoom: f64, area: Rect) {
+        if zoom > 1.0 {
+            self.grow(zoom, area);
+            let ([x, y, w, h], [_, _, ow, oh]) = (area, self.frame());
+            self.origin = [x + (w - ow) / 2, (y + (h - oh) / 2).max(y)];
+        }
+    }
+
+    /// The mesh of an effect on the dialog, from the pixels of the scene
+    /// into the units of its group.
+    pub fn bend(&self, commands: &mut [Command]) {
+        zoom::bend(commands, &self.prefix, self.zoom);
+    }
+
+    /// The update that puts the dialog at its place, in its size.
+    pub fn place(&self) -> Command {
+        Command::Update {
+            id: self.prefix.clone(),
+            props: self.placed(),
+        }
+    }
+
+    /// The place of the group, the corner of the shadow, and its size.
+    fn placed(&self) -> PropsUpdate {
+        let shadow = zoom::pixels([SHADOW, 0, 0, 0], self.zoom)[0];
+        let corner = self.origin.map(|side| f64::from(side - shadow));
+        PropsUpdate {
+            transform: Some(zoom::at(corner, self.zoom)),
+            ..PropsUpdate::default()
+        }
     }
 
     /// The group of the dialog: raise it with a move to the end.
@@ -1138,8 +1191,10 @@ impl Dialog {
     /// shadow, and its size: the frame with its shadow, so that a layer of
     /// the group holds the whole dialog, as for the effects.
     pub fn layer(&self) -> ([f64; 2], [f64; 2]) {
-        let [x, y] = self.origin.map(|n| f64::from(n - SHADOW));
-        ([x, y], decoration::area(self.outer()))
+        let shadow = zoom::pixels([SHADOW, 0, 0, 0], self.zoom)[0];
+        let [x, y] = self.origin.map(|n| f64::from(n - shadow));
+        let size = decoration::area(self.outer());
+        ([x, y], size.map(|side| side * self.zoom))
     }
 
     /// Creates the frame, the title and the close button, and shows a
@@ -1156,7 +1211,7 @@ impl Dialog {
                 id: self.prefix.clone(),
                 kind: NodeKind::Group,
                 parent: parent.into(),
-                props: PropsUpdate::at(shadowed(self.origin, -1)),
+                props: self.placed(),
             },
             image("frame", PropsUpdate::default()),
             image(
@@ -1267,8 +1322,10 @@ impl Dialog {
 
     /// A point of the scene in the client area.
     fn in_client(&self, position: [f64; 2]) -> [i32; 2] {
-        let [left, top] = self.client();
-        let [x, y] = crate::theme::pixel(position);
+        let [left, top] = self.frame.client();
+        let [x, y] = self.origin.map(f64::from);
+        let at = [position[0] - x, position[1] - y];
+        let [x, y] = crate::theme::pixel(at.map(|side| side / self.zoom));
         [x - left, y - top]
     }
 
@@ -1286,6 +1343,7 @@ impl Dialog {
     /// The frame of the dialog in the scene.
     pub fn frame(&self) -> Rect {
         let [w, h] = self.outer();
+        let [_, _, w, h] = zoom::pixels([0, 0, w, h], self.zoom);
         [self.origin[0], self.origin[1], w, h]
     }
 
@@ -1305,7 +1363,8 @@ impl Dialog {
             reason = "a rounded pointer delta in pixels"
         )]
         let moved = [ox + (px - sx).round() as i32, oy + (py - sy).round() as i32];
-        self.place(crate::wm::reachable(moved, self.outer()[0], area))
+        let title = zoom::pixels([Frame::Window.title(), 0, 0, 0], self.zoom)[0];
+        self.move_to(crate::wm::reachable(moved, [self.frame()[2], title], area))
     }
 
     /// Moves the dialog, when it is not there already, to where all of it
@@ -1313,18 +1372,15 @@ impl Dialog {
     pub fn keep_inside(&mut self, area: Rect, by: [i32; 2]) -> Vec<Command> {
         let [x, y, w, h] = self.frame();
         let [x, y, ..] = crate::window::inside([x + by[0], y + by[1], w, h], area);
-        self.place([x, y])
+        self.move_to([x, y])
     }
 
-    fn place(&mut self, origin: [i32; 2]) -> Vec<Command> {
+    fn move_to(&mut self, origin: [i32; 2]) -> Vec<Command> {
         if origin == self.origin {
             return Vec::new();
         }
         self.origin = origin;
-        vec![Command::Update {
-            id: self.prefix.clone(),
-            props: PropsUpdate::at(shadowed(origin, -1)),
-        }]
+        vec![self.place()]
     }
 
     /// The release of the button: what was clicked, if the pointer is
@@ -1548,6 +1604,41 @@ pub mod tests {
         assert_eq!(dialog.origin[1], 0);
         dialog.drag([350.0, 5000.0], [0, 0, 800, 570]);
         assert_eq!(dialog.origin[1], 570 - Frame::Window.title());
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// The dialogs kept their size in a large text size; a click then has
+    /// to find the control where it shows.
+    #[test]
+    fn a_dialog_takes_the_text_size_and_stays_on_the_screen() {
+        let (mut theme, cache) = theme("grown");
+        let area = [0, 0, 1366, 723];
+        let mut dialog = Dialog::new("t", "Title", [394, 420], area);
+        dialog.open_at(1.5, area);
+        let outer = FRAME.outer([394, 420]).map(|side| side * 3 / 2);
+        let [x, y, w, h] = dialog.frame();
+        assert_eq!([w, h], outer);
+        assert_eq!([x, y], [(1366 - w) / 2, (723 - h) / 2]);
+        let page = Page {
+            body: None,
+            controls: vec![Control::push("ok", "OK", [300, 380])],
+        };
+        dialog.create(&mut theme, "root", page);
+        let on = dialog.point([310, 390]).map(f64::from);
+        let shadow = f64::from(SHADOW);
+        let corner = dialog.placed().transform.unwrap().apply(shadow, shadow);
+        assert_eq!(corner, (f64::from(x), f64::from(y)), "it shows there");
+        dialog.press(&mut theme, "xp-dlg-t-content-c-ok", on);
+        let (_, hit) = dialog.release(&mut theme, on);
+        assert!(matches!(hit, Some(Hit::Control(name, _)) if name == "ok"));
+        dialog.origin = [900, 500];
+        dialog.grow(1.0, area);
+        dialog.origin = [900, 500];
+        dialog.grow(1.5, area);
+        let [x, y, w, h] = dialog.frame();
+        assert_eq!([x + w, y + h], [1366, 723], "it moves only to stay whole");
+        dialog.grow(1.5, [0, 0, 500, 400]);
+        assert!((dialog.zoom - 1.0).abs() < 1e-9, "no smaller than its size");
         let _ = std::fs::remove_dir_all(cache);
     }
 

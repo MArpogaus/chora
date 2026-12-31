@@ -7,7 +7,7 @@
 use chora_kit::give;
 use chora_scene::{Binding, GivenGrab, ipc::PressState};
 
-use super::{Command, Wm};
+use super::{Command, Wm, screen};
 use crate::theme::pixel;
 
 /// The binding of the moves that a window asks for.
@@ -39,6 +39,7 @@ impl Wm {
         let Some(i) = self.index(surface) else {
             return commands;
         };
+        let loose = grab.is_none() && self.windows[i].maximized();
         if self.windows[i].fullscreen.is_some() {
             return commands;
         }
@@ -47,10 +48,13 @@ impl Wm {
             let point = [grab.point[0].clamp(0.0, w), grab.point[1].clamp(0.0, h)];
             self.windows[i].pos = pixel([position[0] - point[0], position[1] - point[1]]);
             commands.push(self.windows[i].place());
-        } else if self.windows[i].maximized() {
+        } else if loose {
             commands.extend(self.restore_under(i, position));
         }
         commands.extend(self.start_drag(surface, position));
+        if let Some(drag) = &mut self.drag {
+            drag.loose = loose;
+        }
         if let Some(springs) = grab.and_then(|grab| grab.wobble) {
             let origin = self.windows[i].origin();
             (self.effects.driver).take_springs(surface, origin, &springs);
@@ -72,6 +76,20 @@ impl Wm {
             commands.extend(w.style(&mut self.theme, active));
         }
         commands
+    }
+
+    /// A maximized window that a drag pulled off keeps its size of before,
+    /// unless the screen at `point`, where it lands, has no room for it.
+    pub(super) fn fit_loose(&mut self, surface: &str, point: [i32; 2]) -> Vec<Command> {
+        let area = screen::usable(self.screens.iter().find(|s| s.contains(point)));
+        let larger = |i: &usize| {
+            let [w, h] = self.windows[*i].outer();
+            w > area[2] || h > area[3]
+        };
+        match self.index(surface).filter(larger) {
+            Some(i) => self.keep_inside(&[i], area),
+            None => Vec::new(),
+        }
     }
 }
 

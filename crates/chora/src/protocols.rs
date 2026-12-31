@@ -13,12 +13,13 @@ use chora_scene::{Event, SurfaceRequest};
 
 use smithay::{
     desktop::{
-        PopupKind, PopupManager, Window, layer_map_for_output, utils::with_surfaces_surface_tree,
+        PopupKind, PopupManager, Window, layer_map_for_output,
+        utils::{bbox_from_surface_tree, with_surfaces_surface_tree},
     },
     input::tablet::TabletSeatHandler,
     output::Output,
     reexports::wayland_server::{Resource, protocol::wl_surface::WlSurface},
-    utils::{Logical, Rectangle},
+    utils::{Logical, Point, Rectangle, Size},
     wayland::{
         compositor::{SurfaceData, with_states},
         foreign_toplevel_list::{ForeignToplevelListHandler, ForeignToplevelListState},
@@ -49,23 +50,39 @@ impl State {
     /// Tells plugins what a client asks for. A request before
     /// `surface.created` waits for it.
     pub fn request(&mut self, toplevel: &ToplevelSurface, request: SurfaceRequest) {
+        self.request_on(toplevel, request, None);
+    }
+
+    /// As [`Self::request`], with the output that the client names for its
+    /// full screen.
+    pub fn request_on(
+        &mut self,
+        toplevel: &ToplevelSurface,
+        request: SurfaceRequest,
+        output: Option<&smithay::reexports::wayland_server::protocol::wl_output::WlOutput>,
+    ) {
         let Some(surface) = self.surface_id(toplevel.wl_surface()) else {
             return;
         };
+        let output = output.and_then(Output::from_resource).map(|o| o.name());
+        let mut event = requested(surface.clone(), request, output);
+        if let Event::SurfaceRequested { asked, .. } = &mut event {
+            *asked &= self.lock.is_none();
+        }
         if self.announced(&surface) {
-            self.emit(&requested(surface, request));
+            self.emit(&event);
         } else {
             let queued = self.early_requests.entry(surface).or_default();
             if queued.len() < MAX_EARLY_REQUESTS {
-                queued.push(request);
+                queued.push(event);
             }
         }
     }
 
     /// Sends the requests that a client made before `surface.created`.
     pub fn send_early_requests(&mut self, surface: &str) {
-        for request in self.early_requests.remove(surface).unwrap_or_default() {
-            self.emit(&requested(surface.into(), request));
+        for event in self.early_requests.remove(surface).unwrap_or_default() {
+            self.emit(&event);
         }
     }
 
@@ -160,6 +177,7 @@ impl TabletSeatHandler for State {
 
 impl InputMethodHandler for State {
     fn new_popup(&mut self, surface: ImePopupSurface) {
+        self.place_candidates(&surface);
         if let Err(err) = self.popups.track_popup(PopupKind::from(surface)) {
             tracing::warn!(?err, "an input method popup failed");
         }
@@ -171,7 +189,9 @@ impl InputMethodHandler for State {
         }
     }
 
-    fn popup_repositioned(&mut self, _surface: ImePopupSurface) {}
+    fn popup_repositioned(&mut self, surface: ImePopupSurface) {
+        self.place_candidates(&surface);
+    }
 
     fn parent_geometry(&self, parent: &WlSurface) -> Rectangle<i32, Logical> {
         self.windows
@@ -180,6 +200,48 @@ impl InputMethodHandler for State {
             .map(Window::geometry)
             .unwrap_or_default()
     }
+}
+
+impl State {
+    /// Places the popup of an input method, as a list of candidates, at the
+    /// text cursor: under it, or above it where more of the popup fits, and
+    /// inside the area that the popups of the window have. Runs when the
+    /// cursor moves and when the popup commits, as with a longer list.
+    pub(crate) fn place_candidates(&self, popup: &ImePopupSurface) {
+        let Some(parent) = popup.get_parent() else {
+            return;
+        };
+        let origin = parent.location.loc;
+        let mut cursor = popup.text_input_rectangle();
+        cursor.loc -= origin;
+        let list = bbox_from_surface_tree(popup.wl_surface(), (0, 0));
+        let area = self.popup_area(&parent.surface);
+        let place = candidates_at(cursor, list.size, area);
+        popup.set_location(place - list.loc + origin);
+    }
+}
+
+/// The corner of a list of a size at a text cursor in an area, if one is
+/// known.
+fn candidates_at(
+    cursor: Rectangle<i32, Logical>,
+    size: Size<i32, Logical>,
+    area: Option<Rectangle<i32, Logical>>,
+) -> Point<i32, Logical> {
+    let below = cursor.loc.y + cursor.size.h;
+    let Some(area) = area else {
+        return (cursor.loc.x, below).into();
+    };
+    let end = area.loc + area.size;
+    let (over, under) = (cursor.loc.y - area.loc.y, end.y - below);
+    let y = if size.h <= under || under >= over {
+        below
+    } else {
+        cursor.loc.y - size.h
+    };
+    let inside = |at: i32, size: i32, from: i32, to: i32| at.min(to - size).max(from);
+    let x = inside(cursor.loc.x, size.w, area.loc.x, end.x);
+    (x, inside(y, size.h, area.loc.y, end.y)).into()
 }
 
 impl FractionalScaleHandler for State {
@@ -307,12 +369,15 @@ impl XdgActivationHandler for State {
             self.emit(&Event::SurfaceRequested {
                 surface: id,
                 request: SurfaceRequest::Activate,
+                output: None,
                 asked,
             });
             return;
         }
         self.pending_activations.retain(|(s, _)| *s != surface);
-        let asked = self.last_press_of_the_person(&token_data);
+        let of_a_program = token_data.client_id.is_some() && self.lock.is_none();
+        let asked = self.last_press_of_the_person(&token_data)
+            || of_a_program && self.names_the_last_press(&token_data);
         let activation = Activation {
             token: token.as_str().to_owned(),
             asked,
@@ -359,17 +424,27 @@ pub(crate) struct PressStamp(pub Option<u32>);
 
 /// The event of a request that needs no token. A taskbar asks for the
 /// person who clicked it.
-fn requested(surface: String, request: SurfaceRequest) -> Event {
+fn requested(surface: String, request: SurfaceRequest, output: Option<String>) -> Event {
     Event::SurfaceRequested {
         surface,
         request,
+        output,
         asked: request == SurfaceRequest::Activate,
     }
 }
 
-/// How long a token may wait between creation and use: for a client of a
-/// client socket, and for the unused tokens `choractl run` leaves behind.
+/// How long a token may wait between creation and use for a client of a
+/// client socket, and how long any token answers the press that it names.
 pub(crate) const MAX_TOKEN_AGE: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// How long the token of a start waits for the window of its program. A
+/// cold first start takes far longer than [`MAX_TOKEN_AGE`], and the place
+/// of the start and its message hang on the token. An old token answers no
+/// press: that stays with [`MAX_TOKEN_AGE`].
+pub(crate) const MAX_START_AGE: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// The most tokens of starts that wait; a new one drops the oldest.
+pub(crate) const MAX_STARTS: usize = 256;
 
 impl State {
     /// Whether a kept token may still activate: a token of a client of a
@@ -446,6 +521,13 @@ impl State {
         }
     }
 
+    /// Whether a token names the last press of the person and is not too old.
+    fn names_the_last_press(&self, data: &XdgActivationTokenData) -> bool {
+        let press = self.last_real_press.map(u32::from);
+        self.age(data) <= MAX_TOKEN_AGE
+            && (data.user_data.get::<PressStamp>()).is_some_and(|stamp| stamp.0 == press)
+    }
+
     /// Whether the person stands behind an activation and pressed nothing
     /// since, so that it takes the keyboard from no word that they type.
     ///
@@ -454,20 +536,18 @@ impl State {
     /// of the person: a start of theirs whose token waits, as a program
     /// that runs already loses it, or a click on a node or a bar, as on a
     /// notice or a tray icon. A token that no act of theirs carries, as of
-    /// a script, counts for its own program only.
+    /// a script, counts for its own program only. Nobody asks behind the
+    /// lock.
     fn asked_by_the_person(&self, data: &XdgActivationTokenData) -> bool {
-        let press = self.last_real_press.map(u32::from);
-        let stands = |data: &XdgActivationTokenData| {
-            data.timestamp.elapsed() <= MAX_TOKEN_AGE
-                && (data.user_data.get::<PressStamp>()).is_some_and(|stamp| stamp.0 == press)
-        };
         let of_an_act = |data: &XdgActivationTokenData| {
             data.client_id.is_some() || data.user_data.get::<ActStamp>().is_some()
         };
-        let waits = |data: &XdgActivationTokenData| of_an_act(data) && stands(data);
-        stands(data)
-            || self.last_press_was_a_click_on_a_command()
-            || self.activation_state.tokens().any(|(_, data)| waits(data))
+        let waits =
+            |data: &XdgActivationTokenData| of_an_act(data) && self.names_the_last_press(data);
+        self.lock.is_none()
+            && (self.names_the_last_press(data)
+                || self.last_press_was_a_click_on_a_command()
+                || self.activation_state.tokens().any(|(_, data)| waits(data)))
     }
 
     /// Whether the last press of the person was a click that a client took
@@ -481,14 +561,37 @@ impl State {
         })
     }
 
-    /// The core forgets the unused tokens of no client that are older than
-    /// `max_age`. A program of `choractl run` activates at its start; a
-    /// token nobody used must not live for the life of the core. Tokens
-    /// with a client stay: that client decides when to use them.
+    /// How long ago a token was made.
+    fn age(&self, data: &XdgActivationTokenData) -> std::time::Duration {
+        self.time.now().saturating_duration_since(data.timestamp)
+    }
+
+    /// The core forgets the unused tokens of no client that are `max_age`
+    /// old, at zero all of them. A program of `choractl run` activates at
+    /// its start; a token nobody used must not live for the life of the
+    /// core. Tokens with a client stay: that client decides when to use
+    /// them.
     pub(crate) fn forget_unused_tokens(&mut self, max_age: std::time::Duration) {
+        let now = self.time.now();
         self.activation_state.retain_tokens(|_, data| {
-            data.client_id.is_some() || data.timestamp.elapsed() <= max_age
+            data.client_id.is_some() || now.saturating_duration_since(data.timestamp) < max_age
         });
+    }
+
+    /// Makes room for the token of a start: the ones that are too old go,
+    /// and the oldest when [`MAX_STARTS`] wait.
+    pub(crate) fn make_room_for_a_start(&mut self) {
+        self.forget_unused_tokens(MAX_START_AGE);
+        let waiting = (self.activation_state.tokens())
+            .filter(|(_, data)| data.client_id.is_none())
+            .map(|(token, data)| (data.timestamp, token.clone()));
+        let waiting: Vec<_> = waiting.collect();
+        if waiting.len() < MAX_STARTS {
+            return;
+        }
+        if let Some((_, oldest)) = waiting.into_iter().min_by_key(|(at, _)| *at) {
+            self.activation_state.remove_token(&oldest);
+        }
     }
 }
 

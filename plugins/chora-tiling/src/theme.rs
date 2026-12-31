@@ -232,34 +232,50 @@ fn tells_of_scheme(line: &str) -> bool {
 
 /// Sets `changed` whenever the settings portal tells of another colour
 /// scheme, from `gdbus monitor` in a thread. The program ends with tiling.
-/// Without it or without a session bus nothing sets the flag.
+/// Without it or without a session bus nothing sets the flag. When the bus
+/// ends under it, it starts again, and the flag asks for what it missed.
 pub fn watch(changed: &std::sync::Arc<std::sync::atomic::AtomicBool>) {
-    use std::io::BufRead;
     let changed = std::sync::Arc::clone(changed);
     std::thread::spawn(move || {
-        let child = std::process::Command::new("setpriv")
-            .args(["--pdeathsig", "TERM", "gdbus", "monitor", "--session"])
-            .args(["--dest", "org.freedesktop.portal.Desktop"])
-            .args(["--object-path", "/org/freedesktop/portal/desktop"])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
-            .spawn();
-        let Ok(mut child) = child else {
-            return;
-        };
-        let lines = child.stdout.take().map(std::io::BufReader::new);
-        for line in lines
-            .into_iter()
-            .flat_map(BufRead::lines)
-            .map_while(Result::ok)
-        {
-            if tells_of_scheme(&line) {
-                changed.store(true, std::sync::atomic::Ordering::Relaxed);
-            }
+        while listen(
+            std::process::Command::new("setpriv")
+                .args(["--pdeathsig", "TERM", "gdbus", "monitor", "--session"])
+                .args(["--dest", "org.freedesktop.portal.Desktop"])
+                .args(["--object-path", "/org/freedesktop/portal/desktop"]),
+            &changed,
+        ) {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            changed.store(true, std::sync::atomic::Ordering::Relaxed);
         }
-        let _ = child.wait();
     });
+}
+
+/// Runs a monitor of the bus to its end, and sets `changed` at each line
+/// that [`tells_of_scheme`]. Whether it ever watched: it says so first.
+fn listen(monitor: &mut std::process::Command, changed: &std::sync::atomic::AtomicBool) -> bool {
+    use std::io::BufRead;
+    let child = monitor
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    let Ok(mut child) = child else {
+        return false;
+    };
+    let lines = child.stdout.take().map(std::io::BufReader::new);
+    let mut heard = false;
+    for line in lines
+        .into_iter()
+        .flat_map(BufRead::lines)
+        .map_while(Result::ok)
+    {
+        heard = true;
+        if tells_of_scheme(&line) {
+            changed.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    let _ = child.wait();
+    heard
 }
 
 /// The scheme of the look: dark mode of the settings of chora
@@ -313,9 +329,9 @@ pub(crate) fn bare(hex: &str) -> &str {
 
 /// The files of the flavor that carry the palette, by name: the colours
 /// of the panel, the launcher, the terminal and the lock screen. The file
-/// of the terminal has both schemes.
+/// of the terminal has both schemes. The launcher has its text at `percent`.
 #[must_use]
-pub fn files(palette: &Palette, scheme: Scheme) -> Vec<(&'static str, String)> {
+pub fn files(palette: &Palette, scheme: Scheme, percent: u16) -> Vec<(&'static str, String)> {
     let colors = &palette.over(scheme);
     let mut css = String::from(
         "/* The palette of the tiling flavor. One accent; accent-2 is only the far end\n \
@@ -327,7 +343,7 @@ pub fn files(palette: &Palette, scheme: Scheme) -> Vec<(&'static str, String)> {
     }
     vec![
         ("colors.css", css),
-        ("fuzzel.ini", fuzzel(colors)),
+        ("fuzzel.ini", fuzzel(colors, percent)),
         ("foot.ini", terminal::ini(palette, scheme)),
         ("swaylock.conf", swaylock(colors)),
         ("icons/apps.svg", icon(&colors.text, APPS, 16)),
@@ -359,7 +375,7 @@ fn icon(color: &str, shapes: &str, size: u32) -> String {
     )
 }
 
-fn fuzzel(c: &Colors) -> String {
+fn fuzzel(c: &Colors, percent: u16) -> String {
     let opaque = |color: &str| {
         let [r, g, b] = channels(color);
         [r, g, b, 1.0]
@@ -373,6 +389,7 @@ fn fuzzel(c: &Colors) -> String {
         border: opaque(&c.line),
         radius: 12,
         words_at: None,
+        percent,
     };
     style.config(
         "The launcher of the tiling flavor, themed and opaque. Written by\n\
@@ -442,8 +459,8 @@ fn write_changed(path: &Path, text: &str) -> std::io::Result<()> {
 /// # Errors
 ///
 /// A file cannot be written.
-pub fn apply(dir: &Path, palette: &Palette, scheme: Scheme) -> std::io::Result<()> {
-    for (name, text) in files(palette, scheme) {
+pub fn apply(dir: &Path, palette: &Palette, scheme: Scheme, percent: u16) -> std::io::Result<()> {
+    for (name, text) in files(palette, scheme, percent) {
         write_changed(&dir.join(name), &text)?;
     }
     write_changed(&dir.join("scheme"), &format!("{}\n", scheme.name()))
@@ -493,6 +510,15 @@ pub fn companion(name: &str, word: &str) -> Option<u32> {
     runs(&line, word).then_some(pid)
 }
 
+/// How long ago a companion of [`companion`] wrote its pid, which it does
+/// when it starts.
+#[must_use]
+pub fn companion_age(name: &str, word: &str) -> Option<std::time::Duration> {
+    companion(name, word)?;
+    let file = runtime_dir()?.join(format!("{name}.pid"));
+    file.metadata().ok()?.modified().ok()?.elapsed().ok()
+}
+
 /// The panel and the wallpaper of the flavor as scripts: the file of the
 /// pid, the script in the flavor directory, and whether it takes the folder
 /// of the script as its argument (waybar.sh takes its folder).
@@ -508,7 +534,8 @@ const COMPANIONS: [(&str, &str, bool); 2] = [
 /// `dbus-run-session`; a login session has a bus and needs no wrapper.
 /// Without a runtime directory, which the scripts need for their pid
 /// files, or without the script in a flavor directory, it writes a line to
-/// stderr and starts nothing, as without `wanted`.
+/// stderr and starts nothing, as without `wanted`. A copy of the flavor
+/// starts only its own ([`companion_dirs`]).
 pub fn start_companions(wanted: bool) {
     use std::os::unix::process::CommandExt;
     if !wanted {
@@ -520,7 +547,7 @@ pub fn start_companions(wanted: bool) {
         );
         return;
     }
-    let dirs = flavor_dirs();
+    let dirs = companion_dirs(flavor_dirs());
     for (name, script, folder) in COMPANIONS {
         let word = script.rsplit('/').next().unwrap_or(script);
         if companion(name, word).is_some() {
@@ -548,6 +575,18 @@ pub fn start_companions(wanted: bool) {
             Err(err) => crate::log::log_warn!("chora-tiling: companions: {script}: {err}"),
         }
     }
+}
+
+/// The directories of the companions: the first alone when it is a copy of
+/// the flavor, with the unit of chora-tiling, and not the package. The units of a copy of the flavor from an older version
+/// start its bar and its wallpaper with no script, so the scripts of the
+/// package would start a second one of each.
+fn companion_dirs(mut dirs: Vec<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
+    let package = std::path::Path::new(INSTALLED);
+    if dirs[0] != package && dirs[0].join("chora-tiling.service").is_file() {
+        dirs.truncate(1);
+    }
+    dirs
 }
 
 /// Sends a signal, by the name that `kill -s` takes, to a process.
@@ -741,10 +780,10 @@ pub fn launch_line(
 /// command to run.
 #[must_use]
 pub fn chosen_terminal(system: &chora_kit::system::System, rest: &[String]) -> Option<Vec<String>> {
-    let command = system.programs.terminal("foot");
-    if command == "foot" {
+    if system.programs.terminal("foot") == "foot" {
         return None;
     }
+    let command = system.terminal("foot");
     let mut rest = rest.to_vec();
     if let Some(run) = rest.iter_mut().find(|word| *word == "-e") {
         chora_kit::terminal::run_word(&command).clone_into(run);
@@ -752,6 +791,29 @@ pub fn chosen_terminal(system: &chora_kit::system::System, rest: &[String]) -> O
     let start = format!("exec {command} \"$@\"");
     let shell = ["sh".to_owned(), "-c".to_owned(), start, "sh".to_owned()];
     Some(shell.into_iter().chain(rest).collect())
+}
+
+/// The `line` of [`launch_line`] with the letters of foot in the text size
+/// of the person.
+#[must_use]
+pub fn in_text_size(line: Vec<String>) -> Vec<String> {
+    with_text_size(line, chora_kit::system::load().appearance.percent())
+}
+
+/// The `line` with the letters of foot at `percent` of the size that its
+/// config file gives them; an option of the caller wins.
+fn with_text_size(mut line: Vec<String>, percent: u16) -> Vec<String> {
+    if percent == 100 || line.first().is_none_or(|program| program != "foot") {
+        return line;
+    }
+    let file = match line.get(1..3) {
+        Some([option, file]) if option == "-c" => std::fs::read_to_string(file).ok(),
+        _ => None,
+    };
+    let at = if file.is_some() { 3 } else { 1 };
+    let font = chora_kit::terminal::font_option(&file.unwrap_or_default(), percent);
+    line.splice(at..at, ["-o".to_owned(), font]);
+    line
 }
 
 /// The file name of the wallpaper of a scheme.
@@ -781,6 +843,23 @@ mod tests {
     /// The contrast ratio of two `#rrggbb` colours, from 1 to 21 (WCAG 2).
     fn contrast(a: &str, b: &str) -> f64 {
         chora_kit::wcag::contrast(channels(a), channels(b))
+    }
+
+    /// A monitor that watched starts again when the bus ended under it;
+    /// one that never did, without a bus or without `gdbus`, does not.
+    #[test]
+    fn a_monitor_starts_again_only_when_it_watched() {
+        use std::{process::Command, sync::atomic::AtomicBool};
+        let changed = AtomicBool::new(false);
+        let mut quiet = Command::new("true");
+        assert!(!listen(&mut quiet, &changed));
+        assert!(!listen(&mut Command::new("no-such-monitor"), &changed));
+        let mut monitor = Command::new("echo");
+        assert!(listen(monitor.arg("Monitoring signals"), &changed));
+        assert!(!changed.load(std::sync::atomic::Ordering::Relaxed));
+        let line = "Settings.SettingChanged ('org.freedesktop.appearance', 'color-scheme', <1>)";
+        assert!(listen(Command::new("echo").arg(line), &changed));
+        assert!(changed.load(std::sync::atomic::Ordering::Relaxed));
     }
 
     /// Only the line of the portal about the scheme asks the system.
@@ -907,7 +986,7 @@ mod tests {
     #[test]
     fn the_files_of_the_flavor_are_the_ink_palette() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/tiling");
-        for (name, text) in files(&Palette::default(), Scheme::Ink) {
+        for (name, text) in files(&Palette::default(), Scheme::Ink, 100) {
             let path = match name {
                 "colors.css" => dir.join("waybar/colors.css"),
                 icons if icons.starts_with("icons/") => dir.join("waybar").join(icons),
@@ -961,6 +1040,24 @@ mod tests {
         line.to_owned()
     }
 
+    /// Foot starts with the font of its line in the text size of the person;
+    /// another program keeps its line.
+    #[test]
+    fn foot_starts_with_the_text_size_of_the_person() {
+        let dir = chora_kit::testing::TempDir::new("tiling-text-size");
+        let file = dir.path().join("foot.ini");
+        std::fs::write(&file, terminal::ini(&Palette::default(), Scheme::Ink)).unwrap();
+        let file = file.to_string_lossy().into_owned();
+        let line = ["foot", "-c", &file, "-e", "top"].map(str::to_owned);
+        assert_eq!(with_text_size(line.to_vec(), 100), line);
+        assert_eq!(
+            with_text_size(line.to_vec(), 150)[3..],
+            ["-o", "font=JetBrains Mono:size=15.75", "-e", "top"]
+        );
+        let other = vec!["fuzzel".to_owned()];
+        assert_eq!(with_text_size(other.clone(), 150), other);
+    }
+
     /// The terminal that the person chose takes the arguments of foot, with
     /// its own word before the command that it runs.
     #[test]
@@ -978,7 +1075,7 @@ mod tests {
     #[test]
     fn the_selected_row_of_the_launcher_stands_out_from_the_panel() {
         for scheme in [Scheme::Ink, Scheme::Paper] {
-            let all = files(&Palette::default(), scheme);
+            let all = files(&Palette::default(), scheme, 100);
             let file = &all.iter().find(|(n, _)| *n == "fuzzel.ini").unwrap().1;
             let hex = |key: &str| format!("#{}", &fuzzel_value(file, key)[..6]);
             let ratio = contrast(&hex("selection"), &hex("background"));
@@ -1005,13 +1102,13 @@ mod tests {
         use std::os::unix::fs::MetadataExt;
         let dir = chora_kit::testing::TempDir::unmade("tiling-apply");
         let palette = Palette::default();
-        apply(&dir, &palette, Scheme::Ink).unwrap();
+        apply(&dir, &palette, Scheme::Ink, 100).unwrap();
         let inode = |name: &str| std::fs::metadata(dir.join(name)).unwrap().ino();
         let names = ["colors.css", "scheme"];
         let before = names.map(inode);
-        apply(&dir, &palette, Scheme::Ink).unwrap();
+        apply(&dir, &palette, Scheme::Ink, 100).unwrap();
         assert_eq!(names.map(inode), before, "the same theme rewrote a file");
-        apply(&dir, &palette, Scheme::Paper).unwrap();
+        apply(&dir, &palette, Scheme::Paper, 100).unwrap();
         assert_ne!(inode("colors.css"), before[0]);
         assert_eq!(
             std::fs::read_to_string(dir.join("scheme")).unwrap(),
@@ -1023,6 +1120,18 @@ mod tests {
             .any(|e| e.file_name().to_string_lossy().contains(".tmp"));
         assert!(!stray, "a temporary file stayed");
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The copy of the flavor of 0.9.0-rc.3 in the config directory has units
+    /// and no scripts: its unit starts waybar, and no second bar comes from
+    /// the package. The directory of another look still finds the package.
+    #[test]
+    fn an_old_copy_of_the_flavor_gets_no_second_bar() {
+        let dir = chora_scene::testing::TempDir::new("tiling-old-copy");
+        let dirs = || vec![dir.to_path_buf(), INSTALLED.into()];
+        assert_eq!(companion_dirs(dirs()), dirs());
+        std::fs::write(dir.join("chora-tiling.service"), "").unwrap();
+        assert_eq!(companion_dirs(dirs()), [dir.to_path_buf()]);
     }
 
     #[test]
@@ -1038,7 +1147,7 @@ mod tests {
 
     #[test]
     fn the_launcher_has_a_prompt_and_14_pixel_text() {
-        let all = files(&Palette::default(), Scheme::Ink);
+        let all = files(&Palette::default(), Scheme::Ink, 100);
         let file = &all.iter().find(|(n, _)| *n == "fuzzel.ini").unwrap().1;
         assert!(fuzzel_value(file, "prompt").trim_matches('"').trim().len() > 1);
         assert_eq!(fuzzel_value(file, "font"), "Inter:pixelsize=14");
@@ -1155,7 +1264,7 @@ mod tests {
 
     #[test]
     fn the_launcher_is_opaque_and_the_terminal_is_padded() {
-        let all = files(&Palette::default(), Scheme::Ink);
+        let all = files(&Palette::default(), Scheme::Ink, 100);
         let text = |n: &str| all.iter().find(|(k, _)| *k == n).unwrap().1.clone();
         assert!(text("fuzzel.ini").contains("background=1a1d27ff"));
         assert!(!text("fuzzel.ini").contains("selection-radius"));
@@ -1167,7 +1276,7 @@ mod tests {
     fn the_three_icons_of_the_panel_have_the_colour_of_its_text() {
         for scheme in [Scheme::Ink, Scheme::Paper] {
             let colors = Colors::of(scheme);
-            for (name, svg) in files(&Palette::default(), scheme)
+            for (name, svg) in files(&Palette::default(), scheme, 100)
                 .iter()
                 .filter(|(k, _)| k.starts_with("icons/"))
             {
@@ -1181,7 +1290,7 @@ mod tests {
 
     #[test]
     fn the_palette_files_are_those_of_the_programs_the_flavor_starts() {
-        let names: Vec<&str> = files(&Palette::default(), Scheme::Ink)
+        let names: Vec<&str> = files(&Palette::default(), Scheme::Ink, 100)
             .iter()
             .map(|(k, _)| *k)
             .collect();

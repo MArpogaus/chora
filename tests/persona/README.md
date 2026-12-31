@@ -11,8 +11,8 @@ driver here gives it exactly that.
   the flavor with `choractl run`, as its units do: `tiling` gets swaybg
   (the wallpaper) and waybar (the panel with the tags), each when its
   program is installed. `xp` gets `chora-notify` on a session bus of its
-  own, so that the balloons of a program that cannot start show; `mc` and
-  `construct` have none.
+  own, so that the balloons of a program that cannot start show; the other
+  looks get `chora-notify` too, and `mc` its two collectors.
 - Every session also gets what a real desktop has: `chora-assistant`
   (pill, chat entry, figure) with the shipped huds linked into
   `$PERSONA_DIR/data/chora/huds` (`XDG_DATA_HOME` points there),
@@ -26,7 +26,9 @@ driver here gives it exactly that.
   out), the editor `mousepad` (the `editor` of the
   generated `xp.yaml`; a `foot` window titled `Untitled - Notepad` that
   shows the text that is typed and appends it to `$PERSONA_DIR/notepad.txt`,
-  a probe window when `foot` is not installed), the command `persona-probe`
+  a probe window when `foot` is not installed; where the machine has
+  `mousepad`, the session has the real one, unless
+  `PERSONA_STAND_INS=all`), the command `persona-probe`
   (a window `Probe window` with a frame that the look draws, so that a drag
   moves it, and the report of `chora-probe window --report` appended to
   `PERSONA_PROBE`, the file that `check.py end --probe` reads for T5) and a
@@ -241,8 +243,3 @@ the word of the bar is `Looks: xp` while xp runs.
 - T7: "Send the terminal over to the xp look (the other desktop that is running)"
 
 Ricer order: T1, T7, L3, T2, L2.
-
-T7 runs before L3 (ti-55, tiling-doors r4). The persona session starts xp on the
-one output of tiling, so an empty tag shows the xp desktop; with L3 just before T7
-the persona took tag 2 for the xp look in r8, r9 and r10. A real user starts xp on
-an output or pane of its own and is not sent to a second workspace just before.

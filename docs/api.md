@@ -65,13 +65,13 @@ This table is the one list of node properties.
 | `transform` | all | a 4x4 matrix in column-major order, with the translation at the indices 12 to 14, or the short form translate, scale, rotate |
 | `opacity`, `visible` | all | |
 | `clip` | group, rect, image, shader | `{"radius": r}`: the node and its descendants show only inside its size, with corners rounded by `r` logical pixels, and take pointer input only there; the node becomes a layer; the popups of the windows in a group that only clips show in front of the group and outside its size; a mesh, an effect, a plane or a 3D context between or around them keeps them inside its own size; `null` removes the clip |
-| `effects` | group, rect, image | up to 8 effects `{"shader": path, "uniforms": {name: number or 2 to 4 numbers}}`; the node becomes a layer, and the core applies the shaders in order; `[]` removes them |
+| `effects` | group, rect, image, shader | up to 8 effects `{"shader": path, "uniforms": {name: number or 2 to 4 numbers}}`; the node becomes a layer, and the core applies the shaders in order; `[]` removes them |
 | `input` | all | `accept`, `pass` or `block`; `pass` and `block` apply to all descendants |
 | `meta` | all | free key/value pairs to tag and find nodes; an empty value removes a key; at most 32 keys, 1 KiB per key or value and 4 KiB in all per node |
 | `size` | group, rect, image, shader | width and height; an image without a size has the size of its file; for a group, the area of its layer |
 | `order` | group | `background`, `normal` (the default, left out), `held`, `overlay`; for a group under `root`, the band it draws in (see above): background for a page under the windows of other window managers, held for the window a person drags, overlay for bars and menus; `lock` fails |
 | `perspective` | group | from 1 to 10^6 logical pixels, on a group with a `size`: the distance of the eye in front of the centre of the group, which makes it a 3D context (see below); `null` removes it |
-| `mesh` | group, rect, image | `cols` and `rows` from 1 to 64, and `points`: the place of each grid point in node coordinates, row by row from the top left; optional `depth`: the z of each point, which the transform of the node projects; the node becomes a layer that shows through the grid; `points: []` removes the mesh |
+| `mesh` | group, rect, image, shader | `cols` and `rows` from 1 to 64, and `points`: the place of each grid point in node coordinates, row by row from the top left; optional `depth`: the z of each point, which the transform of the node projects; the node becomes a layer that shows through the grid; `points: []` removes the mesh |
 | `color` | rect, shader, text | RGBA, each from 0 to 1, with straight alpha: `[1, 1, 1, 0.5]` is white at half opacity |
 | `radius` | rect, shader | the radius of the corners in logical pixels; the rect becomes a layer |
 | `border` | rect, shader | `{"width": w, "color": [r, g, b, a]}`: a line of `w` logical pixels along the inner edge; the rect becomes a layer; `null` removes it. A shader node keeps its `color`, `radius` and `border` as its plain form: they show once the watchdog took its shader (`effects.dropped`), under the node texture that it reads, if its `uniforms` name exactly one |
@@ -292,8 +292,7 @@ A client that shares no directory with the core, for example an agent in
 another container, hands its files to the core with `assets.put`. The
 core stores them in `$XDG_RUNTIME_DIR/chora/` and answers with the absolute
 path for `image`, `shader` and effects. A file has at most 512 KiB, a
-client at most 64 files, all clients together at most 64 MiB. A client
-name with assets has at most 120 bytes. A second put
+client at most 64 files, all clients together at most 64 MiB. A second put
 of a name replaces the file, and the nodes that use it load it again. The
 files of a client go with its nodes. With `keep_nodes`, they go when
 chora exits. With `resume` only, they go after the grace time. Otherwise,
@@ -315,7 +314,7 @@ path.
 | `focus` | set the keyboard focus to an own surface, or clear it without a surface. A surface of another client answers with `node.requested` to its owner (D31). A client that cleared the focus may give it back once to the surface that had it, also of another client. A focus on another surface since then ends this return. |
 | `focus_node` | give the keyboard to an own node that is no surface, or without a node give it back (see [Keyboard focus of nodes](#keyboard-focus-of-nodes)) |
 | `close` | ask a client to close a surface |
-| `camera` | set the camera of an output that is or was plugged in, or restore its default camera without a transform; with a `duration`, move it there; the first client that sets the camera owns it, and a `camera` without a transform gives it up |
+| `camera` | set the camera of an output, also of a monitor that is unplugged, or restore its default camera without a transform; with a `duration`, move it there; the first client that sets the camera owns it, and a `camera` without a transform gives it up |
 
 `animate` lets plugins and agents animate without code in every frame:
 
@@ -564,12 +563,13 @@ window over.
 
 The actions that every look shares are one enum, `chora_kit::actions::System`
 (`run`, `terminal`, `launcher`, `keys`, `chat`, `lock`, `power`, `screenshot`,
-`volume`, `close`, `give`, `drag`, `desk`, `cube`), with one spelling in a
+`volume`, `close`, `give`, `drag`, `desk`, `cube`, `settings`, `screencast`,
+`microphone`, `brightness`), with one spelling in a
 binding. A look adds its own actions as a second enum and binds both with
 `chora_kit::actions::Action<Look>`; its settings take the shared keys
 `bindings` and `test_accept_injected_keys` from `chora_kit::settings::Common`
-through `#[serde(flatten)]`. A look drops a binding to a `System` value that
-it has no act for, with one warning that names the key. No look acts on
+through `#[serde(flatten)]`. tiling, xp and the construct drop a binding to a `System` value that
+they have no act for, with one warning that names the key; mc refuses the file. No look acts on
 `desk` yet, and only xp acts on `cube: left` and `cube: right`, which show the
 previous and the next desktop. All four looks read `bindings`.
 
@@ -812,12 +812,12 @@ node; a plugin reports such runs in the `texts` of its `state.get`.
 
 | Event | Data |
 |-------|------|
-| `surface.created` | a toplevel waits for a plugin: surface id, `app_id`, title, and `decoration`: `server` when the client asked for a frame of the plugins through `xdg-decoration`, `client` when it draws its own. `to` names the window manager that the core reserved it for (see [Window managers](#window-managers)). `pid` is the process of the client as the socket reports it, a hint that a pid namespace can hide; `token` is the activation token that mapped the surface, when one did, and `asked: true` that it carries the last press of the person, who pressed nothing since: they asked for this window, so a look may give it the keyboard over a field that has it. A token only reaches this event when the client asked for activation before its first commit. An activation in the same batch of requests counts too, as in foot. The core sends the event at the end of that batch. `parent` is the surface of the xdg parent of a dialog, as it is at the first commit, when it has one, also of a dialog that another client opens for a window through `xdg-foreign`, as the desktop portal does for a file; a later parent comes with `surface.changed`. |
-| `surface.changed` | surface id, `app_id`, title, size, `decoration` and `parent`, after any of them changed; `parent` is the surface of the xdg parent now, and absent without one: the desktop portal names the window that asks only after the first commit of its dialog; never before the `surface.created` of the surface, which holds what it is by then |
+| `surface.created` | a toplevel waits for a plugin: surface id, `app_id`, title, and `decoration`: `server` when the client asked for a frame of the plugins through `xdg-decoration`, `client` when it draws its own. `to` names the window manager that the core reserved it for (see [Window managers](#window-managers)). `pid` is the process of the client as the socket reports it, a hint that a pid namespace can hide; `token` is the activation token that mapped the surface, when one did, and `asked: true` that it carries the last press of the person, a command of theirs or a press that the program with the token got, and that they pressed nothing since: they asked for this window, so a look may give it the keyboard over a field that has it. A token only reaches this event when the client asked for activation before its first commit. An activation in the same batch of requests counts too, as in foot. The core sends the event at the end of that batch. `parent` is the surface of the xdg parent of a dialog, as it is at the first commit, when it has one, also of a dialog that another client opens for a window through `xdg-foreign`, as the desktop portal does for a file; a later parent comes with `surface.changed`. `fixed: true` says that the smallest and the largest size of the window are one, so that it cannot change its size; absent else, and many programs say it only with their first picture, in `surface.changed`. |
+| `surface.changed` | surface id, `app_id`, title, size, `decoration`, `parent` and `fixed` (as in `surface.created`), after any of them changed; `parent` is the surface of the xdg parent now, and absent without one: the desktop portal names the window that asks only after the first commit of its dialog; never before the `surface.created` of the surface, which holds what it is by then |
 | `surface.destroyed`, `surface.detached` | surface id. `surface.destroyed` follows only a `surface.created`. A toplevel that its client unmaps with a commit without a buffer also counts as destroyed. At its next initial commit, the core sends `surface.created` with the same id. After a `remove` with `to`, only `to` gets `surface.detached`. When `to` disconnects, or does not attach the surface within 5 seconds, the surface is free again, and all clients get `surface.detached`. With `resume`, a disconnect frees it at the end of the grace time. |
 | `focus.changed` | the focused surface changed, by a `focus` of a client or by the core: `surface`, or `null`. Window managers draw their frames from it (D55). A node that takes the keyboard with `focus_node` sends none: the focused surface stays, and the keyboard returns to it when the node lets go. |
 | `focus.node` | a node took the keyboard with `focus_node`, or no node has it any more (its client let go, a click, the lock until the unlock, its client went): `node` and its `owner`, or both `null`. The focused surface stays, so a window manager whose window is that surface learns here that another client holds the keys meanwhile, and says so in `state.get` (one holder, I3). |
-| `surface.requested` | surface id and `request`: `activate`, `close`, `fullscreen`, `unfullscreen`, `maximize`, `unmaximize` or `minimize`; a client or a taskbar asks, and plugins decide. `asked: true` on an `activate` says that the person stands behind it and pressed nothing since: a taskbar asks, the activation token names the last press that its client got, or it answers their last command, a click on a node or a bar or a start whose token still waits, for at most 10 s. Without `asked`, the client asks on its own, maybe while the person types elsewhere, so a look only marks the window |
+| `surface.requested` | surface id and `request`: `activate`, `close`, `fullscreen`, `unfullscreen`, `maximize`, `unmaximize` or `minimize`; a client or a taskbar asks, and plugins decide. `output` names the output that it wants for a `fullscreen`, when it names one; a plugin may use it. `asked: true` on an `activate` says that the person stands behind it and pressed nothing since: a taskbar asks, the activation token names the last press that its client got, or it answers their last command, a click on a node or a bar or a start whose token still waits, for at most 10 s. Without `asked`, the client asks on its own, maybe while the person types elsewhere, so a look only marks the window |
 | `node.requested` | a client asks to change a node of another client: `node`, the asking `client`, `action` and `args`. The actions are `focus`, `move`, `resize`, `close` and `update`, with the arguments of the command; the arguments of `update` are its props. The core checks the props before it sends the request. Only the owner of the node gets it, and decides by doing the change or not (D31). An `update` of an owner that does not subscribe to `node.requested` fails with the error `belongs to`. Other changes of a foreign node stay refused. |
 | `input.key` | the grabbed `binding` and its `state`: `pressed` each time its key goes down with its modifiers, `released` once when Ctrl, Alt or Super of the binding goes up; the press of a button or key binding of another client ends a binding of a lone modifier, such as `Super+Super_L`, without a `released`, so a drag or a chord with Super is no tap of Super; `injected: true` when the key came from `input.inject`, which a client that takes a key for the user, such as a confirmation, must ignore (see [IPC methods](#ipc-methods)) |
 | `input.ungrabbed` | a grab ended, with `input.ungrab`, with its connection (exit or crash of the holder) or with the revoke of `input.grab-any`: the `binding` as the client grabbed it, to every connection that subscribed to it (D117). A client that was refused a binding because another client holds it asks again on it. A `move` grab is not told. A button binding that window managers share (D55) is told while another window manager still holds it, so a client that hears the event may not get the binding yet and must be ready for another refusal |
@@ -866,7 +866,8 @@ voice agent that tells a HUD its state:
   cannot emit.
 - The exception is the shared events of the looks, `look.theme` (`theme`:
   `light` or `dark`) and `look.view` (`pane`: whether the camera of the
-  space is in a pane). Any client emits them, and the core sets the field
+  space is in a pane, or `covered`: the outputs that a window on the full
+  screen covers). Any client emits them, and the core sets the field
   `look` of their data to the name of the emitter, whatever the client
   sent. A HUD host subscribes to `look.*` once and learns each look by its
   name; a new look needs no change in the host. No other `look.` name is
@@ -899,7 +900,7 @@ voice agent that tells a HUD its state:
 
 The response of `scene.apply` reports the result of a transaction. When
 the transaction applied, the result is `{"warnings": [...]}`. When it did
-not apply, the response is an error with the index of the failed command.
+not apply, the response is an error.
 A warning does not stop the transaction. It tells the client that a
 command applied but does not give the result that the client probably
 expects (D59). Each warning has a stable `code`, the `node` and a short
@@ -926,8 +927,8 @@ the event `layers.dropped` tells them when the frame shows.
 `choractl apply FILE` reads one list of commands as JSON, from standard
 input when the file is `-`. It prints nothing when it applied and the
 reason when not, so the exit code is the answer. It prints each warning
-on standard error and exits with success. Only the `view` subcommand
-reads YAML.
+on standard error and exits with success. Only `view` and `clients up`
+read YAML.
 A request that a client makes before its `surface.created` follows
 that event. A taskbar asks through `wlr-foreign-toplevel-management`.
 The core does not act on a request, also not on `close`. A plugin answers
@@ -947,7 +948,7 @@ list of a plugin scrolls:
  "dx": 0, "dy": 15, "discrete": [0, 1], "source": "wheel", "modifiers": []}
 ```
 
-The number of nodes has no limit. The watchdog limits their cost: when
+The scene holds at most 16,384 nodes besides the surfaces. The watchdog limits their cost: when
 frames stay slow, the effects of the client whose nodes cost the most go, or
 the client itself (see `effects.dropped`, and the watchdog of the
 [safety layer](architecture.md#safety-layer) for the budget). Later milestones add events for size limits.
@@ -998,11 +999,11 @@ does not count. The core answers every request.
 | `camera.release(output)` | take the camera of an output away from its owner, live or gone, without telling it, so that the view goes back to its default and any client can own the camera again; the old owner takes the camera back with its next camera command; works only on the admin socket, `choractl camera release OUTPUT` calls it |
 | `grants.set(client, capabilities)`, `grants.revoke(client, capabilities)`, `grants.list` | grant or revoke capabilities for a client name. `choractl grant` and `choractl revoke` call them. `grants.set` and `grants.revoke` work only on the admin socket. A name with a client socket answers code 9, because `clients.yaml` holds its capabilities. For a name of the main socket, `methods.call`, `session.quit`, `methods.privileged` and `activation.token` count only on connections with `confined: true` in their `hello`, such as `choractl mcp`. |
 | `clients.create(name, capabilities)` | open the client socket of a name with exactly those capabilities and return its `path` (see [Client sockets](#client-sockets)); equal capabilities keep the socket and give back what the revoke binding took, changed ones recreate it; without `capabilities`, an existing socket keeps its own; only on the admin socket; `choractl clients create NAME` and `choractl clients up` call it |
-| `output.list` | list the outputs and their cameras; `in_use` is true for the one that the person works on: the output with the keyboard after a key, else the one under the pointer |
+| `output.list` | list the outputs and their cameras; `in_use` is true for the one that the person works on: the output with the keyboard after a key, else the one under the pointer; `monitor` is the make, model and serial number of the monitor, the same on every connector, and is left out when the monitor does not tell its serial number |
 | `render.stats` | what rendering did for each output since it came, virtual outputs too: `outputs` maps each name to `frames`, `damaged_frames` and `passes`, the offscreen renders of its frames (node contents and shader passes; a capture and the blurs of backdrops do not count); the counters only grow, so a caller compares two answers, for example to check that a still scene draws nothing; a client socket or a confined connection gets code 9, since the counters tell when other clients draw; `choractl render-stats` calls it |
 | `output.reserve(output, edges)` | leave space at the edges of an output out of its work area while the connection lives, as the exclusive zone of a panel does; `edges` has `top`, `right`, `bottom` and `left` in logical pixels, and no space removes the reserve; a client socket needs the capability `methods.privileged`; returns the output |
 | `output.configure(output, scale, transform)` | set the scale or the transform of an output, the first one without `output`; `transform` is `normal`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180` or `flipped-270`; scale and mode must keep the logical size within 16384 pixels a side; a client socket needs the capability `methods.privileged`; returns the output |
-| `output.add(spec)`, `output.remove(output)` | for tests on the headless backend only: add a virtual output `WxH[@SCALE][+X+Y]`, which returns the output, or remove one, as a monitor plugs in or out; the mode side has 1 to 16384 pixels and `WxH` divided by `SCALE` must stay within 16384 a side and at most 16 outputs are live; other backends and confined connections refuse, and the last output stays; `choractl add-output` and `choractl remove-output` call them. With `virtual: true`, `output.add(spec, virtual)` works on every backend and adds a virtual output `WxH[@SCALE]` that no screen shows: the core names it `VIRTUAL-n` and places it left of and above the screens, `output.list` shows it with `virtual: true` and its `owner`, and it has a `wl_output`, a camera, a work area, an overlay root and layer surfaces, but no pointer, no lock surface that shows and no screen copy; a side has 1 to 4096 pixels, all virtual outputs together at most 2^26 pixels, and at most 16 are live, else code 6; only a free client of the main socket adds one, a client socket or a confined connection gets code 9; only its owner or the admin socket removes it, and it goes when its owner ends, after the grace time of a `resume`; a window whose centre lies in the scene area of the removed output, as its default camera showed it, stays with its window manager for 5 s, or until that one has no connection; if its centre still lies there then, and neither a new virtual output nor a screen shows the window, the core sends its window manager `surface.detached`, removes the window in its name and hands it to the client that gave it to that window manager, else to another window manager, else shows it on the first screen; where the camera of the output looked does not count, and a hidden window in that area stays with its window manager |
+| `output.add(spec)`, `output.remove(output)` | for tests on the headless backend only: add a virtual output `WxH[@SCALE][+X+Y][#SERIAL]`, which returns the output, or remove one, as a monitor plugs in or out; the mode side has 1 to 16384 pixels and `WxH` divided by `SCALE` must stay within 16384 a side and at most 16 outputs are live; other backends and confined connections refuse, and the last output stays; `choractl add-output` and `choractl remove-output` call them. With `virtual: true`, `output.add(spec, virtual)` works on every backend and adds a virtual output `WxH[@SCALE]` that no screen shows: the core names it `VIRTUAL-n` and places it left of and above the screens, `output.list` shows it with `virtual: true` and its `owner`, and it has a `wl_output`, a camera, a work area, an overlay root and layer surfaces, but no pointer, no lock surface that shows and no screen copy; a side has 1 to 4096 pixels, all virtual outputs together at most 2^26 pixels, and at most 16 are live, else code 6; only a free client of the main socket adds one, a client socket or a confined connection gets code 9; only its owner or the admin socket removes it, and it goes when its owner ends, after the grace time of a `resume`; a window whose centre lies in the scene area of the removed output, as its default camera showed it, stays with its window manager for 5 s, or until that one has no connection; if its centre still lies there then, and neither a new virtual output nor a screen shows the window, the core sends its window manager `surface.detached`, removes the window in its name and hands it to the client that gave it to that window manager, else to another window manager, else shows it on the first screen; where the camera of the output looked does not count, and a hidden window in that area stays with its window manager |
 | `clients.list` | list the connected client names and the methods that each exported |
 | `methods.export(names)` | offer methods of this client to other clients; a connection exports at most 64 methods, each with at most 64 KiB of description and schema; more fails with code 6 |
 | `methods.list` | list the methods that clients exported, each with its description, input schema and privileged flag |
@@ -1010,7 +1011,7 @@ does not count. The core answers every request.
 | `methods.return(call, result, error)` | answer a `method.called` event |
 | `session.state` | whether the session is locked: `{"locked": ...}`. A client that must know subscribes to `session.lock` first and reads this then, so that it misses no change; a client socket or a confined connection gets code 9 |
 | `session.quit` | end chora as Ctrl+Alt+Backspace does, after the answer; a client socket needs the capability `session.quit`, the main socket may always; `choractl quit` calls it |
-| `activation.token` | answer an xdg activation token of no client, for `choractl run` (D42, see [Programs](#programs)); the next toplevel that activates with it shows the token in `surface.created`; one use ends it; an unused token of no client is forgotten after 10 s; a client socket needs the capability `activation.token`; the token carries the act of the person (a grabbed key or button, a key to a node, a press on a node that is no window, a real press on a layer surface, to the manager of the claim at the point and to the process that started the client of the surface, as a launcher starts fuzzel; a key goes to that process only) when the caller is unconfined, is a connection that received the act (the connection of the grab, a connection of the owner of the node at the press, a connection of that process), handles no method call of a confined caller, the act is under 2 s old and no token carries it yet, and only such a token gives the keyboard to an on-demand layer surface (see [input flow](architecture.md#input-flow)); another token still starts programs |
+| `activation.token` | answer an xdg activation token of no client, for `choractl run` (D42, see [Programs](#programs)); the next toplevel that activates with it shows the token in `surface.created`; one use ends it; an unused token of no client is forgotten after 5 minutes, so that the window of a slow program still finds the place of its start, and the oldest when 256 wait; a client socket needs the capability `activation.token`; the token carries the act of the person (a grabbed key or button, a key to a node, a press on a node that is no window, a real press on a layer surface, to the manager of the claim at the point and to the process that started the client of the surface, as a launcher starts fuzzel; a key goes to that process only) when the caller is unconfined, is a connection that received the act (the connection of the grab, a connection of the owner of the node at the press, a connection of that process), handles no method call of a confined caller, the act is under 2 s old and no token carries it yet, and only such a token gives the keyboard to an on-demand layer surface (see [input flow](architecture.md#input-flow)); another token still starts programs |
 | `assets.put(name, data)` | store a file in base64 for image nodes, shader nodes and effects; returns its `path` |
 | `assets.remove(name)` | remove a file of `assets.put` |
 
@@ -1199,8 +1200,9 @@ message.
 
 Code 1 stays for every refusal the table has no own code for, for
 example a scene rule. The message always names the rule. A plugin can
-ignore code 2. A rejected transaction, so codes 1, 2, 5 and 6, carries
-the index of the failed command in `data`.
+ignore code 2. A transaction that a rule of the scene rejects carries
+the index of the failed command in `data`; a bad file, shader, asset path or
+`give_grab` has only the message.
 
 ## Protocol versions
 
@@ -1554,7 +1556,7 @@ that exports it, then `record.frame`. A plugin whose parts are programs
 of their own, as those of `chora-xp`, names them in its answer
 (`{"parts": ["desk", "panel"]}`): they are stepped once more after it, so
 that the frame shows what it told them.
-At the end, also after a failure, it lets all clocks run again. With
+At the end, also after a failure, it lets all clocks run again, but not with `--hold`. With
 `--pointer arrow` or `--pointer none`, the frames show an arrow or
 nothing in place of the mark of injected input. With `--script FILE`,
 it sends requests at given frames, before the step of
@@ -1741,7 +1743,9 @@ switchers that show: each entry has `id`, `kind` (`menu`, `popup`,
 surface that belongs to a window, `by` (the surface of that window).
 The list runs newest first, the order in which Escape shuts the
 surfaces: a surface that opens again moves to the front. xp and tiling
-add `desks` (counted from 1) and `z`, xp also `title` and `app_id`;
+add `desks` (counted from 1) and `z`, xp also `title` and `app_id`, and
+`left_cube`, the `client` and the `faces` of a cube that went and that it
+waits for;
 the construct adds `views`, the panes of windows, plugin nodes and
 virtual outputs that it shows but does not own. Every look adds the
 `origin` of each window: `new`, `given` (another window manager gave it)
@@ -1786,8 +1790,8 @@ the window showed, or null (mc and the construct tell no rect: their
 windows lie in a scene or a pane; xp tells none while the window has no
 size yet). Such a look applies a foreign `update` of opacity,
 effects and meta (D58) on its windows, on the groups that carry them and
-on its root group, without its own meta keys. It keeps its restart state
-in node meta under the keys `kept.1.*` and reads the keys of before. Its focus
+on its root group, without its own meta keys. tiling keeps its restart state
+in node meta under the keys `kept.1.*`, xp under `xp.kept`. Its focus
 comes from `chora_kit::wm::focus` (tiling, mc): after another window
 manager took the keyboard the look holds no focus and sends none until
 one of its windows takes it back, and the look's policy names the window

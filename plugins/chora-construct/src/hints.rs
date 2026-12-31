@@ -52,6 +52,8 @@ pub enum Set {
     Cube,
     /// The keys that turn the cylinder that the person looks at.
     Cylinder,
+    /// The camera sees all windows at once.
+    Overview,
 }
 
 /// What the hints show and until when.
@@ -61,12 +63,16 @@ pub enum Set {
     reason = "independent states of the hints"
 )]
 pub struct State {
+    /// How many times its own size the group of the chips of the cube shows.
+    pub chips_zoom: f64,
     /// The set on the screen, if any, the hint under the pointer, and
     /// what the set shows: the front face of a cube, or the panes and
     /// the pane ahead of the walk.
     pub shown: Option<(Set, Option<String>, usize)>,
     /// The set of the walk or a pane shows until then.
     pub until: Option<Instant>,
+    /// The set of the walk shows also after that: see `strip_stays`.
+    pub stays: bool,
     /// The pointer rests in the bottom of the output.
     pub low: bool,
     /// Whether the camera was in a pane at the last look.
@@ -264,6 +270,16 @@ pub const fn back_word(language: chora_kit::words::Language) -> &'static str {
     match language {
         chora_kit::words::Language::De => "Zurücklegen",
         chora_kit::words::Language::En => "Put back",
+    }
+}
+
+/// The words of the hints while the camera sees all windows at once: the
+/// key that marks the next one, and the one that goes back.
+#[must_use]
+pub const fn overview_words(language: chora_kit::words::Language) -> [&'static str; 2] {
+    match language {
+        chora_kit::words::Language::De => ["Nächstes Fenster", "Zurück"],
+        chora_kit::words::Language::En => ["Next window", "Back"],
     }
 }
 

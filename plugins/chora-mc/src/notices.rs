@@ -50,7 +50,7 @@ impl Mc {
     /// Whether the column prints notices now: it shows, with a content of
     /// that kind.
     fn prints_notices(&self) -> bool {
-        let Some(name) = self.current.clone().filter(|_| self.built) else {
+        let Some(name) = self.main_page().cloned().filter(|_| self.built) else {
             return false;
         };
         let contents = &self.settings.value.contents;
@@ -197,7 +197,7 @@ impl Mc {
             shed,
             ..Item::text(format!("{id}-{part}"), slot, props, false)
         };
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let mut items = vec![
             Item {
                 before: if shed { baseline } else { 0.0 },

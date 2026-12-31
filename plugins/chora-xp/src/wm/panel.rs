@@ -38,6 +38,8 @@ pub(super) struct Panel {
     /// The outputs whose taskbar the pointer brought back, while the
     /// taskbars hide themselves.
     pub(super) back: HashSet<String>,
+    /// The covered outputs that `look.view` last told.
+    pub(super) covered_told: Option<Vec<String>>,
 }
 
 impl Panel {
@@ -47,6 +49,7 @@ impl Panel {
             menu: None,
             opened: 0,
             back: HashSet::new(),
+            covered_told: Some(Vec::new()),
         }
     }
 }
@@ -117,6 +120,7 @@ impl Wm {
             start: self.settings.value.start(),
             menu: self.panel.menu.clone(),
             scale: self.theme.scale(),
+            zoom: self.zoom(),
             behind: match (&self.dialog, self.fade.on()) {
                 (_, true) => Behind::Gray,
                 (Some(_), false) => Behind::Dialog,
@@ -133,7 +137,7 @@ impl Wm {
         let settings = self.taskbar;
         Bar {
             output: screen.output.clone(),
-            area: screen.area(),
+            area: self.units(screen.area()),
             is_virtual: screen.is_virtual(),
             settings,
             pager: settings.pager && (self.host.is_some() || !screen.is_virtual()),
@@ -269,7 +273,7 @@ impl Wm {
     fn open_item_menu(&mut self, node: String, item: Item, point: [i32; 2]) -> Vec<Command> {
         let kind = context::Target::Program(item.program.is_some());
         let area = screen::area(self.screens.near(point));
-        let menu = context::Menu::new(&self.theme, context::item(kind), point, area, 0);
+        let menu = self.menu_at(context::item(kind), point, area);
         let commands = self.show_context(menu, area);
         if let Some(open) = &mut self.panel.menu {
             open.held = Some(node);
@@ -285,11 +289,12 @@ impl Wm {
         self.panel.back.clear();
         let mut commands = Vec::new();
         for output in self.screens.names() {
-            let Some(screen) = self.screens.named_mut(&output) else {
+            let edge = self.screens.named(&output).map(|s| self.bar_edge(s.area()));
+            let Some((screen, edge)) = self.screens.named_mut(&output).zip(edge) else {
                 continue;
             };
             let before = screen.usable();
-            screen.set_bottom(taskbar::edge(settings));
+            screen.set_bottom(edge);
             let after = screen.usable();
             commands.extend(self.refit(before, after));
         }
@@ -308,7 +313,11 @@ impl Wm {
     /// other clients keep clear of it.
     pub(super) fn reserve_bars(&mut self) {
         let wanted: Vec<(String, i32)> = (self.screens.iter())
-            .map(|screen| (screen.output.clone(), self.bar(screen).reserve()))
+            .map(|screen| {
+                let height = self.bar(screen).reserve();
+                let height = taskbar::covered(screen.area(), height, self.zoom());
+                (screen.output.clone(), height)
+            })
             .filter(|(output, height)| self.reserved.get(output).copied().unwrap_or(0) != *height)
             .collect();
         for (output, height) in wanted {

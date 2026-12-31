@@ -16,7 +16,10 @@ use imbl::OrdMap;
 mod checks;
 mod commands;
 mod freed;
+mod rest;
 mod tree;
+
+pub use rest::Resting;
 
 use checks::{backdrop_units, check_forward, check_meta, check_props, strip};
 pub use freed::Freed;
@@ -948,21 +951,21 @@ impl Scene {
         found
     }
 
-    /// The load that the visible nodes of each owner put on a frame, for
-    /// the watchdog: a node counts 1, a layer or a plane 25 more, each
+    /// The load that the visible nodes of each owner put on a frame of the
+    /// output, those fixed to another screen left out, for the watchdog: a
+    /// node counts 1, a layer or a plane 25 more, each
     /// effect 25 more, and a backdrop 25 for each started 256x256 logical
     /// pixels of its size. A plane is a node that draws something under a
     /// transform that is not a 2D translation with a positive scale, also
     /// the projection of a 3D context.
     #[must_use]
-    pub fn load_by_owner(&self) -> BTreeMap<String, u64> {
+    pub fn load_by_owner(&self, output: &str) -> BTreeMap<String, u64> {
         /// ponytail: fixed weights from the thresholds of #59, where 200
         /// rounded rects slow a frame as much as 5000 plain ones; measure
         /// the passes of each owner if the blame misses.
         const LAYER: u64 = 25;
         let mut load = BTreeMap::new();
-        let overlays = self.nodes.keys().filter(|id| is_overlay(id));
-        for start in std::iter::once(ROOT).chain(overlays.map(String::as_str)) {
+        for start in [ROOT, &overlay_id(output)] {
             for placed in self.walk(start, Stop::Never) {
                 let node = placed.node;
                 let Some(owner) = &node.owner else {

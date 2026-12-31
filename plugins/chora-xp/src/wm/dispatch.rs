@@ -38,6 +38,9 @@ impl Wm {
             let commands = self.show_microphone();
             self.apply(commands)?;
         }
+        if let Some(note) = self.launches.hear(&event) {
+            self.dismiss_notice(note);
+        }
         if let Some(created) = Created::of(&event) {
             return self.window_created(&created);
         }
@@ -61,19 +64,21 @@ impl Wm {
                 size,
                 decoration,
                 parent,
+                ..
             } => {
-                let mut commands = self.redecorate(&surface, decoration);
+                let mut commands = self.reparent(&surface, parent);
+                commands.extend(self.redecorate(&surface, decoration));
                 commands.extend(self.retitle(&surface, app_id, title.as_deref()));
                 if let Some(size) = size.filter(|[w, h]| *w > 0 && *h > 0) {
                     commands.extend(self.resized(&surface, size));
                 }
-                commands.extend(self.reparent(&surface, parent));
                 commands
             }
             Event::SurfaceRequested {
                 surface,
                 request: SurfaceRequest::Activate,
                 asked: false,
+                ..
             } => self.wants(&surface),
             Event::SurfaceRequested {
                 surface, request, ..
@@ -112,6 +117,12 @@ impl Wm {
                 let mut commands = self.look_gone();
                 commands.extend(self.host_gone(&name));
                 commands
+            }
+            Event::Emitted { event, client, .. }
+                if event == "assistant.ready" && client == "assistant" =>
+            {
+                self.panel.covered_told = None;
+                Vec::new()
             }
             Event::Emitted { event, .. } if self.left.is_some() => self.host_back(&event),
             Event::Emitted { event, data, .. } if self.is_host_event(&event) => {
@@ -158,7 +169,14 @@ impl Wm {
                 known(self.index(&surface).is_some(), &surface)?;
                 self.minimize(&surface)
             }
-            Call::Restore { surface } | Call::Activate { surface } => {
+            Call::Activate { surface: None } => {
+                let top = self.topmost_except("");
+                self.focus(top.as_deref())
+            }
+            Call::Restore { surface }
+            | Call::Activate {
+                surface: Some(surface),
+            } => {
                 known(self.index(&surface).is_some(), &surface)?;
                 self.activate(&surface)
             }

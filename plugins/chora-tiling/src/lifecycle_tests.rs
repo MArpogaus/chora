@@ -420,3 +420,86 @@ fn the_seam_lies_below_the_tiles() {
     assert_eq!(children(NAME), ["tsg-A", "tw-s1", "tw-s2"]);
     assert_eq!(tiling.order, ["s1", "s2"], "the core refused nothing");
 }
+
+/// A player names the second screen for its full screen and goes there. One
+/// that the person does not use stays, and takes the keyboard from no other
+/// window; an output that is none of tiling changes nothing.
+#[test]
+fn a_full_screen_goes_to_the_output_that_it_names() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "full-named");
+    let output: OutputInfo = serde_json::from_value(json!({"name": "B",
+        "size": [800, 600], "position": [800, 0], "scale": 1.0,
+        "camera": chora_scene::Transform::default(),
+        "work_area": [800, 0, 800, 600], "default_work_area": [800, 0, 800, 600]}))
+    .unwrap();
+    tiling.handle(Event::OutputChanged { output }).unwrap();
+    for id in ["s1", "s2"] {
+        open(&core, &mut tiling, id);
+    }
+    assert_eq!(tiling.wm.focused(), Some("s2"));
+    for (id, names, there) in [("s2", "C", "A"), ("s1", "B", "A"), ("s2", "B", "B")] {
+        let request = json!({"event": "surface.requested", "surface": id,
+            "request": "fullscreen", "output": names});
+        tiling
+            .handle(serde_json::from_value(request).unwrap())
+            .unwrap();
+        let (output, _) = tiling.wm.output_of(id).unwrap();
+        assert_eq!(output, there, "{id} {names}");
+        assert_eq!(tiling.wm.focused(), Some("s2"), "{id} {names}");
+    }
+}
+
+/// A question of a program that names no window behind it, as the one that
+/// asks for a password, filled a whole tile. A window that cannot change
+/// its size floats, whether it says so at once or with its first picture;
+/// one that shows already stays, and so does one that may grow later.
+#[test]
+fn a_window_of_a_fixed_size_floats() {
+    for (created, picture, floats) in [
+        (true, true, true),
+        (false, true, true),
+        (true, false, true),
+        (false, false, false),
+    ] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, &format!("fixed-{created}-{picture}"));
+        open(&core, &mut tiling, "s1");
+        open_with(&core, &mut tiling, "s2", &json!({ "fixed": created }));
+        assert_eq!(tiling.wm.floats("s2"), Some(created));
+        let mut told = |size: [i32; 2], fixed: bool| {
+            let event = json!({"event": "surface.changed", "surface": "s2",
+                "app_id": "agent", "title": null, "size": size, "fixed": fixed});
+            tiling
+                .handle(serde_json::from_value(event).unwrap())
+                .unwrap();
+            tiling.wm.floats("s2")
+        };
+        told([0, 0], created);
+        assert_eq!(told([420, 180], picture), Some(floats));
+        assert_eq!(told([421, 180], false), Some(floats), "it may grow now");
+        assert_eq!(told([422, 180], true), Some(floats), "it shows already");
+        assert_eq!(tiling.wm.focused(), Some("s2"));
+        let placed = tiling.wm.arrange();
+        let asked = placed.iter().find(|p| p.id == "s2").unwrap().size;
+        assert_eq!(asked.is_none(), floats, "its own size: {asked:?}");
+    }
+}
+
+/// It is asked for no other size as long as it has room.
+#[test]
+fn a_large_window_of_a_fixed_size_is_not_asked_for_less() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "fixed-large");
+    open(&core, &mut tiling, "s1");
+    let area = tiling.wm.free_area("s1");
+    open_with(&core, &mut tiling, "s2", &json!({ "fixed": true }));
+    let area = area.or(tiling.wm.free_area("s2")).unwrap();
+    let event = json!({"event": "surface.changed", "surface": "s2", "app_id": "game",
+        "title": null, "size": [300, area[3] * 9 / 10], "fixed": true});
+    tiling
+        .handle(serde_json::from_value(event).unwrap())
+        .unwrap();
+    let placed = tiling.wm.arrange();
+    assert_eq!(placed.iter().find(|p| p.id == "s2").unwrap().size, None);
+}

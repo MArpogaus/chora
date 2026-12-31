@@ -62,10 +62,10 @@ rule 5.
     | Role | Light | Dark | Threshold |
     |------|-------|------|-----------|
     | `text` | 15.4 | 11.6 | 7.0 |
-    | `muted` | 6.8 | 5.7 | 4.5 |
-    | `accent` | 3.8 | 3.1 | 3.0 (graphics only) |
+    | `muted` | 6.8 | 5.8 | 4.5 |
+    | `accent` | 3.7 | 3.1 | 3.0 (graphics only) |
 
-    On the bare floor and the sky, `accent` reaches 3.8 or more in both
+    On the bare floor and the sky, `accent` reaches 3.4 or more in both
     themes. A unit test computes these ratios from `construct.yaml` and
     fails below a threshold.
 
@@ -216,8 +216,8 @@ mockups rendered over real captures.
     the hints at the bottom centre; the notices are cards of `chora-notify`
     in the same glass, under the voice island.
     One more capsule in the top left corner holds the clock and the
-    doors, plain words on glass that a click works: `Programs`, `Keys`,
-    `Lock`, `Power`, `Screenshot`, the volume word and the word of the
+    doors, plain words on glass that a click works: `Programs`,
+    `All windows`, `Keys`, `Lock`, `Power`, `Screenshot`, the volume word and the word of the
     helper with its state, `atlas · listening`. It hides in a
     face of a cube, whose look has its own doors, and shows again stood
     back from the cube, as in the walk. It hides

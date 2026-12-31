@@ -19,6 +19,7 @@ use smithay::{
     input::{
         Seat, SeatHandler, SeatState,
         dnd::{DnDGrab, DndGrabHandler, DndTarget, GrabType, Source},
+        keyboard::LedState,
         pointer::{CursorImageStatus, Focus, PointerHandle},
     },
     output::Output,
@@ -156,13 +157,15 @@ impl CompositorHandler for State {
             }
         }
         self.popups.commit(surface);
-        if let Some(PopupKind::Xdg(popup)) = self.popups.find_popup(surface)
-            && !popup.is_initial_configure_sent()
-        {
-            #[allow(clippy::expect_used, reason = "the initial configure is not sent yet")]
-            popup
-                .send_configure()
-                .expect("initial configure is always allowed");
+        match self.popups.find_popup(surface) {
+            Some(PopupKind::Xdg(popup)) if !popup.is_initial_configure_sent() => {
+                #[allow(clippy::expect_used, reason = "the initial configure is not sent yet")]
+                popup
+                    .send_configure()
+                    .expect("initial configure is always allowed");
+            }
+            Some(PopupKind::InputMethod(popup)) => self.place_candidates(&popup),
+            _ => {}
         }
     }
 }
@@ -267,6 +270,7 @@ impl State {
                 token: activation.map(|a| a.token),
                 asked,
                 parent,
+                fixed: info.fixed,
             });
             self.send_early_requests(&id);
         }
@@ -328,13 +332,13 @@ impl State {
             return;
         }
         let info = self.surface_info(id);
-        let resized = self
+        let reshaped = self
             .scene
             .node(id)
             .and_then(|n| n.surface.as_ref())
-            .is_some_and(|old| old.size != info.size);
+            .is_some_and(|old| old.size != info.size || old.fixed != info.fixed);
         self.scene.set_surface_info(id, info);
-        if resized {
+        if reshaped {
             self.note_change(id.to_owned());
         }
     }
@@ -348,6 +352,7 @@ impl State {
             size: info.size,
             decoration: info.decoration,
             parent: self.parent_of(toplevel),
+            fixed: info.fixed,
         });
     }
 
@@ -385,6 +390,12 @@ impl SeatHandler for State {
         let client = focused.and_then(|s| dh.get_client(s.id()).ok());
         set_data_device_focus(dh, seat, client.clone());
         set_primary_focus(dh, seat, client);
+    }
+
+    fn led_state_changed(&mut self, _seat: &Seat<Self>, leds: LedState) {
+        for device in &mut self.input_devices {
+            device.set_leds(leds);
+        }
     }
 }
 
@@ -492,8 +503,9 @@ impl PrimarySelectionHandler for State {
 impl OutputHandler for State {
     /// A taskbar that binds an output after it got its handles still
     /// learns the toplevels on that output.
-    fn output_bound(&mut self, output: Output, _wl_output: WlOutput) {
+    fn output_bound(&mut self, output: Output, wl_output: WlOutput) {
         self.foreign_toplevel_manager_state.output_bound(&output);
+        self.output_management.keep(&wl_output, output);
     }
 }
 
@@ -525,8 +537,8 @@ impl XdgShellHandler for State {
         self.surface_changed(&surface);
     }
 
-    fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<WlOutput>) {
-        self.request(&surface, SurfaceRequest::Fullscreen);
+    fn fullscreen_request(&mut self, surface: ToplevelSurface, output: Option<WlOutput>) {
+        self.request_on(&surface, SurfaceRequest::Fullscreen, output.as_ref());
         Self::answer(&surface);
     }
 

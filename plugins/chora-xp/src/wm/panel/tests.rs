@@ -169,3 +169,86 @@ fn the_panel_is_gray_behind_a_dialog() {
     let _ = wm.close_dialog();
     assert_eq!(wm.panel_state().behind, Behind::Nothing);
 }
+
+/// The taskbar, its reserve, the menus and the dialogs follow the text
+/// size at once; the area that the windows get ends at the taskbar.
+#[test]
+fn what_xp_draws_follows_the_text_size() {
+    let (mut wm, _) = wm_on_fake_core("text-size");
+    let area = wm.work_area();
+    let _ = wm.open_date_dialog(area);
+    let small = wm.panels[0].window_ref().frame();
+    let file = wm.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut wm, &file, "appearance.text_size", 125);
+    let bar = wm.bars()[0].clone();
+    let [_, _, width, height] = wm.screens.first().unwrap().area();
+    let units = [0, 0, width * 4 / 5, height * 4 / 5];
+    assert_eq!((bar.area, wm.panel_state().zoom), (units, 1.25));
+    let usable = wm.screens.first().unwrap().usable();
+    let left = [0, 0, width, height - 37];
+    assert_eq!(usable, left, "no gap over the taskbar, which is 37.5 high");
+    assert_eq!(wm.reserved["X"], 37);
+    let [x, y, w, h] = wm.panels[0].window_ref().frame();
+    assert!(w > small[2] && x >= 0 && y >= 0 && x + w <= width && y + h <= usable[3]);
+
+    let _ = wm.show_menu(context::desktop(), [500, 400]);
+    let (area, at) = wm.popup_point([500.0, 400.0]).unwrap();
+    assert_eq!((area, at), (usable, [400.0, 320.0]));
+
+    chora_kit::testing::set_system(&mut wm, &file, "appearance.text_size", 100);
+    assert_eq!(wm.screens.first().unwrap().usable()[3], height - 30);
+    assert_eq!(wm.reserved["X"], 30);
+}
+
+/// The caption of an open window grows over its client, which keeps its
+/// size; a maximized window gives its client the room that is left.
+#[test]
+fn the_captions_follow_the_text_size() {
+    let (mut wm, _) = wm_on_fake_core("text-size-captions");
+    window(&mut wm, "s1", 0);
+    window(&mut wm, "s2", 0);
+    let area = wm.work_area();
+    wm.windows[1].maximize(area);
+    let file = wm.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut wm, &file, "appearance.text_size", 150);
+    assert_eq!(wm.windows[0].size, Some([300, 200]));
+    assert_eq!(wm.windows[0].outer(), [308, 200 + 4 + 39 + 4]);
+    let [_, _, width, height] = wm.work_area();
+    assert_eq!(wm.windows[1].size, Some([width, height - 39]));
+    chora_kit::testing::set_system(&mut wm, &file, "appearance.text_size", 100);
+    assert_eq!(wm.windows[0].outer(), [308, 234]);
+    assert_eq!(wm.windows[1].size, Some([area[2], area[3] - 26]));
+}
+
+/// The lamp poured into the units of the taskbar, on another place of the
+/// screen, and Help opened on the screen that lies at those units.
+#[test]
+fn the_lamp_and_help_find_their_screen_in_a_large_text_size() {
+    let (mut wm, _) = wm_on_fake_core("text-size-places");
+    window(&mut wm, "s1", 0);
+    let small = wm.task_button("s1");
+    let file = wm.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut wm, &file, "appearance.text_size", 150);
+    let [x, y, w, _] = wm.task_button("s1");
+    let [_, _, _, height] = wm.screens.first().unwrap().area().map(f64::from);
+    assert!((x - small[0] * 1.5).abs() < 2.0 && (w - small[2] * 1.5).abs() < 2.0);
+    assert!(y > height - 45.0 && y < height, "in the taskbar: {y}");
+
+    let output = |name: &str, position: [i32; 2], size: [i32; 2]| {
+        let mut output = super::super::tests_moved::fake_output();
+        output.name = name.into();
+        (output.position, output.size) = (position, size);
+        output.work_area = [position[0], 0, size[0], size[1]];
+        output.default_work_area = output.work_area;
+        output
+    };
+    let right = Screen::new(&output("R", [1920, 0], [1366, 768]), 45);
+    let left = Screen::new(&output("L", [0, 0], [1920, 1200]), 45);
+    wm.screens = vec![right, left].into();
+    let _ = wm.open_help(0, Some("R"));
+    let [x, _, w, _] = wm.panels[0].window_ref().frame();
+    assert!(
+        x >= 1920 && x + w <= 1920 + 1366,
+        "on the first screen: {x}"
+    );
+}

@@ -3,6 +3,7 @@
 //! and the pointer on them. What a hint looks like is in `hints`.
 
 use super::{ClientError, Command, Construct, Duration, Instant, NAME, PropsUpdate, Value};
+use chora_kit::zoom;
 
 impl Construct {
     /// When the time of the hints ends; never while the cube turns or a
@@ -67,6 +68,7 @@ impl Construct {
             self.hints.until = Some(now + if engaged { FLOWN } else { WALK });
         }
         self.hints.engaged = engaged;
+        self.hints.stays &= !engaged && self.typed_into().is_none();
         if self.hint_deadline().is_some_and(|t| t <= now) {
             self.hints.until = None;
         }
@@ -85,6 +87,9 @@ impl Construct {
         if busy || !self.active {
             return None;
         }
+        if self.overview.is_some() {
+            return Some(Set::Overview);
+        }
         if self.typed_into().is_some() {
             return Some(Set::Window);
         }
@@ -100,7 +105,7 @@ impl Construct {
         if engaged {
             return (flown && self.hints.until.is_some()).then_some(Set::Flown);
         }
-        let shows = self.hints.until.is_some() || self.hints.low;
+        let shows = self.hints.until.is_some() || self.hints.low || self.hints.stays;
         (shows && (stood_back || self.cube_shown().is_none())).then_some(Set::Walk)
     }
 
@@ -160,6 +165,21 @@ impl Construct {
                 hints.extend(self.pane_hints(language));
                 hints.push(item(self.help_chord(), Word::AllKeys, "keys"));
                 hints
+            }
+            Set::Overview => {
+                let [next, back] = crate::hints::overview_words(language).map(str::to_owned);
+                vec![
+                    item(chord("Return"), Word::FlyIn, "fly-marked"),
+                    Item {
+                        word: next,
+                        ..item(chord("Tab"), Word::WindowsHint, "next")
+                    },
+                    Item {
+                        word: back,
+                        ..item(chord("Escape"), Word::Close, "overview")
+                    },
+                    item(self.help_chord(), Word::AllKeys, "keys"),
+                ]
             }
             Set::Cylinder => {
                 let mut hints = vec![item(chord("Ctrl+Alt+Left"), Word::TurnLeft, "turn-left")];
@@ -346,6 +366,14 @@ impl Construct {
         (waiting())
             .or_else(|| self.put_window())
             .or_else(|| self.pane_window())
+    }
+
+    /// The window `surface` of the construct when the key to the window
+    /// manager `to` has to open the cube for it: `to` is the face manager
+    /// and does not run, so that a give is refused.
+    pub(crate) fn cube_for(&self, surface: Option<String>, to: &str) -> Option<String> {
+        let opens = self.cube.is_none() && to == self.face_manager();
+        surface.filter(|w| opens && !self.face_manager_elsewhere() && self.own_window(w))
     }
 
     /// The window of the put that waits (`put_pane`), out of the panes.
@@ -566,6 +594,10 @@ impl Construct {
                     index: None,
                 });
             }
+            let zoom = self.zoom();
+            for root in [crate::hints::HINTS, crate::hints::HITS] {
+                zoom::enlarge(&mut commands, root, zoom);
+            }
         }
         self.hints.shown = wanted;
         self.hints.weights.clear();
@@ -678,7 +710,8 @@ impl Construct {
 
     /// The room of the bar beside an open chat.
     fn hint_room(&self) -> crate::hints::Room {
-        crate::hints::Room::of([self.lens.w, self.lens.h], self.chat)
+        let zoom = self.zoom();
+        crate::hints::Room::of(self.room(zoom), self.chat.map(|left| left / zoom))
     }
 
     /// The chat of the HUD host opened, moved or closed: the bar keeps
@@ -815,7 +848,7 @@ impl Construct {
         let Some(host) = self.cube_ahead() else {
             return Ok(Vec::new());
         };
-        let Some(anchor) = host.label_anchor(&self.lens, &self.pose) else {
+        let Some(anchor) = host.label_anchor(&self.lens, &self.pose, self.room(self.zoom())) else {
             return Ok(Vec::new());
         };
         let faces = host.front_face().1;
@@ -860,7 +893,7 @@ impl Construct {
         let (Some(label), Some(host)) = (self.hints.label, self.cube.as_ref()) else {
             return Ok(());
         };
-        let Some(anchor) = host.label_anchor(&self.lens, &self.pose) else {
+        let Some(anchor) = host.label_anchor(&self.lens, &self.pose, self.room(self.zoom())) else {
             return Ok(());
         };
         let at = crate::hints::face_label_place(
@@ -874,9 +907,43 @@ impl Construct {
         self.rt.conn.apply(vec![crate::hints::face_label_move(at)])
     }
 
+    /// A person may type on into nothing: the keys walk, while a pane has
+    /// the frame. The hints that say so stay until [`Self::strip_goes`] or
+    /// until a window has the keyboard.
+    pub(crate) fn strip_stays(&mut self) -> Result<(), ClientError> {
+        if self.hints.stays || self.pane_ahead().is_none() {
+            return Ok(());
+        }
+        self.hints.stays = true;
+        self.draw_hints()
+    }
+
+    /// The person clicked or walks on purpose: the hints go after their time.
+    pub(crate) fn strip_goes(&mut self) {
+        if std::mem::take(&mut self.hints.stays) {
+            self.hints.until = Some(Instant::now() + crate::hints::WALK);
+        }
+    }
+
+    /// A key that the walk hears: a letter may be meant for a window, an
+    /// arrow is not.
+    pub(crate) fn strip_hears(&mut self, text: Option<&str>) -> Result<(), ClientError> {
+        match text {
+            Some(text) if text.chars().any(char::is_control) => {}
+            Some(_) => return self.strip_stays(),
+            None => self.strip_goes(),
+        }
+        Ok(())
+    }
+
+    /// The y on the screen where the band of the hints begins.
+    pub(crate) fn hints_top(&self) -> f64 {
+        crate::hints::BOTTOM.mul_add(-self.zoom(), self.lens.h)
+    }
+
     /// The pointer rests low or not: the hints of the walk follow it.
     pub(crate) fn hint_pointer(&mut self, y: f64) -> Result<(), ClientError> {
-        let low = y >= self.lens.h - crate::hints::BOTTOM;
+        let low = y >= self.hints_top();
         if low == self.hints.low {
             return Ok(());
         }
@@ -900,6 +967,9 @@ impl Construct {
                     self.fly_in(i)?;
                 }
             }
+            "fly-marked" => _ = self.overview_key("Return", &[])?,
+            "next" => _ = self.overview_key("Tab", &[])?,
+            "overview" => self.toggle_overview()?,
             "close" => self.close_focused()?,
             "close-cube" => self.close_cube()?,
             "close-cylinder" => self.close_ahead()?,

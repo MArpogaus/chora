@@ -11,6 +11,9 @@ use std::{
 };
 
 mod clipboard;
+mod input_method;
+mod screens;
+mod taskbar;
 mod trees;
 
 use super::Core;
@@ -98,6 +101,7 @@ use wayland_protocols::xdg::shell::client::{
     xdg_toplevel::{self, XdgToplevel},
     xdg_wm_base::{self, XdgWmBase},
 };
+use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_manager_v1::ZwlrForeignToplevelManagerV1;
 use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_shell_v1::{Layer, ZwlrLayerShellV1},
     zwlr_layer_surface_v1::{self, KeyboardInteractivity, ZwlrLayerSurfaceV1},
@@ -141,6 +145,7 @@ struct App {
     /// Whether the core confirmed a lock of the session.
     locked: bool,
     text_manager: Option<ZwpTextInputManagerV3>,
+    input_methods: Option<wayland_protocols_misc::zwp_input_method_v2::client::zwp_input_method_manager_v2::ZwpInputMethodManagerV2>,
     screencopy: Option<ZwlrScreencopyManagerV1>,
     capture_sources: Option<ExtOutputImageCaptureSourceManagerV1>,
     capture: Option<ExtImageCopyCaptureManagerV1>,
@@ -148,8 +153,7 @@ struct App {
     /// until the core answers.
     copy_offered: Option<bool>,
     output: Option<WlOutput>,
-    /// The globals of the outputs that are there, by their number.
-    outputs: Vec<u32>,
+    screens: screens::Screens,
     scales: Option<WpFractionalScaleManagerV1>,
     seat: Option<WlSeat>,
     keyboard: Option<WlKeyboard>,
@@ -157,6 +161,8 @@ struct App {
     data_manager: Option<WlDataDeviceManager>,
     data_device: Option<WlDataDevice>,
     tool: clipboard::Tool,
+    /// The windows that the client sees as a taskbar.
+    taskbar: Vec<wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_handle_v1::ZwlrForeignToplevelHandleV1>,
     /// The drag and drop events that no test took yet.
     dnd_events: Vec<DndEvent>,
     /// The serials of the key events, press and release, in order.
@@ -363,7 +369,7 @@ impl Wayland {
 
     /// The globals of the outputs that are there, by their number.
     pub fn outputs(&self) -> &[u32] {
-        &self.app.outputs
+        &self.app.screens.there
     }
 
     /// Asks for the preferred scale of a toplevel, which
@@ -433,6 +439,37 @@ impl Wayland {
 
     /// A toplevel after its first commit, which creates its surface node.
     pub fn toplevel(&mut self, core: &mut Core, app_id: &str) -> Toplevel {
+        self.first_commit(core, app_id, |_, _| {})
+    }
+
+    /// A toplevel that says its smallest and its largest size before its
+    /// first commit, as the small dialogs of Qt do.
+    pub fn bounded_toplevel(&mut self, core: &mut Core, min: [i32; 2], max: [i32; 2]) -> Toplevel {
+        self.first_commit(core, "bounded", |role, _| {
+            role.set_min_size(min[0], min[1]);
+            role.set_max_size(max[0], max[1]);
+        })
+    }
+
+    /// The toplevel commits another smallest and largest size.
+    pub fn bound(&mut self, core: &mut Core, toplevel: &Toplevel, min: [i32; 2], max: [i32; 2]) {
+        toplevel.role.set_min_size(min[0], min[1]);
+        toplevel.role.set_max_size(max[0], max[1]);
+        self.commit(core, toplevel);
+    }
+
+    /// A toplevel that asks for the full screen on the output of the client
+    /// before its first commit, as a player that starts so.
+    pub fn full_screen_toplevel(&mut self, core: &mut Core, app_id: &str) -> Toplevel {
+        self.first_commit(core, app_id, XdgToplevel::set_fullscreen)
+    }
+
+    fn first_commit(
+        &mut self,
+        core: &mut Core,
+        app_id: &str,
+        ask: impl FnOnce(&xdg_toplevel::XdgToplevel, Option<&wl_output::WlOutput>),
+    ) -> Toplevel {
         let qh = self.queue.handle();
         let index = self.app.surfaces.len();
         self.app.surfaces.push(Configures::default());
@@ -442,6 +479,7 @@ impl Wayland {
         let xdg = wm_base.get_xdg_surface(&surface, &qh, index);
         let role = xdg.get_toplevel(&qh, index);
         role.set_app_id(app_id.into());
+        ask(&role, self.app.output.as_ref());
         surface.commit();
         self.roundtrip(core);
         Toplevel {
@@ -858,6 +896,13 @@ impl Wayland {
         &self.app.surfaces[toplevel.index]
     }
 
+    /// Asks for the full screen, on the output of the client or on any.
+    pub fn asks_full_screen(&mut self, core: &mut Core, toplevel: &Toplevel, named: bool) {
+        let output = self.app.output.as_ref().filter(|_| named);
+        toplevel.role.set_fullscreen(output);
+        self.roundtrip(core);
+    }
+
     /// Acks the newest configure of a toplevel and commits.
     pub fn answer(&mut self, core: &mut Core, toplevel: &Toplevel) {
         let serial = self.app.surfaces[toplevel.index]
@@ -1192,16 +1237,14 @@ impl Dispatch<WlRegistry, ()> for App {
                 version,
             } => (name, interface, version),
             wl_registry::Event::GlobalRemove { name } => {
-                app.outputs.retain(|output| *output != name);
+                app.screens.there.retain(|output| *output != name);
                 return;
             }
             _ => return,
         };
         app.interfaces.push(interface.clone());
-        if interface == "wl_output" {
-            app.outputs.push(name);
-        }
         app.tool.bind(registry, (name, &interface), qh);
+        app.screens.bind(registry, (name, &interface), qh);
         match interface.as_str() {
             "wl_compositor" => app.compositor = Some(registry.bind(name, version, qh, ())),
             "wl_subcompositor" => app.subcompositor = Some(registry.bind(name, version, qh, ())),
@@ -1213,6 +1256,9 @@ impl Dispatch<WlRegistry, ()> for App {
             "zxdg_exporter_v2" => app.exporter = Some(registry.bind(name, version, qh, ())),
             "zxdg_importer_v2" => app.importer = Some(registry.bind(name, version, qh, ())),
             "zwlr_layer_shell_v1" => app.layer_shell = Some(registry.bind(name, version, qh, ())),
+            "zwlr_foreign_toplevel_manager_v1" => {
+                registry.bind::<ZwlrForeignToplevelManagerV1, _, _>(name, version, qh, ());
+            }
             "ext_session_lock_manager_v1" => {
                 app.lock_manager = Some(registry.bind(name, version, qh, ()));
             }
@@ -1226,8 +1272,8 @@ impl Dispatch<WlRegistry, ()> for App {
                 app.idle_inhibit = Some(registry.bind(name, 1, qh, ()));
             }
             "wp_presentation" => app.presentation = Some(registry.bind(name, version, qh, ())),
-            "zwp_text_input_manager_v3" => {
-                app.text_manager = Some(registry.bind(name, version, qh, ()));
+            "zwp_text_input_manager_v3" | "zwp_input_method_manager_v2" => {
+                app.bind_text(registry, (name, version), &interface, qh);
             }
             "wl_data_device_manager" => {
                 app.data_manager = Some(registry.bind(name, version.min(3), qh, ()));
@@ -1802,7 +1848,6 @@ fn tempfile() -> std::fs::File {
     drop(dir);
     file
 }
-delegate_noop!(App: ignore WlSurface);
 delegate_noop!(App: WlRegion);
 delegate_noop!(App: ZwpTextInputManagerV3);
 delegate_noop!(App: ZwlrLayerShellV1);

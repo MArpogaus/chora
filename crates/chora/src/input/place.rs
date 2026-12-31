@@ -51,7 +51,11 @@ pub(super) fn grab_action(
     if state.lock.is_some() {
         return None;
     }
-    state.ipc.grab_for_where(mods, syms, |_| true)?;
+    let find = |allowed: &dyn Fn(u64) -> bool| {
+        let grab = state.ipc.grab_for_where(mods, syms, allowed);
+        grab.or_else(|| state.ipc.swallow_for(mods, syms, allowed))
+    };
+    find(&|_| true)?;
     let by_pointer = !injected;
     let place = key_place(state, by_pointer);
     let keyboard = focus_owner(state);
@@ -61,7 +65,7 @@ pub(super) fn grab_action(
                 && keyboard.is_none_or(|owner| state.ipc.name(conn) != Some(owner))
         })
     };
-    let Some((conn, binding)) = state.ipc.grab_for_where(mods, syms, |c| !held_back(c)) else {
+    let Some((conn, binding)) = find(&|c| !held_back(c)) else {
         return Some(KeyAction::Swallow);
     };
     let give_key = state.ipc.is_anywhere(conn, &binding);

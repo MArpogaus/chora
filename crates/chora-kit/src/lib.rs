@@ -49,6 +49,7 @@ pub mod wm;
 pub mod wobbly;
 pub mod words;
 pub mod xdg;
+pub mod zoom;
 
 /// Writes a file through a new temporary file of mode 0600 next to it,
 /// then renames it, so that a crash leaves the old file or the new one,

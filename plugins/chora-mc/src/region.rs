@@ -352,7 +352,7 @@ pub fn command(command: &str, colors: &BTreeMap<String, [f64; 4]>, section: &str
 /// terminal that the person chose takes the place of a terminal.
 pub fn app_command(config: &crate::config::Config, content: &Content) -> String {
     let own = command(&content.command, config.colors(), config.section());
-    config.common.system.programs.shell(&own)
+    config.common.system.shell(&own)
 }
 
 /// The terminal of mc: the command of the first content that starts one,
@@ -361,7 +361,7 @@ pub fn terminal(config: &crate::config::Config) -> String {
     let apps = config.contents.values().filter(|c| c.kind == Kind::App);
     (apps.map(|content| app_command(config, content)))
         .find(|command| chora_kit::terminal::of(command).is_some())
-        .unwrap_or_else(|| config.common.system.programs.terminal("foot"))
+        .unwrap_or_else(|| config.common.system.terminal("foot"))
 }
 
 /// The milliseconds to the next full minute, and a little more, never
@@ -388,7 +388,16 @@ struct Boxes {
     window: [f64; 4],
 }
 
-/// The group of the regions of a render: 0 or 1, in turns.
+/// The group of the regions in the root group of a screen.
+pub fn regions_id(root: &str) -> String {
+    if root == crate::NAME {
+        return REGIONS.into();
+    }
+    format!("{root}-regions")
+}
+
+/// The group of the regions of a render: 0 or 1 on the main screen, in
+/// turns, and two more for each other screen.
 fn set_id(set: u8) -> String {
     format!("{REGIONS}-{set}")
 }
@@ -410,9 +419,15 @@ fn signature((items, dock): &(Vec<Item>, Option<String>), area: [f64; 4]) -> Str
 }
 
 impl Mc {
-    /// The id of the group of a region in the current set.
+    /// The id of the group of a region in the current set: a line has one on
+    /// each screen, the others only the main one.
     pub fn region_id(&self, region: Region) -> String {
-        format!("mc-r{}-{}", self.set, region.name())
+        let set = if region.is_line() {
+            self.set
+        } else {
+            self.main_set()
+        };
+        format!("mc-r{set}-{}", region.name())
     }
 
     /// The rules of the session first, then those of the preset or of the
@@ -432,7 +447,8 @@ impl Mc {
     }
 
     /// The contents of each region of a scene, by slot; a solo content
-    /// is alone in its region.
+    /// is alone in its region. A screen beside the main one has only the
+    /// header and the footer.
     pub fn placed(&self, name: &str) -> BTreeMap<Region, Vec<(i32, String)>> {
         let contents = &self.settings.value.contents;
         let mut placed: BTreeMap<Region, Vec<(i32, String)>> =
@@ -446,6 +462,9 @@ impl Mc {
             }
             placed.insert(solo.region, vec![(0, solo.content.clone())]);
             placed.retain(|_, slots| !slots.is_empty());
+        }
+        if !self.at_home_on_main(name) {
+            placed.retain(|region, _| region.is_line());
         }
         placed
     }
@@ -493,11 +512,11 @@ impl Mc {
     /// One column of text, since the columns of the grid wrap where
     /// they do not fit; all of them hid the sides below 1900 pixels.
     pub fn side_widths(&self, name: &str) -> [f64; 2] {
-        let Some(output) = &self.output else {
+        let Some(output) = self.home(name) else {
             return [0.0, 0.0];
         };
         let config = &self.settings.value;
-        let (em, b) = (config.scale.base, config.scale.baseline);
+        let (em, b) = (config.scale().base, config.scale().baseline);
         let page = &config.page;
         let gap = page.gap * em;
         let room = f64::from(output.size[0]) - 4.0 * b - 2.0 * (page.margin * em + gap);
@@ -524,13 +543,13 @@ impl Mc {
 
     /// The header and the footer over an app, each as its left edge and
     /// its width: a line ends where the column begins, and the header also
-    /// where the host draws the state word, which is the first line of
-    /// that column, shown or not.
-    fn app_lines(&self, width: f64, column: bool) -> [(f64, f64); 2] {
+    /// where the host draws the state word (`word`), which is the first line
+    /// of that column, shown or not.
+    fn app_lines(&self, width: f64, word: bool, column: bool) -> [(f64, f64); 2] {
         let config = &self.settings.value;
-        let b = config.scale.baseline;
+        let b = config.scale().baseline;
         let beside = column_width(config.regions.get(Region::Right).size, b, width) + 2.0 * b;
-        [true, column].map(|ends| {
+        [word, column].map(|ends| {
             let end = if ends { beside } else { 0.0 };
             (2.0 * b, (width - 4.0 * b - end).max(b))
         })
@@ -543,11 +562,8 @@ impl Mc {
         if !column || beside == 0.0 {
             return [left, end - left];
         }
-        let free = beside + 4.0 * self.settings.value.scale.baseline;
-        [
-            left,
-            end.min(f64::from(self.output_size()[0]) - free) - left,
-        ]
+        let free = beside + 4.0 * self.settings.value.scale().baseline;
+        [left, end.min(self.width_of(name) - free) - left]
     }
 
     /// The boxes of the regions that show in a scene, and of its window,
@@ -556,6 +572,7 @@ impl Mc {
         let boxes = self.page_boxes(name, visible)?;
         let window = if self.is_full(name) {
             self.full_box(
+                name,
                 visible.contains(&Region::Right),
                 boxes.regions[&Region::Right],
             )
@@ -576,10 +593,9 @@ impl Mc {
     /// The window of an app scene fills its text block, above the
     /// drawer.
     fn page_boxes(&self, name: &str, visible: &[Region]) -> Option<Boxes> {
-        let output = self.output.as_ref()?;
-        let [w, h] = output.size.map(f64::from);
+        let [w, h] = self.home(name)?.size.map(f64::from);
         let config = &self.settings.value;
-        let b = config.scale.baseline;
+        let b = config.scale().baseline;
         let size = |region: Region| config.regions.get(region).size;
         let on = |region: Region| visible.contains(&region);
         let line = |region: Region| if on(region) { size(region) * b } else { 0.0 };
@@ -599,9 +615,9 @@ impl Mc {
         let (note, gap) = (geo.note, geo.gap);
         let mut regions = BTreeMap::new();
         let column = on(Region::Right);
-        let end = self.header_end(w) - x;
+        let end = self.header_end(name, w) - x;
         let [header, footer] = if headless {
-            self.app_lines(w, column)
+            self.app_lines(w, self.at_home_on_main(name), column)
         } else {
             [(x, width.min(end).max(b)), (x, width)]
         };
@@ -638,23 +654,9 @@ impl Mc {
         Some(Boxes { regions, window })
     }
 
-    /// The regions that show in the current scene.
-    fn visible(&self, items: &Plan) -> Vec<Region> {
-        let name = self.current.clone().unwrap_or_default();
-        self.visible_in(&name, items)
-    }
-
-    /// Whether a surface is the window of the current scene, or a docked app
-    /// of a region that shows in it.
-    pub(crate) fn in_sight(&self, surface: &str) -> bool {
-        let Some(name) = self.current.as_deref() else {
-            return false;
-        };
-        let docked = |(region, (_, dock)): (&Region, &(Vec<Item>, Option<String>))| {
-            let app = dock.as_ref().and_then(|content| self.docks.get(content));
-            app.is_some_and(|app| app == surface) && self.shown(*region, name)
-        };
-        self.windows.get(name).is_some_and(|w| w == surface) || self.items(name).iter().any(docked)
+    /// The width of the screen that a page is built for.
+    fn width_of(&self, name: &str) -> f64 {
+        self.home(name).map_or(0.0, |o| f64::from(o.size[0]))
     }
 
     /// The boxes of the regions of a scene, as they show now.
@@ -666,24 +668,14 @@ impl Mc {
             .unwrap_or_default()
     }
 
-    /// The box of the margin column in the current scene, while it shows.
+    /// The box of the margin column on the main screen, while it shows.
     pub(crate) fn column_box(&self) -> Option<[f64; 4]> {
-        let name = self.current.clone()?;
+        let name = self.main_page().cloned()?;
         let visible = self.visible_in(&name, &self.items(&name));
         let boxes = self.boxes(&name, &visible)?;
         visible
             .contains(&Region::Right)
             .then(|| boxes.regions.get(&Region::Right).copied())?
-    }
-
-    /// Whether what a person calls into the column has to bring it back: it
-    /// is hidden, and not only away for a full screen.
-    pub(crate) fn column_is_off(&self) -> bool {
-        let page = self.current.as_deref().filter(|name| self.is_full(name));
-        page.map_or_else(
-            || self.column_box().is_none(),
-            |name| !self.shown(Region::Right, name),
-        )
     }
 
     /// The box of the chat in the margin column, while it is open, or of
@@ -697,7 +689,7 @@ impl Mc {
     /// at the next layout.
     pub fn send_slot(&mut self) -> Result<(), ClientError> {
         let rect = self.chat_slot();
-        let Some(output) = self.output.as_ref().map(|o| o.name.clone()) else {
+        let Some(output) = self.main_output().map(|o| o.name.clone()) else {
             return Ok(());
         };
         let told = self.slot_sent.as_ref();
@@ -734,14 +726,17 @@ impl Mc {
         Some(self.boxes(name, &visible)?.window)
     }
 
-    /// Draws the regions of the current scene anew.
+    /// Draws the regions of the page of each screen anew.
     pub fn render(&mut self) -> Result<(), ClientError> {
-        let commands = self.regions()?;
-        self.apply(commands)?;
+        self.each_screen(|mc| {
+            let commands = mc.regions()?;
+            mc.apply(commands)
+        })?;
         self.level_sync()?;
         self.tell_printer();
         self.send_line()?;
-        self.send_slot()
+        self.send_slot()?;
+        self.sheet_in_sight()
     }
 
     /// The box of a spoken line: the text block of the page, down to the
@@ -749,18 +744,18 @@ impl Mc {
     /// start where the text of the page does and stand on its lines, so
     /// that they cut none of them, and the links stay (12-24).
     fn line_slot(&self) -> Option<[f64; 4]> {
-        let name = self.current.clone()?;
+        let name = self.main_page().cloned()?;
         let text = self.geometry(&name)?.text;
         let visible = self.visible_in(&name, &self.items(&name));
         let footer = self.boxes(&name, &visible)?.regions[&Region::Footer];
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let foot = (footer[1] / baseline).ceil() * baseline;
         Some([text[0], text[1], text[2], foot - text[1]])
     }
 
     /// Tells the HUD host where a spoken line goes, when it changed.
     pub(crate) fn send_line(&mut self) -> Result<(), ClientError> {
-        let output = self.output.as_ref().map(|o| o.name.clone());
+        let output = self.main_output().map(|o| o.name.clone());
         let Some(told) = output.zip(self.line_slot()) else {
             return Ok(());
         };
@@ -793,8 +788,9 @@ impl Mc {
         if !self.built {
             return Ok(Vec::new());
         }
+        self.keys_plain.set(self.keys_named());
         let mut items = self.items(&name);
-        let visible = self.visible(&items);
+        let visible = self.visible_in(&name, &items);
         let Some(boxes) = self.boxes(&name, &visible) else {
             return Ok(Vec::new());
         };
@@ -809,18 +805,19 @@ impl Mc {
         let sigs: BTreeMap<Region, String> = (items.iter())
             .map(|(r, plan)| (*r, signature(plan, boxes.regions[r])))
             .collect();
-        let window = (self.windows.get(&name)).map(|s| self.window_at(&name, s, boxes.window));
+        let window = (self.windows.get(&name)).map(|s| self.window_at(s, boxes.window));
         if self.rendered.as_ref() == Some(&key) {
             self.sigs = sigs;
             let mut commands = self.update(&items, &boxes)?;
             commands.extend(window.into_iter().flatten());
+            commands.extend(self.stand(&name));
             return Ok(commands);
         }
         let old = self.rendered.is_some().then(|| set_id(self.set));
         let items = self.prepare(&name, &visible, &boxes, &sigs)?;
         let (mut commands, placed) = self.switch(&items, &boxes, &sigs)?;
         let left: Vec<String> = (self.docks.values())
-            .filter(|s| !placed.contains(s))
+            .filter(|s| self.at_main() && !placed.contains(s))
             .cloned()
             .collect();
         if let Some(old) = &old {
@@ -839,6 +836,7 @@ impl Mc {
         self.sigs = sigs;
         self.rendered = Some(key);
         commands.extend(window.into_iter().flatten());
+        commands.extend(self.stand(&name));
         Ok(commands)
     }
 
@@ -851,7 +849,8 @@ impl Mc {
             opacity: Some(0.0),
             ..PropsUpdate::default()
         };
-        let mut probes = vec![create(PROBE, NodeKind::Group, REGIONS, hidden)];
+        let regions = regions_id(&self.root_at_hand());
+        let mut probes = vec![create(PROBE, NodeKind::Group, &regions, hidden)];
         let mut updates = Vec::new();
         for (region, (region_items, _)) in items {
             let width = boxes.regions[region][2];
@@ -906,7 +905,8 @@ impl Mc {
             opacity: Some(0.0),
             ..PropsUpdate::default()
         };
-        commands.push(create(&new, NodeKind::Group, REGIONS, hidden));
+        let regions = regions_id(&self.root_at_hand());
+        commands.push(create(&new, NodeKind::Group, &regions, hidden));
         for (region, plan) in &items {
             let same = self.sigs.get(region) == sigs.get(region);
             commands.extend(self.region(*region, plan, boxes, same));
@@ -936,7 +936,7 @@ impl Mc {
                 ..PropsUpdate::default()
             },
         });
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let mut placed = Vec::new();
         for (region, (region_items, dock)) in items {
             let id = self.region_id(*region);
@@ -955,26 +955,26 @@ impl Mc {
                 let [_, _, width, height] = boxes.regions[region];
                 let window = dock_box(width, height, !region_items.is_empty(), baseline);
                 commands.push(park(surface, &id));
-                commands.extend(place(surface, window, false));
+                commands.extend(place(surface, window, self.states(surface)));
                 placed.push(surface.clone());
             }
         }
         Ok((commands, placed))
     }
 
-    /// The size of a docked app that starts, in its region of the current
-    /// scene, which then shows.
+    /// The size of a docked app that starts, in its region on the main
+    /// screen, which then shows.
     pub fn dock_size(&self, content: &str) -> Option<[i32; 2]> {
-        let name = self.current.clone()?;
+        let name = self.main_page().cloned()?;
         let placed = self.placed(&name);
         let (region, _) = (placed.iter()).find(|(_, s)| s.iter().any(|(_, c)| c == content))?;
         let items = self.items(&name);
-        let mut visible = self.visible(&items);
+        let mut visible = self.visible_in(&name, &items);
         visible.push(*region);
         let boxes = self.boxes(&name, &visible)?;
         let [_, _, width, height] = boxes.regions[region];
         let text = items.get(region).is_some_and(|(i, _)| !i.is_empty());
-        let [_, _, w, h] = dock_box(width, height, text, self.settings.value.scale.baseline);
+        let [_, _, w, h] = dock_box(width, height, text, self.settings.value.scale().baseline);
         #[allow(clippy::cast_possible_truncation, reason = "pixels of a screen")]
         Some([w.round() as i32, h.round() as i32])
     }
@@ -987,7 +987,7 @@ impl Mc {
     /// hairline above it.
     fn drawer_sheet(&self, id: &str, [left, _, width, height]: [f64; 4]) -> [Command; 2] {
         let config = &self.settings.value;
-        let (b, ground) = (config.scale.baseline, config.background());
+        let (b, ground) = (config.scale().baseline, config.background());
         let screen = f64::from(self.output_size()[0]);
         let end = (self.column_box().filter(|column| column[2] > 0.0))
             .map_or(screen, |column| column[0] - b);
@@ -1026,7 +1026,7 @@ impl Mc {
         let config = &self.settings.value;
         let colors = config.colors();
         if region == Region::Right {
-            let baseline = config.scale.baseline;
+            let baseline = config.scale().baseline;
             let faint = colors.get("faint").copied().unwrap_or(config.background());
             let caps = self.ty("margin", None).ink().height;
             let first = self.phase() - caps;
@@ -1083,7 +1083,9 @@ impl Mc {
         let rects = self.rects(ids.into_iter())?;
         let measure = |item: &Item| rects.get(&name(item)).copied();
         let mut commands = Vec::new();
-        self.slot = None;
+        if self.at_main() {
+            self.slot = None;
+        }
         for (region, (items, _)) in items {
             let [left, top, width, height] = boxes.regions[region];
             if region.is_line() {
@@ -1114,7 +1116,7 @@ impl Mc {
             lefts,
         }: Measures,
     ) -> Vec<Command> {
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let keep = fit(items, &heights, height, baseline);
         let (flow, end) = lines_of(items, &heights, false, baseline, &keep);
         let (foot, foot_end) = lines_of(items, &heights, true, baseline, &keep);
@@ -1153,12 +1155,12 @@ impl Mc {
         width: f64,
         measure: impl Fn(&Item) -> Option<[f64; 4]>,
     ) -> Measures {
-        let baseline = self.settings.value.scale.baseline;
-        let gap = self.settings.value.page.gap * self.settings.value.scale.base;
+        let baseline = self.settings.value.scale().baseline;
+        let gap = self.settings.value.page.gap * self.settings.value.scale().base;
         let (mut heights, mut widths, mut lefts) = (Vec::new(), Vec::new(), Vec::new());
         for item in items {
             let [_, _, w, h] = measure(item).unwrap_or_default();
-            heights.push(h.max(baseline));
+            heights.push(h.max(baseline * item.line));
             widths.push(w);
             let after = lefts.last().zip(widths.last()).map(|(l, w)| l + w + gap);
             let at = left_of(item, width - w + trailing(&item.props), after);
@@ -1173,7 +1175,7 @@ impl Mc {
 
     /// The commands that put item `idx` of a side at `y`.
     fn stack_item(&self, items: &[Item], idx: usize, y: f64, side: &Side) -> Vec<Command> {
-        let baseline = self.settings.value.scale.baseline;
+        let baseline = self.settings.value.scale().baseline;
         let Side {
             top,
             width,
@@ -1183,7 +1185,11 @@ impl Mc {
         } = *side;
         let item = &items[idx];
         let ink = props_ink(&item.props);
-        let shift = self.to_grid(top + y + ink.top + ink.height);
+        let shift = if item.line < 1.0 {
+            y.round() - y
+        } else {
+            self.to_grid(top + y + ink.top + ink.height)
+        };
         let mut commands = vec![move_to(item.id.clone(), lefts[idx] + lead(item), y + shift)];
         let centre = y + shift + ink.top + ink.height / 2.0;
         commands.extend(close_place(item, [lefts[idx], centre]));
@@ -1191,7 +1197,7 @@ impl Mc {
             let [x, w] = if item.put.own_width() {
                 [
                     lefts[idx],
-                    item.bar.map_or(widths[idx], |_| crate::rows::TRACK),
+                    item.bar.map_or(widths[idx], |_| self.rows_track()),
                 ]
             } else {
                 [0.0, width]
@@ -1210,7 +1216,7 @@ impl Mc {
             commands.extend(hit_place(&item.id, [x, y, w, beside], at, ink));
         }
         if let Some(bar) = item.bar {
-            let place = [lefts[idx], y + heights[idx] / 2.0, crate::rows::TRACK];
+            let place = [lefts[idx], y + heights[idx] / 2.0, self.rows_track()];
             commands.extend(crate::level::bar_place(&item.id, place, self.bar_look(bar)));
         }
         if item.put == Put::FootRule {
@@ -1246,7 +1252,8 @@ impl Mc {
     /// cut.
     fn line(&self, sizes: &[(&Item, f64, f64)], [top, width, height]: [f64; 3]) -> Vec<Command> {
         let config = &self.settings.value;
-        let (baseline, gap) = (config.scale.baseline, config.page.gap * config.scale.base);
+        let crate::config::Scale { baseline, base, .. } = config.scale();
+        let gap = config.page.gap * base;
         let group = |pick: fn(i32) -> bool| -> Vec<(&Item, f64, f64)> {
             (sizes.iter())
                 .filter(|(i, _, _)| pick(i.slot))
@@ -1316,9 +1323,9 @@ impl Mc {
         shown: Option<bool>,
         user: bool,
     ) -> Result<bool, ClientError> {
-        let name = self.current.clone().unwrap_or_default();
+        let name = self.main_page().cloned().unwrap_or_default();
         let items = self.items(&name);
-        let visible = self.visible(&items).contains(&region);
+        let visible = self.visible_in(&name, &items).contains(&region);
         let app = self.placed(&name).get(&region).and_then(|slots| {
             let contents = &self.settings.value.contents;
             (slots.iter())
@@ -1350,8 +1357,7 @@ impl Mc {
             }
         }
         if user && !new && surface.is_some() && self.focus.surface == surface {
-            let window = self.windows.get(&name).cloned();
-            self.focus(window)?;
+            self.keys_to_scene()?;
         }
         self.render()?;
         if matches!(region, Region::Left | Region::Right) {
@@ -1363,7 +1369,7 @@ impl Mc {
     /// Starts the docked apps of the regions that show in the current
     /// scene; a build calls it, so a failing command does not repeat.
     pub fn autostart(&mut self) {
-        let name = self.current.clone().unwrap_or_default();
+        let name = self.main_page().cloned().unwrap_or_default();
         let contents = &self.settings.value.contents;
         let apps: Vec<String> = (self.placed(&name).into_iter())
             .filter(|(region, _)| self.shown(*region, &name))
@@ -1418,10 +1424,10 @@ impl Mc {
 
     /// What `region.list` answers.
     pub fn list(&self) -> serde_json::Value {
-        let name = self.current.clone().unwrap_or_default();
+        let name = self.main_page().cloned().unwrap_or_default();
         let placed = self.placed(&name);
         let items = self.items(&name);
-        let visible = self.visible(&items);
+        let visible = self.visible_in(&name, &items);
         let regions: serde_json::Map<String, serde_json::Value> = Region::ALL
             .iter()
             .map(|r| {
@@ -1944,7 +1950,7 @@ mod tests {
     #[test]
     fn a_window_that_no_scene_started_keeps_off_the_edge() {
         let (mc, _) = crate::testing::mc("window-inset", [1280, 720]);
-        let b = mc.settings.value.scale.baseline;
+        let b = mc.settings.value.scale().baseline;
         let window = mc.window_box("window-without-scene").unwrap();
         assert!(window[0] >= 2.0 * b, "the window starts at x {}", window[0]);
     }

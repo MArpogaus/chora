@@ -55,6 +55,8 @@ pub(crate) const RUNNING: &str = "running:";
 const APP_PID: &str = "app.pid";
 const APP_WINDOW: &str = "app.window";
 const APP_START: &str = "app.start";
+/// The parent of the window, when that is a dialog.
+const DIALOG_PARENT: &str = "dialog.parent";
 
 /// The start time of process `pid`, in clock ticks after boot (field 22
 /// of `/proc/<pid>/stat`): with the pid it names one process, as a pid
@@ -105,6 +107,7 @@ impl Mc {
             self.volume.refresh();
         }
         self.apply(vec![volume_wait()])?;
+        self.watch_claims()?;
         if self.volume_ticks.is_multiple_of(ROOMS_EVERY) {
             self.learn_rooms()?;
         }
@@ -258,8 +261,9 @@ impl Mc {
     /// After the removal: it detaches the kept windows, and those
     /// events would adopt them a second time.
     pub(crate) fn start(&mut self, methods: Vec<ExportMethod>) -> Result<(), ClientError> {
-        self.helper.ask(&mut self.rt.conn);
+        let voice = self.helper.asked(&mut self.rt.conn);
         self.output = self.rt.outputs()?.into_iter().next();
+        self.first_screens()?;
         let kept: Vec<Value> = self
             .rt
             .conn
@@ -267,10 +271,12 @@ impl Mc {
         let surfaces: Vec<Value> =
             (self.rt.conn).call("scene.query", Query::new("kind:surface"))?;
         self.restore_apps(&kept, &surfaces);
+        let before = crate::screens::before(&kept, &surfaces);
+        let held = (self.rt.conn.focused_surface()?).map(|node| node.id);
         let old = kept
             .iter()
             .filter_map(|n| n["id"].as_str())
-            .filter(|id| *id == NAME || *id == HUD)
+            .filter(|id| *id == NAME || *id == HUD || crate::screens::is_root(id))
             .map(|id| Command::Remove {
                 id: id.into(),
                 to: None,
@@ -283,15 +289,21 @@ impl Mc {
         self.build()?;
         self.grab_claimed()?;
         self.grab_swallowed()?;
+        if let Some(voice) = voice {
+            self.voice_answers(&voice)?;
+        }
         let first = self.order().into_iter().next();
         let default = Some(self.settings.value.default_scene.clone())
             .filter(|v| self.scenes.contains_key(v))
+            .filter(|v| before.is_empty() || !self.starts_program(v))
+            .or_else(|| (!before.is_empty()).then(|| self.free_page())?)
             .or(first);
         if let Some(name) = default
             && let Err(err) = self.show(&name, false)
         {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
         }
+        self.fill_screens();
         self.autostart();
         self.take_free_keyboard()?;
         let free: Vec<Value> = self
@@ -300,7 +312,8 @@ impl Mc {
             .call("scene.query", Query::new("kind:surface"))?;
         let adopted = self.adopt_free(&free);
         self.starting.retain(|token, _| !token.starts_with(KEPT));
-        adopted
+        adopted?;
+        self.show_again(&before, held)
     }
 
     /// The meta of the group of scene `name` that a restart reads back:
@@ -311,7 +324,7 @@ impl Mc {
     /// a value goes empty, which removes it from the group (rmsr2-1).
     pub(crate) fn app_meta(&self, name: &str) -> Command {
         let mut meta = self.app_notes(name);
-        for key in [APP_PID, APP_START, APP_WINDOW] {
+        for key in [APP_PID, APP_START, APP_WINDOW, DIALOG_PARENT] {
             meta.entry(key.into()).or_default();
         }
         Command::Update {
@@ -334,6 +347,9 @@ impl Mc {
         }
         if let Some(window) = self.windows.get(name) {
             meta.insert(APP_WINDOW.into(), window.clone());
+            if let Some(parent) = self.dialogs.get(window) {
+                meta.insert(DIALOG_PARENT.into(), parent.clone());
+            }
         }
         meta
     }
@@ -351,12 +367,16 @@ impl Mc {
             let Some(name) = node["id"].as_str().and_then(|id| id.strip_prefix("mc-s-")) else {
                 continue;
             };
+            let listed = |w: &str| surfaces.iter().any(|s| s["id"].as_str() == Some(w));
+            let note = |key: &str| node["meta"][key].as_str().filter(|w| listed(w));
+            if let Some((dialog, parent)) = note(APP_WINDOW).zip(note(DIALOG_PARENT)) {
+                self.dialogs.insert(dialog.into(), parent.into());
+            }
             if self.scenes.get(name).is_none_or(|s| s.app.is_none()) {
                 continue;
             }
             let target = Target::Scene(name.into());
-            let listed = |w: &str| surfaces.iter().any(|s| s["id"].as_str() == Some(w));
-            if let Some(window) = node["meta"][APP_WINDOW].as_str().filter(|w| listed(w)) {
+            if let Some(window) = note(APP_WINDOW) {
                 self.starting.insert(kept_token(window), target.clone());
             }
             let noted = node["meta"][APP_START].as_str();
@@ -371,9 +391,12 @@ impl Mc {
     }
 
     /// Adopts the free surfaces among `nodes`, and those that the core
-    /// reserved for mc, as after a restart.
+    /// reserved for mc, as after a restart; a dialog after its parent, whose
+    /// page names its own.
     pub(crate) fn adopt_free(&mut self, nodes: &[Value]) -> Result<(), ClientError> {
-        for node in nodes {
+        let dialog = |node: &&Value| self.dialogs.contains_key(node["id"].as_str().unwrap_or(""));
+        let (dialogs, others): (Vec<&Value>, Vec<&Value>) = nodes.iter().partition(dialog);
+        for node in others.into_iter().chain(dialogs) {
             let Some(id) = node["id"].as_str().filter(|_| node["owner"].is_null()) else {
                 continue;
             };

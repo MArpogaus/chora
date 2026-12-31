@@ -140,9 +140,12 @@ impl App {
 /// helper word of the bar.
 pub const HELPER_PROGRAM: &str = "chora-chat";
 
-/// The client name of the program list: it is connected from the list on
-/// until the window of the chosen program shows, or nothing comes.
+/// The client name of the program list.
 pub const CLIENT: &str = "launcher";
+
+/// The event of the program list that no window follows: it closed without a
+/// choice, or the choice is a command of chora without a window.
+pub const NO_WINDOW: &str = "launcher.no_window";
 
 /// The programs of the rows that the flavor of tiling adds to its Apps
 /// list: its theme rows, its settings row and its rows that move a window.
@@ -367,7 +370,8 @@ enum Asked {
 /// Shows the rows with `fuzzel --dmenu`. The exit code cannot tell a
 /// close from a failure (fuzzel exits 1 on Escape and on every error),
 /// so the stderr decides: a fuzzel that prints nothing and whose first
-/// line starting with "err:" (its log prefix, after trimming) is absent
+/// line starting with "err:" (its log prefix, after trimming) or "error:"
+/// (the prefix for an option that it does not know) is absent
 /// was closed by the person, whatever its exit code, a signal included;
 /// one with such a line failed, and the text after the prefix is why.
 /// A warning or info line alone is no failure. One that cannot start
@@ -399,7 +403,12 @@ fn ask(fuzzel: &[String], rows: &[String]) -> Asked {
         return Asked::Line(line);
     }
     let err = String::from_utf8_lossy(&out.stderr);
-    match err.lines().find_map(|l| l.trim().strip_prefix("err:")) {
+    let why = |line: &str| {
+        let line = line.trim();
+        let why = ["err:", "error:"].iter().find_map(|p| line.strip_prefix(p));
+        why.map(str::to_owned)
+    };
+    match err.lines().find_map(why) {
         Some(why) => Asked::Failed(without_position(why.trim()).to_owned()),
         None => Asked::Closed,
     }
@@ -417,8 +426,23 @@ fn ask_or_plain(fuzzel: &[String], rows: &[String]) -> Asked {
     }
 }
 
-/// The command without its `--config FILE` (or `--config=FILE`), or
-/// none when it has no config.
+/// The option of fuzzel, from 1.11 on, that counts the rows that match and
+/// all rows at the prompt.
+const COUNTER: &str = "--counter";
+
+/// The command of a list that tells how many rows it has: it shows nine,
+/// and a person took them for all the programs. Only with a config, as a
+/// fuzzel without the option then shows the plain list ([`ask_or_plain`]).
+#[must_use]
+pub fn counting(mut fuzzel: Vec<String>) -> Vec<String> {
+    if without_config(&fuzzel).is_some() {
+        fuzzel.push(COUNTER.to_owned());
+    }
+    fuzzel
+}
+
+/// The command without its `--config FILE` (or `--config=FILE`) and
+/// without the count, or none when it has no config.
 fn without_config(fuzzel: &[String]) -> Option<Vec<String>> {
     let at = fuzzel
         .iter()
@@ -426,6 +450,7 @@ fn without_config(fuzzel: &[String]) -> Option<Vec<String>> {
     let width = if fuzzel[at] == "--config" { 2 } else { 1 };
     let mut plain = fuzzel.to_vec();
     plain.drain(at..(at + width).min(fuzzel.len()));
+    plain.retain(|arg| arg != COUNTER);
     Some(plain)
 }
 
@@ -532,6 +557,14 @@ fn entry_dirs(first: Option<PathBuf>, shared: &[PathBuf], xdg: Vec<PathBuf>) -> 
         .collect()
 }
 
+/// Tells the look that waits for the window of a choice that none comes.
+pub(crate) fn tell_no_window(conn: &mut Conn) {
+    let told = serde_json::json!({"event": NO_WINDOW, "data": null});
+    if let Err(err) = conn.call::<_, serde_json::Value>("events.emit", told) {
+        eprintln!("launcher: {NO_WINDOW}: {err}");
+    }
+}
+
 /// The launcher: the person chooses one of the installed applications,
 /// which starts as an app with `choractl run`. While a list or the power
 /// menu shows it closes that and shows none, as the key of the Start menu
@@ -614,6 +647,11 @@ pub fn run_ordered(
         .inspect_err(|err| eprintln!("launcher: cannot connect: {err}"))
         .ok();
     let chosen = choose_reporting(fuzzel, &apps, &mut |why| tell(conn.as_mut(), why));
+    if chosen.as_deref().is_none_or(own_row)
+        && let Some(conn) = conn.as_mut()
+    {
+        tell_no_window(conn);
+    }
     let Some(command) = chosen else { return };
     let token = conn.as_mut().and_then(Conn::activation_token);
     if let (Some(conn), Some(token), Some(tiling)) = (&mut conn, &token, tiling) {
@@ -654,7 +692,7 @@ mod tests {
         let core = crate::testing::FakeCore::start();
         let calls =
             core.record(|method, params| (method == "methods.call").then(|| params.to_string()));
-        tell_start(&mut core.connect("launcher"), "tiling", "t-1");
+        tell_start(&mut core.connect(CLIENT), "tiling", "t-1");
         let calls = calls.lock().unwrap();
         let call: serde_json::Value = serde_json::from_str(&calls[0]).unwrap();
         assert_eq!(call["client"], "tiling");
@@ -955,15 +993,13 @@ mod tests {
         );
     }
 
-    /// A stand-in for fuzzel: a shell script with the `body`, run by `sh`
-    /// (as a program, a script that a parallel test just wrote can fail
-    /// to exec with "text file busy").
+    /// A stand-in for fuzzel with the shell code `body`.
     fn stand_in(name: &str, body: &str) -> (crate::testing::TempDir, Vec<String>) {
         let dir = crate::testing::TempDir::new(name);
         std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("fuzzel");
-        std::fs::write(&file, format!("#!/bin/sh\ncat >/dev/null\n{body}\n")).unwrap();
-        let command = vec!["sh".to_owned(), file.to_string_lossy().into_owned()];
+        let code = format!("cat >/dev/null\n{body}");
+        crate::testing::stand_ins(&dir, &[("fuzzel", &code)]);
+        let command = vec![dir.join("fuzzel").to_string_lossy().into_owned()];
         (dir, command)
     }
 
@@ -984,18 +1020,10 @@ mod tests {
             "foot",
             on_path,
         );
-        let (dir, mut fuzzel) = stand_in("chora-launcher-icons", "echo Pad");
+        let (dir, fuzzel) = stand_in("chora-launcher-icons", "");
         let rows = dir.join("rows");
-        let script = std::fs::read_to_string(&fuzzel[1]).unwrap();
-        std::fs::write(
-            &fuzzel[1],
-            script.replace(
-                "cat >/dev/null",
-                &format!("cat >'{}'", rows.to_string_lossy()),
-            ),
-        )
-        .unwrap();
-        fuzzel.truncate(2);
+        let code = format!("cat >'{}'\necho Pad", rows.display());
+        crate::testing::stand_ins(&dir, &[("fuzzel", &code)]);
         let got = choose_reporting(&fuzzel, &apps, &mut |_| {});
         assert_eq!(got.as_deref(), Some("pad"));
         assert_eq!(
@@ -1060,6 +1088,21 @@ mod tests {
         );
         fuzzel.extend(["--config".to_owned(), "/run/chora-mc/fuzzel.ini".to_owned()]);
         assert_eq!(reports(&fuzzel), (Some("shot".to_owned()), vec![]));
+    }
+
+    /// The list counts its rows, and a fuzzel that knows no count shows the
+    /// list all the same.
+    #[test]
+    fn the_list_counts_its_rows_where_fuzzel_can() {
+        let (_dir, mut fuzzel) = stand_in(
+            "chora-launcher-count",
+            "case \" $* \" in *\" --counter \"*) echo 'error: --counter: invalid option' >&2; exit 1;; esac; echo Screenshot",
+        );
+        assert_eq!(counting(fuzzel.clone()), fuzzel, "no config, no way back");
+        fuzzel.extend(["--config".to_owned(), "/run/chora-mc/fuzzel.ini".to_owned()]);
+        let counted = counting(fuzzel);
+        assert_eq!(counted.last().map(String::as_str), Some("--counter"));
+        assert_eq!(reports(&counted), (Some("shot".to_owned()), vec![]));
     }
 
     /// Without a config the failure is the failure: it is said once.

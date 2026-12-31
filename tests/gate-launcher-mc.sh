@@ -40,6 +40,12 @@ case " \$* " in
     exit 0
     ;;
 esac
+case " \$* " in
+*" --counter "*)
+    echo "error: --counter: invalid option" >&2
+    exit 1
+    ;;
+esac
 prev=
 for arg in "\$@"; do
     if [ "\$prev" = --config ] && grep -q '^prompt=' "\$arg"; then
@@ -111,6 +117,8 @@ cell() {
     shows "$what" mouse
     pace 1
     shows "$what" keys
+    [ "$fuzzel" = old ] || grep -q '^fuzzel .*--counter' "$dir/fake/calls.log" ||
+        fail "$what: the list does not count its rows: $(grep '^fuzzel' "$dir/fake/calls.log")"
     ok "$what: the launcher opens by a click on Programs and by Super+Space, and closes by Escape"
     stop_session
 }

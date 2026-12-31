@@ -66,11 +66,14 @@ grant screen.capture input.inject
 mkdir -p "$work/fake-bare"
 cat >"$work/fake-bare/fuzzel" <<FAKE
 #!/bin/sh
+echo "\$*" >"$work/bare-words"
 case " \$* " in *" --dmenu "*) sed 's/\\x00icon\\x1f.*\$//' >"$work/bare-rows" ;; esac
 FAKE
 chmod +x "$work/fake-bare/fuzzel"
 PATH=$work/fake-bare:$real_path timeout 20 "$bin/chora-tiling" --launch fuzzel >/dev/null 2>&1
 [ -s "$work/bare-rows" ] || fail "the launcher of a desktop with no window got no rows"
+grep -q -- '--counter' "$work/bare-words" || fail "the list does not count its rows: $(cat "$work/bare-words")"
+ok "the list counts its rows, as it shows nine of them"
 grep -q '^Move window to ' "$work/bare-rows" && fail "a desktop with no window offers to move one (rtmr1-3): $(tr '\n' '|' <"$work/bare-rows")"
 grep -qxF "Dark theme" "$work/bare-rows" || fail "the rows of the theme are gone with no window: $(tr '\n' '|' <"$work/bare-rows")"
 [ "$(grep -cxF "No window to move" "$work/bare-rows")" = 1 ] || fail "a desktop with no window does not say so in one row (rtmr2-5): $(tr '\n' '|' <"$work/bare-rows")"

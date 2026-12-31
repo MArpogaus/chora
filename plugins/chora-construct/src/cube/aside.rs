@@ -119,7 +119,7 @@ impl Construct {
             b[0].min(x),
             b[1],
             b[2].max(x + label),
-            b[3] + crate::labels::CLEAR + crate::labels::HEIGHT,
+            b[3] + crate::labels::CLEAR + crate::labels::HEIGHT * self.zoom(),
         ]
     }
 
@@ -394,7 +394,9 @@ impl Construct {
     /// there after a step in, and the way to it stays open (co-67). A
     /// window in the hand of the person moves nothing: its drop finds room.
     pub(crate) fn show_new_pane(&mut self, file: Option<&PaneFile>) -> Result<(), ClientError> {
-        let held = file.is_some_and(PaneFile::in_the_hand);
+        let new = self.panes.last().map(|p| p.source.as_str());
+        let dialog = new.is_some_and(|p| self.dialogs.contains_key(p));
+        let held = dialog || file.is_some_and(PaneFile::in_the_hand);
         if let Some(i) = self.panes.len().checked_sub(1)
             && !self.seat_new(i, file)?
             && !held

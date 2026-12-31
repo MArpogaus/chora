@@ -4,19 +4,21 @@
 use std::path::PathBuf;
 
 use crate::{
-    decoration::{self, Button, Frame, Look, SHADOW},
+    decoration::{self, Button, Frame, Look, SHADOW, Sized},
     theme::{Rect, Theme, pixel},
 };
-use chora_kit::wm::resize::Edges;
+use chora_kit::wm::{lodging::Lodging, resize::Edges};
 use chora_scene::{Command, Mesh, PropsUpdate, ToplevelState, Transform};
+
+use serde::{Deserialize, Serialize};
 
 /// How far beyond its frame a window still takes a press on an edge, the
 /// only grip of a window that draws its own frame.
 pub const GRIP: i32 = 6;
 /// How far a corner reaches along its two edges, as on XP.
 const CORNER: i32 = 16;
-/// The smallest frame: XP keeps the buttons and a bit of the title.
-const MIN_FRAME: [i32; 2] = [112, Frame::Window.outer([0, 1])[1]];
+/// The least width of a frame: XP keeps the buttons and a bit of the title.
+const MIN_WIDTH: i32 = 112;
 
 /// The edges under a point of the scene: within `inside` pixels inside a
 /// frame or [`GRIP`] pixels outside it. Near a corner both of its edges
@@ -46,7 +48,7 @@ pub fn edges_at([x, y, w, h]: Rect, inside: i32, point: [f64; 2]) -> Option<Edge
 }
 
 /// The full screen of a window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Fullscreen {
     /// The output that it fills.
     area: Rect,
@@ -54,6 +56,24 @@ pub struct Fullscreen {
     /// size that the client chooses.
     pub back: Rect,
 }
+
+/// The place of a window on a screen.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Seat {
+    /// The name of the output.
+    pub screen: String,
+    /// The part of the output for windows.
+    pub area: Rect,
+    pos: [i32; 2],
+    size: Option<[i32; 2]>,
+    given: Option<[i32; 2]>,
+    restore: Option<Rect>,
+    fullscreen: Option<Fullscreen>,
+}
+
+/// What tells that the person moved a window: its corner, and whether it is
+/// maximized or on the full screen.
+pub type Spot = ([i32; 2], bool, bool);
 
 /// A window that the plugin manages.
 #[allow(
@@ -102,10 +122,17 @@ pub struct Window {
     pub placeless: bool,
     /// The turn of the window among the new windows, for its place.
     pub turn: i32,
+    /// The place that the turn gave the window, until it names the window
+    /// that opened it.
+    pub cascaded: Option<[i32; 2]>,
     /// The button of the title bar that is down.
     pub pressed: Option<Button>,
     /// The button of the title bar under the pointer.
     pub hovered: Option<Button>,
+    /// The text size of its caption, in percent.
+    pub percent: i32,
+    /// The seat of the window on its screen, which went.
+    pub away: Option<Lodging<Seat, Spot>>,
 }
 
 impl Window {
@@ -132,9 +159,44 @@ impl Window {
             shown: false,
             placeless: false,
             turn: 0,
+            cascaded: None,
             pressed: None,
             hovered: None,
+            percent: 100,
+            away: None,
         }
+    }
+
+    /// The seat of the window on a screen with an area for windows.
+    #[must_use]
+    pub fn seat(&self, screen: &str, area: Rect) -> Seat {
+        Seat {
+            screen: screen.into(),
+            area,
+            pos: self.pos,
+            size: self.size,
+            given: self.given,
+            restore: self.restore,
+            fullscreen: self.fullscreen,
+        }
+    }
+
+    /// Takes a seat again whose screen lies `by` pixels from where it was.
+    pub fn sit(&mut self, seat: &Seat, by: [i32; 2]) {
+        let moved = |[x, y, w, h]: Rect| [x + by[0], y + by[1], w, h];
+        self.pos = [seat.pos[0] + by[0], seat.pos[1] + by[1]];
+        (self.size, self.given) = (seat.size, seat.given);
+        self.restore = seat.restore.map(moved);
+        self.fullscreen = seat.fullscreen.map(|full| Fullscreen {
+            area: moved(full.area),
+            back: moved(full.back),
+        });
+    }
+
+    /// Where the window is now.
+    #[must_use]
+    pub fn spot(&self) -> Spot {
+        (self.pos, self.maximized(), self.fullscreen.is_some())
     }
 
     /// Whether the window is maximized.
@@ -157,8 +219,8 @@ impl Window {
 
     /// The kind of its frame.
     #[must_use]
-    pub fn frame(&self) -> Frame {
-        Frame::of(self.maximized())
+    pub fn frame(&self) -> Sized {
+        Frame::of(self.maximized()).sized(self.percent)
     }
 
     /// The width and height of the frame.
@@ -190,6 +252,7 @@ impl Window {
             maximized: self.fills(),
             pressed: self.pressed,
             hovered: self.hovered,
+            percent: self.percent,
             framed: self.has_frame(),
         }
     }
@@ -314,7 +377,7 @@ impl Window {
         let [x, y, w, h] = area;
         self.pos = [x, y];
         self.size = Some(if self.framed {
-            Frame::Maximized.inner([w, h])
+            Frame::Maximized.sized(self.percent).inner([w, h])
         } else {
             [w, h]
         });
@@ -373,7 +436,7 @@ impl Window {
         self.restore = None;
         self.pos = [x, y];
         let size = if self.framed {
-            Frame::Window.inner([w, h])
+            Frame::Window.sized(self.percent).inner([w, h])
         } else {
             [w, h]
         };
@@ -434,7 +497,8 @@ impl Window {
         if !self.framed {
             return [1, 1];
         }
-        MIN_FRAME
+        let frame = Frame::Window.sized(self.percent);
+        [frame.pixels(MIN_WIDTH), frame.outer([0, 1])[1]]
     }
 
     /// Asks for a new frame during a resize: the client gets a configure
@@ -442,7 +506,7 @@ impl Window {
     #[must_use]
     pub fn resize_to(&mut self, [_, _, w, h]: Rect, active: bool) -> Command {
         let size = if self.framed {
-            Frame::Window.inner([w, h])
+            Frame::Window.sized(self.percent).inner([w, h])
         } else {
             [w, h]
         };
@@ -467,6 +531,14 @@ pub fn inside([x, y, w, h]: Rect, [ax, ay, aw, ah]: Rect) -> Rect {
     [x.clamp(ax, ax + aw - w), y.clamp(ay, ay + ah - h), w, h]
 }
 
+/// The place of a frame of a size in the middle of another frame, moved
+/// into an area.
+#[must_use]
+pub fn amid([w, h]: [i32; 2], [x, y, ow, oh]: Rect, area: Rect) -> [i32; 2] {
+    let [x, y, ..] = inside([x + (ow - w) / 2, y + (oh - h) / 2, w, h], area);
+    [x, y]
+}
+
 /// The title of a window: its title, else its application id.
 #[must_use]
 pub fn title_of(title: Option<&str>, app_id: Option<&str>) -> String {
@@ -479,7 +551,8 @@ pub fn title_of(title: Option<&str>, app_id: Option<&str>) -> String {
 
 /// The places of new windows: cascaded from the top-left corner of an
 /// area, right of the desktop icons, 30 pixels per window, back at the
-/// corner when a window would leave the area.
+/// corner when a window would leave the area. A window that leaves no
+/// room for a step down steps to the right alone, and the other way round.
 #[derive(Default)]
 pub struct Places {
     next: i32,
@@ -496,18 +569,23 @@ impl Places {
     /// The place of the window of a turn, once the window has a size:
     /// the windows cascade in the order of their turns, also when a
     /// later one has its size first. `icons` is how far the desktop icons
-    /// reach into the area (0 with none). A window larger than the area
-    /// starts at its corner.
+    /// reach into the area (0 with none), and `step` the height of a title
+    /// bar, so that each title shows above the next window. A window larger
+    /// than the area starts at its corner.
     pub fn place(
         &mut self,
         turn: i32,
         [w, h]: [i32; 2],
         [ax, ay, aw, ah]: Rect,
-        icons: i32,
+        [icons, step]: [i32; 2],
     ) -> [i32; 2] {
-        let at = |n: i32| [ax + icons + 24 + 30 * n, ay + 24 + 30 * n];
+        let steps = [icons + 24 + step + w <= aw, 24 + step + h <= ah];
+        let at = |n: i32| {
+            let [right, down] = steps.map(|on| if on { step * n } else { 0 });
+            [ax + icons + 24 + right, ay + 24 + down]
+        };
         let mut pos = at((turn - self.corner).max(0));
-        if pos[0] + w > ax + aw || pos[1] + h > ay + ah {
+        if (steps[0] && pos[0] + w > ax + aw) || (steps[1] && pos[1] + h > ay + ah) {
             self.corner = turn;
             pos = at(0);
         }
@@ -547,154 +625,4 @@ pub fn tile(count: usize, [x, y, w, h]: Rect, columns: bool) -> Vec<Rect> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_frame_moves_into_the_area_and_shrinks_to_it() {
-        let area = [0, 0, 853, 503];
-        assert_eq!(inside([504, 244, 744, 567], area), [109, 0, 744, 503]);
-        assert_eq!(inside([10, 10, 100, 100], area), [10, 10, 100, 100]);
-        assert_eq!(inside([-50, 600, 900, 50], area), [0, 453, 853, 50]);
-    }
-
-    /// The edges as letters: `l`, `r`, `t` and `b`.
-    fn named(edges: Option<Edges>) -> String {
-        let Some(e) = edges else {
-            return "-".into();
-        };
-        [(e.left, 'l'), (e.right, 'r'), (e.top, 't'), (e.bottom, 'b')]
-            .into_iter()
-            .filter_map(|(on, c)| on.then_some(c))
-            .collect()
-    }
-
-    /// The 4 pixel border inside, and 6 pixels of the shadow outside;
-    /// the corners reach 16 pixels along both edges.
-    /// A window that draws its own frame has only the grip outside.
-    #[test]
-    fn the_border_and_the_grip_outside_take_the_edges() {
-        let frame = [100, 100, 400, 300];
-        let cases = [
-            (100.0, 250.0, "l"),
-            (94.0, 250.0, "l"),
-            (93.9, 250.0, "-"),
-            (104.0, 250.0, "-"),
-            (499.0, 250.0, "r"),
-            (505.5, 250.0, "r"),
-            (506.0, 250.0, "-"),
-            (300.0, 103.0, "t"),
-            (300.0, 104.0, "-"),
-            (300.0, 397.0, "b"),
-            (101.0, 101.0, "lt"),
-            (115.0, 101.0, "lt"),
-            (116.0, 101.0, "t"),
-            (101.0, 115.0, "lt"),
-            (498.0, 102.0, "rt"),
-            (95.0, 398.0, "lb"),
-            (503.0, 403.0, "rb"),
-        ];
-        for (x, y, want) in cases {
-            assert_eq!(
-                named(edges_at(frame, Frame::Window.border(), [x, y])),
-                want,
-                "{x} {y}"
-            );
-        }
-        assert_eq!(named(edges_at(frame, 0, [100.0, 250.0])), "-");
-        assert_eq!(named(edges_at(frame, 0, [97.0, 250.0])), "l");
-    }
-
-    #[test]
-    fn a_maximized_window_does_not_resize() {
-        let mut w = Window::new("s1", None, None);
-        w.size = Some([400, 300]);
-        w.shown = true;
-        w.pos = [10, 10];
-        assert!(w.edges([12.0, 100.0]).is_some());
-        w.maximize([0, 0, 1280, 770]);
-        assert_eq!(w.edges([1.0, 100.0]), None);
-        assert_eq!(w.min_frame(), [112, 35]);
-    }
-
-    #[test]
-    fn tiles_fill_the_area() {
-        let area = [0, 0, 1280, 770];
-        assert_eq!(
-            tile(3, area, false),
-            [[0, 0, 1280, 256], [0, 256, 1280, 256], [0, 512, 1280, 258]]
-        );
-        assert_eq!(tile(2, area, true), [[0, 0, 640, 770], [640, 0, 640, 770]]);
-        assert_eq!(tile(0, area, true), Vec::<Rect>::new());
-    }
-
-    /// It restores to a size of its own choice.
-    #[test]
-    fn a_window_maximized_before_its_first_commit_stays_maximized() {
-        let mut w = Window::new("s1", None, None);
-        w.maximize([0, 0, 1280, 770]);
-        assert!(w.maximized());
-        let Some(Command::Configure { size, .. }) = w.unmaximize(false) else {
-            panic!("a configure");
-        };
-        assert_eq!(size, None);
-        assert!(!w.maximized());
-    }
-
-    #[test]
-    fn windows_cascade_and_wrap() {
-        let mut places = Places::default();
-        let area = [0, 0, 1280, 770];
-        let mut place = |size| {
-            let turn = places.turn();
-            places.place(turn, size, area, 88)
-        };
-        assert_eq!(place([600, 400]), [112, 24]);
-        assert_eq!(place([600, 400]), [142, 54]);
-        assert_eq!(place([600, 700]), [112, 24]);
-        assert_eq!(place([600, 400]), [142, 54]);
-    }
-
-    #[test]
-    fn windows_start_right_of_the_icons_of_their_area() {
-        let area = [0, 0, 1280, 770];
-        let mut places = Places::default();
-        let turn = places.turn();
-        assert_eq!(places.place(turn, [600, 400], area, 0), [24, 24]);
-        let turn = places.turn();
-        assert_eq!(places.place(turn, [600, 400], area, 168), [222, 54]);
-    }
-
-    #[test]
-    fn windows_cascade_in_the_order_in_which_they_came() {
-        let mut places = Places::default();
-        let area = [0, 0, 1280, 770];
-        let (first, second) = (places.turn(), places.turn());
-        assert_eq!(places.place(second, [600, 400], area, 88), [142, 54]);
-        assert_eq!(places.place(first, [600, 400], area, 88), [112, 24]);
-    }
-
-    #[test]
-    fn a_huge_window_starts_at_the_corner() {
-        let mut places = Places::default();
-        let turn = places.turn();
-        assert_eq!(
-            places.place(turn, [2000, 1000], [10, 20, 1280, 770], 88),
-            [10, 20]
-        );
-    }
-
-    #[test]
-    fn maximizing_keeps_the_old_frame() {
-        let mut w = Window::new("s1", Some("foot".into()), None);
-        w.size = Some([600, 400]);
-        w.pos = [50, 60];
-        w.maximize([0, 0, 1280, 770]);
-        assert_eq!((w.pos, w.size), ([0, 0], Some([1280, 744])));
-        assert!(w.unmaximize(true).is_some());
-        assert_eq!(
-            (w.pos, w.size, w.title.as_str()),
-            ([50, 60], Some([600, 400]), "foot")
-        );
-    }
-}
+mod tests;

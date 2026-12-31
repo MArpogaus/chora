@@ -7,8 +7,8 @@ use super::{
     ClientError, Command, Config, DESKTOPS, EVENTS, Effects, ExportMethod, HashMap, Instant, KEYS,
     KeyAction, Launches, METHODS, Mixer, NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, Rect,
     RpcError, Runtime, Screen, Screens, Sound, Theme, WINDOWS, Wm, apps, decoration, desk,
-    desk::Desktop, desk_id, float, give, grab_keys, grab_keys_of, hosted::CubeKeys, max_scale,
-    move_method, panel, panel::Panel, settings, taskbar, window, without_reserve,
+    desk::Desktop, desk_id, float, give, grab_keys, grab_keys_of, hosted::CubeKeys, move_method,
+    panel, panel::Panel, settings, window, without_reserve,
 };
 use chora_draw::fade::Fade;
 
@@ -112,12 +112,15 @@ impl Wm {
             leaving: Vec::new(),
             fade: Fade::default(),
             context: None,
+            sized: 1.0,
             sys_window: None,
             looks: Vec::new(),
             looks_failed: false,
             last_icon: None,
             panels: Vec::new(),
             away: Vec::new(),
+            monitors: chora_kit::wm::lodging::Monitors::default(),
+            last_area: None,
             hide_at: None,
             display_tab: 0,
             control_view: super::View::Categories,
@@ -131,6 +134,7 @@ impl Wm {
             hidden: Vec::new(),
             cube_grab: None,
             kept: HashMap::new(),
+            written: super::restart::Model::default(),
             book: chora_kit::wm::Book::new(NAME, false).with_groups(decoration::GROUP),
             launches: Launches::new(),
             notepad,
@@ -164,12 +168,17 @@ impl Wm {
 
     /// Lays out the outputs that changed before the subscription, which
     /// sent no event for it.
+    /// A window whose screen came back meanwhile goes home.
     pub(super) fn catch_up_outputs(&mut self) -> Result<(), ClientError> {
         let stale: Vec<OutputInfo> = (self.outputs().into_iter())
             .filter(|o| self.screens.iter().any(|s| s.is_stale(o)))
             .collect();
         for output in &stale {
             let commands = self.output_changed(output);
+            self.apply(commands)?;
+        }
+        for name in self.screens.names() {
+            let commands = self.bring_home(&name);
             self.apply(commands)?;
         }
         Ok(())
@@ -205,6 +214,7 @@ impl Wm {
                 token: None,
                 asked: false,
                 parent: self.kept.get(&node.id).and_then(|k| k.parent.clone()),
+                fixed: info.fixed,
             };
             let changes = self.book.claim(&node.id, node.to.as_deref(), None);
             self.settle(changes, Some(&facts))?;
@@ -287,7 +297,9 @@ impl Wm {
         let outputs: Vec<OutputInfo> = (self.rt.outputs()?.into_iter())
             .map(|o| without_reserve(&self.reserved, o))
             .collect();
-        self.theme.set_scale(max_scale(&outputs));
+        self.sized = self.zoom();
+        let scale = self.picture_scale(&outputs);
+        self.theme.set_scale(scale);
         let mut commands: Vec<Command> = old_root
             .then(|| Command::Remove {
                 id: NAME.into(),
@@ -296,6 +308,7 @@ impl Wm {
             .into_iter()
             .collect();
         commands.extend(Self::roots());
+        commands.extend((self.sized > 1.0).then(|| self.sized_menus()));
         for desktop in 0..DESKTOPS {
             commands.push(Command::Create {
                 id: desk_id(desktop),
@@ -313,6 +326,7 @@ impl Wm {
                 });
             }
         }
+        self.meet_monitors();
         for output in &outputs {
             self.add_output(output);
         }
@@ -328,21 +342,24 @@ impl Wm {
     }
 
     pub(super) fn add_output(&mut self, output: &OutputInfo) {
-        let screen = Screen::new(output, taskbar::edge(self.taskbar));
+        let screen = Screen::new(output, self.bar_edge(output.layout_area()));
         self.screens.push(screen);
     }
 
-    /// Tells the desktop and the panel what changed for them.
+    /// Tells the desktop and the panel what changed for them, and the nodes
+    /// what a next instance needs.
     pub fn tell_parts(&mut self) {
+        self.keep_model();
         self.tell_desktop();
         self.tell_panel();
+        self.tell_covered();
     }
 
     /// Whether a part waits for a change that the core refused: it takes so
     /// many events of a client in a second.
     #[must_use]
     pub fn parts_behind(&self) -> bool {
-        self.desktop_behind() || self.panel_behind()
+        self.desktop_behind() || self.panel_behind() || self.panel.covered_told.is_none()
     }
 
     /// Ends the parts, with their nodes unless xp starts again.
@@ -426,7 +443,8 @@ impl Wm {
     /// those of the change, so that the new pictures of the change win.
     pub(super) fn rescale(&mut self) -> Result<Vec<Command>, ClientError> {
         let outputs = self.outputs();
-        if !self.theme.set_scale(max_scale(&outputs)) {
+        let scale = self.picture_scale(&outputs);
+        if !self.theme.set_scale(scale) {
             return Ok(Vec::new());
         }
         let mut commands = Vec::new();

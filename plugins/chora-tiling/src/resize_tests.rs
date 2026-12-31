@@ -124,3 +124,44 @@ fn a_window_that_tiles_or_is_maximized_keeps_its_size() {
         assert!(asked(&methods).is_empty(), "{tag}");
     }
 }
+
+/// tiling with the tile s1, which has a size and starts to float.
+fn let_go(tag: &str, size: [i32; 2]) -> (Tiling, Log) {
+    let (mut tiling, methods) = with_a_window(tag, false);
+    commit(&mut tiling, size);
+    tiling.wm.act(&Own::ToggleFloating);
+    tiling.relayout().unwrap();
+    asked(&methods);
+    (tiling, methods)
+}
+
+/// A window that starts to float chooses its size: neither the late size of
+/// its tile nor two sizes on the way are a reason to ask it for one.
+#[test]
+fn a_window_that_starts_to_float_is_asked_for_nothing() {
+    let (mut tiling, methods) = let_go("free-sizes", [190, 272]);
+    for size in [[372, 272], [120, 90], [200, 100], [210, 110], [200, 100]] {
+        commit(&mut tiling, size);
+        assert_eq!(asked(&methods), Vec::<Value>::new(), "{size:?}");
+    }
+}
+
+/// Only the pointer asks in the first resize of a window that kept the size
+/// of its tile.
+#[test]
+fn the_first_resize_asks_for_the_steps_of_the_pointer() {
+    let (mut tiling, methods) = let_go("free-by-hand", [372, 272]);
+    button(&mut tiling, PressState::Pressed, [380.0, 280.0]);
+    pull(&mut tiling, [360.0, 278.0]);
+    commit(&mut tiling, [352, 270]);
+    assert_eq!(asked(&methods), [json!([352, 270])]);
+}
+
+/// A window that grows past the screen by itself is asked to fit.
+#[test]
+fn a_window_that_grows_past_the_screen_is_asked_to_fit() {
+    let (mut tiling, methods) = let_go("free-grows", [372, 272]);
+    commit(&mut tiling, [320, 240]);
+    commit(&mut tiling, [500, 400]);
+    assert_eq!(asked(&methods), [json!([376, 276])]);
+}

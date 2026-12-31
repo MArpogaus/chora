@@ -116,3 +116,47 @@ fn a_drag_goes_on_that_another_window_manager_gave() {
     wm.event(moved([1500.0, 320.0])).unwrap();
     assert_eq!(wm.windows[0].pos, [1460, 310]);
 }
+
+/// A second output `Y` right of the first one, 1280 pixels away and smaller.
+fn with_a_smaller_output(wm: &mut Wm) {
+    let mut far = fake_output();
+    (far.name, far.position, far.size) = ("Y".into(), [1280, 0], [800, 600]);
+    far.work_area = [1280, 0, 800, 600];
+    far.default_work_area = far.work_area;
+    wm.output_changed(&far);
+}
+
+/// A window that a drag took to another screen is where the person works:
+/// the next program opens there, though the pointer entered no new node.
+#[test]
+fn the_next_window_opens_on_the_screen_of_the_last_drop() {
+    let (mut wm, _methods) = wm_on_fake_core("move-next");
+    with_a_smaller_output(&mut wm);
+    own_frame(&mut wm, "s1", [100, 100], [300, 200]);
+    assert_eq!(wm.home()[0], 0);
+    wm.client_drag(Some("s1"), PressState::Pressed, [150.0, 110.0], None);
+    wm.event(moved([1500.0, 200.0])).unwrap();
+    wm.event(button("released", [1500.0, 200.0], None)).unwrap();
+    assert_eq!(wm.home()[0], 1280);
+}
+
+/// A maximized window that a drag takes to a smaller screen is no larger
+/// than that screen; on its own screen it has its size of before.
+#[test]
+fn a_maximized_window_fits_the_smaller_screen_that_it_is_dragged_to() {
+    let (mut wm, _methods) = wm_on_fake_core("move-smaller");
+    with_a_smaller_output(&mut wm);
+    let mut drop_at = |x: f64| {
+        wm.windows.clear();
+        own_frame(&mut wm, "s1", [10, 10], [1200, 700]);
+        wm.toggle_maximize("s1");
+        wm.client_drag(Some("s1"), PressState::Pressed, [640.0, 10.0], None);
+        wm.event(moved([x, 60.0])).unwrap();
+        wm.event(button("released", [x, 60.0], None)).unwrap();
+        wm.windows[0].rect()
+    };
+    assert_eq!(drop_at(660.0)[2..], [1200, 700]);
+    let area = [1280, 0, 800, 600];
+    let frame = drop_at(1600.0);
+    assert_eq!(crate::window::inside(frame, area), frame, "in {area:?}");
+}

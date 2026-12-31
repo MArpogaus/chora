@@ -13,12 +13,11 @@ but nobody has checked it by eye on a fresh capture. "unverified" means the same
 ## xp
 
 MINOR
-- xp-11: Help window: empty right pane on the first topic, the key table has no scroll to more rows.
+- xp-11: Help window: the key table has no scroll to more rows.
 - xp-13: Recycle Bin hides under the open chat balloon; desktop labels and titles are about 12 px.
 - xp-16: the paperclip helper is small and unlabelled; a tester did not find it.
 - xp-19: workspace buttons 1-4 are flat blue squares that read as foreign to the taskbar.
 - xp-28: chat header stays "Working, step 1 of 1" with Stop active after the answer; the editor opens over desktop icons.
-- xp-29: the helper chat opens from the tray icon; a click on the paperclip itself should open it.
 - xp-30: no welcome balloon at the first start; the paperclip should greet once.
 - xp-5, xp-6, xp-7, xp-8, xp-12, xp-14, xp-15, xp-17, xp-18 (unverified: no check in the ledger since rc 3): Start lists LibreOffice though not installed; no sign that a program is starting; notify balloon size and place; caption button size; chat field after the no-helper balloon; question card text; Start menu label truncation; menu leftovers; Alt+Tab not seen in capture.
 - Notepad needs an editor with a window; without one a click says so and no window opens ([what you install by hand](install.md#what-you-install-by-hand), xp-25).
@@ -36,10 +35,11 @@ BLOCK
 MINOR
 - ti-11: after changing appearance.dark, running foreign programs keep the old palette (the protocol gives chora no way to tell them).
 - ti-12: there is no focus-left/right key; Super+Right switches the tag and Super+l widens the master (by design). Super+j and Super+k move the focus, Alt+Tab goes to the last used window; the key list names them first.
-- ti-14: the key list shows only keyboard chords, no mouse basics.
+- A screen that goes can break waybar 0.15.0: it crashes, and its unit starts it again after a second, or it hangs, and a screen that comes later has its bar only after some 5 seconds, when chora-tiling starts waybar again.
+- ti-77: the window that asks for the password of an administrator fills a tile with lxqt-policykit and xfce-polkit: it names no parent and can change its size, so nothing tells it from a window for a tile. It has the keyboard and works. The agents of MATE, GNOME and KDE are not checked.
 - ti-31: the Apps launcher (fuzzel) shows an empty list, not "Nothing found", while the typed text matches no row; the row "Nothing found for ..." shows after Return. fuzzel (1.9.2 here, 1.11 for the mouse) has no option for a text of an empty list, and the list is drawn by fuzzel alone, so the shipped config cannot change it. Open: it needs a feature of fuzzel or a launcher of our own.
 - ti-25: stale or torn buffers after a re-tile; the launcher shows raw .desktop text; a floated window can land half off-screen.
-- ti-8, ti-9, ti-10, ti-13 (unverified: no check in the ledger since rc 3): new windows do not take focus; key list is 692 px high; key list is translucent over seams; bar network shows the address.
+- ti-9, ti-10 (unverified: no check in the ledger since rc 3): key list is 692 px high; key list is translucent over seams.
 
 COSMETIC
 - ti-15: about 17 small pixel items (toast fringes, orb ring, launcher size, tooltip shadow, hairlines, island width).
@@ -77,6 +77,7 @@ COSMETIC
 ## All looks and shared doors
 
 MINOR
+- With fuzzel older than 1.15.1 a click in the program list after the wheel can start another program than the one under the pointer, or do nothing. This is a fault of fuzzel: 1.14.0 and 1.15.0 have it in sway too, and 1.15.1 has it no more. Fedora 44 has 1.14.0. With an older one, type a part of the name after the wheel, or move the pointer to another row before the click.
 - sh-12: the question card shows no time left; xp and mc add no transcript line after an answer.
 - sh-14: the mute state has no word in tiling and xp (a dot or red sign only).
 - sh-15: Esc differs between looks; the keys sheet is blocked while the chat is open.

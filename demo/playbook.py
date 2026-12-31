@@ -257,14 +257,17 @@ def with_start(expect, problems):
     return expect
 
 
+PATIENCE = 20.0
+
 HUD = ("construct-hints", "construct-face-label")
 HUD_BAND = 120
 
 
 def hud_rule(take):
-    """dm-1, after every stage: the HUD of construct (the hints capsule, the face label) shows only on the view of the
-    cube stood back, never over a flat look (a face stepped into, a pane flown into, xp, mc, tiling), and there only at
-    the bottom edge of the screen (within HUD_BAND pixels of it), never in the middle."""
+    """dm-1, after every stage: the HUD of construct (the hints capsule, the face label) shows only in the space, on the
+    view of the cube stood back and in the walk without a cube, as after a fly-out (docs/configuration.md, Context hints),
+    never over a flat look (a face stepped into, a pane flown into, xp, mc, tiling), and there only at the bottom edge of
+    the screen (within HUD_BAND pixels of it), never in the middle."""
 
     def check(after):
         shown = after.boxes.get(take.screen) if isinstance(after.boxes, dict) else None
@@ -272,6 +275,7 @@ def hud_rule(take):
             return []
         height = (shown.get("size") or [0, 720])[1]
         mode = (after.cube or {}).get("mode")
+        walks = not (after.cube or {}).get("faces") and any(n.get("id") == "construct-look" and n.get("focused") for n in after.nodes)
         out = []
         for b in shown.get("boxes") or []:
             node = str(b.get("node") or "")
@@ -280,7 +284,7 @@ def hud_rule(take):
             x, y, w, h = b.get("rect") or [0, 0, 0, 0]
             if w <= 0 or h <= 0:
                 continue
-            if mode != "navigate":
+            if mode != "navigate" and not walks:
                 out.append(f"the HUD node {node} shows over a flat look (cube mode {mode})")
             elif y + h < height - HUD_BAND:
                 out.append(f"the HUD node {node} shows mid-screen at y {y:.0f} to {y + h:.0f} of {height:.0f}")
@@ -825,8 +829,8 @@ def a_answered(take, arg):
 
 def a_notice(take, arg):
     """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording). `notice: {summary:
-    TEXT, names_file: true}` (dm-7): its body is the name of a file, never a path of directories; `{summary, path: FOLDER, dated: TEXT}`
-    (dm-20): the body of a toast of a saved recording names the file and its home-relative FOLDER and has the seeded date of the demo in the name."""
+    TEXT, names_file: true}` (dm-7): its body is the name of a file, never a path of directories; `{summary, folder: FOLDER, dated: TEXT}`
+    (dm-20): the body of a toast of a saved recording is the name of the file and `in FOLDER`, home-relative, and has the seeded date of the demo in the name."""
 
     def check(after):
         want = arg["summary"] if isinstance(arg, dict) else arg
@@ -834,9 +838,9 @@ def a_notice(take, arg):
         got = [n.get("summary") for n in shown]
         if want not in got and want not in take.seen:
             return [f"no notice {want!r}: {got}"]
-        if isinstance(arg, dict) and (arg.get("path") or arg.get("dated")):
+        if isinstance(arg, dict) and (arg.get("folder") or arg.get("dated")):
             body = str((next((n for n in shown if n.get("summary") == want), None) or take.seen.get(want) or {}).get("body") or "")
-            red = [] if not arg.get("path") or body.endswith(f" in {arg['path']}") else [f"the body of the notice {want!r} is {body!r}, expected a file in {arg['path']}"]
+            red = [] if not arg.get("folder") or body.endswith(f" in {arg['folder']}") else [f"the body of the notice {want!r} is {body!r}, expected a file in {arg['folder']}"]
             return red + ([] if not arg.get("dated") or arg["dated"] in body else [f"the body of the notice {want!r} is {body!r}, expected the seeded date {arg['dated']} in the file name"])
         if isinstance(arg, dict) and arg.get("names_file"):
             body = next(str(n.get("body") or "") for n in shown if n.get("summary") == want)
@@ -1027,9 +1031,11 @@ class Take:
 
     def video(self, grows, valid):
         """The file of the recording: it grows (a second look, a second later) or it is a video of a length above zero."""
-        files = self.videos()
-        if not files:
-            return ["no video file in the videos folder"]
+        end = time.monotonic() + PATIENCE
+        while not (files := self.videos()):
+            if time.monotonic() >= end:
+                return ["no video file in the videos folder"]
+            time.sleep(0.1)
         file = files[-1]
         red = []
         if grows:
@@ -1421,13 +1427,31 @@ class Take:
                 return f"no text of {wanted['text']['owner']} says {wanted['text']['has']!r}"
         return None
 
+    def click_the_card(self):
+        """The click on a button of the question: a card that has just come takes none (`GUARD` of chora_kit::ask), so the
+        person clicks again while it still asks."""
+        end = time.monotonic() + PATIENCE
+        while True:
+            self.t.click()
+            self.t.flush("answer")
+            if "hud-card" not in (self.S.call("assistant", "state.get") or {}).get("shown", []):
+                return
+            if time.monotonic() >= end:
+                raise RuntimeError("the question stays after the click on its button")
+            time.sleep(0.25)
+
     def wait_until(self, what, limit, wanted=None):
         """The take runs on in tenths of a second until the scene reaches the state `what`: `flying` is the first reading
         that differs from the one before the motion, `still` two readings that hold once the state `wanted` (`missing`)
-        is there: a scene that has not begun to move is still too. Red after `limit` seconds."""
+        is there: a scene that has not begun to move is still too. Red after `limit` seconds of the take; a state that a
+        program brings has PATIENCE seconds of the wall clock too, since a take without pictures runs faster than programs
+        start."""
         t = self.t
         walked, start, last, held, lacks = 0.0, None, None, 0, None
-        while walked < limit:
+        patience = time.monotonic() + (PATIENCE if wanted else 0)
+        while walked < limit or time.monotonic() < patience:
+            if walked >= limit:
+                time.sleep(0.1)
             t.wait(0.1)
             t.flush("wait")
             walked += 0.1
@@ -1672,7 +1696,7 @@ class Take:
             if rect is None:
                 raise RuntimeError(f"no button hud-card-{s['button']} on the screen: {[(n.get('id'), n.get('visible'), n.get('rects')) for n in found]}, cards {[n.get('id') for n in self.S.query('id:hud-card*')]}")
             t.reach(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
-            t.click()
+            self.click_the_card()
         elif do == "say":
             self.t.flush("say")
             self.said_now(s["text"])

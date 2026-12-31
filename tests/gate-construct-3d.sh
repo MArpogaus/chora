@@ -234,7 +234,7 @@ inject "[{\"pointer_move\": {\"position\": [$from]}},
 pane_at "$a_name" >/dev/null
 a_home() { test "$(box "construct-pane-$(surface_of "$(pane_at "$a_name" | tr -d '[]')")")" = "$a_box"; }
 check "a pane dropped off the output shows where it was again" 'until_ok a_home 20'
-click_at "640, 60"
+click_at "1000, 60"
 sleep 0.5
 view=$(camera)
 all_keys=$(cat "$work"/?.log | grep -c '^key')
@@ -242,6 +242,8 @@ inject '[{"shortcut": {"keys": "w"}}]'
 walked() { test "$(camera)" != "$view"; }
 check "after a click on the empty space, w walks" 'until_ok walked 20'
 check "the walk key reaches no window" 'test "$(cat "$work"/?.log | grep -c "^key")" = "$all_keys"'
+at_rest() { test "$(camera)" = "$(sleep 0.5; camera)"; }
+until_ok at_rest 40 || fail "the camera does not rest after w"
 
 mesh_of() { ctl query "id:$1" | python3 -I -c 'import json, sys; m = json.load(sys.stdin)[0].get("mesh") or {}; print(len(m.get("depth") or []), any(abs(d) > 0.5 for d in m.get("depth") or []))'; }
 b_node=construct-pane-$(surface_of "$(pane_at "$b_name" | tr -d '[]')")
@@ -273,7 +275,7 @@ check "the wobble settles after the release" 'until_ok "test \"\$(mesh_of $b_nod
 
 frames=$(mktemp -d "${TMPDIR:-/tmp}/gate-frames.XXXXXX")
 tmp_dirs+=("$frames")
-click_at "640, 60"
+click_at "1000, 60"
 sleep 0.5
 inject '[{"shortcut": {"keys": "s"}}]'
 until_ok 'test "$(camera)" = "$view"' 20 || fail "s walks back to the start point: $(camera)"
@@ -291,7 +293,6 @@ check "choractl record writes one picture per frame" \
     'timeout 60 "$bin/choractl" record --frames 3 --out "$frames" --script "$frames/script" >/dev/null &&
      test "$(ls "$frames" | grep -c "^frame-0000[123].png$")" = 3'
 rising() { python3 -I -c 'import sys; z = [float(a) for a in sys.argv[1:]]; sys.exit(not all(a < b for a, b in zip(z, z[1:])))' "$@"; }
-at_rest() { test "$(camera)" = "$(sleep 0.5; camera)"; }
 until_ok at_rest 40 || fail "the camera does not rest after the recording"
 camera >/dev/null
 z_end=$(z_of k5-now)

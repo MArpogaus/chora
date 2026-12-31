@@ -6,7 +6,7 @@ const DOOR_START: std::time::Duration = std::time::Duration::from_secs(60);
 
 use super::{
     ClientError, Command, Easing, FIT_MS, Mc, NAME, PARKED, PropsUpdate, Query, Scene, Target,
-    ToplevelState, Value, name_of, regions_on_top, wait,
+    ToplevelState, Value, name_of, wait,
 };
 
 /// What mc knows of the app of a surface that the book proposes.
@@ -22,13 +22,6 @@ pub(crate) enum Named {
 }
 
 impl Mc {
-    /// The focus after a window of mc goes: the window of the scene that
-    /// shows, unless it went; else the page takes the keyboard.
-    fn focus_without(&self, gone: &str) -> Option<String> {
-        let name = self.current.as_ref()?;
-        self.windows.get(name).filter(|w| *w != gone).cloned()
-    }
-
     /// An event of the life of a window: the book decides which windows
     /// are mc's, and mc settles what it proposes. A window that the person
     /// asked for takes the keyboard also from the field of the chat, which
@@ -37,6 +30,9 @@ impl Mc {
         let created = Created::of(event);
         if created.as_ref().is_some_and(|created| created.asked) {
             self.chat.keys = false;
+        }
+        if let Some(created) = &created {
+            self.note_dialog(&created.surface, created.parent.clone());
         }
         let token = created.and_then(|created| created.token);
         let named = Book::announced_app(event).map_or(Named::Ask, |app_id| Named::Is {
@@ -165,6 +161,9 @@ impl Mc {
         }
         let started = token.and_then(|t| self.starting.remove(t));
         let user = !token.is_some_and(|t| self.quiet.remove(t)) && keys;
+        if user {
+            self.follow_person()?;
+        }
         if let Some(Target::Dock(content)) = &started
             && !self.docks.contains_key(content)
         {
@@ -179,10 +178,16 @@ impl Mc {
                 if self.scenes.contains_key(&name) {
                     name = format!("{name}-{surface}");
                 }
-                self.add_scene(&name, self.program_scene(app_id));
+                let mut scene = self.program_scene(app_id);
+                if let Some(title) = self.dialog_title(surface) {
+                    scene.chapter.title = Some(title);
+                }
+                self.add_scene(&name, scene);
                 self.transient.insert(name.clone());
+                self.settle_page(&name);
                 commands.extend(self.scene_commands(&name));
-                commands.push(regions_on_top());
+                let root = self.root_at_hand();
+                commands.push(self.regions_over(&root));
                 name
             }
         };
@@ -222,13 +227,56 @@ impl Mc {
         scene
     }
 
+    /// A program names itself: some do so only after their first window
+    /// came, as an office program after its splash screen. The page then has
+    /// the name that the list of programs shows.
+    pub(crate) fn app_named(
+        &mut self,
+        surface: &str,
+        app_id: Option<String>,
+    ) -> Result<(), ClientError> {
+        let Some(app_id) = app_id.filter(|id| self.app_ids.get(surface) != Some(id)) else {
+            return Ok(());
+        };
+        let title = chora_kit::desktop_entry::app_name(&self.programs, &app_id);
+        self.app_ids.insert(surface.into(), app_id);
+        let page = self.windows.iter().find(|(_, s)| *s == surface);
+        let ours =
+            |name: &&String| self.transient.contains(*name) && !self.dialogs.contains_key(surface);
+        let Some(name) = page.map(|(name, _)| name).filter(ours).cloned() else {
+            return Ok(());
+        };
+        let scene = self.scenes.get_mut(&name);
+        let Some(scene) = scene.filter(|s| title.is_some() && s.chapter.title != title) else {
+            return Ok(());
+        };
+        scene.chapter.title = title;
+        self.render()
+    }
+
+    /// A window that had the keyboard ended, and no program shows in its
+    /// place: the window on another screen that it took the keyboard from has
+    /// it again, as the words of the person belong there.
+    fn keys_back_from(&mut self, surface: &str) -> Result<(), ClientError> {
+        let Some([_, before]) = self.used_before.take_if(|[used, _]| used == surface) else {
+            return Ok(());
+        };
+        let program = (self.current.as_ref()).is_some_and(|name| self.windows.contains_key(name));
+        if program || self.chat.keys || !self.in_sight(&before) {
+            return Ok(());
+        }
+        let focus = self.focus.to(Some(before));
+        self.apply(vec![focus])
+    }
+
     /// Scene `name` has its window: an app that a restart counted as
     /// running waits no more, and the group of a scene of the settings
     /// notes the window for the next restart (rmsr1-1).
     fn note_window(&mut self, name: &str) -> Result<(), ClientError> {
         let running = format!("{}{name}", crate::lifecycle::RUNNING);
         self.starting.remove(&running);
-        if self.transient.contains(name) {
+        let dialog = (self.windows.get(name)).is_some_and(|s| self.dialogs.contains_key(s));
+        if self.transient.contains(name) && !dialog {
             return Ok(());
         }
         let meta = self.app_meta(name);
@@ -336,22 +384,24 @@ impl Mc {
     /// The scene goes when the app ended too; until then it waits.
     pub(crate) fn forget(&mut self, surface: &str) -> Result<(), ClientError> {
         self.full.remove(surface);
+        self.sizes.remove(surface);
+        self.dialogs.remove(surface);
+        self.app_ids.remove(surface);
         if self.fitting.remove(surface).is_some() {
             return Ok(());
         }
         let dock = (self.docks.iter()).find(|(_, s)| *s == surface);
         if let Some(content) = dock.map(|(c, _)| c.clone()) {
             self.docks.remove(&content);
-            let name = self.current.clone().unwrap_or_default();
+            let name = self.main_page().cloned().unwrap_or_default();
             if let Some(region) = (self.placed(&name).into_iter())
                 .find(|(_, slots)| slots.iter().any(|(_, c)| *c == content))
                 .map(|(r, _)| r)
             {
                 self.toggled.insert(region, false);
             }
-            let next = self.focus_without(surface);
-            if let Some(next) = self.focus.after(surface, &Why::Destroyed, next) {
-                self.focus(next)?;
+            if (self.focus.after(surface, &Why::Destroyed, None)).is_some() {
+                self.keys_to_scene()?;
             }
             return self.render();
         }
@@ -365,6 +415,7 @@ impl Mc {
         };
         self.windows.remove(&name);
         self.leave(&name, true);
+        self.keys_back_from(surface)?;
         if !self.transient.contains(&name) {
             self.pids.remove(&name);
             self.launched.retain(|(n, _)| *n != name);
@@ -413,6 +464,53 @@ mod tests {
             };
             self.0.give(give).is_ok()
         }
+    }
+
+    /// A dialog went and then the program behind it: the Agenda showed, not
+    /// the program of before, which looked lost.
+    #[test]
+    fn a_program_that_ends_after_its_dialog_shows_the_one_before() {
+        let core = FakeCore::start().selecting();
+        let mut mc = testing::mc_on(&core, "after-dialog", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        for (id, app) in [("s1", "letter"), ("s2", "sheet"), ("s3", "dialog")] {
+            surface(&core.model(), id);
+            mc.event(created_by(id, app, None, None)).unwrap();
+        }
+        let mut ends = |id: &str| {
+            mc.event(Event::SurfaceDestroyed { surface: id.into() })
+                .unwrap();
+            mc.current.clone().unwrap()
+        };
+        assert_eq!(ends("s3"), "sheet");
+        assert_eq!(ends("s2"), "letter");
+        assert_eq!(ends("s1"), "agenda");
+    }
+
+    /// Writer names itself after its splash screen: the page of a letter was
+    /// called `Soffice` for as long as it was open.
+    #[test]
+    fn the_page_takes_the_name_that_a_program_gives_itself_later() {
+        let core = FakeCore::start().selecting();
+        let mut mc = testing::mc_on(&core, "late-name", [1280, 800]);
+        let data = chora_kit::testing::TempDir::new("late-name");
+        let menus = data.path().join("applications");
+        std::fs::create_dir_all(&menus).unwrap();
+        let entry = "[Desktop Entry]\nType=Application\nName=LibreOffice Writer\nExec=lowriter\n";
+        std::fs::write(menus.join("libreoffice-writer.desktop"), entry).unwrap();
+        mc.programs = vec![data.path().to_owned()];
+        surface(&core.model(), "s1");
+        mc.event(created_by("s1", "soffice", None, None)).unwrap();
+        let mut named = |app_id: &str| {
+            let changed = json!({"event": "surface.changed", "surface": "s1",
+                "app_id": app_id, "title": "Letter", "size": [800, 600]});
+            mc.event(serde_json::from_value(changed).unwrap()).unwrap();
+            mc.scenes["soffice"].chapter.title.clone()
+        };
+        assert_eq!(named("soffice").as_deref(), Some("Soffice"));
+        let name = Some("LibreOffice Writer");
+        assert_eq!(named("libreoffice-writer").as_deref(), name);
+        assert_eq!(named("unknown").as_deref(), name, "it has a name");
     }
 
     /// The script that every look runs: create, refused attach, reserved

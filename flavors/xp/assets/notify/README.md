@@ -4,7 +4,7 @@ The look of the balloon tips of XP: a pale yellow card with a black border
 and a tail that points at the notification area of the taskbar of
 chora-xp. The XP flavor passes this folder to chora-notify with
 `--assets`. The notification area is at the bottom right, which is the
-default `position` of chora-notify; `margin` puts the tail tip at the
+default corner of a folder; `margin` puts the tail tip at the
 tray.
 
 | File | Content | Source | License |

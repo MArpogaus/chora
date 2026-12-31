@@ -23,6 +23,10 @@ impl Plugin for Construct {
     /// ring and the names.
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
         let (held, typed) = (self.keys_with_pane(), self.typed_into());
+        let accepts = self.rt.accepts_injected();
+        if matches!(event, Event::PointerPressed { injected, .. } if !injected || accepts) {
+            self.strip_goes();
+        }
         self.on_event(event)?;
         let turned = held != self.keys_with_pane();
         if turned {
@@ -31,7 +35,7 @@ impl Plugin for Construct {
         if turned || typed != self.typed_into() {
             self.frame()?;
         }
-        Ok(())
+        self.light_the_window()
     }
 
     fn state(&self) -> Option<Value> {
@@ -200,7 +204,16 @@ impl Plugin for Construct {
                     pitch,
                     ms,
                 } = runtime::params(params)?;
-                self.glide_smoothly(Pose { x, z, yaw, pitch }, ms)?;
+                self.glide_smoothly(
+                    Pose {
+                        x,
+                        z,
+                        yaw,
+                        pitch,
+                        y: 0.0,
+                    },
+                    ms,
+                )?;
                 Ok(Value::Null)
             }
             "pane.fly" => {
@@ -397,32 +410,14 @@ impl Construct {
                 let surface = surface.clone();
                 self.window_destroyed(&event, &surface)
             }
-            Event::SurfaceChanged {
-                surface,
-                size: Some([w, h]),
-                ..
-            } => self.resize(&surface, [f64::from(w), f64::from(h)]),
-            Event::OutputChanged { output }
-                if output.is_virtual != Some(true)
-                    && self.output.as_ref().is_none_or(|o| o.name == output.name) =>
-            {
-                let same = self
-                    .output
-                    .as_ref()
-                    .is_some_and(|o| o.size == output.size && o.position == output.position);
-                self.output = Some(output);
-                if same { Ok(()) } else { self.build() }
-            }
-            Event::OutputRemoved { name }
-                if self.output.as_ref().is_some_and(|o| o.name == name) =>
-            {
-                self.output = (self.rt.outputs()?.into_iter())
-                    .find(|o| o.name != name && o.is_virtual != Some(true));
-                if self.output.is_some() {
-                    self.build()?;
+            Event::SurfaceChanged { surface, size, .. } => {
+                if let Some(size) = size {
+                    self.resize(&surface, size.map(f64::from))?;
                 }
-                Ok(())
+                self.name_follows(&surface)
             }
+            Event::OutputChanged { output } => self.screen_changed(output),
+            Event::OutputRemoved { name } => self.screen_removed(&name),
             event if host_ready(&event) => self.name_theme().and_then(|()| self.tell_view()),
             event => self.other(event),
         }

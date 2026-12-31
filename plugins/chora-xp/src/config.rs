@@ -158,7 +158,7 @@ impl Config {
     /// look, else that of xp.
     #[must_use]
     pub fn terminal(&self) -> String {
-        self.common.system.programs.terminal(&self.terminal)
+        self.common.system.terminal(&self.terminal)
     }
 
     /// What the start menu shows.
@@ -250,15 +250,6 @@ impl Settings for Config {
     }
 }
 
-/// The way out of an old settings file, for the log: the key `assistant`
-/// moved into `chora-assistant.yaml` as `enabled`.
-pub fn migration_hint(error: &str) -> Option<&'static str> {
-    error.contains("unknown field `assistant`").then_some(
-        "assistant.enabled moved to chora-assistant.yaml as enabled; remove the key \
-         assistant (Migration in docs/configuration.md)",
-    )
-}
-
 /// The default settings, for the tests.
 #[cfg(test)]
 pub fn defaults() -> Config {
@@ -287,19 +278,16 @@ mod tests {
         assert_eq!(session.log_off, None);
     }
 
+    /// A person who updates from 0.9.0-rc.3 keeps the settings of its file.
     #[test]
-    fn the_old_assistant_key_is_named_with_the_way_out() {
-        let dir = chora_kit::testing::TempDir::new("chora-xp-old");
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("chora-xp.yaml");
-        std::fs::write(&path, "terminal: kitty\nassistant:\n  enabled: false\n").unwrap();
-        let file = File::<Config>::load(path, DEFAULT).unwrap();
-        let err = file.broken().expect("the old key breaks the file");
-        assert!(err.contains("assistant"), "{err}");
-        let hint = migration_hint(err).expect("a hint");
-        assert!(hint.contains("chora-assistant.yaml"), "{hint}");
-        assert_eq!(migration_hint("terminal: an empty command"), None);
-        std::fs::remove_dir_all(dir).unwrap();
+    fn the_settings_file_of_0_9_0_rc_3_loads() {
+        let config: Config = chora_kit::testing::release_settings("chora-xp.yaml", DEFAULT);
+        let log_off = config.session.log_off;
+        assert_eq!(
+            log_off.as_deref(),
+            Some("choractl quit"),
+            "as the file says"
+        );
     }
 
     #[test]

@@ -16,7 +16,9 @@ use chora_scene::{
 use serde_json::{Value, json};
 
 /// The keys that chords swallow when no binding uses them: letters,
-/// digits, punctuation, the function keys and the keys of navigation.
+/// digits, punctuation, the function keys and the keys of navigation, as a
+/// US keyboard has them. The core adds each other key that types something
+/// on the keyboard in use, as the ö of a German one.
 pub const KEYS: &[&str] = &[
     "a",
     "b",
@@ -248,6 +250,20 @@ impl<A: Clone> Runtime<A> {
         }
         self.ask_swallowed(asked, swallow)?;
         self.say_swallow(true)
+    }
+
+    /// Notes a key that the core sends beside the grabs of the plugin: no US
+    /// keyboard has it, so [`KEYS`] does not list it, and the core took it
+    /// as a part of the swallow.
+    pub(crate) fn note_beside(&mut self, event: &Event) {
+        let Event::InputKey { binding, .. } = event
+        // injected: only the name counts, whoever pressed it
+        else {
+            return;
+        };
+        if !self.grabs.iter().any(|(b, _)| b == binding) {
+            self.beside = Some(binding.clone());
+        }
     }
 
     /// Grabs the chords `asked` for the swallow in one batch, so that the
@@ -611,6 +627,28 @@ mod tests {
         assert_eq!(rt.action("Super+d"), None);
     }
 
+    /// The user Marek (12-30, C7): in the construct a terminal started out
+    /// of a window got the keyboard 200 ms later than one in an empty space.
+    /// The step out of the window let the chords of the swallow go one by
+    /// one, about 600 round trips; they go in one, as they are grabbed.
+    #[test]
+    fn the_swallow_goes_in_one_round_trip() {
+        let core = FakeCore::start();
+        let mut rt = core.runtime::<&str>("construct");
+        rt.grab_swallowed("Super", &"swallow").unwrap();
+        let count = |core: &FakeCore| {
+            let model = core.model();
+            let model = model.lock().unwrap();
+            (model.ungrabs.len(), model.round_trips)
+        };
+        let before = count(&core);
+        rt.start_grabs();
+        rt.end_grabs().unwrap();
+        let after = count(&core);
+        assert!(after.0 - before.0 > 500, "every chord goes: {after:?}");
+        assert!(after.1 - before.1 < 50, "{before:?} to {after:?}");
+    }
+
     /// A chord that the binding of another client took from the swallow is
     /// swallowed again once that client lets it go.
     #[test]
@@ -709,6 +747,34 @@ mod tests {
         }
         for chord in &chords {
             assert!(chord.parse::<Binding>().is_ok(), "{chord}");
+        }
+    }
+
+    /// The core sends a key that no US keyboard has as a part of the
+    /// swallow, by the name of the keymap: Super+ö typed an ö into foot.
+    /// It has its mark in the hint of a chord that does nothing.
+    #[test]
+    fn a_key_of_another_keyboard_has_the_action_of_the_swallow() {
+        let core = FakeCore::start();
+        let mut rt = core.runtime::<&str>("swallow");
+        rt.grab_swallowed("Super", &"swallow").unwrap();
+        let sent = |key: &str| Event::InputKey {
+            binding: format!("Super+{key}"),
+            state: chora_scene::ipc::PressState::Pressed,
+            injected: false,
+        };
+        for (key, mark) in [
+            ("odiaeresis", "Ö"),
+            ("ssharp", "ß"),
+            ("numbersign", "#"),
+            ("less", "<"),
+            ("eacute", "É"),
+        ] {
+            assert_eq!(rt.action(&format!("Super+{key}")), None, "not sent");
+            rt.note_beside(&sent(key));
+            assert_eq!(rt.action(&format!("Super+{key}")), Some(&"swallow"));
+            assert_eq!(rt.action("Super+BTN_LEFT"), None);
+            assert_eq!(crate::glass::cap(key), mark);
         }
     }
 

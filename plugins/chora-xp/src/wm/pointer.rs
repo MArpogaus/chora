@@ -5,8 +5,8 @@ use chora_scene::{Easing, PropsUpdate};
 
 use super::{
     Button, Command, DOUBLE_CLICK, Drag, Instant, LEAVE_MS, LEAVE_SAFETY, LEFT_BUTTON, Panel, Part,
-    RIGHT_BUTTON, Rect, RpcError, Screen, Value, Wm, apps, close, context, decoration, dialog,
-    dropped_on, launch, screen, shared, speed, taskbar,
+    RIGHT_BUTTON, Rect, RpcError, Screen, Value, Wm, apps, close, context, dialog, dropped_on,
+    launch, screen, shared, speed, taskbar,
 };
 use crate::theme::pixel;
 
@@ -124,6 +124,7 @@ impl Wm {
                 last: position,
                 speed: [0.0; 2],
                 moved_at: clock::now(),
+                loose: false,
             });
             self.start_wobble(surface, position);
             return self.shut_surfaces();
@@ -216,7 +217,8 @@ impl Wm {
         if self.screens.under([px, py]).is_some() {
             let top = self.screens.bounds().map_or(0, |[_, y, ..]| y);
             self.windows[i].pos[1] = pos[1].max(top);
-            self.windows[i].pos[1] = self.above_taskbar(self.windows[i].rect());
+            let title = self.windows[i].frame().title();
+            self.windows[i].pos[1] = self.above_taskbar(self.windows[i].rect(), title);
         }
         let mut commands = vec![self.windows[i].place()];
         commands.extend(self.wobble_mesh(&surface));
@@ -239,12 +241,12 @@ impl Wm {
         }
     }
 
-    /// The top of a window at a place, held so that its title bar stays
+    /// The top of a window at a place, held so that its title bar of a height stays
     /// above the taskbar of the output that shows most of it, as in XP.
-    fn above_taskbar(&self, frame: Rect) -> i32 {
+    fn above_taskbar(&self, frame: Rect, title: i32) -> i32 {
         self.screens.at(frame).map_or(frame[1], |bar| {
             let [_, top, _, height] = bar.usable();
-            frame[1].min(top + height - decoration::Frame::Window.title())
+            frame[1].min(top + height - title)
         })
     }
 
@@ -271,11 +273,16 @@ impl Wm {
         if let Some(drag) = self.drag.take() {
             self.release_wobble(&drag.surface);
             let point = pixel(position);
-            if !self.screens.iter().any(|s| s.contains(point)) {
+            let under = self.screens.iter().find(|s| s.contains(point));
+            let Some(output) = under.map(|s| s.output.clone()) else {
                 return self.hand_over(&drag.surface, position);
-            }
+            };
+            self.pointer_output = Some(output);
             if let Some(commands) = self.drop_on_far_output(&drag, point) {
                 return commands;
+            }
+            if drag.loose {
+                return self.fit_loose(&drag.surface, point);
             }
         }
         if let Some(group) = self
@@ -480,7 +487,7 @@ impl Wm {
         let exe = std::env::current_exe().unwrap_or_else(|_| "chora-xp".into());
         let themed = launch::themed(
             command,
-            &self.theme.path("fuzzel.ini"),
+            &self.run_box_file(),
             &exe.to_string_lossy(),
             &self.settings.value.terminal(),
         );

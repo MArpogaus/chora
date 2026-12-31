@@ -95,10 +95,20 @@ impl Tiling {
         }
     }
 
+    /// Takes over the nodes that a restart kept, for the `windows` that are
+    /// there.
+    pub(super) fn keep_nodes(&mut self, nodes: &[serde_json::Value], windows: &[(String, String)]) {
+        for id in nodes.iter().filter_map(|node| node["id"].as_str()) {
+            self.keep_frame(id.strip_prefix(crate::commands::GROUP), windows);
+            self.seams.keep(id);
+            self.snapshots.keep(id, windows);
+        }
+    }
+
     /// The frame of a window that was there before a restart. One without its
     /// window goes: it was fading out, with its clip hidden, and a window
     /// that comes back would stay out of sight in it.
-    pub(super) fn keep_frame(&mut self, surface: Option<&str>, windows: &[(String, String)]) {
+    fn keep_frame(&mut self, surface: Option<&str>, windows: &[(String, String)]) {
         let Some(surface) = surface.map(str::to_owned) else {
             return;
         };
@@ -450,6 +460,7 @@ impl Tiling {
             line,
             cross,
             hot,
+            zoom: self.wm.config.common.system.appearance.zoom(),
         }
     }
 

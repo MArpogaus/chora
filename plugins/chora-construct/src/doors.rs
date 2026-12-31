@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use crate::{
     BTN_LEFT, ClientError, Construct, NAME,
+    config::{Action, Own},
     glass::{Surface, face, group, rect, surface, text},
     hud::{self, Look},
 };
@@ -22,6 +23,7 @@ use chora_kit::{
     system::Clock,
     volume::{Mixer, Reading},
     words::{Language, Word},
+    zoom,
 };
 use chora_scene::{Command, Event, InputMode, PropsUpdate};
 use serde_json::{Value, json};
@@ -57,6 +59,7 @@ const HOST_WAIT: Duration = Duration::from_millis(500);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Door {
     Programs,
+    Windows,
     Keys,
     Lock,
     Power,
@@ -65,8 +68,9 @@ pub enum Door {
     Helper,
 }
 
-const ALL: [Door; 7] = [
+const ALL: [Door; 8] = [
     Door::Programs,
+    Door::Windows,
     Door::Keys,
     Door::Lock,
     Door::Power,
@@ -75,10 +79,16 @@ const ALL: [Door; 7] = [
     Door::Helper,
 ];
 
+/// The words that leave the capsule beside an open chat for want of room:
+/// that of the helper, which the chat says itself, and two that have a key
+/// of every look.
+const BESIDE: [Door; 3] = [Door::Helper, Door::Screenshot, Door::Lock];
+
 impl Door {
     fn name(self) -> &'static str {
         match self {
             Self::Programs => "programs",
+            Self::Windows => "windows",
             Self::Helper => "helper",
             Self::Keys => "keys",
             Self::Lock => "lock",
@@ -103,8 +113,9 @@ impl Door {
     /// The key that does what the door does; the volume opens the settings
     /// with the row of the sound marked.
     #[must_use]
-    pub const fn action(self) -> System {
-        match self {
+    pub const fn action(self) -> Action {
+        Action::System(match self {
+            Self::Windows => return Action::Look(Own::Overview),
             Self::Programs => System::Launcher,
             Self::Helper => System::Chat,
             Self::Keys => System::Keys,
@@ -112,7 +123,7 @@ impl Door {
             Self::Power => System::Power,
             Self::Screenshot => System::Screenshot,
             Self::Volume => System::Settings,
-        }
+        })
     }
 
     /// Its word, the volume word with the reading.
@@ -120,6 +131,7 @@ impl Door {
     pub fn word(self, language: Language, volume: Option<Reading>) -> String {
         let (en, de) = match self {
             Self::Programs => ("Programs", "Programme"),
+            Self::Windows => ("All windows", "Alle Fenster"),
             Self::Helper => ("Helper", "Helfer"),
             Self::Keys => ("Keys", "Tasten"),
             Self::Lock => ("Lock", "Sperren"),
@@ -155,12 +167,38 @@ fn helper_word(told: &Value) -> Option<String> {
 /// What the capsule shows and how: the draw is repeated when it changes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shown {
+    /// How many times its own size the capsule shows, where it fits.
+    pub zoom: f64,
+    /// The width that an open chat leaves it.
+    pub free: f64,
     pub out: [f64; 2],
     pub dark: bool,
     pub plain: bool,
     pub clock: String,
+    /// The word of each door; an empty one does not show.
     pub words: Vec<String>,
     pub hover: Option<Door>,
+}
+
+impl Shown {
+    /// What shows beside an open chat in a large text size: while the
+    /// capsule would shrink, the words of [`BESIDE`] go one after the other.
+    fn beside_the_chat(&self, look: &Look) -> Self {
+        let mut shown = self.clone();
+        if self.zoom <= 1.0 || self.free >= self.out[0] {
+            return shown;
+        }
+        for gone in BESIDE {
+            let wide = capsule_width(look, &shown.clock, &shown.words) + 2.0 * margin(self.out[0]);
+            if wide * self.zoom <= self.free {
+                break;
+            }
+            let words = ALL.iter().zip(&mut shown.words);
+            let gone = words.filter(|(door, _)| **door == gone);
+            gone.for_each(|(_, word)| word.clear());
+        }
+        shown
+    }
 }
 
 /// The state of the doors: the time, the volume reading and what is
@@ -306,7 +344,7 @@ fn clock_width(look: &Look, clock: &str) -> f64 {
 pub fn capsule_width(look: &Look, clock: &str, words: &[String]) -> f64 {
     let small = |role, line: &str| look.size(role, line, None)[0].ceil();
     let clock_w = clock_width(look, clock);
-    let doors: f64 = (words.iter())
+    let doors: f64 = (words.iter().filter(|word| !word.is_empty()))
         .map(|w| small(face(Type::Small, 400), w) + 2.0 * INSET)
         .sum();
     let w = PAD + INSET + clock_w + INSET + SEPARATOR + doors + PAD;
@@ -315,11 +353,10 @@ pub fn capsule_width(look: &Look, clock: &str, words: &[String]) -> f64 {
 
 /// The capsule in the top left corner of an output of `out`, made anew.
 #[must_use]
-pub fn draw(look: &Look, shown: &Shown) -> Vec<Command> {
+pub fn draw(look: &Look, shown: &Shown, out: [f64; 2]) -> Vec<Command> {
     let m: &Material = &look.glass;
     let w = capsule_width(look, &shown.clock, &shown.words);
-    let x = margin(shown.out[0]);
-    let y = margin(shown.out[0]);
+    let [x, y] = [margin(out[0]); 2];
     let top = (CAPSULE - ITEM) / 2.0;
     let line = top + (ITEM - 20.0) / 2.0;
     let mut commands = surface(
@@ -372,7 +409,8 @@ fn words(look: &Look, shown: &Shown, [x, y]: [f64; 2], mut left: f64) -> Vec<Com
     let top = (CAPSULE - ITEM) / 2.0;
     let line = top + (ITEM - 20.0) / 2.0;
     let mut commands = Vec::new();
-    for (door, word) in ALL.into_iter().zip(&shown.words) {
+    let doors = ALL.into_iter().zip(&shown.words);
+    for (door, word) in doors.filter(|(_, word)| !word.is_empty()) {
         let item_w = look.size(face(Type::Small, 400), word, None)[0].ceil() + 2.0 * INSET;
         let fill = if shown.hover == Some(door) {
             m.hover
@@ -439,7 +477,8 @@ impl Construct {
         self.hear_helper_word(event)
     }
 
-    /// The helper word of the host changed, or the host went.
+    /// The helper word of the host changed, or the host went, or the voice
+    /// agent went with its question.
     fn hear_helper_word(&mut self, event: &Event) -> Result<(), ClientError> {
         match event {
             Event::Emitted {
@@ -448,6 +487,9 @@ impl Construct {
                 data,
             } if client == HOST && event == HOST_DOOR => self.doors.helper = helper_word(data),
             Event::ClientDisconnected { name } if name == HOST => self.doors.helper = None,
+            Event::ClientDisconnected { name } if name == crate::VOICE && self.asked => {
+                return self.question_ends();
+            }
             _ => return Ok(()),
         }
         self.draw_doors()
@@ -488,7 +530,19 @@ impl Construct {
             if !shows {
                 self.doors.came = Some(now);
             }
-            commands.extend(self.fitted(|s| draw(&s.styled(), shown))?);
+            let capsule = self.fitted(|s| {
+                let look = s.styled();
+                let short = shown.beside_the_chat(&look);
+                let wide = capsule_width(&look, &short.clock, &short.words);
+                let need = [wide + 2.0 * margin(shown.out[0]), CAPSULE];
+                let zoom = zoom::fitting(shown.zoom, need, [shown.free, shown.out[1]]);
+                let mut capsule = draw(&look, &short, shown.out.map(|side| side / zoom));
+                for root in [DOORS, HITS] {
+                    zoom::enlarge(&mut capsule, root, zoom);
+                }
+                capsule
+            })?;
+            commands.extend(capsule);
             commands.extend(self.doors.fade_in(now));
         } else if shows {
             commands.push(hud::fade(DOORS, 0.0, hud::FADE_OUT));
@@ -501,7 +555,9 @@ impl Construct {
     pub(crate) fn doors_shown(&self) -> Shown {
         let language = Language::of_session();
         Shown {
-            out: [self.lens.w, self.lens.h],
+            zoom: self.zoom(),
+            free: self.chat.unwrap_or(self.lens.w),
+            out: self.room(1.0),
             dark: self.settings.value.theme() == crate::config::Theme::Dark,
             plain: self.glass.plain,
             clock: self.doors.clock.clone(),
@@ -529,7 +585,10 @@ impl Construct {
                     return Ok(false);
                 };
                 if !*injected || self.rt.accepts_injected() {
-                    self.grabbed_key(&door.action())?;
+                    match door.action() {
+                        Action::System(system) => self.grabbed_key(&system)?,
+                        Action::Look(_) => self.toggle_overview()?,
+                    }
                     if let Some(list) = self.rows.as_mut().filter(|_| door == Door::Volume) {
                         list.point(Row::Sound);
                         self.paint_card()?;
@@ -561,7 +620,8 @@ mod tests {
     fn every_door_has_its_node_and_a_key_of_every_look() {
         for door in ALL {
             assert_eq!(Door::of(&door.id()), Some(door));
-            assert!(door.action().in_every_look());
+            let shared = |action| matches!(action, Action::System(s) if s.in_every_look());
+            assert_ne!(shared(door.action()), door == Door::Windows);
         }
         assert_eq!(Door::of("construct-door-clock"), None);
         assert_eq!(Door::of("construct-door-volume-text"), None);
@@ -589,7 +649,7 @@ mod tests {
         assert_eq!(Door::Lock.word(Language::De, None), "Sperren");
         assert_eq!(Door::Helper.word(Language::En, None), "Helper");
         assert_eq!(Door::Helper.word(Language::De, None), "Helfer");
-        assert_eq!(Door::Helper.action(), System::Chat);
+        assert_eq!(Door::Helper.action(), Action::System(System::Chat));
     }
 
     #[test]
@@ -597,6 +657,42 @@ mod tests {
         let wait = to_next_minute();
         assert!(wait > Duration::from_millis(50) && wait <= Duration::from_millis(60_050));
     }
+
+    /// The capsule shrank beside an open chat in a large text size.
+    #[test]
+    fn words_go_beside_an_open_chat_until_the_capsule_is_large() {
+        let config: crate::config::Config = serde_saphyr::from_str(crate::config::DEFAULT).unwrap();
+        let metrics = crate::Metrics::default();
+        let look = Look {
+            style: &config.style,
+            colors: &config.style.themes.light,
+            plain: false,
+            shader: "/glass.frag",
+            shadow: "/shadow.frag",
+            glass: chora_kit::glass::Material::of(false),
+            metrics: &metrics,
+        };
+        let words = |zoom: f64, free: f64| {
+            let shown = Shown {
+                zoom,
+                free,
+                out: [1366.0, 768.0],
+                dark: false,
+                plain: false,
+                clock: "12:00".into(),
+                words: ALL.map(|door| door.word(Language::En, None)).into(),
+                hover: None,
+            };
+            let short = shown.beside_the_chat(&look);
+            (short.words.iter()).filter(|word| !word.is_empty()).count()
+        };
+        assert_eq!(words(1.5, 1300.0), ALL.len(), "there is room");
+        assert_eq!(words(1.5, 1100.0), ALL.len() - 1, "the helper goes");
+        assert_eq!(words(1.5, 717.0), ALL.len() - 3);
+        assert_eq!(words(1.0, 400.0), ALL.len(), "the own size stays");
+        assert_eq!(words(1.5, 1366.0), ALL.len(), "no chat is open");
+    }
+
     /// The gate of 12-23: the clock ticked in a held act, from 7:19 to 7:20,
     /// and the capsule and all its words moved by a unit.
     #[test]
@@ -618,6 +714,8 @@ mod tests {
         };
         let boxes = |clock: &str| {
             let shown = Shown {
+                zoom: 1.0,
+                free: 1280.0,
                 out: [1280.0, 800.0],
                 dark: false,
                 plain: false,
@@ -625,11 +723,11 @@ mod tests {
                 words: vec!["Programs".into(), "Keys".into()],
                 hover: None,
             };
-            let mut commands = draw(&look, &shown);
+            let mut commands = draw(&look, &shown, shown.out);
             for probe in metrics.take_misses() {
                 let size = [wide(&probe.text), 20.0];
                 metrics.insert(probe, size);
-                commands = draw(&look, &shown);
+                commands = draw(&look, &shown, shown.out);
             }
             let placed = commands.into_iter().filter_map(|c| match c {
                 Command::Create { id, props, .. } => Some((id, props.size, props.transform)),

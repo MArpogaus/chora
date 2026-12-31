@@ -120,7 +120,10 @@ that fails to load keeps the look and is not asked for again.
 The look then changes for the folder and the panels of the new context,
 with the cross-fade of the figure, on the output of the focused window. It
 keeps its output while the focus moves; a chat that opens takes it to the
-output `in_use` of `output.list`.
+output `in_use` of `output.list`, or on the one where the look of that
+output keeps a place for it (`chat.slot`). When the look takes its place
+`line.slot` from the output of the figure to another one, the figure goes
+along.
 The context stays as it is:
 
 * while a question waits. The card never moves and its style never
@@ -187,14 +190,14 @@ chat:
 | Key | Meaning |
 |---|---|
 | `id` | A name, unique in the folder: 1 to 32 characters of `a-z`, `0-9`, `_` and `-`. |
-| `source` | Where the data comes from: `voice`, `say`, `agents`, `chat`, `context`, `clock` or `event`. |
+| `source` | Where the data comes from: `voice`, `say` or `agents`. `chat`, `context`, `clock` and `event` load, but such a panel shows nothing yet. |
 | `event` | `CLIENT.EVENT`, for `source: event` and only there. The host checks the exact client name. |
 | `when` | A condition on the context; see below. Optional. |
 | `anchor` | One of `top_left`, `top`, `top_right`, `left`, `center`, `right`, `bottom_left`, `bottom`, `bottom_right`, in the work area of the output. |
 | `margin` | `[horizontal, vertical]` gap to the edges. |
 | `near` | The `id` of another panel to stand beside. Use `anchor` or `near`, one of them. The chain of `near` must end at a panel with an `anchor`; a cycle is an error. |
 | `picture` | `FILE#ID`: an SVG file of the folder and an element id in it. Only the id is a template; the file name must not contain `{`. A missing id shows `idle`. |
-| `action` | What a click does: `mute`, `cancel`, `sleep`, `wake` or `chat`. Nothing else exists. `mute` only on a panel with `source: voice`, and it only mutes. `chat` on a panel with `source: voice` opens the chat on a click on the figure, which then stands in for the "Chat ..." row. |
+| `action` | What a click does: `mute` or `chat`; `cancel`, `sleep` and `wake` load, but do nothing yet. `mute` only on a panel with `source: voice`; a second click turns the mic on again. `chat` on a panel with `source: voice` opens the chat on a click on the figure, which then stands in for the "Chat ..." row. |
 | `style` | `bubble` or `plain`; `island` on a panel with `source: voice`. |
 | `text` | A template for the text. |
 | `max_chars` | The most characters of the text, 1 to 2000. |
@@ -219,17 +222,16 @@ depends on a colour alone. While the voice agent rests (asleep,
 listening or idle) and no helper runs, the word is `No helper`, in the
 island too: the host follows the helper events of the agent, so the
 word changes when the first helper starts and when the last one ends.
-The word is 11 pixels, next to a shape that
-shows the same state; in a folder that names a `slot` it is the 14
-pixels of text that a person reads, in the `accent` of the `colours` of
-the panel, and the margin that the folder gives keeps the word on the
+The word is 14 pixels, next to a shape that
+shows the same state, in the `accent` of the `colours` of
+the panel. In a folder that names a `slot` the margin keeps the word on the
 first line of the margin of the client.
 
 A sentence (`source: say`) shows in a bubble above the figure, or below
 a figure at the top. With `style: plain` it has no hairline and no
 tail: the text stands beside the figure, on the side of the middle of
 the output, in the text colour of the chat on a backing in the fill of
-the chat, so that it reads on any window behind it. A `plain` sentence with an `anchor` and no `near` stands at that place of the work area, not beside the figure, so that a long answer keeps off the rest of the screen; with a `width` too, its backing is that wide and covers the whole row. The mc folder puts it in the row of the footer, 736 pixels wide, so that it covers the links to the other pages while it shows and no line of the page. A sentence that the agent still speaks shows again
+the chat, so that it reads on any window behind it. A `plain` sentence with an `anchor` and no `near` stands at that place of the work area, not beside the figure, so that a long answer keeps off the rest of the screen; with a `width` too, its backing is that wide and covers the whole row. The mc folder puts it in the row of the footer, as wide as the box that mc names, else 672 pixels, so that it covers the links to the other pages while it shows and no line of the page. A sentence that the agent still speaks shows again
 when the look is built again.
 
 With `style: island` the voice panel is one glass capsule after the
@@ -247,7 +249,9 @@ waits, and an arc turns while it thinks (1.2 s a turn) or works (2.4 s
 a turn). In every other state the picture of the folder stands still,
 so a still screen draws nothing.
 With `quiet: true` the voice panel shows only with what stands beside it:
-a sentence, a question, the badge of the muted mic or the state while the agent thinks, and so does every figure while the window in use fills its output. At rest nothing
+a sentence, a question, the badge of the muted mic or the state while the
+agent thinks, and so does every figure while the window in use fills its
+output, or a look tells `look.view {covered}` with that output. At rest nothing
 floats over a window, and the look says the state at its helper door, as
 the bar of tiling and the capsule of the construct do. The word of that
 door (`chora-chat --door`, the event `assistant.door`) then says the state
@@ -271,8 +275,8 @@ left out) and `colours`. Below the "Chat ..." row stands one row for each
 helper, `Atlas · working · Write file (2/2)`: the name, the state word of
 the word table and the task with its step. A folder that names a `slot`
 ([Chat](#chat)) has none of these rows: the client of the slot draws the door
-and the helpers in its own margin. The neutral folder puts its rows 48 pixels from
-the top, below the islands of the bar of tiling, which reach y 40. The rows stack away from the edge of the anchor; while the `when` of the panel does not match, only
+and the helpers in its own margin. The neutral folder puts its rows 24 pixels from
+the top of the work area. The rows stack away from the edge of the anchor; while the `when` of the panel does not match, only
 the "Chat ..." row shows, in the same place. A folder whose figure
 opens the chat has no "Chat ..." row. A click on a row opens the chat with that helper.
 While the chat is open, no row shows: its header names the helper, and
@@ -282,9 +286,7 @@ change them. The node of a row is `hud-row-NAME`. A helper whose name
 has other characters than letters, digits, `_` and `-`, or that is named
 `chat`, has no row.
 
-The data of a source is not computed in a folder. A person who needs
-other data writes an ordinary plugin that emits an event, and the folder
-shows it with `source: event`.
+The data of a source is not computed in a folder.
 
 ### Templates
 
@@ -330,7 +332,8 @@ when: {wm: [xp, mc], agents: any}
 A window manager names its theme with the event `look.theme {theme:
 light|dark}`, at its start, when its settings change and on the event
 `assistant.ready`, which the host emits once it listens. Any client emits
-`look.theme` and `look.view {pane}`; the core adds the name of the emitter
+`look.theme` and `look.view {pane}` or `look.view {covered}`, the outputs
+where a window on the full screen lies over everything of the look; the core adds the name of the emitter
 as `look`. The host listens to `look.*` and, for the view of the
 construct, to `construct.view {pane, face, output}`: whether the camera is
 in a pane, and the manager and the virtual output of the pane or the face
@@ -358,9 +361,9 @@ has is an error, and the dark colours pass the same contrast check.
 
 ```yaml
 dark:
-  chat: {fill: [28, 28, 28], text: [217, 212, 201]}
+  chat: {fill: [28, 28, 28], text: [217, 212, 201], name: [173, 171, 163]}
   panels:
-    agents: {colours: {text: [217, 212, 201]}}
+    agents: {colours: {text: [217, 212, 201], muted: [173, 171, 163], accent: [216, 152, 138]}}
 ```
 
 ### Chat
@@ -425,7 +428,8 @@ steps in the mono family with a check, the running one with an arc. The
 field is a well of 48 with the focus ring while it has the keyboard; the
 key line under it names Return (send), Ctrl+. (stop) and Esc (close),
 and a click on the words of Stop or Close does the same, without a
-button. The island of the folder hides while the chat is open: the
+button. While the field has no keyboard, as after a click beside the
+chat, the line has only the words Stop and Close. The island of the folder hides while the chat is open: the
 header takes its place, and the meta `text` of the node `hud-chat`
 starts with the words of the header. A header without a state word,
 such as `No helper is set up.` and its second sentence, wraps at its

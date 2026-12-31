@@ -8,7 +8,7 @@ use crate::{
     config::{Config, Focus, NewWindow, Own, SHARE},
     layout::{self, Layout, Params, Rect},
 };
-use chora_kit::switch::Walk;
+use chora_kit::{switch::Walk, wm::lodging::Monitors};
 use chora_scene::SurfaceRequest;
 
 use serde::{Deserialize, Serialize};
@@ -246,6 +246,8 @@ pub struct Wm {
     /// The outputs that went, as they were: one that comes back shows the
     /// tags and the layouts that it had.
     gone: Vec<Output>,
+    /// The monitors that were there.
+    monitors: Monitors,
     /// The index of the output with the focus.
     current: usize,
     /// Window ids, the most recent focus last.
@@ -269,6 +271,7 @@ impl Wm {
             windows: Vec::new(),
             outputs: Vec::new(),
             gone: Vec::new(),
+            monitors: Monitors::default(),
             current: 0,
             history: Vec::new(),
             walk: Walk::default(),
@@ -746,7 +749,7 @@ impl Wm {
         for window in &mut self.windows {
             window.tags = nonzero(window.tags & mask);
             if let Some(away) = &mut window.away {
-                away.mask(mask);
+                away::mask(away, mask);
             }
         }
     }
@@ -1053,6 +1056,15 @@ impl Wm {
         };
         let next = wrap(self.current, 1, self.outputs.len());
         self.move_to_output(&id, next);
+    }
+
+    /// The window in use goes to the output that it names for its full
+    /// screen, when tiling has it.
+    pub fn goes_to(&mut self, id: &str, output: &str) {
+        let index = self.outputs.iter().position(|o| o.name == output);
+        if let Some(index) = index.filter(|_| self.focused() == Some(id)) {
+            self.move_to_output(id, index);
+        }
     }
 
     /// Moves a window to another output, on the tags that it shows, and

@@ -13,7 +13,10 @@ use super::{
     input::walk_key,
 };
 use crate::view::{Act, Mode, View};
-use chora_kit::words::{Language, Word};
+use chora_kit::{
+    words::{Language, Word},
+    zoom,
+};
 use chora_scene::{Event, ipc::PressState};
 
 use serde_json::{Value, json};
@@ -161,6 +164,7 @@ impl Construct {
         for (word, text) in self.chip_texts() {
             commands.extend(self.styled().chip(&chip_id(word), MODES, &text));
         }
+        self.hints.chips_zoom = 1.0;
         self.rt.conn.try_apply(commands)?;
         self.regrab()?;
         self.draw_help(false)?;
@@ -252,9 +256,11 @@ impl Construct {
         };
         let texts = self.chip_texts();
         let in_hints = shown.contains(&Word::StepIn) || self.hints.holds_chips();
-        let (width, bottom) = (self.lens.w, self.bar_top()?);
-        let icons = self.face_icons()?;
-        let commands = self.fitted(|s| {
+        let zoom = self.zoom();
+        let (width, bottom) = (self.lens.w / zoom, self.bar_top()? / zoom);
+        let mut icons = self.face_icons()?;
+        icons.iter_mut().flatten().for_each(|side| *side /= zoom);
+        let mut commands = self.fitted(|s| {
             let look = s.styled();
             let mut right = clear_right(width, look.chip_row(bottom), &icons);
             let mut commands = Vec::new();
@@ -269,6 +275,11 @@ impl Construct {
             }
             commands
         })?;
+        let before = std::mem::replace(&mut self.hints.chips_zoom, zoom);
+        if (before - zoom).abs() > f64::EPSILON {
+            commands.push(super::update(MODES, PropsUpdate::at([0.0, 0.0])));
+            zoom::enlarge(&mut commands, MODES, zoom);
+        }
         self.rt.conn.try_apply(commands)?;
         self.hints.stale = true;
         self.draw_hints()
@@ -380,6 +391,7 @@ impl Construct {
                 self.give_the_keyboard_back();
             }
             let home = self.cube.as_ref().map(cube::Host::home);
+            self.stride = None;
             if let Some(home) = home.filter(|home| *home != self.pose) {
                 self.glide_to(home, FLY_MS, None);
             }
@@ -438,13 +450,52 @@ impl Construct {
 
     /// The window that had the keyboard before the step back gets it
     /// again, through its window manager, when the person steps in and
-    /// the face of then is at the front again. After a turn to another
-    /// face it stays without. A step in by a method moves no keyboard.
+    /// the face of then is at the front again. Else the look of the face
+    /// gets it at the end of the flight. A step in by a method moves no
+    /// keyboard.
     pub(crate) fn give_the_keyboard_back(&mut self) {
-        let Some(surface) = self.cube.as_mut().and_then(cube::Host::take_focus) else {
+        let Some(host) = self.cube.as_mut() else {
             return;
         };
-        self.activate_in_face(&surface);
+        match host.take_focus() {
+            Some(surface) => self.activate_in_face(&surface),
+            None => host.owes_keys = true,
+        }
+    }
+
+    /// The look of the face that the person stepped into takes the
+    /// keyboard, once the flight has ended and the look is up: what the
+    /// person types must not end in the walk behind the face.
+    pub(crate) fn keys_to_the_face(&mut self) -> Result<(), ClientError> {
+        let flies = self.glide.is_some();
+        let Some(host) = (self.cube.as_mut()).filter(|host| host.owes_keys) else {
+            return Ok(());
+        };
+        if host.view().mode() != Mode::Use {
+            host.owes_keys = false;
+            return Ok(());
+        }
+        if flies || host.steps() || !host.works() {
+            return Ok(());
+        }
+        if self.help || self.list.is_some() || self.chat_types {
+            return Ok(());
+        }
+        host.owes_keys = false;
+        if !self.walk_had_keys {
+            return Ok(());
+        }
+        self.rt
+            .conn
+            .apply(vec![Command::FocusNode { node: None }])?;
+        let call = json!({"client": self.face_manager(), "method": "activate", "params": {}});
+        let taken: Result<Value, _> =
+            (self.rt.conn).call_within("methods.call", call, super::float::ANSWER);
+        let Err(err) = taken else {
+            return Ok(());
+        };
+        crate::log::log_warn!("chora-construct: the keyboard of the face: {err}");
+        self.rt.conn.apply(the_keyboard_to_the_look())
     }
 
     /// The window of a face gets the keyboard, through the window manager
@@ -807,7 +858,7 @@ impl Construct {
 
     /// Steps into a face: the cube turns to it first when another one is
     /// at the front.
-    fn step_into(&mut self, face: usize) -> Result<(), ClientError> {
+    pub(crate) fn step_into(&mut self, face: usize) -> Result<(), ClientError> {
         let by = self.cube.as_ref().map_or(0, |c| c.turns_to(face));
         if by != 0 {
             self.turn_cube(by, None, false)?;

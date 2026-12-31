@@ -235,6 +235,8 @@ pub struct Switcher {
     size: Option<[i32; 2]>,
     /// The outputs that the focused window fills.
     filled: Vec<String>,
+    /// The outputs that each look told as covered.
+    covered: BTreeMap<String, Vec<String>>,
     scene: bool,
     question: bool,
     field: bool,
@@ -281,6 +283,7 @@ impl Switcher {
             app: String::new(),
             size: None,
             filled: Vec::new(),
+            covered: BTreeMap::new(),
             scene: true,
             question: false,
             field: false,
@@ -361,10 +364,19 @@ impl Switcher {
         self.touch(now);
     }
 
-    /// Whether the focused window fills the output of the HUD.
+    /// Whether the focused window fills the output of the HUD, or a look
+    /// told that a window covers it.
     #[must_use]
     pub fn full_screen(&self) -> bool {
-        self.filled.contains(&self.applied.output)
+        let output = &self.applied.output;
+        let mut told = self.covered.values();
+        self.filled.contains(output) || told.any(|covered| covered.contains(output))
+    }
+
+    /// The outputs that a look says are covered by a window on the full
+    /// screen (`look.view {covered}`); none when the look went.
+    pub fn set_covered(&mut self, look: &str, covered: Vec<String>) {
+        self.covered.insert(look.to_owned(), covered);
     }
 
     /// A surface changed its title, size or app id: only the app id and the
@@ -607,6 +619,7 @@ impl Agent {
             self.deferred.clear();
             let commands = self.replace_assistant()?;
             self.apply(commands)?;
+            self.chat_restyle()?;
             for old in std::mem::take(&mut self.stale) {
                 let _ = std::fs::remove_dir_all(old);
             }
@@ -644,7 +657,8 @@ impl Agent {
     }
 
     /// The chat opens: the HUD goes to the screen that the person works on,
-    /// where an open chat and a question on the screen stay as they are.
+    /// or to the one where the look of that screen keeps a place for the
+    /// chat; an open chat and a question on the screen stay as they are.
     ///
     /// # Errors
     ///
@@ -653,14 +667,42 @@ impl Agent {
         if self.chat.is_open() || self.card.is_some() {
             return Ok(());
         }
-        let outputs = self.rt.outputs_in_use_first()?;
-        let screen = outputs.into_iter().find(|o| o.is_virtual != Some(true));
+        let mut outputs = self.rt.outputs_in_use_first()?;
+        outputs.retain(|o| o.is_virtual != Some(true));
+        let kept = self.line_slot.as_ref().or(self.slot.as_ref());
+        let place = kept.and_then(|(client, output, _)| {
+            let place = outputs.iter().find(|o| o.name == *output)?;
+            Some((client.clone(), place.clone()))
+        });
+        let mut screen = outputs.into_iter().next();
+        if let (Some(used), Some((client, place))) = (&screen, place) {
+            let area = [used.position, used.size].concat();
+            let area = [0, 1, 2, 3].map(|side| f64::from(area[side]));
+            let same_look = self.rt.conn.claims_over(&client, area);
+            if used.name != place.name && same_look.unwrap_or(false) {
+                screen = Some(place);
+            }
+        }
         let now = chora_kit::clock::now();
         self.switcher.hold_field(false, now);
         if screen.is_some_and(|o| self.switcher.go_to(&o.name, now)) {
             self.evaluate(now)?;
         }
         Ok(())
+    }
+
+    /// The look took its place for the HUD from the screen `before` to
+    /// another one: a HUD that stood on that screen goes along, but not from
+    /// an open chat or a question.
+    pub fn go_with_the_place(&mut self, before: Option<String>) {
+        let stood = before.is_some_and(|output| self.switcher.applied().output == output);
+        if let Some((_, output, _)) = &self.line_slot
+            && stood
+            && !self.chat.is_open()
+            && self.card.is_none()
+        {
+            self.switcher.go_to(output, chora_kit::clock::now());
+        }
     }
 
     /// The place of the focus: the focused window and the claims of the

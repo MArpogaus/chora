@@ -250,7 +250,7 @@ mod tests {
                 let column = mc.boxes_of("agenda")[&Region::Right];
                 let plan = mc.items("agenda");
                 let (items, _) = &plan[&Region::Right];
-                let baseline = mc.settings.value.scale.baseline;
+                let baseline = mc.settings.value.scale().baseline;
                 let heights: Vec<f64> = items
                     .iter()
                     .map(|i| {
@@ -486,7 +486,7 @@ mod tests {
 
     /// How far the baseline of a text is from the nearest line of the grid.
     fn apart(mc: &crate::Mc, t: &Text) -> f64 {
-        let b = mc.settings.value.scale.baseline;
+        let b = mc.settings.value.scale().baseline;
         let d = (base(t) - mc.phase()).rem_euclid(b);
         d.min(b - d)
     }
@@ -596,7 +596,7 @@ mod tests {
         assert!(size >= 14.0, "the terminal is set at {size} pixels");
         assert_eq!(
             number("line-height="),
-            config.scale.baseline,
+            config.scale().baseline,
             "a line of the terminal is a line of the grid"
         );
     }
@@ -631,7 +631,7 @@ mod tests {
                 assert!(gutter >= 20.0, "{state}: {gutter} below the last baseline");
                 let low = all.iter().map(|t| t.y + t.line).fold(0.0, f64::max);
                 assert!(
-                    low <= f64::from(size[1]) - mc.settings.value.scale.baseline / 2.0,
+                    low <= f64::from(size[1]) - mc.settings.value.scale().baseline / 2.0,
                     "{state}: a line ends at {low}"
                 );
             }

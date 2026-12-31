@@ -27,6 +27,37 @@ pub fn themed(command: &str, file: &std::path::Path, exe: &str, terminal: &str) 
     format!("fuzzel --config {file}{rest}")
 }
 
+/// The file of the flavor in the text size of a person: its letters, its
+/// rows and its pads grow. The width is in letters, so it grows with them.
+#[must_use]
+pub fn sized(file: &str, zoom: f64) -> String {
+    let grown = |value: &str| {
+        let size = value.parse::<f64>().map(|size| size * zoom);
+        size.map_or_else(|_| value.to_owned(), |size| size.to_string())
+    };
+    let whole = |value: &str| {
+        let size = value.parse::<f64>().map(|size| (size * zoom).round());
+        size.map_or_else(|_| value.to_owned(), |size| size.to_string())
+    };
+    let line = |line: &str| match line.split_once('=') {
+        Some(("font", fonts)) => {
+            let fonts = fonts
+                .split(", ")
+                .map(|font| match font.split_once("size=") {
+                    Some((name, size)) => format!("{name}size={}", whole(size)),
+                    None => font.to_owned(),
+                });
+            format!("font={}\n", fonts.collect::<Vec<_>>().join(", "))
+        }
+        Some(("line-height", height)) => format!("line-height={}\n", grown(height)),
+        Some((key @ ("horizontal-pad" | "vertical-pad" | "inner-pad"), pad)) => {
+            format!("{key}={}\n", whole(pad))
+        }
+        _ => format!("{line}\n"),
+    };
+    file.lines().map(line).collect()
+}
+
 /// The argument of chora-xp that shows the Run box.
 pub const RUN_BOX: &str = "--run-box";
 
@@ -90,6 +121,21 @@ mod tests {
             assert!(value.ends_with("ff"), "{key} is not opaque: {value}");
         }
         assert!(text.contains("selection=316ac5ff"), "{text}");
+    }
+
+    #[test]
+    fn the_run_box_takes_the_text_size_of_the_person() {
+        assert_eq!(super::sized(FUZZEL_INI, 1.0), FUZZEL_INI);
+        let text = super::sized(FUZZEL_INI, 1.5);
+        for line in [
+            "font=Tahoma:pixelsize=21, DejaVu Sans:pixelsize=21",
+            "line-height=31.5",
+            "inner-pad=12",
+            "width=34",
+            "background=ece9d8ff",
+        ] {
+            assert!(text.lines().any(|l| l == line), "{line} is not in {text}");
+        }
     }
 
     /// fuzzel reads `line-height` in points (96 dpi: 1 pt is 4/3 px), the

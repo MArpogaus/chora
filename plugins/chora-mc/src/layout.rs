@@ -30,10 +30,13 @@ fn laid(node: &Value) -> Option<[f64; 4]> {
 }
 
 impl Mc {
-    /// Builds the pages of all scenes anew, after a side took or gave back
-    /// its room, so that the text takes the room that is free.
+    /// Builds the pages of the main screen anew, after a side took or gave
+    /// back its room, so that the text takes the room that is free.
     pub(crate) fn rebuild_pages(&mut self) -> Result<(), ClientError> {
-        let names: Vec<String> = self.scenes.keys().cloned().collect();
+        let names: Vec<String> = (self.scenes.keys())
+            .filter(|name| self.at_home_on_main(name))
+            .cloned()
+            .collect();
         let before = self.text_rects()?;
         let mut commands = Vec::new();
         for name in &names {
@@ -44,19 +47,25 @@ impl Mc {
             commands.extend(self.page_anew(name, self.align_commands(name, &before)));
         }
         self.apply(commands)?;
-        if let Some(name) = self.current.clone() {
-            self.align(&name)?;
+        match self.main_page().cloned() {
+            Some(name) => self.align(&name),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     /// Where the page ends: over the footer line, or over the card of the
     /// notice server with its margin while one shows at the foot, on the
     /// line of the grid whose letters keep their descenders, so that the
     /// edge never cuts through a line (rpx1-11, rpx1-12, rv9ka-1).
-    fn page_bottom(&self, h: f64) -> f64 {
-        let (b, phase) = (self.settings.value.scale.baseline, self.phase());
-        let room = h - self.card_room() - DESCENT;
+    fn page_bottom(&self, name: &str, h: f64) -> f64 {
+        let main = self.at_home_on_main(name);
+        let foot = if main {
+            self.card_room()
+        } else {
+            self.foot_room()
+        };
+        let (b, phase) = (self.settings.value.scale().baseline, self.phase());
+        let room = h - foot - DESCENT;
         phase + b * ((room - phase) / b).floor() + DESCENT
     }
 
@@ -71,10 +80,9 @@ impl Mc {
     /// fits, else beside the sides. The margin column of the right keeps
     /// one gutter at the edge and one beside the text, whatever its width.
     pub(crate) fn geometry_of(&self, name: &str, scene: &Scene) -> Option<Geometry> {
-        let output = self.output.as_ref()?;
-        let [w, h] = output.size.map(f64::from);
+        let [w, h] = self.home(name)?.size.map(f64::from);
         let config = &self.settings.value;
-        let (em, b) = (config.scale.base, config.scale.baseline);
+        let (em, b) = (config.scale().base, config.scale().baseline);
         let page = &config.page;
         let (note, gap) = (page.margin * em, (page.gap * em).floor());
         let cols = f64::from(scene.grid()[0]);
@@ -100,7 +108,7 @@ impl Mc {
         } else {
             HEAD * b
         };
-        let bottom = self.page_bottom(h);
+        let bottom = self.page_bottom(name, h);
         Some(Geometry {
             text: [x, top, width, (bottom - top).max(b)],
             note,
@@ -242,7 +250,7 @@ impl Mc {
         let scene = self.scenes.get(name)?;
         let geo = self.geometry(name)?;
         let config = &self.settings.value;
-        let [min_w, min_h] = config.min_panel.map(|m| m * config.scale.base);
+        let [min_w, min_h] = config.min_panel.map(|m| m * config.scale().base);
         let gap = [geo.columns(), geo.baseline];
         let [x, y, w, h] = geo.text;
         let [cols, rows] = scene.grid();
@@ -361,7 +369,7 @@ impl Mc {
             return 0.0;
         }
         let title = self.ty("heading", panel.title_style.as_ref()).line;
-        title + self.settings.value.scale.baseline
+        title + self.settings.value.scale().baseline
     }
 
     /// The height of a panel cut to whole lines of its text, so that its
@@ -419,7 +427,7 @@ impl Mc {
     /// lifts a text by up to half a line, and the clip of the group, which
     /// starts at its top, never cuts what the lift raised (dj1-12).
     pub(crate) fn clip_pad(&self) -> f64 {
-        (self.settings.value.scale.baseline / 2.0).ceil()
+        (self.settings.value.scale().baseline / 2.0).ceil()
     }
 
     /// The height of the group of a panel: its clip and the pad above; none
@@ -719,13 +727,20 @@ impl Mc {
         commands
     }
 
-    /// Scrolls the page of the current scene by `dy`, from its top to its
-    /// last panel at the bottom of the text block, and aligns the texts
-    /// that came up: the core lays out no text below the edge.
+    /// Scrolls the page of the screen with the node `node` by `dy`, from its
+    /// top to its last panel at the bottom of the text block, and aligns the
+    /// texts that came up: the core lays out no text below the edge. The node
+    /// is of the page that shows, or of one that still fades out over it.
     pub(crate) fn scroll_page(&mut self, node: &str, dy: f64) -> Result<(), ClientError> {
         let over =
-            |n: &String| wheel_id(n) == node || node.starts_with(&format!("{}-", panels_id(n)));
-        let Some(name) = self.current.clone().filter(over) else {
+            |n: &&String| wheel_id(n) == node || node.starts_with(&format!("{}-", panels_id(n)));
+        let screen = (self.scenes.keys().find(over))
+            .and_then(|page| self.home(page))
+            .map(|output| &output.name);
+        let shown = (self.screens())
+            .find(|(output, _)| Some(&output.name) == screen)
+            .and_then(|(_, page)| page.cloned());
+        let Some(name) = shown else {
             return Ok(());
         };
         let most = self.scroll_most(&name);
@@ -736,7 +751,7 @@ impl Mc {
         }
         self.end_writes()?;
         self.scroll.insert(name.clone(), new);
-        let b = self.settings.value.scale.baseline;
+        let b = self.settings.value.scale().baseline;
         let mut commands = vec![move_to(panels_id(&name), 0.0, -2.0 * b - new)];
         commands.extend(self.clip_panels(&name));
         self.apply(commands)?;
@@ -766,7 +781,7 @@ impl Mc {
                 Some(y + self.extent(name, p)?)
             })
             .fold(0.0, f64::max);
-        let b = self.settings.value.scale.baseline;
+        let b = self.settings.value.scale().baseline;
         ((bottom - geo.text[1] - geo.text[3]) / b).ceil().max(0.0) * b
     }
 
@@ -778,7 +793,7 @@ impl Mc {
         let Some(geo) = self.geometry(name) else {
             return Vec::new();
         };
-        let b = self.settings.value.scale.baseline;
+        let b = self.settings.value.scale().baseline;
         let mut ty = self.ty("data", None);
         ty.color = (self.settings.value.colors().get("muted").copied()).unwrap_or(ty.color);
         let x = geo.text[0] + geo.text[2] + 4.0;

@@ -62,6 +62,44 @@ fn a_window_that_the_person_moved_meanwhile_stays() {
     assert_eq!(place(&wm, "edit"), on("A", 8));
 }
 
+/// A floating window that the person dragged on the laptop.
+#[test]
+fn a_floating_window_that_the_person_dragged_stays() {
+    let mut wm = desk();
+    wm.act(&Own::ToggleFloating);
+    wm.remove_output("B");
+    let window = wm.windows.iter_mut().find(|w| w.id == "edit").unwrap();
+    window.at = Some([20, 10]);
+    wm.set_output("B", B, B);
+    assert_eq!(place(&wm, "edit"), on("A", 1));
+}
+
+/// The dock gives the monitor another connector; at home another monitor
+/// has the one that it had.
+#[test]
+fn an_output_comes_back_whole_under_another_name() {
+    let mut wm = desk();
+    wm.remove_output("B");
+    wm.rename_gone("B", "C");
+    wm.set_output("B", B, B);
+    assert_eq!(place(&wm, "mail"), on("A", 1), "another monitor");
+    wm.set_output("C", B, B);
+    assert_eq!(place(&wm, "mail"), on("C", 1));
+    assert_eq!(place(&wm, "edit"), on("C", 2));
+    assert_eq!(wm.current().unwrap().0, Layout::Fair);
+}
+
+/// A window on the full screen comes back so.
+#[test]
+fn a_window_comes_back_on_the_full_screen() {
+    let mut wm = desk();
+    wm.act(&Own::ToggleFullscreen);
+    wm.remove_output("B");
+    wm.set_output("B", B, B);
+    assert_eq!(place(&wm, "edit"), on("B", 2));
+    assert!(wm.window("edit").unwrap().fullscreen);
+}
+
 /// The internal screen goes before the monitor of the dock comes: the
 /// monitor takes over what it showed, and gives it back.
 #[test]

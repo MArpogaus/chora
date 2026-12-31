@@ -3,11 +3,13 @@
 //! it out, and a tree of thousands of levels would hold it for longer than
 //! the watchdog waits. One client could end the session of all.
 
+use std::sync::atomic::Ordering;
+
 use smithay::{
     reexports::{
         wayland_protocols::xdg::shell::server::xdg_wm_base,
         wayland_server::{
-            Resource, backend::protocol::ProtocolError, protocol::wl_surface::WlSurface,
+            Client, Resource, backend::protocol::ProtocolError, protocol::wl_surface::WlSurface,
         },
     },
     wayland::{
@@ -16,7 +18,7 @@ use smithay::{
     },
 };
 
-use crate::state::State;
+use crate::{client::ClientState, state::State};
 
 /// The popups of one client at a time, nested or not. Menus and their
 /// submenus come to a dozen.
@@ -46,7 +48,7 @@ impl State {
             .filter(|other| other.wl_surface().client() == client);
         let fits = own.count() <= POPUPS;
         if !fits {
-            tracing::warn!(limit = POPUPS, "a client has too many popups");
+            tell_flood(client.as_ref());
             popup.send_popup_done();
         }
         fits
@@ -72,6 +74,14 @@ impl State {
             };
             client.kill(&self.display_handle, error);
         }
+    }
+}
+
+/// Names a client with too many popups in the log, once.
+fn tell_flood(client: Option<&Client>) {
+    let data = client.and_then(|client| client.get_data::<ClientState>());
+    if data.is_none_or(|data| !data.flooded.swap(true, Ordering::Relaxed)) {
+        tracing::warn!(limit = POPUPS, "a client has too many popups");
     }
 }
 
@@ -147,6 +157,20 @@ mod tests {
         let closed = popups.iter().filter(|popup| client.popup_done(popup));
         assert_eq!(closed.count(), 1);
         assert!(client.popup_done(&popups[POPUPS]));
+    }
+
+    #[test]
+    fn a_flood_of_popups_writes_one_line_for_its_client() {
+        let log = crate::testing::logged(|| {
+            let mut core = Core::new();
+            let parents: Vec<_> = (0..=POPUPS + 20).map(|_| None).collect();
+            for _ in 0..2 {
+                let mut client = Wayland::connect(&mut core);
+                client.popups(&parents);
+                client.roundtrip(&mut core);
+            }
+        });
+        assert_eq!(log.matches("too many popups").count(), 2, "{log}");
     }
 
     #[test]

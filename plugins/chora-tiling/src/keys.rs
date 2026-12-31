@@ -24,6 +24,8 @@ const BAR_CLEARANCE: f64 = 52.0;
 const EDGE: f64 = 12.0;
 /// The width of the panel of the key list.
 const PANEL_WIDTH: f64 = 1000.0;
+/// The most that the panel grows to by the width of its words.
+const WIDEST: f64 = 1200.0;
 /// The height of the header, above the first row.
 const TOP: f64 = 84.0;
 /// The space below the last row.
@@ -170,7 +172,7 @@ fn program_words(action: &Action, de: bool) -> Option<String> {
         "chora-tiling --launch foot" => System::Terminal,
         "chora-tiling --launch fuzzel" => System::Launcher,
         chora_kit::launcher::HELPER_PROGRAM => System::Chat,
-        "loginctl lock-session" => System::Lock,
+        "chora-tiling --launch power lock" | "loginctl lock-session" => System::Lock,
         "chora-tiling --launch power" => System::Power,
         "chora-tiling --launch screenshot" => System::Screenshot,
         "chora-tiling --launch screenshot area" => {
@@ -681,6 +683,20 @@ fn best_split(all: &[&(&str, Vec<(String, String)>)], pitch: f64) -> u32 {
 /// The alpha of the shade in the `base` colour of the theme.
 const SHADE: f64 = 0.20;
 
+/// The least output that has room for a panel of a size.
+pub(crate) fn needs(size: [f64; 2]) -> [f64; 2] {
+    [size[0] + 2.0 * EDGE, size[1] + BAR_CLEARANCE + EDGE]
+}
+
+/// The least size of the panel of the key list, with its rows as close as
+/// they go and as wide as its longest words in each language.
+pub(crate) fn least(groups: &[(&str, Vec<(String, String)>)]) -> [f64; 2] {
+    let all: Vec<_> = groups.iter().collect();
+    let pitch = PITCHES[PITCHES.len() - 1];
+    let rows = tallest(&all, best_split(&all, pitch), pitch);
+    [WIDEST, TOP + rows + BOTTOM]
+}
+
 /// The height that the panel may have on an output.
 fn room(output: [f64; 2]) -> f64 {
     output[1] - BAR_CLEARANCE - EDGE
@@ -704,13 +720,22 @@ pub(crate) fn shade(output: [f64; 2], colors: &Colors) -> PropsUpdate {
     }
 }
 
+/// How many times its own size the bar shows on an output of a width, for
+/// the text size of the person: `waybar.sh` lets it grow as far as its
+/// doors fit, and they need 955 pixels at its own size.
+pub(crate) fn bar_zoom(wanted: f64, width: f64) -> f64 {
+    chora_kit::zoom::fitting(wanted, [955.0, 1.0], [width, f64::MAX])
+}
+
 /// The clear area that takes a press beside a panel. It leaves out the
-/// bar, whose doors work while a panel is open.
-pub(crate) fn scrim(output: [f64; 2]) -> PropsUpdate {
+/// bar, which shows `bar` times its own size and whose doors work while a
+/// panel is open.
+pub(crate) fn scrim(output: [f64; 2], bar: f64) -> PropsUpdate {
+    let clear = BAR_CLEARANCE * bar;
     PropsUpdate {
-        size: Some([output[0], output[1] - BAR_CLEARANCE]),
+        size: Some([output[0], output[1] - clear]),
         color: Some([0.0; 4]),
-        ..PropsUpdate::at([0.0, BAR_CLEARANCE])
+        ..PropsUpdate::at([0.0, clear])
     }
 }
 
@@ -747,7 +772,7 @@ pub fn key_list(
             &format!("{KEYS}-scrim"),
             NodeKind::Rect,
             KEYS,
-            scrim(output),
+            scrim(output, 1.0),
         ),
         glass(&format!("{KEYS}-panel"), KEYS, origin, plan.size, colors),
         create(&body, NodeKind::Group, KEYS, PropsUpdate::at(origin)),
@@ -1048,6 +1073,17 @@ mod tests {
             let [_, y] = origin(output, plan.size);
             assert!(y >= BAR_CLEARANCE && y + plan.size[1] <= output[1] - EDGE);
         }
+    }
+
+    /// The list on a small screen keeps its size where a larger one has no
+    /// room, and grows on a large one.
+    #[test]
+    fn the_list_needs_its_rows_at_the_closest_pitch() {
+        let least = least(&groups());
+        assert_eq!(laid_out(least[1]).size[1], least[1]);
+        let zoom = |output| chora_kit::zoom::fitting(1.5, needs(least), output);
+        assert_eq!(zoom([1920.0, 1200.0]), 1.5);
+        assert!(zoom([1366.0, 768.0]) < 1.2);
     }
 
     #[test]

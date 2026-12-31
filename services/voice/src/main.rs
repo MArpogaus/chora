@@ -51,7 +51,7 @@ use crate::{
     tools::Tools,
     vad::Vad,
 };
-use chora_kit::settings;
+use chora_kit::{settings, words::Language};
 
 use clap::{Parser, Subcommand};
 use tokio::sync::{mpsc::UnboundedSender, oneshot};
@@ -165,7 +165,10 @@ fn main() -> ExitCode {
                     live::ask(&config, &mcp_name(&args.name), text, *speak, *yes)
                 }
                 Some(Command::Levels) => live::levels(&config),
-                None => run(args.name, settings),
+                None => {
+                    tell_unasked(&config.unasked(), settings.file());
+                    run(args.name, settings)
+                }
             }
         });
     match result {
@@ -198,6 +201,34 @@ async fn quit_on_signal(tx: mpsc::Sender<Input>) {
         _ = int.recv() => {}
     }
     let _ = tx.send(Input::Quit);
+}
+
+/// Tells the person once for each version that their own `confirm` list
+/// leaves out questions of the default.
+fn tell_unasked(unasked: &[String], file: &Path) {
+    if unasked.is_empty() {
+        return;
+    }
+    let (count, names) = (unasked.len(), unasked.join(", "));
+    settings::tell_once(
+        "voice",
+        "questions",
+        file,
+        |file, language| match language {
+            Language::En => (
+                format!("The voice agent leaves out questions: {count}"),
+                format!(
+                    "It does not ask before: {names}. Take `confirm` out of {file}, or add them there."
+                ),
+            ),
+            Language::De => (
+                format!("Der Sprachassistent lässt Fragen aus: {count}"),
+                format!(
+                    "Er fragt nicht vor: {names}. Nimm `confirm` aus {file}, oder ergänze sie dort."
+                ),
+            ),
+        },
+    );
 }
 
 /// Runs the agent until chora stays away or a thread ends.
@@ -249,7 +280,7 @@ fn run(name: String, settings: settings::File<Config>) -> Result<(), String> {
                 let _ = reply.send(agents.call(&tool, &args));
             }
             Ok(Input::Claimed(claimed)) => {
-                agent.claimed = claimed;
+                agent.shown_by_a_plugin(claimed);
                 agent.report();
             }
             Ok(input) => {
@@ -297,6 +328,8 @@ struct Agent {
     dot: Option<(core::State, mc::Place)>,
     /// A plugin that shows the state claimed the indicator: no dot.
     claimed: bool,
+    /// The question that waits for its answer.
+    question: Option<mc::Report>,
     /// The ASR and the TTS for the health probes.
     probe: tokio::sync::watch::Sender<health::Probed>,
     coder: Option<coder::Coder>,
@@ -329,6 +362,7 @@ impl Agent {
             reported_subs: std::collections::BTreeMap::new(),
             dot: None,
             claimed: false,
+            question: None,
             probe: tokio::sync::watch::Sender::new([Err(String::new()), Err(String::new())]),
             coder: None,
             agents: None,
@@ -572,9 +606,48 @@ impl Agent {
         Ok(())
     }
 
+    /// Who shows the questions changed while one waits: it goes to the new
+    /// one, the plugin that claimed the dot or the own HUD, so that no
+    /// question waits unseen. One that the own HUD cannot show waits for the
+    /// plugin to come back, or for its time to end.
+    fn shown_by_a_plugin(&mut self, claimed: bool) {
+        self.claimed = claimed;
+        let Some(mc::Report::Confirm {
+            id,
+            prompt,
+            detail,
+            keys,
+            name,
+            ..
+        }) = self.question.take()
+        else {
+            return;
+        };
+        let physical = keys.is_some();
+        let hud = !self.claimed;
+        if hud && !mc::fits(&prompt, &detail, keys.as_ref()) {
+            self.question = Some(mc::Report::Confirm {
+                id,
+                prompt,
+                detail,
+                hud,
+                keys,
+                name,
+            });
+            return;
+        }
+        self.hud(Effect::Confirm {
+            id,
+            prompt,
+            detail,
+            physical,
+            name,
+        });
+    }
+
     /// The effects for the HUD thread: a sentence and the questions.
     /// A plugin that claimed the dot shows the question.
-    fn hud(&self, effect: Effect) {
+    fn hud(&mut self, effect: Effect) {
         let report = match effect {
             Effect::Say { text, at, len } => mc::Report::Say {
                 text,
@@ -614,10 +687,14 @@ impl Agent {
             }
             Effect::ConfirmDone(id) => {
                 self.physical.store(false, Ordering::Relaxed);
+                self.question = None;
                 mc::Report::ConfirmDone(id)
             }
             _ => return,
         };
+        if let mc::Report::Confirm { .. } = report {
+            self.question = Some(report.clone());
+        }
         self.tell(report);
     }
 
@@ -1114,6 +1191,40 @@ mod tests {
         let long = format!("agent_cmd: [{}]", "x".repeat(5000));
         assert_eq!(answer(&mut run, long), Some(false), "a no at once");
         assert_eq!(answer(&mut run, "agent_cmd: [sh]".into()), None, "it waits");
+    }
+
+    /// The HUD host ended with a question on the screen, and the next one
+    /// did not hear of it: the person saw no question while the helper
+    /// waited. It goes to the one that shows the questions now.
+    #[test]
+    fn a_question_goes_to_the_next_one_that_shows_it() {
+        let (mut run, _llm) = agent();
+        let (tx, reports) = mpsc::channel();
+        run.agent.mc = Some(tx);
+        let claims = |run: &mut Run, claimed: bool| {
+            run.agent.shown_by_a_plugin(claimed);
+            let shown = reports.try_iter().filter_map(|report| match report {
+                mc::Report::Confirm { id, hud, .. } => Some((id, hud)),
+                _ => None,
+            });
+            shown.collect::<Vec<_>>()
+        };
+        let ask = |id, detail: String| Effect::Confirm {
+            id,
+            prompt: "Delete the file?".into(),
+            detail,
+            physical: false,
+            name: None,
+        };
+        run.agent.claimed = true;
+        run.agent.hud(ask(1, "notes.txt".into()));
+        assert_eq!(claims(&mut run, false), [(1, false), (1, true)]);
+        assert_eq!(claims(&mut run, true), [(1, false)]);
+        run.agent.hud(Effect::ConfirmDone(1));
+        assert_eq!(claims(&mut run, true), [], "an answered one is over");
+        run.agent.hud(ask(2, "x".repeat(5000)));
+        assert_eq!(claims(&mut run, false), [(2, false)], "it waits");
+        assert_eq!(claims(&mut run, true), [(2, false)]);
     }
 
     /// docs/voice.md section 13: recorded speech through the whole agent

@@ -1098,6 +1098,9 @@ impl Agent {
         let now = chora_kit::clock::now();
         let had_figure = self.assistant.take().is_some();
         let card = self.card.take();
+        if card.is_none() {
+            self.percent = self.wanted_percent();
+        }
         let mut commands = if had_figure {
             vec![Assistant::remove()]
         } else {

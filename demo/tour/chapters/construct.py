@@ -3,7 +3,7 @@
 import sys, time, os, json, subprocess
 from launch import *
 import gaps
-from chapters import construct_space
+from chapters import construct_screens, construct_space
 from chapters.checks import picture_is_saved
 import launch
 from human import Quick
@@ -92,6 +92,7 @@ def plain(t, name):
 def run(ctx):
     cube(ctx)
     construct_space.run(ctx)
+    construct_screens.run(ctx)
 
 
 def cube(ctx):

@@ -9,7 +9,7 @@ use crate::{
 use chora_scene::ipc::{AccelProfile, Capability, InputSettings, RpcError};
 
 use serde_json::Value;
-use smithay::reexports::input;
+use smithay::{input::keyboard::LedState, reexports::input};
 
 /// What the core sets on an input device: libinput on the tty backend, a
 /// fake in tests.
@@ -28,6 +28,8 @@ pub trait Device {
     /// Sets a setting, by its key in `PointerSettings`, to the default of
     /// the device.
     fn reset(&mut self, key: &str) -> Result<(), String>;
+    /// Lights the lamps of Caps Lock, Num Lock and Scroll Lock.
+    fn set_leds(&mut self, leds: LedState);
 }
 
 /// Resets the settings of `resets` (class and key) of the class of a
@@ -184,6 +186,10 @@ impl Device for input::Device {
             _ => Err(format!("unknown setting {key}")),
         }
     }
+
+    fn set_leds(&mut self, leds: LedState) {
+        self.led_update(leds.into());
+    }
 }
 
 /// The settings before the first `input.configure`: the key repeat of the
@@ -197,9 +203,11 @@ pub fn defaults() -> InputSettings {
 }
 
 impl State {
-    /// A new libinput device gets the settings of its class.
+    /// A new libinput device gets the settings of its class and the lamps
+    /// of the locks that are on.
     pub fn device_added(&mut self, mut device: Box<dyn Device>) {
         apply(&self.input_settings, &[], device.as_mut());
+        device.set_leds(self.keyboard().led_state());
         self.input_devices.push(device);
     }
 
@@ -251,6 +259,7 @@ mod tests {
 
     use chora_scene::ipc::PointerSettings;
     use serde_json::json;
+    use smithay::backend::input::{InputTime, KeyState};
 
     use super::*;
     use crate::testing::{Core, wayland::Wayland};
@@ -260,6 +269,7 @@ mod tests {
     struct Fake {
         touchpad: bool,
         set: Rc<RefCell<Vec<String>>>,
+        leds: Rc<RefCell<Vec<String>>>,
     }
 
     impl Fake {
@@ -304,6 +314,13 @@ mod tests {
         fn reset(&mut self, key: &str) -> Result<(), String> {
             self.push(format!("reset {key}"))
         }
+        fn set_leds(&mut self, leds: LedState) {
+            let lit = |led| if led == Some(true) { "on" } else { "off" };
+            let (caps, num) = (lit(leds.caps), lit(leds.num));
+            self.leds
+                .borrow_mut()
+                .push(format!("caps {caps} num {num}"));
+        }
     }
 
     fn fake(touchpad: bool) -> (Box<Fake>, Rc<RefCell<Vec<String>>>) {
@@ -336,6 +353,32 @@ mod tests {
         let (mut mouse, moved) = fake(false);
         apply(&settings, &[], mouse.as_mut());
         assert_eq!(*moved.borrow(), ["accel_profile Flat", "accel_speed -0.5"]);
+    }
+
+    /// The lamps of a keyboard follow Caps Lock and Num Lock, and a
+    /// keyboard that comes later, or again after a switch of the VT, shows
+    /// what is on.
+    #[test]
+    fn the_lamps_of_a_keyboard_follow_the_locks() {
+        const CAPS: u32 = 58;
+        const NUM: u32 = 69;
+        let mut core = Core::new();
+        let (first, _) = fake(false);
+        let lamps = first.leds.clone();
+        core.state.device_added(first);
+        let mut tap = |key: u32| {
+            for state in [KeyState::Pressed, KeyState::Released] {
+                let now = InputTime::now();
+                crate::input::key(&mut core.state, (key + 8).into(), state, now, false);
+            }
+        };
+        tap(CAPS);
+        assert_eq!(lamps.borrow().last().unwrap(), "caps on num off");
+        tap(NUM);
+        let (second, _) = fake(true);
+        let late = second.leds.clone();
+        core.state.device_added(second);
+        assert_eq!(*late.borrow(), ["caps on num on"]);
     }
 
     /// A core with a socket directory, for client sockets.

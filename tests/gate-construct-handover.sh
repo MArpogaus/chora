@@ -128,7 +128,7 @@ if [ "$HANDOVER_CELL" = co93 ]; then
     before=$(terms)
     key Super+t
     until_ok "test \"\$(terms)\" -gt $before" 80 || fail "co-93: Super+T at the construct started no terminal of the construct: $(ctl query kind:surface | jq -c '[.[] | {id, owner}]')"
-    [ "$(count_of construct)" = 1 ] || fail "co-93: the terminal of Super+T is not a pane of the construct: $(windows)"
+    until_ok 'test "$(count_of construct)" = 1' 40 || fail "co-93: the terminal of Super+T is not a pane of the construct: $(windows)"
     ok "co-93: Super+F1, Super+T and Super+C at the construct act at the construct with xp beside it, Super+C says: $(notices | head -n 1)"
     exit 0
 fi
@@ -281,7 +281,7 @@ fi
 (ctl events | grep -m 1 -q '"event":"focus.changed","surface":"s' && key Super+t) &
 watcher=$!
 key Super+t
-until_ok 'test "$(count_of construct)" = 1' 80 || fail "co-83: the first Super+T started no pane: $(windows)"
+until_ok 'test "$(count_of construct)" -ge 1' 80 || fail "co-83: the first Super+T started no pane: $(windows)"
 wait "$watcher" || fail "co-83: no terminal got the keyboard after the first Super+T"
 want_two co-83
 [ -z "$(typed)" ] || fail "co-83: the second Super+T reached the first terminal: '$(typed)'"

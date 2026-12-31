@@ -281,6 +281,29 @@ impl Conn {
         Ok(refused.is_none())
     }
 
+    /// Removes the nodes that the core kept for the plugin since its last
+    /// run, for a plugin that builds its scene anew: a kept node would make
+    /// the create of the same id fail. Returns the nodes as they were.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails, or a node cannot be read.
+    pub fn take_kept(&mut self) -> Result<Vec<Node>, ClientError> {
+        let kept = self.query(&format!("owner:{}", self.name))?;
+        let owned = |id: &str| kept.iter().any(|node| node.id == id);
+        let roots = (kept.iter())
+            .filter(|node| node.parent.as_deref().is_none_or(|parent| !owned(parent)))
+            .map(|node| Command::Remove {
+                id: node.id.clone(),
+                to: None,
+            })
+            .collect::<Vec<_>>();
+        if !roots.is_empty() {
+            self.apply(roots)?;
+        }
+        Ok(kept)
+    }
+
     /// The nodes that match a selector.
     ///
     /// # Errors

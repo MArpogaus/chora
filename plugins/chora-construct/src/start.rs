@@ -22,6 +22,9 @@ pub const ROW: &str = "construct-start-row-";
 /// The size of the card.
 pub const WIDTH: f64 = 448.0;
 pub const HEIGHT: f64 = 296.0;
+/// The least output that has room for the card between the doors and the
+/// hints.
+pub const NEEDS: [f64; 2] = [WIDTH + 64.0, HEIGHT + 2.0 * 88.0];
 const PAD: f64 = 24.0;
 const ROW_HEIGHT: f64 = 48.0;
 const ROW_GAP: f64 = 4.0;
@@ -89,6 +92,8 @@ pub struct State {
     /// The glass of the frame changed (the theme fades): draw it again
     /// where it stands, without a fade in.
     pub stale: bool,
+    /// How many windows other clients have while the floor is empty.
+    pub others: usize,
 }
 
 /// The act of a row.

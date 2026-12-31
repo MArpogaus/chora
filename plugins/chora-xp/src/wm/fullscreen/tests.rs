@@ -233,6 +233,44 @@ fn a_maximize_during_the_full_screen_counts_after_it() {
     assert_eq!(told(&wm), normal);
 }
 
+/// The HUD host hears which screens a film covers, whoever has the keyboard:
+/// at once when a window over it is minimized or dragged off, not when the
+/// effect of that ended, once for each change, and again when it asks.
+#[test]
+fn the_hud_host_hears_which_screens_a_film_covers() {
+    let core = chora_kit::testing::FakeCore::start();
+    core.outputs(json!([fake_output()]));
+    let mut wm = super::super::tests::wm_on_kit_core(&core, "full-tells");
+    placed(&mut wm, "s1", [100, 100], [600, 400]);
+    placed(&mut wm, "s2", [200, 200], [300, 200]);
+    let model = core.model();
+    let told = |wm: &mut Wm| -> Vec<Value> {
+        model.lock().unwrap().emits.clear();
+        wm.tell_parts();
+        wm.tell_parts();
+        let emits = std::mem::take(&mut model.lock().unwrap().emits);
+        (emits.iter())
+            .filter(|e| e["event"] == "look.view")
+            .map(|e| e["data"]["covered"].clone())
+            .collect()
+    };
+    wm.request("s1", SurfaceRequest::Fullscreen);
+    wm.focused = None;
+    wm.windows.sort_by_key(|w| w.surface.clone());
+    assert_eq!(told(&mut wm), Vec::<Value>::new(), "a window over it");
+    wm.minimize("s2");
+    wm.focused = None;
+    assert_eq!(told(&mut wm), [json!(["X"])], "the film alone");
+    let ready = json!({"event": "assistant.ready", "client": "assistant", "data": {}});
+    wm.event(wire(ready)).unwrap();
+    assert_eq!(told(&mut wm), [json!(["X"])], "the host asks");
+    wm.windows[1].minimized = false;
+    assert_eq!(told(&mut wm), [json!([])], "a window over it again");
+    wm.windows[1].pos = [3000, 0];
+    wm.minimize("s1");
+    assert_eq!(told(&mut wm), Vec::<Value>::new(), "the film is minimized");
+}
+
 /// A video over an open dialog of xp, seen again after another desktop,
 /// and the dialog that a program opened over its own full screen: the
 /// taskbar stays away.
@@ -266,8 +304,8 @@ fn the_system_menu_restores_from_the_full_screen() {
     assert_eq!(wm.windows[0].pos, [100, 100]);
 }
 
-/// Restart of xp ends the full screen: the window comes back in the place
-/// that it had before.
+/// Restart of xp keeps the full screen and the place that the window had
+/// before.
 #[test]
 fn a_restart_keeps_the_place_from_before_the_full_screen() {
     let (mut wm, _methods) = wm_on_fake_core("full-restart");
@@ -275,6 +313,7 @@ fn a_restart_keeps_the_place_from_before_the_full_screen() {
     wm.request("s1", SurfaceRequest::Fullscreen);
     let kept = serde_json::to_string(&wm.keep_for_restart()).unwrap();
     assert!(kept.contains(r#"\"frame\":[100,100,"#), "{kept}");
+    assert!(kept.contains(r#"\"fullscreen\":[0,0,1280,800]"#), "{kept}");
 }
 
 /// The person hears of it over the socket as well.

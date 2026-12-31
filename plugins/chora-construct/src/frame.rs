@@ -111,7 +111,8 @@ impl Construct {
     /// the nearest panes, `near` first.
     pub(crate) fn space_frame(&self, near: &[&Pane]) -> Vec<Command> {
         let palette = self.palette_now();
-        let edge = (self.pose.x.hypot(self.pose.z) / self.radius()).min(1.0);
+        let from = self.overview.as_ref().map_or(self.pose, |o| o.back);
+        let edge = (from.x.hypot(from.z) / self.radius()).min(1.0);
         let mut uniforms = BTreeMap::from([
             (
                 "view".into(),
@@ -130,7 +131,7 @@ impl Construct {
                 "lens".into(),
                 Uniform::Vector(vec![
                     self.lens.focal,
-                    self.lens.ground,
+                    self.lens.ground + self.pose.y,
                     self.fog_scale,
                     edge,
                 ]),
@@ -171,7 +172,26 @@ impl Construct {
     /// As [`Self::frame`], in one transaction after the `commands` of the
     /// panes on their way, so that the glow and the shadow of a pane never
     /// show without it.
-    pub(crate) fn frame_with(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
+    pub(crate) fn frame_with(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
+        self.own_frame(commands)?;
+        self.draw_rests()
+    }
+
+    /// The frame of a step of the camera. The rooms of the resting cameras
+    /// stay as they are, unless another pane has the focus now or one has
+    /// no room yet.
+    pub(crate) fn camera_frame(&mut self) -> Result<(), ClientError> {
+        let focus = |c: &Self| c.sent.as_ref().map(|look| look.focus.clone());
+        let had = focus(self);
+        self.own_frame(Vec::new())?;
+        if focus(self) == had && self.rests.drawn() {
+            return Ok(());
+        }
+        self.draw_rests()
+    }
+
+    /// The frame of the camera in use alone.
+    fn own_frame(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
         self.tell_cube();
         if self.output.is_none() || !self.active {
             return if commands.is_empty() {
@@ -181,27 +201,9 @@ impl Construct {
             };
         }
         self.wait_for_the_way();
-        let mut near: Vec<(&Pane, f64)> = (self.panes.iter())
-            .filter(|p| !self.vanished_at(p))
-            .map(|p| (p, space::depth(&self.pose, p.at)))
-            .filter(|(_, depth)| *depth > 0.0)
-            .collect();
-        if near.len() > SHADOWS {
-            near.select_nth_unstable_by(SHADOWS, |a, b| a.1.total_cmp(&b.1));
-            near.truncate(SHADOWS);
-        }
-        near.sort_by(|a, b| a.1.total_cmp(&b.1));
-        let near: Vec<&Pane> = near.into_iter().map(|(p, _)| p).collect();
+        let near = self.near_panes();
         commands.extend(self.space_frame(&near));
-        commands.push(update(
-            POSE,
-            PropsUpdate {
-                transform: Some(Transform::from_matrix(space::camera(
-                    &self.lens, &self.pose,
-                ))),
-                ..PropsUpdate::default()
-            },
-        ));
+        commands.push(self.posed());
         commands.extend(self.back_faces());
         commands.extend(self.cylinder_frame());
         commands.extend(self.cube_faces());
@@ -232,6 +234,32 @@ impl Construct {
         self.rt.conn.apply(commands)
     }
 
+    /// The camera group for the lens and the pose.
+    pub(crate) fn posed(&self) -> Command {
+        let camera = space::camera(&self.lens, &self.pose);
+        let props = PropsUpdate {
+            transform: Some(Transform::from_matrix(camera)),
+            ..PropsUpdate::default()
+        };
+        update(POSE, props)
+    }
+
+    /// The nearest panes ahead of the camera, as many as the fog draws
+    /// shadows of.
+    pub(crate) fn near_panes(&self) -> Vec<&Pane> {
+        let mut near: Vec<(&Pane, f64)> = (self.panes.iter())
+            .filter(|p| !self.vanished_at(p))
+            .map(|p| (p, space::depth(&self.pose, p.at)))
+            .filter(|(_, depth)| *depth > 0.0)
+            .collect();
+        if near.len() > SHADOWS {
+            near.select_nth_unstable_by(SHADOWS, |a, b| a.1.total_cmp(&b.1));
+            near.truncate(SHADOWS);
+        }
+        near.sort_by(|a, b| a.1.total_cmp(&b.1));
+        near.into_iter().map(|(p, _)| p).collect()
+    }
+
     /// The effects of the panes whose look changed: of the old and the new
     /// focused pane when only the focus moved, else of every pane.
     fn restyle_panes(&self, look: &PaneLook) -> Vec<Command> {
@@ -245,6 +273,7 @@ impl Construct {
         }
         let only_focus = PaneLook {
             focus: look.focus.clone(),
+            ahead: look.ahead,
             ..sent.clone()
         } == *look;
         (self.panes.iter())
@@ -333,7 +362,7 @@ impl Construct {
         let eye = [self.pose.x, self.pose.z];
         let mut commands = Vec::new();
         for pane in &self.panes {
-            let back = space::shows_back(eye, pane.at, pane.yaw);
+            let back = self.overview.is_none() && space::shows_back(eye, pane.at, pane.yaw);
             if back == self.backs.contains(&pane.name) {
                 continue;
             }
@@ -356,16 +385,22 @@ impl Construct {
 
     /// The look of the panes now: the focused pane, the fog, the accent,
     /// the gloss and the haze. While a cube is open the panes are as clear
-    /// as its faces, wherever they and the person stand.
+    /// as its faces, wherever they and the person stand, and so they are
+    /// while the camera sees all of them at once.
     pub(crate) fn pane_look(&self, focus: Option<String>) -> PaneLook {
         PaneLook {
             focus,
+            ahead: self.window_in_use().is_none() && self.overview.is_none(),
             fog: self.palette_now().horizon,
             accent: self.settings.value.style.accent,
             gloss: self.gloss_now(),
             reach: self.lens.focal / self.radius(),
             ground: self.lens.ground / self.lens.focal,
-            haze: if self.cube.is_some() { 0.0 } else { HAZE[2] },
+            haze: if self.cube.is_some() || self.overview.is_some() {
+                0.0
+            } else {
+                HAZE[2]
+            },
         }
     }
 
@@ -381,6 +416,9 @@ impl Construct {
         }
         if self.help || self.list.is_some() {
             return None;
+        }
+        if self.overview.is_some() {
+            return self.marked_pane();
         }
         let hovered = (self.hovered.as_deref())
             .and_then(|s| self.panes.iter().position(|p| p.window() == Some(s)));

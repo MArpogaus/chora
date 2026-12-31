@@ -41,9 +41,13 @@ pub enum Event {
         /// the app of another window opened as its child.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<String>,
+        /// Whether its smallest and its largest size are one, so that it
+        /// cannot change its size.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        fixed: bool,
     },
-    /// The title, the application id, the size or the decoration of a
-    /// surface changed.
+    /// The title, the application id, the size, the decoration, the parent
+    /// or the bounds of the size of a surface changed.
     #[serde(rename = "surface.changed")]
     SurfaceChanged {
         /// The surface node.
@@ -62,6 +66,10 @@ pub enum Event {
         /// portal, may name or change it after `surface.created`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<String>,
+        /// Whether its smallest and its largest size are one, so that it
+        /// cannot change its size.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        fixed: bool,
     },
     /// The client destroyed or unmapped a surface.
     #[serde(rename = "surface.destroyed")]
@@ -100,6 +108,10 @@ pub enum Event {
         surface: String,
         /// The change.
         request: SurfaceRequest,
+        /// The output that the client names for a `fullscreen`, when it
+        /// names one. A plugin may use it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        output: Option<String>,
         /// Whether the person stands behind an `activate`: a taskbar asks,
         /// or a client with a press of theirs, and they pressed nothing
         /// since. Else the client asks on its own, maybe in the middle of
@@ -553,6 +565,10 @@ pub struct ListedOutput {
     /// else the pointer. One screen at most.
     #[serde(default)]
     pub in_use: bool,
+    /// The monitor: its make, model and serial number, the same on every
+    /// connector. None when it does not tell its serial number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monitor: Option<String>,
 }
 
 impl OutputInfo {

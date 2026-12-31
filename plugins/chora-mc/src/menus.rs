@@ -23,6 +23,7 @@ fn style(colors: &std::collections::BTreeMap<String, [f64; 4]>) -> Option<Style>
         border: color("faint")?,
         radius: 2,
         words_at: None,
+        percent: 100,
     })
 }
 
@@ -34,6 +35,7 @@ impl Mc {
         let page = self.current.as_deref().and_then(|name| self.geometry(name));
         let style = style(self.settings.value.colors()).map(|style| Style {
             words_at: page.map(|page| page.text[0]),
+            percent: self.settings.value.common.system.appearance.percent(),
             ..style
         });
         let file = style.and_then(|s| s.write(PROGRAM));

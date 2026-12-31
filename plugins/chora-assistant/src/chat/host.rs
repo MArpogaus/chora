@@ -33,6 +33,7 @@ use chora_kit::{
     hud::{Anchor, Chat as Look},
     runtime,
     words::{Language, Word},
+    zoom,
 };
 use chora_scene::{
     Command, InputMode, NodeKind, PropsUpdate,
@@ -64,7 +65,7 @@ fn due(last: Instant) -> Instant {
 type Tinted = (String, Option<[u8; 3]>);
 
 /// The group of the "Chat ..." row under `screen:OUTPUT`.
-const ROW_GROUP: &str = "hud-rows";
+pub const ROW_GROUP: &str = "hud-rows";
 /// How often the host looks at the field while a chat is open.
 const FIELD_POLL: Duration = Duration::from_millis(100);
 /// How often the host asks voice again while it does not answer.
@@ -250,12 +251,13 @@ impl Agent {
                 crate::config::Figure::Dot => None,
             },
             dark: self.values.dark,
+            percent: self.percent,
             #[allow(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
                 reason = "a scale of 1 to 4"
             )]
-            scale: scale.ceil().clamp(1.0, 4.0) as u32,
+            scale: (scale / self.zoom()).ceil().clamp(1.0, 4.0) as u32,
             card: (self.card.as_ref())
                 .filter(|shown| shown.output == output.name)
                 .map(|shown| {
@@ -309,6 +311,7 @@ impl Agent {
         let slot = chat_look(&self.values).slot;
         (std::iter::once(output).chain(self.within.as_deref()))
             .find_map(|on| held_box(held, slot.as_deref(), on))
+            .map(|sides| sides.map(|side| zoom::units(side, self.zoom())))
     }
 
     /// The box that the client of the slot keeps for the spoken line on
@@ -337,11 +340,11 @@ impl Agent {
         others
             .filter_map(|n| {
                 let rect = n["rects"][output].as_array()?;
-                let [x, y, w, h] =
+                let sides =
                     <[f64; 4]>::try_from(rect.iter().filter_map(Value::as_f64).collect::<Vec<_>>())
                         .ok()?;
                 #[allow(clippy::cast_possible_truncation, reason = "pixels of an output")]
-                Some([x, y, w, h].map(|v| v.round() as i32))
+                Some(sides.map(|v| (v / self.zoom()).round() as i32))
             })
             .collect()
     }
@@ -398,7 +401,7 @@ impl Agent {
             self.chat.is_open(),
             self.chat.helper().map(str::to_owned),
             frame.output.clone(),
-            self.chat.is_open().then(|| frame.rect()),
+            (self.chat.is_open()).then(|| zoom::pixels(frame.rect(), self.zoom())),
         );
         let Some(data) = announcement(&mut self.announced, now) else {
             return Ok(());
@@ -694,7 +697,8 @@ impl Agent {
         }
         let size = self.output()?.map(|(output, _)| output.size);
         let rect = (self.card.as_ref().zip(size))
-            .map(|(card, size)| crate::card::rect(&self.card_theme, card, self.language, size));
+            .map(|(card, size)| crate::card::rect(&self.card_theme, card, self.language, size))
+            .map(|rect| zoom::pixels(rect, self.zoom()));
         let output = now.as_ref().or(self.card_told.as_ref()).map(|(on, ..)| on);
         let data = json!({"open": now.is_some(), "output": output, "rect": rect});
         let emit = json!({"event": "assistant.question", "data": data});
@@ -873,7 +877,8 @@ impl Agent {
     }
 
     /// Subscribes to the event `chat.slot` of the client that the folder
-    /// on the screen names, beside the events of the host.
+    /// on the screen names, beside the events of the host. The client may
+    /// have named its places before, so it hears again that the host is up.
     pub fn watch_slot(&mut self) -> Result<(), ClientError> {
         let wanted = chat_look(&self.values).slot;
         self.switcher
@@ -892,7 +897,7 @@ impl Agent {
             .collect();
         self.rt.subscribe(&events)?;
         self.slot_client = wanted;
-        Ok(())
+        self.tell_ready()
     }
 
     /// The event `chat.slot` of the client of the slot: the view, or the
@@ -907,7 +912,9 @@ impl Agent {
         let slot = chat_look(&self.values).slot;
         let from = (event, client);
         if let Some((output, rect)) = client_box((slot.as_deref(), ".line.slot"), from, data) {
-            self.line_slot = rect.map(|rect| (client.to_owned(), output, rect));
+            let next = rect.map(|rect| (client.to_owned(), output, rect));
+            let before = std::mem::replace(&mut self.line_slot, next);
+            self.go_with_the_place(before.map(|(_, output, _)| output));
             return Ok(());
         }
         let Some((output, rect)) = slot_box(slot.as_deref(), from, data) else {

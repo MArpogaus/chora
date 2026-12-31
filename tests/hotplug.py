@@ -4,9 +4,11 @@
     hotplug.py LOOK...      LOOK: xp tiling mc construct
 
 After each change every window belongs to the look and lies on a screen that is there, a window with the keyboard shows, no
-program of chora ended and no error is in the log. In xp and tiling a window lies on the second screen before it goes, in xp
-in its far corner, and every window shows whole all the time; in tiling it is back there when the screen is switched off and on. mc and the construct show their windows on the first screen
-only. A window that opens with the lid closed shows. Red is exit 1, with the state at the red step.
+program of chora ended and no error is in the log. In xp, tiling and mc a window lies on the second screen before it goes, in
+xp in its far corner; in xp and tiling every window shows whole all the time, in mc one page on each screen. In xp and tiling
+each window is back at its place there when the screen is switched off and on, and when its monitor comes back on another
+connector. The construct shows its windows on the first screen only. A window that opens with the lid closed shows. Red is
+exit 1, with the state at the red step.
 """
 
 import json
@@ -19,9 +21,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import soak  # noqa: E402
 
-SECOND = "2560x1440@1.5+1280+0"
+SECOND = "2560x1440@1.5+1280+0#desk"
 FIRST = "1280x720+0+0"
 ALL_SHOW = {"xp", "tiling"}
+TWO_SCREENS = ALL_SHOW | {"mc"}
 
 
 def over_the_edge(rect, size):
@@ -61,8 +64,8 @@ class Plugged(soak.Soak):
         return new.pop()
 
     def goes_to_the_second(self, window, second):
-        """In tiling a click on the empty screen, where the next window opens then; in xp that is the first one, so a drag."""
-        if self.look == "tiling":
+        """In tiling and mc a click on that screen, where the next window opens then; in xp that is the first one, so a drag."""
+        if self.look in ("tiling", "mc"):
             empty = {"pointer_move": {"position": [800, 500], "output": second}}
             self.core.call("input.inject", {"events": [empty, {"click": {"button": 272}}]})
         if self.look == "xp":
@@ -73,6 +76,28 @@ class Plugged(soak.Soak):
 
     def shows_on(self, screen):
         return any(screen in (w.get("rects") or {}) for w in self.windows())
+
+    def lies_on(self, screen):
+        """The windows on a screen with their places."""
+        return sorted((w["id"], w["rects"][screen]) for w in self.windows() if screen in (w.get("rects") or {}))
+
+    def rests_on(self, screen):
+        """The windows on a screen with their places, once a window that opens stands still."""
+        seen = [None, None]
+
+        def still():
+            seen[:] = [seen[1], self.lies_on(screen)]
+            return seen[0] == seen[1]
+
+        self.wait_until(still)
+        return seen[1]
+
+    def is_back(self, screen, before):
+        """Whether the windows of a screen lie on it again as before."""
+        self.wait_until(lambda: self.lies_on(screen) == before)
+        now = self.lies_on(screen)
+        print(f"{'ok' if now == before else 'RED'}: {self.look}: its windows are back on it", *([before, now] if now != before else []))
+        return now == before
 
     def shows(self, window):
         return any(w["id"] == window and w.get("rects") for w in self.windows())
@@ -89,6 +114,8 @@ class Plugged(soak.Soak):
             self.wait_until(lambda: all(o["work_area"][3] < o["size"][1] for o in self.checker.session.outputs()))
         if self.look == "xp":
             self.wait_until(self.has_wallpapers, 40)
+        if self.look == "mc":
+            self.wait_until(lambda: len(self.core.call("methods.call", {"client": "mc", "method": "scene.list"})["screens"]) == len(self.screens()))
 
     def unplug(self, name):
         self.session.ctl("remove-output", name)
@@ -127,21 +154,23 @@ def run(look):
         session.goes_to_the_second(window, second)
         session.opens()
         held.append(session.holds("a second screen comes", 2))
-        if look in ALL_SHOW:
+        if look in TWO_SCREENS:
             session.wait_until(lambda: session.shows_on(second))
             held.append(session.shows_on(second))
             print(f"{'ok' if held[-1] else 'RED'}: {look}: a window lies on it")
-        if look == "tiling":
+        if look in ALL_SHOW:
+            before = session.rests_on(second)
             session.switch(second, "--off")
             held.append(session.holds("the second screen is switched off", 2))
             session.switch(second, "--on")
-            session.wait_until(lambda: session.shows_on(second))
-            held.append(session.holds("the second screen is switched on", 2) and session.shows_on(second))
-            print(f"{'ok' if held[-1] else 'RED'}: {look}: its window is back on it")
+            held.append(session.holds("the second screen is switched on", 2))
+            held.append(session.is_back(second, before))
         session.unplug(second)
         held.append(session.holds("the second screen goes", 2))
         session.plug(SECOND)
         held.append(session.holds("the second screen comes again", 2))
+        if look in ALL_SHOW:
+            held.append(session.is_back(next(name for name in session.screens() if name != first), before))
         session.unplug(first)
         held.append(session.holds("the lid closes", 2))
         new = session.opens()

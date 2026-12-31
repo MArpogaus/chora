@@ -209,6 +209,8 @@ pub struct Runtime<A> {
     refused: std::collections::HashSet<String>,
     /// Where the plugin is between its start and its first event.
     phase: Phase,
+    /// Why the last choice was not saved, as the person read it.
+    pub(crate) unsaved: Option<RpcError>,
     /// The bindings of the start whose key the core does not know: the
     /// plugin runs without them.
     unknown: std::collections::HashSet<String>,
@@ -226,6 +228,9 @@ pub struct Runtime<A> {
     pub(crate) swallow: Option<(String, A)>,
     /// The grabbed bindings that swallow, as the core names them.
     pub(crate) swallowed: std::collections::HashSet<String>,
+    /// The last key that the core sent beside the grabs: one that no US
+    /// keyboard has, as a part of the swallow.
+    pub(crate) beside: Option<String>,
     /// The held grabs that the core knows as give keys (`anywhere`).
     anywhere: std::collections::HashSet<String>,
     /// The window managers that connected after the plugin.
@@ -291,11 +296,13 @@ impl<A> Runtime<A> {
             old_grabs: Vec::new(),
             refused: std::collections::HashSet::new(),
             phase: Phase::Start,
+            unsaved: None,
             unknown: std::collections::HashSet::new(),
             refusals: None,
             waiting: Vec::new(),
             swallow: None,
             swallowed: std::collections::HashSet::new(),
+            beside: None,
             anywhere: std::collections::HashSet::new(),
             after: std::collections::BTreeSet::new(),
             joined: std::collections::BTreeSet::new(),
@@ -457,6 +464,17 @@ impl<A> Runtime<A> {
         Ok(outputs)
     }
 
+    /// The outputs of the plugin with their monitors.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails.
+    pub fn listed_outputs(&mut self) -> Result<Vec<ListedOutput>, ClientError> {
+        let mut outputs: Vec<ListedOutput> = self.conn.call("output.list", Value::Null)?;
+        outputs.retain(|o| self.manages(&o.info.name));
+        Ok(outputs)
+    }
+
     /// The outputs of the plugin, the one that the person works on first:
     /// for what comes by itself, such as a notice. A core that does not say
     /// which one leaves them as they are.
@@ -465,8 +483,7 @@ impl<A> Runtime<A> {
     ///
     /// The socket fails.
     pub fn outputs_in_use_first(&mut self) -> Result<Vec<OutputInfo>, ClientError> {
-        let mut outputs: Vec<ListedOutput> = self.conn.call("output.list", Value::Null)?;
-        outputs.retain(|o| self.manages(&o.info.name));
+        let mut outputs = self.listed_outputs()?;
         outputs.sort_by_key(|o| !o.in_use);
         Ok(outputs.into_iter().map(|o| o.info).collect())
     }
@@ -624,7 +641,8 @@ impl<A> Runtime<A> {
     }
 
     /// Lets the bindings go that the plugin held at [`Self::start_grabs`]
-    /// and did not grab since.
+    /// and did not grab since, all in one round trip: they are about 600
+    /// for a look that swallowed the chords of a window ([`crate::swallow`]).
     ///
     /// # Errors
     ///
@@ -634,15 +652,22 @@ impl<A> Runtime<A> {
         if self.swallow.is_none() {
             self.say_swallow(false)?;
         }
+        let mut gone = Vec::new();
         for normal in std::mem::take(&mut self.old_grabs) {
             self.swallowed.remove(&normal);
-            let binding = normal
+            let binding: Binding = normal
                 .parse()
                 .map_err(|err| RpcError::invalid_params(format!("{normal}: {err}")))?;
             self.anywhere.remove(&normal);
-            self.release(binding)?;
+            gone.push(("input.ungrab", serde_json::to_value(Grab::new(binding))?));
         }
-        Ok(())
+        if gone.is_empty() {
+            return Ok(());
+        }
+        let refused = (self.conn.call_all(&gone)?.into_iter())
+            .filter_map(Result::err)
+            .find(|err| err.code != RpcError::REJECTED);
+        refused.map_or(Ok(()), |err| Err(err.into()))
     }
 
     /// Lets a binding go at the core. The core refuses that for one that
@@ -686,13 +711,15 @@ impl<A> Runtime<A> {
         }
     }
 
-    /// The action of a grabbed binding, as the core names it.
+    /// The action of a grabbed binding, as the core names it, or of a key
+    /// that the core added to the swallow ([`Self::note_beside`]).
     #[must_use]
     pub fn action(&self, binding: &str) -> Option<&A> {
-        self.grabs
-            .iter()
-            .find(|(b, _)| b == binding)
-            .map(|(_, a)| a)
+        let grab = self.grabs.iter().find(|(b, _)| b == binding);
+        let beside = self.beside.as_deref() == Some(binding);
+        let swallow = self.swallow.as_ref().filter(|_| beside);
+        grab.map(|(_, action)| action)
+            .or_else(|| swallow.map(|(_, action)| action))
     }
 }
 
@@ -734,7 +761,8 @@ pub fn last_move(conn: &mut Conn, mut event: Event) -> Result<(Event, Option<Eve
 /// # Errors
 ///
 /// The socket fails.
-pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientError> {
+pub fn dispatch<P: Plugin>(plugin: &mut P, mut event: Event) -> Result<(), ClientError> {
+    keypad_enter(&mut event);
     let rt = plugin.runtime();
     rt.phase = Phase::Serves;
     log_act(rt.conn.name(), &event);
@@ -768,6 +796,7 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientErr
         event => {
             rt.regrab_give_keys()?;
             rt.swallow_event(&event)?;
+            rt.note_beside(&event);
             if crate::swallow::is_said(&event) {
                 return Ok(());
             }
@@ -777,6 +806,16 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientErr
             crate::display::follow(plugin, &event)?;
             plugin.event(event)
         }
+    }
+}
+
+/// Names the Enter of the keypad `Return`, so that it does in every look
+/// what Enter does.
+fn keypad_enter(event: &mut Event) {
+    if let Event::NodeKey { key, .. } = event // injected: only names the key; the plugin drops injected ones
+        && key == "KP_Enter"
+    {
+        "Return".clone_into(key);
     }
 }
 
@@ -883,7 +922,10 @@ pub fn set_settings<P: Plugin>(plugin: &mut P, changes: Value) -> Result<Value, 
         .settings()
         .ok_or_else(no_settings)?
         .save()
-        .map_err(|e| RpcError::new(e.code, format!("applied, not saved: {}", e.message)))?;
+        .map_err(|e| RpcError {
+            message: format!("applied, not saved: {}", e.message),
+            ..e
+        })?;
     Ok(plugin.shown_settings(answer))
 }
 
@@ -1836,6 +1878,19 @@ mod tests {
         rt.end_grabs().unwrap();
         assert!(rt.holds("Alt+Super+2"), "a give key stays with the plugin");
         assert!(!rt.holds("Super+t"), "another binding goes");
+    }
+
+    /// The Enter of the keypad does what Enter does in every look: none of
+    /// them has to name it.
+    #[test]
+    fn the_enter_of_the_keypad_is_enter() {
+        let mut plugin = recorder();
+        for state in ["pressed", "released"] {
+            let key = json!({"event": "node.key", "node": "page", "key": "KP_Enter", "code": 96, "state": state});
+            dispatch(&mut plugin, serde_json::from_value(key).unwrap()).unwrap();
+        }
+        let said = |e: &Event| matches!(e, Event::NodeKey { key, .. } if key == "Return"); // injected: a test
+        assert_eq!(plugin.seen.iter().filter(|e| said(e)).count(), 2);
     }
 
     #[test]

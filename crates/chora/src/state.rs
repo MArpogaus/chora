@@ -27,9 +27,7 @@ use crate::{
     time::Time,
     transaction::Transactions,
 };
-use chora_scene::{
-    Binding, Decoration, Effect, Event, Scene, SurfaceInfo, SurfaceRequest, ToplevelState,
-};
+use chora_scene::{Binding, Decoration, Effect, Event, Scene, SurfaceInfo, ToplevelState};
 
 use smithay::wayland::security_context::SecurityContextState;
 use smithay::{
@@ -71,7 +69,7 @@ use smithay::{
         shell::{
             wlr_layer::WlrLayerShellState,
             xdg::{
-                ToplevelSurface, XdgShellState, XdgToplevelSurfaceData,
+                SurfaceCachedState, ToplevelSurface, XdgShellState, XdgToplevelSurfaceData,
                 decoration::XdgDecorationState,
             },
         },
@@ -273,6 +271,9 @@ pub struct State {
     /// The pointer in layout coordinates. Smithay keeps it in scene
     /// coordinates; the two differ under a camera that is not the default.
     pub pointer_layout: Point<f64, Logical>,
+    /// The surface that heard last where the pointer is on it, and that
+    /// place.
+    pub pointer_told: Option<(WlSurface, Point<f64, Logical>)>,
     /// The time of the last move or button of the pointer.
     pub pointer_time: InputTime,
     /// When the injection mark goes away; `None` while none shows (D23).
@@ -351,7 +352,7 @@ pub struct State {
     pub foreign_toplevel_manager_state: ForeignToplevelManagerState,
     pub activation_state: XdgActivationState,
     /// Requests of surfaces before their `surface.created`.
-    pub early_requests: HashMap<String, Vec<SurfaceRequest>>,
+    pub early_requests: HashMap<String, Vec<Event>>,
     /// Toplevels after their first commit whose `surface.created` waits
     /// for the end of the batch of requests, with their window manager.
     pub unannounced: Vec<(String, Option<String>)>,
@@ -426,7 +427,7 @@ fn new_assets(loop_handle: &LoopHandle<'static, State>) -> Assets {
             }
         })
         .expect("the event loop takes the channel of the images");
-    assets.images.start_worker(done);
+    assets.images.start_workers(&done);
     assets
 }
 
@@ -545,6 +546,7 @@ impl State {
             lid: crate::output::Lid::default(),
             output_management: OutputManagement::new(&dh),
             pointer_layout: Point::default(),
+            pointer_told: None,
             pointer_time: InputTime::now(),
             inject_mark: None,
             cursor_status: CursorImageStatus::default_named(),
@@ -682,9 +684,9 @@ impl State {
 
     /// Refreshes the pointer after a step of the animations, at most
     /// every `POINTER_REFRESH`: the loop can run far more often than
-    /// frames show.
+    /// frames show. The last step refreshes it always: no later step does.
     fn refresh_pointer_at(&mut self, now: Instant) {
-        if now - self.pointer_refreshed >= POINTER_REFRESH {
+        if now - self.pointer_refreshed >= POINTER_REFRESH || !self.scene.animating() {
             self.pointer_refreshed = now;
             self.refresh_pointer();
         }
@@ -765,6 +767,12 @@ impl State {
             .ok()
             .and_then(|c| c.get_data::<crate::client::ClientState>()?.name.clone());
         with_states(toplevel.wl_surface(), |states| {
+            let fixed = {
+                let mut bounds = states.cached_state.get::<SurfaceCachedState>();
+                let bounds = bounds.current();
+                let [w, h] = [bounds.min_size.w, bounds.min_size.h];
+                w > 0 && h > 0 && bounds.min_size == bounds.max_size
+            };
             #[allow(clippy::expect_used, reason = "smithay adds the role data")]
             let data = states
                 .data_map
@@ -778,6 +786,7 @@ impl State {
                 size: Some([size.w, size.h]),
                 decoration,
                 client: client.clone(),
+                fixed,
             }
         })
     }
@@ -2532,6 +2541,42 @@ mod tests {
         assert_eq!(wm.answer(&mut core, id), None, "the surface caught up");
     }
 
+    /// A program with many windows that hangs delays the keyboard of all
+    /// others once, not once for each window, until it commits again.
+    #[test]
+    fn a_hung_client_delays_one_transaction_for_all_its_windows() {
+        let (mut core, mut hung, mut wm, first, _second) = two_windows();
+        let third = hung.toplevel(&mut core, "third");
+        hung.attach(&mut core, &third, (100, 100));
+        let mut other = Wayland::connect(&mut core);
+        let window = other.toplevel(&mut core, "other");
+        other.attach(&mut core, &window, (100, 100));
+        let size =
+            |id: &str, w: i32| apply(&json!([{"configure": {"surface": id, "size": [w, 300]}}]));
+        let attach = apply(&json!([
+            {"attach": {"surface": "s3", "parent": "root"}},
+            {"attach": {"surface": "s4", "parent": "root"}},
+        ]));
+        wm.ok(&mut core, "scene.apply", attach);
+        let done = Some(Ok(json!({"warnings": []})));
+        let id = wm.send("scene.apply", size("s1", 400));
+        assert_eq!(wm.answer(&mut core, id), None);
+        core.advance(crate::transaction::DEADLINE);
+        assert_eq!(wm.answer(&mut core, id), done);
+        for (window, waits) in [("s2", false), ("s3", false), ("s4", true)] {
+            let id = wm.send("scene.apply", size(window, 400));
+            let answer = wm.answer(&mut core, id);
+            assert_eq!(answer, if waits { None } else { done.clone() }, "{window}");
+            core.advance(crate::transaction::DEADLINE);
+            core.dispatch();
+        }
+        hung.roundtrip(&mut core);
+        hung.answer(&mut core, &first);
+        hung.answer(&mut core, &third);
+        let id = wm.send("scene.apply", size("s3", 500));
+        assert_eq!(wm.answer(&mut core, id), None, "the client commits again");
+    }
+
     #[test]
     fn a_popup_grabs_with_the_serial_of_a_key_release() {
         let (mut core, mut wayland, mut wm, first, _second) = two_windows();
@@ -2718,5 +2763,38 @@ mod tests {
         wm.ok(&mut core, "scene.apply", focus(Some("s2")));
         assert_eq!(keyboard(&core), Some(id(&second)));
         assert!(keyboard_handle.is_grabbed());
+    }
+
+    #[test]
+    fn the_last_step_of_an_animation_moves_the_pointer_to_what_lies_below() {
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut look = core.named("look");
+        let page = |id: &str| {
+            json!({"create": {"id": id, "parent": "root", "kind": "rect",
+                "props": {"size": [100, 100], "color": [1, 1, 1, 1]}}})
+        };
+        let pages = apply(&json!([page("below"), page("page")]));
+        look.ok(&mut core, "scene.apply", pages);
+        crate::input::move_pointer(&mut core.state, (50.0, 50.0).into(), InputTime::now());
+        let turn = apply(&json!([{"animate": {"id": "page", "duration": 10_000.0,
+            "props": {"transform": {"translate": [400, 0]}}}}]));
+        look.ok(&mut core, "scene.apply", turn);
+        look.ok(&mut core, "events.subscribe", json!({"events": []}));
+        look.events_now(&mut core);
+        let now = std::time::Instant::now();
+        core.state.pointer_refreshed = now + super::POINTER_REFRESH;
+        core.state.animated_at = now
+            .checked_sub(std::time::Duration::from_secs(20))
+            .expect("a machine that runs for 20 seconds");
+        core.state.advance_animations();
+        assert!(!core.state.scene.animating(), "that was the last step");
+        let nodes: Vec<Value> = look
+            .events_now(&mut core)
+            .into_iter()
+            .filter(|e| e["params"]["event"] == "pointer.entered")
+            .map(|e| e["params"]["node"].clone())
+            .collect();
+        assert_eq!(nodes, [json!("below")]);
     }
 }

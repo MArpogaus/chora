@@ -2,7 +2,7 @@
 //! the reading of the volume, the clock, a parked surface, the write
 //! animation without a batch, the grabs, and a start after a restart.
 
-use chora_kit::testing::FakeCore;
+use chora_kit::{runtime::Plugin as _, testing::FakeCore};
 
 use crate::{CLOCK, Mc, PARKED, Shaders, VOLUME, testing};
 
@@ -240,10 +240,11 @@ fn ended_pid() -> u32 {
 }
 
 /// rmsr2-1 (a): the user closed the window of the terminal scene and its
-/// app ended; after a restart of mc the terminal scene, the default
-/// scene, starts its app on the show of `start`, as it would on a show
-/// before the restart. Before, the closed window still counted as one
-/// that waits for its scene, and the scene showed empty.
+/// app ended; after a restart of mc a show of the terminal scene starts its
+/// app, as it would before the restart. Before, the closed window still
+/// counted as one that waits for its scene, and the scene showed empty. The
+/// restart itself shows the page that showed, not the default scene, and
+/// starts no app that nobody asked for.
 #[test]
 fn a_restart_starts_the_app_of_a_scene_whose_window_the_user_closed() {
     let (mut first, core) = with_terminal("restart-closed");
@@ -255,10 +256,12 @@ fn a_restart_starts_the_app_of_a_scene_whose_window_the_user_closed() {
     mc.settings.value.default_scene = "terminal".into();
     let log = core.record(|method, _| (method == "activation.token").then(String::new));
     mc.start(Vec::new()).unwrap();
-    assert_eq!(mc.current.as_deref(), Some("terminal"));
+    assert_eq!(mc.current.as_deref(), Some("agenda"), "as before");
+    assert!(log.lock().unwrap().is_empty(), "nobody asked for it");
+    mc.show("terminal", true).unwrap();
     assert!(
         !log.lock().unwrap().is_empty(),
-        "the default terminal scene starts its app"
+        "the terminal scene starts its app"
     );
 }
 
@@ -394,4 +397,86 @@ fn a_text_that_moves_while_the_theme_changes_ends_in_its_new_color() {
     };
     mc.try_apply(&[update(tint), update(step())]).unwrap();
     assert_eq!(last_color().as_deref(), Some("null"), "the color stands");
+}
+
+/// An open dialog filled its page after a restart of mc, as mc did not know
+/// it for one any more.
+#[test]
+fn a_restart_knows_the_dialogs_again() {
+    use chora_kit::testing::{created_by, created_child, surface};
+    let (mut mc, core) = with_terminal("restart-dialog");
+    for (id, event) in [
+        ("s2", created_by("s2", "writer", None, None)),
+        ("s3", created_child("s3", "s2")),
+    ] {
+        surface(&core.model(), id);
+        chora_kit::runtime::Plugin::event(&mut mc, event).unwrap();
+    }
+    assert_eq!(mc.dialogs["s3"], "s2");
+    drop(mc);
+    for id in ["s1", "s2", "s3"] {
+        chora_kit::testing::detach(&core.model(), id);
+    }
+    let mut again = restarted(&core, "restart-dialog-2");
+    again.start(Vec::new()).unwrap();
+    assert_eq!(again.dialogs.get("s3").map(String::as_str), Some("s2"));
+    let page = again.windows.iter().find(|(_, s)| *s == "s3").unwrap().0;
+    let title = again.dialog_title("s3");
+    assert!(title.is_some() && again.scenes[page].chapter.title == title);
+}
+
+/// The window `id` activates itself, `asked` when the person clicked.
+fn activates(mc: &mut Mc, id: &str, asked: bool) {
+    mc.event(chora_scene::Event::SurfaceRequested {
+        surface: id.into(),
+        request: chora_scene::SurfaceRequest::Activate,
+        output: None,
+        asked,
+    })
+    .unwrap();
+}
+
+/// A link that the person clicks in a terminal opens a tab in the browser
+/// on another page, and nothing showed it. mc turns to that page, with the
+/// keyboard, but not for a program that comes by itself or while the hand
+/// holds a window.
+#[test]
+fn a_clicked_link_turns_to_the_page_of_the_browser() {
+    for (asked, holds, goes) in [
+        (true, false, true),
+        (false, false, false),
+        (true, true, false),
+    ] {
+        let tag = format!("link-{asked}-{holds}");
+        let (mut mc, model) = crate::testing::mc(&tag, [1280, 800]);
+        for id in ["s1", "s2"] {
+            chora_kit::testing::surface(&model, id);
+            mc.event(chora_kit::testing::created(id, None)).unwrap();
+        }
+        let page = |mc: &Mc| mc.windows.get(mc.current.as_ref().unwrap()).cloned();
+        assert_eq!(page(&mc).as_deref(), Some("s2"));
+        mc.dragged = holds.then(|| "s2".to_owned());
+        activates(&mut mc, "s1", asked);
+        let there = if goes { "s1" } else { "s2" };
+        assert_eq!(page(&mc).as_deref(), Some(there), "{tag}");
+        let model = model.lock().unwrap();
+        assert_eq!(model.scene.focused_surface(), Some(there), "{tag}");
+    }
+}
+
+/// After a restart of mc the column had no word for the microphone and no
+/// helper until the voice agent said something: nobody could mute it there.
+#[test]
+fn a_restart_asks_the_voice_agent_for_its_state() {
+    let core = FakeCore::start().selecting();
+    core.outputs(serde_json::json!([chora_kit::testing::output("test")]));
+    let agents = serde_json::json!([{"name": "atlas", "state": "working", "task": "Tidy up"}]);
+    let state = serde_json::json!({"state": "listening", "agents": agents,
+        "muted": {"mic": false, "speaker": false}});
+    core.answer_with("state", state);
+    let mut mc = restarted(&core, "restart-voice");
+    mc.start(Vec::new()).unwrap();
+    assert_eq!(mc.mic, crate::mic::Mic::On);
+    let names: Vec<&str> = mc.agents.iter().map(|agent| agent.name.as_str()).collect();
+    assert_eq!(names, ["atlas"]);
 }

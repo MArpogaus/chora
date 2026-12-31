@@ -407,7 +407,9 @@ A transaction that names an image file waits until a worker thread has
 decoded the file, so a large PNG does not stop the event loop. It waits
 outside the queue: the transactions of other connections, input and
 frames go on, and only the later transactions of the same connection wait
-behind it. A file that fails to decode rejects the transaction.
+behind it. Files over 64 KiB have a worker of their own, so a window with
+its small buttons does not wait behind a wallpaper. A file that fails to
+decode rejects the transaction.
 
 ## Frame flow
 
@@ -548,10 +550,10 @@ The safety layer is the only built-in behavior (see
   session stays locked, and only then can a new lock client take over.
 - **Watchdog.** When frames take longer to render than a refresh of their
   output for two seconds, the core blames the client whose visible nodes
-  cost the most: a node counts 1, a layer and each effect 25 more, and a
-  backdrop 25 for each started 256x256 logical pixels of its size. It removes the effects, the meshes, the backdrops and the shaders
+  cost the most on that output: a node counts 1, a layer and each effect
+  25 more, and a backdrop 25 for each started 256x256 logical pixels of its size. It removes the effects, the meshes, the backdrops and the shaders
   of shader nodes of that client and sends `effects.dropped` with its name. When frames stay slow
-  for two more seconds, the core disconnects that client, at most once a
+  for two more seconds, on that output or another, the core disconnects that client, at most once a
   minute. It does so only when that client's own load reaches the owner
   budget (D57). `CHORA_OWNER_LOAD_BUDGET` sets that budget, 4000 by
   default. The nodes of a disconnected client go as on any disconnect,

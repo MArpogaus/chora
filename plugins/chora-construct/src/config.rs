@@ -42,9 +42,26 @@ pub enum Own {
     Cylinder,
     /// Hides the names of the panes, or shows them again.
     Labels,
+    /// Makes the next screen the one in use.
+    NextScreen,
+    /// Makes the screen before this one the one in use.
+    PreviousScreen,
+    /// Takes the window in use to the next screen and flies into it there.
+    ToNextScreen,
+    /// Steps back until all windows are in view, or goes back again.
+    Overview,
 }
 
 impl Own {
+    /// Whether the action needs a second screen.
+    #[must_use]
+    pub const fn is_of_screens(self) -> bool {
+        matches!(
+            self,
+            Self::NextScreen | Self::PreviousScreen | Self::ToNextScreen
+        )
+    }
+
     /// What the action does, in words.
     #[must_use]
     pub const fn words(self) -> &'static str {
@@ -65,6 +82,10 @@ impl Own {
             Self::Cube => "Open the cube",
             Self::Cylinder => "Add a cylinder",
             Self::Labels => "Hide or show the names",
+            Self::NextScreen => "Next or previous screen",
+            Self::PreviousScreen => "Previous screen",
+            Self::ToNextScreen => "Window to next screen",
+            Self::Overview => "See all windows at once",
         }
     }
 }
@@ -125,6 +146,8 @@ pub struct Now {
     pub cylinder: bool,
     /// A window of a pane has the keyboard.
     pub window: bool,
+    /// On how many screens the construct shows its room.
+    pub screens: usize,
     /// The window managers that do not run, by their client names: no
     /// window can go to them.
     pub gone: Vec<&'static str>,
@@ -155,7 +178,7 @@ impl Config {
     /// look, else that of the construct.
     #[must_use]
     pub fn terminal(&self) -> String {
-        self.common.system.programs.terminal(&self.terminal)
+        self.common.system.terminal(&self.terminal)
     }
 
     /// The theme that the look shows: dark when the one setting of the
@@ -379,7 +402,14 @@ impl Settings for Config {
         Some(&mut self.common.system)
     }
 
+    /// Drops the bindings that do nothing here, and takes `Esc`, as every
+    /// key list writes it, for the key `Escape`.
     fn refuse(&mut self) -> Vec<String> {
+        if let Some(held) =
+            (self.fly_out.strip_suffix("Esc")).filter(|held| held.is_empty() || held.ends_with('+'))
+        {
+            self.fly_out = format!("{held}Escape");
+        }
         self.common.drop_unfit("chora-construct", |_, action| {
             matches!(action, Action::System(s) if !acts_in_construct(s))
                 .then(|| format!("the construct has no action for {action:?}"))
@@ -421,28 +451,29 @@ impl Config {
     /// The action of a key that the space got: the key with its Ctrl,
     /// Alt and Super in that order, as in `Super+t`. With Shift held, the
     /// name `Super+Shift+e` is tried first, then the key as the keymap
-    /// shifts it, as in `Super+E`.
+    /// shifts it, as in `Super+E`. Caps Lock without Shift changes no key.
     #[must_use]
     pub fn action(&self, key: &str, modifiers: &[String]) -> Option<&Action> {
         let held = |name: &str| modifiers.iter().any(|m| m == name);
+        let small = if key.chars().count() == 1 {
+            key.to_lowercase()
+        } else {
+            key.to_owned()
+        };
         let mut name: Vec<&str> = ["Ctrl", "Alt", "Super"]
             .into_iter()
             .filter(|m| held(m))
             .collect();
-        let plain = [name.as_slice(), &[key]].concat().join("+");
-        if held("Shift") {
-            name.push("Shift");
-            let shifted = if key.chars().count() == 1 {
-                key.to_lowercase()
-            } else {
-                key.to_owned()
-            };
-            let with_shift = [name.as_slice(), &[shifted.as_str()]].concat().join("+");
-            if let Some(action) = self.common.bindings.get(&with_shift) {
-                return Some(action);
-            }
+        let bound = |name: &[&str], key: &str| {
+            let chord = [name, &[key]].concat().join("+");
+            self.common.bindings.get(&chord)
+        };
+        let plain = bound(&name, key);
+        if !held("Shift") {
+            return plain.or_else(|| bound(&name, &small));
         }
-        self.common.bindings.get(&plain)
+        name.push("Shift");
+        bound(&name, &small).or(plain)
     }
 
     /// The warnings of a configuration that works but surprises: a key
@@ -577,6 +608,11 @@ impl Config {
                     Vec::new(),
                 ),
                 row(
+                    Own::Overview.words(),
+                    one(Action::Look(Own::Overview)),
+                    Vec::new(),
+                ),
+                row(
                     Own::NextWindow.words(),
                     one(Action::Look(Own::NextWindow)),
                     Vec::new(),
@@ -641,6 +677,25 @@ impl Config {
             ],
         };
         let mut groups = vec![walk, panes];
+        if now.screens > 1 {
+            let own = |own: Own| one(Action::Look(own));
+            groups.push(KeyGroup {
+                head: "Screens".into(),
+                shared: false,
+                rows: vec![
+                    row(
+                        Own::NextScreen.words(),
+                        own(Own::NextScreen),
+                        own(Own::PreviousScreen),
+                    ),
+                    row(
+                        Own::ToNextScreen.words(),
+                        own(Own::ToNextScreen),
+                        Vec::new(),
+                    ),
+                ],
+            });
+        }
         let turn = |what: &str| row(what, chord("Ctrl+Alt+Left"), chord("Ctrl+Alt+Right"));
         if on_a_seat {
             groups.push(KeyGroup {
@@ -825,6 +880,13 @@ mod tests {
         look::matches_golden(&table, &dir.join("construct.table"));
     }
 
+    /// A person who updates from 0.9.0-rc.3 keeps the settings of its file.
+    #[test]
+    fn the_settings_file_of_0_9_0_rc_3_loads() {
+        let config: Config = chora_kit::testing::release_settings("chora-construct.yaml", DEFAULT);
+        assert_eq!(config.terminal, "foot", "as the file says");
+    }
+
     #[test]
     fn one_binding_gives_the_same_system_action_in_every_look() {
         look::one_binding_gives_the_same_system_action::<Own>();
@@ -944,12 +1006,31 @@ mod tests {
             Some(&Action::System(System::Close))
         );
         assert_eq!(config.action("w", &[]), Some(&Action::Look(Own::Forward)));
-        assert_eq!(config.action("w", &super_), None);
+        assert_eq!(config.action("d", &super_), None);
+        assert_eq!(
+            config.action("w", &super_),
+            Some(&Action::Look(Own::Overview))
+        );
         let shift = ["Shift".to_owned()];
         assert_eq!(
             config.action("Return", &shift),
             Some(&Action::Look(Own::FlyIn))
         );
+    }
+
+    /// With Caps Lock on, the key of `w` says `W` without Shift: it walks
+    /// all the same. A binding of the letter with Shift is not meant.
+    #[test]
+    fn the_walk_keys_walk_with_caps_lock_on() {
+        let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
+        for (key, own) in [("W", Own::Forward), ("Q", Own::TurnLeft), ("H", Own::Home)] {
+            assert_eq!(config.action(key, &[]), Some(&Action::Look(own)), "{key}");
+        }
+        let super_ = ["Super".to_owned()];
+        let terminal = Some(&Action::System(System::Terminal));
+        assert_eq!(config.action("T", &super_), terminal);
+        let shift = ["Shift".to_owned()];
+        assert_eq!(config.action("W", &shift), None, "Shift is part of the key");
     }
 
     /// A start or close key without a modifier still works, but the load
@@ -992,6 +1073,22 @@ mod tests {
         let mut out = config;
         out.style.accent = [1.2, 0.5, 0.5];
         assert!(out.check().is_err());
+    }
+
+    /// The key lists write `Esc`, but `Alt+Esc` was no key of the core: the
+    /// file loaded, and nothing left a window any more.
+    #[test]
+    fn the_fly_out_key_takes_the_short_name_of_escape() {
+        for (written, held) in [
+            ("Alt+Esc", "Alt+Escape"),
+            ("Esc", "Escape"),
+            ("Super+q", "Super+q"),
+        ] {
+            let mut config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
+            config.fly_out = written.into();
+            assert_eq!(config.refuse(), Vec::<String>::new());
+            assert_eq!(config.fly_out, held);
+        }
     }
 
     /// `host` is the only value; `own`, `true` and `false`, the values of

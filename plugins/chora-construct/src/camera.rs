@@ -176,9 +176,11 @@ impl Construct {
     /// The settings measure the space for an output of 1280; a pane is as
     /// wide as the output, so a wider one has as much more room and as
     /// much longer steps, and a pane there takes the same part of the
-    /// view.
+    /// view. Of several screens the widest counts, whichever is in use.
     fn room_scale(&self) -> f64 {
-        (self.lens.w / 1280.0).max(1.0)
+        let own = self.output.as_ref().map_or(0.0, |o| f64::from(o.size[0]));
+        let wide = self.lens.w.max(own).max(self.rests.widest());
+        (wide / 1280.0).max(1.0)
     }
 
     /// Whether the camera is in a pane or on its way into one.
@@ -187,12 +189,16 @@ impl Construct {
     }
 
     /// Where the person stands: the pose to go back to while the camera
-    /// is in a pane or on its way into one, else the end of its way. A new
+    /// is in a pane or on its way into one, or looks at all windows at
+    /// once, else the end of its way. A new
     /// pane is placed from there, so that it stands beside the others and
     /// not out in the space from the pose inside a pane (co-86).
     pub(crate) fn stand(&self) -> Pose {
         let gliding_in = self.glide.as_ref().and_then(|g| g.into.as_ref());
-        (self.flown.as_ref().or(gliding_in)).map_or_else(|| self.target(), |f| f.back)
+        let flown = self.flown.as_ref().or(gliding_in).map(|f| f.back);
+        flown
+            .or_else(|| self.overview.as_ref().map(|o| o.back))
+            .unwrap_or_else(|| self.target())
     }
 
     /// Whether the keyboard is with the window of a pane: the camera is
@@ -231,10 +237,15 @@ impl Construct {
         self.glide.as_ref().map_or(self.pose, |g| g.to)
     }
 
+    /// Starts a flight of the camera. One to another place ends a step of
+    /// the walk that still runs, which would take the goal along; a turn
+    /// goes on with it.
     pub(crate) fn glide_to(&mut self, to: Pose, ms: f64, into: Option<Flown>) {
-        if into.is_some() {
+        let from = self.target();
+        if into.is_some() || (to.x - from.x).hypot(to.z - from.z) > 1e-6 {
             self.stride = None;
         }
+        self.overview = None;
         self.glide = Some(Glide {
             from: self.pose,
             to,
@@ -284,6 +295,7 @@ impl Construct {
             pitch: to.pitch.clamp(-1.2, 1.2),
             ..to
         };
+        self.overview = None;
         self.glide = Some(Glide {
             from: self.pose,
             to,
@@ -315,6 +327,7 @@ impl Construct {
                     z: 0.0,
                     yaw,
                     pitch: 0.0,
+                    y: 0.0,
                 };
                 let home = (self.cube.as_ref()).map_or(floor, |cube| cube.overlook(&self.lens));
                 self.stride = None;
@@ -325,7 +338,11 @@ impl Construct {
             | Own::PreviousWindow
             | Own::Cube
             | Own::Cylinder
-            | Own::Labels => return,
+            | Own::Overview
+            | Own::Labels
+            | Own::NextScreen
+            | Own::PreviousScreen
+            | Own::ToNextScreen => return,
             Own::FlyIn => {
                 if let Some(i) = self.pane_ahead()
                     && let Err(err) = self.fly_in(i)
@@ -381,7 +398,11 @@ impl Construct {
     /// A walk key went up.
     pub(crate) fn stride_release(&mut self, key: &str) {
         if let Some(stride) = self.stride.as_mut().filter(|s| s.key == key) {
-            stride.release(chora_kit::clock::now());
+            let now = chora_kit::clock::now();
+            stride.release(now);
+            if stride.walks(now) {
+                self.strip_goes();
+            }
         }
     }
 
@@ -416,10 +437,14 @@ impl Construct {
         if done {
             self.stride = None;
         }
-        if self.glide.is_none() {
-            return self.frame();
+        if self.glide.is_some() {
+            return Ok(());
         }
-        Ok(())
+        if done {
+            self.frame()
+        } else {
+            self.camera_frame()
+        }
     }
 
     /// Walks `ahead` forward and `aside` to the right, on the leash.
@@ -452,7 +477,7 @@ impl Construct {
         self.glide.take_if(|g| g.into.is_some());
         turn(&mut self.pose, self.glide.as_mut(), dx, dy);
         self.unseen_focus_to_walk()?;
-        self.frame()
+        self.camera_frame()
     }
 
     /// The keyboard goes back to the walk when a look or a step has taken
@@ -564,12 +589,13 @@ impl Construct {
     /// `fly_in` in `ms` milliseconds.
     pub(crate) fn fly_in_for(&mut self, i: usize, ms: f64) -> Result<(), ClientError> {
         self.seen_aside(&self.panes[i].source.clone());
+        self.comes_here(i)?;
         let left = self.flown.take().or_else(|| take_flight(&mut self.glide));
         let pane = &self.panes[i];
         let seat = self.seat_at_rest(&pane.name);
         let (at, yaw) = seat.unwrap_or((pane.at, pane.yaw));
         let to = space::fly_in(&self.lens, at, yaw);
-        let back = (left.as_ref()).map_or_else(|| self.target(), |f| f.back);
+        let back = (left.as_ref()).map_or_else(|| self.stand(), |f| f.back);
         let into = match &pane.content {
             Content::Window { .. } => Some(Flown {
                 surface: pane.source.clone(),
@@ -624,7 +650,7 @@ impl Construct {
             self.pose = host.clear_of_the_turn(&self.pose, share);
         }
         if k < 1.0 {
-            return self.frame();
+            return self.camera_frame();
         }
         let into = self.glide.take().and_then(|g| g.into);
         if into.is_none() {
@@ -635,6 +661,16 @@ impl Construct {
             self.snap(flown)?;
         }
         Ok(())
+    }
+
+    /// Ends the flight at once.
+    pub(crate) fn land_now(&mut self) -> Result<(), ClientError> {
+        let Some(glide) = self.glide.take() else {
+            return Ok(());
+        };
+        self.pose = glide.to;
+        self.frame()?;
+        glide.into.map_or(Ok(()), |flown| self.snap(flown))
     }
 
     /// The transform of the window that the camera flew into: whole
@@ -689,6 +725,7 @@ impl Construct {
                         ..PropsUpdate::default()
                     },
                 ),
+                update(&surface, crate::scene::notes_flown(true)),
             ]
         } else {
             Vec::new()
@@ -863,6 +900,7 @@ impl Construct {
                         index: None,
                     },
                     update(surface, PropsUpdate::at([0.0, 0.0])),
+                    update(surface, crate::scene::notes_flown(false)),
                 ],
             );
         }
@@ -893,6 +931,7 @@ impl Construct {
             z: at[1] - yaw.cos() * far,
             yaw,
             pitch: 0.0,
+            y: 0.0,
         };
         if let Some(into) = self.glide.as_mut().and_then(|g| g.into.as_mut()) {
             into.back = before;
@@ -964,11 +1003,15 @@ impl Construct {
                 Action::Look(
                     own @ (Own::Cube
                     | Own::Cylinder
+                    | Own::Overview
                     | Own::Labels
                     | Own::Windows
                     | Own::NextWindow
                     | Own::PreviousWindow),
                 ) => Some((key.clone(), Grab::Own(*own))),
+                Action::Look(own) if own.is_of_screens() && self.rests.any() => {
+                    Some((key.clone(), Grab::Own(*own)))
+                }
                 Action::System(_) | Action::Look(_) => None,
             })
             .collect()

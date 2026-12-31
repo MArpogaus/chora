@@ -27,7 +27,12 @@
 
 use std::path::{Path, PathBuf};
 
+mod retired;
 mod told;
+pub(crate) mod unsaved;
+
+pub use told::tell_once;
+pub use unsaved::tell_unsaved;
 
 use crate::runtime;
 use chora_scene::ipc::{DescribedMethod, ExportMethod, RpcError};
@@ -181,7 +186,7 @@ pub trait Store {
     /// # Errors
     ///
     /// As for [`crate::system::set_beside`].
-    fn set_system(&self, key: &str, value: Value) -> Result<Value, String>;
+    fn set_system(&self, key: &str, value: Value) -> Result<Value, RpcError>;
 }
 
 impl<S: Settings> File<S> {
@@ -243,12 +248,24 @@ impl<S: Settings> File<S> {
         let path = self.path.display();
         match crate::read_text(&self.path, crate::MAX_TEXT) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Ok(_) if self.locked() => Err(RpcError {
+                data: Some(unsaved::cause(libc::EACCES)),
+                ..RpcError::rejected(format!(
+                    "the settings file {path} is read-only and stays: allow writing to save"
+                ))
+            }),
             Ok(text) if self.has_settings_of(&text) => Ok(()),
             Ok(_) => Err(RpcError::rejected(format!(
                 "the settings file {path} has an edit and stays: call settings.reload to take it"
             ))),
-            Err(e) => Err(RpcError::rejected(format!("{path}: {e}"))),
+            Err(e) => Err(unsaved::error(&self.path, &e)),
         }
+    }
+
+    /// Whether the person made the file read-only: a save puts a new file in
+    /// its place, which the mode of the old one does not stop.
+    fn locked(&self) -> bool {
+        std::fs::metadata(&self.path).is_ok_and(|file| file.permissions().readonly())
     }
 
     /// Whether a text has the settings that the plugin last read or wrote.
@@ -333,14 +350,18 @@ impl<S: Settings> File<S> {
     }
 
     /// Writes the changes with [`crate::write_file`].
-    fn write(&mut self) -> Result<(), String> {
-        let value = serde_json::to_value(&self.value).map_err(|e| e.to_string())?;
-        let default = serde_json::to_value(parse::<S>(self.default)?).map_err(|e| e.to_string())?;
+    fn write(&mut self) -> Result<(), RpcError> {
+        let value = serde_json::to_value(&self.value).map_err(RpcError::rejected)?;
+        let default = parse::<S>(self.default).map_err(RpcError::rejected)?;
+        let default = serde_json::to_value(default).map_err(RpcError::rejected)?;
         let schema = schema::<S>();
-        let text = serde_saphyr::to_string(&diff(value, &default, &schema, &schema))
-            .map_err(|e| e.to_string())?;
+        let mut saved = diff(value, &default, &schema, &schema);
+        if let Some(Ok(old)) = self.text.as_deref().map(value_of) {
+            retired::keep::<S>(&old, &mut saved);
+        }
+        let text = serde_saphyr::to_string(&saved).map_err(RpcError::rejected)?;
         crate::write_file(&self.path, text.as_bytes())
-            .map_err(|e| format!("{}: {e}", self.path.display()))?;
+            .map_err(|e| unsaved::error(&self.path, &e))?;
         self.text = Some(text);
         Ok(())
     }
@@ -374,7 +395,7 @@ impl<S: Settings> Store for File<S> {
     fn save(&mut self) -> Result<(), RpcError> {
         self.unbroken()?;
         self.unedited()?;
-        self.write().map_err(RpcError::rejected)
+        self.write()
     }
 
     fn reload(&mut self) -> Result<Value, RpcError> {
@@ -395,7 +416,7 @@ impl<S: Settings> Store for File<S> {
         }
     }
 
-    fn set_system(&self, key: &str, value: Value) -> Result<Value, String> {
+    fn set_system(&self, key: &str, value: Value) -> Result<Value, RpcError> {
         crate::system::set_beside(&self.path, key, value)
     }
 
@@ -434,9 +455,24 @@ fn read<S: Settings>(path: &Path, default: &str) -> Result<(S, Option<String>), 
 /// The settings of the text of a file; the keys that it leaves out come
 /// from `default`.
 fn settings_of<S: Settings>(text: &str, default: &str) -> Result<S, String> {
-    serde_saphyr::from_str_with_options(text, options())
-        .map_err(|e| e.to_string())
-        .and_then(|v| complete(v, default))
+    complete(written::<S>(text)?.0, default)
+}
+
+/// The YAML of the text of a file.
+pub(crate) fn value_of(text: &str) -> Result<Value, String> {
+    serde_saphyr::from_str_with_options(text, options()).map_err(|e| e.to_string())
+}
+
+/// What the text of a file says, without the keys that no look reads any
+/// more, and those keys. A text that is empty or has only comments says
+/// nothing.
+fn written<S: Settings>(text: &str) -> Result<(Value, Vec<&'static retired::Retired>), String> {
+    let mut value = value_of(text)?;
+    if value.is_null() {
+        value = json!({});
+    }
+    let retired = retired::drop_from::<S>(&mut value);
+    Ok((value, retired))
 }
 
 /// An error of a settings file without the value that it quotes: the
@@ -976,6 +1012,39 @@ pub(crate) mod tests {
         std::fs::remove_file(&path).unwrap();
         file.save().unwrap();
         assert!(path.exists(), "a file that is gone has no edit");
+    }
+
+    /// A person who empties the file, or turns all of it into comments, wants
+    /// the defaults back.
+    #[test]
+    fn an_empty_file_has_the_defaults() {
+        let dir = crate::testing::TempDir::new("empty");
+        let path = dir.path().join("demo.yaml");
+        for text in ["", "\n", "# gap: 9\r\n# alles aus\r\n", "---\n"] {
+            std::fs::write(&path, text).unwrap();
+            let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
+            assert_eq!(file.broken(), None, "{text:?}");
+            assert_eq!(file.value, parse::<Demo>(DEFAULT).unwrap());
+            file.set(json!({"gap": 9})).unwrap();
+            file.save().unwrap();
+        }
+    }
+
+    /// A file that the person made read-only is theirs alone.
+    #[test]
+    fn a_save_leaves_a_read_only_file() {
+        let dir = crate::testing::TempDir::new("read-only");
+        let path = dir.path().join("demo.yaml");
+        std::fs::write(&path, "gap: 9\n").unwrap();
+        let mut mode = std::fs::metadata(&path).unwrap().permissions();
+        mode.set_readonly(true);
+        std::fs::set_permissions(&path, mode).unwrap();
+        let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
+        file.set(json!({"gap": 5})).unwrap();
+        let err = file.save().unwrap_err();
+        assert!(err.message.contains("read-only"), "{}", err.message);
+        assert_eq!(err.data, Some(unsaved::cause(libc::EACCES)));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "gap: 9\n");
     }
 
     /// A value at a wrong place of the file, which may be a secret,

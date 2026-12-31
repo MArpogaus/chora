@@ -10,6 +10,7 @@
 )]
 
 mod bar_room;
+mod bar_watch;
 mod card;
 mod closer;
 mod commands;
@@ -45,7 +46,7 @@ use std::{
 };
 
 use crate::{
-    commands::{GROUP, answers, leaves_tiling, runtime_shader},
+    commands::{answers, leaves_tiling, runtime_shader},
     config::{Action, Config, Own},
     layout::Layout,
     methods::exported_methods,
@@ -109,8 +110,8 @@ struct Args {
     /// launcher, the terminal and the lock screen) and exit.
     #[arg(long)]
     apply_theme: bool,
-    /// The directory that --apply-theme writes; by default `chora-tiling/
-    /// theme` in the runtime directory.
+    /// The directory that --apply-theme writes; by default
+    /// `chora-tiling/theme` in the runtime directory.
     #[arg(long, value_name = "DIR", requires = "apply_theme")]
     theme_dir: Option<PathBuf>,
 }
@@ -240,8 +241,9 @@ struct Tiling {
     /// new ones: they fade over `dress::MOVE`, not at once.
     recolor_from: Option<theme::Colors>,
     scheme: theme::Scheme,
-    /// The hours of the clock of the panel (`clock.hours` of the system).
-    hours: Option<u8>,
+    /// The hours of the clock of the panel and its text size in percent, as
+    /// the system had them when the panel last read its files.
+    bar_reads: (Option<u8>, u16),
     /// When the system is asked for its colour scheme again.
     theme_check: Option<std::time::Instant>,
     /// What the system asked for at the last answer.
@@ -355,7 +357,7 @@ fn launch(argv: &[String]) -> ExitCode {
     }
     let dirs = theme::config_dirs();
     let line = match theme::launch_line(program, rest, &dirs, theme::written_scheme(&dirs)) {
-        Ok(line) => picker::on_current_screen(line),
+        Ok(line) => picker::on_current_screen(theme::in_text_size(line)),
         Err(err) => {
             tell_launch_error(&err);
             return cannot_start(program, &err);
@@ -373,7 +375,7 @@ fn launch(argv: &[String]) -> ExitCode {
         let window = window_has_focus(&mut launch_conn());
         picker::ask_while_watched(|| {
             chora_kit::launcher::run_ordered(
-                &line,
+                &chora_kit::launcher::counting(line),
                 "chora-tiling --launch foot",
                 flavor.cloned(),
                 Some(chora_kit::launcher::Tiling {
@@ -531,11 +533,13 @@ fn apply_theme(args: &Args) -> ExitCode {
         .map_err(|e| e.clone())
         .and_then(|settings| {
             let look = &settings.value.look;
-            let dark = settings.value.common.system.appearance.dark;
+            let appearance = &settings.value.common.system.appearance;
+            let dark = appearance.dark;
             let scheme = theme::scheme(dark, dark.is_none().then(theme::desktop_scheme).flatten());
             let dir = args.theme_dir.clone().or_else(theme::default_dir);
             let dir = dir.ok_or("no directory: give --theme-dir")?;
-            theme::apply(&dir, &look.palette, scheme).map_err(|e| e.to_string())
+            theme::apply(&dir, &look.palette, scheme, appearance.percent())
+                .map_err(|e| e.to_string())
         });
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -597,7 +601,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         colors: theme::Colors::of(theme::Scheme::Ink),
         recolor_from: None,
         scheme: theme::Scheme::Ink,
-        hours: None,
+        bar_reads: (None, 100),
         theme_check: None,
         system: None,
         theme_query: None,
@@ -683,6 +687,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
         tiling.follow_card(now)?;
         tiling.follow_system(now)?;
         tiling.end_bar_room(now)?;
+        tiling.watch_bar(now)?;
     }
 }
 
@@ -779,9 +784,10 @@ impl Plugin for Tiling {
         self.theme_query = None;
         self.scheme_news.ask_next();
         self.theme_check = Some(std::time::Instant::now());
-        self.wm.config.common.system = self.settings.value.common.system.clone();
+        let system = self.settings.value.common.system.clone();
+        let old = std::mem::replace(&mut self.wm.config.common.system, system);
         self.effects.set(self.settings.value.kinds());
-        self.paint_card().map_err(RpcError::rejected)
+        self.follow_size(&old).map_err(RpcError::rejected)
     }
 }
 
@@ -873,6 +879,7 @@ impl Tiling {
     fn start(&mut self) -> Result<(), ClientError> {
         self.settings.tell(NAME);
         self.helper.ask(&mut self.rt.conn);
+        self.meet_monitors()?;
         for output in self.rt.outputs()? {
             self.wm
                 .set_output(&output.name, output.layout_area(), full_area(&output));
@@ -910,11 +917,7 @@ impl Tiling {
         let windows: Vec<(String, String)> = (kept.windows.into_iter())
             .map(|(id, mut meta)| (id, meta.remove(WINDOW_KEY).unwrap_or_default()))
             .collect();
-        for node in nodes {
-            let surface = node["id"].as_str().and_then(|id| id.strip_prefix(GROUP));
-            self.keep_frame(surface, &windows);
-            self.seams.keep(node["id"].as_str().unwrap_or_default());
-        }
+        self.keep_nodes(nodes, &windows);
         self.wm.restore(&kept.root, &windows);
         for (id, _) in &windows {
             self.book.keep(id);
@@ -1064,9 +1067,10 @@ impl Tiling {
                 surface,
                 size: Some(size),
                 parent,
+                fixed,
                 ..
             } => {
-                let moves = self.sized(&surface, size, parent.as_deref());
+                let moves = self.sized(&surface, size, parent.as_deref(), fixed);
                 if !moves && !self.held.contains_key(&surface) {
                     return Ok(());
                 }
@@ -1094,8 +1098,9 @@ impl Tiling {
             Event::SurfaceRequested {
                 surface,
                 request,
+                output,
                 asked,
-            } => return self.answer_surface(&surface, request, asked),
+            } => return self.answer_surface(&surface, request, output.as_deref(), asked),
             Event::NodeRequested {
                 node, action, args, ..
             } => {
@@ -1111,6 +1116,7 @@ impl Tiling {
         &mut self,
         surface: &str,
         request: SurfaceRequest,
+        output: Option<&str>,
         asked: bool,
     ) -> Result<(), ClientError> {
         if !self.wm.has(surface) {
@@ -1120,6 +1126,9 @@ impl Tiling {
             return self.apply(vec![Command::Close {
                 surface: surface.into(),
             }]);
+        }
+        if let Some(output) = output.filter(|_| request == SurfaceRequest::Fullscreen) {
+            self.wm.goes_to(surface, output);
         }
         if request == SurfaceRequest::Activate && !asked {
             self.wm.wants(surface);
@@ -1590,7 +1599,7 @@ mod tests {
             colors: theme::Colors::of(theme::Scheme::Ink),
             recolor_from: None,
             scheme: theme::Scheme::Ink,
-            hours: None,
+            bar_reads: (None, 100),
             theme_check: None,
             system: None,
             theme_query: None,
@@ -3298,7 +3307,6 @@ mod kept_tests;
 #[cfg(test)]
 mod panel {
     use std::{
-        os::unix::fs::PermissionsExt,
         path::{Path, PathBuf},
         process::{Command, Output, Stdio},
         time::{Duration, Instant},
@@ -3342,11 +3350,7 @@ mod panel {
                 std::os::unix::fs::symlink(path, dir.join(tool)).expect("a link");
             }
         }
-        for (fake, code) in fakes {
-            let path = dir.join(fake);
-            std::fs::write(&path, format!("#!/bin/sh\n{code}\n")).expect("a stand-in");
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("mode");
-        }
+        chora_kit::testing::stand_ins(&dir, fakes);
         dir
     }
 
@@ -3553,9 +3557,12 @@ while [ -d "$(dirname "$0")" ]; do sleep 0.1; done"#;
         outputs(&bin, &["A"], &["A", "B", "C"]);
         crate::theme::signal(script.id(), "USR1");
         let second = starts(2);
+        crate::theme::signal(script.id(), "RTMIN+6");
+        let third = starts(3);
         crate::theme::signal(script.id(), "TERM");
         let _ = script.wait();
         assert!(first && second, "no panel after the one that hung");
+        assert!(third, "no panel after tiling found none");
     }
 
     /// The bar started 22 processes a second at rest: each module asked every
@@ -3755,12 +3762,21 @@ esac"#;
     /// The configuration that waybar gets with the hours `hours` of the
     /// system settings in a session of the language `lang`.
     fn panel_config(name: &str, hours: &str, lang: &str) -> serde_json::Value {
+        panel_config_with(name, hours, lang, "exit 0")
+    }
+
+    /// The same with a stand-in of `locale`.
+    fn panel_config_with(name: &str, hours: &str, lang: &str, locale: &str) -> serde_json::Value {
         let waybar = r#"while [ $# -gt 0 ]; do [ "$1" = --config ] && cat "$2"; shift; done"#;
         let choractl = CHORACTL.replace(
             "*) exit 1 ;;",
             &format!("\"get clock.hours \") echo {hours} ;;\n*) exit 1 ;;"),
         );
-        let tools = [("choractl", choractl.as_str()), ("waybar", waybar)];
+        let tools = [
+            ("choractl", choractl.as_str()),
+            ("waybar", waybar),
+            ("locale", locale),
+        ];
         let bin = bin(name, true, &tools);
         outputs(&bin, &["A"], &["A"]);
         let dir = waybar_dir();
@@ -3790,6 +3806,21 @@ esac"#;
         assert!(english["network"].is_null() && english["custom/keys"].is_null());
     }
 
+    /// With a language that is not installed waybar showed an empty clock
+    /// and said nothing. The words of the panel stay those of the session.
+    #[test]
+    fn the_clock_shows_without_the_language_of_the_session() {
+        if !has_jq() {
+            return;
+        }
+        let missing = "echo 'locale: Cannot set LC_CTYPE to default locale' >&2";
+        let german = panel_config_with("no-locale", "24", "de_DE.UTF-8", missing);
+        assert_eq!(german["clock"]["locale"], "C");
+        assert!(!german["network"].is_null(), "{german}");
+        let installed = panel_config("a-locale", "24", "de_DE.UTF-8");
+        assert!(installed["clock"]["locale"].is_null(), "{installed}");
+    }
+
     /// The clock of the panel has the hours of the system settings, unless
     /// the person's own waybar.json has a format for it.
     #[test]
@@ -3801,6 +3832,73 @@ esac"#;
         assert_eq!(format("12"), "{0:L%a %d %b} {0:%I:%M %p}");
         assert!(format("24").is_null(), "the format of the flavor has 24");
         assert!(format("null").is_null());
+    }
+
+    /// The configuration of the bar, and the lines of its style on the text and on
+    /// the apps icon, for a text size and one output of a width.
+    fn bar_of(percent: &str, width: u32) -> (serde_json::Value, Vec<String>) {
+        let waybar = r#"cat "$2"; echo; echo ---; cat "$4""#;
+        let choractl = CHORACTL.replace(
+            "*) exit 1 ;;",
+            &format!("\"get appearance.text_size \") echo {percent} ;;\n*) exit 1 ;;"),
+        );
+        let tools = [("choractl", choractl.as_str()), ("waybar", waybar)];
+        let bin = bin(&format!("bar-{percent}-{width}"), true, &tools);
+        outputs(&bin, &["A"], &["A"]);
+        let all = format!("[{{\"name\": \"A\", \"size\": [{width}, 800]}}]");
+        std::fs::write(bin.join("outputs"), all).expect("outputs");
+        let dir = waybar_dir();
+        let out = printed(&run(&bin, "waybar.sh", &[dir.to_str().unwrap()], "C"));
+        let (config, style) = out.split_once("---\n").expect(&out);
+        let config: serde_json::Value = serde_json::from_str(config).expect(config);
+        let named = |l: &&str| {
+            (l.contains("font-size") && !l.contains(": 1px")) || l.contains("icons/apps")
+        };
+        let lines = style.lines().filter(named).map(|l| l.trim().to_owned());
+        (config, lines.collect())
+    }
+
+    /// The bar grows with the text size, as far as its doors fit beside
+    /// each other on the narrowest output of tiling.
+    #[test]
+    fn the_bar_takes_the_text_size_that_fits() {
+        if !has_jq() {
+            return;
+        }
+        let (config, lines) = bar_of("null", 1920);
+        assert!(config["height"].is_null(), "the height of the flavor");
+        assert_eq!(lines[0], "font-size: 14px;");
+        let (config, lines) = bar_of("150", 1920);
+        assert_eq!(config["height"], 48);
+        assert_eq!(lines[0], "font-size: 21px;");
+        assert!(lines[1].contains("(url(\"icons/apps@2.svg\"), url(\"icons/apps@2.svg\"))"));
+        let height = |width| bar_of("150", width).0["height"].as_i64().unwrap();
+        assert!((45..=48).contains(&height(1366)), "the short bar");
+        assert_eq!(bar_of("150", 800).0["height"], 32, "never smaller");
+        assert!(
+            bar_of("100", 1024).0["height"].is_null(),
+            "whole at its own size"
+        );
+    }
+
+    /// The short bar has every module of the whole one but these; without
+    /// the hidden `custom/tags` its tags would have no numbers.
+    #[test]
+    fn the_short_bar_leaves_out_only_the_layout_and_the_network() {
+        if !has_jq() {
+            return;
+        }
+        let whole = std::fs::read_to_string(waybar_dir().join("config.jsonc")).expect("config");
+        let (short, _) = bar_of("150", 1366);
+        assert_eq!(short["clock"]["format"], "{:L%a %d %H:%M}", "with the day");
+        for side in ["modules-left", "modules-right"] {
+            let start = format!("\"{side}\": ");
+            let line = whole.lines().find_map(|l| l.trim().strip_prefix(&start));
+            let line = line.expect(side).trim_end_matches(',');
+            let mut names: Vec<String> = serde_json::from_str(line).expect(line);
+            names.retain(|n| !["custom/sep2", "custom/layout", "network"].contains(&n.as_str()));
+            assert_eq!(short[side], serde_json::json!(names));
+        }
     }
 
     /// What the panels that `waybar.sh` started one after the other read as

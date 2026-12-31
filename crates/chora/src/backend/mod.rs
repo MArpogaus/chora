@@ -94,6 +94,16 @@ impl Backend {
         }
     }
 
+    /// Puts a new output in the place of one that is off, for the time when
+    /// it turns on.
+    pub fn replace_output(&mut self, old: &Output, new: &Output) {
+        match self {
+            Self::Winit(_) => {}
+            Self::Tty(tty) => tty.replace_output(old, new),
+            Self::Headless(headless) => headless.replace_output(old, new),
+        }
+    }
+
     /// Turns an output on in a mode.
     pub fn enable_output(&mut self, output: &Output, mode: Mode) -> Result<(), String> {
         match self {

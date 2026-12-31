@@ -27,7 +27,7 @@ uniform float scale;   // texture pixels per logical pixel
 uniform float depth;   // distance of the eye over the focal length, 1 at 1:1
 uniform float facing;  // cosine of the view angle, negative from behind
 uniform vec3 fog;
-uniform vec4 edge;     // the accent, and 1 for the focused pane
+uniform vec4 edge;     // the accent, and how strong its line is, 0 out of focus
 uniform float reach;   // the focal length over the leash radius
 uniform vec3 fade;     // the distance where the haze starts, how fast it
                        // grows, and its most
@@ -45,7 +45,7 @@ void main() {
         float width = max(1.5 * depth, 1.0) * scale;
         float turn = max(abs(facing), 0.2);
         float side = min(min(p.x, size.x - p.x) * turn, min(p.y, size.y - p.y));
-        float line = 0.9 * clamp((width - side) / w + 0.5, 0.0, 1.0);
+        float line = 0.9 * edge.w * clamp((width - side) / w + 0.5, 0.0, 1.0);
         c = c * (1.0 - line) + vec4(edge.rgb * line, line);
     }
     float home = step(abs(depth - 1.0), 1e-3) * step(1.0 - 1e-3, facing);

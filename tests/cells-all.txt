@@ -91,6 +91,7 @@ tests/gate-construct-pane-keys.sh
 tests/gate-construct-pixels.sh
 tests/gate-construct-placed.sh
 tests/gate-construct-pull.sh
+tests/gate-construct-screens.sh
 tests/gate-construct-screenshot.sh
 tests/gate-construct-walk.sh
 tests/gate-construct-windows.sh
@@ -117,6 +118,7 @@ tests/gate-launcher-click.sh
 tests/gate-launcher-mc.sh
 tests/gate-leak-selftest.sh
 tests/gate-leak.sh
+tests/gate-link.sh
 tests/gate-live-check.sh
 tests/gate-looks-move.sh
 tests/gate-mc-column.sh
@@ -126,6 +128,7 @@ tests/gate-mc-morning.sh
 tests/gate-mc-paths.sh
 tests/gate-mc-remote.sh
 tests/gate-mc-scale.sh
+tests/gate-mc-screens.sh
 tests/gate-mc-sofa.sh
 tests/gate-one-cube.sh
 tests/gate-package-deps.sh

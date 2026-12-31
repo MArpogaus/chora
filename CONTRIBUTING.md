@@ -58,11 +58,13 @@ One line per module of `crates/chora-kit/src`: what lives there, and when to use
 - `wobbly`: the model of wobbly windows, a spring grid.
 - `words`: the word tables and `Language` (D102, D105); use them for every word on the screen.
 - `xdg`: the XDG base directories, where empty and relative values do not count; the runtime and cache directories are `chora_scene::paths` (D101).
+- `zoom`: how many times its own size a look draws, for the text size of the person: what fits an output, and the way between its units and pixels.
 
 One line per module of `crates/chora-kit/src/wm`, the window bookkeeping of a look, without IO (D99):
 
 - `book`: which windows are the look's: the claim filter, adopt and forget as proposals, the give to another window manager, phase events, and the pass-on of a reserved surface.
 - `focus`: the keyboard focus of a look (D107); which window is next, the look says.
+- `lodging`: windows whose screen went, until it is back, and the monitors by their serial number; the look says what a place is.
 - `open`: the list of open menus, popups, dialogs, sheets and launchers; use it for Escape and for what a drag shuts (D108).
 - `resize`: the size of a window that the pointer pulls at its edges, and when the client gets the next one.
 - `state`: the typed answer of `state.get`; every look answers the same keys.
@@ -213,9 +215,6 @@ print lints for its crate or module, for example `choractl` and the
 plugins, which log to stderr. Use `unwrap_or_else(PoisonError::into_inner)`
 for a lock.
 
-`services/voice` and `choractl` still allow `unwrap_used` and `expect_used`
-for the whole crate, until a later change removes the remaining calls.
-
 ### Coverage
 
 The `coverage` job of CI runs the tests with
@@ -247,7 +246,7 @@ them, these tests fail.
 
 All testing runs headless: `chora --headless OUTPUTS -- STARTUP` runs a
 whole session on virtual outputs, without a host display, GPU or seat.
-OUTPUTS is `WxH[@SCALE][+X+Y]`, comma separated, for example
+OUTPUTS is `WxH[@SCALE][+X+Y][#SERIAL]`, comma separated, for example
 `1280x800@1.5,1920x1080+1280+0`; the outputs are `HEADLESS-1`,
 `HEADLESS-2` and so on. Input comes only from `input.inject`. Captures
 render the same scene as the frame loop, in a separate pass. `choractl
@@ -316,6 +315,11 @@ sway, foot, grim, jq and pgrep.
 tests/xp.sh target/debug
 ```
 
+Two programs look for faults that no step names, for hours and never in
+CI: `tests/soak.py LOOK` does random acts of a person and measures what
+grows, and `tests/walk.py LOOK` does random changes of the screens,
+restarts and locks, and shrinks what it finds to the fewest steps.
+
 `tests/agent.sh` checks the agent interface: grants, captures, input
 injection, screencopy, views, assets, reserves, programs and the MCP tools
 through `tests/mcp-client.py`. It needs swaylock and python3 in addition.
@@ -340,7 +344,7 @@ contracts (`tests/gate-acts.sh`: acts per look with the invariants of
 `tests/acts/known-red.toml`),
 `tests/last-words.sh` and the cube gate
 of the construct, one log per step
-in a run directory. `tests/gate-watchdog-starved.sh` is not a step: it
+in a run directory. The step `watchdog-starved`
 loads every CPU for half a minute, so run it alone. A
 step fails on a non-zero exit code, on a line that starts with `FAIL:` or
 `MISMATCH`, or on `test result: FAILED`. `--only STEP,...` runs some steps
@@ -357,8 +361,8 @@ lock of `tests/gate-lock.sh`, `${XDG_RUNTIME_DIR:-/tmp}/chora-gate.lock`,
 and a second gate prints `waits for` and waits. The scripts that the
 gate runs share its lock.
 
-The workflow `gates.yaml` runs the same steps on every push, spread over
-machines by look, on Fedora 44. dev takes a commit whose run there is
+The workflow `gates.yaml` runs the gates of the looks on a push to dev, main
+or `ccr-*` and on a pull request, on Fedora 44. dev takes a commit whose run there is
 green. `tests/fedora.sh COMMAND` runs a command in that container on this
 machine, with podman or docker, so that a red gate can be seen again:
 
@@ -374,16 +378,14 @@ the step when a listed text did not fire. `--keep-going` runs every selected
 step and lists every red at the end.
 
 The gate checks the tools of its steps at the start: a fuzzel of at least
-1.11 in `CHORA_TOOLS_BIN` (default `$HOME/.local/bin`, where `setup.sh`
-puts it) goes first on `PATH`; with none the gate prints one line and
+1.11 in `CHORA_TOOLS_BIN` (default `$HOME/.local/bin`) goes first on `PATH`; with none the gate prints one line and
 exits 1 before any step runs, unless `--allow-skip STEP` names a step that
 may be SKIP.
 
 The other gate scripts `tests/gate-*.sh` take the binaries from
 `target/debug`, or from the directory in `BIN`. Their EXIT trap ends
 every program that they started, also one that a gate stopped with
-`SIGSTOP`; `tests/gate-lib-selftest.sh`, the first step of the merge
-gate, proves it. The list of the scripts
+`SIGSTOP`; `tests/gate-lib-selftest.sh`, the step `gate-lib`, proves it. The list of the scripts
 that CI runs is `.github/workflows/ci.yaml`, and its `dnf install` line
 names the packages that they need. A script without its tools answers
 `SKIP`. `tests/gate-0.9-daily.sh` and `tests/gate-0.9-hardware.sh` run by

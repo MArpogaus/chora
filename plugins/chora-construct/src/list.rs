@@ -37,7 +37,8 @@ impl Construct {
 
     /// All windows (F29): the panes first, then the windows of any
     /// owner that have no pane, but not the launcher's own window. A pane
-    /// behind the resting front face of the cube is `covered`.
+    /// behind the resting front face of the cube is `covered`, and one seen
+    /// from its back, which is not drawn, is `aside`.
     pub(crate) fn windows(&mut self) -> Result<Vec<Entry>, ClientError> {
         self.windows_from(&self.pose.clone())
     }
@@ -45,7 +46,8 @@ impl Construct {
     /// The windows as [`Self::windows`] has them, in sight or not from `pose`.
     pub(crate) fn windows_from(&mut self, pose: &Pose) -> Result<Vec<Entry>, ClientError> {
         let nodes = self.rt.conn.query("kind:surface")?;
-        let far = self.radius();
+        let (far, eye) = (self.radius(), [pose.x, pose.z]);
+        let back = |p: &super::Pane| self.overview.is_none() && space::shows_back(eye, p.at, p.yaw);
         let mut out: Vec<Entry> = (self.panes.iter())
             .filter_map(|p| {
                 let surface = p.window()?;
@@ -57,7 +59,10 @@ impl Construct {
                     pane: if self.cube.as_ref().is_some_and(|c| c.covers(pose, p.at)) {
                         "covered"
                     } else {
-                        space::sight(&self.lens, pose, p.spot(), far)
+                        match space::sight(&self.lens, pose, p.spot(), far) {
+                            "shown" if back(p) => "aside",
+                            sight => sight,
+                        }
                     },
                     size: None,
                 })
@@ -341,9 +346,9 @@ impl Construct {
     /// A window that is free again, or that another window manager gives
     /// to the construct (D55). The flavor takes both; an overlay only a
     /// window given to it, so that it never takes a window on its own
-    /// (F30). A window given always gets its pane, and the camera flies
-    /// to it, so that it has the keyboard, unless the user is in a window
-    /// already (`fly`; off, the camera stays, for a window that comes with
+    /// (F30). A window given, or left by a cube that closed, always gets
+    /// its pane, and the camera flies to one that is given, so that it has
+    /// the keyboard, unless the user is in a window already (`fly`; off, the camera stays, for a window that comes with
     /// a drag, which places it, so that it takes no seat of a cylinder on
     /// its own; and for one that comes back as its window manager ended,
     /// `returning`). It owns such a window, and its leave frees it again.
@@ -369,8 +374,15 @@ impl Construct {
         }
         let label = info.app_id.or(info.title).unwrap_or_default();
         self.forget(surface)?;
-        self.adopt(surface, &label, file.as_ref(), Hold::Own, handed)?;
         let returns = self.returning.remove(surface);
+        let comes = handed || returns;
+        self.adopt(
+            surface,
+            &label,
+            file.as_ref(),
+            Hold::Own,
+            comes || !self.overlay,
+        )?;
         if fly && !returns && handed && takes_the_camera(inside.as_deref()) {
             self.fly_to_window(surface)?;
         }

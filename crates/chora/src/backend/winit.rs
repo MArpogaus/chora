@@ -242,13 +242,7 @@ fn render_frame(state: &mut State, output: &Output) -> Result<bool, String> {
     let damage = {
         let (renderer, mut framebuffer) =
             backend.graphics.bind().map_err(|e| format!("bind: {e}"))?;
-        let mut parts = render::Parts {
-            scene,
-            windows,
-            assets,
-            lock: lock.as_ref(),
-            depth: 0,
-        };
+        let mut parts = render::Parts::new(scene, windows, assets, lock.as_ref());
         let elements = render::output_elements(&mut parts, renderer, output, &view);
         let result = backend
             .damage_tracker

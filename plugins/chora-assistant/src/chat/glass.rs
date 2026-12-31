@@ -376,8 +376,13 @@ fn corners([x, y, w, h]: [f64; 4], [a, b, c, d]: [f64; 4], fill: [f64; 4]) -> St
 }
 
 /// The keys and the words of the key line, left and right, and the node
-/// that a click on each takes.
-fn key_line(language: Language) -> [(Vec<String>, String, Option<&'static str>); 3] {
+/// that a click on each takes; no keys while the field has no `keyboard`,
+/// as they go to the look or a window then.
+fn key_line(
+    language: Language,
+    keyboard: bool,
+) -> [(Vec<String>, String, Option<&'static str>); 3] {
+    let caps = |key| if keyboard { caps(key) } else { Vec::new() };
     [
         (caps("Return"), Word::Send.text(language).to_owned(), None),
         (
@@ -509,7 +514,7 @@ impl Session {
             let top = room_top + 40.0 * f64::from(n);
             body += &Line::new(entry, Type::Text, column.m.text).at([PAD, top + 8.0], false);
         }
-        let (keys, mut hits) = glass_keys(&column, language);
+        let (keys, mut hits) = glass_keys(&column, language, self.keyboard);
         hits.extend(column.turns(self.place.hides(), language, hint));
         body += &keys;
         let mut picture = Picture::new(w, h).svg(body);
@@ -595,22 +600,27 @@ fn who_lines(theme: &Theme, who: &str, room: f64) -> Vec<String> {
 }
 
 /// The key line at the bottom of the column, and the nodes that take a
-/// click on its words: id, rect and words.
-fn glass_keys(column: &Column<'_>, language: Language) -> (String, Vec<Hit>) {
+/// click on its words: id, rect and words. A word that neither a key nor a
+/// click does is left out.
+fn glass_keys(column: &Column<'_>, language: Language, keyboard: bool) -> (String, Vec<Hit>) {
     let m = &column.m;
     let top = column.h - KEY_LINE + 4.0;
     let mut svg = String::new();
     let mut hits = Vec::new();
-    let line = key_line(language);
+    let line = key_line(language, keyboard);
     let mut x = PAD;
+    let gap = if keyboard { 6.0 } else { 0.0 };
     let place = |keys: &[String], word: &str, at: f64, svg: &mut String| -> f64 {
         let (caps_svg, caps_w) = keycaps(column.theme, keys, [at, top], m);
         *svg += &caps_svg;
         let label = Line::new(word, Type::Small, m.muted);
-        *svg += &label.at([at + caps_w + 6.0, top + 2.0], false);
-        caps_w + 6.0 + label.width(column.theme)
+        *svg += &label.at([at + caps_w + gap, top + 2.0], false);
+        caps_w + gap + label.width(column.theme)
     };
-    for (keys, word, id) in &line[..2] {
+    for (keys, word, id) in line[..2]
+        .iter()
+        .filter(|(_, _, id)| keyboard || id.is_some())
+    {
         let width = place(keys, word, x, &mut svg);
         if let Some(id) = id {
             hits.push((*id, hit([x, top, width]), word.clone()));
@@ -620,7 +630,7 @@ fn glass_keys(column: &Column<'_>, language: Language) -> (String, Vec<Hit>) {
     let (keys, word, id) = &line[2];
     let right_w = {
         let caps_w = crate::glass::keycaps_width(column.theme, keys, m);
-        caps_w + 6.0 + Line::new(word, Type::Small, m.muted).width(column.theme)
+        caps_w + gap + Line::new(word, Type::Small, m.muted).width(column.theme)
     };
     let right = column.w - PAD - right_w.ceil();
     place(keys, word, right, &mut svg);
@@ -713,10 +723,19 @@ mod tests {
 
     #[test]
     fn the_key_line_names_return_ctrl_period_and_esc() {
-        let line = key_line(Language::En);
+        let line = key_line(Language::En, true);
         assert_eq!(line[0].0, ["Enter"]);
         assert_eq!(line[1].0, ["Ctrl", "."]);
         assert_eq!(line[2].0, ["Esc"]);
+        assert_eq!((line[1].2, line[2].2), (Some(STOP), Some(CLOSE)));
+    }
+
+    /// A click beside the chat gives the keys to the look: `Esc Close`
+    /// stood there, and Escape closed nothing.
+    #[test]
+    fn the_key_line_names_no_key_that_the_field_does_not_get() {
+        let line = key_line(Language::En, false);
+        assert!(line.iter().all(|(keys, ..)| keys.is_empty()), "{line:?}");
         assert_eq!((line[1].2, line[2].2), (Some(STOP), Some(CLOSE)));
     }
 
@@ -742,6 +761,7 @@ mod tests {
                 ring: None,
                 dark: false,
                 scale: 1,
+                percent: 100,
                 card: None,
                 lift: 0,
             };
@@ -868,6 +888,7 @@ mod tests {
             ring: None,
             dark: false,
             scale: 1,
+            percent: 100,
             card: None,
             lift: 0,
         }

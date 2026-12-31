@@ -34,10 +34,13 @@ fn terminals(program: &str) -> chora_kit::rows::Terminals {
 fn a_second_key_finds_the_change_of_the_first() {
     let (mut tiling, _) = open_card("card-quick");
     tiling.scheme = Scheme::Ink;
-    for key in ["Left", "Right", "Down", "Down", "Right", "Left"] {
+    for key in [
+        "Left", "Right", "Down", "Right", "Down", "Down", "Right", "Left",
+    ] {
         tiling.card_key(key).unwrap();
     }
     assert_eq!(saved(&tiling).appearance.dark, Some(true));
+    assert_eq!(saved(&tiling).appearance.text_size, Some(125));
     assert_eq!(saved(&tiling).clock.hours, Some(24));
 }
 
@@ -48,13 +51,31 @@ fn the_keys_of_the_card_change_the_settings_of_the_system() {
     tiling.scheme = Scheme::Ink;
     tiling.card_key("Left").unwrap();
     assert_eq!(saved(&tiling).appearance.dark, Some(false));
-    for key in ["Down", "Down", "Right", "Down", "Right"] {
+    for key in ["Down", "Down", "Down", "Right", "Down", "Right"] {
         tiling.card_key(key).unwrap();
     }
     assert_eq!(saved(&tiling).clock.hours, Some(12));
     assert_eq!(saved(&tiling).effects.motion, Some(false));
     tiling.card_key("Escape").unwrap();
     assert!(!tiling.card_open() && tiling.card.is_none());
+}
+
+/// The person made the file of the system read-only: a choice changes
+/// nothing in it, and a notice says so.
+#[test]
+fn a_choice_that_a_read_only_file_refuses_is_told() {
+    let (mut tiling, log) = open_card("card-read-only");
+    tiling.scheme = Scheme::Ink;
+    let file = tiling.settings.file().with_file_name("settings.yaml");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "# mine\n").unwrap();
+    let mut mode = std::fs::metadata(&file).unwrap().permissions();
+    mode.set_readonly(true);
+    std::fs::set_permissions(&file, mode).unwrap();
+    tiling.card_key("Left").unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "# mine\n");
+    let told = format!("{:?}", log.lock().unwrap());
+    assert!(told.contains("Setting not saved"), "{told}");
 }
 
 /// A press on a half of a track takes its word, a drag changes no choice,
@@ -103,6 +124,7 @@ fn the_word_beside_the_slider_mutes() {
         let shown = Shown {
             now: Now {
                 dark: true,
+                text: 100,
                 twelve: false,
                 motion: true,
                 sound,
@@ -193,6 +215,7 @@ fn a_change_of_the_theme_recolours_every_node() {
     let shown = Shown {
         now: Now {
             dark: false,
+            text: 100,
             twelve: false,
             motion: true,
             sound: Some(Reading::Level(Volume {
@@ -254,6 +277,7 @@ fn the_thumbs_and_the_knob_stand_where_the_state_is() {
     };
     let now = Now {
         dark: false,
+        text: 100,
         twelve: true,
         motion: true,
         sound: sound(100, false),
@@ -289,6 +313,7 @@ fn the_terminal_row_shows_its_name_and_the_steps_that_there_are() {
         let shown = Shown {
             now: Now {
                 dark: true,
+                text: 100,
                 twelve: false,
                 motion: true,
                 sound: None,
@@ -299,7 +324,7 @@ fn the_terminal_row_shows_its_name_and_the_steps_that_there_are() {
             colors: &colors,
             language: Language::En,
         };
-        let updates = steps(&shown);
+        let updates = steps(Row::Terminal, &shown);
         let props = |name: &str| {
             let id = part(Row::Terminal, name);
             let found = updates.iter().find_map(|command| match command {
@@ -314,4 +339,57 @@ fn the_terminal_row_shows_its_name_and_the_steps_that_there_are() {
     let named = |name: &str| Some(name.to_owned());
     assert_eq!(of("foot"), (named("Foot"), [false, true].map(Some)));
     assert_eq!(of("kitty"), (named("Kitty"), [true, false].map(Some)));
+}
+
+/// The scale of the last card that tiling created on the fake core.
+fn scale_of(log: &chora_kit::testing::Log) -> Option<f64> {
+    let log = log.lock().unwrap();
+    let applied = (log.iter().rev()).filter_map(|line| line.strip_prefix("scene.apply "));
+    let mut commands = applied.filter_map(|params| {
+        let params: serde_json::Value = serde_json::from_str(params).ok()?;
+        serde_json::from_value::<Vec<Command>>(params["commands"].clone()).ok()
+    });
+    commands.find_map(|commands| {
+        commands.into_iter().find_map(|command| match command {
+            Command::Create { id, props, .. } if id == CARD => {
+                let place = props.transform.unwrap_or_default();
+                place.scale_2d().map(|(scale, _)| scale)
+            }
+            _ => None,
+        })
+    })
+}
+
+/// The text size of the person grows the card and all that is in it; the
+/// open card takes a new one at once, and on a small output it takes what
+/// fits.
+#[test]
+fn the_card_shows_in_the_text_size_of_the_person() {
+    let (mut tiling, log) = open_card("card-size");
+    assert_eq!(scale_of(&log), Some(1.0));
+    let file = tiling.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut tiling, &file, "appearance.text_size", 125);
+    assert!(tiling.card_open());
+    assert_eq!(scale_of(&log), Some(1.25));
+    chora_kit::testing::set_system(&mut tiling, &file, "appearance.text_size", 150);
+    let fits = 720.0 / keys::needs(size())[1];
+    assert_eq!(scale_of(&log), Some(fits));
+    assert!(fits > 1.25 && fits < 1.5, "{fits}");
+}
+
+/// The open card stands in the middle of an output that has another size,
+/// in the same text size and with its mark.
+#[test]
+fn the_card_drawn_again_stands_in_an_output_of_another_size() {
+    let (mut tiling, log) = open_card("card-room");
+    tiling.card_key("Down").unwrap();
+    let marked = tiling.card.as_ref().unwrap().list.marked();
+    log.lock().unwrap().clear();
+    tiling.redraw_sheets().unwrap();
+    assert_eq!(scale_of(&log), None, "the same room: only paint");
+    let area = [0, 0, 1920, 1080];
+    tiling.wm.set_output("X", area, area);
+    tiling.redraw_sheets().unwrap();
+    assert_eq!(scale_of(&log), Some(1.0));
+    assert_eq!(tiling.card.as_ref().unwrap().list.marked(), marked);
 }

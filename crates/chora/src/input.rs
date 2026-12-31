@@ -716,16 +716,24 @@ pub fn move_pointer(state: &mut State, layout: Point<f64, Logical>, time: InputT
     let pointer = state.pointer();
     let under =
         under.filter(|(surface, _)| !state.client_drag || state.takes_part_in_drags(surface));
-    pointer.motion(
-        state,
-        under.clone(),
-        &MotionEvent {
-            location: spot.scene,
-            serial: SERIAL_COUNTER.next_serial(),
-            time,
-        },
-    );
-    pointer.frame(state);
+    let told = under.clone().map(|(s, at)| (s, spot.scene - at));
+    let focused = pointer.current_focus();
+    let same = !pointer.is_grabbed()
+        && focused.as_ref() == told.as_ref().map(|(s, _)| s)
+        && told == state.pointer_told;
+    if moved || !same {
+        state.pointer_told = told;
+        pointer.motion(
+            state,
+            under.clone(),
+            &MotionEvent {
+                location: spot.scene,
+                serial: SERIAL_COUNTER.next_serial(),
+                time,
+            },
+        );
+        pointer.frame(state);
+    }
     if let Some((surface, location)) = under.filter(|(s, _)| state.focused_or_unnamed(s)) {
         activate_constraint(&pointer, &surface, spot.scene - location);
     }
@@ -1628,6 +1636,67 @@ pub(crate) mod tests {
         }
     }
 
+    /// A look counts time with animations, and each step told the window
+    /// under a resting pointer its place anew: a film never hid its buttons,
+    /// and a program woke up 60 times a second. A window that moves under the
+    /// pointer still hears it.
+    #[test]
+    fn a_resting_pointer_over_a_window_at_rest_tells_nothing() {
+        let (mut core, mut wayland, window, mut wm, _xp) = window_and_menu();
+        wayland.attach(&mut core, &window, (400, 400));
+        move_to(&mut core, 300.0, 300.0);
+        wayland.roundtrip(&mut core);
+        assert!(!wayland.take_pointer_events().is_empty(), "it is over it");
+        let mut hears = |core: &mut Core| {
+            core.state.refresh_pointer();
+            wayland.roundtrip(core);
+            wayland.take_pointer_events().len()
+        };
+        assert_eq!([hears(&mut core), hears(&mut core)], [0, 0]);
+        let moves =
+            json!([{"update": {"id": "s1", "props": {"transform": {"translate": [10, 0]}}}}]);
+        apply(&mut wm, &mut core, &moves);
+        assert!(hears(&mut core) > 0, "the window moved");
+        assert_eq!(hears(&mut core), 0);
+    }
+
+    /// A drag that starts under a resting pointer hears at once where it is,
+    /// and a window that comes under the pointer gets it for the first click.
+    #[test]
+    fn a_resting_pointer_still_tells_a_drag_and_a_new_window() {
+        use crate::testing::wayland::PointerEvent;
+        let (mut core, mut wayland, window, mut wm, _xp) = window_and_menu();
+        wayland.attach(&mut core, &window, (400, 400));
+        let above = wayland.toplevel(&mut core, "above");
+        let attach = json!([{"attach": {"surface": "s2", "parent": "root"}}]);
+        apply(&mut wm, &mut core, &attach);
+        wayland.attach(&mut core, &above, (400, 400));
+        move_to(&mut core, 300.0, 300.0);
+        wayland.roundtrip(&mut core);
+        wayland.take_pointer_events();
+        wayland.destroy(&mut core, &above);
+        core.state.refresh_pointer();
+        wayland.roundtrip(&mut core);
+        let entered = wayland.take_pointer_events();
+        let below = PointerEvent::Enter {
+            surface: wayland_client::Proxy::id(&window.surface),
+            at: (300.0, 300.0),
+        };
+        assert!(entered.contains(&below), "{entered:?}");
+        click(&mut core, true);
+        wayland.roundtrip(&mut core);
+        let pressed = wayland.take_pointer_events();
+        let Some(PointerEvent::Button { serial, .. }) = pressed.last() else {
+            panic!("the window below gets the press: {pressed:?}");
+        };
+        wayland.start_drag(&mut core, &window, *serial);
+        wayland.take_dnd_events();
+        core.state.refresh_pointer();
+        wayland.roundtrip(&mut core);
+        let heard = wayland.take_dnd_events();
+        assert!(!heard.is_empty(), "the drag knows no place");
+    }
+
     /// The lone tap of Super belongs to a look, and the window still knows
     /// whether Super is down: a program that starts with Super held gets
     /// no Super+letter after the release.
@@ -1723,6 +1792,54 @@ pub(crate) mod tests {
                 ["Super+question pressed", "Super+question released"],
                 "{layout}"
             );
+        }
+    }
+
+    /// A look lists the keys of a US keyboard for its swallow. The keys that
+    /// a German one has beside them, also the dead ones, go to it by their
+    /// own names with the same modifiers, and none to the window. With
+    /// other modifiers, or with a swallow of nobody, the window has them.
+    #[test]
+    fn a_swallow_holds_the_keys_that_only_the_keyboard_in_use_has() {
+        const O_UMLAUT: u32 = 39;
+        const ACUTE: u32 = 13;
+        const LESS: u32 = 86;
+        let (mut core, mut wayland, _window, _wm, mut xp) = window_and_menu();
+        let german = smithay::input::keyboard::XkbConfig {
+            layout: "de",
+            ..Default::default()
+        };
+        let keyboard = core.state.keyboard();
+        (keyboard.set_xkb_config(&mut core.state, german)).expect("the German layout");
+        let mut chord = |core: &mut Core, wayland: &mut Wayland, held: u32, key: u32| {
+            press(core, held, true);
+            wayland.roundtrip(core);
+            let before = wayland.key_serials().len();
+            tap(core, key);
+            wayland.roundtrip(core);
+            let window = wayland.key_serials().len() > before;
+            press(core, held, false);
+            (key_stream(&mut xp, core).first().cloned(), window)
+        };
+        let got = chord(&mut core, &mut wayland, SUPER, O_UMLAUT);
+        assert_eq!(got, (None, true), "nobody swallows");
+        let mut look = core.named("look");
+        look.ok(&mut core, "events.subscribe", json!({"events": []}));
+        let swallow = json!({"binding": "Super+q", "swallow": true});
+        look.ok(&mut core, "input.grab", swallow);
+        for (key, name) in [
+            (O_UMLAUT, "odiaeresis"),
+            (ACUTE, "dead_acute"),
+            (LESS, "less"),
+        ] {
+            let (_, window) = chord(&mut core, &mut wayland, SUPER, key);
+            assert!(!window, "{name} reaches the window");
+            let pressed = format!("Super+{name} pressed");
+            assert_eq!(key_stream(&mut look, &mut core).first(), Some(&pressed));
+        }
+        for (held, key) in [(SUPER, A), (CTRL, O_UMLAUT)] {
+            let (_, window) = chord(&mut core, &mut wayland, held, key);
+            assert!(window, "{held}+{key} is of the window");
         }
     }
 

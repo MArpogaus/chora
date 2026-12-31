@@ -6,7 +6,9 @@
 # The user manager may outlive a login: it forgets the keyboard layout of the
 # login before, whose variant would not fit another layout, and the mouse
 # pointer that the session of xp sets. A chora whose
-# login is over, as after `loginctl terminate-session`, is ended first.
+# login is over, as after `loginctl terminate-session`, is ended first. The wait
+# of systemctl breaks when the session bus ends, which is no end of chora: then
+# the script asks once a second, and looks for the process when no answer comes.
 # Usage: chora-session [FLAVOR]   (default: tiling)
 set -eu
 
@@ -17,6 +19,14 @@ end_session() {
     systemctl --user unset-environment WAYLAND_DISPLAY CHORA_SOCKET DISPLAY \
         CHORA_FLAVOR_DIR CHORA_SHARED_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
         XCURSOR_THEME
+}
+
+chora_runs() {
+    case $(systemctl --user is-active "chora@$flavor.service" 2>/dev/null) in
+    active | activating | deactivating | reloading) ;;
+    "") pgrep -u "$(id -u)" -x chora >/dev/null ;;
+    *) return 1 ;;
+    esac
 }
 
 if systemctl --user -q is-active 'chora@*.service'; then
@@ -47,4 +57,5 @@ if command -v dbus-update-activation-environment >/dev/null; then
 fi
 
 systemctl --user --wait start "chora@$flavor.service" || true
+while chora_runs; do sleep 1; done
 end_session
