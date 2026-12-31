@@ -3435,6 +3435,63 @@ echo "Volume: 0.40""#;
         assert_eq!(told, ["Volume 40%", "No sound", "Volume 40%"]);
     }
 
+    /// A question that tiling does not answer once takes no right number away,
+    /// and is asked again soon, not after 30 seconds.
+    #[test]
+    fn tags_without_an_answer_stay_and_are_asked_again() {
+        if !has_jq() {
+            return;
+        }
+        let tags = r#"{"tag": 1, "shown": true, "occupied": true, "urgent": false}"#;
+        let answer =
+            format!(r#"{{"outputs": [{{"name": "A", "focused": true, "tags": [{tags}]}}]}}"#);
+        let one = r#"{"text":"1","class":["current"]}"#;
+        for (name, fails, old, new) in [("once", 1, "", one), ("gone", 9, "right", "right")] {
+            let choractl = format!(
+                "echo asked >>\"$(dirname \"$0\")/asked\"\n\
+                 [ \"$(grep -c asked \"$(dirname \"$0\")/asked\")\" -gt {fails} ] || exit 1\necho '{answer}'"
+            );
+            let bin = bin(&format!("tags-{name}"), true, &[("choractl", &choractl)]);
+            for tool in ["mv", "grep"] {
+                std::os::unix::fs::symlink(format!("/bin/{tool}"), bin.join(tool)).expect("a link");
+            }
+            std::fs::write(bin.join("tags-A"), old).expect("the file of before");
+            let mut script = command(&bin, "tags.sh", &[], "C");
+            script
+                .env("CHORA_PANEL", &*bin)
+                .env("WAYBAR_OUTPUT_NAME", "A");
+            script.output().expect("sh runs");
+            let lines = std::fs::read_to_string(bin.join("tags-A")).expect("the lines");
+            assert_eq!(lines.lines().next().unwrap_or_default(), new, "{name}");
+        }
+    }
+
+    /// An older waybar (0.9.24) names no output to its modules, which then read
+    /// `tags-`: the numbers of the screen in use are there at its start.
+    #[test]
+    fn an_old_waybar_that_names_no_output_has_its_tags() {
+        if !has_jq() {
+            return;
+        }
+        let waybar = r#"cat "$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME""#;
+        let bin = bin("old", true, &[("choractl", CHORACTL), ("waybar", waybar)]);
+        std::os::unix::fs::symlink("/bin/mv", bin.join("mv")).expect("a link");
+        outputs(&bin, &["A"], &["A"]);
+        let tags = r#"{"tag": 1, "shown": true, "occupied": true, "urgent": false}"#;
+        let answer =
+            format!(r#"{{"outputs": [{{"name": "A", "focused": true, "tags": [{tags}]}}]}}"#);
+        std::fs::write(bin.join("tiling"), answer).expect("tiling");
+        let dir = waybar_dir();
+        let read = printed(&run(
+            &bin,
+            "waybar.sh",
+            &[dir.to_str().expect("a path")],
+            "C",
+        ));
+        let first = read.lines().next().unwrap_or_default();
+        assert_eq!(first, r#"{"text":"1","class":["current"]}"#);
+    }
+
     /// While no answer comes the script asks again, but not when the waybar
     /// that ran it is gone.
     #[test]
