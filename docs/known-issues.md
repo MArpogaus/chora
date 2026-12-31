@@ -35,6 +35,7 @@ BLOCK
 MINOR
 - ti-11: after changing appearance.dark, running foreign programs keep the old palette (the protocol gives chora no way to tell them).
 - ti-12: there is no focus-left/right key; Super+Right switches the tag and Super+l widens the master (by design). Super+j and Super+k move the focus, Alt+Tab goes to the last used window; the key list names them first.
+- A screen that goes can break waybar 0.15.0: most often it crashes, and its unit starts it again after a second; sometimes it hangs, and a screen that comes later has no bar. `systemctl --user restart chora-tiling-waybar.service` brings the bar back.
 - ti-31: the Apps launcher (fuzzel) shows an empty list, not "Nothing found", while the typed text matches no row; the row "Nothing found for ..." shows after Return. fuzzel (1.9.2 here, 1.11 for the mouse) has no option for a text of an empty list, and the list is drawn by fuzzel alone, so the shipped config cannot change it. Open: it needs a feature of fuzzel or a launcher of our own.
 - ti-25: stale or torn buffers after a re-tile; the launcher shows raw .desktop text; a floated window can land half off-screen.
 - ti-9, ti-10 (unverified: no check in the ledger since rc 3): key list is 692 px high; key list is translucent over seams.
