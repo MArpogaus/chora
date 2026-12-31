@@ -15,7 +15,7 @@ use crate::{
     helper::Helper,
     notice::{self, Notice, Urgency},
     runtime::{Plugin, follow_system},
-    settings::unsaved,
+    settings::tell_unsaved,
     system,
     terminal::{self, Terminal},
     volume::{self, Mixer, Reading},
@@ -285,11 +285,9 @@ impl Change {
             Self::Hears(on) => hear(&mut look.runtime().conn, on),
             Self::Setting(key, value) => {
                 let store = look.settings().ok_or("the look has no settings")?;
-                let value = store.set_system(key, value).map_err(|err| {
-                    unsaved::tell(look.runtime(), &err);
-                    err.message
-                })?;
-                look.runtime().unsaved = None;
+                let saved = store.set_system(key, value);
+                tell_unsaved(look.runtime(), &saved);
+                let value = saved.map_err(|err| err.message)?;
                 let event = system::changed_event(key, &value);
                 let told = look.runtime().conn.call::<_, Value>("events.emit", event);
                 follow_system(look);

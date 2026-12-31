@@ -217,6 +217,8 @@ struct Notify {
     values: Values,
     icons: Icons,
     bus: Option<Bus>,
+    /// When a server whose bus ended asks for the new one.
+    rejoin: Option<Instant>,
     ids: Ids,
     pending: Vec<Request>,
     queue: Queue,
@@ -476,6 +478,7 @@ impl Notify {
             values,
             icons: Icons::new(icons::THEMES),
             bus,
+            rejoin: None,
             ids,
             pending: Vec::new(),
             card: None,
@@ -550,6 +553,28 @@ impl Notify {
         let poll = now + card::POLL;
         let due = self.queue.due().map_or(poll, |due| due.min(poll));
         self.leaving.map_or(due, |at| at.min(due))
+    }
+
+    /// Takes the name again when the session bus ended and came back, asked
+    /// for with `join` once a second: else each program would lose its
+    /// notices until the log out. Another server that was faster keeps it.
+    fn follow_bus(&mut self, now: Instant, join: impl FnOnce(Ids) -> Result<Bus, StartError>) {
+        let waits = self.rejoin.is_some_and(|at| now < at);
+        if waits || !self.bus.as_ref().is_some_and(Bus::is_lost) {
+            return;
+        }
+        match join(self.ids.clone()) {
+            Ok(bus) => {
+                crate::log::log_warn!("the session bus came back");
+                self.bus = Some(bus);
+                self.rejoin = None;
+            }
+            Err(err @ StartError::Taken) => {
+                crate::log::log_warn!("{err}, which stays its owner; only the plugins are served");
+                self.bus = None;
+            }
+            Err(StartError::Failed(_)) => self.rejoin = Some(now + Duration::from_secs(1)),
+        }
     }
 
     /// Takes the calls of the clients and closes an expired card.
@@ -800,6 +825,7 @@ fn serve(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         {
             runtime::dispatch(&mut notify, event)?;
         }
+        notify.follow_bus(clock::now(), Bus::start);
         notify.step(clock::now())?;
     }
 }
@@ -816,7 +842,7 @@ fn load_assets(dir: &Path, cache: &Path) -> Result<(Theme, Values), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bus::tests::{KillOnDrop, connect, private_bus};
+    use crate::bus::tests::{KillOnDrop, bus_at, connect, private_bus};
     use std::sync::{Arc, Mutex};
 
     fn cache(test: &str) -> chora_kit::testing::TempDir {
@@ -979,6 +1005,39 @@ mod tests {
         assert!(bus.is_ok(), "the name is free");
         let notify = on_fake_core(tag, bus, ids);
         Some((notify, daemon))
+    }
+
+    /// The session bus ends and comes back at the same address: a program
+    /// reaches the server again, and the count of the ids goes on.
+    #[test]
+    fn a_bus_that_comes_back_gets_its_server_back() {
+        let dir = cache("bus-back");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = format!("unix:path={}", dir.join("bus").display());
+        let Some((_, daemon)) = bus_at(&at) else {
+            return;
+        };
+        let ids = Ids::default();
+        let bus = Bus::on(connect(&at), ids.clone());
+        let mut notify = on_fake_core("bus-back-notify", bus, ids);
+        let joins = |ids| Bus::on(connect(&at), ids);
+        notify.follow_bus(clock::now(), |_| panic!("the bus is there"));
+        drop(daemon);
+        let end = Instant::now() + Duration::from_secs(10);
+        while !notify.bus.as_ref().unwrap().is_lost() {
+            assert!(Instant::now() < end, "the end of the bus is not seen");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let now = clock::now();
+        notify.follow_bus(now, |_| Err(StartError::Failed("no bus".into())));
+        notify.follow_bus(now, |_| panic!("asked twice within a second"));
+        std::fs::remove_file(dir.join("bus")).unwrap();
+        let (_, _daemon) = bus_at(&at).unwrap();
+        notify.follow_bus(now + Duration::from_secs(1), joins);
+        assert!(!notify.bus.as_ref().unwrap().is_lost());
+        let other = Bus::on(connect(&at), Ids::default());
+        assert_eq!(other.err(), Some(StartError::Taken), "the name is taken");
     }
 
     /// Another server owns the name on the bus, as mako when its

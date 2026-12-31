@@ -2,10 +2,14 @@
 
 use crate::session::Key;
 
-use xkbcommon::xkb::keysyms::{
-    KEY_BackSpace as BACKSPACE, KEY_Delete as DELETE, KEY_End as END, KEY_Escape as ESCAPE,
-    KEY_Home as HOME, KEY_Insert as INSERT, KEY_KP_Enter as KP_ENTER, KEY_Left as LEFT,
-    KEY_Return as RETURN, KEY_Right as RIGHT, KEY_period as PERIOD,
+use xkbcommon::xkb::{
+    Context,
+    compose::{self, FeedResult, Status, Table},
+    keysyms::{
+        KEY_BackSpace as BACKSPACE, KEY_Delete as DELETE, KEY_End as END, KEY_Escape as ESCAPE,
+        KEY_Home as HOME, KEY_Insert as INSERT, KEY_KP_Enter as KP_ENTER, KEY_Left as LEFT,
+        KEY_Return as RETURN, KEY_Right as RIGHT, KEY_period as PERIOD,
+    },
 };
 
 /// The modifiers that count.
@@ -56,6 +60,52 @@ pub fn decode(sym: u32, mods: Mods, utf8: &str) -> Decoded {
     }
 }
 
+/// The dead keys and the Compose key, by the Compose file of the locale.
+#[derive(Default)]
+pub struct Compose(Option<compose::State>);
+
+impl Compose {
+    /// The compose table of the locale of the session; without one a dead
+    /// key does nothing.
+    #[must_use]
+    pub fn of_session(context: &Context) -> Self {
+        let locale = chora_kit::words::locale("LC_CTYPE").unwrap_or_else(|| "C".into());
+        let table = Table::new_from_locale(context, locale.as_ref(), compose::COMPILE_NO_FLAGS);
+        Self(
+            table
+                .ok()
+                .map(|t| compose::State::new(&t, compose::STATE_NO_FLAGS)),
+        )
+    }
+
+    /// The meaning of a key, as [`decode`], after the keys of a sequence:
+    /// they do nothing until the last one, which is the text of all.
+    pub fn decode(&mut self, sym: u32, mods: Mods, utf8: &str) -> Decoded {
+        let chord = mods.ctrl || mods.alt;
+        let Some(state) = self.0.as_mut().filter(|_| !chord) else {
+            return decode(sym, mods, utf8);
+        };
+        if state.feed(sym.into()) == FeedResult::Ignored {
+            return decode(sym, mods, utf8);
+        }
+        match state.status() {
+            Status::Nothing => decode(sym, mods, utf8),
+            Status::Composed => match state.utf8() {
+                Some(text) => Decoded::Key(Key::Text(text)),
+                None => Decoded::Ignore,
+            },
+            Status::Composing | Status::Cancelled => Decoded::Ignore,
+        }
+    }
+
+    /// Forgets a sequence that has no end, as when the focus leaves.
+    pub fn reset(&mut self) {
+        if let Some(state) = &mut self.0 {
+            state.reset();
+        }
+    }
+}
+
 /// Whether a held key repeats: text and editing do, Enter and Esc do not.
 #[must_use]
 pub fn repeats(key: &Key) -> bool {
@@ -65,6 +115,7 @@ pub fn repeats(key: &Key) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use xkbcommon::xkb;
 
     const NONE: Mods = Mods {
         ctrl: false,
@@ -99,6 +150,32 @@ mod tests {
             decode(PERIOD, NONE, "."),
             Decoded::Key(Key::Text(".".into()))
         );
+    }
+
+    /// The dead key of a German keyboard makes a letter with the next one,
+    /// and with the space bar its own sign. Shift between them ends nothing.
+    #[test]
+    fn a_dead_key_makes_a_letter_with_the_next_one() {
+        const ACUTE: u32 = 0xfe51;
+        const CIRCUMFLEX: u32 = 0xfe52;
+        let text = |text: &str| Decoded::Key(Key::Text(text.into()));
+        let table = Table::new_from_buffer(
+            &Context::new(xkb::CONTEXT_NO_FLAGS),
+            "<dead_acute> <e> : \"é\"\n<dead_circumflex> <space> : \"^\"\n",
+            "de_DE.UTF-8",
+            compose::FORMAT_TEXT_V1,
+            compose::COMPILE_NO_FLAGS,
+        );
+        let state = compose::State::new(&table.expect("a table"), compose::STATE_NO_FLAGS);
+        let mut compose = Compose(Some(state));
+        let mut key = |sym, utf8| compose.decode(sym, NONE, utf8);
+        assert_eq!(key(ACUTE, ""), Decoded::Ignore);
+        assert_eq!(key(0x65, "e"), text("é"));
+        assert_eq!(key(0x65, "e"), text("e"));
+        assert_eq!(key(CIRCUMFLEX, ""), Decoded::Ignore);
+        assert_eq!(key(0xffe1, ""), Decoded::Ignore, "Shift");
+        assert_eq!(key(0x20, " "), text("^"));
+        assert_eq!(key(0xe4, "ä"), text("ä"));
     }
 
     #[test]

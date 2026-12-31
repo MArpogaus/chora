@@ -6,11 +6,14 @@
 #
 # Usage: tests/gate-playbook-tiling.sh
 #   BIN  the directory with the binaries (default: target/debug)
+#   CHORA_CHROMIUM  the Chromium that the person asks for in beat 3 (default: the one of Playwright, else `chromium`)
 set -u
 . "$(dirname "$0")/gate-lib.sh"
 need_bins chora chora-construct chora-mc chora-tiling chora-xp
 need foot
 python3 -I -c 'import PIL, yaml' 2>/dev/null || skip "python3 has no Pillow or PyYAML"
+browsers=${CHORA_CHROMIUM:-/opt/pw-browsers/chromium-*/chrome-linux64/chrome}
+compgen -G "$browsers" >/dev/null || command -v chromium >/dev/null || skip "no Chromium for the browser of beat 3 (CHORA_CHROMIUM)"
 
 log=$(mktemp "${TMPDIR:-/tmp}/gate-playbook-tiling.XXXXXX")
 tmp_dirs+=("$log")

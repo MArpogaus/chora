@@ -538,6 +538,13 @@ impl Mc {
         };
         let before = self.core_focus.take();
         self.core_focus = surface.map(String::from);
+        if let Some(used) = self
+            .core_focus
+            .clone()
+            .filter(|_| before != self.core_focus)
+        {
+            self.used_before = before.clone().map(|before| [used, before]);
+        }
         self.tell_used(before)?;
         if let Some(surface) = self.core_focus.clone() {
             self.follow_window(&surface)?;

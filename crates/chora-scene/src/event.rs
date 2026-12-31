@@ -550,6 +550,10 @@ pub struct ListedOutput {
     /// else the pointer. One screen at most.
     #[serde(default)]
     pub in_use: bool,
+    /// The monitor: its make, model and serial number, the same on every
+    /// connector. None when it does not tell its serial number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monitor: Option<String>,
 }
 
 impl OutputInfo {

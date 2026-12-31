@@ -457,6 +457,8 @@ pub struct Session {
 enum Answered {
     #[default]
     No,
+    /// No, and the question is of the voice agent, not of a helper.
+    NoOfVoice,
     Yes,
 }
 
@@ -730,7 +732,11 @@ impl Session {
     }
 
     fn waiting(&self) -> bool {
-        self.status.state == "question" && self.answered == Answered::No
+        match self.answered {
+            Answered::No => self.status.state == "question",
+            Answered::NoOfVoice => true,
+            Answered::Yes => false,
+        }
     }
 
     /// Whether the helper of the chat runs a prompt that Stop can end: it
@@ -743,6 +749,11 @@ impl Session {
     /// Whether the view is to be drawn again, and the mark taken away.
     pub fn take_dirty(&mut self) -> bool {
         std::mem::take(&mut self.dirty)
+    }
+
+    /// Voice closed its connection: an open chat says so and tries again.
+    pub fn voice_left(&mut self) {
+        self.dirty |= !std::mem::replace(&mut self.offline, true);
     }
 
     /// Whether voice does not answer.
@@ -2278,6 +2289,46 @@ mod tests {
             Some("Typing does not answer."),
             "the card and the hint show in the same frame"
         );
+    }
+
+    /// A question of the voice agent names no helper. The open chat said for
+    /// good that its helper asks, with a Stop for nothing.
+    #[test]
+    fn a_question_of_the_voice_agent_is_none_of_the_helper() {
+        let (mut session, mut out, _log) = setup();
+        let frame = frame(Look::default());
+        session.show(&mut out, Some("atlas"), None, &frame).unwrap();
+        let idle = json!({"name": "atlas", "state": "idle"});
+        session.voice_event(&mut out, "voice.state", &idle);
+        let before = session.header_xp(Language::En);
+        session.question_of(None);
+        session.question_asked();
+        assert_eq!(session.header_xp(Language::En), before);
+        assert!(!session.running(), "nothing to stop");
+        assert!(
+            session.hint(Language::En).is_some(),
+            "typing does not answer"
+        );
+        session.question_ended();
+        assert_eq!(session.header_xp(Language::En), before);
+        assert_eq!(session.hint(Language::En), None);
+    }
+
+    /// The voice agent ended while its helper asked: the chat said for up to
+    /// two minutes that the question waits.
+    #[test]
+    fn an_open_chat_says_at_once_that_voice_is_gone() {
+        let (mut session, mut out, log) = setup();
+        let frame = frame(Look::default());
+        session.show(&mut out, Some("atlas"), None, &frame).unwrap();
+        let asks = json!({"name": "atlas", "state": "question"});
+        session.voice_event(&mut out, "voice.state", &asks);
+        log.borrow_mut().down = true;
+        session.voice_left();
+        assert!(session.offline() && session.take_dirty());
+        assert_eq!(session.shown_state(), None, "the door says no question");
+        let (head, _) = session.header_xp(Language::En);
+        assert_eq!(head, "Cannot reach voice control.");
     }
 
     #[test]

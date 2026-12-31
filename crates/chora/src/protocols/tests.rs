@@ -345,3 +345,36 @@ fn the_candidates_of_an_input_method_keep_clear_of_the_text_cursor() {
         assert_eq!(at(&core), [10, 40], "a longer list goes above");
     }
 }
+
+/// A file that the person opens in a file manager: the program that shows
+/// it starts with the token of the double click, and its new window is one
+/// that they asked for, until they type on. A start by a script while they
+/// pause is not.
+#[test]
+fn a_new_window_is_asked_for_by_the_press_of_the_program_that_opens_it() {
+    for (opened, types_on) in [(true, false), (true, true), (false, false)] {
+        let mut typing = Typing::new();
+        let [press, _] = typing.letter();
+        let token = if opened {
+            typing.editor.mint(&mut typing.core, Some(press))
+        } else {
+            typing.start()
+        };
+        if types_on {
+            typing.letter();
+        }
+        typing.wm.events_now(&mut typing.core);
+        let _window = (typing.chat).activated_toplevel(&mut typing.core, "viewer", &token, false);
+        let events = typing.wm.events_now(&mut typing.core);
+        let new = (events.iter())
+            .map(|event| &event["params"])
+            .find(|params| params["event"] == "surface.created")
+            .expect("the window of the viewer");
+        assert_eq!(new["token"], token);
+        assert_eq!(
+            new["asked"] == true,
+            opened && !types_on,
+            "{opened} {types_on}"
+        );
+    }
+}

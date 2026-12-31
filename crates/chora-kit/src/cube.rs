@@ -183,6 +183,32 @@ pub fn list(conn: &mut Conn, client: &str) -> Result<Listing, ClientError> {
     serde_json::from_value(answer).map_err(ClientError::Json)
 }
 
+/// The cube that went from a window manager, which holds its windows flat
+/// until the client lists the same faces again: the key [`LEFT`] of the
+/// `state.get` of the manager.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Left {
+    /// The client that hosted the cube.
+    pub client: String,
+    /// The virtual outputs of the faces, in turn order.
+    pub faces: Vec<String>,
+}
+
+/// The key of [`Left`] in `state.get`.
+pub const LEFT: &str = "left_cube";
+
+/// Asks the window manager `client` for the cube that went from it; none
+/// for a manager that waits for no cube.
+///
+/// # Errors
+///
+/// The call fails.
+pub fn left(conn: &mut Conn, client: &str) -> Result<Option<Left>, ClientError> {
+    let mut state: Value = conn.call_method(client, "state.get", json!({}))?;
+    Ok(serde_json::from_value(state[LEFT].take()).ok())
+}
+
 /// Asks the cube host `client` to turn.
 ///
 /// # Errors

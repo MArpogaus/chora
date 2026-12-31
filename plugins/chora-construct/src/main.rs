@@ -343,10 +343,15 @@ fn unique(base: &str, taken: impl Fn(&str) -> bool) -> String {
         .unwrap_or_default()
 }
 
+/// The node of the pane of the window `surface`.
+fn window_pane(surface: &str) -> String {
+    format!("construct-pane-{surface}")
+}
+
 impl Pane {
     fn node(&self) -> String {
         match &self.content {
-            Content::Window { .. } => format!("construct-pane-{}", self.source),
+            Content::Window { .. } => window_pane(&self.source),
             Content::Plugin { .. } => format!("construct-plugin-{}", self.name),
             Content::Manager { manager } => format!("construct-manager-{manager}"),
             Content::Note { .. } => format!("construct-note-{}", self.name),
@@ -685,6 +690,11 @@ struct Construct {
     /// The dialogs of windows of the construct, each with its window: the
     /// camera goes from a dialog that closes back into that window.
     dialogs: BTreeMap<String, String>,
+    /// The clear sheets over the windows while all show at once, by the
+    /// node of their pane.
+    sheets: BTreeMap<String, [f64; 2]>,
+    /// The window that asked for the person last, and when.
+    called: Option<(String, Instant)>,
     /// The size that each window was asked for last.
     asked_sizes: BTreeMap<String, [f64; 2]>,
     /// The window that was told that it is the active one.
@@ -923,6 +933,8 @@ impl Construct {
             way_back: None,
             opened_aside: None,
             dialogs: BTreeMap::new(),
+            sheets: BTreeMap::new(),
+            called: None,
             asked_sizes: BTreeMap::new(),
             lit_window: None,
             started: None,

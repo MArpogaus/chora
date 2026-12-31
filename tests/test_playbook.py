@@ -25,6 +25,7 @@ import termios
 import time
 import types
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEMO_HOME = tempfile.TemporaryDirectory(prefix="chora-test-home-")
@@ -706,7 +707,7 @@ class Asserts(unittest.TestCase):
 
     def test_the_notice_of_a_saved_recording_names_its_file_and_its_folder(self):
         take = Take()
-        want = [{"notice": {"summary": "Screencast saved", "path": "~/Videos/Screencasts", "dated": "2026-12-06_07-4"}}]
+        want = [{"notice": {"summary": "Screencast saved", "folder": "~/Videos/Screencasts", "dated": "2026-12-06_07-4"}}]
 
         def shows(body):
             take.notices = lambda: [{"summary": "Screencast saved", "body": body}]
@@ -1201,10 +1202,37 @@ class Waits(unittest.TestCase):
         take.wait_until("still", 4.0, {"window": "foot"})
         self.assertGreaterEqual(now["n"], 11, "the wait passed before the window had a picture")
 
+    def test_a_program_that_starts_slower_than_the_take_runs_is_waited_for(self):
+        """A check draws no pictures: its 4 s are over before the terminal of beat 3 has started."""
+        window = {"nodes": [{"id": "s4", "owner": "construct", "surface": {"app_id": "foot", "size": [640, 480]}}]}
+        take, now = self.take([{}] * 45 + [window])
+        take.wait_until("still", 4.0, {"window": "foot"})
+        self.assertGreaterEqual(now["n"], 46)
+
     def test_a_state_that_never_comes_is_red_and_named(self):
         take, _ = self.take([{}])
-        with self.assertRaisesRegex(RuntimeError, "faces"):
+        with mock.patch.object(playbook, "PATIENCE", 0.2), self.assertRaisesRegex(RuntimeError, "faces"):
             take.wait_until("still", 1.0, {"faces": 4})
+
+
+class Answers(unittest.TestCase):
+    """The question of the helper takes no click in its first moments, so that nobody says yes to a card that just came."""
+
+    def clicks(self, ignored):
+        """How often the take clicks on a card that ignores the first `ignored` clicks."""
+        take, clicks = object.__new__(playbook.Take), []
+        take.t = types.SimpleNamespace(click=lambda: clicks.append(1), flush=lambda what: None)
+        shown = lambda: ["hud-card"] if len(clicks) <= ignored else []  # noqa: E731
+        take.S = types.SimpleNamespace(call=lambda client, method: {"shown": shown()})
+        take.click_the_card()
+        return len(clicks)
+
+    def test_a_click_that_came_too_soon_comes_again(self):
+        self.assertEqual([self.clicks(0), self.clicks(1)], [1, 2])
+
+    def test_a_question_that_stays_is_red(self):
+        with mock.patch.object(playbook, "PATIENCE", 0.2), self.assertRaisesRegex(RuntimeError, "stays"):
+            self.clicks(1000)
 
 
 class Killed(unittest.TestCase):

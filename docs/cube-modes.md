@@ -22,7 +22,7 @@ the view, not to a window.
 
 | Mode | The person sees | Input goes to |
 |------|-----------------|---------------|
-| use | the front face at 1:1, and the control `STEP BACK` | the face: pointer and keys reach the window manager and its windows |
+| use | the front face at 1:1, nothing of the construct | the face: pointer and keys reach the window manager and its windows |
 | navigate | the cube from a step back, with its edges, and the controls `TURN LEFT`, `TURN RIGHT` and `STEP IN` | the construct: the pointer and the keys move the view and turn the cube |
 | turning, in either mode | the cube on its way to the next face | nothing: no face takes input; one more turn key or turn chip queues one turn |
 
@@ -44,7 +44,7 @@ in a construct without a cube and in xp (principle 1).
 
 | Act | Mouse | Keyboard | Voice and API |
 |-----|-------|----------|---------------|
-| step back, from use mode or from a pane while a cube is open | a click on `STEP BACK` | `fly_out`: `Alt+Escape`; `Escape` alone when the grant `input.grab-any` lets the construct take it | "step back"; `view.step_back` |
+| step back, from use mode or from a pane while a cube is open | none | `fly_out`: `Alt+Escape`; `Escape` alone when the grant `input.grab-any` lets the construct take it | "step back"; `view.step_back` |
 | step in, from navigate mode | a click on a face, which turns the cube to that face, or on `STEP IN` for the front face | `fly_in`: `Return` | "step in"; `view.step_in` |
 | fly into a pane beside the cube, in navigate mode, or from another pane in use mode | a click on the pane (in use mode, from a pane, the camera leaves that pane and flies into the one clicked: the keyboard goes where the camera is, co-click r1), or on the hint `Click Fly in` | `Tab`, then `Return` on its row | `window.show` |
 | pull a window out of a face into a pane | a plain drag on the window that floats in front of the face, stood back (fly out of the face first: a title drag in use mode never leaves xp); a click on the hint `Super Alt 4 Pull out`, which shows only while a window of a face is there to pull | `Super+Alt+4`, the give key of the construct | `window.give` |
@@ -89,14 +89,9 @@ release, so the Start menu does not open unasked.
 ## The visible way in
 
 The controls are glass chips of the construct style, in the role
-`text`, one line and at least 24 px high, in the overlay of the screen,
-so that no window covers them. They sit at the bottom right, above the
-taskbar of the face: there they cover no title band and no button of a
-window, so a click on the close button of a maximized window never
-steps back. In use mode they stay left of the desktop icons of the face
-in their row, so that they cover no label. In use mode one chip shows,
-`STEP BACK  Alt+Esc`, with its key. It is calm: it must not compete
-with the work on the face, and no hint bar stands over the face (dm-1).
+`text`, one line and at least 24 px high, at the bottom centre in the overlay
+of the screen, so that no window covers them. In use mode no chip and no hint
+stands over the face (dm-1): `Alt+Escape` or "step back" steps back.
 Stood back the bar shows `Super Alt 4 Pull out` wherever that key acts
 (`pull_acts`, co-79). A pane's window is the construct's own, so with
 the keyboard in a pane in front of the face the key is not told (co-68);
@@ -107,9 +102,8 @@ cube, whose keys do not hold there. The
 turn chips carry an arrow, `← TURN LEFT` and `TURN RIGHT →`. In
 navigate mode three chips show, and each face of the cube is a control
 of its own: the pointer over a face lights its edge, and a click steps
-into it. A chip never takes the keyboard (principle 11): a click on
-`STEP BACK` moves the keyboard to the construct because the person
-clicked, and a click on a face moves it into the face. The methods
+into it. A chip never takes the keyboard (principle 11); a click on a face moves it
+into the face. The methods
 `view.step_back` and `view.step_in` and the voice leave the keyboard
 where it is. While the cube stands back and the walk has the keyboard, a
 window that comes to a face, from a helper or a program, does not take
@@ -126,7 +120,7 @@ walk hints name it, `Super C  Cube`, while the window of a pane has the
 keyboard and there is room (with `Tab Windows` it gives way to
 `Super Alt 2 Into face`), and a click on that hint does the same. Stood back, the
 hints at the bottom centre are the chips of the cube: `Ctrl Alt ← Turn
-left`, `Return Step in` and `Turn right Ctrl Alt →`, then `Esc
+left`, `Enter Step in` and `Turn right Ctrl Alt →`, then `Esc
 Close`; while a pane shows
 beside the cube, also `Click Fly in`, the click on the pane, and, only
 where it acts, with a pane beside the cube or without one,
@@ -158,7 +152,7 @@ manager pane or as a client of its own, no cube can start beside it:
 the bar names `Super Alt 2 To XP` instead (no `Super C Cube`), and the
 key gives the window of the pane to that xp, as before r7. The face
 label under the cube names the window manager and the face, with a dot
-per face. Any other refusal shows in the HUD.
+per face. Any other refusal shows as a notice.
 
 ## Words
 
@@ -180,7 +174,6 @@ The voice agent says what happened in the same words: "I stepped back",
 
 | Check | Expected |
 |-------|----------|
-| a fresh session with a cube, no instructions: stand back | the person finds `STEP BACK` and clicks it; the cube shows whole |
 | keyboard only: stand back, turn right, step in | `Alt+Escape`, `Ctrl+Alt+Right`, `Return`; the next face is at 1:1 and takes typed text |
 | voice only | "step back", "turn right", "step in" reach the same states |
 | type in a terminal on a face, press `Escape` in an editor | the editor gets `Escape`; the view stays |
@@ -195,10 +188,10 @@ The four acts that complete the flows above. Each has a second path
 
 | Act | The person does | The person sees | Rules |
 |-----|-----------------|-----------------|-------|
-| find the face to step into | in navigate mode, moves the pointer over a face or over a window that floats in front of it | the edge of that face lit in the accent colour, 2 px on the screen at any depth of the cube, with a glow that reaches 16 px out at 0.35, and the hint `Return Step in` with its hover fill; all light at once and go out over 120 ms when the pointer leaves | not during a turn or a drag, where they are out at once, and not in use mode; the keyboard needs no edge, as `Return` always steps into the front face |
+| find the face to step into | in navigate mode, moves the pointer over a face or over a window that floats in front of it | the edge of that face lit in the accent colour, 2 px on the screen at any depth of the cube, with a glow that reaches 16 px out at 0.35, and the hint `Enter Step in` with its hover fill; all light at once and go out over 120 ms when the pointer leaves | not during a turn or a drag, where they are out at once, and not in use mode; the keyboard needs no edge, as `Return` always steps into the front face |
 | turn the cube by hand | in navigate mode, presses on a face and drags sideways | the cube follows the hand: a drag over the width of the view is a quarter turn, from the press, without a threshold and without lag; at the release it settles on the nearest face over 320 ms, eased out, or on the next face when the drag went past 45 degrees or the hand flicked faster than 1.5 widths of the view a second | a press that moves less than 8 px in any direction is a click and steps in on the release; a press while the cube turns does nothing; the same turn as `TURN LEFT`, `TURN RIGHT` and the turn keys; an injected press, move or release does nothing outside a test session, and an injected move during a press of the person ends that press, which settles the cube |
 | speak | says "step back", "step in", "turn left" or "turn right", or the German words of the table of words | the same states as with the chips; the agent answers "I stepped back", "I stepped in", "I turned the cube to the left" | the agent calls `view.step_back`, `view.step_in` and `cube.turn` as its other plugin tools; the keyboard stays where it is |
-| step back with `Escape` alone | sets `fly_out: Escape` and grants `input.grab-any` to the construct | `Escape` steps back in use mode and closes the cube in navigate mode; the chip reads `STEP BACK  Esc` | the program on the face then never gets `Escape`, as in a pane; without the grant the chip names no key, and the click and the voice still work |
+| step back with `Escape` alone | sets `fly_out: Escape` and grants `input.grab-any` to the construct | `Escape` steps back in use mode and closes the cube in navigate mode | the program on the face then never gets `Escape`, as in a pane; without the grant the voice still works |
 
 ## Turning
 
@@ -259,7 +252,7 @@ stands where no cylinder covers it, in the same way.
   the camera goes on into the program that comes to the front, and steps
   back before a free seat.
 - **The bar names its keys.** Before a cylinder the hints are `Turn left`,
-  `Return Fly in` while a pane is ahead, `Turn right`, `Esc Close` and
+  `Enter Fly in` while a pane is ahead, `Turn right`, `Esc Close` and
   `All keys`. The keys of the cube wait: `Return` steps into no face, and
   `Escape` closes the cylinder, not a cube that the person does not look
   at.
@@ -291,7 +284,7 @@ connected within 10 s. The card then says what failed and the next step:
 and the last line it wrote to its error output) or `chora-mc did not
 connect within 10 s.`, and `Click or press Return to try again.`. The
 face label says `did not start`, the dot of the face is a hollow ring, and the
-middle hint reads `Return Try again`. No red shows anywhere: the word
+middle hint reads `Enter Try again`. No red shows anywhere: the word
 and the hollow dot carry the failure. The cube stays, with its virtual
 outputs, and the error shows on the face only.
 
@@ -347,7 +340,7 @@ new window.
 Right after the person moved a window between a pane and a face, by a
 drag, by the give key or by the pull key, the bar tells the one key that
 puts it back, with the word `Put back` (co-80b): `Super Alt 4 Put back`
-in the face for a window that came from a pane, `Super Alt 2 Put back`
+stood back from the face for a window that came from a pane, `Super Alt 2 Put back`
 in the pane, or stood back after it, for a window pulled out of a face,
 while that face is at the front: after a turn to another face the key
 puts the window into that face, and the bar says `Into face` (rcrr10-2).
@@ -389,8 +382,8 @@ the person stood. The window flown into gets the keyboard after the chords
 of the construct are held, so that no chord reaches it (co-83 r2). A program started from `Programs` or the launcher while the cube stands
 back with every face up goes onto the desktop ahead (co-80c): its window
 is given to the face manager of the face at the front, the person steps
-into that face, the window has the keyboard there, and the bar names
-`Super Alt 4 Pull out` within 3 s, so the next step shows without the
+into that face, the window has the keyboard there, and after a step back the bar names
+`Super Alt 4 Pull out`, so the next step shows without the
 key list. It is no move of the person: the bar says `Pull out`, not `Put
 back`. This is the one rule for a program started stood back, and the
 window is never lost: after `Alt+Escape` it is on that face, ahead

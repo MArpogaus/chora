@@ -398,11 +398,12 @@ impl Wm {
         }
     }
 
-    /// Changes a setting that every look follows, xp as well.
+    /// Changes a setting that every look follows, xp as well. The kit tells
+    /// the person of one that is not saved.
     pub(super) fn take_shared(&mut self, key: &'static str, value: Value) {
         let change = chora_kit::rows::Change::Setting(key, value);
         if let Err(err) = change.apply(self, |wm| &wm.mixer) {
-            crate::log::log_warn!("the setting: {err}");
+            crate::log::log_error!("{key}: {err}");
         }
     }
 

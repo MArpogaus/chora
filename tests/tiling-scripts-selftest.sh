@@ -118,6 +118,13 @@ case $asked in
 *) fail "the list of what to share has not the look that mc wrote, in German: $asked" ;;
 esac
 
+fresh_runtime run-nested
+# shellcheck disable=SC2016
+printf '#!/bin/sh\necho "$CHORA_FLAVOR_DIR" >"%s/flavor-dir"\n' "$work" >"$work/bin/waybar"
+env -u CHORA_FLAVOR_DIR PATH="$work/bin:$PATH" XDG_RUNTIME_DIR="$work/run-nested" HOME="$work/home" \
+    timeout 20 sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >"$work/nested.out" 2>&1
+[ "$(cat "$work/flavor-dir")" = "$flavor" ] || fail "without CHORA_FLAVOR_DIR the commands of the bar find no scripts: '$(cat "$work/flavor-dir")'"
+
 fresh_runtime run-wallpaper
 (
     umask 022

@@ -62,12 +62,12 @@ impl Wm {
                 decoration,
                 parent,
             } => {
-                let mut commands = self.redecorate(&surface, decoration);
+                let mut commands = self.reparent(&surface, parent);
+                commands.extend(self.redecorate(&surface, decoration));
                 commands.extend(self.retitle(&surface, app_id, title.as_deref()));
                 if let Some(size) = size.filter(|[w, h]| *w > 0 && *h > 0) {
                     commands.extend(self.resized(&surface, size));
                 }
-                commands.extend(self.reparent(&surface, parent));
                 commands
             }
             Event::SurfaceRequested {
@@ -113,6 +113,12 @@ impl Wm {
                 let mut commands = self.look_gone();
                 commands.extend(self.host_gone(&name));
                 commands
+            }
+            Event::Emitted { event, client, .. }
+                if event == "assistant.ready" && client == "assistant" =>
+            {
+                self.panel.covered_told = None;
+                Vec::new()
             }
             Event::Emitted { event, .. } if self.left.is_some() => self.host_back(&event),
             Event::Emitted { event, data, .. } if self.is_host_event(&event) => {

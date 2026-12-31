@@ -121,6 +121,8 @@ pub enum Out {
         at: Instant,
         len: Duration,
     },
+    /// A sentence that the TTS gave no sound: its turn is at `at`.
+    Unsaid { text: String, at: Instant },
     /// Stops the sound at once: a barge-in.
     Stop,
     /// The TTS failed for a sentence.
@@ -298,6 +300,10 @@ impl<F: FnMut(Out)> Player<F> {
                 s.said = true;
                 let (text, len) = (s.text.clone(), duration(s.pcm.len()));
                 (self.out)(Out::Said { text, at, len });
+            } else if !s.skip && !s.said {
+                let (text, at) = (s.text.clone(), self.end.max(now));
+                (s.said, s.at) = (true, Some(at));
+                (self.out)(Out::Unsaid { text, at });
             }
             self.next += 1;
         }
@@ -422,9 +428,10 @@ pub async fn speak(
 }
 
 /// Runs a turn of `chat` and speaks its sentences and confirmation
-/// prompts through the speaker of `voice`, none without it; the control
-/// of `voice` pauses and resumes the speech. `on` gets the events for
-/// the core. With `say`, the turn says `text` without the LLM, and the
+/// prompts through the speaker of `voice`; without it, or without the
+/// sound of a sentence, the screen shows the sentence. The control of
+/// `voice` pauses and resumes the speech. `on` gets the events for the
+/// core. With `say`, the turn says `text` without the LLM, and the
 /// history gets it as an answer.
 pub async fn reply(
     chat: &mut Chat,
@@ -433,17 +440,15 @@ pub async fn reply(
     voice: Option<(&Speaker, UnboundedReceiver<Control>)>,
     on: &(impl Fn(Reply) + Sync),
 ) -> (Report, Spoken) {
-    let (speaker, control) = match voice {
-        Some((speaker, control)) => (Some(speaker), control),
-        None => (None, tokio::sync::mpsc::unbounded_channel().1),
-    };
+    let (speaker, control) = voice.unzip();
+    let control = control.unwrap_or_else(|| tokio::sync::mpsc::unbounded_channel().1);
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let turn = async {
         let tx = tx;
-        let say = |sentence: String| {
-            if speaker.is_some() {
-                let _ = tx.send(sentence);
-            }
+        let at = Instant::now;
+        let say = |text: String| match speaker {
+            Some(_) => drop(tx.send(text)),
+            None => on(Reply::Unsaid { text, at: at() }),
         };
         if only_say {
             return chat.said(text, say);
@@ -451,7 +456,9 @@ pub async fn reply(
         chat.turn(text, &|event| match event {
             Event::Sentence(sentence) => say(sentence),
             event => {
-                if let Event::Confirm { prompt, .. } = &event {
+                if let Event::Confirm { prompt, .. } = &event
+                    && speaker.is_some()
+                {
                     say(prompt.clone());
                 }
                 on(Reply::Chat(event));
@@ -481,6 +488,7 @@ pub async fn reply(
                 }
             }
             Out::Said { text, at, len } => on(Reply::Said { text, at, len }),
+            Out::Unsaid { text, at } => on(Reply::Unsaid { text, at }),
             Out::Failed => on(Reply::Failed),
             Out::Stop => {
                 player = None;
@@ -601,6 +609,7 @@ mod tests {
             log.push(match out {
                 Out::Pcm { pcm, .. } => format!("pcm {}", pcm.len()),
                 Out::Said { text, len, .. } => format!("said {text} {}", len.as_millis()),
+                Out::Unsaid { text, .. } => format!("unsaid {text}"),
                 Out::Stop => "stop".into(),
                 Out::Failed => "failed".into(),
             });
@@ -634,6 +643,7 @@ mod tests {
             log.push(match out {
                 Out::Pcm { pcm, .. } => format!("pcm {}", pcm.len()),
                 Out::Said { text, .. } => format!("said {text}"),
+                Out::Unsaid { text, .. } => format!("unsaid {text}"),
                 Out::Stop => "stop".into(),
                 Out::Failed => "failed".into(),
             });
@@ -683,6 +693,66 @@ mod tests {
         }
     }
 
+    /// With the speaker muted, the answer was neither heard nor shown.
+    #[tokio::test]
+    async fn a_reply_without_a_speaker_gives_its_sentences_to_the_screen() {
+        let llm = fake::llm(vec![fake::Reply::Text("Gut. Fertig.")]).await;
+        let config = Config {
+            llm_url: llm.url,
+            ..Config::default()
+        };
+        let (tools, _) = crate::tools::tests::fake(0);
+        let mut chat = Chat::start(config.clone(), "voice-mcp".into(), tools, None)
+            .await
+            .unwrap();
+        let shown = std::sync::Mutex::new(Vec::new());
+        let on = |reply| {
+            if let Reply::Unsaid { text, .. } = reply {
+                shown.lock().unwrap().push(text);
+            }
+        };
+        reply(&mut chat, &config, ("Echo.", false), None, &on).await;
+        assert_eq!(shown.into_inner().unwrap(), ["Gut.", "Fertig."]);
+    }
+
+    /// With the TTS down, the answer was neither heard nor shown. The
+    /// sentence shows once, after the sound before it.
+    #[test]
+    fn a_sentence_that_the_tts_fails_goes_to_the_screen() {
+        let mut log = Vec::new();
+        let mut player = Player {
+            out: |out| {
+                log.push(match out {
+                    Out::Said { text, at, len } => (text, at + len),
+                    Out::Unsaid { text, at } => (format!("unsaid {text}"), at),
+                    _ => return,
+                });
+            },
+            sents: Vec::new(),
+            next: 0,
+            end: Instant::now(),
+            buffer: 0,
+            paused: false,
+            first_sound: None,
+            cancelled: Vec::new(),
+        };
+        for piece in [
+            Piece::Start("Gut.".into()),
+            Piece::Pcm(vec![0; 2400]),
+            Piece::Done,
+            Piece::Start("Fertig.".into()),
+            Piece::Failed,
+            Piece::Done,
+        ] {
+            player.piece(piece);
+            player.pump();
+        }
+        player.pump();
+        let texts: Vec<_> = log.iter().map(|(text, _)| text.as_str()).collect();
+        assert_eq!(texts, ["Gut.", "unsaid Fertig."]);
+        assert_eq!(log[0].1, log[1].1, "after the sound before it");
+    }
+
     #[tokio::test]
     async fn a_reply_speaks_its_sentences_and_the_question_of_a_confirmation() {
         let llm = fake::llm(vec![
@@ -719,7 +789,7 @@ mod tests {
                 Reply::Played { .. } => "sound".into(),
                 Reply::Said { text, .. } => format!("said {text}"),
                 Reply::Failed => "failed".into(),
-                Reply::Done(_) => unreachable!(),
+                Reply::Unsaid { .. } | Reply::Done(_) => unreachable!(),
             };
             events.lock().unwrap().push(line);
         };

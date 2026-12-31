@@ -1329,8 +1329,10 @@ mod tests {
     /// until the agent restarts; another tool asks again.
     /// Review rc3 round 2, 1.4: a tool such as `inject_input` takes an
     /// always word as a single yes.
+    /// The log names the tool, never its arguments: they are private.
     #[tokio::test]
     async fn an_always_yes_allows_the_action_for_the_session() {
+        let (_guard, lines) = crate::log::capture::all();
         let args = r#"{"layout": "grid"}"#;
         let script = [
             Reply::Tool("tiling__set_layout", args),
@@ -1365,6 +1367,9 @@ mod tests {
             said.contains(&"Allowed for this session.".to_owned()),
             "{said:?}"
         );
+        let log = lines.text();
+        assert!(log.contains("tiling.set_layout: allowed"), "{log}");
+        assert!(!log.contains("grid"), "an argument in the log: {log}");
         let (_, events) = turn(&mut chat, "Noch mal.", false).await;
         assert!(
             !events.iter().any(|e| e.starts_with("confirm")),
@@ -1550,6 +1555,27 @@ mod tests {
             let args = json!({ "commands": commands });
             assert_eq!(chat.removes_own(&kinds, &args).await, own, "{args}");
         }
+    }
+
+    /// The core lets the LLM close no window of another program. The person
+    /// was asked "Shall I remove that?", said yes, and nothing closed.
+    #[tokio::test]
+    async fn a_close_that_the_core_refuses_asks_nobody() {
+        let (mut chat, _server) = chat(vec![], Config::default()).await;
+        let name = "apply_commands".to_owned();
+        chat.tools.names.insert(name.clone(), name);
+        let args = json!({"commands": [{"close": {"surface": "s1"}}]});
+        let asked = AtomicBool::new(false);
+        let out = |event| {
+            if let Event::Confirm { answer, .. } = event {
+                asked.store(true, Ordering::Relaxed);
+                let _ = answer.send(Some(true));
+            }
+        };
+        let answer = chat.confirmed("apply_commands", &args, &out).await;
+        assert!(!asked.load(Ordering::Relaxed), "a question for nothing");
+        let refusal = answer.expect_err("the core closes it for nobody");
+        assert!(refusal.contains("window manager"), "{refusal}");
     }
 
     /// An answer that announces a tool but calls none gets one more

@@ -764,6 +764,20 @@ fn the_start_card_goes_when_a_cylinder_comes() {
     assert!(!construct.start_card.up);
 }
 
+/// F11: a window that another window manager holds is in the list of the
+/// windows, so the card does not say that nothing is open.
+#[test]
+fn the_start_card_stays_away_while_another_client_has_a_window() {
+    let (mut construct, core, _lines) = super::with_hint_bar("foreign-start-card");
+    let core = core.selecting();
+    construct.close_cube().unwrap();
+    construct.panes.clear();
+    (core.model().lock().unwrap().scene).add_surface("s77", chora_scene::SurfaceInfo::default());
+    construct.draw_start().unwrap();
+    assert!(!construct.windows().unwrap().is_empty(), "the list has it");
+    assert!(!construct.start_card.up, "nothing is open yet");
+}
+
 /// Two terminals on a cylinder, the camera in the second one, as a
 /// simulated user on 12-26 had them.
 fn two_seated(tag: &str) -> (Construct, FakeCore, Log) {

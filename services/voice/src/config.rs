@@ -425,6 +425,28 @@ pub fn without_keys(command: &mut std::process::Command, keys: &[String]) {
 const PRIVILEGED_PROMPT: &str = "Shall I run {method} of the plugin {client}{params}?";
 
 impl Config {
+    /// The questions of the default `confirm` that this list leaves out, by
+    /// their tool or method: the agent does these things without one.
+    pub fn unasked(&self) -> Vec<String> {
+        let mut unasked: Vec<String> = Vec::new();
+        for rule in default_confirm() {
+            let commands: Vec<_> = (rule.commands.iter())
+                .map(|kind| serde_json::json!({ kind: {} }))
+                .collect();
+            let args = serde_json::json!({
+                "method": rule.method, "commands": commands, "argv": ["a-program-no-rule-names"]
+            });
+            if crate::tools::rule(&self.confirm, &rule.tool, &args).is_some() {
+                continue;
+            }
+            let name = rule.method.unwrap_or(rule.tool);
+            if !(unasked.iter()).any(|known| known.ends_with(name.trim_start_matches('*'))) {
+                unasked.push(name);
+            }
+        }
+        unasked
+    }
+
     /// The command line of a harness: in `sandbox_cmd`, unless
     /// `unsandboxed`; empty stays empty.
     pub fn spawn(&self, cmd: &[String]) -> Vec<String> {
@@ -1216,6 +1238,21 @@ mod tests {
     use chora_kit::settings::parse;
 
     use super::*;
+
+    /// A person who updates from 0.9.0-rc.3 with a list of their own keeps
+    /// it, and learns what the agent does without a question.
+    #[test]
+    fn the_file_of_0_9_0_rc_3_loads_and_its_missing_questions_have_names() {
+        let old: Config = chora_kit::testing::release_settings("chora-voice.yaml", "{}");
+        let missing = ["load_view", "set_setting", "reserve_space", "effects.burn"];
+        assert_eq!(old.unasked(), missing);
+        assert_eq!(Config::default().unasked(), [""; 0]);
+        let all = Config {
+            confirm: vec![rule("*", "Shall I?")],
+            ..Config::default()
+        };
+        assert_eq!(all.unasked(), [""; 0], "one rule asks before all");
+    }
 
     /// Review rc3 round 2, 1.2 and 1.6: bare program names and exact
     /// methods only.

@@ -475,3 +475,40 @@ fn a_border_that_comes_back_shows_from_the_start_of_its_animation() {
         assert_eq!(first, Some(true), "{node}");
     }
 }
+
+/// Tiling starts again while an old picture stands: the picture goes, and
+/// the next one has a name that the core does not know.
+#[test]
+fn a_restart_takes_the_old_pictures_away() {
+    let (mut tiling, methods) = on_fake_core("snapshot-restart");
+    tiling.snapshots = crate::snapshots::Snapshots::new(Some("snapshot.frag".into()));
+    let mut older = crate::snapshots::Snapshots::new(Some("snapshot.frag".into()));
+    let made = older.take("s1", [10, 10], Instant::now());
+    let old = snapshot_node(&made, "s1").unwrap();
+    let state = serde_json::json!({"surface": "s1"});
+    let kept = [
+        serde_json::json!({"id": "tw-s1", "kind": "group"}),
+        serde_json::json!({"id": old, "kind": "shader"}),
+        serde_json::json!({"id": "tn-gone-7", "kind": "shader"}),
+    ];
+    let windows = [("s1".to_owned(), state.to_string())];
+    tiling.keep_nodes(&kept, &windows);
+    let from = since(&methods, 0).len();
+    tiling
+        .wm
+        .set_output("X", [0, 0, 400, 300], [0, 0, 400, 300]);
+    tiling.relayout().unwrap();
+    let removed: Vec<_> = (since(&methods, from).into_iter())
+        .filter_map(|c| match c {
+            Command::Remove { id, .. } if id.starts_with("tn-") => Some(id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        removed,
+        std::slice::from_ref(&old),
+        "that of the gone window went with it"
+    );
+    let next = tiling.snapshots.take("s1", [10, 10], Instant::now());
+    assert_ne!(snapshot_node(&next, "s1"), Some(old));
+}

@@ -269,6 +269,12 @@ impl Bus {
         }
     }
 
+    /// Whether the bus ended, or closed the connection: no client reaches
+    /// this server any more, and the name is free.
+    pub fn is_lost(&self) -> bool {
+        self.conn.is_closed()
+    }
+
     /// Sends a signal to the clients.
     pub fn emit(&self, signal: &Signal) {
         let sent = match signal {
@@ -300,8 +306,14 @@ pub(crate) mod tests {
     /// A private session bus: its address and the daemon. `None` without
     /// a `dbus-daemon` to start.
     pub(crate) fn private_bus() -> Option<(String, KillOnDrop)> {
+        bus_at("unix:tmpdir=/tmp")
+    }
+
+    /// A session bus at an address, as [`private_bus`].
+    pub(crate) fn bus_at(at: &str) -> Option<(String, KillOnDrop)> {
         let daemon = std::process::Command::new("dbus-daemon")
             .args(["--session", "--nofork", "--print-address"])
+            .arg(format!("--address={at}"))
             .stdout(std::process::Stdio::piped())
             .spawn()
             .ok()?;

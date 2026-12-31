@@ -55,7 +55,7 @@ pub struct Tools {
     pub specs: Vec<Value>,
     /// The function name of the LLM and the MCP name: function names
     /// take no dots, plugin methods have one.
-    names: HashMap<String, String>,
+    pub(crate) names: HashMap<String, String>,
     pub skipped: Vec<String>,
     pub timeout: Duration,
     /// The LLM reads the pictures of the results.
@@ -410,6 +410,24 @@ impl Tools {
             Ok(Ok(_)) => "error: the tool asked for input, which the agent cannot give".into(),
         }
     }
+
+    /// Every node of the scene, for the checks of the agent itself: the
+    /// answer for the LLM keeps only `SCENE_NODES`. None without an answer.
+    pub async fn scene(&mut self) -> Vec<Value> {
+        self.refresh().await;
+        let Some(service) = self.connected() else {
+            return Vec::new();
+        };
+        let query = serde_json::Map::from_iter([("selector".to_owned(), "".into())]);
+        let params = CallToolRequestParams::new("query_scene").with_arguments(query);
+        let answer = tokio::time::timeout(self.timeout, service.call_tool_once(params)).await;
+        let Ok(Ok(CallToolResponse::Complete(r))) = answer else {
+            return Vec::new();
+        };
+        let text = content(&r.content, r.is_error == Some(true), false);
+        let nodes = text.as_str().and_then(|s| serde_json::from_str(s).ok());
+        nodes.unwrap_or_default()
+    }
 }
 
 /// Most nodes of a `query_scene` answer for the LLM.
@@ -759,19 +777,28 @@ pub mod tests {
     use crate::config::Config;
 
     /// The scene of the fake: two groups of `voice-mcp`, one with a node
-    /// of `mc` under it, and a region of `mc`.
+    /// of `mc` under it, and a region of `mc` with a window.
     pub const SCENE: &str = r#"[
         {"id": "root", "owner": null, "parent": null},
         {"id": "voice-a", "owner": "voice-mcp", "parent": "root"},
         {"id": "voice-b", "owner": "voice-mcp", "parent": "voice-a"},
         {"id": "voice-g", "owner": "voice-mcp", "parent": "root"},
         {"id": "mc-x", "owner": "mc", "parent": "voice-g"},
-        {"id": "mc-r0-drawer", "owner": "mc", "parent": "root"}
+        {"id": "mc-r0-drawer", "owner": "mc", "parent": "root"},
+        {"id": "s1", "owner": "mc", "parent": "mc-r0-drawer", "surface": {"app_id": "foot"}}
     ]"#;
+
+    /// `SCENE` behind more nodes than the LLM gets, as on each real desktop.
+    fn crowded() -> String {
+        let bar = |i| json!({"id": format!("bar-{i}"), "owner": "mc", "parent": "root"});
+        let mut nodes: Vec<Value> = (0..SCENE_NODES).map(bar).collect();
+        nodes.extend(serde_json::from_str::<Vec<Value>>(SCENE).unwrap());
+        Value::Array(nodes).to_string()
+    }
 
     /// A fake `choractl mcp`: `echo` answers its arguments, `sleep`
     /// never answers, `picture` answers a PNG, `quit` ends the session,
-    /// `query_scene` answers `SCENE`,
+    /// `query_scene` answers `crowded`,
     /// `tiling.set_layout` has a dot.
     #[derive(Clone)]
     pub struct Fake {
@@ -834,7 +861,7 @@ pub mod tests {
                     self.quit.notify_one();
                     std::future::pending().await
                 }
-                "query_scene" => vec![ContentBlock::text(SCENE)],
+                "query_scene" => vec![ContentBlock::text(crowded())],
                 _ if args.get("fail").is_some() => {
                     let error = vec![ContentBlock::text(FAIL)];
                     return Ok(CallToolResult::error(error).into());

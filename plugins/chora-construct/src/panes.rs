@@ -431,7 +431,8 @@ impl Construct {
     }
 
     /// The group of the space with the fog, the panes and the look rect,
-    /// on the screen root of the output, at its size; the windows stay.
+    /// on the screen root of the output, at its size and below the voice HUD
+    /// there, whichever of them came first; the windows stay.
     /// As a flavor, it claims the output, so that new windows come to it
     /// also beside another window manager (D55).
     #[allow(clippy::too_many_lines, reason = "one node after the other")]
@@ -446,10 +447,16 @@ impl Construct {
         let was = [self.lens.w, self.lens.h];
         self.lens = Lens::new(w, h);
         let root = overlay_id(&output.name);
+        let below = Command::Move {
+            id: NAME.into(),
+            parent: Some(root.clone()),
+            index: Some(0),
+        };
         let mut commands = Vec::new();
         match self.rt.conn.query(&format!("id:{NAME}"))?.first() {
             None => {
                 commands = space_nodes(&self.fog_shader, &root);
+                commands.push(below);
                 self.walk_keys = true;
                 if !self.glass.plain {
                     commands.push(create(
@@ -469,20 +476,18 @@ impl Construct {
                 self.backs.clear();
                 commands.extend(self.styled().groups(NAME));
                 self.labels.clear();
+                self.sheets.clear();
                 self.start_card = crate::start::State::default();
             }
             Some(node) if node.parent.as_deref() != Some(root.as_str()) => {
-                commands.push(Command::Move {
-                    id: NAME.into(),
-                    parent: Some(root),
-                    index: None,
-                });
+                commands.push(below);
             }
             Some(_) => {}
         }
         commands.extend(self.sized(output));
         commands.extend(self.fit_the_output(was));
         commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
+        commands.extend(self.launcher_place());
         self.rt.conn.apply(commands)?;
         self.draw_modes()?;
         self.draw_sheet(false)?;

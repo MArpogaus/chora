@@ -324,8 +324,10 @@ impl Fonts {
         fonts
     }
 
-    /// The looks of the fonts from a font database.
+    /// The looks of the fonts from a font database; a family that it does
+    /// not have is the generic one, whose text always has a font.
     fn with(mut db: Database, base: &str) -> Self {
+        let base = &first_family(&db, &[base, SANS_SERIF]);
         if base != SANS_SERIF {
             db.set_sans_serif_family(base);
         }
@@ -344,7 +346,7 @@ impl Fonts {
         ];
         let options = usvg::Options {
             fontdb: Arc::new(db),
-            font_family: base.into(),
+            font_family: base.clone(),
             font_resolver: crate::fallback::plain_first(),
             ..usvg::Options::default()
         };
@@ -788,6 +790,19 @@ mod tests {
         let fonts = Fonts::with(installed_sans_serif(db), SANS_SERIF);
         let label = Text::new("Recycle Bin", Font::Body, [255; 4], [4, 2, 120, 20]);
         assert!(fonts.run(&label).is_some(), "the text has a font");
+    }
+
+    /// The sign of the muted microphone was an empty box in the look of XP
+    /// on a system without Tahoma.
+    #[test]
+    fn text_of_a_family_that_is_not_installed_still_shows() {
+        let mut db = host_database();
+        db.set_serif_family("Not Installed Serif");
+        let fonts = Fonts::with(db, "Not Installed Sans");
+        for font in [Font::Body, Font::BodyBold] {
+            let width = fonts.width("Microphone off", font);
+            assert!(width.is_some_and(|w| w > 40.0), "{font:?} {width:?}");
+        }
     }
 
     #[test]

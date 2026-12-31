@@ -1,6 +1,6 @@
-//! What the person reads when a choice of the shared settings is not
-//! saved. Every look changes them by [`crate::rows::Change::apply`], which
-//! tells it here.
+//! What the person reads when a choice of the settings is not saved: one
+//! of the shared settings, which every look changes by
+//! [`crate::rows::Change::apply`], or one of a look by a key.
 
 use std::{
     io::{Error, ErrorKind},
@@ -8,7 +8,7 @@ use std::{
 };
 
 use chora_scene::ipc::RpcError;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
     notice::{self, Notice, Urgency},
@@ -19,10 +19,15 @@ use crate::{
 /// The key of the data of the error: the number that the system gave.
 const CODE: &str = "os_error";
 
+/// The data of an error with the number `code` of the system.
+pub(crate) fn cause(code: i32) -> Value {
+    json!({ CODE: code })
+}
+
 /// The error of a settings file that the system does not read or write.
 pub(crate) fn error(path: &Path, err: &Error) -> RpcError {
     RpcError {
-        data: err.raw_os_error().map(|code| json!({ CODE: code })),
+        data: err.raw_os_error().map(cause),
         ..RpcError::rejected(format!("{}: {err}", path.display()))
     }
 }
@@ -45,9 +50,14 @@ fn reason(err: &RpcError, language: Language) -> &str {
     }
 }
 
-/// Tells the person that a setting is not saved, once for each cause in
-/// a row: a key that repeats shows one notice.
-pub(crate) fn tell<A>(rt: &mut Runtime<A>, err: &RpcError) {
+/// Tells the person that a choice is not saved, once for each cause in a
+/// row: a key that repeats shows one notice. After a choice that is saved
+/// the same cause is told again.
+pub fn tell_unsaved<A>(rt: &mut Runtime<A>, saved: &Result<Value, RpcError>) {
+    let Err(err) = saved else {
+        rt.unsaved = None;
+        return;
+    };
     if rt.unsaved.as_ref() == Some(err) {
         return;
     }

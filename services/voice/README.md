@@ -240,7 +240,7 @@ after `silence_ms` (800) of quiet. The push-to-talk key `ptt_key`
 also stops a reply. `choractl call voice talk '{"down": true}'` does
 the same for another client.
 
-The agent knows these words without the LLM, in an utterance of up to 2
+The agent knows these words without the LLM, in an utterance of up to 3
 s and four words. One wrong letter in a word of four letters or more is
 fine, so the ASR's "Hallo Cora" is "Hallo Chora".
 
@@ -256,9 +256,9 @@ While the agent speaks, you can talk over it (barge-in): the sound
 pauses, and your words decide. A stop word ends the reply. Echo of the
 agent's own words, or nothing, lets it go on from the cut sentence.
 Other words end the reply and start the next one. Speech while the agent
-thinks or runs a tool waits in a queue and starts the next turn. A
-stopped turn stays in the history with the words that played and the
-note "cancelled by the user; result unknown".
+thinks or runs a tool goes into the next round of the same turn. A
+stopped turn stays in the history with the words that played and a
+note that you stopped it.
 
 Before the tools of the `confirm` rules, such as closing a window or
 typing, the agent asks. Say yes or no, or call `choractl call voice
@@ -271,8 +271,7 @@ answers, is a no.
 the bottom right of the first output shows it too (`indicator`): blue
 listens, red records, amber thinks, violet asks, green speaks, teal
 works, gray sleeps or has a muted mic. The agent emits its state as the event `voice.state`
-and each spoken sentence as `voice.say` (D65); `chora-mc` follows
-them, so its agents scene and its HUD show it, and
+and each spoken sentence as `voice.say` (D65); the HUD of `chora-assistant` shows both, and
 `choractl events voice.*` prints them. The log has one line per stage with
 its latency and one summary per reply.
 
@@ -317,7 +316,7 @@ The LLM gets the tools of `choractl --name voice-mcp mcp`, except the
 event tools, `capture` and the methods of the agent itself
 (`skipped_tools`). `skipped_tools` only hides tools: the agent itself
 refuses a call of its own clients `voice`, `voice-hud` and `voice-mcp`,
-also through `call_method`. `chora_mcp` is the command of `choractl`, so that the
+also through `call_method`, except the settings methods of `voice`. `chora_mcp` is the command of `choractl`, so that the
 tools run in another place, for example `[podman, exec, -i, NAME,
 choractl]` in a container. Its programs then start in the container.
 When the LLM reads images and `voice-mcp` has the grant
@@ -361,7 +360,7 @@ view. Any voice that the mic hears can start a
 turn, also from a video, and also while the screen is locked. Text on
 the screen that a tool reads can also steer the LLM. So can the plugins,
 which write the descriptions and results of their tools. The journal
-keeps each transcript and each tool call, and the history file your
+keeps the name of each tool call and no transcript, and the history file your
 requests. The emergency reset does not undo output changes, and the
 reserved space returns with the next tool call; `wlr-randr` resets the
 outputs. The emergency reset and the revoke binding do not stop the
@@ -451,8 +450,8 @@ Use it like this:
   `phrases.details` ("Details on the screen."); chora-mc shows all
   of it.
 - A permission request of an agent is spoken as "Atlas wants to edit
-  notes.txt. Allow?". Say yes or no (or "Atlas, yes"), or call
-  `voice.confirm` (privileged). No answer within `agent_permission_s`
+  notes.txt. Allow?". Press Alt+Y or Alt+N, or click the card; only a
+  request to read, search or think takes a spoken yes, and a spoken no always counts. No answer within `agent_permission_s`
   (120 s) from when it is spoken is a no; while the agent sleeps, the question waits.
 - "Was macht Atlas?" The LLM calls `agent_status`: state, task, plan,
   question and last words. `agent_stop` ends the agent.

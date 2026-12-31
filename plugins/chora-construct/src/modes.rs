@@ -380,6 +380,7 @@ impl Construct {
                 self.give_the_keyboard_back();
             }
             let home = self.cube.as_ref().map(cube::Host::home);
+            self.stride = None;
             if let Some(home) = home.filter(|home| *home != self.pose) {
                 self.glide_to(home, FLY_MS, None);
             }

@@ -76,6 +76,9 @@ editor:
 # The programs of the start menu, at its top left below Terminal: the
 # title, the shell command and the name of the icon.
 programs: []
+# Each taskbar lists only the windows of its own output. Off, every taskbar
+# of a screen lists all windows.
+tasks_per_output: false
 # The format of the clock of the taskbar, as in strftime.
 clock_format: '%-I:%M %p'
 # The background of the desktop, as Display Properties chooses it.

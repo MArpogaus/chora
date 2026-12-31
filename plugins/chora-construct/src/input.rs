@@ -161,14 +161,17 @@ impl Construct {
         Ok(())
     }
 
+    /// The key of `act` in the settings, as a person reads it.
+    pub(crate) fn key_of(&self, act: Own) -> Option<String> {
+        (self.settings.value.common.bindings.iter())
+            .find(|(_, action)| **action == Action::Look(act))
+            .map(|(key, _)| chora_kit::keysheet::chord(key))
+    }
+
     /// Tells the first words with the key of `act`, or the second where no
     /// key does it.
     pub(crate) fn tell_with_key(&mut self, act: Option<Own>, [named, bare]: [Word; 2]) {
-        let key = act.and_then(|act| {
-            (self.settings.value.common.bindings.iter())
-                .find(|(_, action)| **action == Action::Look(act))
-                .map(|(key, _)| chora_kit::keysheet::chord(key))
-        });
+        let key = act.and_then(|act| self.key_of(act));
         let language = Language::of_session();
         let words = key.map_or_else(
             || bare.text(language).to_owned(),
@@ -343,9 +346,15 @@ impl Construct {
             Event::SurfaceRequested {
                 surface,
                 request: SurfaceRequest::Activate,
-                asked: true,
+                asked,
                 ..
-            } => self.asked_for(&surface),
+            } => {
+                if asked {
+                    return self.asked_for(&surface);
+                }
+                self.calls_the_person(&surface);
+                Ok(())
+            }
             Event::SurfaceRequested {
                 surface,
                 request: request @ (SurfaceRequest::Fullscreen | SurfaceRequest::Unfullscreen),

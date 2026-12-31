@@ -138,8 +138,9 @@ const LEAVE_MS: f64 = 500.0;
 const LEAVE_SAFETY: Duration = Duration::from_secs(8);
 
 /// The events of the core that the plugin handles.
-const EVENTS: [&str; 30] = [
+const EVENTS: [&str; 31] = [
     chora_kit::system::EVENT,
+    "assistant.ready",
     "client.connected",
     "client.disconnected",
     "surface.created",
@@ -255,6 +256,8 @@ struct Drag {
     /// the time of its last move.
     speed: [f64; 2],
     moved_at: Instant,
+    /// The window was maximized at the press.
+    loose: bool,
 }
 
 /// Puts Help and Support into the entries of the switcher: first while it
@@ -371,6 +374,10 @@ pub struct Wm {
     panels: Vec<Panel>,
     /// Those of the other desktops.
     away: Vec<away::Away>,
+    /// The monitors that were there.
+    monitors: chora_kit::wm::lodging::Monitors,
+    /// The area of the last screen that went, while none is there.
+    last_area: Option<Rect>,
     /// When a taskbar that hides itself slides away.
     hide_at: Option<Instant>,
     /// The tab of Display Properties when it last closed, as XP keeps it.
@@ -399,6 +406,8 @@ pub struct Wm {
     /// The windows of clients before a restart, by surface, until they
     /// show again.
     kept: HashMap<String, restart::KeptWindow>,
+    /// The model as the nodes have it, for the instance after a crash.
+    written: Vec<Command>,
     /// Which surfaces are xp's windows, and where they came from
     /// (`kit::wm::book`).
     book: chora_kit::wm::Book,

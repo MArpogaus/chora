@@ -33,8 +33,9 @@ lists what does not work yet.
 | mc | A voice-first page: one scene at a time and a margin column for the helper, notes and chat. Experimental. | `chora -- sh -c 'chora-notify & exec chora-mc'` |
 | construct | A space with a polished floor. Windows stand in it as panes that you walk to. Experimental. | `chora -- chora-construct` |
 
-All four share the same doors: a launcher, a key list, the voice
-helper, and the safety layer. Their keys differ in places; see the
+All four share the same doors: a launcher, a key list and the safety
+layer. The chat with a helper also needs `chora-assistant`, which the
+sessions of the login screen start. Their keys differ in places; see the
 known issues.
 
 ### Looks

@@ -497,9 +497,11 @@ impl Construct {
     }
 
     /// [`Self::toggle_labels`] for a key and a click, which have no answer
-    /// to give an error to.
+    /// to give an error to: a notice says that the names come back.
     pub(crate) fn labels_key(&mut self) {
-        if let Err(err) = self.toggle_labels() {
+        let saved = self.toggle_labels();
+        chora_kit::settings::tell_unsaved(&mut self.rt, &saved);
+        if let Err(err) = saved {
             crate::log::log_warn!("chora-construct: the names: {}", err.message);
         }
     }

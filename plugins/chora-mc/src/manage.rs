@@ -155,7 +155,7 @@ impl Mc {
     /// one of the trail that is still there, else the default scene; the
     /// scene that shows when it is another one. One that would only start
     /// its program again does not count.
-    fn after(&self, name: &str) -> String {
+    pub(crate) fn after(&self, name: &str) -> String {
         if let Some(current) = self.current.as_deref().filter(|c| *c != name) {
             return current.to_owned();
         }

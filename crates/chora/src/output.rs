@@ -330,8 +330,10 @@ impl State {
     /// The answer of `output.list`.
     pub fn listed_outputs(&self) -> Vec<ListedOutput> {
         let used = self.output_in_use().map(|output| output.name());
+        let all = self.all_outputs();
         let listed = |info: OutputInfo| ListedOutput {
             in_use: Some(&info.name) == used.as_ref(),
+            monitor: (all.iter().find(|o| o.name() == info.name)).and_then(monitor),
             info,
         };
         self.output_info().into_iter().map(listed).collect()
@@ -550,6 +552,15 @@ pub struct Spot {
 pub struct Press {
     pub pane: Option<String>,
     pub held: BTreeSet<u32>,
+}
+
+/// The make, the model and the serial number of a monitor that tells its
+/// serial number.
+fn monitor(output: &Output) -> Option<String> {
+    let known = output.physical_properties();
+    let serial = known.serial_number;
+    let told = !serial.trim().is_empty() && serial != "Unknown";
+    told.then(|| format!("{} {} {serial}", known.make, known.model))
 }
 
 /// The time between two frames of the current mode.
