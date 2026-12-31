@@ -199,6 +199,31 @@ mod tests {
         construct
     }
 
+    /// The construct fills the screen. It died while a question waited, came
+    /// back above the assistant, and nobody could see or answer the question.
+    #[test]
+    fn a_question_on_the_screen_stays_above_a_construct_that_comes_later() {
+        let core = FakeCore::start();
+        let hud = |output: &str| chora_scene::Command::Create {
+            id: format!("hud-{output}"),
+            kind: chora_scene::NodeKind::Group,
+            parent: format!("screen:{output}"),
+            props: chora_scene::PropsUpdate::default(),
+        };
+        let mut assistant = core.connect("assistant");
+        assistant.apply(vec![hud("test"), hud("other")]).unwrap();
+        let mut construct = flavor(&core, "under-the-hud");
+        let on = |screen: &str| {
+            let model = core.model();
+            let model = model.lock().unwrap();
+            model.scene.node(screen).unwrap().children.clone()
+        };
+        assert_eq!(on("screen:test"), [NAME, "hud-test"], "after its start");
+        construct.output = Some(output("other"));
+        construct.build().unwrap();
+        assert_eq!(on("screen:other"), [NAME, "hud-other"], "on another screen");
+    }
+
     /// A chord that arrives while the space of the construct stands and no
     /// key is held has no holder, and the core drops it (sh-44, sh-47: the
     /// gates take the nodes of the owner for the start). So the construct
