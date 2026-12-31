@@ -369,7 +369,7 @@ screencast|BIN=$repo/target/debug tests/gate-screencast.sh && BIN=$repo/target/d
 mc-column|BIN=$repo/target/debug tests/gate-mc-column.sh
 mc-handover|BIN=$repo/target/debug tests/gate-mc-handover.sh
 mc-screens|BIN=$repo/target/debug tests/gate-mc-screens.sh
-launcher-click|BIN=$repo/target/debug tests/gate-launcher-click.sh
+launcher-click|BIN=$repo/target/debug tests/gate-launcher-click.sh && BIN=$repo/target/debug tests/gate-link.sh
 file-drag|BIN=$repo/target/debug tests/gate-file-drag.sh
 launcher-mc|BIN=$repo/target/debug tests/gate-launcher-mc.sh
 mc-remote|BIN=$repo/target/debug tests/gate-mc-remote.sh
