@@ -514,6 +514,35 @@ pub(crate) mod tests {
         }
     }
 
+    /// A file that the person opened in the file manager came aside, out of
+    /// sight of the window that they were in. The camera goes there, but not
+    /// from a list, and not for a program that nobody asked for.
+    #[test]
+    fn a_window_that_the_person_asked_for_is_flown_into() {
+        for (asks, list, goes) in [
+            (true, false, true),
+            (false, false, false),
+            (true, true, false),
+        ] {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, &format!("asked-{asks}-{list}"));
+            surface(&core.model(), "s1");
+            construct.event(created("s1", None)).unwrap();
+            construct.fly_in(0).unwrap();
+            construct.land_now().unwrap();
+            construct.help = list;
+            surface(&core.model(), "s2");
+            let opened = if asks {
+                chora_kit::testing::created_asked("s2", None)
+            } else {
+                created("s2", None)
+            };
+            construct.event(opened).unwrap();
+            let there = if goes { "s2" } else { "s1" };
+            assert_eq!(construct.inside().as_deref(), Some(there), "{asks} {list}");
+        }
+    }
+
     /// The voice agent died with a question open: the hints stayed hidden
     /// until the next question, which nobody asked.
     #[test]
