@@ -583,6 +583,35 @@ mod tests {
         assert_eq!((told(&again), again.opened.clone()), before);
     }
 
+    /// The person shows the desktop, xp dies and starts again: the windows
+    /// stay away, and the same key brings them back in their order, but not one
+    /// that was minimized before.
+    #[test]
+    fn show_desktop_brings_its_windows_back_after_a_crash() {
+        let core = FakeCore::start().selecting();
+        core.outputs(serde_json::json!([fake_output()]));
+        let mut xp = wm_on_kit_core(&core, "crash-desktop");
+        for id in ["s1", "s2", "s3"] {
+            mapped(&core.model(), id);
+            xp.event(created(id, None)).unwrap();
+        }
+        xp.minimize("s1");
+        xp.activate("s2");
+        let toggle = |xp: &mut Wm| {
+            let commands = xp.toggle_desktop();
+            xp.apply(commands).unwrap();
+            let shown = xp.windows.iter().filter(|w| !w.minimized);
+            shown.map(|w| w.surface.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(toggle(&mut xp), Vec::<String>::new());
+        xp.tell_parts();
+        drop(xp);
+        let mut again = wm_on_kit_core(&core, "crash-desktop-again");
+        assert!(again.windows.iter().all(|w| w.minimized), "still away");
+        assert_eq!(toggle(&mut again), ["s3", "s2"]);
+        assert_eq!(again.focused.as_deref(), Some("s2"));
+    }
+
     /// A crash while the windows float, hidden in their groups, or while a
     /// window lodges whose screen then comes back: the windows show, and at
     /// home.
