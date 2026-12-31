@@ -1031,9 +1031,10 @@ column comes back beside the window while the chat, a question, the settings
 or the full key list stands in it. The program ends the full screen, and so
 does a turn of the page. A docked program fills its region.
 
-A dialog of a program gets a page of its own with the name of the program,
-and stands in the middle of it in its own size. One that is larger than the
-page fills it.
+A dialog of a program gets a page of its own with the name and the number
+of the program, directly behind the page of the program, and stands in the
+middle of it in its own size. One that is larger than the page fills it.
+When it closes, the program shows again.
 
 The default `desk` setup: the header shows the running head left, and
 the clock right; the footer shows

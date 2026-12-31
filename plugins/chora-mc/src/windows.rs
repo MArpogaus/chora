@@ -253,7 +253,7 @@ impl Mc {
         self.app_ids.insert(surface.into(), app_id);
         let page = self.windows.iter().find(|(_, s)| *s == surface);
         let ours =
-            |name: &&String| self.transient.contains(*name) && !self.dialogs.contains_key(surface);
+            |name: &&String| self.transient.contains(*name) && !self.is_small_dialog(surface);
         let Some(name) = page.map(|(name, _)| name).filter(ours).cloned() else {
             return Ok(());
         };
@@ -396,7 +396,9 @@ impl Mc {
     pub(crate) fn forget(&mut self, surface: &str) -> Result<(), ClientError> {
         self.full.remove(surface);
         self.sizes.remove(surface);
+        self.back_to_the_program(surface);
         self.dialogs.remove(surface);
+        self.large.remove(surface);
         self.app_ids.remove(surface);
         if self.fitting.remove(surface).is_some() {
             return Ok(());
