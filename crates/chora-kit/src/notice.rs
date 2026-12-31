@@ -15,6 +15,9 @@ pub const CLIENT: &str = "notify";
 pub const SHOW: &str = "notify.show";
 /// The method that dismisses a notice.
 pub const CLOSE: &str = "notify.close";
+/// The key of the meta data in which the server keeps the text of a notice
+/// for the server after it. No agent reads it.
+pub const KEPT: &str = "notice";
 
 /// How much a notice asks for the attention of the person.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]

@@ -22,6 +22,7 @@ use crate::{
     look::{self, Scope},
     schema, view,
 };
+use chora_kit::notice;
 use chora_scene::{
     Node, NodeKind, OutputInfo, Transform,
     ipc::{
@@ -744,7 +745,7 @@ fn run_tool(core: &mut Core, name: &str, args: &Value) -> Result<Vec<ContentBloc
         }
         "query_scene" => {
             let nodes: Value = core.call("scene.query", Query::new(selector(args)?))?;
-            Ok(vec![json_text(&nodes)])
+            Ok(vec![json_text(&for_agent(nodes))])
         }
         "apply_commands" => {
             let apply: Apply = arg(args)?;
@@ -785,6 +786,20 @@ fn run_tool(core: &mut Core, name: &str, args: &Value) -> Result<Vec<ContentBloc
         "set_setting" => set_setting(core, &string("key")?, &args["value"]),
         other => Err(Failure::UnknownTool(format!("no tool {other:?}"))),
     }
+}
+
+/// The nodes of a query as an agent reads them: without the text that the
+/// notice server keeps for the server after it, since a notice may be
+/// private.
+fn for_agent(mut nodes: Value) -> Value {
+    for node in nodes.as_array_mut().into_iter().flatten() {
+        if node["owner"] == notice::CLIENT
+            && let Some(meta) = node.get_mut("meta").and_then(Value::as_object_mut)
+        {
+            meta.remove(notice::KEPT);
+        }
+    }
+    nodes
 }
 
 /// The longest wait for the windows of a switch to show in their new look.
@@ -1072,6 +1087,22 @@ mod tests {
     fn a_schema_that_is_no_object_gives_no_fields_and_no_panic() {
         assert!(object(&json!(3)).is_empty());
         assert_eq!(object(&json!({"type": "object"})).len(), 1);
+    }
+
+    /// The text of a notice that waits, or that nobody asked an agent to
+    /// read, does not go to a language model with the scene.
+    #[test]
+    fn the_text_of_a_kept_notice_does_not_reach_an_agent() {
+        let kept = notice::KEPT;
+        let nodes = json!([
+            {"id": "notify-kept-1", "owner": notice::CLIENT, "meta": {kept: "a letter"}},
+            {"id": "page", "owner": "mc", "meta": {kept: "3", "role": "button"}},
+        ]);
+        let seen = json!([
+            {"id": "notify-kept-1", "owner": notice::CLIENT, "meta": {}},
+            {"id": "page", "owner": "mc", "meta": {kept: "3", "role": "button"}},
+        ]);
+        assert_eq!(for_agent(nodes), seen);
     }
 
     #[test]
