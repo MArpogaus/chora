@@ -583,6 +583,29 @@ pub(crate) mod tests {
         assert!(construct.hidden.is_empty(), "{:?}", construct.hidden);
     }
 
+    /// The gate of the cube (12-31): a step of the walk that still ran took
+    /// the goal of a flight along, and the camera came to rest elsewhere. A
+    /// turn while walking goes on with the step.
+    #[test]
+    fn a_step_of_the_walk_moves_the_goal_of_no_flight() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "stride-flight");
+        for (to, walks_on) in [([900.0, 0.0], false), ([0.0, 0.0], true)] {
+            construct.pose = crate::Pose::default();
+            construct.glide = None;
+            construct.stride_press("w", crate::config::Own::Forward);
+            assert!(construct.stride.is_some());
+            let goal = crate::Pose {
+                x: to[0],
+                z: to[1],
+                yaw: 0.5,
+                ..crate::Pose::default()
+            };
+            construct.glide_to(goal, 500.0, None);
+            assert_eq!(construct.stride.is_some(), walks_on, "{to:?}");
+        }
+    }
+
     /// The voice agent died with a question open: the hints stayed hidden
     /// until the next question, which nobody asked.
     #[test]
