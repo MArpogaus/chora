@@ -6,6 +6,7 @@ use chora_kit::{
     runtime::Plugin as _,
     testing::{FakeCore, created, created_asked, focus_changed, surface},
 };
+use chora_scene::{Event, SurfaceRequest};
 use serde_json::json;
 
 use crate::{Mc, testing};
@@ -84,5 +85,51 @@ fn a_late_window_shows_when_no_window_is_in_use() {
         }
         mc.event(created("slow", None)).unwrap();
         assert!(has_keys(&core, "slow"), "{tag}");
+    }
+}
+
+/// What a late window asks for right after it came moves neither the page
+/// nor the keyboard: the full screen, also on a named screen, and the
+/// parent, the size and the name that some programs tell only with their
+/// first picture.
+#[test]
+fn a_late_window_that_asks_for_more_still_waits() {
+    let changed = |size, parent: Option<&str>| Event::SurfaceChanged {
+        surface: "slow".into(),
+        app_id: Some("film".into()),
+        title: None,
+        size: Some(size),
+        decoration: None,
+        parent: parent.map(Into::into),
+        fixed: true,
+    };
+    let requested = |request, output: Option<&str>| Event::SurfaceRequested {
+        surface: "slow".into(),
+        request,
+        output: output.map(Into::into),
+        asked: false,
+    };
+    let full = SurfaceRequest::Fullscreen;
+    for (tag, after) in [
+        ("late-full", vec![requested(full, None)]),
+        ("late-full-on", vec![requested(full, Some("test"))]),
+        ("late-asks", vec![requested(SurfaceRequest::Activate, None)]),
+        ("late-fixed", vec![changed([400, 200], None)]),
+        (
+            "late-parent",
+            vec![
+                changed([0, 0], Some("letter")),
+                changed([400, 200], Some("letter")),
+            ],
+        ),
+    ] {
+        let (mut mc, core) = typing(tag, 12);
+        let letter = mc.current.clone();
+        mc.event(created("slow", None)).unwrap();
+        for event in after {
+            mc.event(event).unwrap();
+        }
+        assert_eq!(mc.current, letter, "{tag}");
+        assert!(!has_keys(&core, "slow"), "{tag}");
     }
 }
