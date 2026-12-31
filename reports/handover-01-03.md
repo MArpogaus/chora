@@ -5,8 +5,10 @@
 - Built on your word of 12-30: a second screen in construct and mc, all windows of construct at once (`Super+w`), the row "Text size", the
   four font files of mc in the package.
 - Long runs, package on a clean system, films: from the last code, on 01-02.
-- Simulated users: Una yes with one reservation, Beatrix, Paul and Tomas "not yet, but close" (Tomas with two screens; with one: not yet), Jon, Rolf, Ben, Hanna
-  and Vera not yet. The points of Rolf, Ben and Hanna are repaired; the second wave on 01-01 says whether that is enough.
+- Simulated users, last word of each: **xp** Rolf and Ben (two screens) yes, both "not yet" the day before. **tiling** Una yes with one reservation, Beatrix
+  "not yet, but close", Jon not yet. **construct** Tomas and Mira not yet, with two screens "close"; Hanna not yet, to be replayed. **mc** Paul "close",
+  Vera not yet, to be replayed. Each is one simulated day, not a week.
+- Two persons with weak eyes, text size "Largest": yes for the desktop on the large screen in tiling, construct and mc; programs keep their own size.
 - Not tested by anyone: a real screen, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
 
 ## First: the ZBook
@@ -44,6 +46,9 @@ repair for the locked screen is on `dev`.
 4. Construct: a click on a window always goes into it? Two users expected that.
 5. `docs/rig.md` describes `tools/rig`, which is in no commit. Delete the page?
 6. Does the daily judge go on?
+7. xp: the paperclip lies over the controls of programs (zoom, scroll bar); Rolf and Ben named it in every round. Let it step aside there, as it
+   does for a film? Recommended; not done, as xp is frozen.
+8. Construct: after a window closes, back into the window used before? Recommended (Mira stood outside each time).
 
 ## January, in this order
 1. What the four tables of the ZBook show as slow.
