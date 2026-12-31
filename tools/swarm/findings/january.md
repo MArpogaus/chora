@@ -184,3 +184,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   within 67 ms, and over 100 tries here too. `tests/gate-xp-readable.sh` now waits 12 s and prints the time: the next red tells a late click from a lost one.
 - Rolf (tiling, not yet): the text size does not reach the programs and the row does not say so; no choice where a new window goes (his letter is pushed aside by each new one);
   up to three crosses close together; the settings card wanders left. With the chat open the letter keeps its lit frame; the warning at Log out is paler than its buttons.
+- Construct: the full screen button of a video in a window that is only clicked in the room fills nothing until the person flies in (clients, 4 of 4).
+- xp: 60 windows of one program cover the one in use, and two presses of Alt+Tab do not reach it (1 of 1).
