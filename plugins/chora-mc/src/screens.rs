@@ -327,34 +327,30 @@ impl Mc {
         }
     }
 
-    /// The page of a window that asks for the full screen goes to the
-    /// screen that it names, when that is one of mc: the screen that it
-    /// leaves shows another page. The keyboard follows the window that has
-    /// it.
+    /// The page of the window in use goes to the screen that it names for
+    /// its full screen, when that is one of mc and the screen that it leaves
+    /// has another page to show, which starts no program.
     pub(crate) fn goes_to(&mut self, surface: &str, output: Option<&str>) {
         let screen = output.filter(|name| self.screens().any(|(o, _)| o.name == *name));
-        let Some((page, screen)) = self.page_with(surface).zip(screen) else {
+        let sent = self.focus.surface.as_deref() == Some(surface);
+        let used = sent && !self.focus.lost_to_other(NAME);
+        let page = self.page_with(surface).filter(|_| used);
+        let from = page.as_ref().and_then(|page| self.screen_of(page));
+        let (Some(page), Some(from), Some(screen)) = (page, from, screen) else {
             return;
         };
-        let from = self.screen_of(&page);
-        if from.as_deref() == Some(screen) {
+        if from == screen {
             return;
         }
-        let used = self.core_focus.as_deref() == Some(surface);
-        let left = from.map_or(Ok(()), |from| {
-            self.on(&from, |mc| match mc.free_page() {
-                Some(next) => mc.show(&next, false),
-                None => Ok(()),
-            })
+        let left = self.on(&from, |mc| {
+            let next = mc.free_page().filter(|next| !mc.starts_program(next));
+            next.map(|next| mc.show(&next, false))
         });
-        let shown = left.and_then(|()| {
-            if used {
-                self.take_screen(screen);
-                return self.show(&page, true);
-            }
-            self.on(screen, |mc| mc.show(&page, false))
-        });
-        if let Err(err) = shown {
+        let Some(left) = left else {
+            return;
+        };
+        self.take_screen(screen);
+        if let Err(err) = left.and_then(|()| self.show(&page, true)) {
             crate::log::log_warn!("{page} on {screen}: {}", err.message);
         }
     }

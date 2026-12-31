@@ -630,3 +630,25 @@ fn a_full_screen_goes_to_the_screen_that_it_names() {
     assert_eq!(at, Some([0.0, 0.0, 1000.0, 700.0]));
     assert_eq!(focused(&core).as_deref(), Some("s1"));
 }
+
+/// The person types on the second screen while a player on the first one
+/// asks for the full screen there: it stays where it is.
+#[test]
+fn a_full_screen_covers_no_window_in_use_on_another_screen() {
+    let (mut mc, core, desk) = two("full-unused");
+    opens(&mut mc, &core, "s1");
+    let player = mc.current.clone().unwrap();
+    desk.uses("side");
+    opens(&mut mc, &core, "s2");
+    let before = pages(&mc).map(|p| p.map(str::to_owned));
+    assert_eq!(before[0].as_ref(), Some(&player));
+    mc.event(Event::SurfaceRequested {
+        surface: "s1".into(),
+        request: chora_scene::SurfaceRequest::Fullscreen,
+        output: Some("side".into()),
+        asked: false,
+    })
+    .unwrap();
+    assert_eq!(pages(&mc).map(|p| p.map(str::to_owned)), before);
+    assert_eq!(focused(&core).as_deref(), Some("s2"));
+}

@@ -387,8 +387,8 @@ hand-over fails, the window stays and goes back to the middle of its
 output. `MOD+BTN_RIGHT` (`resize`), held on a floating window, moves the
 corner next to the pointer, up to the edge of the work area; the corner
 across from it stays. A window that tiles, or that is maximized or
-fullscreen, keeps its size. A program that names an output of tiling for
-its full screen, as a player does for a second screen, goes there.
+fullscreen, keeps its size. A window in use that names an output of tiling
+for its full screen, as a player does for a second screen, goes there.
 
 The key list shows on `MOD+F1`, on `MOD+slash` and on the button **Keys** of the
 panel: a glass panel as wide as its longest word and 24 px more, so the
@@ -977,7 +977,7 @@ those keys `Vol+ Vol-`, with the words "Volume up or down", and `Mute`,
 
 A program that asks for the full screen, as a video or a browser on `F11`
 does, gets the whole output: the header, the footer and the column go. When
-it names another screen of mc, its page goes there first. The
+the window in use names another screen of mc, its page goes there first. The
 column comes back beside the window while the chat, a question, the settings
 or the full key list stands in it. The program ends the full screen, and so
 does a turn of the page. A docked program fills its region.
