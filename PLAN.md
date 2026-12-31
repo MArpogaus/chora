@@ -14,8 +14,8 @@ notes tight. Push back on contradictions.
   menus cut at the edge of a tile, no full screen in xp and construct, a lid that closes, a stuck modifier.
 - **Swarm** (`tools/swarm/`): repair sessions for input, outputs, render, ipc, session, tiling, xp, construct, mc, services, text-size, space-two; test sessions by area.
   Tests that need the repaired code wait for it. Users 29 and 30 (Ella tiling, Marek construct): not yet; findings in `repair/tiling.md`, `repair/construct.md`.
-- dev = 323f1b2fe (groups 1 to 11), its own CI RED: hotplug xp (xp stuck for seconds after a screen comes; measuring). Next `hold/g12`,
-  `hold/g13b`, `hold/g14b` + text size. January: `tools/swarm/findings/january.md`.
+- dev = ebd207857 (groups 1 to 12); hotplug xp is sometimes red in CI (measuring).
+  Next `hold/g14b` (13+14), `hold/g15` (starts, text size), then xp and mc. January: `tools/swarm/findings/january.md`.
 - Questions left for the hand-over: hint on a cube face, the voice agent awake or asleep, the judge after 01-03, `docs/rig.md` (no `tools/rig` in git).
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Look with `df` before a big build. The links of
   `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
