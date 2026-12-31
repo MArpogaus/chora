@@ -16,7 +16,7 @@ use std::{
 use crate::{
     draw::{Look, Painter},
     host::{Msg, Request, Wake},
-    keys::{self, Decoded, Mods},
+    keys::{self, Compose, Decoded, Mods},
     paste,
     session::{Effect, Key, Session},
 };
@@ -170,6 +170,7 @@ pub struct Window {
     pub globals: Globals,
     pub outputs: Vec<(WlOutput, Option<String>)>,
     pub xkb: Option<xkb::State>,
+    pub compose: Compose,
     pub pending: Pending,
     pub selection: Option<WlDataOffer>,
     pub focused: bool,
@@ -203,6 +204,7 @@ impl Window {
             globals: Globals::default(),
             outputs: Vec::new(),
             xkb: None,
+            compose: Compose::default(),
             pending: Pending::default(),
             selection: None,
             focused: false,
@@ -412,6 +414,7 @@ impl Window {
         }
         if !focused {
             self.repeat = None;
+            self.compose.reset();
         }
         self.changed();
     }
@@ -555,7 +558,8 @@ impl Window {
             alt: active(xkb::MOD_NAME_ALT),
         };
         let sym = state.key_get_one_sym(keycode).raw();
-        match keys::decode(sym, mods, &state.key_get_utf8(keycode)) {
+        let utf8 = state.key_get_utf8(keycode);
+        match self.compose.decode(sym, mods, &utf8) {
             Decoded::Key(key) => Some(key),
             Decoded::Paste => {
                 self.paste();

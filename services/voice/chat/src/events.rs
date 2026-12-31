@@ -221,6 +221,7 @@ impl Window {
             xkb::KEYMAP_COMPILE_NO_FLAGS,
         );
         self.xkb = keymap.map(|keymap| xkb::State::new(&keymap));
+        self.compose = crate::keys::Compose::of_session(&context);
     }
 
     /// The seat is known: the input method and the clipboard attach to it.
