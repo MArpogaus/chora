@@ -754,21 +754,29 @@ impl Notify {
     }
 
     /// Draws the card again, after a change of the outputs, of the corner
-    /// or of a box of the HUD host.
+    /// or of a box of the HUD host. It stays under what was over it.
     fn redraw(&mut self) -> Result<Vec<Command>, ClientError> {
         let Some((note, card)) = self.card.take() else {
             return Ok(Vec::new());
         };
         let mut commands = Vec::new();
-        if !self
-            .rt
-            .conn
-            .query(&format!("id:{}", card::GROUP))?
-            .is_empty()
-        {
+        let old = self.rt.conn.query(&format!("id:{}", card::GROUP))?.pop();
+        let screen = match old.as_ref().and_then(|node| node.parent.as_deref()) {
+            Some(screen) => self.rt.conn.query(&format!("id:{screen}"))?.pop(),
+            None => None,
+        };
+        if old.is_some() {
             commands.push(Card::remove());
         }
         commands.extend(self.show(note, Some(card.output()))?);
+        let place = screen.and_then(|s| s.children.iter().position(|id| id == card::GROUP));
+        if place.is_some() && self.card.is_some() {
+            commands.push(Command::Move {
+                id: card::GROUP.into(),
+                parent: None,
+                index: place,
+            });
+        }
         Ok(commands)
     }
 }
@@ -1117,11 +1125,15 @@ mod tests {
 
     /// The plugin without a bus on a fake core with some outputs.
     fn on_outputs(tag: &str, outputs: impl Fn() -> Value + Send + Sync + 'static) -> Notify {
+        let core = chora_kit::testing::FakeCore::start();
+        core.outputs_by(outputs);
+        on_core(&core, tag)
+    }
+
+    fn on_core(core: &chora_kit::testing::FakeCore, tag: &str) -> Notify {
         let dir = cache(tag);
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let core = chora_kit::testing::FakeCore::start();
-        core.outputs_by(outputs);
         let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
         let assets = load_assets(&assets, &dir.join("cache")).expect("the assets load");
         let settings =
@@ -1181,6 +1193,31 @@ mod tests {
         let [grown, _] = ends(&notify, 1.5);
         assert!((1.0..60.0).contains(&(right - grown)), "{right} {grown}");
         assert_eq!(notify.theme.scale(), 1.5, "its picture is sharp");
+    }
+
+    /// A notice that another text size drew again lay over the settings that
+    /// the person had opened after it: it keeps its place among the others.
+    #[test]
+    fn a_notice_drawn_again_stays_under_what_was_over_it() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        core.outputs_by(|| json!([chora_kit::testing::output("X")]));
+        let mut notify = on_core(&core, "order");
+        (notify.method(kit_notice::SHOW, json!({"summary": "Saved"}))).expect("an id");
+        notify.step(Instant::now()).unwrap();
+        let mut look = core.connect("tiling");
+        let settings = Command::Create {
+            id: "settings".into(),
+            kind: chora_scene::NodeKind::Group,
+            parent: "screen:X".into(),
+            props: chora_scene::PropsUpdate::default(),
+        };
+        look.apply(vec![settings]).unwrap();
+        let commands = notify.redraw().unwrap();
+        notify.apply(commands).unwrap();
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let shown = &model.scene.node("screen:X").unwrap().children;
+        assert_eq!(shown[..], [card::GROUP, "settings"]);
     }
 
     /// The film of 12-24, 22.3 s: a take lasts longer than its film, and the card of the saved
