@@ -108,6 +108,11 @@ fn call_words(name: &str, params: &Value) -> String {
     }
 }
 
+/// The answer to the LLM for a `close` of a window of another program.
+const CLOSES_NONE: &str = "Refused without a question: chora lets you close no window of \
+     another program, and nothing changed. If the window manager has a method that closes or \
+     removes it, call that; else tell the user to close the window themselves";
+
 /// Most lines and bytes of a detail that the agent asks about. A
 /// longer one is refused, so that every screen shows the whole command
 /// and no question hides its tail (review rc3 round 4, 2.2).
@@ -279,6 +284,9 @@ impl Chat {
                 crate::log::info("confirm apply_commands: own nodes, no question");
                 return Ok(());
             }
+            if name == "apply_commands" && self.closes_foreign(args).await {
+                return Err(CLOSES_NONE.into());
+            }
             prompt
         } else {
             return Ok(());
@@ -340,6 +348,30 @@ impl Chat {
         (result, always.load(Ordering::Relaxed))
     }
 
+    /// The nodes of the scene, by `query_scene`.
+    async fn scene_nodes(&mut self) -> Vec<Value> {
+        let query = json!({"selector": ""});
+        let scene = self.tools.call("query_scene", &query).await;
+        let nodes = scene.as_str().and_then(|s| serde_json::from_str(s).ok());
+        nodes.unwrap_or_default()
+    }
+
+    /// Whether the `apply_commands` of `args` closes a window that is not
+    /// of the agent's own client, which the core refuses to the LLM.
+    async fn closes_foreign(&mut self, args: &Value) -> bool {
+        let commands = args["commands"].as_array().into_iter().flatten();
+        let closed = commands.filter_map(|command| command["close"]["surface"].as_str());
+        let closed: Vec<&str> = closed.collect();
+        if closed.is_empty() {
+            return false;
+        }
+        let nodes = self.scene_nodes().await;
+        let own = |n: &Value| [&n["owner"], &n["surface"]["client"]].contains(&&json!(self.name));
+        let foreign =
+            |n: &&Value| n["id"].as_str().is_some_and(|id| closed.contains(&id)) && !own(n);
+        nodes.iter().find(foreign).is_some()
+    }
+
     /// Whether each command of `kinds` (each command when empty) in the
     /// `apply_commands` of `args` removes a node of the agent's own client
     /// with only its own nodes under it, by the scene of `query_scene`.
@@ -361,14 +393,7 @@ impl Chat {
         if targets.is_empty() {
             return false;
         }
-        let scene = self
-            .tools
-            .call("query_scene", &json!({"selector": ""}))
-            .await;
-        let nodes: Vec<Value> = scene
-            .as_str()
-            .and_then(|s| serde_json::from_str(s).ok())
-            .unwrap_or_default();
+        let nodes = self.scene_nodes().await;
         let node = |id: &str| nodes.iter().find(|n| n["id"] == id);
         let own = |n: &Value| n["owner"] == self.name.as_str();
         let under = |n: &Value, target: &str| {

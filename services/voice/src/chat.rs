@@ -1552,6 +1552,27 @@ mod tests {
         }
     }
 
+    /// The core lets the LLM close no window of another program. The person
+    /// was asked "Shall I remove that?", said yes, and nothing closed.
+    #[tokio::test]
+    async fn a_close_that_the_core_refuses_asks_nobody() {
+        let (mut chat, _server) = chat(vec![], Config::default()).await;
+        let name = "apply_commands".to_owned();
+        chat.tools.names.insert(name.clone(), name);
+        let args = json!({"commands": [{"close": {"surface": "s1"}}]});
+        let asked = AtomicBool::new(false);
+        let out = |event| {
+            if let Event::Confirm { answer, .. } = event {
+                asked.store(true, Ordering::Relaxed);
+                let _ = answer.send(Some(true));
+            }
+        };
+        let answer = chat.confirmed("apply_commands", &args, &out).await;
+        assert!(!asked.load(Ordering::Relaxed), "a question for nothing");
+        let refusal = answer.expect_err("the core closes it for nobody");
+        assert!(refusal.contains("window manager"), "{refusal}");
+    }
+
     /// An answer that announces a tool but calls none gets one more
     /// round (log 2026-10-31: "let me use `put_asset` instead", then the
     /// turn ended); a plain "let me know" does not.
