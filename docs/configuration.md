@@ -1149,8 +1149,9 @@ the window that opened it, at the size that it chooses, also when the view
 is full. It takes the camera and the keyboard, unless the person is in
 another program, a face, a list, the view of all windows or the chat,
 and the camera goes into the window when it closes. A construct that
-starts again, as after a crash, goes back into the window that the person
-was in, without a flight, and opens its cube again around the window
+starts again, as after a crash, has the person and every window where they
+were, unless it was gone for more than 10 seconds, goes back into the
+window that the person was in, without a flight, and opens its cube again around the window
 manager of the faces, also when that one put the windows on the screen
 meanwhile. The window that
 follows the splash screen of a program that the person opened takes them
