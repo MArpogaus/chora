@@ -477,6 +477,7 @@ impl Tiling {
         if old.appearance.percent() == self.wm.config.common.system.appearance.percent() {
             return self.paint_card();
         }
+        self.relayout()?;
         let look = self.close_look();
         let buttons = (self.sent.values()).flat_map(|p| crate::closer::resize(p, &look));
         let buttons = buttons.collect();

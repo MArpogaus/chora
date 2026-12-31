@@ -558,4 +558,12 @@ fn a_window_that_floats_by_itself_has_its_button_above_it() {
         tiling.wm.place("s1", to, to.map(f64::from));
         assert_eq!(room(&tiling).is_some(), above, "{y} px of room");
     }
+    tiling.wm.place("s1", [40, top + 30], [40.0, 40.0]);
+    tiling.relayout().unwrap();
+    assert!(tiling.sent["s1"].room.is_some());
+    let system = &mut tiling.settings.value.common.system;
+    system.appearance.text_size = Some(150);
+    chora_kit::runtime::Plugin::system_changed(&mut tiling).unwrap();
+    let room = tiling.sent["s1"].room;
+    assert_eq!(room, None, "the larger button has no room above");
 }
