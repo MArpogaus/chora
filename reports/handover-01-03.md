@@ -5,7 +5,8 @@
 - Built on your word of 12-30: a second screen in construct and mc, all windows of construct at once (`Super+w`), the row "Text size", the
   four font files of mc in the package.
 - Long runs, package on a clean system, films: from the last code, on 01-02.
-- Simulated users, last word of each: **xp** Rolf and Ben (two screens) yes, both "not yet" the day before. **tiling** Una yes with one reservation, Beatrix
+- Simulated users, last word of each: **xp** Rolf and Ben (two screens) yes, both "not yet" the day before; Agnes (10 years of
+  Windows XP, 150 acts, LibreOffice, dock and undock) not yet: `Win+L` does not lock, and words typed at once are lost when Writer reuses its window. **tiling** Una yes with one reservation, Beatrix
   "not yet, but close", Jon not yet. **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul "close"
   (one reason left: a click after the wheel in the program list starts another program), Vera not yet (agenda, mail). Each is one simulated day, not a week.
 - Two persons with weak eyes, text size "Largest": yes for the desktop on the large screen in tiling, construct and mc; programs keep their own size.

@@ -59,3 +59,9 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - construct: the name under a window is cut at its end, so a long path loses the name of the file; "All windows" looks different each time.
 - xp: "My Computer" opens on `/`; a maximized window is no longer maximized after a drag to the other screen (as in XP).
 - A full runtime folder: the program list stays open and Escape does not close it.
+
+## xp, from Agnes (12-31, whole day)
+- `Win+L` should lock. Display Properties has no way to an own picture, and "Set as wallpaper" of Thunar does nothing without a word.
+- The paperclip has no "Hide". A right click on the desktop has no "New". No picture viewer: a double click on a photo offers "Foot Server".
+- LibreOffice reuses its minimized start screen for a new document and takes no letters until a click into the page (3 of 3; the keys arrive, so
+  probably its own fault; not tried in another compositor).
