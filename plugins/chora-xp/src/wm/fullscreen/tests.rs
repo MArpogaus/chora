@@ -119,6 +119,44 @@ fn a_window_that_starts_on_the_full_screen_comes_back_beside_the_icons() {
     assert!(x >= icons && y > 0, "{x}, {y} right of {icons}");
 }
 
+/// A presentation names the second screen, before or after its window
+/// shows: it fills that one, not the screen of the notes, and comes back
+/// from there to its place, also a maximized one.
+#[test]
+fn the_full_screen_goes_to_the_output_that_the_program_names() {
+    for (name, shown, maximized) in [
+        ("full-named", true, false),
+        ("full-named-first", false, false),
+        ("full-named-max", true, true),
+    ] {
+        let (mut wm, _methods) = wm_on_fake_core(name);
+        let mut second = fake_output();
+        (second.name, second.position) = ("Y".into(), [1280, 0]);
+        second.work_area = [1280, 0, 1280, 800];
+        second.default_work_area = second.work_area;
+        wm.output_changed(&second);
+        placed(&mut wm, "s1", [100, 100], [600, 400]);
+        if maximized {
+            wm.request("s1", SurfaceRequest::Maximize);
+        }
+        if !shown {
+            (wm.windows[0].size, wm.windows[0].shown) = (None, false);
+        }
+        let before = wm.windows[0].rect();
+        for (output, x) in [("Y", 1280.0), ("X", 0.0), ("Y", 1280.0), ("Z", 1280.0)] {
+            let asks = json!({"event": "surface.requested", "surface": "s1",
+                "request": "fullscreen", "output": output});
+            wm.handle(wire(asks)).unwrap();
+            let rect = &told(&wm)["rect"];
+            assert_eq!(*rect, json!([x, 0.0, 1280.0, 800.0]), "{name}: {output}");
+        }
+        wm.request("s1", SurfaceRequest::Unfullscreen);
+        if shown {
+            assert_eq!(wm.windows[0].rect(), before, "{name}");
+        }
+    }
+}
+
 /// What a person does over a window on the full screen.
 type Act = fn(&mut Wm);
 

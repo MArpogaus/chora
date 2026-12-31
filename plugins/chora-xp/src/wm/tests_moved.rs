@@ -1081,7 +1081,7 @@ mod output {
         placed(&mut wm, "max", [1400, 100], [500, 300]);
         placed(&mut wm, "full", [1500, 200], [500, 300]);
         wm.toggle_maximize("max");
-        wm.fullscreen("full");
+        wm.fullscreen("full", None);
         let seats = |wm: &Wm| -> Vec<_> {
             (wm.windows.iter())
                 .map(|w| (w.rect(), w.spot(), w.restore))

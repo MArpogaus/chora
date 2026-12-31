@@ -81,6 +81,12 @@ impl Wm {
                 ..
             } => self.wants(&surface),
             Event::SurfaceRequested {
+                surface,
+                request: SurfaceRequest::Fullscreen,
+                output,
+                ..
+            } => self.fullscreen(&surface, output.as_deref()),
+            Event::SurfaceRequested {
                 surface, request, ..
             } => self.request(&surface, request),
             Event::NodeRequested {

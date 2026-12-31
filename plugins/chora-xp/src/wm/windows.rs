@@ -551,7 +551,7 @@ impl Wm {
         let (maximized, fullscreen) =
             (self.index(surface)).map_or((false, false), |i| state(&self.windows[i]));
         match request {
-            SurfaceRequest::Fullscreen => self.fullscreen(surface),
+            SurfaceRequest::Fullscreen => self.fullscreen(surface, None),
             SurfaceRequest::Unfullscreen => self.end_fullscreen(surface),
             SurfaceRequest::Activate => self.activate(surface),
             SurfaceRequest::Close => close(surface),
