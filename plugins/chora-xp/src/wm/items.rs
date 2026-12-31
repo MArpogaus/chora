@@ -16,7 +16,12 @@ impl Wm {
                 match act {
                     Item::Open => {
                         let token = self.rt.conn.activation_token();
-                        commands.extend(self.run(&item.action, token, output.as_deref()));
+                        commands.extend(self.run_named(
+                            &item.action,
+                            Some(item.title),
+                            token,
+                            output.as_deref(),
+                        ));
                     }
                     Item::Remove => {
                         let mut programs = self.settings.value.programs.clone();

@@ -494,6 +494,11 @@ impl Wm {
     /// Starts a program with the token of the act of the person that
     /// started it.
     pub(super) fn start_with(&mut self, command: &str, token: Option<String>) {
+        self.start_as(command, None, token);
+    }
+
+    /// The same with the name of its entry, else of the program itself.
+    pub(super) fn start_as(&mut self, command: &str, name: Option<String>, token: Option<String>) {
         let exe = std::env::current_exe().unwrap_or_else(|_| "chora-xp".into());
         let themed = launch::themed(
             command,
@@ -518,7 +523,8 @@ impl Wm {
             }
             return;
         }
-        self.start_named(&themed, chora_kit::launch::program_name(command), token);
+        let name = name.unwrap_or_else(|| chora_kit::launch::program_name(command));
+        self.start_named(&themed, name, token);
     }
 
     /// Starts a program that the user knows by another name than its

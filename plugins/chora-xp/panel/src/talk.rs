@@ -107,6 +107,9 @@ pub enum Say {
         /// The token of the click for the program that it starts; none for
         /// a key, which the window manager got.
         token: Option<String>,
+        /// The name of the program that it starts, as its entry has it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
     },
     /// The right button went down on an entry of the start menu.
     Item {

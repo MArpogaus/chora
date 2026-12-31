@@ -453,6 +453,22 @@ impl Menu {
         }
     }
 
+    /// The name of the program that an entry starts: the one of All Programs,
+    /// else the one in the left column.
+    #[must_use]
+    pub fn program_name(&self, action: &Action) -> Option<String> {
+        let Action::Run(command) = action else {
+            return None;
+        };
+        let in_the_column = || {
+            let programs = self.entries.iter().filter(|e| e.kind == Kind::Program);
+            (programs.into_iter().find(|e| e.action == *action)).map(|e| &e.title)
+        };
+        apps::name_of(&self.programs, command)
+            .or_else(in_the_column)
+            .cloned()
+    }
+
     /// Another menu takes the place of this one, under its node.
     pub fn replace(&mut self, menu: Self, theme: &mut Theme) -> Vec<Command> {
         let parent = std::mem::take(&mut self.parent);
@@ -1601,6 +1617,9 @@ mod tests {
         assert_eq!(menu.entries[2].title, "Notepad");
         assert_eq!(menu.entries[2].kind, Kind::Program);
         assert_eq!(menu.entries[2].action, Action::Run("run-Notepad".into()));
+        let named = |command: &str| menu.program_name(&Action::Run(command.into()));
+        assert_eq!(named("run-Calc").as_deref(), Some("Calc"));
+        assert_eq!(named("fuzzel"), None, "Run... is no program");
         assert_eq!(menu.entries[3].title, "Calc");
         let _ = std::fs::remove_dir_all(cache);
     }

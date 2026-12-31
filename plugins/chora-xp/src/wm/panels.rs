@@ -83,13 +83,24 @@ impl Wm {
         token: Option<String>,
         output: Option<&str>,
     ) -> Vec<Command> {
+        self.run_named(action, None, token, output)
+    }
+
+    /// The same for an entry with the name of its program.
+    pub(super) fn run_named(
+        &mut self,
+        action: &Action,
+        name: Option<String>,
+        token: Option<String>,
+        output: Option<&str>,
+    ) -> Vec<Command> {
         match action {
             Action::Run(command) => {
                 if super::press::opens_missing_manager(command, &self.settings.value.file_manager) {
                     self.no_file_manager_notice();
                     return Vec::new();
                 }
-                self.start_with(command, token);
+                self.start_as(command, name, token);
                 Vec::new()
             }
             Action::LogOff => self.open_dialog(Mode::LogOff, output),

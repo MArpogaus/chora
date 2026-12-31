@@ -1574,7 +1574,7 @@ mod output {
         let far = output_named("Y", [1280, 0], [1280, 800]);
         wm.event(Event::OutputChanged { output: far }).unwrap();
         wm.press_start("Y");
-        wm.close_and_run(&Action::Help, None);
+        wm.close_and_run(&Action::Help, None, None);
         let [x, ..] = wm.panels[0].window_ref().frame();
         assert!(x >= 1280, "{x}");
     }

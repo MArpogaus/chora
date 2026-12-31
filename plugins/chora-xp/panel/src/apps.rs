@@ -29,6 +29,16 @@ pub enum Kind {
     Pick(crate::control::Setting),
 }
 
+/// The name of the program that runs `command`, in the groups too.
+#[must_use]
+pub fn name_of<'a>(nodes: &'a [Node], command: &str) -> Option<&'a String> {
+    nodes.iter().find_map(|node| match &node.kind {
+        Kind::Group(children) => name_of(children, command),
+        Kind::Run(own) => (own == command).then_some(&node.title),
+        Kind::Pick(_) => None,
+    })
+}
+
 /// The program groups: the freedesktop main categories and their names
 /// on the menu. Audio and Video come without `AudioVideo` in some files.
 const GROUPS: [(&str, &str); 13] = [

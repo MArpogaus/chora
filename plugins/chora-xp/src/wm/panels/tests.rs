@@ -229,6 +229,29 @@ mod run {
         );
     }
 
+    /// `Exec=env A=1 audacity`: the notices named the program `env`. They
+    /// name it as its entry in the start menu does.
+    #[test]
+    fn a_program_of_the_menu_is_named_as_its_entry() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        let mut wm = wm_on_kit_core(&core, "run-named");
+        let say = json!({"act": {"action": {"run": "env chora-no-such-program"}, "token": null,
+            "name": "Audacity"}});
+        wm.launches = chora_kit::launch::Launches::with_starter(std::sync::Arc::new(|_, _| None));
+        wm.rt.caller = chora_panel::talk::TOPIC.into();
+        wm.method(chora_panel::talk::TOPIC, say).unwrap();
+        let shown = || {
+            let model = core.model();
+            let model = model.lock().unwrap();
+            let calls = model.called.iter().filter(|c| c["method"] == notice::SHOW);
+            calls.map(|c| c["params"]["summary"].clone()).next()
+        };
+        while shown().is_none() {
+            wm.check_launches();
+        }
+        assert_eq!(shown().unwrap(), "Cannot open Audacity");
+    }
+
     /// The power key while the dialog of the session is open changes
     /// nothing: the core would refuse a second dialog of the same name.
     #[test]
