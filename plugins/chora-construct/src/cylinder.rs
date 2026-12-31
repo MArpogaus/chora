@@ -471,10 +471,21 @@ impl Construct {
         self.cylinders.push(cylinder);
         if turned(yaw - stands.yaw).abs() > 1e-9 {
             self.glide_to(Pose { yaw, ..stands }, crate::FLY_MS, None);
+            self.leave_the_window()?;
         }
         self.regrab()?;
         self.frame()?;
         Ok(json!({"name": name, "slots": slots}))
+    }
+
+    /// The person turns away from the window of a pane that has the
+    /// keyboard: a key goes to the walk, never to a window out of sight.
+    fn leave_the_window(&mut self) -> Result<(), ClientError> {
+        let in_a_pane = (self.core_focus.as_deref()).is_some_and(|f| self.own_window(f));
+        if in_a_pane {
+            self.take_the_keyboard()?;
+        }
+        Ok(())
     }
 
     /// The cylinders of a construct file, where it has them.
