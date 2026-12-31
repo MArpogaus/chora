@@ -184,6 +184,11 @@ fn steps(look: &Look, row: Row, shown: &Shown) -> Vec<Command> {
         .into()
 }
 
+/// The nodes of the keys and words of the footer, in their order; a press on
+/// the last one closes the card.
+const FOOT: [&str; 3] = ["foot-Choose", "foot-Change", CLOSE];
+const CLOSE: &str = "foot-Close";
+
 /// The keys of the card and what they do, on one line under the rows.
 fn footer(look: &Look, language: Language) -> Vec<Command> {
     let m = &look.glass;
@@ -196,8 +201,8 @@ fn footer(look: &Look, language: Language) -> Vec<Command> {
     let divider = [PAD, top, 2.0f64.mul_add(-PAD, PLACES.width), 1.0];
     let mut nodes = vec![rect(&node("divider"), CARD, divider, 0.0, m.separator)];
     let mut x = PLACES.side;
-    for (word, keys) in words.into_iter().zip(keys) {
-        let id = node(&format!("foot-{word}"));
+    for (word, (name, keys)) in words.into_iter().zip(FOOT.into_iter().zip(keys)) {
+        let id = node(name);
         let keys: Vec<String> = keys.iter().map(|k| (*k).to_owned()).collect();
         let (caps, width) = keycaps(look, m, (&id, CARD), &keys, [x, top + 16.0]);
         nodes.extend(caps);
@@ -380,6 +385,7 @@ fn pressed(list: &mut List, node: &str, x: f64, now: &Now) -> Option<Act> {
     }
     match (Row::ALL.into_iter()).find(|row| part(*row, "track") == node) {
         Some(row) => (list.press(row, PLACES.share(row, x), now)).or(Some(Act::Moved)),
+        None if node.starts_with(&self::node(CLOSE)) => Some(Act::Close),
         None if node.starts_with(CARD) => None,
         None => Some(Act::Close),
     }
