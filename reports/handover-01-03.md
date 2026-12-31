@@ -11,6 +11,8 @@
   (left: a question stands far from its program, in work; the text size does not reach the programs), Vera not yet (agenda, mail). Each is one simulated day, not a week.
 - Two persons with weak eyes chose the text size themselves: yes in tiling, xp ("Extra large"), and on 1366x768 in construct and mc ("Large"). Not yet in
   construct and mc on 1920x1200: the Power menu did not close by a click beside it (in work), and no way out of a full window by mouse (question 3).
+- Screens tried (headless): 1366x768 to 3840x2160, scale 1 to 2, text 100 to 150, two screens with different scales, docking: nothing cut or left out but
+  the title of mc over its column (in work) and Help of xp by 2 px.
 - Not tested by anyone: a real screen, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
 
 ## First: the ZBook
@@ -54,6 +56,8 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 7. xp: the paperclip lies over the controls of programs (zoom, scroll bar); Rolf and Ben named it in every round. Let it step aside there, as it
    does for a film? Recommended; not done, as xp is frozen.
 8. Construct: after a window closes, back into the window used before? Recommended (Mira stood outside each time).
+9. Docked with the lid closed, all windows are on the monitor. The lid opens, and those that began on the laptop go back to it at once. Meant so, or only
+   when a monitor comes back?
 
 ## January, in this order
 0. The core sleeps at rest: about 4 % of a processor becomes 0.5 % (`reports/design-sleep-at-rest.md`). Try the branch on the ZBook before it goes to `dev`.
