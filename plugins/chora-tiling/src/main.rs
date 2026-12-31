@@ -3758,12 +3758,21 @@ esac"#;
     /// The configuration that waybar gets with the hours `hours` of the
     /// system settings in a session of the language `lang`.
     fn panel_config(name: &str, hours: &str, lang: &str) -> serde_json::Value {
+        panel_config_with(name, hours, lang, "exit 0")
+    }
+
+    /// The same with a stand-in of `locale`.
+    fn panel_config_with(name: &str, hours: &str, lang: &str, locale: &str) -> serde_json::Value {
         let waybar = r#"while [ $# -gt 0 ]; do [ "$1" = --config ] && cat "$2"; shift; done"#;
         let choractl = CHORACTL.replace(
             "*) exit 1 ;;",
             &format!("\"get clock.hours \") echo {hours} ;;\n*) exit 1 ;;"),
         );
-        let tools = [("choractl", choractl.as_str()), ("waybar", waybar)];
+        let tools = [
+            ("choractl", choractl.as_str()),
+            ("waybar", waybar),
+            ("locale", locale),
+        ];
         let bin = bin(name, true, &tools);
         outputs(&bin, &["A"], &["A"]);
         let dir = waybar_dir();
@@ -3791,6 +3800,21 @@ esac"#;
         assert_eq!(config["clock"]["format"], "{0:L%a %d %b} {0:%I:%M %p}");
         let english = panel_config("words-en", "24", "C");
         assert!(english["network"].is_null() && english["custom/keys"].is_null());
+    }
+
+    /// With a language that is not installed waybar showed an empty clock
+    /// and said nothing. The words of the panel stay those of the session.
+    #[test]
+    fn the_clock_shows_without_the_language_of_the_session() {
+        if !has_jq() {
+            return;
+        }
+        let missing = "echo 'locale: Cannot set LC_CTYPE to default locale' >&2";
+        let german = panel_config_with("no-locale", "24", "de_DE.UTF-8", missing);
+        assert_eq!(german["clock"]["locale"], "C");
+        assert!(!german["network"].is_null(), "{german}");
+        let installed = panel_config("a-locale", "24", "de_DE.UTF-8");
+        assert!(installed["clock"]["locale"].is_null(), "{installed}");
     }
 
     /// The clock of the panel has the hours of the system settings, unless

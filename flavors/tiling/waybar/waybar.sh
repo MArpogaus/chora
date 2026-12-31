@@ -30,6 +30,8 @@
 # beside the panel that chora-tiling started, or the other way round) says so
 # on stderr and ends with 0, so that a session never draws two bars.
 # With a German locale words-de.json gives the bar its fixed words.
+# The clock of waybar stays empty when the locale of the session is not
+# installed, so it gets the locale C then.
 # The clock reads 12 hours when clock.hours of the system settings says so.
 # The file waybar.json in chora/tiling of the config directory, when it holds a
 # JSON object, is merged over the config of the flavor, `include` and `output`
@@ -69,6 +71,14 @@ clock_config() {
     echo '{"clock": {"format": "{0:L%a %d %b} {0:%I:%M %p}"}}'
 }
 
+locale_config() {
+    if command -v locale >/dev/null 2>&1 && [ -n "$(locale 2>&1 >/dev/null)" ]; then
+        echo '{"clock": {"locale": "C"}}'
+    else
+        echo '{}'
+    fi
+}
+
 words_config() {
     case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
     de*) cat "$dir/words-de.json" 2>/dev/null || echo "{}" ;;
@@ -79,7 +89,8 @@ words_config() {
 prepare() {
     jq -n --arg include "$dir/config.jsonc" --argjson outputs "${outputs:-[\"*\"]}" \
         --argjson clock "$(clock_config)" --argjson words "$(words_config)" --argjson own "$(own_config)" \
-        '$words * $clock * $own + {include: [$include], output: $outputs}' >"$config"
+        --argjson locale "$(locale_config)" \
+        '$words * $clock * $locale * $own + {include: [$include], output: $outputs}' >"$config"
     # shellcheck disable=SC2174
     mkdir -p -m 700 "$style" "$style/icons"
     cp "$dir/style.css" "$style/style.css"
