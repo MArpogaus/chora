@@ -197,3 +197,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - mc: "All keys" names nothing that Paul understands for two programs side by side; the footer beside a question names the same page (4 of 4).
 - mc: with the column hidden, a click on the card of chora-notify does not go to the page of the late window: chora-notify tells no plugin of a click (mc-late).
 - mc: who leaves a modal box for its document by a turn of the page still types into nothing; the core does not tell which dialog is modal (mc-late).
+- A picture that a program shows while it loads has the keyboard for 0.2 s; a word typed then is lost (2 of 13 runs). Nothing tells beforehand that a window is one.
+- tiling: Rolf does not understand "1 ... 9 Floating" that shows while he drags a bar; 2 s on the dots show no word ("Drag to move").
