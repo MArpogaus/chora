@@ -209,9 +209,7 @@ impl Mc {
         self.windows.insert(name.clone(), surface.into());
         self.note_window(&name)?;
         self.plain_turn = self.take_plain_start(&name) || self.door_started(new && user);
-        if !late || self.screen_of(&name).is_some() {
-            self.show_new(&name, user);
-        }
+        self.show_new(&name, user, late);
         self.plain_turn = false;
         if new {
             self.renumber()?;
@@ -219,8 +217,12 @@ impl Mc {
         Ok(true)
     }
 
-    /// Shows the scene of a new window.
-    fn show_new(&mut self, name: &str, user: bool) {
+    /// Shows the scene of a new window. One that comes late leaves the page
+    /// that shows, and a notice says where it is.
+    fn show_new(&mut self, name: &str, user: bool, late: bool) {
+        if late && self.screen_of(name).is_none() {
+            return self.tell_late(name);
+        }
         if let Err(err) = self.show(name, user) {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
         }
