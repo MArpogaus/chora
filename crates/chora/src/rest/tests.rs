@@ -1,7 +1,7 @@
 //! Tests of the rest of the core on the headless backend, with its frame
 //! clock in real time.
 
-use super::{Pace, ROUNDS, Round};
+use super::{Pace, ROUNDS, Round, Screen};
 use crate::{
     backend::headless::run_clock,
     testing::{Client, Core, wayland::Wayland},
@@ -26,6 +26,14 @@ fn run(core: &mut Core, time: Duration) {
     }
 }
 
+/// Runs the event loop until the screen rests: each run ends with a wake.
+fn settle(core: &mut Core) {
+    while !(Screen::Headless.pace(&mut core.state)).is_some_and(|pace| pace.rests()) {
+        (core.event_loop.dispatch(Some(BEAT), &mut core.state)).expect("the event loop runs");
+        core.state.after_events();
+    }
+}
+
 /// A core with one output, its frame clock and a time that runs, with a
 /// square, after a rest.
 fn resting() -> (Core, Client) {
@@ -38,6 +46,7 @@ fn resting() -> (Core, Client) {
     wm.ok(&mut core, "scene.apply", square);
     run_clock(&mut core.state);
     run(&mut core, ms(400));
+    settle(&mut core);
     (core, wm)
 }
 
@@ -83,6 +92,7 @@ fn a_change_after_a_rest_is_in_the_next_round() {
     let (mut core, mut wm) = resting();
     for x in 1..4 {
         run(&mut core, ms(130));
+        settle(&mut core);
         let before = drawn(&core);
         let moved = json!({"commands": [{"update": {"id": "square",
             "props": {"transform": {"translate": [x * 10, 0]}}}}]});
@@ -101,6 +111,7 @@ fn a_commit_after_a_rest_is_in_the_next_round() {
     let shown = json!({"commands": [{"attach": {"surface": "s1", "parent": "root"}}]});
     wm.ok(&mut core, "scene.apply", shown);
     run(&mut core, ms(300));
+    settle(&mut core);
     let before = drawn(&core);
     let red = (
         wayland_client::protocol::wl_shm::Format::Argb8888,
@@ -120,6 +131,7 @@ fn an_animation_after_a_rest_starts_at_its_start() {
         {"animate": {"id": "clock", "duration": 60_000, "props": {}}}]});
     wm.ok(&mut core, "scene.apply", clock);
     run(&mut core, ms(400));
+    settle(&mut core);
     std::thread::sleep(ms(300));
     let across = json!({"transform": {"translate": [2000, 0]}});
     wm.ok(&mut core, "scene.apply", animate(&across, 2000));
@@ -194,8 +206,9 @@ fn the_nodes_of_a_client_that_went_leave_the_screen_at_once() {
         "props": {"size": [90, 20], "color": [0, 1, 0, 1]}}}]});
     panel.ok(&mut core, "scene.apply", bar);
     run(&mut core, ms(300));
+    settle(&mut core);
     let before = drawn(&core);
-    core.state.clocked(super::Screen::Headless);
+    core.state.clocked(Screen::Headless);
     core.state.overflow_output("panel");
     core.state.after_events();
     assert!(core.state.scene.node("bar").is_none(), "its nodes went");
