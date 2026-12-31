@@ -35,6 +35,9 @@ impl Mc {
 
     /// Says on which page the window that came late waits.
     pub(crate) fn tell_late(&mut self, page: &str) {
+        let Some(window) = self.windows.get(page).cloned() else {
+            return;
+        };
         let scene = self.scenes.get(page);
         let title = scene.and_then(|scene| scene.chapter.title.clone());
         let number = self.number(page);
@@ -44,8 +47,9 @@ impl Mc {
         };
         let title = title.unwrap_or_else(|| crate::title_of(page));
         let push = Push::plain(title, body);
-        if let Err(err) = self.push(&push) {
-            crate::log::log_warn!("{page}: {}", err.message);
+        match self.push(&push) {
+            Ok(id) => drop(self.waits.insert(id, window)),
+            Err(err) => crate::log::log_warn!("{page}: {}", err.message),
         }
     }
 }

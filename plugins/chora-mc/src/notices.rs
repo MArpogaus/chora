@@ -107,7 +107,8 @@ impl Mc {
     }
 
     /// A click on a notice does its action and takes it away, one on
-    /// `Clear` takes them all away.
+    /// `Clear` takes them all away. The notice of a window that waits goes
+    /// to its page.
     pub(crate) fn click_notice(&mut self, what: &str) {
         let ids: Vec<u32> = self.printed.notices.iter().map(|n| n.id).collect();
         let method = if what == "clear" {
@@ -118,6 +119,10 @@ impl Mc {
         for id in ids {
             if what != "clear" && what != id.to_string() {
                 continue;
+            }
+            let window = self.waits.remove(&id).filter(|_| what != "clear");
+            if let Some(window) = window {
+                self.turn_to(&window);
             }
             let id = json!({"id": id});
             let done: Result<Value, _> = self.rt.conn.call_method(SERVER, method, id);

@@ -214,3 +214,14 @@ fn a_person_who_turned_from_the_box_to_its_window_stays_there() {
     turns(Look::NextScene, "slow");
     turns(Look::NextScene, "box");
 }
+
+/// A click on the notice of a late window took it away and went nowhere.
+#[test]
+fn a_click_on_the_notice_of_a_late_window_goes_there() {
+    let (mut mc, _core) = blocked("late-click");
+    let notice = json!({"id": 4, "summary": "Slow", "body": "", "urgent": false});
+    let told = json!({"view": "mc", "notices": [notice]});
+    mc.emitted("notify.changed", "notify", told).unwrap();
+    mc.click_notice("4");
+    assert_eq!(sees(&mc), "box");
+}
