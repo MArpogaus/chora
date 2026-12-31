@@ -450,23 +450,25 @@ impl Construct {
 
     /// The window that had the keyboard before the step back gets it
     /// again, through its window manager, when the person steps in and
-    /// the face of then is at the front again. Else the look of the face
-    /// gets it at the end of the flight. A step in by a method moves no
-    /// keyboard.
+    /// the face of then is at the front again. Else, also when that window
+    /// closed meanwhile, the look of the face gets it at the end of the
+    /// flight. A step in by a method moves no keyboard.
     pub(crate) fn give_the_keyboard_back(&mut self) {
         let Some(host) = self.cube.as_mut() else {
             return;
         };
-        match host.take_focus() {
-            Some(surface) => self.activate_in_face(&surface),
-            None => host.owes_keys = true,
+        let noted = host.take_focus();
+        let given = noted.is_some_and(|surface| self.activate_in_face(&surface));
+        if let Some(host) = self.cube.as_mut().filter(|_| !given) {
+            host.owes_keys = true;
         }
     }
 
     /// The look of the face that the person stepped into takes the
     /// keyboard, once the flight has ended and the look is up: what the
-    /// person types must not end in the walk behind the face. Not when the
-    /// person went on into a pane before that: its window has the keyboard.
+    /// person types must not end in the walk behind the face, nor in a window
+    /// of the space there, nor with nobody. Not when the person went on into
+    /// a pane before that: its window has the keyboard.
     pub(crate) fn keys_to_the_face(&mut self) -> Result<(), ClientError> {
         let (flies, left) = (self.glide.is_some(), self.in_pane());
         let Some(host) = (self.cube.as_mut()).filter(|host| host.owes_keys) else {
@@ -483,7 +485,8 @@ impl Construct {
             return Ok(());
         }
         host.owes_keys = false;
-        if !self.walk_had_keys {
+        let own = (self.core_focus.as_deref()).is_some_and(|window| self.own_window(window));
+        if !self.walk_had_keys && !own && self.has_keys("*")? {
             return Ok(());
         }
         self.rt
@@ -500,20 +503,22 @@ impl Construct {
     }
 
     /// The window of a face gets the keyboard, through the window manager
-    /// of the faces.
-    pub(crate) fn activate_in_face(&mut self, surface: &str) {
-        self.activate_by(&self.face_manager(), surface);
+    /// of the faces; answers whether that has the window.
+    pub(crate) fn activate_in_face(&mut self, surface: &str) -> bool {
+        self.activate_by(&self.face_manager(), surface)
     }
 
-    /// The window manager `manager` gives its window `surface` the keyboard.
-    pub(crate) fn activate_by(&mut self, manager: &str, surface: &str) {
+    /// The window manager `manager` gives its window `surface` the keyboard;
+    /// answers whether it did.
+    pub(crate) fn activate_by(&mut self, manager: &str, surface: &str) -> bool {
         let call = json!({"client": manager, "method": "activate",
             "params": {"surface": surface}});
         let wait = super::float::ANSWER;
         let activated: Result<Value, _> = (self.rt.conn).call_within("methods.call", call, wait);
-        if let Err(err) = activated {
+        if let Err(err) = &activated {
             crate::log::log_warn!("chora-construct: the focus after the step in: {err}");
         }
+        activated.is_ok()
     }
 
     /// The window switcher of the faces shows or went: the binding of

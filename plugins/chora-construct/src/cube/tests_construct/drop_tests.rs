@@ -123,7 +123,7 @@ fn land_dropped(construct: &mut Construct) {
 
 /// The methods that the construct called on other clients, by
 /// `methods.call`, with their parameters.
-fn called(lines: &Log) -> Vec<(String, Value)> {
+pub(super) fn called(lines: &Log) -> Vec<(String, Value)> {
     (lines.lock().unwrap().iter())
         .filter_map(|line| line.strip_prefix("methods.call "))
         .filter_map(|params| serde_json::from_str::<Value>(params).ok())

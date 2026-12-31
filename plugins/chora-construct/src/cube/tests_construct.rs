@@ -2130,6 +2130,8 @@ mod face_start_tests;
 #[cfg(test)]
 mod help_tests;
 #[cfg(test)]
+mod keys_tests;
+#[cfg(test)]
 mod place_tests;
 #[cfg(test)]
 mod reach_tests;

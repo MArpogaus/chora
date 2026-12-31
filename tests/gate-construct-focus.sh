@@ -8,6 +8,11 @@
 # 2. On face 1 a window comes and takes the keys, as the stand-in of the
 #    lock does, and closes: the keys go to the face (the icons of its xp),
 #    not to nobody and not back to the window of face 0 (co-51).
+# 3. The cube closes while that face has the keys: the walk has them.
+# 4. The window, a pane of the space now, has the keys from a click, and the
+#    key list that a cube opened under gives them back to it. A click on the
+#    face steps in: the face has the keys, and a key does not reach the
+#    window behind it. The window ends: the face still has them.
 # A click on the desktop of face 0 first gives xp the keys, so that the
 # first window is a window of the face, as Start, Terminal makes one.
 #
@@ -28,6 +33,12 @@ xp_new_window() {
     read -r h s < <(xp_focus)
     test "$h" = xp && test "$s" != - && test "$s" != "$first"
 }
+mode_is() { test "$(mode)" = "$1"; }
+first_ended() { ! ctl query "id:$first" | grep -q "\"$first\""; }
+pane_pressed() {
+    local x y
+    read -r x y < <(center "$first") && click_xy "$x" "$y" && first_held
+}
 lock_closed() { ! ctl query "id:$lock" | grep -q "\"$lock\""; }
 
 session_start 1280x800 -- "$bin/chora-construct"
@@ -40,7 +51,8 @@ click_face() { echo '[{"pointer_move": {"position": [640, 300]}}, {"click": {}}]
 until_ok 'xp_focus | grep -q "^xp" || { click_face; false; }' 40 || fail "a click on face 0 gave xp no keys: $(dump)"
 
 "$bin/chora-probe" window 200 100 50 --report >"$XDG_CONFIG_HOME/face0.log" 2>&1 &
-pids+=($!)
+first_pid=$!
+pids+=("$first_pid")
 until_ok 'xp_focus | grep -q "^xp s"' 80 || fail "the window on face 0 is no focused window of xp: $(dump)"
 read -r _ first < <(xp_focus)
 until_ok first_held 40 || fail "the core does not focus $first of face 0: $(dump)"
@@ -68,3 +80,34 @@ until_ok 'core_focus | grep -q .' 20 || fail "the window $lock of face 1 closed 
 read -r holder _ < <(xp_focus)
 [ "$holder" = xp ] || fail "the keys are on face 1 but xp does not hold them: $(dump)"
 ok "the keys stay with the front face after its focused window closed ($(dump))"
+
+ctl call construct cube.close >/dev/null || fail "cube.close failed"
+until_ok 'core_focus | grep -qx construct-look' 40 || fail "the cube closed with the keys of its face and the walk has none: $(core_focus)"
+ok "the walk has the keys after the cube closed in use"
+
+pane=$(ctl query kind:surface | jq -r --arg s "$first" '.[] | select(.id == $s) | .id')
+[ -n "$pane" ] || fail "$first of face 0 is no pane of the space after the close"
+until_ok quiet 80 || fail "the space is still busy: $(call state.get "{}")"
+until_ok pane_pressed 20 || fail "a click on the pane gives $first no keys: $(core_focus)"
+key Super+slash
+until_ok help_shown || fail "Super+slash shows no key list"
+key Super+c
+until_ok 'mode_is navigate' 40 || fail "Super+c opens no cube under the key list"
+until_ok 'ctl query id:xp-bar-VIRTUAL-1 | grep -q xp-bar' 80 || fail "xp shows no taskbar on the new front face"
+key Super+slash
+until_ok '! help_shown' || fail "Super+slash keeps the key list"
+until_ok quiet 80 || fail "the cube is still busy: $(call state.get "{}")"
+until_ok first_held 20 || fail "the key list gave its keys to: $(core_focus)"
+read -r x y < <(center construct-cube-face-0)
+click_xy "$x" "$y"
+until_ok 'mode_is use' 40 || fail "a click on the face does not step in"
+until_ok 'core_focus | grep -q "^xp"' 40 || fail "the person is in the face and types into: $(core_focus)"
+: >"$XDG_CONFIG_HOME/face0.log"
+plain x
+until_ok 'false' 4
+! grep -q '^key' "$XDG_CONFIG_HOME/face0.log" || fail "a key in the face reached $first behind it"
+kill "$first_pid"
+until_ok first_ended 40 || fail "$first does not end"
+until_ok quiet 80
+core_focus | grep -q '^xp' || fail "the window behind the face ended and the keys are with: $(core_focus)"
+ok "a step into a face takes the keys from a window of the space, and its end changes nothing"

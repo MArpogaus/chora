@@ -290,18 +290,20 @@ impl Construct {
     /// the list opens right after a pull: it would close the list and leave
     /// the keyboard with nobody.
     fn a_sheet_has_keys(&mut self) -> Result<bool, ClientError> {
-        if !self.help && self.list.is_none() {
-            return Ok(false);
-        }
+        Ok((self.help || self.list.is_some()) && self.has_keys(&format!("id:{}", crate::LOOK))?)
+    }
+
+    /// Whether the core gives the keyboard to one of these nodes.
+    pub(crate) fn has_keys(&mut self, selector: &str) -> Result<bool, ClientError> {
         let query = crate::Query {
-            selector: format!("id:{}", crate::LOOK),
+            selector: selector.into(),
             filter: Some(crate::Filter {
                 focused: true,
                 ..crate::Filter::default()
             }),
         };
-        let look: Vec<serde_json::Value> = self.rt.conn.call("scene.query", query)?;
-        Ok(!look.is_empty())
+        let nodes: Vec<serde_json::Value> = self.rt.conn.call("scene.query", query)?;
+        Ok(!nodes.is_empty())
     }
 
     /// A window has the keyboard: the walk lets go of the keys for one of a
@@ -327,12 +329,17 @@ impl Construct {
     /// manager, nobody has it now and no window is left that the manager
     /// could give it to, the walk gets it: the person stands in the space
     /// and could not walk any more (the burn of everything, 12-23). So it does
-    /// after the window of a pane that had the keyboard from a click.
+    /// after the window of a pane that had the keyboard from a click. In a
+    /// face its look gets it, which knows nothing of a window of the space.
     pub(crate) fn walk_gets_keys_after(&mut self, gone: &str) -> Result<(), ClientError> {
         let nobody = (self.core_focus.as_deref()).is_none_or(|s| s == gone)
             && !self.focus.taken_by_other(crate::NAME);
-        let stands = self.active && !self.overlay && !self.in_pane() && !self.in_a_face();
-        if !nobody || !stands || self.chat_types {
+        let in_face = self.in_a_face();
+        let own = self.keys_manager.is_none();
+        if let Some(host) = self.cube.as_mut().filter(|_| nobody && own && in_face) {
+            host.owes_keys = true;
+        }
+        if !nobody || !self.stands_in_the_space() {
             return Ok(());
         }
         if let Some(manager) = &self.keys_manager {
@@ -343,6 +350,27 @@ impl Construct {
         } else if self.walk_keys {
             return Ok(());
         }
+        self.walk_takes_keys()
+    }
+
+    /// The window manager of a face went. The keyboard of its desktop goes
+    /// with it, also when it took that as the cube closed, and the core
+    /// gives it to nobody: a person who stands in the space walks again.
+    fn walk_gets_keys_of_the_face(&mut self) -> Result<(), ClientError> {
+        if !self.stands_in_the_space() || self.has_keys("*")? {
+            return Ok(());
+        }
+        self.walk_takes_keys()
+    }
+
+    /// Whether the keys are those of the walk: the person is in no window
+    /// and types to no helper.
+    fn stands_in_the_space(&self) -> bool {
+        let elsewhere = self.in_pane() || self.in_a_face() || self.chat_types;
+        self.active && !self.overlay && !elsewhere
+    }
+
+    fn walk_takes_keys(&mut self) -> Result<(), ClientError> {
         self.keys_manager = None;
         self.core_focus = None;
         self.walk_keys = true;
@@ -445,6 +473,10 @@ impl Construct {
             }
             Event::OutputChanged { output } => self.screen_changed(output),
             Event::OutputRemoved { name } => self.screen_removed(&name),
+            Event::ClientDisconnected { ref name } if *name == self.face_manager() => {
+                self.other(event)?;
+                self.walk_gets_keys_of_the_face()
+            }
             event if host_ready(&event) => self.name_theme().and_then(|()| self.tell_view()),
             event => self.other(event),
         }
