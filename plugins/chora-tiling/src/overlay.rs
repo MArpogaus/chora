@@ -432,10 +432,10 @@ impl Tiling {
             return Ok(left - (full - wide) / 2.0);
         }
         let conn = &mut self.rt.conn;
-        if let Err(err) = conn.call_method::<Value>("assistant", "chat.hide", json!({})) {
-            crate::log::log_warn!("chora-tiling: chat.hide: {err}");
+        match conn.call_method::<Value>("assistant", "chat.hide", json!({})) {
+            Ok(_) => self.clear_panel()?,
+            Err(err) => crate::log::log_warn!("chora-tiling: chat.hide: {err}"),
         }
-        self.clear_panel()?;
         Ok(0.0)
     }
 
