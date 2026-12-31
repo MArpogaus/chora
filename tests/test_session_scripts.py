@@ -253,6 +253,21 @@ class Polkit(Scripts):
 class Refused(Scripts):
     """Restart and Shut down that the system does not do."""
 
+    def test_the_question_says_that_unsaved_work_is_lost(self):
+        self.fake("fuzzel", '#!/bin/sh\necho "fuzzel $*" >>"$FAKES/calls"\ncat >"$FAKES/rows"\ncat "$FAKES/word"\n')
+        for lang, words, lost in (
+            ("C", ("Log out", "Restart", "Shut down"), "Unsaved work will be lost."),
+            ("de_DE.UTF-8", ("Abmelden", "Neustart", "Herunterfahren"), "Nicht Gespeichertes geht verloren."),
+        ):
+            for word in words:
+                (self.fakes / "word").write_text(word)
+                self.run_script(SHARED / "power.sh", LC_ALL=lang)
+                [question] = [line for line in self.lines("calls")[-2:] if "--lines 2" in line]
+                asked = f"{lost} {word}?"
+                self.assertIn(f"--prompt {asked} ", question)
+                self.assertGreater(int(question.split("--width ")[1]), len(asked), "the line is cut")
+                self.assertEqual(self.lines("rows"), [{"C": "Cancel"}.get(lang, "Abbrechen"), word])
+
     def test_a_refused_restart_or_shut_down_says_so(self):
         self.fake("systemctl", "#!/bin/sh\n[ -e \"$FAKES/may\" ]\n")
         for word, lang, words in (
