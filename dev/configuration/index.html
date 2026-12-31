@@ -786,6 +786,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#an-old-list-of-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An old list of keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#plugin-manifests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1694,6 +1705,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#an-old-list-of-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An old list of keys
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#plugin-manifests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2286,7 +2308,8 @@ are booleans, so <code>no</code> stays the string <code>no</code>.</p>
 <code>chora-voice</code> read their settings file (D62) as strict YAML too. If the file does not parse or check, for example because an
 update removed a key, the plugin does not stop. It starts with its
 default settings, writes the error to its log and does not change the
-file. <code>chora-mc</code> also shows the error as a critical notice of <code>chora-notify</code>.
+file. The four looks also show a notice with the file, the line and the key,
+which stays until you click it.
 <code>chora-voice</code> does not start on a broken file. It writes the error to
 its log. The error names the kind of the wrong value or the line of the
 wrong YAML. It does not quote the value or the line, because a value at
@@ -2305,6 +2328,13 @@ file as it is. Then make the change again, because it was not saved.</p>
 <code>Super+Return</code>, does not break the file. The plugin starts without this
 binding and writes its name to the log. A change that brings another such
 key later fails.</p>
+<h3 id="an-old-list-of-keys">An old list of keys<a class="headerlink" href="#an-old-list-of-keys" title="Permanent link">&para;</a></h3>
+<p>A <code>bindings</code> in the settings file of a look replaces the whole list of the
+look. A file from an earlier version thus hides the keys that came later.
+The look then shows a notice with the file and the missing keys, once for each
+file and version. Add the keys that you want, or take <code>bindings</code> out of the
+file. To change one key, let the look write the list:
+<code>choractl call tiling settings.set '{"bindings": {"MOD+x": "close"}}'</code>.</p>
 <h3 id="plugin-manifests">Plugin manifests<a class="headerlink" href="#plugin-manifests" title="Permanent link">&para;</a></h3>
 <p>A manifest tells <code>choractl</code> how to start and how to configure a plugin. It
 lives in <code>plugins/NAME.yaml</code> of the same directories:</p>
@@ -2503,15 +2533,19 @@ A window can be on several tags, and an output can show several tags. A
 program that a binding or the program list starts opens its window on the
 tag that showed at that moment, also when the person goes on to another tag before it comes. A
 floating, maximized or fullscreen window leaves the tiles. A floating
-window that filled the screen has its size and its place again afterwards. It
+window that nobody placed stands in the centre, and each further one a step
+to the right and down. One that filled the screen has its size and its place again afterwards. It
 stays above the tiles, also when one of them has the focus, and
 above a fullscreen window when it was raised after it. A tile that is
-raised over a fullscreen window ends the fullscreen. The dialog
+raised over a fullscreen window ends the fullscreen, and a new tile puts a
+maximized window back into the tiles. The dialog
 of a window, as the one that asks for a file, floats from the start and
 stays above that window, also when a click raises the window. A click or a
-binding raises the window that it focuses, and so do <code>MOD+m</code> and a new
-layout for the window with the focus; the focus that follows the pointer
-raises nothing. The binding
+binding raises the window that it focuses, and so does <code>MOD+m</code> for the
+window with the focus; the focus that follows the pointer raises nothing.
+The max, fullscreen and magnifier layouts show the tile that had the focus
+last. A program that asks for maximize before its window shows, as
+LibreOffice does, gets a tile. The binding
 <code>MOD+Ctrl+r</code> reads the file again. <code>give: NAME</code> gives the focused window
 to the window manager <code>NAME</code> (D55), whoever owns it. The
 <a href="#the-keys-and-doors-of-every-look">give keys</a> <code>Super+Alt+1</code> to
@@ -2529,11 +2563,12 @@ output. <code>MOD+BTN_RIGHT</code> (<code>resize</code>), held on a floating win
 corner next to the pointer, up to the edge of the work area; the corner
 across from it stays. A window that tiles, or that is maximized or
 fullscreen, keeps its size.</p>
-<p>The key list shows on <code>MOD+F1</code>, on <code>MOD+slash</code> and on the button <strong>Keys</strong> of the
+<p>The key list shows on <code>MOD+question</code> (Super and Shift with the key of the
+question mark, on every keyboard layout) and on the button <strong>Keys</strong> of the
 panel: a glass panel as wide as its longest word and 24 px more, so the
 margin is 24 px left of the keycaps and right of the words, and as high as
 its rows and 24 px more, centred on the current output, with the heading "Keys", the line
-"Super+F1 shows this list again. Esc closes it.", a line <strong>Mouse</strong> with the
+"Super+? shows this list again. Esc closes it.", a line <strong>Mouse</strong> with the
 basics of the pointer (the Apps button starts a program, a click on a tag shows it,
 the cross on the top edge of a window closes it, <code>Super+drag</code> moves a window, the gear opens the settings, the power icon locks the screen, logs out, restarts or shuts down) and the rows of every
 binding of the file in the groups Windows (the first rows are Move focus,
@@ -2554,10 +2589,11 @@ one row, a binding with the words of another joins its row, and the
 media keys of the volume take one row, <code>Vol+ / Vol- / Mute</code> with the words
 "Volume up / Volume down / Mute". The list is built each time it opens and again when the
 settings reload, so a binding that the file gains shows at once. It takes
-the keyboard with <code>focus_node</code> while it shows: <code>Esc</code>, <code>MOD+F1</code>, <code>MOD+slash</code> or a
+the keyboard with <code>focus_node</code> while it shows: <code>Esc</code>, <code>MOD+question</code> or a
 click outside closes it, and the window that had the keys gets them back.
-On a keyboard with the slash on Shift and 7, as the German one, <code>MOD+slash</code>
-is <code>MOD+Shift+7</code>, which moves the window to tag 7: use <code>MOD+F1</code> there.</p>
+<code>MOD+F1</code> and <code>MOD+slash</code> do the same as silent aliases. On a keyboard with
+the slash on Shift and 7, as the German one, <code>MOD+slash</code> is <code>MOD+Shift+7</code>,
+which moves the window to tag 7.</p>
 <p>In tiling, mc and the construct the key list and the settings also close when
 a window takes the keyboard, such as a terminal that you start while they
 show, or another look, such as the desktop in a face that you click. In mc a window lends them its keyboard and has it back when they close.
@@ -2639,7 +2675,7 @@ program: <code>chora-tiling</code> grabs <code>Super+KEY</code>, <code>Super+Shi
 <code>Super+Ctrl+KEY</code> for the letters, the digits, the punctuation, <code>F1</code> to
 <code>F12</code>, the navigation keys and <code>Print</code>, and swallows the ones that the
 file does not bind, so <code>Super+q</code> types no <code>q</code> in a terminal. A swallowed
-chord shows the hint "Super+Q does nothing here. Super+F1 shows all
+chord shows the hint "Super+Q does nothing here. Super+? shows all
 keys." on the chip for 8 seconds, at most once in 10 seconds and not while
 the key list shows; <code>Super+q</code> stays unbound, as in the awesome keymap, and
 closes nothing (<code>MOD+q: close</code> in the file binds it). A key that
@@ -2674,7 +2710,7 @@ later <code>settings.set</code> or <code>settings.reload</code> leaves it as it 
 <tr>
 <td><code>show_keys</code></td>
 <td>none</td>
-<td><code>MOD+F1</code> and <code>MOD+slash</code>: shows the key list, or hides it</td>
+<td><code>MOD+question</code>, <code>MOD+F1</code> and <code>MOD+slash</code>: shows the key list, or hides it</td>
 </tr>
 <tr>
 <td><code>show_settings</code></td>
@@ -3200,7 +3236,7 @@ row of a page makes mc emit <code>mc.row.chosen {scene, panel, index}</code>.</p
 </tr>
 <tr>
 <td><code>keys</code></td>
-<td>the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding <code>keys</code> (<code>Super+F1</code>) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, on a page with a window the key that closes it, the chat, the column, the header and the footer, the rest, the give keys <code>Super+Alt+1-4</code> in one row, the lock, the power menu, the screenshot, the settings, the two volume keys in one row, the mute key and <code>Esc</code>, in the words of the six rows. The binding <code>settings</code> (<code>Super+comma</code>) puts the <a href="#the-settings-on-the-screen">settings of every look</a> in the place of the list. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of <code>keys</code> after the first has no row. A thin space follows the plus before an arrow</td>
+<td>the key list: six rows of a key and its words, made from the bindings and pinned to the foot of a side under a hairline; the binding <code>keys</code> (<code>Super+question</code>) shows all keys and then the six again. The full list goes by task, not by key name: the keys, the page (the two arrow keys are one row), the scenes, programs, on a page with a window the key that closes it, the chat, the column, the header and the footer, the rest, the give keys <code>Super+Alt+1-4</code> in one row, the lock, the power menu, the screenshot, the settings, the two volume keys in one row, the mute key and <code>Esc</code>, in the words of the six rows. The binding <code>settings</code> (<code>Super+comma</code>) puts the <a href="#the-settings-on-the-screen">settings of every look</a> in the place of the list. While it shows, the side that holds the list has only the state line above it; the other sides keep their content. A binding of <code>keys</code> after the first has no row. A thin space follows the plus before an arrow</td>
 </tr>
 <tr>
 <td><code>doors</code></td>
@@ -3242,7 +3278,7 @@ list of the launcher has the entry Chat with a helper, and a volume key
 changes the volume by 5 percent and shows it in a notice. The key list calls
 those keys <code>Vol+ Vol-</code>, with the words "Volume up or down", and <code>Mute</code>,
 "Mute sound". A binding of one key without Ctrl, Alt or Super needs the grant
-<code>input.grab-any</code>, so the key list is on <code>Super+F1</code>.</p>
+<code>input.grab-any</code>, so the key list is on <code>Super+?</code>.</p>
 <p>A program that asks for the full screen, as a video or a browser on <code>F11</code>
 does, gets the whole output: the header, the footer and the column go. The
 column comes back beside the window while the chat, a question, the settings
@@ -3498,8 +3534,8 @@ closes. The pane goes when the window closes.
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Alt+Tab</code>, <code>Alt+Shift+Tab</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code>, <code>Super+Shift+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code>, <code>XF86AudioMicMute</code>, <code>XF86MonBrightnessUp</code>, <code>XF86MonBrightnessDown</code></td>
-<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>next_window</code> and <code>previous_window</code> (see <a href="#the-last-window">the last window</a>), <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>screencast</code>, <code>settings</code>, <code>volume: up</code>, <code>volume: down</code>, <code>volume: mute</code>, <code>microphone</code>, <code>brightness: up</code>, or <code>brightness: down</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+F1</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+F1 shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
+<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Alt+Tab</code>, <code>Alt+Shift+Tab</code>, <code>Super+question</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code>, <code>Super+Shift+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code>, <code>XF86AudioMicMute</code>, <code>XF86MonBrightnessUp</code>, <code>XF86MonBrightnessDown</code></td>
+<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>next_window</code> and <code>previous_window</code> (see <a href="#the-last-window">the last window</a>), <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>screencast</code>, <code>settings</code>, <code>volume: up</code>, <code>volume: down</code>, <code>volume: mute</code>, <code>microphone</code>, <code>brightness: up</code>, or <code>brightness: down</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+?</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+? shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
 </tr>
 <tr>
 <td><code>terminal</code></td>
@@ -3843,16 +3879,16 @@ session (#12). The pane takes the title of the window.
 tiling and a nested chora-xp become panes, and that typed text reaches a
 terminal inside them.</p>
 <h3 id="the-help-panel">The help panel<a class="headerlink" href="#the-help-panel" title="Permanent link">&para;</a></h3>
-<p><code>Super+F1</code> and <code>Super+/</code>, the key <code>help</code>, show the help over a scrim: a glass panel at the
+<p><code>Super+?</code>, the key <code>help</code>, shows the help over a scrim: a glass panel at the
 top centre, 880 wide in two columns, with the keys that work now in
 groups: Walk, Panes, Cube while a cube is open, and the groups that
 every look shares (Helper and chat, Give a window, Everywhere). The
 columns are cut between groups where the taller one is the least tall.
-Everywhere names <code>Super+Space</code>, <code>Super+F1</code>, <code>Super+Shift+Escape</code>,
+Everywhere names <code>Super+Space</code>, <code>Super+?</code>, <code>Super+Shift+Escape</code>,
 <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code> and the three volume keys, and Helper and
 chat names <code>Super+a</code>. Each key is a keycap. The keys come from the
 settings, so a change, for example <code>modifier: Alt</code>, shows at once, and a
-key that is not bound has no row. The row of <code>Super+F1</code> stands in Everywhere; <code>Super+/</code> is a silent alias. Typing searches the words and the key
+key that is not bound has no row. The row of <code>Super+?</code> stands in Everywhere; <code>Super+F1</code> and <code>Super+/</code> are silent aliases. Typing searches the words and the key
 names: the panel is then 560 wide in one column, the found words are
 marked, <code>Up</code> and <code>Down</code> move the chosen row, and the footer counts the
 keys that match. <code>Escape</code> clears the search, then hides the help; its own
@@ -3911,8 +3947,8 @@ Fenster nicht genommen: es läuft nicht.</code>.</p>
 xp, mc and construct (D55), whoever owns it, with no line in a settings
 file. The window manager that started first holds them, and the next one takes
 them when it leaves.</p>
-<p>Every look has the same keys: <code>Super+F1</code> shows the key list (<code>Super+/</code>
-is a silent alias), <code>Super+Space</code> starts the launcher, <code>Super+a</code> opens
+<p>Every look has the same keys: <code>Super+?</code> shows the key list (<code>Super+F1</code>
+and <code>Super+/</code> are silent aliases), <code>Super+Space</code> starts the launcher, <code>Super+a</code> opens
 the chat with a helper (it runs <code>chora-chat</code>), <code>Super+Shift+Escape</code>
 locks the screen, <code>Super+comma</code> shows the
 <a href="#the-settings-on-the-screen">settings</a>, <code>Super+Shift+e</code> opens the power menu
@@ -4492,7 +4528,7 @@ open, the portal stays. The packages install two files:</p>
   <code>xdg-desktop-portal-gtk</code>. Flatpak programs keep their logins in
   <code>gnome-keyring</code>, when it is installed (the portal Secret).</li>
 <li><code>/etc/xdg/xdg-desktop-portal-wlr/chora</code>: fuzzel asks which output or
-  window to share. <code>~/.config/xdg-desktop-portal-wlr/chora</code> replaces it,
+  window to share, in the style of the look (<code>share.sh</code> of the shared folder). <code>~/.config/xdg-desktop-portal-wlr/chora</code> replaces it,
   for example with <code>chooser_type=none</code> and <code>output_name=eDP-1</code> to share
   that output without a question.</li>
 </ul>
@@ -4529,7 +4565,7 @@ all others, so <code>chora-tiling</code> tiles them.</p>
 ├── fuzzel.ini                        # the launcher: opaque, the palette
 ├── swaylock.conf                     # the lock screen in the palette
 ├── give.sh                           # Move window to the xp desktop (and mc, construct): choractl give
-├── settings.sh                       # the card of the settings, or chora-tiling.yaml in $EDITOR (else vi) in foot
+├── settings.sh                       # the card of the settings, or chora-tiling.yaml in $EDITOR (else nano or vi) in foot
 ├── wallpaper.sh                      # swaybg again after a new theme, where no unit runs it
 ├── applications/                     # the entries of the three looks
 └── waybar/
@@ -4537,13 +4573,15 @@ all others, so <code>chora-tiling</code> tiles them.</p>
     ├── style.css                     # the look of the panel, three islands
     ├── colors.css                    # the palette, Ink; style.css reads it
     ├── icons/                        # apps, keys and power, in the colours of the theme
-    ├── tag.sh                        # one tag module, from the answer of tiling
+    ├── tags.sh                       # the lines of the tag modules, from the answer of tiling
     ├── layout.sh                     # the layout word
-    └── tags.jq                       # the class of a tag module
+    └── tags.jq                       # the number and the class of each tag
 </code></pre></div>
 <p>Each unit starts only when its program is installed. The packages
-recommend them: uwsm, foot, fuzzel (1.11 or later, for the mouse), waybar, jq, swaybg, swayidle,
-swaylock, kanshi, <code>xwayland-satellite</code>, <code>xdg-desktop-portal-wlr</code> and
+recommend them: uwsm, foot, fuzzel (1.11 or later, for the mouse), waybar
+(0.10.0 or later, built with the time zones of C++20 as in Fedora; else the
+clock shows the letter <code>L</code> before the day), jq, swaybg, swayidle, swaylock,
+kanshi, <code>xwayland-satellite</code>, <code>xdg-desktop-portal-wlr</code> and
 <code>xdg-desktop-portal-gtk</code>. <code>chora-tiling-notify.service</code> starts
 <code>chora-notify</code>, the only notification server of the flavor: it shows the
 notices of the plugins and serves <code>notify-send</code> for other programs, in the
@@ -4560,9 +4598,9 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   the output, the clock, the volume, the network (<code>Connected</code>, the name of
   a wireless network or <code>Offline</code>, with the address in its tooltip), the
   battery and the tray. In a session with a German locale
-  <code>waybar/words-de.json</code> gives its fixed words. Each of the nine tag modules runs <code>waybar/tag.sh N</code>,
-  which asks <code>choractl call tiling get_tags</code> and lets <code>jq</code> with
-  <code>waybar/tags.jq</code> turn the answer into the number and a class: <code>current</code> for a shown tag, also when empty,
+  <code>waybar/words-de.json</code> gives its fixed words. The hidden module <code>custom/tags</code> runs <code>waybar/tags.sh</code>,
+  which asks <code>choractl call tiling get_tags</code> once and lets <code>jq</code> with
+  <code>waybar/tags.jq</code> write a line for each of the nine tag modules, with the number and a class: <code>current</code> for a shown tag, also when empty,
   <code>occupied</code>, <code>empty</code>, and <code>urgent</code> besides; a <code>current</code> tag on a screen that is not the one in use is <code>away</code>. The classes carry no markup;
   <code>style.css</code> draws them.
   The look is <code>waybar/style.css</code> with the palette <code>waybar/colors.css</code>
@@ -4593,8 +4631,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   marks today in bold and underlined.
   <strong>Looks</strong>, after <strong>Apps</strong>, names where it leads: the word is <code>Looks</code> while no
   other look runs, <code>Looks: xp</code> while xp runs and <code>Looks: xp, mc</code> for several
-  (<code>waybar/looks.sh</code>, read every 2 seconds, so a look that joins or leaves
-  shows within 2 seconds). It opens a menu with the prompt <code>Move this window to</code>
+  (<code>waybar/looks.sh</code>, read again when a look joins or leaves). It opens a menu with the prompt <code>Move this window to</code>
   and one row for each other look that runs (a client of the core: xp, mc or
   construct), in the words of the key list: <code>Move window to the xp desktop</code>.
   A row hands the focused window over with <code>give.sh</code>, as <code>Super+Alt+2</code> to <code>4</code>
@@ -4620,21 +4657,24 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   <code>chora-tiling</code> compares the tags and the layout with what it last
   showed and, when they differ, sends <code>SIGRTMIN+1</code> to the waybar that
   <code>waybar.sh</code> recorded in <code>waybar.pid</code> in <code>chora-tiling/</code> of the runtime
-  directory. The tag and layout modules have <code>"signal": 1</code> and also ask
-  every 5 seconds, in case a signal is lost.
-  The volume module runs <code>waybar/volume.sh</code> each second, which asks
+  directory. The helper word gets <code>SIGRTMIN+2</code> and the word of Looks
+  <code>SIGRTMIN+4</code> in the same way. These modules also ask
+  every 30 seconds, in case a signal is lost.
+  The volume module runs <code>waybar/volume.sh</code>, which waits for a change that
+  PipeWire tells (<code>pw-dump --monitor</code>), asks
   <code>wpctl</code> of WirePlumber for at most 2 seconds and prints <code>Volume 40%</code>,
   <code>Muted</code> or <code>No sound</code>; the tooltip of <code>No sound</code> says
   why: <code>wpctl not found</code>, <code>No output device</code> or <code>No answer</code>, in German
-  with a German locale. Its width stays the same at each level, so no
+  with a German locale. Without <code>pw-dump</code> it asks every 5 seconds, and at once after the wheel, a volume key or the slider. Its width stays the same at each level, so no
   other word moves. A click opens the settings at the row of the sound,
   with its slider and the button Mute, and the wheel changes the volume.
-  The helper module runs <code>waybar/helper.sh</code> every 2 seconds, which prints
+  The helper module runs <code>waybar/helper.sh</code>, which prints
   the word of <code>chora-chat --door</code>: <code>No helper</code>, or the name and the state
   of a helper, such as <code>coder · idle</code>. A click opens the chat.
   The unit starts waybar through <code>waybar/waybar.sh</code>, which leaves out
   the outputs that are not tiling's, such as the output of <code>chora-xp</code>
-  beside tiling. It reads the outputs again every 2 seconds and starts
+  beside tiling. It reads the outputs again when <code>chora-tiling</code> tells with
+  <code>SIGUSR1</code> that one came or went, and every 30 seconds, and starts
   waybar again when the left-out ones changed. Without jq it ends with
   an error.</li>
 <li><strong>The theme</strong>: <code>appearance.dark</code> of the <a href="#system-settings">System settings</a>
@@ -4642,7 +4682,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   asks the desktop for its colour scheme (<code>org.freedesktop.appearance</code>
   <code>color-scheme</code> through the settings portal, else <code>gsettings</code>
   <code>org.gnome.desktop.interface color-scheme</code>) at the start, on reload and
-  every 5 seconds, each time in a thread of its own that gives the portal
+  within 5 seconds after the portal tells of a change (<code>gdbus monitor</code>), else
+  every 30 seconds, each time in a thread of its own that gives the portal
   and <code>gsettings</code> 2 seconds, so the window manager never waits for the
   answer, and takes Paper, the light palette, when it asks for
   light and Ink, the dark one, when it asks for dark or says nothing. A
@@ -4684,14 +4725,15 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   with a helper.</li>
 <li><strong>The power menu and screenshots</strong>: <code>MOD+Shift+e</code> and the power icon of
   the panel open the menu of <code>power.sh</code>, the launcher in menu mode with the
-  prompt "Power" and four words: Lock, Log out, Restart and Shut down (swaylock in the palette, with a notice when it does not start,
+  prompt "Power" and four words: Lock, Log out, Restart and Shut down. The last three
+  ask once, with Cancel first. A second click on the icon closes the menu (swaylock in the palette, with a notice when it does not start,
   the end of chora, or under uwsm <code>loginctl terminate-session "$XDG_SESSION_ID"</code>, or <code>loginctl terminate-user "$USER"</code> when
   that is not set, <code>systemctl reboot</code>, <code>systemctl poweroff</code>, with a notice when the system refuses).
   A session with no session bus shows no notice: the line goes to stderr.
   <code>Print</code> or <code>MOD+Print</code> takes a screenshot of the output and <code>MOD+Shift+s</code> of an
   area that slurp lets you select: <code>screenshot.sh</code> writes it to
-  <code>Screenshots</code> in the folder that <code>xdg-user-dir PICTURES</code> names (else
-  <code>$XDG_PICTURES_DIR</code>, else <code>~/Pictures</code>), names
+  <code>Screenshots</code> in the folder that <code>xdg-user-dir PICTURES</code> names (without that
+  program <code>$XDG_PICTURES_DIR</code>, else the one of <code>user-dirs.dirs</code>, else <code>~/Pictures</code>), names
   the file in a notice of <code>chora-notify</code> (<code>notify.show</code>, else <code>notify-send</code>) and copies
   it with <code>wl-copy</code> when that is there. A click on
   the notice opens the picture with <code>xdg-open</code>, in every look, and a notice says so when no
@@ -5022,7 +5064,7 @@ menu".</p>
 wallpapers, the effects and the scale, <strong>Set Program Access and Defaults</strong>,
 <strong>Sounds and Audio Devices</strong> and <strong>Taskbar and Start Menu</strong>.</p>
 <p><strong>Keyboard Shortcuts</strong> opens Help and Support on the table of all keys, as
-<code>Super+F1</code> does. A key that another client holds is not in it.</p>
+<code>Super+?</code> does. A key that another client holds is not in it.</p>
 <p>Properties of the taskbar menu, and Control Panel &gt; Taskbar and Start
 Menu, open XP's Taskbar and Start Menu Properties. <code>chora-xp</code> draws this
 dialog itself, in XP's Luna style: the frame of the theme with the
@@ -5293,7 +5335,7 @@ of another client changes nothing.</p>
 <td>opens the home folder in the file manager; when <code>file_manager</code> is not installed, a balloon says so and names one to install</td>
 </tr>
 <tr>
-<td><code>Super+F1</code>, <code>Super+slash</code></td>
+<td><code>Super+question</code>, <code>Super+F1</code>, <code>Super+slash</code></td>
 <td><code>keys</code></td>
 <td>open Help and Support on Keyboard shortcuts, a window of its own: a task pane of topics at the left and the page at the right. The table of keys is made from the bindings that <code>chora-xp</code> holds, grouped and one key cap per chord, so a key that another client holds is not listed. It names the lock, power, screenshot and volume keys. <code>Super+slash</code> has no row of its own. Escape closes the window. F1 is no binding of <code>chora-xp</code>: it reaches the focused window</td>
 </tr>
@@ -5500,7 +5542,7 @@ that the file leaves out takes its default:</p>
 <tr>
 <td><code>editor</code></td>
 <td>none</td>
-<td>the shell command of the plain text editor: <strong>Notepad</strong>, the first program below the two pinned rows of the start menu and an entry of All Programs &gt; Accessories. Notepad tries this command, then lowriter, mousepad, gedit, gnome-text-editor, kwrite, kate, xed, pluma, featherpad, leafpad, l3afpad and geany, and skips what is not installed. A terminal editor (nano, vim, <code>VISUAL</code>, <code>EDITOR</code>) never serves unless you set it here, for example <code>foot -e nano</code>; Notepad opens only a window of an editor with a window. When an editor is not installed, or ends with an error before it shows a window, the next one starts, and once its window shows a notice names the editor that serves and why the one before did not. An editor that ends without an error may hand its work to a running instance, so it has 30 seconds after its end to show a window; an editor that runs without a window is waited for. When none opens, a notice says Notepad cannot open. Without an editor with a window, Notepad stays in the menu and a click says "Cannot open Notepad: no text editor installed (for example mousepad)" and opens no window; the packages recommend mousepad. The left column of the start menu is filled with Notepad and programs that do not run in a terminal and have no raw suffix in parentheses in their title. All Programs lists only desktop files whose program is installed</td>
+<td>the shell command of the plain text editor: <strong>Notepad</strong>, the first program below the two pinned rows of the start menu and an entry of All Programs &gt; Accessories. Notepad tries this command, then lowriter, mousepad, gedit, gnome-text-editor, kwrite, kate, xed, pluma, featherpad, leafpad, l3afpad and geany, and skips what is not installed. A terminal editor (nano, vim, <code>VISUAL</code>, <code>EDITOR</code>) never serves unless you set it here, for example <code>foot -e nano</code>; Notepad opens only a window of an editor with a window. When an editor is not installed, or ends with an error before it shows a window, the next one starts, and once its window shows a notice names the editor that serves and why the one before did not. An editor that ends without an error may hand its work to a running instance, so it has 30 seconds after its end to show a window; an editor that runs without a window is waited for. When none opens, a notice says Notepad cannot open. Without an editor with a window, Notepad stays in the menu and a click says "Cannot open Notepad: no text editor installed (for example mousepad)" and opens no window; the packages bring no text editor. The left column of the start menu is filled with Notepad and programs that do not run in a terminal and have no raw suffix in parentheses in their title. All Programs lists only desktop files whose program is installed</td>
 </tr>
 <tr>
 <td><code>programs</code></td>

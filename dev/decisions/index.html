@@ -1731,7 +1731,7 @@ that the code does not implement yet.</p>
 <tr>
 <td>D82</td>
 <td>The watchdog counts the run queue wait of all threads of the process as host load, not as cost of the scene. A frame that is late because the process waited for a CPU blames no client; the core logs at most once a minute that the host is busy. A costly scene beside idle threads still blames</td>
-<td>Under the software renderer the llvmpipe threads do the work and wait for a CPU while the main thread sleeps. Beside 8 busy loops on 4 CPUs at 2560x1600@2 they waited 11.8 s each in 20 s, the main thread 4.3 s, so the slow frames passed as costly and the watchdog dropped the effects of all clients. This refines D57 and D64. Cost: one <code>schedstat</code> read per thread and frame. Commit <code>f67ad247</code></td>
+<td>Under the software renderer the llvmpipe threads do the work and wait for a CPU while the main thread sleeps. Beside 8 busy loops on 4 CPUs at 2560x1600@2 they waited 11.8 s each in 20 s, the main thread 4.3 s, so the slow frames passed as costly and the watchdog dropped the effects of all clients. This refines D57 and D64. These threads wait one after the other, so with llvmpipe the wait is what the frame took beside the work of the main thread and of the longest renderer thread, as far as they waited; else it is the longest wait of one thread. Cost: a read of <code>schedstat</code> and <code>comm</code> per thread and slow frame. Commit <code>f67ad247</code></td>
 </tr>
 </tbody>
 </table>
