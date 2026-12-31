@@ -137,3 +137,15 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - tiling: a window that will float gets a tile size first, Inkscape's welcome window grows by 40 px with black corners (3 of 3).
 - tiling, wish of Rolf, Ben and Milan: a new program does not push the work aside (a calculator gets half the screen). Ben: a button that makes a window big, a row of the open windows.
 - xp: a task button is called "org.inkscape.Inkscape".
+
+## LibreOffice and the start of a program (measured by construct, 12-31)
+| Window | At the first commit | At the first picture | Token |
+|---|---|---|---|
+| start picture | app_id "soffice", no parent, fixed unknown | 80 ms later: 644x236, fixed; gone after 70 ms; on the first start of all a second one 1.3 s later from another process | yes, spent here |
+| document window | app_id "libreoffice-writer", another process | not fixed | none |
+| password window (GTK3 stand-in, no pinentry tried) | no parent, fixed unknown | fixed | none |
+| About box, "Welcome" box | parent = its window | fixed | none |
+So the parent tells a dialog at once; a start picture and a password window differ only by the token. The document window comes from another process, so
+a rule by process does not find its start; a rule by "the started program's picture has just gone" would.
+- Construct (Mira): the "Welcome to LibreOffice!" box hides behind the full Writer window on the first start; no notice when the document window comes late;
+  from the fourth pane on (1280x800) a new one stands outside the view and nothing says so; title bar pale with the keyboard, once, not seen again.

@@ -65,7 +65,7 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 7. xp: the paperclip lies over the controls of programs (zoom, scroll bar); Rolf and Ben named it in every round. Let it step aside there, as it
    does for a film? Recommended; not done, as xp is frozen.
 8. Construct: after a window closes, back into the window used before? Recommended. Today the person stands outside, and who types on loses the words:
-   Tomas 8 of 8, although the strip "Enter Fly in" shows. He calls it the one thing between him and a yes; Mira stood outside each time too.
+   Tomas 8 of 8, although the strip "Enter Fly in" shows. He calls it the one thing between him and a yes; Mira stood outside 9 of 9 times.
    A draft is being made on the branch `swarm/construct-back`; it does not go to `dev` before your yes.
 9. Docked with the lid closed, all windows are on the monitor. The lid opens, and those that began on the laptop go back to it at once. Meant so, or only
    when a monitor comes back?

@@ -79,3 +79,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
   notice runs (both services, swarm/services-4). J of construct: D116 is turned round (my word). Then scale and clients replay.
 - Found by programs-flat at 14:07: N1 (tiling, mc: a start is forgotten at the picture window of Inkscape), N2 (xp: a late window shuts the Start menu), Help of xp on low screens:
   xp session, swarm/xp-6, with I and K. N4 the cross on a password window: tiling. Users: Ben yes with two screens and now with the laptop alone, Rolf, Milan (tiling), Vera (xp): not yet.
+- construct, 14:22: J f946664a9 and K d50c88f7e on swarm/construct-6, 39 gates run there before its push. Mira, second evening: not yet (words lost after a close: question 8; LibreOffice).
+- Group 19 = hold/g19 on 92147db12: 92a2f8c0f (Help of xp spoke of a cube that is not there). Films of group 18: all 153 stills looked at, no other fault.
