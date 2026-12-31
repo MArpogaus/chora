@@ -78,7 +78,8 @@ pub fn roots_in(exe: Option<&Path>, data_home: Option<&Path>, data_dirs: &str) -
 
 /// Where the folder `name` would be below a root: in the root, or at the
 /// mark of a root that has one.
-fn place(root: &Path, name: &str) -> PathBuf {
+#[must_use]
+pub fn place(root: &Path, name: &str) -> PathBuf {
     let text = root.to_string_lossy();
     if text.contains(NAME_MARK) {
         PathBuf::from(text.replace(NAME_MARK, name))
