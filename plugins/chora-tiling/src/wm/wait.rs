@@ -4,6 +4,13 @@
 use super::Wm;
 
 impl Wm {
+    /// Notes the window that opened another one.
+    pub fn opened_by(&mut self, id: &str, parent: &str) {
+        if let Some(window) = self.window_mut(id) {
+            window.parent = Some(parent.into());
+        }
+    }
+
     /// A window that came late to a person who types in another one takes
     /// its place behind the others, with the urgent mark. On a tag that does
     /// not show it disturbs nobody and needs no wait.
