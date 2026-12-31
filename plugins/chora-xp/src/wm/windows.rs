@@ -1,11 +1,11 @@
 //! The windows of the look: adopting, focusing, minimizing, forgetting, requests, tasks and hover.
 
-use super::dialogs::Tasked;
 use super::{
     ClientError, Command, Decoration, Dialog, MENUS, NAME, Part, PropsUpdate, Rect, RpcError,
     Screen, SurfaceRequest, Value, Window, Wm, change_keys, close, context, decoration, desk_id,
     dropped_at, reachable, restart, screen, window, window_icon,
 };
+use super::{dialogs::Tasked, lifecycle::Comes};
 use chora_kit::wm::focus;
 
 impl Wm {
@@ -18,17 +18,15 @@ impl Wm {
     }
 
     /// Takes a surface that the book proposes into a hidden group with
-    /// its decoration and, with `keys`, focuses it (D119: not a window
-    /// given in while another look holds the keyboard) and shuts the menus,
-    /// so that the Start menu does not cover a window that came (sd-h2).
-    /// It shows once it has a size. True when the window is xp's now;
+    /// its decoration and focuses it as `comes` says (D119: not a window
+    /// given in while another look holds the keyboard). It shows once it has a size. True when the window is xp's now;
     /// false when the core refused it.
     pub(super) fn adopt(
         &mut self,
         surface: &str,
         (app_id, title): (Option<String>, Option<&str>),
         parent: Option<String>,
-        keys: bool,
+        comes: Comes,
     ) -> Result<bool, ClientError> {
         let previous = self.focused.clone();
         let mut window = Window::new(surface, app_id, title);
@@ -52,8 +50,13 @@ impl Wm {
                 props: look,
             });
         }
-        if keys {
+        if comes != Comes::Aside {
+            let popup = (self.context).take_if(|_| comes == Comes::UnderAMenu);
             commands.extend(self.focus(Some(surface)));
+            if popup.is_some() {
+                self.context = popup;
+                commands.extend(self.keys_of_the_menu());
+            }
         }
         if let Some(err) = self.try_apply(commands)? {
             crate::log::log_error!("{surface}: {err}");
@@ -62,7 +65,7 @@ impl Wm {
             self.focused = previous;
             return Ok(false);
         }
-        if keys {
+        if comes == Comes::OnTop {
             let shut = self.shut_surfaces();
             if !shut.is_empty() {
                 self.apply(shut)?;
@@ -187,7 +190,8 @@ impl Wm {
         }
         commands.extend(self.light_panels());
         commands.push(target.map_or_else(focus::release, focus::give));
-        commands.push(self.desktop_keys());
+        let keys = self.keys_of_the_menu();
+        commands.push(keys.unwrap_or_else(|| self.desktop_keys()));
         commands
     }
 

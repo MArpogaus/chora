@@ -999,23 +999,94 @@ mod family {
         assert_eq!(wm.focused.as_deref(), Some("s2"));
     }
 
-    /// The person looks for a program in the Start menu as a window comes
-    /// that takes no keyboard: the menu stays. One that takes it shuts the
-    /// menu, which would cover it.
+    /// xp with `s1` in use and a menu that the person opened before the
+    /// window `s3` of a start comes.
+    fn a_window_under(
+        name: &str,
+        menu: &str,
+        secs: u64,
+        known: bool,
+        asked: bool,
+    ) -> (FakeCore, Wm) {
+        let ago = Duration::from_secs(secs);
+        let (core, mut wm) = a_window_after(name, ago, false, Value::Null);
+        wm.event(chora_kit::testing::focus_changed(Some("s1")))
+            .unwrap();
+        let commands = match menu {
+            "start" => wm.press_start("X"),
+            _ => wm.show_menu(context::desktop(), [600, 300]),
+        };
+        wm.apply(commands).unwrap();
+        surface(&core.model(), "s3");
+        let token = if known { "t1" } else { "other" };
+        let new = json!({"event": "surface.created", "surface": "s3", "pid": 3,
+            "token": token, "asked": asked});
+        wm.event(wire(new)).unwrap();
+        let commands = wm.resized("s3", [400, 300]);
+        wm.apply(commands).unwrap();
+        (core, wm)
+    }
+
+    /// The node and the window that have the keyboard in the core.
+    fn holders(core: &FakeCore) -> [Option<String>; 2] {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let scene = &model.scene;
+        [scene.focused_node(), scene.focused_surface()].map(|id| id.map(String::from))
+    }
+
+    /// The person starts a program and looks for the next one in the Start
+    /// menu, or opens another menu, before its window comes: the menu stays
+    /// and has the keys, and the window opens below it as the one in use.
+    /// Escape gives it the keyboard. A late one stays behind `s1`.
     #[test]
-    fn a_window_without_the_keyboard_leaves_the_start_menu_open() {
-        for (name, secs, stays) in [("menu-late", 12, true), ("menu-soon", 1, false)] {
-            let ago = Duration::from_secs(secs);
-            let (core, mut wm) = a_window_after(name, ago, false, Value::Null);
-            wm.event(chora_kit::testing::focus_changed(Some("s1")))
-                .unwrap();
-            wm.press_start("X");
-            assert!(wm.panel.menu.is_some(), "{name}");
-            let second = json!({"event": "surface.created", "surface": "s3", "pid": 2,
-                "token": "t1"});
-            surface(&core.model(), "s3");
-            wm.event(wire(second)).unwrap();
-            assert_eq!(wm.panel.menu.is_some(), stays, "{name}");
+    fn a_window_of_a_start_leaves_a_menu_that_was_opened_after_it() {
+        for menu in ["start", "context"] {
+            for (secs, used) in [(2, "s3"), (12, "s1")] {
+                let name = format!("menu-{menu}-{secs}");
+                let (core, mut wm) = a_window_under(&name, menu, secs, true, false);
+                let open = |wm: &Wm| [wm.panel.menu.is_some(), wm.context.is_some()];
+                assert_eq!(open(&wm), [menu == "start", menu != "start"], "{name}");
+                let node = if menu == "start" {
+                    KEYS
+                } else {
+                    context::FOCUS
+                };
+                assert_eq!(holders(&core)[0].as_deref(), Some(node), "{name}");
+                assert_eq!(wm.focused.as_deref(), Some(used), "{name}");
+                let top = format!("xp-win-{used}");
+                assert_eq!(stack(&core).last(), Some(&top), "{name}");
+                let commands = [wm.close_context(), wm.close_menu()].concat();
+                wm.apply(commands).unwrap();
+                assert_eq!(holders(&core), [None, Some(used.to_owned())], "{name}");
+            }
+        }
+    }
+
+    /// The window below the Start menu asks for the whole screen: the menu
+    /// keeps the keys.
+    #[test]
+    fn a_window_that_fills_the_screen_leaves_the_menu_its_keys() {
+        let (core, mut wm) = a_window_under("menu-full", "start", 2, true, false);
+        let full = json!({"event": "surface.requested", "surface": "s3", "request": "fullscreen"});
+        wm.event(wire(full)).unwrap();
+        assert_eq!(holders(&core), [Some(KEYS.into()), Some("s3".into())]);
+        assert!(wm.panel.menu.is_some());
+    }
+
+    /// A window that the person asked for with their last press, as the
+    /// next program that they start from the menu, or one of an unknown
+    /// start, shuts the menu, which would cover it.
+    #[test]
+    fn a_window_that_the_person_asks_for_shuts_the_menus() {
+        for menu in ["start", "context"] {
+            for (known, asked) in [(true, true), (false, false)] {
+                let name = format!("shuts-{menu}-{known}");
+                let (core, wm) = a_window_under(&name, menu, 1, known, asked);
+                assert!(wm.panel.menu.is_none() && wm.context.is_none(), "{name}");
+                assert_eq!(holders(&core), [None, Some("s3".into())], "{name}");
+                assert_eq!(stack(&core).last().unwrap(), "xp-win-s3", "{name}");
+            }
         }
     }
 

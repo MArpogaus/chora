@@ -315,6 +315,15 @@ impl Wm {
         }
     }
 
+    /// Gives the keyboard back to the menu or popup that is open.
+    pub(super) fn keys_of_the_menu(&self) -> Option<Command> {
+        let popup = self.context.as_ref().map(|_| context::FOCUS);
+        let node = popup.or(self.panel.menu.as_ref().map(|_| KEYS))?;
+        Some(Command::FocusNode {
+            node: Some(node.into()),
+        })
+    }
+
     /// The keyboard of the plugin's nodes: that of the dialog on top, or
     /// the desktop's, while no window
     /// has the focus, for Shift+F10 and the Menu key; else none, so that

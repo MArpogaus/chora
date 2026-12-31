@@ -17,6 +17,18 @@ use chora_scene::{
 
 use serde_json::Value;
 
+/// How a new window meets the person.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Comes {
+    /// Without the keyboard.
+    Aside,
+    /// As the window in use, under the menu that is open: the menu has the
+    /// keyboard until it shuts.
+    UnderAMenu,
+    /// With the keyboard; the menus shut, as they would cover it (sd-h2).
+    OnTop,
+}
+
 impl Wm {
     /// A surface was created: the book says whether it is free for xp.
     pub(super) fn window_created(&mut self, created: &Created) -> Result<(), ClientError> {
@@ -72,9 +84,15 @@ impl Wm {
                     let parent = facts
                         .filter(|created| created.surface == id)
                         .and_then(|created| created.parent.clone());
-                    let late = facts.is_some_and(|c| c.surface == id && self.comes_late(c));
+                    let mut comes = facts
+                        .filter(|created| created.surface == id)
+                        .map_or(Comes::OnTop, |created| self.comes(created));
+                    let late = comes == Comes::Aside;
                     let keys = !late && self.takes_keys(&origin);
-                    let next = match self.adopt(&id, (app_id, title), parent, keys) {
+                    if !keys {
+                        comes = Comes::Aside;
+                    }
+                    let next = match self.adopt(&id, (app_id, title), parent, comes) {
                         Ok(true) => self.book.confirm_keys(&id, keys),
                         Ok(false) => self.book.refused(&id),
                         Err(err) => {
@@ -102,11 +120,16 @@ impl Wm {
         Ok(())
     }
 
-    /// Whether a window comes late to a person who works in another one
-    /// ([`Created::late`]).
-    fn comes_late(&mut self, created: &Created) -> bool {
-        let late = self.launches.late(created);
-        late == Some(true) && self.focus.core().is_some()
+    /// How a new window meets the person: aside when it is late and they
+    /// work in another window ([`Created::late`]), and else under a menu that they opened
+    /// after its start. A start from a menu shuts that menu, so an open one
+    /// came after a start that is not the last thing that they asked for.
+    fn comes(&mut self, created: &Created) -> Comes {
+        match self.launches.late(created) {
+            Some(true) if self.focus.core().is_some() => Comes::Aside,
+            Some(_) if !created.asked => Comes::UnderAMenu,
+            _ => Comes::OnTop,
+        }
     }
 
     /// Whether a window that comes from `origin` takes the keyboard: a
