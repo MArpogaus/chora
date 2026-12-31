@@ -457,6 +457,8 @@ pub struct Session {
 enum Answered {
     #[default]
     No,
+    /// No, and the question is of the voice agent, not of a helper.
+    NoOfVoice,
     Yes,
 }
 
@@ -730,7 +732,11 @@ impl Session {
     }
 
     fn waiting(&self) -> bool {
-        self.status.state == "question" && self.answered == Answered::No
+        match self.answered {
+            Answered::No => self.status.state == "question",
+            Answered::NoOfVoice => true,
+            Answered::Yes => false,
+        }
     }
 
     /// Whether the helper of the chat runs a prompt that Stop can end: it
@@ -2278,6 +2284,29 @@ mod tests {
             Some("Typing does not answer."),
             "the card and the hint show in the same frame"
         );
+    }
+
+    /// A question of the voice agent names no helper. The open chat said for
+    /// good that its helper asks, with a Stop for nothing.
+    #[test]
+    fn a_question_of_the_voice_agent_is_none_of_the_helper() {
+        let (mut session, mut out, _log) = setup();
+        let frame = frame(Look::default());
+        session.show(&mut out, Some("atlas"), None, &frame).unwrap();
+        let idle = json!({"name": "atlas", "state": "idle"});
+        session.voice_event(&mut out, "voice.state", &idle);
+        let before = session.header_xp(Language::En);
+        session.question_of(None);
+        session.question_asked();
+        assert_eq!(session.header_xp(Language::En), before);
+        assert!(!session.running(), "nothing to stop");
+        assert!(
+            session.hint(Language::En).is_some(),
+            "typing does not answer"
+        );
+        session.question_ended();
+        assert_eq!(session.header_xp(Language::En), before);
+        assert_eq!(session.hint(Language::En), None);
     }
 
     #[test]
