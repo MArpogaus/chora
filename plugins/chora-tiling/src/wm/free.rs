@@ -119,6 +119,13 @@ impl Wm {
         }
     }
 
+    /// Lets a window float that cannot change its size: nobody asks it for
+    /// another one.
+    pub fn float_fixed(&mut self, id: &str) {
+        self.set_floating(id, true);
+        self.held_by_hand(id);
+    }
+
     /// A person decides on the size of a window from now on.
     pub fn held_by_hand(&mut self, id: &str) {
         if let Some(window) = self.window_mut(id) {

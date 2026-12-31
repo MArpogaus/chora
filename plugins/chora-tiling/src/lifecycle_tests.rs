@@ -472,3 +472,57 @@ fn a_dialog_on_the_floating_layout_keeps_its_size() {
         assert_eq!(asked.is_none(), parent.is_some(), "{asked:?}");
     }
 }
+
+/// A question of a program that names no window behind it, as the one that
+/// asks for a password, filled a whole tile. A window that cannot change
+/// its size floats, whether it says so at once or with its first picture;
+/// one that shows already stays, and so does one that may grow later.
+#[test]
+fn a_window_of_a_fixed_size_floats() {
+    for (created, picture, floats) in [
+        (true, true, true),
+        (false, true, true),
+        (true, false, true),
+        (false, false, false),
+    ] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, &format!("fixed-{created}-{picture}"));
+        open(&core, &mut tiling, "s1");
+        open_with(&core, &mut tiling, "s2", &json!({ "fixed": created }));
+        assert_eq!(tiling.wm.floats("s2"), Some(created));
+        let mut told = |size: [i32; 2], fixed: bool| {
+            let event = json!({"event": "surface.changed", "surface": "s2",
+                "app_id": "agent", "title": null, "size": size, "fixed": fixed});
+            tiling
+                .handle(serde_json::from_value(event).unwrap())
+                .unwrap();
+            tiling.wm.floats("s2")
+        };
+        told([0, 0], created);
+        assert_eq!(told([420, 180], picture), Some(floats));
+        assert_eq!(told([421, 180], false), Some(floats), "it may grow now");
+        assert_eq!(told([422, 180], true), Some(floats), "it shows already");
+        assert_eq!(tiling.wm.focused(), Some("s2"));
+        let placed = tiling.wm.arrange();
+        let asked = placed.iter().find(|p| p.id == "s2").unwrap().size;
+        assert_eq!(asked.is_none(), floats, "its own size: {asked:?}");
+    }
+}
+
+/// It keeps a size over four fifths of the screen, as it has no other.
+#[test]
+fn a_large_window_of_a_fixed_size_is_not_asked_for_less() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "fixed-large");
+    open(&core, &mut tiling, "s1");
+    let area = tiling.wm.free_area("s1");
+    open_with(&core, &mut tiling, "s2", &json!({ "fixed": true }));
+    let area = area.or(tiling.wm.free_area("s2")).unwrap();
+    let event = json!({"event": "surface.changed", "surface": "s2", "app_id": "game",
+        "title": null, "size": [300, area[3] * 9 / 10], "fixed": true});
+    tiling
+        .handle(serde_json::from_value(event).unwrap())
+        .unwrap();
+    let placed = tiling.wm.arrange();
+    assert_eq!(placed.iter().find(|p| p.id == "s2").unwrap().size, None);
+}
