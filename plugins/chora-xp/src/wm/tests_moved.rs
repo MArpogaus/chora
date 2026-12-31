@@ -977,6 +977,28 @@ mod family {
         }
     }
 
+    /// The person went to the dialog of a late program and closed it: the
+    /// keyboard went to the window that they had typed in before.
+    #[test]
+    fn the_dialog_of_a_late_program_brings_its_window_along() {
+        let ago = Duration::from_secs(12);
+        let (core, mut wm) = a_window_after("late-along", ago, false, Value::Null);
+        surface(&core.model(), "s3");
+        let parent = json!({"event": "surface.created", "surface": "s3", "app_id": "slow",
+            "pid": 2, "parent": "s2"});
+        wm.event(wire(parent)).unwrap();
+        let commands = wm.resized("s3", [200, 100]);
+        wm.apply(commands).unwrap();
+        assert_eq!(wm.focused.as_deref(), Some("s1"));
+        let commands = wm.pressed("xp-task-s3-X", LEFT_BUTTON, [0.0, 0.0]);
+        wm.apply(commands).unwrap();
+        assert_eq!(wm.focused.as_deref(), Some("s3"));
+        assert_eq!(stack(&core), ["xp-win-s1", "xp-win-s2", "xp-win-s3"]);
+        let gone = json!({"event": "surface.destroyed", "surface": "s3"});
+        wm.event(wire(gone)).unwrap();
+        assert_eq!(wm.focused.as_deref(), Some("s2"));
+    }
+
     /// The person looks for a program in the Start menu as a window comes
     /// that takes no keyboard: the menu stays. One that takes it shuts the
     /// menu, which would cover it.
