@@ -53,6 +53,10 @@ def main():
         gates |= {"gate-0.8-plugin-runtime.sh", "gate-package-deps.sh", "gate-package-lists.sh"}
     if any(f.startswith("plugins/chora-assistant/src/") for f in drawn):
         gates |= {"gate-hud.sh", "gate-chat.sh", "gate-chat-keys.sh", "gate-construct-hud.sh"}
+    if "chora-voice" in changed:
+        gates |= {g.name for g in (root / "tests").glob("gate-*.sh") if "chora-voice" in g.read_text()}
+    if any(f.startswith(("crates/chora/src/output", "plugins/chora-xp/src/wm/", "plugins/chora-tiling/src/")) for f in drawn):
+        gates.add("screens come and go: tests/hotplug.py LOOK, in Fedora")
     print("changed crates:", *changed)
     print("cargo test --all-features", *(f"-p {c}" for c in sorted(crates)))
     print(len(gates), "gates:", *sorted(gates), sep="\n  ")
