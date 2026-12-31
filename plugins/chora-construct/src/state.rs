@@ -510,14 +510,18 @@ pub(crate) mod tests {
     #[test]
     fn a_sheet_goes_when_a_window_takes_the_keyboard() {
         let (mut c, core) = construct("state-sheet-goes", false);
+        let core = core.selecting();
         c.active = true;
         c.panes
             .push(pane("one", "s1", Content::Window { command: None }, true));
+        chora_kit::testing::surface(&core.model(), "s1");
         for rows in [false, true] {
+            core.model().lock().unwrap().scene.set_focused(None);
             c.toggle_sheet(rows, false).unwrap();
             c.event(chora_kit::testing::focus_changed(None)).unwrap();
             assert!(c.help, "the look has the keyboard");
             core.model().lock().unwrap().focuses.clear();
+            core.model().lock().unwrap().scene.set_focused(Some("s1"));
             c.event(chora_kit::testing::focus_changed(Some("s1")))
                 .unwrap();
             assert_eq!(c.state().unwrap()["open"], json!([]));

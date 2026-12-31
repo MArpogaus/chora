@@ -95,6 +95,21 @@ fn the_window_of_a_pane_is_kept_when_the_list_opens_on_the_way_into_it() {
     assert_eq!(construct.put_window().as_deref(), Some("s1"));
 }
 
+/// The key list opens right after a pull, before the construct hears that
+/// the window of the pane got the keyboard: that word is old by then, as the
+/// list has it. The list stays, and its close gives the window the keyboard.
+#[test]
+fn an_old_word_of_the_focus_does_not_close_the_key_list() {
+    let (mut construct, core) = in_the_pane("help-pane-old-word");
+    construct.grabbed_key(&System::Keys).unwrap();
+    chora_kit::runtime::Plugin::event(&mut construct, focus_changed(Some("s1"))).unwrap();
+    assert!(construct.help, "the key list shows");
+    let before = core.model().lock().unwrap().focuses.len();
+    construct.close_help_by_escape().unwrap();
+    let given = core.model().lock().unwrap().focuses.split_off(before);
+    assert_eq!(given.last(), Some(&Some("s1".into())));
+}
+
 /// A person who steps into a face and pulls a window out of it before the
 /// flight into the face has ended is in the pane: the look of the face
 /// does not get the keyboard later, once the key list over the pane goes.

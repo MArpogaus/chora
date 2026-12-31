@@ -259,6 +259,9 @@ impl Construct {
     /// pane window has them, and a window of a face that takes them from
     /// the open key sheet is the sheet's to take back (co-78).
     fn focus_heard(&mut self, surface: Option<&str>) -> Result<(), ClientError> {
+        if self.sheet_took_it_since(surface)? {
+            return Ok(());
+        }
         let before = self.core_focus.take();
         let walked = surface.is_some() && std::mem::take(&mut self.walk_had_keys);
         self.core_focus = surface.map(String::from);
@@ -275,6 +278,18 @@ impl Construct {
             self.sheet_goes()?;
         }
         self.walk_keeps_keys(surface.filter(|_| walked))
+    }
+
+    /// Whether the key list, the settings or the window list took the
+    /// keyboard after the core gave it to `surface`: the word of it comes
+    /// late when the list opens right after a pull, and would close the list
+    /// and leave the keyboard with nobody.
+    fn sheet_took_it_since(&mut self, surface: Option<&str>) -> Result<bool, ClientError> {
+        let open = self.help || self.list.is_some();
+        let Some(surface) = surface.filter(|s| open && self.own_window(s)) else {
+            return Ok(false);
+        };
+        Ok(self.focused_surface()?.as_deref() != Some(surface))
     }
 
     /// A window has the keyboard: the walk lets go of the keys for one of a
