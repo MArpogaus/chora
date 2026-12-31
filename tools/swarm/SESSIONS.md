@@ -51,7 +51,7 @@ For the live check of the owner: two screens with printing windows (space-two: +
 never saw: 2,232 lines, most of them tests and docs, cut at the limit of the output or left out by a filter. All were read on 12-31 before the
 next push to dev; no fault in them. The largest: e42a1a2b4 (298 lines, mc on two screens), c85eab36a (208, all windows), ae11de051 (114, docs), 8e10fa735
 (110, gate for two screens), 8e8cf9b03 (nesting), 30925affd (87, old voice settings), c23d69c2a (81, gate of mc), 1d424dbf7 (72), f83298bb9 (73, docs).
-The branch of the text size (group 12) was read without its tests and docs too; that is still to do, before it is taken.
+The branch of the text size (group 13) was read without its tests and docs too: 242 lines and what its merges wrote new, read on 12-31 up to 3af2804fb.
 
 On dev already (63 commits, 470 lines): a55084f6c a867bc3fb 94e729bd2 679cef248 cae6d06dc 6fbb6118d eb49f488e 62682ff0a 40ad1c7a4 f8324cd8f 1c85b8994 989aa0011 ee7266b9b 887efb4ea fe286e128 a59b89000 761958721 3187e9689 e37437fa0 b353b0597 f23dd4417 db5f2126e 3799157c6 121a1a8d3 aa3ddd0eb 1d424dbf7 759c9a7d0 c36b00671 d4cd0617b aa5c4b873 fbf143dce d7f1a142e bc38ca945 a5b2e6ca3 aeee8bafa 72c6a0943 decf7a5e9 2fe13b02b 421958194 898e7c81c 65dab0a2f e3e716fa0 44f9280a8 10bb4453a 98a46b0bc e03ba05b2 bf2c2f1e2 69770347b 4c246a608 d2c996036 a1d9171fe 4fffd3695 a6efb7f6a 69cecc0c3 bb6cb2114 dc100c7ae 023179577 9f59b067d eadbf2388 0810a5331 5b353f34c 2d46217bb 8e8cf9b03.
 

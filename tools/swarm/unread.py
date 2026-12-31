@@ -1,6 +1,6 @@
-"""For each commit of a range: which added or removed lines never stood in a tool result of the transcripts."""
+"""Lists for each commit of a range the lines that never stood in a tool result of the transcripts.
+Usage: python3 -I unread.py RANGE; the lines go to /tmp/xr/unread.json."""
 import json,re,subprocess,sys,pathlib
-"""Usage: python3 -I unread.py RANGE; the second list goes to /tmp/xr/unread.json."""
 rng=sys.argv[1]; repo='/home/user/wt/fix'
 seen=set()
 norm=lambda s:re.sub(r'\s+',' ',s).strip()

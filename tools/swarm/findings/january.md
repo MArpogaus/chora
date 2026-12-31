@@ -19,8 +19,21 @@ One screen not yet, two screens "not yet, but close". For the owner to decide:
 - a full-screen window shows no way out to other programs (only who remembers Super+Space gets out);
 - one rule for a click on a window: outside it gives the keys, in "All windows" it flies in, on a second screen it brings the window over. Hanna and Tomas: click = go in.
 Smaller: a drag in "All windows" flies in; rows of the key sheet are not clickable there; a new second screen explains nothing; one program with two names (Document Viewer, Recent Documents).
-The words that walk the room after a window closed are in repair now (two of two people).
+The hints of the walk stay after a window closed (cb3111747): ten of ten times a new person (Mira) saw it.
 
 ## outputs, voice
 - `display.scales` by monitor, not by connector (the core knows the serial number since group 11).
 - Methods to move and close a window in xp and mc; a dead helper says how to start it again; the balloon of xp keeps Stop under the pointer.
+
+## construct, from Mira (12-31, first time, ten closed windows): "not yet"
+Deciding for her: after a close the person stands outside, never back in the window used before. Recommended: go back there, as after a dialog. The owner decides.
+Smaller: one click gives the keys to a window too small to read there; Alt+F4 does nothing; after Alt+Esc the frame may be on another window than the middle one.
+
+## Text size, from Ruth and the second person with weak eyes (12-31)
+1920x1200: tiling and construct yes. 1366x768: both not yet, for one reason: the list of all keys grows only to 108 to 115 percent. Design: pages in the size asked for, only
+where the list does not fit. Smaller: the notice of a screenshot breaks "Screens/hots"; power menus name no Esc; in construct only "Volume" leads to the settings.
+
+## Rest, tiling
+- xp: dark mode and an effect changed together on a full disk give two notices.
+- tiling: the password window of lxqt and xfce fills a tile (nothing but its name sets it apart); on a 1024 px screen the bar was once 1082 px wide.
+- A waybar that crashes in a panel started by tiling itself (without its unit) stays away.
