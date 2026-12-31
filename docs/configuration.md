@@ -1736,6 +1736,7 @@ edit `~/.config/chora/chora-voice.yaml` and restart the agent.
 The focused pane is the one that the camera flew into, else the one
 where the pointer last pressed or let go, else the pane ahead. It shows
 clear, without the fog of its distance, with an accent hairline and a soft glow under it.
+Round the pane ahead, which has no keyboard, the hairline is quieter.
 
 The glow of the panels is one shader, `glass.frag`. When the watchdog
 takes the shaders (`effects.dropped`), the panels and their labels stay,
