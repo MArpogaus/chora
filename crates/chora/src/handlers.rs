@@ -21,6 +21,7 @@ use smithay::{
     input::{
         Seat, SeatHandler, SeatState,
         dnd::{DnDGrab, DndGrabHandler, DndTarget, GrabType, Source},
+        keyboard::LedState,
         pointer::{CursorImageStatus, Focus, PointerHandle},
     },
     output::Output,
@@ -330,6 +331,12 @@ impl SeatHandler for State {
         let client = focused.and_then(|s| dh.get_client(s.id()).ok());
         set_data_device_focus(dh, seat, client.clone());
         set_primary_focus(dh, seat, client);
+    }
+
+    fn led_state_changed(&mut self, _seat: &Seat<Self>, leds: LedState) {
+        for device in &mut self.input_devices {
+            device.set_leds(leds);
+        }
     }
 }
 
