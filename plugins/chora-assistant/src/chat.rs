@@ -751,6 +751,11 @@ impl Session {
         std::mem::take(&mut self.dirty)
     }
 
+    /// Voice closed its connection: an open chat says so and tries again.
+    pub fn voice_left(&mut self) {
+        self.dirty |= !std::mem::replace(&mut self.offline, true);
+    }
+
     /// Whether voice does not answer.
     #[must_use]
     pub fn offline(&self) -> bool {
@@ -2307,6 +2312,23 @@ mod tests {
         session.question_ended();
         assert_eq!(session.header_xp(Language::En), before);
         assert_eq!(session.hint(Language::En), None);
+    }
+
+    /// The voice agent ended while its helper asked: the chat said for up to
+    /// two minutes that the question waits.
+    #[test]
+    fn an_open_chat_says_at_once_that_voice_is_gone() {
+        let (mut session, mut out, log) = setup();
+        let frame = frame(Look::default());
+        session.show(&mut out, Some("atlas"), None, &frame).unwrap();
+        let asks = json!({"name": "atlas", "state": "question"});
+        session.voice_event(&mut out, "voice.state", &asks);
+        log.borrow_mut().down = true;
+        session.voice_left();
+        assert!(session.offline() && session.take_dirty());
+        assert_eq!(session.shown_state(), None, "the door says no question");
+        let (head, _) = session.header_xp(Language::En);
+        assert_eq!(head, "Cannot reach voice control.");
     }
 
     #[test]
