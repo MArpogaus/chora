@@ -460,8 +460,10 @@ answer. What the person sends shows at once as
 a line of the transcript, and goes when voice has the message. Stop asks
 voice to cancel and the header stops saying `working` until voice says
 otherwise. The chat takes the pointer over its box, so a hover or a click
-never reaches the page under it, and a press on a button of the host gives
-the keyboard back to the field.
+never reaches the page under it, and a press on a button of the chat gives
+the keyboard back to the field. An answer on the card or a press on the badge
+does so only when the field had it, so that the person goes on writing where
+they were.
 
 The open chat is the one surface of the helpers in every look: a
 sentence of the agent shows inside it, under the transcript, not in a

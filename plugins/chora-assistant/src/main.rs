@@ -665,12 +665,12 @@ impl Agent {
         self.apply(gone)?;
         let (handled, commands) = self.press_card(node, injected)?;
         if handled {
-            self.chat_refocus();
+            self.chat_keeps_keyboard();
             return Ok(commands);
         }
         if node == card::BADGE || self.marks_badge(node) {
             let commands = self.press_badge(injected);
-            self.chat_refocus();
+            self.chat_keeps_keyboard();
             return Ok(commands);
         }
         if self.chat_pressed(node, injected)? {
@@ -1625,6 +1625,25 @@ mod tests {
         agent.confirm(&ask("Start the program?")).unwrap();
         let shown = agent.card.as_ref().expect("the new question");
         assert_eq!(shown.card.question.prompt, "Start the program?");
+    }
+
+    /// The person writes in a window and answers a question with a click:
+    /// the field of the open chat took the keyboard, and the next words went
+    /// into the chat. Only a field that had the keyboard gets it back.
+    #[test]
+    fn an_answer_leaves_the_keyboard_where_the_person_writes() {
+        let (mut agent, _dirs, core) = on_core("answer-keyboard", true);
+        wear(&mut agent, "flavors/xp/assets/assistant");
+        agent.sync_assistant(Instant::now()).unwrap();
+        let tokens = core.record(|method, _| (method == "activation.token").then(String::new));
+        let ask = serde_json::json!({"id": "1", "prompt": "Write notes.txt?", "buttons": true});
+        agent.confirm(&ask).unwrap();
+        assert!(agent.chat.is_open(), "the balloon holds the card");
+        agent.chat_draw().unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        agent.pressed(card::NO, false).unwrap();
+        assert!(agent.card.is_none(), "answered");
+        assert_eq!(tokens.lock().unwrap().len(), 0, "the field asked for it");
     }
 
     #[test]
