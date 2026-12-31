@@ -31,6 +31,7 @@ use tokio::sync::oneshot;
 
 mod confirm;
 mod frames;
+mod lock;
 
 /// The states of docs/voice.md section 3.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -156,6 +157,8 @@ pub enum Input {
     /// The only screen of the question `id`, the own HUD, cannot show
     /// it whole: a no (review secfix c r1, 2).
     Unshowable(u64),
+    /// Whether the session is locked: the agent is deaf and idle then.
+    Locked(bool),
 }
 
 /// What the core asks the other actors to do.
@@ -313,6 +316,10 @@ pub struct Core {
     since: Instant,
     seq: u64,
     awake: bool,
+    /// The session is locked: nobody who speaks is the person.
+    locked: bool,
+    /// The last utterance before the lock: its text counts no more.
+    dropped: Option<u64>,
     muted: Muted,
     key: Key,
     /// The number of the last utterance.
@@ -441,6 +448,8 @@ impl Core {
             since: now,
             seq: 0,
             awake: true,
+            locked: false,
+            dropped: None,
             muted: Muted::default(),
             key: Key::default(),
             turn: 0,
@@ -494,9 +503,9 @@ impl Core {
         self.state
     }
 
-    /// Whether the mic is muted.
+    /// Whether the mic is muted, by the person or by the lock.
     pub fn mic_off(&self) -> bool {
-        self.muted.mic
+        self.muted.mic || self.locked
     }
 
     /// The state for the indicator: with a muted mic an agent that would
@@ -536,6 +545,7 @@ impl Core {
             "seq": self.seq,
             "awake": self.awake,
             "listen": self.config.listen,
+            "locked": self.locked,
             "muted": self.muted,
             "turn": self.turn,
             "last_transcript": self.last_transcript,
@@ -561,7 +571,9 @@ impl Core {
         self.expire();
         let working =
             self.code.1 == "working" || self.subs.values().any(|s| s["state"] == "working");
-        let state = if self.gate.pcm().is_some() {
+        let state = if self.locked {
+            State::Sleeping
+        } else if self.gate.pcm().is_some() {
             State::Recording
         } else if self.pending.iter().any(|p| p.heard) {
             State::Transcribing
@@ -596,7 +608,7 @@ impl Core {
     /// No time goes by for a question while a recording holds the scene.
     fn expire(&mut self) {
         let now = self.scene.scene(Instant::now());
-        let late = self.awake && now >= self.sub_until;
+        let late = self.awake && !self.locked && now >= self.sub_until;
         if (self.sub_confirm.as_ref()).is_some_and(|(_, a)| late || a.is_closed()) {
             self.sub_confirm = None;
         }
@@ -628,6 +640,8 @@ impl Core {
     /// round 4, 2.6).
     pub fn handle(&mut self, input: Input) -> Vec<Effect> {
         let mut effects = match input {
+            Input::Locked(locked) => self.lock(locked),
+            input if self.locked && Self::wants_person(&input) => Vec::new(),
             Input::Frame(frame) => {
                 self.mic_down = false;
                 self.frame(&frame)
@@ -690,6 +704,9 @@ impl Core {
     /// question shows without a word: the screen names its keys.
     fn say_note(&mut self) -> Vec<Effect> {
         let mut effects = Vec::new();
+        if self.locked {
+            return effects;
+        }
         let asleep = self.state == State::Sleeping;
         if (asleep || matches!(self.state, State::Listening | State::Working))
             && let Some(note) = self.next_note(asleep)
@@ -1073,6 +1090,9 @@ impl Core {
             self.interim_text(turn, result);
             return Vec::new();
         }
+        if self.dropped.is_some_and(|last| turn <= last) {
+            return Vec::new();
+        }
         let at = self.pending.iter().position(|p| p.turn == turn);
         let (speech_ms, heard, onset) = at.map_or((u32::MAX, self.awake, None), |at| {
             let p = self.pending.remove(at);
@@ -1183,6 +1203,7 @@ impl Core {
     }
 
     fn call(&mut self, call: Call) -> Vec<Effect> {
+        let call = if self.locked { call.locked() } else { call };
         match call {
             Call::Confirm(yes) => self.yes_no(yes),
             Call::Cancel if self.asking.is_some() => self.stop(Some(Earcon::Cancel)),
@@ -1356,6 +1377,131 @@ mod tests {
         let text = "Ja.".to_owned();
         let effects = core.handle(Input::Reply(2, Reply::Unsaid { text, at }));
         assert!(matches!(&effects[..], [Effect::Read { at: from, .. }] if *from == at));
+    }
+
+    /// A core that the person asked for dark mode and that asks back, with
+    /// the answer of the question.
+    fn asked_for_dark() -> (Core, oneshot::Receiver<Option<bool>>) {
+        let mut core = asking();
+        let (answer, rx) = oneshot::channel();
+        let confirm = chat::Event::Confirm {
+            prompt: "Shall I switch to dark?".into(),
+            detail: String::new(),
+            always: Arc::default(),
+            physical: false,
+            answer,
+        };
+        core.handle(Input::Reply(1, Reply::Chat(confirm)));
+        assert_eq!(core.state(), State::Confirming);
+        (core, rx)
+    }
+
+    /// At a locked screen a voice in the room said yes and a setting
+    /// changed. The question is a no at the lock, the reply ends, and what
+    /// is heard goes nowhere: no sound to the ASR, no word to the LLM.
+    #[test]
+    fn behind_the_lock_nobody_is_heard_and_an_open_question_is_a_no() {
+        let (mut core, mut rx) = asked_for_dark();
+        let effects = core.handle(Input::Locked(true));
+        assert_eq!(rx.try_recv(), Ok(Some(false)));
+        assert!(effects.iter().any(|e| matches!(e, Effect::Stop(_))));
+        assert_eq!(core.state(), State::Sleeping);
+        let mut heard = speak(&mut core, 40);
+        heard.extend(quiet(&mut core, 40));
+        heard.extend(core.handle(Input::PttDown));
+        heard.extend(speak(&mut core, 40));
+        heard.extend(core.handle(Input::PttUp));
+        heard.extend(quiet(&mut core, 40));
+        assert!(heard.is_empty(), "{heard:?}");
+        core.handle(Input::Locked(false));
+        assert_eq!(core.state(), State::Listening);
+        let heard = say(&mut core, "switch to dark");
+        assert_eq!(asks(&heard).len(), 1, "the same words after the unlock");
+    }
+
+    /// An utterance that ended just before the lock comes back from the ASR
+    /// behind it, or after the unlock: it starts nothing.
+    #[test]
+    fn words_from_before_the_lock_start_nothing_after_it() {
+        for late in [false, true] {
+            let mut core = Core::new(Config::default());
+            speak(&mut core, 10);
+            quiet(&mut core, 40);
+            assert_eq!(core.state(), State::Transcribing);
+            core.handle(Input::Locked(true));
+            if late {
+                core.handle(Input::Locked(false));
+            }
+            let effects = core.handle(text(1, false, Ok("switch to dark")));
+            assert!(effects.is_empty(), "{effects:?}");
+        }
+    }
+
+    /// The mute and the sleep of the person hold over the lock, and no call
+    /// makes the agent listen behind it.
+    #[test]
+    fn the_lock_keeps_the_mode_and_the_mute_of_the_person() {
+        let mic = |mic| Call::Mute {
+            mic: Some(mic),
+            speaker: None,
+        };
+        let mut core = Core::new(Config::default());
+        call(&mut core, mic(true));
+        call(&mut core, Call::Sleep);
+        core.handle(Input::Locked(true));
+        for open in [
+            mic(false),
+            Call::Wake,
+            Call::Talk(true),
+            Call::Confirm(true),
+        ] {
+            let (effects, record) = call(&mut core, open);
+            assert!(effects.is_empty(), "{effects:?}");
+            assert_eq!(record["locked"], true);
+        }
+        core.handle(Input::Locked(false));
+        let record = core.record();
+        assert_eq!(record["muted"]["mic"], true);
+        assert_eq!(
+            (&record["awake"], &record["locked"]),
+            (&json!(false), &json!(false))
+        );
+    }
+
+    /// The question of a helper waits for the person who comes back, also
+    /// one that comes behind the lock; its time starts at the unlock.
+    #[test]
+    fn the_question_of_a_helper_waits_until_the_unlock() {
+        for before in [true, false] {
+            let mut core = with_coder();
+            let (answer, mut rx) = oneshot::channel();
+            let ask = Input::Agent(agents::Event::Ask {
+                name: "coder".into(),
+                voice: "ryan".into(),
+                prompt: "Coder asks: write x. Allow?".into(),
+                detail: String::new(),
+                physical: false,
+                answer,
+            });
+            let locks = |core: &mut Core| core.handle(Input::Locked(true));
+            let mut effects = Vec::new();
+            if before {
+                core.handle(ask);
+                locks(&mut core);
+                core.sub_until = Instant::now();
+            } else {
+                locks(&mut core);
+                effects.extend(core.handle(ask));
+            }
+            effects.extend(core.handle(Input::Step(Step::default())));
+            assert!(effects.is_empty(), "nothing is said or shown: {effects:?}");
+            assert!(rx.try_recv().is_err(), "no answer behind the lock");
+            core.handle(Input::Locked(false));
+            core.handle(Input::Reply(core.replies, Reply::Done(String::new())));
+            assert_eq!(core.state(), State::Confirming);
+            call(&mut core, Call::Confirm(true));
+            assert_eq!(rx.try_recv(), Ok(true));
+        }
     }
 
     /// The result of a coding task waits until the user and the reply

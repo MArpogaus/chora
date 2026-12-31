@@ -225,6 +225,17 @@ A restart of the agent turns no muted mic on. The file
 `chora-voice/NAME.mic-off` in the runtime directory keeps the mute until the
 mic is switched on or the login session ends.
 
+Lock: while the session is locked, the agent hears nothing and does
+nothing, since whoever speaks may not be the person. It drops the sound
+before the VAD and the ASR. At the lock the reply ends and an open
+question of the agent is a no. PTT, `wake`, `talk`, `confirm`,
+`confirm.answer` and an unmute of the mic do nothing. A helper or a coding
+task works on; its questions and results wait until the unlock. After it,
+the mode, the mute and the sleep of before hold. The agent learns of the
+lock by the event `session.lock` and, at each connect, by
+`session.state`. It starts deaf and listens once it knows that the session
+is open. A core before this event cannot say, and the agent listens there.
+
 ## 4. Speech gate, echo, word matcher
 
 Onset: probability over `vad_threshold` for `onset_ms`. End: under
@@ -768,7 +779,7 @@ The plugins chora-mc, chora-xp and chora-construct connect to the main
 socket, which may call privileged methods.
 
 The state record: `state`, `since_ms` (time in the state), `seq` (one
-more per change), `awake`, `listen` (`always` or `push_to_talk`), `muted: {mic, speaker}`, `turn`,
+more per change), `awake`, `locked` (the session is), `listen` (`always` or `push_to_talk`), `muted: {mic, speaker}`, `turn`,
 `last_transcript`, `last_reply`, `queued` (texts that wait), `coder`
 (the parameters of `agent.set` for the coder, or null before the first
 task), `agents` (the parameters of `agent.set` of each ACP agent) and
