@@ -318,8 +318,6 @@ pub struct Wm {
     dropped: Option<String>,
     /// The face at the front of the cube of the host, as its event told.
     front: usize,
-    /// The programs whose windows came late.
-    late: chora_kit::wm::Late,
     /// Whether xp joined beside another look and has had no keys since.
     arrival: Arrival,
     /// The look that ended and whose claim the core still keeps.

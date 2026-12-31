@@ -103,10 +103,10 @@ impl Wm {
     }
 
     /// Whether a window comes late to a person who works in another one
-    /// ([`chora_kit::wm::Late`]).
+    /// ([`Created::late`]).
     fn comes_late(&mut self, created: &Created) -> bool {
-        let took = (created.token.as_deref()).and_then(|token| self.launches.took(token));
-        self.focus.core().is_some() && self.late.comes(created, took)
+        let took = self.launches.took(created);
+        self.focus.core().is_some() && took.is_some_and(|took| created.late(took))
     }
 
     /// Whether a window that comes from `origin` takes the keyboard: a

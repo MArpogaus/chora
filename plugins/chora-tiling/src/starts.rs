@@ -1,49 +1,12 @@
 //! Where a person started a program: its window opens on the tag that
 //! showed then, also when they went on to another tag before it came.
 
-use std::{collections::VecDeque, time::Instant};
+use std::time::Instant;
 
-use chora_kit::wm::{Created, Late};
+use chora_kit::wm::Created;
 use chora_scene::Event;
 
-use crate::{Tiling, wm::Home};
-
-/// How many starts are remembered: few wait for their window at once.
-const KEPT: usize = 32;
-
-/// A start of a program: its activation token, the tag that showed, and
-/// when it was.
-#[derive(Debug)]
-struct Start {
-    token: String,
-    home: Home,
-    at: Instant,
-}
-
-/// The last starts, and the programs whose windows came late.
-#[derive(Debug, Default)]
-pub(crate) struct Starts {
-    last: VecDeque<Start>,
-    pub(crate) late: Late,
-}
-
-impl Starts {
-    fn note(&mut self, token: &str, home: Home) {
-        if self.last.len() == KEPT {
-            self.last.pop_front();
-        }
-        self.last.push_back(Start {
-            token: token.to_owned(),
-            home,
-            at: Instant::now(),
-        });
-    }
-
-    fn take(&mut self, token: &str) -> Option<Start> {
-        let at = self.last.iter().position(|start| start.token == token)?;
-        self.last.remove(at)
-    }
-}
+use crate::Tiling;
 
 /// The parameters of `starts_here`.
 #[derive(serde::Deserialize)]
@@ -57,7 +20,7 @@ impl Tiling {
     /// now.
     pub(crate) fn starts_here(&mut self, token: &str) {
         if let Some(home) = self.wm.home() {
-            self.starts.note(token, home);
+            self.starts.note(token, Instant::now(), home);
         }
     }
 
@@ -72,18 +35,15 @@ impl Tiling {
     }
 
     /// A new window goes to the tag where its program was started. Answers
-    /// the window when it comes late ([`Late`]).
+    /// the window when it comes late ([`Created::late`]).
     pub(crate) fn bring_home(&mut self, event: &Event) -> Option<String> {
         let new = Created::of(event)?;
-        let start = (new.token.as_ref()).and_then(|token| self.starts.take(token));
+        let (took, home) = self.starts.comes(&new)?;
         if !self.wm.has(&new.surface) {
             return None;
         }
-        let took = start.as_ref().map(|start| start.at.elapsed());
-        if let Some(start) = start {
-            self.wm.send_home(&new.surface, start.home);
-        }
-        self.starts.late.comes(&new, took).then_some(new.surface)
+        self.wm.send_home(&new.surface, home);
+        new.late(took).then_some(new.surface)
     }
 }
 

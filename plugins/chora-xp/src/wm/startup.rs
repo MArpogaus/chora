@@ -94,7 +94,6 @@ impl Wm {
             dropped: None,
             front: 0,
             focus: chora_kit::wm::focus::Focus::default(),
-            late: chora_kit::wm::Late::default(),
             arrival: super::Arrival::Settled,
             look_ended: None,
             screens: Screens::default(),

@@ -26,7 +26,7 @@ use std::{
 
 use chora_scene::{Event, SurfaceRequest};
 
-use crate::wm::Created;
+use crate::wm::{Created, Starts};
 
 mod follow;
 pub use follow::follow;
@@ -44,7 +44,7 @@ pub const HAND_OVER: Duration = Duration::from_secs(30);
 /// toggle that hands over to a running instance: their start is no wait.
 const DETACHED: [&str; 2] = ["fuzzel", crate::launcher::HELPER_PROGRAM];
 
-/// How many tokens of opened windows, and of starts, are kept.
+/// How many tokens of opened windows are kept.
 const OPENED: usize = 32;
 
 /// One way to start a program: the name that messages use and its shell
@@ -291,9 +291,8 @@ pub struct Launches {
     /// The tokens of the latest windows, for a window that shows before
     /// the answer of its start arrives.
     opened: Vec<String>,
-    /// The tokens of the latest starts and when they began, for
-    /// [`Self::took`].
-    begun: Vec<(String, Instant)>,
+    /// The latest starts, for [`Self::took`].
+    begun: Starts,
     failed: Vec<Change>,
     heard: Receiver<Heard>,
     sender: Sender<Heard>,
@@ -324,7 +323,7 @@ impl Launches {
             windows: 0,
             bare: 0,
             opened: Vec::new(),
-            begun: Vec::new(),
+            begun: Starts::default(),
             failed: Vec::new(),
             heard,
             sender,
@@ -540,19 +539,14 @@ impl Launches {
     /// A program started at `now` with `token`, here or in another process
     /// that tells the look, as the list of programs does.
     pub fn told(&mut self, token: &str, now: Instant) {
-        if self.begun.len() >= OPENED {
-            self.begun.remove(0);
-        }
-        self.begun.push((token.to_owned(), now));
+        self.begun.note(token, now, ());
     }
 
-    /// How long ago the start with `token` was: asked as its window opens,
-    /// how long that took, also for a second window of the same start.
-    /// `None` for a start that the look did not make and was not told of.
-    #[must_use]
-    pub fn took(&self, token: &str) -> Option<Duration> {
-        let (_, since) = self.begun.iter().rfind(|(begun, _)| begun == token)?;
-        Some(since.elapsed())
+    /// How long ago the start of a new window was ([`Starts::comes`]), after
+    /// [`Self::hear`]. `None` for a start that the look did not make and was
+    /// not told of.
+    pub fn took(&mut self, new: &Created) -> Option<Duration> {
+        self.begun.comes(new).map(|(took, ())| took)
     }
 
     /// A window opened, with the activation token that started it if it
@@ -581,6 +575,7 @@ impl Launches {
     /// seconds after the start: it only explains the end of a program.
     /// Answers the message to close, if there is one.
     pub fn hear(&mut self, event: &Event) -> Option<u32> {
+        self.begun.hear(event);
         if let Some(created) = Created::of(event) {
             return self.window(created.token.as_deref());
         }
@@ -1146,16 +1141,22 @@ mod tests {
     fn a_window_of_a_start_tells_how_long_it_took() {
         let secs = Duration::from_secs;
         let ago = |s| Instant::now().checked_sub(secs(s)).unwrap();
+        let took = |launches: &mut Launches, token: &str| {
+            let event = crate::testing::created_by("s", "app", None, Some(token));
+            launches.hear(&event);
+            launches.took(&Created::of(&event).unwrap())
+        };
         let mut launches = Launches::new();
         launches.add(started(ago(12)));
         launches.told("t2", ago(2));
         for _splash_and_main_window in 0..2 {
-            launches.window(Some("t1"));
-            let took = launches.took("t1").unwrap();
+            let took = took(&mut launches, "t1").unwrap();
             assert!((secs(12)..secs(60)).contains(&took), "{took:?}");
         }
-        assert!(launches.took("t2").unwrap() < secs(12), "the other start");
-        assert_eq!(launches.took("t3"), None, "a start of somebody else");
+        let other = took(&mut launches, "t2").unwrap();
+        assert!(other < secs(12), "the other start");
+        let unknown = took(&mut launches, "t3");
+        assert_eq!(unknown, None, "a start of somebody else");
     }
 
     #[test]

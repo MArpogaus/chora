@@ -269,7 +269,7 @@ impl Host for Mc {
         let Some((token, _)) = started else {
             return self.failed(Failure::NotStarted(command.to_owned()));
         };
-        self.starts.note(&token);
+        self.starts.note(&token, std::time::Instant::now(), ());
         Ok(())
     }
 

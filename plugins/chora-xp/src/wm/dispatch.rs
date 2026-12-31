@@ -38,7 +38,6 @@ impl Wm {
             let commands = self.show_microphone();
             self.apply(commands)?;
         }
-        self.late.hear(&event);
         if let Some(note) = self.launches.hear(&event) {
             self.dismiss_notice(note);
         }
