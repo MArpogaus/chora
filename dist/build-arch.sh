@@ -45,6 +45,7 @@ for path in usr/bin/chora usr/libexec/chora/chora-xwayland \
     usr/share/chora/flavors/shared/notice.sh usr/share/chora/flavors/shared/open.sh usr/share/chora/flavors/shared/share.sh \
     usr/share/chora/flavors/shared/mic.sh usr/share/chora/flavors/shared/brightness.sh \
     usr/share/chora/flavors/shared/applications/chora-chat.desktop \
+    usr/share/glib-2.0/schemas/chora-xp.gschema.override \
     usr/share/xdg-desktop-portal/chora-portals.conf etc/xdg/xdg-desktop-portal-wlr/chora \
     usr/share/chora/flavors/xp/theme/winxp \
     usr/share/icons/ModernXP/index.theme usr/share/licenses/chora/LICENSE; do
