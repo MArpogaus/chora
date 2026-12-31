@@ -48,7 +48,6 @@ start_keeper() {
     }
 }
 keep_locked() {
-    command exec 9>"$held" && flock -n 9
     {
         $locker --ready-fd 1
         echo "$?"
@@ -104,6 +103,7 @@ lock)
     ;;
 keep-locked)
     name_locker
+    command exec 9>"$held" && flock -n 9
     keep_locked || keep_locked again
     ;;
 logout)

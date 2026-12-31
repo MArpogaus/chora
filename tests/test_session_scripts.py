@@ -172,6 +172,15 @@ echo
         self.assertEqual([line for line in self.lines("calls") if "notify-send" in line], [])
         self.end(self.lockers()[-1], signal.SIGUSR1)
 
+    def test_a_second_lock_leaves_the_second_try_alone(self):
+        dies = '[ -e "$FAKES/tried" ] || { touch "$FAKES/tried"; sleep 1 & kill -BUS $$; }'
+        self.fake("swaylock", SWAYLOCK.replace("\n", f"\n{dies}\n", 1))
+        self.assertEqual(self.lock(), 0)
+        time.sleep(1.2)
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(len(self.lockers()), 1, "a second locker, while the first one holds the screen")
+        self.end(self.lockers()[-1], signal.SIGUSR1)
+
     def test_a_locker_that_always_dies_is_an_error_with_a_notice(self):
         self.fake("swaylock", "#!/bin/sh\necho try >>\"$FAKES/locks\"\nkill -BUS $$\n")
         self.assertEqual(self.lock(), 1)
