@@ -1,10 +1,10 @@
 //! What the person hears of the settings file of a look at its start: that
-//! the look cannot read it, or that its own list of keys is older than the
-//! keys of the look.
+//! the look cannot read it, that it has settings which moved, or that its own
+//! list of keys is older than the keys of the look.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use super::{File, Settings, completed, options};
+use super::{File, Settings, completed, retired::Retired, without_value, written as parsed};
 use crate::{
     conn::Conn,
     notice::{self, Notice, Urgency},
@@ -32,34 +32,24 @@ struct News {
 
 impl<S: Settings> File<S> {
     /// Tells the person with a notice that the look `name` cannot read its
-    /// settings file, at each start, or that the `bindings` of the file
-    /// lack keys of the default, once for each file and version. A thread
-    /// shows it, since the notice server may start after the look.
+    /// settings file, at each start, or which settings of the file moved and
+    /// which keys of the default its `bindings` lack, once for each file and
+    /// version, also in the log. A thread shows it, since the notice server may start after
+    /// the look.
     pub fn tell(&self, name: &'static str) {
-        let record = chora_scene::paths::state_home()
-            .map(|state| state.join(format!("chora/{name}-keys-told")));
-        let Some(news) = self.due(name, record.as_deref(), Language::of_session()) else {
-            return;
-        };
-        std::thread::spawn(move || {
-            if !show(name, &news) {
-                return;
-            }
-            let (Some(file), Some(once)) = (record, news.once) else {
-                return;
-            };
-            if let Err(err) = crate::write_file(&file, once.as_bytes()) {
-                eprintln!("chora-{name}: {}: {err}", file.display());
-            }
-        });
+        let language = Language::of_session();
+        let news = [
+            ("moved", self.moved(name, language)),
+            ("keys", self.news(name, language)),
+        ];
+        deliver(name, news.into_iter());
     }
 
-    /// The notice for the settings file, unless `record` says that the
-    /// person had it.
-    fn due(&self, name: &str, record: Option<&Path>, language: Language) -> Option<News> {
-        let told = record.and_then(|file| crate::read_text(file, crate::MAX_TEXT).ok());
-        self.news(name, language)
-            .filter(|news| news.once.is_none() || news.once != told)
+    /// The notice for the settings of the file that moved to another place.
+    fn moved(&self, name: &str, language: Language) -> Option<News> {
+        let text = crate::read_text(self.file(), crate::MAX_TEXT).ok()?;
+        let (_, retired) = parsed::<S>(&text).ok()?;
+        (!retired.is_empty()).then(|| moved(name, self.file(), &retired, language))
     }
 
     /// The notice for the settings file, if there is something to say.
@@ -67,7 +57,7 @@ impl<S: Settings> File<S> {
         let path = self.file();
         if let Some(err) = self.broken() {
             let text = crate::read_text(path, crate::MAX_TEXT).unwrap_or_default();
-            let place = place::<S>(&text, self.default);
+            let place = place::<S>(&text, self.default, err);
             return Some(refused(name, path, err, &place, language));
         }
         let missing = self.missing_keys();
@@ -79,8 +69,7 @@ impl<S: Settings> File<S> {
     #[must_use]
     pub fn missing_keys(&self) -> Vec<String> {
         let text = crate::read_text(self.file(), crate::MAX_TEXT).unwrap_or_default();
-        let mut file: Value =
-            serde_saphyr::from_str_with_options(&text, options()).unwrap_or_default();
+        let (mut file, _) = parsed::<S>(&text).unwrap_or_default();
         let own = file
             .as_object_mut()
             .and_then(|file| file.remove("bindings"));
@@ -97,6 +86,64 @@ impl<S: Settings> File<S> {
             .cloned()
             .collect()
     }
+}
+
+/// Tells the person with a notice once for each version and file what
+/// `title_and_text` says of the settings file `path`, which it gets as a
+/// person writes it; `of` names the record of it.
+pub fn tell_once(
+    name: &'static str,
+    of: &str,
+    path: &Path,
+    title_and_text: impl FnOnce(&str, Language) -> (String, String),
+) {
+    let (title, text) = title_and_text(&written(path), Language::of_session());
+    let news = News {
+        title,
+        text,
+        urgency: Urgency::Normal,
+        once: Some(once(path)),
+    };
+    deliver(name, std::iter::once((of, Some(news))));
+}
+
+/// Shows the news that the person has not had, each with the name of its
+/// record, from a thread.
+fn deliver<'a>(name: &'static str, news: impl Iterator<Item = (&'a str, Option<News>)>) {
+    let record = |of: &str| {
+        chora_scene::paths::state_home().map(|state| state.join(format!("chora/{name}-{of}-told")))
+    };
+    let news: Vec<(News, Option<PathBuf>)> = news
+        .filter_map(|(of, news)| {
+            let record = record(of);
+            Some((due(news, record.as_deref())?, record))
+        })
+        .collect();
+    if news.is_empty() {
+        return;
+    }
+    for (news, _) in news.iter().filter(|(news, _)| news.once.is_some()) {
+        eprintln!("chora-{name}: {}: {}", news.title, news.text);
+    }
+    std::thread::spawn(move || {
+        for (news, record) in news {
+            if !show(name, &news) {
+                return;
+            }
+            let (Some(file), Some(once)) = (record, news.once) else {
+                continue;
+            };
+            if let Err(err) = crate::write_file(&file, once.as_bytes()) {
+                eprintln!("chora-{name}: {}: {err}", file.display());
+            }
+        }
+    });
+}
+
+/// The news, unless `record` says that the person had it.
+fn due(news: Option<News>, record: Option<&Path>) -> Option<News> {
+    let told = record.and_then(|file| crate::read_text(file, crate::MAX_TEXT).ok());
+    news.filter(|news| news.once.is_none() || news.once != told)
 }
 
 /// Shows the notice as soon as the notice server serves; answers whether
@@ -158,6 +205,27 @@ fn refused(name: &str, path: &Path, err: &str, place: &Place, language: Language
     }
 }
 
+/// The notice of a file with settings that moved: each with its new place.
+fn moved(name: &str, path: &Path, retired: &[&Retired], language: Language) -> News {
+    let title = match language {
+        Language::En => format!("Settings of {name} that moved: {}", retired.len()),
+        Language::De => format!("Einstellungen von {name} sind umgezogen: {}", retired.len()),
+    };
+    let sentences: Vec<String> = retired.iter().map(|r| r.sentence(language)).collect();
+    let keys: Vec<String> = retired.iter().map(|r| r.key()).collect();
+    News {
+        title,
+        text: format!("{} ({})", sentences.join(" "), written(path)),
+        urgency: Urgency::Normal,
+        once: Some(format!("{}{}\n", once(path), keys.join(" "))),
+    }
+}
+
+/// What a record says after a notice: the version and the file.
+fn once(path: &Path) -> String {
+    format!("{} {}\n", env!("CARGO_PKG_VERSION"), path.display())
+}
+
 /// The notice of a file whose list of keys lacks keys of the default.
 fn old_keys(name: &str, path: &Path, missing: &[String], language: Language) -> News {
     let count = missing.len();
@@ -178,12 +246,11 @@ fn old_keys(name: &str, path: &Path, missing: &[String], language: Language) -> 
             format!("Nimm `bindings` aus {file}, oder ergänze dort: {keys}."),
         ),
     };
-    let version = env!("CARGO_PKG_VERSION");
     News {
         title,
         text,
         urgency: Urgency::Normal,
-        once: Some(format!("{version} {}\n", path.display())),
+        once: Some(once(path)),
     }
 }
 
@@ -195,11 +262,17 @@ struct Place {
     line: Option<usize>,
 }
 
-/// The value that makes a settings file wrong: the one that is wrong also
-/// when it stands alone. Empty for a file that is no YAML, whose error
-/// names the line itself.
-fn place<S: Settings>(text: &str, default: &str) -> Place {
-    let Ok(mut value) = serde_saphyr::from_str_with_options::<Value>(text, options()) else {
+/// The value that `err`, the error of the whole file, is about: the
+/// deepest one that gives the same error when it stands alone. Empty for a
+/// file that is no YAML, whose error names the line itself, for an error of
+/// more than one value, and for a text that changed since.
+fn place<S: Settings>(text: &str, default: &str, err: &str) -> Place {
+    let Ok((mut value, _)) = parsed::<S>(text) else {
+        return Place::default();
+    };
+    let fault = |value: Value| completed::<S>(value, default, |_| {}).err();
+    let Some(whole) = fault(value.clone()).filter(|whole| err.ends_with(&without_value(whole)))
+    else {
         return Place::default();
     };
     let mut key: Vec<String> = Vec::new();
@@ -209,7 +282,7 @@ fn place<S: Settings>(text: &str, default: &str) -> Place {
                 serde_json::json!({ name: value }),
                 |inner, outer| serde_json::json!({ outer: inner }),
             );
-            completed::<S>(alone, default, |_| {}).is_err()
+            fault(alone).as_ref() == Some(&whole)
         });
         let Some((name, inner)) = wrong else {
             break;
@@ -286,7 +359,7 @@ mod tests {
         let (path, record) = (dir.join("demo.yaml"), dir.join("told"));
         std::fs::write(&path, "bindings:\n  MOD+q: close\n").unwrap();
         let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
-        let due = |file: &File<Demo>| file.due("demo", Some(&record), Language::En);
+        let due = |file: &File<Demo>| due(file.news("demo", Language::En), Some(&record));
         let first = due(&file).expect("the first start tells");
         std::fs::write(&record, first.once.unwrap()).unwrap();
         assert_eq!(due(&file), None, "the next start is quiet");
@@ -295,6 +368,21 @@ mod tests {
         std::fs::write(&path, "gap: far\n").unwrap();
         file.reload().unwrap_err();
         assert!(due(&file).is_some_and(|news| news.once.is_none()));
+    }
+
+    /// A key that came into the file later is told too.
+    #[test]
+    fn each_set_of_moved_keys_is_told_once() {
+        let dir = dir("told-moved");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("demo.yaml");
+        let once = |text: &str| {
+            std::fs::write(&path, text).unwrap();
+            let file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
+            file.moved("demo", Language::En).unwrap().once
+        };
+        assert_eq!(once("theme: dark\n"), once("theme: light\n"));
+        assert_ne!(once("theme: dark\n"), once("theme: dark\nkeys: {}\n"));
     }
 
     #[test]
@@ -310,6 +398,29 @@ mod tests {
         let spelled = |key| parse::<Demo>(DEFAULT).unwrap().spelled(key);
         assert_eq!(spelled("shift+super+q"), spelled("Super+Shift+q"));
         assert_ne!(spelled("Super+q"), spelled("Super+Shift+q"));
+    }
+
+    /// Of a file with two faults the notice names one, with the reason and
+    /// the place of that one.
+    #[test]
+    fn a_file_with_two_faults_is_told_with_the_reason_of_the_named_place() {
+        for (text, told) in [
+            (
+                "opacity: 2.0\nspacing: far\n",
+                "Line 2, spacing: invalid type: string, expected u16",
+            ),
+            (
+                "bindings: {MOD+q: SECRET}\nopacity: 2.0\nframe: {width: wide}\n",
+                "Line 1, bindings.MOD+q: unknown variant",
+            ),
+            (
+                "frame: {width: 1, title: 4}\nbindings: {MOD+q: close}\nopacity: 3.0\n",
+                "Line 1, frame.title: invalid type: integer",
+            ),
+        ] {
+            let news = news(text, Language::En).expect("a notice");
+            assert!(news.text.starts_with(told), "{text}: {}", news.text);
+        }
     }
 
     /// The notice of a refused file names the key and the line, for each

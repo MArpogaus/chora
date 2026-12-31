@@ -955,6 +955,154 @@ mod output {
         }
     }
 
+    /// A screen comes; the core keeps the room of the bar that it had.
+    fn comes(wm: &mut Wm, name: &str, position: [i32; 2], size: [i32; 2]) {
+        let mut output = output_named(name, position, size);
+        let bar = wm.reserved.get(name).copied().unwrap_or(0);
+        output.work_area[3] -= bar;
+        output.default_work_area[3] -= bar;
+        wm.event(Event::OutputChanged { output }).unwrap();
+    }
+
+    fn goes(wm: &mut Wm, name: &str) {
+        wm.event(Event::OutputRemoved { name: name.into() })
+            .unwrap();
+    }
+
+    /// The cable is pulled and comes back: each window is where it was, a
+    /// large one as large, one that filled the screen fills it.
+    #[test]
+    fn the_windows_go_back_to_their_screen_when_it_returns() {
+        let (mut wm, _methods) = wm_on_fake_core("output-back");
+        comes(&mut wm, "Y", [1280, 0], [2560, 1440]);
+        placed(&mut wm, "here", [50, 60], [300, 200]);
+        placed(&mut wm, "plain", [3000, 900], [600, 400]);
+        placed(&mut wm, "large", [1300, 20], [2000, 1200]);
+        placed(&mut wm, "over", [3700, 1300], [600, 400]);
+        placed(&mut wm, "max", [1400, 100], [500, 300]);
+        placed(&mut wm, "full", [1500, 200], [500, 300]);
+        wm.toggle_maximize("max");
+        wm.fullscreen("full");
+        let seats = |wm: &Wm| -> Vec<_> {
+            (wm.windows.iter())
+                .map(|w| (w.rect(), w.spot(), w.restore))
+                .collect()
+        };
+        let before = seats(&wm);
+        goes(&mut wm, "Y");
+        assert!(wm.windows.iter().all(|w| w.pos[0] < 1280), "all on X");
+        comes(&mut wm, "Y", [1280, 0], [2560, 1440]);
+        assert_eq!(seats(&wm), before);
+        assert!(wm.windows.iter().all(|w| w.away.is_none()));
+    }
+
+    /// The screen comes back at the other side of the laptop.
+    #[test]
+    fn the_windows_go_back_to_the_new_place_of_their_screen() {
+        let (mut wm, _methods) = wm_on_fake_core("output-side");
+        comes(&mut wm, "Y", [1280, 0], [2560, 1440]);
+        placed(&mut wm, "plain", [1380, 100], [600, 400]);
+        goes(&mut wm, "Y");
+        wm.start_resize(
+            "plain",
+            chora_kit::wm::resize::Edges::default(),
+            [0; 4],
+            [0.0, 0.0],
+        );
+        wm.resize = None;
+        comes(&mut wm, "Y", [-2560, 0], [2560, 1440]);
+        assert_eq!(wm.windows[0].pos, [-2460, 100]);
+    }
+
+    /// What the person moved, resized or closed meanwhile is theirs.
+    #[test]
+    fn a_window_that_the_person_took_meanwhile_stays() {
+        let (mut wm, _methods) = wm_on_fake_core("output-taken");
+        comes(&mut wm, "Y", [1280, 0], [2560, 1440]);
+        placed(&mut wm, "moved", [1380, 100], [300, 200]);
+        placed(&mut wm, "sized", [1480, 200], [300, 200]);
+        placed(&mut wm, "closed", [1580, 300], [300, 200]);
+        placed(&mut wm, "maxed", [1680, 400], [300, 200]);
+        goes(&mut wm, "Y");
+        wm.windows[0].pos = [10, 10];
+        let from = wm.windows[1].rect();
+        let right = chora_kit::wm::resize::Edges {
+            right: true,
+            ..Default::default()
+        };
+        wm.start_resize("sized", right, from, [0.0, 0.0]);
+        wm.pull_resize([50.0, 0.0]);
+        wm.resize = None;
+        wm.forget("closed");
+        wm.toggle_maximize("maxed");
+        comes(&mut wm, "Y", [1280, 0], [2560, 1440]);
+        assert!(wm.windows.iter().all(|w| w.pos[0] < 1280), "all stay on X");
+    }
+
+    /// The lid is closed: the monitor is the only screen, and the laptop
+    /// comes for it, elsewhere in the layout, until it is back.
+    #[test]
+    fn the_windows_follow_when_the_only_screen_changes() {
+        let (mut wm, _methods) = wm_on_fake_core("output-only");
+        comes(&mut wm, "Y", [1280, 0], [2560, 1440]);
+        goes(&mut wm, "X");
+        placed(&mut wm, "plain", [3000, 900], [600, 400]);
+        let before = wm.windows[0].rect();
+        goes(&mut wm, "Y");
+        comes(&mut wm, "X", [0, 0], [1280, 800]);
+        let [x, y, w, h] = wm.windows[0].rect();
+        assert!(
+            x >= 0 && y >= 0 && x + w <= 1280 && y + h <= 800,
+            "{x} {y} {w} {h}"
+        );
+        comes(&mut wm, "Y", [1280, 0], [2560, 1440]);
+        assert_eq!(wm.windows[0].rect(), before);
+    }
+
+    /// The laptop gets another scale while the windows of the monitor lie
+    /// on it, and the monitor comes back on another connector of the dock.
+    #[test]
+    fn the_windows_know_their_monitor_on_another_connector() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        let x = |w, h| (output_named("X", [0, 0], [w, h]), None);
+        let y = |name, monitor: &str| {
+            let output = output_named(name, [1280, 0], [2560, 1440]);
+            (output, Some(monitor.to_owned()))
+        };
+        let now = std::sync::Arc::new(std::sync::Mutex::new(vec![x(1280, 800)]));
+        let list = std::sync::Arc::clone(&now);
+        core.outputs_by(move || {
+            let listed = |(info, monitor): &(chora_scene::OutputInfo, Option<String>)| {
+                chora_scene::ListedOutput {
+                    info: info.clone(),
+                    in_use: false,
+                    monitor: monitor.clone(),
+                }
+            };
+            serde_json::json!(list.lock().unwrap().iter().map(listed).collect::<Vec<_>>())
+        });
+        let mut wm = wm_on_kit_core(&core, "monitor-connector");
+        let plugged = |wm: &mut Wm, there: Vec<_>, gone: Option<&str>| {
+            now.lock().unwrap().clone_from(&there);
+            if let Some(name) = gone {
+                goes(wm, name);
+            }
+            for (output, _) in there {
+                wm.event(Event::OutputChanged { output }).unwrap();
+            }
+        };
+        plugged(&mut wm, vec![x(1280, 800), y("DP-1", "Dell 7")], None);
+        placed(&mut wm, "plain", [2380, 700], [300, 200]);
+        plugged(&mut wm, vec![x(1280, 800)], Some("DP-1"));
+        plugged(&mut wm, vec![x(960, 600)], None);
+        assert!(wm.windows[0].pos[0] < 960);
+        plugged(&mut wm, vec![x(1280, 800), y("DP-1", "LG 1")], None);
+        assert!(wm.windows[0].pos[0] < 1280, "another monitor");
+        plugged(&mut wm, vec![x(1280, 800)], Some("DP-1"));
+        plugged(&mut wm, vec![x(1280, 800), y("DP-3", "Dell 7")], None);
+        assert_eq!(wm.windows[0].pos, [2380, 700]);
+    }
+
     /// A smaller output keeps its windows: one that does not fit shrinks,
     /// one that sticks out moves in, and one that is inside stays.
     #[test]

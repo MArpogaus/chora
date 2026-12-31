@@ -653,6 +653,13 @@ mod tests {
         }
     }
 
+    /// A person who updates from 0.9.0-rc.3 keeps the settings of its file.
+    #[test]
+    fn the_settings_file_of_0_9_0_rc_3_loads() {
+        let config: Config = chora_kit::testing::release_settings("chora-tiling.yaml", DEFAULT);
+        assert!(!config.common.bindings.contains_key("Alt+Tab"), "its list");
+    }
+
     /// `MOD` in the default and its modifier in the file are one key, and
     /// the keys that `modifier: Alt` drops are not missing.
     #[test]
@@ -741,7 +748,7 @@ mod tests {
             "{cube: left}",
         ] {
             let text = DEFAULT.replace(
-                "  MOD+Shift+Escape: {run: loginctl lock-session}\n",
+                "  MOD+Shift+Escape: {run: chora-tiling --launch power lock}\n",
                 &format!("  MOD+Shift+Escape: {unfit}\n"),
             );
             assert_ne!(text, DEFAULT);

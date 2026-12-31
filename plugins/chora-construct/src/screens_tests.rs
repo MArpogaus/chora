@@ -2,13 +2,13 @@
 //! by key, and while something still moves or is held.
 
 use chora_kit::{runtime::Plugin, testing::has};
-use chora_scene::Event;
+use chora_scene::{Event, OutputInfo, SurfaceInfo};
 use serde_json::json;
 
 use crate::{
     Construct, Drag, NAME,
     config::Own,
-    rest::tests::{node, started, with_window},
+    rest::tests::{node, plug, screen, started, with_window},
     space::Pose,
 };
 
@@ -242,4 +242,30 @@ fn a_clicked_picture_holds_the_keys_of_a_window_at_once() {
     assert!(construct.keys_with_pane());
     let fly_out = construct.settings.value.fly_out.clone();
     assert!(construct.rt.action(&fly_out).is_some(), "{fly_out} is held");
+}
+
+#[test]
+fn a_launcher_window_comes_to_the_middle_of_the_next_screen_with_the_keyboard() {
+    let (mut construct, core, screens, applied) = started("change-launcher", false);
+    let wide = OutputInfo {
+        size: [1600, 900],
+        ..screen("two", 800)
+    };
+    plug(&mut construct, &screens, wide);
+    let info = SurfaceInfo {
+        size: Some([400, 300]),
+        ..SurfaceInfo::default()
+    };
+    core.model().lock().unwrap().scene.add_surface("s9", info);
+    construct.show_launcher("s9").unwrap();
+    construct.resize("s9", [400.0, 300.0]).unwrap();
+    let place = || node(&core, "s9").unwrap().props.transform.translation_2d();
+    assert_eq!(place(), (200.0, 150.0));
+    applied.lock().unwrap().clear();
+    construct.screen_key(Own::NextScreen).unwrap();
+    assert_eq!(used(&construct), "two");
+    assert_eq!(place(), (600.0, 300.0));
+    let lines = applied.lock().unwrap();
+    let last = lines.iter().rfind(|l| l.contains(r#""focus"#)).unwrap();
+    assert!(last.contains(r#""surface":"s9""#), "{last}");
 }

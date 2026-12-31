@@ -232,34 +232,50 @@ fn tells_of_scheme(line: &str) -> bool {
 
 /// Sets `changed` whenever the settings portal tells of another colour
 /// scheme, from `gdbus monitor` in a thread. The program ends with tiling.
-/// Without it or without a session bus nothing sets the flag.
+/// Without it or without a session bus nothing sets the flag. When the bus
+/// ends under it, it starts again, and the flag asks for what it missed.
 pub fn watch(changed: &std::sync::Arc<std::sync::atomic::AtomicBool>) {
-    use std::io::BufRead;
     let changed = std::sync::Arc::clone(changed);
     std::thread::spawn(move || {
-        let child = std::process::Command::new("setpriv")
-            .args(["--pdeathsig", "TERM", "gdbus", "monitor", "--session"])
-            .args(["--dest", "org.freedesktop.portal.Desktop"])
-            .args(["--object-path", "/org/freedesktop/portal/desktop"])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
-            .spawn();
-        let Ok(mut child) = child else {
-            return;
-        };
-        let lines = child.stdout.take().map(std::io::BufReader::new);
-        for line in lines
-            .into_iter()
-            .flat_map(BufRead::lines)
-            .map_while(Result::ok)
-        {
-            if tells_of_scheme(&line) {
-                changed.store(true, std::sync::atomic::Ordering::Relaxed);
-            }
+        while listen(
+            std::process::Command::new("setpriv")
+                .args(["--pdeathsig", "TERM", "gdbus", "monitor", "--session"])
+                .args(["--dest", "org.freedesktop.portal.Desktop"])
+                .args(["--object-path", "/org/freedesktop/portal/desktop"]),
+            &changed,
+        ) {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            changed.store(true, std::sync::atomic::Ordering::Relaxed);
         }
-        let _ = child.wait();
     });
+}
+
+/// Runs a monitor of the bus to its end, and sets `changed` at each line
+/// that [`tells_of_scheme`]. Whether it ever watched: it says so first.
+fn listen(monitor: &mut std::process::Command, changed: &std::sync::atomic::AtomicBool) -> bool {
+    use std::io::BufRead;
+    let child = monitor
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    let Ok(mut child) = child else {
+        return false;
+    };
+    let lines = child.stdout.take().map(std::io::BufReader::new);
+    let mut heard = false;
+    for line in lines
+        .into_iter()
+        .flat_map(BufRead::lines)
+        .map_while(Result::ok)
+    {
+        heard = true;
+        if tells_of_scheme(&line) {
+            changed.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    let _ = child.wait();
+    heard
 }
 
 /// The scheme of the look: dark mode of the settings of chora
@@ -509,7 +525,8 @@ const COMPANIONS: [(&str, &str, bool); 2] = [
 /// `dbus-run-session`; a login session has a bus and needs no wrapper.
 /// Without a runtime directory, which the scripts need for their pid
 /// files, or without the script in a flavor directory, it writes a line to
-/// stderr and starts nothing, as without `wanted`.
+/// stderr and starts nothing, as without `wanted`. A copy of the flavor
+/// starts only its own ([`companion_dirs`]).
 pub fn start_companions(wanted: bool) {
     use std::os::unix::process::CommandExt;
     if !wanted {
@@ -521,7 +538,7 @@ pub fn start_companions(wanted: bool) {
         );
         return;
     }
-    let dirs = flavor_dirs();
+    let dirs = companion_dirs(flavor_dirs());
     for (name, script, folder) in COMPANIONS {
         let word = script.rsplit('/').next().unwrap_or(script);
         if companion(name, word).is_some() {
@@ -549,6 +566,18 @@ pub fn start_companions(wanted: bool) {
             Err(err) => crate::log::log_warn!("chora-tiling: companions: {script}: {err}"),
         }
     }
+}
+
+/// The directories of the companions: the first alone when it is a copy of
+/// the flavor, with the unit of chora-tiling, and not the package. The units of a copy of the flavor from an older version
+/// start its bar and its wallpaper with no script, so the scripts of the
+/// package would start a second one of each.
+fn companion_dirs(mut dirs: Vec<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
+    let package = std::path::Path::new(INSTALLED);
+    if dirs[0] != package && dirs[0].join("chora-tiling.service").is_file() {
+        dirs.truncate(1);
+    }
+    dirs
 }
 
 /// Sends a signal, by the name that `kill -s` takes, to a process.
@@ -805,6 +834,23 @@ mod tests {
     /// The contrast ratio of two `#rrggbb` colours, from 1 to 21 (WCAG 2).
     fn contrast(a: &str, b: &str) -> f64 {
         chora_kit::wcag::contrast(channels(a), channels(b))
+    }
+
+    /// A monitor that watched starts again when the bus ended under it;
+    /// one that never did, without a bus or without `gdbus`, does not.
+    #[test]
+    fn a_monitor_starts_again_only_when_it_watched() {
+        use std::{process::Command, sync::atomic::AtomicBool};
+        let changed = AtomicBool::new(false);
+        let mut quiet = Command::new("true");
+        assert!(!listen(&mut quiet, &changed));
+        assert!(!listen(&mut Command::new("no-such-monitor"), &changed));
+        let mut monitor = Command::new("echo");
+        assert!(listen(monitor.arg("Monitoring signals"), &changed));
+        assert!(!changed.load(std::sync::atomic::Ordering::Relaxed));
+        let line = "Settings.SettingChanged ('org.freedesktop.appearance', 'color-scheme', <1>)";
+        assert!(listen(Command::new("echo").arg(line), &changed));
+        assert!(changed.load(std::sync::atomic::Ordering::Relaxed));
     }
 
     /// Only the line of the portal about the scheme asks the system.
@@ -1065,6 +1111,18 @@ mod tests {
             .any(|e| e.file_name().to_string_lossy().contains(".tmp"));
         assert!(!stray, "a temporary file stayed");
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The copy of the flavor of 0.9.0-rc.3 in the config directory has units
+    /// and no scripts: its unit starts waybar, and no second bar comes from
+    /// the package. The directory of another look still finds the package.
+    #[test]
+    fn an_old_copy_of_the_flavor_gets_no_second_bar() {
+        let dir = chora_scene::testing::TempDir::new("tiling-old-copy");
+        let dirs = || vec![dir.to_path_buf(), INSTALLED.into()];
+        assert_eq!(companion_dirs(dirs()), dirs());
+        std::fs::write(dir.join("chora-tiling.service"), "").unwrap();
+        assert_eq!(companion_dirs(dirs()), [dir.to_path_buf()]);
     }
 
     #[test]

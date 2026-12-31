@@ -35,11 +35,23 @@ impl Language {
     /// `LC_MESSAGES`, then `LANG`; an empty value is unset.
     #[must_use]
     pub fn of_env(get: impl Fn(&str) -> Option<String>) -> Self {
-        let tag = ["LC_ALL", "LC_MESSAGES", "LANG"]
-            .into_iter()
-            .find_map(|name| get(name).filter(|value| !value.is_empty()));
+        let tag = locale_by("LC_MESSAGES", get);
         tag.map_or(Self::En, |tag| Self::from_tag(&tag))
     }
+}
+
+/// The locale of the session for a category, such as `LC_MESSAGES` for its
+/// words or `LC_CTYPE` for its characters. None without one.
+#[must_use]
+pub fn locale(category: &str) -> Option<String> {
+    locale_by(category, |name| std::env::var(name).ok())
+}
+
+/// The first of `LC_ALL`, the category and `LANG` that `get` answers; an
+/// empty value is unset.
+fn locale_by(category: &str, get: impl Fn(&str) -> Option<String>) -> Option<String> {
+    (["LC_ALL", category, "LANG"].into_iter())
+        .find_map(|name| get(name).filter(|value| !value.is_empty()))
 }
 
 /// A word of the screen.
@@ -207,6 +219,11 @@ pub enum Word {
     NoRoom,
     /// The same as [`Self::NoRoom`] where no key shows the list.
     NoRoomBare,
+    /// A window of the construct that the person is not in asks for them on
+    /// its own; `{key}` shows all windows.
+    WindowCalls,
+    /// The same as [`Self::WindowCalls`] while no key shows them.
+    WindowCallsBare,
     /// A chord that tiling swallows because nothing is bound to it: `{chord}`
     /// does nothing, `{key}` shows the keys.
     KeyUnbound,
@@ -280,7 +297,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 112] = [
+pub const ALL: [Word; 114] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -360,6 +377,8 @@ pub const ALL: [Word; 112] = [
     Word::NamesHiddenBare,
     Word::NoRoom,
     Word::NoRoomBare,
+    Word::WindowCalls,
+    Word::WindowCallsBare,
     Word::KeyUnbound,
     Word::KeyUnboundBare,
     Word::MoveThisWindowTo,
@@ -495,6 +514,8 @@ impl Word {
             Self::NamesHiddenBare => "The names are hidden.",
             Self::NoRoom => "No room in view. {key} lists the window.",
             Self::NoRoomBare => "No room in view. The window list has the window.",
+            Self::WindowCalls => "{window} asks for you. {key} shows all windows.",
+            Self::WindowCallsBare => "{window} asks for you.",
             Self::KeyUnbound => "{chord} does nothing here. {key} shows all keys.",
             Self::KeyUnboundBare => "{chord} does nothing here.",
             Self::MoveThisWindowTo => "Move this window to ",
@@ -623,6 +644,8 @@ impl Word {
             Self::NamesHiddenBare => "Die Namen sind ausgeblendet.",
             Self::NoRoom => "Kein Platz in der Ansicht. {key} zeigt die Liste der Fenster.",
             Self::NoRoomBare => "Kein Platz in der Ansicht. Das Fenster steht in der Fensterliste.",
+            Self::WindowCalls => "{window} ruft dich. {key} zeigt alle Fenster.",
+            Self::WindowCallsBare => "{window} ruft dich.",
             Self::KeyUnbound => "{chord} ist hier nicht belegt. {key} zeigt alle Tasten.",
             Self::KeyUnboundBare => "{chord} ist hier nicht belegt.",
             Self::MoveThisWindowTo => "Dieses Fenster verschieben nach ",
@@ -845,6 +868,22 @@ mod tests {
                 .find(|(key, _)| *key == name)
                 .map(|(_, value)| (*value).to_owned())
         }
+    }
+
+    /// A category has its own variable between `LC_ALL` and `LANG`: German
+    /// characters with English words.
+    #[test]
+    fn the_locale_of_a_category_goes_before_the_language() {
+        let get = |name: &str| match name {
+            "LC_ALL" => Some(String::new()),
+            "LC_CTYPE" => Some("de_CH.UTF-8".to_owned()),
+            "LANG" => Some("en_US.UTF-8".to_owned()),
+            _ => None,
+        };
+        let of = |category| locale_by(category, get);
+        assert_eq!(of("LC_CTYPE").as_deref(), Some("de_CH.UTF-8"));
+        assert_eq!(of("LC_MESSAGES").as_deref(), Some("en_US.UTF-8"));
+        assert_eq!(locale_by("LC_CTYPE", |_| None), None);
     }
 
     #[test]

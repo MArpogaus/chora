@@ -1,8 +1,10 @@
 //! Restart with `resume`: the core keeps the nodes of `chora-xp` for a
-//! grace time. Before Restart, `chora-xp` writes its model into the
-//! `meta` of its nodes. The root group keeps the current desktop. The
+//! grace time. `chora-xp` writes its model into the `meta` of its nodes
+//! after each change, so that a crash loses no more than Restart does.
+//! The root group keeps the current desktop. The
 //! group of each window keeps its frame, desktop, frame before
-//! maximizing and stacking, and its opacity and effects stay in its
+//! maximizing, full screen, home on a screen that is away and stacking,
+//! and its opacity and effects stay in its
 //! props. The new instance reads it,
 //! removes the kept nodes, builds its scene again and puts the windows
 //! back.
@@ -10,13 +12,20 @@
 use std::collections::BTreeMap;
 
 use super::{NAME, Wm};
-use crate::{decoration, theme::Rect};
+use crate::{
+    decoration,
+    theme::Rect,
+    window::{Seat, Spot},
+};
+use chora_kit::wm::lodging::Lodging;
 use chora_scene::{Command, Node, NodeKind, PropsUpdate, ipc::ClientError};
 
 use serde::{Deserialize, Serialize};
 
-/// The key of the meta.
-pub(super) const KEY: &str = "xp";
+/// The key of the meta. The key `xp` marks a window for other clients.
+pub(super) const KEY: &str = "xp.kept";
+/// The key that an earlier version wrote before Restart.
+pub(super) const OLD_KEY: &str = "xp";
 
 /// A window before the restart.
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -33,6 +42,16 @@ pub(super) struct KeptWindow {
     pub opened: usize,
     /// The window is minimized.
     pub minimized: bool,
+    /// The area that the window fills on the full screen; the frame is the
+    /// one of before.
+    #[serde(default)]
+    pub fullscreen: Option<Rect>,
+    /// The opacity that the window has again when it floats no more.
+    #[serde(default)]
+    pub lands: Option<f64>,
+    /// Its seat on its own screen, while that is away.
+    #[serde(default)]
+    pub away: Option<Lodging<Seat, Spot>>,
     /// The window that opened this one as its dialog.
     #[serde(default)]
     pub parent: Option<String>,
@@ -54,7 +73,8 @@ fn meta(value: &impl Serialize) -> PropsUpdate {
 
 /// The value in the meta of a node.
 fn read<T: for<'a> Deserialize<'a>>(node: &Node) -> Option<T> {
-    serde_json::from_str(node.props.meta.get(KEY)?).ok()
+    let meta = &node.props.meta;
+    serde_json::from_str(meta.get(KEY).or(meta.get(OLD_KEY))?).ok()
 }
 
 impl Wm {
@@ -78,6 +98,9 @@ impl Wm {
                     .position(|s| *s == w.surface)
                     .unwrap_or(usize::MAX),
                 minimized: w.minimized,
+                fullscreen: w.fullscreen.map(|_| w.rect()),
+                lands: self.floats.lands(&w.surface),
+                away: w.away.clone(),
                 parent: w.parent.clone(),
                 look: PropsUpdate::default(),
             };
@@ -87,6 +110,28 @@ impl Wm {
             });
         }
         commands
+    }
+
+    /// Writes what changed of the model since the last time, but not while a
+    /// drag goes on.
+    pub(super) fn keep_model(&mut self) {
+        if self.drag.is_some() || self.resize.is_some() {
+            return;
+        }
+        let model = self.keep_for_restart();
+        let changed: Vec<Command> = (model.iter())
+            .filter(|command| !self.written.contains(command))
+            .cloned()
+            .collect();
+        let applied = if changed.is_empty() {
+            Ok(())
+        } else {
+            self.apply(changed)
+        };
+        match applied {
+            Ok(()) => self.written = model,
+            Err(err) => chora_kit::runtime::report(NAME, &err),
+        }
     }
 
     /// Removes the scene of the plugin at its end, but for Restart: nodes
@@ -113,7 +158,7 @@ impl Wm {
 
     /// Reads the windows that a restart kept into `kept`, and removes the
     /// kept nodes, whose surfaces the new scene adopts. Sets the current
-    /// desktop. Nodes without the meta of Restart, as after a crash, go
+    /// desktop. Nodes without this meta go
     /// too. Returns whether the root group is still there: it holds the
     /// claim of the plugin, so it goes only with the creation of the new
     /// one.
@@ -129,7 +174,7 @@ impl Wm {
                 (decoration::surface_of(&node.id), read::<KeptWindow>(node))
             {
                 kept.look = PropsUpdate {
-                    opacity: Some(node.props.opacity),
+                    opacity: Some(kept.lands.unwrap_or(node.props.opacity)),
                     effects: Some(node.props.effects.clone()),
                     ..PropsUpdate::default()
                 };
@@ -162,13 +207,27 @@ mod tests {
     /// One window fits into the 1 KiB of a value of meta.
     #[test]
     fn a_kept_window_reads_back_from_its_meta() {
+        let wide = [12800, 12800, 10240, 10240];
+        let mut window = crate::window::Window::new("s2", None, None);
+        window.pos = [12800, 12800];
+        window.given = Some([10240, 10240]);
+        window.size = window.given;
+        window.restore = Some(wide);
+        window.fill(wide);
+        let seat = window.seat("a connector with a long name", wide);
         let kept = KeptWindow {
-            frame: [10, 20, 300, 200],
+            frame: wide,
             desktop: 1,
-            restore: Some([5, 6, 70, 80]),
+            restore: Some(wide),
             z: 2,
             opened: 1,
             minimized: true,
+            fullscreen: Some(wide),
+            lands: Some(0.123_456_789_012_345_6),
+            away: Some(Lodging {
+                home: seat,
+                spot: ([-12800, -12800], true, true),
+            }),
             parent: Some("s1".into()),
             look: PropsUpdate::default(),
         };

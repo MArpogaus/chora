@@ -51,7 +51,7 @@ use crate::{
     tools::Tools,
     vad::Vad,
 };
-use chora_kit::settings;
+use chora_kit::{settings, words::Language};
 
 use clap::{Parser, Subcommand};
 use tokio::sync::{mpsc::UnboundedSender, oneshot};
@@ -165,7 +165,10 @@ fn main() -> ExitCode {
                     live::ask(&config, &mcp_name(&args.name), text, *speak, *yes)
                 }
                 Some(Command::Levels) => live::levels(&config),
-                None => run(args.name, settings),
+                None => {
+                    tell_unasked(&config.unasked(), settings.file());
+                    run(args.name, settings)
+                }
             }
         });
     match result {
@@ -198,6 +201,34 @@ async fn quit_on_signal(tx: mpsc::Sender<Input>) {
         _ = int.recv() => {}
     }
     let _ = tx.send(Input::Quit);
+}
+
+/// Tells the person once for each version that their own `confirm` list
+/// leaves out questions of the default.
+fn tell_unasked(unasked: &[String], file: &Path) {
+    if unasked.is_empty() {
+        return;
+    }
+    let (count, names) = (unasked.len(), unasked.join(", "));
+    settings::tell_once(
+        "voice",
+        "questions",
+        file,
+        |file, language| match language {
+            Language::En => (
+                format!("The voice agent leaves out questions: {count}"),
+                format!(
+                    "It does not ask before: {names}. Take `confirm` out of {file}, or add them there."
+                ),
+            ),
+            Language::De => (
+                format!("Der Sprachassistent lässt Fragen aus: {count}"),
+                format!(
+                    "Er fragt nicht vor: {names}. Nimm `confirm` aus {file}, oder ergänze sie dort."
+                ),
+            ),
+        },
+    );
 }
 
 /// Runs the agent until chora stays away or a thread ends.
@@ -543,8 +574,14 @@ impl Agent {
                     self.transcribe(turn, true, pcm);
                 }
             }
-            ask @ Effect::Ask { .. } => self.ask(ask),
+            ask @ Effect::Ask { .. } => {
+                if matches!(ask, Effect::Ask { say: false, .. }) {
+                    self.tell(mc::Report::Unsay);
+                }
+                self.ask(ask);
+            }
             Effect::Stop(played) => {
+                self.tell(mc::Report::Unsay);
                 if let Some((_, stop, _)) = self.reply.take() {
                     let _ = stop.send(played);
                 }
@@ -608,7 +645,18 @@ impl Agent {
     /// A plugin that claimed the dot shows the question.
     fn hud(&mut self, effect: Effect) {
         let report = match effect {
-            Effect::Say { text, at, len } => mc::Report::Say { text, at, len },
+            Effect::Say { text, at, len } => mc::Report::Say {
+                text,
+                at,
+                len,
+                read: false,
+            },
+            Effect::Read { text, at, len } => mc::Report::Say {
+                text,
+                at,
+                len,
+                read: true,
+            },
             Effect::Confirm {
                 id,
                 prompt,
@@ -643,6 +691,10 @@ impl Agent {
         if let mc::Report::Confirm { .. } = report {
             self.question = Some(report.clone());
         }
+        self.tell(report);
+    }
+
+    fn tell(&self, report: mc::Report) {
         if let Some(mc) = &self.mc {
             let _ = mc.send(report);
         }

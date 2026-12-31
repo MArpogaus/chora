@@ -20,6 +20,7 @@ xcursor.workspace = true
 [dev-dependencies]
 chora-scene = { workspace = true, features = ["testing"] }
 wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 
 [lints]
@@ -90,6 +91,7 @@ assets = [
   { source = "../../dist/session/env-chora", dest = "/etc/xdg/uwsm/env-chora", mode = "644", config = "noreplace" },
   { source = "../../dist/portal/chora-portals.conf", dest = "/usr/share/xdg-desktop-portal/chora-portals.conf", mode = "644" },
   { source = "../../dist/portal/xdg-desktop-portal-wlr", dest = "/etc/xdg/xdg-desktop-portal-wlr/chora", mode = "644", config = "noreplace" },
+  { source = "../../dist/session/chora-xp.gschema.override", dest = "/usr/share/glib-2.0/schemas/chora-xp.gschema.override", mode = "644" },
   { source = "../../dist/session/chora-session", dest = "/usr/bin/chora-session", mode = "755" },
   { source = "../../dist/sandbox/agent-sandbox.sh", dest = "/usr/bin/agent-sandbox.sh", mode = "755" },
   { source = "../../dist/session/chora-flavor", dest = "/usr/bin/chora-flavor", mode = "755" },

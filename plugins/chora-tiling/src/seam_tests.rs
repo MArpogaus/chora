@@ -117,6 +117,20 @@ fn the_pill_shows_under_the_pointer() {
     assert_eq!(shows(&methods), Some(json!(false)));
 }
 
+/// The cable goes while the pointer rests between two tiles: the core
+/// tells that it left after tiling removed the seam.
+#[test]
+fn a_seam_of_a_screen_that_went_hears_nothing() {
+    let (mut tiling, methods) = with_tiles("seam-gone", 2);
+    pointer(&mut tiling, "pointer.entered", [200.0, 150.0]);
+    let other = [400, 0, 400, 300];
+    tiling.wm.set_output("Y", other, other);
+    send(&mut tiling, json!({"event": "output.removed", "name": "X"}));
+    commands(&methods);
+    send(&mut tiling, json!({"event": "pointer.left", "node": NODE}));
+    assert_eq!(commands(&methods), Vec::<Value>::new());
+}
+
 /// A restart finds the node that stands and makes no second one.
 #[test]
 fn a_restart_keeps_the_seam() {

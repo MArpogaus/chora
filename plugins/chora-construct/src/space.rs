@@ -171,6 +171,23 @@ pub fn camera(lens: &Lens, pose: &Pose) -> [f64; 16] {
     column_major(&mul(&context, &view(pose)))
 }
 
+/// Where a camera stood on the walk whose group has the transform `group`,
+/// as [`camera`] made it: the pose without its height and its pitch.
+#[must_use]
+pub fn stood_at(lens: &Lens, group: &[f64; 16]) -> Pose {
+    let (yaw, pitch) = ((-group[8]).atan2(group[0]), group[6].atan2(-group[5]));
+    let across = group[12] - lens.w / 2.0;
+    let up = lens.h / 2.0 - group[13];
+    let ahead = pitch.cos() * (group[14] + lens.focal) - pitch.sin() * up;
+    let (s, c) = yaw.sin_cos();
+    Pose {
+        x: -(c * across + s * ahead),
+        z: s * across - c * ahead,
+        yaw,
+        ..Pose::default()
+    }
+}
+
 /// The transform of a pane node in the camera group.
 #[must_use]
 pub fn pane_model(at: [f64; 2], size: [f64; 2], yaw: f64) -> [f64; 16] {
@@ -685,6 +702,22 @@ mod tests {
 
     fn close(a: [f64; 2], b: [f64; 2]) -> bool {
         (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6
+    }
+
+    /// The camera group tells where the person stood, from any height and at
+    /// any pitch.
+    #[test]
+    fn the_camera_group_tells_where_the_camera_stood() {
+        let pose = Pose {
+            x: 320.0,
+            z: -1500.0,
+            yaw: 2.6,
+            pitch: -0.3,
+            y: 240.0,
+        };
+        let stood = stood_at(&LENS, &camera(&LENS, &pose));
+        assert!(close([stood.x, stood.z], [pose.x, pose.z]), "{stood:?}");
+        assert!(close([stood.yaw, stood.y], [pose.yaw, 0.0]), "{stood:?}");
     }
 
     /// dj1-2 (take, beat 3): a window dragged out of its face lifts from where it showed: the

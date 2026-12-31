@@ -92,6 +92,8 @@ pub struct State {
     /// The glass of the frame changed (the theme fades): draw it again
     /// where it stands, without a fade in.
     pub stale: bool,
+    /// How many windows other clients have while the floor is empty.
+    pub others: usize,
 }
 
 /// The act of a row.

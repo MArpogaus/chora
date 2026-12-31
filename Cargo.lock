@@ -399,6 +399,7 @@ dependencies = [
  "tracing-subscriber",
  "wayland-client",
  "wayland-protocols",
+ "wayland-protocols-misc",
  "wayland-protocols-wlr",
  "wayland-server",
  "xcursor",
@@ -580,6 +581,7 @@ dependencies = [
  "chora-draw",
  "chora-kit",
  "chora-scene",
+ "serde",
 ]
 
 [[package]]

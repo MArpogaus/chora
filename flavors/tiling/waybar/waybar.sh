@@ -42,13 +42,15 @@
 # (sized_style).
 # The file waybar.json in chora/tiling of the config directory, when it holds a
 # JSON object, is merged over the config of the flavor, `include` and `output`
-# excepted.
+# excepted. The commands of the bar find their scripts in CHORA_FLAVOR_DIR, by
+# default the folder above DIR.
 # Usage: sh waybar.sh DIR   DIR: the waybar folder of the flavor
 command -v jq >/dev/null 2>&1 || {
     echo "waybar.sh: jq is not installed; the panel of the tiling flavor needs it" >&2
     exit 1
 }
 dir=$1
+export CHORA_FLAVOR_DIR="${CHORA_FLAVOR_DIR:-$(cd "$dir/.." && pwd)}"
 # shellcheck source=flavors/shared/runtime.sh
 . "${CHORA_SHARED_DIR:-$(dirname "$0")/../../shared}/runtime.sh"
 config=$runtime/chora-tiling-waybar.json

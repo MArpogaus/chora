@@ -943,6 +943,7 @@ impl Agent {
             return Ok(Vec::new());
         }
         self.voice = None;
+        self.chat.voice_left();
         self.helpers.clear();
         self.switcher.set_agents("none", chora_kit::clock::now());
         let mut commands = self.sync_assistant(chora_kit::clock::now())?;
@@ -1194,12 +1195,13 @@ impl Agent {
         self.assistant.as_ref().map(Assistant::due)
     }
 
-    /// Moves the figure on.
+    /// Moves the figure on; a quiet one goes with its sentence.
     pub fn assistant_step(&mut self, now: Instant) -> Result<(), ClientError> {
         let Some(a) = self.assistant.as_mut().filter(|a| a.due() <= now) else {
             return Ok(());
         };
-        let commands = a.step(&mut self.theme, now);
+        let mut commands = a.step(&mut self.theme, now);
+        commands.extend(self.shown_figure());
         self.apply(commands)
     }
 

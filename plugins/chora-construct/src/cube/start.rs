@@ -173,6 +173,11 @@ impl Construct {
             .filter(|o| o.is_virtual == Some(true) && o.owner.as_deref() == Some(crate::NAME))
             .map(|o| o.name)
             .collect();
+        let left = if left.is_empty() && !self.overlay && self.manager_runs()? {
+            self.faces_after_the_grace()?
+        } else {
+            left
+        };
         let reopens = !self.overlay && (1..=super::FACES).contains(&left.len());
         if !reopens || !self.manager_runs()? {
             self.remove_outputs(&left);
@@ -204,6 +209,30 @@ impl Construct {
         self.covered_focus_to_nobody()?;
         self.open_modes()?;
         self.frame()
+    }
+
+    /// The outputs of a cube that went with the grace time while its window
+    /// manager runs on, made again (F11): the manager goes back only to
+    /// outputs of the same names. None when it waits for no cube of the
+    /// construct, or when the core gives other names.
+    fn faces_after_the_grace(&mut self) -> Result<Vec<String>, ClientError> {
+        let manager = self.face_manager();
+        let left = match chora_kit::cube::left(&mut self.rt.conn, &manager) {
+            Ok(left) => left.filter(|l| l.client == crate::NAME),
+            Err(err) => {
+                crate::log::log_warn!("chora-construct: the cube that {manager} left: {err}");
+                None
+            }
+        };
+        let Some(left) = left.filter(|l| (1..=super::FACES).contains(&l.faces.len())) else {
+            return Ok(Vec::new());
+        };
+        let made = self.add_outputs(left.faces.len(), [self.lens.w, self.lens.h])?;
+        if made == left.faces {
+            return Ok(made);
+        }
+        self.remove_outputs(&made);
+        Ok(Vec::new())
     }
 
     /// Whether a client of the name of the window manager is connected;

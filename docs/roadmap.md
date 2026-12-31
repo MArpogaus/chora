@@ -338,8 +338,8 @@ What the open steps must hold:
   frame. Panes in the far fog render at a smaller size. The construct keeps
   its panes under the layer budget of the core.
 - **Panorama.** One space on several outputs: each output shows its own view
-  direction, side by side as one wide field of view. Today the space covers
-  the first output only.
+  direction, side by side as one wide field of view. Today the space is on
+  the output in use, and each other one shows the same room from its own place.
 
 Not planned before 1.0: several users or remote panes, VR or head tracking,
 and physics.

@@ -34,7 +34,7 @@ jobs:
     # The pixel tests render on the software driver of Mesa. The text tests
     # measure Inter and the DejaVu fallbacks; the image has no fonts.
     # chora-mc finds the face files with fc-list, fc-scan and fc-match.
-    - run: xargs dnf install -y rustup mesa-dri-drivers git diffutils bubblewrap python3 fontconfig rsms-inter-fonts dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts < dist/fedora-build-requires.txt
+    - run: xargs dnf install -y --setopt=minrate=100k rustup mesa-dri-drivers git diffutils bubblewrap python3 fontconfig rsms-inter-fonts dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts < dist/fedora-build-requires.txt
     # rustup takes the toolchain of rust-toolchain.toml.
     - run: rustup-init -y --profile minimal --default-toolchain none
     - run: echo "$HOME/.cargo/bin" >>"$GITHUB_PATH"
@@ -108,7 +108,7 @@ jobs:
       with:
         persist-credentials: false
     # The fonts of the text tests and fontconfig, as in the check job.
-    - run: xargs dnf install -y rustup mesa-dri-drivers git jq bubblewrap fontconfig rsms-inter-fonts dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts < dist/fedora-build-requires.txt
+    - run: xargs dnf install -y --setopt=minrate=100k rustup mesa-dri-drivers git jq bubblewrap fontconfig rsms-inter-fonts dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts < dist/fedora-build-requires.txt
     - run: rustup-init -y --profile minimal --default-toolchain none
     - run: echo "$HOME/.cargo/bin" >>"$GITHUB_PATH"
     - run: echo "$GITHUB_WORKSPACE/dist/sandbox" >>"$GITHUB_PATH"
@@ -135,7 +135,7 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       with:
         persist-credentials: false
-    - run: xargs dnf install -y rustup < dist/fedora-build-requires.txt
+    - run: xargs dnf install -y --setopt=minrate=100k rustup < dist/fedora-build-requires.txt
     - run: rustup-init -y --profile minimal --default-toolchain none
     - run: echo "$HOME/.cargo/bin" >>"$GITHUB_PATH"
     - name: check with the minimum Rust version
@@ -152,7 +152,7 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       with:
         persist-credentials: false
-    - run: xargs dnf install -y sway foot grim jq gawk mesa-dri-drivers procps-ng python3 thunar waybar fuzzel wlrctl swaylock wlr-randr dbus-daemon swaybg swayidle kanshi systemd desktop-file-utils google-noto-sans-cjk-vf-fonts twitter-twemoji-fonts xdg-desktop-portal xdg-desktop-portal-wlr pipewire python3-gobject-base xwayland-satellite xorg-x11-server-Xwayland xeyes < dist/fedora-build-requires.txt
+    - run: xargs dnf install -y --setopt=minrate=100k sway foot grim jq gawk mesa-dri-drivers procps-ng python3 thunar waybar fuzzel wlrctl swaylock wlr-randr dbus-daemon swaybg swayidle kanshi systemd desktop-file-utils google-noto-sans-cjk-vf-fonts twitter-twemoji-fonts xdg-desktop-portal xdg-desktop-portal-wlr pipewire python3-gobject-base xwayland-satellite xorg-x11-server-Xwayland xeyes < dist/fedora-build-requires.txt
     # The file capabilities of the packaged sway fail in a container; a
     # copy without them runs.
     - run: install -m755 /usr/bin/sway /usr/local/bin/sway

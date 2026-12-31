@@ -259,8 +259,15 @@ class Refused(Scripts):
 SYSTEMCTL = """#!/bin/sh
 echo "systemctl $*" >>"$FAKES/calls"
 case "$*" in *" import-environment "*CHORA_SHARED_DIR*) echo "$CHORA_SHARED_DIR" >"$FAKES/shared-dir" ;; esac
+case "$*" in *" import-environment "*XDG_CURRENT_DESKTOP*) echo "$XDG_CURRENT_DESKTOP" >"$FAKES/desktop" ;; esac
 [ "$*" != "--user import-environment" ] || env | grep "^XCURSOR_THEME=" >>"$FAKES/manager"
 case "$*" in
+*" is-active chora@xp.service")
+    state=$(sed -n 1p "$FAKES/states" 2>/dev/null)
+    sed -i 1d "$FAKES/states" 2>/dev/null
+    echo "${state:-inactive}" | grep -v no-bus
+    [ "$state" = active ]
+    ;;
 *" is-active "*) [ -e "$FAKES/chora-runs" ] ;;
 *" show -P ActiveState "*) [ ! -e "$FAKES/chora-runs" ] || echo active ;;
 *" stop chora@"*) rm "$FAKES/chora-runs" ;;
@@ -269,7 +276,7 @@ case "$*" in
     shift 2
     for name; do sed -i "/^$name=/d" "$FAKES/manager"; done
     ;;
-*" --wait start "*) cp "$FAKES/manager" "$FAKES/during" ;;
+*" --wait start "*) cp "$FAKES/manager" "$FAKES/during"; [ ! -e "$FAKES/states" ] ;;
 esac
 """
 LOGINCTL = """#!/bin/sh
@@ -308,6 +315,22 @@ class Logins(Scripts):
 
     def session(self, look, **more):
         return self.run_script(ROOT / "dist" / "session" / "chora-session", look, **more)
+
+    def bus_dies(self, *states, process):
+        """The wait for chora breaks; then the user manager answers these states."""
+        (self.fakes / "states").write_text("".join(f"{state}\n" for state in states))
+        self.fake("pgrep", f"#!/bin/sh\nexit {0 if process else 1}\n")
+        self.assertEqual(self.session("xp"), 0)
+        self.assertEqual(len(self.called(" --wait start ")), 1, "chora starts a second time")
+        self.assertEqual(len(self.called("chora-shutdown.target")), 1)
+
+    def test_a_bus_that_ends_does_not_end_the_session(self):
+        self.bus_dies("active", "no-bus", "active", "deactivating", "inactive", process=True)
+        self.assertEqual(self.lines("states"), [], "the session ends while chora runs")
+
+    def test_a_session_ends_when_chora_is_gone_and_nobody_can_say_so(self):
+        self.bus_dies("active", "no-bus", "active", process=False)
+        self.assertEqual(self.lines("states"), ["active"])
 
     def test_the_mouse_pointer_of_xp_stays_in_xp(self):
         self.assertEqual(self.session("xp", XCURSOR_THEME="ModernXP"), 0)
@@ -367,6 +390,19 @@ class Flavor(Scripts):
         beside.mkdir()
         self.start()
         self.assertEqual(self.lines("shared-dir"), [str(beside)])
+
+    def test_the_programs_of_xp_draw_the_three_buttons_of_a_window(self):
+        """GTK reads the default of a schema that an override gives the desktop of the session."""
+        (self.fakes / ".config/chora/flavors/xp").mkdir()
+        self.assertEqual(self.run_script(ROOT / "dist" / "session" / "chora-flavor", "xp", XDG_CURRENT_DESKTOP="chora"), 0)
+        desktops = self.lines("desktop")[-1].split(":")
+        self.assertEqual(desktops[0], "chora", "the files of the portals have its name")
+        override = (ROOT / "dist" / "session" / "chora-xp.gschema.override").read_text().splitlines()
+        self.assertIn("button-layout=':minimize,maximize,close'", override)
+        named = [line for line in override if line.startswith("[")]
+        self.assertEqual(named, [f"[org.gnome.desktop.wm.preferences:{desktops[-1]}]"])
+        self.start()
+        self.assertNotIn(desktops[-1], self.lines("desktop")[-1].split(":"), "another look")
 
     def test_a_broken_view_keeps_nobody_out(self):
         (self.fakes / ".config/chora/views").mkdir()

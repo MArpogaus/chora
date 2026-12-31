@@ -24,6 +24,17 @@ rpm-ostree install ./chora-*.rpm
 systemctl reboot
 ```
 
+Then log out. The login screen offers four sessions: "chora" is the tiling
+look, "chora (Windows XP)", "chora (mc)" and "chora (construct)" are the others.
+
+The same command with a newer file updates chora; log out and in to run it.
+`sudo dnf downgrade ./chora-OLD.rpm` goes back, `sudo dnf remove chora`
+removes it. In the home stay `~/.config/chora`, `~/.local/state/chora`, and of
+the voice agent `~/.config/containers/systemd/` and
+`~/.config/systemd/user/graphical-session.target.wants/chora-voice.service`.
+Older versions brought `texlive-tex-gyre`, which chora needs no more:
+`sudo dnf remove texlive-tex-gyre`.
+
 The package installs the core `chora`, the tool `choractl`, the plugins
 and the session files. It also holds the voice agent `chora-voice` and
 the experiments `chora-mc` and `chora-construct`.
@@ -40,7 +51,7 @@ The packages require these programs, which the package manager installs:
 
 Every look locks the screen with swaylock, and by itself with swayidle: after
 5 minutes and before sleep. swaylock has to be 1.8 or later: older ones do
-not say when the screen is locked, and nothing locks. Without them a closed lid opens to your windows.
+not say when the screen is locked, and nothing locks.
 The tiling look also starts waybar, fuzzel, swaybg, kanshi and foot. The RPM
 recommends all but fuzzel.
 The terminal of the tiling look and of chora-mc needs foot 1.26 or later:
@@ -113,8 +124,9 @@ lists the folders.
 
 ## Build from source
 
-You need the Rust toolchain of `rust-toolchain.toml` and the headers of
-the system libraries, on Fedora the packages of
+You need Rust and the headers of the system libraries. `rustup` (on Fedora
+`sudo dnf install rustup`, then `rustup-init`) fetches the Rust of
+`rust-toolchain.toml` at the first build. The headers on Fedora are the packages of
 `dist/fedora-build-requires.txt`:
 
 ```bash

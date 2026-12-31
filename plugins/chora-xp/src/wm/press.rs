@@ -467,6 +467,7 @@ impl Wm {
         for (n, i) in chosen.into_iter().enumerate() {
             let active = self.is_active(&self.windows[i].surface);
             let w = &mut self.windows[i];
+            w.away = None;
             if let Some(tiles) = &tiles {
                 commands.push(w.fit(tiles[n], active));
             } else {

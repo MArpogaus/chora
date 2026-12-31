@@ -3,7 +3,9 @@
 # a foot that keeps what it is typed as the window of a look, Super+Alt+9,
 # Super+Alt+x, Super+Ctrl+Shift+x, Super+Alt+Shift+x and Super+Ctrl+Alt+x
 # type nothing into it, a plain text still does, and a chord that the look
-# binds still acts, also one of the newly swallowed class (rksr1-2). One
+# binds still acts, also one of the newly swallowed class (rksr1-2). The
+# keyboard is a German one, whose own keys (ü, ö, ä, ß, +, #) with Super
+# type nothing either. One
 # cell for each look that swallows with a window:
 #
 #   tiling  the foot is a tile; Super+2 views tag 2
@@ -32,7 +34,9 @@ shots=${SHOTS:-$XDG_CONFIG_HOME}
 mkdir -p "$shots"
 export PATH=$bin:$PATH
 
-CHORDS=(Super+Alt+9 Super+Alt+x Super+Ctrl+Shift+x Super+Alt+Shift+x Super+Ctrl+Alt+x)
+export XKB_DEFAULT_LAYOUT=de
+CHORDS=(Super+Alt+9 Super+Alt+x Super+Ctrl+Shift+x Super+Alt+Shift+x Super+Ctrl+Alt+x
+    Super+udiaeresis Super+odiaeresis Super+adiaeresis Super+ssharp Super+plus Super+numbersign)
 
 typed_text() { echo "[{\"text\": {\"text\": \"$1\"}}]" | ctl inject >/dev/null || fail "inject the text $1"; }
 stray_focused() { ctl query 'app_id:stray kind:surface' | jq -e '.[0].focused == true' >/dev/null; }

@@ -329,7 +329,8 @@ impl Mc {
 
     /// The page of the window in use goes to the screen that it names for
     /// its full screen, when that is one of mc and the screen that it leaves
-    /// has another page to show, which starts no program.
+    /// has another page to show, the one from before if it can, which starts
+    /// no program.
     pub(crate) fn goes_to(&mut self, surface: &str, output: Option<&str>) {
         let screen = output.filter(|name| self.screens().any(|(o, _)| o.name == *name));
         let sent = self.focus.surface.as_deref() == Some(surface);
@@ -343,7 +344,8 @@ impl Mc {
             return;
         }
         let left = self.on(&from, |mc| {
-            let next = mc.free_page().filter(|next| !mc.starts_program(next));
+            let next = Some(mc.after(&page)).filter(|next| *next != page);
+            let next = next.filter(|next| !mc.elsewhere(next) && !mc.starts_program(next));
             next.map(|next| mc.show(&next, false))
         });
         let Some(left) = left else {
@@ -515,7 +517,8 @@ impl Mc {
     }
 
     /// The commands that remove the root group of a screen beside the main
-    /// one; the windows of `pages` wait under the root of the scene.
+    /// one; the windows of `pages` wait under the root of the scene. The
+    /// other nodes of the pages go with it, and what is written there ends.
     fn raze_screen(&mut self, name: &str, pages: &[String]) -> Vec<Command> {
         if !self.built_sides.remove(name) {
             return Vec::new();
@@ -526,11 +529,11 @@ impl Mc {
             parent: Some(ROOT.into()),
             index: None,
         });
-        let root = Command::Remove {
-            id: side_root(name),
-            to: None,
-        };
-        moves.chain([root]).collect()
+        let removed = |id: String| Command::Remove { id, to: None };
+        let commands = moves.chain([removed(side_root(name))]).collect();
+        let with_it = pages.iter().map(|page| removed(scene_id(page)));
+        self.note_writes(&with_it.collect::<Vec<_>>());
+        commands
     }
 
     /// Leaves a screen that is not the only one. Its page leaves the sight

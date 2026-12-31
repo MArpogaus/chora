@@ -347,7 +347,13 @@ impl Change {
             Self::Hears(on) => hear(&mut look.runtime().conn, on),
             Self::Setting(key, value) => {
                 let store = look.settings().ok_or("the look has no settings")?;
-                let value = store.set_system(key, value)?;
+                let value = match store.set_system(key, value) {
+                    Ok(value) => value,
+                    Err(err) => {
+                        not_saved(&mut look.runtime().conn, "settings.yaml");
+                        return Err(err);
+                    }
+                };
                 let event = system::changed_event(key, &value);
                 let told = look.runtime().conn.call::<_, Value>("events.emit", event);
                 follow_system(look);
@@ -355,6 +361,19 @@ impl Change {
             }
         }
     }
+}
+
+/// Tells the person that a choice is not in the settings file `file`.
+pub fn not_saved(conn: &mut Conn, file: &str) {
+    let shown = Notice {
+        app: "settings",
+        icon: "",
+        summary: Word::NotSaved.text(Language::of_session()),
+        body: file,
+        expire_ms: -1,
+        urgency: Urgency::Normal,
+    };
+    notice::show_or_log(conn, None, &shown);
 }
 
 /// The voice agent.

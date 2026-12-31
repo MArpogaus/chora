@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use chora_kit::{
     runtime::Plugin as _,
-    testing::{FakeCore, created, surface},
+    testing::{FakeCore, created, focus_changed, surface},
 };
 use chora_scene::{Command, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, ipc::PressState};
 use serde_json::{Value, json};
@@ -276,6 +276,21 @@ fn a_screen_that_goes_keeps_its_page_in_the_list() {
     desk.unplug(&mut mc, "side");
     key(&mut mc, "Escape");
     assert_ne!(pages(&mc)[0], Some("agenda"), "Escape goes on from there");
+}
+
+/// The nodes of a page that is being written go with its screen, and the
+/// core tells no end of it: mc stayed busy for ever.
+#[test]
+fn a_screen_that_goes_in_the_midst_of_a_write_leaves_mc_quiet() {
+    let (mut mc, _core, desk) = two("screens-write");
+    mc.shader = "/write.frag".into();
+    mc.method("scene.show", json!({"name": "agents", "output": "side"}))
+        .unwrap();
+    let busy = |mc: &Mc| mc.state().unwrap()["busy"].to_string();
+    assert_eq!(pages(&mc)[1], Some("agents"));
+    assert!(busy(&mc).contains("write:mc-s-agents"), "{}", busy(&mc));
+    desk.unplug(&mut mc, "side");
+    assert!(!busy(&mc).contains("mc-s-agents"), "{}", busy(&mc));
 }
 
 /// The main screen goes, as a lid that closes: the other one keeps its page
@@ -676,4 +691,52 @@ fn a_full_screen_covers_no_window_in_use_on_another_screen() {
     .unwrap();
     assert_eq!(pages(&mc).map(|p| p.map(str::to_owned)), before);
     assert_eq!(focused(&core).as_deref(), Some("s2"));
+}
+
+/// A player that the person starts from a terminal goes to the second
+/// screen: the first one shows the terminal again, not the agenda.
+#[test]
+fn a_full_screen_on_another_screen_leaves_the_page_from_before() {
+    let (mut mc, core, _desk) = two("full-before");
+    opens(&mut mc, &core, "s1");
+    let terminal = mc.current.clone();
+    opens(&mut mc, &core, "s2");
+    mc.event(Event::SurfaceRequested {
+        surface: "s2".into(),
+        request: chora_scene::SurfaceRequest::Fullscreen,
+        output: Some("side".into()),
+        asked: false,
+    })
+    .unwrap();
+    assert_eq!(pages(&mc)[0], terminal.as_deref());
+    assert_eq!(focused(&core).as_deref(), Some("s2"));
+}
+
+/// A person closed the film on the other screen and typed on: the words went
+/// to a page without a program, while the letter was in front of them. One
+/// who worked on a page there before the film goes back to that page.
+#[test]
+fn a_program_that_ends_gives_the_keys_back_to_the_window_before_it() {
+    for (tag, letter_before) in [("back-letter", true), ("back-page", false)] {
+        let (mut mc, core, desk) = two(tag);
+        surface(&core.model(), "letter");
+        mc.event(created("letter", None)).unwrap();
+        desk.uses("side");
+        mc.follow_person().unwrap();
+        surface(&core.model(), "film");
+        mc.event(created("film", None)).unwrap();
+        let mut used = |surface| mc.event(focus_changed(surface)).unwrap();
+        used(Some("letter"));
+        if !letter_before {
+            used(None);
+        }
+        used(Some("film"));
+        used(None);
+        mc.event(Event::SurfaceDestroyed {
+            surface: "film".into(),
+        })
+        .unwrap();
+        let has = mc.focus.surface.as_deref() == Some("letter");
+        assert_eq!(has, letter_before, "{tag}: {:?}", mc.focus.surface);
+    }
 }

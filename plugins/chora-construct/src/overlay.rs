@@ -673,9 +673,15 @@ fn close_word(query: &str, language: chora_kit::words::Language) -> String {
 }
 
 impl Construct {
-    /// Whether the start card shows: the floor is empty and nothing else
-    /// takes the screen.
+    /// Whether the start card shows: the floor is empty, nothing else takes
+    /// the screen, and no other client has a window, which the list of the
+    /// windows would show (F11).
     pub(crate) fn shows_start(&self) -> bool {
+        self.start_card.others == 0 && self.floor_is_empty()
+    }
+
+    /// Whether the floor is empty and nothing else takes the screen.
+    fn floor_is_empty(&self) -> bool {
         self.active
             && !self.overlay
             && self.output.is_some()
@@ -699,6 +705,17 @@ impl Construct {
             .collect())
     }
 
+    /// Counts the windows of other clients while the floor is empty, and
+    /// answers whether the start card shows.
+    fn start_wanted(&mut self) -> Result<bool, ClientError> {
+        self.start_card.others = if self.floor_is_empty() {
+            self.windows()?.len()
+        } else {
+            0
+        };
+        Ok(self.shows_start())
+    }
+
     /// The start card made anew when it appears or its output changes,
     /// faded out when it stops showing. It stands in the middle of what an
     /// open chat leaves.
@@ -706,7 +723,7 @@ impl Construct {
         use crate::{config::Own, start};
         use chora_kit::actions::System;
         use chora_kit::words::Language;
-        let wanted = self.shows_start();
+        let wanted = self.start_wanted()?;
         let out = [self.chat.unwrap_or(self.lens.w), self.lens.h];
         let zoom = zoom::fitting(self.zoom(), start::NEEDS, out);
         if !wanted {

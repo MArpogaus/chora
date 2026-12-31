@@ -191,7 +191,7 @@ cell_helper_none() {
 cell_lock_key() {
     unmark
     key Super+Shift+Escape
-    marked '^(swaylock|loginctl lock-session)'
+    marked '^swaylock'
 }
 cell_lock_door() {
     unmark

@@ -60,6 +60,24 @@ fn the_keys_of_the_card_change_the_settings_of_the_system() {
     assert!(!tiling.card_open() && tiling.card.is_none());
 }
 
+/// The person made the file of the system read-only: a choice changes
+/// nothing in it, and a notice says so.
+#[test]
+fn a_choice_that_a_read_only_file_refuses_is_told() {
+    let (mut tiling, log) = open_card("card-read-only");
+    tiling.scheme = Scheme::Ink;
+    let file = tiling.settings.file().with_file_name("settings.yaml");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "# mine\n").unwrap();
+    let mut mode = std::fs::metadata(&file).unwrap().permissions();
+    mode.set_readonly(true);
+    std::fs::set_permissions(&file, mode).unwrap();
+    tiling.card_key("Left").unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "# mine\n");
+    let told = format!("{:?}", log.lock().unwrap());
+    assert!(told.contains("Setting not saved"), "{told}");
+}
+
 /// A press on a half of a track takes its word, a drag changes no choice,
 /// and the panel around them takes nothing.
 #[test]

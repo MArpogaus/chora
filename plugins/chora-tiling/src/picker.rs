@@ -18,10 +18,11 @@ pub(crate) const SCRIM: &str = "picker-scrim-";
 /// it opened, and the process that has its fuzzel; empty without a picker.
 const LAST: &str = "picker";
 
-/// Whether a launch is that of a door with a menu: the power menu, the
-/// Looks menu or the Apps list, which is a fuzzel without arguments.
+/// Whether a launch is that of a door with a menu: the Looks menu, or the
+/// power menu or the Apps list, a fuzzel, without arguments. With one the
+/// power script acts at once: a lock never closes a menu instead.
 pub(crate) fn is_door(program: &str, rest: &[String]) -> bool {
-    matches!(program, "power" | "looks") || (program == "fuzzel" && rest.is_empty())
+    program == "looks" || (matches!(program, "power" | "fuzzel") && rest.is_empty())
 }
 
 /// Whether the door `name` was pressed again: its open picker closes, and
@@ -215,7 +216,14 @@ pub(crate) fn watched(mut fuzzel: std::process::Command) -> std::process::ExitCo
 mod tests {
     use serde_json::json;
 
-    use super::{current_of_many, last_of};
+    use super::{current_of_many, is_door, last_of};
+
+    #[test]
+    fn a_lock_is_no_second_press_of_the_power_menu() {
+        assert!(is_door("power", &[]));
+        assert!(!is_door("power", &["lock".to_owned()]));
+        assert!(!is_door("fuzzel", &["--dmenu".to_owned()]));
+    }
 
     #[test]
     fn the_last_picker_has_a_door_a_time_and_a_process() {

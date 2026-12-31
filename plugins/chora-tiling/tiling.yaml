@@ -25,9 +25,8 @@ look:
   # The width of the border around each window, outside it; 0 for none. The
   # max and fullscreen layouts have none.
   border: 2
-  # Whether changes move over time (a window opens in 300 ms, slides to its
-  # tile or into view with a tag in 300 ms, new gaps fade in 600 ms, the focus mark cross-fades in
-  # 120 ms); false makes every change at once. Shadows under the windows.
+  # Whether changes move over time (a window opens, slides to its tile or
+  # into view with a tag in 220 ms, the focus mark cross-fades in 120 ms); false makes every change at once. Shadows under the windows.
   animations: true
   shadows: true
   # Colours that replace those of the theme, each #rrggbb: base, surface,
@@ -167,8 +166,7 @@ bindings:
   MOD+space: {run: chora-tiling --launch fuzzel}
   MOD+r: {run: chora-tiling --launch fuzzel}
   MOD+a: {run: chora-chat}
-  # swayidle of the tiling flavor runs swaylock on this request
-  MOD+Shift+Escape: {run: loginctl lock-session}
+  MOD+Shift+Escape: {run: chora-tiling --launch power lock}
   # The power menu: Lock, Log out, Restart, Shut down.
   MOD+Shift+e: {run: chora-tiling --launch power}
   # A screenshot of the output, or of an area, in ~/Pictures/Screenshots and

@@ -205,12 +205,13 @@ pub fn check_report(dir: &Path, roots: &[PathBuf]) -> (String, bool) {
                 true,
             );
         }
-        let path: Vec<String> = roots.iter().map(|r| r.display().to_string()).collect();
+        let place = |root: &PathBuf| folders::place(root, &name).display().to_string();
+        let path: Vec<String> = roots.iter().map(place).collect();
         let first = path.first().map_or("", String::as_str);
         return (
             format!(
-                "OK, but chora-assistant --use-hud {name} looks only in: {}\n\
-                 Copy the folder there first, for example: cp -r {} {first}/{name}\n",
+                "OK, but chora-assistant --use-hud {name} looks only for: {}\n\
+                 Copy the folder there first, for example: cp -r {} {first}\n",
                 path.join(", "),
                 dir.display()
             ),
@@ -339,6 +340,23 @@ mod tests {
             assert!(text.contains(&root.display().to_string()), "{text}");
         }
         assert!(text.contains("--use-hud mine"), "{text}");
+    }
+
+    /// From the source tree, the text named `plugins/chora-{}/hud`: a path
+    /// with a mark that means nothing to the person who reads or copies it.
+    #[test]
+    fn the_search_path_of_the_source_tree_is_said_in_real_paths() {
+        let roots = ["/t/plugins/chora-{}/hud", "/t/huds"].map(PathBuf::from);
+        let (text, ok) = check_report(&fixture("mine"), &roots);
+        assert!(ok && !text.contains("{}"), "{text}");
+        assert!(
+            text.contains("/t/plugins/chora-mine/hud, /t/huds/mine"),
+            "{text}"
+        );
+        assert!(
+            text.trim_end().ends_with(" /t/plugins/chora-mine/hud"),
+            "{text}"
+        );
     }
 
     #[test]

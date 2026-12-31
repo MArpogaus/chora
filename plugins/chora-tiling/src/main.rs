@@ -45,7 +45,7 @@ use std::{
 };
 
 use crate::{
-    commands::{GROUP, answers, leaves_tiling, runtime_shader},
+    commands::{answers, leaves_tiling, runtime_shader},
     config::{Action, Config, Own},
     layout::Layout,
     methods::exported_methods,
@@ -109,8 +109,8 @@ struct Args {
     /// launcher, the terminal and the lock screen) and exit.
     #[arg(long)]
     apply_theme: bool,
-    /// The directory that --apply-theme writes; by default `chora-tiling/
-    /// theme` in the runtime directory.
+    /// The directory that --apply-theme writes; by default
+    /// `chora-tiling/theme` in the runtime directory.
     #[arg(long, value_name = "DIR", requires = "apply_theme")]
     theme_dir: Option<PathBuf>,
 }
@@ -877,6 +877,7 @@ impl Tiling {
     fn start(&mut self) -> Result<(), ClientError> {
         self.settings.tell(NAME);
         self.helper.ask(&mut self.rt.conn);
+        self.meet_monitors()?;
         for output in self.rt.outputs()? {
             self.wm
                 .set_output(&output.name, output.layout_area(), full_area(&output));
@@ -914,11 +915,7 @@ impl Tiling {
         let windows: Vec<(String, String)> = (kept.windows.into_iter())
             .map(|(id, mut meta)| (id, meta.remove(WINDOW_KEY).unwrap_or_default()))
             .collect();
-        for node in nodes {
-            let surface = node["id"].as_str().and_then(|id| id.strip_prefix(GROUP));
-            self.keep_frame(surface, &windows);
-            self.seams.keep(node["id"].as_str().unwrap_or_default());
-        }
+        self.keep_nodes(nodes, &windows);
         self.wm.restore(&kept.root, &windows);
         for (id, _) in &windows {
             self.book.keep(id);

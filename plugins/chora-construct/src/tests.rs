@@ -219,9 +219,8 @@ fn a_drag_takes_the_scene_along_with_the_hand() {
 /// on the window of a pane starts no look.
 #[test]
 fn the_docs_say_the_direction_of_the_look_as_f5_does() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let words = |path: &str| {
-        let text = std::fs::read_to_string(root.join(path)).unwrap();
+    let words = |page: &str| {
+        let text = chora_kit::testing::docs_page(page);
         text.split_whitespace().collect::<Vec<_>>().join(" ")
     };
     let sentences = [
@@ -230,7 +229,7 @@ fn the_docs_say_the_direction_of_the_look_as_f5_does() {
         "A press that lands on the window of a pane gives that window the \
          keyboard and starts no look",
     ];
-    for path in ["docs/cube-modes.md", "docs/configuration.md"] {
+    for path in ["cube-modes.md", "configuration.md"] {
         let text = words(path);
         for sentence in sentences {
             assert!(text.contains(sentence), "{path}: {sentence}");

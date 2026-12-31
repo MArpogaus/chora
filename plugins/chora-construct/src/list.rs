@@ -371,7 +371,13 @@ impl Construct {
         self.forget(surface)?;
         let returns = self.returning.remove(surface);
         let comes = handed || returns;
-        self.adopt(surface, &label, file.as_ref(), Hold::Own, comes)?;
+        self.adopt(
+            surface,
+            &label,
+            file.as_ref(),
+            Hold::Own,
+            comes || !self.overlay,
+        )?;
         if fly && !returns && handed && takes_the_camera(inside.as_deref()) {
             self.fly_to_window(surface)?;
         }

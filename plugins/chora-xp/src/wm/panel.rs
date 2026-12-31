@@ -38,6 +38,8 @@ pub(super) struct Panel {
     /// The outputs whose taskbar the pointer brought back, while the
     /// taskbars hide themselves.
     pub(super) back: HashSet<String>,
+    /// The covered outputs that `look.view` last told.
+    pub(super) covered_told: Option<Vec<String>>,
 }
 
 impl Panel {
@@ -47,6 +49,7 @@ impl Panel {
             menu: None,
             opened: 0,
             back: HashSet::new(),
+            covered_told: Some(Vec::new()),
         }
     }
 }

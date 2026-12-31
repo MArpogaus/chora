@@ -33,7 +33,7 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       with:
         persist-credentials: false
-    - run: xargs dnf install -y git zstd < dist/fedora-build-requires.txt
+    - run: xargs dnf install -y --setopt=minrate=100k git zstd < dist/fedora-build-requires.txt
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2.9.3
     - run: cargo build --workspace --locked
     # The archive keeps the mode of the programs, which an artifact loses.
@@ -95,7 +95,7 @@ jobs:
           steps: leak,hotplug,live-check,watchdog-starved,gate-lib,selftests,identity,package-deps,package-lists
     steps:
     # Without git, the checkout is an archive without a history.
-    - run: dnf install -y git
+    - run: dnf install -y --setopt=minrate=100k git
     # The merge gate refuses a shallow clone; without the blobs the whole
     # history is small.
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1

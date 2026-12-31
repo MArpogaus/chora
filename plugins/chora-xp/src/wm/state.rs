@@ -8,9 +8,12 @@
 //! are the runs of text that chora-draw reports for the image nodes of xp.
 
 use super::{NAME, Wm};
-use chora_kit::wm::{
-    Origin,
-    state::{Desks, Focus, Open, State, Window},
+use chora_kit::{
+    cube,
+    wm::{
+        Origin,
+        state::{Desks, Focus, Open, State, Window},
+    },
 };
 
 use serde_json::{Map, Value, json};
@@ -70,9 +73,6 @@ impl Wm {
             }
             None => Focus::default(),
         };
-        let mut more = Map::new();
-        more.insert("helper".into(), json!(self.helper.word()));
-        more.insert("texts".into(), json!(self.theme.texts()));
         let mut state = State {
             windows,
             desks,
@@ -80,11 +80,27 @@ impl Wm {
             open: self.open_value(),
             busy: self.busy_value(),
             texts: self.texts_value(),
-            more,
+            more: self.own_words(),
         }
         .value();
         self.name_the_window_of_the_system_menu(&mut state);
         state
+    }
+
+    /// What only xp tells: its helper, its texts and the cube that it
+    /// waits for.
+    fn own_words(&self) -> Map<String, Value> {
+        let mut more = Map::new();
+        more.insert("helper".into(), json!(self.helper.word()));
+        more.insert("texts".into(), json!(self.theme.texts()));
+        if let Some(left) = &self.left {
+            let left = cube::Left {
+                client: left.client.clone(),
+                faces: left.faces.clone(),
+            };
+            more.insert(cube::LEFT.into(), json!(left));
+        }
+        more
     }
 
     /// The system menu of a window tells which window it is for.
@@ -417,7 +433,8 @@ mod tests {
         wm.method("start_menu", json!({"open": true})).unwrap();
         assert_eq!(open_ids(&wm), ["xp-menu"]);
         assert!(
-            wm.adopt("s1", Some("foot".into()), None, true).unwrap(),
+            wm.adopt("s1", (Some("foot".into()), None), None, true)
+                .unwrap(),
             "xp takes it"
         );
         assert_eq!(

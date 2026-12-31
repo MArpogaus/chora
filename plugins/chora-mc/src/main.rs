@@ -134,8 +134,8 @@ struct Args {
     #[arg(long = "output", value_name = "NAME")]
     output: Option<String>,
     /// Manages the windows of its output: claims the work area, so that
-    /// the core gives it new windows. Without it mc only shows its
-    /// scenes, as the source of the panes of another plugin.
+    /// the core gives it new windows. Without it mc claims no
+    /// area, and another window manager keeps its windows.
     #[arg(long)]
     manage_windows: bool,
 }
@@ -445,6 +445,11 @@ struct Mc {
     /// The surface that has the keyboard focus of the core, from
     /// `focus.changed`.
     core_focus: Option<String>,
+    /// The window that had the keyboard last, and the one that it took it
+    /// from.
+    used_before: Option<[String; 2]>,
+    /// The application id that each window named last.
+    app_ids: HashMap<String, String>,
     /// The word of `state.get`; only reads.
     helper: chora_kit::helper::Helper,
     /// The window that a `drag` binding holds since its press.
@@ -649,6 +654,8 @@ impl Mc {
             rendered: None,
             focus: Focus::default(),
             core_focus: None,
+            used_before: None,
+            app_ids: HashMap::new(),
             helper: chora_kit::helper::Helper::default(),
             dragged: None,
             quiet: BTreeSet::new(),
@@ -803,10 +810,12 @@ impl Plugin for Mc {
             } => self.requested(&surface, request, output.as_deref()),
             Event::SurfaceChanged {
                 surface,
+                app_id,
                 size,
                 parent,
                 ..
             } => {
+                self.app_named(&surface, app_id)?;
                 self.parent_told(&surface, size, parent)?;
                 match size {
                     Some(size) => self.sized(&surface, size),

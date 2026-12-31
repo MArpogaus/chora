@@ -337,6 +337,7 @@ impl Plugin for Agent {
             }
             Event::ClientDisconnected { name } => {
                 self.slot_gone(&name)?;
+                self.switcher.set_covered(&name, Vec::new());
                 self.voice_gone(&name)?
             }
             _ => Vec::new(),
@@ -506,6 +507,10 @@ impl Agent {
             let theme = data["theme"].as_str().unwrap_or_default();
             self.switcher.set_theme(look, theme, clock::now());
         }
+        if let Some(covered) = data["covered"].as_array().filter(|_| event == "look.view") {
+            let names = covered.iter().filter_map(Value::as_str);
+            (self.switcher).set_covered(look, names.map(String::from).collect());
+        }
         let view = event == "look.view" || event == "construct.view";
         if look == "construct" && view {
             self.in_pane = data["pane"] == true;
@@ -639,21 +644,7 @@ impl Agent {
     /// figure, card and chat again from the config it has now, and a kept
     /// node of the old config would make that create fail.
     fn drop_kept_nodes(&mut self) -> Result<(), ClientError> {
-        let kept = self.rt.conn.query(&format!("owner:{NAME}"))?;
-        let ids: Vec<&str> = kept.iter().map(|node| node.id.as_str()).collect();
-        let roots = kept
-            .iter()
-            .filter(|node| {
-                node.parent
-                    .as_deref()
-                    .is_none_or(|parent| !ids.contains(&parent))
-            })
-            .map(|node| Command::Remove {
-                id: node.id.clone(),
-                to: None,
-            })
-            .collect();
-        self.rt.conn.apply(roots)
+        self.rt.conn.take_kept().map(drop)
     }
 
     /// Applies a transaction, with the logical sizes of the pictures of
@@ -731,12 +722,12 @@ impl Agent {
         self.apply(gone)?;
         let (handled, commands) = self.press_card(node, injected)?;
         if handled {
-            self.chat_refocus();
+            self.chat_keeps_keyboard();
             return Ok(commands);
         }
         if node == card::BADGE || self.marks_badge(node) {
             let commands = self.press_badge(injected);
-            self.chat_refocus();
+            self.chat_keeps_keyboard();
             return Ok(commands);
         }
         if self.chat_pressed(node, injected)? {
@@ -1694,6 +1685,25 @@ mod tests {
         assert_eq!(shown.card.question.prompt, "Start the program?");
     }
 
+    /// The person writes in a window and answers a question with a click:
+    /// the field of the open chat took the keyboard, and the next words went
+    /// into the chat. Only a field that had the keyboard gets it back.
+    #[test]
+    fn an_answer_leaves_the_keyboard_where_the_person_writes() {
+        let (mut agent, _dirs, core) = on_core("answer-keyboard", true);
+        wear(&mut agent, "flavors/xp/assets/assistant");
+        agent.sync_assistant(Instant::now()).unwrap();
+        let tokens = core.record(|method, _| (method == "activation.token").then(String::new));
+        let ask = serde_json::json!({"id": "1", "prompt": "Write notes.txt?", "buttons": true});
+        agent.confirm(&ask).unwrap();
+        assert!(agent.chat.is_open(), "the balloon holds the card");
+        agent.chat_draw().unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        agent.pressed(card::NO, false).unwrap();
+        assert!(agent.card.is_none(), "answered");
+        assert_eq!(tokens.lock().unwrap().len(), 0, "the field asked for it");
+    }
+
     #[test]
     fn a_held_clock_leaves_the_ask_retries_xp_blink_r2() {
         let (mut agent, _dirs) = xp_agent("ask-real");
@@ -2131,10 +2141,8 @@ mod tests {
         hears(&mut agent, "voice.say", line);
         assert!(shows(), "with its sentence");
         let later = Instant::now() + Duration::from_secs(60);
-        let figure = agent.assistant.as_mut().unwrap();
-        let _ = figure.step(&mut agent.theme, later);
-        agent.chat_step(Instant::now()).unwrap();
-        assert!(!shows(), "gone with its sentence");
+        agent.assistant_step(later).unwrap();
+        assert!(!shows(), "gone with its sentence, before any other event");
         hears(&mut agent, "voice.state", own("listening", true));
         assert!(shows(), "with the badge of the muted mic");
         hears(&mut agent, "voice.state", own("listening", false));
@@ -2172,6 +2180,37 @@ mod tests {
         hears(&mut agent, "voice.state", own("listening", false));
         assert!(!shows(), "gone with the sign");
         assert!(looks(&mut agent, 600), "after the full screen");
+    }
+
+    /// A look tells which screens a film covers, whoever has the keyboard: the
+    /// figure rests on them, until the look says otherwise or goes.
+    #[test]
+    fn the_figure_is_not_over_a_film_without_the_keyboard() {
+        let (mut agent, _dirs, core) = on_core("covered", true);
+        let model = core.model();
+        let shows = || {
+            let model = model.lock().unwrap();
+            model.scene.node("hud").is_some_and(|hud| hud.props.visible)
+        };
+        agent.voice_connected("voice");
+        hears(&mut agent, "voice.state", own("listening", false));
+        let place = crate::context::place_of(None, &[], &agent.rt.outputs().unwrap());
+        agent.switcher.resolve(Some(place), Instant::now());
+        let covered = |agent: &mut Agent, outputs: &[&str]| {
+            let told = serde_json::json!({"look": "xp", "covered": outputs});
+            hears(agent, "look.view", told);
+            shows()
+        };
+        assert!(covered(&mut agent, &["DP-2"]), "a film on another screen");
+        assert!(
+            !covered(&mut agent, &["DP-1"]),
+            "a film without the keyboard"
+        );
+        assert!(covered(&mut agent, &[]), "a window over the film");
+        assert!(!covered(&mut agent, &["DP-1"]), "the film again");
+        let gone = Event::ClientDisconnected { name: "xp".into() };
+        agent.event(gone).unwrap();
+        assert!(shows(), "xp went");
     }
 
     /// The figure said "Listening" beside "Microphone off" (round 2 of the

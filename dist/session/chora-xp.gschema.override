@@ -1,0 +1,5 @@
+# The programs of the XP session that draw their own title bar show the three
+# buttons of XP. It is a default for this session alone (chora-flavor names it
+# in XDG_CURRENT_DESKTOP): a layout that the person set comes first.
+[org.gnome.desktop.wm.preferences:chora-xp]
+button-layout=':minimize,maximize,close'

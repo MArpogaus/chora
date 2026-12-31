@@ -13,12 +13,13 @@ use chora_scene::{Event, SurfaceRequest};
 
 use smithay::{
     desktop::{
-        PopupKind, PopupManager, Window, layer_map_for_output, utils::with_surfaces_surface_tree,
+        PopupKind, PopupManager, Window, layer_map_for_output,
+        utils::{bbox_from_surface_tree, with_surfaces_surface_tree},
     },
     input::tablet::TabletSeatHandler,
     output::Output,
     reexports::wayland_server::{Resource, protocol::wl_surface::WlSurface},
-    utils::{Logical, Rectangle},
+    utils::{Logical, Point, Rectangle, Size},
     wayland::{
         compositor::{SurfaceData, with_states},
         foreign_toplevel_list::{ForeignToplevelListHandler, ForeignToplevelListState},
@@ -176,6 +177,7 @@ impl TabletSeatHandler for State {
 
 impl InputMethodHandler for State {
     fn new_popup(&mut self, surface: ImePopupSurface) {
+        self.place_candidates(&surface);
         if let Err(err) = self.popups.track_popup(PopupKind::from(surface)) {
             tracing::warn!(?err, "an input method popup failed");
         }
@@ -187,7 +189,9 @@ impl InputMethodHandler for State {
         }
     }
 
-    fn popup_repositioned(&mut self, _surface: ImePopupSurface) {}
+    fn popup_repositioned(&mut self, surface: ImePopupSurface) {
+        self.place_candidates(&surface);
+    }
 
     fn parent_geometry(&self, parent: &WlSurface) -> Rectangle<i32, Logical> {
         self.windows
@@ -196,6 +200,48 @@ impl InputMethodHandler for State {
             .map(Window::geometry)
             .unwrap_or_default()
     }
+}
+
+impl State {
+    /// Places the popup of an input method, as a list of candidates, at the
+    /// text cursor: under it, or above it where more of the popup fits, and
+    /// inside the area that the popups of the window have. Runs when the
+    /// cursor moves and when the popup commits, as with a longer list.
+    pub(crate) fn place_candidates(&self, popup: &ImePopupSurface) {
+        let Some(parent) = popup.get_parent() else {
+            return;
+        };
+        let origin = parent.location.loc;
+        let mut cursor = popup.text_input_rectangle();
+        cursor.loc -= origin;
+        let list = bbox_from_surface_tree(popup.wl_surface(), (0, 0));
+        let area = self.popup_area(&parent.surface);
+        let place = candidates_at(cursor, list.size, area);
+        popup.set_location(place - list.loc + origin);
+    }
+}
+
+/// The corner of a list of a size at a text cursor in an area, if one is
+/// known.
+fn candidates_at(
+    cursor: Rectangle<i32, Logical>,
+    size: Size<i32, Logical>,
+    area: Option<Rectangle<i32, Logical>>,
+) -> Point<i32, Logical> {
+    let below = cursor.loc.y + cursor.size.h;
+    let Some(area) = area else {
+        return (cursor.loc.x, below).into();
+    };
+    let end = area.loc + area.size;
+    let (over, under) = (cursor.loc.y - area.loc.y, end.y - below);
+    let y = if size.h <= under || under >= over {
+        below
+    } else {
+        cursor.loc.y - size.h
+    };
+    let inside = |at: i32, size: i32, from: i32, to: i32| at.min(to - size).max(from);
+    let x = inside(cursor.loc.x, size.w, area.loc.x, end.x);
+    (x, inside(y, size.h, area.loc.y, end.y)).into()
 }
 
 impl FractionalScaleHandler for State {
@@ -329,7 +375,9 @@ impl XdgActivationHandler for State {
             return;
         }
         self.pending_activations.retain(|(s, _)| *s != surface);
-        let asked = self.last_press_of_the_person(&token_data);
+        let of_a_program = token_data.client_id.is_some() && self.lock.is_none();
+        let asked = self.last_press_of_the_person(&token_data)
+            || of_a_program && self.names_the_last_press(&token_data);
         let activation = Activation {
             token: token.as_str().to_owned(),
             asked,
@@ -464,6 +512,13 @@ impl State {
         }
     }
 
+    /// Whether a token names the last press of the person and is not too old.
+    fn names_the_last_press(&self, data: &XdgActivationTokenData) -> bool {
+        let press = self.last_real_press.map(u32::from);
+        data.timestamp.elapsed() <= MAX_TOKEN_AGE
+            && (data.user_data.get::<PressStamp>()).is_some_and(|stamp| stamp.0 == press)
+    }
+
     /// Whether the person stands behind an activation and pressed nothing
     /// since, so that it takes the keyboard from no word that they type.
     ///
@@ -475,17 +530,13 @@ impl State {
     /// a script, counts for its own program only. Nobody asks behind the
     /// lock.
     fn asked_by_the_person(&self, data: &XdgActivationTokenData) -> bool {
-        let press = self.last_real_press.map(u32::from);
-        let stands = |data: &XdgActivationTokenData| {
-            data.timestamp.elapsed() <= MAX_TOKEN_AGE
-                && (data.user_data.get::<PressStamp>()).is_some_and(|stamp| stamp.0 == press)
-        };
         let of_an_act = |data: &XdgActivationTokenData| {
             data.client_id.is_some() || data.user_data.get::<ActStamp>().is_some()
         };
-        let waits = |data: &XdgActivationTokenData| of_an_act(data) && stands(data);
+        let waits =
+            |data: &XdgActivationTokenData| of_an_act(data) && self.names_the_last_press(data);
         self.lock.is_none()
-            && (stands(data)
+            && (self.names_the_last_press(data)
                 || self.last_press_was_a_click_on_a_command()
                 || self.activation_state.tokens().any(|(_, data)| waits(data)))
     }
