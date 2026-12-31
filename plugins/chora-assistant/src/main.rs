@@ -2015,6 +2015,31 @@ mod tests {
         assert!(!shows(), "gone with the badge");
     }
 
+    /// The model thinks for seconds: inside a window of the construct and at
+    /// the figure of tiling nothing said that the words arrived. The quiet
+    /// figure shows until the agent rests again.
+    #[test]
+    fn a_quiet_figure_shows_while_the_agent_thinks_and_works() {
+        let (mut agent, _dirs, core) = quiet("quiet-thinks");
+        let model = core.model();
+        let shows = || {
+            let model = model.lock().unwrap();
+            model.scene.node("hud").is_some_and(|hud| hud.props.visible)
+        };
+        for (state, shown) in [
+            ("listening", false),
+            ("thinking", true),
+            ("working", true),
+            ("listening", false),
+            ("asleep", false),
+        ] {
+            hears(&mut agent, "voice.state", own(state, false));
+            assert_eq!(shows(), shown, "{state}");
+        }
+        hears(&mut agent, "voice.state", atlas("working"));
+        assert!(!shows(), "a helper at work is no reason");
+    }
+
     /// The paperclip stood over a video on the full screen. It goes while the
     /// window in use fills the output, bars and all, and the badge of the
     /// muted mic still shows it.
