@@ -1979,8 +1979,10 @@ The package installs the tiling flavor (D51):
 ```
 
 Each unit starts only when its program is installed. The packages
-recommend them: uwsm, foot, fuzzel (1.11 or later, for the mouse), waybar, jq, swaybg, swayidle,
-swaylock, kanshi, `xwayland-satellite`, `xdg-desktop-portal-wlr` and
+recommend them: uwsm, foot, fuzzel (1.11 or later, for the mouse), waybar
+(0.10.0 or later, built with the time zones of C++20 as in Fedora; else the
+clock shows the letter `L` before the day), jq, swaybg, swayidle, swaylock,
+kanshi, `xwayland-satellite`, `xdg-desktop-portal-wlr` and
 `xdg-desktop-portal-gtk`. `chora-tiling-notify.service` starts
 `chora-notify`, the only notification server of the flavor: it shows the
 notices of the plugins and serves `notify-send` for other programs, in the
