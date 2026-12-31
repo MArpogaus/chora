@@ -124,6 +124,7 @@ impl Construct {
         }
         let free = self.rt.conn.query("kind:surface")?;
         self.adopt_free(free, &before)?;
+        self.pane_input()?;
         self.hidden.retain(|s| !before.windows.contains(s));
         self.drop_the_kept()?;
         let start = self.settings.value.start.clone();

@@ -525,6 +525,20 @@ fn a_bad_binding_does_not_kill_the_other_keys() {
     );
 }
 
+/// The window `s1` in the room of a construct that died.
+fn room_window() -> chora_scene::Node {
+    chora_scene::Node {
+        id: "s1".into(),
+        kind: chora_scene::NodeKind::Surface,
+        owner: Some(NAME.into()),
+        parent: Some("construct-pane-s1".into()),
+        children: Vec::new(),
+        props: chora_scene::Props::default(),
+        surface: Some(chora_scene::SurfaceInfo::default()),
+        to: None,
+    }
+}
+
 /// The core of a construct that died while its cube stood with face 2 at
 /// the front and the person `back` from it.
 fn died_beside_a_cube(method: &str, params: &Value, back: bool) -> Option<Value> {
@@ -545,6 +559,9 @@ fn died_beside_a_cube(method: &str, params: &Value, back: bool) -> Option<Value>
     };
     match method {
         "scene.query" if params["selector"] == format!("id:{}", super::CUBE) => Some(json!([cube])),
+        "scene.query" if params["selector"] == "kind:surface" && params["filter"].is_null() => {
+            Some(json!([room_window()]))
+        }
         "scene.query" => Some(json!([])),
         _ => left_with_four_faces(method),
     }
@@ -571,4 +588,33 @@ fn a_restart_finds_the_cube_as_it_stood_and_gives_the_keys_to_what_shows() {
         let wanted: &[&str] = if back { &[] } else { &["activate"] };
         assert_eq!(*asked.lock().unwrap(), wanted, "the face gets the keys");
     }
+}
+
+/// Walk of 12-31: after a restart before the cube, a click on a window of
+/// the room typed into it, where it flies into it else. The step into the
+/// face then left the keyboard with that window, out of sight.
+#[test]
+fn a_restart_before_the_cube_leaves_the_windows_of_the_room_to_a_click() {
+    let (mut construct, _, core) =
+        on_fake_core("restart-click", |m, p| died_beside_a_cube(m, p, true));
+    construct.settings.value.cube_manager = "chora-cube-test".into();
+    let sent = core.record(|method, params| {
+        let commands = params["commands"]
+            .as_array()
+            .filter(|_| method == "scene.apply")?;
+        let update = |c: &Value| {
+            (c["update"]["id"] == "construct-pane-s1")
+                .then(|| c["update"]["props"]["input"].clone())
+        };
+        commands
+            .iter()
+            .filter_map(update)
+            .rfind(|input| !input.is_null())
+            .map(|i| i.to_string())
+    });
+    construct.start().unwrap();
+    assert_eq!(construct.panes.len(), 1, "the window is back");
+    assert_eq!(construct.panes[0].node(), "construct-pane-s1");
+    let sent = sent.lock().unwrap();
+    assert_eq!(sent.last().map(String::as_str), Some("\"pass\""));
 }
