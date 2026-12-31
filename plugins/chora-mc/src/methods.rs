@@ -320,6 +320,7 @@ impl Mc {
         else {
             return Ok(());
         };
+        self.chat.keys = false;
         let focus = self.focus.to_node(Some(self.page_node(&name)));
         self.apply(vec![focus])
     }
