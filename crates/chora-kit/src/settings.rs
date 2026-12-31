@@ -30,6 +30,8 @@ use std::path::{Path, PathBuf};
 mod retired;
 mod told;
 
+pub use told::tell_once;
+
 use crate::runtime;
 use chora_scene::ipc::{DescribedMethod, ExportMethod, RpcError};
 

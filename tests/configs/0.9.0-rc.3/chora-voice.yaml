@@ -1,0 +1,273 @@
+asr_url: ws://127.0.0.1:8881/v1/realtime?intent=transcription
+asr_model: gufo
+asr_api_key_env: ''
+asr_api_key_file: ''
+asr_headers: {}
+asr_language: auto
+asr_prompt: Chora, Coder
+tts_url: ws://127.0.0.1:8882/v1/audio/speech/stream
+tts_model: gufo
+tts_api_key_env: ''
+tts_api_key_file: ''
+tts_headers: {}
+voice: aiden
+tts_language: ''
+llm_url: http://127.0.0.1:8888/v1
+llm_model: gufo
+llm_api_key_env: ''
+llm_api_key_file: ''
+llm_headers: {}
+reply_language: en
+asr_interim_ms: 0
+capture_cmd:
+- pw-record
+- --raw
+- --rate
+- '24000'
+- --channels
+- '1'
+- --format
+- s16
+- '-'
+playback_cmd:
+- pw-play
+- --raw
+- --rate
+- '24000'
+- --channels
+- '1'
+- --format
+- s16
+- '-'
+playback_buffer_ms: 1000
+listen: always
+ptt_key: Super+v
+vad_threshold: 0.5
+vad_release: 0.35
+onset_ms: 96
+silence_ms: 800
+min_speech_ms: 200
+max_turn_ms: 30000
+preroll_ms: 300
+barge_in_vad_threshold: 0.7
+barge_in_ms: 250
+barge_in_echo_ratio: 2.0
+barge_in_min_rms: 0.0
+barge_in_coupling: 0.1
+word_max_ms: 3000
+sleep_words:
+- sleep
+- go to sleep
+- schlaf
+- schlaf jetzt
+wake_words:
+- hey chora
+- listen
+- hallo chora
+- hör zu
+cancel_words:
+- stop
+- cancel
+- never mind
+- stopp
+- abbrechen
+- halt
+- vergiss es
+code_cancel_words:
+- cancel the coding task
+- coding-aufgabe abbrechen
+- programmieraufgabe abbrechen
+yes_words:
+- yes
+- yeah
+- yep
+- yup
+- okay
+- ok
+- do it
+- please
+- sure
+- go ahead
+- ja
+- jo
+- jap
+- jep
+- klar
+- gern
+- gerne
+- genau
+- mach das
+- bitte
+always_words:
+- immer
+- ja immer
+- always
+- yes always
+no_words:
+- no
+- rather not
+- nein
+- nicht
+- lieber nicht
+filler_words:
+- please
+- now
+- bitte
+- jetzt
+- mal
+confirm:
+- tool: apply_commands
+  commands:
+  - remove
+  - close
+  prompt: Shall I remove that?
+- tool: unload_view
+  prompt: Shall I remove the view {name}?
+- tool: inject_input
+  prompt: Shall I type or click?
+- tool: code_task
+  prompt: Shall I start the coding task?
+- tool: agent_start
+  prompt: Shall I start an agent for {project}?
+- tool: run_program
+  prompt: Shall I start the program {program}?
+- tool: configure_output
+  prompt: Shall I change the screen to {args}?
+- tool: '*.restart'
+  prompt: Shall I restart the plugin?
+- tool: call_method
+  method: '*restart'
+  prompt: Shall I restart the plugin {client}?
+- tool: '*.settings.set'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: settings.set
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.settings.reload'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: settings.reload
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.app.open'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: app.open
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.scene.save'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: scene.save
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.scene.rename'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: scene.rename
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.scene.move'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: scene.move
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.construct.load'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: construct.load
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.construct.save'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: construct.save
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.region.toggle'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: region.toggle
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.region.put'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: region.put
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.region.solo'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: region.solo
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.window.give'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: window.give
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.agent.set'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: agent.set
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: '*.notify.push'
+  prompt: Shall I run {method} of the plugin {client}?
+- tool: call_method
+  method: notify.push
+  prompt: Shall I run {method} of the plugin {client}?
+allow_programs: []
+allow_methods: []
+confirm_timeout_ms: 15000
+confirm_keys:
+  yes: Alt+y
+  no: Alt+n
+earcons: true
+earcon_volume: 0.3
+indicator: true
+system_prompt: ''
+context_docs: []
+prompt_file: ~/.config/chora/voice-prompt.md
+context_tokens: 0
+reply_reserve_tokens: 1024
+tool_rounds: 10
+old_tool_chars: 500
+history_tokens: 24000
+saved_requests: 20
+reasoning_effort: none
+phrases:
+  llm_down: The language model does not answer.
+  llm_slow: The language model takes too long.
+  tool_rounds: I stopped after too many tool calls.
+  asr_failed: I did not understand you.
+  details: Details on the screen.
+  agent_asks: '{name} wants to {what}. Allow?'
+  agent_ended: '{name} has ended.'
+  settings_set: Shall I set {key} to {value}?
+  settings_security: >-
+    Security setting! Shall I set {key}? The full value is on the screen. Press
+    {yes} for yes or {no} for no.
+  heard: 'Heard: {text}'
+  ack: One moment.
+  ready: Ready.
+  allowed: Allowed for this session.
+  lost: I lost the thread, please say it again.
+asr_timeout_s: 15
+tts_timeout_s: 10
+tool_timeout_s: 30
+llm_first_token_s: 30
+llm_idle_s: 20
+llm_total_s: 120
+chora_mcp:
+- choractl
+coder_cmd: []
+sandbox_cmd:
+- agent-sandbox.sh
+unsandboxed: false
+agent_cmd: []
+agent_projects: {}
+agent_voices:
+- ryan
+- vivian
+- serena
+- eric
+agent_said_chars: 160
+agent_permission_s: 120
+skipped_tools:
+- subscribe_events
+- wait_events
+- capture
+- voice.*
+record_dir: ''
