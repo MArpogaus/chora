@@ -79,6 +79,11 @@ const ALL: [Door; 8] = [
     Door::Helper,
 ];
 
+/// The words that leave the capsule beside an open chat for want of room:
+/// that of the helper, which the chat says itself, and two that have a key
+/// of every look.
+const BESIDE: [Door; 3] = [Door::Helper, Door::Screenshot, Door::Lock];
+
 impl Door {
     fn name(self) -> &'static str {
         match self {
@@ -170,19 +175,27 @@ pub struct Shown {
     pub dark: bool,
     pub plain: bool,
     pub clock: String,
+    /// The word of each door; an empty one does not show.
     pub words: Vec<String>,
     pub hover: Option<Door>,
 }
 
 impl Shown {
-    /// What shows beside an open chat in a large text size: where the
-    /// capsule would shrink, the word of the helper goes, which the chat
-    /// says itself.
+    /// What shows beside an open chat in a large text size: while the
+    /// capsule would shrink, the words of [`BESIDE`] go one after the other.
     fn beside_the_chat(&self, look: &Look) -> Self {
-        let wide = capsule_width(look, &self.clock, &self.words) + 2.0 * margin(self.out[0]);
         let mut shown = self.clone();
-        if self.zoom > 1.0 && self.free < self.out[0] && wide * self.zoom > self.free {
-            shown.words.pop();
+        if self.zoom <= 1.0 || self.free >= self.out[0] {
+            return shown;
+        }
+        for gone in BESIDE {
+            let wide = capsule_width(look, &shown.clock, &shown.words) + 2.0 * margin(self.out[0]);
+            if wide * self.zoom <= self.free {
+                break;
+            }
+            let words = ALL.iter().zip(&mut shown.words);
+            let gone = words.filter(|(door, _)| **door == gone);
+            gone.for_each(|(_, word)| word.clear());
         }
         shown
     }
@@ -331,7 +344,7 @@ fn clock_width(look: &Look, clock: &str) -> f64 {
 pub fn capsule_width(look: &Look, clock: &str, words: &[String]) -> f64 {
     let small = |role, line: &str| look.size(role, line, None)[0].ceil();
     let clock_w = clock_width(look, clock);
-    let doors: f64 = (words.iter())
+    let doors: f64 = (words.iter().filter(|word| !word.is_empty()))
         .map(|w| small(face(Type::Small, 400), w) + 2.0 * INSET)
         .sum();
     let w = PAD + INSET + clock_w + INSET + SEPARATOR + doors + PAD;
@@ -396,7 +409,8 @@ fn words(look: &Look, shown: &Shown, [x, y]: [f64; 2], mut left: f64) -> Vec<Com
     let top = (CAPSULE - ITEM) / 2.0;
     let line = top + (ITEM - 20.0) / 2.0;
     let mut commands = Vec::new();
-    for (door, word) in ALL.into_iter().zip(&shown.words) {
+    let doors = ALL.into_iter().zip(&shown.words);
+    for (door, word) in doors.filter(|(_, word)| !word.is_empty()) {
         let item_w = look.size(face(Type::Small, 400), word, None)[0].ceil() + 2.0 * INSET;
         let fill = if shown.hover == Some(door) {
             m.hover
@@ -646,7 +660,7 @@ mod tests {
 
     /// The capsule shrank beside an open chat in a large text size.
     #[test]
-    fn the_helper_word_goes_beside_an_open_chat_that_leaves_little_room() {
+    fn words_go_beside_an_open_chat_until_the_capsule_is_large() {
         let config: crate::config::Config = serde_saphyr::from_str(crate::config::DEFAULT).unwrap();
         let metrics = crate::Metrics::default();
         let look = Look {
@@ -669,12 +683,14 @@ mod tests {
                 words: ALL.map(|door| door.word(Language::En, None)).into(),
                 hover: None,
             };
-            shown.beside_the_chat(&look).words.len()
+            let short = shown.beside_the_chat(&look);
+            (short.words.iter()).filter(|word| !word.is_empty()).count()
         };
-        assert_eq!(words(1.5, 700.0), ALL.len() - 1);
+        assert_eq!(words(1.5, 1300.0), ALL.len(), "there is room");
+        assert_eq!(words(1.5, 1100.0), ALL.len() - 1, "the helper goes");
+        assert_eq!(words(1.5, 717.0), ALL.len() - 3);
         assert_eq!(words(1.0, 400.0), ALL.len(), "the own size stays");
         assert_eq!(words(1.5, 1366.0), ALL.len(), "no chat is open");
-        assert_eq!(words(1.5, 1300.0), ALL.len(), "there is room");
     }
 
     /// The gate of 12-23: the clock ticked in a held act, from 7:19 to 7:20,
