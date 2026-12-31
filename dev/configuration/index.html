@@ -2208,6 +2208,11 @@ Its settings:</p>
 <td>dark mode: <code>true</code> shows the dark variant of every look and <code>false</code> the light one, at once; <code>null</code> leaves each look to its default, see below</td>
 </tr>
 <tr>
+<td><code>appearance.text_size</code></td>
+<td><code>100</code>, <code>125</code>, <code>150</code>, <code>null</code> (default, as <code>100</code>)</td>
+<td>the size of the text in percent of the own size of each look, at once: the sheets, the bar, the launcher and the title bars of xp grow with it. What has no room on a small screen takes the largest size that fits. So on a small screen the list of all keys grows only as far as all its rows fit. A foot that a look starts has its letters in that size: the font that the look, or else <code>foot.ini</code>, names, times the percent. A terminal that is open keeps its size, and another terminal than foot has its own. GTK programs have a size of their own too: <code>gsettings set org.gnome.desktop.interface text-scaling-factor 1.25</code>, for every desktop of the account</td>
+</tr>
+<tr>
 <td><code>clock.hours</code></td>
 <td><code>12</code>, <code>24</code>, <code>null</code> (default)</td>
 <td>the clocks of every look read <code>3:05 PM</code> or <code>15:05</code>, at once; <code>null</code> leaves each look to its own format: xp 12 hours, the others 24</td>
@@ -2303,7 +2308,9 @@ card, mc in its margin column. <code>Up</code> and <code>Down</code> choose a ro
 <code>Right</code> change it, <code>Enter</code> takes the other word or the next program or
 mutes, <code>Esc</code> or the same
 key closes them; the pointer takes a word or a place on the track of the
-volume, and in tiling and the construct the button Mute beside it. A change is saved in <code>settings.yaml</code> and every look follows at once;
+volume, and in tiling and the construct the button Mute beside it. A change is saved
+in <code>settings.yaml</code> and every look follows at once; one that cannot be saved,
+for example on a full disk, does not apply, and a notice says why;
 the microphone is not in that file, which a helper can change.</p>
 <p>xp keeps the dialogs of XP: there <code>Super+comma</code> opens the Control Panel, and
 closes it. Display, Appearance, Effects has the check
@@ -2669,7 +2676,9 @@ above a fullscreen window when it was raised after it. A tile that is
 raised over a fullscreen window ends the fullscreen, and a new tile puts a
 maximized window back into the tiles. The dialog
 of a window, as the one that asks for a file, floats from the start and
-stays above that window, also when a click raises the window. A click or a
+stays above that window, also when a click raises the window. A window that cannot change its
+size, as some small questions, floats from the start too, and stays so when it can later;
+the key of floating makes it a tile. A click or a
 binding raises the window that it focuses, and so does <code>MOD+m</code> for the
 window with the focus; the focus that follows the pointer raises nothing.
 The max, fullscreen and magnifier layouts show the tile that had the focus
@@ -4830,8 +4839,11 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   modules that need no IPC of sway, in the words of a person: the tags of
   the output, the clock, the volume, the network (<code>Connected</code>, the name of
   a wireless network or <code>Offline</code>, with the address in its tooltip), the
-  battery and the tray. In a session with a German locale
-  <code>waybar/words-de.json</code> gives its fixed words. The hidden module <code>custom/tags</code> runs <code>waybar/tags.sh</code>,
+  battery and the tray. In a large text size that has no room for all of
+  them it leaves out the month, which the tooltip of the clock has, the
+  layout and the network. In a session with a German locale
+  <code>waybar/words-de.json</code> gives its fixed words. Without the locale of the session on the
+  machine the clock has English words. The hidden module <code>custom/tags</code> runs <code>waybar/tags.sh</code>,
   which asks <code>choractl call tiling get_tags</code> once and lets <code>jq</code> with
   <code>waybar/tags.jq</code> write a line for each of the nine tag modules, with the number and a class: <code>current</code> for a shown tag, also when empty,
   <code>occupied</code>, <code>empty</code>, and <code>urgent</code> besides; a <code>current</code> tag on a screen that is not the one in use is <code>away</code>. The classes carry no markup;
@@ -4938,7 +4950,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   <code>SIGUSR1</code> (dark) or <code>SIGUSR2</code> (light), when they handle it. Other running
   programs keep the palette that they started with. <code>chora-assistant</code> draws the chat panel in the theme that tiling
   names with <code>look.theme</code>.</li>
-<li><strong>The launcher</strong>: <code>MOD+space</code> starts fuzzel in every look (fuzzel 1.11 or later: from 1.11 a left click selects and starts an entry and the wheel scrolls; 1.9.2 and older ignore the pointer, so the Apps button opens a list that answers keys only; 1.15 also fixes a click that started the wrong entry), and <code>MOD+r</code>
+<li><strong>The launcher</strong>: <code>MOD+space</code> starts fuzzel in every look (fuzzel 1.11 or later: from 1.11 a left click selects and starts an entry and the wheel scrolls; 1.9.2 and older ignore the pointer, so the Apps button opens a list that answers keys only; before 1.15.1 a click after the wheel can start the wrong entry), and <code>MOD+r</code>
   does too, as the default bindings of <code>chora-tiling</code> say. The bindings
   start the programs of the flavor with <code>chora-tiling --launch PROGRAM</code>, which
   adds the config file of the palette: <code>foot.ini</code> for foot, <code>fuzzel.ini</code> for
@@ -5113,7 +5125,7 @@ a notification server it writes the same words to its log:</p>
   timer ends the wait for it. A program that opens in less than 2 seconds
   shows no balloon. A program that ends with an error before its window
   shows gets "Cannot open NAME" at once, unless a window of another start
-  opened meanwhile: a launcher such as <code>xdg-open</code> or a browser may hand
+  opened or an open window came to the front meanwhile: a launcher such as <code>xdg-open</code> or a browser may hand
   its work to a program that runs already, and exit. A program that ends
   without an error may have done that too, so it has 30 seconds after its
   end to show a window, or the same balloon says that it ended without
@@ -5430,8 +5442,10 @@ it. Cancel and the close button close it without a change:</p>
 <li><strong>Screen Saver</strong> shows the monitor and XP's controls, all gray:
   <code>chora-xp</code> has no screen saver and no power settings.</li>
 <li><strong>Appearance</strong> shows a sample with an inactive window, an active
-  window and a message box on the color of the desktop. The style, the
-  color scheme and the font size are gray, as is Advanced. Effects opens
+  window and a message box on the color of the desktop. Font size is
+  <code>appearance.text_size</code>, the text size of every look, under the names of
+  XP: Normal (100), Large Fonts (125) and Extra Large Fonts (150). The
+  style, the color scheme and Advanced are gray. Effects opens
   a small dialog with check boxes. "Animate windows" is <code>effects.motion</code>,
   the motion of the windows in every look; without it the two boxes under
   it are gray, the wobbly windows and the magic lamp, which are the

@@ -2044,7 +2044,9 @@ thus delays the queue once, not once per transaction.</p>
 decoded the file, so a large PNG does not stop the event loop. It waits
 outside the queue: the transactions of other connections, input and
 frames go on, and only the later transactions of the same connection wait
-behind it. A file that fails to decode rejects the transaction.</p>
+behind it. Files over 64 KiB have a worker of their own, so a window with
+its small buttons does not wait behind a wallpaper. A file that fails to
+decode rejects the transaction.</p>
 <h2 id="frame-flow">Frame flow<a class="headerlink" href="#frame-flow" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>sequenceDiagram
     participant B as Backend
