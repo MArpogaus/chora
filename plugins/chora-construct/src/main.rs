@@ -688,6 +688,8 @@ struct Construct {
     /// The clear sheets over the windows while all show at once, by the
     /// node of their pane.
     sheets: BTreeMap<String, [f64; 2]>,
+    /// The window that asked for the person last, and when.
+    called: Option<(String, Instant)>,
     /// The size that each window was asked for last.
     asked_sizes: BTreeMap<String, [f64; 2]>,
     /// The window that was told that it is the active one.
@@ -927,6 +929,7 @@ impl Construct {
             opened_aside: None,
             dialogs: BTreeMap::new(),
             sheets: BTreeMap::new(),
+            called: None,
             asked_sizes: BTreeMap::new(),
             lit_window: None,
             started: None,
