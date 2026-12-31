@@ -261,7 +261,7 @@ impl Mc {
     /// After the removal: it detaches the kept windows, and those
     /// events would adopt them a second time.
     pub(crate) fn start(&mut self, methods: Vec<ExportMethod>) -> Result<(), ClientError> {
-        self.helper.ask(&mut self.rt.conn);
+        let voice = self.helper.asked(&mut self.rt.conn);
         self.output = self.rt.outputs()?.into_iter().next();
         self.first_screens()?;
         let kept: Vec<Value> = self
@@ -289,6 +289,9 @@ impl Mc {
         self.build()?;
         self.grab_claimed()?;
         self.grab_swallowed()?;
+        if let Some(voice) = voice {
+            self.voice_answers(&voice)?;
+        }
         let first = self.order().into_iter().next();
         let default = Some(self.settings.value.default_scene.clone())
             .filter(|v| self.scenes.contains_key(v))
