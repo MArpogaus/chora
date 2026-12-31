@@ -105,9 +105,3 @@ check = "names"
 crate = "chora-voice"
 max = 5
 other = "chora-mc"
-
-[[known]]
-check = "names"
-crate = "chora-xp"
-max = 3
-other = "chora-assistant"
