@@ -116,3 +116,13 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - **xp:** the list of pictures in Display Properties: its scroll bar takes clicks and no drag (same fault as Help, repaired there).
 - **Sleep at rest** (`swarm/render-sleep`, 15eefffa6): not on dev before the owner tried it on the laptop. List of what is unproven: in the report
   of the render session of 12-31, in short: real AMD timing, suspend, GPU reset, mixed refresh rates. `CHORA_SLEEP=0` turns it off.
+
+## From the reports of 12-31, afternoon
+- Construct: `state.get` calls a pane `shown: false` that is small, at the side or fills the screen on the way into it; the check I3 goes by the rects there (swarm outputs).
+- Walk, seed 74: a drag brings the person right against a window that fills the screen, the bars of the walk lie over it.
+- tiling: the note of the desk before a screen went is lost when tiling itself restarts meanwhile.
+- waybar 0.15 keeps 2 pipes at each change of the theme (SIGUSR2); harmless until about 490 changes.
+- Core: `assets.checked_effects` is never pruned (transaction.rs). Construct blocks up to 400 ms at opening the cube (float.rs, ANSWER).
+- Core: single `input.ungrab` calls, 555 in one long run; could go in one transaction.
+- Sleeping core: no unit test for the rule of two separate screens.
+- The tours run only in CI and in the Fedora round: a new helper program or method shows there first. `demo/tour/gaps.py` alone does not find a method that only the running look names.
