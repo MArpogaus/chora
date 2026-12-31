@@ -199,6 +199,35 @@ mod tests {
         assert_eq!(wm.panels.len(), 1);
     }
 
+    /// The key that carries a window to the next desktop with Help in front
+    /// showed an empty desktop and left Help behind. Help goes along with
+    /// the keyboard; without a window or a dialog in use only the desktop
+    /// turns.
+    #[test]
+    fn the_dialog_in_use_is_carried_to_the_next_desktop() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        let mut wm = wm_on_kit_core(&core, "away-carry");
+        let commands = wm.open_taskbar_dialog([0, 0, 1280, 770], 0);
+        wm.apply(commands).unwrap();
+        let commands = wm.open_help(0, None);
+        wm.apply(commands).unwrap();
+        let help = wm.panels[1].window_ref().group();
+        let commands = wm.carry(1);
+        wm.apply(commands).unwrap();
+        let parent = {
+            let model = core.model();
+            let model = model.lock().unwrap();
+            model.scene.node(&help).expect("Help").parent.clone()
+        };
+        assert_eq!(parent.as_deref(), Some("xp-desk-1"));
+        assert_eq!((wm.desktop, wm.panels.len(), wm.away.len()), (1, 1, 1));
+        assert!(wm.panel_active(), "Help keeps the keyboard");
+        let commands = wm.carry(-1);
+        wm.apply(commands).unwrap();
+        assert_eq!((wm.desktop, wm.panels.len(), wm.away.len()), (0, 2, 0));
+        assert_eq!(wm.panels[1].window_ref().group(), help, "and is on top");
+    }
+
     /// Properties of the desktop, asked for on a second desktop while the
     /// first one has it open: it comes, and there is only one.
     #[test]

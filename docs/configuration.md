@@ -2939,7 +2939,7 @@ The default `bindings`, with the action of each:
 | `XF86AudioMicMute`, `XF86MonBrightnessUp`, `XF86MonBrightnessDown` | `microphone`, `{brightness: up}`, `{brightness: down}` | switch the microphone of the machine off or on, and change the brightness of the screen, as in every look |
 | `Super+Alt+1` to `Super+Alt+4` | | the [give keys](#the-keys-and-doors-of-every-look); they are not in the setting |
 | `Ctrl+Alt+Left`, `Ctrl+Alt+Right` | `{cube: left}`, `{cube: right}` | show the previous or the next desktop |
-| `Ctrl+Alt+Shift+Left`, `Ctrl+Alt+Shift+Right` | `{carry: left}`, `{carry: right}` | the same, and take the focused window along |
+| `Ctrl+Alt+Shift+Left`, `Ctrl+Alt+Shift+Right` | `{carry: left}`, `{carry: right}` | the same, and take the focused window, or the dialog in use, along |
 | `Super+BTN_LEFT` | `cube` | a drag over a quarter of the screen shows the next or the previous desktop |
 
 The safety layer keeps only Ctrl+Alt with BackSpace, Escape, i and F1 to
