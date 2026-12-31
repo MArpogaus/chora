@@ -1033,6 +1033,7 @@ impl Tiling {
         }
         if self.wm.set_panel(output, rect) {
             self.relayout()?;
+            return self.redraw_card();
         }
         Ok(())
     }
@@ -1041,6 +1042,7 @@ impl Tiling {
     fn clear_panel(&mut self) -> Result<(), ClientError> {
         if self.wm.set_panel("", None) {
             self.relayout()?;
+            return self.redraw_card();
         }
         Ok(())
     }
