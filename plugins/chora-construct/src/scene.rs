@@ -19,6 +19,7 @@ pub(crate) const FLOWN: &str = "kept.1.flown";
 pub(crate) struct Before {
     flown: Option<String>,
     camera: Option<[f64; 16]>,
+    cube: Option<crate::cube::Stood>,
     windows: Vec<String>,
     places: std::collections::BTreeMap<String, PaneFile>,
 }
@@ -102,8 +103,9 @@ impl Construct {
         methods.extend(settings::File::<Config>::methods());
         self.rt.announce(&EVENTS, methods)?;
         self.clients = self.connected_clients()?;
+        let stood = before.cube.as_ref();
         if self.overlay {
-            return self.reopen_left_cube();
+            return self.reopen_left_cube(stood);
         }
         self.name_theme()?;
         self.ask_helper_word();
@@ -115,7 +117,11 @@ impl Construct {
         }
         self.regrab()?;
         self.sync_rests()?;
-        self.reopen_left_cube()?;
+        self.reopen_left_cube(stood)?;
+        if let Some(host) = (self.cube.as_mut()).filter(|_| before.flown.is_none()) {
+            host.owes_keys = true;
+            self.walk_had_keys = true;
+        }
         let free = self.rt.conn.query("kind:surface")?;
         self.adopt_free(free, &before)?;
         self.hidden.retain(|s| !before.windows.contains(s));
@@ -163,6 +169,7 @@ impl Construct {
         let mut before = Before::default();
         let camera = self.rt.conn.query(&format!("id:{}", crate::POSE))?.pop();
         before.camera = camera.map(|node| *node.props.transform.matrix());
+        before.cube = self.cube_before()?;
         let windows = self.rt.conn.query("kind:surface")?;
         let ours = |node: &Node| node.owner.as_deref().is_none_or(|owner| owner == NAME);
         for node in windows.into_iter().filter(ours) {

@@ -213,6 +213,7 @@ impl Construct {
             again: None,
             denied: BTreeSet::new(),
             told: None,
+            noted: None,
             put_later: None,
             drops_later: Vec::new(),
             opened: None,
