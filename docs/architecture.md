@@ -407,7 +407,9 @@ A transaction that names an image file waits until a worker thread has
 decoded the file, so a large PNG does not stop the event loop. It waits
 outside the queue: the transactions of other connections, input and
 frames go on, and only the later transactions of the same connection wait
-behind it. A file that fails to decode rejects the transaction.
+behind it. Files over 64 KiB have a worker of their own, so a window with
+its small buttons does not wait behind a wallpaper. A file that fails to
+decode rejects the transaction.
 
 ## Frame flow
 

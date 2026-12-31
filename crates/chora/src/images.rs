@@ -3,7 +3,9 @@
 //!
 //! The core loads a file when a transaction names it, and again when the
 //! file changed since. A worker thread decodes the files, so that a large
-//! image does not stop the event loop; the transaction waits for them. A
+//! image does not stop the event loop; the transaction waits for them. Large
+//! files have a worker of their own, so that a window with its small
+//! buttons does not wait behind a wallpaper. A
 //! file that fails to load rejects the transaction.
 //! An image with a slice draws as up to nine cells: the corners keep their
 //! size, the edges stretch in one direction and the center in both.
@@ -39,6 +41,9 @@ use smithay::{
 const MAX_SIDE: u32 = 8192;
 /// The largest image file.
 const MAX_FILE: u64 = 32 << 20;
+/// A file of more bytes is a large one, as a wallpaper; the pictures of the
+/// frames, the icons and the bars are far smaller.
+const LARGE: u64 = 64 << 10;
 /// The ticket of a background reload: no transaction waits for it.
 pub(crate) const RELOAD_TICKET: u64 = u64::MAX;
 
@@ -68,11 +73,13 @@ struct Step {
     size: [u32; 2],
 }
 
-/// The loaded images by path, and the worker that decodes the files.
+/// The loaded images by path, and the workers that decode the files.
 #[derive(Default)]
 pub struct Images {
     cache: HashMap<String, Image>,
     worker: Option<mpsc::Sender<Job>>,
+    /// The worker for the files over [`LARGE`], and for those loaded again.
+    large: Option<mpsc::Sender<Job>>,
 }
 
 impl Images {
@@ -134,43 +141,51 @@ impl From<&str> for Error {
 }
 
 impl Images {
-    /// Starts the worker thread, which sends each file it decoded to the
-    /// event loop. It ends when `Images` goes.
-    /// This thread starts before the loop owns SIGUSR1, so it
-    /// blocks the signal here: the kernel wakes one thread that
-    /// does not, and the default action ends the core.
-    /// The copy into the buffer runs here too: for a large
-    /// image it takes a while.
-    pub fn start_worker(&mut self, done: channel::Sender<Decoded>) {
-        let (jobs, todo) = mpsc::channel::<Job>();
-        let worker = std::thread::Builder::new()
-            .name("chora-images".into())
-            .spawn(move || {
-                block_usr1();
-                for job in todo {
-                    let result = decode(job.file, job.budget).map(|(pixels, size)| {
-                        halvings(pixels, size)
-                            .into_iter()
-                            .map(|(pixels, size)| (memory(&pixels, size), size))
-                            .collect()
-                    });
-                    let decoded = Decoded {
-                        ticket: job.ticket,
-                        path: job.path,
-                        modified: job.modified,
-                        result,
-                    };
-                    if done.send(decoded).is_err() {
-                        break;
-                    }
-                }
-            });
-        match worker {
-            Ok(_) => self.worker = Some(jobs),
-            Err(err) => tracing::error!(?err, "no thread to decode images"),
-        }
+    /// Starts the worker threads.
+    pub fn start_workers(&mut self, done: &channel::Sender<Decoded>) {
+        self.worker = start_worker(done.clone());
+        self.large = start_worker(done.clone());
     }
+}
 
+/// Starts a worker thread, which sends each file it decoded to the
+/// event loop. It ends when `Images` goes.
+/// This thread starts before the loop owns SIGUSR1, so it
+/// blocks the signal here: the kernel wakes one thread that
+/// does not, and the default action ends the core.
+/// The copy into the buffer runs here too: for a large
+/// image it takes a while.
+fn start_worker(done: channel::Sender<Decoded>) -> Option<mpsc::Sender<Job>> {
+    let (jobs, todo) = mpsc::channel::<Job>();
+    let worker = std::thread::Builder::new()
+        .name("chora-images".into())
+        .spawn(move || {
+            block_usr1();
+            for job in todo {
+                let result = decode(job.file, job.budget).map(|(pixels, size)| {
+                    halvings(pixels, size)
+                        .into_iter()
+                        .map(|(pixels, size)| (memory(&pixels, size), size))
+                        .collect()
+                });
+                let decoded = Decoded {
+                    ticket: job.ticket,
+                    path: job.path,
+                    modified: job.modified,
+                    result,
+                };
+                if done.send(decoded).is_err() {
+                    break;
+                }
+            }
+        });
+    worker
+        .inspect_err(|err| tracing::error!(?err, "no thread to decode images"))
+        .ok()
+        .map(|_| jobs)
+}
+
+impl Images {
     /// Sends the files that the commands name to the worker, unless the
     /// cache holds them unchanged. Returns how many it sent; each comes
     /// back as a `Decoded` with the ticket.
@@ -195,7 +210,9 @@ impl Images {
                 continue;
             }
             self.room_for(path)?;
-            let worker = self.worker.as_ref().ok_or("no thread decodes images")?;
+            let large = meta.len() > LARGE;
+            let worker = if large { &self.large } else { &self.worker };
+            let worker = worker.as_ref().ok_or("no thread decodes images")?;
             let job = Job {
                 ticket,
                 path: path.clone(),
@@ -294,7 +311,7 @@ impl Images {
             modified,
             budget: self.budget(path),
         };
-        if let Some(worker) = &self.worker {
+        if let Some(worker) = &self.large {
             let _ = worker.send(job);
         }
     }
@@ -941,12 +958,54 @@ mod tests {
     fn the_worker_thread_blocks_the_emergency_signal() {
         let (done, _watch) = channel::channel();
         let mut images = Images::default();
-        images.start_worker(done);
+        images.start_workers(&done);
         let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while !some_worker_blocks_usr1() {
             assert!(std::time::Instant::now() < end, "the worker blocks SIGUSR1");
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
+    }
+
+    /// Writes a picture of random pixels, which no compression makes small.
+    fn noise(path: &std::path::Path, side: u32) {
+        let mut seed = 1_u32;
+        let mut byte = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            seed.to_be_bytes()[0]
+        };
+        let pixels: Vec<u8> = (0..side * side * 4).map(|_| byte()).collect();
+        let file = File::create(path).unwrap();
+        let mut png = png::Encoder::new(file, side, side);
+        png.set_color(png::ColorType::Rgba);
+        png.set_depth(png::BitDepth::Eight);
+        let mut png = png.write_header().unwrap();
+        png.write_image_data(&pixels).unwrap();
+    }
+
+    /// The buttons of the windows that leave a screen whose cable was
+    /// pulled came after the wallpaper for the other one, which takes
+    /// seconds on a slow machine, and the windows showed nowhere until then.
+    #[test]
+    fn a_small_picture_does_not_wait_behind_a_large_one() {
+        let dir = crate::testing::scratch_dir("chora-behind");
+        let (done, watch) = channel::channel();
+        let mut images = Images::default();
+        images.start_workers(&done);
+        for (ticket, side) in [(1, 2000), (2, 21)] {
+            let path = dir.join(format!("{side}.png"));
+            noise(&path, side);
+            let shows = Command::Update {
+                id: "n".into(),
+                props: chora_scene::PropsUpdate {
+                    image: Some(path.to_str().unwrap().into()),
+                    ..chora_scene::PropsUpdate::default()
+                },
+            };
+            assert_eq!(images.decode_for(ticket, &[shows]).unwrap(), 1);
+        }
+        let order = [watch.recv().unwrap().ticket, watch.recv().unwrap().ticket];
+        assert_eq!(order, [2, 1]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Starts and ends threads named `chora-images` until `stop`.
