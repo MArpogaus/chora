@@ -263,13 +263,43 @@ fn a_window_that_comes_on_another_tag_does_not_wait() {
     }
 }
 
-/// The main window after a splash screen has the token of the start too.
+/// The pointer brings the keyboard and raises nothing, so another window was
+/// raised last: the late one still covers no word that the person types.
 #[test]
-fn the_window_after_a_splash_screen_is_late_as_well() {
+fn a_late_window_stays_below_a_window_that_only_the_pointer_focused() {
+    let placed_above = |tiling: &Tiling| {
+        let shown = tiling.wm.arrange().into_iter().filter(|p| p.at.is_some());
+        let ids: Vec<String> = shown.map(|p| p.id).collect();
+        let at = |id: &str| ids.iter().position(|i| i == id).unwrap();
+        at("s2") > at("s1")
+    };
     let core = FakeCore::start();
-    let mut tiling = on_kit_core(&core, "late-splash");
+    let mut tiling = on_kit_core(&core, "late-pointed-max");
     open(&core, &mut tiling, "s1");
+    open(&core, &mut tiling, "s0");
+    tiling.wm.pointer_focus("s1", false, true, false);
     comes(&core, &mut tiling, LATE, false);
-    open_with(&core, &mut tiling, "s3", &json!({"token": "t"}));
+    let asks = json!({"event": "surface.requested", "surface": "s2", "request": "maximize"});
+    tell(&mut tiling, asks);
     assert_eq!(tiling.focus.core(), Some("s1"));
+    assert!(!placed_above(&tiling), "it is maximized");
+
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-pointed-fixed");
+    open(&core, &mut tiling, "s1");
+    tiling.wm.act(&Own::ToggleMaximized);
+    open_with(&core, &mut tiling, "s0", &json!({"fixed": true}));
+    tiling.wm.pointer_focus("s1", false, true, false);
+    tiling.starts_here("t");
+    tiling.starts.0[0].at = Instant::now().checked_sub(LATE).unwrap();
+    open_with(
+        &core,
+        &mut tiling,
+        "s2",
+        &json!({"token": "t", "fixed": true}),
+    );
+    assert!(!placed_above(&tiling), "it floats");
+    let kept = tiling.wm.windows.iter().find(|w| w.id == "s2").unwrap();
+    let kept = serde_json::to_value(kept).unwrap();
+    assert_eq!(kept["waits"], json!(true), "a restart knows it");
 }

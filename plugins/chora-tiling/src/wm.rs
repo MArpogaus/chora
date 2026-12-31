@@ -806,6 +806,7 @@ impl Wm {
             Some(top_at),
             tag.params,
         );
+        let filled = windows.iter().any(|w| Some(&*w.id) == focused && w.fills());
         let mut placed = Vec::new();
         let placed_in = tiled.iter().zip(cells);
         for (window, cell) in placed_in.filter(|(w, _)| !w.fullscreen) {
@@ -823,8 +824,8 @@ impl Wm {
         }
         for window in windows.iter().filter(|w| !self.tiles(w)) {
             let id = Some(&*window.id);
-            let rank = if stacks && window.waits {
-                TILED
+            let rank = if window.waits && (stacks || filled || window.fills()) {
+                FULLSCREEN
             } else if window.fullscreen {
                 cover::full_rank(window, id == top, id == cover)
             } else {

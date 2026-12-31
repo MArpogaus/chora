@@ -290,7 +290,16 @@ tooltip label {
 #custom-tag6.current.urgent,
 #custom-tag7.current.urgent,
 #custom-tag8.current.urgent,
-#custom-tag9.current.urgent {
+#custom-tag9.current.urgent,
+#custom-tag1.current.away.urgent:hover,
+#custom-tag2.current.away.urgent:hover,
+#custom-tag3.current.away.urgent:hover,
+#custom-tag4.current.away.urgent:hover,
+#custom-tag5.current.away.urgent:hover,
+#custom-tag6.current.away.urgent:hover,
+#custom-tag7.current.away.urgent:hover,
+#custom-tag8.current.away.urgent:hover,
+#custom-tag9.current.away.urgent:hover {
   background: @urgent;
   color: @on-accent;
   text-shadow: none;

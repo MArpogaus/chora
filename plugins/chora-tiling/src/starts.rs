@@ -36,9 +36,9 @@ impl Starts {
         });
     }
 
-    /// The start with `token`, also for the main window after a splash.
-    fn of(&self, token: &str) -> Option<&Start> {
-        self.0.iter().rfind(|start| start.token == token)
+    fn take(&mut self, token: &str) -> Option<Start> {
+        let at = self.0.iter().position(|start| start.token == token)?;
+        self.0.remove(at)
     }
 }
 
@@ -72,11 +72,11 @@ impl Tiling {
     /// the window when it comes late ([`Created::late`]).
     pub(crate) fn bring_home(&mut self, event: &Event) -> Option<String> {
         let new = Created::of(event)?;
-        let start = self.starts.of(new.token.as_ref()?)?;
+        let start = self.starts.take(new.token.as_ref()?)?;
         if !self.wm.has(&new.surface) {
             return None;
         }
-        self.wm.send_home(&new.surface, start.home.clone());
+        self.wm.send_home(&new.surface, start.home);
         new.late(start.at.elapsed()).then_some(new.surface)
     }
 }
