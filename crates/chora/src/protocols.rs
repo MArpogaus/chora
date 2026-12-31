@@ -375,9 +375,10 @@ impl XdgActivationHandler for State {
             return;
         }
         self.pending_activations.retain(|(s, _)| *s != surface);
-        let of_a_program = token_data.client_id.is_some() && self.lock.is_none();
-        let asked = self.last_press_of_the_person(&token_data)
-            || of_a_program && self.names_the_last_press(&token_data);
+        let of_a_program = token_data.client_id.is_some();
+        let asked = self.lock.is_none()
+            && (self.last_press_of_the_person(&token_data, MAX_START_AGE)
+                || of_a_program && self.names_the_last_press(&token_data));
         let activation = Activation {
             token: token.as_str().to_owned(),
             asked,
@@ -439,8 +440,10 @@ pub(crate) const MAX_TOKEN_AGE: std::time::Duration = std::time::Duration::from_
 
 /// How long the token of a start waits for the window of its program. A
 /// cold first start takes far longer than [`MAX_TOKEN_AGE`], and the place
-/// of the start and its message hang on the token. An old token answers no
-/// press: that stays with [`MAX_TOKEN_AGE`].
+/// of the start and its message hang on the token. That window is asked for
+/// as long as the person presses nothing after the start: they wait for it,
+/// and it takes no word from them. For a layer surface and for a window that
+/// shows already, a token answers a press for [`MAX_TOKEN_AGE`] only.
 pub(crate) const MAX_START_AGE: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// The most tokens of starts that wait; a new one drops the oldest.
@@ -491,18 +494,22 @@ impl State {
         self.lock.is_none()
             && !crate::security::named(&self.display_handle, surface)
             && unused
-            && self.last_press_of_the_person(data)
+            && self.last_press_of_the_person(data, MAX_TOKEN_AGE)
     }
 
     /// Whether a token carries an act of the person that is at most
-    /// `MAX_TOKEN_AGE` old and still their last real press: a later press
-    /// means that they moved on.
-    fn last_press_of_the_person(&self, data: &XdgActivationTokenData) -> bool {
+    /// `max_age` old and still their last real press: a later press means
+    /// that they moved on.
+    fn last_press_of_the_person(
+        &self,
+        data: &XdgActivationTokenData,
+        max_age: std::time::Duration,
+    ) -> bool {
         let Some(stamp) = data.user_data.get::<ActStamp>() else {
             return false;
         };
         let act = self.last_act.as_ref().map(|act| u32::from(act.serial));
-        self.time.now().saturating_duration_since(stamp.at) <= MAX_TOKEN_AGE
+        self.time.now().saturating_duration_since(stamp.at) <= max_age
             && act == Some(stamp.serial)
             && self.last_real_press.map(u32::from) == Some(stamp.serial)
     }
