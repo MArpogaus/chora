@@ -462,6 +462,19 @@ fn a_sheet_over_the_chat_has_the_keys_and_the_window_has_them_after() {
     }
 }
 
+/// A person clicked on the next page while the chat was open: the page came
+/// with its letter, and nothing had the keyboard that they saw.
+#[test]
+fn a_page_turned_by_a_click_beside_the_open_chat_has_the_keys() {
+    let (mut mc, core) = chatting("turn-over-chat");
+    let previous = format!("{}-hit", mc.region_id(Region::Footer));
+    mc.press(&previous, [[0.0; 2]; 2], false).unwrap();
+    mc.turn(Look::PreviousScene);
+    let page = mc.current.clone().unwrap();
+    assert_eq!(mc.windows[&page], "s1");
+    assert_eq!(focus_of(&core)[0].as_deref(), Some("s1"));
+}
+
 /// Escape puts a content away that shows alone in a region, such as the
 /// test overlay in the drawer, and leaves the page where it is.
 #[test]
