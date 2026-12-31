@@ -570,9 +570,11 @@ pub(crate) fn tell_no_window(conn: &mut Conn) {
 /// menu shows it closes that and shows none, as the key of the Start menu
 /// does. `first` is a data
 /// directory in front of the folder that every look shares and the XDG
-/// ones, for the entries of a flavor.
-pub fn run(fuzzel: &[String], terminal: &str, first: Option<PathBuf>) {
-    run_ordered(fuzzel, terminal, first, None);
+/// ones, for the entries of a flavor. `client` hears of a start with its
+/// method [`STARTS_HERE`], so that it knows the window and when its program
+/// started.
+pub fn run(fuzzel: &[String], terminal: &str, first: Option<PathBuf>, client: Option<&str>) {
+    list(fuzzel, terminal, first, client, None);
 }
 
 /// What the Apps list of tiling adds to [`run`].
@@ -623,6 +625,17 @@ pub fn run_ordered(
     first: Option<PathBuf>,
     tiling: Option<Tiling<'_>>,
 ) {
+    let client = tiling.map(|tiling| tiling.client);
+    list(fuzzel, terminal, first, client, tiling);
+}
+
+fn list(
+    fuzzel: &[String],
+    terminal: &str,
+    first: Option<PathBuf>,
+    client: Option<&str>,
+    tiling: Option<Tiling<'_>>,
+) {
     if crate::menu::dismiss_for_the_list() {
         return;
     }
@@ -654,8 +667,8 @@ pub fn run_ordered(
     }
     let Some(command) = chosen else { return };
     let token = conn.as_mut().and_then(Conn::activation_token);
-    if let (Some(conn), Some(token), Some(tiling)) = (&mut conn, &token, tiling) {
-        tell_start(conn, tiling.client, token);
+    if let (Some(conn), Some(token), Some(client)) = (&mut conn, &token, client) {
+        tell_start(conn, client, token);
     }
     match conn.filter(|_| !own_row(&command)) {
         Some(mut conn) => {
