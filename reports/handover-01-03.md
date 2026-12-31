@@ -53,6 +53,8 @@ Start with **tiling**: it has the shared window code and the most rounds of user
   session), and who typed on lost the words and walked the camera away.
 - In construct a window always gets a pane; "No room in view" is only for the overlay.
 - Retired keys of rc.3 are ignored and named in a notice.
+- tiling: a window that comes late goes behind all others, also with `new_window: master`; that is the default, so nothing tells whether you chose it. mc: who goes to a
+  window with an open dialog comes to the dialog first.
 - The rule of 1 second above, in all four looks. It was 3 seconds until 12-31: LibreOffice needs 1.5 s here, and two simulated users lost 12 of 14 words to it.
 - tiling: when a monitor goes, the window with the keyboard comes to the front of the other one. With the monitor back all lies as before, films too.
 - The settings open in nano where `EDITOR` is not set, before vi.
