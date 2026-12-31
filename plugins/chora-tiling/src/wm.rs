@@ -173,6 +173,9 @@ pub struct Placement {
     pub border: u16,
     /// Which colour the border has.
     pub mark: Mark,
+    /// How far the top edge of a dialog is below that of the work area; none
+    /// for another window.
+    pub room: Option<i32>,
 }
 
 /// The colour of the border of a window.
@@ -772,6 +775,7 @@ impl Wm {
                 frame: [1, 1],
                 border: 0,
                 mark: Mark::Line,
+                room: None,
             })
             .collect();
         hidden
@@ -1351,57 +1355,6 @@ fn tiled_rank(window: &Window, front: bool) -> u8 {
     }
 }
 
-/// The placement of a window that does not tile: the whole output for a
-/// fullscreen one, else inside the work area; a window as large as the room of the tiles or
-/// larger is asked to fit there, and one that does not obey is at the top
-/// left of that room.
-fn float(
-    window: &Window,
-    output: &Output,
-    activated: bool,
-    (gap, radius, border): (i32, u16, u16),
-) -> Placement {
-    if window.fullscreen {
-        let [x, y, w, h] = output.full;
-        let states = States {
-            fullscreen: true,
-            activated,
-            ..States::default()
-        };
-        return placement(window, [x, y], Some([w, h]), states);
-    }
-    let (radius, border) = if window.maximized == (true, true) {
-        (0, 0)
-    } else {
-        (radius, border)
-    };
-    let [ax, ay, aw, ah] = output.area;
-    let [sw, sh] = window.free.or(window.size).unwrap_or([aw / 2, ah / 2]);
-    let (mx, my) = window.maximized;
-    let (rw, rh) = (aw - 2 * gap, ah - 2 * gap);
-    let asks = mx || my || sw >= rw || sh >= rh || window.free.is_some();
-    let (w, h) = (
-        if mx { aw } else { sw.min(rw) },
-        if my { ah } else { sh.min(rh) },
-    );
-    let at = match window.at {
-        Some([x, y]) if !(mx || my) => [
-            (ax + x).min(ax + aw - w).max(ax),
-            (ay + y).min(ay + ah - h).max(ay),
-        ],
-        _ => [ax + (aw - w) / 2, ay + (ah - h) / 2],
-    };
-    let states = States {
-        maximized: mx && my,
-        activated,
-        ..States::default()
-    };
-    let mut placed = placement(window, at, asks.then_some([w, h]), states);
-    placed.radius = radius;
-    placed.border = border;
-    placed
-}
-
 /// Adds or removes a tag of a window, but keeps its last tag.
 fn toggle_tag(window: &mut Window, n: usize) {
     if window.tags != bit(n) {
@@ -1446,6 +1399,7 @@ fn placement(window: &Window, at: [i32; 2], size: Option<[i32; 2]>, states: Stat
         } else {
             Mark::Line
         },
+        room: None,
     }
 }
 

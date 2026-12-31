@@ -498,7 +498,8 @@ on the top edge of the window, 16 px from its right corner, half of it over
 the edge. A click of the left button closes the window; under the pointer
 the cross turns `urgent`. It fades in with the focus, shows on no other
 window. In fullscreen it sits inside the top right corner of the screen, 8 px
-down, since half of it would be off the screen. It is the group `tx-ID` after `tc-ID`, with
+down, since half of it would be off the screen. On a dialog the button and the grip lie wholly above the
+edge, off the buttons of the program, and do not show where there is no room for them. It is the group `tx-ID` after `tc-ID`, with
 the clear square `txd-ID` of 24 px that takes the click, the disc `txc-ID`
 and the two strokes `txa-ID` and `txb-ID` of the cross. `tests/gate-tiling-close.sh` and
 `tests/gate-tiling-close-full.sh` check it.

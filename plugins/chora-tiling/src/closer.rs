@@ -131,9 +131,12 @@ fn dot_at(dot: u8) -> Transform {
     )
 }
 
-/// Whether a placement shows the button: the window with the focus, placed.
-fn shows(placement: &Placement) -> bool {
-    placement.at.is_some() && placement.mark == Mark::Focus
+/// Whether a placement shows the button: the window with the focus, placed,
+/// and a dialog only with room above it.
+fn shows(placement: &Placement, zoom: f64) -> bool {
+    let room = placement.room.map(f64::from);
+    let fits = room.is_none_or(|room| room >= (SIZE + 2.0 * REACH) * zoom);
+    placement.at.is_some() && placement.mark == Mark::Focus && fits
 }
 
 /// Whether a window fills its output or the work area, with no border and
@@ -248,8 +251,11 @@ fn cross(second: bool) -> Transform {
 /// Where the button sits in the frame of the window: at the top right, half
 /// over the top edge, or 8 px down in fullscreen, where the edge is the
 /// screen's. A large one grows into the window and stays in the gap above.
+/// On a dialog it lies wholly above the edge: GTK has its main button there.
 fn place(placement: &Placement, zoom: f64) -> Transform {
-    let top = if fills(placement) {
+    let top = if placement.room.is_some() {
+        -(SIZE + REACH) * zoom
+    } else if fills(placement) {
         INSET / 2.0
     } else {
         (-SIZE * zoom / 2.0).max(-GAP)
@@ -259,16 +265,24 @@ fn place(placement: &Placement, zoom: f64) -> Transform {
     chora_kit::zoom::at([left, top], zoom)
 }
 
-/// The update that shows the button and the grip in the size of the look.
+/// The updates that bring the button and the grip to another size of the
+/// look: a dialog may have room for them now, or no more.
 #[must_use]
-pub fn resize(placement: &Placement, look: &Look) -> Command {
-    Command::Update {
+pub fn resize(placement: &Placement, look: &Look) -> Vec<Command> {
+    let shows = shows(placement, look.zoom);
+    let mut commands = vec![Command::Update {
         id: button_of(&placement.id),
         props: PropsUpdate {
             transform: Some(place(placement, look.zoom)),
+            visible: Some(shows),
+            opacity: Some(if shows { 1.0 } else { 0.0 }),
             ..PropsUpdate::default()
         },
+    }];
+    if shows {
+        commands.extend(colours(&placement.id, look));
     }
+    commands
 }
 
 /// The updates that bring the button from what was sent to the placement:
@@ -283,8 +297,8 @@ pub fn updates(
     animate: bool,
 ) -> Vec<Command> {
     let id = button_of(&placement.id);
-    let on = shows(placement);
-    let was = sent.is_some_and(shows);
+    let on = shows(placement, look.zoom);
+    let was = sent.is_some_and(|sent| shows(sent, look.zoom));
     if !on {
         if sent.is_some() && !was {
             return Vec::new();
@@ -298,7 +312,10 @@ pub fn updates(
             },
         }];
     }
-    let reshaped = sent.is_none_or(|s| s.frame != placement.frame || fills(s) != fills(placement));
+    let reshaped = sent.is_none_or(|s| {
+        let place = |p: &Placement| (p.frame, fills(p), p.room.is_some());
+        place(s) != place(placement)
+    });
     if was && !reshaped {
         return Vec::new();
     }
