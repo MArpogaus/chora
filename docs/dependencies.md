@@ -71,7 +71,9 @@ The core speaks these protocols, so existing tools work unchanged:
 - **Base:** `xdg-shell`, `xdg-decoration`, `xdg-foreign` (the dialog of the
   desktop portal over the window that asks), `viewporter`, `fractional-scale`,
   `linux-dmabuf`, `presentation-time`, `xdg-output`, `cursor-shape`, data
-  device, `primary-selection`.
+  device, `primary-selection`. A toplevel with a min size above its max
+  size is an error in `xdg-shell`; chora takes both as they come and ends
+  no program for it.
 - **Clipboard tools:** `ext-data-control` and `wlr-data-control`, for
   `wl-copy`, `wl-paste` and a clipboard history. The version of
   wl-clipboard in Fedora 43 knows only the second.
