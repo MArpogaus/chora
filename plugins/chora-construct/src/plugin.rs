@@ -155,6 +155,11 @@ impl Plugin for Construct {
                 }
                 Ok(Value::Null)
             }
+            chora_kit::launcher::STARTS_HERE => {
+                let crate::methods::StartsHere { token } = runtime::params(params)?;
+                self.starts.push((token, std::time::Instant::now()));
+                Ok(Value::Null)
+            }
             "window.list" => {
                 let windows = self.windows().map_err(RpcError::rejected)?;
                 Ok(json!({"windows": windows.iter().map(Entry::json).collect::<Vec<_>>()}))

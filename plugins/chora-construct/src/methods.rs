@@ -9,6 +9,13 @@ pub(crate) struct Named {
     pub(crate) name: String,
 }
 
+/// Parameters of `starts_here`: the activation token of the program.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StartsHere {
+    pub(crate) token: String,
+}
+
 /// Parameters of `pane.fly`: the pane, and the time of the flight in
 /// milliseconds, `FLY_MS` when none.
 #[derive(Deserialize)]
@@ -244,6 +251,13 @@ pub(crate) fn exported_methods() -> Vec<ExportMethod> {
                 name(),
                 &["name"],
             ),
+        ),
+        runtime::method(
+            chora_kit::launcher::STARTS_HERE,
+            "Notes when the program with this activation token starts, so that its window \
+             takes nobody who went on typing. The program list calls it before it starts one.",
+            json!({"token": {"type": "string"}}),
+            &["token"],
         ),
         runtime::method(
             "window.list",
