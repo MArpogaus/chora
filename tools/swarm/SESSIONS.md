@@ -90,6 +90,16 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 20:05: programs-space, group 20, real programs: second window of a late program right in 160 of 160 (Writer, Inkscape; typing, waiting; four looks). GIMP as before (mc,
+  construct 9-10 of 36 words stay, xp 9-13, tiling 22-26). Paul (mc, repeated day): "Not yet. Writing while a program starts is now calm." Two reasons: larger text does not
+  reach the programs (also Rolf's reason in tiling: question for the owner), and a DEAF LETTER: a late Writer waits as two pages 8, its Welcome box blocks the document.
+  ORDER to mc: `swarm/mc-late` on d68ae4c43 until 01-01 14:00 (A go to the box, B a click on the notice goes there, C one notice per start). TRAP: `act.py type` with a
+  line break sent no key, so earlier finds "a window took my lines" with several lines are suspect; repaired, first commit of hold/g22.
+- 20:05: long-runs: no act of mc leaks alone (45 kinds, 2 x 100; Print and windows 8 x 250 level); a mix of 14 000 acts swings by 2 MB with the page at rest, last 4000 flat, one step
+  of 1.2 MB unexplained. Refused draw in construct 2 of 60, state right in 100 of 100. construct 5035, xp 5033, tiling 5034 green (no lost keys in 462 rounds). Next on
+  def29350: seeds 5061-5064, then walks, until about 04:15.
+- 20:05: round of group 21: gate-tiling-apps and -apps-click red here, green in CI. Theory: picker.rs notes "a list is open" in a second thread through sync_all; on a slow disk
+  after the release build "ended" comes first, and the next launch within 0.4 s counts as a double click. To prove after the round.
 - 19:28: this machine was restarted at about 19:15 and dockerd went with it: the first round of group 21 is void (no container). Unit tests before it: 4629, one known red.
   Started again: `(setsid nohup dockerd --data-root /tmp/xr/docker >> /tmp/xr/dockerd.log 2>&1 &)`, `docker start chora-fedora`. A round stops now when its build fails.
 - 19:25: PACKAGE of dev (306167710): `chora-0.9.0-rc.4-1.7465.g306167710.fc44`; dnf takes it as an update of the package without a number, `rpm -V` is silent, tiling, xp,

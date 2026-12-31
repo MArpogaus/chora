@@ -193,3 +193,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - mc, German: the question of the power menu covers the first words of some rows of "Tasten" at text 150 while it is open.
 - A plain second window (no parent) of a late program, reached and closed: xp gives the keyboard to the window typed in before (it keeps no process of a window), construct
   leaves the person in the space. tiling and mc are right (tiling-7).
+- Text that arrives without key presses (dictation, screen keyboard, input method) counts as waiting for a late window, which then takes the keyboard (programs-space, 12-31).
+- mc: "All keys" names nothing that Paul understands for two programs side by side; the footer beside a question names the same page (4 of 4).
