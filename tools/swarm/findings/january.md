@@ -195,3 +195,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   leaves the person in the space. tiling and mc are right (tiling-7).
 - Text that arrives without key presses (dictation, screen keyboard, input method) counts as waiting for a late window, which then takes the keyboard (programs-space, 12-31).
 - mc: "All keys" names nothing that Paul understands for two programs side by side; the footer beside a question names the same page (4 of 4).
+- mc: with the column hidden, a click on the card of chora-notify does not go to the page of the late window: chora-notify tells no plugin of a click (mc-late).
+- mc: who leaves a modal box for its document by a turn of the page still types into nothing; the core does not tell which dialog is modal (mc-late).

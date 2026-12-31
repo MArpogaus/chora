@@ -90,6 +90,10 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 20:50: GROUP 21 is on dev (d68ae4c43). CI 25 of 25; Fedora round 54 gates, hotplug 4, e2e, 4 tours green, cost equal (three pairs). The two reds had causes outside the
+  group: gate-tiling-apps-click took the clock of the bar for the selected row (font and date), and picker.rs noted "open" after "ended" (proven with a slow fsync, 3 of 3).
+  GROUP 22 so far, hold/g22 = 2da6acc5e on d68ae4c43: hands (line break = Return), click gate by color, note before the list, mc-late (3: to the box that blocks, the notice
+  leads there, one notice per start; 7 of 7 live). programs-flat has d68ae4c43 for A, B, Vera, Rolf until 01-01 16:00. mc rests.
 - 20:05: programs-space, group 20, real programs: second window of a late program right in 160 of 160 (Writer, Inkscape; typing, waiting; four looks). GIMP as before (mc,
   construct 9-10 of 36 words stay, xp 9-13, tiling 22-26). Paul (mc, repeated day): "Not yet. Writing while a program starts is now calm." Two reasons: larger text does not
   reach the programs (also Rolf's reason in tiling: question for the owner), and a DEAF LETTER: a late Writer waits as two pages 8, its Welcome box blocks the document.
