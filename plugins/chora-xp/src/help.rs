@@ -103,6 +103,15 @@ fn own_words(look: Look) -> Option<String> {
     )
 }
 
+/// The words of a turn key: a turn shows the desktop beside, as the
+/// desktops of xp lie flat.
+const fn desk_words(turn: Turn) -> &'static str {
+    match turn {
+        Turn::Left => "Show the previous desktop",
+        Turn::Right => "Show the next desktop",
+    }
+}
+
 /// The costume of a row: its group and its place in the group.
 const fn place(action: &KeyAction) -> (&'static str, u8) {
     match action {
@@ -162,6 +171,7 @@ pub fn rows(bindings: &BTreeMap<String, KeyAction>, held: impl Fn(&str) -> bool)
     });
     let sheet = keysheet::rows(shown, Language::En, |_, action| match action {
         KeyAction::Look(look) => own_words(*look),
+        KeyAction::System(System::Cube(turn)) => Some(desk_words(*turn).to_owned()),
         KeyAction::System(_) => None,
     });
     let mut rows: Vec<(u8, Row)> = sheet
@@ -825,7 +835,7 @@ mod tests {
     /// KIT3: the table is the rows of `kit::keysheet` for the bindings,
     /// not a table of its own: a binding of any action of the system that
     /// xp acts on has a row with the words of kit, one the shipped file
-    /// does not bind too.
+    /// does not bind too. The turn keys have words of their own.
     #[test]
     fn every_action_of_the_system_has_a_row_with_the_words_of_the_keysheet() {
         let mut bindings = defaults();
@@ -843,13 +853,30 @@ mod tests {
             if alias || pictured(binding, action) {
                 continue;
             }
-            let words = keysheet::words(system, Language::En).expect("words");
+            let words = match system {
+                System::Cube(turn) => desk_words(*turn).to_owned(),
+                _ => keysheet::words(system, Language::En).expect("words"),
+            };
             assert!(
                 rows.iter()
                     .any(|r| r.text == words && r.keys.contains(&name(binding))),
                 "{binding}: no row says {words:?} for it in {rows:?}"
             );
         }
+    }
+
+    /// The desktops of xp lie flat, and on the face of a cube xp holds no
+    /// turn key: no row speaks of a cube.
+    #[test]
+    fn the_turn_keys_show_the_next_desktop_and_no_cube() {
+        let rows = rows(&defaults(), all);
+        let text = |key: &str| {
+            let row = rows.iter().find(|r| r.keys.contains(&name(key)));
+            row.map(|r| r.text.as_str())
+        };
+        assert_eq!(text("Ctrl+Alt+Left"), Some("Show the previous desktop"));
+        assert_eq!(text("Ctrl+Alt+Right"), Some("Show the next desktop"));
+        assert!(rows.iter().all(|r| !r.text.contains("cube")), "{rows:?}");
     }
 
     /// One give key held by another client still leaves the row of the

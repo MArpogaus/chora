@@ -50,7 +50,7 @@ def tooltip_says(want):
 
 
 def desk_is(number):
-    """A check: the desktop of the cube that xp shows on its output (`desks` of its state)."""
+    """A check: the desktop that xp shows on its output (`desks` of its state)."""
 
     def check(after):
         shown = [d.get("shown") for d in (after.states.get("xp") or {}).get("desks", [])]
@@ -257,11 +257,11 @@ def run(ctx):
         cx, cy = aim("id:hud-chat-close")
         t.act("pointer", "Closes the chat with its X button", "The chat closes", scene="x5", still=None, settle=0.2, contract="T3", cells=["act: the chat of the helper shuts"], capture="Q", expect=Expect(verify=gone("hud-chat-close")))
         t.reach(cx, cy); t.click(); t.wait(0.4); t.done()
-        t.act("key", "Ctrl+Alt+Right: turns the xp desktop cube by key", "The desktop turns like a cube to the next desktop", scene="x12", still=None, settle=0.1, lead=0.1, cells=["doors keys-door"], capture="H50", expect=Expect(verify=desk_is(2)))
-        t.key("Ctrl+Alt+Right"); t.wait(0.5); t.still("01-16-cube-mid"); t.cut(0.5); t.wait(0.7); t.still("01-17-cube-desktop2"); t.done()
+        t.act("key", "Ctrl+Alt+Right: the next desktop by key", "The second desktop shows, empty", scene="x12", still=None, settle=0.1, lead=0.1, cells=["doors keys-door"], capture="H50", expect=Expect(verify=desk_is(2)))
+        t.key("Ctrl+Alt+Right"); t.wait(0.5); t.cut(0.5); t.wait(0.7); t.still("01-17-desktop2"); t.done()
         t.act("key", "Ctrl+Alt+Left: back to the first desktop", "The first desktop", scene="x12", still=None, settle=0.1, lead=0.1, cells=["doors keys-door"], capture="Q", expect=Expect(verify=desk_is(1)))
-        t.key("Ctrl+Alt+Left"); t.cut(0.6); t.wait(0.7); t.still("01-18-cube-back"); t.done()
-        t.act("pointer", "Super held, drags on the desktop to turn the cube", "The desktop follows the pointer like a cube", scene="x12", still=None, settle=0.1, lead=0.1, cells=["doors keys-door"], capture="H50", expect=Expect(verify=desk_is(2)))
+        t.key("Ctrl+Alt+Left"); t.cut(0.6); t.wait(0.7); t.still("01-18-desktop1"); t.done()
+        t.act("pointer", "Super held, drags on the desktop to the next desktop", "The second desktop shows", scene="x12", still=None, settle=0.1, lead=0.1, cells=["doors keys-door"], capture="H50", expect=Expect(verify=desk_is(2)))
         t.drag(*at(1000, 250), *at(200, 250), seconds=0.9, mods=("Super_L",), hold=0.1, mid_still="01-19-super-drag-mid")
         t.cut(0.4); t.wait(0.7); t.still("01-20-super-drag-end"); t.done()
         xp_windows.run(t, S, L)
