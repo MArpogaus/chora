@@ -142,32 +142,16 @@ fn a_window_that_starts_to_float_leaves_the_desk_visible() {
         let mut wm = wm(&["a", "b"]);
         wm.set_layout(layout);
         if layout == Layout::Tile {
-            wm.set_size("b", [50, 60]);
+            wm.set_size("b", [50, 50]);
             wm.act(&Own::ToggleFloating);
             assert_eq!(placed(&wm).1, None, "it may choose");
         }
         wm.set_size("b", [96, 58]);
         assert_eq!(placed(&wm).1, Some([80, 48]), "asked for less");
-        wm.set_size("b", [96, 57]);
-        assert_eq!(placed(&wm).1, Some([80, 48]), "not yet done");
         for size in [[80, 48], [79, 47], [96, 58], [30, 20]] {
             wm.set_size("b", size);
             let still = "it would go back to its own size, and a person decides";
             assert_eq!(placed(&wm).1, Some(size), "{still}");
         }
-    }
-}
-
-/// A tile that fills the screen alone was asked to stay as it was.
-#[test]
-fn a_lone_tile_that_starts_to_float_may_choose_its_size() {
-    let mut wm = wm(&["b"]);
-    for _ in 0..2 {
-        wm.set_size("b", [100, 60]);
-        wm.act(&Own::ToggleFloating);
-        assert_eq!(placed(&wm).1, None);
-        wm.set_size("b", FLOATING);
-        assert_eq!(placed(&wm), (Some([30, 20]), None));
-        wm.act(&Own::ToggleFloating);
     }
 }

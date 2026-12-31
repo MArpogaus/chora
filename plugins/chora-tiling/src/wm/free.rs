@@ -71,18 +71,12 @@ impl Wm {
         placed
     }
 
-    /// Notes a new size of a window that `floats` or tiles; `before` is its
-    /// last one. The first one that it chose as a floating window is asked to
-    /// leave some of the desk in sight, but a dialog keeps its size. Once the
-    /// window did so it is asked for each size that it has, else it would go
-    /// back to its own, so a person can still make it larger.
-    pub(super) fn chose_size(
-        &mut self,
-        id: &str,
-        before: Option<[i32; 2]>,
-        size: [i32; 2],
-        floats: bool,
-    ) {
+    /// Notes a new size of a window that `floats` or tiles. The first one
+    /// that it chose as a floating window is asked to leave some of the desk
+    /// in sight, but a dialog keeps its size. From then on the size that it
+    /// has is the one that it is asked for: without one it would go back to
+    /// its own.
+    pub(super) fn chose_size(&mut self, id: &str, size: [i32; 2], floats: bool) {
         let name = self.window(id).map(|w| &w.output);
         let output = self.outputs.iter().find(|o| Some(&o.name) == name);
         let area = output.map(|o| [o.area[2], o.area[3]]);
@@ -95,11 +89,8 @@ impl Wm {
         let first = std::mem::replace(&mut window.loose, !floats) && floats;
         if !floats {
             window.less = None;
-        } else if let Some(less) = window.less {
-            let within = |[w, h]: [i32; 2]| w <= less[0] && h <= less[1];
-            if within(size) || before.is_some_and(within) {
-                window.less = Some(size);
-            }
+        } else if window.less.is_some() {
+            window.less = Some(size);
         } else if let Some([aw, ah]) = area.filter(|_| first && window.parent.is_none()) {
             let [part, whole] = DESK;
             let less = [
@@ -110,7 +101,15 @@ impl Wm {
         }
     }
 
-    /// Whether a size reaches over the work area of the output of a window.
+    /// The size that a window was asked for in the end, as it has it: it was
+    /// asked for less and answered. No commit is a reason to ask again.
+    pub fn settled(&self, id: &str) -> Option<[i32; 2]> {
+        let window = self.window(id).filter(|w| w.less == w.size && !w.fills())?;
+        let placed = self.arrange().into_iter().find(|p| p.id == window.id)?;
+        window.less.and(placed.size)
+    }
+
+    /// Whether a size reaches over    /// Whether a size reaches over the work area of the output of a window.
     pub(super) fn fills_area(&self, id: &str, [w, h]: [i32; 2]) -> bool {
         let name = self.window(id).map(|w| &w.output);
         let output = self.outputs.iter().find(|o| Some(&o.name) == name);
@@ -146,8 +145,7 @@ fn float(
     let [sw, sh] = window.free.or(window.size).unwrap_or([aw / 2, ah / 2]);
     let (mx, my) = window.maximized;
     let (rw, rh) = (aw - 2 * gap, ah - 2 * gap);
-    let large = !window.loose && (sw >= rw || sh >= rh);
-    let asks = mx || my || large || window.free.or(window.less).is_some();
+    let asks = mx || my || sw >= rw || sh >= rh || window.free.or(window.less).is_some();
     let (w, h) = (
         if mx { aw } else { sw.min(rw) },
         if my { ah } else { sh.min(rh) },

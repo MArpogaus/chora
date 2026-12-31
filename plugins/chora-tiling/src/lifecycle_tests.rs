@@ -449,3 +449,26 @@ fn a_full_screen_goes_to_the_output_that_it_names() {
         assert_eq!(tiling.wm.focused(), Some("s2"), "{id} {names}");
     }
 }
+
+/// On the floating layout a dialog was asked to be smaller, as a window of
+/// its own is.
+#[test]
+fn a_dialog_on_the_floating_layout_keeps_its_size() {
+    for parent in [Some("s1"), None] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, &format!("free-dialog-{}", parent.is_some()));
+        open(&core, &mut tiling, "s1");
+        tiling.wm.set_layout(crate::layout::Layout::Floating);
+        open(&core, &mut tiling, "s2");
+        let area = tiling.wm.free_area("s2").unwrap();
+        let size = [300, area[3] * 9 / 10];
+        let event = json!({"event": "surface.changed", "surface": "s2",
+            "app_id": "portal", "title": null, "size": size, "parent": parent});
+        tiling
+            .handle(serde_json::from_value(event).unwrap())
+            .unwrap();
+        let placed = tiling.wm.arrange();
+        let asked = placed.iter().find(|p| p.id == "s2").unwrap().size;
+        assert_eq!(asked.is_none(), parent.is_some(), "{asked:?}");
+    }
+}

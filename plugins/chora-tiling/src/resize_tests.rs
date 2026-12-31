@@ -125,24 +125,77 @@ fn a_window_that_tiles_or_is_maximized_keeps_its_size() {
     }
 }
 
-/// A window that was asked to leave the desk in sight is asked for each size
-/// that it has. In a resize that size is an old step, and the window would
-/// jump between it and the newest one.
-#[test]
-fn a_window_that_was_made_smaller_is_asked_for_the_newest_step_only() {
-    let (mut tiling, methods) = with_a_window("resize-less", true);
-    tiling.wm.act(&Own::ToggleFloating);
-    commit(&mut tiling, [400, 300]);
+/// Whether the client was asked for its own size since the last call.
+fn may_choose(methods: &Log) -> bool {
+    methods
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|c| c.contains("configure"))
+}
+
+/// A window that a person took out of the tiles, chose nearly the screen
+/// and was asked for less: 320 by 240 of 400 by 300.
+fn made_smaller(tag: &str) -> (Tiling, Log) {
+    let (mut tiling, methods) = with_a_window(tag, false);
+    commit(&mut tiling, [360, 260]);
     tiling.wm.act(&Own::ToggleFloating);
     tiling.relayout().unwrap();
-    commit(&mut tiling, [380, 290]);
-    commit(&mut tiling, [320, 240]);
     asked(&methods);
+    commit(&mut tiling, [360, 290]);
+    assert_eq!(asked(&methods), [json!([320, 240])]);
+    (tiling, methods)
+}
+
+/// Each size that it had was asked for again: with two of them on the way
+/// the window went back and forth between them for good.
+#[test]
+fn a_window_that_was_asked_for_less_is_asked_once() {
+    let (mut tiling, methods) = made_smaller("less-once");
+    for size in [[360, 288], [320, 240], [200, 100], [210, 110], [320, 240]] {
+        commit(&mut tiling, size);
+        assert!(!may_choose(&methods), "{size:?}: it has what it wants");
+    }
+    tiling.wm.act(&Own::ToggleOnTop);
+    tiling.relayout().unwrap();
+    assert!(
+        asked(&methods)
+            .iter()
+            .all(|size| *size == json!([320, 240]))
+    );
+    assert_eq!(
+        tiling.sent["s1"].size,
+        Some([320, 240]),
+        "nor its own again"
+    );
+}
+
+/// A program with a larger smallest size was cut at the right and at the
+/// bottom, and went back at each step of a resize.
+#[test]
+fn a_window_that_refuses_to_be_smaller_shows_whole() {
+    let (mut tiling, methods) = made_smaller("less-refused");
+    commit(&mut tiling, [350, 260]);
+    let frame = |tiling: &Tiling| tiling.sent["s1"].frame;
+    assert_eq!((frame(&tiling), asked(&methods)), ([350, 260], Vec::new()));
+    assert_eq!(place(&tiling), [25, 20], "in the middle");
+    button(&mut tiling, PressState::Pressed, [370.0, 275.0]);
+    pull(&mut tiling, [380.0, 285.0]);
+    assert_eq!(asked(&methods), [json!([360, 270])]);
+    commit(&mut tiling, [360, 270]);
+    assert_eq!((frame(&tiling), asked(&methods)), ([360, 270], Vec::new()));
+}
+
+/// The size of a step is an old one when it comes: only the pointer asks.
+#[test]
+fn a_resize_past_the_room_of_the_tiles_does_not_go_back() {
+    let (mut tiling, methods) = made_smaller("less-large");
+    commit(&mut tiling, [320, 240]);
     button(&mut tiling, PressState::Pressed, [350.0, 260.0]);
-    pull(&mut tiling, [340.0, 250.0]);
-    assert_eq!(asked(&methods), [json!([310, 230])]);
-    commit(&mut tiling, [310, 230]);
-    pull(&mut tiling, [330.0, 240.0]);
-    commit(&mut tiling, [300, 220]);
-    assert_eq!(asked(&methods), [json!([300, 220])]);
+    pull(&mut tiling, [398.0, 298.0]);
+    assert_eq!(asked(&methods).len(), 1);
+    for size in [[340, 250], [380, 280], [388, 288]] {
+        commit(&mut tiling, size);
+        assert_eq!(asked(&methods), Vec::<Value>::new(), "{size:?}");
+    }
 }

@@ -374,14 +374,14 @@ impl Wm {
         let Some(window) = self.window_mut(id) else {
             return false;
         };
-        let before = window.size.replace(size);
-        let changed = before != Some(size);
+        let changed = window.size != Some(size);
+        window.size = Some(size);
         if changed && !window.fills() && (!fills || window.free == Some(size)) {
             window.free = None;
         }
         let moves = changed && (floats || (window.fresh && shown(size)));
         if changed {
-            self.chose_size(id, before, size, floats);
+            self.chose_size(id, size, floats);
         }
         moves
     }
@@ -418,10 +418,15 @@ impl Wm {
 
     /// Lets a window float over the one that opened it.
     pub fn float_over(&mut self, id: &str, parent: &str) {
+        self.opened_by(id, parent);
+        self.set_floating(id, true);
+    }
+
+    /// Notes the window that opened another one.
+    pub fn opened_by(&mut self, id: &str, parent: &str) {
         if let Some(window) = self.window_mut(id) {
             window.parent = Some(parent.into());
         }
-        self.set_floating(id, true);
     }
 
     /// Hides a window that another client asked to hide with the opacity 0,

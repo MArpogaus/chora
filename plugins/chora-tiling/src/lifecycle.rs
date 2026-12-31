@@ -68,7 +68,19 @@ impl Tiling {
     /// Takes in the size and the parent that the core tells of a window.
     /// True when a window that does not tile must move.
     pub(crate) fn sized(&mut self, surface: &str, size: [i32; 2], parent: Option<&str>) -> bool {
-        self.float_new(surface, parent) | self.wm.set_size(surface, size)
+        let moves = self.float_new(surface, parent) | self.wm.set_size(surface, size);
+        self.settle_size(surface);
+        moves
+    }
+
+    /// The size that a window answered with counts as the one that it was
+    /// asked for: asked for it again it would go back and forth between two
+    /// sizes that are on the way.
+    pub(crate) fn settle_size(&mut self, surface: &str) {
+        let settled = self.wm.settled(surface);
+        if let (Some(size), Some(sent)) = (settled, self.sent.get_mut(surface)) {
+            sent.size = Some(size);
+        }
     }
 
     /// A window that gets its parent before it shows for the first time
@@ -77,15 +89,15 @@ impl Tiling {
     /// has it.
     fn float_new(&mut self, surface: &str, parent: Option<&str>) -> bool {
         let shows = |[w, h]: [i32; 2]| w > 0 && h > 0;
-        let late = parent.filter(|parent| {
-            self.wm.has(parent)
-                && !self.wm.committed(surface).is_some_and(shows)
-                && self.wm.floats(surface) == Some(false)
-        });
-        if let Some(parent) = late {
-            self.wm.float_over(surface, parent);
+        let late = parent
+            .filter(|parent| self.wm.has(parent) && !self.wm.committed(surface).is_some_and(shows));
+        let tiles = self.wm.floats(surface) == Some(false);
+        match late {
+            Some(parent) if tiles => self.wm.float_over(surface, parent),
+            Some(parent) => self.wm.opened_by(surface, parent),
+            None => {}
         }
-        late.is_some()
+        tiles && late.is_some()
     }
 
     /// Does what the book says, in order. A detached window of tiling
