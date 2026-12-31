@@ -199,7 +199,9 @@ impl Construct {
 
     fn then(&mut self, then: &Then) -> Result<(), ClientError> {
         let (Then::Use(source) | Then::Fly(source)) = then else {
-            return self.keys_for_the_view();
+            self.keys_for_the_view()?;
+            let launcher = self.launcher_window.clone().map(focus::give);
+            return self.rt.conn.apply(launcher.into_iter().collect());
         };
         let Some(i) = self.panes.iter().position(|p| p.source == *source) else {
             return self.keys_for_the_view();

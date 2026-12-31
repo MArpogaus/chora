@@ -332,6 +332,13 @@ impl Construct {
         Ok(())
     }
 
+    /// The window of the launcher in the middle of the output.
+    pub(crate) fn launcher_place(&mut self) -> Option<Command> {
+        let surface = self.launcher_window.clone()?;
+        let size = self.buffer_size(&surface)?;
+        Some(self.snap_place(size, &surface))
+    }
+
     /// Starts the program of the key `terminal`; its window becomes a
     /// pane ahead, as a program pane of a construct.
     pub(crate) fn start_terminal(&mut self) {
