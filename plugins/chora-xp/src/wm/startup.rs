@@ -133,7 +133,7 @@ impl Wm {
             hidden: Vec::new(),
             cube_grab: None,
             kept: HashMap::new(),
-            written: Vec::new(),
+            written: super::restart::Model::default(),
             book: chora_kit::wm::Book::new(NAME, false).with_groups(decoration::GROUP),
             launches: Launches::new(),
             notepad,

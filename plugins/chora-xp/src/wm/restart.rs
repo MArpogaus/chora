@@ -61,6 +61,32 @@ pub(super) struct KeptWindow {
     pub look: PropsUpdate,
 }
 
+/// What the nodes keep for the next instance.
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct Model {
+    /// The current desktop, in the root group.
+    desktop: Option<usize>,
+    /// Each window by its surface, in its group.
+    pub(super) windows: BTreeMap<String, KeptWindow>,
+}
+
+impl Model {
+    /// The commands that write what differs from another model.
+    fn changes(&self, written: &Self) -> Vec<Command> {
+        let desktop = (self.desktop != written.desktop).then(|| Command::Update {
+            id: NAME.into(),
+            props: meta(&self.desktop),
+        });
+        let windows = (self.windows.iter())
+            .filter(|(surface, kept)| written.windows.get(*surface) != Some(kept))
+            .map(|(surface, kept)| Command::Update {
+                id: decoration::group_id(surface),
+                props: meta(kept),
+            });
+        desktop.into_iter().chain(windows).collect()
+    }
+}
+
 /// A value as the meta of a node.
 fn meta(value: &impl Serialize) -> PropsUpdate {
     PropsUpdate {
@@ -80,15 +106,15 @@ fn read<T: for<'a> Deserialize<'a>>(node: &Node) -> Option<T> {
 impl Wm {
     /// The meta of the nodes for the next instance, before Restart.
     pub(super) fn keep_for_restart(&self) -> Vec<Command> {
-        let mut commands = vec![Command::Update {
-            id: NAME.into(),
-            props: meta(&self.desktop),
-        }];
+        self.model().changes(&Model::default())
+    }
+
+    /// What the next instance needs.
+    fn model(&self) -> Model {
         let stacked = self.stacked().into_iter().map(|i| &self.windows[i]);
-        for (z, w) in stacked.enumerate().filter(|(_, w)| w.shown) {
-            let frame = w.fullscreen.map_or(w.rect(), |full| full.back);
+        let windows = (stacked.enumerate().filter(|(_, w)| w.shown)).map(|(z, w)| {
             let kept = KeptWindow {
-                frame,
+                frame: w.fullscreen.map_or(w.rect(), |full| full.back),
                 desktop: w.desktop,
                 restore: w.restore,
                 z,
@@ -104,12 +130,12 @@ impl Wm {
                 parent: w.parent.clone(),
                 look: PropsUpdate::default(),
             };
-            commands.push(Command::Update {
-                id: decoration::group_id(&w.surface),
-                props: meta(&kept),
-            });
+            (w.surface.clone(), kept)
+        });
+        Model {
+            desktop: Some(self.desktop),
+            windows: windows.collect(),
         }
-        commands
     }
 
     /// Writes what changed of the model since the last time, but not while a
@@ -118,11 +144,11 @@ impl Wm {
         if self.drag.is_some() || self.resize.is_some() {
             return;
         }
-        let model = self.keep_for_restart();
-        let changed: Vec<Command> = (model.iter())
-            .filter(|command| !self.written.contains(command))
-            .cloned()
-            .collect();
+        let model = self.model();
+        if model == self.written {
+            return;
+        }
+        let changed = model.changes(&self.written);
         let applied = if changed.is_empty() {
             Ok(())
         } else {
