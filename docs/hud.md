@@ -580,7 +580,7 @@ a question waits; and the field in white with a 1 px rule of `#7F9DB9`.
 A folder with a `glass` chat gets the glass card of the construct style:
 400 px wide, the title as a label, the prompt at 16 px, the detail in a
 well at 14 px in the mono family, the note, and Yes and No as key
-segments that hold the key line, `Alt Y  Yes` and `Alt N  No`; its
+segments, which hold the keys of a question that takes one, `Alt Y  Yes` and `Alt N  No`; its
 hairline and glow are in the accent while it waits. It stands under the
 figure, and in an open chat 48 px below the top of the view. A question
 that names its helper (`name`) has the title "Question from NAME".
