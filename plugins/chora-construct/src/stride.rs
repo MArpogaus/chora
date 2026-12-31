@@ -91,6 +91,11 @@ impl Stride {
         self.released.get_or_insert(now);
     }
 
+    /// Whether the key is down longer than a tap: nobody types so.
+    pub fn walks(&self, now: Instant) -> bool {
+        now.duration_since(self.pressed).as_secs_f64() * 1000.0 > TAP_MS
+    }
+
     /// Releases a key that has been down longer than [`MAX_HOLD_MS`], as
     /// of the time that it passed.
     pub fn expire(&mut self, now: Instant) {

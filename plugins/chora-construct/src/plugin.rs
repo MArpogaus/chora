@@ -23,6 +23,10 @@ impl Plugin for Construct {
     /// ring and the names.
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
         let (held, typed) = (self.keys_with_pane(), self.typed_into());
+        let accepts = self.rt.accepts_injected();
+        if matches!(event, Event::PointerPressed { injected, .. } if !injected || accepts) {
+            self.strip_goes();
+        }
         self.on_event(event)?;
         let turned = held != self.keys_with_pane();
         if turned {

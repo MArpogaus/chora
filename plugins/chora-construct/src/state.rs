@@ -404,6 +404,72 @@ pub(crate) mod tests {
         assert_eq!(shown(&mut c), Some(crate::hints::Set::Walk));
     }
 
+    /// Two of two simulated users typed on after a window closed: another
+    /// one had the frame, their words walked the room, and the strip that
+    /// says so had gone after its 6 s. It stays until they walk on purpose,
+    /// click or go into a window.
+    #[test]
+    fn the_strip_of_the_walk_stays_while_a_person_may_type_into_nothing() {
+        let walk = Some(crate::hints::Set::Walk);
+        for (closes, ends) in [(true, "click"), (true, "arrow"), (false, "click")] {
+            let core = FakeCore::start().selecting();
+            core.outputs(json!([chora_kit::testing::output("test")]));
+            let tag = format!("state-stays-{closes}-{ends}");
+            let mut c = crate::lifecycle::tests::flavor(&core, &tag);
+            for surface in ["s1", "s2"] {
+                chora_kit::testing::surface(&core.model(), surface);
+                c.event(chora_kit::testing::created(surface, None)).unwrap();
+            }
+            let later = |c: &mut Construct| {
+                c.draw_hints().unwrap();
+                c.hints.until = Some(std::time::Instant::now());
+                c.draw_hints().unwrap();
+                c.hints.shown.clone().map(|(set, ..)| set)
+            };
+            assert_eq!(later(&mut c), None, "nobody typed yet");
+            if closes {
+                c.fly_in(0).unwrap();
+                c.land_now().unwrap();
+                c.draw_hints().unwrap();
+                core.model().lock().unwrap().scene.remove_surface("s1");
+                let surface = "s1".to_owned();
+                c.event(chora_scene::Event::SurfaceDestroyed { surface })
+                    .unwrap();
+                c.land_now().unwrap();
+            } else {
+                c.event(pressed("w", Some("w"))).unwrap();
+            }
+            assert_eq!(later(&mut c), walk, "closes: {closes}");
+            if ends == "arrow" {
+                c.event(pressed("Up", None)).unwrap();
+            } else {
+                c.event(chora_scene::Event::PointerPressed {
+                    node: crate::LOOK.into(),
+                    button: 272,
+                    position: [640.0, 40.0],
+                    local: [640.0, 40.0],
+                    modifiers: Vec::new(),
+                    injected: false,
+                })
+                .unwrap();
+            }
+            assert_eq!(later(&mut c), None, "closes: {closes}, {ends}");
+        }
+    }
+
+    /// A key of the person on the walk.
+    fn pressed(key: &str, text: Option<&str>) -> chora_scene::Event {
+        chora_scene::Event::NodeKey {
+            node: crate::LOOK.into(),
+            key: key.into(),
+            state: crate::PressState::Pressed,
+            modifiers: Vec::new(),
+            text: text.map(Into::into),
+            code: 0,
+            injected: false,
+        }
+    }
+
     /// A sheet over the pane under the pointer moves the glow to no other
     /// pane: the keys go to the sheet.
     #[test]

@@ -1552,7 +1552,10 @@ gave the keyboard has it where its pane stands, as long as it has it,
 pane or a face of the cube, `Alt Esc Step back` and `Super F1 All keys`,
 for 3 seconds from the start of the fly-in, then as the resting chip
 in the lifted glass, so a click always finds the way out and the key
-list (co-42, co-76);
+list (co-42, co-76). The hints of the walk stay longer after a window of
+the construct closed, and after typed letters, while a pane is ahead: a
+person may mean to type into a window. They stay until the person clicks,
+walks with an arrow or a held key, or goes into a window. The other sets:
 stood back from a cube, `Ctrl Alt ← Turn left`, `Return Step in` and
 `Turn right Ctrl Alt →`, whose hints are the chips of the cube, and
 `Esc Close`; and while all windows show at once, `Return Fly in`,
