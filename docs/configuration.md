@@ -2280,7 +2280,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   an error. `chora-tiling` looks 4 seconds after a screen came whether waybar
   has a panel there, or once waybar ran for 10 seconds; without one it sends
   `SIGRTMIN+6` to `waybar.sh`, which ends that waybar and starts the next,
-  once for each screen that comes. A panel that does not run stays away.
+  once for each screen that comes. It does so as well when a screen goes, since
+  waybar can hang then. A panel that does not run stays away.
 - **The theme**: `appearance.dark` of the [System settings](#system-settings)
   picks the palette: `true` Ink, `false` Paper. Unset, the default, the look
   asks the desktop for its colour scheme (`org.freedesktop.appearance`

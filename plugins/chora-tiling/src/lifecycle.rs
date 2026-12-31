@@ -31,6 +31,9 @@ impl Tiling {
             }
             Event::OutputRemoved { name } => {
                 self.bar_room.forget(name);
+                if self.wm.outputs.iter().any(|output| output.name == *name) {
+                    self.renew_bar();
+                }
                 self.wm.remove_output(name);
             }
             _ => {}

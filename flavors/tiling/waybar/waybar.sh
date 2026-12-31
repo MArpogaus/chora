@@ -9,7 +9,7 @@
 # ends, and passes SIGUSR2, the reload of the unit, on to waybar. When the
 # configuration changed, as with the hours of the clock, it starts waybar
 # again instead: a waybar that reads it again keeps each value that it had.
-# A SIGRTMIN+6, which chora-tiling sends when a screen that came has no
+# A SIGRTMIN+6, which chora-tiling sends when a screen goes, or one that came has no
 # panel, ends a waybar that hangs and starts the next.
 # Without an answer of tiling within 10 seconds, the panel shows on every
 # output, with a line on stderr. jq is needed.
