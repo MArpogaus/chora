@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use chora_kit::{
     runtime::Plugin as _,
-    testing::{FakeCore, created, surface},
+    testing::{FakeCore, created, focus_changed, surface},
 };
 use chora_scene::{Command, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, ipc::PressState};
 use serde_json::{Value, json};
@@ -670,4 +670,33 @@ fn a_full_screen_on_another_screen_leaves_the_page_from_before() {
     .unwrap();
     assert_eq!(pages(&mc)[0], terminal.as_deref());
     assert_eq!(focused(&core).as_deref(), Some("s2"));
+}
+
+/// A person closed the film on the other screen and typed on: the words went
+/// to a page without a program, while the letter was in front of them. One
+/// who worked on a page there before the film goes back to that page.
+#[test]
+fn a_program_that_ends_gives_the_keys_back_to_the_window_before_it() {
+    for (tag, letter_before) in [("back-letter", true), ("back-page", false)] {
+        let (mut mc, core, desk) = two(tag);
+        surface(&core.model(), "letter");
+        mc.event(created("letter", None)).unwrap();
+        desk.uses("side");
+        mc.follow_person().unwrap();
+        surface(&core.model(), "film");
+        mc.event(created("film", None)).unwrap();
+        let mut used = |surface| mc.event(focus_changed(surface)).unwrap();
+        used(Some("letter"));
+        if !letter_before {
+            used(None);
+        }
+        used(Some("film"));
+        used(None);
+        mc.event(Event::SurfaceDestroyed {
+            surface: "film".into(),
+        })
+        .unwrap();
+        let has = mc.focus.surface.as_deref() == Some("letter");
+        assert_eq!(has, letter_before, "{tag}: {:?}", mc.focus.surface);
+    }
 }

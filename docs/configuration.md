@@ -648,7 +648,9 @@ previous page skip those of the other screens, and a direct way to such a
 page, as a number or the overview, moves the keyboard to its screen. The keys
 act on the screen in use (`in_use` of [`output.list`](api.md#ipc-methods)): the
 one with the keyboard after a key, the one under the pointer after a click. A
-new window opens there. When a screen goes, its page stays in the list and
+new window opens there. When a window ends and its screen then shows a page
+without a program, the keyboard goes back to the window on another screen that
+had it before. When a screen goes, its page stays in the list and
 its program runs on, and the screen shows the page again as it comes back.
 While the main screen is away, the column stands on another one.
 
