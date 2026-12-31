@@ -75,3 +75,8 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 ## A late window and the keyboard (input, 12-31)
 - In xp, mc and construct (from the program list) any new window takes the keyboard from a person who types elsewhere, 4 s after its start as well as 13 s.
   tiling keeps it with the person on another tag. The core tells `asked: false` after 10 s or when the person typed on: the looks could follow it, one rule for all.
+
+## From the random walk of group 11 (outputs, 12-31: xp 1,960, tiling 2,150, mc 2,350, construct 1,516 steps)
+- xp lets a window shrink to 1 px of height (its title bar stays to grab).
+- construct: `shown` in `state.get` is false for a small pane at the side that a person sees and can click.
+- waybar hung once within 300 steps of docking; the watcher of group 12 brings the bar back.
