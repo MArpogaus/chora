@@ -40,6 +40,12 @@ case " \$* " in
     exit 0
     ;;
 esac
+case " \$* " in
+*" --counter "*)
+    echo "error: --counter: invalid option" >&2
+    exit 1
+    ;;
+esac
 prev=
 for arg in "\$@"; do
     if [ "\$prev" = --config ] && grep -q '^prompt=' "\$arg"; then

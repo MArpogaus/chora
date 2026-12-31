@@ -370,7 +370,8 @@ enum Asked {
 /// Shows the rows with `fuzzel --dmenu`. The exit code cannot tell a
 /// close from a failure (fuzzel exits 1 on Escape and on every error),
 /// so the stderr decides: a fuzzel that prints nothing and whose first
-/// line starting with "err:" (its log prefix, after trimming) is absent
+/// line starting with "err:" (its log prefix, after trimming) or "error:"
+/// (the prefix for an option that it does not know) is absent
 /// was closed by the person, whatever its exit code, a signal included;
 /// one with such a line failed, and the text after the prefix is why.
 /// A warning or info line alone is no failure. One that cannot start
@@ -402,7 +403,12 @@ fn ask(fuzzel: &[String], rows: &[String]) -> Asked {
         return Asked::Line(line);
     }
     let err = String::from_utf8_lossy(&out.stderr);
-    match err.lines().find_map(|l| l.trim().strip_prefix("err:")) {
+    let why = |line: &str| {
+        let line = line.trim();
+        let why = ["err:", "error:"].iter().find_map(|p| line.strip_prefix(p));
+        why.map(str::to_owned)
+    };
+    match err.lines().find_map(why) {
         Some(why) => Asked::Failed(without_position(why.trim()).to_owned()),
         None => Asked::Closed,
     }
@@ -1100,7 +1106,7 @@ mod tests {
     fn the_list_counts_its_rows_where_fuzzel_can() {
         let (_dir, mut fuzzel) = stand_in(
             "chora-launcher-count",
-            "case \" $* \" in *\" --counter \"*) echo ' err: no such option' >&2; exit 1;; esac; echo Screenshot",
+            "case \" $* \" in *\" --counter \"*) echo 'error: --counter: invalid option' >&2; exit 1;; esac; echo Screenshot",
         );
         assert_eq!(counting(fuzzel.clone()), fuzzel, "no config, no way back");
         fuzzel.extend(["--config".to_owned(), "/run/chora-mc/fuzzel.ini".to_owned()]);
