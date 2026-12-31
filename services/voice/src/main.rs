@@ -267,11 +267,7 @@ fn run(name: String, settings: settings::File<Config>) -> Result<(), String> {
     agent.keep_mute(&name, chora_scene::paths::runtime_subdir("chora-voice"));
     agent.warm();
     agent.net.spawn(quit_on_signal(tx.clone()));
-    agent.mic = Some(Mic::start(
-        config.capture_cmd,
-        Analyzer::new(vad),
-        tx.clone(),
-    ));
+    agent.listen(vad);
     let (emits, emitted) = mpsc::channel();
     agent.mc = Some(mc::start(&name, emits));
     client::start(name, settings, tx, emitted);
@@ -407,6 +403,14 @@ impl Agent {
         if let Err(e) = done {
             log::error(&format!("mute: {}: {e}", file.display()));
         }
+    }
+
+    /// Starts the mic. The agent is deaf until it knows that the session is
+    /// not locked.
+    fn listen(&mut self, vad: Vad) {
+        let _ = self.core.handle(Input::Locked(true));
+        let cmd = self.core.config().capture_cmd.clone();
+        self.mic = Some(Mic::start(cmd, Analyzer::new(vad), self.tx.clone()));
     }
 
     /// Lets the LLM read the prompt; tries again with the backoff of the

@@ -222,7 +222,7 @@ fn ask_key(
     let (answer, rx) = oneshot::channel();
     let config = config.localized();
     let _ = tx.send(Input::Agent(crate::agents::Event::Ask {
-        name: "settings".into(),
+        name: SETTINGS.into(),
         voice: config.voice.clone(),
         prompt: config.settings_question(patch),
         detail,
@@ -231,6 +231,9 @@ fn ask_key(
     }));
     Ok(rx)
 }
+
+/// The name of the agent itself in a question about a security setting.
+pub const SETTINGS: &str = "settings";
 
 /// A change of a security key that waits for the answer of the user.
 enum Waiting {
@@ -346,7 +349,13 @@ fn session(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut methods = exported_methods();
     methods.extend(settings::File::<Config>::methods());
-    let rt = Runtime::start(name, Vec::new(), &["client.disconnected"], methods)?;
+    let mut rt = Runtime::start(
+        name,
+        Vec::new(),
+        &["client.disconnected", "session.lock"],
+        methods,
+    )?;
+    let locked = locked(&mut rt)?;
     let mut client = Client {
         rt,
         settings,
@@ -357,6 +366,7 @@ fn session(
         waiting: None,
         scene: crate::scene_clock::SceneClock::default(),
     };
+    let _ = tx.send(Input::Locked(locked));
     let _ = tx.send(Input::Claimed(false));
     let (reply, _) = mpsc::channel();
     let _ = tx.send(Input::AgentCall("chat.gone".into(), json!({}), reply));
@@ -369,6 +379,19 @@ fn session(
     }
     let _ = tx.send(Input::PttUp);
     Ok(result?)
+}
+
+/// Whether the session is locked. An older core cannot say, and the agent
+/// listens there as it did.
+fn locked(rt: &mut Runtime<Key>) -> Result<bool, ClientError> {
+    match rt.conn.call::<_, Value>("session.state", Value::Null) {
+        Ok(state) => Ok(state["locked"] == true),
+        Err(ClientError::Rpc(e)) => {
+            crate::log::warn(&format!("the lock of the session is unknown: {e}"));
+            Ok(false)
+        }
+        Err(e) => Err(e),
+    }
 }
 
 /// Handles the events of chora and emits the events of the HUD until the
@@ -918,6 +941,9 @@ impl Plugin for Client {
 
     /// The core is gone only when the process ends.
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
+        if let Event::SessionLock { locked } = event {
+            let _ = self.tx.send(Input::Locked(locked));
+        }
         if let Event::ClientDisconnected { name } = &event {
             if self.claims.0.values().any(|c| c == name) {
                 let _ = self.tx.send(Input::Claimed(self.claims.gone(name)));
@@ -973,10 +999,11 @@ impl Plugin for Client {
             }
             "mute" => {
                 let Mute { mic, speaker } = runtime::params(params)?;
-                if mic == Some(false) {
+                let record = self.ask(Call::Mute { mic, speaker })?;
+                if mic == Some(false) && record["locked"] != true {
                     audio::open_source();
                 }
-                Call::Mute { mic, speaker }
+                return Ok(record);
             }
             _ => return Err(RpcError::method_not_found(method)),
         };
@@ -996,7 +1023,7 @@ impl Plugin for Client {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{Key, PressState, key_input};
+    use super::{Key, Plugin, PressState, key_input};
 
     use chora_scene::ipc::{ClientError, ExportMethod, RpcError};
     use serde_json::{Value, json};
@@ -1279,6 +1306,21 @@ mod tests {
             scene: crate::scene_clock::SceneClock::default(),
         };
         (client, rx, returned, dir)
+    }
+
+    /// An agent that starts at a locked screen knows it before it hears
+    /// anything; an older core cannot say, and the agent listens as it did.
+    #[test]
+    fn the_agent_reads_the_lock_at_the_connect_and_hears_of_its_changes() {
+        let core = chora_kit::testing::FakeCore::start();
+        core.respond(|method, _| (method == "session.state").then(|| json!({"locked": true})));
+        let (mut client, rx, ..) = held_client(&core);
+        assert!(super::locked(&mut client.rt).unwrap());
+        let unlock = chora_scene::Event::SessionLock { locked: false };
+        Plugin::event(&mut client, unlock).unwrap();
+        assert!(matches!(rx.try_recv(), Ok(Input::Locked(false))));
+        core.refuse_next("session.state");
+        assert!(!super::locked(&mut client.rt).unwrap());
     }
 
     /// Any client can hold the confirm keys before a question comes. The
