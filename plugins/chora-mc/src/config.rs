@@ -25,6 +25,9 @@ const NEEDED: [&str; 8] = [
     "hud",
     "label",
 ];
+/// The contents of 0.9.0-rc.3 that are none any more: the notices, the urgent
+/// ones and the questions stand in the margin without a rule.
+const GONE: [&str; 3] = ["notify", "urgent", "confirm"];
 /// The most styles that one style can build on, in a row.
 const MAX_DEPTH: usize = 8;
 
@@ -527,6 +530,42 @@ impl Settings for Config {
         Some(&mut self.common.system)
     }
 
+    /// A list of the file replaces the one of the default, so one of an
+    /// earlier version lacks what mc draws with today: the default gives it.
+    fn refuse(&mut self) -> Vec<String> {
+        let Ok(default) = serde_saphyr::from_str::<Self>(DEFAULT) else {
+            return Vec::new();
+        };
+        for (name, style) in default.styles {
+            if NEEDED.contains(&name.as_str()) {
+                self.styles.entry(name).or_insert(style);
+            }
+        }
+        let mut warnings = Vec::new();
+        let presets = self.presets.values_mut().map(|preset| &mut preset.rules);
+        for rules in presets.chain([&mut self.rules]) {
+            rules.retain(|rule| {
+                let name = rule.content.as_deref().unwrap_or_default();
+                let gone = GONE.contains(&name) && !self.contents.contains_key(name);
+                if gone {
+                    warnings.push(format!("chora-mc: a rule for {name} is dropped: {name} stands in the margin without one"));
+                } else if let Some(content) = default.contents.get(name) {
+                    (self.contents.entry(name.to_owned())).or_insert_with(|| content.clone());
+                }
+                !gone
+            });
+        }
+        let contents = &self.contents;
+        warnings.extend(self.common.drop_unfit("chora-mc", |_, action| {
+            let Action::Look(Look::Solo { content, .. }) = action else {
+                return None;
+            };
+            (GONE.contains(&content.as_str()) && !contents.contains_key(content))
+                .then(|| format!("{content} stands in the margin"))
+        }));
+        warnings
+    }
+
     /// Both themes, so that a switch of the theme cannot fail.
     /// Two spellings of one key would lose one grab at runtime.
     fn check(&self) -> Result<(), String> {
@@ -660,8 +699,9 @@ mod tests {
         }
     }
 
-    /// The plugin reads the style of the margin labels, so a file without
-    /// it is refused with a message instead of panicking the plugin.
+    /// The plugin reads the style of the margin labels, so settings
+    /// without it are refused instead of panicking the plugin; a file
+    /// without it takes the one of the default.
     #[test]
     fn a_styles_map_without_the_label_style_is_refused() {
         let mut config = parse::<Config>(DEFAULT).unwrap();
@@ -784,6 +824,20 @@ mod tests {
     #[test]
     fn one_binding_gives_the_same_system_action_in_every_look() {
         look::one_binding_gives_the_same_system_action::<Look>();
+    }
+
+    /// A person who updates from 0.9.0-rc.3 keeps the settings of its file.
+    #[test]
+    fn the_settings_file_of_0_9_0_rc_3_loads() {
+        let config: Config = chora_kit::testing::release_settings("chora-mc.yaml", DEFAULT);
+        assert_eq!(config.scale.base, 18.0, "as the file says");
+        let dir = chora_kit::testing::TempDir::new("chora-mc-solo");
+        let path = dir.path().join("mc.yaml");
+        let solo =
+            "scale: {base: 20}\nbindings:\n  Super+m: {solo: {content: notify, region: right}}\n";
+        std::fs::write(&path, solo).unwrap();
+        let file = chora_kit::settings::File::<Config>::load(path, DEFAULT).unwrap();
+        assert_eq!((file.broken(), file.value.scale.base), (None, 20.0));
     }
 
     /// A `settings.set` of a binding merges into the common settings that

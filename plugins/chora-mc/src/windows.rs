@@ -234,6 +234,48 @@ impl Mc {
         scene
     }
 
+    /// A program names itself: some do so only after their first window
+    /// came, as an office program after its splash screen. The page then has
+    /// the name that the list of programs shows.
+    pub(crate) fn app_named(
+        &mut self,
+        surface: &str,
+        app_id: Option<String>,
+    ) -> Result<(), ClientError> {
+        let Some(app_id) = app_id.filter(|id| self.app_ids.get(surface) != Some(id)) else {
+            return Ok(());
+        };
+        let title = chora_kit::desktop_entry::app_name(&self.programs, &app_id);
+        self.app_ids.insert(surface.into(), app_id);
+        let page = self.windows.iter().find(|(_, s)| *s == surface);
+        let ours =
+            |name: &&String| self.transient.contains(*name) && !self.dialogs.contains_key(surface);
+        let Some(name) = page.map(|(name, _)| name).filter(ours).cloned() else {
+            return Ok(());
+        };
+        let scene = self.scenes.get_mut(&name);
+        let Some(scene) = scene.filter(|s| title.is_some() && s.chapter.title != title) else {
+            return Ok(());
+        };
+        scene.chapter.title = title;
+        self.render()
+    }
+
+    /// A window that had the keyboard ended, and no program shows in its
+    /// place: the window on another screen that it took the keyboard from has
+    /// it again, as the words of the person belong there.
+    fn keys_back_from(&mut self, surface: &str) -> Result<(), ClientError> {
+        let Some([_, before]) = self.used_before.take_if(|[used, _]| used == surface) else {
+            return Ok(());
+        };
+        let program = (self.current.as_ref()).is_some_and(|name| self.windows.contains_key(name));
+        if program || self.chat.keys || !self.in_sight(&before) {
+            return Ok(());
+        }
+        let focus = self.focus.to(Some(before));
+        self.apply(vec![focus])
+    }
+
     /// Scene `name` has its window: an app that a restart counted as
     /// running waits no more, and the group of a scene of the settings
     /// notes the window for the next restart (rmsr1-1).
@@ -351,6 +393,7 @@ impl Mc {
         self.full.remove(surface);
         self.sizes.remove(surface);
         self.dialogs.remove(surface);
+        self.app_ids.remove(surface);
         if self.fitting.remove(surface).is_some() {
             return Ok(());
         }
@@ -380,6 +423,7 @@ impl Mc {
         };
         self.windows.remove(&name);
         self.leave(&name, true);
+        self.keys_back_from(surface)?;
         if !self.transient.contains(&name) {
             self.pids.remove(&name);
             self.launched.retain(|(n, _)| *n != name);
@@ -449,6 +493,32 @@ mod tests {
         assert_eq!(ends("s3"), "sheet");
         assert_eq!(ends("s2"), "letter");
         assert_eq!(ends("s1"), "agenda");
+    }
+
+    /// Writer names itself after its splash screen: the page of a letter was
+    /// called `Soffice` for as long as it was open.
+    #[test]
+    fn the_page_takes_the_name_that_a_program_gives_itself_later() {
+        let core = FakeCore::start().selecting();
+        let mut mc = testing::mc_on(&core, "late-name", [1280, 800]);
+        let data = chora_kit::testing::TempDir::new("late-name");
+        let menus = data.path().join("applications");
+        std::fs::create_dir_all(&menus).unwrap();
+        let entry = "[Desktop Entry]\nType=Application\nName=LibreOffice Writer\nExec=lowriter\n";
+        std::fs::write(menus.join("libreoffice-writer.desktop"), entry).unwrap();
+        mc.programs = vec![data.path().to_owned()];
+        surface(&core.model(), "s1");
+        mc.event(created_by("s1", "soffice", None, None)).unwrap();
+        let mut named = |app_id: &str| {
+            let changed = json!({"event": "surface.changed", "surface": "s1",
+                "app_id": app_id, "title": "Letter", "size": [800, 600]});
+            mc.event(serde_json::from_value(changed).unwrap()).unwrap();
+            mc.scenes["soffice"].chapter.title.clone()
+        };
+        assert_eq!(named("soffice").as_deref(), Some("Soffice"));
+        let name = Some("LibreOffice Writer");
+        assert_eq!(named("libreoffice-writer").as_deref(), name);
+        assert_eq!(named("unknown").as_deref(), name, "it has a name");
     }
 
     /// The script that every look runs: create, refused attach, reserved

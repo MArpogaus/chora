@@ -64,8 +64,8 @@ again and switches, and it reads the file at its start, so the value
 survives a restart. The values are in the settings that every look has
 (`Common` of the kit), which a look fills from the `settings.yaml` in the
 folder of its own file; no
-look has a `theme` key of its own, and the file of a look that names
-`theme` is refused. The voice agent
+look has a `theme` key of its own, and a `theme` in the file of a look
+is ignored ([Keys that moved](#keys-that-moved)). The voice agent
 changes it with the MCP tool `set_setting` after the person confirmed
 it ([Voice](voice.md)). `choractl get [KEY]` prints the settings. A
 value that is no JSON is a string, and `null` unsets a setting. An edit
@@ -201,8 +201,7 @@ are booleans, so `no` stays the string `no`.
 
 The plugins `chora-tiling`, `chora-xp`, `chora-notify`,
 `chora-assistant`, `chora-mc` and `chora-construct` and the service
-`chora-voice` read their settings file (D62) as strict YAML too. If the file does not parse or check, for example because an
-update removed a key, the plugin does not stop. It starts with its
+`chora-voice` read their settings file (D62) as strict YAML too. If the file does not parse or check, the plugin does not stop. It starts with its
 default settings, writes the error to its log and does not change the
 file. The four looks also show a notice with the file, the line and the key,
 which stays until you click it.
@@ -218,7 +217,8 @@ When the reload succeeds, the plugin applies the file and saves again. A
 `settings.reload` of a broken file keeps the running settings, returns
 the error and also stops the saves until the file is correct.
 
-A save also fails while the file has an edit that no `settings.reload`
+A save also fails for a file that you made read-only: the file stays, and
+a notice says it when you made the change on the screen. It also fails while the file has an edit that no `settings.reload`
 took, or one that the plugin could not apply. The change of the save
 applies, and the file keeps your edit. `chora-xp` shows a notice then. Call `settings.reload` to take the
 file as it is. Then make the change again, because it was not saved.
@@ -227,6 +227,24 @@ A key name that the core does not know, such as `Super+Enter` for
 `Super+Return`, does not break the file. The plugin starts without this
 binding and writes its name to the log. A change that brings another such
 key later fails.
+
+### Keys that moved
+
+A look reads past the few keys that an earlier version had, and applies
+the rest of the file. A notice names each with its new place, once for each
+version. The value does not move by itself. The old key stays in the file, also
+when the look saves, until you take it out.
+
+| Key | Now |
+|-----|-----|
+| `theme` of `chora-mc` and `chora-construct`, `look.theme` of `chora-tiling` | `appearance.dark` in `settings.yaml`, for every look |
+| `keys` of `chora-construct` | `bindings`; the keys of the old list do not apply |
+| `assistant` of `chora-xp` | `enabled` in `chora-assistant.yaml` |
+| `effects.cube` of `chora-xp` | none; xp has no cube of its own |
+| `voice_hud: true`, `false` or `own` | none; `enabled` in `chora-assistant.yaml` turns the helper off |
+
+A key with a typing error still breaks the file. An empty file, or one with
+only comments, has the default settings.
 
 ### An old list of keys
 
@@ -524,7 +542,7 @@ without motion.
 
 With `modifier: Super`, no `Super` chord that no binding uses reaches a
 program: `chora-tiling` grabs `Super+KEY`, `Super+Shift+KEY` and
-`Super+Ctrl+KEY` for the letters, the digits, the punctuation, `F1` to
+`Super+Ctrl+KEY` for the letters (also `ö` and `é`), the digits, the punctuation, `F1` to
 `F12`, the navigation keys and `Print`, and swallows the ones that the
 file does not bind, so `Super+q` types no `q` in a terminal. A swallowed
 chord shows the hint "Super+Q does nothing here. Super+? shows all
@@ -630,7 +648,9 @@ previous page skip those of the other screens, and a direct way to such a
 page, as a number or the overview, moves the keyboard to its screen. The keys
 act on the screen in use (`in_use` of [`output.list`](api.md#ipc-methods)): the
 one with the keyboard after a key, the one under the pointer after a click. A
-new window opens there. When a screen goes, its page stays in the list and
+new window opens there. When a window ends and its screen then shows a page
+without a program, the keyboard goes back to the window on another screen that
+had it before. When a screen goes, its page stays in the list and
 its program runs on, and the screen shows the page again as it comes back.
 While the main screen is away, the column stands on another one.
 
@@ -885,7 +905,8 @@ with `settings.reload`:
   the agent columns its pointer presses (see
   [Injected keys](#injected-keys)).
 - `voice_hud`: the only value is `host`, the HUD host `chora-assistant`
-  (see above); every other value is refused.
+  (see above). The old values `true`, `false` and `own` do nothing
+  ([Keys that moved](#keys-that-moved)); every other value is refused.
 - `states`: the states of `agent.set`, each with a `sign`, a `color` of
   the theme and an optional `label` for the agents scene. The default has
   `idle` ○, `listening` ◉, `thinking` ◌, `working` ●, `speaking` ◐,
@@ -1232,7 +1253,7 @@ The settings file is `~/.config/chora/chora-construct.yaml` (D62);
 | `effects` | `[]` | `[wobbly]`: a pane of an own window bends in 3D while the modifier drags it, and shakes until it settles, within about a second; the pane bows in depth where it trails the pointer, and its hairline, its glow, its mirror image and its shadow bend and move with it; the pane label hides while a pane moves |
 | `labels` | `true` | the names under the panes and the cube ([the pane label](#the-pane-label)). `false` hides them: a name shows only under the resting pointer and while a question is open. The key `Super+Shift+n`, its row in the key list and `labels.toggle` change it and save it |
 | `test_accept_injected_keys` | `false` | for tests only: the bindings, the keys of the window list and its pointer presses take the input of `input.inject` as the user's (see [Injected keys](#injected-keys)) |
-| `voice_hud` | `host` | `host`, the only value: the HUD host `chora-assistant`, which every flavor starts, draws the voice HUD and the questions with the folder `plugins/chora-construct/hud`, and the construct claims no indicator. Every other value is refused |
+| `voice_hud` | `host` | `host`, the only value: the HUD host `chora-assistant`, which every flavor starts, draws the voice HUD and the questions with the folder `plugins/chora-construct/hud`, and the construct claims no indicator. `true`, `false` and `own` of an earlier version are read past, every other value is refused |
 | `style` | see the file | the elements over the space: `unit`, `radius` and `glow` in logical pixels, the families `font` and `mono`, the `accent`, and per theme the colours `glass`, `edge`, `text`, `muted` and the alpha of the `glow` ([construct style guide](construct-style.md)); a colour below the contrast of rule 5 is an error |
 
 While a cube is open, the construct grabs `Ctrl+Alt+Left` and
@@ -2294,10 +2315,13 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   ```
 
 A copy of the directory in `~/.config/chora/flavors/tiling/` replaces it,
-also the configuration of waybar. The scripts of the folder `shared` still come from
-the package. `systemctl --user edit UNIT` changes a
-single unit. A user who enabled `waybar.service` of the waybar package
-gets a second panel; `systemctl --user disable waybar.service` ends it.
+also the configuration of waybar. The scripts of the folder `shared` still
+come from the package. A copy does not follow an update: one of 0.9.0-rc.3
+starts its old bar and no `chora-notify` and no `chora-assistant`. Compare
+it with the package after an update, or move it away. `systemctl --user edit
+UNIT` changes a single unit. A user who enabled `waybar.service` of the
+waybar package gets a second panel; `systemctl --user disable
+waybar.service` ends it.
 
 ### The XP flavor
 
@@ -2889,11 +2913,9 @@ that the file leaves out takes its default:
 | `test_accept_injected_keys` | `false` | for tests only: the bindings take the keys of `input.inject` as keys of the user (see [Injected keys](#injected-keys)) |
 | `session` | see above | the commands of `turn_off`, `restart`, `stand_by` and `log_off`; `null` for none |
 
-Migration: a `chora-xp.yaml` from before the split has the key `assistant`,
-which `chora-xp` now rejects as an unknown key, so that it starts with the
-default settings and logs the error with a hint. Move `assistant.enabled` to
-`chora-assistant.yaml` as `enabled`, and remove the key `assistant` from
-`chora-xp.yaml`. Then `settings.reload` or a restart applies the file.
+A `chora-xp.yaml` from before the split has the key `assistant`, which
+`chora-xp` reads past (see [Keys that moved](#keys-that-moved)). Write
+`assistant.enabled` to `chora-assistant.yaml` as `enabled`.
 
 `settings.set` merges its object into the settings (see
 [API](api.md#plugin-methods)), so a change of the wallpaper names only

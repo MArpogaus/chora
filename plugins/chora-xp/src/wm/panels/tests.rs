@@ -120,6 +120,21 @@ mod notices {
         assert_eq!(shown.lock().unwrap().len(), 1, "a saved one is silent");
     }
 
+    /// A setting of every look that is not saved is told once, by the kit.
+    #[test]
+    fn a_shared_choice_that_is_not_saved_is_told_once() {
+        let core = chora_kit::testing::FakeCore::start();
+        let mut wm = wm_on_kit_core(&core, "notice-shared-unsaved");
+        let shown = core.record(|method, params| {
+            (method == CALL).then(|| params["params"]["summary"].to_string())
+        });
+        let file = wm.settings.file().with_file_name("settings.yaml");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "grid: 3\n").unwrap();
+        wm.take_shared("appearance.dark", json!(true));
+        assert_eq!(shown.lock().unwrap().as_slice(), ["\"Setting not saved\""]);
+    }
+
     /// A finished program closes the message of its start, and a finished
     /// program without a message sends nothing.
     #[test]

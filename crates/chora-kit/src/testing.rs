@@ -499,6 +499,28 @@ pub fn set_system<P: crate::runtime::Plugin>(
     crate::runtime::dispatch(plugin, event).unwrap();
 }
 
+/// Loads the settings file of a look as the release 0.9.0-rc.3 shipped it,
+/// and each of its keys alone, as that release saved only what a person
+/// changed: whoever updates keeps theirs. Answers the settings of the whole.
+#[must_use]
+pub fn release_settings<S: crate::settings::Settings>(name: &str, default: &'static str) -> S {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/configs/0.9.0-rc.3")
+        .join(name);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let all: Value = serde_saphyr::from_str(&text).unwrap();
+    let dir = TempDir::new("release");
+    for (key, value) in all.as_object().unwrap() {
+        let alone = dir.path().join(name);
+        std::fs::write(&alone, json!({key: value}).to_string()).unwrap();
+        let file = crate::settings::File::<S>::load(alone, default).unwrap();
+        assert_eq!(file.broken(), None, "{key} alone");
+    }
+    let file = crate::settings::File::<S>::load(path, default).unwrap();
+    assert_eq!(file.broken(), None);
+    file.value
+}
+
 /// Whether the model has a node.
 pub fn has(model: &Model, id: &str) -> bool {
     model.lock().unwrap().scene.node(id).is_some()

@@ -329,7 +329,8 @@ impl Mc {
 
     /// The page of the window in use goes to the screen that it names for
     /// its full screen, when that is one of mc and the screen that it leaves
-    /// has another page to show, which starts no program.
+    /// has another page to show, the one from before if it can, which starts
+    /// no program.
     pub(crate) fn goes_to(&mut self, surface: &str, output: Option<&str>) {
         let screen = output.filter(|name| self.screens().any(|(o, _)| o.name == *name));
         let sent = self.focus.surface.as_deref() == Some(surface);
@@ -343,7 +344,8 @@ impl Mc {
             return;
         }
         let left = self.on(&from, |mc| {
-            let next = mc.free_page().filter(|next| !mc.starts_program(next));
+            let next = Some(mc.after(&page)).filter(|next| *next != page);
+            let next = next.filter(|next| !mc.elsewhere(next) && !mc.starts_program(next));
             next.map(|next| mc.show(&next, false))
         });
         let Some(left) = left else {
