@@ -83,5 +83,6 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - Group 19 = hold/g19 on 92147db12: 92a2f8c0f (Help of xp spoke of a cube that is not there). Films of group 18: all 153 stills looked at, no other fault.
 - mc, 14:37: swarm/mc-5 (five repairs) read and taken: 57aa01986..44ca34d5c, with 39caf21a1 of mine (ratchet). A drag from mc into tiling and xp by eye: asked.
 - services, 14:46: B and C read and taken into hold/g19 (a230efc93, b5b93ad39); the notices behind the lock ordered (last 01-01 12:00).
+- programs-space, 14:54: second wave done, replay of the second window and of GIMP when a SHA is there; rests.
 - long-runs, 14:49: nobody has the keyboard in construct (r69, r114 of seed 5031). Draft of the repair, not compiled yet: `drafts/keys-with-nobody.patch` on b5b93ad39.
   r114: a window of the space keeps the keyboard at a step into a face and ends there. r69: cause open; long-runs records and tries the steps live.
