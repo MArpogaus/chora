@@ -1151,6 +1151,44 @@ pub(crate) mod tests {
         }
     }
 
+    /// A late window that asks for full screen at once, or names its parent
+    /// and its size only with its first picture, takes nobody either.
+    #[test]
+    fn what_a_late_window_says_afterwards_takes_nobody() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "late-says");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.fly_into_window("s1").unwrap();
+        construct.land_now().unwrap();
+        construct.launched = Instant::now().checked_sub(Duration::from_secs(12));
+        surface(&core.model(), "s2");
+        let late = chora_kit::testing::created_by("s2", "slow", None, Some("t9"));
+        construct.event(late).unwrap();
+        core.model().lock().unwrap().focuses.clear();
+        let fills = Event::SurfaceRequested {
+            surface: "s2".into(),
+            request: SurfaceRequest::Fullscreen,
+            output: None,
+            asked: false,
+        };
+        let shows = Event::SurfaceChanged {
+            surface: "s2".into(),
+            app_id: Some("slow".into()),
+            title: None,
+            size: Some([300, 200]),
+            decoration: None,
+            parent: Some("s1".into()),
+            fixed: true,
+        };
+        for event in [fills, shows] {
+            construct.event(event).unwrap();
+            assert_eq!(construct.window_in_use().as_deref(), Some("s1"));
+        }
+        let sent = core.model().lock().unwrap().focuses.clone();
+        assert!(!sent.contains(&Some("s2".into())), "{sent:?}");
+    }
+
     /// The time of a program counts from its start, which the list tells,
     /// not from the opening of the list, and not from a later start.
     #[test]
