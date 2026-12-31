@@ -43,13 +43,13 @@ notes tight. Push back on contradictions.
 
 | Day | Work |
 |---|---|
-| 12-30, 12-31 | swarm: repairs drafted, read, taken in small groups, each through the whole CI to dev |
-| 01-01 | the three new things in; second wave of simulated users and real programs on the repaired code |
+| 12-30, 12-31 | swarm: repairs drafted, read, taken in small groups, each through the whole CI to dev. **Last draft of the first wave: 12-31 14:00 UTC** |
+| 01-01 | the three new things in; second wave of simulated users and real programs on the repaired code. **Last draft of all: 01-01 20:00 UTC**; after it only what loses work, windows, the keyboard or the session |
 | 01-02 | only repairs. Full CI, long runs, package, films, hand-over text (`reports/handover-01-03.md`) |
 | 01-03 | hand-over, nothing new |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
-After 3 January: text typed at a start, only if the ZBook shows it (`reports/design-typed-at-a-start.md`). Then `switch::Walk` (kit) and `Switcher` (xp stack) step and forget windows in the same way: one of them. Windows that made way for the cube go back when it closes (Runa); the seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. Panel and desktop turn neutral when a second look needs them.
+After 3 January: text typed at a start, only if the ZBook shows it (`reports/design-typed-at-a-start.md`). Then `switch::Walk` (kit) and `Switcher` (xp stack) step and forget windows in the same way: one of them. The seam in xp, `window.set`, the folder of the kit. A resized program shows its new size one frame before its look has drawn the frame (film of xp, 12-28): the core waits for the look, a few milliseconds at most. Panel and desktop turn neutral when a second look needs them.
 
 ## Decided by the session, to be told
 - "Structure first" covers what the owner gave no date (told 12-26). The voice agent hears and does nothing at a locked screen (12-31).

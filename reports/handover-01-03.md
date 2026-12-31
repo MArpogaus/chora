@@ -1,45 +1,52 @@
-# Hand-over, 3 January 2027 (draft of 12-30)
+# Hand-over, 3 January 2027 (draft of 12-31; numbers and films are filled in on 01-02)
 
 ## Where it stands
-- `dev` = 9f90837cf, frozen on 12-30 but for repairs. Its own CI is green: ci, gates (the five tours at 1920x1200 in them), pre-commit, docs.
-- Long runs of random use with this code, 35 to 40 minutes a look at the size of the ZBook: tiling 140, xp 119, construct 97, mc 104 rounds, none red.
-- The package (Fedora 44) installs on a clean system and starts all four looks.
-- Films from this code, recorded in Fedora: tiling 3:50, xp 4:59, construct 3:35, mc 2:22, one window through all looks 0:38. No red act, no
-  flash, no black frame. Sent on 12-30.
-- 28 simulated users in seventeen rounds. **None has said yet: from Monday on, every day.** Most of what decided them is repaired. Still
-  open: a view of all windows at once in construct (Emil; needs a design and your word).
-- Ivo, Runa, Jonas and Nora said no because text typed right after a start was lost. Measured on 12-30: a terminal takes the letters 40 to
-  120 ms after the key (construct with windows open: 270 ms), a GTK window after 200 ms. Their tool typed whole words at once, sooner than
-  a hand. It stays real for programs that open slowly. Design ready, nothing built: `reports/design-typed-at-a-start.md`.
+- `dev`: groups of repairs from the review of 12-30 (65 faults) and from the test sessions, each through the whole CI. SHA on 01-02.
+- Built on your word of 12-30: a second screen in construct and mc, all windows of construct at once (`Super+w`), the row "Text size", the
+  four font files of mc in the package.
+- Long runs, package on a clean system, films: from the last code, on 01-02.
+- Simulated users: Una yes with one reservation, Beatrix, Paul and Tomas "not yet, but close" (Tomas with two screens; with one: not yet), Jon, Rolf, Ben, Hanna
+  and Vera not yet. The points of Rolf, Ben and Hanna are repaired; the second wave on 01-01 says whether that is enough.
 - Not tested by anyone: a real screen, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
 
 ## First: the ZBook
-1. In the clone, on `dev`: `git pull`. Move a stale vendor folder away: `mv vendor vendor.old; mv .cargo/config.toml .cargo/config.toml.old`.
-2. In a Fedora 44 toolbox: `sudo dnf install $(grep -vxE 'cargo|clippy|rust' dist/fedora-build-requires.txt)`, then `cargo build --release`.
+1. Before the update: `cp -a ~/.config/chora ~/.config/chora-rc3`, then move `~/.config/chora/flavors` away. Remove mako if it is there only for chora.
+2. Package (Fedora 44): `dnf install` of the file is an update, `sudo dnf downgrade` goes back. From source, in the clone on `dev`: `git pull`; `mv vendor
+   vendor.old; mv .cargo/config.toml .cargo/config.toml.old`; in a Fedora 44 toolbox `sudo dnf install $(grep -vxE 'cargo|clippy|rust'
+   dist/fedora-build-requires.txt)`; `cargo build --release`.
 3. In each look, hands off: `tests/live-check.py`. The four tables tell what is slow there.
 4. Start a terminal and the browser and type at once: does a letter get lost? This decides whether January begins with it.
-5. By hand: the microphone key and both brightness keys, "Open" in a program (does the dialog float?), closing the lid, a second screen.
+5. By hand: close the lid (alone; docked; at login), pull the monitor with the lid closed, suspend on one monitor and resume on another, `Ctrl+Alt+F3` and
+   back (no stuck key), do the windows return after the dock, `loginctl lock-session`, the microphone and brightness keys, "Open" in a program.
 
-Start with **tiling**: it has the shared window code and the most rounds of users behind it.
+Start with **tiling**: it has the shared window code and the most rounds of users behind it. Leave the voice agent off unless the note says that its
+repair for the locked screen is on `dev`.
 
 ## What will annoy first
 - Typing before the window of a slow program (browser, office) is there: the letters land in the old one. Wait for the window.
-- A second screen is black in construct and mc. tiling and xp use both.
-- Window titles say "foot" where the lists say "Foot (Terminal)".
+- A file manager, an editor with a window and an agenda are not in the package: install them by hand.
+- One keyboard layout for all keyboards; a change of it needs a new login.
+- Windows of GTK programs keep their own text size. xp speaks English in a German session.
 - The notice of a screenshot is gone after 6 to 10 seconds.
-- A tile that grows in tiling shows its old picture beside the new one for about 0.3 s. Meant (12-24), but look at it on a real screen.
-- The rest: open list in `PLAN.md`.
+- `display.scales` goes by the name of the connector, not by the monitor.
+- An older chora refuses a `settings.yaml` with `display:` or `text_size`; a saved setting drops the comments of the file.
+- The rest: open list in `PLAN.md`, `tools/swarm/findings/january.md`.
+
+## Decided by the session, tell me if it is wrong
+- The voice agent hears nothing and does nothing at a locked screen.
+- In construct a window always gets a pane; "No room in view" is only for the overlay.
+- Retired keys of rc.3 are ignored and named in a notice.
 
 ## Questions, answers wanted
-1. Construct and mc leave a second screen black: fine for now?
-2. The font of mc pulls 330 MB into the package. Ship its four files instead (under 1 MB, the licence allows it)? Recommended.
-3. Nothing in a face of the cube says how to get out. Four seconds of "Alt+Esc Step back" on entering? Recommended.
-4. The voice agent listens from login on. Or asleep until its name or its key?
-5. My Computer opens nothing without a file manager. Does the package recommend Thunar?
-6. Does the daily judge go on after today?
+1. Nothing in a face of the cube says how to get out. Four seconds of "Alt+Esc Step back" on entering? Recommended.
+2. The voice agent listens from login on, once you switched it on. Or asleep until its name or its key? A mute does not hold over a logout.
+3. Construct: a full-screen window shows no way out to other programs. A small sign at the edge?
+4. Construct: a click on a window always goes into it? Two users expected that.
+5. `docs/rig.md` describes `tools/rig`, which is in no commit. Delete the page?
+6. Does the daily judge go on?
 
 ## January, in this order
 1. What the four tables of the ZBook show as slow.
-2. Text typed while a program starts goes to its window, if step 4 on the ZBook loses letters.
+2. Text typed while a program starts goes to its window, if step 4 on the ZBook loses letters (`reports/design-typed-at-a-start.md`).
 3. Structure (decided 12-26): the stacking seam inside xp, one command for windows in every look (`window.set`), the kit in its own folder.
-4. Windows that made way for the cube go back when it closes.
+4. `tools/swarm/findings/january.md`.

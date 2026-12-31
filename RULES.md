@@ -29,7 +29,8 @@ Sources: `archive/pm/STRATEGY.md` (log of rounds, verbatim orders), `archive/pm/
   A dialog holds everything up: it opens only when the owner has just written, or no other work is left. Until then the question waits in
   PLAN.md and work goes on (judge, 12-28: a dialog stood open for 15 hours).
 - **Budget:** think before spending. sensible models and effort, workflows of agents where needed (12-24). Session: Opus high to judge,
-  Sonnet medium to search, simulated users on Opus medium, two of them at a time, under ten agents.
+  Sonnet medium to search, simulated users on Opus medium, two of them at a time, under ten agents
+  in this session; the swarm of 12-30 has sessions of its own, with one helper each.
 
 ## 2. Architecture
 - "Core" means only the program `chora` and its API `chora-scene`; no window manager code there (12-26). It has no policy and only a safety layer. Everything else is a plugin with its own process.

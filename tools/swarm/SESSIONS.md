@@ -9,9 +9,9 @@ rest `session_016iS3kLvLTUdEjvzUTtC8Du`, desk `session_016iS3kQK9ygWpzrUACLzcZS`
 Test (report by message, no branch): tiling-day `session_016iS3kPkPFmgnNqLFZgbLFi`, programs-flat `session_016iS3kNrMA2EbEJccZvyTec`, programs-space `session_016iS3kN7jq9c4oL9HfmUMHQ`,
 faults `session_016iS3kPwbSiVwDhD9HG54xp`, install `session_016iS3kQixxazyaAPM8KpFdY`, long-runs `session_016iS3kMGFmrevDXu8NNRnNm`, clients `session_016iS3kLL2wvsXCtScuZKFUQ`,
 scale `session_016iS3kPAgTtgyqeGeJPCYdS`, agents-api `session_016iS3kMA2DoDtuQAgViT9gh`, performance `session_016iS3kMpiQCLr5LdjTnwhgw`.
-Not started, for the repaired code: xp-day, construct-day, mc-day.
+The day in xp and in construct is done by their repair sessions (construct: Tomas, 12-31); mc-day follows on the repaired code.
 
-How a draft gets in: fetch `swarm/AREA`, read every commit whole, cherry-pick onto the session branch in small groups, its tests and gates here, CI, `tools/to_dev.sh`.
+How a draft gets in: fetch `swarm/AREA`, read every commit whole, tests and docs too (check: `unread.py RANGE`, lists each line that no tool result showed), cherry-pick onto the session branch in small groups, its tests and gates here, CI, `tools/to_dev.sh`.
 Order: session and ipc (lock), input, render with tiling, outputs, xp, construct, mc, services, then text-size, the second screens.
 At the end: archive the sessions, delete the branches `swarm/*` (owner's yes of 12-30 covers these branches only).
 
@@ -45,3 +45,14 @@ New areas since 22:46, faults only: render: one draw list per frame; outputs: a 
 session: each sentence of the docs tried; services: a day with the agent; tiling: replay of Beatrix and Una. Left out for good: clipboard d914d746, c4e8f22b.
 Some sessions may push only their first branch: they merge the base into it, without force.
 For the live check of the owner: two screens with printing windows (space-two: +71 % per frame against a black second screen; shaders went once with the normal frame limit).
+
+## What was taken without being read whole (judge, 12-31)
+"Every commit whole" was not true until 12-31 04:50 UTC. Of 386 commits after 9f90837cf, up to the draft of group 12, 120 had lines that this session
+never saw: 2,232 lines, most of them tests and docs, cut at the limit of the output or left out by a filter. All were read on 12-31 before the
+next push to dev; no fault in them. The largest: e42a1a2b4 (298 lines, mc on two screens), c85eab36a (208, all windows), ae11de051 (114, docs), 8e10fa735
+(110, gate for two screens), 8e8cf9b03 (nesting), 30925affd (87, old voice settings), c23d69c2a (81, gate of mc), 1d424dbf7 (72), f83298bb9 (73, docs).
+The branch of the text size (group 12) was read without its tests and docs too; that is still to do, before it is taken.
+
+On dev already (63 commits, 470 lines): a55084f6c a867bc3fb 94e729bd2 679cef248 cae6d06dc 6fbb6118d eb49f488e 62682ff0a 40ad1c7a4 f8324cd8f 1c85b8994 989aa0011 ee7266b9b 887efb4ea fe286e128 a59b89000 761958721 3187e9689 e37437fa0 b353b0597 f23dd4417 db5f2126e 3799157c6 121a1a8d3 aa3ddd0eb 1d424dbf7 759c9a7d0 c36b00671 d4cd0617b aa5c4b873 fbf143dce d7f1a142e bc38ca945 a5b2e6ca3 aeee8bafa 72c6a0943 decf7a5e9 2fe13b02b 421958194 898e7c81c 65dab0a2f e3e716fa0 44f9280a8 10bb4453a 98a46b0bc e03ba05b2 bf2c2f1e2 69770347b 4c246a608 d2c996036 a1d9171fe 4fffd3695 a6efb7f6a 69cecc0c3 bb6cb2114 dc100c7ae 023179577 9f59b067d eadbf2388 0810a5331 5b353f34c 2d46217bb 8e8cf9b03.
+
+In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3491 0f1d09ef0 225ee16dd df21d554e ecddbe528 55914ecb5 2d3bc7fc9 6ac77664c f83298bb9 ae11de051 9bd700f4e 558a86860 30925affd fb9cd14b8 c89253083 99dc7ea46 04a2c2e36 1691e04e4 a4c998c50 3c33bcb3c 592b5b791 8b1e633bb f218cc963 4d04147e8 367236244 c55a21c9d fe05a5f00 d6de585e7 0e59baa5d 7f825e11a 37a95c4dd df4759d70 381a54fb5 81d814cde ef6c65306 f8ce29c0b 616e01ac4 c85eab36a 3dd1de08b 083562168 c20ad7e27 fdae7b721 50813f87f c399e2ea3 92c78535e c23d69c2a e42a1a2b4 8e10fa735 510848eff 36069aa32 742d74f0a aa37b02aa.

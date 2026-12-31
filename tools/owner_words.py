@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 FOREIGN = re.compile(r"<task-notification>|<agent-message|<system-reminder>|^\[SYSTEM|continued from a previous conversation|^Tool loaded|^Caveat:")
-ANSWERS = "Your questions have been answered"
+ANSWERS = ("Your questions have been answered", "The user answered:")
 
 
 def texts(content):
@@ -20,7 +20,7 @@ def texts(content):
         if part.get("type") == "text":
             out.append(part["text"])
         elif part.get("type") == "tool_result":
-            out += [t for t in texts(part.get("content")) if ANSWERS in t]
+            out += [t for t in texts(part.get("content")) if t.lstrip().startswith(ANSWERS)]
     return out
 
 
