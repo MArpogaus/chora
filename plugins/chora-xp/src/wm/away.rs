@@ -61,19 +61,27 @@ impl Wm {
             .collect()
     }
 
-    /// Moves dialogs by an offset, and into the new area of their output.
+    /// Moves dialogs by an offset, and into the new area of their output,
+    /// to which Help fits its height.
     pub(super) fn keep_dialogs_inside(
         &mut self,
         groups: &[String],
         area: Rect,
         by: [i32; 2],
     ) -> Vec<Command> {
+        let zoom = self.zoom();
         let away = self.away.iter_mut().map(|a| &mut a.panel);
-        let dialogs = self.panels.iter_mut().chain(away).map(Panel::window);
-        dialogs
-            .filter(|d| groups.contains(&d.group()))
-            .flat_map(|d| d.keep_inside(area, by))
-            .collect()
+        let mut commands = Vec::new();
+        for panel in self.panels.iter_mut().chain(away) {
+            if !groups.contains(&panel.window_ref().group()) {
+                continue;
+            }
+            if let Panel::Help(help) = panel {
+                commands.extend(help.refit(&mut self.theme, zoom, area));
+            }
+            commands.extend(panel.window().keep_inside(area, by));
+        }
+        commands
     }
 
     /// Puts dialogs on the desktop that shows, as they are now: the time, the
@@ -113,6 +121,34 @@ mod tests {
     use super::super::HELP_TASK;
     use super::super::tests::wm_on_kit_core;
     use super::*;
+
+    /// The scale of the output grows while Help is open: all of Help stays
+    /// above the taskbar, and has its height again when the scale goes back.
+    #[test]
+    fn help_fits_its_height_to_an_output_that_changes() {
+        let core = chora_kit::testing::FakeCore::start().selecting();
+        let mut output = crate::wm::tests_moved::fake_output();
+        output.size = [1920, 1200];
+        output.work_area = [0, 0, 1920, 1200];
+        output.default_work_area = output.work_area;
+        core.outputs(serde_json::json!([output]));
+        let mut wm = wm_on_kit_core(&core, "help-scale");
+        let commands = wm.open_help(crate::help::KEYBOARD, None);
+        wm.apply(commands).unwrap();
+        let tall = wm.panels[0].window_ref().frame()[3];
+        assert!(tall > 770, "{tall}");
+        for (size, fits) in [([1280, 800], 770), ([1920, 1200], tall)] {
+            output.size = size;
+            output.work_area = [0, 0, size[0], size[1]];
+            output.default_work_area = output.work_area;
+            let commands = wm.output_changed(&output);
+            wm.apply(commands).unwrap();
+            let [_, y, _, h] = wm.panels[0].window_ref().frame();
+            assert!(y >= 0 && y + h <= size[1] - 30, "{size:?}: {y} {h}");
+            assert!(h <= fits && h > 600, "{size:?}: {h}");
+        }
+        assert_eq!(wm.panels[0].window_ref().frame()[3], tall);
+    }
 
     /// The round of simulated users of 12-25: Taskbar Properties followed to
     /// another desktop and lay over the window that opened there, with no

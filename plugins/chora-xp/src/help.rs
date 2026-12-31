@@ -316,6 +316,21 @@ impl HelpDialog {
         }
     }
 
+    /// Takes the height for another work area, as when the scale of the
+    /// output grows: every row stays in reach above the taskbar.
+    pub fn refit(&mut self, theme: &mut Theme, zoom: f64, area: Rect) -> Vec<chora_scene::Command> {
+        let [x, y, w, h] = area;
+        let units = |side| chora_kit::zoom::units(side, zoom);
+        let fitted = fit(&self.rows, [x, y, units(w), units(h)]);
+        if fitted == (self.size, self.row) {
+            return Vec::new();
+        }
+        (self.size, self.row) = fitted;
+        self.top = self.top.min(self.max_top());
+        let page = self.page(theme);
+        self.dialog.resize(theme, self.size, page, (zoom, area))
+    }
+
     fn height_of(&self, item: Item) -> i32 {
         match item {
             Item::Group(_) => gap(self.row) + GROUP_ROW,
