@@ -10,6 +10,8 @@ use crate::{
 use chora_kit::wm::{lodging::Lodging, resize::Edges};
 use chora_scene::{Command, Mesh, PropsUpdate, ToplevelState, Transform};
 
+use serde::{Deserialize, Serialize};
+
 /// How far beyond its frame a window still takes a press on an edge, the
 /// only grip of a window that draws its own frame.
 pub const GRIP: i32 = 6;
@@ -46,7 +48,7 @@ pub fn edges_at([x, y, w, h]: Rect, inside: i32, point: [f64; 2]) -> Option<Edge
 }
 
 /// The full screen of a window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Fullscreen {
     /// The output that it fills.
     area: Rect,
@@ -56,7 +58,7 @@ pub struct Fullscreen {
 }
 
 /// The place of a window on a screen.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Seat {
     /// The name of the output.
     pub screen: String,

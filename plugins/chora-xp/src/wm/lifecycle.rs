@@ -199,11 +199,14 @@ mod tests {
         testing::{
             FakeCore, Model, Script, Subject, created, focus_changed, owner, phases, surface,
         },
+        wm::lodging::Lodging,
     };
-    use chora_scene::{Command, Event, NodeKind, PropsUpdate, ROOT, SurfaceInfo};
+    use chora_scene::{
+        Command, Event, NodeKind, OutputInfo, PropsUpdate, ROOT, SurfaceInfo, SurfaceRequest,
+    };
     use serde_json::Value;
 
-    use crate::wm::{NAME, Wm, tests::wm_on_kit_core};
+    use crate::wm::{NAME, Wm, tests::wm_on_kit_core, tests_moved::fake_output};
 
     /// xp under the script of the life of a window.
     struct Driven<'a>(&'a mut Wm);
@@ -515,6 +518,170 @@ mod tests {
         assert_eq!(at("s3"), [500, 200]);
         assert!(xp.windows[xp.index("s2").unwrap()].minimized);
         assert_eq!(xp.desktop, 1, "the desktop of the root group");
+    }
+
+    /// xp ends without a word, as on `kill -KILL`, and starts again: each
+    /// window is on its screen and its desktop, at its place, maximized, on the
+    /// full screen or minimized as before, in the same order, and one whose
+    /// screen is away still goes home when that is back.
+    #[test]
+    fn a_crash_leaves_every_window_where_it_was() {
+        let core = FakeCore::start().selecting();
+        let far = OutputInfo {
+            name: "Y".into(),
+            position: [1280, 0],
+            work_area: [1280, 0, 1280, 800],
+            default_work_area: [1280, 0, 1280, 800],
+            ..fake_output()
+        };
+        core.outputs(serde_json::json!([fake_output(), far]));
+        let mut xp = wm_on_kit_core(&core, "crash");
+        let marks = |core: &FakeCore| {
+            let marked = "meta:xp=window".parse().unwrap();
+            core.model().lock().unwrap().scene.query(&marked).len()
+        };
+        for id in ["s1", "s2", "s3", "s4", "s5"] {
+            mapped(&core.model(), id);
+            xp.event(created(id, None)).unwrap();
+        }
+        let at = |xp: &Wm, id: &str| xp.index(id).unwrap();
+        for (id, pos) in [("s1", [1500, 90]), ("s2", [1600, 50]), ("s3", [1700, 70])] {
+            let i = at(&xp, id);
+            xp.windows[i].pos = pos;
+        }
+        xp.toggle_maximize("s2");
+        xp.request("s3", SurfaceRequest::Fullscreen);
+        xp.minimize("s4");
+        let s5 = at(&xp, "s5");
+        xp.windows[s5].desktop = 2;
+        let lodger = at(&xp, "s1");
+        let seat = xp.windows[lodger].seat("Z", [2560, 0, 1280, 800]);
+        let spot = xp.windows[lodger].spot();
+        Lodging::lodge(&mut xp.windows[lodger].away, seat, &spot, spot);
+        mapped(&core.model(), "s6");
+        xp.event(created("s6", None)).unwrap();
+        let s6 = at(&xp, "s6");
+        xp.windows[s6].size = None;
+        xp.windows[s6].pos = [1280, 0];
+        xp.windows[s6].fill([1280, 0, 1280, 800]);
+        xp.activate("s1");
+        let marked = marks(&core);
+        xp.tell_parts();
+        assert_eq!((marks(&core), marked), (6, 6), "the mark of a window stays");
+        let told = |xp: &Wm| -> Vec<_> {
+            let windows = xp.windows.iter();
+            windows
+                .map(|w| {
+                    let place = (w.rect(), w.restore, w.fullscreen, w.away.clone());
+                    (w.surface.clone(), place, w.minimized, w.desktop)
+                })
+                .collect()
+        };
+        let before = (told(&xp), xp.opened.clone());
+        drop(xp);
+        let again = wm_on_kit_core(&core, "crash-again");
+        assert_eq!((told(&again), again.opened.clone()), before);
+    }
+
+    /// A crash while the windows float, hidden in their groups, or while a
+    /// window lodges whose screen then comes back: the windows show, and at
+    /// home.
+    #[test]
+    fn a_crash_leaves_no_window_hidden_or_away() {
+        let core = FakeCore::start().selecting();
+        let face = OutputInfo {
+            is_virtual: Some(true),
+            ..fake_output()
+        };
+        core.outputs(serde_json::json!([face]));
+        let mut xp = wm_on_kit_core(&core, "crash-floats");
+        mapped(&core.model(), "s1");
+        xp.event(created("s1", None)).unwrap();
+        let home = [600, 300];
+        xp.windows[0].pos = home;
+        let seat = xp.windows[0].seat("X", xp.work_area());
+        xp.windows[0].pos = [40, 40];
+        let spot = xp.windows[0].spot();
+        Lodging::lodge(&mut xp.windows[0].away, seat, &spot, spot);
+        xp.method(
+            "windows.float",
+            serde_json::json!({"output": "X", "on": true}),
+        )
+        .unwrap();
+        let opacity = || {
+            let model = core.model();
+            let model = model.lock().unwrap();
+            model.scene.node("xp-win-s1").unwrap().props.opacity
+        };
+        assert!(opacity() < 0.1, "it floats");
+        drop(xp);
+        let again = wm_on_kit_core(&core, "crash-floats-again");
+        assert!(opacity() > 0.9, "it shows");
+        assert_eq!(again.windows[0].pos, home);
+    }
+
+    /// A window that comes back exactly as it left is written again, for its
+    /// new nodes.
+    #[test]
+    fn a_window_that_comes_back_is_written_again() {
+        let core = FakeCore::start().selecting();
+        core.outputs(serde_json::json!([fake_output()]));
+        let mut xp = wm_on_kit_core(&core, "crash-back");
+        let writes = |xp: &mut Wm, windows: usize| {
+            xp.windows.truncate(windows);
+            xp.tell_parts();
+            xp.written.len()
+        };
+        mapped(&core.model(), "s1");
+        xp.event(created("s1", None)).unwrap();
+        assert_eq!([writes(&mut xp, 1), writes(&mut xp, 0)], [2, 1]);
+    }
+
+    /// A screen that goes between the crash and the start takes no window
+    /// along.
+    #[test]
+    fn a_window_whose_screen_went_with_the_crash_shows() {
+        let core = FakeCore::start().selecting();
+        let face = OutputInfo {
+            is_virtual: Some(true),
+            ..fake_output()
+        };
+        core.outputs(serde_json::json!([face]));
+        let mut xp = wm_on_kit_core(&core, "crash-screen");
+        mapped(&core.model(), "s1");
+        xp.event(created("s1", None)).unwrap();
+        xp.windows[0].pos = [1500, 90];
+        xp.tell_parts();
+        drop(xp);
+        let again = wm_on_kit_core(&core, "crash-screen-again");
+        let area = again.work_area();
+        let frame = again.windows[0].rect();
+        assert_eq!(crate::window::inside(frame, area), frame);
+    }
+
+    /// The model is written once for each change, and not on each step of a
+    /// drag.
+    #[test]
+    fn a_window_that_stays_is_not_written_again() {
+        let core = FakeCore::start().selecting();
+        core.outputs(serde_json::json!([fake_output()]));
+        let log = core.record(|method, params| {
+            (method == "scene.apply" && params.to_string().contains("frame")).then(String::new)
+        });
+        let mut xp = wm_on_kit_core(&core, "crash-writes");
+        mapped(&core.model(), "s1");
+        xp.event(created("s1", None)).unwrap();
+        let writes = |xp: &mut Wm| {
+            log.lock().unwrap().clear();
+            xp.tell_parts();
+            log.lock().unwrap().len()
+        };
+        assert_eq!([writes(&mut xp), writes(&mut xp)], [1, 0]);
+        xp.start_drag("s1", [150.0, 40.0]);
+        xp.dragged([300.0, 200.0]);
+        assert_eq!(writes(&mut xp), 0, "during the drag");
+        xp.released("", [300.0, 200.0]);
+        assert_eq!([writes(&mut xp), writes(&mut xp)], [1, 0]);
     }
 
     /// A restart leaves a window that the core reserved for another

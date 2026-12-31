@@ -581,6 +581,7 @@ dependencies = [
  "chora-draw",
  "chora-kit",
  "chora-scene",
+ "serde",
 ]
 
 [[package]]

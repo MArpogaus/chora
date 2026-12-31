@@ -133,6 +133,7 @@ impl Wm {
             hidden: Vec::new(),
             cube_grab: None,
             kept: HashMap::new(),
+            written: Vec::new(),
             book: chora_kit::wm::Book::new(NAME, false).with_groups(decoration::GROUP),
             launches: Launches::new(),
             notepad,
@@ -166,12 +167,17 @@ impl Wm {
 
     /// Lays out the outputs that changed before the subscription, which
     /// sent no event for it.
+    /// A window whose screen came back meanwhile goes home.
     pub(super) fn catch_up_outputs(&mut self) -> Result<(), ClientError> {
         let stale: Vec<OutputInfo> = (self.outputs().into_iter())
             .filter(|o| self.screens.iter().any(|s| s.is_stale(o)))
             .collect();
         for output in &stale {
             let commands = self.output_changed(output);
+            self.apply(commands)?;
+        }
+        for name in self.screens.names() {
+            let commands = self.bring_home(&name);
             self.apply(commands)?;
         }
         Ok(())
@@ -335,8 +341,10 @@ impl Wm {
         self.screens.push(screen);
     }
 
-    /// Tells the desktop and the panel what changed for them.
+    /// Tells the desktop and the panel what changed for them, and the nodes
+    /// what a next instance needs.
     pub fn tell_parts(&mut self) {
+        self.keep_model();
         self.tell_desktop();
         self.tell_panel();
         self.tell_covered();
