@@ -128,6 +128,18 @@ fn the_last_window_on_another_screen_changes_the_screen() {
     assert!(!construct.goes_to_its_screen("s1").unwrap());
 }
 
+/// A link that the person clicks opens in the browser that another screen
+/// has in full view: they go there, and no window leaves its screen.
+#[test]
+fn a_clicked_link_goes_to_the_screen_of_the_browser() {
+    let (mut construct, core, _) = both("held-link");
+    construct.asked_for("s1").unwrap();
+    settle(&mut construct);
+    assert_eq!(used(&construct), "one");
+    assert_eq!(construct.inside().as_deref(), Some("s1"));
+    assert_eq!(parent(&core, "s2"), "construct-rest-two-construct-front");
+}
+
 #[test]
 fn a_screen_that_goes_leaves_its_window_in_the_room() {
     let (mut construct, core, screens) = both("held-unplug");

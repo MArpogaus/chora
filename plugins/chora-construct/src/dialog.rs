@@ -58,6 +58,9 @@ impl Construct {
         if there || self.moving.is_some() || self.is_elsewhere() {
             return Ok(());
         }
+        if self.goes_to_its_screen(surface)? {
+            return Ok(());
+        }
         self.fly_into_window(surface)
     }
 
