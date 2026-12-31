@@ -163,10 +163,11 @@ a rule by process does not find its start; a rule by "the started program's pict
 
 ## Slow starts and Paul's third day (programs-space, 12-31, 92147db12d)
 A client that writes down which window got which word, words every 0.9 s. The first window of a late program (4 s, 12 s, also full screen) is right in
-all looks, every try (mc 27, construct 18, tiling and xp 8 each). Wrong: the SECOND window of a late program (mc, tiling, xp; construct right) and
+all looks, every try: 46 of 46 while typing (mc 24, construct 12, tiling 6, xp 4), 10 of 10 fast starts, 19 of 19 when the person waited. Wrong: the SECOND window of a late program (mc, tiling, xp; construct right) and
 GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - Construct: when the person waited, a second window with a late parent gets no keyboard, its first window keeps it (3 of 3).
 - Paul (mc): "Not yet, but closer again. My real work got done." 1 larger text does not reach the programs, and Settings does not say so; 2 no way found
   to see two programs together, "All keys" names none; 3 a starting program pushes itself before the writing (above).
 - Page numbers swap when a splash goes (GIMP 9 and FeatherPad 10, then the reverse). The footer beside a question repeats the head of the page.
 - The second click on "Text size" is safe within 4 px of movement only; the pointer mark meanwhile stands on "24 hours".
+- GIMP 3.2.8 is the reverse of LibreOffice: the splash comes without the token of the start, the main window with it after 7 s, "Welcome" (parent) without.
