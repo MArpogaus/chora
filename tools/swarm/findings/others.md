@@ -70,6 +70,10 @@ Users, both rounds "not yet": Beatrix (tiling) for E and D; Rolf (xp) for A, B, 
 | session | 1,600 sentences of the docs tried, 130 false, corrected; a list of programs that break a true sentence, worst: the log of the voice agent holds the arguments of an answer "always" | group 11; services, mc |
 | mc | the core told a resting pointer its place 60 times a second | swarm/mc-2, waits for one more test |
 | tiling | Writer floats over the whole desk; password windows become tiles | swarm/tiling-2: a window of a fixed size floats, no list of names |
+| services | **At a locked screen the voice agent goes on**: a spoken request and a spoken "yes" changed a setting (xp, real swaylock). No client learns of the lock | services: deaf and idle while locked (decided 12-31, to be told); needs one event of the core |
+| services | xp and mc have no method to move or close a window; a dead helper does not say how to start it; the balloon of xp moves Stop away under the pointer | January |
+| construct | F11, G6, G7 done: a restart has the cube, every window and the person where they were (within 10 s) | group 11 |
+| outputs | random walk over four looks: five faults of the second screen in construct, one in mc; a bar missing (waybar's own, open) | space-two, mc |
 | performance | tiling at rest 9.7 to 4.4 % of a processor, xp 16680 to 139 frames in 5 minutes; nothing dearer | 592b5b791 next |
 
 Users: Jon (tiling, from GNOME) not yet: Files did not open (the container is root), Ctrl+V of a screenshot (repaired). Rolf (xp) not yet:
