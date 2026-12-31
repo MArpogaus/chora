@@ -1,4 +1,7 @@
 use super::*;
+use crate::settings::Store;
+
+use chora_scene::ipc::RpcError;
 
 const NOW: Now = Now {
     dark: false,
@@ -186,4 +189,99 @@ fn a_place_on_the_track_is_a_step_of_the_volume_keys() {
     for (share, percent) in [(-1.0, 0), (0.0, 0), (0.02, 0), (0.41, 40), (0.99, 100)] {
         assert_eq!(level(share), percent, "{share}");
     }
+}
+
+/// A look whose settings file cannot be written, for the reason `fails`.
+struct Look {
+    rt: crate::runtime::Runtime<()>,
+    fails: Option<i32>,
+}
+
+impl Plugin for Look {
+    type Action = ();
+
+    fn runtime(&mut self) -> &mut crate::runtime::Runtime<()> {
+        &mut self.rt
+    }
+
+    fn event(&mut self, _: chora_scene::Event) -> Result<(), chora_scene::ipc::ClientError> {
+        Ok(())
+    }
+
+    fn method(&mut self, method: &str, _: Value) -> Result<Value, RpcError> {
+        Err(RpcError::method_not_found(method))
+    }
+
+    fn settings(&mut self) -> Option<&mut dyn Store> {
+        Some(self)
+    }
+}
+
+impl Store for Look {
+    fn get(&self) -> Value {
+        json!({})
+    }
+
+    fn set(&mut self, _: Value) -> Result<Value, RpcError> {
+        Ok(json!({}))
+    }
+
+    fn save(&mut self) -> Result<(), RpcError> {
+        Ok(())
+    }
+
+    fn reload(&mut self) -> Result<Value, RpcError> {
+        Ok(json!({}))
+    }
+
+    fn undo(&mut self) {}
+
+    fn follow_system(&mut self) -> bool {
+        false
+    }
+
+    fn system(&mut self) -> Option<&system::System> {
+        None
+    }
+
+    fn set_system(&self, _: &str, value: Value) -> Result<Value, RpcError> {
+        let Some(code) = self.fails else {
+            return Ok(value);
+        };
+        let err = std::io::Error::from_raw_os_error(code);
+        Err(crate::settings::unsaved::error(
+            "settings.yaml".as_ref(),
+            &err,
+        ))
+    }
+}
+
+/// A choice that is not saved says so, once for each cause, and again
+/// when a choice was saved in between.
+#[test]
+fn a_choice_that_is_not_saved_says_why_once() {
+    let core = crate::testing::FakeCore::start();
+    core.answer_with(notice::SHOW, json!({"id": 1}));
+    let mut look = Look {
+        rt: core.runtime("look"),
+        fails: None,
+    };
+    let mut said = |fails: Option<i32>| {
+        core.model().lock().unwrap().called.clear();
+        look.fails = fails;
+        let done = Change::Setting("clock.hours", json!(12)).apply(&mut look, |_| unreachable!());
+        assert_eq!(done.is_ok(), fails.is_none());
+        let called = core.model().lock().unwrap().called.clone();
+        let shown = called.iter().filter(|call| call["method"] == notice::SHOW);
+        shown
+            .map(|call| call["params"]["body"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let word = |word: Word| vec![word.text(Language::of_session()).to_owned()];
+    assert_eq!(said(Some(libc::ENOSPC)), word(Word::NotSavedFull));
+    assert_eq!(said(Some(libc::ENOSPC)), Vec::<String>::new(), "once");
+    assert_eq!(said(Some(libc::EACCES)), word(Word::NotSavedRight));
+    assert_eq!(said(None), Vec::<String>::new());
+    assert_eq!(said(Some(libc::EROFS)), word(Word::NotSavedRight));
+    assert_eq!(said(Some(libc::EIO)).len(), 1);
 }

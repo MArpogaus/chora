@@ -209,6 +209,9 @@ pub struct Runtime<A> {
     refused: std::collections::HashSet<String>,
     /// Where the plugin is between its start and its first event.
     phase: Phase,
+    /// Why the last choice of the shared settings was not saved, as the
+    /// person read it.
+    pub(crate) unsaved: Option<RpcError>,
     /// The bindings of the start whose key the core does not know: the
     /// plugin runs without them.
     unknown: std::collections::HashSet<String>,
@@ -291,6 +294,7 @@ impl<A> Runtime<A> {
             old_grabs: Vec::new(),
             refused: std::collections::HashSet::new(),
             phase: Phase::Start,
+            unsaved: None,
             unknown: std::collections::HashSet::new(),
             refusals: None,
             waiting: Vec::new(),

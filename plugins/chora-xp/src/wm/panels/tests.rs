@@ -115,6 +115,12 @@ mod notices {
         wm.change(json!({"terminal": "foot --mine"}));
         assert_eq!(wm.settings.value.terminal, "foot --mine");
         assert_eq!(shown.lock().unwrap().as_slice(), ["\"Setting not saved\""]);
+        let i = wm.panels.len();
+        wm.open_effects();
+        click(&mut wm, i, "dark");
+        click(&mut wm, i, "ok");
+        assert!(wm.effect_choices().dark, "saved in the file of the system");
+        assert_eq!(shown.lock().unwrap().len(), 1, "no effect of xp changed");
         std::fs::remove_file(&file).unwrap();
         wm.change(json!({"terminal": "foot"}));
         assert_eq!(shown.lock().unwrap().len(), 1, "a saved one is silent");

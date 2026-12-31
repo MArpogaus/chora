@@ -382,7 +382,9 @@ impl Wm {
             self.take_shared("appearance.dark", json!(choices.dark));
         }
         let mut commands = self.close_panel(i);
-        commands.extend(self.change(json!({ "effects": choices.toggles })));
+        if choices.toggles != held.toggles {
+            commands.extend(self.change(json!({ "effects": choices.toggles })));
+        }
         commands
     }
 
@@ -400,7 +402,7 @@ impl Wm {
     pub(super) fn take_shared(&mut self, key: &'static str, value: Value) {
         let change = chora_kit::rows::Change::Setting(key, value);
         if let Err(err) = change.apply(self, |wm| &wm.mixer) {
-            self.notice(None, "Control Panel", &err, -1);
+            crate::log::log_warn!("the setting: {err}");
         }
     }
 

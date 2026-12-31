@@ -77,6 +77,10 @@ pub enum Word {
     MicOn,
     /// The microphone did not switch.
     MicError,
+    /// A setting is not saved: the disk is full.
+    NotSavedFull,
+    /// A setting is not saved: the file or its folder is not to be written.
+    NotSavedRight,
     /// The row that opens the chat.
     ChatRow,
     /// The name of the chat launcher.
@@ -220,10 +224,9 @@ pub enum Word {
     /// The one row of the Looks menu while no window has the focus: there
     /// is nothing to move.
     NoWindowToMove,
-    /// The title of the notice for a setting that applies but is not in its
-    /// file.
+    /// The title of the notice for a setting that is not in its file.
     NotSaved,
-    /// How long such a setting holds; the file.
+    /// How long such a setting holds if it applies; the file.
     NotSavedFile,
     /// A line typed before a helper was picked from the list.
     PickFirst,
@@ -280,7 +283,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 112] = [
+pub const ALL: [Word; 114] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -297,6 +300,8 @@ pub const ALL: [Word; 112] = [
     Word::NewerMessages,
     Word::MicOn,
     Word::MicError,
+    Word::NotSavedFull,
+    Word::NotSavedRight,
     Word::ChatRow,
     Word::ChatLauncher,
     Word::Helpers,
@@ -424,6 +429,8 @@ impl Word {
             Self::NewerMessages => "\u{2193} Newer messages",
             Self::MicOn => "Microphone on.",
             Self::MicError => "I could not switch the microphone.",
+            Self::NotSavedFull => "There is no space left on the disk.",
+            Self::NotSavedRight => "The settings file is write-protected.",
             Self::ChatRow => "Chat ...",
             Self::ChatLauncher => "Chat with a helper",
             Self::Helpers => "{n} helpers working",
@@ -550,6 +557,8 @@ impl Word {
             Self::NewerMessages => "\u{2193} Neuere Nachrichten",
             Self::MicOn => "Mikrofon an.",
             Self::MicError => "Ich konnte das Mikrofon nicht schalten.",
+            Self::NotSavedFull => "Auf dem Datenträger ist kein Platz mehr.",
+            Self::NotSavedRight => "Die Einstellungsdatei ist schreibgeschützt.",
             Self::ChatRow => "Chat ...",
             Self::ChatLauncher => "Mit einem Helfer chatten",
             Self::Helpers => "{n} Helfer arbeiten",

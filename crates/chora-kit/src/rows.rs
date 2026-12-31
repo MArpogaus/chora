@@ -15,6 +15,7 @@ use crate::{
     helper::Helper,
     notice::{self, Notice, Urgency},
     runtime::{Plugin, follow_system},
+    settings::unsaved,
     system,
     terminal::{self, Terminal},
     volume::{self, Mixer, Reading},
@@ -273,8 +274,8 @@ impl Change {
     ///
     /// # Errors
     ///
-    /// The setting is not saved, the core does not tell the looks, or the
-    /// voice agent does not switch the microphone, which a notice says.
+    /// The setting is not saved or the voice agent does not switch the
+    /// microphone, which a notice says, or the core does not tell the looks.
     pub fn apply<P: Plugin>(self, look: &mut P, mixer: fn(&P) -> &Mixer) -> Result<(), String> {
         match self {
             Self::Sound(change) => {
@@ -284,7 +285,11 @@ impl Change {
             Self::Hears(on) => hear(&mut look.runtime().conn, on),
             Self::Setting(key, value) => {
                 let store = look.settings().ok_or("the look has no settings")?;
-                let value = store.set_system(key, value)?;
+                let value = store.set_system(key, value).map_err(|err| {
+                    unsaved::tell(look.runtime(), &err);
+                    err.message
+                })?;
+                look.runtime().unsaved = None;
                 let event = system::changed_event(key, &value);
                 let told = look.runtime().conn.call::<_, Value>("events.emit", event);
                 follow_system(look);
