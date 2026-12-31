@@ -543,6 +543,15 @@ impl Agent {
         self.chat_announce(&frame)
     }
 
+    /// A press beside the chat, on the card or the badge: a field that had
+    /// the keyboard has it again, and a person who writes in a window goes on
+    /// there.
+    pub fn chat_keeps_keyboard(&mut self) {
+        if self.chat.keyboard() {
+            self.chat_refocus();
+        }
+    }
+
     /// A press on a node of the host while the chat is open: the field has
     /// the keyboard again, with the token of the press.
     pub fn chat_refocus(&mut self) {
