@@ -348,14 +348,6 @@ impl Chat {
         (result, always.load(Ordering::Relaxed))
     }
 
-    /// The nodes of the scene, by `query_scene`.
-    async fn scene_nodes(&mut self) -> Vec<Value> {
-        let query = json!({"selector": ""});
-        let scene = self.tools.call("query_scene", &query).await;
-        let nodes = scene.as_str().and_then(|s| serde_json::from_str(s).ok());
-        nodes.unwrap_or_default()
-    }
-
     /// Whether the `apply_commands` of `args` closes a window that is not
     /// of the agent's own client, which the core refuses to the LLM.
     async fn closes_foreign(&mut self, args: &Value) -> bool {
@@ -365,7 +357,7 @@ impl Chat {
         if closed.is_empty() {
             return false;
         }
-        let nodes = self.scene_nodes().await;
+        let nodes = self.tools.scene().await;
         let own = |n: &Value| [&n["owner"], &n["surface"]["client"]].contains(&&json!(self.name));
         let foreign =
             |n: &&Value| n["id"].as_str().is_some_and(|id| closed.contains(&id)) && !own(n);
@@ -393,7 +385,7 @@ impl Chat {
         if targets.is_empty() {
             return false;
         }
-        let nodes = self.scene_nodes().await;
+        let nodes = self.tools.scene().await;
         let node = |id: &str| nodes.iter().find(|n| n["id"] == id);
         let own = |n: &Value| n["owner"] == self.name.as_str();
         let under = |n: &Value, target: &str| {
