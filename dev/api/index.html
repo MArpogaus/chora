@@ -1836,7 +1836,7 @@ group deeper in the tree has no effect.</p>
 </tr>
 <tr>
 <td><code>effects</code></td>
-<td>group, rect, image</td>
+<td>group, rect, image, shader</td>
 <td>up to 8 effects <code>{"shader": path, "uniforms": {name: number or 2 to 4 numbers}}</code>; the node becomes a layer, and the core applies the shaders in order; <code>[]</code> removes them</td>
 </tr>
 <tr>
@@ -1866,7 +1866,7 @@ group deeper in the tree has no effect.</p>
 </tr>
 <tr>
 <td><code>mesh</code></td>
-<td>group, rect, image</td>
+<td>group, rect, image, shader</td>
 <td><code>cols</code> and <code>rows</code> from 1 to 64, and <code>points</code>: the place of each grid point in node coordinates, row by row from the top left; optional <code>depth</code>: the z of each point, which the transform of the node projects; the node becomes a layer that shows through the grid; <code>points: []</code> removes the mesh</td>
 </tr>
 <tr>
@@ -2112,8 +2112,7 @@ asset directory with the core, as it shares the socket directory.</p>
 another container, hands its files to the core with <code>assets.put</code>. The
 core stores them in <code>$XDG_RUNTIME_DIR/chora/</code> and answers with the absolute
 path for <code>image</code>, <code>shader</code> and effects. A file has at most 512 KiB, a
-client at most 64 files, all clients together at most 64 MiB. A client
-name with assets has at most 120 bytes. A second put
+client at most 64 files, all clients together at most 64 MiB. A second put
 of a name replaces the file, and the nodes that use it load it again. The
 files of a client go with its nodes. With <code>keep_nodes</code>, they go when
 chora exits. With <code>resume</code> only, they go after the grace time. Otherwise,
@@ -2174,7 +2173,7 @@ path.</p>
 </tr>
 <tr>
 <td><code>camera</code></td>
-<td>set the camera of an output that is or was plugged in, or restore its default camera without a transform; with a <code>duration</code>, move it there; the first client that sets the camera owns it, and a <code>camera</code> without a transform gives it up</td>
+<td>set the camera of an output, also of a monitor that is unplugged, or restore its default camera without a transform; with a <code>duration</code>, move it there; the first client that sets the camera owns it, and a <code>camera</code> without a transform gives it up</td>
 </tr>
 </tbody>
 </table>
@@ -2394,12 +2393,13 @@ output of another window manager between two tiling outputs hands the
 window over.</p>
 <p>The actions that every look shares are one enum, <code>chora_kit::actions::System</code>
 (<code>run</code>, <code>terminal</code>, <code>launcher</code>, <code>keys</code>, <code>chat</code>, <code>lock</code>, <code>power</code>, <code>screenshot</code>,
-<code>volume</code>, <code>close</code>, <code>give</code>, <code>drag</code>, <code>desk</code>, <code>cube</code>), with one spelling in a
+<code>volume</code>, <code>close</code>, <code>give</code>, <code>drag</code>, <code>desk</code>, <code>cube</code>, <code>settings</code>, <code>screencast</code>,
+<code>microphone</code>, <code>brightness</code>), with one spelling in a
 binding. A look adds its own actions as a second enum and binds both with
 <code>chora_kit::actions::Action&lt;Look&gt;</code>; its settings take the shared keys
 <code>bindings</code> and <code>test_accept_injected_keys</code> from <code>chora_kit::settings::Common</code>
-through <code>#[serde(flatten)]</code>. A look drops a binding to a <code>System</code> value that
-it has no act for, with one warning that names the key. No look acts on
+through <code>#[serde(flatten)]</code>. tiling, xp and the construct drop a binding to a <code>System</code> value that
+they have no act for, with one warning that names the key; mc refuses the file. No look acts on
 <code>desk</code> yet, and only xp acts on <code>cube: left</code> and <code>cube: right</code>, which show the
 previous and the next desktop. All four looks read <code>bindings</code>.</p>
 <p>The key list of every look is made from the same rows, <code>chora_kit::keysheet::rows</code>:
@@ -2652,7 +2652,7 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 <tbody>
 <tr>
 <td><code>surface.created</code></td>
-<td>a toplevel waits for a plugin: surface id, <code>app_id</code>, title, and <code>decoration</code>: <code>server</code> when the client asked for a frame of the plugins through <code>xdg-decoration</code>, <code>client</code> when it draws its own. <code>to</code> names the window manager that the core reserved it for (see <a href="#window-managers">Window managers</a>). <code>pid</code> is the process of the client as the socket reports it, a hint that a pid namespace can hide; <code>token</code> is the activation token that mapped the surface, when one did, and <code>asked: true</code> that it carries the last press of the person, who pressed nothing since: they asked for this window, so a look may give it the keyboard over a field that has it. A token only reaches this event when the client asked for activation before its first commit. An activation in the same batch of requests counts too, as in foot. The core sends the event at the end of that batch. <code>parent</code> is the surface of the xdg parent of a dialog, as it is at the first commit, when it has one, also of a dialog that another client opens for a window through <code>xdg-foreign</code>, as the desktop portal does for a file; a later parent comes with <code>surface.changed</code>.</td>
+<td>a toplevel waits for a plugin: surface id, <code>app_id</code>, title, and <code>decoration</code>: <code>server</code> when the client asked for a frame of the plugins through <code>xdg-decoration</code>, <code>client</code> when it draws its own. <code>to</code> names the window manager that the core reserved it for (see <a href="#window-managers">Window managers</a>). <code>pid</code> is the process of the client as the socket reports it, a hint that a pid namespace can hide; <code>token</code> is the activation token that mapped the surface, when one did, and <code>asked: true</code> that it carries the last press of the person, a command of theirs or a press that the program with the token got, and that they pressed nothing since: they asked for this window, so a look may give it the keyboard over a field that has it. A token only reaches this event when the client asked for activation before its first commit. An activation in the same batch of requests counts too, as in foot. The core sends the event at the end of that batch. <code>parent</code> is the surface of the xdg parent of a dialog, as it is at the first commit, when it has one, also of a dialog that another client opens for a window through <code>xdg-foreign</code>, as the desktop portal does for a file; a later parent comes with <code>surface.changed</code>.</td>
 </tr>
 <tr>
 <td><code>surface.changed</code></td>
@@ -2776,7 +2776,8 @@ voice agent that tells a HUD its state:</p>
   cannot emit.</li>
 <li>The exception is the shared events of the looks, <code>look.theme</code> (<code>theme</code>:
   <code>light</code> or <code>dark</code>) and <code>look.view</code> (<code>pane</code>: whether the camera of the
-  space is in a pane). Any client emits them, and the core sets the field
+  space is in a pane, or <code>covered</code>: the outputs that a window on the full
+  screen covers). Any client emits them, and the core sets the field
   <code>look</code> of their data to the name of the emitter, whatever the client
   sent. A HUD host subscribes to <code>look.*</code> once and learns each look by its
   name; a new look needs no change in the host. No other <code>look.</code> name is
@@ -2809,7 +2810,7 @@ voice agent that tells a HUD its state:</p>
 </ul>
 <p>The response of <code>scene.apply</code> reports the result of a transaction. When
 the transaction applied, the result is <code>{"warnings": [...]}</code>. When it did
-not apply, the response is an error with the index of the failed command.
+not apply, the response is an error.
 A warning does not stop the transaction. It tells the client that a
 command applied but does not give the result that the client probably
 expects (D59). Each warning has a stable <code>code</code>, the <code>node</code> and a short
@@ -2845,8 +2846,8 @@ the event <code>layers.dropped</code> tells them when the frame shows.</p>
 <p><code>choractl apply FILE</code> reads one list of commands as JSON, from standard
 input when the file is <code>-</code>. It prints nothing when it applied and the
 reason when not, so the exit code is the answer. It prints each warning
-on standard error and exits with success. Only the <code>view</code> subcommand
-reads YAML.
+on standard error and exits with success. Only <code>view</code> and <code>clients up</code>
+read YAML.
 A request that a client makes before its <code>surface.created</code> follows
 that event. A taskbar asks through <code>wlr-foreign-toplevel-management</code>.
 The core does not act on a request, also not on <code>close</code>. A plugin answers
@@ -2862,7 +2863,7 @@ list of a plugin scrolls:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"event"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pointer.scroll"</span><span class="p">,</span><span class="w"> </span><span class="nt">"node"</span><span class="p">:</span><span class="w"> </span><span class="s2">"start-menu"</span><span class="p">,</span><span class="w"> </span><span class="nt">"position"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="mi">700</span><span class="p">],</span>
 <span class="w"> </span><span class="nt">"dx"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"dy"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="nt">"discrete"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="nt">"source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"wheel"</span><span class="p">,</span><span class="w"> </span><span class="nt">"modifiers"</span><span class="p">:</span><span class="w"> </span><span class="p">[]}</span>
 </code></pre></div>
-<p>The number of nodes has no limit. The watchdog limits their cost: when
+<p>The scene holds at most 16,384 nodes besides the surfaces. The watchdog limits their cost: when
 frames stay slow, the effects of the client whose nodes cost the most go, or
 the client itself (see <code>effects.dropped</code>, and the watchdog of the
 <a href="../architecture/#safety-layer">safety layer</a> for the budget). Later milestones add events for size limits.</p>
@@ -2961,7 +2962,7 @@ does not count. The core answers every request.</p>
 </tr>
 <tr>
 <td><code>output.list</code></td>
-<td>list the outputs and their cameras; <code>in_use</code> is true for the one that the person works on: the output with the keyboard after a key, else the one under the pointer</td>
+<td>list the outputs and their cameras; <code>in_use</code> is true for the one that the person works on: the output with the keyboard after a key, else the one under the pointer; <code>monitor</code> is the make, model and serial number of the monitor, the same on every connector, and is left out when the monitor does not tell its serial number</td>
 </tr>
 <tr>
 <td><code>render.stats</code></td>
@@ -2977,7 +2978,7 @@ does not count. The core answers every request.</p>
 </tr>
 <tr>
 <td><code>output.add(spec)</code>, <code>output.remove(output)</code></td>
-<td>for tests on the headless backend only: add a virtual output <code>WxH[@SCALE][+X+Y]</code>, which returns the output, or remove one, as a monitor plugs in or out; the mode side has 1 to 16384 pixels and <code>WxH</code> divided by <code>SCALE</code> must stay within 16384 a side and at most 16 outputs are live; other backends and confined connections refuse, and the last output stays; <code>choractl add-output</code> and <code>choractl remove-output</code> call them. With <code>virtual: true</code>, <code>output.add(spec, virtual)</code> works on every backend and adds a virtual output <code>WxH[@SCALE]</code> that no screen shows: the core names it <code>VIRTUAL-n</code> and places it left of and above the screens, <code>output.list</code> shows it with <code>virtual: true</code> and its <code>owner</code>, and it has a <code>wl_output</code>, a camera, a work area, an overlay root and layer surfaces, but no pointer, no lock surface that shows and no screen copy; a side has 1 to 4096 pixels, all virtual outputs together at most 2^26 pixels, and at most 16 are live, else code 6; only a free client of the main socket adds one, a client socket or a confined connection gets code 9; only its owner or the admin socket removes it, and it goes when its owner ends, after the grace time of a <code>resume</code>; a window whose centre lies in the scene area of the removed output, as its default camera showed it, stays with its window manager for 5 s, or until that one has no connection; if its centre still lies there then, and neither a new virtual output nor a screen shows the window, the core sends its window manager <code>surface.detached</code>, removes the window in its name and hands it to the client that gave it to that window manager, else to another window manager, else shows it on the first screen; where the camera of the output looked does not count, and a hidden window in that area stays with its window manager</td>
+<td>for tests on the headless backend only: add a virtual output <code>WxH[@SCALE][+X+Y][#SERIAL]</code>, which returns the output, or remove one, as a monitor plugs in or out; the mode side has 1 to 16384 pixels and <code>WxH</code> divided by <code>SCALE</code> must stay within 16384 a side and at most 16 outputs are live; other backends and confined connections refuse, and the last output stays; <code>choractl add-output</code> and <code>choractl remove-output</code> call them. With <code>virtual: true</code>, <code>output.add(spec, virtual)</code> works on every backend and adds a virtual output <code>WxH[@SCALE]</code> that no screen shows: the core names it <code>VIRTUAL-n</code> and places it left of and above the screens, <code>output.list</code> shows it with <code>virtual: true</code> and its <code>owner</code>, and it has a <code>wl_output</code>, a camera, a work area, an overlay root and layer surfaces, but no pointer, no lock surface that shows and no screen copy; a side has 1 to 4096 pixels, all virtual outputs together at most 2^26 pixels, and at most 16 are live, else code 6; only a free client of the main socket adds one, a client socket or a confined connection gets code 9; only its owner or the admin socket removes it, and it goes when its owner ends, after the grace time of a <code>resume</code>; a window whose centre lies in the scene area of the removed output, as its default camera showed it, stays with its window manager for 5 s, or until that one has no connection; if its centre still lies there then, and neither a new virtual output nor a screen shows the window, the core sends its window manager <code>surface.detached</code>, removes the window in its name and hands it to the client that gave it to that window manager, else to another window manager, else shows it on the first screen; where the camera of the output looked does not count, and a hidden window in that area stays with its window manager</td>
 </tr>
 <tr>
 <td><code>clients.list</code></td>
@@ -3238,8 +3239,9 @@ message.</p>
 </table>
 <p>Code 1 stays for every refusal the table has no own code for, for
 example a scene rule. The message always names the rule. A plugin can
-ignore code 2. A rejected transaction, so codes 1, 2, 5 and 6, carries
-the index of the failed command in <code>data</code>.</p>
+ignore code 2. A transaction that a rule of the scene rejects carries
+the index of the failed command in <code>data</code>; a bad file, shader, asset path or
+<code>give_grab</code> has only the message.</p>
 <h2 id="protocol-versions">Protocol versions<a class="headerlink" href="#protocol-versions" title="Permanent link">&para;</a></h2>
 <p>Both sides of the IPC say which protocol they speak (D29). <code>hello</code> takes
 an optional <code>protocol</code>, an integer, and a list <code>features</code>. It answers
@@ -3573,7 +3575,7 @@ that exports it, then <code>record.frame</code>. A plugin whose parts are progra
 of their own, as those of <code>chora-xp</code>, names them in its answer
 (<code>{"parts": ["desk", "panel"]}</code>): they are stepped once more after it, so
 that the frame shows what it told them.
-At the end, also after a failure, it lets all clocks run again. With
+At the end, also after a failure, it lets all clocks run again, but not with <code>--hold</code>. With
 <code>--pointer arrow</code> or <code>--pointer none</code>, the frames show an arrow or
 nothing in place of the mark of injected input. With <code>--script FILE</code>,
 it sends requests at given frames, before the step of
@@ -3791,7 +3793,9 @@ switchers that show: each entry has <code>id</code>, <code>kind</code> (<code>me
 surface that belongs to a window, <code>by</code> (the surface of that window).
 The list runs newest first, the order in which Escape shuts the
 surfaces: a surface that opens again moves to the front. xp and tiling
-add <code>desks</code> (counted from 1) and <code>z</code>, xp also <code>title</code> and <code>app_id</code>;
+add <code>desks</code> (counted from 1) and <code>z</code>, xp also <code>title</code> and <code>app_id</code>, and
+<code>left_cube</code>, the <code>client</code> and the <code>faces</code> of a cube that went and that it
+waits for;
 the construct adds <code>views</code>, the panes of windows, plugin nodes and
 virtual outputs that it shows but does not own. Every look adds the
 <code>origin</code> of each window: <code>new</code>, <code>given</code> (another window manager gave it)
@@ -3834,8 +3838,8 @@ the window showed, or null (mc and the construct tell no rect: their
 windows lie in a scene or a pane; xp tells none while the window has no
 size yet). Such a look applies a foreign <code>update</code> of opacity,
 effects and meta (D58) on its windows, on the groups that carry them and
-on its root group, without its own meta keys. It keeps its restart state
-in node meta under the keys <code>kept.1.*</code> and reads the keys of before. Its focus
+on its root group, without its own meta keys. tiling keeps its restart state
+in node meta under the keys <code>kept.1.*</code>, xp under <code>xp.kept</code>. Its focus
 comes from <code>chora_kit::wm::focus</code> (tiling, mc): after another window
 manager took the keyboard the look holds no focus and sends none until
 one of its windows takes it back, and the look's policy names the window
@@ -4036,7 +4040,8 @@ nodes that it does not need (D61).</p>
 <p>The input schemas of <code>apply_commands</code> and <code>inject_input</code> come from the
 types of <code>chora-scene</code>. They list every command, every input event and
 every field, with its description, so the model sees the shape of a call
-before the first try. A test checks that the schemas, the types and the
+before the first try. A wrong or unknown argument of <code>query_scene</code> or
+<code>describe_screen</code> is an error that names it. A test checks that the schemas, the types and the
 examples of this page agree.</p>
 <p>The screenshot of <code>describe_screen</code>, <code>capture</code> and <code>inject_input</code> need
 the grants of the client name, for example

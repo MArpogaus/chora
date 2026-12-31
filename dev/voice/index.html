@@ -1661,7 +1661,7 @@ same channel.</p>
 </tr>
 <tr>
 <td><code>tools</code></td>
-<td>MCP client of <code>choractl --name voice mcp</code>, the coder tools, <code>read</code>, the confirmation gate</td>
+<td>MCP client of <code>choractl --name voice-mcp mcp</code>, the coder tools, <code>read</code>, the confirmation gate</td>
 </tr>
 <tr>
 <td><code>coder</code></td>
@@ -2076,7 +2076,7 @@ to the agent's own settings, which always ask.</p>
 detail, id}</code>; <code>id</code> is a text, such as <code>"3"</code>. A question about a
 security key also has <code>physical: true</code> and <code>keys: {yes, no}</code>. A question
 of a helper has its <code>name</code>, for the title "Question from NAME" of the
-card. <code>detail</code> is the full command or value, never cut, at most 400 lines or 64 KiB (the agent refuses a longer command without a question and tells the LLM to send a shorter one). A command with a character that hides or reorders text is refused in the same way: a C0 control but tab, line feed and carriage return, a C1 control, a bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069), a zero-width space, a word joiner or invisible operator (U+2060 to U+2064), or a byte order mark; emoji, joiners, non-breaking spaces and marks of direction are text and pass, since a screen would show another command than the one that runs. The agent emits <code>prompt</code>, <code>detail</code> and <code>name</code> without such characters, and chora-mc and the construct strip them again before they draw: the
+card. <code>detail</code> is the full command or value, never cut, at most 400 lines or 64 KiB (the agent refuses a longer command without a question and tells the LLM to send a shorter one). A command with a character that hides or reorders text is refused in the same way: a C0 control but tab, line feed and carriage return, a C1 control, a bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069), a zero-width space, a word joiner or invisible operator (U+2060 to U+2064), or a byte order mark; emoji, joiners, non-breaking spaces and marks of direction are text and pass, since a screen would show another command than the one that runs. The agent emits <code>prompt</code>, <code>detail</code> and <code>name</code> without such characters, and chora-assistant strips them again before it draws: the
 settings keys and values, the program and its arguments, or the method
 and its parameters. Every subscriber of <code>voice.*</code> gets it, so secrets
 are hidden as in the journal: the value of each <code>*_headers</code> key, of
@@ -2106,7 +2106,9 @@ the method: it calls no method of NAME (see "Own settings").</p>
 <p>The rule of <code>apply_commands</code> with <code>remove</code> asks only when a target is
 not a node of the agent's own client (<code>NAME-mcp</code>), or has a node of
 another client under it; the agent reads the owners and parents with
-<code>query_scene</code>, and any doubt asks. <code>close</code> always asks.</p>
+<code>query_scene</code>, and any doubt asks. <code>close</code> asks for a window of the
+agent's own client. The core refuses the LLM the <code>close</code> of a window of
+another program, so the agent asks nobody and tells the LLM so.</p>
 <p>Own settings: the LLM may call <code>settings.get</code>, <code>settings.set</code> and
 <code>settings.reload</code> of the agent's own client NAME, also when
 <code>skipped_tools</code> hides NAME; no other method of NAME, NAME-hud or
@@ -2154,7 +2156,7 @@ the user agrees:</p>
   way; the HUD keeps the question and <code>confirm.answer</code> is refused. The
   400 ms count from when the agent shows the question, not from when
   the plugin draws it.</li>
-<li>No key press within <code>confirm_timeout_ms</code> is a no.</li>
+<li>No key press within <code>agent_permission_s</code> (120 s) is a no.</li>
 <li>The event <code>voice.confirm</code> has <code>physical: true</code> and <code>keys: {yes, no}</code>,
   so a HUD shows "Alt+y = yes, Alt+n = no". The agent's own HUD text
   shows that line too.</li>
@@ -2200,8 +2202,7 @@ the user agrees:</p>
 <li>An injected key or press could answer the question. The core marks an
   <code>input.key</code> event and a <code>pointer.pressed</code> event of <code>input.inject</code>
   with <code>injected: true</code>. The agent ignores an injected key of
-  <code>confirm_keys</code>, and the answer buttons of the assistant and the
-  construct ignore an injected press. Besides, the agent
+  <code>confirm_keys</code>, and the answer buttons of the assistant ignore an injected press. Besides, the agent
   refuses <code>inject_input</code> while such a question waits, and <code>inject_input</code>
   always asks by the default rules and never takes an always word.</li>
 </ul>
@@ -2300,7 +2301,7 @@ at most a short summary of it.</p>
 </tr>
 <tr>
 <td>Tool</td>
-<td>A call fails the same way twice in a row in a turn: the same error, or the same tool with arguments of the same form (keys and types)</td>
+<td>A call fails the same way twice in a row in a turn: the same error, or the same tool with the same arguments</td>
 <td>The error stays whole, plus "This failed twice the same way; stop and tell the user what failed."; a third such call does not run and gets that note as its error</td>
 </tr>
 <tr>
@@ -2666,7 +2667,7 @@ that keeps its English default is German; other languages keep the
 English phrases until the settings set them. The default word lists
 hold English and German words.</p>
 <p><code>check()</code> rejects wrong ranges, empty commands and word lists, a word in
-two lists, a <code>ptt_key</code> that does not parse, a rule without a prompt, and
+two lists other than <code>filler_words</code>, a <code>ptt_key</code> that does not parse, a rule without a prompt, and
 both a key variable and a key file for one server.</p>
 <h2 id="10-methods-and-events">10. Methods and events<a class="headerlink" href="#10-methods-and-events" title="Permanent link">&para;</a></h2>
 <table>
@@ -2797,7 +2798,10 @@ name <code>voice</code>, or when it gets its first <code>voice.*</code> event.</
 <code>working</code>, <code>question</code>, <code>speaking</code>; <code>task</code> the request, <code>said</code> the last
 reply, <code>muted</code> the switches <code>{mic, speaker}</code> of the method <code>mute</code>), <code>voice.listen {listen}</code> when the mode changes and once at the start, and <code>voice.say {state: speaking, text, duration_ms}</code> for each
 sentence when its sound starts, with the length of its PCM (a late
-sentence gets the rest of its length). The data of a helper are those of
+sentence gets the rest of its length). A sentence without sound, as with
+the speaker muted or the TTS down, goes out too, with the time to read
+it: 60 ms for each character, at least 1.5 s. The state follows it, since
+the agent does not speak, and the next request drops those that wait. The data of a helper are those of
 <code>mc agent.set</code> and <code>mc hud.say</code>, and chora-mc subscribes to <code>voice.*</code>.
 A coding task is a sub-agent: <code>voice.state {name: coder, state, task,
 said}</code> with <code>state</code> <code>working</code>, then <code>done</code> or <code>blocked</code> (failed or
@@ -2830,9 +2834,8 @@ or heard: an utterance, words over a reply or queued into its next
 round, an ASR echo that drops, a reply sentence, each round of the LLM,
 a coding task and its result log only their length (<code>turn=2 chars=31</code>).
 A tool call logs its name and time, never its arguments or its result.
-One summary per turn:</p>
-<div class="highlight"><pre><span></span><code>turn=17 speech=2.1s asr=380ms llm_first=650ms tts_first=310ms
-first_sound=1.43s tools=2/3.4s barge_ins=0 outcome=answered
+One summary per reply:</p>
+<div class="highlight"><pre><span></span><code>reply=6 llm_first=650ms tts_first=310ms first_sound=1430ms tools=2/3400ms rounds=2 outcome=answered
 </code></pre></div>
 <p><code>first_sound</code> (end of speech to first sound) is the main metric. The gate
 logs <code>turn</code>, <code>speech</code>, <code>length</code>, <code>end_wait</code> (last speech frame to the
@@ -3098,8 +3101,8 @@ in the voice of the agent and the address by name.</p>
   and the <code>XDG_ACTIVATION_TOKEN</code> of its environment. It draws nothing.</li>
 <li><code>chora-chat --door</code> prints the word of a helper door and opens
   nothing: <code>No helper</code> when the voice agent names no helper or does not
-  answer, else the name and the state word of the first helper that is
-  not idle, such as <code>coder · working</code>. A panel shows it.</li>
+  answer, else the name and the state word of the helper that works, or
+  that reported last, such as <code>coder · working</code>. A panel shows it.</li>
 <li><code>chora-chat --input NAME</code> is the text field of the chat view with the
   helper NAME, a layer surface that the host starts, one at a time. It
   draws with <code>chora-draw</code> into <code>wl_shm</code>, in the font size of the body
@@ -3175,8 +3178,8 @@ The host draws the view in the <code>chat:</code> look of the folder that shows,
 the edge that <code>anchor</code> and <code>width</code> name, and puts the field at its
 bottom.</p>
 <ul>
-<li>A click on the "Chat ..." row, which every look has but tiling, whose bar
-  word of the helper is the door and whose figure opens the chat, shows the numbered
+<li>A click on the "Chat ..." row of the neutral folder, or on the door or the
+  figure of a look, opens the chat of the only helper, else the numbered
   list: a helper by its name, a project without one as "New helper for
   PROJECT" (<code>agent_list</code>). A click on an entry, or its number or name and
   Enter in the field, opens the chat; a project starts its helper first.

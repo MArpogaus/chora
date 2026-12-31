@@ -1516,7 +1516,7 @@ the view, not to a window.</p>
 <tbody>
 <tr>
 <td>use</td>
-<td>the front face at 1:1, and the control <code>STEP BACK</code></td>
+<td>the front face at 1:1, nothing of the construct</td>
 <td>the face: pointer and keys reach the window manager and its windows</td>
 </tr>
 <tr>
@@ -1556,7 +1556,7 @@ in a construct without a cube and in xp (principle 1).</p>
 <tbody>
 <tr>
 <td>step back, from use mode or from a pane while a cube is open</td>
-<td>a click on <code>STEP BACK</code></td>
+<td>none</td>
 <td><code>fly_out</code>: <code>Alt+Escape</code>; <code>Escape</code> alone when the grant <code>input.grab-any</code> lets the construct take it</td>
 <td>"step back"; <code>view.step_back</code></td>
 </tr>
@@ -1640,14 +1640,9 @@ no tap: the core ends the tap that the program holds without its
 release, so the Start menu does not open unasked.</p>
 <h2 id="the-visible-way-in">The visible way in<a class="headerlink" href="#the-visible-way-in" title="Permanent link">&para;</a></h2>
 <p>The controls are glass chips of the construct style, in the role
-<code>text</code>, one line and at least 24 px high, in the overlay of the screen,
-so that no window covers them. They sit at the bottom right, above the
-taskbar of the face: there they cover no title band and no button of a
-window, so a click on the close button of a maximized window never
-steps back. In use mode they stay left of the desktop icons of the face
-in their row, so that they cover no label. In use mode one chip shows,
-<code>STEP BACK  Alt+Esc</code>, with its key. It is calm: it must not compete
-with the work on the face, and no hint bar stands over the face (dm-1).
+<code>text</code>, one line and at least 24 px high, at the bottom centre in the overlay
+of the screen, so that no window covers them. In use mode no chip and no hint
+stands over the face (dm-1): <code>Alt+Escape</code> or "step back" steps back.
 Stood back the bar shows <code>Super Alt 4 Pull out</code> wherever that key acts
 (<code>pull_acts</code>, co-79). A pane's window is the construct's own, so with
 the keyboard in a pane in front of the face the key is not told (co-68);
@@ -1658,9 +1653,8 @@ cube, whose keys do not hold there. The
 turn chips carry an arrow, <code>← TURN LEFT</code> and <code>TURN RIGHT →</code>. In
 navigate mode three chips show, and each face of the cube is a control
 of its own: the pointer over a face lights its edge, and a click steps
-into it. A chip never takes the keyboard (principle 11): a click on
-<code>STEP BACK</code> moves the keyboard to the construct because the person
-clicked, and a click on a face moves it into the face. The methods
+into it. A chip never takes the keyboard (principle 11); a click on a face moves it
+into the face. The methods
 <code>view.step_back</code> and <code>view.step_in</code> and the voice leave the keyboard
 where it is. While the cube stands back and the walk has the keyboard, a
 window that comes to a face, from a helper or a program, does not take
@@ -1676,7 +1670,7 @@ walk hints name it, <code>Super C  Cube</code>, while the window of a pane has t
 keyboard and there is room (with <code>Tab Windows</code> it gives way to
 <code>Super Alt 2 Into face</code>), and a click on that hint does the same. Stood back, the
 hints at the bottom centre are the chips of the cube: <code>Ctrl Alt ← Turn
-left</code>, <code>Return Step in</code> and <code>Turn right Ctrl Alt →</code>, then <code>Esc
+left</code>, <code>Enter Step in</code> and <code>Turn right Ctrl Alt →</code>, then <code>Esc
 Close</code>; while a pane shows
 beside the cube, also <code>Click Fly in</code>, the click on the pane, and, only
 where it acts, with a pane beside the cube or without one,
@@ -1708,7 +1702,7 @@ manager pane or as a client of its own, no cube can start beside it:
 the bar names <code>Super Alt 2 To XP</code> instead (no <code>Super C Cube</code>), and the
 key gives the window of the pane to that xp, as before r7. The face
 label under the cube names the window manager and the face, with a dot
-per face. Any other refusal shows in the HUD.</p>
+per face. Any other refusal shows as a notice.</p>
 <h2 id="words">Words<a class="headerlink" href="#words" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1773,10 +1767,6 @@ per face. Any other refusal shows in the HUD.</p>
 </thead>
 <tbody>
 <tr>
-<td>a fresh session with a cube, no instructions: stand back</td>
-<td>the person finds <code>STEP BACK</code> and clicks it; the cube shows whole</td>
-</tr>
-<tr>
 <td>keyboard only: stand back, turn right, step in</td>
 <td><code>Alt+Escape</code>, <code>Ctrl+Alt+Right</code>, <code>Return</code>; the next face is at 1:1 and takes typed text</td>
 </tr>
@@ -1818,7 +1808,7 @@ per face. Any other refusal shows in the HUD.</p>
 <tr>
 <td>find the face to step into</td>
 <td>in navigate mode, moves the pointer over a face or over a window that floats in front of it</td>
-<td>the edge of that face lit in the accent colour, 2 px on the screen at any depth of the cube, with a glow that reaches 16 px out at 0.35, and the hint <code>Return Step in</code> with its hover fill; all light at once and go out over 120 ms when the pointer leaves</td>
+<td>the edge of that face lit in the accent colour, 2 px on the screen at any depth of the cube, with a glow that reaches 16 px out at 0.35, and the hint <code>Enter Step in</code> with its hover fill; all light at once and go out over 120 ms when the pointer leaves</td>
 <td>not during a turn or a drag, where they are out at once, and not in use mode; the keyboard needs no edge, as <code>Return</code> always steps into the front face</td>
 </tr>
 <tr>
@@ -1836,8 +1826,8 @@ per face. Any other refusal shows in the HUD.</p>
 <tr>
 <td>step back with <code>Escape</code> alone</td>
 <td>sets <code>fly_out: Escape</code> and grants <code>input.grab-any</code> to the construct</td>
-<td><code>Escape</code> steps back in use mode and closes the cube in navigate mode; the chip reads <code>STEP BACK  Esc</code></td>
-<td>the program on the face then never gets <code>Escape</code>, as in a pane; without the grant the chip names no key, and the click and the voice still work</td>
+<td><code>Escape</code> steps back in use mode and closes the cube in navigate mode</td>
+<td>the program on the face then never gets <code>Escape</code>, as in a pane; without the grant the voice still works</td>
 </tr>
 </tbody>
 </table>
@@ -1893,7 +1883,7 @@ stands where no cylinder covers it, in the same way.</p>
   the camera goes on into the program that comes to the front, and steps
   back before a free seat.</li>
 <li><strong>The bar names its keys.</strong> Before a cylinder the hints are <code>Turn left</code>,
-  <code>Return Fly in</code> while a pane is ahead, <code>Turn right</code>, <code>Esc Close</code> and
+  <code>Enter Fly in</code> while a pane is ahead, <code>Turn right</code>, <code>Esc Close</code> and
   <code>All keys</code>. The keys of the cube wait: <code>Return</code> steps into no face, and
   <code>Escape</code> closes the cylinder, not a cube that the person does not look
   at.</li>
@@ -1922,7 +1912,7 @@ connected within 10 s. The card then says what failed and the next step:
 and the last line it wrote to its error output) or <code>chora-mc did not
 connect within 10 s.</code>, and <code>Click or press Return to try again.</code>. The
 face label says <code>did not start</code>, the dot of the face is a hollow ring, and the
-middle hint reads <code>Return Try again</code>. No red shows anywhere: the word
+middle hint reads <code>Enter Try again</code>. No red shows anywhere: the word
 and the hollow dot carry the failure. The cube stays, with its virtual
 outputs, and the error shows on the face only.</p>
 <p>A click on the card or on the face, <code>Return</code> and a click on the middle
@@ -1972,7 +1962,7 @@ new window.</p>
 <p>Right after the person moved a window between a pane and a face, by a
 drag, by the give key or by the pull key, the bar tells the one key that
 puts it back, with the word <code>Put back</code> (co-80b): <code>Super Alt 4 Put back</code>
-in the face for a window that came from a pane, <code>Super Alt 2 Put back</code>
+stood back from the face for a window that came from a pane, <code>Super Alt 2 Put back</code>
 in the pane, or stood back after it, for a window pulled out of a face,
 while that face is at the front: after a turn to another face the key
 puts the window into that face, and the bar says <code>Into face</code> (rcrr10-2).
@@ -2013,8 +2003,8 @@ the person stood. The window flown into gets the keyboard after the chords
 of the construct are held, so that no chord reaches it (co-83 r2). A program started from <code>Programs</code> or the launcher while the cube stands
 back with every face up goes onto the desktop ahead (co-80c): its window
 is given to the face manager of the face at the front, the person steps
-into that face, the window has the keyboard there, and the bar names
-<code>Super Alt 4 Pull out</code> within 3 s, so the next step shows without the
+into that face, the window has the keyboard there, and after a step back the bar names
+<code>Super Alt 4 Pull out</code>, so the next step shows without the
 key list. It is no move of the person: the bar says <code>Pull out</code>, not <code>Put
 back</code>. This is the one rule for a program started stood back, and the
 window is never lost: after <code>Alt+Escape</code> it is on that face, ahead
