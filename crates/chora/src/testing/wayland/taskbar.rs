@@ -8,6 +8,13 @@ use wayland_protocols_wlr::foreign_toplevel::v1::client::{
 };
 
 impl Wayland {
+    /// Activates the newest window as a taskbar.
+    pub fn activates_the_newest(&mut self, core: &mut Core) {
+        let window = self.app.taskbar.last().expect("a window in the taskbar");
+        window.activate(self.app.seat.as_ref().expect("wl_seat"));
+        self.roundtrip(core);
+    }
+
     /// Asks as a taskbar for the full screen of the newest window on the
     /// output of the client.
     pub fn asks_full_screen_for_the_newest(&mut self, core: &mut Core) {

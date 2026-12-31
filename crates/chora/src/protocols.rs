@@ -64,7 +64,10 @@ impl State {
             return;
         };
         let output = output.and_then(Output::from_resource).map(|o| o.name());
-        let event = requested(surface.clone(), request, output);
+        let mut event = requested(surface.clone(), request, output);
+        if let Event::SurfaceRequested { asked, .. } = &mut event {
+            *asked &= self.lock.is_none();
+        }
         if self.announced(&surface) {
             self.emit(&event);
         } else {
