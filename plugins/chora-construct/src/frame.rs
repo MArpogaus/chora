@@ -273,6 +273,7 @@ impl Construct {
         }
         let only_focus = PaneLook {
             focus: look.focus.clone(),
+            ahead: look.ahead,
             ..sent.clone()
         } == *look;
         (self.panes.iter())
@@ -389,6 +390,7 @@ impl Construct {
     pub(crate) fn pane_look(&self, focus: Option<String>) -> PaneLook {
         PaneLook {
             focus,
+            ahead: self.window_in_use().is_none() && self.overview.is_none(),
             fog: self.palette_now().horizon,
             accent: self.settings.value.style.accent,
             gloss: self.gloss_now(),

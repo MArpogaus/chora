@@ -19,6 +19,9 @@ use super::{
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PaneLook {
     pub focus: Option<String>,
+    /// The pane in focus is only the one that Return flies into: the keys
+    /// walk.
+    pub ahead: bool,
     pub fog: [f64; 3],
     pub accent: [f64; 3],
     pub gloss: f64,
@@ -107,17 +110,21 @@ pub(crate) fn shadow_w(lift: f64, yaw: f64) -> f64 {
 }
 
 /// The effect of a pane: pane.frag over its layer, with the fog, the
-/// accent and whether the pane has the focus, and the haze distance.
+/// accent and whether the pane has the focus, and the haze distance. The
+/// line round a pane that is only ahead is quieter than the one round the
+/// window that has the keyboard.
 pub(crate) fn pane_effect(shader: &str, look: &PaneLook, focused: bool) -> ShaderEffect {
     let [r, g, b] = look.accent;
+    let line = match (focused, look.ahead) {
+        (false, _) => 0.0,
+        (true, true) => QUIET,
+        (true, false) => 1.0,
+    };
     ShaderEffect {
         shader: shader.into(),
         uniforms: BTreeMap::from([
             ("fog".into(), vec3(look.fog)),
-            (
-                "edge".into(),
-                Uniform::Vector(vec![r, g, b, if focused { 1.0 } else { 0.0 }]),
-            ),
+            ("edge".into(), Uniform::Vector(vec![r, g, b, line])),
             ("reach".into(), Uniform::Float(look.reach)),
             (
                 "fade".into(),
@@ -126,6 +133,10 @@ pub(crate) fn pane_effect(shader: &str, look: &PaneLook, focused: bool) -> Shade
         ]),
     }
 }
+
+/// The line round the pane ahead, of the one round the window with the
+/// keyboard.
+const QUIET: f64 = 0.35;
 
 /// The haze of a pane in the distance: it starts at half of the
 /// leash radius, so the neighbours of a pane in the walk keep their

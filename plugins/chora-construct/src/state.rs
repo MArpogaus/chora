@@ -457,6 +457,26 @@ pub(crate) mod tests {
         }
     }
 
+    /// The frame of the pane that Return flies into is quieter than the one
+    /// of the window that has the keyboard.
+    #[test]
+    fn the_frame_tells_the_keyboard_from_the_pane_ahead() {
+        let (mut c, _core) = construct("state-frames", false);
+        c.active = true;
+        c.panes
+            .push(pane("one", "s1", Content::Window { command: None }, true));
+        assert_eq!(c.focus(), Some(0), "the one ahead");
+        let edge = |c: &Construct| {
+            let look = c.pane_look(Some("one".into()));
+            crate::panes::pane_effect("pane", &look, true).uniforms["edge"].clone()
+        };
+        let ahead = edge(&c);
+        c.event(chora_kit::testing::focus_changed(Some("s1")))
+            .unwrap();
+        assert_eq!(c.typed_into(), Some(0));
+        assert_ne!(ahead, edge(&c));
+    }
+
     /// A key of the person on the walk.
     fn pressed(key: &str, text: Option<&str>) -> chora_scene::Event {
         chora_scene::Event::NodeKey {
