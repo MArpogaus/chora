@@ -2287,7 +2287,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   the stderr line alone when `chora-notify` is not running), never a key
   that does nothing.
 - **The lock**: [the lock of every look](#the-lock), with swaylock in the palette.
-  `MOD+Shift+Escape` runs `loginctl lock-session`.
+  `MOD+Shift+Escape` locks at once.
   The core has no protocol to turn outputs off yet, so the screens stay on.
 - **The wallpaper**: `chora-tiling --launch swaybg` shows `wallpaper.png`,
   Ink with a violet glow at the top left and a teal one at the bottom

@@ -748,7 +748,7 @@ mod tests {
             "{cube: left}",
         ] {
             let text = DEFAULT.replace(
-                "  MOD+Shift+Escape: {run: loginctl lock-session}\n",
+                "  MOD+Shift+Escape: {run: chora-tiling --launch power lock}\n",
                 &format!("  MOD+Shift+Escape: {unfit}\n"),
             );
             assert_ne!(text, DEFAULT);
