@@ -249,7 +249,8 @@ waits, and an arc turns while it thinks (1.2 s a turn) or works (2.4 s
 a turn). In every other state the picture of the folder stands still,
 so a still screen draws nothing.
 With `quiet: true` the voice panel shows only with what stands beside it:
-a sentence, a question or the badge of the muted mic, and so does every figure while the window in use fills its output. At rest nothing
+a sentence, a question or the badge of the muted mic, and so does every figure while the window in use fills its output, or a look tells
+`look.view {covered}` with that output. At rest nothing
 floats over a window, and the look says the state at its helper door, as
 the bar of tiling and the capsule of the construct do. The word of that
 door (`chora-chat --door`, the event `assistant.door`) then says the state
@@ -330,7 +331,8 @@ when: {wm: [xp, mc], agents: any}
 A window manager names its theme with the event `look.theme {theme:
 light|dark}`, at its start, when its settings change and on the event
 `assistant.ready`, which the host emits once it listens. Any client emits
-`look.theme` and `look.view {pane}`; the core adds the name of the emitter
+`look.theme` and `look.view {pane}` or `look.view {covered}`, the outputs
+where a window on the full screen lies over everything of the look; the core adds the name of the emitter
 as `look`. The host listens to `look.*` and, for the view of the
 construct, to `construct.view {pane, face, output}`: whether the camera is
 in a pane, and the manager and the virtual output of the pane or the face

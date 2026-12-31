@@ -333,6 +333,7 @@ impl Plugin for Agent {
             }
             Event::ClientDisconnected { name } => {
                 self.slot_gone(&name)?;
+                self.switcher.set_covered(&name, Vec::new());
                 self.voice_gone(&name)?
             }
             _ => Vec::new(),
@@ -446,6 +447,10 @@ impl Agent {
         if event == "look.theme" {
             let theme = data["theme"].as_str().unwrap_or_default();
             self.switcher.set_theme(look, theme, clock::now());
+        }
+        if let Some(covered) = data["covered"].as_array().filter(|_| event == "look.view") {
+            let names = covered.iter().filter_map(Value::as_str);
+            (self.switcher).set_covered(look, names.map(String::from).collect());
         }
         let view = event == "look.view" || event == "construct.view";
         if look == "construct" && view {
@@ -2124,6 +2129,37 @@ mod tests {
         hears(&mut agent, "voice.state", own("listening", false));
         assert!(!shows(), "gone with the sign");
         assert!(looks(&mut agent, 600), "after the full screen");
+    }
+
+    /// A look tells which screens a film covers, whoever has the keyboard: the
+    /// figure rests on them, until the look says otherwise or goes.
+    #[test]
+    fn the_figure_is_not_over_a_film_without_the_keyboard() {
+        let (mut agent, _dirs, core) = on_core("covered", true);
+        let model = core.model();
+        let shows = || {
+            let model = model.lock().unwrap();
+            model.scene.node("hud").is_some_and(|hud| hud.props.visible)
+        };
+        agent.voice_connected("voice");
+        hears(&mut agent, "voice.state", own("listening", false));
+        let place = crate::context::place_of(None, &[], &agent.rt.outputs().unwrap());
+        agent.switcher.resolve(Some(place), Instant::now());
+        let covered = |agent: &mut Agent, outputs: &[&str]| {
+            let told = serde_json::json!({"look": "xp", "covered": outputs});
+            hears(agent, "look.view", told);
+            shows()
+        };
+        assert!(covered(&mut agent, &["DP-2"]), "a film on another screen");
+        assert!(
+            !covered(&mut agent, &["DP-1"]),
+            "a film without the keyboard"
+        );
+        assert!(covered(&mut agent, &[]), "a window over the film");
+        assert!(!covered(&mut agent, &["DP-1"]), "the film again");
+        let gone = Event::ClientDisconnected { name: "xp".into() };
+        agent.event(gone).unwrap();
+        assert!(shows(), "xp went");
     }
 
     /// The figure said "Listening" beside "Microphone off" (round 2 of the

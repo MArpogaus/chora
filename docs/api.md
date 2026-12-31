@@ -865,7 +865,8 @@ voice agent that tells a HUD its state:
   cannot emit.
 - The exception is the shared events of the looks, `look.theme` (`theme`:
   `light` or `dark`) and `look.view` (`pane`: whether the camera of the
-  space is in a pane). Any client emits them, and the core sets the field
+  space is in a pane, or `covered`: the outputs that a window on the full
+  screen covers). Any client emits them, and the core sets the field
   `look` of their data to the name of the emitter, whatever the client
   sent. A HUD host subscribes to `look.*` once and learns each look by its
   name; a new look needs no change in the host. No other `look.` name is

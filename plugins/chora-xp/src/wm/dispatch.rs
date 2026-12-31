@@ -114,6 +114,12 @@ impl Wm {
                 commands.extend(self.host_gone(&name));
                 commands
             }
+            Event::Emitted { event, client, .. }
+                if event == "assistant.ready" && client == "assistant" =>
+            {
+                self.panel.covered_told = None;
+                Vec::new()
+            }
             Event::Emitted { event, .. } if self.left.is_some() => self.host_back(&event),
             Event::Emitted { event, data, .. } if self.is_host_event(&event) => {
                 serde_json::from_value(data).map_or_else(|_| Vec::new(), |t| self.host_turned(t))
