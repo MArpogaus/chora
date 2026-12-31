@@ -781,6 +781,20 @@ mod tests {
         }
     }
 
+    /// The file that the docs show for the regions loads as it stands.
+    #[test]
+    fn the_example_of_the_docs_loads() {
+        let docs = include_str!("../../../docs/configuration.md");
+        let from = docs.find("# ~/.config/chora/chora-mc.yaml").unwrap();
+        let example = docs[from..].split("```").next().unwrap();
+        let dir = chora_kit::testing::TempDir::new("chora-mc-docs");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("mc.yaml");
+        std::fs::write(&path, example).unwrap();
+        let file = chora_kit::settings::File::<Config>::load(path, DEFAULT).unwrap();
+        file.value.check().unwrap();
+    }
+
     #[test]
     fn one_binding_gives_the_same_system_action_in_every_look() {
         look::one_binding_gives_the_same_system_action::<Look>();
