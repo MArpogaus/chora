@@ -226,7 +226,9 @@ impl Wm {
             return Vec::new();
         };
         let (desktop, minimized) = (self.windows[i].desktop, self.windows[i].minimized);
-        let raised = self.raise(i);
+        let mut raised = self.raise_late_opener(i);
+        let i = self.index(surface).unwrap_or(i);
+        raised.extend(self.raise(i));
         let mut commands = if desktop == self.desktop {
             Vec::new()
         } else {
@@ -275,6 +277,16 @@ impl Wm {
             .collect();
         self.over_dialogs.extend_from_slice(&raised);
         raised
+    }
+
+    /// The window that opened the one at `i` comes along on top when it came
+    /// late and nobody went to it yet: the person goes to that program, and
+    /// its window gets the keyboard as the dialog closes.
+    fn raise_late_opener(&mut self, i: usize) -> Vec<String> {
+        let opener = self.windows[i].parent.as_deref();
+        let opener = opener.and_then(|opener| self.index(opener));
+        let late = opener.filter(|&i| self.windows[i].wants && !self.windows[i].minimized);
+        late.map_or_else(Vec::new, |i| self.raise(i))
     }
 
     /// Lists a window and then the dialogs that it opened and that were
