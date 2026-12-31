@@ -2546,7 +2546,9 @@ menu, another window or a dialog brings the taskbar back. The program ends the
 full screen, or Restore of the system menu does, and the window returns to its
 place. When an output changes, for example its mode or
 its scale, its shown windows and dialogs move back into its work area. A window that
-does not fit shrinks to it. A click on a task button shows or minimizes its
+does not fit shrinks to it. A window that comes 3 s or more after its start,
+while the person went on in another window, opens behind that window, and its
+task button lights up. A click on a task button shows or minimizes its
 window. Buttons light up under the pointer, and so do the entries of the
 start menu. All Programs and its groups open their cascading menus when
 the pointer rests on them for 400 ms, on the label of a row as well as
@@ -2913,7 +2915,7 @@ holds one of the four arrow keys, `chora-xp` binds `Super+Ctrl` with the same
 arrow instead; a key that `bindings` moves has no such stand-in.
 
 `chora-xp` exports methods for other clients (see
-[Plugin methods](api.md#plugin-methods)). Those from `start_menu` to `turn_to`
+[Plugin methods](api.md#plugin-methods)). Those from `start_menu` to `starts_here`
 answer with nothing. For a privileged one a caller on a client socket needs
 `methods.privileged` besides `methods.call`; `window.give`, `settings.set`
 and `settings.reload` are privileged too.
@@ -2926,6 +2928,7 @@ and `settings.reload` are privileged too.
 | `restart` | none | `chora-xp` runs again and reads its settings file |
 | `switch` | `step`: `next`, `previous` or `choose` | `Alt+Tab`, `Alt+Shift+Tab` and the release of Alt; the construct, which holds the key, asks for it over a face |
 | `turn_to` | `desktop`: a number from 0 to 3 | a click on the desktop button; nothing while all outputs are virtual ones |
+| `starts_here` | `token`: the activation token of a start | nothing by hand: the program list calls it, so that `chora-xp` knows how long the window with that token takes |
 | `clock.step` | `ms`, and optionally `hold` | privileged; `choractl record` calls it for each frame: the menus, the tooltips and the effects take the time of the recording; the answer names the `parts` whose clocks go after it (see [Recording](api.md#recording)) |
 | `window.move` | `surface`, `output`: the name of an output that `chora-xp` manages, and optionally `at`: a point of that output | privileged. A drag of the title bar onto that output: with `at` the middle of the title bar goes to that point, as after a drop there; else the window goes to the same place there, as far as it fits. The window is raised and focused; an unknown surface or output fails with code 1 |
 | `windows.float` | `output`, a virtual output that `chora-xp` manages, and `on` | privileged. While `on`, the groups `xp-win-SURFACE` of the windows that show on the output have opacity 0, so the output shows the wallpaper, the icons and the taskbar without them; a node with opacity 0 still shows in a node texture, so the caller, such as the construct with its cube, shows each group on a plane of its own. Answers `output` and `windows`, the lowest of the stack first, each with `node`, `surface` and `rect`, its place on the output; the top 12 float. `chora-xp` emits the event `xp.floating` with the same data when the windows of a floating output change. A window that leaves the output, and every window when the output goes or `on` is false, gets its opacity back: the one that another client asked for it, else 1. The windows of all outputs land before a restart of `chora-xp`, and those of the outputs of a client when that client disconnects, so that no window stays hidden. Refused for a screen. The shape and the helpers are in `chora_kit::float`, for other window managers |

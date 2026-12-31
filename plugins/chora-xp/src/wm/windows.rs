@@ -233,13 +233,29 @@ impl Wm {
             let button = self.task_button(surface);
             commands.extend(self.lamp_in(surface, button));
         }
-        commands.extend(raised.iter().map(|raised| Command::Move {
-            id: decoration::group_id(raised),
-            parent: None,
-            index: None,
-        }));
+        commands.extend(Self::on_top(&raised));
         commands.extend(self.focus(Some(surface)));
         commands
+    }
+
+    /// A window that came late opens behind the one that the person works
+    /// in and lights its task button.
+    pub(super) fn behind_the_focused(&mut self, surface: &str) -> Vec<Command> {
+        let raised = (self.focused.as_deref())
+            .and_then(|focused| self.index(focused))
+            .map_or_else(Vec::new, |i| self.raise(i));
+        self.wants(surface);
+        Self::on_top(&raised)
+    }
+
+    /// Moves the groups of windows to the top, the last one highest.
+    fn on_top(surfaces: &[String]) -> Vec<Command> {
+        let group = |surface: &String| Command::Move {
+            id: decoration::group_id(surface),
+            parent: None,
+            index: None,
+        };
+        surfaces.iter().map(group).collect()
     }
 
     /// Puts a window on top, and over it the dialogs that it opened with
