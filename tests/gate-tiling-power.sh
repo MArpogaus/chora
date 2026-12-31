@@ -98,11 +98,11 @@ settle
 echo '[{"text": {"text": "Shut"}}]' | ctl inject - >/dev/null || fail "typing Shut"
 settle
 key Return
-until_ok 'pgrep -f -- "--prompt Shut down" >/dev/null' 40 || fail "Shut down asks nothing"
+until_ok 'pgrep -f -- "--prompt Unsaved work will be lost. Shut down" >/dev/null' 40 || fail "Shut down asks nothing"
 wait_menu || fail "the question of Shut down does not show"
 settle
 click_xy 1238 24
-until_ok '! pgrep -f -- "--prompt Shut down" >/dev/null' 20 || fail "a click on the power icon left the question open"
+until_ok '! pgrep -f -- "--prompt Unsaved work will be lost. Shut down" >/dev/null' 20 || fail "a click on the power icon left the question open"
 until_ok '! menu_open' 20 || fail "a click on the power icon under the question opened the menu"
 ok "a click on the power icon closes the question of Shut down"
 
