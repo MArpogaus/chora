@@ -94,6 +94,9 @@ impl Construct {
         self.after_the_splash(surface)?;
         self.walk_gets_keys_after(surface)?;
         self.overview_follows()?;
+        if owned && self.window_in_use().is_none() {
+            self.strip_stays()?;
+        }
         self.list_follows()
     }
 

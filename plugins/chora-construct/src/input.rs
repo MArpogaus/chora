@@ -451,6 +451,7 @@ impl Construct {
         }
         let accepts = self.rt.accepts_injected();
         if let Some((key, modifiers, text)) = walk_key(&event, accepts) {
+            self.strip_hears(text)?;
             return self.walk_press(key, modifiers, text.is_some());
         }
         match event {
