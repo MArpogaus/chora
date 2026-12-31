@@ -932,11 +932,12 @@ mod tests {
         }
     }
 
-    const LABELS: [(&str, &str); 4] = [
+    const LABELS: [(&str, &str); 5] = [
         ("text", "surface"),
         ("muted", "surface"),
         ("accent", "surface"),
         ("urgent", "surface"),
+        ("on_accent", "urgent"),
     ];
 
     fn pick<'a>(c: &'a Colors, name: &str) -> &'a str {

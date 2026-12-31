@@ -15,8 +15,11 @@
 #    while xp answers the click late: xp stands still for 1 s after the
 #    press. The keyboard moves when xp answers, so the key waits for it.
 # 3. With nothing moving, render.stats counts no pass and no damaged
-#    frame of the virtual outputs in 2 s. The screen is not measured:
-#    the glow of the focused pane of the construct moves with the time.
+#    frame of the virtual outputs in 2 s, in one of two tries: without a
+#    sound server the bar of tiling reads the volume again every 5 s. Both
+#    lie in one minute, as the clocks of xp and of the bar draw at its end.
+#    The screen is not measured: the glow of the focused pane of the
+#    construct moves with the time.
 # 4. construct.save and construct.load bring the panes back: the
 #    managers run again on new outputs.
 # 5. When the child of the xp pane ends, the pane and its output go, and
@@ -109,6 +112,7 @@ still() {
     return 1
 }
 sleep 2
+until_ok 'test "$(date +%-S)" -lt 54' || fail "the minute does not end"
 still || fail "the outputs of still panes draw: $(drawn)"
 ok "the outputs of still manager panes render 0 passes and have no damage: $(drawn)"
 

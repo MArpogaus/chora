@@ -1,0 +1,305 @@
+//! A window that comes long after its start, on the fake core of the kit.
+
+use std::time::{Duration, Instant};
+
+use chora_kit::{testing::FakeCore, wm::LATE};
+use serde_json::json;
+
+use crate::{
+    Tiling,
+    config::Own,
+    layout::Layout,
+    lifecycle::tests::{on_kit_core, open, open_with},
+};
+
+/// Starts a program that takes `took` to show its window `s2`, while the
+/// person presses something else, or not when they `asked` for it.
+fn comes(core: &FakeCore, tiling: &mut Tiling, took: Duration, asked: bool) {
+    tiling.starts_here("t");
+    tiling.starts.0[0].at = Instant::now().checked_sub(took).unwrap();
+    open_with(core, tiling, "s2", &json!({"token": "t", "asked": asked}));
+    let event = json!({"event": "surface.changed", "surface": "s2", "app_id": "slow",
+        "title": null, "size": [300, 200]});
+    tiling
+        .handle(serde_json::from_value(event).unwrap())
+        .unwrap();
+}
+
+/// The words of a person went into the window of a program that they had
+/// started 12 seconds before.
+#[test]
+fn a_late_window_leaves_the_keyboard_to_a_person_who_types() {
+    let soon = LATE.checked_sub(Duration::from_millis(500)).unwrap();
+    for (tag, took, asked, focused) in [
+        ("late", LATE, false, "s1"),
+        ("late-asked", LATE * 4, true, "s2"),
+        ("late-soon", soon, false, "s2"),
+    ] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, tag);
+        open(&core, &mut tiling, "s1");
+        comes(&core, &mut tiling, took, asked);
+        assert_eq!(tiling.focus.core(), Some(focused), "{tag}");
+        assert_eq!(tiling.wm.focused(), Some(focused), "{tag}");
+        let shown = tiling
+            .wm
+            .arrange()
+            .iter()
+            .filter(|p| p.at.is_some())
+            .count();
+        assert_eq!(shown, 2, "{tag}: each at its place");
+        assert_eq!(tiling.wm.tags()[0].tags[0].urgent, focused == "s1", "{tag}");
+        tiling.wm.focus("s2");
+        assert!(!tiling.wm.tags()[0].tags[0].urgent, "{tag}: seen");
+    }
+}
+
+/// Nobody types: it has the keyboard, however long it took.
+#[test]
+fn a_late_window_without_another_in_use_takes_the_keyboard() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-alone");
+    comes(&core, &mut tiling, LATE * 4, false);
+    assert_eq!(tiling.focus.core(), Some("s2"));
+}
+
+/// The start of a program that nobody told of is not known to be late.
+#[test]
+fn a_window_without_a_known_start_takes_the_keyboard() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-unknown");
+    open(&core, &mut tiling, "s1");
+    open_with(&core, &mut tiling, "s2", &json!({"token": "other"}));
+    assert_eq!(tiling.focus.core(), Some("s2"));
+}
+
+/// A window of another look has the keyboard and keeps it.
+#[test]
+fn a_late_window_takes_no_keyboard_from_another_look() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-foreign");
+    open(&core, &mut tiling, "s1");
+    let event = json!({"event": "focus.changed", "surface": "x9"});
+    tiling
+        .handle(serde_json::from_value(event).unwrap())
+        .unwrap();
+    comes(&core, &mut tiling, LATE, false);
+    assert_eq!(tiling.focus.core(), Some("x9"));
+}
+
+/// The window in use stays whole, and a maximized one goes back into the
+/// tiles only when the person comes to the new one.
+#[test]
+fn a_late_window_does_not_cover_a_window_that_fills_the_screen() {
+    for (tag, fill) in [
+        ("late-full", Some(Own::ToggleFullscreen)),
+        ("late-maximized", Some(Own::ToggleMaximized)),
+        ("late-max-layout", None),
+    ] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, tag);
+        open(&core, &mut tiling, "s1");
+        match &fill {
+            Some(act) => drop(tiling.wm.act(act)),
+            None => tiling.wm.set_layout(Layout::Max),
+        }
+        tiling.relayout().unwrap();
+        let before = tiling
+            .wm
+            .arrange()
+            .into_iter()
+            .find(|p| p.id == "s1")
+            .unwrap();
+        comes(&core, &mut tiling, LATE, false);
+        let placed = tiling.wm.arrange();
+        let shown: Vec<_> = placed.iter().filter(|p| p.at.is_some()).collect();
+        let top = shown.last().unwrap();
+        assert_eq!(
+            (&*top.id, top.at, top.frame),
+            ("s1", before.at, before.frame),
+            "{tag}"
+        );
+        assert_eq!(top.states.maximized, before.states.maximized, "{tag}");
+        assert_eq!(tiling.focus.core(), Some("s1"), "{tag}");
+    }
+}
+
+fn tell(tiling: &mut Tiling, event: serde_json::Value) {
+    tiling
+        .handle(serde_json::from_value(event).unwrap())
+        .unwrap();
+}
+
+/// GTK tells the bounds of a size, and the portal the parent, with the first
+/// picture: the window floated and took the keyboard then.
+#[test]
+fn a_late_window_that_floats_with_its_picture_waits_too() {
+    for (tag, facts) in [
+        ("late-fixed", json!({"fixed": true})),
+        ("late-parent", json!({"parent": "s1"})),
+    ] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, tag);
+        open(&core, &mut tiling, "s1");
+        tiling.starts_here("t");
+        tiling.starts.0[0].at = Instant::now().checked_sub(LATE).unwrap();
+        open_with(&core, &mut tiling, "s2", &json!({"token": "t"}));
+        let mut event = json!({"event": "surface.changed", "surface": "s2",
+            "app_id": "slow", "title": null, "size": [300, 200]});
+        for (key, value) in facts.as_object().unwrap() {
+            event[key] = value.clone();
+        }
+        tell(&mut tiling, event);
+        assert_eq!(tiling.wm.floats("s2"), Some(true), "{tag}");
+        assert_eq!(tiling.focus.core(), Some("s1"), "{tag}");
+    }
+}
+
+/// A game that starts in full screen covered the window with the keyboard.
+#[test]
+fn a_late_window_that_asks_for_the_screen_waits_too() {
+    for fill in [
+        None,
+        Some(Own::ToggleFullscreen),
+        Some(Own::ToggleMaximized),
+    ] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, &format!("late-asks-{fill:?}"));
+        open(&core, &mut tiling, "s1");
+        if let Some(fill) = &fill {
+            tiling.wm.act(fill);
+        }
+        comes(&core, &mut tiling, LATE, false);
+        let asks = json!({"event": "surface.requested", "surface": "s2", "request": "fullscreen"});
+        tell(&mut tiling, asks);
+        let placed = tiling.wm.arrange();
+        let shown: Vec<_> = placed.iter().filter(|p| p.at.is_some()).collect();
+        assert_eq!(shown.last().unwrap().id, "s1", "{fill:?}");
+        assert_eq!(tiling.focus.core(), Some("s1"), "{fill:?}");
+    }
+}
+
+/// The layouts that show one window show the one in use, not the small one
+/// that came.
+#[test]
+fn a_late_window_of_a_fixed_size_lies_below_the_shown_tile() {
+    for layout in [Layout::Max, Layout::Fullscreen, Layout::Magnifier] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, &format!("late-small-{layout:?}"));
+        open(&core, &mut tiling, "s1");
+        tiling.wm.set_layout(layout);
+        tiling.starts_here("t");
+        tiling.starts.0[0].at = Instant::now().checked_sub(LATE).unwrap();
+        open_with(
+            &core,
+            &mut tiling,
+            "s2",
+            &json!({"token": "t", "fixed": true}),
+        );
+        let top = |tiling: &Tiling| tiling.wm.arrange().last().unwrap().id.clone();
+        assert_eq!(top(&tiling), "s1", "{layout:?}");
+        tiling.wm.act(&Own::FocusUrgent);
+        assert_eq!(top(&tiling), "s2", "{layout:?}: the key brings it");
+    }
+}
+
+/// Only a window that waits leaves a maximized one alone, and not for good.
+#[test]
+fn a_maximized_window_makes_room_when_the_person_comes() {
+    let maximized = |tiling: &Tiling| {
+        let window = tiling.wm.windows.iter().find(|w| w.id == "s1").unwrap();
+        window.maximized == (true, true)
+    };
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-room");
+    open(&core, &mut tiling, "s1");
+    tiling.wm.act(&Own::ToggleMaximized);
+    comes(&core, &mut tiling, LATE, false);
+    assert!(maximized(&tiling));
+    tiling.wm.focus("s2");
+    tiling.relayout().unwrap();
+    assert!(!maximized(&tiling), "it would lie half below the tile");
+
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-room-later");
+    open(&core, &mut tiling, "s1");
+    comes(&core, &mut tiling, LATE, false);
+    tiling.wm.act(&Own::ToggleMaximized);
+    tiling.wm.focus("s2");
+    tiling.relayout().unwrap();
+    assert!(maximized(&tiling), "the person did that after it came");
+}
+
+/// On another tag nobody is disturbed: the person finds the window there as
+/// one that came in time.
+#[test]
+fn a_window_that_comes_on_another_tag_does_not_wait() {
+    for took in [Duration::ZERO, LATE] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, &format!("late-tag-{took:?}"));
+        open(&core, &mut tiling, "s1");
+        tiling.wm.act(&Own::ToggleMaximized);
+        tiling.starts_here("t");
+        tiling.starts.0[0].at = Instant::now().checked_sub(took).unwrap();
+        tiling.wm.act(&Own::ViewTag(2));
+        open(&core, &mut tiling, "s5");
+        open_with(&core, &mut tiling, "s2", &json!({"token": "t"}));
+        tell(
+            &mut tiling,
+            json!({"event": "surface.changed", "surface": "s2", "app_id": "slow",
+                "title": null, "size": [300, 200]}),
+        );
+        tell(
+            &mut tiling,
+            json!({"event": "surface.requested", "surface": "s2", "request": "activate",
+                "asked": false}),
+        );
+        assert_eq!(tiling.focus.core(), Some("s5"));
+        tiling.wm.act(&Own::ViewTag(1));
+        tiling.relayout().unwrap();
+        assert_eq!(tiling.wm.focused(), Some("s2"), "{took:?}");
+        let placed = tiling.wm.arrange();
+        assert!(placed.iter().all(|p| !p.states.maximized), "{took:?}");
+    }
+}
+
+/// The pointer brings the keyboard and raises nothing, so another window was
+/// raised last: the late one still covers no word that the person types.
+#[test]
+fn a_late_window_stays_below_a_window_that_only_the_pointer_focused() {
+    let placed_above = |tiling: &Tiling| {
+        let shown = tiling.wm.arrange().into_iter().filter(|p| p.at.is_some());
+        let ids: Vec<String> = shown.map(|p| p.id).collect();
+        let at = |id: &str| ids.iter().position(|i| i == id).unwrap();
+        at("s2") > at("s1")
+    };
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-pointed-max");
+    open(&core, &mut tiling, "s1");
+    open(&core, &mut tiling, "s0");
+    tiling.wm.pointer_focus("s1", false, true, false);
+    comes(&core, &mut tiling, LATE, false);
+    let asks = json!({"event": "surface.requested", "surface": "s2", "request": "maximize"});
+    tell(&mut tiling, asks);
+    assert_eq!(tiling.focus.core(), Some("s1"));
+    assert!(!placed_above(&tiling), "it is maximized");
+
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-pointed-fixed");
+    open(&core, &mut tiling, "s1");
+    tiling.wm.act(&Own::ToggleMaximized);
+    open_with(&core, &mut tiling, "s0", &json!({"fixed": true}));
+    tiling.wm.pointer_focus("s1", false, true, false);
+    tiling.starts_here("t");
+    tiling.starts.0[0].at = Instant::now().checked_sub(LATE).unwrap();
+    open_with(
+        &core,
+        &mut tiling,
+        "s2",
+        &json!({"token": "t", "fixed": true}),
+    );
+    assert!(!placed_above(&tiling), "it floats");
+    let kept = tiling.wm.windows.iter().find(|w| w.id == "s2").unwrap();
+    let kept = serde_json::to_value(kept).unwrap();
+    assert_eq!(kept["waits"], json!(true), "a restart knows it");
+}

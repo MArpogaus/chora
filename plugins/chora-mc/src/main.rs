@@ -38,6 +38,7 @@ mod scene;
 mod screencast;
 mod screens;
 mod show;
+mod starts;
 mod state;
 mod windows;
 
@@ -348,6 +349,8 @@ struct Mc {
     sizes: HashMap<String, [i32; 2]>,
     /// The parent of each window that is a dialog of one of mc.
     dialogs: HashMap<String, String>,
+    /// The dialogs that are larger than their page and fill it.
+    large: BTreeSet<String>,
     /// The pages that stand over the regions (see [`over`]).
     over: BTreeSet<String>,
     /// The windows that have the full screen (see [`fullscreen`]).
@@ -363,6 +366,10 @@ struct Mc {
     pids: HashMap<String, Option<u32>>,
     /// Where an app that starts goes, by its activation token.
     starting: HashMap<String, Target>,
+    /// When the person or mc started the programs, by their tokens.
+    starts: starts::Starts,
+    /// The new window that comes late ([`Mc::comes_late`]).
+    late: Option<String>,
     /// The app scenes that wait for their window, with the process of
     /// the app; `None` for one that ended before its pid was known.
     launched: Vec<(String, Option<u32>)>,
@@ -445,6 +452,8 @@ struct Mc {
     /// The surface that has the keyboard focus of the core, from
     /// `focus.changed`.
     core_focus: Option<String>,
+    /// The node of mc that has the keyboard, as the core told.
+    keys_node: Option<String>,
     /// The window that had the keyboard last, and the one that it took it
     /// from.
     used_before: Option<[String; 2]>,
@@ -518,12 +527,14 @@ struct Mc {
     scroll: BTreeMap<String, f64>,
     /// The height of a line in which the pages scrolled.
     scrolled_in: f64,
+    /// Where the pointer rested as it changed the text size in the settings.
+    resized_at: Option<[f64; 2]>,
     /// The steps of the wheel over the volume door.
     wheel: chora_kit::wheel::Wheel,
 }
 
 fn main() -> ExitCode {
-    chora_kit::menu::or_launch(menus::PROGRAM, || {
+    chora_kit::menu::or_launch(menus::PROGRAM, Some(NAME), || {
         let args = Args::parse();
         runtime::start(NAME, (args.print_config, config::DEFAULT), || play(&args))
     })
@@ -609,6 +620,7 @@ impl Mc {
             windows: HashMap::new(),
             sizes: HashMap::new(),
             dialogs: HashMap::new(),
+            large: BTreeSet::new(),
             over: BTreeSet::new(),
             full: BTreeSet::new(),
             book: chora_kit::wm::Book::new(NAME, false),
@@ -616,6 +628,8 @@ impl Mc {
             programs: chora_kit::xdg::data_dirs(),
             pids: HashMap::new(),
             starting: HashMap::new(),
+            starts: starts::Starts::default(),
+            late: None,
             launched: Vec::new(),
             current: None,
             mic: mic::Mic::default(),
@@ -654,6 +668,7 @@ impl Mc {
             rendered: None,
             focus: Focus::default(),
             core_focus: None,
+            keys_node: None,
             used_before: None,
             app_ids: HashMap::new(),
             helper: chora_kit::helper::Helper::default(),
@@ -686,6 +701,7 @@ impl Mc {
             printed: notices::Printed::default(),
             scroll: BTreeMap::new(),
             scrolled_in: 0.0,
+            resized_at: None,
             wheel: chora_kit::wheel::Wheel::default(),
         };
         mc.keep_texts();
@@ -953,6 +969,7 @@ impl Plugin for Mc {
                 self.say(say).map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
+            chora_kit::launcher::STARTS_HERE => self.starts_here(params),
             "app.open" => {
                 let Open { command } = runtime::params(params)?;
                 let name = self.app_scene(&command)?;

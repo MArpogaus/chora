@@ -5,6 +5,7 @@
 "action brightness up" = "the screen of a tour has no brightness: tests/test_media_keys.py"
 "action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
 "method construct.leave" = "leaves a space that lies over another look, here it is the look: tests/gate-construct-k2a.sh"
+"method starts_here" = "the program list calls it before it starts a program, and nothing shows: plugins/chora-construct/src/lifecycle.rs"
 "method window.give" = "a window goes to another look: chapter handover"
 
 [mc]
@@ -12,6 +13,7 @@
 "action brightness up" = "the screen of a tour has no brightness: tests/test_media_keys.py"
 "action drag" = "a window goes to another look: tests/gate-handover-matrix.sh"
 "action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
+"method starts_here" = "the program list calls it for each start: plugins/chora-mc/src/starts/tests.rs"
 "method window.give" = "a window goes to another look: chapter handover"
 
 # The menus and dialogs of each look, by the node that its state calls open.
@@ -45,6 +47,7 @@ xp = [
 "action brightness up" = "the screen of a tour has no brightness: tests/test_media_keys.py"
 "action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
 "method restart" = "ends the program that the tour runs: tests/gate-xp-faces.sh"
+"method starts_here" = "the program list calls it for each start: plugins/chora-xp/src/wm/tests_moved.rs"
 "method turn_to" = "the construct calls it for the desktops on its cube: chapter construct"
 "method window.give" = "a window goes to another look: chapter handover"
 "method window.move" = "needs a second screen: tests/gate-handover.sh"

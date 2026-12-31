@@ -115,9 +115,12 @@ jobs:
       env:
         STEPS: ${{ matrix.steps }}
         MERGE_GATE_RUNS: ${{ github.workspace }}/gate-logs
+    - name: pack the logs, a mail of a Maildir has a colon in its name
+      if: failure()
+      run: tar --zstd -cf gate-logs.tar.zst gate-logs
     - if: failure()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
       with:
         name: gate-logs ${{ matrix.name }}
-        path: gate-logs
+        path: gate-logs.tar.zst
         retention-days: 7

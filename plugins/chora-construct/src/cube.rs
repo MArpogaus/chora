@@ -14,6 +14,7 @@ mod lay;
 mod picture;
 mod role;
 mod start;
+mod stood;
 
 use std::{
     collections::BTreeSet,
@@ -40,7 +41,7 @@ use super::{
 
 use self::start::{Tail, launch};
 
-pub(crate) use self::aside::MadeWay;
+pub(crate) use self::{aside::MadeWay, stood::Stood};
 pub(crate) use crate::geometry::FACES;
 
 /// The group of the cube in the camera group, and the prefix of a face.
@@ -171,6 +172,8 @@ pub(crate) struct Host {
     /// The front face and the turning that the event of the cube role
     /// told last.
     told: Option<chora_kit::cube::Turned>,
+    /// How the cube stands, as last noted on its node.
+    noted: Option<Stood>,
     /// The window of a pane that the give key of the face manager puts
     /// into the face at the front once that manager can place it (co-79
     /// r7, `put`).
@@ -832,6 +835,7 @@ impl Host {
             commands.push(self.mirror(i, shows && self.stand > 0.0, ground));
             commands.extend(self.planes(i, shows));
         }
+        commands.extend(self.note_stood());
         commands
     }
 
@@ -1595,6 +1599,7 @@ mod tests {
             again: None,
             denied: BTreeSet::new(),
             told: None,
+            noted: None,
             put_later: None,
             drops_later: Vec::new(),
         }

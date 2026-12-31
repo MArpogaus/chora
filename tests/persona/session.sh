@@ -131,7 +131,7 @@ if [[ -z ${PERSONA_DIR:-} ]]; then
     created_dir=$PERSONA_DIR
 fi
 dir=$PERSONA_DIR
-mkdir -p "$dir/shots" "$dir/config"
+mkdir -p "$dir/shots" "$dir/config/chora"
 rm -f "$dir/last_look.json"
 dir=$(cd "$dir" && pwd)
 env_file=$dir/session.env
@@ -278,8 +278,8 @@ startup_of() {
     case $1 in
     tiling) startup=("$bin/chora-tiling" --no-companions "${look_output[@]}") ;;
     xp)
-        sed -e 's/^  sounds: true/  sounds: false/' -e 's/^editor:.*/editor: mousepad/' "$repo/plugins/chora-xp/xp.yaml" >"$dir/xp.yaml"
-        startup=(env "DBUS_SESSION_BUS_ADDRESS=unix:path=$dir/bus" "$bin/chora-xp" --theme "$repo/flavors/xp/theme" --config "$dir/xp.yaml" "${look_output[@]}")
+        sed -e 's/^  sounds: true/  sounds: false/' -e 's/^editor:.*/editor: mousepad/' "$repo/plugins/chora-xp/xp.yaml" >"$dir/config/chora/xp.yaml"
+        startup=(env "DBUS_SESSION_BUS_ADDRESS=unix:path=$dir/bus" "$bin/chora-xp" --theme "$repo/flavors/xp/theme" --config "$dir/config/chora/xp.yaml" "${look_output[@]}")
         ;;
     mc) startup=("$bin/chora-mc" --manage-windows "${look_output[@]}") ;;
     construct) startup=("$bin/chora-construct") ;;

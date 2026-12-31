@@ -6,11 +6,18 @@
 //! desktop `i`; when the host lists the same faces again, the windows go
 //! back to their faces. Without a host there is no desk switch.
 
+use std::time::{Duration, Instant};
+
 use chora_kit::cube;
 use chora_scene::{Command, OutputInfo};
 
 use super::{EVENTS, Screen, Wm, desk_id};
 use crate::decoration;
+
+/// How long a host may take to start again before xp takes the keyboard
+/// that nobody has: the core keeps the outputs of a client that went for
+/// 10 s.
+const AWAY: Duration = Duration::from_secs(11);
 
 /// The client that hosts the faces, and the virtual outputs of its faces
 /// in turn order.
@@ -226,6 +233,7 @@ impl Wm {
             .and_then(|s| self.index(s))
             .map_or(0, |i| self.windows[i].desktop);
         self.left = Some(host);
+        self.keys_wait = Some(Instant::now() + AWAY);
         commands.extend(self.after_move(shown));
         commands
     }
@@ -267,10 +275,32 @@ impl Wm {
             commands.extend(self.leave_output(screen, None));
         }
         self.left = None;
+        self.keys_wait = None;
         self.host = Some(left);
         self.front = front;
         commands.extend(self.after_move(0));
         commands
+    }
+
+    /// The commands for the keyboard once the host stays away: the window
+    /// that shows, or the desktop, gets it as at the start of xp, unless
+    /// somebody has it. [`Self::look_gone`] gives it for a look that ended
+    /// too, but not while a third look still holds a claim.
+    pub(super) fn keys_without_the_host(&mut self, now: Instant) -> Vec<Command> {
+        if self.keys_wait.take_if(|end| *end <= now).is_none()
+            || self.holds_keys()
+            || self.focus_away()
+            || self.node_away()
+        {
+            return Vec::new();
+        }
+        let top = self.topmost_except("");
+        self.focus(top.as_deref())
+    }
+
+    /// Whether a window or a node of xp has the keyboard.
+    fn holds_keys(&self) -> bool {
+        self.focused.is_some() || self.own_node()
     }
 
     /// Moves window `i` to the work area of `output`, on desktop 0.
@@ -322,8 +352,14 @@ impl Wm {
 
     /// The scene after the windows moved between faces and screens: the
     /// desktop `shown` shows, the grabs, the claim and the taskbars follow.
+    /// The keyboard follows only when xp has it: nobody asked for the move,
+    /// and a host that starts again takes it for its walk meanwhile.
     fn after_move(&mut self, shown: usize) -> Vec<Command> {
-        let mut commands = self.show_desktop(shown);
+        let mut commands = if self.holds_keys() {
+            self.show_desktop(shown)
+        } else {
+            self.lay_desktop(shown).1
+        };
         commands.extend(self.claim());
         self.sync_cube_keys();
         self.find_host();
@@ -510,6 +546,120 @@ mod tests {
             commands.contains(&chora_kit::wm::focus::give("s2")),
             "{commands:?}"
         );
+    }
+
+    /// Whether the commands give the keyboard to the window `s0` or to a
+    /// node of xp.
+    fn takes_keys(commands: &[Command]) -> bool {
+        let node = |c: &Command| matches!(c, Command::FocusNode { node: Some(_) });
+        commands.contains(&chora_kit::wm::focus::give("s0")) || commands.iter().any(node)
+    }
+
+    /// An xp that the construct started on its faces beside the screen `X`.
+    fn on_faces(tag: &str) -> Wm {
+        let core = construct_core(0, true);
+        let mut wm = super::super::tests::wm_on_kit_core(&core, tag);
+        wm.rt
+            .set_outputs((1..=4).map(|i| format!("V-{i}")).collect());
+        let _ = wm.leave_output("X", None);
+        wm.find_host();
+        assert!(wm.host.is_some(), "xp finds no host");
+        window_on(&mut wm, "s0", "V-1", 0);
+        wm
+    }
+
+    /// Walk of 12-31: the construct started again while the person walked,
+    /// and xp, which went flat a moment too late, took the keyboard from the
+    /// new walk for icons that nobody saw. An xp that the construct started
+    /// never heard who has the keyboard.
+    #[test]
+    fn a_host_that_starts_again_leaves_the_keys_where_they_are() {
+        let mut wm = on_faces("host-again-keys");
+        let gone = wm.host_gone("construct");
+        assert!(!takes_keys(&gone), "the host went: {gone:?}");
+        let back = wm.host_back(&cube::event("construct"));
+        assert!(wm.host.is_some(), "the host is back");
+        assert!(!takes_keys(&back), "the host is back: {back:?}");
+        let lets_go = |c: &Command| {
+            *c == chora_kit::wm::focus::release() || matches!(c, Command::FocusNode { .. })
+        };
+        assert!(!back.iter().any(lets_go), "xp lets nothing go: {back:?}");
+    }
+
+    /// Walk of 12-31: the person was in a program of the room when the
+    /// construct died. The new one let the window go for a moment; xp took
+    /// the keyboard for its icons, and then from the window again.
+    #[test]
+    fn a_window_of_the_room_that_the_host_lets_go_gives_xp_no_keys() {
+        for gone in [false, true] {
+            let mut wm = on_faces(&format!("host-room-window-{gone}"));
+            wm.windows.clear();
+            let _ = wm.focus_moved(Some("t1"));
+            if gone {
+                let _ = wm.host_gone("construct");
+            }
+            let commands = wm.focus_moved(None);
+            assert!(!takes_keys(&commands), "gone: {gone}: {commands:?}");
+        }
+    }
+
+    /// A click on the desktop of a face while a window of the room has the
+    /// keyboard: the icons get it once the window lost it.
+    #[test]
+    fn a_click_on_a_face_takes_the_keys_from_a_window_of_the_room() {
+        let mut wm = on_faces("host-room-click");
+        wm.windows.clear();
+        let _ = wm.focus_moved(Some("t1"));
+        let _ = wm.focus(None);
+        let commands = wm.focus_moved(None);
+        assert!(commands.contains(&icons()), "{commands:?}");
+        let _ = wm.focus_moved(Some("t1"));
+        assert!(!takes_keys(&wm.focus_moved(None)), "once for a click");
+    }
+
+    #[test]
+    fn a_window_of_a_face_keeps_the_keys_while_the_host_starts_again() {
+        let mut wm = on_faces("host-again-window");
+        wm.focused = Some("s0".into());
+        wm.focus.moved(Some("s0"));
+        let _ = wm.host_gone("construct");
+        assert_eq!(wm.focused.as_deref(), Some("s0"));
+        let _ = wm.host_back(&cube::event("construct"));
+        assert_eq!(wm.focused.as_deref(), Some("s0"));
+    }
+
+    /// The construct is gone for good: the window that shows gets the
+    /// keyboard, as when xp starts, unless somebody has it.
+    #[test]
+    fn a_host_that_stays_away_leaves_the_keys_to_xp() {
+        for (by, takes) in [(None, true), (Some("chat"), false)] {
+            let mut wm = on_faces("host-stays-away");
+            let _ = wm.host_gone("construct");
+            if let Some(owner) = by {
+                keys_with(&mut wm, owner);
+            }
+            let soon = std::time::Instant::now();
+            assert!(wm.keys_without_the_host(soon).is_empty(), "too early");
+            let later = wm.keys_without_the_host(soon + 2 * super::AWAY);
+            assert_eq!(takes_keys(&later), takes, "{by:?}: {later:?}");
+            let again = wm.keys_without_the_host(soon + 3 * super::AWAY);
+            assert!(again.is_empty(), "once: {again:?}");
+        }
+    }
+
+    /// Walk of 12-31: the person turned the cube with the keys and opened a
+    /// program. Its window came on the first face, where the pointer had
+    /// been, and took the keyboard out of sight.
+    #[test]
+    fn a_new_window_opens_on_the_face_at_the_front() {
+        let mut wm = hosted("host-new-window");
+        wm.pointer_output = Some("V-1".into());
+        let _ = wm.host_turned(turned(2));
+        let front = wm.screens.named("V-3").unwrap().usable();
+        assert_eq!(wm.home(), front);
+        wm.host = None;
+        let pointed = wm.screens.named("V-1").unwrap().usable();
+        assert_eq!(wm.home(), pointed, "without a cube the pointer tells");
     }
 
     /// A turn while another client holds the keys, as the walk of the

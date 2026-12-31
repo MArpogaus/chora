@@ -9,7 +9,7 @@ use crate::{NAME, Tiling, tests::tiling_on};
 
 /// A tiling on the fake core of kit, with its group and the output
 /// `A`, as after its start.
-fn on_kit_core(core: &FakeCore, tag: &str) -> Tiling {
+pub(crate) fn on_kit_core(core: &FakeCore, tag: &str) -> Tiling {
     let dir = chora_kit::testing::TempDir::new(&format!("chora-tiling-{tag}")).keep();
     std::fs::create_dir_all(&dir).unwrap();
     let mut tiling = tiling_on(core.runtime(NAME), &dir, &[]);
@@ -29,7 +29,7 @@ fn on_kit_core(core: &FakeCore, tag: &str) -> Tiling {
     tiling
 }
 
-fn open(core: &FakeCore, tiling: &mut Tiling, id: &str) {
+pub(crate) fn open(core: &FakeCore, tiling: &mut Tiling, id: &str) {
     open_from(core, tiling, id, None);
 }
 
@@ -39,7 +39,7 @@ fn open_from(core: &FakeCore, tiling: &mut Tiling, id: &str, parent: Option<&str
 }
 
 /// Opens a window with these facts of `surface.created`.
-fn open_with(core: &FakeCore, tiling: &mut Tiling, id: &str, facts: &Value) {
+pub(crate) fn open_with(core: &FakeCore, tiling: &mut Tiling, id: &str, facts: &Value) {
     let info = SurfaceInfo {
         app_id: Some("probe".into()),
         ..SurfaceInfo::default()
@@ -502,4 +502,37 @@ fn a_large_window_of_a_fixed_size_is_not_asked_for_less() {
         .unwrap();
     let placed = tiling.wm.arrange();
     assert_eq!(placed.iter().find(|p| p.id == "s2").unwrap().size, None);
+}
+
+/// The button of a dialog lay on its main button also when the parent came
+/// late on the floating layout or for a window of a fixed size, and when the
+/// dialog was as wide as the screen.
+#[test]
+fn every_dialog_has_its_button_above_it() {
+    use crate::{config::Own, layout::Layout};
+    for (tag, layout, fixed) in [
+        ("above-free", Layout::Floating, false),
+        ("above-fixed", Layout::Tile, true),
+        ("above-tile", Layout::Tile, false),
+    ] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, tag);
+        open(&core, &mut tiling, "s1");
+        tiling.wm.set_layout(layout);
+        open_with(&core, &mut tiling, "s2", &json!({ "fixed": fixed }));
+        let event = json!({"event": "surface.changed", "surface": "s2", "app_id": "portal",
+            "title": null, "size": [300, 200], "parent": "s1", "fixed": fixed});
+        tiling
+            .handle(serde_json::from_value(event).unwrap())
+            .unwrap();
+        let room = |tiling: &Tiling| {
+            let placed = tiling.wm.arrange();
+            placed.into_iter().find(|p| p.id == "s2").unwrap().room
+        };
+        assert!(room(&tiling).is_some(), "{tag}");
+        tiling.wm.act(&Own::ToggleMaximizedHorizontal);
+        assert!(room(&tiling).is_some(), "{tag}: as wide as the screen");
+        tiling.wm.act(&Own::ToggleMaximizedVertical);
+        assert!(room(&tiling).is_none(), "{tag}: it fills the screen");
+    }
 }

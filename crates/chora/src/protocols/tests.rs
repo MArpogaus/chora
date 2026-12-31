@@ -60,6 +60,21 @@ impl Typing {
         start["token"].as_str().expect("a token").to_owned()
     }
 
+    /// The token of a start that the person made with a key of the look.
+    fn start_by_key(&mut self) -> String {
+        let binding = json!({"binding": "Alt+y"});
+        self.wm.ok(&mut self.core, "input.grab", binding);
+        for (code, state) in [
+            (64, KeyState::Pressed),
+            (29, KeyState::Pressed),
+            (29, KeyState::Released),
+            (64, KeyState::Released),
+        ] {
+            self.key(code, state);
+        }
+        self.start()
+    }
+
     /// Types a letter in the editor: the serials of its press and its
     /// release.
     fn letter(&mut self) -> [u32; 2] {
@@ -121,13 +136,7 @@ fn the_start_of_a_running_program_asks_until_the_person_types_on() {
     for keeps in [true, false] {
         for types_on in [false, true] {
             let mut typing = Typing::new();
-            let binding = json!({"binding": "Alt+y"});
-            typing.wm.ok(&mut typing.core, "input.grab", binding);
-            typing.key(64, KeyState::Pressed);
-            typing.key(29, KeyState::Pressed);
-            typing.key(29, KeyState::Released);
-            typing.key(64, KeyState::Released);
-            let mut token = typing.start();
+            let mut token = typing.start_by_key();
             if !keeps {
                 token = typing.chat.mint(&mut typing.core, None);
             }
@@ -169,6 +178,45 @@ fn the_window_of_a_slow_program_has_the_token_of_its_start() {
     typing.core.state.expire();
     let mut kept = typing.core.state.activation_state.tokens();
     assert!(kept.all(|(token, _)| token.as_str() != unused));
+}
+
+/// The person starts a program that needs a while and waits for it: its
+/// window is asked for as long as they press nothing, up to
+/// [`MAX_START_AGE`], and never behind the lock.
+#[test]
+fn the_window_of_a_slow_start_is_asked_for_until_the_person_types_on() {
+    for (seconds, types_on, asked) in [
+        (12, false, true),
+        (12, true, false),
+        (299, false, true),
+        (360, false, false),
+    ] {
+        let mut typing = Typing::new();
+        typing.core.state.time.stop();
+        let token = typing.start_by_key();
+        if types_on {
+            typing.letter();
+        }
+        let wait = Duration::from_secs(seconds);
+        typing.core.state.time.advance(wait);
+        let _window = (typing.chat).activated_toplevel(&mut typing.core, "slow", &token, false);
+        let events = typing.wm.events_now(&mut typing.core);
+        let created = (events.iter().map(|event| &event["params"]))
+            .find(|params| params["event"] == "surface.created")
+            .expect("the window of the program");
+        let is_asked = created["asked"] == true;
+        assert_eq!(is_asked, asked, "{seconds} s, types on: {types_on}");
+    }
+    let mut typing = Typing::new();
+    let token = typing.start_by_key();
+    let mut locker = Wayland::connect(&mut typing.core);
+    let _lock = locker.lock(&mut typing.core);
+    let _window = (typing.chat).activated_toplevel(&mut typing.core, "slow", &token, false);
+    let events = typing.wm.events_now(&mut typing.core);
+    let created = (events.iter().map(|event| &event["params"]))
+        .find(|params| params["event"] == "surface.created")
+        .expect("the window behind the lock");
+    assert!(created["asked"] != true, "behind the lock");
 }
 
 /// A program that takes tokens in a loop fills no memory: the oldest go.

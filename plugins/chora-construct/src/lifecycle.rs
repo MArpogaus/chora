@@ -1108,6 +1108,114 @@ pub(crate) mod tests {
         }
     }
 
+    /// A program of the list came after 12 s: the camera flew into its
+    /// window in the middle of a sentence, and the next words went there.
+    /// It comes to its place, and a notice names it. A quick one, one for
+    /// which the person waited, and one for nobody in a window take them.
+    #[test]
+    fn a_late_program_of_the_list_takes_nobody_who_types() {
+        let cases = [
+            ("t9", 12, true, false, false),
+            ("t9", 2, true, false, true),
+            ("t9", 12, true, true, true),
+            ("t9", 12, false, false, true),
+            ("t1", 12, true, false, false),
+            ("t1", 2, true, false, true),
+        ];
+        for (token, seconds, works, asked, flies) in cases {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, "late-program");
+            surface(&core.model(), "s1");
+            construct.event(created("s1", None)).unwrap();
+            if works {
+                construct.fly_into_window("s1").unwrap();
+                construct.land_now().unwrap();
+            }
+            construct.launcher = Some(("t1".into(), Some(1)));
+            let since = Instant::now().checked_sub(Duration::from_secs(seconds));
+            construct.launched = since;
+            surface(&core.model(), "s2");
+            let window = chora_kit::wm::Created {
+                token: Some(token.into()),
+                pid: (token == "t1").then_some(u32::MAX),
+                asked,
+                ..chora_kit::wm::Created::of(&created("s2", None)).unwrap()
+            };
+            construct.created(&window, true).unwrap();
+            let case = format!("{token} after {seconds} s, works: {works}, asked: {asked}");
+            assert!(construct.panes.iter().any(|p| p.window() == Some("s2")));
+            let there = construct.window_in_use().as_deref() == Some("s2");
+            assert_eq!(there, flies, "{case}");
+            let told = construct.called.as_ref().is_some_and(|(w, _)| w == "s2");
+            assert_eq!(told, !flies, "{case}");
+        }
+    }
+
+    /// A late window that asks for full screen at once, or names its parent
+    /// and its size only with its first picture, takes nobody either.
+    #[test]
+    fn what_a_late_window_says_afterwards_takes_nobody() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "late-says");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        construct.fly_into_window("s1").unwrap();
+        construct.land_now().unwrap();
+        construct.launched = Instant::now().checked_sub(Duration::from_secs(12));
+        surface(&core.model(), "s2");
+        let late = chora_kit::testing::created_by("s2", "slow", None, Some("t9"));
+        construct.event(late).unwrap();
+        core.model().lock().unwrap().focuses.clear();
+        let fills = Event::SurfaceRequested {
+            surface: "s2".into(),
+            request: SurfaceRequest::Fullscreen,
+            output: None,
+            asked: false,
+        };
+        let shows = Event::SurfaceChanged {
+            surface: "s2".into(),
+            app_id: Some("slow".into()),
+            title: None,
+            size: Some([300, 200]),
+            decoration: None,
+            parent: Some("s1".into()),
+            fixed: true,
+        };
+        for event in [fills, shows] {
+            construct.event(event).unwrap();
+            assert_eq!(construct.window_in_use().as_deref(), Some("s1"));
+        }
+        let sent = core.model().lock().unwrap().focuses.clone();
+        assert!(!sent.contains(&Some("s2".into())), "{sent:?}");
+    }
+
+    /// The time of a program counts from its start, which the list tells,
+    /// not from the opening of the list, and not from a later start.
+    #[test]
+    fn a_program_of_the_list_is_as_late_as_its_own_start() {
+        use chora_kit::{launcher::STARTS_HERE, runtime::Plugin as _};
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "told-start");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        for token in ["slow", "quick"] {
+            let told = serde_json::json!({"token": token});
+            construct.method(STARTS_HERE, told).unwrap();
+        }
+        let long_ago = Instant::now().checked_sub(Duration::from_secs(12));
+        construct.starts[0].1 = long_ago.unwrap();
+        construct.launched = long_ago;
+        for (id, token, flies) in [("s2", "slow", false), ("s3", "quick", true)] {
+            construct.fly_into_window("s1").unwrap();
+            surface(&core.model(), id);
+            let window = chora_kit::testing::created_by(id, token, None, Some(token));
+            construct.event(window).unwrap();
+            let there = construct.window_in_use().as_deref() == Some(id);
+            assert_eq!(there, flies, "{token}");
+        }
+        assert!(construct.starts.is_empty(), "each start has one window");
+    }
+
     /// The guard of co-27 (rv-2): an overlay shows a window that the core
     /// reserved for the manager below only when the window carries the
     /// token of a program it waits for. A stranger without a token, one

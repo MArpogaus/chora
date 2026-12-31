@@ -510,19 +510,51 @@ pub(crate) mod tests {
     #[test]
     fn a_sheet_goes_when_a_window_takes_the_keyboard() {
         let (mut c, core) = construct("state-sheet-goes", false);
+        let core = core.selecting();
         c.active = true;
         c.panes
             .push(pane("one", "s1", Content::Window { command: None }, true));
+        chora_kit::testing::surface(&core.model(), "s1");
         for rows in [false, true] {
+            core.model().lock().unwrap().scene.set_focused(None);
             c.toggle_sheet(rows, false).unwrap();
             c.event(chora_kit::testing::focus_changed(None)).unwrap();
             assert!(c.help, "the look has the keyboard");
             core.model().lock().unwrap().focuses.clear();
+            core.model().lock().unwrap().scene.set_focused(Some("s1"));
             c.event(chora_kit::testing::focus_changed(Some("s1")))
                 .unwrap();
             assert_eq!(c.state().unwrap()["open"], json!([]));
             let sent = core.model().lock().unwrap().focuses.clone();
             assert!(sent.is_empty(), "s1 keeps the keyboard: {sent:?}");
+        }
+    }
+
+    /// Over a window the settings in the place of the key list closed at
+    /// once, and the other way round: the first sheet gave the window its
+    /// keyboard back, and a window that has it closes the sheets. Its
+    /// keyboard comes back when the last one closes.
+    #[test]
+    fn one_sheet_takes_the_place_of_the_other_over_a_window() {
+        for rows in [false, true] {
+            let core = FakeCore::start().selecting();
+            let mut c = crate::lifecycle::tests::flavor(&core, &format!("state-sheets-{rows}"));
+            chora_kit::testing::surface(&core.model(), "s1");
+            c.event(chora_kit::testing::created("s1", None)).unwrap();
+            c.fly_into_window("s1").unwrap();
+            c.land_now().unwrap();
+            c.event(chora_kit::testing::focus_changed(Some("s1")))
+                .unwrap();
+            c.toggle_sheet(rows, true).unwrap();
+            core.model().lock().unwrap().focuses.clear();
+            c.toggle_sheet(!rows, true).unwrap();
+            let sent = core.model().lock().unwrap().focuses.clone();
+            assert!(!sent.contains(&Some("s1".into())), "{sent:?}");
+            assert!(c.help && c.rows.is_some() != rows, "the other one shows");
+            assert!(c.help_now.window, "it names the keys of the window");
+            c.close_sheet().unwrap();
+            let last = core.model().lock().unwrap().focuses.last().cloned();
+            assert_eq!(last, Some(Some("s1".into())));
         }
     }
 

@@ -185,8 +185,6 @@ const BTN_LEFT: u32 = 272;
 /// for its window.
 const LAUNCHED: Duration = Duration::from_secs(60);
 
-/// How long after a start its window takes the person from another one.
-const ANSWERS: Duration = Duration::from_secs(10);
 /// One step of a walk key, in logical pixels, and one turn, in radians.
 const STEP: f64 = 90.0;
 const TURN: f64 = 0.06;
@@ -477,12 +475,6 @@ impl Waiting {
         self.pane.kind == Kind::Program && self.since.elapsed() >= LAUNCHED
     }
 
-    /// Whether the person may be at something else by now: the core counts
-    /// a window as the answer to a press for as long.
-    fn late(&self) -> bool {
-        self.since.elapsed() >= ANSWERS
-    }
-
     /// The pane to save: a plugin pane only. A program that waits may
     /// already show in a window without the token.
     fn file(&self) -> Option<&PaneFile> {
@@ -683,6 +675,8 @@ struct Construct {
     launcher: Option<(String, Option<u32>)>,
     launcher_window: Option<String>,
     launched: Option<Instant>,
+    /// The programs that the list started, by their activation token.
+    starts: Vec<(String, Instant)>,
     /// The window that the person just moved between a pane and a face,
     /// the key that puts it back (co-80b), told `Put back` until the
     /// person acts, and the output of the face at the front at the move,
@@ -756,6 +750,8 @@ struct Construct {
     help: bool,
     /// The list of the settings, while they are what shows.
     rows: Option<chora_kit::rows::List>,
+    /// Where the settings stand.
+    card_spot: card::Spot,
     /// The search of the help and its chosen row.
     help_query: String,
     help_sel: usize,
@@ -887,7 +883,7 @@ struct Construct {
 }
 
 fn main() -> ExitCode {
-    chora_kit::menu::or_launch(menus::PROGRAM, || {
+    chora_kit::menu::or_launch(menus::PROGRAM, Some(NAME), || {
         let args = Args::parse();
         runtime::start(NAME, (args.print_config, config::DEFAULT), || play(&args))
     })
@@ -937,6 +933,7 @@ impl Construct {
             launcher: None,
             launcher_window: None,
             launched: None,
+            starts: Vec::new(),
             put_back: None,
             stands: stand::Stands::default(),
             way_back: None,
@@ -970,6 +967,7 @@ impl Construct {
             metrics: Metrics::default(),
             help: false,
             rows: None,
+            card_spot: card::Spot::default(),
             help_query: String::new(),
             help_sel: 0,
             help_back: None,

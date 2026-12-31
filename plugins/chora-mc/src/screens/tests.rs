@@ -795,6 +795,41 @@ fn a_restart_shows_the_page_in_front_of_a_hidden_program() {
     assert_eq!(focused(&core), Some(page_id("agents")), "it has the keys");
 }
 
+/// The person had turned to a page on the second screen, and after a restart
+/// the words went to the terminal on the first one: the core still names the
+/// terminal as focused while a page has the keys, and as mc goes it takes
+/// the screen of the terminal for the one in use.
+#[test]
+fn a_restart_gives_the_keys_back_to_the_page_and_to_no_program_elsewhere() {
+    let (mut first, core, desk) = two("again-keys");
+    opens(&mut first, &core, "s1");
+    let commands = vec![first.focus.to(Some("s1".into()))];
+    first.apply(commands).unwrap();
+    desk.uses("side");
+    first.follow_person().unwrap();
+    first.show("agents", true).unwrap();
+    let node = first.focus.node().map(str::to_owned);
+    assert_eq!(node, Some(page_id("agents")));
+    let owner = Some(NAME.to_owned());
+    first.event(Event::FocusNode { node, owner }).unwrap();
+    let before = pages(&first).map(|page| page.map(str::to_owned));
+    drop(first);
+    core.model().lock().unwrap().scene.unfocus_node();
+    let focus = chora_kit::wm::focus::give("s1");
+    core.connect(NAME).apply(vec![focus]).unwrap();
+    desk.uses("test");
+    let mut again = testing::unbuilt_on(&core, "again-keys-2", [1280, 800]);
+    again.manage_windows = true;
+    again.start(Vec::new()).unwrap();
+    assert_eq!(pages(&again).map(|page| page.map(str::to_owned)), before);
+    let hand = again.output.as_ref().map(|o| o.name.as_str());
+    assert_eq!(hand, Some("side"));
+    let model = core.model();
+    let model = model.lock().unwrap();
+    let page = page_id("agents");
+    assert_eq!(model.scene.focused_node(), Some(page.as_str()));
+}
+
 /// Another look took the second screen, and the person asked for the page
 /// that stood there before mc looked for the claim: mc went to that screen
 /// and lost it a moment later, and the page never came. The key looks first.

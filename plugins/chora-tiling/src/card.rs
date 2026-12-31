@@ -20,7 +20,7 @@ use chora_kit::{
     runtime,
     volume::Reading,
     words::{Language, Word},
-    zoom::enlarge,
+    zoom::{self, enlarge},
 };
 use chora_scene::{
     Border, Command, InputMode, NodeKind, PropsUpdate,
@@ -73,8 +73,42 @@ pub struct Card {
     centred: (Vec<String>, Option<bool>),
     /// How many times its own size the card shows.
     zoom: f64,
-    /// The size of the output that it stands on, in its own units.
+    /// The size of the output that it stands on, in its own units, and where
+    /// the room beside the chat starts there and how wide it is, in pixels.
     room: [f64; 2],
+    side: [f64; 2],
+    /// Its place on the output, and the pointer of the last press on a row,
+    /// which a new text size keeps there.
+    at: [f64; 2],
+    pointer: Option<[f64; 2]>,
+}
+
+impl Card {
+    /// The corner of the card in its units on an output of the size `room`
+    /// in them, `zoom` times as large, in the room `side` beside the chat: in
+    /// the middle as it opens and on an output of another size, else around
+    /// the pointer of the last press, or its own middle, as far as there is
+    /// room.
+    fn stand(&mut self, room: [f64; 2], zoom: f64, side: [f64; 2]) -> [f64; 2] {
+        let [left, wide] = side;
+        let full = room.map(|side| side * zoom);
+        let before = self.room.map(|side| side * self.zoom);
+        let same = [0, 1].map(|i| (before[i] - full[i]).abs() < 0.5);
+        self.at = if same == [true; 2] {
+            let middle = [0, 1].map(|i| size()[i].mul_add(self.zoom / 2.0, self.at[i]));
+            let [x, y] = self.pointer.unwrap_or(middle);
+            let [left, top] = [left + keys::EDGE * zoom, keys::BAR_CLEARANCE * zoom];
+            let from = [self.at[0] - left, self.at[1] - top];
+            let sizes = [size(), [wide - 2.0 * keys::EDGE * zoom, full[1] - top]];
+            let [x, y] = zoom::held(from, [self.zoom, zoom], [x - left, y - top], sizes);
+            [x + left, y + top]
+        } else {
+            let [x, y] = keys::origin([wide / zoom, room[1]], size());
+            [x.mul_add(zoom, left), y * zoom]
+        };
+        (self.room, self.zoom, self.side) = (room, zoom, side);
+        self.at.map(|side| side / zoom)
+    }
 }
 
 /// Parameters of `tiling.show_settings`.
@@ -202,8 +236,7 @@ fn place(row: Row, name: &str, width: f64) -> f64 {
 }
 
 /// The nodes of the card, invisible, under the screen root `parent`.
-fn draw(parent: &str, output: [f64; 2], shown: &Shown) -> Vec<Command> {
-    let origin = keys::origin(output, size());
+fn draw(parent: &str, [output, origin]: [[f64; 2]; 2], shown: &Shown) -> Vec<Command> {
     let body = node("body");
     let hidden = PropsUpdate {
         opacity: Some(0.0),
@@ -509,22 +542,34 @@ impl Tiling {
             check: Instant::now(),
             centred: (Vec::new(), None),
             room: [0.0; 2],
+            side: [0.0; 2],
             zoom: 1.0,
+            at: [0.0; 2],
+            pointer: None,
         });
         self.show_card()
     }
 
+    /// The name of the current output, its size in the units of the card,
+    /// how many times its own size the card shows, and the room beside the
+    /// chat.
+    fn card_room(&self) -> Option<(String, [f64; 2], f64, [f64; 2])> {
+        let (output, full) = self.wm.current_output()?;
+        let side = self.wm.beside_panel()?;
+        let wanted = self.settings.value.common.system.appearance.zoom();
+        let zoom = zoom::fitting(wanted, keys::needs(size()), [side[1], full[1]]);
+        Some((output, full.map(|side| side / zoom), zoom, side))
+    }
+
     /// Draws the card on the current output and gives it the keyboard.
     fn show_card(&mut self) -> Result<(), ClientError> {
-        let Some((output, size, zoom)) = self.sheet_room(keys::needs(size())) else {
+        let Some((output, room, zoom, side)) = self.card_room() else {
             self.card = None;
             return Ok(());
         };
-        if let Some(card) = self.card.as_mut() {
-            (card.room, card.zoom) = (size, zoom);
-        }
+        let origin = (self.card.as_mut()).map_or([0.0; 2], |card| card.stand(room, zoom, side));
         let nodes = self.shown().map(|shown| {
-            let mut nodes = draw(&format!("screen:{output}"), size, &shown);
+            let mut nodes = draw(&format!("screen:{output}"), [room, origin], &shown);
             enlarge(&mut nodes, CARD, zoom);
             nodes.extend(paint(&shown, None));
             nodes
@@ -534,11 +579,16 @@ impl Tiling {
     }
 
     /// Draws the open card again after a change of the settings: anew in
-    /// another text size or on an output of another size, with the mark where
-    /// it was.
+    /// another text size, on an output of another size or beside a chat that
+    /// changed its width, with the mark where it was.
     pub(super) fn redraw_card(&mut self) -> Result<(), ClientError> {
-        let now = (self.sheet_room(keys::needs(size()))).map(|(_, room, zoom)| (room, zoom));
-        if self.card.as_ref().map(|card| (card.room, card.zoom)) == now {
+        let now = (self.card_room()).map(|(_, room, zoom, side)| (room, zoom, side));
+        if self
+            .card
+            .as_ref()
+            .map(|card| (card.room, card.zoom, card.side))
+            == now
+        {
             return self.paint_card();
         }
         let Some(card) = self.card.take() else {
@@ -651,7 +701,10 @@ impl Tiling {
             return self.edit_file();
         }
         let now = self.now();
-        let act = self.card.as_mut().and_then(|card| card.list.key(key, &now));
+        let act = self.card.as_mut().and_then(|card| {
+            card.pointer = None;
+            card.list.key(key, &now)
+        });
         self.card_acts(act)
     }
 
@@ -666,13 +719,18 @@ impl Tiling {
     pub(super) fn card_pressed(
         &mut self,
         id: &str,
-        x: f64,
+        [x, y]: [f64; 2],
         drags: bool,
     ) -> Result<(), ClientError> {
         if id == node("file") && !drags {
             return self.edit_file();
         }
         let act = self.card_act(id, x, drags);
+        if let (Some(card), Some((row, _))) = (self.card.as_mut(), hit(id, x)) {
+            let [left, top, ..] = PLACES.track(row);
+            let place = [left + x, top + y];
+            card.pointer = Some([0, 1].map(|i| place[i].mul_add(card.zoom, card.at[i])));
+        }
         self.card_acts(act)
     }
 

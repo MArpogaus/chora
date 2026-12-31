@@ -168,6 +168,21 @@ class I3(unittest.TestCase):
         state = snap().states["xp"] | {"windows": [window("s1", shown=False)]}
         self.assertTrue(breaches("I3", snap(), snap(states={"xp": state})))
 
+    def test_focus_on_a_window_that_the_screen_shows(self):
+        """The construct calls a small pane at the side not shown, and one that fills the screen on the way into it."""
+        hidden = {"windows": [window("s1", shown=False)]}
+        screens = [{"name": "HEADLESS-1", "size": [1280, 800]}, {"name": "VIRTUAL-1", "size": [1280, 800], "virtual": True}]
+        for name, rect, seen in [
+            ("HEADLESS-1", [1200, 10, 400, 200], True),
+            ("HEADLESS-1", [1276, 10, 400, 200], False),
+            ("VIRTUAL-1", [100, 10, 400, 200], False),
+        ]:
+            for look in ("construct", "xp"):
+                state = snap().states["xp"] | hidden | {"focus": {"holder": look, "surface": "s1"}}
+                node = surface("s1", look, focused=True) | {"rects": {name: rect}}
+                found = breaches("I3", snap(), snap(states={look: state}, nodes=[node], outputs=screens))
+                self.assertEqual(found == [], seen and look == "construct", f"{rect} on {name} in {look}")
+
     def test_focus_on_a_node_of_another_client(self):
         nodes = [
             surface("s1", "xp"),
@@ -342,6 +357,12 @@ class I14(unittest.TestCase):
     def test_declared_disconnect(self):
         act = Act("restart", disconnects=["xp"])
         self.assertEqual(breaches("I14", snap(), snap(clients={"acts"}), act), [])
+
+    def test_the_visitor_of_a_menu_leaves_with_it(self):
+        """The program beside an open menu, `menu-` and its process number, ends with the menu; no other name may."""
+        for name, may in [("menu-735", True), ("menu", False), ("menu-x", False), ("xp-menu-735", False)]:
+            out = breaches("I14", snap(clients={"acts", name}), snap(clients={"acts"}))
+            self.assertEqual(out == [], may, name)
 
     def test_an_undeclared_disconnect_names_the_exit_of_the_core(self):
         """The line of the breach says that the core ended, with its code

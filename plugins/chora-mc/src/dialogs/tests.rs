@@ -96,3 +96,54 @@ fn a_dialog_that_names_its_parent_late_is_one() {
     let title = |name: &str| mc.scenes[name].chapter.title.clone();
     assert_eq!(title("portal"), title("writer"));
 }
+
+/// The question of the letter stood at the far end of the list, page 11
+/// with another program beside it, while the letter was page 7. It stands
+/// behind the letter with its number, a second one behind the first, and
+/// the other pages keep their numbers. As it closes, the letter shows, also
+/// to a person who came from another page.
+#[test]
+fn the_page_of_a_dialog_stands_beside_the_page_of_its_program() {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, "beside", [1280, 800]);
+    let own = mc.order().len();
+    for (id, app) in [("s1", "writer"), ("s2", "browser")] {
+        surface(&core.model(), id);
+        mc.event(created_by(id, app, None, None)).unwrap();
+    }
+    let numbers = |mc: &crate::Mc| {
+        let order = mc.order();
+        let of = |page: &String| (mc.windows[page].clone(), mc.number(page));
+        order.iter().skip(own).map(of).collect::<Vec<_>>()
+    };
+    let [letter, browser] = [own + 1, own + 2].map(|n| n.to_string());
+    let told = |id: &str, number: &str| (id.to_owned(), number.to_owned());
+    for (id, parent) in [("save", "s1"), ("replace", "save")] {
+        surface(&core.model(), id);
+        mc.event(created_child(id, parent)).unwrap();
+    }
+    let all = [
+        told("s1", &letter),
+        told("save", &letter),
+        told("replace", &letter),
+        told("s2", &browser),
+    ];
+    assert_eq!(numbers(&mc), all);
+    let shows = |mc: &crate::Mc| mc.windows[mc.current.as_ref().unwrap()].clone();
+    let closes = |mc: &mut crate::Mc, id: &str| {
+        mc.event(Event::SurfaceDestroyed { surface: id.into() })
+            .unwrap();
+    };
+    closes(&mut mc, "replace");
+    assert_eq!(shows(&mc), "save", "in their order");
+    mc.show("browser", true).unwrap();
+    let page = mc.order()[own + 1].clone();
+    mc.show(&page, true).unwrap();
+    mc.turn(crate::config::Look::PreviousScene);
+    assert_eq!(shows(&mc), "s1", "the page before it is the letter");
+    mc.show("browser", true).unwrap();
+    mc.show(&page, true).unwrap();
+    closes(&mut mc, "save");
+    assert_eq!(shows(&mc), "s1", "back to the letter");
+    assert_eq!(numbers(&mc), [told("s1", &letter), told("s2", &browser)]);
+}

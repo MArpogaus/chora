@@ -72,7 +72,8 @@ impl Wm {
                     let parent = facts
                         .filter(|created| created.surface == id)
                         .and_then(|created| created.parent.clone());
-                    let keys = self.takes_keys(&origin);
+                    let late = facts.is_some_and(|c| c.surface == id && self.comes_late(c));
+                    let keys = !late && self.takes_keys(&origin);
                     let next = match self.adopt(&id, (app_id, title), parent, keys) {
                         Ok(true) => self.book.confirm_keys(&id, keys),
                         Ok(false) => self.book.refused(&id),
@@ -81,6 +82,10 @@ impl Wm {
                             return Err(err);
                         }
                     };
+                    if late {
+                        let commands = self.behind_the_focused(&id);
+                        self.apply(commands)?;
+                    }
                     self.settle(next, facts)?;
                 }
                 Change::Forget {
@@ -95,6 +100,13 @@ impl Wm {
             }
         }
         Ok(())
+    }
+
+    /// Whether a window comes late to a person who works in another one
+    /// ([`Created::late`]).
+    fn comes_late(&self, created: &Created) -> bool {
+        let took = (created.token.as_deref()).and_then(|token| self.launches.took(token));
+        self.focus.core().is_some() && took.is_some_and(|took| created.late(took))
     }
 
     /// Whether a window that comes from `origin` takes the keyboard: a

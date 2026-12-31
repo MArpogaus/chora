@@ -34,6 +34,18 @@ class WalkTest(unittest.TestCase):
         self.assertFalse(walk.in_reach([-380, 10, 400, 200], [1280, 800]))
         self.assertFalse(walk.in_reach([100, 795, 400, 200], [1280, 800]))
 
+    def test_the_field_of_the_chat_has_the_keyboard_and_is_no_node(self):
+        bare = walk.harness.Snapshot(states={"construct": {}}, nodes=[], toplevels=set(), colours={}, wallpaper=set(), clients=set())
+        one = mock.Mock(look="construct", writes=False, apps={"a": {"surface": "s1", "file": pathlib.Path("/nowhere")}})
+        one.focused.return_value = [{"id": "s1"}]
+        one.chat_writes = lambda: walk.Walk.chat_writes(one)
+        for told, writes in [([], False), ([True], True), ([], True), ([False, True, False], False)]:
+            one.chat.drain.return_value = [{"event": "assistant.chat.keyboard", "data": {"on": on}} for on in told]
+            self.assertEqual(walk.Walk.keyboard(one, bare), [] if writes else ["nobody has the keyboard"], told)
+        one.chat.drain.return_value, one.writes = [], True
+        self.assertEqual(walk.Walk.typed(one), [], "a word for the chat is none for the window behind it")
+        one.inject.assert_not_called()
+
     def test_only_the_steps_that_make_the_red_stay(self):
         def play(_look, steps, _wanted):
             names = [step[0] for step in steps]

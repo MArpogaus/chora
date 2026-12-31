@@ -184,6 +184,11 @@ fn steps(look: &Look, row: Row, shown: &Shown) -> Vec<Command> {
         .into()
 }
 
+/// The nodes of the keys and words of the footer, in their order; a press on
+/// the last one closes the card.
+const FOOT: [&str; 3] = ["foot-Choose", "foot-Change", CLOSE];
+const CLOSE: &str = "foot-Close";
+
 /// The keys of the card and what they do, on one line under the rows.
 fn footer(look: &Look, language: Language) -> Vec<Command> {
     let m = &look.glass;
@@ -196,8 +201,10 @@ fn footer(look: &Look, language: Language) -> Vec<Command> {
     let divider = [PAD, top, 2.0f64.mul_add(-PAD, PLACES.width), 1.0];
     let mut nodes = vec![rect(&node("divider"), CARD, divider, 0.0, m.separator)];
     let mut x = PLACES.side;
-    for (word, keys) in words.into_iter().zip(keys) {
-        let id = node(&format!("foot-{word}"));
+    let mut last = x;
+    for (word, (name, keys)) in words.into_iter().zip(FOOT.into_iter().zip(keys)) {
+        let id = node(name);
+        last = x;
         let keys: Vec<String> = keys.iter().map(|k| (*k).to_owned()).collect();
         let (caps, width) = keycaps(look, m, (&id, CARD), &keys, [x, top + 16.0]);
         nodes.extend(caps);
@@ -213,6 +220,13 @@ fn footer(look: &Look, language: Language) -> Vec<Command> {
         ));
         x += look.size(SMALL, word, None)[0].ceil() + PAD;
     }
+    let place = [last - UNIT, top + 12.0, x - PAD + 2.0 * UNIT - last, 32.0];
+    nodes.push(crate::command::click_target(
+        &format!("{}-hit", node(CLOSE)),
+        CARD,
+        (place, UNIT),
+        [0.0; 4],
+    ));
     nodes
 }
 
@@ -223,10 +237,9 @@ fn glass(look: &Look) -> chora_kit::glass::Material {
 }
 
 /// The card, made anew, centred in an output of `out`.
-fn draw(look: &Look, shown: &Shown, out: [f64; 2]) -> Vec<Command> {
+fn draw(look: &Look, shown: &Shown, [x, y]: [f64; 2]) -> Vec<Command> {
     let m = &glass(look);
     let size = [PLACES.width, height()];
-    let [x, y] = [0, 1].map(|i| ((out[i] - size[i]) / 2.0).round());
     let mut nodes = surface(
         look,
         m,
@@ -381,9 +394,22 @@ fn pressed(list: &mut List, node: &str, x: f64, now: &Now) -> Option<Act> {
     }
     match (Row::ALL.into_iter()).find(|row| part(*row, "track") == node) {
         Some(row) => (list.press(row, PLACES.share(row, x), now)).or(Some(Act::Moved)),
+        None if node.starts_with(&self::node(CLOSE)) => Some(Act::Close),
         None if node.starts_with(CARD) => None,
         None => Some(Act::Close),
     }
+}
+
+/// Where the open settings stand on the output.
+#[derive(Debug, Default)]
+pub(crate) struct Spot {
+    /// Their top left corner on an output of a size, and how many times
+    /// their own size they show.
+    at: [f64; 2],
+    out: Option<[f64; 2]>,
+    zoom: Option<f64>,
+    /// The pointer of the press that acts now.
+    pointer: Option<[f64; 2]>,
 }
 
 impl Construct {
@@ -413,7 +439,7 @@ impl Construct {
         };
         let need = [PLACES.width, height()].map(|side| side + 2.0 * UNIT);
         let zoom = zoom::fitting(self.zoom(), need, self.room(1.0));
-        let out = self.room(zoom);
+        let at = self.card_place(zoom, fresh);
         let mut commands = Vec::new();
         if !self.rt.conn.query(&format!("id:{CARD}"))?.is_empty() {
             commands.push(Command::Remove {
@@ -421,7 +447,7 @@ impl Construct {
                 to: None,
             });
         }
-        commands.extend(self.fitted(|s| draw(&s.styled(), &s.shown_rows(list), out))?);
+        commands.extend(self.fitted(|s| draw(&s.styled(), &s.shown_rows(list), at))?);
         zoom::enlarge(&mut commands, CARD, zoom);
         if fresh {
             let hidden = PropsUpdate {
@@ -432,6 +458,21 @@ impl Construct {
             commands.push(hud::fade(CARD, 1.0, hud::FADE_IN));
         }
         self.rt.conn.apply(commands)
+    }
+
+    /// The place of the card in its own units: in the middle of the output
+    /// as it opens, and where it stood when it is made anew. A press that
+    /// changes the text size keeps the row under the pointer.
+    fn card_place(&mut self, zoom: f64, fresh: bool) -> [f64; 2] {
+        let (out, size) = (self.room(1.0), [PLACES.width, height()]);
+        let spot = &mut self.card_spot;
+        if fresh || spot.out != Some(out) || (spot.pointer.is_none() && spot.zoom != Some(zoom)) {
+            spot.at = [0, 1].map(|i| ((out[i] / zoom - size[i]) / 2.0).round() * zoom);
+        } else if let (Some(pointer), Some(from)) = (spot.pointer, spot.zoom) {
+            spot.at = zoom::held(spot.at, [from, zoom], pointer, [size, out]);
+        }
+        (spot.zoom, spot.out) = (Some(zoom), Some(out));
+        spot.at.map(|side| side / zoom)
     }
 
     /// Shows the state on the open card.
@@ -475,7 +516,25 @@ impl Construct {
             },
         };
         self.rows = Some(list);
-        self.card_acts(act).map(|()| true)
+        self.card_spot.pointer = self.card_pointer(event);
+        let done = self.card_acts(act).map(|()| true);
+        self.card_spot.pointer = None;
+        done
+    }
+
+    /// Where on the output a press on the control of a row is.
+    fn card_pointer(&self, event: &Event) -> Option<[f64; 2]> {
+        let Event::PointerPressed {
+            node, local, .. // injected: card_input drops an injected press first
+        } = event
+        else {
+            return None;
+        };
+        let row = (Row::ALL.into_iter()).find(|row| part(*row, "track") == *node)?;
+        let [left, top, ..] = PLACES.track(row);
+        let place = [left + local[0], top + local[1]];
+        let zoom = self.card_spot.zoom?;
+        Some([0, 1].map(|i| place[i].mul_add(zoom, self.card_spot.at[i])))
     }
 
     /// Whether a key is the one that opens the settings.

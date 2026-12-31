@@ -102,13 +102,7 @@ impl Wm {
 
     /// Shows a desktop flat, without a turn.
     pub(super) fn show_desktop(&mut self, target: usize) -> Vec<Command> {
-        let (keyboard, mut commands) = self.swap_panels(target);
-        self.desktop = target;
-        commands.extend((0..DESKTOPS).map(|d| visible(&desk_id(d), d == self.desktop)));
-        for w in &mut self.windows {
-            w.held = false;
-            commands.push(w.place());
-        }
+        let (keyboard, mut commands) = self.lay_desktop(target);
         if keyboard {
             commands.extend(self.keys_to_panel());
             return commands;
@@ -116,6 +110,19 @@ impl Wm {
         let top = self.topmost_except("");
         commands.extend(self.focus(top.as_deref()));
         commands
+    }
+
+    /// Shows a desktop flat and leaves the keyboard where it is; also
+    /// whether a dialog there had it.
+    pub(super) fn lay_desktop(&mut self, target: usize) -> (bool, Vec<Command>) {
+        let (keyboard, mut commands) = self.swap_panels(target);
+        self.desktop = target;
+        commands.extend((0..DESKTOPS).map(|d| visible(&desk_id(d), d == self.desktop)));
+        for w in &mut self.windows {
+            w.held = false;
+            commands.push(w.place());
+        }
+        (keyboard, commands)
     }
 }
 

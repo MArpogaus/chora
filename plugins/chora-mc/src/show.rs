@@ -343,6 +343,7 @@ impl Mc {
         let Some((token, pid)) = launch::start(&command, mint.as_deref()) else {
             return Ok(());
         };
+        self.starts.note(&token);
         self.starting.insert(token, Target::Scene(name.into()));
         self.pids.insert(name.into(), pid);
         self.launched.push((name.into(), pid));

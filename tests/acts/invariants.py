@@ -7,7 +7,7 @@ selftest tests/test_acts.py plants a breach without a session.
 
 I1   every toplevel is attached, owned by one look and in that look's
      `windows`; a `view` is not an owner
-I3   once quiet, the core focus is a shown window of the one look that
+I3   once quiet, the core focus is a window in sight of the one look that
      says it holds the focus
 I4   `open` after the act is `open` before plus what the act declared
 I7   the work area of an output whose look draws the wallpaper shows
@@ -109,8 +109,18 @@ def i1(_before, after, _act):
     return out
 
 
+def in_sight(node, outputs):
+    """Whether a node lies on a screen by its rects, not on a face of a cube, which may be turned away."""
+    sizes = {o["name"]: o["size"] for o in outputs if not o.get("virtual")}
+    return any(
+        name in sizes and min(x + w, sizes[name][0]) - max(x, 0) >= 8 and min(y + h, sizes[name][1]) - max(y, 0) >= 8
+        for name, (x, y, w, h) in (node.get("rects") or {}).items()
+    )
+
+
 def i3(_before, after, _act):
-    """The core focus is a shown window of the one look that holds it."""
+    """The core focus is a shown window of the one look that holds it. In the construct a window on a screen is enough: it
+    calls a pane not shown that is small, at the side, or fills the screen while the person is on the way into it."""
     states = looks_with_state(after)
     if gaps := missing_keys(after, "focus"):
         return gaps
@@ -136,7 +146,8 @@ def i3(_before, after, _act):
         return []
     sid = target["id"]
     window = windows_of(states[claimer]).get(sid)
-    if window is None or not window.get("shown"):
+    seen = claimer == "construct" and in_sight(target, after.outputs)
+    if window is None or not (window.get("shown") or seen):
         return [f"the focused {sid} is no shown window of {claimer}"]
     named = (states[claimer].get("focus") or {}).get("surface")
     if named not in (None, sid):
@@ -220,8 +231,12 @@ def i8(_before, after, _act):
     return out
 
 
+MENU = re.compile(r"menu-\d+")
+
+
 def i14(before, after, act):
-    """No failed effect, no panic line, no undeclared disconnect."""
+    """No failed effect, no panic line, no undeclared disconnect. The visitor beside an open menu
+    (crates/chora-kit/src/menu/leave.rs) ends with its menu."""
     out = [
         f"effect.failed: {str(e.get('error'))[:200]}"
         for e in after.events
@@ -230,7 +245,7 @@ def i14(before, after, act):
     for name, text in sorted(after.logs.items()):
         lines = [line for line in text.splitlines() if PANIC.search(line)]
         out += [f"{name} log: {line[:200]}" for line in lines[:3]]
-    gone = before.clients - after.clients - set(act.disconnects)
+    gone = {c for c in before.clients - after.clients - set(act.disconnects) if not MENU.fullmatch(c)}
     ended = "; ".join(f"{name} {how}" for name, how in sorted(after.exits.items()))
     cause = ended or "no program of the session had ended: the connection was lost while it ran"
     out += [f"{client} disconnected, the act did not declare it ({cause})" for client in sorted(gone)]

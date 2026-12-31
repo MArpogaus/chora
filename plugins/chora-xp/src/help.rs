@@ -295,6 +295,9 @@ pub struct HelpDialog {
     /// The first line of the table that shows, when the table is higher
     /// than the window.
     top: usize,
+    /// The first line that showed as the button went down on the scroll
+    /// bar, and whether the thumb was pulled since.
+    pulled: (usize, bool),
 }
 
 impl HelpDialog {
@@ -309,7 +312,23 @@ impl HelpDialog {
             size,
             row,
             top: 0,
+            pulled: (0, false),
         }
+    }
+
+    /// Takes the height for another work area, as when the scale of the
+    /// output grows: every row stays in reach above the taskbar.
+    pub fn refit(&mut self, theme: &mut Theme, zoom: f64, area: Rect) -> Vec<chora_scene::Command> {
+        let [x, y, w, h] = area;
+        let units = |side| chora_kit::zoom::units(side, zoom);
+        let fitted = fit(&self.rows, [x, y, units(w), units(h)]);
+        if fitted == (self.size, self.row) {
+            return Vec::new();
+        }
+        (self.size, self.row) = fitted;
+        self.top = self.top.min(self.max_top());
+        let page = self.page(theme);
+        self.dialog.resize(theme, self.size, page, (zoom, area))
     }
 
     fn height_of(&self, item: Item) -> i32 {
@@ -366,18 +385,50 @@ impl HelpDialog {
     }
 
     /// A click on the scroll bar: a line at an arrow, a page in the track.
+    /// The release of a pulled thumb is no click.
     fn click_bar(&mut self, y: i32) {
-        let track = self.room() - 2 * SCROLL;
-        let all = items(&self.rows).len();
+        if std::mem::take(&mut self.pulled.1) {
+            return;
+        }
         let page = i64::try_from(self.shown(self.top)).unwrap_or(1).max(1);
-        let grip = thumb(
-            track,
-            i32::try_from(self.shown(self.top)).unwrap_or(0),
-            i32::try_from(all).unwrap_or(0),
-            i32::try_from(self.top).unwrap_or(0),
-        );
-        let lines = bar_click(y, track, grip, page);
+        let lines = bar_click(y, self.track(), self.grip(self.top), page);
         self.scroll(lines);
+    }
+
+    /// The height between the arrows of the scroll bar.
+    const fn track(&self) -> i32 {
+        self.room() - 2 * SCROLL
+    }
+
+    /// The top and the height of the thumb in the track, with the line `top`
+    /// first in the table.
+    fn grip(&self, top: usize) -> (i32, i32) {
+        let int = |n: usize| i32::try_from(n).unwrap_or(0);
+        let all = int(items(&self.rows).len());
+        thumb(self.track(), int(self.shown(top)), all, int(top))
+    }
+
+    /// The button goes down: the thumb is pulled from where it is now.
+    pub const fn hold(&mut self) {
+        self.pulled = (self.top, false);
+    }
+
+    /// The button went down at a height `from` of the scroll bar and the
+    /// pointer is at `to` now: the thumb follows it, when it was under the
+    /// press. Whether the table moved.
+    pub fn pull(&mut self, [from, to]: [i32; 2]) -> bool {
+        if from == to && !self.pulled.1 {
+            return false;
+        }
+        let (grip, size) = self.grip(self.pulled.0);
+        if !(grip..grip + size).contains(&(from - SCROLL)) {
+            return false;
+        }
+        self.pulled.1 = true;
+        let way = i64::from((self.track() - size).max(1));
+        let last = i64::try_from(self.max_top()).unwrap_or(0);
+        let line = (i64::from(grip + to - from).clamp(0, way) * last + way / 2) / way;
+        self.scroll(line - i64::try_from(self.top).unwrap_or(0))
     }
 
     /// The scroll bar of the table, when the table does not fit.
@@ -385,11 +436,8 @@ impl HelpDialog {
         if self.topic != KEYBOARD || self.max_top() == 0 {
             return None;
         }
-        let all = i32::try_from(items(&self.rows).len()).unwrap_or(0);
-        let view = i32::try_from(self.shown(self.top)).unwrap_or(0);
-        let top = i32::try_from(self.top).unwrap_or(0);
         let height = self.room();
-        let grip = thumb(height - 2 * SCROLL, view, all, top);
+        let grip = self.grip(self.top);
         let mut picture = Picture::new(SCROLL, height);
         for (rect, part) in scroll_bar([SCROLL, height], grip) {
             picture = picture.layers_of(part, [rect[0], rect[1]]);
@@ -673,6 +721,28 @@ mod tests {
         assert!(!short.scroll(1), "no line below the last");
         assert!(short.scroll(-1000) && short.top == 0);
         assert!(short.wheel(100.0) && short.top > 0, "the wheel scrolls");
+    }
+
+    /// The thumb of the scroll bar follows the pointer from end to end, and
+    /// its release is no click in the track.
+    #[test]
+    fn the_thumb_of_the_scroll_bar_is_pulled() {
+        let mut short = HelpDialog::new(KEYBOARD, rows(&defaults(), all), [0, 0, 1280, 690]);
+        let last = short.max_top();
+        assert!(last > 1, "the table overflows at 690");
+        let from = SCROLL + 3;
+        let to_the_end = from + short.track();
+        short.hold();
+        assert!(!short.pull([from, from]), "a press alone moves nothing");
+        assert!(short.pull([from, to_the_end]) && short.top == last);
+        assert!(short.pull([from, from + 1]) && short.top == 0);
+        short.pull([from, to_the_end]);
+        short.click(&Hit::Control("scroll".into(), [3, to_the_end]));
+        assert_eq!(short.top, last, "the release");
+        short.hold();
+        assert!(!short.pull([from, to_the_end]), "the track has no thumb");
+        short.click(&Hit::Control("scroll".into(), [3, from]));
+        assert!(short.top < last, "a click in the track");
     }
 
     #[test]

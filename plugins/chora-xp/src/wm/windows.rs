@@ -176,6 +176,8 @@ impl Wm {
         self.grab_system_key(target.is_some());
         let mut commands = self.close_context();
         self.desk.focused = target.is_none();
+        let foreign = (self.focus.core()).filter(|_| target.is_none() && self.focus_away());
+        self.desk.let_go = foreign.map(String::from);
         if previous.as_deref() != target {
             for surface in [previous.as_deref(), target].into_iter().flatten() {
                 commands.extend(self.restyle(surface));
@@ -233,13 +235,29 @@ impl Wm {
             let button = self.task_button(surface);
             commands.extend(self.lamp_in(surface, button));
         }
-        commands.extend(raised.iter().map(|raised| Command::Move {
-            id: decoration::group_id(raised),
-            parent: None,
-            index: None,
-        }));
+        commands.extend(Self::on_top(&raised));
         commands.extend(self.focus(Some(surface)));
         commands
+    }
+
+    /// A window that came late opens behind the one that the person works
+    /// in and lights its task button.
+    pub(super) fn behind_the_focused(&mut self, surface: &str) -> Vec<Command> {
+        let raised = (self.focused.as_deref())
+            .and_then(|focused| self.index(focused))
+            .map_or_else(Vec::new, |i| self.raise(i));
+        self.wants(surface);
+        Self::on_top(&raised)
+    }
+
+    /// Moves the groups of windows to the top, the last one highest.
+    fn on_top(surfaces: &[String]) -> Vec<Command> {
+        let group = |surface: &String| Command::Move {
+            id: decoration::group_id(surface),
+            parent: None,
+            index: None,
+        };
+        surfaces.iter().map(group).collect()
     }
 
     /// Puts a window on top, and over it the dialogs that it opened with
@@ -626,10 +644,12 @@ impl Wm {
         Some(screen.output.clone())
     }
 
-    /// The work area for a new window: on the output that the pointer
-    /// entered last or dropped a window on, else on the first one.
+    /// The work area for a new window: on the face at the front of the cube
+    /// of a host, else on the output that the pointer entered last or
+    /// dropped a window on, else on the first one.
     pub(super) fn home(&self) -> Rect {
-        screen::usable(self.screens.home(self.pointer_output.as_deref()))
+        let output = self.front_face().or(self.pointer_output.as_deref());
+        screen::usable(self.screens.home(output))
     }
 
     /// Moves a window to another output of the plugin, to the same place

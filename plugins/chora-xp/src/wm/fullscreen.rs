@@ -7,10 +7,12 @@ use super::{Command, Screen, Window, Wm, screen};
 
 impl Wm {
     /// A window goes over its whole output and to the top; one that has no
-    /// size yet starts there, on the output for a new window.
+    /// size yet starts there, on the output for a new window. One whose task
+    /// button asks for attention stays behind the window in use until the
+    /// person comes to it.
     pub(super) fn fullscreen(&mut self, surface: &str) -> Vec<Command> {
         let mut commands = Vec::new();
-        let shows = |w: &Window| w.shown && !w.minimized && w.desktop == self.desktop;
+        let shows = |w: &Window| w.shown && !w.minimized && !w.wants && w.desktop == self.desktop;
         if self.index(surface).is_some_and(|i| shows(&self.windows[i])) {
             commands.extend(self.activate(surface));
         }

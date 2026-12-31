@@ -5,6 +5,7 @@ use super::{
     ClientError, Command, Ink, Item, Mc, NodeKind, PropsUpdate, Put, Transform, move_to, rect,
 };
 use crate::{Look, config::Action};
+use chora_kit::actions::System;
 
 /// The id of the focus mark of a hit.
 pub fn mark_id(base: &str) -> String {
@@ -193,12 +194,23 @@ impl Mc {
 
     /// A click on a line of a key: the full key list closes, as a menu
     /// does, and the action follows, so that the column shows what it did.
-    /// The step back has then happened.
+    /// The step back has then happened. The settings take the place and the
+    /// keyboard of the list themselves.
     pub(crate) fn click_key(&mut self, binding: &str) {
-        let back = matches!(self.rt.action(binding), Some(Action::Look(Look::Back)));
-        if !(self.fold_keys() && back) {
-            self.act(binding);
+        let action = self.action_of(binding);
+        let back = action == Some(Action::Look(Look::Back));
+        let settings = action == Some(Action::System(System::Settings));
+        let done = !settings && self.fold_keys() && back;
+        if let Some(action) = action.filter(|_| !done) {
+            self.perform(action);
         }
+    }
+
+    /// The action of a binding as the settings spell it: the runtime has it
+    /// as the core does, with the modifiers in one order.
+    pub(crate) fn action_of(&self, binding: &str) -> Option<Action> {
+        let binding: chora_scene::Binding = binding.parse().ok()?;
+        self.rt.action(&binding.to_string()).cloned()
     }
 
     /// Shows the page list, as a click on the head of a page does.

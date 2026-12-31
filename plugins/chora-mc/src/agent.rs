@@ -144,6 +144,17 @@ pub struct Push {
     urgency: Urgency,
 }
 
+impl Push {
+    /// A notice that asks for nothing.
+    pub(crate) fn plain(title: String, body: String) -> Self {
+        Self {
+            title,
+            body,
+            urgency: Urgency::Normal,
+        }
+    }
+}
+
 /// The line of the agent column that shows its question.
 fn question_line(question: &str, language: Language) -> String {
     let [yes, no] = Card::buttons(language);

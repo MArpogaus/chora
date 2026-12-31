@@ -316,16 +316,14 @@ fn the_face_manager_is_the_client_of_the_cube_or_of_the_setting() {
     );
 }
 
-/// Virtual outputs of this plugin that a running manager still shows
-/// reopen the cube on its faces; no output is removed. The core echoes the
-/// binding it grabs, which is what the grab of the keys expects.
-#[test]
+/// The answers of a core on which the window manager of a cube of four
+/// faces still runs, on the outputs that its construct left.
 #[allow(
     clippy::disallowed_methods,
     reason = "the test answers the requests of its fake core"
 )]
-fn a_cube_left_by_a_running_manager_reopens_on_its_faces() {
-    let (mut construct, methods) = on_core("start-reopen", |method, _| match method {
+fn left_with_four_faces(method: &str) -> Option<Value> {
+    match method {
         "output.list" => Some(virtual_outputs(&[
             "VIRTUAL-1",
             "VIRTUAL-2",
@@ -334,9 +332,18 @@ fn a_cube_left_by_a_running_manager_reopens_on_its_faces() {
         ])),
         "clients.list" => Some(json!([{"name": "cube-test"}])),
         _ => None,
-    });
+    }
+}
+
+/// Virtual outputs of this plugin that a running manager still shows
+/// reopen the cube on its faces; no output is removed. The core echoes the
+/// binding it grabs, which is what the grab of the keys expects.
+#[test]
+fn a_cube_left_by_a_running_manager_reopens_on_its_faces() {
+    let (mut construct, methods) =
+        on_core("start-reopen", |method, _| left_with_four_faces(method));
     construct.settings.value.cube_manager = "chora-cube-test".into();
-    construct.reopen_left_cube().unwrap();
+    construct.reopen_left_cube(None).unwrap();
     let host = construct.cube.as_ref().expect("the cube reopens");
     assert_eq!(
         host.outputs,
@@ -375,7 +382,7 @@ fn after_the_grace(method: &str, params: &Value) -> Option<Value> {
 fn a_cube_whose_outputs_went_with_the_grace_time_opens_again() {
     let (mut construct, methods) = on_core("start-after-grace", after_the_grace);
     construct.settings.value.cube_manager = "chora-cube-test".into();
-    construct.reopen_left_cube().unwrap();
+    construct.reopen_left_cube(None).unwrap();
     let host = construct.cube.as_ref().expect("the cube opens again");
     assert_eq!(host.outputs, ["VIRTUAL-1", "VIRTUAL-2"]);
     assert!(host.health.iter().all(|h| matches!(h, Health::Up)));
@@ -395,7 +402,7 @@ fn left_outputs_go_when_their_manager_is_gone() {
         _ => None,
     });
     construct.settings.value.cube_manager = "chora-cube-test".into();
-    construct.reopen_left_cube().unwrap();
+    construct.reopen_left_cube(None).unwrap();
     assert!(construct.cube.is_none(), "no manager, no cube");
     assert_eq!(
         count(&methods, "output.remove"),
@@ -419,7 +426,7 @@ fn outputs_reopen_only_as_a_cube_of_the_faces_and_not_as_an_overlay() {
         _ => None,
     });
     none.settings.value.cube_manager = "chora-cube-test".into();
-    none.reopen_left_cube().unwrap();
+    none.reopen_left_cube(None).unwrap();
     assert!(none.cube.is_none(), "no left output, no cube");
     assert_eq!(count(&methods, "output.remove"), 0);
 
@@ -435,7 +442,7 @@ fn outputs_reopen_only_as_a_cube_of_the_faces_and_not_as_an_overlay() {
         _ => None,
     });
     too_many.settings.value.cube_manager = "chora-cube-test".into();
-    too_many.reopen_left_cube().unwrap();
+    too_many.reopen_left_cube(None).unwrap();
     assert!(too_many.cube.is_none(), "more outputs than faces, no cube");
     assert_eq!(count(&methods, "output.remove"), 5);
 
@@ -451,7 +458,7 @@ fn outputs_reopen_only_as_a_cube_of_the_faces_and_not_as_an_overlay() {
     });
     overlay.overlay = true;
     overlay.settings.value.cube_manager = "chora-cube-test".into();
-    overlay.reopen_left_cube().unwrap();
+    overlay.reopen_left_cube(None).unwrap();
     assert!(
         overlay.cube.is_none(),
         "an overlay does not reopen the cube"
@@ -516,4 +523,98 @@ fn a_bad_binding_does_not_kill_the_other_keys() {
         construct.rt.action("Shift+Super+y").is_some(),
         "the cylinder key lives on past a bad binding"
     );
+}
+
+/// The window `s1` in the room of a construct that died.
+fn room_window() -> chora_scene::Node {
+    chora_scene::Node {
+        id: "s1".into(),
+        kind: chora_scene::NodeKind::Surface,
+        owner: Some(NAME.into()),
+        parent: Some("construct-pane-s1".into()),
+        children: Vec::new(),
+        props: chora_scene::Props::default(),
+        surface: Some(chora_scene::SurfaceInfo::default()),
+        to: None,
+    }
+}
+
+/// The core of a construct that died while its cube stood with face 2 at
+/// the front and the person `back` from it.
+fn died_beside_a_cube(method: &str, params: &Value, back: bool) -> Option<Value> {
+    let note = json!({"at": [40.0, 900.0], "yaw": 0.5, "front": 2, "home": {"x": 7.0},
+        "back": back, "size": [800.0, 600.0], "far": 900.0});
+    let cube = chora_scene::Node {
+        id: super::CUBE.into(),
+        kind: chora_scene::NodeKind::Group,
+        owner: Some(NAME.into()),
+        parent: Some("construct-panes".into()),
+        children: Vec::new(),
+        props: chora_scene::Props {
+            meta: [("stood".to_owned(), note.to_string())].into(),
+            ..chora_scene::Props::default()
+        },
+        surface: None,
+        to: None,
+    };
+    match method {
+        "scene.query" if params["selector"] == format!("id:{}", super::CUBE) => Some(json!([cube])),
+        "scene.query" if params["selector"] == "kind:surface" && params["filter"].is_null() => {
+            Some(json!([room_window()]))
+        }
+        "scene.query" => Some(json!([])),
+        _ => left_with_four_faces(method),
+    }
+}
+
+/// Walk of 12-31: a construct that started again stood in the first face
+/// while the keyboard went to the walk behind it.
+#[test]
+fn a_restart_finds_the_cube_as_it_stood_and_gives_the_keys_to_what_shows() {
+    for back in [false, true] {
+        let (mut construct, _, core) = if back {
+            on_fake_core("restart-back", |m, p| died_beside_a_cube(m, p, true))
+        } else {
+            on_fake_core("restart-in", |m, p| died_beside_a_cube(m, p, false))
+        };
+        construct.settings.value.cube_manager = "chora-cube-test".into();
+        construct.start().unwrap();
+        assert_eq!(construct.cube_in_use(), !back, "in the face: {back}");
+        let host = construct.cube.as_ref().expect("the cube is back");
+        assert_eq!((host.front, host.at), (2, [40.0, 900.0]));
+        assert!(host.owes_keys, "a step in gives the face the keyboard");
+        let asked = core.record(|_, params| params["method"].as_str().map(str::to_owned));
+        construct.keys_to_the_face().unwrap();
+        let wanted: &[&str] = if back { &[] } else { &["activate"] };
+        assert_eq!(*asked.lock().unwrap(), wanted, "the face gets the keys");
+    }
+}
+
+/// Walk of 12-31: after a restart before the cube, a click on a window of
+/// the room typed into it, where it flies into it else. The step into the
+/// face then left the keyboard with that window, out of sight.
+#[test]
+fn a_restart_before_the_cube_leaves_the_windows_of_the_room_to_a_click() {
+    let (mut construct, _, core) =
+        on_fake_core("restart-click", |m, p| died_beside_a_cube(m, p, true));
+    construct.settings.value.cube_manager = "chora-cube-test".into();
+    let sent = core.record(|method, params| {
+        let commands = params["commands"]
+            .as_array()
+            .filter(|_| method == "scene.apply")?;
+        let update = |c: &Value| {
+            (c["update"]["id"] == "construct-pane-s1")
+                .then(|| c["update"]["props"]["input"].clone())
+        };
+        commands
+            .iter()
+            .filter_map(update)
+            .rfind(|input| !input.is_null())
+            .map(|i| i.to_string())
+    });
+    construct.start().unwrap();
+    assert_eq!(construct.panes.len(), 1, "the window is back");
+    assert_eq!(construct.panes[0].node(), "construct-pane-s1");
+    let sent = sent.lock().unwrap();
+    assert_eq!(sent.last().map(String::as_str), Some("\"pass\""));
 }

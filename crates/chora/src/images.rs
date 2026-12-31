@@ -982,8 +982,8 @@ mod tests {
         png.write_image_data(&pixels).unwrap();
     }
 
-    /// The buttons of the windows that leave a screen whose cable was
-    /// pulled came after the wallpaper for the other one, which takes
+    /// A screen came and its cable was pulled again soon: the buttons of the
+    /// windows that leave it waited behind its wallpaper, which takes
     /// seconds on a slow machine, and the windows showed nowhere until then.
     #[test]
     fn a_small_picture_does_not_wait_behind_a_large_one() {

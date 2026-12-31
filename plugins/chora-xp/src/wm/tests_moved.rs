@@ -784,7 +784,9 @@ mod fake_core_with_scene {
 /// The dialogs that a program opens over its window.
 mod family {
     use super::*;
-    use chora_kit::testing::{FakeCore, created, created_child, surface};
+    use chora_kit::testing::{
+        FakeCore, created, created_asked, created_by, created_child, surface,
+    };
 
     /// An editor with its question, and another program over both.
     fn editor_and_question(core: &FakeCore, tag: &str) -> Wm {
@@ -860,6 +862,103 @@ mod family {
         assert_eq!(wm.focused.as_deref(), Some("s4"), "the keys stay");
         wm.event(changed(None)).unwrap();
         assert_eq!(stack(&core), apart);
+    }
+
+    /// xp with the window `s1` in use, and `s2` of a start that is `ago`
+    /// old, which the person asked for with their last press or not.
+    /// `first` comes between its creation and its first picture.
+    fn a_window_after(name: &str, ago: Duration, asked: bool, first: Value) -> (FakeCore, Wm) {
+        use chora_kit::launch::{Answer, Launches};
+        let core = FakeCore::start().selecting();
+        core.outputs(json!([fake_output()]));
+        let mut wm = wm_on_kit_core(&core, name);
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+        }
+        wm.event(created_by("s1", "probe", None, None)).unwrap();
+        let commands = wm.resized("s1", [400, 300]);
+        wm.apply(commands).unwrap();
+        wm.event(chora_kit::testing::focus_changed(Some("s1")))
+            .unwrap();
+        let answer = Answer {
+            token: "t1".into(),
+            pid: None,
+            unit: None,
+        };
+        wm.launches = Launches::with_starter(std::sync::Arc::new(move |_, _| Some(answer.clone())));
+        let start = Instant::now().checked_sub(ago).unwrap();
+        wm.launches.run("true", ("slow".into(), None), start);
+        while wm.launches.check(start + Duration::from_secs(3)).is_empty() {
+            assert_eq!(wm.launches.collect(), []);
+        }
+        let new = if asked { created_asked } else { created };
+        wm.event(new("s2", None)).unwrap();
+        if first != Value::Null {
+            wm.event(wire(first)).unwrap();
+        }
+        let commands = wm.resized("s2", [400, 300]);
+        wm.apply(commands).unwrap();
+        (core, wm)
+    }
+
+    /// A window that comes 12 s after its start to a person who went on
+    /// typing opens behind the window in use and lights its task button.
+    #[test]
+    fn a_late_window_opens_behind_the_one_in_use() {
+        let (core, wm) = a_window_after("late", Duration::from_secs(12), false, Value::Null);
+        assert_eq!(wm.focused.as_deref(), Some("s1"));
+        assert_eq!(wm.focus.core(), Some("s1"));
+        assert_eq!(stack(&core), ["xp-win-s2", "xp-win-s1"]);
+        let late = &wm.windows[wm.index("s2").unwrap()];
+        assert!(late.wants && late.shown);
+    }
+
+    /// A late window that asks for the whole screen, before or after its
+    /// first picture, or names its parent then, stays behind too. The
+    /// person comes to it with its task button.
+    #[test]
+    fn a_late_window_stays_behind_whatever_it_asks_for() {
+        let full = json!({"event": "surface.requested", "surface": "s2", "request": "fullscreen"});
+        let parent = json!({"event": "surface.changed", "surface": "s2", "size": [400, 300],
+            "parent": "s3", "fixed": true});
+        for (name, first) in [("late-full", full.clone()), ("late-parent", parent)] {
+            let (core, mut wm) = a_window_after(name, Duration::from_secs(12), false, first);
+            for asks_again in [false, true] {
+                if asks_again {
+                    wm.event(wire(full.clone())).unwrap();
+                }
+                assert_eq!(wm.focused.as_deref(), Some("s1"), "{name} {asks_again}");
+                assert_eq!(
+                    stack(&core),
+                    ["xp-win-s2", "xp-win-s1"],
+                    "{name} {asks_again}"
+                );
+            }
+            let at = wm.index("s2").unwrap();
+            assert!(wm.windows[at].fullscreen.is_some() && wm.windows[at].wants);
+            wm.pressed("xp-task-s2-X", LEFT_BUTTON, [0.0, 0.0]);
+            assert_eq!(wm.focused.as_deref(), Some("s2"), "{name}");
+        }
+    }
+
+    /// The program list is a process of its own and tells xp of its start,
+    /// so that its window can come late too.
+    #[test]
+    fn a_start_of_the_program_list_is_known() {
+        let mut wm = wm_on_kit_core(&FakeCore::start().selecting(), "told");
+        let told = wm.method("starts_here", json!({"token": "t3"}));
+        assert_eq!(told, Ok(Value::Null));
+        assert!(wm.launches.took("t3").is_some());
+    }
+
+    /// One that comes soon, or that the person waited for, takes the keys.
+    #[test]
+    fn a_window_that_the_person_waits_for_takes_the_keys() {
+        for (name, secs, asked) in [("soon", 1, false), ("waited", 12, true)] {
+            let (core, wm) = a_window_after(name, Duration::from_secs(secs), asked, Value::Null);
+            assert_eq!(wm.focused.as_deref(), Some("s2"), "{name}");
+            assert_eq!(stack(&core), ["xp-win-s1", "xp-win-s2"], "{name}");
+        }
     }
 
     /// What `state.get` tells of the stack, and what a restart finds.

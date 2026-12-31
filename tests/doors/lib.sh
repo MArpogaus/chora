@@ -90,6 +90,8 @@
 #   fuzzel_stand_in a fuzzel in $fakes that writes `fuzzel ARGS`, a line
 #                   `data XDG_DATA_DIRS` and its rows as `row TEXT` to
 #                   $marks, and answers the content of $fakes/choice
+#   menus_gone      waits until no stand-in of fuzzel runs: a launch that
+#                   meets one closes it and opens nothing; `unmark` waits too
 #   chat_open       the chat of the HUD host shows (mc has its own words)
 #   shots           a screenshot lies in the folder of the pictures
 #   check_launcher_key, check_power_key  the cells launcher-key and
@@ -125,7 +127,11 @@ doors_fakes() {
 marked() {
     until_ok "grep -Eq -- \"$1\" \"$marks\"" 20
 }
-unmark() { : >"$marks"; }
+menus_gone() { until_ok "! pgrep -f \"$fakes/fuzzel\" >/dev/null" 20; }
+unmark() {
+    menus_gone || echo "note: a stand-in of fuzzel still runs" >&2
+    : >"$marks"
+}
 click() {
     echo "[{\"pointer_move\": {\"position\": [$1, $2]}}, {\"click\": {\"button\": ${3:-272}}}]" | ctl inject - >/dev/null
 }

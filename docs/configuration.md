@@ -391,13 +391,16 @@ default map:
 
 The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
-When an output goes, its windows go to another one. Those that showed join the
+When an output goes, its windows go to another one. The window with the
+keyboard comes to the front. When all outputs that went are back, the windows lie as before, also in full screen. Those that showed join the
 tag that shows there, and the others keep the number of their tag. They go back when the output
 returns, except those that you moved meanwhile. A monitor that tells its
 serial number is known on every connector, another one by the name of its output.
 A window can be on several tags, and an output can show several tags. A
 program that a binding or the program list starts opens its window on the
-tag that showed at that moment, also when the person goes on to another tag before it comes. A
+tag that showed at that moment, also when the person goes on to another tag before it comes. When it
+comes 3 seconds or more after the start and the person went on in another window, it takes its place
+without the keyboard, covers no window that fills the screen, and has the mark of one that asks for attention. A
 floating, maximized or fullscreen window leaves the tiles. A floating
 window that nobody placed stands in the centre, and each further one a step
 to the right and down. One that filled the screen has its size and its place again afterwards. It
@@ -498,7 +501,8 @@ on the top edge of the window, 16 px from its right corner, half of it over
 the edge. A click of the left button closes the window; under the pointer
 the cross turns `urgent`. It fades in with the focus, shows on no other
 window. In fullscreen it sits inside the top right corner of the screen, 8 px
-down, since half of it would be off the screen. It is the group `tx-ID` after `tc-ID`, with
+down, since half of it would be off the screen. On a dialog the button and the grip lie wholly above the
+edge, off the buttons of the program, and do not show where there is no room for them. It is the group `tx-ID` after `tc-ID`, with
 the clear square `txd-ID` of 24 px that takes the click, the disc `txc-ID`
 and the two strokes `txa-ID` and `txb-ID` of the cross. `tests/gate-tiling-close.sh` and
 `tests/gate-tiling-close-full.sh` check it.
@@ -661,7 +665,7 @@ had it before. When a screen goes, its page stays in the list and
 its program runs on, and the screen shows the page again as it comes back.
 While the main screen is away, the column stands on another one.
 After a restart of mc, as after a crash, each screen shows its page again and
-the window in use has the keyboard.
+the window or the page that had the keyboard has it.
 
 A scene of `chora-mc` is not a view of D35. It is a YAML file
 `NAME.yaml` in `$XDG_CONFIG_HOME/chora/mc/scenes/`: a grid of panels, each
@@ -764,6 +768,7 @@ gets or loses the keyboard, each change in its order, also a loss and a return t
 | `panel.set` | `scene`, `panel`, `lines` and an optional `title`; until the next start; not for the scenes `agents` and `overview`, whose panels mc writes itself. A line with a tab puts the part before the first tab in the margin |
 | `hud.set` | privileged. `state`, for example `listening`, `thinking` or `working`, and `text`; both empty hide the line. The line shows the last 160 characters of the text, from a word on |
 | `hud.say` | privileged. `text`, `duration_ms` and an optional `state`: the text shows word by word over the duration, the time that the voice takes to speak it; past 160 characters the first words leave the line |
+| `starts_here` | `token`: the activation token of a start; nothing by hand: the program list calls it, so that mc knows when the program of the window with that token started |
 | `app.open` | privileged. `command`: a shell command that starts in a scene of its own, with a head and the next number. The scene goes when the program has no window left and has ended, so `ls` leaves no scene behind |
 | `region.list` | none; answers the current `scene`, each region with `shown`, `visible` and its `contents`, and each content with its `kind`, `title`, `text` and whether its app runs |
 | `region.toggle` | privileged, because a docked app starts. `region` and an optional `shown`; without it the region flips. Answers `shown` |
@@ -811,9 +816,11 @@ others to other window managers.
 
 A new window takes the keyboard. The exception is a window that an
 `app.open` call started: voice and agents make these calls, and such a
-window takes the keyboard only with a click. A binding that shows a
-scene gives the keyboard to the window of that scene, or to none. A
-click on a line of the overview does the same. When a window closes,
+window takes the keyboard only with a click. So does the window of a
+program that needs 3 seconds or more to open while you go on in another
+window: your page stays, and a notice names the page where it waits. A
+binding that shows a scene gives the keyboard to the window of that
+scene, or to none. A click on a line of the overview does the same. When a window closes,
 the scene that shows next takes the keyboard. A link that you click in
 one program and that opens in another one, as in a browser that runs
 already, turns to the page of that window. A click on a window or a
@@ -1028,9 +1035,10 @@ column comes back beside the window while the chat, a question, the settings
 or the full key list stands in it. The program ends the full screen, and so
 does a turn of the page. A docked program fills its region.
 
-A dialog of a program gets a page of its own with the name of the program,
-and stands in the middle of it in its own size. One that is larger than the
-page fills it.
+A dialog of a program gets a page of its own with the name and the number
+of the program, directly behind the page of the program, and stands in the
+middle of it in its own size. One that is larger than the page fills it.
+When it closes, the program shows again.
 
 The default `desk` setup: the header shows the running head left, and
 the clock right; the footer shows
@@ -1178,7 +1186,10 @@ pane of a window that the person opened, also from another program, as
 with a double click on a file, so that it shows at 1:1 and
 has the keyboard; the fly-out key leaves it. A window that asks for the
 person on its own, as a document that is open already, moves nobody: a
-notice names it, with the key that shows all windows. A dialog stands before
+notice names it, with the key that shows all windows. So does a program
+whose window comes 3 seconds or more after its start, when the person
+pressed something meanwhile and types into a window, is in a face or looks
+at a cube that stands back. A dialog stands before
 the window that opened it, at the size that it chooses, also when the view
 is full. It takes the camera and the keyboard, unless the person is in
 another program, a face, a list, the view of all windows or the chat,
@@ -1266,7 +1277,7 @@ The settings file is `~/.config/chora/chora-construct.yaml` (D62);
 | `fly_out` | `Alt+Escape` | the binding that flies out of a pane; `Alt+Esc` is the same key |
 | `modifier` | `Super` | `Ctrl`, `Alt`, `Shift` or `Super`: with a drag it moves a pane, with the wheel it resizes one |
 | `managers` | `xp: chora-xp`, `tiling: chora-tiling`, `mc: chora-mc --manage-windows` | the window managers of `pane.manager` and of manager panes: the client name of each and its command, which gets `--output NAME` (`chora-tiling` starts the panel and the wallpaper of its flavor, `waybar.sh` and `wallpaper.sh`, once, unless their pid files name running ones, so a tiling pane is no black screen; `--with-companions` is accepted and does nothing); the manager must connect as the client of its name within 10 s, or its pane and its output go; an empty command is an error, and a manager pane of a construct file whose name is missing here goes with one message |
-| `cube_manager` | `chora-xp` | the command of the window manager of the cube of `cube.open`; it connects as the client of its program without the prefix `chora-`, `xp` for `chora-xp`; it outlives the construct: a construct that dies leaves it flat on the screens with every window, and a construct that starts again opens the cube around it again; an empty command is an error |
+| `cube_manager` | `chora-xp` | the command of the window manager of the cube of `cube.open`; it connects as the client of its program without the prefix `chora-`, `xp` for `chora-xp`; it outlives a construct that was started by hand: a construct that dies leaves it flat on the screens with every window, and a construct that starts again opens the cube around it again; the keyboard that nobody has goes to a window of the flat one after 11 seconds; under the unit `chora-construct.service` systemd ends it with the construct, so after a restart or a crash the cube is closed and its windows stand as panes in the room; an empty command is an error |
 | `effects` | `[]` | `[wobbly]`: a pane of an own window bends in 3D while the modifier drags it, and shakes until it settles, within about a second; the pane bows in depth where it trails the pointer, and its hairline, its glow, its mirror image and its shadow bend and move with it; the pane label hides while a pane moves |
 | `labels` | `true` | the names under the panes and the cube ([the pane label](#the-pane-label)). `false` hides them: a name shows only under the resting pointer and while a question is open. The key `Super+Shift+n`, its row in the key list and `labels.toggle` change it and save it |
 | `test_accept_injected_keys` | `false` | for tests only: the bindings, the keys of the window list and its pointer presses take the input of `input.inject` as the user's (see [Injected keys](#injected-keys)) |
@@ -1473,11 +1484,12 @@ windows of the other flavor.
 | `geometry.turn` | `by`: turns a cylinder by that many seats, positive to the right; optionally its `name` |
 | `geometry.despawn` | optionally `name`: the cylinder fades out, and its panes stay in the space |
 | `pane.note` | `title`, up to 120 characters, and optionally `text`, up to 1200, and `onto`, the name of a cylinder: adds a pane of the construct with that title and text, in view or on the next free seat of that cylinder. The words are the text nodes `construct-words-NAME-title` and `construct-words-NAME-text`. Answers `name`, and `seat` |
-| `cube.close` | none; ends the window manager of the cube, and removes its outputs and faces. A construct that starts again while the window manager of its cube still runs opens the cube on the outputs that it left, and the windows go back to their faces; else it removes those outputs |
+| `cube.close` | none; ends the window manager of the cube, and removes its outputs and faces. A construct that starts again while the window manager of its cube still runs, which it does not under the unit `chora-construct.service` (see `cube_manager`), opens the cube on the outputs that it left, and the windows go back to their faces; within 10 seconds the cube stands where it stood, with the same face at the front, and the person is before it or in it as they were, and so is the keyboard; else it removes those outputs |
 | `camera.glide` | `x`, `z`, `yaw`, and optionally `pitch` and `ms`: flies the camera to that pose in `ms` milliseconds, slow at its start and at its end; the place stays inside the leash; refused while the camera is in a pane |
 | `settings.toggle` | none; shows or hides the settings of every look on a glass card, as the key `settings` does, and answers `shown` |
 | `help.toggle` | none; shows or hides the help panel, as the key `help` does, and answers `shown` |
 | `clock.step` | `ms`, and optionally `hold` for a take of several recordings: stops the clock of the glide and the wobble at that time of a recording, and draws one frame; `null` lets it run again; privileged; `choractl record` calls it (see [Recording](api.md#recording)) |
+| `starts_here` | `token`, the activation token of a start: not for use by hand, the program list calls it, so that the construct knows how long the window with that token took |
 | `window.list` | none; answers all `windows` with `name`, `surface`, `owner` and `pane`: `shown`, `behind`, `far`, `aside` (also when only its back is ahead, which is not drawn), `covered` or `none` |
 | `window.show` | `name`, a label or a surface of `window.list`: flies to the pane of the window; a window without a pane becomes one first |
 | `window.give` | privileged. `surface`, and `to`, a window manager such as tiling or mc: gives an own window to `to` (D55), and answers with its id; its pane goes |
@@ -2548,7 +2560,9 @@ menu, another window or a dialog brings the taskbar back. The program ends the
 full screen, or Restore of the system menu does, and the window returns to its
 place. When an output changes, for example its mode or
 its scale, its shown windows and dialogs move back into its work area. A window that
-does not fit shrinks to it. A click on a task button shows or minimizes its
+does not fit shrinks to it. A window that comes 3 s or more after its start,
+while the person went on in another window, opens behind that window, and its
+task button lights up. A click on a task button shows or minimizes its
 window. Buttons light up under the pointer, and so do the entries of the
 start menu. All Programs and its groups open their cascading menus when
 the pointer rests on them for 400 ms, on the label of a row as well as
@@ -2915,7 +2929,7 @@ holds one of the four arrow keys, `chora-xp` binds `Super+Ctrl` with the same
 arrow instead; a key that `bindings` moves has no such stand-in.
 
 `chora-xp` exports methods for other clients (see
-[Plugin methods](api.md#plugin-methods)). Those from `start_menu` to `turn_to`
+[Plugin methods](api.md#plugin-methods)). Those from `start_menu` to `starts_here`
 answer with nothing. For a privileged one a caller on a client socket needs
 `methods.privileged` besides `methods.call`; `window.give`, `settings.set`
 and `settings.reload` are privileged too.
@@ -2928,6 +2942,7 @@ and `settings.reload` are privileged too.
 | `restart` | none | `chora-xp` runs again and reads its settings file |
 | `switch` | `step`: `next`, `previous` or `choose` | `Alt+Tab`, `Alt+Shift+Tab` and the release of Alt; the construct, which holds the key, asks for it over a face |
 | `turn_to` | `desktop`: a number from 0 to 3 | a click on the desktop button; nothing while all outputs are virtual ones |
+| `starts_here` | `token`: the activation token of a start | nothing by hand: the program list calls it, so that `chora-xp` knows how long the window with that token takes |
 | `clock.step` | `ms`, and optionally `hold` | privileged; `choractl record` calls it for each frame: the menus, the tooltips and the effects take the time of the recording; the answer names the `parts` whose clocks go after it (see [Recording](api.md#recording)) |
 | `window.move` | `surface`, `output`: the name of an output that `chora-xp` manages, and optionally `at`: a point of that output | privileged. A drag of the title bar onto that output: with `at` the middle of the title bar goes to that point, as after a drop there; else the window goes to the same place there, as far as it fits. The window is raised and focused; an unknown surface or output fails with code 1 |
 | `windows.float` | `output`, a virtual output that `chora-xp` manages, and `on` | privileged. While `on`, the groups `xp-win-SURFACE` of the windows that show on the output have opacity 0, so the output shows the wallpaper, the icons and the taskbar without them; a node with opacity 0 still shows in a node texture, so the caller, such as the construct with its cube, shows each group on a plane of its own. Answers `output` and `windows`, the lowest of the stack first, each with `node`, `surface` and `rect`, its place on the output; the top 12 float. `chora-xp` emits the event `xp.floating` with the same data when the windows of a floating output change. A window that leaves the output, and every window when the output goes or `on` is false, gets its opacity back: the one that another client asked for it, else 1. The windows of all outputs land before a restart of `chora-xp`, and those of the outputs of a client when that client disconnects, so that no window stays hidden. Refused for a screen. The shape and the helpers are in `chora_kit::float`, for other window managers |

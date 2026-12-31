@@ -47,10 +47,17 @@ impl Tiling {
                 self.focus.take();
             }
         }
+        let in_use = self.focus.core().is_some();
+        let lost = self.focus.lost;
         let changes = self.book.apply(event);
         self.settle(changes)?;
         self.float_dialog(event);
-        self.bring_home(event);
+        if let Some(late) = self.bring_home(event).filter(|_| in_use) {
+            self.wm.waits(&late);
+            if lost {
+                self.focus.lose();
+            }
+        }
         self.relayout()?;
         if matches!(event, Event::OutputChanged { .. }) && self.wm.current_output() != current {
             return self.redraw_sheets();
@@ -100,10 +107,17 @@ impl Tiling {
     fn float_new(&mut self, surface: &str, parent: Option<&str>, fixed: bool) -> bool {
         let shows = |[w, h]: [i32; 2]| w > 0 && h > 0;
         let seen = self.wm.committed(surface).is_some_and(shows);
-        if seen || self.wm.floats(surface) != Some(false) {
+        if seen {
             return false;
         }
-        match parent.filter(|parent| self.wm.has(parent)) {
+        let parent = parent.filter(|parent| self.wm.has(parent));
+        if self.wm.floats(surface) != Some(false) {
+            if let Some(parent) = parent {
+                self.wm.opened_by(surface, parent);
+            }
+            return false;
+        }
+        match parent {
             Some(parent) => self.wm.float_over(surface, parent),
             None if fixed => self.wm.set_floating(surface, true),
             None => return false,
@@ -167,4 +181,4 @@ impl Tiling {
 
 #[cfg(test)]
 #[path = "lifecycle_tests.rs"]
-mod tests;
+pub(crate) mod tests;

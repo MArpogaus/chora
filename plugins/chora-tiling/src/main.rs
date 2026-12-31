@@ -1035,6 +1035,7 @@ impl Tiling {
         }
         if self.wm.set_panel(output, rect) {
             self.relayout()?;
+            return self.redraw_card();
         }
         Ok(())
     }
@@ -1043,6 +1044,7 @@ impl Tiling {
     fn clear_panel(&mut self) -> Result<(), ClientError> {
         if self.wm.set_panel("", None) {
             self.relayout()?;
+            return self.redraw_card();
         }
         Ok(())
     }
@@ -1333,12 +1335,12 @@ impl Tiling {
             Event::PointerPressed { node, local, .. } // injected: as below
                 if self.card_open() && node.starts_with(card::CARD) =>
             {
-                Some(self.card_pressed(node, local[0], false))
+                Some(self.card_pressed(node, *local, false))
             }
             Event::PointerMoved { node, local, .. } // injected: as below
                 if self.card_open() && node.starts_with(card::CARD) =>
             {
-                Some(self.card_pressed(node, local[0], true))
+                Some(self.card_pressed(node, *local, true))
             }
             Event::PointerPressed { node, .. } // injected: hears drops an injected press unless tiling accepts them
                 if self.keys_open() && node.starts_with(keys::KEYS) =>
@@ -3201,6 +3203,7 @@ mod tests {
             frame: [10, 10],
             border: 0,
             mark: Mark::Line,
+            room: None,
         };
         assert!(
             changes(None, &placed, &Dress::default())
@@ -3228,6 +3231,7 @@ mod tests {
             frame: [10, 10],
             border: 0,
             mark: Mark::Line,
+            room: None,
         };
         let commands = changes(None, &hidden, &Dress::default());
         assert!(matches!(
@@ -3257,6 +3261,7 @@ mod tests {
             frame: [100, 80],
             border: 2,
             mark: Mark::Focus,
+            room: None,
         };
         let line = Placement {
             mark: Mark::Line,

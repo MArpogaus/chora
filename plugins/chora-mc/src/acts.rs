@@ -261,10 +261,11 @@ impl Host for Mc {
         let token = self.rt.conn.activation_token();
         let started =
             chora_kit::launch::start(&chora_kit::shared::launcher(command), token.as_deref());
-        match started {
-            Some(_) => Ok(()),
-            None => self.failed(Failure::NotStarted(command.to_owned())),
-        }
+        let Some((token, _)) = started else {
+            return self.failed(Failure::NotStarted(command.to_owned()));
+        };
+        self.starts.note(&token);
+        Ok(())
     }
 
     /// The power menu of the shared script with the fuzzel of mc as its

@@ -90,6 +90,8 @@ class Walk(soak.Soak):
         self.restarts.touch()
         self.read[str(self.restarts)] = 0
         self.apps, self.count, self.texts, self.off, self.extra = {}, 0, 0, set(), []
+        self.chat = harness.Core(self.session.env["CHORA_SOCKET"], "walk-chat", ["assistant.chat.keyboard"])
+        self.writes = False
         for _ in range(2):
             self.do_open(0)
         self.wait_until(lambda: not self.faults(), 10 * SLOW)
@@ -341,14 +343,21 @@ class Walk(soak.Soak):
         screens = (o for o in shot.outputs if not o.get("virtual"))
         return ["a screen has no bar" for o in screens if o["work_area"][3] >= o["size"][1]]
 
+    def chat_writes(self):
+        """Whether the field of the chat has the keyboard, as the assistant told last."""
+        for event in self.chat.drain():
+            self.writes = event["data"]["on"]
+        return self.writes
+
     def keyboard(self, shot):
-        """Whether one node or window has the keyboard. In tiling nobody has it while the screen with the focus is empty."""
+        """Whether one node or window has the keyboard. The field of the chat may have it and is no node; in tiling nobody has it
+        while the screen with the focus is empty."""
         focused = [node for node in shot.nodes if node.get("focused")]
         surfaces = sum(node.get("kind") == "surface" for node in focused)
         if max(surfaces, len(focused) - surfaces) > 1:
             return ["two have the keyboard"]
         windows = (shot.states.get(self.look) or {}).get("windows") or []
-        if focused or self.look == "tiling" or self.look == "xp" and not any(window.get("shown") for window in windows):
+        if focused or self.chat_writes() or self.look == "tiling" or self.look == "xp" and not any(window.get("shown") for window in windows):
             return []
         return ["nobody has the keyboard"]
 
@@ -356,7 +365,7 @@ class Walk(soak.Soak):
         """Types a word: it must reach the terminal that has the keyboard, and no other."""
         focused = [node["id"] for node in self.focused()]
         writers = {app["surface"]: app["file"] for app in self.apps.values() if app["file"]}
-        if len(focused) != 1 or focused[0] not in writers:
+        if len(focused) != 1 or focused[0] not in writers or self.chat_writes():
             return []
         self.texts += 1
         word = f"t{self.texts}x"

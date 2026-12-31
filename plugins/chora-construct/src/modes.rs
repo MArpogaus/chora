@@ -465,13 +465,14 @@ impl Construct {
 
     /// The look of the face that the person stepped into takes the
     /// keyboard, once the flight has ended and the look is up: what the
-    /// person types must not end in the walk behind the face.
+    /// person types must not end in the walk behind the face. Not when the
+    /// person went on into a pane before that: its window has the keyboard.
     pub(crate) fn keys_to_the_face(&mut self) -> Result<(), ClientError> {
-        let flies = self.glide.is_some();
+        let (flies, left) = (self.glide.is_some(), self.in_pane());
         let Some(host) = (self.cube.as_mut()).filter(|host| host.owes_keys) else {
             return Ok(());
         };
-        if host.view().mode() != Mode::Use {
+        if left || host.view().mode() != Mode::Use {
             host.owes_keys = false;
             return Ok(());
         }

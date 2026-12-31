@@ -132,14 +132,14 @@ impl Mc {
         let mut commands = Vec::new();
         match self.layout(scene) {
             Layout::Number => {
-                let (number_ty, title_ty) =
-                    (self.ty("chapter_number", None), self.ty("chapter", None));
+                let [number_ty, title_ty] = self.head_types(name, scene);
+                let y = self.head_y(&title_ty);
                 let chars: f64 = number.chars().map(|_| 1.0).sum();
                 let guess = x + 0.6 * number_ty.size * chars;
                 commands.push(region::rect(
                     &chapter_id(name, "bar"),
                     &panels_id(name),
-                    self.bar(guess),
+                    self.bar(&title_ty, guess),
                     number_ty.color,
                 ));
                 let parts = [
@@ -148,7 +148,7 @@ impl Mc {
                 ];
                 for (part, ty, text, x) in parts {
                     let props = PropsUpdate {
-                        transform: Some(translate(x, self.head_y())),
+                        transform: Some(translate(x, y)),
                         ..ty.props(&text)
                     };
                     commands.push(create(
@@ -163,6 +163,30 @@ impl Mc {
             Layout::None => {}
         }
         commands
+    }
+
+    /// The types of the number and the title of the head of a page: smaller
+    /// than their own where the head has no room before the column at the
+    /// right, or before the edge of the output.
+    pub(crate) fn head_types(&self, name: &str, scene: &Scene) -> [Type; 2] {
+        let types = ["chapter_number", "chapter"].map(|style| self.ty(style, None));
+        let Some((geo, output)) = self.geometry_of(name, scene).zip(self.home(name)) else {
+            return types;
+        };
+        let title = scene.chapter.title.clone();
+        let words = [self.number(name), title.unwrap_or_else(|| title_of(name))];
+        let wide = |i: usize| {
+            let text = types[i].props(&words[i]).text.unwrap_or_default();
+            types[i].width(&text)
+        };
+        let head = wide(0) + 2.0 * BAR_SPACE * types[1].size + wide(1);
+        let column = match self.side_widths(name)[1] {
+            right if right > 0.0 => right + 2.0 * geo.baseline,
+            _ => 0.0,
+        };
+        let room = f64::from(output.size[0]) - column - 2.0 * geo.baseline - geo.text[0];
+        let fits = (room / head.max(1.0)).min(1.0);
+        types.map(|ty| ty.times(fits, 1.0))
     }
 
     /// The pointer hit of the head of a page, which opens the page list;
@@ -193,29 +217,30 @@ impl Mc {
             return Vec::new();
         }
         let title = rect(&chapter_id(name, "title"));
-        let space = BAR_SPACE * self.ty("chapter", None).size;
+        let [number_ty, title_ty] = self.head_types(name, scene);
+        let space = BAR_SPACE * title_ty.size;
         let words = scene
             .chapter
             .title
             .clone()
             .unwrap_or_else(|| title_of(name));
-        let after = self.bearings("chapter_number", &self.number(name))[1];
-        let before = self.bearings("chapter", &words)[0];
-        let bar = self.bar((geo.text[0] + width - after + space).round());
+        let after = Self::bearings(&number_ty, &self.number(name))[1];
+        let before = Self::bearings(&title_ty, &words)[0];
+        let bar = self.bar(&title_ty, (geo.text[0] + width - after + space).round());
         let x = bar[0] + bar[2] + space.round() - before;
         let mut commands = vec![
             move_to(chapter_id(name, "bar"), bar[0], bar[1]),
-            move_to(chapter_id(name, "title"), x, self.head_y()),
+            move_to(chapter_id(name, "title"), x, self.head_y(&title_ty)),
         ];
-        commands.extend(self.head_hit_place(name, geo, x, title));
+        commands.extend(self.head_hit_place((name, &title_ty), geo, x, title));
         commands
     }
 
     /// Sizes the hit of the head to the number, the bar and the title,
     /// whose title now stands at `x` and measures `title`.
-    pub(crate) fn head_hit_place(
+    fn head_hit_place(
         &self,
-        name: &str,
+        (name, ty): (&str, &Type),
         geo: &Geometry,
         x: f64,
         title: Option<[f64; 4]>,
@@ -224,14 +249,8 @@ impl Mc {
             return Vec::new();
         };
         let left = geo.text[0];
-        let at = [left, self.head_y(), x + width - left, height];
-        region::hit_place(
-            &chapter_id(name, "head"),
-            at,
-            left,
-            self.ty("chapter", None).ink(),
-        )
-        .to_vec()
+        let at = [left, self.head_y(ty), x + width - left, height];
+        region::hit_place(&chapter_id(name, "head"), at, left, ty.ink()).to_vec()
     }
 
     /// The box of a panel on the screen, without its margin.
@@ -1044,6 +1063,57 @@ mod tests {
                     "dark {dark} at {size:?}: above its clip: {}",
                     cut.join(", ")
                 );
+            }
+        }
+    }
+
+    /// The title of a page in a large text size lay over the column at the
+    /// right: the head shows as large as it has room, and at its own size
+    /// nothing gives way.
+    #[test]
+    fn the_head_of_a_page_ends_before_the_column() {
+        for (size, percent) in [([1366, 768], 100), ([1366, 768], 150), ([1920, 1200], 150)] {
+            let (mut mc, model) = crate::testing::mc(&format!("head-{}-{percent}", size[0]), size);
+            let file = mc.settings.file().to_owned();
+            chora_kit::testing::set_system(&mut mc, &file, "appearance.text_size", percent);
+            let pages: Vec<String> = mc.scenes.keys().cloned().collect();
+            for page in pages {
+                mc.show(&page, false).unwrap();
+                let scene = mc.scenes[&page].clone();
+                if !crate::Mc::has_chapter(&scene) {
+                    continue;
+                }
+                let [number, title] = mc.head_types(&page, &scene);
+                let words = scene
+                    .chapter
+                    .title
+                    .clone()
+                    .unwrap_or_else(|| crate::title_of(&page));
+                let wide = |ty: &crate::config::Type, text: &str| {
+                    ty.width(ty.props(text).text.as_deref().unwrap())
+                };
+                let widths = [wide(&number, &mc.number(&page)), wide(&title, &words)];
+                let geo = mc.geometry(&page).unwrap();
+                let moved = mc.align_head(&page, &scene, &geo, &|id| {
+                    let width = widths[usize::from(id.ends_with("-title"))];
+                    Some([0.0, 0.0, width, title.line])
+                });
+                mc.apply(moved).unwrap();
+                let model = model.lock().unwrap();
+                let node = model
+                    .scene
+                    .node(&super::chapter_id(&page, "title"))
+                    .unwrap();
+                let end = node.props.transform.translation_2d().0 + widths[1];
+                let right = mc
+                    .boxes_of(&page)
+                    .get(&crate::region::Region::Right)
+                    .copied();
+                let right = right.map_or(f64::from(size[0]), |column| column[0]);
+                assert!(end < right, "{page} at {percent}: {end} after {right}");
+                assert_eq!(node.props.font_size, Some(title.size));
+                let own = mc.ty("chapter", None).size;
+                assert!(percent > 100 || title.size >= own, "{page} at its own size");
             }
         }
     }

@@ -162,8 +162,18 @@ impl Wm {
     }
 
     /// The pointer is at a point with the button down: the slider of a
-    /// dialog that it holds goes there.
+    /// dialog that it holds goes there, and so does the thumb of the scroll
+    /// bar of Help.
     pub(super) fn slide_panel(&mut self, position: [f64; 2]) -> Vec<Command> {
+        let pulled = self.panels.iter_mut().position(|panel| match panel {
+            Panel::Help(help) => {
+                (help.dialog.pull("scroll", position)).is_some_and(|heights| help.pull(heights))
+            }
+            _ => false,
+        });
+        if let Some(i) = pulled {
+            return self.redraw_panel(i);
+        }
         let mut panels = self.panels.iter().enumerate();
         let held = panels.find_map(|(i, p)| Some((i, p.window_ref().slide(position)?)));
         held.map_or_else(Vec::new, |(i, hit)| self.click_panel(i, &hit))

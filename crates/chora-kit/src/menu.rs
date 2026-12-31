@@ -162,14 +162,15 @@ pub fn themed(program: &str, file: Option<&Path>, terminal: &str, command: &str)
 /// COMMAND] [--config FILE]` shows the Apps list, the installed programs and those of the
 /// shared entries, so that text that finds nothing shows the list again
 /// under the row "Nothing found" and the launcher never closes without a
-/// word (mc-44). With `--dmenu` it is a menu of a script, which gives the
-/// rows and reads the choice. A click beside either closes it. Any other
-/// command line starts the look.
+/// word (mc-44). `client` hears of a start from it
+/// ([`crate::launcher::run`]). With `--dmenu` it is a menu of a script, which
+/// gives the rows and reads the choice. A click beside either closes it. Any
+/// other command line starts the look.
 #[allow(
     clippy::print_stderr,
     reason = "the usage line of a command is no log: the log starts in the runtime"
 )]
-pub fn or_launch(program: &str, look: impl FnOnce() -> ExitCode) -> ExitCode {
+pub fn or_launch(program: &str, client: Option<&str>, look: impl FnOnce() -> ExitCode) -> ExitCode {
     let mut words = std::env::args().skip(1);
     if words.next().as_deref() != Some("--launch") {
         return look();
@@ -187,7 +188,7 @@ pub fn or_launch(program: &str, look: impl FnOnce() -> ExitCode) -> ExitCode {
         return ExitCode::from(2);
     };
     let terminal = terminal.unwrap_or_else(|| crate::system::load().terminal("foot"));
-    crate::launcher::run_watched(&crate::launcher::counting(fuzzel), &terminal);
+    crate::launcher::run_watched(&crate::launcher::counting(fuzzel), &terminal, client);
     ExitCode::SUCCESS
 }
 

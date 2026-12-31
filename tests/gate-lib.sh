@@ -262,6 +262,10 @@ until_ok() {
 xp_stands() {
     until_ok "ctl query 'id:xp-panel-$1' | jq -e '.[0].rects | length > 0' >/dev/null" 80 || fail "xp shows no taskbar on $1"
 }
+tiling_stands() {
+    command -v waybar >/dev/null || return 0
+    until_ok "ctl outputs | jq -e '.[0].work_area[1] > 0' >/dev/null" 80 || fail "the bar of tiling did not come"
+}
 wait_exported() { until_ok "ctl call '$1' state.get >/dev/null 2>&1" "${2:-120}"; }
 centre_of() {
     local spot

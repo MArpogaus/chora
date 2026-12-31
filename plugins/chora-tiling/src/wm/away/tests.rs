@@ -191,3 +191,219 @@ fn an_output_comes_back_with_the_tags_of_the_configuration() {
     assert_eq!(place(&wm, "edit"), on("B", 1));
     assert_eq!(wm.current_tag_index(), 0);
 }
+
+/// The rects of the windows that show, the lowest first.
+fn shown(wm: &mut Wm) -> Vec<(String, [i32; 2], [i32; 2], bool)> {
+    wm.end_covered();
+    let placed = wm.arrange().into_iter();
+    placed
+        .filter_map(|p| Some((p.id, p.at?, p.frame, p.states.fullscreen)))
+        .collect()
+}
+
+/// `film` fills the output `full` and the keyboard is in the window of the
+/// other one, by the pointer or by a click.
+fn cinema(full: &str, clicked: bool) -> Wm {
+    let mut wm = wm(&[]);
+    wm.set_output("B", B, B);
+    for (id, output) in [
+        ("text", if full == "A" { "B" } else { "A" }),
+        ("film", full),
+    ] {
+        wm.current = wm.outputs.iter().position(|o| o.name == output).unwrap();
+        wm.add_window(id);
+    }
+    wm.act(&Own::ToggleFullscreen);
+    wm.pointer_focus("text", clicked, true, false);
+    wm
+}
+
+/// The only output that is left shows `text` in front, with the keyboard.
+fn types_in_front(wm: &mut Wm, what: &str) {
+    if wm.outputs.len() != 1 {
+        return;
+    }
+    let top = shown(wm).pop();
+    assert_eq!(top.map(|t| t.0).as_deref(), Some("text"), "{what}");
+    assert_eq!(wm.focused(), Some("text"), "{what}");
+}
+
+/// The outputs `go` and `come` back in these orders.
+fn trip(mut wm: Wm, go: &str, come: &str, what: &str) {
+    let sorted = |wm: &mut Wm| {
+        let mut shown = shown(wm);
+        shown.sort();
+        shown
+    };
+    let before = sorted(&mut wm);
+    for name in go.split(' ') {
+        wm.remove_output(name);
+        types_in_front(&mut wm, what);
+    }
+    for name in come.split(' ') {
+        let left = if name == "A" { 0 } else { 100 };
+        let bar = if name == "A" { 80 } else { 60 };
+        wm.set_output(name, [left, 0, 100, 60], [left, 0, 100, bar]);
+        types_in_front(&mut wm, what);
+    }
+    assert_eq!(sorted(&mut wm), before, "{what}");
+    assert_eq!(wm.focused(), Some("text"), "{what}");
+}
+
+/// A film in full screen lay over the window in which the person typed when
+/// a monitor went, and the keys went on into the hidden one. The focus that
+/// follows the pointer raises nothing. With the monitors back in any order
+/// all is as before.
+#[test]
+fn what_has_the_keyboard_is_in_front_while_an_output_is_away() {
+    let trips = [
+        ("B", "B"),
+        ("A", "A"),
+        ("A B", "A B"),
+        ("A B", "B A"),
+        ("B A", "A B"),
+        ("B A", "B A"),
+    ];
+    for (full, clicked) in [("A", false), ("A", true), ("B", false), ("B", true)] {
+        for (go, come) in trips {
+            let what = format!("{full} {clicked} {go} {come}");
+            trip(cinema(full, clicked), go, come, &what);
+        }
+    }
+}
+
+/// What the person does meanwhile counts: a film that they took out of the
+/// full screen stays so, and a window that they raised stays raised.
+#[test]
+fn the_person_changes_the_desk_while_a_monitor_is_away() {
+    let mut wm = cinema("B", false);
+    wm.remove_output("B");
+    shown(&mut wm);
+    wm.focus("film");
+    shown(&mut wm);
+    wm.act(&Own::ToggleFullscreen);
+    wm.act(&Own::ToggleFullscreen);
+    wm.set_output("B", B, B);
+    assert_eq!(wm.raised.last().map(String::as_str), Some("film"));
+    assert!(!wm.window("film").unwrap().fullscreen);
+}
+
+/// Another monitor is another desk: the next trip starts anew.
+#[test]
+fn another_monitor_starts_another_desk() {
+    let mut wm = cinema("B", false);
+    wm.remove_output("B");
+    shown(&mut wm);
+    wm.set_output("C", B, B);
+    assert!(wm.desk.is_none());
+    wm.remove_output("C");
+    assert_eq!(wm.desk.as_ref().unwrap().gone, ["C"]);
+}
+
+/// A row of numbers that looks like chance and is the same each time.
+struct Dice(u32);
+
+impl Dice {
+    fn roll(&mut self, sides: usize) -> usize {
+        self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (self.0 >> 16) as usize % sides
+    }
+}
+
+/// Up to six windows on two or three outputs in any state, the last focus by
+/// the pointer or by a click.
+fn any_desk(dice: &mut Dice) -> Wm {
+    let mut wm = wm(&[]);
+    wm.set_output("B", B, B);
+    if dice.roll(2) == 0 {
+        wm.set_output("C", [200, 0, 100, 60], [200, 0, 100, 60]);
+    }
+    for id in ["1", "2", "3", "4", "5", "6"].iter().take(2 + dice.roll(5)) {
+        wm.current = dice.roll(wm.outputs.len());
+        wm.add_window(id);
+        wm.set_size(id, [30, 20]);
+        match dice.roll(6) {
+            0 => drop(wm.act(&Own::ToggleFullscreen)),
+            1 => drop(wm.act(&Own::ToggleMaximized)),
+            2 => drop(wm.act(&Own::ToggleFloating)),
+            _ => {}
+        }
+        shown(&mut wm);
+    }
+    let on: Vec<String> = shown(&mut wm).into_iter().map(|(id, ..)| id).collect();
+    let id = on[dice.roll(on.len())].clone();
+    wm.pointer_focus(&id, dice.roll(2) == 0, true, false);
+    shown(&mut wm);
+    wm
+}
+
+/// Outputs go and come in any order, from any desk: the window with the
+/// keyboard is on top of its output all the time, and all is as before.
+#[test]
+fn any_desk_is_the_same_after_its_outputs_were_away() {
+    let mut dice = Dice(7);
+    for round in 0..1000 {
+        let mut wm = any_desk(&mut dice);
+        let (before, focused) = (shown(&mut wm), wm.focused().map(String::from));
+        let full = format!("{before:?} {focused:?}");
+        let areas: Vec<_> = (wm.outputs.iter())
+            .map(|o| (o.name.clone(), o.area, o.full))
+            .collect();
+        let mut away: Vec<_> = Vec::new();
+        for _ in 0..=dice.roll(areas.len()) {
+            let at = dice.roll(wm.outputs.len());
+            let name = wm.outputs[at].name.clone();
+            wm.remove_output(&name);
+            away.push(areas.iter().find(|a| a.0 == name).unwrap().clone());
+            keyed_on_top(&mut wm, &format!("{round} {full}"));
+        }
+        while !away.is_empty() {
+            let (name, area, whole) = away.remove(dice.roll(away.len()));
+            wm.set_output(&name, area, whole);
+            if !away.is_empty() {
+                keyed_on_top(&mut wm, &format!("{round} {full}"));
+            }
+        }
+        let by_id = |mut shown: Vec<_>| {
+            shown.sort();
+            shown
+        };
+        let after = shown(&mut wm);
+        assert_eq!(by_id(after), by_id(before), "{round} {full}");
+        assert_eq!(wm.focused(), focused.as_deref(), "{round} {full}");
+    }
+}
+
+/// No window lies over the one with the keyboard, but a dialog or one that
+/// floats beside it may.
+fn keyed_on_top(wm: &mut Wm, what: &str) {
+    let shown = shown(wm);
+    let Some(focused) = wm.focused().map(String::from) else {
+        return;
+    };
+    let at = shown.iter().position(|(id, ..)| *id == focused);
+    let (_, [x, y], [w, h], _) = &shown[at.expect(what)];
+    let hides = |(_, [x2, y2], [w2, h2], _): &&(String, [i32; 2], [i32; 2], bool)| {
+        x2 <= x && y2 <= y && x2 + w2 >= x + w && y2 + h2 >= y + h
+    };
+    let over = shown[at.unwrap() + 1..].iter().find(hides);
+    assert_eq!(over, None, "{what}: over {focused}");
+}
+
+/// A window that lies over the one with the keyboard lies there again.
+#[test]
+fn a_monitor_that_goes_changes_no_order() {
+    let mut wm = wm(&[]);
+    wm.set_output("B", B, B);
+    wm.act(&Own::FocusNextOutput);
+    wm.add_window("wide");
+    wm.act(&Own::ToggleMaximized);
+    wm.add_window("small");
+    wm.set_size("small", [20, 10]);
+    wm.act(&Own::ToggleFloating);
+    wm.pointer_focus("wide", false, true, false);
+    let before = shown(&mut wm);
+    wm.remove_output("B");
+    wm.set_output("B", B, B);
+    assert_eq!(shown(&mut wm), before);
+}

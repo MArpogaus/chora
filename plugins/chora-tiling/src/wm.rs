@@ -17,7 +17,9 @@ mod away;
 mod cover;
 mod drop;
 mod free;
+mod panel;
 mod switch;
+mod wait;
 
 /// The stacking ranks, from the bottom. As in awesome, the last raised
 /// window of an output covers the others, and only windows on top cover a
@@ -84,6 +86,9 @@ pub struct Window {
     /// Where the window goes back to when its output is there again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     away: Option<away::Away>,
+    /// The window came late and nobody went to it yet, see [`Wm::waits`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    waits: bool,
     /// The window did not show yet, see [`Wm::make_room`].
     #[serde(skip)]
     fresh: bool,
@@ -172,6 +177,9 @@ pub struct Placement {
     pub border: u16,
     /// Which colour the border has.
     pub mark: Mark,
+    /// How far the top edge of a dialog is below that of the work area; none
+    /// for another window.
+    pub room: Option<i32>,
 }
 
 /// The colour of the border of a window.
@@ -258,6 +266,8 @@ pub struct Wm {
     /// the window that it focuses; the focus that follows the pointer does
     /// not.
     raised: Vec<String>,
+    /// How the windows lay before an output went.
+    desk: Option<away::Desk>,
     /// The gap that `set_layout` set; a new configuration keeps it, as it
     /// keeps the layouts of the tags.
     gap: Option<u16>,
@@ -276,24 +286,13 @@ impl Wm {
             history: Vec::new(),
             walk: Walk::default(),
             raised: Vec::new(),
+            desk: None,
         }
     }
 
     /// Whether the helper panel is open on an output.
     pub fn panel_open(&self) -> bool {
         self.outputs.iter().any(|output| output.panel.is_some())
-    }
-
-    /// Reserves the width of the helper panel `rect` on the output `name`
-    /// (none gives it back); whether anything changed.
-    pub fn set_panel(&mut self, name: &str, rect: Option<Rect>) -> bool {
-        let mut changed = false;
-        for output in &mut self.outputs {
-            let wanted = if output.name == name { rect } else { None };
-            changed |= output.panel != wanted;
-            output.panel = wanted;
-        }
-        changed
     }
 
     /// Adds a new window on the shown tags of the current output, and
@@ -317,6 +316,7 @@ impl Wm {
             at: None,
             parent: None,
             away: None,
+            waits: false,
             fresh: true,
             free: None,
         };
@@ -404,14 +404,14 @@ impl Wm {
         if let Some(window) = self.window_mut(id) {
             window.floating = floating;
         }
-        self.focus(id);
+        if self.window(id).is_some_and(|w| !w.waits) {
+            self.focus(id);
+        }
     }
 
     /// Lets a window float over the one that opened it.
     pub fn float_over(&mut self, id: &str, parent: &str) {
-        if let Some(window) = self.window_mut(id) {
-            window.parent = Some(parent.into());
-        }
+        self.opened_by(id, parent);
         self.set_floating(id, true);
     }
 
@@ -455,30 +455,13 @@ impl Wm {
         }
     }
 
-    /// A window that asks for the person without a press of theirs gets the
-    /// urgent mark, unless it has the focus: they may type elsewhere.
-    pub fn wants(&mut self, id: &str) {
-        if self.focused() == Some(id) {
-            return;
-        }
-        if let Some(window) = self.window_mut(id) {
-            window.urgent = true;
-        }
-    }
-
-    /// The mark of a window that asks for the person goes once they are
-    /// there: on a tag that they come to, the focused window has it no
-    /// more.
-    pub fn answer_urgent(&mut self) {
-        self.with_focused(|window| window.urgent = false);
-    }
-
     /// Focuses a window and its output, without a raise.
     fn focus_only(&mut self, id: &str) {
         let Some(window) = self.window_mut(id) else {
             return;
         };
         window.urgent = false;
+        window.waits = false;
         let output = window.output.clone();
         if self.walk.chosen() != Some(id) {
             self.switched();
@@ -542,7 +525,7 @@ impl Wm {
             SurfaceRequest::Activate | SurfaceRequest::Close => {}
         });
         let raises = match request {
-            SurfaceRequest::Fullscreen => self.has(id),
+            SurfaceRequest::Fullscreen => self.window(id).is_some_and(|w| !w.waits),
             SurfaceRequest::Maximize => self.focused() == Some(id),
             _ => false,
         };
@@ -783,6 +766,7 @@ impl Wm {
                 frame: [1, 1],
                 border: 0,
                 mark: Mark::Line,
+                room: None,
             })
             .collect();
         hidden
@@ -824,6 +808,7 @@ impl Wm {
             Some(top_at),
             tag.params,
         );
+        let filled = windows.iter().any(|w| w.fills() && !w.waits);
         let mut placed = Vec::new();
         let placed_in = tiled.iter().zip(cells);
         for (window, cell) in placed_in.filter(|(w, _)| !w.fullscreen) {
@@ -841,7 +826,9 @@ impl Wm {
         }
         for window in windows.iter().filter(|w| !self.tiles(w)) {
             let id = Some(&*window.id);
-            let rank = if window.fullscreen {
+            let rank = if window.waits && (stacks || filled || window.fills()) {
+                FULLSCREEN
+            } else if window.fullscreen {
                 cover::full_rank(window, id == top, id == cover)
             } else {
                 let over = cover.is_some_and(|c| self.raised_after(&window.id, c));
@@ -1362,57 +1349,6 @@ fn tiled_rank(window: &Window, front: bool) -> u8 {
     }
 }
 
-/// The placement of a window that does not tile: the whole output for a
-/// fullscreen one, else inside the work area; a window as large as the room of the tiles or
-/// larger is asked to fit there, and one that does not obey is at the top
-/// left of that room.
-fn float(
-    window: &Window,
-    output: &Output,
-    activated: bool,
-    (gap, radius, border): (i32, u16, u16),
-) -> Placement {
-    if window.fullscreen {
-        let [x, y, w, h] = output.full;
-        let states = States {
-            fullscreen: true,
-            activated,
-            ..States::default()
-        };
-        return placement(window, [x, y], Some([w, h]), states);
-    }
-    let (radius, border) = if window.maximized == (true, true) {
-        (0, 0)
-    } else {
-        (radius, border)
-    };
-    let [ax, ay, aw, ah] = output.area;
-    let [sw, sh] = window.free.or(window.size).unwrap_or([aw / 2, ah / 2]);
-    let (mx, my) = window.maximized;
-    let (rw, rh) = (aw - 2 * gap, ah - 2 * gap);
-    let asks = mx || my || sw >= rw || sh >= rh || window.free.is_some();
-    let (w, h) = (
-        if mx { aw } else { sw.min(rw) },
-        if my { ah } else { sh.min(rh) },
-    );
-    let at = match window.at {
-        Some([x, y]) if !(mx || my) => [
-            (ax + x).min(ax + aw - w).max(ax),
-            (ay + y).min(ay + ah - h).max(ay),
-        ],
-        _ => [ax + (aw - w) / 2, ay + (ah - h) / 2],
-    };
-    let states = States {
-        maximized: mx && my,
-        activated,
-        ..States::default()
-    };
-    let mut placed = placement(window, at, asks.then_some([w, h]), states);
-    placed.radius = radius;
-    placed.border = border;
-    placed
-}
-
 /// Adds or removes a tag of a window, but keeps its last tag.
 fn toggle_tag(window: &mut Window, n: usize) {
     if window.tags != bit(n) {
@@ -1457,6 +1393,7 @@ fn placement(window: &Window, at: [i32; 2], size: Option<[i32; 2]>, states: Stat
         } else {
             Mark::Line
         },
+        room: None,
     }
 }
 

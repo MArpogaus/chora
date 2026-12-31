@@ -221,7 +221,7 @@ impl Mc {
             self.level_close();
         }
         if person && self.rows.is_some() {
-            if self.rows_press(node, local[0]) {
+            if self.rows_press_again(at) || self.rows_press_at(node, local[0], at) {
                 return Ok(());
             }
             self.rows_close()?;
@@ -542,6 +542,9 @@ impl Mc {
             self.lifecycle(event)?;
         }
         let focus = self.focus.hear(event);
+        if let chora_scene::Event::FocusNode { node, owner } = event {
+            self.note_keys(node.as_deref(), owner.as_deref())?;
+        }
         if chora_kit::wm::focus::taken(event, NAME) {
             self.sheet_goes()?;
         }

@@ -570,14 +570,16 @@ pub(crate) fn tell_no_window(conn: &mut Conn) {
 /// menu shows it closes that and shows none, as the key of the Start menu
 /// does. `first` is a data
 /// directory in front of the folder that every look shares and the XDG
-/// ones, for the entries of a flavor.
-pub fn run(fuzzel: &[String], terminal: &str, first: Option<PathBuf>) {
-    run_ordered(fuzzel, terminal, first, None);
+/// ones, for the entries of a flavor. `client` hears of a start with its
+/// method [`STARTS_HERE`], so that it knows the window and when its program
+/// started.
+pub fn run(fuzzel: &[String], terminal: &str, first: Option<PathBuf>, client: Option<&str>) {
+    show(fuzzel, terminal, (first, client, None), |list| list());
 }
 
 /// [`run`] for a look whose list closes at a click beside it.
-pub(crate) fn run_watched(fuzzel: &[String], terminal: &str) {
-    show(fuzzel, terminal, (None, None), |list| {
+pub(crate) fn run_watched(fuzzel: &[String], terminal: &str, client: Option<&str>) {
+    show(fuzzel, terminal, (None, client, None), |list| {
         crate::menu::leave::while_shown(list)
     });
 }
@@ -630,14 +632,16 @@ pub fn run_ordered(
     first: Option<PathBuf>,
     tiling: Option<Tiling<'_>>,
 ) {
-    show(fuzzel, terminal, (first, tiling), |list| list());
+    let client = tiling.map(|tiling| tiling.client);
+    show(fuzzel, terminal, (first, client, tiling), |list| list());
 }
 
-/// Shows the list inside `shown` and starts what the person chose.
+/// Shows the list inside `shown` and starts what the person chose. The
+/// `client` hears of the start.
 fn show(
     fuzzel: &[String],
     terminal: &str,
-    (first, tiling): (Option<PathBuf>, Option<Tiling<'_>>),
+    (first, client, tiling): (Option<PathBuf>, Option<&str>, Option<Tiling<'_>>),
     shown: impl FnOnce(&mut dyn FnMut() -> Option<String>) -> Option<String>,
 ) {
     if crate::menu::dismiss_for_the_list() {
@@ -672,8 +676,8 @@ fn show(
     }
     let Some(command) = chosen else { return };
     let token = conn.as_mut().and_then(Conn::activation_token);
-    if let (Some(conn), Some(token), Some(tiling)) = (&mut conn, &token, tiling) {
-        tell_start(conn, tiling.client, token);
+    if let (Some(conn), Some(token), Some(client)) = (&mut conn, &token, client) {
+        tell_start(conn, client, token);
     }
     match conn.filter(|_| !own_row(&command)) {
         Some(mut conn) => {

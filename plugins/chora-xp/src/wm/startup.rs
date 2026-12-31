@@ -95,6 +95,7 @@ impl Wm {
             front: 0,
             focus: chora_kit::wm::focus::Focus::default(),
             arrival: super::Arrival::Settled,
+            look_ended: None,
             screens: Screens::default(),
             drag: None,
             resize: None,
@@ -106,6 +107,7 @@ impl Wm {
             cube_keys: CubeKeys::Own,
             host: None,
             left: None,
+            keys_wait: None,
             floats: float::Floats::default(),
             dialog: None,
             open: chora_kit::wm::open::Open::default(),
@@ -228,7 +230,7 @@ impl Wm {
         self.opened.retain(|s| !kept.contains(s));
         self.opened.splice(0..0, kept);
         let top = self.topmost_except("");
-        if self.opened.is_empty() && !self.cube_off() && self.another_look()? {
+        if self.opened.is_empty() && !self.cube_off() && !self.claims_of_others()?.is_empty() {
             self.arrival = super::Arrival::Joined;
         }
         let commands = if self.opened.is_empty() && (self.cube_off() || self.joined()) {
@@ -255,11 +257,22 @@ impl Wm {
         chora_scene::claimant_at(&groups, point, |_| true).is_some_and(|owner| owner != NAME)
     }
 
-    /// A client went: when xp joined beside another look and no look but xp
-    /// holds a claim now, xp settles and takes the keyboard (ti-43,
-    /// api.md "Window managers").
-    pub(super) fn look_gone(&mut self) -> Vec<Command> {
-        if !self.joined() || self.another_look().unwrap_or(true) {
+    /// The client `name` went. The core keeps the claim of a look for its
+    /// grace time, so xp asks again ([`Self::tick`]) until that claim ends
+    /// or the look is back. When no look but xp holds a claim then, and xp
+    /// joined beside that look or nobody has the keyboard, xp takes it
+    /// (ti-43, api.md "Window managers").
+    pub(super) fn look_gone(&mut self, name: &str) -> Vec<Command> {
+        let Ok(looks) = self.claims_of_others() else {
+            return Vec::new();
+        };
+        if looks.iter().any(|look| look == name) {
+            self.look_ended = Some(name.into());
+            return Vec::new();
+        }
+        let ended = self.look_ended.take_if(|look| look == name).is_some();
+        let nobody = self.focus.core().is_none() && !self.own_node() && !self.node_away();
+        if !looks.is_empty() || !(self.joined() || ended && nobody) {
             return Vec::new();
         }
         self.arrival = super::Arrival::Settled;
@@ -268,11 +281,13 @@ impl Wm {
         commands
     }
 
-    /// Whether a look other than xp holds a claim.
-    fn another_look(&mut self) -> Result<bool, ClientError> {
+    /// The looks other than xp that hold a claim.
+    fn claims_of_others(&mut self) -> Result<Vec<String>, ClientError> {
         let groups = self.rt.conn.query("kind:group")?;
-        Ok((groups.iter())
-            .any(|n| n.props.claim.is_some() && n.owner.as_deref().is_some_and(|o| o != NAME)))
+        Ok((groups.into_iter())
+            .filter(|n| n.props.claim.is_some())
+            .filter_map(|n| n.owner.filter(|o| o != NAME))
+            .collect())
     }
 
     /// The root of the plugin, which holds the claim, and its groups: the
@@ -495,14 +510,19 @@ mod tests {
 
     /// The look `mc` goes: its claim leaves the scene, then the core says so.
     fn look_leaves(core: &FakeCore, wm: &mut Wm) {
-        core.connect("mc")
-            .apply(vec![Command::Remove {
-                id: "mc".into(),
-                to: None,
-            }])
-            .unwrap();
+        claim_ends(core);
         wm.event(Event::ClientDisconnected { name: "mc".into() })
             .unwrap();
+    }
+
+    /// The claim of the look `mc` leaves the scene, as when its grace time
+    /// ends: the core tells no client.
+    fn claim_ends(core: &FakeCore) {
+        let gone = Command::Remove {
+            id: "mc".into(),
+            to: None,
+        };
+        core.connect("mc").apply(vec![gone]).unwrap();
     }
 
     /// xp subscribes before its first grab (rss-8): the core sends no
@@ -690,6 +710,44 @@ mod tests {
         look_leaves(&core, &mut wm);
         assert_eq!(wm.arrival, Arrival::Settled);
         assert_eq!(wm.state().unwrap()["focus"]["holder"], "xp");
+    }
+
+    /// The core tells the end of a look at once and keeps its claim for the
+    /// grace time: xp then has the keyboard when the claim ends, and leaves
+    /// it alone until then, as the look may come back.
+    #[test]
+    fn a_look_whose_claim_stands_for_the_grace_time_leaves_xp_the_keys() {
+        let core = core_with_look(true);
+        let mut wm = wm_on_kit_core(&core, "arrival-grace");
+        wm.event(Event::ClientDisconnected { name: "mc".into() })
+            .unwrap();
+        wm.tick().unwrap();
+        assert!(wm.joined(), "the look may come back");
+        claim_ends(&core);
+        wm.tick().unwrap();
+        assert_eq!(wm.arrival, Arrival::Settled);
+        assert_eq!(wm.state().unwrap()["focus"]["holder"], "xp");
+    }
+
+    /// The same for a person who had clicked the empty screen of that look:
+    /// nobody has the keys, and the window of xp gets them.
+    #[test]
+    fn the_keys_come_back_from_a_look_that_ended() {
+        let core = core_with_look(true);
+        let mut wm = wm_on_kit_core(&core, "keys-back");
+        wm.desktop_pressed(super::super::LEFT_BUTTON, [5.0, 5.0], None);
+        assert_eq!(wm.arrival, Arrival::Settled);
+        let mut window = crate::window::Window::new("s1", None, None);
+        window.shown = true;
+        wm.windows.push(window);
+        wm.book.keep("s1");
+        wm.event(chora_kit::testing::focus_changed(None)).unwrap();
+        wm.event(Event::ClientDisconnected { name: "mc".into() })
+            .unwrap();
+        claim_ends(&core);
+        wm.tick().unwrap();
+        let state = wm.state().unwrap();
+        assert_eq!(state["focus"]["surface"], "s1");
     }
 
     #[test]

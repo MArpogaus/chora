@@ -276,6 +276,7 @@ mod tests {
             frame: [100, 80],
             border: 2,
             mark,
+            room: None,
         }
     }
 

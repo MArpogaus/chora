@@ -186,8 +186,7 @@ foot_bg t1
 until_ok 'test -n "$(surface t1)"' || fail "no t1"
 foot_bg t2
 until_ok 'test "$(ctl query "kind:surface owner:tiling" | grep -c app_id)" = 2' || fail "tiling took not both windows"
-bar_stands() { ctl outputs | jq -e '.[0].work_area[1] > 0' >/dev/null; }
-if command -v waybar >/dev/null; then until_ok bar_stands 80 || fail "the bar of tiling did not come"; fi
+tiling_stands
 sleep 1
 t1=$(surface t1)
 t2=$(surface t2)
