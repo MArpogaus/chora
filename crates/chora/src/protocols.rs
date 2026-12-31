@@ -13,12 +13,13 @@ use chora_scene::{Event, SurfaceRequest};
 
 use smithay::{
     desktop::{
-        PopupKind, PopupManager, Window, layer_map_for_output, utils::with_surfaces_surface_tree,
+        PopupKind, PopupManager, Window, layer_map_for_output,
+        utils::{bbox_from_surface_tree, with_surfaces_surface_tree},
     },
     input::tablet::TabletSeatHandler,
     output::Output,
     reexports::wayland_server::{Resource, protocol::wl_surface::WlSurface},
-    utils::{Logical, Rectangle},
+    utils::{Logical, Point, Rectangle, Size},
     wayland::{
         compositor::{SurfaceData, with_states},
         foreign_toplevel_list::{ForeignToplevelListHandler, ForeignToplevelListState},
@@ -176,6 +177,7 @@ impl TabletSeatHandler for State {
 
 impl InputMethodHandler for State {
     fn new_popup(&mut self, surface: ImePopupSurface) {
+        self.place_candidates(&surface);
         if let Err(err) = self.popups.track_popup(PopupKind::from(surface)) {
             tracing::warn!(?err, "an input method popup failed");
         }
@@ -187,7 +189,9 @@ impl InputMethodHandler for State {
         }
     }
 
-    fn popup_repositioned(&mut self, _surface: ImePopupSurface) {}
+    fn popup_repositioned(&mut self, surface: ImePopupSurface) {
+        self.place_candidates(&surface);
+    }
 
     fn parent_geometry(&self, parent: &WlSurface) -> Rectangle<i32, Logical> {
         self.windows
@@ -196,6 +200,48 @@ impl InputMethodHandler for State {
             .map(Window::geometry)
             .unwrap_or_default()
     }
+}
+
+impl State {
+    /// Places the popup of an input method, as a list of candidates, at the
+    /// text cursor: under it, or above it where more of the popup fits, and
+    /// inside the area that the popups of the window have. Runs when the
+    /// cursor moves and when the popup commits, as with a longer list.
+    pub(crate) fn place_candidates(&self, popup: &ImePopupSurface) {
+        let Some(parent) = popup.get_parent() else {
+            return;
+        };
+        let origin = parent.location.loc;
+        let mut cursor = popup.text_input_rectangle();
+        cursor.loc -= origin;
+        let list = bbox_from_surface_tree(popup.wl_surface(), (0, 0));
+        let area = self.popup_area(&parent.surface);
+        let place = candidates_at(cursor, list.size, area);
+        popup.set_location(place - list.loc + origin);
+    }
+}
+
+/// The corner of a list of a size at a text cursor in an area, if one is
+/// known.
+fn candidates_at(
+    cursor: Rectangle<i32, Logical>,
+    size: Size<i32, Logical>,
+    area: Option<Rectangle<i32, Logical>>,
+) -> Point<i32, Logical> {
+    let below = cursor.loc.y + cursor.size.h;
+    let Some(area) = area else {
+        return (cursor.loc.x, below).into();
+    };
+    let end = area.loc + area.size;
+    let (over, under) = (cursor.loc.y - area.loc.y, end.y - below);
+    let y = if size.h <= under || under >= over {
+        below
+    } else {
+        cursor.loc.y - size.h
+    };
+    let inside = |at: i32, size: i32, from: i32, to: i32| at.min(to - size).max(from);
+    let x = inside(cursor.loc.x, size.w, area.loc.x, end.x);
+    (x, inside(y, size.h, area.loc.y, end.y)).into()
 }
 
 impl FractionalScaleHandler for State {

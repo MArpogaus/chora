@@ -2,7 +2,7 @@
 
 use std::sync::{
     Arc,
-    atomic::{AtomicU32, Ordering},
+    atomic::{AtomicBool, AtomicU32, Ordering},
 };
 
 use chora_scene::ipc::Capability;
@@ -19,6 +19,8 @@ pub struct ClientState {
     /// Where the client says that it ended.
     pub ended: Ended,
     pub compositor_state: CompositorClientState,
+    /// The log named the client for too many popups.
+    pub flooded: AtomicBool,
     /// How many surfaces the client has.
     pub surfaces: AtomicU32,
     /// The serial of the last key or button press that the client got.

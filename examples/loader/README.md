@@ -29,7 +29,7 @@ $ python -u loader.py &
 $ python hud.py set 50 "half way"
 ```
 
-It needs Python with Pillow. `LOADER_FONT` sets the path of a monospace
+It needs Python with Pillow and an AMD GPU (it reads `gpu_busy_percent`). `LOADER_FONT` sets the path of a monospace
 TTF font. The nodes stay after the loader ends (`keep_nodes`); a new
 start replaces them.
 

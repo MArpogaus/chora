@@ -167,7 +167,7 @@ fn refused(sheet: &mut Sheet<'_>, title: &str, language: Language) {
 }
 
 /// The picture of an answer on a card `card_width` wide: a well with the
-/// caps of its key and its word, centred, half the inner width.
+/// caps of its key, if a key answers, and its word, centred, half the inner width.
 pub fn segment(
     theme: &mut Theme,
     key: &str,
@@ -179,13 +179,14 @@ pub fn segment(
     let width = (card_width - 2 * PAD as i32 - SEGMENT_GAP) / 2;
     let keys = caps(key);
     let label = Line::new(word, Type::Small, m.text).weight(500);
-    let content = keycaps_width(theme, &keys, &m) + 8.0 + label.width(theme);
+    let gap = if keys.is_empty() { 0.0 } else { 8.0 };
+    let content = keycaps_width(theme, &keys, &m) + gap + label.width(theme);
     let (w, h) = (f64::from(width), f64::from(SEGMENT));
     let x = ((w - content) / 2.0).round();
     let (caps_svg, caps_w) = keycaps(theme, &keys, [x, (h - 24.0) / 2.0], &m);
     let body = rect([0.0, 0.0, w, h], INNER_RADIUS, m.well)
         + &caps_svg
-        + &label.at([x + caps_w + 8.0, (h - 20.0) / 2.0], false);
+        + &label.at([x + caps_w + gap, (h - 20.0) / 2.0], false);
     theme.render(&Picture::new(width, SEGMENT).svg(body))
 }
 

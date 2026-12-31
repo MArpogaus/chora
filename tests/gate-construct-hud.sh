@@ -224,9 +224,6 @@ print(json.dumps({"name": f, "right": x - at[0], "ahead": z - at[1]}))' "$f" "$x
     wait "$session" 2>/dev/null
 done
 
-# No room in view (C7): a pane fills the view, so a new window becomes no
-# pane; it waits in the window list, the HUD says so, and window.show
-# makes its pane. No window gets lost.
 write_dark "$work/chora" light
 printf 'voice_hud: host\n' >"$work/chora/chora-construct.yaml"
 CHORA_FRAME_BUDGET_US=500000 session_start 1280x720 -- "$bin/chora-construct"
@@ -240,13 +237,15 @@ call pane.move '{"name": "first", "ahead": -1300}'
 foot -a third -f "$font" sh -c 'sleep 600' &
 pids+=($!)
 listed() { ctl call construct window.list | python3 -I -c 'import json, sys; print(next((w["pane"] for w in json.load(sys.stdin)["windows"] if w["name"] == "third"), "missing"))'; }
-until_ok 'test "$(listed)" = none' || fail "the third window is not in the list: $(listed)"
-until_ok 'notices | grep -q "No room in view"' || fail "no notice of the full view: $(notices)"
+paned() { ctl call construct construct.list | python3 -I -c 'import json, sys; print(any(p["name"] == "third" for p in json.load(sys.stdin)["panes"]))'; }
+until_ok 'test "$(paned)" = True' || fail "the third window has no pane, the list says: $(listed)"
+[ "$(listed)" != none ] || fail "the third window has a pane, and the list knows none"
 settle
-shot "$shots/construct-hud-light-1280x720-noroom.png"
+! notices | grep -q "No room in view" || fail "a notice says that there is no room: $(notices)"
+shot "$shots/construct-hud-light-1280x720-full.png"
 call window.show '{"name": "third"}'
-until_ok 'ctl call construct construct.list | grep -q "\"name\": \"third\""' || fail "window.show made no pane"
-ok "with the view full, a new window waited in the list with a notice, and window.show made its pane"
+until_ok 'test "$(listed)" = shown' || fail "window.show left the third window: $(listed)"
+ok "with the view full, a new window got its pane without a notice, and window.show brought it into view"
 kill "$session"
 wait "$session" 2>/dev/null || true
 

@@ -22,7 +22,12 @@ impl Tiling {
     pub(crate) fn lifecycle(&mut self, event: &Event) -> Result<(), ClientError> {
         let current = self.wm.current_output();
         match event {
-            Event::OutputChanged { output } => self.take_area(output),
+            Event::OutputChanged { output } => {
+                if !self.wm.outputs.iter().any(|o| o.name == output.name) {
+                    self.meet_monitors()?;
+                }
+                self.take_area(output);
+            }
             Event::OutputRemoved { name } => {
                 self.bar_room.forget(name);
                 self.wm.remove_output(name);
@@ -49,6 +54,13 @@ impl Tiling {
         if matches!(event, Event::OutputChanged { .. }) && self.wm.current_output() != current {
             return self.place_sheets();
         }
+        Ok(())
+    }
+
+    /// Knows a monitor again that comes back on another connector.
+    pub(crate) fn meet_monitors(&mut self) -> Result<(), ClientError> {
+        let outputs = self.rt.listed_outputs()?;
+        self.wm.meet_monitors(&outputs);
         Ok(())
     }
 

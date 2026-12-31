@@ -124,6 +124,7 @@ impl Wm {
                 last: position,
                 speed: [0.0; 2],
                 moved_at: clock::now(),
+                loose: false,
             });
             self.start_wobble(surface, position);
             return self.shut_surfaces();
@@ -271,11 +272,16 @@ impl Wm {
         if let Some(drag) = self.drag.take() {
             self.release_wobble(&drag.surface);
             let point = pixel(position);
-            if !self.screens.iter().any(|s| s.contains(point)) {
+            let under = self.screens.iter().find(|s| s.contains(point));
+            let Some(output) = under.map(|s| s.output.clone()) else {
                 return self.hand_over(&drag.surface, position);
-            }
+            };
+            self.pointer_output = Some(output);
             if let Some(commands) = self.drop_on_far_output(&drag, point) {
                 return commands;
+            }
+            if drag.loose {
+                return self.fit_loose(&drag.surface, point);
             }
         }
         if let Some(group) = self

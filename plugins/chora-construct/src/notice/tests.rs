@@ -1,5 +1,3 @@
-//! Tests of the notices.
-
 use chora_kit::{actions::System, notice};
 use serde_json::{Value, json};
 

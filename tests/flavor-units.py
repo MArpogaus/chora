@@ -3,9 +3,10 @@
 
 Usage: tests/flavor-units.py   (from any directory; exits 1 on a gap)
 
-The look and the lock come back however often they die, at growing intervals:
-with the limit of systemd five deaths in ten seconds would end them for the
-rest of the session.
+Each unit in flavors/ that runs on comes back however often it dies, at growing
+intervals: with the limit of systemd five deaths in ten seconds would end it for
+the rest of the session. Only a collector that ends by itself (oneshot) may stay
+away until its next run.
 
 Each look has a target in flavors/*/ and two sessions of the login screen,
 with and without uwsm. The target wants units of its own flavor only, and
@@ -79,11 +80,6 @@ def gaps(look):
         needs += [f"/usr/share/chora/mc/collectors/{name}" for name in COLLECTORS]
         bad += stale(target.parent)
     bad += [f"{look}: no unit runs {program}" for program in needs if program not in runs]
-    bad += [
-        f"{unit}: may stay away after it died"
-        for unit in (f"chora-{look}.service", f"chora-{look}-swayidle.service")
-        if not COMES_BACK <= set((target.parent / unit).read_text().splitlines())
-    ]
     if look == "tiling" and "ExecStart=/usr/bin/chora-tiling --no-companions" not in lines:
         bad.append("tiling: the bar and the wallpaper start twice")
     session = "chora" if look == "tiling" else f"chora-{look}"
@@ -91,9 +87,19 @@ def gaps(look):
     return bad + [f"{look}: no {file.name}" for file in files if not file.is_file()]
 
 
+def stays_away():
+    """Answer the units of all flavors that may stay away after they died."""
+    units = {unit: set(unit.read_text().splitlines()) for unit in sorted(ROOT.glob("flavors/*/*.service"))}
+    return [
+        f"{unit.name}: may stay away after it died"
+        for unit, lines in units.items()
+        if "Type=oneshot" not in lines and not COMES_BACK <= lines
+    ]
+
+
 def main():
     """Print the gaps of all looks."""
-    bad = [gap for look in LOOKS for gap in gaps(look)] + other_idle()
+    bad = [gap for look in LOOKS for gap in gaps(look)] + stays_away() + other_idle()
     readme = (ROOT / "README.md").read_text()
     row = re.search(r"^\| mc \|.*$", readme, re.M)
     if not row or "chora-notify & exec chora-mc" not in row.group(0):

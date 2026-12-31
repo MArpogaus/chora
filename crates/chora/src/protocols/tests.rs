@@ -300,6 +300,52 @@ fn nobody_asks_for_a_window_behind_the_lock() {
     assert_ne!(last["params"]["asked"], true, "{last}");
 }
 
+/// The candidates of an input method stand under the text cursor and move
+/// with it, above it where the output ends, and never past its edge.
+#[test]
+fn the_candidates_of_an_input_method_keep_clear_of_the_text_cursor() {
+    use smithay::desktop::PopupManager;
+    for inset in [0, 10] {
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut app = crate::testing::wayland::Wayland::connect(&mut core);
+        let window = app.toplevel(&mut core, "app");
+        window.set_geometry((inset, inset, 400, 300));
+        app.attach(&mut core, &window, (400 + inset, 300 + inset));
+        let mut wm = core.named("wm");
+        let show = serde_json::json!({"commands": [
+            {"attach": {"surface": "s1", "parent": "root"}},
+            {"update": {"id": "s1", "props": {"transform": {"translate": [300, 250]}}}},
+            {"focus": {"surface": "s1"}},
+        ]});
+        wm.ok(&mut core, "scene.apply", show);
+        app.enable_text_input(&mut core);
+        let mut method = crate::testing::wayland::Wayland::connect(&mut core);
+        let popup = method.input_popup(&mut core, (200, 100));
+        let at = |core: &Core| {
+            let window = core.state.windows["s1"].wl_surface().expect("a surface");
+            let (popup, place) = PopupManager::popups_for_surface(&window)
+                .next()
+                .expect("the candidates");
+            let place = place - popup.geometry().loc;
+            [place.x, place.y]
+        };
+        let mut cursor = |core: &mut Core, x: i32, y: i32| {
+            app.text_cursor_at(core, [x + inset, y + inset, 2, 16]);
+        };
+        cursor(&mut core, 10, 20);
+        assert_eq!(at(&core), [10, 36], "under the cursor");
+        cursor(&mut core, 30, 280);
+        assert_eq!(at(&core), [30, 180], "above it at the lower edge");
+        cursor(&mut core, 390, 20);
+        assert_eq!(at(&core), [300, 36], "at the right edge");
+        cursor(&mut core, 10, 220);
+        assert_eq!(at(&core), [10, 236]);
+        method.resize_input_popup(&mut core, &popup, (200, 180));
+        assert_eq!(at(&core), [10, 40], "a longer list goes above");
+    }
+}
+
 /// A file that the person opens in a file manager: the program that shows
 /// it starts with the token of the double click, and its new window is one
 /// that they asked for, until they type on. A start by a script while they

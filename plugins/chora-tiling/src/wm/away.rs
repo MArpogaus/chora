@@ -5,52 +5,44 @@ use std::collections::BTreeMap;
 
 use super::{Home, KeptTag, Output, Params, Rect, TAGS_KEY, Tag, Window, Wm, nonzero};
 
-use serde::{Deserialize, Serialize};
+use chora_kit::wm::lodging::Lodging;
+use chora_scene::ListedOutput;
+
+/// The output and the tags of a window, and where a drag put it there.
+type Place = (Home, Option<[i32; 2]>);
 
 /// A window whose output went.
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub(super) struct Away {
-    /// Where it was, and its place there after a drag.
-    home: Home,
-    at: Option<[i32; 2]>,
-    /// Where it was put meanwhile: one that the person moved from there
-    /// stays where they put it.
-    to: Home,
-}
+pub(super) type Away = Lodging<Place, Place>;
 
-impl Away {
-    /// Leaves only the tags that the configuration has.
-    pub(super) fn mask(&mut self, mask: u16) {
-        for place in [&mut self.home, &mut self.to] {
-            place.tags = nonzero(place.tags & mask);
-        }
+/// Leaves only the tags that the configuration has.
+pub(super) fn mask(away: &mut Away, mask: u16) {
+    for place in [&mut away.home.0, &mut away.spot.0] {
+        place.tags = nonzero(place.tags & mask);
     }
 }
 
 impl Window {
-    fn place(&self) -> Home {
-        Home {
+    fn place(&self) -> Place {
+        let home = Home {
             output: self.output.clone(),
             tags: self.tags,
-        }
+        };
+        (home, self.at)
     }
 
     /// Goes to another output until its own is back.
     fn lodge(&mut self, to: Home) {
         let left = self.place();
-        let away = self.away.take().filter(|away| away.to == left);
-        let (home, at) = away.map_or((left, self.at), |away| (away.home, away.at));
-        (self.output, self.tags, self.at) = (to.output.clone(), to.tags, None);
-        self.away = Some(Away { home, at, to });
+        Lodging::lodge(&mut self.away, left.clone(), &left, (to.clone(), None));
+        (self.output, self.tags, self.at) = (to.output, to.tags, None);
     }
 
-    /// Goes back to the output `name` if it was there before. One that the
-    /// person moved since belongs where it is from now on.
+    /// Goes back to the output `name` if it was there before.
     fn go_back(&mut self, name: &str) {
         let place = self.place();
-        let away = self.away.take_if(|away| away.home.output == name);
-        if let Some(away) = away.filter(|away| away.to == place) {
-            (self.output, self.tags, self.at) = (away.home.output, away.home.tags, away.at);
+        let back = Lodging::go_home(&mut self.away, &place, |(home, _)| home.output == name);
+        if let Some((home, at)) = back {
+            (self.output, self.tags, self.at) = (home.output, home.tags, at);
         }
     }
 }
@@ -109,6 +101,33 @@ impl Wm {
         });
         self.lodge_in(self.outputs.len() - 1);
         self.bring_back(name);
+    }
+
+    /// Reads the monitors before a new output comes.
+    pub fn meet_monitors(&mut self, outputs: &[ListedOutput]) {
+        for (from, to) in self.monitors.meet(outputs) {
+            self.rename_gone(&from, &to);
+        }
+    }
+
+    /// An output that went has another name from now on: its monitor came
+    /// back on another connector, or another monitor has its connector.
+    fn rename_gone(&mut self, from: &str, to: &str) {
+        let there = self.outputs.iter().any(|o| o.name == from);
+        for output in self.gone.iter_mut().filter(|o| o.name == from) {
+            output.name = to.into();
+        }
+        for window in &mut self.windows {
+            let mut names = Vec::new();
+            if let Some(away) = &mut window.away {
+                names.push(&mut away.home.0.output);
+                names.extend((!there).then_some(&mut away.spot.0.output));
+            }
+            names.extend((!there).then_some(&mut window.output));
+            for name in names.into_iter().filter(|name| **name == from) {
+                *name = to.into();
+            }
+        }
     }
 
     /// Puts the windows of an output that is there again back on it. The

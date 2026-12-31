@@ -62,6 +62,11 @@ impl Floats {
         all.any(|w| w.surface == surface)
     }
 
+    /// The opacity that a window gets back, while it floats.
+    pub(super) fn lands(&self, surface: &str) -> Option<f64> {
+        self.floats(surface).then(|| self.landed(surface))
+    }
+
     /// Another client hid the window with an opacity of 0 (a burn): the
     /// state does not say it shows.
     pub(super) fn vanished(&self, surface: &str) -> bool {

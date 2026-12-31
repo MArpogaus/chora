@@ -19,7 +19,8 @@
 //!
 //! A surface that misses a deadline is late. No transaction waits for it
 //! until it commits a buffer for its newest configure, so a hung client
-//! delays the queue once, not once per transaction.
+//! delays the queue once, not once per transaction. Its client is hung, and
+//! its other windows count as late too, until it commits to one of them.
 
 use std::{
     collections::{HashMap, HashSet, VecDeque},
@@ -37,10 +38,11 @@ use chora_scene::{
 
 use serde_json::{Value, json};
 use smithay::{
-    reexports::wayland_server::{Resource, protocol::wl_surface::WlSurface},
+    reexports::wayland_server::{Resource, backend::ClientId, protocol::wl_surface::WlSurface},
     utils::Serial,
     wayland::{
         compositor::{Barrier, CompositorHandler, add_blocker, with_states},
+        seat::WaylandFocus,
         shell::xdg::XdgToplevelSurfaceData,
     },
 };
@@ -60,6 +62,8 @@ pub struct Transactions {
     next_ticket: u64,
     /// The late surfaces, and the newest configure serial of each.
     late: HashMap<String, Serial>,
+    /// The clients that missed a deadline and committed nothing since.
+    hung: HashSet<ClientId>,
 }
 
 impl Transactions {
@@ -69,6 +73,7 @@ impl Transactions {
             ("transactions.queue", self.queue.len()),
             ("transactions.staged", self.staged.len()),
             ("transactions.late", self.late.len()),
+            ("transactions.hung", self.hung.len()),
         ]
     }
 }
@@ -288,9 +293,31 @@ impl State {
                 self.transactions.queue.push_front(head);
                 break;
             }
+            self.note_hung(&head);
             self.transactions.late.extend(head.waiting.drain());
             self.finish(head);
         }
+    }
+
+    /// The client of a window.
+    fn client_of(&self, id: &str) -> Option<ClientId> {
+        Some(self.windows.get(id)?.wl_surface()?.client()?.id())
+    }
+
+    /// Notes the clients that a transaction waited for in vain. One that
+    /// answered it with another window is not hung. Clients that ended go.
+    fn note_hung(&mut self, head: &Pending) {
+        let silent: Vec<_> = (head.waiting.keys())
+            .filter_map(|id| self.client_of(id))
+            .filter(|client| {
+                let answers = |s: &WlSurface| s.client().is_some_and(|c| c.id() == *client);
+                !head.held.iter().any(answers)
+            })
+            .collect();
+        let display = self.display_handle.backend_handle();
+        let hung = &mut self.transactions.hung;
+        hung.retain(|client| display.get_client_data(client.clone()).is_ok());
+        hung.extend(silent);
     }
 
     /// Checks the transaction on a copy of the scene and sends its
@@ -319,6 +346,12 @@ impl State {
             } = effect
                 && let Some(serial) = self.configure(surface, *size, states)
             {
+                if !self.transactions.hung.is_empty()
+                    && (self.client_of(surface))
+                        .is_some_and(|c| self.transactions.hung.contains(&c))
+                {
+                    self.transactions.late.insert(surface.clone(), serial);
+                }
                 self.transactions
                     .configured(&mut head.waiting, surface, serial);
                 self.frame_if_hidden(surface);
@@ -406,6 +439,11 @@ impl State {
         let Some(id) = self.surface_id(surface) else {
             return;
         };
+        if !self.transactions.hung.is_empty()
+            && let Some(client) = surface.client()
+        {
+            self.transactions.hung.remove(&client.id());
+        }
         let acked = with_states(surface, |states| {
             let role = states.data_map.get::<XdgToplevelSurfaceData>()?;
             role.lock().ok()?.last_acked.as_ref().map(|c| c.serial)

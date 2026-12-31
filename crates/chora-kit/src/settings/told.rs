@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{File, Settings, completed, retired::Retired, written as parsed};
+use super::{File, Settings, completed, retired::Retired, without_value, written as parsed};
 use crate::{
     conn::Conn,
     notice::{self, Notice, Urgency},
@@ -38,36 +38,11 @@ impl<S: Settings> File<S> {
     /// the look.
     pub fn tell(&self, name: &'static str) {
         let language = Language::of_session();
-        let record = |of: &str| {
-            chora_scene::paths::state_home()
-                .map(|state| state.join(format!("chora/{name}-{of}-told")))
-        };
-        let news: Vec<(News, Option<PathBuf>)> = [
-            (self.moved(name, language), record("moved")),
-            (self.news(name, language), record("keys")),
-        ]
-        .into_iter()
-        .filter_map(|(news, record)| Some((due(news, record.as_deref())?, record)))
-        .collect();
-        if news.is_empty() {
-            return;
-        }
-        for (news, _) in news.iter().filter(|(news, _)| news.once.is_some()) {
-            eprintln!("chora-{name}: {}: {}", news.title, news.text);
-        }
-        std::thread::spawn(move || {
-            for (news, record) in news {
-                if !show(name, &news) {
-                    return;
-                }
-                let (Some(file), Some(once)) = (record, news.once) else {
-                    continue;
-                };
-                if let Err(err) = crate::write_file(&file, once.as_bytes()) {
-                    eprintln!("chora-{name}: {}: {err}", file.display());
-                }
-            }
-        });
+        let news = [
+            ("moved", self.moved(name, language)),
+            ("keys", self.news(name, language)),
+        ];
+        deliver(name, news.into_iter());
     }
 
     /// The notice for the settings of the file that moved to another place.
@@ -82,7 +57,7 @@ impl<S: Settings> File<S> {
         let path = self.file();
         if let Some(err) = self.broken() {
             let text = crate::read_text(path, crate::MAX_TEXT).unwrap_or_default();
-            let place = place::<S>(&text, self.default);
+            let place = place::<S>(&text, self.default, err);
             return Some(refused(name, path, err, &place, language));
         }
         let missing = self.missing_keys();
@@ -111,6 +86,58 @@ impl<S: Settings> File<S> {
             .cloned()
             .collect()
     }
+}
+
+/// Tells the person with a notice once for each version and file what
+/// `title_and_text` says of the settings file `path`, which it gets as a
+/// person writes it; `of` names the record of it.
+pub fn tell_once(
+    name: &'static str,
+    of: &str,
+    path: &Path,
+    title_and_text: impl FnOnce(&str, Language) -> (String, String),
+) {
+    let (title, text) = title_and_text(&written(path), Language::of_session());
+    let news = News {
+        title,
+        text,
+        urgency: Urgency::Normal,
+        once: Some(once(path)),
+    };
+    deliver(name, std::iter::once((of, Some(news))));
+}
+
+/// Shows the news that the person has not had, each with the name of its
+/// record, from a thread.
+fn deliver<'a>(name: &'static str, news: impl Iterator<Item = (&'a str, Option<News>)>) {
+    let record = |of: &str| {
+        chora_scene::paths::state_home().map(|state| state.join(format!("chora/{name}-{of}-told")))
+    };
+    let news: Vec<(News, Option<PathBuf>)> = news
+        .filter_map(|(of, news)| {
+            let record = record(of);
+            Some((due(news, record.as_deref())?, record))
+        })
+        .collect();
+    if news.is_empty() {
+        return;
+    }
+    for (news, _) in news.iter().filter(|(news, _)| news.once.is_some()) {
+        eprintln!("chora-{name}: {}: {}", news.title, news.text);
+    }
+    std::thread::spawn(move || {
+        for (news, record) in news {
+            if !show(name, &news) {
+                return;
+            }
+            let (Some(file), Some(once)) = (record, news.once) else {
+                continue;
+            };
+            if let Err(err) = crate::write_file(&file, once.as_bytes()) {
+                eprintln!("chora-{name}: {}: {err}", file.display());
+            }
+        }
+    });
 }
 
 /// The news, unless `record` says that the person had it.
@@ -235,11 +262,17 @@ struct Place {
     line: Option<usize>,
 }
 
-/// The value that makes a settings file wrong: the one that is wrong also
-/// when it stands alone. Empty for a file that is no YAML, whose error
-/// names the line itself.
-fn place<S: Settings>(text: &str, default: &str) -> Place {
+/// The value that `err`, the error of the whole file, is about: the
+/// deepest one that gives the same error when it stands alone. Empty for a
+/// file that is no YAML, whose error names the line itself, for an error of
+/// more than one value, and for a text that changed since.
+fn place<S: Settings>(text: &str, default: &str, err: &str) -> Place {
     let Ok((mut value, _)) = parsed::<S>(text) else {
+        return Place::default();
+    };
+    let fault = |value: Value| completed::<S>(value, default, |_| {}).err();
+    let Some(whole) = fault(value.clone()).filter(|whole| err.ends_with(&without_value(whole)))
+    else {
         return Place::default();
     };
     let mut key: Vec<String> = Vec::new();
@@ -249,7 +282,7 @@ fn place<S: Settings>(text: &str, default: &str) -> Place {
                 serde_json::json!({ name: value }),
                 |inner, outer| serde_json::json!({ outer: inner }),
             );
-            completed::<S>(alone, default, |_| {}).is_err()
+            fault(alone).as_ref() == Some(&whole)
         });
         let Some((name, inner)) = wrong else {
             break;
@@ -365,6 +398,29 @@ mod tests {
         let spelled = |key| parse::<Demo>(DEFAULT).unwrap().spelled(key);
         assert_eq!(spelled("shift+super+q"), spelled("Super+Shift+q"));
         assert_ne!(spelled("Super+q"), spelled("Super+Shift+q"));
+    }
+
+    /// Of a file with two faults the notice names one, with the reason and
+    /// the place of that one.
+    #[test]
+    fn a_file_with_two_faults_is_told_with_the_reason_of_the_named_place() {
+        for (text, told) in [
+            (
+                "opacity: 2.0\nspacing: far\n",
+                "Line 2, spacing: invalid type: string, expected u16",
+            ),
+            (
+                "bindings: {MOD+q: SECRET}\nopacity: 2.0\nframe: {width: wide}\n",
+                "Line 1, bindings.MOD+q: unknown variant",
+            ),
+            (
+                "frame: {width: 1, title: 4}\nbindings: {MOD+q: close}\nopacity: 3.0\n",
+                "Line 1, frame.title: invalid type: integer",
+            ),
+        ] {
+            let news = news(text, Language::En).expect("a notice");
+            assert!(news.text.starts_with(told), "{text}: {}", news.text);
+        }
     }
 
     /// The notice of a refused file names the key and the line, for each

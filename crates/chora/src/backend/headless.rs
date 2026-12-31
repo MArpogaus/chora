@@ -77,23 +77,26 @@ pub struct Spec {
     pub size: (i32, i32),
     pub scale: f64,
     pub position: Option<(i32, i32)>,
+    /// The serial number of the monitor, empty for none.
+    pub serial: String,
 }
 
-/// Parses `WxH[@SCALE][+X+Y]`, comma separated, for example
-/// `1280x800@1.5,1920x1080+1280+0`.
+/// Parses `WxH[@SCALE][+X+Y][#SERIAL]`, comma separated, for example
+/// `1280x800@1.5,1920x1080+1280+0#desk`.
 pub fn parse_specs(text: &str) -> Result<Vec<Spec>, String> {
     text.split(',').map(parse_spec).collect()
 }
 
 fn parse_spec(text: &str) -> Result<Spec, String> {
-    let bad = || format!("{text:?} is no output WxH[@SCALE][+X+Y]");
-    let (rest, position) = match text.split_once('+') {
+    let bad = || format!("{text:?} is no output WxH[@SCALE][+X+Y][#SERIAL]");
+    let (place, serial) = text.split_once('#').unwrap_or((text, ""));
+    let (rest, position) = match place.split_once('+') {
         Some((rest, pos)) => {
             let (x, y) = pos.split_once('+').ok_or_else(bad)?;
             let pos = (x.parse().map_err(|_| bad())?, y.parse().map_err(|_| bad())?);
             (rest, Some(pos))
         }
-        None => (text, None),
+        None => (place, None),
     };
     let (size, scale) = match rest.split_once('@') {
         Some((size, scale)) => (size, scale.parse::<f64>().map_err(|_| bad())?),
@@ -112,6 +115,7 @@ fn parse_spec(text: &str) -> Result<Spec, String> {
         size,
         scale,
         position,
+        serial: serial.into(),
     })
 }
 
@@ -223,7 +227,7 @@ fn add(state: &mut State, spec: &Spec) -> Result<Output, String> {
             subpixel: Subpixel::Unknown,
             make: "chora".into(),
             model: "headless".into(),
-            serial_number: String::new(),
+            serial_number: spec.serial.clone(),
         },
     );
     let global = output.create_global::<State>(&state.display_handle);
@@ -408,17 +412,19 @@ mod tests {
     #[test]
     fn output_specs_parse() {
         assert_eq!(
-            parse_specs("1280x800@1.5,1920x1080+1280+0").unwrap(),
+            parse_specs("1280x800@1.5,1920x1080+1280+0#desk").unwrap(),
             vec![
                 Spec {
                     size: (1280, 800),
                     scale: 1.5,
-                    position: None
+                    position: None,
+                    serial: String::new()
                 },
                 Spec {
                     size: (1920, 1080),
                     scale: 1.0,
-                    position: Some((1280, 0))
+                    position: Some((1280, 0)),
+                    serial: "desk".into()
                 },
             ]
         );

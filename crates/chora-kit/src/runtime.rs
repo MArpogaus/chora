@@ -461,6 +461,17 @@ impl<A> Runtime<A> {
         Ok(outputs)
     }
 
+    /// The outputs of the plugin with their monitors.
+    ///
+    /// # Errors
+    ///
+    /// The socket fails.
+    pub fn listed_outputs(&mut self) -> Result<Vec<ListedOutput>, ClientError> {
+        let mut outputs: Vec<ListedOutput> = self.conn.call("output.list", Value::Null)?;
+        outputs.retain(|o| self.manages(&o.info.name));
+        Ok(outputs)
+    }
+
     /// The outputs of the plugin, the one that the person works on first:
     /// for what comes by itself, such as a notice. A core that does not say
     /// which one leaves them as they are.
@@ -469,8 +480,7 @@ impl<A> Runtime<A> {
     ///
     /// The socket fails.
     pub fn outputs_in_use_first(&mut self) -> Result<Vec<OutputInfo>, ClientError> {
-        let mut outputs: Vec<ListedOutput> = self.conn.call("output.list", Value::Null)?;
-        outputs.retain(|o| self.manages(&o.info.name));
+        let mut outputs = self.listed_outputs()?;
         outputs.sort_by_key(|o| !o.in_use);
         Ok(outputs.into_iter().map(|o| o.info).collect())
     }

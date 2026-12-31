@@ -3,7 +3,8 @@
 #
 # The startup command of a chora session: imports the variables of chora
 # into the systemd user manager, tells systemd that chora is ready, and
-# starts the target of a flavor. A copy of one flavor in the config directory
+# starts the target of a flavor. XDG_CURRENT_DESKTOP names chora and the look,
+# which chora-xp.gschema.override needs. A copy of one flavor in the config directory
 # uses the shared scripts of the package, unless `shared` lies beside it.
 # Under uwsm, `uwsm finalize` does the
 # import and the notification (D50). Before the flavor starts it loads the
@@ -33,7 +34,8 @@ fi
 CHORA_FLAVOR_DIR=$dir
 CHORA_SHARED_DIR=$(dirname "$dir")/shared
 [ -d "$CHORA_SHARED_DIR" ] || CHORA_SHARED_DIR=/usr/share/chora/flavors/shared
-export CHORA_FLAVOR_DIR CHORA_SHARED_DIR
+XDG_CURRENT_DESKTOP=chora:chora-$name
+export CHORA_FLAVOR_DIR CHORA_SHARED_DIR XDG_CURRENT_DESKTOP
 variables="WAYLAND_DISPLAY CHORA_SOCKET CHORA_FLAVOR_DIR CHORA_SHARED_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE"
 # The X11 display of chora-xwayland, chosen now, so that every unit of the
 # flavor starts with it.

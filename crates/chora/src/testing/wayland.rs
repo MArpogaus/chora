@@ -11,6 +11,7 @@ use std::{
 };
 
 mod clipboard;
+mod input_method;
 mod taskbar;
 mod trees;
 
@@ -143,6 +144,7 @@ struct App {
     /// Whether the core confirmed a lock of the session.
     locked: bool,
     text_manager: Option<ZwpTextInputManagerV3>,
+    input_methods: Option<wayland_protocols_misc::zwp_input_method_v2::client::zwp_input_method_manager_v2::ZwpInputMethodManagerV2>,
     screencopy: Option<ZwlrScreencopyManagerV1>,
     capture_sources: Option<ExtOutputImageCaptureSourceManagerV1>,
     capture: Option<ExtImageCopyCaptureManagerV1>,
@@ -1253,8 +1255,8 @@ impl Dispatch<WlRegistry, ()> for App {
                 app.idle_inhibit = Some(registry.bind(name, 1, qh, ()));
             }
             "wp_presentation" => app.presentation = Some(registry.bind(name, version, qh, ())),
-            "zwp_text_input_manager_v3" => {
-                app.text_manager = Some(registry.bind(name, version, qh, ()));
+            "zwp_text_input_manager_v3" | "zwp_input_method_manager_v2" => {
+                app.bind_text(registry, (name, version), &interface, qh);
             }
             "wl_data_device_manager" => {
                 app.data_manager = Some(registry.bind(name, version.min(3), qh, ()));

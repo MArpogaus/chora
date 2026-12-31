@@ -134,8 +134,8 @@ struct Args {
     #[arg(long = "output", value_name = "NAME")]
     output: Option<String>,
     /// Manages the windows of its output: claims the work area, so that
-    /// the core gives it new windows. Without it mc only shows its
-    /// scenes, as the source of the panes of another plugin.
+    /// the core gives it new windows. Without it mc claims no
+    /// area, and another window manager keeps its windows.
     #[arg(long)]
     manage_windows: bool,
 }
