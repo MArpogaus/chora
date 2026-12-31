@@ -391,3 +391,66 @@ fn a_late_window_stays_below_a_window_that_only_the_pointer_focused() {
     let kept = serde_json::to_value(kept).unwrap();
     assert_eq!(kept["waits"], json!(true), "a restart knows it");
 }
+
+/// Rolf wrote a letter on the left, and a note that came took its place: the
+/// letter jumped to the right under his words. Late tiles go behind all
+/// others, in the order they come.
+#[test]
+fn a_late_window_takes_the_place_of_no_other_one() {
+    use crate::config::NewWindow;
+    for (tag, layout, new_window) in [
+        ("place-tile", Layout::Tile, NewWindow::Master),
+        ("place-left", Layout::TileLeft, NewWindow::Master),
+        ("place-fair", Layout::Fair, NewWindow::Master),
+        ("place-max", Layout::Max, NewWindow::Master),
+        ("place-stack", Layout::Tile, NewWindow::Stack),
+    ] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, tag);
+        tiling.wm.config.new_window = new_window;
+        tiling.wm.set_layout(layout);
+        open(&core, &mut tiling, "s0");
+        open(&core, &mut tiling, "s1");
+        let before = tiling.wm.shown_windows();
+        comes(&core, &mut tiling, LATE, false);
+        started(&mut tiling, LATE);
+        open_with(&core, &mut tiling, "s3", &json!({"token": "t"}));
+        assert_eq!(tiling.wm.focused(), Some("s1"), "{tag}");
+        let shown = tiling.wm.shown_windows();
+        assert_eq!(shown, [&before[..], &["s2".into(), "s3".into()]].concat());
+    }
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "place-waited");
+    open(&core, &mut tiling, "s1");
+    comes(&core, &mut tiling, LATE, true);
+    assert_eq!(tiling.wm.shown_windows(), ["s2", "s1"], "waited for");
+}
+
+/// Floating windows without a place stand in steps by their order: a late
+/// one moves none of them.
+#[test]
+fn a_late_window_that_floats_moves_no_other_one() {
+    let at = |tiling: &Tiling| {
+        let mut placed = tiling.wm.arrange();
+        placed.retain(|p| p.id == "s1" || p.id == "s0");
+        placed.sort_by(|a, b| a.id.cmp(&b.id));
+        placed.iter().map(|p| p.at.unwrap()).collect::<Vec<_>>()
+    };
+    for (tag, layout) in [("step-tile", Layout::Tile), ("step-free", Layout::Floating)] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, tag);
+        tiling.wm.set_layout(layout);
+        for id in ["s0", "s1"] {
+            open_with(&core, &mut tiling, id, &json!({"fixed": true}));
+            tiling.wm.set_size(id, [100, 100]);
+        }
+        let before = at(&tiling);
+        started(&mut tiling, LATE);
+        open_with(&core, &mut tiling, "s2", &json!({"token": "t"}));
+        assert_eq!(tiling.wm.focused(), Some("s1"), "{tag}");
+        let sized = json!({"event": "surface.changed", "surface": "s2", "app_id": "slow",
+            "title": null, "size": [100, 100], "fixed": true});
+        tell(&mut tiling, sized);
+        assert_eq!(at(&tiling), before, "{tag}");
+    }
+}
