@@ -233,7 +233,8 @@ impl Construct {
         }
         let i = (self.waiting.iter()).position(|w| token.is_some() && w.token.as_deref() == token);
         let waited = i.map(|i| self.waiting.remove(i));
-        let by_key = waited.as_ref().is_some_and(|w| w.key);
+        let busy = self.window_in_use().is_some() || self.is_elsewhere();
+        let by_key = (waited.as_ref()).is_some_and(|w| w.key && !(busy && w.late()));
         let pane = waited.map(|w| w.pane);
         let parent = window.parent.as_deref().filter(|p| self.own_window(p));
         if let Some(parent) = parent.filter(|_| free && !self.overlay && pane.is_none()) {
