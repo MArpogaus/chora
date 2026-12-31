@@ -100,13 +100,17 @@ mod tests {
     use super::{Duration, Instant, SHOWS, STARTS};
     use crate::{NAME, Tiling, tests::tiling_on};
 
-    fn comes(tiling: &mut Tiling, name: &str) {
+    fn screen(name: &str) -> Event {
         let output: OutputInfo = serde_json::from_value(serde_json::json!({"name": name,
             "size": [800, 600], "position": [0, 0], "scale": 1.0,
             "camera": chora_scene::Transform::default(),
             "work_area": [0, 0, 800, 600], "default_work_area": [0, 0, 800, 600]}))
         .unwrap();
-        tiling.handle(Event::OutputChanged { output }).unwrap();
+        Event::OutputChanged { output }
+    }
+
+    fn comes(tiling: &mut Tiling, name: &str) {
+        tiling.handle(screen(name)).unwrap();
     }
 
     /// A core whose screens `with` have a panel and whose screens `without`
@@ -164,6 +168,21 @@ mod tests {
             .unwrap();
         let later = Instant::now() + 2 * SHOWS;
         assert!(!tiling.misses_bar(later, LONG).unwrap());
+    }
+
+    /// `waybar.sh` leaves out the screens that `get_tags` does not name: one
+    /// of another look has no panel on purpose.
+    #[test]
+    fn a_screen_of_another_look_is_not_looked_at() {
+        let core = FakeCore::start();
+        let mut tiling = tiling(&core);
+        tiling.rt.set_outputs(vec!["A".into()]);
+        tiling.hear(screen("B")).unwrap();
+        assert_eq!(tiling.bar_room.watch.wake(), None);
+        assert!(tiling.wm.tags().is_empty(), "no screen for `get_tags`");
+        tiling.hear(screen("A")).unwrap();
+        assert!(tiling.bar_room.watch.wake().is_some());
+        assert_eq!(tiling.wm.tags()[0].name, "A");
     }
 
     #[test]
