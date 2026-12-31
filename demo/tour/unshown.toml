@@ -12,6 +12,7 @@
 "action brightness up" = "the screen of a tour has no brightness: tests/test_media_keys.py"
 "action drag" = "a window goes to another look: tests/gate-handover-matrix.sh"
 "action lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
+"method starts_here" = "the program list calls it for each start: plugins/chora-mc/src/starts/tests.rs"
 "method window.give" = "a window goes to another look: chapter handover"
 
 # The menus and dialogs of each look, by the node that its state calls open.
