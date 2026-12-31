@@ -47,10 +47,17 @@ impl Tiling {
                 self.focus.take();
             }
         }
+        let in_use = self.focus.core().is_some();
+        let lost = self.focus.lost;
         let changes = self.book.apply(event);
         self.settle(changes)?;
         self.float_dialog(event);
-        self.bring_home(event);
+        if let Some(late) = self.bring_home(event).filter(|_| in_use) {
+            self.wm.waits(&late);
+            if lost {
+                self.focus.lose();
+            }
+        }
         self.relayout()?;
         if matches!(event, Event::OutputChanged { .. }) && self.wm.current_output() != current {
             return self.redraw_sheets();
@@ -167,4 +174,4 @@ impl Tiling {
 
 #[cfg(test)]
 #[path = "lifecycle_tests.rs"]
-mod tests;
+pub(crate) mod tests;
