@@ -44,15 +44,23 @@ impl Wm {
         ))
     }
 
-    /// Moves the focused window to the desktop some steps away and shows
-    /// that desktop with it.
+    /// Moves the focused window, or the dialog with the keyboard, to the
+    /// desktop some steps away and shows that desktop with it.
     pub(super) fn carry(&mut self, steps: i32) -> Vec<Command> {
         if self.cube_off() {
             return Vec::new();
         }
         let target = offset(self.desktop, steps);
         let Some(i) = self.focused.as_deref().and_then(|s| self.index(s)) else {
-            return self.turn(steps);
+            let front = (self.panels.last()).filter(|_| self.panel_active());
+            let front = front.map(|panel| panel.window_ref().group());
+            let mut commands = self.turn(steps);
+            let of_it = |p: &super::Panel| Some(p.window_ref().group()) == front;
+            if let Some(raised) = self.raise_panel(of_it) {
+                commands.extend(raised);
+                commands.extend(self.keys_to_panel());
+            }
+            return commands;
         };
         self.windows[i].desktop = target;
         let mut commands = vec![Command::Move {
