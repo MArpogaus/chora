@@ -13,7 +13,8 @@ Usage: PERSONA_ENV=FILE python3 -I tests/persona/act.py ACTION ...
                              as on the screen beside it; --look: save a
                              capture before the button goes up, as `look`
   type TEXT...               the rest of the line is the text, also when it
-                             starts with a dash
+                             starts with a dash; a line break in it is the
+                             key Return, as a hand ends a line
   key COMBO                  for example Super+Return, Return, Ctrl+c
   scroll DX DY               logical pixels; positive DY scrolls down
 
@@ -276,6 +277,17 @@ def type_takes_the_rest(argv):
     return argv
 
 
+def typed(text):
+    """The events of a text: its lines, with the key Return between them. The
+    core gives a program that takes text a text with a line break without any
+    key, and so sees a person who waits, not one who types."""
+    first, *others = text.split("\n")
+    events = [{"text": {"text": first}}]
+    for line in others:
+        events += [{"shortcut": {"keys": "Return"}}, {"text": {"text": line}}]
+    return [e for e in events if e != {"text": {"text": ""}}]
+
+
 def parser():
     """Build the command line: exactly the allowed actions."""
     p = argparse.ArgumentParser(prog="act.py", description=__doc__.split("\n")[0])
@@ -320,7 +332,7 @@ def run(env, args):
     elif a == "drag":
         ok, text = do_drag(env, args)
     elif a == "type":
-        ok, text = inject(env, [{"text": {"text": args.text}}])
+        ok, text = inject(env, typed(args.text))
     elif a == "key":
         ok, text = inject(env, [{"shortcut": {"keys": args.combo}}])
     else:

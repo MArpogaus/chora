@@ -21,6 +21,7 @@ neighbour is crossed.
                 clicks in one instant
   move          one move on the target
   scroll        no move: it acts where the pointer is, and takes no position
+  type          a line break in the text is the key Return
 
 Usage: python3 -I tests/test_act_pointer.py
 """
@@ -113,6 +114,14 @@ class ActPointer(unittest.TestCase):
         self.assertGreater(
             len({tuple(p) for p in positions}), 1, "the moves differ, else they are no motion"
         )
+
+    def test_a_line_break_in_a_text_is_the_key_return(self):
+        enter = {"shortcut": {"keys": "Return"}}
+        for text, events in {
+            "- one": [{"text": {"text": "- one"}}],
+            "one\n\ntwo\n": [{"text": {"text": "one"}}, enter, enter, {"text": {"text": "two"}}, enter],
+        }.items():
+            self.assertEqual(self.act("type", text), events)
 
     def test_click_moves_as_a_hand_then_presses(self):
         events = self.act("click", "400", "300")
