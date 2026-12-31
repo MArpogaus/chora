@@ -521,6 +521,13 @@ pub fn release_settings<S: crate::settings::Settings>(name: &str, default: &'sta
     file.value
 }
 
+/// The text of a page of `docs/`, for a test that tries what it says.
+#[must_use]
+pub fn docs_page(name: &str) -> String {
+    let docs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    std::fs::read_to_string(docs.join(name)).unwrap()
+}
+
 /// Whether the model has a node.
 pub fn has(model: &Model, id: &str) -> bool {
     model.lock().unwrap().scene.node(id).is_some()

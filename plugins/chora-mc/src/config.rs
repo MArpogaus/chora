@@ -824,7 +824,7 @@ mod tests {
     /// The file that the docs show for the regions loads as it stands.
     #[test]
     fn the_example_of_the_docs_loads() {
-        let docs = include_str!("../../../docs/configuration.md");
+        let docs = chora_kit::testing::docs_page("configuration.md");
         let from = docs.find("# ~/.config/chora/chora-mc.yaml").unwrap();
         let example = docs[from..].split("```").next().unwrap();
         let dir = chora_kit::testing::TempDir::new("chora-mc-docs");

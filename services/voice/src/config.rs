@@ -1243,8 +1243,7 @@ mod tests {
     /// it, and learns what the agent does without a question.
     #[test]
     fn the_file_of_0_9_0_rc_3_loads_and_its_missing_questions_have_names() {
-        let old = include_str!("../../../tests/configs/0.9.0-rc.3/chora-voice.yaml");
-        let old: Config = chora_kit::settings::parse(old).unwrap();
+        let old: Config = chora_kit::testing::release_settings("chora-voice.yaml", "{}");
         let missing = ["load_view", "set_setting", "reserve_space", "effects.burn"];
         assert_eq!(old.unasked(), missing);
         assert_eq!(Config::default().unasked(), [""; 0]);
