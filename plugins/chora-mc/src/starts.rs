@@ -3,11 +3,11 @@
 
 use std::{collections::VecDeque, time::Instant};
 
-use chora_kit::{runtime, wm::Created};
+use chora_kit::{runtime, wm::Created, words::Language};
 use chora_scene::ipc::RpcError;
 use serde_json::Value;
 
-use crate::Mc;
+use crate::{Mc, agent::Push};
 
 /// How many starts are remembered: few wait for their window at once.
 const KEPT: usize = 32;
@@ -53,6 +53,22 @@ impl Mc {
         let since = (new.token.as_ref()).and_then(|token| self.starts.take(token));
         let types = self.core_focus.is_some() && self.keys_node.is_none();
         types && since.is_some_and(|since| new.late(since.elapsed()))
+    }
+
+    /// Says on which page the window that came late waits.
+    pub(crate) fn tell_late(&mut self, page: &str) {
+        let scene = self.scenes.get(page);
+        let title = scene.and_then(|scene| scene.chapter.title.clone());
+        let number = self.number(page);
+        let body = match Language::of_session() {
+            Language::En => format!("It is open on page {number}."),
+            Language::De => format!("Ist auf Seite {number} geöffnet."),
+        };
+        let title = title.unwrap_or_else(|| crate::title_of(page));
+        let push = Push::plain(title, body);
+        if let Err(err) = self.push(&push) {
+            crate::log::log_warn!("{page}: {}", err.message);
+        }
     }
 }
 

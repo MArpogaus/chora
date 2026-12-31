@@ -55,7 +55,17 @@ fn a_window_that_comes_late_leaves_the_letter_its_page_and_its_keys() {
         assert_eq!(mc.current.as_ref() == Some(&page), shows, "{tag}");
         assert_eq!(mc.current == letter, !shows, "{tag}");
         assert_eq!(has_keys(&core, "slow"), shows, "{tag}");
-        assert!(mc.order().contains(&page), "{tag}: the list has it");
+        let model = core.model();
+        let said: Vec<String> = (model.lock().unwrap().called.iter())
+            .filter(|call| call["method"] == chora_kit::notice::SHOW)
+            .map(|call| call["params"]["body"].to_string())
+            .collect();
+        assert_eq!(said.len(), usize::from(!shows), "{tag}: {said:?}");
+        let number = mc.number(&page);
+        assert!(
+            said.iter().all(|body| body.contains(&number)),
+            "{tag}: {said:?}"
+        );
         mc.show(&page, true).unwrap();
         assert!(has_keys(&core, "slow"), "{tag}: its page gives it the keys");
     }
