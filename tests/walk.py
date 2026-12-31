@@ -342,13 +342,15 @@ class Walk(soak.Soak):
         return ["a screen has no bar" for o in screens if o["work_area"][3] >= o["size"][1]]
 
     def keyboard(self, shot):
-        """Whether one node or window has the keyboard. In tiling nobody has it while the screen with the focus is empty."""
+        """Whether one node or window has the keyboard. The field of an open chat has it and is no node; in tiling nobody has it
+        while the screen with the focus is empty."""
         focused = [node for node in shot.nodes if node.get("focused")]
         surfaces = sum(node.get("kind") == "surface" for node in focused)
         if max(surfaces, len(focused) - surfaces) > 1:
             return ["two have the keyboard"]
         windows = (shot.states.get(self.look) or {}).get("windows") or []
-        if focused or self.look == "tiling" or self.look == "xp" and not any(window.get("shown") for window in windows):
+        chat = any(node["id"] == "hud-chat" for node in shot.nodes)
+        if focused or chat or self.look == "tiling" or self.look == "xp" and not any(window.get("shown") for window in windows):
             return []
         return ["nobody has the keyboard"]
 
