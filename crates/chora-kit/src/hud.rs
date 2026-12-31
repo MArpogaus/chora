@@ -1230,6 +1230,19 @@ mod tests {
         result.unwrap_err().join("\n")
     }
 
+    /// The folder that the docs show, with the dark colours that they show
+    /// for it, passes every check of a folder but those of its files.
+    #[test]
+    fn the_example_of_the_docs_passes() {
+        let docs = include_str!("../../../docs/hud.md");
+        let block = |start: &str| {
+            let from = docs.find(start).unwrap();
+            docs[from..].split("```").next().unwrap()
+        };
+        let example = format!("{}{}", block("hud: 1\n"), block("dark:\n"));
+        assert_eq!(parse(&example).map(|_| ()), Ok(()));
+    }
+
     #[test]
     fn a_full_folder_parses() {
         let hud = parse(
