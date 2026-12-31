@@ -1147,7 +1147,7 @@ mod tests {
         };
         let mut launches = Launches::new();
         launches.add(started(ago(12)));
-        launches.told("t2", ago(2));
+        launches.told("t2", ago(0));
         for _splash_and_main_window in 0..2 {
             assert_eq!(late(&mut launches, "t1"), Some(true));
         }

@@ -75,8 +75,8 @@ fn the_window_after_a_picture_belongs_to_the_start() {
 /// went on typing meanwhile, as far as anybody knows.
 #[test]
 fn a_person_who_waits_gets_the_window_after_the_picture() {
-    let soon = LATE / 2;
-    for (pid, since) in [(SLOW, soon), (3, soon), (SLOW, LATE), (3, LATE)] {
+    let soon = WAITS / 2;
+    for (pid, since) in [(SLOW, soon), (3, soon), (SLOW, WAITS), (3, WAITS)] {
         let mut starts = Starts::default();
         starts.note("t", ago(LATE), 7);
         let mut event = created_by("a", "app", None, Some("t"));
@@ -89,7 +89,7 @@ fn a_person_who_waits_gets_the_window_after_the_picture() {
         starts.hear(&focus_changed(Some("a")));
         goes(&mut starts, "a");
         starts.last[0].picture = Some(ago(since));
-        let late = since == LATE;
+        let late = since == WAITS;
         assert_eq!(comes(&mut starts, "b", pid, None), Some((7, late)));
     }
 }

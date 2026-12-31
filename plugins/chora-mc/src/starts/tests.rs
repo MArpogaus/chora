@@ -43,8 +43,8 @@ fn has_keys(core: &FakeCore, id: &str) -> bool {
 #[test]
 fn a_window_that_comes_late_leaves_the_letter_its_page_and_its_keys() {
     for (tag, ago, waited, shows) in [
-        ("late", 12, false, false),
-        ("late-soon", 1, false, true),
+        ("late", 1, false, false),
+        ("late-soon", 0, false, true),
         ("late-waited", 12, true, true),
     ] {
         let (mut mc, core) = typing(tag, ago);

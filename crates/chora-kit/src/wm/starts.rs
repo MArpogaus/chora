@@ -26,6 +26,11 @@ const KNOWN: Duration = Duration::from_secs(300);
 /// A window that goes sooner than this was a picture that the program showed
 /// while it loads: no person closes a window that soon.
 const PICTURE: Duration = Duration::from_secs(1);
+/// How soon after a picture that the person waited for its window comes to
+/// them. Longer than [`super::LATE`]: such a window often names no start, so
+/// the core cannot tell that they pressed nothing, and the document of
+/// `LibreOffice` comes 1.2 s after its picture.
+const WAITS: Duration = Duration::from_secs(3);
 /// How soon after a picture the window of another process belongs to it.
 const NEXT: Duration = Duration::from_secs(5);
 
@@ -124,7 +129,10 @@ impl<T: Clone> Starts<T> {
         }
         let start = &mut self.last[at];
         let waited_for = start.picture.take().filter(|_| start.asked);
-        let late = new.late(waited_for.unwrap_or(start.at).elapsed());
+        let late = waited_for.map_or_else(
+            || new.late(start.at.elapsed()),
+            |end| !new.asked && end.elapsed() >= WAITS,
+        );
         start.asked = new.asked || waited_for.is_some() && !late;
         if new.pid != self.in_use {
             (start.pid, start.seen) = (new.pid, new.asked);
