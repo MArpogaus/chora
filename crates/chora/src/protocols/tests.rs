@@ -207,6 +207,16 @@ fn the_window_of_a_slow_start_is_asked_for_until_the_person_types_on() {
         let is_asked = created["asked"] == true;
         assert_eq!(is_asked, asked, "{seconds} s, types on: {types_on}");
     }
+    let mut typing = Typing::new();
+    let token = typing.start_by_key();
+    let mut locker = Wayland::connect(&mut typing.core);
+    let _lock = locker.lock(&mut typing.core);
+    let _window = (typing.chat).activated_toplevel(&mut typing.core, "slow", &token, false);
+    let events = typing.wm.events_now(&mut typing.core);
+    let created = (events.iter().map(|event| &event["params"]))
+        .find(|params| params["event"] == "surface.created")
+        .expect("the window behind the lock");
+    assert!(created["asked"] != true, "behind the lock");
 }
 
 /// A program that takes tokens in a loop fills no memory: the oldest go.
