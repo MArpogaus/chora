@@ -118,9 +118,15 @@ def tab_after_a_new_window(s):
         [key("Tab")],
         expect=Expect(open=[], verify=stays),
     )
+
+    def lets_go(after):
+        has = after.states[s.label]["focus"].get("surface")
+        return [f"{has} still has the keys"] if has else []
+
+    s.act("the step back takes the keys from the window", [key("Alt+Escape")], expect=Expect(verify=lets_go))
     s.act(
         "Tab after the step back opens the window list",
-        [key("Alt+Escape"), key("Tab")],
+        [key("Tab")],
         opens=[LIST],
         expect=Expect(open=[LIST]),
     )
