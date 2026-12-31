@@ -12,7 +12,8 @@
 #    construct over it. The windows stay with tiling, the cameras stay.
 #    A fly-in gives the keyboard to the pane's window through its owner
 #    (D31), and typed text arrives. construct.leave gives the output
-#    back: the space is gone, and the cameras are as before.
+#    back: the space is gone, and the cameras are as before. The bar of
+#    tiling comes first: it makes the windows, and so the panes, smaller.
 # Usage: tests/gate-construct-k2a.sh   BIN: directory with the binaries
 #   SHOTS  a directory that keeps the captures as construct-k2a-*.png
 set -u
@@ -159,6 +160,7 @@ EOF
 session "$bin/chora-tiling"
 sh "$work/foot.sh" tiling &
 ctl wait --timeout 10 'kind:surface owner:tiling' >/dev/null || fail "tiling took no window"
+tiling_stands
 sleep 1
 cameras=$(ctl outputs)
 shot "$shots/construct-k2a-tiling.png"
