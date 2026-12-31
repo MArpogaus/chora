@@ -391,7 +391,8 @@ default map:
 
 The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
-When an output goes, its windows go to another one. Those that showed join the
+When an output goes, its windows go to another one. The window with the
+keyboard stays in front of them, and one that filled the output that went fills it again when it is back. Those that showed join the
 tag that shows there, and the others keep the number of their tag. They go back when the output
 returns, except those that you moved meanwhile. A monitor that tells its
 serial number is known on every connector, another one by the name of its output.

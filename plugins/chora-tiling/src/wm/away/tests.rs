@@ -1,6 +1,6 @@
 //! Outputs that come and go.
 
-use super::super::{Layout, Own, Wm, tests::wm};
+use super::super::{Layout, Own, Placement, Wm, tests::wm};
 
 const B: [i32; 4] = [100, 0, 100, 60];
 
@@ -190,4 +190,55 @@ fn an_output_comes_back_with_the_tags_of_the_configuration() {
     wm.set_output("B", B, B);
     assert_eq!(place(&wm, "edit"), on("B", 1));
     assert_eq!(wm.current_tag_index(), 0);
+}
+
+/// A film in full screen came from the monitor that went, over the window
+/// in which the person typed, and the keys went on into the hidden one. The
+/// focus that follows the pointer raises nothing.
+#[test]
+fn what_has_the_keyboard_is_in_front_when_an_output_goes() {
+    for clicked in [false, true] {
+        let mut wm = wm(&["a", "b"]);
+        wm.set_output("B", B, B);
+        wm.act(&Own::FocusNextOutput);
+        wm.add_window("film");
+        wm.act(&Own::ToggleFullscreen);
+        wm.pointer_focus("a", clicked, true, false);
+        let relaid = |wm: &mut Wm| {
+            wm.end_covered();
+            wm.arrange()
+        };
+        let film = |placed: &[Placement]| placed.iter().find(|p| p.id == "film").cloned();
+        let before = film(&relaid(&mut wm)).unwrap();
+        assert!(before.states.fullscreen);
+        wm.remove_output("B");
+        assert_eq!(wm.focused(), Some("a"));
+        let placed = relaid(&mut wm);
+        assert!(
+            !film(&placed).unwrap().states.fullscreen,
+            "clicked {clicked}"
+        );
+        wm.set_output("B", B, B);
+        let after = film(&relaid(&mut wm));
+        assert_eq!(after, Some(before), "it fills its monitor again");
+        assert_eq!(wm.focused(), Some("a"));
+    }
+}
+
+/// A film that has the keyboard stays in front, and one that the person
+/// took out of the full screen meanwhile does not fill the monitor again.
+#[test]
+fn a_film_with_the_keyboard_stays_in_front() {
+    let mut wm = wm(&["a", "b"]);
+    wm.set_output("B", B, B);
+    wm.act(&Own::FocusNextOutput);
+    wm.add_window("film");
+    wm.act(&Own::ToggleFullscreen);
+    wm.remove_output("B");
+    wm.end_covered();
+    let top = wm.arrange().pop().unwrap();
+    assert!(top.id == "film" && top.states.fullscreen);
+    wm.act(&Own::ToggleFullscreen);
+    wm.set_output("B", B, B);
+    assert!(wm.arrange().iter().all(|p| !p.states.fullscreen));
 }
