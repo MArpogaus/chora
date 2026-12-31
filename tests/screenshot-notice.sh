@@ -26,7 +26,8 @@ cat >"$work/bin/choractl" <<SH
 #!/bin/sh
 printf '%s\n' "\$*" >>"$work/calls"
 SH
-chmod +x "$work/bin/grim" "$work/bin/date" "$work/bin/choractl"
+printf '#!/bin/sh\ncat >/dev/null\necho copied "$@" >>"%s"\n' "$work/copied" >"$work/bin/wl-copy"
+chmod +x "$work/bin/grim" "$work/bin/date" "$work/bin/choractl" "$work/bin/wl-copy"
 env -u DBUS_SESSION_BUS_ADDRESS -u CHORA_NOTIFIER HOME="$work/home" \
     XDG_RUNTIME_DIR="$work/run" XDG_PICTURES_DIR="$work/home/Pictures" \
     PATH="$work/bin:$PATH" LC_ALL=C sh "$repo/flavors/shared/screenshot.sh" 2>"$work/err" ||
@@ -57,6 +58,9 @@ saved=$(find "$work/home" -name '*.png' | wc -l)
 [ "$saved" = 2 ] || { echo "FAIL: two screenshots in one second leave $saved file"; exit 1; }
 echo "ok: two screenshots in one second are two files"
 echo "ok: the screenshot notice goes through choractl to chora-notify, a short balloon"
+grep -qx -- 'copied --type image/png' "$work/copied" 2>/dev/null ||
+    { echo "FAIL: the clipboard does not say that it holds a picture: $(cat "$work/copied" 2>/dev/null)"; exit 1; }
+echo "ok: the clipboard says that it holds a picture"
 presses() {
     rm -f "$work/calls"
     cat >"$work/bin/choractl" <<SH
