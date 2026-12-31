@@ -5,7 +5,8 @@
     walk.py LOOK --replay FILE [--shrink]                   FILE: a walk that `--out` holds
 
 With real terminals open it plugs and unplugs up to three screens, scales, turns, moves and switches them off and on, restarts
-the look, locks the session, also while a screen changes, and uses the keys and the pointer. The headless backend has no lid: a
+the look, locks the session, also while a screen changes, and uses the keys and the pointer. A look or a program beside it stands
+still for a moment, as on a machine with other work, also right at a restart, a plug, a lock or a cube that opens. The headless backend has no lid: a
 screen that is switched off stands for it. The numbers of a step choose among what is there, so that a replay does the same.
 
 Red after a step (exit 1 at the end): a program of chora ended; a window that no look or two looks own, that lost its node, that
@@ -27,6 +28,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -55,10 +57,13 @@ KEYS = {
 WEIGHTS = {
     "plug": 9, "unplug": 8, "scale": 8, "turn": 6, "place": 6, "off": 6, "on": 6, "restart": 3, "lock": 4,
     "key": 22, "open": 7, "close": 4, "click": 6, "drag": 5, "title": 3,
+    "still": 8,
 }
 """How often each step comes; its method is `do_NAME`."""
-NUMBERS = {"plug": 2, "scale": 2, "turn": 2, "place": 2, "lock": 2, "drag": 4}
+NUMBERS = {"plug": 2, "scale": 2, "turn": 2, "place": 2, "lock": 2, "drag": 4, "still": 5}
 """How many numbers a step takes, one unless it stands here."""
+BESIDE = ["", "restart", "plug", "unplug", "cube", "lock", "key"]
+"""What happens while a program stands still: nothing, or another step."""
 BROKE = (RuntimeError, OSError, ValueError, subprocess.SubprocessError)
 
 
@@ -206,13 +211,15 @@ class Walk(soak.Soak):
         return moved["name"], self.configure(moved["name"], "--pos", f"{px},{py}")
 
     def do_restart(self, how):
-        """The look ends as in an update or as in a crash, and starts again."""
+        """The look ends as in an update or as in a crash, and starts again; after half of the crashes only once the rest is judged."""
         name, sign = f"chora-{self.look}"[:15], signal.SIGKILL if how % 2 else signal.SIGTERM
         old = [pid for pid, program in self.first.items() if program == name]
         for pid in old:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, sign)
         self.wait_until(lambda: not self.programs.of_chora().keys() & set(old))
+        if how % 4 == 3 and "chora-xp" in self.programs.of_chora().values() and self.look != "xp":
+            self.extra += self.without_the_look(old)
         with open(self.restarts, "a", encoding="utf-8") as log:
             subprocess.Popen(self.argv, env=self.session.env, stdout=log, stderr=log, start_new_session=True)
         self.wait_until(lambda: self.checker.session.state(self.look) is not None, 20 * SLOW)
@@ -221,6 +228,16 @@ class Walk(soak.Soak):
         faces = self.programs.of_chora()
         self.first = {pid: program for pid, program in faces.items() if pid in beside or program == name}
         return sign.name
+
+    def without_the_look(self, old):
+        """What is wrong with the desktop of a face that goes on without its cube: it is flat on the screens then."""
+        look, first = self.look, self.first
+        self.look, self.first = "xp", {pid: name for pid, name in first.items() if pid not in old}
+        try:
+            self.wait_until(lambda: not self.faults(), 8 * SLOW)
+            return [f"without {look}: {line}" for line in self.faults()]
+        finally:
+            self.look, self.first = look, first
 
     def do_lock(self, inner, i):
         """Locks with swaylock and unlocks, with a change of the screens in between or none."""
@@ -250,6 +267,38 @@ class Walk(soak.Soak):
         keys = KEYS[self.look].split()
         self.inject({"shortcut": {"keys": keys[i % len(keys)]}})
         return keys[i % len(keys)]
+
+    def do_still(self, who, after, long, beside, i):
+        """A program stands still for 0.3 to 2.5 s, as on a machine with other work: on its own, or right at another step."""
+        name, stood = BESIDE[beside % len(BESIDE)], []
+        pause = threading.Thread(target=lambda: stood.append(self.pause(who, after / 40, 0.3 + 2.2 * long / 59)))
+        pause.start()
+        try:
+            if name == "cube":
+                self.inject({"shortcut": {"keys": "Super+c"}})
+            elif name:
+                getattr(self, f"do_{name}")(*[i] * NUMBERS.get(name, 1))
+        finally:
+            pause.join()
+        return stood[0], name
+
+    def pause(self, who, after, seconds):
+        """Stops a program after a while and lets it go on: the look for an even number, another one beside the core for an odd."""
+        time.sleep(after)
+        there = sorted((name, pid) for pid, name in self.programs.all().items() if name.startswith("chora-") and name != "chora-probe" or name == "waybar")
+        looks = [one for one in there if one[0] == f"chora-{self.look}"[:15]]
+        others = [one for one in there if one not in looks]
+        chosen = others if who % 2 and others or not looks else looks
+        if not chosen:
+            return "nobody is there"
+        name, pid = chosen[who // 2 % len(chosen)]
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGSTOP)
+            try:
+                time.sleep(seconds)
+            finally:
+                os.kill(pid, signal.SIGCONT)
+        return name, round(after, 2), round(seconds, 2)
 
     def spot(self, i, title):
         """A point of a window that shows, in the title bar or in the middle, as a move of the pointer; none without a window."""
