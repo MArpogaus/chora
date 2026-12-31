@@ -483,6 +483,7 @@ impl Construct {
         commands.extend(self.sized(output));
         commands.extend(self.fit_the_output(was));
         commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
+        commands.extend(self.launcher_place());
         self.rt.conn.apply(commands)?;
         self.draw_modes()?;
         self.frame()
