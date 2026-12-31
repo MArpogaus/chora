@@ -364,9 +364,8 @@ impl Construct {
     /// takes the place of the other, and of an open chat.
     pub(crate) fn toggle_sheet(&mut self, rows: bool, window: bool) -> Result<(), ClientError> {
         let shown = self.sheet_id();
-        let other = self.help && self.rows.is_some() != rows;
-        if other {
-            self.toggle_sheet(!rows, window)?;
+        if self.help && self.rows.is_some() != rows {
+            return self.other_sheet(rows);
         }
         self.help = !self.help;
         self.rows = (self.help && rows).then(|| chora_kit::rows::List::open(&mut self.rt.conn));
@@ -391,6 +390,21 @@ impl Construct {
                 .conn
                 .try_apply(vec![hud::fade(shown, 0.0, hud::FADE_OUT)])?;
         }
+        self.sheet_changed()
+    }
+
+    /// The settings show in the place of the open key list, or the list in
+    /// theirs. The keyboard stays with the look: a window that got it back
+    /// in between would close the new sheet.
+    fn other_sheet(&mut self, rows: bool) -> Result<(), ClientError> {
+        let shown = self.sheet_id();
+        self.rows = rows.then(|| chora_kit::rows::List::open(&mut self.rt.conn));
+        self.help_query.clear();
+        self.help_sel = 0;
+        self.rt
+            .conn
+            .try_apply(vec![hud::fade(shown, 0.0, hud::FADE_OUT)])?;
+        self.draw_sheet(true)?;
         self.sheet_changed()
     }
 

@@ -530,6 +530,34 @@ pub(crate) mod tests {
         }
     }
 
+    /// Over a window the settings in the place of the key list closed at
+    /// once, and the other way round: the first sheet gave the window its
+    /// keyboard back, and a window that has it closes the sheets. Its
+    /// keyboard comes back when the last one closes.
+    #[test]
+    fn one_sheet_takes_the_place_of_the_other_over_a_window() {
+        for rows in [false, true] {
+            let core = FakeCore::start().selecting();
+            let mut c = crate::lifecycle::tests::flavor(&core, &format!("state-sheets-{rows}"));
+            chora_kit::testing::surface(&core.model(), "s1");
+            c.event(chora_kit::testing::created("s1", None)).unwrap();
+            c.fly_into_window("s1").unwrap();
+            c.land_now().unwrap();
+            c.event(chora_kit::testing::focus_changed(Some("s1")))
+                .unwrap();
+            c.toggle_sheet(rows, true).unwrap();
+            core.model().lock().unwrap().focuses.clear();
+            c.toggle_sheet(!rows, true).unwrap();
+            let sent = core.model().lock().unwrap().focuses.clone();
+            assert!(!sent.contains(&Some("s1".into())), "{sent:?}");
+            assert!(c.help && c.rows.is_some() != rows, "the other one shows");
+            assert!(c.help_now.window, "it names the keys of the window");
+            c.close_sheet().unwrap();
+            let last = core.model().lock().unwrap().focuses.last().cloned();
+            assert_eq!(last, Some(Some("s1".into())));
+        }
+    }
+
     /// A click beside the window list hits the desktop in the face, which
     /// takes the keyboard: the list goes.
     #[test]
