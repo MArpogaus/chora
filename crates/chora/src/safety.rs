@@ -287,6 +287,14 @@ impl Watchdog {
         self.outputs.remove(output);
     }
 
+    /// Ends the run of slow frames of an output that rests: a slow frame
+    /// after a rest is not the second one of two slow seconds.
+    pub fn rested(&mut self, output: &str) {
+        if let Some(run) = self.outputs.get_mut(output) {
+            run.since = None;
+        }
+    }
+
     /// The clock for the next frame of an output.
     pub fn clock(&self, output: &str) -> FrameClock {
         self.clock_in(output, tasks())
@@ -683,6 +691,20 @@ mod tests {
     }
 
     /// Slow again soon after: a blame, but no second disconnect.
+    /// A single slow frame every few seconds, with a rest between them, is
+    /// no slow scene.
+    #[test]
+    fn slow_frames_with_a_rest_between_them_blame_nobody() {
+        let mut watchdog = Watchdog::default();
+        let start = Instant::now();
+        for seconds in (0..60).step_by(5) {
+            let now = start + Duration::from_secs(seconds);
+            let action = watchdog.note("out", REFRESH, (SLOW, Duration::ZERO), now);
+            assert_eq!(action, None, "after {seconds} s");
+            watchdog.rested("out");
+        }
+    }
+
     #[test]
     fn slow_frames_blame_a_client_and_then_disconnect_it_once() {
         let mut watchdog = Watchdog::default();
