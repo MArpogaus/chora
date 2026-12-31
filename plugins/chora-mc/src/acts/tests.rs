@@ -541,3 +541,38 @@ fn the_wheel_right_after_a_turn_scrolls_the_page_that_comes() {
     assert!(mc.scroll["mission"] > 0.0, "it scrolls");
     assert!(!mc.scroll.contains_key("agenda"), "the one that left stays");
 }
+
+/// The drawer with a docked terminal went away over a page, by its key or as
+/// the terminal ended, and nobody had the keyboard: the arrows of the page
+/// did nothing until a click.
+#[test]
+fn the_page_has_the_keys_again_after_the_drawer() {
+    for ends in [false, true] {
+        let core = FakeCore::start().selecting();
+        let mut mc = testing::mc_on(&core, &format!("drawer-{ends}"), [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        let rule = serde_json::json!([{"content": "shell", "region": "drawer"}]);
+        mc.settings.value.rules = serde_json::from_value(rule).unwrap();
+        mc.toggle(Region::Drawer, Some(true), true).unwrap();
+        surface(&core.model(), "s1");
+        mc.adopt_dock("s1", "shell").unwrap();
+        mc.fit("s1").unwrap();
+        mc.focus(Some("s1".into())).unwrap();
+        if ends {
+            core.model().lock().unwrap().scene.remove_surface("s1");
+            let gone = "s1".into();
+            mc.event(chora_scene::Event::SurfaceDestroyed { surface: gone })
+                .unwrap();
+        } else {
+            assert!(!mc.toggle(Region::Drawer, None, true).unwrap());
+        }
+        let model = core.model();
+        let node = model
+            .lock()
+            .unwrap()
+            .scene
+            .focused_node()
+            .map(str::to_owned);
+        assert_eq!(node, Some(crate::page_id("agenda")), "ends {ends}");
+    }
+}

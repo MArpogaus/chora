@@ -297,6 +297,17 @@ impl Mc {
         self.keyboard_to(&name, window)
     }
 
+    /// A docked app lets the keyboard go: the scene that shows has it, its
+    /// window or the page.
+    pub(crate) fn keys_to_scene(&mut self) -> Result<(), ClientError> {
+        let Some(name) = self.current.clone() else {
+            return Ok(());
+        };
+        let window = self.windows.get(&name).cloned();
+        let commands = self.keyboard_to(&name, window);
+        self.apply(commands)
+    }
+
     /// The window of a docked app that mc gave the keyboard last.
     pub(crate) fn focused_dock(&self) -> Option<&String> {
         (self.focus.surface.as_ref()).filter(|f| self.docks.values().any(|d| d == *f))
