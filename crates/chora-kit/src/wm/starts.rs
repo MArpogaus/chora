@@ -5,7 +5,9 @@
 //! The activation token tells the start of the first window, and of each one
 //! that brings it again, as after a picture that some programs show first. A
 //! further window without a token is found by the process, until the person
-//! goes to a window of that program.
+//! goes to a window of that program. `LibreOffice` shows its picture from
+//! another process than its windows: the next window of a new process belongs
+//! to that start too.
 
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -24,6 +26,9 @@ const KNOWN: Duration = Duration::from_secs(300);
 /// A window that goes sooner than this was a picture that the program showed
 /// while it loads: no person closes a window that soon.
 const PICTURE: Duration = Duration::from_secs(1);
+/// How soon after a picture the next window takes its place, also one of
+/// another process.
+const NEXT: Duration = Duration::from_secs(5);
 
 #[derive(Debug)]
 struct Start<T> {
@@ -34,6 +39,10 @@ struct Start<T> {
     pid: Option<u32>,
     /// The person went to a window of it.
     seen: bool,
+    /// Whether its last window came late.
+    late: bool,
+    /// When its picture went, until the next window.
+    picture: Option<Instant>,
 }
 
 /// The last starts, each with what the look keeps of it, such as the tag
@@ -69,6 +78,8 @@ impl<T: Clone> Starts<T> {
             home,
             pid: None,
             seen: false,
+            late: false,
+            picture: None,
         });
     }
 
@@ -90,26 +101,50 @@ impl<T: Clone> Starts<T> {
             && came.elapsed() < PICTURE
         {
             self.sees(Some(pid), false);
+            for start in self.last.iter_mut().filter(|s| s.pid == Some(pid)) {
+                start.picture = Some(Instant::now());
+            }
         }
     }
 
-    /// The start that a new window belongs to, with how long ago it was.
-    /// `None` when the look does not know it.
-    pub fn comes(&mut self, new: &Created) -> Option<(Duration, T)> {
+    /// The home of the start that a new window belongs to, and whether the
+    /// window comes late to a person who went on with something else
+    /// ([`Created::late`]). The one that takes the place of a picture comes
+    /// as that did: nothing but the picture tells that the person waits.
+    /// `None` when the look does not know the start.
+    pub fn comes(&mut self, new: &Created) -> Option<(bool, T)> {
         self.last
             .retain(|s| s.pid.is_some() && !s.seen || s.at.elapsed() < KNOWN);
         let with_token = |s: &Start<T>| Some(&s.token) == new.token.as_ref();
         let of_the_program = |s: &Start<T>| s.pid.is_some() && s.pid == new.pid && !s.seen;
         let at = (self.last.iter().rposition(with_token))
-            .or_else(|| self.last.iter().rposition(of_the_program))?;
+            .or_else(|| self.last.iter().rposition(of_the_program))
+            .or_else(|| self.after_a_picture(new))?;
         for start in self.last.iter_mut().filter(|s| s.pid == new.pid) {
             start.pid = None;
         }
         let start = &mut self.last[at];
+        let of_the_picture = start.picture.take().is_some_and(|at| at.elapsed() < NEXT);
+        if new.asked || !of_the_picture {
+            start.late = new.late(start.at.elapsed());
+        }
         if new.pid != self.in_use {
             (start.pid, start.seen) = (new.pid, new.asked);
         }
-        Some((start.at.elapsed(), start.home.clone()))
+        Some((start.late, start.home.clone()))
+    }
+
+    /// The start whose picture went just before the first window of another
+    /// process, which names neither a start nor a parent. None while a later
+    /// start waits for its first window: it can be of that one. An earlier one
+    /// was the program list, which has no window.
+    fn after_a_picture(&self, new: &Created) -> Option<usize> {
+        let first = |pid| self.windows.values().filter(|(p, _)| *p == pid).count() == 1;
+        let alone = new.token.is_none() && new.parent.is_none() && new.pid.is_some_and(first);
+        let went = |s: &Start<T>| s.picture.is_some_and(|at| at.elapsed() < NEXT);
+        let at = self.last.iter().rposition(went).filter(|_| alone)?;
+        let mut later = self.last.iter().skip(at + 1);
+        later.all(|s| s.pid.is_some()).then_some(at)
     }
 
     /// The person went to the program, or what they went to was a picture.
@@ -122,109 +157,4 @@ impl<T: Clone> Starts<T> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{
-        testing::{created_by, focus_changed},
-        wm::LATE,
-    };
-
-    const EDITOR: u32 = 1;
-    const SLOW: u32 = 2;
-
-    fn ago(time: Duration) -> Instant {
-        Instant::now().checked_sub(time).unwrap()
-    }
-
-    /// The window `id` of a process comes: the home of its start, and whether
-    /// it is late.
-    fn comes(
-        starts: &mut Starts<u8>,
-        id: &str,
-        pid: u32,
-        token: Option<&str>,
-    ) -> Option<(u8, bool)> {
-        let mut event = created_by(id, "app", None, token);
-        if let Event::SurfaceCreated { pid: of, .. } = &mut event {
-            *of = Some(pid);
-        }
-        starts.hear(&event);
-        let new = Created::of(&event).unwrap();
-        (starts.comes(&new)).map(|(took, home)| (home, new.late(took)))
-    }
-
-    fn goes(starts: &mut Starts<u8>, id: &str) {
-        starts.hear(&Event::SurfaceDestroyed { surface: id.into() });
-    }
-
-    /// A person types in the editor `e`, and a program that they started so
-    /// long ago at home 7 shows the window `a`.
-    fn typing(took: Duration) -> Starts<u8> {
-        let mut starts = Starts::default();
-        assert_eq!(comes(&mut starts, "e", EDITOR, None), None);
-        starts.hear(&focus_changed(Some("e")));
-        starts.note("t", ago(took), 7);
-        let late = took >= LATE;
-        assert_eq!(comes(&mut starts, "a", SLOW, Some("t")), Some((7, late)));
-        starts
-    }
-
-    #[test]
-    fn each_window_of_a_late_program_is_late_until_the_person_goes_to_it() {
-        let mut starts = typing(LATE);
-        assert_eq!(comes(&mut starts, "b", SLOW, None), Some((7, true)));
-        assert_eq!(comes(&mut starts, "f", EDITOR, None), None, "a dialog");
-        assert_eq!(comes(&mut starts, "x", 3, None), None, "not known");
-        starts.hear(&focus_changed(Some("b")));
-        starts.hear(&focus_changed(Some("e")));
-        assert_eq!(comes(&mut starts, "d", SLOW, None), None, "seen");
-    }
-
-    /// Inkscape shows a picture and closes it, and its window brings the same
-    /// token: it belongs to the start, also when the picture came soon and
-    /// had the keyboard for its moment.
-    #[test]
-    fn the_window_after_a_picture_belongs_to_the_start() {
-        for (took, token) in [(LATE, Some("t")), (LATE, None), (LATE / 2, None)] {
-            let mut starts = typing(took);
-            if took < LATE {
-                starts.hear(&focus_changed(Some("a")));
-            }
-            goes(&mut starts, "a");
-            starts.hear(&focus_changed(Some("e")));
-            starts.last[0].at = ago(LATE);
-            assert_eq!(comes(&mut starts, "b", SLOW, token), Some((7, true)));
-        }
-    }
-
-    #[test]
-    fn a_start_is_forgotten_after_its_time() {
-        let mut starts = typing(LATE);
-        starts.note("old", ago(KNOWN), 8);
-        assert_eq!(comes(&mut starts, "b", 3, Some("old")), None);
-        starts.last[0].at = ago(KNOWN);
-        let dialog = comes(&mut starts, "c", SLOW, None);
-        assert_eq!(dialog, Some((7, true)), "nobody was there yet");
-    }
-
-    /// A program that runs already gets another start: that one counts now.
-    #[test]
-    fn a_new_start_of_the_program_counts() {
-        let mut starts = typing(LATE);
-        starts.note("again", Instant::now(), 9);
-        let again = Some((9, false));
-        assert_eq!(comes(&mut starts, "b", SLOW, Some("again")), again);
-        assert_eq!(comes(&mut starts, "c", SLOW, None), again);
-    }
-
-    /// The person works in one window of a program and starts another one,
-    /// which comes late: the dialogs of the first go on as before.
-    #[test]
-    fn a_program_in_use_is_not_late() {
-        let mut starts = typing(LATE);
-        starts.hear(&focus_changed(Some("a")));
-        starts.note("u", ago(LATE), 9);
-        assert_eq!(comes(&mut starts, "b", SLOW, Some("u")), Some((9, true)));
-        assert_eq!(comes(&mut starts, "c", SLOW, None), None);
-    }
-}
+mod tests;
