@@ -1061,9 +1061,10 @@ impl Tiling {
                 surface,
                 size: Some(size),
                 parent,
+                fixed,
                 ..
             } => {
-                let moves = self.sized(&surface, size, parent.as_deref());
+                let moves = self.sized(&surface, size, parent.as_deref(), fixed);
                 if !moves && !self.held.contains_key(&surface) {
                     return Ok(());
                 }

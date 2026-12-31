@@ -403,7 +403,9 @@ above a fullscreen window when it was raised after it. A tile that is
 raised over a fullscreen window ends the fullscreen, and a new tile puts a
 maximized window back into the tiles. The dialog
 of a window, as the one that asks for a file, floats from the start and
-stays above that window, also when a click raises the window. A click or a
+stays above that window, also when a click raises the window. A window that cannot change its
+size, as some small questions, floats from the start too, and stays so when it can later;
+the key of floating makes it a tile. A click or a
 binding raises the window that it focuses, and so does `MOD+m` for the
 window with the focus; the focus that follows the pointer raises nothing.
 The max, fullscreen and magnifier layouts show the tile that had the focus

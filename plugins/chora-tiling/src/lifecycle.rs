@@ -66,38 +66,48 @@ impl Tiling {
 
     /// A new window that a window of tiling opened as its child, as the
     /// one that asks for a file, floats over it: it would take the place of
-    /// what it asks about.
+    /// what it asks about. One that cannot change its size floats as well,
+    /// as it cannot fill a tile.
     fn float_dialog(&mut self, event: &Event) {
-        let Some(new) = Created::of(event) else {
+        let Some(new) = Created::of(event).filter(|new| self.wm.has(&new.surface)) else {
             return;
         };
-        let parent = new.parent.filter(|p| self.wm.has(p));
-        if let Some(parent) = parent.filter(|_| self.wm.has(&new.surface)) {
+        if let Some(parent) = new.parent.filter(|p| self.wm.has(p)) {
             self.wm.float_over(&new.surface, &parent);
+        } else if new.fixed {
+            self.wm.set_floating(&new.surface, true);
         }
     }
 
-    /// Takes in the size and the parent that the core tells of a window.
+    /// Takes in the size, the parent and whether the size is `fixed`, as the
+    /// core tells them of a window.
     /// True when a window that does not tile must move.
-    pub(crate) fn sized(&mut self, surface: &str, size: [i32; 2], parent: Option<&str>) -> bool {
-        self.float_new(surface, parent) | self.wm.set_size(surface, size)
+    pub(crate) fn sized(
+        &mut self,
+        surface: &str,
+        size: [i32; 2],
+        parent: Option<&str>,
+        fixed: bool,
+    ) -> bool {
+        self.float_new(surface, parent, fixed) | self.wm.set_size(surface, size)
     }
 
     /// A window that gets its parent before it shows for the first time
     /// floats as well: the desktop portal names the window that asks right
-    /// after the first commit. One that shows already stays where the person
-    /// has it.
-    fn float_new(&mut self, surface: &str, parent: Option<&str>) -> bool {
+    /// after the first commit, and GTK tells the bounds of a size with the
+    /// first picture. One that shows already stays where the person has it.
+    fn float_new(&mut self, surface: &str, parent: Option<&str>, fixed: bool) -> bool {
         let shows = |[w, h]: [i32; 2]| w > 0 && h > 0;
-        let late = parent.filter(|parent| {
-            self.wm.has(parent)
-                && !self.wm.committed(surface).is_some_and(shows)
-                && self.wm.floats(surface) == Some(false)
-        });
-        if let Some(parent) = late {
-            self.wm.float_over(surface, parent);
+        let seen = self.wm.committed(surface).is_some_and(shows);
+        if seen || self.wm.floats(surface) != Some(false) {
+            return false;
         }
-        late.is_some()
+        match parent.filter(|parent| self.wm.has(parent)) {
+            Some(parent) => self.wm.float_over(surface, parent),
+            None if fixed => self.wm.set_floating(surface, true),
+            None => return false,
+        }
+        true
     }
 
     /// Does what the book says, in order. A detached window of tiling
