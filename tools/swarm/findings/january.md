@@ -180,3 +180,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   full screen with the mouse for a normal program; "pdf" in Apps shows an empty list though Return starts the right program; "No window to move" stands there like a program;
   seven windows on the laptop are strips without a line of text, and the bar has no list of windows; "Tile left" has the large window on the right; the words "tag", "Looks",
   "atlas"; a floating window resizes only with Super+right drag, not at its edge; `wl_surface.leave` comes after the global of a screen is gone (no harm measured).
+- OPEN, cause unknown: once in the CI (1c1e1997d) the first click on the clock of xp opened no Date and Time within 1.5 s. 140 clicks in fresh sessions (40 under load) opened it
+  within 67 ms, and over 100 tries here too. `tests/gate-xp-readable.sh` now waits 12 s and prints the time: the next red tells a late click from a lost one.
