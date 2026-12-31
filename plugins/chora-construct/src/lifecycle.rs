@@ -1108,6 +1108,49 @@ pub(crate) mod tests {
         }
     }
 
+    /// A program of the list came after 12 s: the camera flew into its
+    /// window in the middle of a sentence, and the next words went there.
+    /// It comes to its place, and a notice names it. A quick one, one for
+    /// which the person waited, and one for nobody in a window take them.
+    #[test]
+    fn a_late_program_of_the_list_takes_nobody_who_types() {
+        let cases = [
+            ("t9", 12, true, false, false),
+            ("t9", 2, true, false, true),
+            ("t9", 12, true, true, true),
+            ("t9", 12, false, false, true),
+            ("t1", 12, true, false, false),
+            ("t1", 2, true, false, true),
+        ];
+        for (token, seconds, works, asked, flies) in cases {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, "late-program");
+            surface(&core.model(), "s1");
+            construct.event(created("s1", None)).unwrap();
+            if works {
+                construct.fly_into_window("s1").unwrap();
+                construct.land_now().unwrap();
+            }
+            construct.launcher = Some(("t1".into(), Some(1)));
+            let since = Instant::now().checked_sub(Duration::from_secs(seconds));
+            construct.launched = since;
+            surface(&core.model(), "s2");
+            let window = chora_kit::wm::Created {
+                token: Some(token.into()),
+                pid: (token == "t1").then_some(u32::MAX),
+                asked,
+                ..chora_kit::wm::Created::of(&created("s2", None)).unwrap()
+            };
+            construct.created(&window, true).unwrap();
+            let case = format!("{token} after {seconds} s, works: {works}, asked: {asked}");
+            assert!(construct.panes.iter().any(|p| p.window() == Some("s2")));
+            let there = construct.window_in_use().as_deref() == Some("s2");
+            assert_eq!(there, flies, "{case}");
+            let told = construct.called.as_ref().is_some_and(|(w, _)| w == "s2");
+            assert_eq!(told, !flies, "{case}");
+        }
+    }
+
     /// The guard of co-27 (rv-2): an overlay shows a window that the core
     /// reserved for the manager below only when the window carries the
     /// token of a program it waits for. A stranger without a token, one

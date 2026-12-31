@@ -1178,7 +1178,10 @@ pane of a window that the person opened, also from another program, as
 with a double click on a file, so that it shows at 1:1 and
 has the keyboard; the fly-out key leaves it. A window that asks for the
 person on its own, as a document that is open already, moves nobody: a
-notice names it, with the key that shows all windows. A dialog stands before
+notice names it, with the key that shows all windows. So does a program
+whose window comes 3 seconds or more after its start, when the person
+pressed something meanwhile and types into a window, is in a face or looks
+at a cube that stands back. A dialog stands before
 the window that opened it, at the size that it chooses, also when the view
 is full. It takes the camera and the keyboard, unless the person is in
 another program, a face, a list, the view of all windows or the chat,
