@@ -451,28 +451,29 @@ impl Config {
     /// The action of a key that the space got: the key with its Ctrl,
     /// Alt and Super in that order, as in `Super+t`. With Shift held, the
     /// name `Super+Shift+e` is tried first, then the key as the keymap
-    /// shifts it, as in `Super+E`.
+    /// shifts it, as in `Super+E`. Caps Lock without Shift changes no key.
     #[must_use]
     pub fn action(&self, key: &str, modifiers: &[String]) -> Option<&Action> {
         let held = |name: &str| modifiers.iter().any(|m| m == name);
+        let small = if key.chars().count() == 1 {
+            key.to_lowercase()
+        } else {
+            key.to_owned()
+        };
         let mut name: Vec<&str> = ["Ctrl", "Alt", "Super"]
             .into_iter()
             .filter(|m| held(m))
             .collect();
-        let plain = [name.as_slice(), &[key]].concat().join("+");
-        if held("Shift") {
-            name.push("Shift");
-            let shifted = if key.chars().count() == 1 {
-                key.to_lowercase()
-            } else {
-                key.to_owned()
-            };
-            let with_shift = [name.as_slice(), &[shifted.as_str()]].concat().join("+");
-            if let Some(action) = self.common.bindings.get(&with_shift) {
-                return Some(action);
-            }
+        let bound = |name: &[&str], key: &str| {
+            let chord = [name, &[key]].concat().join("+");
+            self.common.bindings.get(&chord)
+        };
+        let plain = bound(&name, key);
+        if !held("Shift") {
+            return plain.or_else(|| bound(&name, &small));
         }
-        self.common.bindings.get(&plain)
+        name.push("Shift");
+        bound(&name, &small).or(plain)
     }
 
     /// The warnings of a configuration that works but surprises: a key
@@ -1008,6 +1009,21 @@ mod tests {
             config.action("Return", &shift),
             Some(&Action::Look(Own::FlyIn))
         );
+    }
+
+    /// With Caps Lock on, the key of `w` says `W` without Shift: it walks
+    /// all the same. A binding of the letter with Shift is not meant.
+    #[test]
+    fn the_walk_keys_walk_with_caps_lock_on() {
+        let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
+        for (key, own) in [("W", Own::Forward), ("Q", Own::TurnLeft), ("H", Own::Home)] {
+            assert_eq!(config.action(key, &[]), Some(&Action::Look(own)), "{key}");
+        }
+        let super_ = ["Super".to_owned()];
+        let terminal = Some(&Action::System(System::Terminal));
+        assert_eq!(config.action("T", &super_), terminal);
+        let shift = ["Shift".to_owned()];
+        assert_eq!(config.action("W", &shift), None, "Shift is part of the key");
     }
 
     /// A start or close key without a modifier still works, but the load
