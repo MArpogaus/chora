@@ -190,6 +190,7 @@ mod tests {
 
     use super::super::{Wm, tests::wm_on_fake_core};
     use crate::window::Window;
+    use crate::wm::lifecycle::Comes;
 
     /// A window with a size on a desktop.
     fn window(surface: &str, desktop: usize) -> Window {
@@ -433,7 +434,7 @@ mod tests {
         wm.method("start_menu", json!({"open": true})).unwrap();
         assert_eq!(open_ids(&wm), ["xp-menu"]);
         assert!(
-            wm.adopt("s1", (Some("foot".into()), None), None, true)
+            wm.adopt("s1", (Some("foot".into()), None), None, Comes::OnTop)
                 .unwrap(),
             "xp takes it"
         );
