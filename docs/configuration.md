@@ -1481,7 +1481,7 @@ windows of the other flavor.
 | `settings.toggle` | none; shows or hides the settings of every look on a glass card, as the key `settings` does, and answers `shown` |
 | `help.toggle` | none; shows or hides the help panel, as the key `help` does, and answers `shown` |
 | `clock.step` | `ms`, and optionally `hold` for a take of several recordings: stops the clock of the glide and the wobble at that time of a recording, and draws one frame; `null` lets it run again; privileged; `choractl record` calls it (see [Recording](api.md#recording)) |
-| `starts_here` | `token`: the activation token of a start | nothing by hand: the program list calls it, so that the construct knows how long the window with that token took |
+| `starts_here` | `token`, the activation token of a start: not for use by hand, the program list calls it, so that the construct knows how long the window with that token took |
 | `window.list` | none; answers all `windows` with `name`, `surface`, `owner` and `pane`: `shown`, `behind`, `far`, `aside` (also when only its back is ahead, which is not drawn), `covered` or `none` |
 | `window.show` | `name`, a label or a surface of `window.list`: flies to the pane of the window; a window without a pane becomes one first |
 | `window.give` | privileged. `surface`, and `to`, a window manager such as tiling or mc: gives an own window to `to` (D55), and answers with its id; its pane goes |
