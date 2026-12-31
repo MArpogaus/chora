@@ -156,13 +156,15 @@ impl CompositorHandler for State {
             }
         }
         self.popups.commit(surface);
-        if let Some(PopupKind::Xdg(popup)) = self.popups.find_popup(surface)
-            && !popup.is_initial_configure_sent()
-        {
-            #[allow(clippy::expect_used, reason = "the initial configure is not sent yet")]
-            popup
-                .send_configure()
-                .expect("initial configure is always allowed");
+        match self.popups.find_popup(surface) {
+            Some(PopupKind::Xdg(popup)) if !popup.is_initial_configure_sent() => {
+                #[allow(clippy::expect_used, reason = "the initial configure is not sent yet")]
+                popup
+                    .send_configure()
+                    .expect("initial configure is always allowed");
+            }
+            Some(PopupKind::InputMethod(popup)) => self.place_candidates(&popup),
+            _ => {}
         }
     }
 }
