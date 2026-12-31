@@ -575,6 +575,13 @@ pub fn run(fuzzel: &[String], terminal: &str, first: Option<PathBuf>) {
     run_ordered(fuzzel, terminal, first, None);
 }
 
+/// [`run`] for a look whose list closes at a click beside it.
+pub(crate) fn run_watched(fuzzel: &[String], terminal: &str) {
+    show(fuzzel, terminal, (None, None), |list| {
+        crate::menu::leave::while_shown(list)
+    });
+}
+
 /// What the Apps list of tiling adds to [`run`].
 #[derive(Clone, Copy, Debug)]
 pub struct Tiling<'a> {
@@ -623,6 +630,16 @@ pub fn run_ordered(
     first: Option<PathBuf>,
     tiling: Option<Tiling<'_>>,
 ) {
+    show(fuzzel, terminal, (first, tiling), |list| list());
+}
+
+/// Shows the list inside `shown` and starts what the person chose.
+fn show(
+    fuzzel: &[String],
+    terminal: &str,
+    (first, tiling): (Option<PathBuf>, Option<Tiling<'_>>),
+    shown: impl FnOnce(&mut dyn FnMut() -> Option<String>) -> Option<String>,
+) {
     if crate::menu::dismiss_for_the_list() {
         return;
     }
@@ -646,7 +663,8 @@ pub fn run_ordered(
     let mut conn = Conn::visit(CLIENT)
         .inspect_err(|err| eprintln!("launcher: cannot connect: {err}"))
         .ok();
-    let chosen = choose_reporting(fuzzel, &apps, &mut |why| tell(conn.as_mut(), why));
+    let chosen =
+        shown(&mut || choose_reporting(fuzzel, &apps, &mut |why| tell(conn.as_mut(), why)));
     if chosen.as_deref().is_none_or(own_row)
         && let Some(conn) = conn.as_mut()
     {

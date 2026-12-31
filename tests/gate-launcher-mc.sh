@@ -15,6 +15,10 @@
 # that is on the screen: a process, and pixels in the box where it stands,
 # after the click on Programs and after Super+Space.
 #
+# The Power menu and the launcher also close at a click beside them, here on the
+# Programs door, which then opens nothing: a click there left the menu, and it
+# took what the person typed next.
+#
 # Usage: tests/gate-launcher-mc.sh   BIN: directory with the binaries
 #   CELLS  a regex of the cells (light, dark; default all)
 # shellcheck disable=SC2016
@@ -117,6 +121,8 @@ cell() {
     shows "$what" mouse
     pace 1
     shows "$what" keys
+    # shellcheck disable=SC2046
+    for menu in Super+Shift+e Super+space; do beside_closes "$what" "$menu" $(programs_door); done
     [ "$fuzzel" = old ] || grep -q '^fuzzel .*--counter' "$dir/fake/calls.log" ||
         fail "$what: the list does not count its rows: $(grep '^fuzzel' "$dir/fake/calls.log")"
     ok "$what: the launcher opens by a click on Programs and by Super+Space, and closes by Escape"
