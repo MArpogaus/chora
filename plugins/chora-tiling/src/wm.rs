@@ -408,8 +408,10 @@ impl Wm {
         if let Some(window) = self.window_mut(id) {
             window.floating = floating;
         }
-        if self.window(id).is_some_and(|w| !w.waits) {
-            self.focus(id);
+        match self.window(id).map(|w| w.waits) {
+            Some(true) => self.place_late(id),
+            Some(false) => self.focus(id),
+            None => {}
         }
     }
 

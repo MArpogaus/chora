@@ -1,7 +1,7 @@
 //! Windows that ask for the person, and those that came late and wait for
 //! them behind the window in use.
 
-use super::{Window, Wm};
+use super::{NewWindow, Window, Wm};
 
 impl Wm {
     /// Notes the window that opened another one.
@@ -27,7 +27,24 @@ impl Wm {
             window.waits = true;
             window.process = process;
         }
+        self.place_late(id);
         self.wants(id);
+    }
+
+    /// A late tile goes behind all others, as each new window with
+    /// `new_window: stack`: the window in use and the others keep their
+    /// places. One that floats is where a new one goes, since the floating
+    /// ones stand in steps by their order.
+    pub(super) fn place_late(&mut self, id: &str) {
+        let Some(at) = self.windows.iter().position(|w| w.id == id) else {
+            return;
+        };
+        let window = self.windows.remove(at);
+        if self.config.new_window == NewWindow::Master && !self.tiles(&window) {
+            self.windows.insert(0, window);
+        } else {
+            self.windows.push(window);
+        }
     }
 
     /// The windows of the program of a late window `id` that wait as it
