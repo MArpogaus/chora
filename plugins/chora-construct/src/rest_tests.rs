@@ -370,3 +370,29 @@ fn a_step_that_moves_the_focus_shows_it_in_the_other_room() {
     construct.camera_frame().unwrap();
     assert_ne!(looks(), before);
 }
+
+#[test]
+fn a_new_title_of_a_window_shows_in_the_other_room() {
+    let (mut construct, core, _, _) = started("other-screen-title", true);
+    with_window(&mut construct, &core);
+    let info = chora_scene::SurfaceInfo {
+        title: Some("Letter".into()),
+        ..Default::default()
+    };
+    core.model()
+        .lock()
+        .unwrap()
+        .scene
+        .set_surface_info("s1", info);
+    let changed = Event::SurfaceChanged {
+        surface: "s1".into(),
+        app_id: None,
+        title: Some("Letter".into()),
+        size: None,
+        decoration: None,
+        parent: None,
+    };
+    construct.event(changed).unwrap();
+    let name = node(&core, "construct-rest-two-construct-label-0-text").expect("a name");
+    assert_eq!(name.props.text.as_deref(), Some("Letter"));
+}

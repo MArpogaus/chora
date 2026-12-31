@@ -175,6 +175,7 @@ impl Construct {
                 let commands = self.label_commands();
                 self.rt.conn.try_apply(commands)?;
             }
+            self.draw_rests()?;
         }
         self.list_follows()
     }
