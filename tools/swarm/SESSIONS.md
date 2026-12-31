@@ -87,6 +87,9 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - long-runs, 14:49: nobody has the keyboard in construct (r69, r114 of seed 5031). Three holes proven live (gate red before, green after) and closed in
   e8bbcb6c6: step into a face from a window of the space, a noted window that closed, the cube closed in use. r69 may have a second cause; two long runs on 1c1e1997d ordered.
 - services, 14:58: db2abf160 (a notice behind the lock waits) taken as 1c1e1997d. mc, services rest.
+- 17:25: GROUP 19 is on dev (4cd3f16a1). GROUP 20 is de36bc3a5 on hold/g20: xp-7 to 00c2e0734, tiling-6 to 167621a12, outputs-7 80aa0a394 (step `still`), cut-check, the tests in
+  wire form; its round runs, push to the session branch once dev's own run is read. outputs: 48 of 48 seeds clean on 92147db12; `still` finds the black screen there and not on
+  4cd3f16a1; seeds 200-207 of each look run with it (three screens, real units). tiling rests: Una, Beatrix, Jon all yes.
 - 16:50: CI of group 19 (4cd3f16a1) is green, 25 of 25; the local round runs. GROUP 20 is cut on hold/g20: tool fix (cut-check), xp-7 to 00c2e0734 (7), tiling-6 to a3becf9cb
   (13), all read whole. Still to do in wt/fix after the round: apply scratchpad wire.patch (tests of mc and xp in the wire form, line of `starts` in CONTRIBUTING.md) as one
   commit, then unit tests, the gates that reach.py names, Fedora round, CI. xp hunts the standstill (clock click, 12 s after the lid) for one hour, numbers only.
