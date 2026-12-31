@@ -64,8 +64,8 @@ again and switches, and it reads the file at its start, so the value
 survives a restart. The values are in the settings that every look has
 (`Common` of the kit), which a look fills from the `settings.yaml` in the
 folder of its own file; no
-look has a `theme` key of its own, and the file of a look that names
-`theme` is refused. The voice agent
+look has a `theme` key of its own, and a `theme` in the file of a look
+is ignored ([Keys that moved](#keys-that-moved)). The voice agent
 changes it with the MCP tool `set_setting` after the person confirmed
 it ([Voice](voice.md)). `choractl get [KEY]` prints the settings. A
 value that is no JSON is a string, and `null` unsets a setting. An edit
@@ -2310,10 +2310,13 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   ```
 
 A copy of the directory in `~/.config/chora/flavors/tiling/` replaces it,
-also the configuration of waybar. The scripts of the folder `shared` still come from
-the package. `systemctl --user edit UNIT` changes a
-single unit. A user who enabled `waybar.service` of the waybar package
-gets a second panel; `systemctl --user disable waybar.service` ends it.
+also the configuration of waybar. The scripts of the folder `shared` still
+come from the package. A copy does not follow an update: one of 0.9.0-rc.3
+starts its old bar and no `chora-notify` and no `chora-assistant`. Compare
+it with the package after an update, or move it away. `systemctl --user edit
+UNIT` changes a single unit. A user who enabled `waybar.service` of the
+waybar package gets a second panel; `systemctl --user disable
+waybar.service` ends it.
 
 ### The XP flavor
 

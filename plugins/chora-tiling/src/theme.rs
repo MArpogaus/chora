@@ -508,7 +508,8 @@ const COMPANIONS: [(&str, &str, bool); 2] = [
 /// `dbus-run-session`; a login session has a bus and needs no wrapper.
 /// Without a runtime directory, which the scripts need for their pid
 /// files, or without the script in a flavor directory, it writes a line to
-/// stderr and starts nothing, as without `wanted`.
+/// stderr and starts nothing, as without `wanted`. A copy of the flavor
+/// starts only its own ([`companion_dirs`]).
 pub fn start_companions(wanted: bool) {
     use std::os::unix::process::CommandExt;
     if !wanted {
@@ -520,7 +521,7 @@ pub fn start_companions(wanted: bool) {
         );
         return;
     }
-    let dirs = flavor_dirs();
+    let dirs = companion_dirs(flavor_dirs());
     for (name, script, folder) in COMPANIONS {
         let word = script.rsplit('/').next().unwrap_or(script);
         if companion(name, word).is_some() {
@@ -548,6 +549,18 @@ pub fn start_companions(wanted: bool) {
             Err(err) => crate::log::log_warn!("chora-tiling: companions: {script}: {err}"),
         }
     }
+}
+
+/// The directories of the companions: the first alone when it is a copy of
+/// the flavor, with the unit of chora-tiling, and not the package. The units of a copy of the flavor from an older version
+/// start its bar and its wallpaper with no script, so the scripts of the
+/// package would start a second one of each.
+fn companion_dirs(mut dirs: Vec<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
+    let package = std::path::Path::new(INSTALLED);
+    if dirs[0] != package && dirs[0].join("chora-tiling.service").is_file() {
+        dirs.truncate(1);
+    }
+    dirs
 }
 
 /// Sends a signal, by the name that `kill -s` takes, to a process.
@@ -1023,6 +1036,18 @@ mod tests {
             .any(|e| e.file_name().to_string_lossy().contains(".tmp"));
         assert!(!stray, "a temporary file stayed");
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The copy of the flavor of 0.9.0-rc.3 in the config directory has units
+    /// and no scripts: its unit starts waybar, and no second bar comes from
+    /// the package. The directory of another look still finds the package.
+    #[test]
+    fn an_old_copy_of_the_flavor_gets_no_second_bar() {
+        let dir = chora_scene::testing::TempDir::new("tiling-old-copy");
+        let dirs = || vec![dir.to_path_buf(), INSTALLED.into()];
+        assert_eq!(companion_dirs(dirs()), dirs());
+        std::fs::write(dir.join("chora-tiling.service"), "").unwrap();
+        assert_eq!(companion_dirs(dirs()), [dir.to_path_buf()]);
     }
 
     #[test]
