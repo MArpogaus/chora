@@ -4805,6 +4805,39 @@ mod tests {
         );
     }
 
+    /// A window whose smallest and largest size are one cannot change its
+    /// size: `surface.created` says so, and `surface.changed` when that
+    /// changes alone. A bound of 0 is none.
+    #[test]
+    fn a_window_of_a_fixed_size_is_told_as_one() {
+        for (min, max, fixed) in [
+            ([300, 200], [300, 200], true),
+            ([300, 200], [300, 0], false),
+            ([300, 200], [400, 200], false),
+            ([0, 0], [0, 0], false),
+        ] {
+            let mut core = Core::new();
+            core.add_output("A", (800, 600));
+            let mut wm = core.named("wm");
+            let events = json!({"events": ["surface.created", "surface.changed"]});
+            wm.ok(&mut core, "events.subscribe", events);
+            let mut wayland = Wayland::connect(&mut core);
+            let window = wayland.bounded_toplevel(&mut core, min, max);
+            let mut told = |core: &mut Core| {
+                (wm.events_now(core).into_iter())
+                    .map(|e| (e["params"]["event"].clone(), e["params"]["fixed"] == true))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(told(&mut core), [(json!("surface.created"), fixed)]);
+            wayland.bound(&mut core, &window, [10, 10], [500, 500]);
+            wayland.bound(&mut core, &window, [20, 20], [500, 500]);
+            let free = (json!("surface.changed"), false);
+            assert_eq!(told(&mut core), vec![free; usize::from(fixed)], "{min:?}");
+            wayland.bound(&mut core, &window, [90, 90], [90, 90]);
+            assert_eq!(told(&mut core), [(json!("surface.changed"), true)]);
+        }
+    }
+
     /// The dialog that another client opens for a window, as the desktop
     /// portal does for a file, has that window as its parent.
     #[test]

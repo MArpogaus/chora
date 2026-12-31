@@ -439,16 +439,37 @@ impl Wayland {
 
     /// A toplevel after its first commit, which creates its surface node.
     pub fn toplevel(&mut self, core: &mut Core, app_id: &str) -> Toplevel {
-        self.first_commit(core, app_id, false)
+        self.first_commit(core, app_id, |_, _| {})
+    }
+
+    /// A toplevel that says its smallest and its largest size before its
+    /// first commit, as the small dialogs of Qt do.
+    pub fn bounded_toplevel(&mut self, core: &mut Core, min: [i32; 2], max: [i32; 2]) -> Toplevel {
+        self.first_commit(core, "bounded", |role, _| {
+            role.set_min_size(min[0], min[1]);
+            role.set_max_size(max[0], max[1]);
+        })
+    }
+
+    /// The toplevel commits another smallest and largest size.
+    pub fn bound(&mut self, core: &mut Core, toplevel: &Toplevel, min: [i32; 2], max: [i32; 2]) {
+        toplevel.role.set_min_size(min[0], min[1]);
+        toplevel.role.set_max_size(max[0], max[1]);
+        self.commit(core, toplevel);
     }
 
     /// A toplevel that asks for the full screen on the output of the client
     /// before its first commit, as a player that starts so.
     pub fn full_screen_toplevel(&mut self, core: &mut Core, app_id: &str) -> Toplevel {
-        self.first_commit(core, app_id, true)
+        self.first_commit(core, app_id, XdgToplevel::set_fullscreen)
     }
 
-    fn first_commit(&mut self, core: &mut Core, app_id: &str, full: bool) -> Toplevel {
+    fn first_commit(
+        &mut self,
+        core: &mut Core,
+        app_id: &str,
+        ask: impl FnOnce(&xdg_toplevel::XdgToplevel, Option<&wl_output::WlOutput>),
+    ) -> Toplevel {
         let qh = self.queue.handle();
         let index = self.app.surfaces.len();
         self.app.surfaces.push(Configures::default());
@@ -458,9 +479,7 @@ impl Wayland {
         let xdg = wm_base.get_xdg_surface(&surface, &qh, index);
         let role = xdg.get_toplevel(&qh, index);
         role.set_app_id(app_id.into());
-        if full {
-            role.set_fullscreen(self.app.output.as_ref());
-        }
+        ask(&role, self.app.output.as_ref());
         surface.commit();
         self.roundtrip(core);
         Toplevel {
