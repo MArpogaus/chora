@@ -44,7 +44,7 @@ pub const HAND_OVER: Duration = Duration::from_secs(30);
 /// toggle that hands over to a running instance: their start is no wait.
 const DETACHED: [&str; 2] = ["fuzzel", crate::launcher::HELPER_PROGRAM];
 
-/// How many tokens of opened windows are kept.
+/// How many tokens of opened windows, and of starts, are kept.
 const OPENED: usize = 32;
 
 /// One way to start a program: the name that messages use and its shell
@@ -291,6 +291,9 @@ pub struct Launches {
     /// The tokens of the latest windows, for a window that shows before
     /// the answer of its start arrives.
     opened: Vec<String>,
+    /// The tokens of the latest starts and when they began, for
+    /// [`Self::took`].
+    begun: Vec<(String, Instant)>,
     failed: Vec<Change>,
     heard: Receiver<Heard>,
     sender: Sender<Heard>,
@@ -321,6 +324,7 @@ impl Launches {
             windows: 0,
             bare: 0,
             opened: Vec::new(),
+            begun: Vec::new(),
             failed: Vec::new(),
             heard,
             sender,
@@ -499,6 +503,7 @@ impl Launches {
         let Some(Answer { token, pid, unit }) = started.answer else {
             return;
         };
+        self.told(&token, started.since);
         if self.opened.contains(&token) {
             self.served(started.name, started.next);
             return;
@@ -530,6 +535,24 @@ impl Launches {
             _watch: watched.then(|| Watch(stop)),
             next: started.next,
         });
+    }
+
+    /// A program started at `now` with `token`, here or in another process
+    /// that tells the look, as the list of programs does.
+    pub fn told(&mut self, token: &str, now: Instant) {
+        if self.begun.len() >= OPENED {
+            self.begun.remove(0);
+        }
+        self.begun.push((token.to_owned(), now));
+    }
+
+    /// How long ago the start with `token` was: asked as its window opens,
+    /// how long that took, also for a second window of the same start.
+    /// `None` for a start that the look did not make and was not told of.
+    #[must_use]
+    pub fn took(&self, token: &str) -> Option<Duration> {
+        let (_, since) = self.begun.iter().rfind(|(begun, _)| begun == token)?;
+        Some(since.elapsed())
     }
 
     /// A window opened, with the activation token that started it if it
@@ -1115,6 +1138,24 @@ mod tests {
         assert_eq!(launches.window(Some("other")), None);
         assert_eq!(launches.window(Some("t1")), Some(12));
         assert_eq!(launches.check(seconds(now, 40)), none());
+    }
+
+    /// The time counts from the start, for each of two starts that wait at
+    /// once and for the main window after the splash of one.
+    #[test]
+    fn a_window_of_a_start_tells_how_long_it_took() {
+        let secs = Duration::from_secs;
+        let ago = |s| Instant::now().checked_sub(secs(s)).unwrap();
+        let mut launches = Launches::new();
+        launches.add(started(ago(12)));
+        launches.told("t2", ago(2));
+        for _splash_and_main_window in 0..2 {
+            launches.window(Some("t1"));
+            let took = launches.took("t1").unwrap();
+            assert!((secs(12)..secs(60)).contains(&took), "{took:?}");
+        }
+        assert!(launches.took("t2").unwrap() < secs(12), "the other start");
+        assert_eq!(launches.took("t3"), None, "a start of somebody else");
     }
 
     #[test]
