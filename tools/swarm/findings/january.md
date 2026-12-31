@@ -51,3 +51,11 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
 - mc: a click beside the power menu does not close it, and it opens far on the left; an open terminal stays black after the choice of Light.
 - construct, two screens: `state.get` says `shown` false for the strip of a window that a click can hit; a restart with a cube that
   stood back puts the person into its face.
+
+## From Vera, Hanna, Paul, Rolf, Ben (12-31, second round)
+- mc: an appointment by a click on the agenda; mail says "No mailbox is set up yet." and no next step; the agenda names a file that nothing makes; the
+  empty chat does not say what a helper can do; the program list has no sign of more rows and opens far from its button.
+- Every look: nothing says which key is "Super". One line in the list of all keys.
+- construct: the name under a window is cut at its end, so a long path loses the name of the file; "All windows" looks different each time.
+- xp: "My Computer" opens on `/`; a maximized window is no longer maximized after a drag to the other screen (as in XP).
+- A full runtime folder: the program list stays open and Escape does not close it.
