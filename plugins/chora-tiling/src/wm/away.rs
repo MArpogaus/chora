@@ -8,29 +8,32 @@ use super::{Home, KeptTag, Output, Params, Rect, TAGS_KEY, Tag, Window, Wm, nonz
 use chora_kit::wm::lodging::Lodging;
 use chora_scene::ListedOutput;
 
-/// A window whose output went: where it was, with its place there after a
-/// drag, and where it was put meanwhile.
-pub(super) type Away = Lodging<(Home, Option<[i32; 2]>), Home>;
+/// The output and the tags of a window, and where a drag put it there.
+type Place = (Home, Option<[i32; 2]>);
+
+/// A window whose output went.
+pub(super) type Away = Lodging<Place, Place>;
 
 /// Leaves only the tags that the configuration has.
 pub(super) fn mask(away: &mut Away, mask: u16) {
-    for place in [&mut away.home.0, &mut away.spot] {
+    for place in [&mut away.home.0, &mut away.spot.0] {
         place.tags = nonzero(place.tags & mask);
     }
 }
 
 impl Window {
-    fn place(&self) -> Home {
-        Home {
+    fn place(&self) -> Place {
+        let home = Home {
             output: self.output.clone(),
             tags: self.tags,
-        }
+        };
+        (home, self.at)
     }
 
     /// Goes to another output until its own is back.
     fn lodge(&mut self, to: Home) {
         let left = self.place();
-        Lodging::lodge(&mut self.away, (left.clone(), self.at), &left, to.clone());
+        Lodging::lodge(&mut self.away, left.clone(), &left, (to.clone(), None));
         (self.output, self.tags, self.at) = (to.output, to.tags, None);
     }
 
@@ -115,9 +118,13 @@ impl Wm {
             output.name = to.into();
         }
         for window in &mut self.windows {
-            let homes = window.away.iter_mut().map(|away| &mut away.home.0.output);
-            let own = (!there).then_some(&mut window.output);
-            for name in homes.chain(own).filter(|name| **name == from) {
+            let mut names = Vec::new();
+            if let Some(away) = &mut window.away {
+                names.push(&mut away.home.0.output);
+                names.extend((!there).then_some(&mut away.spot.0.output));
+            }
+            names.extend((!there).then_some(&mut window.output));
+            for name in names.into_iter().filter(|name| **name == from) {
                 *name = to.into();
             }
         }

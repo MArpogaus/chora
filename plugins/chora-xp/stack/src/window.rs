@@ -172,10 +172,16 @@ impl Window {
         }
     }
 
-    /// Takes a seat, in the coordinates that it had.
-    pub fn sit(&mut self, seat: &Seat) {
-        (self.pos, self.size, self.given) = (seat.pos, seat.size, seat.given);
-        (self.restore, self.fullscreen) = (seat.restore, seat.fullscreen);
+    /// Takes a seat again whose screen lies `by` pixels from where it was.
+    pub fn sit(&mut self, seat: &Seat, by: [i32; 2]) {
+        let moved = |[x, y, w, h]: Rect| [x + by[0], y + by[1], w, h];
+        self.pos = [seat.pos[0] + by[0], seat.pos[1] + by[1]];
+        (self.size, self.given) = (seat.size, seat.given);
+        self.restore = seat.restore.map(moved);
+        self.fullscreen = seat.fullscreen.map(|full| Fullscreen {
+            area: moved(full.area),
+            back: moved(full.back),
+        });
     }
 
     /// Where the window is now.

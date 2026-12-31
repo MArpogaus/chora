@@ -56,37 +56,51 @@ pub struct Monitors(BTreeMap<String, Option<String>>);
 
 impl Monitors {
     /// Reads the outputs that are there, and answers the new names, in
-    /// order, for what the look remembers of outputs that went: the monitor
-    /// of an output came back on another connector, or another monitor took
-    /// its connector. A monitor without a serial number is known by the
-    /// name of its output.
+    /// order, for what the look remembers of outputs that went: another
+    /// monitor has the connector, or the monitor came back on another one.
+    /// A monitor without a serial number is known by the name of its output.
     pub fn meet(&mut self, outputs: &[ListedOutput]) -> Vec<(String, String)> {
+        let changed: Vec<_> = (outputs.iter().map(|o| (&o.info.name, &o.monitor)))
+            .filter(|(name, monitor)| self.0.get(*name) != Some(monitor))
+            .collect();
         let mut renamed = Vec::new();
-        for output in outputs {
-            let (name, monitor) = (&output.info.name, &output.monitor);
-            let there = |known: &str| outputs.iter().any(|o| o.info.name == known);
-            let was = monitor.as_ref().and_then(|_| {
-                let same = |(known, m): &(&String, &Option<String>)| m == &monitor && !there(known);
-                self.0.iter().find(same).map(|(known, _)| known.clone())
-            });
-            if let Some(Some(other)) = self.0.get(name)
-                && monitor.as_ref().is_some_and(|monitor| monitor != other)
-            {
-                let parked = format!("{name} {other}");
-                renamed.push((name.clone(), parked.clone()));
-                let other = self.0.remove(name).flatten();
-                self.0.insert(parked, other);
+        for (name, _) in &changed {
+            if let Some(other) = self.0.remove(*name) {
+                let parked = parked(name, other.as_deref());
+                self.0.insert(parked.clone(), other);
+                renamed.push(((*name).clone(), parked));
             }
-            if let Some(was) = was.filter(|was| was != name) {
+        }
+        for (name, monitor) in changed {
+            if let Some(was) = self.home_of(name, monitor.as_deref(), outputs) {
                 self.0.remove(&was);
                 renamed.push((was, name.clone()));
             }
-            if monitor.is_some() || !self.0.contains_key(name) {
-                self.0.insert(name.clone(), monitor.clone());
-            }
+            self.0.insert(name.clone(), monitor.clone());
         }
         renamed
     }
+
+    /// The name under which a monitor that is not there was last known.
+    fn home_of(
+        &self,
+        name: &str,
+        monitor: Option<&str>,
+        outputs: &[ListedOutput],
+    ) -> Option<String> {
+        if monitor.is_none() {
+            return Some(parked(name, None)).filter(|was| self.0.contains_key(was));
+        }
+        let there = |known: &str| outputs.iter().any(|o| o.info.name == known);
+        let mut same = (self.0.iter()).filter(|(_, m)| m.as_deref() == monitor);
+        same.find(|(known, _)| !there(known))
+            .map(|(known, _)| known.clone())
+    }
+}
+
+/// The name of an output whose connector another monitor has.
+fn parked(name: &str, monitor: Option<&str>) -> String {
+    format!("{name} {}", monitor.unwrap_or("?"))
 }
 
 #[cfg(test)]
@@ -165,6 +179,46 @@ mod tests {
         );
         assert_eq!(
             pairs(&monitors.meet(&there(&[("DP-1", ""), ("DP-2", "")]))),
+            NOTHING
+        );
+    }
+
+    /// The two monitors of a dock come back the other way round.
+    #[test]
+    fn two_monitors_that_swap_connectors_are_both_known() {
+        let mut monitors = Monitors::default();
+        monitors.meet(&there(&[("DP-1", "Dell 7"), ("DP-2", "LG 1")]));
+        let swapped = monitors.meet(&there(&[("DP-1", "LG 1"), ("DP-2", "Dell 7")]));
+        let homes = |name: &str| {
+            let step = |at: String, (from, to): &(String, String)| {
+                if at == *from { to.clone() } else { at }
+            };
+            swapped.iter().fold(name.to_owned(), step)
+        };
+        assert_eq!([homes("DP-1"), homes("DP-2")], ["DP-2", "DP-1"]);
+    }
+
+    /// A monitor that tells nothing takes the connector of one that does,
+    /// and each finds its own again.
+    #[test]
+    fn a_monitor_without_a_serial_number_takes_nothing_from_another() {
+        let mut monitors = Monitors::default();
+        monitors.meet(&there(&[("DP-1", "Dell 7")]));
+        let other = monitors.meet(&there(&[("DP-1", "")]));
+        assert_eq!(pairs(&other), [("DP-1", "DP-1 Dell 7")]);
+        let back = monitors.meet(&there(&[("DP-1", "Dell 7")]));
+        assert_eq!(pairs(&back), [("DP-1", "DP-1 ?"), ("DP-1 Dell 7", "DP-1")]);
+        let again = monitors.meet(&there(&[("DP-1", "")]));
+        assert_eq!(pairs(&again), [("DP-1", "DP-1 Dell 7"), ("DP-1 ?", "DP-1")]);
+    }
+
+    /// Of two monitors with one serial number, one comes back first.
+    #[test]
+    fn a_twin_takes_nothing_from_the_one_that_is_away() {
+        let mut monitors = Monitors::default();
+        monitors.meet(&there(&[("DP-1", "Dell 0"), ("DP-2", "Dell 0")]));
+        assert_eq!(
+            pairs(&monitors.meet(&there(&[("DP-1", "Dell 0")]))),
             NOTHING
         );
     }

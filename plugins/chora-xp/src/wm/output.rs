@@ -118,14 +118,16 @@ impl Wm {
                 continue;
             };
             let size = w.outer();
-            w.sit(&seat);
-            commands.extend(self.move_window(i, seat.area, area));
-            let w = &mut self.windows[i];
-            if w.shown && !w.fills() && w.outer() != size {
-                commands.push(w.fit(window::inside(w.rect(), area), active));
+            w.sit(&seat, [area[0] - seat.area[0], area[1] - seat.area[1]]);
+            if w.shown && w.outer() != size {
+                w.given = w.given.or(w.size);
+                commands.push(w.configure(active));
                 commands.extend(w.style(&mut self.theme, active));
             }
-            commands.extend(self.keep_inside(&[i], area));
+            commands.push(w.place());
+            if seat.area[2..] != area[2..] {
+                commands.extend(self.keep_inside(&[i], area));
+            }
         }
         commands
     }
