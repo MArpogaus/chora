@@ -38,6 +38,9 @@ impl Wm {
             let commands = self.show_microphone();
             self.apply(commands)?;
         }
+        if let Some(note) = self.launches.hear(&event) {
+            self.dismiss_notice(note);
+        }
         if let Some(created) = Created::of(&event) {
             return self.window_created(&created);
         }

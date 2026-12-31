@@ -10,7 +10,6 @@ use super::{Change, Launches};
 use crate::{
     conn::Conn,
     notice::{self, Notice, Urgency},
-    wm::Created,
 };
 
 /// The time between two looks at the start.
@@ -33,7 +32,7 @@ pub fn follow(
     (name, token): (String, Option<String>),
     row: bool,
 ) -> Result<(), ClientError> {
-    conn.listen(&["surface.created"])?;
+    conn.listen(&["surface.created", "surface.requested"])?;
     let mut note = None;
     let mut handed = None;
     let mut changes = Vec::from_iter(launches.run(command, (name, token), Instant::now()));
@@ -51,8 +50,8 @@ pub fn follow(
         if ended && *handed.get_or_insert_with(|| has_window(conn, command)) {
             break;
         }
-        if let Some(created) = (conn.next_event_timeout(LOOK)?).and_then(|e| Created::of(&e)) {
-            launches.window(created.token.as_deref());
+        if let Some(event) = conn.next_event_timeout(LOOK)? {
+            launches.hear(&event);
         }
     }
     clear(conn, &mut note);

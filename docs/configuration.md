@@ -2453,7 +2453,7 @@ a notification server it writes the same words to its log:
   timer ends the wait for it. A program that opens in less than 2 seconds
   shows no balloon. A program that ends with an error before its window
   shows gets "Cannot open NAME" at once, unless a window of another start
-  opened meanwhile: a launcher such as `xdg-open` or a browser may hand
+  opened or an open window came to the front meanwhile: a launcher such as `xdg-open` or a browser may hand
   its work to a program that runs already, and exit. A program that ends
   without an error may have done that too, so it has 30 seconds after its
   end to show a window, or the same balloon says that it ended without

@@ -18,12 +18,8 @@ use chora_scene::{
 use serde_json::Value;
 
 impl Wm {
-    /// A surface was created: the launch that waited for it is done, and
-    /// the book says whether the surface is free for xp.
+    /// A surface was created: the book says whether it is free for xp.
     pub(super) fn window_created(&mut self, created: &Created) -> Result<(), ClientError> {
-        if let Some(note) = self.launches.window(created.token.as_deref()) {
-            self.dismiss_notice(note);
-        }
         let changes = self.book.claim(
             &created.surface,
             created.to.as_deref(),
