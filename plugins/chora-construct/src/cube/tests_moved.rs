@@ -520,6 +520,10 @@ fn a_bad_binding_does_not_kill_the_other_keys() {
 
 /// The core of a construct that died while its cube stood with face 2 at
 /// the front and the person `back` from it.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the test answers the requests of its fake core"
+)]
 fn died_beside_a_cube(method: &str, params: &Value, back: bool) -> Option<Value> {
     let note = json!({"at": [40.0, 900.0], "yaw": 0.5, "front": 2, "home": {"x": 7.0},
         "back": back});
