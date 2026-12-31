@@ -19,9 +19,9 @@ pub const CHIP: &str = "tiling-chip";
 
 /// The space that the panel leaves above: the bar (8 + 32) and the gap of
 /// 12 under it, so that it stays clear of the bar.
-const BAR_CLEARANCE: f64 = 52.0;
+pub(crate) const BAR_CLEARANCE: f64 = 52.0;
 /// The space that the panel leaves below, the outer gap of the tiles.
-const EDGE: f64 = 12.0;
+pub(crate) const EDGE: f64 = 12.0;
 /// The width of the panel of the key list.
 const PANEL_WIDTH: f64 = 1000.0;
 /// The most that the panel grows to by the width of its words.

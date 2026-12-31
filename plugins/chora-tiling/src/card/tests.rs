@@ -498,8 +498,13 @@ fn the_card_stands_beside_the_open_chat() {
         assert_eq!(saved(&tiling).appearance.text_size, Some(percent));
         let [left, right] = sides(&log);
         assert!(
-            left >= 0.0 && right <= f64::from(x),
+            left >= 12.0 && right <= f64::from(x) - 12.0,
             "{left} {right} beside {x}"
+        );
+        let (at, zoom) = drawn_at(&log);
+        assert!(
+            at[1] >= keys::BAR_CLEARANCE * zoom - 0.5,
+            "under the bar: {at:?}"
         );
         assert!(tiling.card_open());
     }
