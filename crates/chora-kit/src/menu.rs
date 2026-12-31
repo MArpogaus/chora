@@ -84,6 +84,7 @@ impl Style {
              inner-pad=8\n\
              line-height=21\n\
              icons-enabled=no\n\
+             match-counter=yes\n\
              {place}\
              \n\
              [colors]\n\
@@ -284,13 +285,15 @@ mod tests {
     };
 
     /// The menus of every look have the type of the interface, a row of 28
-    /// pixels and a hairline.
+    /// pixels and a hairline. The list shows nine rows of all, so it counts
+    /// them: a person took the first nine for all the programs.
     #[test]
     fn the_menus_have_one_type_and_a_hairline() {
         let text = STYLE.config("a test");
         for line in [
             "font=Inter:pixelsize=14",
             "line-height=21",
+            "match-counter=yes",
             "background=ffffffff",
             "selection=0000ffff",
             "border=00000080",
