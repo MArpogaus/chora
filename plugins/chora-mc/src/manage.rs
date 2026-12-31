@@ -35,21 +35,31 @@ pub struct Move {
 }
 
 impl Mc {
-    /// The names of the scenes in their order.
+    /// The names of the scenes in their order. The page of a dialog stands
+    /// behind the page of its program, after the dialogs before it.
     pub fn order(&self) -> Vec<String> {
         let first = &self.settings.value.order;
         let rest = self.appeared.iter().filter(|n| !first.contains(n));
-        (first.iter().chain(rest))
+        let (mut order, dialogs): (Vec<String>, Vec<String>) = (first.iter().chain(rest))
             .filter(|n| self.scenes.contains_key(*n))
             .cloned()
-            .collect()
+            .partition(|n| self.program_of(n) == n);
+        for page in dialogs {
+            let program = self.program_of(&page);
+            let last = order.iter().rposition(|n| self.program_of(n) == program);
+            order.insert(last.map_or(order.len(), |at| at + 1), page);
+        }
+        order
     }
 
-    /// The number of a scene: its own, or its place in the order.
+    /// The number of a scene: its own, or its place in the order, where the
+    /// page of a dialog has the number of its program.
     pub fn number(&self, name: &str) -> String {
         let own = self.scenes.get(name).and_then(|s| s.chapter.number.clone());
         own.unwrap_or_else(|| {
-            let at = self.order().iter().position(|n| n == name);
+            let order = self.order();
+            let mut programs = order.iter().filter(|n| self.program_of(n) == *n);
+            let at = programs.position(|n| n == self.program_of(name));
             at.map_or_else(String::new, |at| (at + 1).to_string())
         })
     }

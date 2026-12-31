@@ -14,6 +14,41 @@ impl Mc {
         }
     }
 
+    /// The page of the program of a page: of a dialog, the one of the window
+    /// that opened it, also through a dialog in between; else the page
+    /// itself.
+    pub(crate) fn program_of<'a>(&'a self, page: &'a str) -> &'a str {
+        let parent = |page: &str| {
+            let surface = (self.windows.get(page)).filter(|_| self.transient.contains(page))?;
+            let parent = self.dialogs.get(surface)?;
+            let found = self.windows.iter().find(|(_, s)| *s == parent)?;
+            Some(found.0.as_str())
+        };
+        let steps = std::iter::successors(Some(page), |page| parent(page));
+        steps.take(self.dialogs.len() + 1).last().unwrap_or(page)
+    }
+
+    /// Whether a window is a dialog that stands in the middle of its page.
+    pub(crate) fn is_small_dialog(&self, surface: &str) -> bool {
+        self.dialogs.contains_key(surface) && !self.large.contains(surface)
+    }
+
+    /// A dialog that shows ends: the page of its program is next, unless
+    /// another page of that program was before it.
+    pub(crate) fn back_to_the_program(&mut self, surface: &str) {
+        let current = self.current.as_ref();
+        let Some(page) = current.filter(|p| self.windows.get(*p).is_some_and(|s| s == surface))
+        else {
+            return;
+        };
+        let program = self.program_of(page);
+        let before = (self.trail.last()).is_some_and(|last| self.program_of(last) == program);
+        if program != page && !before {
+            let program = program.to_owned();
+            self.trail.push(program);
+        }
+    }
+
     /// The core tells the parent of a window with each change. The desktop
     /// portal names the window that asks before the first picture of its
     /// dialog: it is a dialog from then on. A program that shows already
@@ -28,6 +63,7 @@ impl Mc {
         let shows = size.is_some_and(|[w, h]| w > 0 && h > 0);
         if parent.is_none() {
             self.dialogs.remove(surface);
+            self.large.remove(surface);
         } else if known || !shows {
             self.note_dialog(surface, parent);
         }
@@ -49,7 +85,7 @@ impl Mc {
             commands.extend(self.window_at(surface, at));
         }
         self.apply(commands)?;
-        self.render()
+        self.renumber()
     }
 
     /// The title of the page of a dialog: that of the page of its parent.
@@ -66,7 +102,7 @@ impl Mc {
         surface: &str,
         [x, y, w, h]: [f64; 4],
     ) -> Option<[Command; 2]> {
-        if !self.dialogs.contains_key(surface) || self.full.contains(surface) {
+        if !self.is_small_dialog(surface) || self.full.contains(surface) {
             return None;
         }
         let size = self.sizes.get(surface).copied().unwrap_or_default();
@@ -98,12 +134,12 @@ impl Mc {
         let size = self.sizes.get(surface).copied().unwrap_or_default();
         let Some(at) = self
             .window_box(name)
-            .filter(|_| self.dialogs.contains_key(surface))
+            .filter(|_| self.is_small_dialog(surface))
         else {
             return Ok(());
         };
         if f64::from(size[0]) > at[2] || f64::from(size[1]) > at[3] {
-            self.dialogs.remove(surface);
+            self.large.insert(surface.into());
         }
         let commands = self.window_at(surface, at);
         self.apply(commands.into())
