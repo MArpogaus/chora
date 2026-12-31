@@ -327,6 +327,38 @@ impl Mc {
         }
     }
 
+    /// The page of a window that asks for the full screen goes to the
+    /// screen that it names, when that is one of mc: the screen that it
+    /// leaves shows another page. The keyboard follows the window that has
+    /// it.
+    pub(crate) fn goes_to(&mut self, surface: &str, output: Option<&str>) {
+        let screen = output.filter(|name| self.screens().any(|(o, _)| o.name == *name));
+        let Some((page, screen)) = self.page_with(surface).zip(screen) else {
+            return;
+        };
+        let from = self.screen_of(&page);
+        if from.as_deref() == Some(screen) {
+            return;
+        }
+        let used = self.core_focus.as_deref() == Some(surface);
+        let left = from.map_or(Ok(()), |from| {
+            self.on(&from, |mc| match mc.free_page() {
+                Some(next) => mc.show(&next, false),
+                None => Ok(()),
+            })
+        });
+        let shown = left.and_then(|()| {
+            if used {
+                self.take_screen(screen);
+                return self.show(&page, true);
+            }
+            self.on(screen, |mc| mc.show(&page, false))
+        });
+        if let Err(err) = shown {
+            crate::log::log_warn!("{page} on {screen}: {}", err.message);
+        }
+    }
+
     /// The first page of the order that can show on the screen at hand and
     /// starts no program, else the first that can.
     pub(crate) fn free_page(&self) -> Option<String> {

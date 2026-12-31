@@ -792,8 +792,11 @@ impl Plugin for Mc {
                 Ok(())
             }
             Event::SurfaceRequested {
-                surface, request, ..
-            } => self.requested(&surface, request),
+                surface,
+                request,
+                output,
+                ..
+            } => self.requested(&surface, request, output.as_deref()),
             Event::SurfaceChanged {
                 surface,
                 size,

@@ -391,7 +391,7 @@ fn a_full_screen_fills_the_screen_of_its_page() {
     opens(&mut mc, &core, "s1");
     let page = mc.windows.keys().next().unwrap().clone();
     let request = chora_scene::SurfaceRequest::Fullscreen;
-    mc.requested("s1", request).unwrap();
+    mc.requested("s1", request, None).unwrap();
     assert_eq!(mc.window_box(&page), Some([0.0, 0.0, 1000.0, 700.0]));
     assert!(mc.column_box().is_some());
     desk.uses("test");
@@ -599,4 +599,34 @@ fn a_look_that_starts_with_mc_gets_its_screen() {
         .unwrap();
     mc.volume_tick().unwrap();
     assert_eq!(pages(&mc)[1], None);
+}
+
+/// A player names the second screen for its full screen: its page goes
+/// there and fills it, and the first screen shows another page. A screen
+/// that is none of mc changes nothing.
+#[test]
+fn a_full_screen_goes_to_the_screen_that_it_names() {
+    let (mut mc, core, _desk) = two("full-named");
+    opens(&mut mc, &core, "s1");
+    let page = mc.current.clone().unwrap();
+    assert_eq!(pages(&mc)[0], Some(page.as_str()));
+    let mut asks = |output: &str| {
+        mc.event(Event::SurfaceRequested {
+            surface: "s1".into(),
+            request: chora_scene::SurfaceRequest::Fullscreen,
+            output: Some(output.into()),
+            asked: false,
+        })
+        .unwrap();
+        let [test, side] = pages(&mc).map(|p| p.map(str::to_owned));
+        (test, side, mc.window_box(&page))
+    };
+    let (test, _, at) = asks("projector");
+    assert_eq!(test.as_ref(), Some(&page));
+    assert_eq!(at, Some([0.0, 0.0, 1280.0, 800.0]));
+    let (test, side, at) = asks("side");
+    assert_eq!(side.as_ref(), Some(&page));
+    assert!(test.is_some_and(|test| test != page), "another page");
+    assert_eq!(at, Some([0.0, 0.0, 1000.0, 700.0]));
+    assert_eq!(focused(&core).as_deref(), Some("s1"));
 }
