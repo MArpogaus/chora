@@ -127,6 +127,22 @@ fn a_second_cylinder_stands_beside_the_first() {
     assert!((ahead - to.yaw).sin().abs() < 1e-6, "{ahead} {}", to.yaw);
 }
 
+/// Walk of 12-31: the person clicked a window and added a cylinder. The
+/// camera turned to it, and the window, out of sight, kept the keyboard.
+#[test]
+fn a_turn_to_a_new_cylinder_leaves_the_window_out_of_sight() {
+    let (mut construct, core, _lines) = with_a_window("cylinder-keys");
+    let model = core.model();
+    let given = || model.lock().unwrap().focuses.last().cloned();
+    construct.core_focus = Some("s1".into());
+    construct.walk_keys = false;
+    construct.cylinder_key();
+    assert_eq!(given(), None, "it stands ahead, beside the window");
+    construct.cylinder_key();
+    assert!(construct.walk_keys, "the walk has the keys");
+    assert_eq!(construct.cylinders.len(), 2);
+}
+
 /// Seats that no ring can have are refused in words.
 #[test]
 fn a_cylinder_has_three_to_twelve_seats() {
