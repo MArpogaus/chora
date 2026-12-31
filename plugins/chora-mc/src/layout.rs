@@ -184,7 +184,7 @@ impl Mc {
             right if right > 0.0 => right + 2.0 * geo.baseline,
             _ => 0.0,
         };
-        let room = f64::from(output.size[0]) - column - geo.baseline - geo.text[0];
+        let room = f64::from(output.size[0]) - column - 2.0 * geo.baseline - geo.text[0];
         let fits = (room / head.max(1.0)).min(1.0);
         types.map(|ty| ty.times(fits, 1.0))
     }
