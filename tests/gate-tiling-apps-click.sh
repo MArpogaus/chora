@@ -6,8 +6,9 @@
 # adds; the pointer moves to the Zebra row, whose y is
 # computed from the rows that the launcher gives a stand-in (the helper row
 # stands first, so Zebra is third) and from its index in that list (the first
-# row is the selected band of the capture, which gives its place and its
-# height: no row is a fixed y; the column stands right of the words of the rows,
+# row is the band of the capture in the color of a selected row, which gives its place and its
+# height: no row is a fixed y, and the clock of the bar above, whose width
+# goes with the date and the font, is none; the column stands right of the words of the rows,
 # which a letter in it would cut in two, as fuzzel 1.14 sets them), and clicks, and the window of zebra must appear while the
 # window of alpha, the first row, must not. fuzzel 1.11.1 takes the first
 # motion of the pointer as its start (wayland.c wl_pointer_motion) and
@@ -64,11 +65,13 @@ zebra_index=$((zebra_row - 1))
 ctl capture "$work/empty.png" >/dev/null || fail "capture of the empty desktop"
 bar_changes() { ctl call tiling view_tag '{"tag": 2}' >/dev/null || fail "view_tag 2"; }
 bar_changes
+selected=$(sed -n 's/^selection=\([0-9a-f]\{6\}\).*/\1/p' "$CHORA_FLAVOR_DIR/fuzzel.ini")
+[ -n "$selected" ] || fail "fuzzel.ini names no color of the selected row"
 started=$(ctl run "$bin/chora-tiling" --launch fuzzel) || fail "the run of the launcher"
 run_pid "$(sed -n 's/.*"pid":[[:space:]]*\([0-9]*\).*/\1/p' <<<"$started")"
 shown() {
     ctl capture "$work/launcher.png" >/dev/null || return 1
-    read -r top height < <(pixel --band "$work/launcher.png" "$row_x") || return 1
+    read -r top height < <(pixel --band "$work/launcher.png" "$row_x" "$selected") || return 1
     mid=$((top + height / 2))
     [ "$(pixel "$work/launcher.png" "$row_x" "$mid")" != "$(pixel "$work/empty.png" "$row_x" "$mid")" ]
 }
