@@ -353,10 +353,6 @@ fn a_cube_left_by_a_running_manager_reopens_on_its_faces() {
 
 /// The answers of a core on which the window manager of the cube still
 /// runs, and its virtual outputs went with the grace time (F11).
-#[allow(
-    clippy::disallowed_methods,
-    reason = "the test answers the requests of its fake core"
-)]
 fn after_the_grace(method: &str, params: &Value) -> Option<Value> {
     static ADDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let next = || ADDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 2 + 1;
