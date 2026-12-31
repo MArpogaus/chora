@@ -87,6 +87,9 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - long-runs, 14:49: nobody has the keyboard in construct (r69, r114 of seed 5031). Three holes proven live (gate red before, green after) and closed in
   e8bbcb6c6: step into a face from a window of the space, a noted window that closed, the cube closed in use. r69 may have a second cause; two long runs on 1c1e1997d ordered.
 - services, 14:58: db2abf160 (a notice behind the lock waits) taken as 1c1e1997d. mc, services rest.
+- 16:50: CI of group 19 (4cd3f16a1) is green, 25 of 25; the local round runs. GROUP 20 is cut on hold/g20: tool fix (cut-check), xp-7 to 00c2e0734 (7), tiling-6 to a3becf9cb
+  (13), all read whole. Still to do in wt/fix after the round: apply scratchpad wire.patch (tests of mc and xp in the wire form, line of `starts` in CONTRIBUTING.md) as one
+  commit, then unit tests, the gates that reach.py names, Fedora round, CI. xp hunts the standstill (clock click, 12 s after the lid) for one hour, numbers only.
 - 16:20: GROUP 19 is 4cd3f16a1 (hold/g19, session branch), 23 commits; round and CI run. CI found c161c9c2e: a construct that is busy 0.8 s as its cube opens and
   dies later left xp on faces that were gone, a black screen (on dev too; gate-construct-cube has the step). Open: gate-xp-readable once red (first click on the clock,
   1 in 120, cause unknown; the gate now says late or lost). xp heard "12 s of state.get after the lid opens" once: maybe the same standstill.
