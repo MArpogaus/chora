@@ -84,7 +84,6 @@ impl Style {
              inner-pad=8\n\
              line-height=21\n\
              icons-enabled=no\n\
-             match-counter=yes\n\
              {place}\
              \n\
              [colors]\n\
@@ -163,7 +162,7 @@ pub fn or_launch(program: &str, look: impl FnOnce() -> ExitCode) -> ExitCode {
         return ExitCode::from(2);
     };
     let terminal = terminal.unwrap_or_else(|| crate::system::load().programs.terminal("foot"));
-    crate::launcher::run(&fuzzel, &terminal, None);
+    crate::launcher::run(&crate::launcher::counting(fuzzel), &terminal, None);
     ExitCode::SUCCESS
 }
 
@@ -285,15 +284,13 @@ mod tests {
     };
 
     /// The menus of every look have the type of the interface, a row of 28
-    /// pixels and a hairline. The list shows nine rows of all, so it counts
-    /// them: a person took the first nine for all the programs.
+    /// pixels and a hairline.
     #[test]
     fn the_menus_have_one_type_and_a_hairline() {
         let text = STYLE.config("a test");
         for line in [
             "font=Inter:pixelsize=14",
             "line-height=21",
-            "match-counter=yes",
             "background=ffffffff",
             "selection=0000ffff",
             "border=00000080",

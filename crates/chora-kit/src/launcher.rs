@@ -412,8 +412,23 @@ fn ask_or_plain(fuzzel: &[String], rows: &[String]) -> Asked {
     }
 }
 
-/// The command without its `--config FILE` (or `--config=FILE`), or
-/// none when it has no config.
+/// The option of fuzzel, from 1.11 on, that counts the rows that match and
+/// all rows at the prompt.
+const COUNTER: &str = "--counter";
+
+/// The command of a list that tells how many rows it has: it shows nine,
+/// and a person took them for all the programs. Only with a config, as a
+/// fuzzel without the option then shows the plain list ([`ask_or_plain`]).
+#[must_use]
+pub fn counting(mut fuzzel: Vec<String>) -> Vec<String> {
+    if without_config(&fuzzel).is_some() {
+        fuzzel.push(COUNTER.to_owned());
+    }
+    fuzzel
+}
+
+/// The command without its `--config FILE` (or `--config=FILE`) and
+/// without the count, or none when it has no config.
 fn without_config(fuzzel: &[String]) -> Option<Vec<String>> {
     let at = fuzzel
         .iter()
@@ -421,6 +436,7 @@ fn without_config(fuzzel: &[String]) -> Option<Vec<String>> {
     let width = if fuzzel[at] == "--config" { 2 } else { 1 };
     let mut plain = fuzzel.to_vec();
     plain.drain(at..(at + width).min(fuzzel.len()));
+    plain.retain(|arg| arg != COUNTER);
     Some(plain)
 }
 
@@ -1052,6 +1068,21 @@ mod tests {
         );
         fuzzel.extend(["--config".to_owned(), "/run/chora-mc/fuzzel.ini".to_owned()]);
         assert_eq!(reports(&fuzzel), (Some("shot".to_owned()), vec![]));
+    }
+
+    /// The list counts its rows, and a fuzzel that knows no count shows the
+    /// list all the same.
+    #[test]
+    fn the_list_counts_its_rows_where_fuzzel_can() {
+        let (_dir, mut fuzzel) = stand_in(
+            "chora-launcher-count",
+            "case \" $* \" in *\" --counter \"*) echo ' err: no such option' >&2; exit 1;; esac; echo Screenshot",
+        );
+        assert_eq!(counting(fuzzel.clone()), fuzzel, "no config, no way back");
+        fuzzel.extend(["--config".to_owned(), "/run/chora-mc/fuzzel.ini".to_owned()]);
+        let counted = counting(fuzzel);
+        assert_eq!(counted.last().map(String::as_str), Some("--counter"));
+        assert_eq!(reports(&counted), (Some("shot".to_owned()), vec![]));
     }
 
     /// Without a config the failure is the failure: it is said once.

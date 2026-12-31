@@ -371,7 +371,7 @@ fn launch(argv: &[String]) -> ExitCode {
         let window = window_has_focus(&mut launch_conn());
         picker::ask_while_watched(|| {
             chora_kit::launcher::run_ordered(
-                &line,
+                &chora_kit::launcher::counting(line),
                 "chora-tiling --launch foot",
                 flavor.cloned(),
                 Some(chora_kit::launcher::Tiling {
