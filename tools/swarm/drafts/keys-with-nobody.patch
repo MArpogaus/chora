@@ -1,0 +1,291 @@
+diff --git a/plugins/chora-construct/src/cube/tests_construct.rs b/plugins/chora-construct/src/cube/tests_construct.rs
+index c5e774237..a43baebb2 100644
+--- a/plugins/chora-construct/src/cube/tests_construct.rs
++++ b/plugins/chora-construct/src/cube/tests_construct.rs
+@@ -2130,6 +2130,8 @@ mod face_start_tests;
+ #[cfg(test)]
+ mod help_tests;
+ #[cfg(test)]
++mod keys_tests;
++#[cfg(test)]
+ mod place_tests;
+ #[cfg(test)]
+ mod reach_tests;
+diff --git a/plugins/chora-construct/src/cube/tests_construct/drop_tests.rs b/plugins/chora-construct/src/cube/tests_construct/drop_tests.rs
+index dc4eac116..1a24a5ae1 100644
+--- a/plugins/chora-construct/src/cube/tests_construct/drop_tests.rs
++++ b/plugins/chora-construct/src/cube/tests_construct/drop_tests.rs
+@@ -123,7 +123,7 @@ fn land_dropped(construct: &mut Construct) {
+
+ /// The methods that the construct called on other clients, by
+ /// `methods.call`, with their parameters.
+-fn called(lines: &Log) -> Vec<(String, Value)> {
++pub(super) fn called(lines: &Log) -> Vec<(String, Value)> {
+     (lines.lock().unwrap().iter())
+         .filter_map(|line| line.strip_prefix("methods.call "))
+         .filter_map(|params| serde_json::from_str::<Value>(params).ok())
+diff --git a/plugins/chora-construct/src/cube/tests_construct/keys_tests.rs b/plugins/chora-construct/src/cube/tests_construct/keys_tests.rs
+new file mode 100644
+index 000000000..f0f05017c
+--- /dev/null
++++ b/plugins/chora-construct/src/cube/tests_construct/keys_tests.rs
+@@ -0,0 +1,94 @@
++//! Unit tests of the keyboard that nobody has, in a face and beside one,
++//! on the fake core of `tests_construct`.
++
++use super::{Log, close_tests::in_a_face_beside_a_pane, drop_tests::called};
++use crate::{Construct, LOOK};
++use chora_kit::{
++    runtime::Plugin as _,
++    testing::{FakeCore, focus_changed},
++};
++use chora_scene::Event;
++use serde_json::json;
++
++/// In a face, with the core that knows who has the keyboard.
++fn in_a_face(tag: &str) -> (Construct, FakeCore, Log) {
++    let (mut construct, core, lines) = in_a_face_beside_a_pane(tag, false);
++    let host = construct.cube.as_mut().unwrap();
++    host.health.fill(crate::faces::Health::Up);
++    (construct, core.selecting(), lines)
++}
++
++/// Whether the construct asked the look of the face to take the keyboard,
++/// for no window by name.
++fn the_look_was_asked(lines: &Log) -> bool {
++    (called(lines).into_iter()).any(|(m, p)| m == "activate" && p["params"] == json!({}))
++}
++
++/// A person closed the key list, which gave a window of the space the
++/// keyboard, and clicked on the face: what they typed there went into the
++/// window behind it.
++#[test]
++fn a_step_into_a_face_takes_the_keyboard_from_a_window_of_the_space() {
++    let (mut construct, core, lines) = in_a_face("keys-behind");
++    core.model().lock().unwrap().scene.set_focused(Some("s1"));
++    construct.event(focus_changed(Some("s1"))).unwrap();
++    construct.cube.as_mut().unwrap().owes_keys = true;
++    construct.keys_to_the_face().unwrap();
++    assert!(the_look_was_asked(&lines), "{:?}", called(&lines));
++}
++
++/// The window that had the keyboard before the step back closed meanwhile:
++/// the look of the face refuses it, and gets the keyboard itself.
++#[test]
++fn a_closed_window_leaves_the_keyboard_to_the_look_of_the_face() {
++    let (mut construct, core, lines) = in_a_face("keys-dead");
++    let gone = Some("s9".to_owned());
++    construct.cube.as_mut().unwrap().note_focus(gone);
++    core.refuse_next("methods.call");
++    construct.give_the_keyboard_back();
++    assert!(!the_look_was_asked(&lines));
++    construct.keys_to_the_face().unwrap();
++    assert!(the_look_was_asked(&lines), "{:?}", called(&lines));
++}
++
++/// A window of the space ended with the keyboard while the person was in a
++/// face: xp had never had it and did nothing, and nobody got the keys. A
++/// window of xp has a look that takes them.
++#[test]
++fn a_window_of_the_space_leaves_the_keyboard_to_the_face() {
++    for (window, asks) in [("s1", true), ("s2", false)] {
++        let (mut construct, core, lines) = in_a_face(&format!("keys-end-{window}"));
++        core.model().lock().unwrap().scene.set_focused(Some(window));
++        construct.event(focus_changed(Some(window))).unwrap();
++        core.model().lock().unwrap().scene.set_focused(None);
++        construct.event(focus_changed(None)).unwrap();
++        let surface = window.to_owned();
++        construct
++            .event(Event::SurfaceDestroyed { surface })
++            .unwrap();
++        construct.keys_to_the_face().unwrap();
++        assert_eq!(the_look_was_asked(&lines), asks, "{window}");
++    }
++}
++
++/// The xp of a cube ended with the keyboard, or took it for its desktop as
++/// the cube closed: the person stands in the space and walks.
++#[test]
++fn the_walk_has_the_keyboard_of_a_face_that_ended() {
++    let (mut construct, core, _lines) = in_a_face("keys-face-gone");
++    let holder = |core: &FakeCore| {
++        let model = core.model();
++        let model = model.lock().unwrap();
++        model.scene.focused_node().map(str::to_owned)
++    };
++    core.model().lock().unwrap().scene.unfocus_node();
++    let name = construct.face_manager();
++    let other = "menu-7".to_owned();
++    construct
++        .event(Event::ClientDisconnected { name: other })
++        .unwrap();
++    assert_eq!(holder(&core), None, "another client");
++    construct.event(Event::ClientDisconnected { name }).unwrap();
++    assert!(construct.cube.is_none());
++    assert_eq!(holder(&core).as_deref(), Some(LOOK));
++}
+diff --git a/plugins/chora-construct/src/modes.rs b/plugins/chora-construct/src/modes.rs
+index 2d3682cac..479b5a5d0 100644
+--- a/plugins/chora-construct/src/modes.rs
++++ b/plugins/chora-construct/src/modes.rs
+@@ -450,22 +450,24 @@ impl Construct {
+
+     /// The window that had the keyboard before the step back gets it
+     /// again, through its window manager, when the person steps in and
+-    /// the face of then is at the front again. Else the look of the face
+-    /// gets it at the end of the flight. A step in by a method moves no
++    /// the face of then is at the front again. Else, also when that window
++    /// closed meanwhile, the look of the face gets it at the end of the flight. A step in by a method moves no
+     /// keyboard.
+     pub(crate) fn give_the_keyboard_back(&mut self) {
+         let Some(host) = self.cube.as_mut() else {
+             return;
+         };
+-        match host.take_focus() {
+-            Some(surface) => self.activate_in_face(&surface),
+-            None => host.owes_keys = true,
++        let noted = host.take_focus();
++        let given = noted.is_some_and(|surface| self.activate_in_face(&surface));
++        if let Some(host) = self.cube.as_mut().filter(|_| !given) {
++            host.owes_keys = true;
+         }
+     }
+
+     /// The look of the face that the person stepped into takes the
+     /// keyboard, once the flight has ended and the look is up: what the
+-    /// person types must not end in the walk behind the face. Not when the
++    /// person types must not end in the walk behind the face, nor in a window
++    /// of the space there, nor with nobody. Not when the
+     /// person went on into a pane before that: its window has the keyboard.
+     pub(crate) fn keys_to_the_face(&mut self) -> Result<(), ClientError> {
+         let (flies, left) = (self.glide.is_some(), self.in_pane());
+@@ -483,7 +485,8 @@ impl Construct {
+             return Ok(());
+         }
+         host.owes_keys = false;
+-        if !self.walk_had_keys {
++        let own = (self.core_focus.as_deref()).is_some_and(|window| self.own_window(window));
++        if !self.walk_had_keys && !own && self.has_keys("*")? {
+             return Ok(());
+         }
+         self.rt
+@@ -500,20 +503,22 @@ impl Construct {
+     }
+
+     /// The window of a face gets the keyboard, through the window manager
+-    /// of the faces.
+-    pub(crate) fn activate_in_face(&mut self, surface: &str) {
+-        self.activate_by(&self.face_manager(), surface);
++    /// of the faces; answers whether that has the window.
++    pub(crate) fn activate_in_face(&mut self, surface: &str) -> bool {
++        self.activate_by(&self.face_manager(), surface)
+     }
+
+-    /// The window manager `manager` gives its window `surface` the keyboard.
+-    pub(crate) fn activate_by(&mut self, manager: &str, surface: &str) {
++    /// The window manager `manager` gives its window `surface` the keyboard;
++    /// answers whether it did.
++    pub(crate) fn activate_by(&mut self, manager: &str, surface: &str) -> bool {
+         let call = json!({"client": manager, "method": "activate",
+             "params": {"surface": surface}});
+         let wait = super::float::ANSWER;
+         let activated: Result<Value, _> = (self.rt.conn).call_within("methods.call", call, wait);
+-        if let Err(err) = activated {
++        if let Err(err) = &activated {
+             crate::log::log_warn!("chora-construct: the focus after the step in: {err}");
+         }
++        activated.is_ok()
+     }
+
+     /// The window switcher of the faces shows or went: the binding of
+diff --git a/plugins/chora-construct/src/plugin.rs b/plugins/chora-construct/src/plugin.rs
+index a83b49b48..810a0e231 100644
+--- a/plugins/chora-construct/src/plugin.rs
++++ b/plugins/chora-construct/src/plugin.rs
+@@ -290,18 +290,20 @@ impl Construct {
+     /// the list opens right after a pull: it would close the list and leave
+     /// the keyboard with nobody.
+     fn a_sheet_has_keys(&mut self) -> Result<bool, ClientError> {
+-        if !self.help && self.list.is_none() {
+-            return Ok(false);
+-        }
++        Ok((self.help || self.list.is_some()) && self.has_keys(&format!("id:{}", crate::LOOK))?)
++    }
++
++    /// Whether the core gives the keyboard to one of these nodes.
++    pub(crate) fn has_keys(&mut self, selector: &str) -> Result<bool, ClientError> {
+         let query = crate::Query {
+-            selector: format!("id:{}", crate::LOOK),
++            selector: selector.into(),
+             filter: Some(crate::Filter {
+                 focused: true,
+                 ..crate::Filter::default()
+             }),
+         };
+-        let look: Vec<serde_json::Value> = self.rt.conn.call("scene.query", query)?;
+-        Ok(!look.is_empty())
++        let nodes: Vec<serde_json::Value> = self.rt.conn.call("scene.query", query)?;
++        Ok(!nodes.is_empty())
+     }
+
+     /// A window has the keyboard: the walk lets go of the keys for one of a
+@@ -327,12 +329,17 @@ impl Construct {
+     /// manager, nobody has it now and no window is left that the manager
+     /// could give it to, the walk gets it: the person stands in the space
+     /// and could not walk any more (the burn of everything, 12-23). So it does
+-    /// after the window of a pane that had the keyboard from a click.
++    /// after the window of a pane that had the keyboard from a click. In a
++    /// face its look gets it, which knows nothing of a window of the space.
+     pub(crate) fn walk_gets_keys_after(&mut self, gone: &str) -> Result<(), ClientError> {
+         let nobody = (self.core_focus.as_deref()).is_none_or(|s| s == gone)
+             && !self.focus.taken_by_other(crate::NAME);
+-        let stands = self.active && !self.overlay && !self.in_pane() && !self.in_a_face();
+-        if !nobody || !stands || self.chat_types {
++        let in_face = self.in_a_face();
++        let own = self.keys_manager.is_none();
++        if let Some(host) = self.cube.as_mut().filter(|_| nobody && own && in_face) {
++            host.owes_keys = true;
++        }
++        if !nobody || !self.stands_in_the_space() {
+             return Ok(());
+         }
+         if let Some(manager) = &self.keys_manager {
+@@ -343,6 +350,27 @@ impl Construct {
+         } else if self.walk_keys {
+             return Ok(());
+         }
++        self.walk_takes_keys()
++    }
++
++    /// The window manager of a face went. The keyboard of its desktop goes
++    /// with it, also when it took that as the cube closed, and the core
++    /// gives it to nobody: a person who stands in the space walks again.
++    fn walk_gets_keys_of_the_face(&mut self) -> Result<(), ClientError> {
++        if !self.stands_in_the_space() || self.has_keys("*")? {
++            return Ok(());
++        }
++        self.walk_takes_keys()
++    }
++
++    /// Whether the keys are those of the walk: the person is in no window
++    /// and types to no helper.
++    fn stands_in_the_space(&self) -> bool {
++        let elsewhere = self.in_pane() || self.in_a_face() || self.chat_types;
++        self.active && !self.overlay && !elsewhere
++    }
++
++    fn walk_takes_keys(&mut self) -> Result<(), ClientError> {
+         self.keys_manager = None;
+         self.core_focus = None;
+         self.walk_keys = true;
+@@ -445,6 +473,10 @@ impl Construct {
+             }
+             Event::OutputChanged { output } => self.screen_changed(output),
+             Event::OutputRemoved { name } => self.screen_removed(&name),
++            Event::ClientDisconnected { ref name } if *name == self.face_manager() => {
++                self.other(event)?;
++                self.walk_gets_keys_of_the_face()
++            }
+             event if host_ready(&event) => self.name_theme().and_then(|()| self.tell_view()),
+             event => self.other(event),
+         }
