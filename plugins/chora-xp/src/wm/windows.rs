@@ -615,10 +615,12 @@ impl Wm {
         Some(screen.output.clone())
     }
 
-    /// The work area for a new window: on the output that the pointer
-    /// entered last or dropped a window on, else on the first one.
+    /// The work area for a new window: on the face at the front of the cube
+    /// of a host, else on the output that the pointer entered last or
+    /// dropped a window on, else on the first one.
     pub(super) fn home(&self) -> Rect {
-        screen::usable(self.screens.home(self.pointer_output.as_deref()))
+        let output = self.front_face().or(self.pointer_output.as_deref());
+        screen::usable(self.screens.home(output))
     }
 
     /// Moves a window to another output of the plugin, to the same place
