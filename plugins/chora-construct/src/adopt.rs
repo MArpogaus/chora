@@ -250,7 +250,8 @@ impl Construct {
         }
         let shown_not_owned = self.overlay && pane.is_some();
         if shown_not_owned || free && (pane.is_some() || launched || !self.overlay) {
-            self.adopt(surface, label, pane.as_ref(), self.started(), force)?;
+            let placed = force || !self.overlay;
+            self.adopt(surface, label, pane.as_ref(), self.started(), placed)?;
             if launched && self.stood_back_at_a_cube() {
                 return self.launch_onto_the_face(surface);
             }
