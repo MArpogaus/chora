@@ -206,24 +206,11 @@ impl Construct {
     ) -> Result<(), ClientError> {
         let (surface, label) = (window.surface.as_str(), window.label());
         let label = label.as_str();
-        let (pid, token) = (window.pid, window.token.as_deref());
+        let token = window.token.as_deref();
         self.waiting.retain(|w| !w.stale());
         let started = (self.launcher.as_ref()).filter(|(t, _)| token == Some(t.as_str()));
         if let Some(&(_, launcher_pid)) = started {
-            self.launcher = None;
-            if !launchers_own(pid, launcher_pid) {
-                let late = self.comes_late(window, self.launched);
-                self.launched = None;
-                if !free {
-                    return Ok(());
-                }
-                self.adopt(surface, label, None, self.started(), true)?;
-                return self.launched_goes(window, late);
-            }
-            if free && !self.overlay {
-                return self.show_launcher(surface);
-            }
-            return Ok(());
+            return self.of_the_launcher(window, free, launcher_pid);
         }
         if let Some(at) = (self.face_tokens.iter()).position(|(t, _)| Some(t.as_str()) == token) {
             let (_, output) = self.face_tokens.remove(at);
@@ -231,7 +218,10 @@ impl Construct {
         }
         let i = (self.waiting.iter()).position(|w| token.is_some() && w.token.as_deref() == token);
         let waited = i.map(|i| self.waiting.remove(i));
-        let since = (waited.as_ref()).map_or(self.launched, |w| Some(w.since));
+        let told = self.start_of(token);
+        let since = (waited.as_ref().map(|w| w.since))
+            .or(told)
+            .or(self.launched);
         let late = self.comes_late(window, since);
         let by_key = (waited.as_ref()).is_some_and(|w| w.key);
         let pane = waited.map(|w| w.pane);
@@ -241,7 +231,7 @@ impl Construct {
         }
         let launched = pane.is_none()
             && window.parent.is_none()
-            && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
+            && (told.or(self.launched.take())).is_some_and(|t| t.elapsed() < LAUNCHED);
         let inherits = pane.is_none() && !launched && self.follows_a_splash(window);
         let asked = pane.is_none() && self.goes_along(window);
         let force = pane.is_some() || launched || inherits || asked;
@@ -263,6 +253,14 @@ impl Construct {
             }
         }
         Ok(())
+    }
+
+    /// When the list started the program of the window with `token`, which
+    /// comes once.
+    fn start_of(&mut self, token: Option<&str>) -> Option<Instant> {
+        self.starts.retain(|(_, at)| at.elapsed() < LAUNCHED);
+        let i = (self.starts.iter()).position(|(t, _)| Some(t.as_str()) == token)?;
+        Some(self.starts.remove(i).1)
     }
 
     /// Whether the window of a program that started at `since` comes to a
@@ -294,6 +292,31 @@ impl Construct {
             return self.launch_onto_the_face(surface);
         }
         self.fly_into_started(window)
+    }
+
+    /// A window with the token of the launcher: the launcher's own one shows
+    /// over the space, any other one is of the program that it started.
+    fn of_the_launcher(
+        &mut self,
+        window: &chora_kit::wm::Created,
+        free: bool,
+        launcher_pid: Option<u32>,
+    ) -> Result<(), ClientError> {
+        let (surface, label) = (window.surface.as_str(), window.label());
+        self.launcher = None;
+        if !launchers_own(window.pid, launcher_pid) {
+            let late = self.comes_late(window, self.launched);
+            self.launched = None;
+            if !free {
+                return Ok(());
+            }
+            self.adopt(surface, &label, None, self.started(), true)?;
+            return self.launched_goes(window, late);
+        }
+        if free && !self.overlay {
+            return self.show_launcher(surface);
+        }
+        Ok(())
     }
 
     /// Whether the person opened a window from another program, as with a
