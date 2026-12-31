@@ -209,7 +209,9 @@ impl State {
     /// Tests a configuration of the outputs, and applies it if `apply`.
     /// The configuration applies as a whole: after an error, nothing
     /// changed. [`Self::outputs_configured`] announces the result. An output
-    /// that turns on is a new [`Output`] with the state of the old one.
+    /// that turns on is a new [`Output`] with the state of the old one. An
+    /// output that turns off leaves the layout before the others get their
+    /// places: nothing moves it after its global went.
     pub fn configure_outputs(
         &mut self,
         config: Vec<(Output, OutputConfig)>,
@@ -241,6 +243,7 @@ impl State {
                 }
             }
             run(backend, &changes(&self.outputs, &targets))?;
+            targets.sort_by_key(|target| target.mode.is_some());
             let follow = targets.iter().all(|t| !t.named);
             for mut target in targets {
                 let old = output_area(&target.output);

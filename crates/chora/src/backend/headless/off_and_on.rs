@@ -70,6 +70,29 @@ fn a_window_enters_a_screen_that_comes_back_by_its_new_global_only() {
     }
 }
 
+/// GTK 3 frees a monitor when its global goes and still listens to its
+/// `xdg_output`: a place that came after that went into freed memory, and
+/// a word processor died with the letter in it. A client that turns one screen off
+/// names every screen, the one that stays first.
+#[test]
+fn a_screen_that_went_gets_no_place_any_more() {
+    let mut core = Core::with_renderer();
+    let mut wm = core.named("wm");
+    wm.ok(&mut core, "output.add", json!({"spec": "64x48"}));
+    wm.ok(&mut core, "output.add", json!({"spec": "64x48+64+0"}));
+    let mut writer = Wayland::connect(&mut core);
+    writer.asks_for_xdg_outputs(&mut core);
+    let screens = core.state.outputs.clone();
+    let stays = OutputConfig::Enabled(OutputChanges::default());
+    let config = [stays, OutputConfig::Disabled];
+    let config = screens.into_iter().zip(config).collect();
+    core.state.configure_outputs(config, true).unwrap();
+    core.state.outputs_configured();
+    writer.roundtrip(&mut core);
+    assert_eq!(writer.outputs().len(), 1);
+    assert_eq!(writer.placed_late(), [0; 0]);
+}
+
 /// A client that slept while a screen went asks for its `xdg_output` when
 /// the screen is long gone.
 #[test]
