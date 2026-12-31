@@ -3024,7 +3024,9 @@ styles of its lines, its title and its notes with <code>style</code>, <code>titl
 and <code>note_style</code>; each takes a <code>base</code> (by default <code>body</code>, <code>heading</code> and
 <code>margin</code>) and changes single fields. A panel may set <code>empty</code>, words that
 show in <code>muted</code> while it has no lines, so that a page without data says
-what it is for: the agenda says <code>Nothing planned today.</code></p>
+what it is for: the agenda says <code>Nothing planned today.</code> A panel that
+stands alone on its page, as that of the agenda, grows with its lines, and
+the page scrolls to the last one.</p>
 <p>All scenes share the <code>page</code> of the settings, so that the text block
 and the head stay in place from scene to scene. A scene may set its own
 <code>grid</code>, and <code>chapter.layout</code>, also <code>none</code> for a scene without a head.
@@ -3436,7 +3438,8 @@ footer does, <code>Super+n</code> for the right side, <code>Super+Up</code> and 
 header and the footer, <code>Super+Right</code> and <code>Super+Left</code> for the next and the
 previous page, and <code>Super+o</code> for the overview. <code>order</code> above has the plain keys of a page and of a remote.
 <code>Super</code> with the left mouse button drags a window (only with
-<code>--manage-windows</code>). The other keys are <a href="#the-keys-and-doors-of-every-look">those of every
+<code>--manage-windows</code>), and so does its title bar: a drop on another screen
+moves its page there. The other keys are <a href="#the-keys-and-doors-of-every-look">those of every
 look</a>: the settings show in the column, the
 list of the launcher has the entry Chat with a helper, and a volume key
 changes the volume by 5 percent: the door of the volume says it, or a notice while the column hides. The key list calls
@@ -3652,7 +3655,8 @@ windows come to it also when another window manager runs beside it.</p>
 the pose. The core sorts, splits and clips the panes, and casts the ray
 of the pointer. A window of the construct stands in its pane: a click on
 the pane, also on a tilted one, reaches the window at the point under
-the pointer, gives it the keyboard and does not move the view; where
+the pointer, gives it the keyboard and does not move the view, and a
+window that opens then takes neither, unless it is a dialog of that one; where
 panes overlap, the nearer one gets the click. Each pane draws through
 the effect <code>pane.frag</code>, which reads <code>depth</code> and <code>facing</code> for the haze
 and the edge of the focus, so a walk updates no pane.</p>
@@ -3868,7 +3872,10 @@ shows a picture in its place meanwhile. A flight into that picture takes
 the window to your screen, and the camera that was in it steps back;
 <code>Alt+Tab</code> to such a window goes to its screen. A window that filled a
 screen of another size gets the size of the screen where you enter it. A
-program that asks for full screen fills the screen that shows it.</p>
+program that asks for full screen fills the screen that shows it. When the
+window in use names another screen for it, as a film or a presentation does,
+it goes there with you, and the window that you were in as it opened stays
+in full view on your screen.</p>
 <p>A change of the screen waits until the camera rests: a flight and a turn
 of the cube end first, and the camera steps out of a face, and out of a
 window that it entered from one. The view of all windows ends, as with its
@@ -4406,7 +4413,8 @@ card closes after its time: the shortest time by default, a time of the
 client between the shortest and the longest time, and never for a time
 of 0, until a click. A critical notification without a time of the client
 stays until a click too. It has the next turn, for the shortest time while
-others wait, and comes back after them. The time that a plugin names in <code>notify.show</code> is
+others wait, and comes back after them. While the session is locked the
+time stands, and it starts in full at the unlock. The time that a plugin names in <code>notify.show</code> is
 kept as it is, and that card shows at once: it answers what you just
 did, such as a key for the volume. Such a card ends the one before it with
 the same title, as of the screenshot before. A card that ends by itself shows
@@ -4464,7 +4472,9 @@ start with an error that names it. The folder holds:</p>
 tail. <code>flavors/xp/assets/notify</code> is the balloon of XP.</p>
 <p>A view that has a place for the notices in its own page prints them there:
 it calls <code>notify.print</code> and hears them as <code>notify.changed</code>, and no card shows
-while its look is on the screen. <code>chora-mc</code> does so with its margin column.</p>
+while its look is on the screen. <code>chora-mc</code> does so with its margin column.
+While its chat is open it shows only their number and <code>Show</code>, and the time of a
+notice starts when you see it.</p>
 <h2 id="chora-effects">chora-effects<a class="headerlink" href="#chora-effects" title="Permanent link">&para;</a></h2>
 <p><code>chora-effects</code> runs effects on the windows of the scene. It connects with
 the client name <code>effects</code> and is off by default: no flavor starts it, and
