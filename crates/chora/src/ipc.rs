@@ -1150,7 +1150,7 @@ impl State {
     /// A token for `choractl run` (D42): an xdg activation token of no
     /// client, so that the started program can activate with it. A use
     /// ends the token; an unused token of no client is forgotten after
-    /// `MAX_TOKEN_AGE`, by its own deadline and by every new token. A
+    /// `MAX_START_AGE`, by its own deadline and by every new token. A
     /// client socket needs the capability `activation.token`, because
     /// such a token skips the focus rule of its own tokens.
     ///
@@ -1164,11 +1164,11 @@ impl State {
     /// nothing (#102).
     fn ipc_activation_token(&mut self, conn: u64) -> Result<Value, RpcError> {
         self.check_socket_grant(conn, Capability::ActivationToken)?;
-        self.forget_unused_tokens(crate::protocols::MAX_TOKEN_AGE);
+        self.make_room_for_a_start();
         let data = self.act_stamped_data(conn);
         let (token, _) = self.activation_state.create_external_token(data);
         let token = token.as_str().to_owned();
-        let _ = self.expire_at(self.time.now() + crate::protocols::MAX_TOKEN_AGE);
+        let _ = self.expire_at(self.time.now() + crate::protocols::MAX_START_AGE);
         Ok(serde_json::json!({"token": token}))
     }
 

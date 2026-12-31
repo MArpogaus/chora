@@ -1,5 +1,7 @@
 //! What a token of `xdg-activation` allows, and who stands behind it.
 
+use std::time::Duration;
+
 use serde_json::json;
 use smithay::{
     backend::input::{ButtonState, InputTime, KeyState},
@@ -135,6 +137,52 @@ fn the_start_of_a_running_program_asks_until_the_person_types_on() {
             assert_eq!(typing.asked(&token), !types_on, "keeps {keeps}");
         }
     }
+}
+
+/// A program that takes longer than a moment, as a cold first start does,
+/// still shows its look which start it is: the place of the start and its
+/// message hang on the token. It answers no press any more, so it takes no
+/// keyboard. The token of a program that never opens a window goes.
+#[test]
+fn the_window_of_a_slow_program_has_the_token_of_its_start() {
+    let mut typing = Typing::new();
+    typing.core.state.time.stop();
+    typing.letter();
+    let token = typing.start();
+    let never = typing.start();
+    typing.core.state.time.advance(Duration::from_secs(60));
+    typing.core.state.expire();
+    let _window = (typing.chat).activated_toplevel(&mut typing.core, "slow", &token, false);
+    let events = typing.wm.events_now(&mut typing.core);
+    let created = (events.iter().map(|event| &event["params"]))
+        .find(|params| params["event"] == "surface.created")
+        .expect("the window of the program");
+    assert_eq!(created["token"], token);
+    assert!(created["asked"] != true, "it answers no press");
+    assert!(!typing.asked(&never), "nor does a window that shows");
+    let unused = typing.start();
+    typing
+        .core
+        .state
+        .time
+        .advance(MAX_START_AGE + Duration::from_secs(1));
+    typing.core.state.expire();
+    let mut kept = typing.core.state.activation_state.tokens();
+    assert!(kept.all(|(token, _)| token.as_str() != unused));
+}
+
+/// A program that takes tokens in a loop fills no memory: the oldest go.
+#[test]
+fn only_the_last_unused_tokens_wait() {
+    let mut typing = Typing::new();
+    let first = typing.start();
+    let last = (0..MAX_STARTS).map(|_| typing.start()).last();
+    let mut kept = typing.core.state.activation_state.tokens();
+    assert_eq!(kept.by_ref().count(), MAX_STARTS);
+    let mut kept = typing.core.state.activation_state.tokens();
+    assert!(kept.all(|(token, _)| token.as_str() != first));
+    let mut kept = typing.core.state.activation_state.tokens();
+    assert!(kept.any(|(token, _)| Some(token.as_str()) == last.as_deref()));
 }
 
 /// A script starts a program while the person pauses in a word: its token

@@ -433,9 +433,18 @@ fn requested(surface: String, request: SurfaceRequest, output: Option<String>) -
     }
 }
 
-/// How long a token may wait between creation and use: for a client of a
-/// client socket, and for the unused tokens `choractl run` leaves behind.
+/// How long a token may wait between creation and use for a client of a
+/// client socket, and how long any token answers the press that it names.
 pub(crate) const MAX_TOKEN_AGE: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// How long the token of a start waits for the window of its program. A
+/// cold first start takes far longer than [`MAX_TOKEN_AGE`], and the place
+/// of the start and its message hang on the token. An old token answers no
+/// press: that stays with [`MAX_TOKEN_AGE`].
+pub(crate) const MAX_START_AGE: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// The most tokens of starts that wait; a new one drops the oldest.
+pub(crate) const MAX_STARTS: usize = 256;
 
 impl State {
     /// Whether a kept token may still activate: a token of a client of a
@@ -515,7 +524,7 @@ impl State {
     /// Whether a token names the last press of the person and is not too old.
     fn names_the_last_press(&self, data: &XdgActivationTokenData) -> bool {
         let press = self.last_real_press.map(u32::from);
-        data.timestamp.elapsed() <= MAX_TOKEN_AGE
+        self.age(data) <= MAX_TOKEN_AGE
             && (data.user_data.get::<PressStamp>()).is_some_and(|stamp| stamp.0 == press)
     }
 
@@ -552,14 +561,37 @@ impl State {
         })
     }
 
-    /// The core forgets the unused tokens of no client that are older than
-    /// `max_age`. A program of `choractl run` activates at its start; a
-    /// token nobody used must not live for the life of the core. Tokens
-    /// with a client stay: that client decides when to use them.
+    /// How long ago a token was made.
+    fn age(&self, data: &XdgActivationTokenData) -> std::time::Duration {
+        self.time.now().saturating_duration_since(data.timestamp)
+    }
+
+    /// The core forgets the unused tokens of no client that are `max_age`
+    /// old, at zero all of them. A program of `choractl run` activates at
+    /// its start; a token nobody used must not live for the life of the
+    /// core. Tokens with a client stay: that client decides when to use
+    /// them.
     pub(crate) fn forget_unused_tokens(&mut self, max_age: std::time::Duration) {
+        let now = self.time.now();
         self.activation_state.retain_tokens(|_, data| {
-            data.client_id.is_some() || data.timestamp.elapsed() <= max_age
+            data.client_id.is_some() || now.saturating_duration_since(data.timestamp) < max_age
         });
+    }
+
+    /// Makes room for the token of a start: the ones that are too old go,
+    /// and the oldest when [`MAX_STARTS`] wait.
+    pub(crate) fn make_room_for_a_start(&mut self) {
+        self.forget_unused_tokens(MAX_START_AGE);
+        let waiting = (self.activation_state.tokens())
+            .filter(|(_, data)| data.client_id.is_none())
+            .map(|(token, data)| (data.timestamp, token.clone()));
+        let waiting: Vec<_> = waiting.collect();
+        if waiting.len() < MAX_STARTS {
+            return;
+        }
+        if let Some((_, oldest)) = waiting.into_iter().min_by_key(|(at, _)| *at) {
+            self.activation_state.remove_token(&oldest);
+        }
     }
 }
 

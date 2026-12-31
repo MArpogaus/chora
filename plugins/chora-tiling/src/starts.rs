@@ -8,7 +8,7 @@ use chora_scene::Event;
 
 use crate::{Tiling, wm::Home};
 
-/// How many starts are remembered: a token lives ten seconds.
+/// How many starts are remembered: few wait for their window at once.
 const KEPT: usize = 32;
 
 /// The activation tokens of the last starts, each with its tag.

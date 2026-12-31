@@ -60,7 +60,7 @@ impl crate::state::State {
         self.complete_transactions();
         self.expire_stranded(now);
         self.expire_reservations(now);
-        self.forget_unused_tokens(crate::protocols::MAX_TOKEN_AGE);
+        self.forget_unused_tokens(crate::protocols::MAX_START_AGE);
     }
 
     /// Runs `expire` at a deadline. `None` when the event loop takes no
