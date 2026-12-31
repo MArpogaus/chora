@@ -2982,7 +2982,7 @@ had it before. When a screen goes, its page stays in the list and
 its program runs on, and the screen shows the page again as it comes back.
 While the main screen is away, the column stands on another one.
 After a restart of mc, as after a crash, each screen shows its page again and
-the window in use has the keyboard.</p>
+the window or the page that had the keyboard has it.</p>
 <p>A scene of <code>chora-mc</code> is not a view of D35. It is a YAML file
 <code>NAME.yaml</code> in <code>$XDG_CONFIG_HOME/chora/mc/scenes/</code>: a grid of panels, each
 with a title and lines, or one app (a shell command, or a content of kind <code>app</code>) whose window
@@ -3741,7 +3741,7 @@ closes. The pane goes when the window closes.
 <tr>
 <td><code>cube_manager</code></td>
 <td><code>chora-xp</code></td>
-<td>the command of the window manager of the cube of <code>cube.open</code>; it connects as the client of its program without the prefix <code>chora-</code>, <code>xp</code> for <code>chora-xp</code>; it outlives the construct: a construct that dies leaves it flat on the screens with every window, and a construct that starts again opens the cube around it again; an empty command is an error</td>
+<td>the command of the window manager of the cube of <code>cube.open</code>; it connects as the client of its program without the prefix <code>chora-</code>, <code>xp</code> for <code>chora-xp</code>; it outlives a construct that was started by hand: a construct that dies leaves it flat on the screens with every window, and a construct that starts again opens the cube around it again; the keyboard that nobody has goes to a window of the flat one after 11 seconds; under the unit <code>chora-construct.service</code> systemd ends it with the construct, so after a restart or a crash the cube is closed and its windows stand as panes in the room; an empty command is an error</td>
 </tr>
 <tr>
 <td><code>effects</code></td>
@@ -4021,7 +4021,7 @@ windows of the other flavor.</p>
 </tr>
 <tr>
 <td><code>cube.close</code></td>
-<td>none; ends the window manager of the cube, and removes its outputs and faces. A construct that starts again while the window manager of its cube still runs opens the cube on the outputs that it left, and the windows go back to their faces; else it removes those outputs</td>
+<td>none; ends the window manager of the cube, and removes its outputs and faces. A construct that starts again while the window manager of its cube still runs, which it does not under the unit <code>chora-construct.service</code> (see <code>cube_manager</code>), opens the cube on the outputs that it left, and the windows go back to their faces; within 10 seconds the cube stands where it stood, with the same face at the front, and the person is before it or in it as they were, and so is the keyboard; else it removes those outputs</td>
 </tr>
 <tr>
 <td><code>camera.glide</code></td>
