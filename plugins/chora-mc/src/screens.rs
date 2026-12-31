@@ -368,7 +368,7 @@ impl Mc {
             return;
         };
         self.chat.keys = false;
-        if let Err(err) = self.show(&page, true) {
+        if let Err(err) = self.go_to(&page) {
             crate::log::log_warn!("{page}: {}", err.message);
         }
     }

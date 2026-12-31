@@ -157,7 +157,12 @@ impl Mc {
             return;
         }
         let back = self.after(name);
-        if let Err(err) = self.show(&back, keyboard) {
+        let shown = if keyboard {
+            self.go_to(&back)
+        } else {
+            self.show(&back, false)
+        };
+        if let Err(err) = shown {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", back, err.message));
         }
     }
@@ -348,7 +353,7 @@ impl Mc {
             .then(|| self.order().get((at / line) as usize).cloned())
             .flatten();
         if let Some(name) = name
-            && let Err(err) = self.show(&name, true)
+            && let Err(err) = self.go_to(&name)
         {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
         }

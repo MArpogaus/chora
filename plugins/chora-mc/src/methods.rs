@@ -522,7 +522,7 @@ impl Mc {
         let back = std::iter::from_fn(|| trail.pop()).find(known);
         let first = Some(self.settings.value.default_scene.clone()).filter(known);
         if let Some(name) = back.or(first)
-            && let Err(err) = self.show(&name, true)
+            && let Err(err) = self.go_to(&name)
         {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
         }

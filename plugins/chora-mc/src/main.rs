@@ -351,6 +351,8 @@ struct Mc {
     dialogs: HashMap<String, String>,
     /// The dialogs that are larger than their page and fill it.
     large: BTreeSet<String>,
+    /// The dialogs that the person left for the window that opened them.
+    behind: BTreeSet<String>,
     /// The pages that stand over the regions (see [`over`]).
     over: BTreeSet<String>,
     /// The windows that have the full screen (see [`fullscreen`]).
@@ -621,6 +623,7 @@ impl Mc {
             sizes: HashMap::new(),
             dialogs: HashMap::new(),
             large: BTreeSet::new(),
+            behind: BTreeSet::new(),
             over: BTreeSet::new(),
             full: BTreeSet::new(),
             book: chora_kit::wm::Book::new(NAME, false),
