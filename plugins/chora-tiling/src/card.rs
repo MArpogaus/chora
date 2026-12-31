@@ -97,10 +97,11 @@ impl Card {
         self.at = if same == [true; 2] {
             let middle = [0, 1].map(|i| size()[i].mul_add(self.zoom / 2.0, self.at[i]));
             let [x, y] = self.pointer.unwrap_or(middle);
-            let from = [self.at[0] - left, self.at[1]];
-            let sizes = [size(), [wide, full[1]]];
-            let [x, y] = zoom::held(from, [self.zoom, zoom], [x - left, y], sizes);
-            [x + left, y]
+            let [left, top] = [left + keys::EDGE * zoom, keys::BAR_CLEARANCE * zoom];
+            let from = [self.at[0] - left, self.at[1] - top];
+            let sizes = [size(), [wide - 2.0 * keys::EDGE * zoom, full[1] - top]];
+            let [x, y] = zoom::held(from, [self.zoom, zoom], [x - left, y - top], sizes);
+            [x + left, y + top]
         } else {
             let [x, y] = keys::origin([wide / zoom, room[1]], size());
             [x.mul_add(zoom, left), y * zoom]
