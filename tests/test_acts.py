@@ -168,6 +168,19 @@ class I3(unittest.TestCase):
         state = snap().states["xp"] | {"windows": [window("s1", shown=False)]}
         self.assertTrue(breaches("I3", snap(), snap(states={"xp": state})))
 
+    def test_focus_on_a_window_that_the_screen_shows(self):
+        """The construct calls a small pane at the side not shown, and one that fills the screen on the way into it."""
+        state = snap().states["xp"] | {"windows": [window("s1", shown=False)]}
+        screens = [{"name": "HEADLESS-1", "size": [1280, 800]}, {"name": "VIRTUAL-1", "size": [1280, 800], "virtual": True}]
+        for name, rect, seen in [
+            ("HEADLESS-1", [1200, 10, 400, 200], True),
+            ("HEADLESS-1", [1276, 10, 400, 200], False),
+            ("VIRTUAL-1", [100, 10, 400, 200], False),
+        ]:
+            node = surface("s1", "xp", focused=True) | {"rects": {name: rect}}
+            found = breaches("I3", snap(), snap(states={"xp": state}, nodes=[node], outputs=screens))
+            self.assertEqual(found == [], seen, f"{rect} on {name}")
+
     def test_focus_on_a_node_of_another_client(self):
         nodes = [
             surface("s1", "xp"),

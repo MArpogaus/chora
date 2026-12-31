@@ -34,6 +34,13 @@ class WalkTest(unittest.TestCase):
         self.assertFalse(walk.in_reach([-380, 10, 400, 200], [1280, 800]))
         self.assertFalse(walk.in_reach([100, 795, 400, 200], [1280, 800]))
 
+    def test_the_chat_has_the_keyboard_and_no_node(self):
+        wide = walk.harness.Snapshot(states={"construct": {}}, nodes=[], toplevels=set(), colours={}, wallpaper=set(), clients=set())
+        one = mock.Mock(look="construct")
+        self.assertEqual(walk.Walk.keyboard(one, wide), ["nobody has the keyboard"])
+        wide.nodes.append({"id": "hud-chat"})
+        self.assertEqual(walk.Walk.keyboard(one, wide), [])
+
     def test_only_the_steps_that_make_the_red_stay(self):
         def play(_look, steps, _wanted):
             names = [step[0] for step in steps]
