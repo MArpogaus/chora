@@ -56,7 +56,8 @@ impl Tiling {
         self.settle(changes)?;
         self.float_dialog(event);
         if let Some(late) = self.bring_home(event).filter(|_| in_use) {
-            self.wm.waits(&late);
+            let process = Created::of(event).and_then(|new| new.pid);
+            self.wm.waits(&late, process);
             if lost {
                 self.focus.lose();
             }

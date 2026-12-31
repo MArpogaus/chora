@@ -91,6 +91,36 @@ fn a_second_window_of_a_late_program_leaves_the_keyboard_too() {
     }
 }
 
+/// Milan went to the first dialog of a late program and closed it: the
+/// keyboard went to the program that they had typed in before, and the next
+/// words with it. Another late program goes on waiting.
+#[test]
+fn who_goes_to_a_late_program_stays_in_it_as_a_window_closes() {
+    for (tag, parent) in [("late-kin", None), ("late-kin-dialog", Some("s2"))] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, tag);
+        open_with(&core, &mut tiling, "s1", &json!({"pid": 1}));
+        let typing = json!({"event": "focus.changed", "surface": "s1"});
+        tell(&mut tiling, typing);
+        started(&mut tiling, LATE);
+        open_with(&core, &mut tiling, "s2", &json!({"token": "t", "pid": 2}));
+        let second = json!({"pid": 2, "parent": parent});
+        open_with(&core, &mut tiling, "s3", &second);
+        open_with(&core, &mut tiling, "s4", &json!({"pid": 2}));
+        started(&mut tiling, LATE);
+        open_with(&core, &mut tiling, "s5", &json!({"token": "t", "pid": 5}));
+        assert_eq!(tiling.wm.focused(), Some("s1"), "{tag}: all wait");
+        tiling.wm.focus("s3");
+        let mut left = vec!["s3"];
+        for next in ["s2", "s4", "s1", "s5"] {
+            let gone = json!({"event": "surface.destroyed", "surface": left.pop()});
+            tell(&mut tiling, gone);
+            assert_eq!(tiling.wm.focused(), Some(next), "{tag}");
+            left.push(next);
+        }
+    }
+}
+
 /// Inkscape shows a picture for half a second, closes it and opens its
 /// window with the same token. The person had gone on to another tag: the
 /// window opens on the tag of the start, and the word goes on.
