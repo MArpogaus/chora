@@ -22,13 +22,6 @@ pub(crate) enum Named {
 }
 
 impl Mc {
-    /// The focus after a window of mc goes: the window of the scene that
-    /// shows, unless it went; else the page takes the keyboard.
-    fn focus_without(&self, gone: &str) -> Option<String> {
-        let name = self.current.as_ref()?;
-        self.windows.get(name).filter(|w| *w != gone).cloned()
-    }
-
     /// An event of the life of a window: the book decides which windows
     /// are mc's, and mc settles what it proposes. A window that the person
     /// asked for takes the keyboard also from the field of the chat, which
@@ -407,9 +400,8 @@ impl Mc {
             {
                 self.toggled.insert(region, false);
             }
-            let next = self.focus_without(surface);
-            if let Some(next) = self.focus.after(surface, &Why::Destroyed, next) {
-                self.focus(next)?;
+            if (self.focus.after(surface, &Why::Destroyed, None)).is_some() {
+                self.keys_to_scene()?;
             }
             return self.render();
         }

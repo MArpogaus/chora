@@ -314,6 +314,11 @@ sway, foot, grim, jq and pgrep.
 tests/xp.sh target/debug
 ```
 
+Two programs look for faults that no step names, for hours and never in
+CI: `tests/soak.py LOOK` does random acts of a person and measures what
+grows, and `tests/walk.py LOOK` does random changes of the screens,
+restarts and locks, and shrinks what it finds to the fewest steps.
+
 `tests/agent.sh` checks the agent interface: grants, captures, input
 injection, screencopy, views, assets, reserves, programs and the MCP tools
 through `tests/mcp-client.py`. It needs swaylock and python3 in addition.

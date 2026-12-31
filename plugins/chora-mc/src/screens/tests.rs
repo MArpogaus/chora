@@ -715,3 +715,57 @@ fn a_program_that_ends_gives_the_keys_back_to_the_window_before_it() {
         assert_eq!(has, letter_before, "{tag}: {:?}", mc.focus.surface);
     }
 }
+
+/// After a crash of mc the terminal of one screen came back on the other,
+/// and the first one showed another page: every screen shows again what it
+/// showed, and the person goes on where they were.
+#[test]
+fn a_restart_shows_each_screen_its_page_again() {
+    for used in ["test", "side"] {
+        let (mut first, core, desk) = two(&format!("again-{used}"));
+        for (id, screen) in [
+            ("s1", "test"),
+            ("s2", "side"),
+            ("s3", "side"),
+            ("s4", "test"),
+        ] {
+            desk.uses(screen);
+            opens(&mut first, &core, id);
+        }
+        let on = |mc: &Mc, id: &str| {
+            let page = mc.windows.iter().find(|(_, s)| *s == id).unwrap().0;
+            mc.screen_of(page)
+        };
+        let seen = ["s1", "s2", "s3", "s4"].map(|id| on(&first, id));
+        let want = [None, None, Some("side".into()), Some("test".into())];
+        assert_eq!(seen, want, "before");
+        let held = if used == "test" { "s4" } else { "s3" };
+        desk.uses(used);
+        let focus = first.focus.to(Some(held.into()));
+        first.apply(vec![focus]).unwrap();
+        drop(first);
+        let mut again = testing::unbuilt_on(&core, &format!("again-{used}-2"), [1280, 800]);
+        again.manage_windows = true;
+        again.start(Vec::new()).unwrap();
+        assert_eq!(["s1", "s2", "s3", "s4"].map(|id| on(&again, id)), want);
+        let hand = again.output.as_ref().map(|o| o.name.as_str());
+        assert_eq!(hand, Some(used), "the screen in use");
+        assert_eq!(focused(&core).as_deref(), Some(held));
+    }
+}
+
+/// A page without a program shows again too, and has the keys.
+#[test]
+fn a_restart_shows_the_page_in_front_of_a_hidden_program() {
+    let (mut first, core, desk) = two("again-page");
+    opens(&mut first, &core, "s1");
+    first.show("agents", true).unwrap();
+    let before = pages(&first).map(|page| page.map(str::to_owned));
+    drop(first);
+    desk.uses("test");
+    let mut again = testing::unbuilt_on(&core, "again-page-2", [1280, 800]);
+    again.manage_windows = true;
+    again.start(Vec::new()).unwrap();
+    assert_eq!(pages(&again).map(|page| page.map(str::to_owned)), before);
+    assert_eq!(focused(&core), Some(page_id("agents")), "it has the keys");
+}

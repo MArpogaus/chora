@@ -94,6 +94,9 @@ impl Construct {
         self.after_the_splash(surface)?;
         self.walk_gets_keys_after(surface)?;
         self.overview_follows()?;
+        if owned && self.window_in_use().is_none() {
+            self.strip_stays()?;
+        }
         self.list_follows()
     }
 
@@ -611,6 +614,20 @@ pub(crate) mod tests {
             let there = if goes { "s2" } else { "s1" };
             assert_eq!(construct.inside().as_deref(), Some(there), "{asks} {list}");
         }
+    }
+
+    /// A pane that the person sees from behind is not drawn, and the list
+    /// of the windows said that it shows: nothing told where it is.
+    #[test]
+    fn the_list_tells_a_window_that_is_seen_from_behind() {
+        let core = FakeCore::start().selecting();
+        let mut construct = flavor(&core, "from-behind");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        let shown = |c: &mut Construct| c.windows().unwrap()[0].pane;
+        assert_eq!(shown(&mut construct), "shown");
+        construct.panes[0].yaw += std::f64::consts::PI;
+        assert_eq!(shown(&mut construct), "aside");
     }
 
     /// From the fourth window of screen size on, one that a program opened

@@ -69,6 +69,8 @@ pub struct State {
     pub shown: Option<(Set, Option<String>, usize)>,
     /// The set of the walk or a pane shows until then.
     pub until: Option<Instant>,
+    /// The set of the walk shows also after that: see `strip_stays`.
+    pub stays: bool,
     /// The pointer rests in the bottom of the output.
     pub low: bool,
     /// Whether the camera was in a pane at the last look.

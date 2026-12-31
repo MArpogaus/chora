@@ -630,11 +630,11 @@ mod tests {
         let writes = |xp: &mut Wm, windows: usize| {
             xp.windows.truncate(windows);
             xp.tell_parts();
-            xp.written.len()
+            xp.written.windows.len()
         };
         mapped(&core.model(), "s1");
         xp.event(created("s1", None)).unwrap();
-        assert_eq!([writes(&mut xp, 1), writes(&mut xp, 0)], [2, 1]);
+        assert_eq!([writes(&mut xp, 1), writes(&mut xp, 0)], [1, 0]);
     }
 
     /// A screen that goes between the crash and the start takes no window

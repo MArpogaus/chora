@@ -240,10 +240,11 @@ fn ended_pid() -> u32 {
 }
 
 /// rmsr2-1 (a): the user closed the window of the terminal scene and its
-/// app ended; after a restart of mc the terminal scene, the default
-/// scene, starts its app on the show of `start`, as it would on a show
-/// before the restart. Before, the closed window still counted as one
-/// that waits for its scene, and the scene showed empty.
+/// app ended; after a restart of mc a show of the terminal scene starts its
+/// app, as it would before the restart. Before, the closed window still
+/// counted as one that waits for its scene, and the scene showed empty. The
+/// restart itself shows the page that showed, not the default scene, and
+/// starts no app that nobody asked for.
 #[test]
 fn a_restart_starts_the_app_of_a_scene_whose_window_the_user_closed() {
     let (mut first, core) = with_terminal("restart-closed");
@@ -255,10 +256,12 @@ fn a_restart_starts_the_app_of_a_scene_whose_window_the_user_closed() {
     mc.settings.value.default_scene = "terminal".into();
     let log = core.record(|method, _| (method == "activation.token").then(String::new));
     mc.start(Vec::new()).unwrap();
-    assert_eq!(mc.current.as_deref(), Some("terminal"));
+    assert_eq!(mc.current.as_deref(), Some("agenda"), "as before");
+    assert!(log.lock().unwrap().is_empty(), "nobody asked for it");
+    mc.show("terminal", true).unwrap();
     assert!(
         !log.lock().unwrap().is_empty(),
-        "the default terminal scene starts its app"
+        "the terminal scene starts its app"
     );
 }
 
@@ -459,4 +462,21 @@ fn a_clicked_link_turns_to_the_page_of_the_browser() {
         let model = model.lock().unwrap();
         assert_eq!(model.scene.focused_surface(), Some(there), "{tag}");
     }
+}
+
+/// After a restart of mc the column had no word for the microphone and no
+/// helper until the voice agent said something: nobody could mute it there.
+#[test]
+fn a_restart_asks_the_voice_agent_for_its_state() {
+    let core = FakeCore::start().selecting();
+    core.outputs(serde_json::json!([chora_kit::testing::output("test")]));
+    let agents = serde_json::json!([{"name": "atlas", "state": "working", "task": "Tidy up"}]);
+    let state = serde_json::json!({"state": "listening", "agents": agents,
+        "muted": {"mic": false, "speaker": false}});
+    core.answer_with("state", state);
+    let mut mc = restarted(&core, "restart-voice");
+    mc.start(Vec::new()).unwrap();
+    assert_eq!(mc.mic, crate::mic::Mic::On);
+    let names: Vec<&str> = mc.agents.iter().map(|agent| agent.name.as_str()).collect();
+    assert_eq!(names, ["atlas"]);
 }

@@ -8,6 +8,7 @@
 
 ### Feat
 
+- **core**: the event `session.lock` and the method `session.state` tell a plugin that the session is locked; a client socket and a confined connection learn nothing
 - **mc**: default keys changed: Super+a opens the chat (was the agenda), Super+Return goes to the terminal scene (was the drawer), Super+Home goes to the agenda (R4, 89807480)
 - **tiling**: the bar has a 1 px hairline and radius 10, like the rest of the look (ti-21, bbb105ba)
 - **tiling**: notices go through chora-notify, not mako (f4e03e75)
@@ -16,6 +17,7 @@
 
 ### Fix
 
+- **security**: at a locked screen the voice agent hears nothing and does nothing; a question of a helper waits until the unlock
 - **security**: refuse an XDG_RUNTIME_DIR that another user owns or that
 group or other can write: chora opens no socket and no plugin writes
 shaders, icon copies or caches there; chora prints the reason and the

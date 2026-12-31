@@ -261,7 +261,7 @@ impl Mc {
     /// After the removal: it detaches the kept windows, and those
     /// events would adopt them a second time.
     pub(crate) fn start(&mut self, methods: Vec<ExportMethod>) -> Result<(), ClientError> {
-        self.helper.ask(&mut self.rt.conn);
+        let voice = self.helper.asked(&mut self.rt.conn);
         self.output = self.rt.outputs()?.into_iter().next();
         self.first_screens()?;
         let kept: Vec<Value> = self
@@ -271,6 +271,8 @@ impl Mc {
         let surfaces: Vec<Value> =
             (self.rt.conn).call("scene.query", Query::new("kind:surface"))?;
         self.restore_apps(&kept, &surfaces);
+        let before = crate::screens::before(&kept, &surfaces);
+        let held = (self.rt.conn.focused_surface()?).map(|node| node.id);
         let old = kept
             .iter()
             .filter_map(|n| n["id"].as_str())
@@ -287,9 +289,14 @@ impl Mc {
         self.build()?;
         self.grab_claimed()?;
         self.grab_swallowed()?;
+        if let Some(voice) = voice {
+            self.voice_answers(&voice)?;
+        }
         let first = self.order().into_iter().next();
         let default = Some(self.settings.value.default_scene.clone())
             .filter(|v| self.scenes.contains_key(v))
+            .filter(|v| before.is_empty() || !self.starts_program(v))
+            .or_else(|| (!before.is_empty()).then(|| self.free_page())?)
             .or(first);
         if let Some(name) = default
             && let Err(err) = self.show(&name, false)
@@ -305,7 +312,8 @@ impl Mc {
             .call("scene.query", Query::new("kind:surface"))?;
         let adopted = self.adopt_free(&free);
         self.starting.retain(|token, _| !token.starts_with(KEPT));
-        adopted
+        adopted?;
+        self.show_again(&before, held)
     }
 
     /// The meta of the group of scene `name` that a restart reads back:

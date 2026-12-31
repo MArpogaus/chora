@@ -462,7 +462,8 @@ cell_remote_back() {
 }
 
 click_at() {
-    move_to "$1" "$2"
+    local step
+    for step in 8 4 0; do move_to "$(($1 - step))" "$2"; done
     sleep 0.4
     echo '[{"button": {"state": "pressed"}}, {"button": {"state": "released"}}]' |
         ctl inject >/dev/null || fail "inject click"

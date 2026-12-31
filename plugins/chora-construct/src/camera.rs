@@ -398,7 +398,11 @@ impl Construct {
     /// A walk key went up.
     pub(crate) fn stride_release(&mut self, key: &str) {
         if let Some(stride) = self.stride.as_mut().filter(|s| s.key == key) {
-            stride.release(chora_kit::clock::now());
+            let now = chora_kit::clock::now();
+            stride.release(now);
+            if stride.walks(now) {
+                self.strip_goes();
+            }
         }
     }
 

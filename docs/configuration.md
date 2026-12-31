@@ -655,6 +655,8 @@ without a program, the keyboard goes back to the window on another screen that
 had it before. When a screen goes, its page stays in the list and
 its program runs on, and the screen shows the page again as it comes back.
 While the main screen is away, the column stands on another one.
+After a restart of mc, as after a crash, each screen shows its page again and
+the window in use has the keyboard.
 
 A scene of `chora-mc` is not a view of D35. It is a YAML file
 `NAME.yaml` in `$XDG_CONFIG_HOME/chora/mc/scenes/`: a grid of panels, each
@@ -1471,7 +1473,7 @@ windows of the other flavor.
 | `settings.toggle` | none; shows or hides the settings of every look on a glass card, as the key `settings` does, and answers `shown` |
 | `help.toggle` | none; shows or hides the help panel, as the key `help` does, and answers `shown` |
 | `clock.step` | `ms`, and optionally `hold` for a take of several recordings: stops the clock of the glide and the wobble at that time of a recording, and draws one frame; `null` lets it run again; privileged; `choractl record` calls it (see [Recording](api.md#recording)) |
-| `window.list` | none; answers all `windows` with `name`, `surface`, `owner` and `pane`: `shown`, `behind`, `far`, `aside`, `covered` or `none` |
+| `window.list` | none; answers all `windows` with `name`, `surface`, `owner` and `pane`: `shown`, `behind`, `far`, `aside` (also when only its back is ahead, which is not drawn), `covered` or `none` |
 | `window.show` | `name`, a label or a surface of `window.list`: flies to the pane of the window; a window without a pane becomes one first |
 | `window.give` | privileged. `surface`, and `to`, a window manager such as tiling or mc: gives an own window to `to` (D55), and answers with its id; its pane goes |
 
@@ -1552,7 +1554,10 @@ gave the keyboard has it where its pane stands, as long as it has it,
 pane or a face of the cube, `Alt Esc Step back` and `Super F1 All keys`,
 for 3 seconds from the start of the fly-in, then as the resting chip
 in the lifted glass, so a click always finds the way out and the key
-list (co-42, co-76);
+list (co-42, co-76). The hints of the walk stay longer after a window of
+the construct closed, and after typed letters, while a pane is ahead: a
+person may mean to type into a window. They stay until the person clicks,
+walks with an arrow or a held key, or goes into a window. The other sets:
 stood back from a cube, `Ctrl Alt ← Turn left`, `Return Step in` and
 `Turn right Ctrl Alt →`, whose hints are the chips of the cube, and
 `Esc Close`; and while all windows show at once, `Return Fly in`,
@@ -1757,6 +1762,7 @@ edit `~/.config/chora/chora-voice.yaml` and restart the agent.
 The focused pane is the one that the camera flew into, else the one
 where the pointer last pressed or let go, else the pane ahead. It shows
 clear, without the fog of its distance, with an accent hairline and a soft glow under it.
+Round the pane ahead, which has no keyboard, the hairline is quieter.
 
 The glow of the panels is one shader, `glass.frag`. When the watchdog
 takes the shaders (`effects.dropped`), the panels and their labels stay,
@@ -2237,7 +2243,10 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   beside tiling. It reads the outputs again when `chora-tiling` tells with
   `SIGUSR1` that one came or went, and every 30 seconds, and starts
   waybar again when the left-out ones changed. Without jq it ends with
-  an error.
+  an error. `chora-tiling` looks 4 seconds after a screen came whether waybar
+  has a panel there, or once waybar ran for 10 seconds; without one it sends
+  `SIGRTMIN+6` to `waybar.sh`, which ends that waybar and starts the next,
+  once for each screen that comes. A panel that does not run stays away.
 - **The theme**: `appearance.dark` of the [System settings](#system-settings)
   picks the palette: `true` Ink, `false` Paper. Unset, the default, the look
   asks the desktop for its colour scheme (`org.freedesktop.appearance`

@@ -407,7 +407,7 @@ pub struct Wm {
     /// show again.
     kept: HashMap<String, restart::KeptWindow>,
     /// The model as the nodes have it, for the instance after a crash.
-    written: Vec<Command>,
+    written: restart::Model,
     /// Which surfaces are xp's windows, and where they came from
     /// (`kit::wm::book`).
     book: chora_kit::wm::Book,

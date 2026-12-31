@@ -1352,9 +1352,7 @@ impl Mc {
             }
         }
         if user && !new && surface.is_some() && self.focus.surface == surface {
-            let page = self.current.as_ref();
-            let window = page.and_then(|page| self.windows.get(page)).cloned();
-            self.focus(window)?;
+            self.keys_to_scene()?;
         }
         self.render()?;
         if matches!(region, Region::Left | Region::Right) {
