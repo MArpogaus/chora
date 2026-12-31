@@ -508,7 +508,7 @@ pub fn release_settings<S: crate::settings::Settings>(name: &str, default: &'sta
         .join("../../tests/configs/0.9.0-rc.3")
         .join(name);
     let text = std::fs::read_to_string(&path).unwrap();
-    let all: Value = serde_saphyr::from_str(&text).unwrap();
+    let all = crate::settings::value_of(&text).unwrap();
     let dir = TempDir::new("release");
     for (key, value) in all.as_object().unwrap() {
         let alone = dir.path().join(name);

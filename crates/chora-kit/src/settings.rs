@@ -453,7 +453,7 @@ fn settings_of<S: Settings>(text: &str, default: &str) -> Result<S, String> {
 }
 
 /// The YAML of the text of a file.
-fn value_of(text: &str) -> Result<Value, String> {
+pub(crate) fn value_of(text: &str) -> Result<Value, String> {
     serde_saphyr::from_str_with_options(text, options()).map_err(|e| e.to_string())
 }
 
