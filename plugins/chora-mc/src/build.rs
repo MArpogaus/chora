@@ -5,8 +5,8 @@ use crate::screens::side_root;
 use super::{
     BTreeMap, CLOCK, ClientError, Command, Easing, FADE, HEAD, Layout, Mc, NAME, NodeKind, PARKED,
     Panel, PropsUpdate, REGIONS, ROOT, Scene, Style, THEME_FADE, TICK, Type, VOLUME, Value, WAIT,
-    create, fonts, manage, page_id, pane_tag, panel_id, panels_id, region, regions_on_top,
-    scene_id, translate, volume_wait, wait,
+    create, fonts, manage, page_id, panel_id, panels_id, region, regions_on_top, scene_id,
+    translate, volume_wait, wait,
 };
 
 impl Mc {
@@ -94,7 +94,7 @@ impl Mc {
         let [x, y] = output.position.map(f64::from);
         let work = self.work_area([x, y, w, h]);
         let id = self.root_of(output);
-        let tag = (id == NAME).then(|| pane_tag(self.main_page().map(String::as_str)));
+        let page = self.page_on(&output.name).map(String::as_str);
         create(
             &id,
             NodeKind::Group,
@@ -103,7 +103,7 @@ impl Mc {
                 transform: Some(translate(x, y)),
                 claim: self.manage_windows.then_some(Some(work)),
                 size: Some([w, h]),
-                meta: tag,
+                meta: Some(self.root_meta(output, page)),
                 order: Some(Order::Background),
                 ..PropsUpdate::default()
             },

@@ -655,6 +655,8 @@ without a program, the keyboard goes back to the window on another screen that
 had it before. When a screen goes, its page stays in the list and
 its program runs on, and the screen shows the page again as it comes back.
 While the main screen is away, the column stands on another one.
+After a restart of mc, as after a crash, each screen shows its page again and
+the window in use has the keyboard.
 
 A scene of `chora-mc` is not a view of D35. It is a YAML file
 `NAME.yaml` in `$XDG_CONFIG_HOME/chora/mc/scenes/`: a grid of panels, each
