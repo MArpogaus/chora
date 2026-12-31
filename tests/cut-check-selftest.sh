@@ -114,6 +114,9 @@ printf '#[cfg(test)]\nmod tests {\n    use chora_kit::wm::lone;\n}\n' >>"$work/p
 run && fail "a use in a test counts as a user"
 printf 'fn f() { chora_kit::wm::lone::go(); }\n' >"$work/plugins/beta/src/more.rs"
 run || fail "a module with two users blocks: $(cat "$work/out")"
+echo 'pub use lone::Lone;' >>"$work/crates/chora-kit/src/wm/mod.rs"
+printf 'struct S(chora_kit::wm::Lone<u8>);\n' >"$work/plugins/beta/src/more.rs"
+run || fail "a module with two users, one by its only name, blocks: $(cat "$work/out")"
 rm -r "$work/crates/chora-kit/src/wm" "$work"/plugins/*/src/kit.rs "$work/plugins/beta/src/more.rs"
 
 printf 'pub mod ask;\npub mod wm;\n' >"$work/crates/chora-kit/src/lib.rs"

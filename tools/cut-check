@@ -154,7 +154,7 @@ def check_share(root, crates):
     text = (folder / "mod.rs").read_text()
     users = {module: set() for module in re.findall(r"^pub mod (\w+);", text, re.M)}
     home = {module: module for module in users}
-    for module, names in re.findall(r"^pub use (\w+)::\{([^}]*)\};", text, re.M):
+    for module, names in re.findall(r"^pub use (\w+)::\{?([\w\s,]+)\}?;", text, re.M):
         home.update((name.strip(), module) for name in names.split(","))
     for crate in crates:
         for f in own_files(root, crates, crate)[0]:
