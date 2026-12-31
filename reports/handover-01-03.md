@@ -31,6 +31,7 @@ Start with **tiling**: it has the shared window code and the most rounds of user
   (tried with chora from source, 6 of 6 right; Arch has it).
 - Typing before the window of a slow program (browser, office) is there: the letters land in the old one. Wait for the window.
 - A file manager, an editor with a window and an agenda are not in the package: install them by hand.
+- Lock the screen: `Super+Shift+Escape` in every look. `Win+L` does nothing in xp; `bindings: {Super+l: lock}` in `chora-xp.yaml` makes it lock.
 - One keyboard layout for all keyboards; a change of it needs a new login.
 - Windows of GTK programs keep their own text size. xp speaks English in a German session.
 - The notice of a screenshot is gone after 6 to 10 seconds.
