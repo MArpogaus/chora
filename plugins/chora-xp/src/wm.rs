@@ -255,6 +255,8 @@ struct Drag {
     /// the time of its last move.
     speed: [f64; 2],
     moved_at: Instant,
+    /// The window was maximized at the press.
+    loose: bool,
 }
 
 /// Puts Help and Support into the entries of the switcher: first while it

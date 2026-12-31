@@ -139,3 +139,24 @@ fn the_next_window_opens_on_the_screen_of_the_last_drop() {
     wm.event(button("released", [1500.0, 200.0], None)).unwrap();
     assert_eq!(wm.home()[0], 1280);
 }
+
+/// A maximized window that a drag takes to a smaller screen is no larger
+/// than that screen; on its own screen it has its size of before.
+#[test]
+fn a_maximized_window_fits_the_smaller_screen_that_it_is_dragged_to() {
+    let (mut wm, _methods) = wm_on_fake_core("move-smaller");
+    with_a_smaller_output(&mut wm);
+    let mut drop_at = |x: f64| {
+        wm.windows.clear();
+        own_frame(&mut wm, "s1", [10, 10], [1200, 700]);
+        wm.toggle_maximize("s1");
+        wm.client_drag(Some("s1"), PressState::Pressed, [640.0, 10.0], None);
+        wm.event(moved([x, 60.0])).unwrap();
+        wm.event(button("released", [x, 60.0], None)).unwrap();
+        wm.windows[0].rect()
+    };
+    assert_eq!(drop_at(660.0)[2..], [1200, 700]);
+    let area = [1280, 0, 800, 600];
+    let frame = drop_at(1600.0);
+    assert_eq!(crate::window::inside(frame, area), frame, "in {area:?}");
+}

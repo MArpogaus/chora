@@ -124,6 +124,7 @@ impl Wm {
                 last: position,
                 speed: [0.0; 2],
                 moved_at: clock::now(),
+                loose: false,
             });
             self.start_wobble(surface, position);
             return self.shut_surfaces();
@@ -278,6 +279,9 @@ impl Wm {
             self.pointer_output = Some(output);
             if let Some(commands) = self.drop_on_far_output(&drag, point) {
                 return commands;
+            }
+            if drag.loose {
+                return self.fit_loose(&drag.surface, point);
             }
         }
         if let Some(group) = self
