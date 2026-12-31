@@ -463,3 +463,20 @@ fn a_clicked_link_turns_to_the_page_of_the_browser() {
         assert_eq!(model.scene.focused_surface(), Some(there), "{tag}");
     }
 }
+
+/// After a restart of mc the column had no word for the microphone and no
+/// helper until the voice agent said something: nobody could mute it there.
+#[test]
+fn a_restart_asks_the_voice_agent_for_its_state() {
+    let core = FakeCore::start().selecting();
+    core.outputs(serde_json::json!([chora_kit::testing::output("test")]));
+    let agents = serde_json::json!([{"name": "atlas", "state": "working", "task": "Tidy up"}]);
+    let state = serde_json::json!({"state": "listening", "agents": agents,
+        "muted": {"mic": false, "speaker": false}});
+    core.answer_with("state", state);
+    let mut mc = restarted(&core, "restart-voice");
+    mc.start(Vec::new()).unwrap();
+    assert_eq!(mc.mic, crate::mic::Mic::On);
+    let names: Vec<&str> = mc.agents.iter().map(|agent| agent.name.as_str()).collect();
+    assert_eq!(names, ["atlas"]);
+}

@@ -165,14 +165,17 @@ impl Helper {
     /// for a look that starts after voice or hears voice connect (rw-4).
     /// Without an answer in time the machine stays. True when it seeded.
     pub fn ask(&mut self, conn: &mut Conn) -> bool {
+        self.asked(conn).is_some()
+    }
+
+    /// Does as [`Self::ask`], and returns the answer for a look that shows
+    /// more of it: its `agents` and `muted`.
+    pub fn asked(&mut self, conn: &mut Conn) -> Option<Value> {
         let call = json!({"client": "voice", "method": "state", "params": {}});
-        match conn.call_within::<_, Value>("methods.call", call, ASK_WAIT) {
-            Ok(answer) if answer["state"].is_string() => {
-                self.seed(&answer);
-                true
-            }
-            _ => false,
-        }
+        let answer = conn.call_within::<_, Value>("methods.call", call, ASK_WAIT);
+        let answer = answer.ok().filter(|answer| answer["state"].is_string())?;
+        self.seed(&answer);
+        Some(answer)
     }
 
     /// Hears an event as [`Self::hear`] does, and asks voice for its

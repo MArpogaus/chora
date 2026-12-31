@@ -113,6 +113,18 @@ impl Mc {
         Ok(())
     }
 
+    /// The answer of the voice agent as mc starts: the column shows its
+    /// helpers and the word of the microphone, as after its events.
+    pub(crate) fn voice_answers(&mut self, answer: &Value) -> Result<(), ClientError> {
+        let named = |agent: &&Value| agent["name"].as_str().is_some_and(|name| !name.is_empty());
+        let agents = answer["agents"].as_array().into_iter().flatten();
+        let own = json!({"state": answer["state"], "muted": answer["muted"]});
+        for data in agents.filter(named).chain([&own]) {
+            self.follow("voice.state", VOICE, data.clone())?;
+        }
+        Ok(())
+    }
+
     /// `voice.confirm`: a question keeps a place in the margin column for
     /// the card of the HUD host until it ends, and a hidden column shows
     /// for it. The host waits for the place, so mc tells it also when the
