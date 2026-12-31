@@ -366,8 +366,9 @@ impl Construct {
             Event::SurfaceRequested {
                 surface,
                 request: request @ (SurfaceRequest::Fullscreen | SurfaceRequest::Unfullscreen),
+                output,
                 ..
-            } => self.full_screen(&surface, request == SurfaceRequest::Fullscreen),
+            } => self.fills(&surface, request == SurfaceRequest::Fullscreen, output),
             Event::EffectsDropped { client } if client == NAME => self.shaders_gone(),
             Event::LayersDropped { nodes, .. } => {
                 if !nodes.is_empty() {
