@@ -10,3 +10,6 @@
 | input | French digit keys: 76 of 94 bindings of tiling reach | a keymap design |
 | agents-api | A client can move a window of tiling for a second; can take the node id of another plugin | needs a rule for node ids |
 | desk | The own words of xp stay English in a German session: 330 texts, 27 files | wish, the owner decides |
+| faults | Without any font tiling, mc and construct show empty boxes; xp brings its own | a broken installation; the package recommends five font packages |
+| mc | The program list shows nine rows and no sign of more, an empty box when nothing is found; the agenda is read only | wishes, the owner decides |
+| mc | A muted microphone holds over a restart of the agent, not over a logout | the owner's question on the voice agent |

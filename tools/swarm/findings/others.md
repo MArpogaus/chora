@@ -65,11 +65,17 @@ Users, both rounds "not yet": Beatrix (tiling) for E and D; Rolf (xp) for A, B, 
 | mc | words lost after a film on the other screen; page called Soffice | group 10 |
 | construct | from the fourth big window on, a window that a program opens gets no pane | decided: it always gets one, swarm/construct-3 |
 | CI | gate cube red once in 592b5b791: a step of the walk moved the goal of the step in | fb9cd14b8, group 10 |
+| faults | G3: notice server and assistant stay away after 5 quick crashes; G4 (xp) and G5 (mc): after a restart windows or pages stand on another screen; G6, G7, F11 (construct): a restart takes windows out of the room; G8: a full disk makes a setting do nothing without a word | session, xp, mc, construct, rest |
+| xp | all six points of Rolf and Ben | done, swarm/xp-2, group 11 |
+| session | 1,600 sentences of the docs tried, 130 false, corrected; a list of programs that break a true sentence, worst: the log of the voice agent holds the arguments of an answer "always" | group 11; services, mc |
+| mc | the core told a resting pointer its place 60 times a second | swarm/mc-2, waits for one more test |
+| tiling | Writer floats over the whole desk; password windows become tiles | swarm/tiling-2: a window of a fixed size floats, no list of names |
 | performance | tiling at rest 9.7 to 4.4 % of a processor, xp 16680 to 139 frames in 5 minutes; nothing dearer | 592b5b791 next |
 
 Users: Jon (tiling, from GNOME) not yet: Files did not open (the container is root), Ctrl+V of a screenshot (repaired). Rolf (xp) not yet:
 buttons on program title bars. Ben (xp, two screens) not yet: windows back after the cable. Paul (mc) closer to yes: words lost (repaired),
-"Listening" from the first minute, settings kept overnight (test set-up). Hanna (construct) not yet: the letter that never came back.
+"Listening" from the first minute, settings kept overnight (test set-up). Hanna (construct) not yet: the letter that never came back. Vera (mc, no computer person) not yet: no way to write in the agenda, open a
+photo or read mail; a dead click in the program list (fuzzel); wants to be told which key "Super" is.
 
 For the hand-over (ipc, install): copy `~/.config/chora` before the update; an own copy of the flavor moves away; mako away if only for chora;
 an own `confirm` list hides new questions; a save drops comments; the way back to rc.3 works, changed keys fall to defaults.

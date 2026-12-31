@@ -14,8 +14,8 @@ notes tight. Push back on contradictions.
   menus cut at the edge of a tile, no full screen in xp and construct, a lid that closes, a stuck modifier.
 - **Swarm** (`tools/swarm/`): repair sessions for input, outputs, render, ipc, session, tiling, xp, construct, mc, services, text-size, space-two; test sessions by area.
   Tests that need the repaired code wait for it. Users 29 and 30 (Ella tiling, Marek construct): not yet; findings in `repair/tiling.md`, `repair/construct.md`.
-- dev = 568e0b2b0 (groups 1 to 8); 9 and 10 together in their gates (`hold/g10`), then 11: rest, text size, xp-2, outputs-2; for January: `tools/swarm/findings/january.md`. Package of 9f90837cf in `wt/fix/target/rpm-final`.
-- Questions left for the hand-over: hint on a cube face, the voice agent awake or asleep, the judge after 01-03.
+- dev = 568e0b2b0 (groups 1 to 8); 9 and 10 together in their gates (`hold/g10`), then 11 (`hold/g11`), 12 text size; for January: `tools/swarm/findings/january.md`. Package of 9f90837cf in `wt/fix/target/rpm-final`.
+- Questions left for the hand-over: hint on a cube face, the voice agent awake or asleep, the judge after 01-03, `docs/rig.md` (no `tools/rig` in git).
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Look with `df` before a big build. The links of
   `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
 
