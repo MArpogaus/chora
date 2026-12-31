@@ -328,3 +328,20 @@ fn the_card_shows_in_the_text_size_of_the_person() {
     assert_eq!(scale_of(&log), Some(fits));
     assert!(fits > 1.25 && fits < 1.5, "{fits}");
 }
+
+/// The open card stands in the middle of an output that has another size,
+/// in the same text size and with its mark.
+#[test]
+fn the_card_drawn_again_stands_in_an_output_of_another_size() {
+    let (mut tiling, log) = open_card("card-room");
+    tiling.card_key("Down").unwrap();
+    let marked = tiling.card.as_ref().unwrap().list.marked();
+    log.lock().unwrap().clear();
+    tiling.redraw_sheets().unwrap();
+    assert_eq!(scale_of(&log), None, "the same room: only paint");
+    let area = [0, 0, 1920, 1080];
+    tiling.wm.set_output("X", area, area);
+    tiling.redraw_sheets().unwrap();
+    assert_eq!(scale_of(&log), Some(1.0));
+    assert_eq!(tiling.card.as_ref().unwrap().list.marked(), marked);
+}

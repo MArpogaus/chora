@@ -73,6 +73,8 @@ pub struct Card {
     centred: (Vec<String>, Option<bool>),
     /// How many times its own size the card shows.
     zoom: f64,
+    /// The size of the output that it stands on, in its own units.
+    room: [f64; 2],
 }
 
 /// Parameters of `tiling.show_settings`.
@@ -506,6 +508,7 @@ impl Tiling {
             sound: None,
             check: Instant::now(),
             centred: (Vec::new(), None),
+            room: [0.0; 2],
             zoom: 1.0,
         });
         self.show_card()
@@ -518,7 +521,7 @@ impl Tiling {
             return Ok(());
         };
         if let Some(card) = self.card.as_mut() {
-            card.zoom = zoom;
+            (card.room, card.zoom) = (size, zoom);
         }
         let nodes = self.shown().map(|shown| {
             let mut nodes = draw(&format!("screen:{output}"), size, &shown);
@@ -531,10 +534,11 @@ impl Tiling {
     }
 
     /// Draws the open card again after a change of the settings: anew in
-    /// another text size, with the mark where it was.
+    /// another text size or on an output of another size, with the mark where
+    /// it was.
     pub(super) fn redraw_card(&mut self) -> Result<(), ClientError> {
-        let zoom = (self.sheet_room(keys::needs(size()))).map(|(.., zoom)| zoom);
-        if self.card.as_ref().map(|card| card.zoom) == zoom {
+        let now = (self.sheet_room(keys::needs(size()))).map(|(_, room, zoom)| (room, zoom));
+        if self.card.as_ref().map(|card| (card.room, card.zoom)) == now {
             return self.paint_card();
         }
         let Some(card) = self.card.take() else {
