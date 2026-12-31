@@ -1,0 +1,50 @@
+#!/usr/bin/python3
+"""Selftest of the walk over screens (tests/walk.py), without a session.
+
+Usage: python3 -I tests/test_walk.py [-v]
+"""
+
+import pathlib
+import random
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import walk  # noqa: E402
+
+
+class WalkTest(unittest.TestCase):
+    def test_a_seed_gives_the_same_steps_and_each_has_its_method(self):
+        first, second = ([walk.choose(rng) for _ in range(300)] for rng in (random.Random(7), random.Random(7)))
+        self.assertEqual(first, second)
+        self.assertEqual({step[0] for step in first}, set(walk.WEIGHTS))
+        for name, *numbers in first:
+            method = getattr(walk.Walk, f"do_{name}")
+            self.assertEqual(method.__code__.co_argcount, 1 + len(numbers), name)
+
+    def test_a_kind_of_red_has_no_numbers_and_no_names(self):
+        one = walk.signature(["the focused s2 is on HEADLESS-3", "code 5"])
+        other = walk.signature(["code 7", "the focused s14 is on HEADLESS-1"])
+        self.assertEqual(one, other)
+
+    def test_a_window_needs_enough_of_it_on_the_screen(self):
+        self.assertTrue(walk.in_reach([-300, 10, 400, 200], [1280, 800]))
+        self.assertFalse(walk.in_reach([-380, 10, 400, 200], [1280, 800]))
+        self.assertFalse(walk.in_reach([100, 795, 400, 200], [1280, 800]))
+
+    def test_only_the_steps_that_make_the_red_stay(self):
+        def play(_look, steps, _wanted):
+            names = [step[0] for step in steps]
+            if "off" not in names or "restart" not in names[: names.index("off")]:
+                return None
+            return names.index("off") + 1, ["red"]
+
+        steps = [[name, 0] for name in ("key", "restart", "plug", "key", "off", "open")]
+        with mock.patch.object(walk, "play", play):
+            self.assertEqual(walk.shrink("xp", steps, ["red"]), [["restart", 0], ["off", 0]])
+
+
+if __name__ == "__main__":
+    unittest.main()
