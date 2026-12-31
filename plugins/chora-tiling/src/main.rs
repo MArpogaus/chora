@@ -889,6 +889,7 @@ impl Tiling {
         let kept = self.query(&format!("owner:{NAME}"))?;
         if kept.iter().any(|n| n["id"] == NAME) {
             self.restore(&kept);
+            self.clear_kept(&kept)?;
         } else {
             let group = Command::Create {
                 id: NAME.into(),

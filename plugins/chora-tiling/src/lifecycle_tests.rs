@@ -29,6 +29,16 @@ pub(crate) fn on_kit_core(core: &FakeCore, tag: &str) -> Tiling {
     tiling
 }
 
+/// A tiling that starts on the nodes that an earlier one left on the core.
+fn on_kit_core_again(core: &FakeCore, tag: &str) -> Tiling {
+    let dir = chora_kit::testing::TempDir::new(&format!("chora-tiling-{tag}")).keep();
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut tiling = tiling_on(core.runtime(NAME), &dir, &[]);
+    tiling.start().unwrap();
+    (tiling.wm).set_output("A", [0, 0, 800, 600], [0, 0, 800, 600]);
+    tiling
+}
+
 pub(crate) fn open(core: &FakeCore, tiling: &mut Tiling, id: &str) {
     open_from(core, tiling, id, None);
 }
@@ -397,6 +407,30 @@ fn a_window_that_comes_back_after_a_crash_gets_a_new_frame() {
     ]);
     open(&core, &mut tiling, "s1");
     assert!(props(&model, "tc-s1").visible);
+}
+
+/// Walk of 12-31: tiling crashed while the key list was open. The list
+/// stayed over the windows, Escape did not reach it, and the next one was
+/// refused, as was each hint after a crash with a hint.
+#[test]
+fn a_sheet_that_was_open_at_a_crash_goes_at_the_restart() {
+    let core = FakeCore::start().selecting();
+    let model = core.model();
+    let there = |id: &str| model.lock().unwrap().scene.node(id).is_some();
+    let sheets = [crate::keys::KEYS, crate::keys::CHIP];
+    let show = |tiling: &mut Tiling| {
+        tiling.toggle_keys().unwrap();
+        tiling
+            .show_words("Super+Q does nothing here.", crate::HINT_TIME)
+            .unwrap();
+    };
+    let mut crashed = on_kit_core(&core, "crash-sheet");
+    show(&mut crashed);
+    assert!(sheets.iter().all(|id| there(id)));
+    let mut tiling = on_kit_core_again(&core, "crash-sheet-again");
+    assert!(!sheets.iter().any(|id| there(id)));
+    show(&mut tiling);
+    assert!(sheets.iter().all(|id| there(id)));
 }
 
 /// The core takes the space between two tiles as a node below both.
