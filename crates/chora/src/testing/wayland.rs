@@ -12,6 +12,7 @@ use std::{
 
 mod clipboard;
 mod input_method;
+mod screens;
 mod taskbar;
 mod trees;
 
@@ -152,8 +153,7 @@ struct App {
     /// until the core answers.
     copy_offered: Option<bool>,
     output: Option<WlOutput>,
-    /// The globals of the outputs that are there, by their number.
-    outputs: Vec<u32>,
+    screens: screens::Screens,
     scales: Option<WpFractionalScaleManagerV1>,
     seat: Option<WlSeat>,
     keyboard: Option<WlKeyboard>,
@@ -369,7 +369,7 @@ impl Wayland {
 
     /// The globals of the outputs that are there, by their number.
     pub fn outputs(&self) -> &[u32] {
-        &self.app.outputs
+        &self.app.screens.there
     }
 
     /// Asks for the preferred scale of a toplevel, which
@@ -1218,16 +1218,14 @@ impl Dispatch<WlRegistry, ()> for App {
                 version,
             } => (name, interface, version),
             wl_registry::Event::GlobalRemove { name } => {
-                app.outputs.retain(|output| *output != name);
+                app.screens.there.retain(|output| *output != name);
                 return;
             }
             _ => return,
         };
         app.interfaces.push(interface.clone());
-        if interface == "wl_output" {
-            app.outputs.push(name);
-        }
         app.tool.bind(registry, (name, &interface), qh);
+        app.screens.bind(registry, (name, &interface), qh);
         match interface.as_str() {
             "wl_compositor" => app.compositor = Some(registry.bind(name, version, qh, ())),
             "wl_subcompositor" => app.subcompositor = Some(registry.bind(name, version, qh, ())),
@@ -1831,7 +1829,6 @@ fn tempfile() -> std::fs::File {
     drop(dir);
     file
 }
-delegate_noop!(App: ignore WlSurface);
 delegate_noop!(App: WlRegion);
 delegate_noop!(App: ZwpTextInputManagerV3);
 delegate_noop!(App: ZwlrLayerShellV1);

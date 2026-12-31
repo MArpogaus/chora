@@ -208,13 +208,14 @@ impl State {
 
     /// Tests a configuration of the outputs, and applies it if `apply`.
     /// The configuration applies as a whole: after an error, nothing
-    /// changed. [`Self::outputs_configured`] announces the result.
+    /// changed. [`Self::outputs_configured`] announces the result. An output
+    /// that turns on is a new [`Output`] with the state of the old one.
     pub fn configure_outputs(
         &mut self,
         config: Vec<(Output, OutputConfig)>,
         apply: bool,
     ) -> Result<(), String> {
-        let targets = config
+        let mut targets = config
             .into_iter()
             .map(|(output, config)| target(output, config))
             .collect::<Result<Vec<_>, _>>()?;
@@ -225,13 +226,21 @@ impl State {
         if !untouched && targets.iter().all(|t| t.mode.is_none()) {
             return Err("one output must stay on".into());
         }
-        let changes = changes(&self.outputs, &targets);
         let backend = self.backend.as_mut().ok_or("no backend")?;
-        for (change, _) in &changes {
+        for (change, _) in &changes(&self.outputs, &targets) {
             change.test(backend)?;
         }
         if apply {
-            run(backend, &changes)?;
+            for target in &mut targets {
+                if target.mode.is_some() && !self.outputs.contains(&target.output) {
+                    let fresh = renewed(&target.output);
+                    backend.replace_output(&target.output, &fresh);
+                    self.output_management
+                        .replace_output(&target.output, &fresh);
+                    target.output = fresh;
+                }
+            }
+            run(backend, &changes(&self.outputs, &targets))?;
             let follow = targets.iter().all(|t| !t.named);
             for mut target in targets {
                 let old = output_area(&target.output);
@@ -561,6 +570,27 @@ fn monitor(output: &Output) -> Option<String> {
     let serial = known.serial_number;
     let told = !serial.trim().is_empty() && serial != "Unknown";
     told.then(|| format!("{} {} {serial}", known.make, known.model))
+}
+
+/// An output with the name, the monitor and the state of one that is off,
+/// for when it turns on: smithay sends the events of an output to every
+/// `wl_output` that a client bound of it and did not release, and a client
+/// that dropped its object without a word dies of an event that names it.
+fn renewed(output: &Output) -> Output {
+    let fresh = Output::new(output.name(), output.physical_properties());
+    for mode in output.modes() {
+        fresh.add_mode(mode);
+    }
+    if let Some(mode) = output.preferred_mode() {
+        fresh.set_preferred(mode);
+    }
+    fresh.change_current_state(
+        output.current_mode(),
+        Some(output.current_transform()),
+        Some(output.current_scale()),
+        Some(output.current_location()),
+    );
+    fresh
 }
 
 /// The time between two frames of the current mode.
