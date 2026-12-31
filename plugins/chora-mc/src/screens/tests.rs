@@ -693,6 +693,41 @@ fn a_full_screen_covers_no_window_in_use_on_another_screen() {
     assert_eq!(focused(&core).as_deref(), Some("s2"));
 }
 
+/// A person dragged a letter by its title to the second screen, as they had
+/// done for years, and nothing happened. It goes there with the keyboard,
+/// and its first screen shows another page. A drop on its own screen leaves
+/// it where it is.
+#[test]
+fn a_window_dragged_to_the_other_screen_goes_there() {
+    for (tag, binding) in [("drag-title", "move"), ("drag-super", "Super+BTN_LEFT")] {
+        let (mut mc, core, desk) = two(tag);
+        mc.grab_claimed().unwrap();
+        opens(&mut mc, &core, "s1");
+        let letter = mc.current.clone();
+        let drags = |mc: &mut Mc, state, position| {
+            mc.event(Event::InputButton {
+                binding: binding.into(),
+                state,
+                position,
+                output: String::new(),
+                local: position,
+                surface: Some("s1".into()),
+                grab: None,
+                injected: false,
+            })
+            .unwrap();
+        };
+        for (to, screen) in [([200.0, 200.0], 0), ([1500.0, 200.0], 1)] {
+            drags(&mut mc, PressState::Pressed, [100.0, 100.0]);
+            desk.uses(["test", "side"][screen]);
+            drags(&mut mc, PressState::Released, to);
+            assert_eq!(pages(&mc)[screen], letter.as_deref(), "{tag} {to:?}");
+            assert_ne!(pages(&mc)[1 - screen], letter.as_deref(), "{tag} {to:?}");
+            assert_eq!(focused(&core).as_deref(), Some("s1"), "{tag}");
+        }
+    }
+}
+
 /// A player that the person starts from a terminal goes to the second
 /// screen: the first one shows the terminal again, not the agenda.
 #[test]

@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chora_kit::runtime::needs_claim;
+use chora_kit::{actions::System, give::MOVE, runtime::needs_claim};
 
 use super::{
     Action, CLOCK, ClientError, Command, EVENTS, ExportMethod, HUD, Mc, NAME, PARKED, PropsUpdate,
@@ -450,15 +450,19 @@ impl Mc {
         Ok(())
     }
 
-    /// Grabs the pointer buttons and the media keys, after the build that sets
+    /// Grabs the pointer buttons, the drags of the title bars and the media
+    /// keys, after the build that sets
     /// the claim: only window managers with a claim share a pointer button
     /// (D55) and grab a media key without a grant, so mc grabs none unless
     /// it manages windows.
+    #[allow(clippy::expect_used, reason = "move is a binding of the core")]
     pub(crate) fn grab_claimed(&mut self) -> Result<(), ClientError> {
         if !self.manage_windows {
             return Ok(());
         }
-        self.grab_some(needs_claim)
+        self.grab_some(needs_claim)?;
+        let moves = MOVE.parse().expect("move is a binding");
+        self.rt.grab(moves, Action::System(System::Drag)).map(drop)
     }
 }
 
