@@ -509,6 +509,15 @@ pub fn companion(name: &str, word: &str) -> Option<u32> {
     runs(&line, word).then_some(pid)
 }
 
+/// How long ago a companion of [`companion`] wrote its pid, which it does
+/// when it starts.
+#[must_use]
+pub fn companion_age(name: &str, word: &str) -> Option<std::time::Duration> {
+    companion(name, word)?;
+    let file = runtime_dir()?.join(format!("{name}.pid"));
+    file.metadata().ok()?.modified().ok()?.elapsed().ok()
+}
+
 /// The panel and the wallpaper of the flavor as scripts: the file of the
 /// pid, the script in the flavor directory, and whether it takes the folder
 /// of the script as its argument (waybar.sh takes its folder).

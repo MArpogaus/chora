@@ -25,6 +25,7 @@ impl Tiling {
             Event::OutputChanged { output } => {
                 if !self.wm.outputs.iter().any(|o| o.name == output.name) {
                     self.meet_monitors()?;
+                    self.bar_room.watch.comes(&output.name);
                 }
                 self.take_area(output);
             }
