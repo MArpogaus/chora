@@ -165,6 +165,19 @@ echo
         self.assertIn("Cannot lock the screen", self.lines("calls")[-1])
         self.assertEqual(len(self.lines("locks")), 1)
 
+    def test_a_locker_that_dies_before_it_is_ready_gets_one_more_try(self):
+        self.fake("swaylock", SWAYLOCK.replace("\n", '\n[ -e "$FAKES/tried" ] || { touch "$FAKES/tried"; kill -BUS $$; }\n', 1))
+        self.assertEqual(self.lock(), 0, "the core is locked, and nobody asks for the password")
+        self.assertEqual(len(self.lockers()), 1)
+        self.assertEqual([line for line in self.lines("calls") if "notify-send" in line], [])
+        self.end(self.lockers()[-1], signal.SIGUSR1)
+
+    def test_a_locker_that_always_dies_is_an_error_with_a_notice(self):
+        self.fake("swaylock", "#!/bin/sh\necho try >>\"$FAKES/locks\"\nkill -BUS $$\n")
+        self.assertEqual(self.lock(), 1)
+        self.assertIn("Cannot lock the screen", self.lines("calls")[-1])
+        self.assertEqual(len(self.lines("locks")), 2)
+
     def test_the_screen_locks_without_a_runtime_directory(self):
         self.assertEqual(self.lock(XDG_RUNTIME_DIR="/nonexistent"), 0)
         self.assertEqual(len(self.lockers()), 1)
