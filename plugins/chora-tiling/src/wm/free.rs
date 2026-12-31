@@ -4,6 +4,7 @@
 //! stand in steps from the centre.
 
 use super::{Layout, NewWindow, Output, Placement, States, Window, Wm, placement};
+use crate::closer;
 
 /// How far the next floating window stands from the last one, right and
 /// down, and after how many the steps begin again.
@@ -43,15 +44,19 @@ impl Wm {
 
     /// The placement of a window that does not tile. One that floats and
     /// that nobody placed stands a step from the centre for each one that
-    /// floated on its tags before, inside the work area.
+    /// floated on its tags before, inside the work area. Its button lies
+    /// above it; without the room for that on its edge, or nowhere on a dialog.
     pub(super) fn stepped(&self, window: &Window, output: &Output, activated: bool) -> Placement {
         let style = &self.config.look;
         let look = (self.config.gaps().0, style.radius, style.border);
         let mut placed = float(window, output, activated, look);
         let [ax, ay, aw, ah] = output.area;
-        let asks =
-            window.parent.is_some() && !window.fullscreen && window.maximized != (true, true);
-        let room = |at: Option<[i32; 2]>| at.filter(|_| asks).map(|[_, y]| y - ay);
+        let above = closer::headroom(self.config.common.system.appearance.zoom());
+        let fills = window.fullscreen || window.maximized == (true, true);
+        let room = |at: Option<[i32; 2]>| {
+            let room = at.filter(|_| !fills).map(|[_, y]| y - ay);
+            room.filter(|room| window.parent.is_some() || f64::from(*room) >= above)
+        };
         placed.room = room(placed.at);
         let Some([x, y]) = placed.at.filter(|_| window.at.is_none() && !window.fills()) else {
             return placed;

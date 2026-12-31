@@ -177,8 +177,8 @@ pub struct Placement {
     pub border: u16,
     /// Which colour the border has.
     pub mark: Mark,
-    /// How far the top edge of a dialog is below that of the work area; none
-    /// for another window.
+    /// How far the top edge of a dialog, or of a floating window with room
+    /// for its button above it, is below that of the work area; else none.
     pub room: Option<i32>,
 }
 
