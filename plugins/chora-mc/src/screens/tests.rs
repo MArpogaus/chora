@@ -278,6 +278,21 @@ fn a_screen_that_goes_keeps_its_page_in_the_list() {
     assert_ne!(pages(&mc)[0], Some("agenda"), "Escape goes on from there");
 }
 
+/// The nodes of a page that is being written go with its screen, and the
+/// core tells no end of it: mc stayed busy for ever.
+#[test]
+fn a_screen_that_goes_in_the_midst_of_a_write_leaves_mc_quiet() {
+    let (mut mc, _core, desk) = two("screens-write");
+    mc.shader = "/write.frag".into();
+    mc.method("scene.show", json!({"name": "agents", "output": "side"}))
+        .unwrap();
+    let busy = |mc: &Mc| mc.state().unwrap()["busy"].to_string();
+    assert_eq!(pages(&mc)[1], Some("agents"));
+    assert!(busy(&mc).contains("write:mc-s-agents"), "{}", busy(&mc));
+    desk.unplug(&mut mc, "side");
+    assert!(!busy(&mc).contains("mc-s-agents"), "{}", busy(&mc));
+}
+
 /// The main screen goes, as a lid that closes: the other one keeps its page
 /// and gets the column, until the main one is back.
 #[test]

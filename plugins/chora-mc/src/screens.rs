@@ -512,7 +512,8 @@ impl Mc {
     }
 
     /// The commands that remove the root group of a screen beside the main
-    /// one; the windows of `pages` wait under the root of the scene.
+    /// one; the windows of `pages` wait under the root of the scene. The
+    /// other nodes of the pages go with it, and what is written there ends.
     fn raze_screen(&mut self, name: &str, pages: &[String]) -> Vec<Command> {
         if !self.built_sides.remove(name) {
             return Vec::new();
@@ -523,11 +524,11 @@ impl Mc {
             parent: Some(ROOT.into()),
             index: None,
         });
-        let root = Command::Remove {
-            id: side_root(name),
-            to: None,
-        };
-        moves.chain([root]).collect()
+        let removed = |id: String| Command::Remove { id, to: None };
+        let commands = moves.chain([removed(side_root(name))]).collect();
+        let with_it = pages.iter().map(|page| removed(scene_id(page)));
+        self.note_writes(&with_it.collect::<Vec<_>>());
+        commands
     }
 
     /// Leaves a screen that is not the only one. Its page leaves the sight
