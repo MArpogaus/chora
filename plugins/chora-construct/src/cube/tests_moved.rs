@@ -357,7 +357,6 @@ fn after_the_grace(method: &str, params: &Value) -> Option<Value> {
     static ADDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let next = || ADDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 2 + 1;
     match method {
-        "output.list" => Some(json!([])),
         "output.add" => {
             Some(virtual_outputs(&[&format!("VIRTUAL-{}", next())]).as_array()?[0].clone())
         }
