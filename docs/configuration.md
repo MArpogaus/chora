@@ -2564,7 +2564,8 @@ look with a click, as `Super+Alt+1-4` does: one row each for Tiling desktop,
 Media center and 3D space, gray while that look is not running. The click on the icon opens the menu below the icon, the others at
 the pointer. A double click on the icon closes the window, as on XP. A maximized window fills the work
 area above the taskbar. A program that asks for the full screen, as a video
-or a presentation does, gets its whole output without a frame, and the
+or a presentation does, gets its whole output without a frame, or the output
+that the program names, and the
 taskbar of that output is away while nothing lies over the window. The start
 menu, another window or a dialog brings the taskbar back. The program ends the
 full screen, or Restore of the system menu does, and the window returns to its

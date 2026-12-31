@@ -7,10 +7,11 @@ use super::{Command, Screen, Window, Wm, screen};
 
 impl Wm {
     /// A window goes over its whole output and to the top; one that has no
-    /// size yet starts there, on the output for a new window. One whose task
+    /// size yet starts there, on the output for a new window. The program
+    /// can name another `output`, as for a presentation. One whose task
     /// button asks for attention stays behind the window in use until the
     /// person comes to it.
-    pub(super) fn fullscreen(&mut self, surface: &str) -> Vec<Command> {
+    pub(super) fn fullscreen(&mut self, surface: &str, output: Option<&str>) -> Vec<Command> {
         let mut commands = Vec::new();
         let shows = |w: &Window| w.shown && !w.minimized && !w.wants && w.desktop == self.desktop;
         if self.index(surface).is_some_and(|i| shows(&self.windows[i])) {
@@ -19,10 +20,13 @@ impl Wm {
         let Some(i) = self.index(surface) else {
             return commands;
         };
-        self.start_at_home(i);
+        if self.windows[i].fullscreen.is_none() {
+            self.start_at_home(i);
+        }
         let active = self.is_active(surface);
         let w = &mut self.windows[i];
-        if let Some(screen) = self.screens.at(w.rect()) {
+        let named = output.and_then(|name| self.screens.named(name));
+        if let Some(screen) = named.or_else(|| self.screens.at(w.rect())) {
             w.fill(screen.whole());
             commands.push(w.configure(active));
             commands.extend(w.style(&mut self.theme, active));
@@ -38,7 +42,8 @@ impl Wm {
         };
         let active = self.is_active(surface);
         let w = &mut self.windows[i];
-        let usable = screen::usable(self.screens.at(w.rect()));
+        let back = w.fullscreen.map_or_else(|| w.rect(), |full| full.back);
+        let usable = screen::usable(self.screens.at(back));
         let mut commands = Vec::from_iter(w.end_fullscreen(usable, active));
         if w.size.is_some() {
             commands.extend(w.style(&mut self.theme, active));
