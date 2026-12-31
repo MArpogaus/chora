@@ -43,6 +43,18 @@ fn the_windows_of_an_output_keep_their_tags_and_go_back_with_it() {
     assert_eq!(wm.current_tag_index(), 1);
 }
 
+/// The key for the other screen takes the keyboard there without a click.
+/// The cable went, and the words went into a window of the laptop.
+#[test]
+fn the_window_with_the_keyboard_keeps_it_when_its_output_goes() {
+    let mut wm = desk();
+    wm.focus("a");
+    wm.act(&Own::FocusNextOutput);
+    assert_eq!(wm.focused(), Some("edit"));
+    wm.remove_output("B");
+    assert_eq!(wm.focused(), Some("edit"));
+}
+
 #[test]
 fn a_window_of_a_hidden_tag_stays_hidden_on_the_other_output() {
     let mut wm = desk();
