@@ -1034,6 +1034,7 @@ impl Wm {
         if self.outputs.is_empty() {
             return;
         }
+        self.switched();
         self.current = wrap(self.current, step, self.outputs.len());
         if let Some(id) = self.focused().map(String::from) {
             self.focused_last(&id);

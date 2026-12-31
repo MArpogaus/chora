@@ -70,6 +70,19 @@ fn the_window_that_a_key_reached_on_another_output_is_the_last_used_one() {
     assert_eq!(wm.focused(), Some("edit"));
 }
 
+/// The key for the other screen while Alt is still down after Alt+Tab.
+#[test]
+fn a_key_for_another_output_ends_the_walk_of_alt_tab() {
+    let mut wm = desk();
+    wm.focus("a");
+    wm.add_window("b");
+    wm.switch_window(1);
+    assert_eq!(wm.focused(), Some("a"));
+    wm.act(&Own::FocusNextOutput);
+    wm.switched();
+    assert_eq!(wm.history.last().map(String::as_str), Some("edit"));
+}
+
 #[test]
 fn a_window_of_a_hidden_tag_stays_hidden_on_the_other_output() {
     let mut wm = desk();
