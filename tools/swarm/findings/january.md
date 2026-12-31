@@ -131,3 +131,9 @@ where the list does not fit. Smaller: the notice of a screenshot breaks "Screens
   after a close the frame can be on another window than the one used before (3 of 8); two empty screens with one document out of sight, only "H" helps.
 - mc, page 2 scrolled down at text 150, then "Large": the first line is cut through its upper half (build.rs 120 to 130, limit to the end of the page after rounding to lines).
 - mc at Extra large on 1366x768: no date on pages 3 and 4, the column is hardly larger than at Large.
+- tiling (Milan): a window of a running program that knows no start opens on the tag in sight and takes the keyboard (Inkscape, New Document clicked, then another tag). A rule
+  "to the tag of its program" would hide windows opened from a terminal: think first.
+- tiling: after a click on a program's own X the next window slides under the pointer; a second click after 0.35 s closes that one too (4 of 4).
+- tiling: a window that will float gets a tile size first, Inkscape's welcome window grows by 40 px with black corners (3 of 3).
+- tiling, wish of Rolf, Ben and Milan: a new program does not push the work aside (a calculator gets half the screen). Ben: a button that makes a window big, a row of the open windows.
+- xp: a task button is called "org.inkscape.Inkscape".

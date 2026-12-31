@@ -77,3 +77,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - construct also prepares swarm/construct-back (question 8 of the hand-over); not to dev without the owner's yes.
 - Found by scale at 14:05: A tiling, the chat lies over the key list (tiling, swarm/tiling-6); B kit, a click beside a menu within 400 ms is swallowed; C mc, the time of a hidden
   notice runs (both services, swarm/services-4). J of construct: D116 is turned round (my word). Then scale and clients replay.
+- Found by programs-flat at 14:07: N1 (tiling, mc: a start is forgotten at the picture window of Inkscape), N2 (xp: a late window shuts the Start menu), Help of xp on low screens:
+  xp session, swarm/xp-6, with I and K. N4 the cross on a password window: tiling. Users: Ben yes with two screens and now with the laptop alone, Rolf, Milan (tiling), Vera (xp): not yet.
