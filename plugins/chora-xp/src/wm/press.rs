@@ -71,6 +71,9 @@ impl Wm {
             index: None,
         }];
         commands.extend(panel.window().press(&mut self.theme, node, position));
+        if let Panel::Help(help) = &mut panel {
+            help.hold();
+        }
         let dragging = panel
             .window_ref()
             .dragging()

@@ -28,18 +28,22 @@ pub fn along(x: i32, width: i32) -> f64 {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Held {
     pub name: String,
+    /// The point in the control where the button went down.
+    pub at: [i32; 2],
     beside: i32,
 }
 
 impl Held {
-    /// The press on a control at an x in it.
-    pub fn new(control: &Control, x: i32) -> Self {
+    /// The press on a control at a point in it.
+    pub fn new(control: &Control, at: [i32; 2]) -> Self {
+        let [x, _] = at;
         let beside = match control.kind {
             Kind::Slider { thumb, .. } if (x - thumb).abs() <= GRIP => x - thumb,
             _ => 0,
         };
         Self {
             name: control.name.clone(),
+            at,
             beside,
         }
     }
