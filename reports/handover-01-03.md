@@ -13,6 +13,7 @@
   construct and mc on 1920x1200: the Power menu did not close by a click beside it (in work), and no way out of a full window by mouse (question 3).
 - Screens tried (headless): 1366x768 to 3840x2160, scale 1 to 2, text 100 to 150, two screens with different scales, docking: nothing cut or left out but
   the title of mc over its column (in work) and Help of xp by 2 px.
+- Install: Fedora 44 yes. Arch no: its libdisplay-info 0.4 is newer than what the graphics crate of chora takes (0.3).
 - Not tested by anyone: a real screen, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
 
 ## First: the ZBook
@@ -31,7 +32,8 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 ## What will annoy first
 - The program list: after the wheel a click can start another program (fuzzel 1.14 of Fedora 44). Type a part of the name, or install fuzzel 1.15.1
   (tried with chora from source, 6 of 6 right; Arch has it).
-- Typing before the window of a slow program (browser, office) is there: the letters land in the old one. Wait for the window.
+- A slow program: a window that comes more than 3 seconds after its start, while you type elsewhere, opens without the keyboard and marks itself; in
+  tiling as a tag with a mark, in xp as a lit task button. Within 3 seconds it takes the keyboard. LibreOffice still takes it late (its splash screen).
 - A file manager, an editor with a window and an agenda are not in the package: install them by hand.
 - Lock the screen: `Super+Shift+Escape` in every look. `Win+L` does nothing in xp; `bindings: {Super+l: lock}` in `chora-xp.yaml` makes it lock.
 - One keyboard layout for all keyboards; a change of it needs a new login.
@@ -45,6 +47,9 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 - The voice agent hears nothing and does nothing at a locked screen.
 - In construct a window always gets a pane; "No room in view" is only for the overlay.
 - Retired keys of rc.3 are ignored and named in a notice.
+- The rule of 3 seconds above, in all four looks.
+- tiling: when a monitor goes, the window with the keyboard comes to the front of the other one. With the monitor back all lies as before, films too.
+- The settings open in nano where `EDITOR` is not set, before vi.
 
 ## Questions, answers wanted
 1. Nothing in a face of the cube says how to get out. Four seconds of "Alt+Esc Step back" on entering? Recommended.
@@ -60,7 +65,9 @@ Start with **tiling**: it has the shared window code and the most rounds of user
    when a monitor comes back?
 
 ## January, in this order
-0. The core sleeps at rest: about 4 % of a processor becomes 0.5 % (`reports/design-sleep-at-rest.md`). Try the branch on the ZBook before it goes to `dev`.
+0. The core sleeps at rest: 2 to 7 % of a processor becomes 0.3 to 1.4 % (`reports/design-sleep-at-rest.md`), branch `swarm/render-sleep`. Try it on the
+   ZBook first: suspend, lid, dock, a night locked, the first key after minutes of rest, two real screens. If something looks frozen, `CHORA_SLEEP=0` tells
+   whether the rest is the cause.
 1. What the four tables of the ZBook show as slow.
 2. Text typed while a program starts goes to its window, if step 4 on the ZBook loses letters (`reports/design-typed-at-a-start.md`).
 3. Structure (decided 12-26): the stacking seam inside xp, one command for windows in every look (`window.set`), the kit in its own folder.
