@@ -37,6 +37,10 @@ pub enum Event {
         /// last press, and they pressed nothing since.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         asked: bool,
+        /// How long ago the person last pressed a key or a button, in
+        /// milliseconds; none when they never did and behind the lock.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pressed_ms: Option<u64>,
         /// The surface of the xdg parent, for a dialog or a window that
         /// the app of another window opened as its child.
         #[serde(default, skip_serializing_if = "Option::is_none")]

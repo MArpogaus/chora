@@ -420,6 +420,7 @@ fn a_created_surface_tells_its_facts_and_its_label() {
         pid: Some(7),
         token: Some("t1".into()),
         asked: false,
+        pressed_ms: Some(250),
         parent: Some("s0".into()),
         fixed: true,
     };
@@ -429,8 +430,12 @@ fn a_created_surface_tells_its_facts_and_its_label() {
     assert_eq!(created.surface, "s1");
     assert_eq!(created.to.as_deref(), Some(NAME));
     assert_eq!(
-        (created.pid, created.token.as_deref()),
-        (Some(7), Some("t1"))
+        (created.pid, created.token.as_deref(), created.pressed),
+        (
+            Some(7),
+            Some("t1"),
+            Some(std::time::Duration::from_millis(250))
+        )
     );
     assert_eq!(created.label(), "A title");
     let named = Created {

@@ -269,6 +269,7 @@ impl State {
                 pid,
                 token: activation.map(|a| a.token),
                 asked,
+                pressed_ms: self.since_the_last_press(),
                 parent,
                 fixed: info.fixed,
             });

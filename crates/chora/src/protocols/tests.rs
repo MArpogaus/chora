@@ -219,6 +219,43 @@ fn the_window_of_a_slow_start_is_asked_for_until_the_person_types_on() {
     assert!(created["asked"] != true, "behind the lock");
 }
 
+/// Each new window tells how long ago the person last pressed a key or a
+/// button, whether it names a start or not; nothing before the first press,
+/// after an injected one and behind the lock.
+#[test]
+fn a_new_window_tells_how_long_ago_the_last_press_was() {
+    let mut typing = Typing::new();
+    typing.core.state.time.stop();
+    let mut locker = Wayland::connect(&mut typing.core);
+    let mut lock = None;
+    for (step, told) in [
+        ("nothing", json!(null)),
+        ("press", json!(580)),
+        ("injected", json!(null)),
+        ("press", json!(580)),
+        ("lock", json!(null)),
+    ] {
+        match step {
+            "press" => _ = typing.letter(),
+            "injected" => {
+                let key = Keycode::new(38);
+                let state = &mut typing.core.state;
+                crate::input::key(state, key, KeyState::Pressed, InputTime::now(), true);
+            }
+            "lock" => lock = Some(locker.lock(&mut typing.core)),
+            _ => {}
+        }
+        typing.core.state.time.advance(Duration::from_millis(580));
+        let _window = typing.chat.toplevel(&mut typing.core, step);
+        let events = typing.wm.events_now(&mut typing.core);
+        let created = (events.iter().map(|event| &event["params"]))
+            .find(|params| params["event"] == "surface.created")
+            .expect("the new window");
+        assert_eq!(created["pressed_ms"], told, "{step}");
+    }
+    drop(lock);
+}
+
 /// A program that takes tokens in a loop fills no memory: the oldest go.
 #[test]
 fn only_the_last_unused_tokens_wait() {

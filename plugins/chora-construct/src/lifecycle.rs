@@ -1177,12 +1177,10 @@ pub(crate) mod tests {
         let mut construct = flavor(&core, "told-start");
         surface(&core.model(), "s1");
         construct.event(created("s1", None)).unwrap();
-        for token in ["slow", "quick"] {
-            let told = serde_json::json!({"token": token});
-            construct.method(STARTS_HERE, told).unwrap();
-        }
         let long_ago = Instant::now().checked_sub(Duration::from_secs(12));
-        construct.starts[0].1 = long_ago.unwrap();
+        construct.starts.note("slow", long_ago.unwrap(), ());
+        let told = serde_json::json!({"token": "quick"});
+        construct.method(STARTS_HERE, told).unwrap();
         construct.launched = long_ago;
         for (id, token, flies) in [("s2", "slow", false), ("s3", "quick", true)] {
             construct.fly_into_window("s1").unwrap();
@@ -1192,7 +1190,6 @@ pub(crate) mod tests {
             let there = construct.window_in_use().as_deref() == Some(id);
             assert_eq!(there, flies, "{token}");
         }
-        assert!(construct.starts.is_empty(), "each start has one window");
     }
 
     /// The guard of co-27 (rv-2): an overlay shows a window that the core

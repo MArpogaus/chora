@@ -216,6 +216,7 @@ impl Wm {
                 pid: None,
                 token: None,
                 asked: false,
+                pressed: None,
                 parent: self.kept.get(&node.id).and_then(|k| k.parent.clone()),
                 fixed: info.fixed,
             };

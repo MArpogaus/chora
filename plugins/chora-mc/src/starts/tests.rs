@@ -105,6 +105,37 @@ fn a_second_window_of_a_late_program_waits_too() {
     }
 }
 
+/// `LibreOffice` closes its picture, and its document comes before the letter
+/// has the keyboard again: the person who typed on keeps their page, and one
+/// who waits gets the document.
+#[test]
+fn a_document_right_after_its_picture_leaves_a_person_who_types() {
+    for (tag, pressed) in [("late-gap", 0), ("late-gap-waits", 60_000)] {
+        let (mut mc, core) = typing(tag, 0);
+        let mut hear = |event: serde_json::Value| {
+            mc.event(serde_json::from_value(event).unwrap()).unwrap();
+        };
+        for id in ["own", "document"] {
+            surface(&core.model(), id);
+        }
+        let created = |id: &str, pid: u32| json!({"event": "surface.created", "surface": id, "app_id": "probe", "pid": pid});
+        hear(created("own", 1));
+        hear(json!({"event": "focus.changed", "surface": "own"}));
+        let mut picture = created("slow", 2);
+        picture["token"] = "t1".into();
+        picture["asked"] = true.into();
+        hear(picture);
+        hear(json!({"event": "focus.changed", "surface": "slow"}));
+        hear(json!({"event": "focus.changed", "surface": null}));
+        hear(json!({"event": "surface.destroyed", "surface": "slow"}));
+        let mut document = created("document", 3);
+        document["pressed_ms"] = pressed.into();
+        hear(document);
+        assert_eq!(sees(&mc) == "document", pressed != 0, "{tag}");
+        assert_eq!(has_keys(&core, "document"), pressed != 0, "{tag}");
+    }
+}
+
 /// Nobody types in a window: the window shows, however late it comes. So
 /// does one of a start that mc does not know.
 #[test]

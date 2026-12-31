@@ -1180,9 +1180,9 @@ impl State {
     /// an injected one ends the real press and the act before it, so that
     /// no token carries an act that an injection hides.
     pub fn track_press(&mut self, serial: Serial, injected: bool) {
-        let real = self.is_real(injected);
-        self.last_real_press = real.then_some(serial);
-        if !real {
+        self.time.pressed = self.is_real(injected).then(|| self.time.now());
+        self.last_real_press = self.time.pressed.map(|_| serial);
+        if self.time.pressed.is_none() {
             self.last_act = None;
             self.forget_real_button();
         }

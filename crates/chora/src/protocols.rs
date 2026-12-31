@@ -514,6 +514,14 @@ impl State {
             && self.last_real_press.map(u32::from) == Some(stamp.serial)
     }
 
+    /// How long ago the person last pressed a key or a button, in
+    /// milliseconds; none when they never did and behind the lock.
+    pub(crate) fn since_the_last_press(&self) -> Option<u64> {
+        let pressed = self.time.pressed.filter(|_| self.lock.is_none())?;
+        let ago = self.time.now().saturating_duration_since(pressed);
+        u64::try_from(ago.as_millis()).ok()
+    }
+
     /// Stamps a token of a client that names the last press of the person,
     /// or the release of it. A client that names no input, or an old one,
     /// asks on its own.

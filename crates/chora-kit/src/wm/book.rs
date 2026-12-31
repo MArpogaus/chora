@@ -119,6 +119,9 @@ pub struct Created {
     pub token: Option<String>,
     /// Whether the person asked for it with their last press.
     pub asked: bool,
+    /// How long ago the person last pressed a key or a button, if the core
+    /// tells.
+    pub pressed: Option<std::time::Duration>,
     /// The surface of its xdg parent (a dialog, or a window that the app
     /// of another window opened as its child).
     pub parent: Option<String>,
@@ -139,6 +142,7 @@ impl Created {
                 pid,
                 token,
                 asked,
+                pressed_ms,
                 parent,
                 fixed,
                 ..
@@ -150,6 +154,7 @@ impl Created {
                 pid: *pid,
                 token: token.clone(),
                 asked: *asked,
+                pressed: pressed_ms.map(std::time::Duration::from_millis),
                 parent: parent.clone(),
                 fixed: *fixed,
             }),

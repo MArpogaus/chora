@@ -12,6 +12,9 @@ use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 #[derive(Default)]
 pub struct Time {
     fixed: Option<Instant>,
+    /// When the person last pressed a key or a button; an injected press
+    /// ends it, as `State::last_real_press`.
+    pub pressed: Option<Instant>,
 }
 
 impl Time {

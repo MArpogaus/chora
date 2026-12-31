@@ -1885,6 +1885,7 @@ fn free_window(surface: &str, app: &str) -> chora_kit::wm::Created {
         pid: None,
         token: None,
         asked: false,
+        pressed: None,
         parent: None,
         fixed: false,
     }

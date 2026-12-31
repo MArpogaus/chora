@@ -675,8 +675,8 @@ struct Construct {
     launcher: Option<(String, Option<u32>)>,
     launcher_window: Option<String>,
     launched: Option<Instant>,
-    /// The programs that the list started, by their activation token.
-    starts: Vec<(String, Instant)>,
+    /// The programs that the list started.
+    starts: chora_kit::wm::Starts,
     /// The window that the person just moved between a pane and a face,
     /// the key that puts it back (co-80b), told `Put back` until the
     /// person acts, and the output of the face at the front at the move,
@@ -933,7 +933,7 @@ impl Construct {
             launcher: None,
             launcher_window: None,
             launched: None,
-            starts: Vec::new(),
+            starts: chora_kit::wm::Starts::default(),
             put_back: None,
             stands: stand::Stands::default(),
             way_back: None,

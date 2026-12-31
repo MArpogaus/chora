@@ -549,6 +549,12 @@ impl Launches {
         self.begun.comes(new).map(|(late, ())| late)
     }
 
+    /// Whether a window is in use ([`Starts::in_use`]).
+    #[must_use]
+    pub const fn in_use(&self) -> bool {
+        self.begun.in_use()
+    }
+
     /// A window opened, with the activation token that started it if it
     /// has one. Answers the message of the start to close, if there is one.
     pub fn window(&mut self, token: Option<&str>) -> Option<u32> {
