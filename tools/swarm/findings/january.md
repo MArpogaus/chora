@@ -191,3 +191,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - xp: `hud-figure`, the box of the paperclip, takes clicks wider than the drawn clip; on 1366x768 at 1.5 it takes those on the lower arrow of Help (5 of 5). Belongs to the
   question about the clip in the hand-over.
 - mc, German: the question of the power menu covers the first words of some rows of "Tasten" at text 150 while it is open.
+- A plain second window (no parent) of a late program, reached and closed: xp gives the keyboard to the window typed in before (it keeps no process of a window), construct
+  leaves the person in the space. tiling and mc are right (tiling-7).
