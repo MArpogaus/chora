@@ -1012,12 +1012,14 @@ impl Agent {
     }
 
     /// Shows the figure or hides it, as an open chat, a card, the badge of
-    /// the muted mic and the sentence want it. Over a window on the full
+    /// the muted mic and the sentence want it, and while the agent thinks or
+    /// works on what the person asked. Over a window on the full
     /// screen every figure is quiet.
     pub fn shown_figure(&mut self) -> Option<Command> {
         let glass = self.values.chat().style == chora_kit::hud::ChatStyle::Glass;
         let glass_chat = glass && self.chat.is_open();
-        let beside = self.card.is_some() || self.badge;
+        let busy = matches!(self.voice, Some((_, "thinking" | "working")));
+        let beside = self.card.is_some() || self.badge || busy;
         let rests = self.values.quiet || (self.switcher.full_screen() && !self.chat.is_open());
         self.assistant.as_mut()?.show((beside, rests), glass_chat)
     }

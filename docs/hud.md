@@ -207,7 +207,7 @@ chat:
 | `max_rows` | The most rows of a list, 1 to 200. |
 | `colours` | The colours of the text, `[r, g, b]` each. For the rows of the helpers: `text` for the name, `accent` for the state word and `muted` for the task; a colour left out is the text colour of the chat. For a sentence: `text`. Each needs a contrast of 4.5:1 against the fill behind it. |
 | `fill`, `border` | The colour inside the box of a sentence or of a row, and of its hairline. Left out, a sentence has the light card of the host, or with a `bubble` chat the fill, hairline and text of the chat, and a row the fill of the chat. The text needs 4.5:1 against the fill, the hairline 1.5:1. |
-| `quiet` | `true` on a panel with `source: voice`: the figure shows only with a sentence, a question or the muted mic, see below. Left out: it always shows. |
+| `quiet` | `true` on a panel with `source: voice`: the figure shows only with a sentence, a question or the muted mic and while the agent thinks, see below. Left out: it always shows. |
 | `tail` | `left` or `right`: the bubble of a sentence gets a tail that points at the figure, near that end; the bubble grows to the other side. Left out: no tail. |
 
 A panel needs at least one of `picture`, `text` or `rows`.
@@ -249,8 +249,9 @@ waits, and an arc turns while it thinks (1.2 s a turn) or works (2.4 s
 a turn). In every other state the picture of the folder stands still,
 so a still screen draws nothing.
 With `quiet: true` the voice panel shows only with what stands beside it:
-a sentence, a question or the badge of the muted mic, and so does every figure while the window in use fills its output, or a look tells
-`look.view {covered}` with that output. At rest nothing
+a sentence, a question, the badge of the muted mic or the state while the
+agent thinks, and so does every figure while the window in use fills its
+output, or a look tells `look.view {covered}` with that output. At rest nothing
 floats over a window, and the look says the state at its helper door, as
 the bar of tiling and the capsule of the construct do. The word of that
 door (`chora-chat --door`, the event `assistant.door`) then says the state
