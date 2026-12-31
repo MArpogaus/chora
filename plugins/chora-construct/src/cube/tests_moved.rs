@@ -316,16 +316,14 @@ fn the_face_manager_is_the_client_of_the_cube_or_of_the_setting() {
     );
 }
 
-/// Virtual outputs of this plugin that a running manager still shows
-/// reopen the cube on its faces; no output is removed. The core echoes the
-/// binding it grabs, which is what the grab of the keys expects.
-#[test]
+/// The answers of a core on which the window manager of a cube of four
+/// faces still runs, on the outputs that its construct left.
 #[allow(
     clippy::disallowed_methods,
     reason = "the test answers the requests of its fake core"
 )]
-fn a_cube_left_by_a_running_manager_reopens_on_its_faces() {
-    let (mut construct, methods) = on_core("start-reopen", |method, _| match method {
+fn left_with_four_faces(method: &str) -> Option<Value> {
+    match method {
         "output.list" => Some(virtual_outputs(&[
             "VIRTUAL-1",
             "VIRTUAL-2",
@@ -334,7 +332,16 @@ fn a_cube_left_by_a_running_manager_reopens_on_its_faces() {
         ])),
         "clients.list" => Some(json!([{"name": "cube-test"}])),
         _ => None,
-    });
+    }
+}
+
+/// Virtual outputs of this plugin that a running manager still shows
+/// reopen the cube on its faces; no output is removed. The core echoes the
+/// binding it grabs, which is what the grab of the keys expects.
+#[test]
+fn a_cube_left_by_a_running_manager_reopens_on_its_faces() {
+    let (mut construct, methods) =
+        on_core("start-reopen", |method, _| left_with_four_faces(method));
     construct.settings.value.cube_manager = "chora-cube-test".into();
     construct.reopen_left_cube(None).unwrap();
     let host = construct.cube.as_ref().expect("the cube reopens");
@@ -520,10 +527,6 @@ fn a_bad_binding_does_not_kill_the_other_keys() {
 
 /// The core of a construct that died while its cube stood with face 2 at
 /// the front and the person `back` from it.
-#[allow(
-    clippy::disallowed_methods,
-    reason = "the test answers the requests of its fake core"
-)]
 fn died_beside_a_cube(method: &str, params: &Value, back: bool) -> Option<Value> {
     let note = json!({"at": [40.0, 900.0], "yaw": 0.5, "front": 2, "home": {"x": 7.0},
         "back": back});
@@ -540,13 +543,10 @@ fn died_beside_a_cube(method: &str, params: &Value, back: bool) -> Option<Value>
         surface: None,
         to: None,
     };
-    let faces = ["VIRTUAL-1", "VIRTUAL-2", "VIRTUAL-3", "VIRTUAL-4"];
     match method {
-        "output.list" => Some(virtual_outputs(&faces)),
-        "clients.list" => Some(json!([{"name": "cube-test"}])),
         "scene.query" if params["selector"] == format!("id:{}", super::CUBE) => Some(json!([cube])),
         "scene.query" => Some(json!([])),
-        _ => None,
+        _ => left_with_four_faces(method),
     }
 }
 
