@@ -3284,6 +3284,9 @@ mod panel {
         "sh", "awk", "timeout", "sleep", "cat", "kill", "dirname", "mkdir", "cp", "date",
     ];
 
+    /// The power menu, as the panel names it.
+    const POWER: &str = "../../shared/power.sh";
+
     fn waybar_dir() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../flavors/tiling/waybar")
     }
@@ -3689,7 +3692,7 @@ exec sleep 30"#;
         let marks = "echo \"$@\" >>\"$(dirname \"$0\")/marks\"";
         let bin = bin("logout", false, &[("loginctl", marks)]);
         let power = |session: Option<&str>| {
-            let mut run = command(&bin, "../../shared/power.sh", &["logout"], "C");
+            let mut run = command(&bin, POWER, &["logout"], "C");
             run.env("USER", "zed");
             if let Some(id) = session {
                 run.env("XDG_SESSION_ID", id);
@@ -3724,7 +3727,7 @@ exec sleep 30"#;
         ];
         let done = |name: &str, first: &str, second: &str, lang: &str| {
             let bin = bin(name, false, &fakes);
-            let mut run = command(&bin, "../../shared/power.sh", &[], lang);
+            let mut run = command(&bin, POWER, &[], lang);
             run.env("FIRST", first).env("SECOND", second);
             run.env("XDG_SESSION_ID", "7").output().expect("sh runs");
             std::fs::read_to_string(bin.join("marks")).unwrap_or_default()
