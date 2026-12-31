@@ -146,3 +146,15 @@ fn a_clicked_link_flies_to_the_browser() {
         assert_eq!(construct.inside().as_deref(), Some(there), "{tag}");
     }
 }
+
+/// A program activates its window with the click that the person types in it
+/// with, where its pane stands in the walk: they stay in the walk.
+#[test]
+fn a_window_that_the_person_types_into_takes_no_camera() {
+    let (mut construct, _core) = full_view("link-typed");
+    construct.event(focus_changed(Some("s1"))).unwrap();
+    construct.walk_keys = false;
+    assert_eq!(construct.typed_into(), Some(0));
+    construct.asked_for("s1").unwrap();
+    assert_eq!(construct.inside(), None);
+}
