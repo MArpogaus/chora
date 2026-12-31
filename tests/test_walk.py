@@ -6,6 +6,7 @@ Usage: python3 -I tests/test_walk.py [-v]
 
 import pathlib
 import random
+import signal
 import sys
 import unittest
 from unittest import mock
@@ -45,6 +46,33 @@ class WalkTest(unittest.TestCase):
         one.chat.drain.return_value, one.writes = [], True
         self.assertEqual(walk.Walk.typed(one), [], "a word for the chat is none for the window behind it")
         one.inject.assert_not_called()
+
+    def standing(self, who, **more):
+        one = mock.Mock(look="construct", **more)
+        one.programs.all.return_value = {1: "chora", 4: "chora-construct", 5: "chora-xp", 6: "waybar", 7: "chora-probe", 8: "foot"}
+        one.pause = lambda *numbers: walk.Walk.pause(one, *numbers)
+        with mock.patch.object(walk.time, "sleep"), mock.patch.object(walk.os, "kill") as kill:
+            try:
+                did = walk.Walk.do_still(one, who, 20, 59, 1, 3)
+            except RuntimeError:
+                did = None
+        return did, [call.args for call in kill.call_args_list]
+
+    def test_the_look_or_a_program_beside_it_stands_still_and_goes_on(self):
+        for who, name, pid in [(0, "chora-construct", 4), (1, "chora-xp", 5), (3, "waybar", 6), (5, "chora-xp", 5)]:
+            did, kills = self.standing(who)
+            self.assertEqual(did, ((name, 0.5, 2.5), "restart"))
+            self.assertEqual(kills, [(pid, signal.SIGSTOP), (pid, signal.SIGCONT)], "neither the core nor a window")
+
+    def test_a_program_goes_on_when_the_step_beside_it_breaks(self):
+        _, kills = self.standing(0, do_restart=mock.Mock(side_effect=RuntimeError))
+        self.assertEqual(kills, [(4, signal.SIGSTOP), (4, signal.SIGCONT)])
+
+    def test_the_desktop_of_a_face_is_judged_as_a_flat_one_without_its_cube(self):
+        one = mock.Mock(look="construct", first={4: "chora-construct", 2: "chora-notify"})
+        one.faults = lambda: [one.look, *one.first.values()]
+        self.assertEqual(walk.Walk.without_the_look(one, [4]), ["without construct: xp", "without construct: chora-notify"])
+        self.assertEqual((one.look, len(one.first)), ("construct", 2))
 
     def test_only_the_steps_that_make_the_red_stay(self):
         def play(_look, steps, _wanted):
