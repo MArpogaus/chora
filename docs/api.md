@@ -1789,7 +1789,7 @@ windows lie in a scene or a pane; xp tells none while the window has no
 size yet). Such a look applies a foreign `update` of opacity,
 effects and meta (D58) on its windows, on the groups that carry them and
 on its root group, without its own meta keys. tiling keeps its restart state
-in node meta under the keys `kept.1.*`, xp under `xp`. Its focus
+in node meta under the keys `kept.1.*`, xp under `xp.kept`. Its focus
 comes from `chora_kit::wm::focus` (tiling, mc): after another window
 manager took the keyboard the look holds no focus and sends none until
 one of its windows takes it back, and the look's policy names the window
