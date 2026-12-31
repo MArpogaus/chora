@@ -261,9 +261,7 @@ fn table_end(rows: &[Row], height: i32) -> i32 {
 /// every row, within the work area, and the height of one row.
 fn fit(rows: &[Row], area: Rect) -> ([i32; 2], i32) {
     let room = area[3] - (crate::dialog::outer([0, 0])[1]) - BOTTOM;
-    let height = (table_end(rows, ROW) + BOTTOM)
-        .max(SIZE[1])
-        .min(room.max(SIZE[1]));
+    let height = (table_end(rows, ROW) + BOTTOM).max(SIZE[1]).min(room);
     let groups = rows
         .iter()
         .map(|r| r.group)
@@ -707,6 +705,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(cache);
         assert!(pairs > 0, "no binding has two chords");
         assert!(ors >= pairs, "{ors} words 'or' for {pairs} bindings");
+    }
+
+    /// A screen of 1366x768 at the scale 1.25: the last rows and the lower
+    /// arrow of the scroll bar lay under the taskbar.
+    #[test]
+    fn help_is_no_higher_than_a_low_screen() {
+        let area = [0, 0, 1093, 584];
+        let mut low = HelpDialog::new(KEYBOARD, rows(&defaults(), all), area);
+        let [_, y, _, h] = low.dialog.frame();
+        assert!(y >= 0 && y + h <= 584, "{y} {h}");
+        assert!(low.bar().is_some());
+        low.scroll(1000);
+        assert_eq!(low.shown(low.top), items(&low.rows).len() - low.top);
     }
 
     #[test]
