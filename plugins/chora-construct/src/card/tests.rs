@@ -116,6 +116,21 @@ fn the_pointer_takes_the_word_that_it_presses() {
     assert!(!construct.help);
 }
 
+/// A click on the words `Esc Close` closes the settings, in both
+/// languages; one on the other words of the line does nothing.
+#[test]
+fn a_click_on_close_closes_the_settings() {
+    for (foot, open) in [
+        ("Choose", true),
+        ("Change-word", true),
+        ("Close-word", false),
+    ] {
+        let mut construct = open_card("card-close-click");
+        press(&mut construct, &node(&format!("foot-{foot}")), 4.0);
+        assert_eq!(construct.help, open, "{foot}");
+    }
+}
+
 /// The key list and the settings take turns: one sheet shows.
 #[test]
 fn the_card_and_the_key_list_take_turns() {
