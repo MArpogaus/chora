@@ -119,8 +119,8 @@ def in_sight(node, outputs):
 
 
 def i3(_before, after, _act):
-    """The core focus is a window of the one look that holds it, which the look shows or a screen does. The construct calls
-    a pane not shown that is small, at the side, or fills the screen while the person is on the way into it."""
+    """The core focus is a shown window of the one look that holds it. In the construct a window on a screen is enough: it
+    calls a pane not shown that is small, at the side, or fills the screen while the person is on the way into it."""
     states = looks_with_state(after)
     if gaps := missing_keys(after, "focus"):
         return gaps
@@ -146,7 +146,8 @@ def i3(_before, after, _act):
         return []
     sid = target["id"]
     window = windows_of(states[claimer]).get(sid)
-    if window is None or not (window.get("shown") or in_sight(target, after.outputs)):
+    seen = claimer == "construct" and in_sight(target, after.outputs)
+    if window is None or not (window.get("shown") or seen):
         return [f"the focused {sid} is no shown window of {claimer}"]
     named = (states[claimer].get("focus") or {}).get("surface")
     if named not in (None, sid):
