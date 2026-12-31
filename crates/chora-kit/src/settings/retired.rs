@@ -63,7 +63,7 @@ const ALL: [Retired; 7] = [
     },
     Retired {
         path: &["effects", "cube"],
-        values: &["false"],
+        values: &[],
         en: "does nothing any more: xp has no cube of its own",
         de: "tut nichts mehr: xp hat keinen eigenen Würfel",
     },

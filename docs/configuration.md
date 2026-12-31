@@ -240,7 +240,7 @@ when the look saves, until you take it out.
 | `theme` of `chora-mc` and `chora-construct`, `look.theme` of `chora-tiling` | `appearance.dark` in `settings.yaml`, for every look |
 | `keys` of `chora-construct` | `bindings`; the keys of the old list do not apply |
 | `assistant` of `chora-xp` | `enabled` in `chora-assistant.yaml` |
-| `effects.cube: false` of `chora-xp` | none; xp has no cube of its own |
+| `effects.cube` of `chora-xp` | none; xp has no cube of its own |
 | `voice_hud: true`, `false` or `own` | none; `enabled` in `chora-assistant.yaml` turns the helper off |
 
 A key with a typing error still breaks the file. An empty file, or one with
