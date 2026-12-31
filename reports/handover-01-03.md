@@ -58,6 +58,9 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 - The settings open in nano where `EDITOR` is not set, before vi.
 
 ## Questions, answers wanted
+0. The most wanted: the row "Text size" changes the looks, not the text inside programs. For Rolf (tiling) and Paul (mc) this alone is now the first reason
+   for "not yet". It could also set the size of GTK programs (`text-scaling-factor`, Firefox follows too). The price: the value then holds in GNOME as well.
+   Recommended, with a line under the row that says so.
 1. Nothing in a face of the cube says how to get out. Four seconds of "Alt+Esc Step back" on entering? Recommended.
 2. The voice agent listens from login on, once you switched it on. Or asleep until its name or its key? A mute does not hold over a logout.
 3. Construct: a full-screen window shows no way out to other programs. A small sign at the edge? Recommended: it decided Vera's "not yet" three
