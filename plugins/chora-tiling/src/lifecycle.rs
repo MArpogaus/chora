@@ -50,7 +50,7 @@ impl Tiling {
                 self.focus.take();
             }
         }
-        let in_use = self.focus.core().is_some();
+        let in_use = self.focus.core().is_some() || self.starts.in_use();
         let lost = self.focus.lost;
         let changes = self.book.apply(event);
         self.settle(changes)?;

@@ -22,6 +22,7 @@ impl Plugin for Construct {
     /// then, and when the keyboard went from one pane to another, for the
     /// ring and the names.
     fn event(&mut self, event: Event) -> Result<(), ClientError> {
+        self.starts.hear(&event);
         let (held, typed) = (self.keys_with_pane(), self.typed_into());
         let accepts = self.rt.accepts_injected();
         if matches!(event, Event::PointerPressed { injected, .. } if !injected || accepts) {
@@ -157,7 +158,7 @@ impl Plugin for Construct {
             }
             chora_kit::launcher::STARTS_HERE => {
                 let crate::methods::StartsHere { token } = runtime::params(params)?;
-                self.starts.push((token, std::time::Instant::now()));
+                self.starts.note(&token, std::time::Instant::now(), ());
                 Ok(Value::Null)
             }
             "window.list" => {

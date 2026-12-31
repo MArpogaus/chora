@@ -225,6 +225,7 @@ pub fn created_by(id: &str, app_id: &str, to: Option<&str>, token: Option<&str>)
         pid: None,
         token: token.map(Into::into),
         asked: false,
+        pressed_ms: None,
         parent: None,
         fixed: false,
     }
@@ -255,6 +256,7 @@ pub fn created_child(id: &str, parent: &str) -> Event {
             pid,
             token,
             asked,
+            pressed_ms,
             ..
         } => Event::SurfaceCreated {
             surface,
@@ -265,6 +267,7 @@ pub fn created_child(id: &str, parent: &str) -> Event {
             pid,
             token,
             asked,
+            pressed_ms,
             parent: Some(parent.into()),
             fixed: false,
         },

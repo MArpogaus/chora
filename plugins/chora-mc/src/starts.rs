@@ -29,7 +29,8 @@ impl Mc {
     /// keyboard nor the screen.
     pub(crate) fn comes_late(&mut self, new: &Created) -> bool {
         let start = self.starts.comes(new);
-        let types = self.core_focus.is_some() && self.keys_node.is_none();
+        let in_use = self.core_focus.is_some() || self.starts.in_use();
+        let types = in_use && self.keys_node.is_none();
         types && start.is_some_and(|(late, ())| late)
     }
 

@@ -977,6 +977,37 @@ mod family {
         }
     }
 
+    /// `LibreOffice` closes its picture, and its document comes before the
+    /// window in use has the keyboard again: it opens behind that one when
+    /// the person pressed a key since the picture came.
+    #[test]
+    fn a_document_right_after_its_picture_stays_behind_a_person_who_types() {
+        for (name, pressed, front) in [("gap", 0, "s3"), ("gap-waits", 60_000, "s4")] {
+            let (core, mut wm) = a_window_after(name, Duration::ZERO, true, Value::Null);
+            for id in ["s3", "s4"] {
+                surface(&core.model(), id);
+            }
+            let created = |id: &str, pid: u32| json!({"event": "surface.created", "surface": id, "app_id": "probe", "pid": pid});
+            wm.event(wire(created("s3", 1))).unwrap();
+            let commands = wm.resized("s3", [400, 300]);
+            wm.apply(commands).unwrap();
+            let commands = wm.focus(Some("s2"));
+            wm.apply(commands).unwrap();
+            for id in ["s3", "s2"] {
+                let focus = json!({"event": "focus.changed", "surface": id});
+                wm.event(wire(focus)).unwrap();
+            }
+            let none = json!({"event": "focus.changed", "surface": null});
+            wm.event(wire(none)).unwrap();
+            let gone = json!({"event": "surface.destroyed", "surface": "s2"});
+            wm.event(wire(gone)).unwrap();
+            let mut document = created("s4", 3);
+            document["pressed_ms"] = pressed.into();
+            wm.event(wire(document)).unwrap();
+            assert_eq!(wm.focused.as_deref(), Some(front), "{name}");
+        }
+    }
+
     /// The person went to the dialog of a late program and closed it: the
     /// keyboard went to the window that they had typed in before.
     #[test]

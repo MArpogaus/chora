@@ -18,4 +18,4 @@ pub mod starts;
 pub mod state;
 
 pub use book::{Book, Change, Created, LATE, Origin, Phase, Why};
-pub use starts::Starts;
+pub use starts::{PICTURE, Starts};

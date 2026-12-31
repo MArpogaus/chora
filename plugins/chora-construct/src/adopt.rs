@@ -218,11 +218,9 @@ impl Construct {
         }
         let i = (self.waiting.iter()).position(|w| token.is_some() && w.token.as_deref() == token);
         let waited = i.map(|i| self.waiting.remove(i));
-        let told = self.start_of(token);
-        let since = (waited.as_ref().map(|w| w.since))
-            .or(told)
-            .or(self.launched);
-        let late = self.comes_late(window, since);
+        let known = self.starts.comes(window).map(|(late, ())| late);
+        let since = waited.as_ref().map(|w| w.since).or(self.launched);
+        let late = self.comes_late(window, known, since);
         let by_key = (waited.as_ref()).is_some_and(|w| w.key);
         let pane = waited.map(|w| w.pane);
         let parent = window.parent.as_deref().filter(|p| self.own_window(p));
@@ -231,7 +229,7 @@ impl Construct {
         }
         let launched = pane.is_none()
             && window.parent.is_none()
-            && (told.or(self.launched.take())).is_some_and(|t| t.elapsed() < LAUNCHED);
+            && (self.launched.take().is_some_and(|t| t.elapsed() < LAUNCHED) || known.is_some());
         let inherits = pane.is_none() && !launched && self.follows_a_splash(window);
         let asked = pane.is_none() && self.goes_along(window);
         let force = pane.is_some() || launched || inherits || asked;
@@ -243,7 +241,12 @@ impl Construct {
             let placed = force || !self.overlay;
             self.adopt(surface, label, pane.as_ref(), self.started(), placed)?;
             if launched || by_key && late {
-                return self.launched_goes(window, late);
+                let from = self.window_in_use().filter(|_| known.is_some());
+                self.launched_goes(window, late)?;
+                if !late {
+                    self.back_from_a_picture(from);
+                }
+                return Ok(());
             }
             if by_key || inherits || asked {
                 return self.fly_into_started(window);
@@ -255,22 +258,22 @@ impl Construct {
         Ok(())
     }
 
-    /// When the list started the program of the window with `token`, which
-    /// comes once.
-    fn start_of(&mut self, token: Option<&str>) -> Option<Instant> {
-        self.starts.retain(|(_, at)| at.elapsed() < LAUNCHED);
-        let i = (self.starts.iter()).position(|(t, _)| Some(t.as_str()) == token)?;
-        Some(self.starts.remove(i).1)
-    }
-
-    /// Whether the window of a program that started at `since` comes to a
-    /// person who went on with something else: they type into a window, are
-    /// where no window takes them from, or look at a cube that stands back.
-    /// Nothing tells the start of a window without a token.
-    fn comes_late(&self, window: &chora_kit::wm::Created, since: Option<Instant>) -> bool {
+    /// Whether the window of a program comes to a person who went on with
+    /// something else: they type into a window, are where no window takes them
+    /// from, or look at a cube that stands back. `known` tells it for a
+    /// program of the list, else its start at `since`. Nothing tells the start
+    /// of any other window without a token.
+    fn comes_late(
+        &self,
+        window: &chora_kit::wm::Created,
+        known: Option<bool>,
+        since: Option<Instant>,
+    ) -> bool {
         let busy =
             self.window_in_use().is_some() || self.is_elsewhere() || self.stood_back_at_a_cube();
-        busy && window.token.is_some() && since.is_some_and(|since| window.late(since.elapsed()))
+        let of_the_token =
+            || window.token.is_some() && since.is_some_and(|since| window.late(since.elapsed()));
+        busy && known.unwrap_or_else(of_the_token)
     }
 
     /// The person goes to the window of a program that they started: onto
@@ -305,7 +308,7 @@ impl Construct {
         let (surface, label) = (window.surface.as_str(), window.label());
         self.launcher = None;
         if !launchers_own(window.pid, launcher_pid) {
-            let late = self.comes_late(window, self.launched);
+            let late = self.comes_late(window, None, self.launched);
             self.launched = None;
             if !free {
                 return Ok(());

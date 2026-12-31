@@ -125,8 +125,9 @@ impl Wm {
     /// after its start. A start from a menu shuts that menu, so an open one
     /// came after a start that is not the last thing that they asked for.
     fn comes(&mut self, created: &Created) -> Comes {
+        let in_use = self.focus.core().is_some() || self.launches.in_use();
         match self.launches.late(created) {
-            Some(true) if self.focus.core().is_some() => Comes::Aside,
+            Some(true) if in_use => Comes::Aside,
             Some(_) if !created.asked => Comes::UnderAMenu,
             _ => Comes::OnTop,
         }

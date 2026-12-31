@@ -25,12 +25,7 @@ const KEPT: usize = 32;
 const KNOWN: Duration = Duration::from_secs(300);
 /// A window that goes sooner than this was a picture that the program showed
 /// while it loads: no person closes a window that soon.
-const PICTURE: Duration = Duration::from_secs(1);
-/// How soon after a picture that the person waited for its window comes to
-/// them. Longer than [`super::LATE`]: such a window often names no start, so
-/// the core cannot tell that they pressed nothing, and the document of
-/// `LibreOffice` comes 1.2 s after its picture.
-const WAITS: Duration = Duration::from_secs(3);
+pub const PICTURE: Duration = Duration::from_secs(1);
 /// How soon after a picture the window of another process belongs to it.
 const NEXT: Duration = Duration::from_secs(5);
 
@@ -43,10 +38,12 @@ struct Start<T> {
     pid: Option<u32>,
     /// The person went to a window of it.
     seen: bool,
-    /// The person asked for its last window with their last press.
+    /// The person waited for its last window.
     asked: bool,
-    /// When its picture went, until the next window.
-    picture: Option<Instant>,
+    /// Its last window came late, and the person went to none since.
+    late: bool,
+    /// When its picture came and went, until the next window.
+    picture: Option<(Instant, Instant)>,
 }
 
 /// The last starts, each with what the look keeps of it, such as the tag
@@ -58,6 +55,9 @@ pub struct Starts<T = ()> {
     windows: BTreeMap<String, (u32, Instant)>,
     /// The process of the window with the keyboard.
     in_use: Option<u32>,
+    /// The window with the keyboard, the one that had it before, and the one
+    /// that let it go last.
+    keys: [Option<String>; 3],
 }
 
 impl<T> Default for Starts<T> {
@@ -66,6 +66,7 @@ impl<T> Default for Starts<T> {
             last: VecDeque::new(),
             windows: BTreeMap::new(),
             in_use: None,
+            keys: [None, None, None],
         }
     }
 }
@@ -83,6 +84,7 @@ impl<T: Clone> Starts<T> {
             pid: None,
             seen: false,
             asked: false,
+            late: false,
             picture: None,
         });
     }
@@ -99,23 +101,41 @@ impl<T: Clone> Starts<T> {
             let window = surface.and_then(|surface| self.windows.get(surface));
             self.in_use = window.map(|(pid, _)| *pid);
             self.sees(self.in_use, true);
+            let [now, before, gone] = &mut self.keys;
+            if now.as_deref() != surface {
+                let held = std::mem::replace(now, surface.map(String::from));
+                *(if surface.is_some() { before } else { gone }) = held;
+            }
         }
         if let Event::SurfaceDestroyed { surface } = event
             && let Some((pid, came)) = self.windows.remove(surface)
             && came.elapsed() < PICTURE
         {
             self.sees(Some(pid), false);
+            let [now, before, gone] = &mut self.keys;
+            if now.is_none() && gone.as_ref() == Some(surface) {
+                *now = before.take().filter(|w| self.windows.contains_key(w));
+            }
             for start in self.last.iter_mut().filter(|s| s.pid == Some(pid)) {
-                start.picture = Some(Instant::now());
+                start.picture = Some((came, Instant::now()));
             }
         }
     }
 
+    /// Whether a window has the keyboard, or gets it back in a moment from a
+    /// picture that just went: the next window of the program can come before
+    /// the look has given it back.
+    #[must_use]
+    pub const fn in_use(&self) -> bool {
+        self.keys[0].is_some()
+    }
+
     /// The home of the start that a new window belongs to, and whether the
     /// window comes late to a person who went on with something else
-    /// ([`Created::late`]). After a picture that the person waited for, the
-    /// time counts from its end: nothing else tells that they still wait.
-    /// `None` when the look does not know the start.
+    /// ([`Created::late`]). A picture shows that the program comes, so its
+    /// window is late when the person pressed anything before or since: their
+    /// words stand in the other window again. A window after a late one that
+    /// nobody went to waits with it. `None` when the look does not know the start.
     pub fn comes(&mut self, new: &Created) -> Option<(bool, T)> {
         self.last
             .retain(|s| s.pid.is_some() && !s.seen || s.at.elapsed() < KNOWN);
@@ -128,16 +148,18 @@ impl<T: Clone> Starts<T> {
             start.pid = None;
         }
         let start = &mut self.last[at];
-        let waited_for = start.picture.take().filter(|_| start.asked);
-        let late = waited_for.map_or_else(
-            || new.late(start.at.elapsed()),
-            |end| !new.asked && end.elapsed() >= WAITS,
+        let picture = start.picture.take();
+        let pressed = |came: Instant| new.pressed.is_some_and(|ago| ago < came.elapsed());
+        let late = picture.map_or_else(
+            || start.late || new.late(start.at.elapsed()),
+            |(came, _)| start.late || !start.asked || pressed(came),
         );
-        start.asked = new.asked || waited_for.is_some() && !late;
+        start.late = late && !new.asked;
+        start.asked = new.asked || picture.is_some() && !late;
         if new.pid != self.in_use {
             (start.pid, start.seen) = (new.pid, new.asked);
         }
-        Some((late, start.home.clone()))
+        Some((start.late, start.home.clone()))
     }
 
     /// The start whose picture went just before the first window of another
@@ -147,7 +169,7 @@ impl<T: Clone> Starts<T> {
     fn after_a_picture(&self, new: &Created) -> Option<usize> {
         let first = |pid| self.windows.values().filter(|(p, _)| *p == pid).count() == 1;
         let alone = new.token.is_none() && new.parent.is_none() && new.pid.is_some_and(first);
-        let went = |s: &Start<T>| s.picture.is_some_and(|at| at.elapsed() < NEXT);
+        let went = |s: &Start<T>| s.picture.is_some_and(|(_, went)| went.elapsed() < NEXT);
         let at = self.last.iter().rposition(went).filter(|_| alone)?;
         let mut later = self.last.iter().skip(at + 1);
         later.all(|s| s.pid.is_some()).then_some(at)
@@ -158,6 +180,7 @@ impl<T: Clone> Starts<T> {
         let of_it = |s: &&mut Start<T>| program.is_some() && s.pid == program;
         for start in self.last.iter_mut().filter(of_it) {
             start.seen = seen;
+            start.late &= !seen;
         }
     }
 }

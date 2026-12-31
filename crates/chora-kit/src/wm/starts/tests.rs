@@ -71,12 +71,19 @@ fn the_window_after_a_picture_belongs_to_the_start() {
 }
 
 /// The person waits: they asked for the picture, and the window that
-/// takes its place brings no token to tell so. When it takes long again, they
-/// went on typing meanwhile, as far as anybody knows.
+/// takes its place brings no token to tell so. It is theirs, however long it
+/// takes, unless the core tells of a press since the picture came. A core
+/// before `pressed_ms` tells nothing.
 #[test]
 fn a_person_who_waits_gets_the_window_after_the_picture() {
-    let soon = WAITS / 2;
-    for (pid, since) in [(SLOW, soon), (3, soon), (SLOW, WAITS), (3, WAITS)] {
+    let long = LATE * 4;
+    for (pid, pressed, late) in [
+        (SLOW, None, false),
+        (3, None, false),
+        (3, Some(long * 2), false),
+        (3, Some(long / 2), true),
+        (SLOW, Some(long / 2), true),
+    ] {
         let mut starts = Starts::default();
         starts.note("t", ago(LATE), 7);
         let mut event = created_by("a", "app", None, Some("t"));
@@ -88,9 +95,14 @@ fn a_person_who_waits_gets_the_window_after_the_picture() {
         assert_eq!(picture, Some((false, 7)));
         starts.hear(&focus_changed(Some("a")));
         goes(&mut starts, "a");
-        starts.last[0].picture = Some(ago(since));
-        let late = since == WAITS;
-        assert_eq!(comes(&mut starts, "b", pid, None), Some((7, late)));
+        starts.last[0].picture = Some((ago(long), ago(long / 2)));
+        let window = Created {
+            pid: Some(pid),
+            pressed,
+            ..Created::of(&created_by("b", "app", None, None)).unwrap()
+        };
+        starts.windows.insert("b".into(), (pid, Instant::now()));
+        assert_eq!(starts.comes(&window), Some((late, 7)), "{pressed:?}");
     }
 }
 
@@ -110,7 +122,7 @@ fn the_first_window_of_another_process_follows_a_picture() {
     assert_eq!(comes(&mut starts, "d", 4, None), None, "one process");
 
     let mut starts = picture();
-    starts.last[1].picture = Some(ago(NEXT));
+    starts.last[1].picture = Some((ago(NEXT), ago(NEXT)));
     assert_eq!(comes(&mut starts, "b", 3, None), None, "long after it");
 
     let mut starts = picture();
@@ -148,4 +160,111 @@ fn a_program_in_use_is_not_late() {
     starts.note("u", ago(LATE), 9);
     assert_eq!(comes(&mut starts, "b", SLOW, Some("u")), Some((9, true)));
     assert_eq!(comes(&mut starts, "c", SLOW, None), None);
+}
+
+/// What `surface.created` says of a window: its id and process, its token,
+/// `asked` and `pressed_ms`.
+type Says<'a> = (&'a str, u32, Option<&'a str>, bool, Option<u64>);
+
+/// A start as the core tells it, moment by moment: `t` is the time since the
+/// start, in milliseconds.
+struct Moments {
+    starts: Starts<u8>,
+    t: u64,
+}
+
+impl Moments {
+    fn new() -> Self {
+        let mut starts = Starts::default();
+        assert_eq!(comes(&mut starts, "e", EDITOR, None), None);
+        starts.hear(&focus_changed(Some("e")));
+        starts.note("t", Instant::now(), 7);
+        Self { starts, t: 0 }
+    }
+
+    /// The time goes on to `t`: everything before it lies further back.
+    fn at(&mut self, t: u64) {
+        let by = Duration::from_millis(t - self.t);
+        self.t = t;
+        let back = |at: &mut Instant| *at = at.checked_sub(by).unwrap();
+        for start in &mut self.starts.last {
+            back(&mut start.at);
+            if let Some((came, went)) = &mut start.picture {
+                back(came);
+                back(went);
+            }
+        }
+        for (_, came) in self.starts.windows.values_mut() {
+            back(came);
+        }
+    }
+
+    /// A window comes; whether it is late. It has the keyboard when not.
+    fn comes(&mut self, t: u64, (id, process, token, press, ago): Says<'_>) -> Option<bool> {
+        self.at(t);
+        let mut event = created_by(id, "app", None, token);
+        if let Event::SurfaceCreated {
+            pid,
+            asked,
+            pressed_ms,
+            ..
+        } = &mut event
+        {
+            (*pid, *asked, *pressed_ms) = (Some(process), press, ago);
+        }
+        self.starts.hear(&event);
+        let new = Created::of(&event).unwrap();
+        let late = self.starts.comes(&new).map(|(late, _)| late);
+        if late != Some(true) {
+            self.starts.hear(&focus_changed(Some(id)));
+        }
+        late
+    }
+
+    fn goes(&mut self, t: u64, id: &str) {
+        self.at(t);
+        goes(&mut self.starts, id);
+        self.starts.hear(&focus_changed(Some("e")));
+    }
+}
+
+/// A warm Writer, as measured: its first picture came before the first key
+/// of a person who then typed on, its document 0.9 s after the start. Each
+/// later window took the keyboard. A person who only waits gets them all.
+#[test]
+fn a_warm_writer_leaves_the_words_where_they_are() {
+    let start = 10;
+    for types in [true, false] {
+        let mut writer = Moments::new();
+        let ago = |t: u64, key: u64| Some(if types { t - key } else { t + start });
+        let picture = ("a", 2, Some("t"), true, Some(330 + start));
+        assert_eq!(writer.comes(330, picture), Some(false), "they waited");
+        writer.goes(560, "a");
+        let second = writer.comes(720, ("b", 3, None, false, ago(720, 450)));
+        assert_eq!(second, Some(types), "the second picture");
+        writer.goes(800, "b");
+        let document = writer.comes(910, ("c", 3, None, false, ago(910, 450)));
+        assert_eq!(document, Some(types), "the document");
+        let welcome = writer.comes(1750, ("d", 3, None, false, ago(1750, 1650)));
+        let theirs = if types { Some(true) } else { None };
+        assert_eq!(welcome, theirs, "Welcome goes with the document");
+    }
+}
+
+/// The document comes before the look has given the keyboard back from the
+/// picture: the window before it is still in use. One that the person left
+/// for the desktop is not.
+#[test]
+fn a_window_is_in_use_while_it_waits_for_its_keyboard() {
+    let mut starts = typing(Duration::ZERO);
+    assert!(starts.in_use());
+    starts.hear(&focus_changed(Some("a")));
+    starts.hear(&focus_changed(None));
+    assert!(!starts.in_use(), "nothing went yet");
+    goes(&mut starts, "a");
+    assert!(starts.in_use(), "the picture went");
+    let mut starts = typing(Duration::ZERO);
+    starts.hear(&focus_changed(None));
+    goes(&mut starts, "a");
+    assert!(!starts.in_use(), "the picture had no keyboard");
 }
