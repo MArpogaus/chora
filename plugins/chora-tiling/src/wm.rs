@@ -1035,6 +1035,9 @@ impl Wm {
             return;
         }
         self.current = wrap(self.current, step, self.outputs.len());
+        if let Some(id) = self.focused().map(String::from) {
+            self.focused_last(&id);
+        }
     }
 
     fn move_to_next_output(&mut self) {
