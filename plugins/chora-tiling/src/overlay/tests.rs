@@ -398,10 +398,13 @@ fn the_key_list_and_the_open_chat_do_not_overlap() {
         ("beside", [1920, 1200], 100, 1500, true),
         ("large", [1920, 1200], 150, 1400, false),
         ("small", [1366, 768], 100, 954, false),
+        ("right-beside", [1920, 1200], 100, 1500, true),
+        ("right-small", [1366, 768], 100, 954, false),
     ] {
+        let desk = if tag.starts_with("right") { 1920 } else { 0 };
         let (mut tiling, log) = on_fake_core(&format!("keys-chat-{tag}"));
-        let area = [0, 48, width, height - 48];
-        tiling.wm.set_output("X", area, [0, 0, width, height]);
+        let area = [desk, 48, width, height - 48];
+        tiling.wm.set_output("X", area, [desk, 0, width, height]);
         let mut system = tiling.settings.value.common.system.clone();
         system.appearance.text_size = Some(percent);
         tiling.settings.value.common.system = system;
