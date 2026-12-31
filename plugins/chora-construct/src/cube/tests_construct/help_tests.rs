@@ -95,6 +95,27 @@ fn the_window_of_a_pane_is_kept_when_the_list_opens_on_the_way_into_it() {
     assert_eq!(construct.put_window().as_deref(), Some("s1"));
 }
 
+/// A person who steps into a face and pulls a window out of it before the
+/// flight into the face has ended is in the pane: the look of the face
+/// does not get the keyboard later, once the key list over the pane goes.
+#[test]
+fn the_face_takes_no_keyboard_from_the_pane_that_the_person_went_on_to() {
+    let (mut construct, core) = in_the_pane("help-pane-owed");
+    construct.cube.as_mut().unwrap().owes_keys = true;
+    construct.grabbed_key(&System::Keys).unwrap();
+    let walk = chora_scene::Event::FocusNode {
+        node: Some(crate::LOOK.into()),
+        owner: Some(crate::NAME.into()),
+    };
+    chora_kit::runtime::Plugin::event(&mut construct, walk).unwrap();
+    construct.keys_to_the_face().unwrap();
+    construct.toggle_help().unwrap();
+    assert!(!construct.help && construct.in_pane());
+    let asked = core.record(|_, params| params["method"].as_str().map(str::to_owned));
+    construct.keys_to_the_face().unwrap();
+    assert!(asked.lock().unwrap().is_empty(), "xp takes the keyboard");
+}
+
 /// A simulated user on 12-26 opened the settings from a program, closed
 /// them and typed on: the settings had taken them out of the program, and
 /// what they typed walked them away.
