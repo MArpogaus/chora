@@ -9,7 +9,7 @@ use crate::{NAME, Tiling, tests::tiling_on};
 
 /// A tiling on the fake core of kit, with its group and the output
 /// `A`, as after its start.
-fn on_kit_core(core: &FakeCore, tag: &str) -> Tiling {
+pub(crate) fn on_kit_core(core: &FakeCore, tag: &str) -> Tiling {
     let dir = chora_kit::testing::TempDir::new(&format!("chora-tiling-{tag}")).keep();
     std::fs::create_dir_all(&dir).unwrap();
     let mut tiling = tiling_on(core.runtime(NAME), &dir, &[]);
@@ -29,7 +29,7 @@ fn on_kit_core(core: &FakeCore, tag: &str) -> Tiling {
     tiling
 }
 
-fn open(core: &FakeCore, tiling: &mut Tiling, id: &str) {
+pub(crate) fn open(core: &FakeCore, tiling: &mut Tiling, id: &str) {
     open_from(core, tiling, id, None);
 }
 
@@ -39,7 +39,7 @@ fn open_from(core: &FakeCore, tiling: &mut Tiling, id: &str, parent: Option<&str
 }
 
 /// Opens a window with these facts of `surface.created`.
-fn open_with(core: &FakeCore, tiling: &mut Tiling, id: &str, facts: &Value) {
+pub(crate) fn open_with(core: &FakeCore, tiling: &mut Tiling, id: &str, facts: &Value) {
     let info = SurfaceInfo {
         app_id: Some("probe".into()),
         ..SurfaceInfo::default()
