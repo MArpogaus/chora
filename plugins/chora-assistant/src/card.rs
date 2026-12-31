@@ -830,13 +830,13 @@ fn answer_buttons(
 ) -> Vec<Command> {
     let [x, y] = shown.origin;
     let [yes, no] = Card::buttons(language);
-    let keys = &shown.card.question.keys;
+    let question = &shown.card.question;
+    let keys = match &question.keys {
+        keys if question.physical => [keys.yes.as_str(), keys.no.as_str()],
+        _ => ["", ""],
+    };
     let mut commands = Vec::new();
-    for (((id, label), key), [bx, by]) in [(YES, yes), (NO, no)]
-        .into_iter()
-        .zip([&keys.yes, &keys.no])
-        .zip(at)
-    {
+    for (((id, label), key), [bx, by]) in [(YES, yes), (NO, no)].into_iter().zip(keys).zip(at) {
         let picture = match shown.glass {
             Some(dark) => crate::card_glass::segment(theme, key, label, (width, dark)),
             None => button(theme, label, shown),
@@ -1228,6 +1228,31 @@ mod tests {
         assert_eq!(laid.picture.size[1], yes[1] + 40 + 16);
         assert!(laid.text.contains("Question from Atlas"), "{}", laid.text);
         assert!(laid.text.contains("Alt+Y"), "{}", laid.text);
+        let _ = std::fs::remove_dir_all(cache);
+    }
+
+    /// Only a question that takes a key has its keys grabbed. The glass card
+    /// showed Alt+Y and Alt+N on every question, and the press went to the
+    /// program below.
+    #[test]
+    fn a_glass_card_shows_only_keys_that_answer() {
+        let cache = cache("glass-keys");
+        let mut theme = theme(&cache, "sans-serif").unwrap();
+        let mut answer = |physical: bool, keys: &str| {
+            let mut question = notes();
+            question["physical"] = json!(physical);
+            question["keys"] = json!({"yes": keys, "no": keys});
+            let mut card = shown(&question, Instant::now());
+            card.glass = Some(false);
+            let commands = show(&mut theme, &card, Language::En, [1280, 720], true);
+            let picture = commands.into_iter().find_map(|command| match command {
+                Command::Create { id, props, .. } if id == YES => props.image,
+                _ => None,
+            });
+            picture.expect("the button")
+        };
+        assert_eq!(answer(false, "Alt+y"), answer(false, ""));
+        assert_ne!(answer(true, "Alt+y"), answer(true, ""));
         let _ = std::fs::remove_dir_all(cache);
     }
 
