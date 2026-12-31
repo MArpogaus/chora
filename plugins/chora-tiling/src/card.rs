@@ -20,7 +20,7 @@ use chora_kit::{
     runtime,
     volume::Reading,
     words::{Language, Word},
-    zoom::enlarge,
+    zoom::{self, enlarge},
 };
 use chora_scene::{
     Border, Command, InputMode, NodeKind, PropsUpdate,
@@ -75,6 +75,10 @@ pub struct Card {
     zoom: f64,
     /// The size of the output that it stands on, in its own units.
     room: [f64; 2],
+    /// Its place on the output, and the pointer of the press that acts now,
+    /// which a new text size keeps on its row.
+    at: [f64; 2],
+    pointer: Option<[f64; 2]>,
 }
 
 /// Parameters of `tiling.show_settings`.
@@ -202,8 +206,7 @@ fn place(row: Row, name: &str, width: f64) -> f64 {
 }
 
 /// The nodes of the card, invisible, under the screen root `parent`.
-fn draw(parent: &str, output: [f64; 2], shown: &Shown) -> Vec<Command> {
-    let origin = keys::origin(output, size());
+fn draw(parent: &str, [output, origin]: [[f64; 2]; 2], shown: &Shown) -> Vec<Command> {
     let body = node("body");
     let hidden = PropsUpdate {
         opacity: Some(0.0),
@@ -510,6 +513,8 @@ impl Tiling {
             centred: (Vec::new(), None),
             room: [0.0; 2],
             zoom: 1.0,
+            at: [0.0; 2],
+            pointer: None,
         });
         self.show_card()
     }
@@ -520,11 +525,18 @@ impl Tiling {
             self.card = None;
             return Ok(());
         };
+        let mut origin = keys::origin(size, self::size());
         if let Some(card) = self.card.as_mut() {
+            if let Some(pointer) = card.pointer {
+                let sizes = [self::size(), size.map(|side| side * zoom)];
+                let at = zoom::held(card.at, [card.zoom, zoom], pointer, sizes);
+                origin = at.map(|side| side / zoom);
+            }
             (card.room, card.zoom) = (size, zoom);
+            card.at = origin.map(|side| side * zoom);
         }
         let nodes = self.shown().map(|shown| {
-            let mut nodes = draw(&format!("screen:{output}"), size, &shown);
+            let mut nodes = draw(&format!("screen:{output}"), [size, origin], &shown);
             enlarge(&mut nodes, CARD, zoom);
             nodes.extend(paint(&shown, None));
             nodes
@@ -666,14 +678,23 @@ impl Tiling {
     pub(super) fn card_pressed(
         &mut self,
         id: &str,
-        x: f64,
+        [x, y]: [f64; 2],
         drags: bool,
     ) -> Result<(), ClientError> {
         if id == node("file") && !drags {
             return self.edit_file();
         }
         let act = self.card_act(id, x, drags);
-        self.card_acts(act)
+        if let (Some(card), Some((row, _))) = (self.card.as_mut(), hit(id, x)) {
+            let [left, top, ..] = PLACES.track(row);
+            let place = [left + x, top + y];
+            card.pointer = Some([0, 1].map(|i| place[i].mul_add(card.zoom, card.at[i])));
+        }
+        let done = self.card_acts(act);
+        if let Some(card) = self.card.as_mut() {
+            card.pointer = None;
+        }
+        done
     }
 
     /// What a press or a drag on a node of the card asks for.

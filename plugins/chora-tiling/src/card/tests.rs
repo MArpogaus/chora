@@ -84,11 +84,13 @@ fn a_choice_that_a_read_only_file_refuses_is_told() {
 fn the_pointer_takes_the_word_that_it_presses() {
     let (mut tiling, _) = open_card("card-pointer");
     let clock = part(Row::Clock, "track");
-    tiling.card_pressed(&clock, 210.0, true).unwrap();
+    tiling.card_pressed(&clock, [210.0, 16.0], true).unwrap();
     assert_eq!(saved(&tiling).clock.hours, None, "a drag");
-    tiling.card_pressed(&clock, 210.0, false).unwrap();
+    tiling.card_pressed(&clock, [210.0, 16.0], false).unwrap();
     assert_eq!(saved(&tiling).clock.hours, Some(12));
-    tiling.card_pressed(&node("panel"), 3.0, false).unwrap();
+    tiling
+        .card_pressed(&node("panel"), [3.0; 2], false)
+        .unwrap();
     assert!(tiling.card_open(), "the panel itself does nothing");
 }
 
@@ -245,7 +247,7 @@ fn a_change_of_the_theme_recolours_every_node() {
         .collect();
     let clear = [node("scrim"), node("file")];
     let takes = |id: &String| id.ends_with("sound-track") || clear.contains(id);
-    for command in draw("screen:X", [1280.0, 720.0], &shown) {
+    for command in draw("screen:X", [[1280.0, 720.0], [400.0, 100.0]], &shown) {
         if let Command::Create { id, kind, .. } = command
             && kind != NodeKind::Group
             && !takes(&id)
@@ -392,4 +394,70 @@ fn the_card_drawn_again_stands_in_an_output_of_another_size() {
     tiling.redraw_sheets().unwrap();
     assert_eq!(scale_of(&log), Some(1.0));
     assert_eq!(tiling.card.as_ref().unwrap().list.marked(), marked);
+}
+
+/// Where the card was drawn last: the place of its top left corner on the
+/// output, and how many times its own size it shows.
+fn drawn_at(log: &chora_kit::testing::Log) -> ([f64; 2], f64) {
+    let place = |node: &str| {
+        let made = format!("{{\"id\":\"{node}\"");
+        let log = log.lock().unwrap();
+        let line = log.iter().rfind(|line| line.contains(&made)).unwrap();
+        let sent = line.split_once(' ').unwrap().1;
+        let sent: serde_json::Value = serde_json::from_str(sent).unwrap();
+        let commands: Vec<Command> = serde_json::from_value(sent["commands"].clone()).unwrap();
+        let found = commands.into_iter().find_map(|command| match command {
+            Command::Create { id, props, .. } if id == node => props.transform,
+            _ => None,
+        });
+        found.unwrap_or_default()
+    };
+    let (scale, _) = place(CARD).scale_2d().unwrap();
+    let (x, y) = place(&node("body")).translation_2d();
+    ([x * scale, y * scale], scale)
+}
+
+/// The rows whose controls, with the button that mutes, are under a pointer
+/// on the output, for a card that
+/// stands at `at` and shows `zoom` times its own size.
+fn under(pointer: [f64; 2], (at, zoom): ([f64; 2], f64)) -> Vec<Row> {
+    let [x, y] = [0, 1].map(|i| (pointer[i] - at[i]) / zoom);
+    let on = |row: &Row| {
+        let [left, top, _, height] = PLACES.track(*row);
+        let width = PLACES.track(Row::Text)[2];
+        (left..=left + width).contains(&x) && (top..=top + height).contains(&y)
+    };
+    Row::ALL.into_iter().filter(on).collect()
+}
+
+/// A person clicked the size larger until it was large enough: the card
+/// grew under the pointer, and the next click changed the clock.
+#[test]
+fn the_row_of_the_text_size_stays_under_the_pointer() {
+    let [left, top, width, height] = PLACES.track(Row::Text);
+    for (w, h) in [(1366, 768), (1920, 1200)] {
+        for x in [0.55, 0.75, 0.98].map(|share| share * width) {
+            for y in [2.0, height / 2.0, height - 2.0] {
+                let (mut tiling, log) = open_card(&format!("card-stays-{w}-{x:.0}-{y:.0}"));
+                tiling.wm.set_output("X", [0, 0, w, h], [0, 0, w, h]);
+                tiling.redraw_sheets().unwrap();
+                let (at, zoom) = drawn_at(&log);
+                let pointer = [at[0] + (left + x) * zoom, at[1] + (top + y) * zoom];
+                for size in [125, 150] {
+                    let (at, zoom) = drawn_at(&log);
+                    let local = [0, 1].map(|i| (pointer[i] - at[i]) / zoom - [left, top][i]);
+                    let on = [width / 2.0..=width, 0.0..=height];
+                    let on = [0, 1].map(|i| on[i].contains(&local[i]));
+                    assert_eq!(on, [true; 2], "{w}x{h} from {x} {y} to {size}: {local:?}");
+                    let track = part(Row::Text, "track");
+                    tiling.card_pressed(&track, local, false).unwrap();
+                    assert_eq!(saved(&tiling).appearance.text_size, Some(size));
+                    assert_eq!(tiling.card.as_ref().unwrap().list.marked(), Row::Text);
+                }
+                let mut last = under(pointer, drawn_at(&log));
+                last.retain(|row| *row != Row::Text);
+                assert_eq!(last, [], "{x} {y}: a third click hits nothing else");
+            }
+        }
+    }
 }
