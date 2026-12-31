@@ -28,8 +28,8 @@ pub use node::{
     OutputTexture, Props, PropsUpdate, ROOT, ShaderEffect, SurfaceInfo, Uniform, text_meta,
 };
 pub use scene::{
-    INJECTION, MARK_SIDE, MAX_CAMERAS, MAX_DEPTH, MAX_NODES, NewToplevel, OVERLAY, Placed, Scene,
-    SceneError, TransactionError, claimant_at, overlay_id,
+    INJECTION, MARK_SIDE, MAX_CAMERAS, MAX_DEPTH, MAX_NODES, NewToplevel, OVERLAY, Placed, Resting,
+    Scene, SceneError, TransactionError, claimant_at, overlay_id,
 };
 pub use selector::{Selector, SelectorError};
 pub use transform::{Decomposed, Transform};

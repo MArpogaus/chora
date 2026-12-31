@@ -1483,13 +1483,8 @@ mod tests {
         let cursor_id: Id = cursor.id().clone();
         let state = &mut core.state;
         let view = crate::render::View::of(state, &output);
-        let mut parts = crate::render::Parts {
-            scene: &state.scene,
-            windows: &state.windows,
-            assets: &mut state.assets,
-            lock: None,
-            depth: 0,
-        };
+        let mut parts =
+            crate::render::Parts::new(&state.scene, &state.windows, &mut state.assets, None);
         let backend = state.backend.as_mut().unwrap();
         let ids = backend
             .with_gles(|gles| {

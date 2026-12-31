@@ -968,13 +968,7 @@ fn draw(
             view.scale,
         )
     });
-    let mut parts = render::Parts {
-        scene,
-        windows,
-        assets,
-        lock: lock.as_ref(),
-        depth: 0,
-    };
+    let mut parts = render::Parts::new(scene, windows, assets, lock.as_ref());
     let elements = render::screen_elements(&mut parts, &mut renderer, &output, view, cursor);
     let damaged = present(&mut device.manager, surface, &mut renderer, &elements)?;
     parts.assets.stats.frame(&output.name(), damaged);

@@ -757,13 +757,7 @@ mod tests {
         let Some(Backend::Headless(headless)) = backend else {
             panic!("a headless backend");
         };
-        let mut parts = render::Parts {
-            scene,
-            windows,
-            assets,
-            lock: lock.as_ref(),
-            depth: 0,
-        };
+        let mut parts = render::Parts::new(scene, windows, assets, lock.as_ref());
         target.render(headless.gles(), &mut parts, &view)
     }
 

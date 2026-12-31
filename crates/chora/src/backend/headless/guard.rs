@@ -113,13 +113,7 @@ fn variants(core: &mut Core, output: &Output) -> Vec<Variant> {
     let Some(Backend::Headless(headless)) = backend else {
         panic!("a headless backend");
     };
-    let mut parts = render::Parts {
-        scene,
-        windows,
-        assets,
-        lock: lock.as_ref(),
-        depth: 0,
-    };
+    let mut parts = render::Parts::new(scene, windows, assets, lock.as_ref());
     render::output_elements(&mut parts, headless.gles(), output, &view)
         .iter()
         .map(render::SceneElement::variant)
