@@ -80,12 +80,24 @@ impl Wm {
         placed
     }
 
+    /// A window that came late to a person who types in another one takes
+    /// its place behind the others, with the urgent mark.
+    pub fn waits(&mut self, id: &str) {
+        for order in [&mut self.history, &mut self.raised] {
+            order.retain(|h| h != id);
+            order.insert(0, id.into());
+        }
+        self.wants(id);
+    }
+
     /// Puts the maximized windows of an output back into the tiles when a
     /// new tile shows its first picture there: it would lie over a part of
     /// them, and the other tiles behind them. By then a dialog floats, and
-    /// a program is on the tag where it was started.
+    /// a program is on the tag where it was started. One that asks for the
+    /// person waits until they come ([`Wm::waits`]).
     pub fn make_room(&mut self) {
-        let comes = |w: &&Window| w.fresh && w.size.is_some_and(shown) && self.shows(w);
+        let comes =
+            |w: &&Window| w.fresh && !w.urgent && w.size.is_some_and(shown) && self.shows(w);
         let new: Vec<String> = (self.windows.iter().filter(comes))
             .map(|w| w.id.clone())
             .collect();

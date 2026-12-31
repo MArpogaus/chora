@@ -95,6 +95,9 @@ pub enum Change {
     Apply(Vec<Command>),
 }
 
+/// How long after its start a window may take the keyboard from a person who went on typing.
+pub const LATE: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// What the core says of a new surface (`surface.created`): the facts
 /// that a look settles a proposal with, so that it needs no match on the
 /// event itself.
@@ -150,6 +153,12 @@ impl Created {
             }),
             _ => None,
         }
+    }
+
+    /// Whether the window comes late to a person who went on with something else: it takes neither the keyboard nor the view from them.
+    #[must_use]
+    pub fn late(&self, since: std::time::Duration) -> bool {
+        !self.asked && since >= LATE
     }
 
     /// How a look names the window: its app id, else its title.

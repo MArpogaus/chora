@@ -1,7 +1,7 @@
 //! Where a person started a program: its window opens on the tag that
 //! showed then, also when they went on to another tag before it came.
 
-use std::collections::VecDeque;
+use std::{collections::VecDeque, time::Instant};
 
 use chora_kit::wm::Created;
 use chora_scene::Event;
@@ -11,21 +11,34 @@ use crate::{Tiling, wm::Home};
 /// How many starts are remembered: few wait for their window at once.
 const KEPT: usize = 32;
 
-/// The activation tokens of the last starts, each with its tag.
+/// A start of a program: its activation token, the tag that showed, and
+/// when it was.
+#[derive(Debug)]
+struct Start {
+    token: String,
+    home: Home,
+    at: Instant,
+}
+
+/// The last starts.
 #[derive(Debug, Default)]
-pub(crate) struct Starts(VecDeque<(String, Home)>);
+pub(crate) struct Starts(VecDeque<Start>);
 
 impl Starts {
     fn note(&mut self, token: &str, home: Home) {
         if self.0.len() == KEPT {
             self.0.pop_front();
         }
-        self.0.push_back((token.to_owned(), home));
+        self.0.push_back(Start {
+            token: token.to_owned(),
+            home,
+            at: Instant::now(),
+        });
     }
 
-    fn take(&mut self, token: &str) -> Option<Home> {
-        let at = self.0.iter().position(|(known, _)| known == token)?;
-        self.0.remove(at).map(|(_, home)| home)
+    fn take(&mut self, token: &str) -> Option<Start> {
+        let at = self.0.iter().position(|start| start.token == token)?;
+        self.0.remove(at)
     }
 }
 
@@ -55,14 +68,19 @@ impl Tiling {
         chora_kit::launch::run(command, token.as_deref());
     }
 
-    /// A new window goes to the tag where its program was started.
-    pub(crate) fn bring_home(&mut self, event: &Event) {
-        let Some(new) = Created::of(event) else {
-            return;
-        };
-        let home = new.token.and_then(|token| self.starts.take(&token));
-        if let Some(home) = home.filter(|_| self.wm.has(&new.surface)) {
-            self.wm.send_home(&new.surface, home);
+    /// A new window goes to the tag where its program was started. Answers
+    /// the window when it comes late ([`Created::late`]).
+    pub(crate) fn bring_home(&mut self, event: &Event) -> Option<String> {
+        let new = Created::of(event)?;
+        let start = self.starts.take(new.token.as_ref()?)?;
+        if !self.wm.has(&new.surface) {
+            return None;
         }
+        self.wm.send_home(&new.surface, start.home);
+        new.late(start.at.elapsed()).then_some(new.surface)
     }
 }
+
+#[cfg(test)]
+#[path = "starts_tests.rs"]
+mod tests;
