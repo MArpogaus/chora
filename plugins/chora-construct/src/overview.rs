@@ -4,15 +4,21 @@
 //! Tab and Return, fly into it; the same key and Escape go back to where the
 //! person was: the place in the walk, the window or the face.
 
-use super::{BTN_LEFT, ClientError, Construct, Event, FLY_MS, FLY_OUT_MS, LOOK, Pane, Pose, space};
+use super::{
+    BTN_LEFT, ClientError, Command, Construct, Event, FLY_MS, FLY_OUT_MS, LOOK, NodeKind, Pane,
+    Pose, PropsUpdate, space,
+};
 use crate::{
     frame::overlaps,
     input::walk_key,
     labels::LARGE_ROOM,
     modes::By,
+    panes::{create, update},
     view::{Act, Mode},
 };
 use chora_kit::wm::focus;
+use chora_scene::InputMode;
+use std::collections::BTreeMap;
 
 /// The room around everything: at the sides, and at the top and the bottom,
 /// where the bars and the names of the windows are.
@@ -27,6 +33,11 @@ const TURN: f64 = std::f64::consts::PI / 18.0;
 const DOWN: u8 = 5;
 /// A window that turns its face this far aside shows no more than its edge.
 const EDGE_ON: f64 = 0.3;
+
+/// The sheet over the window of the pane with the node `pane`.
+fn sheet_id(pane: &str) -> String {
+    format!("{pane}-sheet")
+}
 
 /// What the person was in as the camera stepped back.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -298,6 +309,54 @@ impl Construct {
         self.mark(marked)
     }
 
+    /// A clear sheet lies over each window while all show at once: a click
+    /// chooses the window and presses nothing in its program.
+    pub(crate) fn sheets_follow(&mut self) -> Result<(), ClientError> {
+        let shows = |p: &&Pane| p.attached && self.rests.screen_with(&p.source).is_none();
+        let wanted: BTreeMap<String, [f64; 2]> = (self.panes.iter())
+            .filter(|p| self.overview.is_some() && shows(p))
+            .map(|p| (p.node(), p.size))
+            .collect();
+        if wanted == self.sheets {
+            return Ok(());
+        }
+        let before = std::mem::replace(&mut self.sheets, wanted);
+        let stands = |node: &String| self.panes.iter().any(|p| p.node() == *node);
+        let gone = (before.keys()).filter(|node| !self.sheets.contains_key(*node) && stands(node));
+        let mut commands: Vec<Command> = gone
+            .map(|node| Command::Remove {
+                id: sheet_id(node),
+                to: None,
+            })
+            .collect();
+        commands.extend((self.sheets.iter()).map(|(node, size)| {
+            let props = PropsUpdate {
+                size: Some(*size),
+                ..PropsUpdate::default()
+            };
+            if before.contains_key(node) {
+                return update(&sheet_id(node), props);
+            }
+            create(
+                &sheet_id(node),
+                NodeKind::Rect,
+                node,
+                PropsUpdate {
+                    color: Some([0.0; 4]),
+                    input: Some(InputMode::Accept),
+                    ..props
+                },
+            )
+        }));
+        self.rt.conn.try_apply(commands).map(drop)
+    }
+
+    /// The pane of a window or of the sheet over it.
+    fn pane_under(&self, node: &str) -> Option<usize> {
+        let sheet = |p: &Pane| node.strip_suffix("-sheet") == Some(&p.node());
+        (self.panes.iter()).position(|p| p.window() == Some(node) || sheet(p))
+    }
+
     /// Back to where the person was.
     pub(crate) fn leave_overview(&mut self) -> Result<(), ClientError> {
         let Some(Overview { back, from, .. }) = self.overview.take() else {
@@ -346,7 +405,7 @@ impl Construct {
         }
         match event {
             Event::PointerEntered { node, moved, .. } => { // injected: Construct::event drops an injected pointer event first
-                let over = self.panes.iter().position(|p| p.window() == Some(node));
+                let over = self.pane_under(node);
                 if let Some(i) = over.filter(|_| *moved) {
                     self.mark(Some(i))?;
                 }
@@ -395,7 +454,7 @@ impl Construct {
     /// A press on a window flies into it, one on a face of the cube steps
     /// into that face; the doors, the hints and the empty space keep theirs.
     fn overview_press(&mut self, node: &str, at: [f64; 2]) -> Result<bool, ClientError> {
-        let window = self.panes.iter().position(|p| p.window() == Some(node));
+        let window = self.pane_under(node);
         let face = crate::cube::face_of(node);
         let pane = match (window, face) {
             (Some(i), _) => Some(i),

@@ -1155,22 +1155,26 @@ angle when you walk past it; a move turns it to the camera again, and a
 fly-in goes in front of its face. A new pane goes ahead at `pane_distance` when it is free there.
 Else it goes a little to the side, nearer or farther, but only to a spot
 where its whole face shows in the view and covers no other pane. When no
-spot in the view is free, the window becomes no pane: it waits in the
+spot in the view is free, it goes beside the panes in the way or, with no
+room there, round the person at `pane_distance`: every window of the
+construct has a place in the room. Beside another flavor, a window that
+finds no room in the view becomes no pane: it waits in the
 window list, and the HUD shows "No room in view. Tab lists the window.",
-with the key that the settings name. Turn, then choose it with `Tab` or `window.show`. A window that another
-window manager gives to the construct follows the same rule. A window
-that the person opens with `Super+t`, `Super+space` or the launcher, a
-pane of a construct file and a choice in the window list come also when
-the view is full: beside the panes in the way or, with no room there,
-round the person at `pane_distance`. The camera flies into the
-pane of a window that the person opened, so that it shows at 1:1 and
-has the keyboard; the fly-out key leaves it. A dialog stands before
+with the key that the settings name. The camera flies into the
+pane of a window that the person opened, also from another program, as
+with a double click on a file, so that it shows at 1:1 and
+has the keyboard; the fly-out key leaves it. A window that asks for the
+person on its own, as a document that is open already, moves nobody: a
+notice names it, with the key that shows all windows. A dialog stands before
 the window that opened it, at the size that it chooses, also when the view
 is full. It takes the camera and the keyboard, unless the person is in
 another program, a face, a list, the view of all windows or the chat,
 and the camera goes into the window when it closes. A construct that
-starts again, as after a crash, goes back into the window that the person
-was in, without a flight. The window that
+starts again, as after a crash, has the person and every window where they
+were, unless it was gone for more than 10 seconds, goes back into the
+window that the person was in, without a flight, and opens its cube again around the window
+manager of the faces, also when that one put the windows on the screen
+meanwhile. The window that
 follows the splash screen of a program that the person opened takes them
 as the splash did. A link that you click in one program and that opens in
 another one, as in a browser that runs already, takes you into the pane of
@@ -1667,7 +1671,6 @@ where the person was: the place in the walk, the window with its keyboard,
 or the face. The step out of a window that was chosen here goes to that
 place too. The keys of the walk do nothing here. A window that shows its
 back to the camera shows mirrored, since a window never turns on its own.
-A window that found no room has no pane and shows only in the window list.
 
 ### The pane label
 

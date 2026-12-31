@@ -271,3 +271,43 @@ fn the_view_waits_for_the_end_of_a_drag() {
     lands(&mut construct);
     assert!(all_show(&construct));
 }
+
+/// The user Hanna (12-31): the click that chose a window also went into its
+/// program, where it moved the cursor of a letter and may press a button.
+/// A clear sheet lies over each window while all show, and only then.
+#[test]
+fn a_click_that_chooses_a_window_reaches_no_program() {
+    let (mut construct, core) = room("overview-sheets", 3);
+    let sheets = |core: &FakeCore| {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let sheet = |n: &usize| {
+            model
+                .scene
+                .node(&format!("construct-pane-s{n}-sheet"))
+                .is_some()
+        };
+        (1..=3).filter(sheet).count()
+    };
+    construct.after_event().unwrap();
+    assert_eq!(sheets(&core), 0, "in the walk");
+    key(&mut construct, "w", &["Super"]);
+    construct.after_event().unwrap();
+    assert_eq!(sheets(&core), 3);
+    lands(&mut construct);
+    let node = format!("{}-sheet", construct.panes[2].node());
+    construct
+        .event(Event::PointerPressed {
+            node,
+            button: BTN_LEFT,
+            position: [10.0; 2],
+            local: [10.0; 2],
+            modifiers: Vec::new(),
+            injected: false,
+        })
+        .unwrap();
+    construct.after_event().unwrap();
+    assert_eq!(sheets(&core), 0, "the window is chosen");
+    lands(&mut construct);
+    assert_eq!(construct.inside().as_deref(), Some("s3"));
+}

@@ -474,7 +474,9 @@ pub(crate) mod tests {
             node("s3", None, Some("xp")),
             node("s4", Some("xp"), None),
         ];
-        construct.adopt_free(nodes, None).unwrap();
+        construct
+            .adopt_free(nodes, &crate::scene::Before::default())
+            .unwrap();
         let driven = Driven(&mut construct);
         assert!(driven.has("s1"));
         assert!(driven.has("s2"));
@@ -511,6 +513,116 @@ pub(crate) mod tests {
             let expected = (!left).then_some("s2");
             assert_eq!(again.inside().as_deref(), expected, "left: {left}");
             assert_eq!(again.panes.len(), 2);
+        }
+    }
+
+    /// G6: six windows stood round the person, who had put one aside and
+    /// walked away from where they began. A construct that starts again has every window
+    /// where it stood, and the person too.
+    #[test]
+    fn a_restart_leaves_every_window_and_the_person_where_they_were() {
+        let core = FakeCore::start().selecting();
+        core.outputs(serde_json::json!([output("test")]));
+        let mut construct = flavor(&core, "same-places");
+        for id in ["s1", "s2", "s3", "s4", "s5", "s6"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        construct.pose = crate::Pose {
+            x: 300.0,
+            z: -200.0,
+            yaw: 0.4,
+            ..crate::Pose::default()
+        };
+        (construct.panes[2].at, construct.panes[2].yaw) = ([900.0, 2600.0], 1.2);
+        let mut again = flavor(&core, "same-places-again");
+        construct.build().unwrap();
+        again.start().unwrap();
+        assert_eq!(again.panes.len(), 6);
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+        for was in &construct.panes {
+            let source = &was.source;
+            let now = (again.panes.iter()).find(|p| p.source == *source).unwrap();
+            assert!(
+                near(was.at[0], now.at[0]) && near(was.at[1], now.at[1]) && near(was.yaw, now.yaw),
+                "{source}: {:?} {} is {:?} {}",
+                was.at,
+                was.yaw,
+                now.at,
+                now.yaw
+            );
+        }
+        let (was, now) = (construct.pose, again.pose);
+        assert!(
+            near(was.x, now.x) && near(was.z, now.z) && near(was.yaw, now.yaw),
+            "{was:?} is {now:?}"
+        );
+    }
+
+    /// A file that the person opened in the file manager came aside, out of
+    /// sight of the window that they were in. The camera goes there, but not
+    /// from a list, and not for a program that nobody asked for.
+    #[test]
+    fn a_window_that_the_person_asked_for_is_flown_into() {
+        for (asks, list, goes) in [
+            (true, false, true),
+            (false, false, false),
+            (true, true, false),
+        ] {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, &format!("asked-{asks}-{list}"));
+            surface(&core.model(), "s1");
+            construct.event(created("s1", None)).unwrap();
+            construct.fly_in(0).unwrap();
+            construct.land_now().unwrap();
+            construct.help = list;
+            surface(&core.model(), "s2");
+            let opened = if asks {
+                chora_kit::testing::created_asked("s2", None)
+            } else {
+                created("s2", None)
+            };
+            construct.event(opened).unwrap();
+            let there = if goes { "s2" } else { "s1" };
+            assert_eq!(construct.inside().as_deref(), Some(there), "{asks} {list}");
+        }
+    }
+
+    /// From the fourth window of screen size on, one that a program opened
+    /// was hidden: a letter that was closed and opened again stood nowhere
+    /// but in the window list. It stands round the person as any other.
+    #[test]
+    fn every_window_has_a_place_in_a_full_view() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "all-placed");
+        for id in ["s1", "s2", "s3", "s4", "s5", "s6"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        assert_eq!(construct.panes.len(), 6);
+        assert!(construct.hidden.is_empty(), "{:?}", construct.hidden);
+    }
+
+    /// The gate of the cube (12-31): a step of the walk that still ran took
+    /// the goal of a flight along, and the camera came to rest elsewhere. A
+    /// turn while walking goes on with the step.
+    #[test]
+    fn a_step_of_the_walk_moves_the_goal_of_no_flight() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "stride-flight");
+        for (to, walks_on) in [([900.0, 0.0], false), ([0.0, 0.0], true)] {
+            construct.pose = crate::Pose::default();
+            construct.glide = None;
+            construct.stride_press("w", crate::config::Own::Forward);
+            assert!(construct.stride.is_some());
+            let goal = crate::Pose {
+                x: to[0],
+                z: to[1],
+                yaw: 0.5,
+                ..crate::Pose::default()
+            };
+            construct.glide_to(goal, 500.0, None);
+            assert_eq!(construct.stride.is_some(), walks_on, "{to:?}");
         }
     }
 

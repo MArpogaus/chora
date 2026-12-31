@@ -329,7 +329,9 @@ impl XdgActivationHandler for State {
             return;
         }
         self.pending_activations.retain(|(s, _)| *s != surface);
-        let asked = self.last_press_of_the_person(&token_data);
+        let of_a_program = token_data.client_id.is_some() && self.lock.is_none();
+        let asked = self.last_press_of_the_person(&token_data)
+            || of_a_program && self.names_the_last_press(&token_data);
         let activation = Activation {
             token: token.as_str().to_owned(),
             asked,
@@ -464,6 +466,13 @@ impl State {
         }
     }
 
+    /// Whether a token names the last press of the person and is not too old.
+    fn names_the_last_press(&self, data: &XdgActivationTokenData) -> bool {
+        let press = self.last_real_press.map(u32::from);
+        data.timestamp.elapsed() <= MAX_TOKEN_AGE
+            && (data.user_data.get::<PressStamp>()).is_some_and(|stamp| stamp.0 == press)
+    }
+
     /// Whether the person stands behind an activation and pressed nothing
     /// since, so that it takes the keyboard from no word that they type.
     ///
@@ -475,17 +484,13 @@ impl State {
     /// a script, counts for its own program only. Nobody asks behind the
     /// lock.
     fn asked_by_the_person(&self, data: &XdgActivationTokenData) -> bool {
-        let press = self.last_real_press.map(u32::from);
-        let stands = |data: &XdgActivationTokenData| {
-            data.timestamp.elapsed() <= MAX_TOKEN_AGE
-                && (data.user_data.get::<PressStamp>()).is_some_and(|stamp| stamp.0 == press)
-        };
         let of_an_act = |data: &XdgActivationTokenData| {
             data.client_id.is_some() || data.user_data.get::<ActStamp>().is_some()
         };
-        let waits = |data: &XdgActivationTokenData| of_an_act(data) && stands(data);
+        let waits =
+            |data: &XdgActivationTokenData| of_an_act(data) && self.names_the_last_press(data);
         self.lock.is_none()
-            && (stands(data)
+            && (self.names_the_last_press(data)
                 || self.last_press_was_a_click_on_a_command()
                 || self.activation_state.tokens().any(|(_, data)| waits(data)))
     }

@@ -12,6 +12,16 @@ use chora_kit::wm::focus;
 /// again goes back into it.
 pub(crate) const FLOWN: &str = "kept.1.flown";
 
+/// What an earlier construct left in the core, read before its room goes:
+/// the window that the person was in, the camera group, and each window
+/// where its pane stood.
+#[derive(Default)]
+pub(crate) struct Before {
+    flown: Option<String>,
+    camera: Option<[f64; 16]>,
+    places: std::collections::BTreeMap<String, PaneFile>,
+}
+
 /// The props that note on a window whether the camera is in it.
 pub(crate) fn notes_flown(on: bool) -> chora_scene::PropsUpdate {
     let value = if on { "1" } else { "" };
@@ -34,7 +44,7 @@ impl Construct {
     /// then takes the events and the free windows.
     pub(crate) fn start(&mut self) -> Result<(), ClientError> {
         self.helper.ask(&mut self.rt.conn);
-        let before = self.flown_before()?;
+        let before = self.before()?;
         let left = self.rt.conn.query(&format!("id:{NAME}"))?.pop();
         let used = left.as_ref().and_then(|node| node.parent.clone());
         if left.is_some() {
@@ -60,11 +70,14 @@ impl Construct {
         self.active = true;
         self.regrab_with(false)?;
         self.build()?;
+        if let Some(camera) = &before.camera {
+            self.pose = crate::space::stood_at(&self.lens, camera);
+        }
         self.regrab()?;
         self.sync_rests()?;
         self.reopen_left_cube()?;
         let free = self.rt.conn.query("kind:surface")?;
-        self.adopt_free(free, before.as_deref())?;
+        self.adopt_free(free, &before)?;
         let start = self.settings.value.start.clone();
         if !start.is_empty() {
             match file::dir().and_then(|d| file::load(&d, &start)) {
@@ -75,25 +88,46 @@ impl Construct {
         Ok(())
     }
 
-    /// The window that the person was in before a restart. The core forgets
-    /// what the window says when its space goes.
-    fn flown_before(&mut self) -> Result<Option<String>, ClientError> {
+    /// Reads what an earlier construct left. The core forgets what a window
+    /// says, and where its pane stood, when its space goes.
+    fn before(&mut self) -> Result<Before, ClientError> {
+        let mut before = Before::default();
+        let camera = self.rt.conn.query(&format!("id:{}", crate::POSE))?.pop();
+        before.camera = camera.map(|node| *node.props.transform.matrix());
         let windows = self.rt.conn.query("kind:surface")?;
         let ours = |node: &Node| node.owner.as_deref().is_none_or(|owner| owner == NAME);
-        let flown = |node: &Node| ours(node) && node.props.meta.contains_key(FLOWN);
-        Ok(windows.into_iter().find(flown).map(|node| node.id))
+        for node in windows.into_iter().filter(ours) {
+            let pane = self
+                .rt
+                .conn
+                .query(&format!("id:{}", crate::window_pane(&node.id)))?;
+            if let Some((size, pane)) = pane.first().and_then(|p| Some((p.props.size?, p))) {
+                let (at, yaw) = crate::space::stands_at(pane.props.transform.matrix(), size);
+                let place = PaneFile {
+                    at: Some(at),
+                    yaw: Some(yaw),
+                    size: Some(size),
+                    ..PaneFile::default()
+                };
+                before.places.insert(node.id.clone(), place);
+            }
+            if node.props.meta.contains_key(FLOWN) {
+                before.flown = Some(node.id);
+            }
+        }
+        Ok(before)
     }
 
     /// Takes the free surfaces of the core, and those reserved for the
-    /// construct, as panes of the flavor. The window `before`, which the
-    /// person was in before a restart, comes first, and they are in it
-    /// again.
+    /// construct, as panes of the flavor, each where it stood `before` a
+    /// restart. The window that the person was in comes first, and they are
+    /// in it again.
     pub(crate) fn adopt_free(
         &mut self,
         mut nodes: Vec<Node>,
-        before: Option<&str>,
+        before: &Before,
     ) -> Result<(), ClientError> {
-        nodes.sort_by_key(|node| Some(node.id.as_str()) != before);
+        nodes.sort_by_key(|node| Some(&node.id) != before.flown.as_ref());
         for node in nodes {
             if node.owner.is_some() {
                 continue;
@@ -102,11 +136,11 @@ impl Construct {
             let info = node.surface.unwrap_or_default();
             let label = info.app_id.or(info.title).unwrap_or_default();
             let adopt = &mut |construct: &mut Self, id: &str| {
-                construct.adopt(id, &label, None, Hold::Own, false)
+                construct.adopt(id, &label, before.places.get(id), Hold::Own, true)
             };
             self.settle(changes, adopt)?;
         }
-        let Some(window) = before.filter(|_| !self.in_a_face()) else {
+        let Some(window) = before.flown.as_deref().filter(|_| !self.in_a_face()) else {
             return Ok(());
         };
         self.fly_into_window(window)?;
@@ -188,6 +222,7 @@ impl Construct {
         self.keys_to_the_face()?;
         self.watch_comers()?;
         self.overview_follows()?;
+        self.sheets_follow()?;
         if self.next_frame_in().is_zero() {
             self.moving_frame()?;
         }

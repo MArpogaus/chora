@@ -219,6 +219,11 @@ pub enum Word {
     NoRoom,
     /// The same as [`Self::NoRoom`] where no key shows the list.
     NoRoomBare,
+    /// A window of the construct that the person is not in asks for them on
+    /// its own; `{key}` shows all windows.
+    WindowCalls,
+    /// The same as [`Self::WindowCalls`] while no key shows them.
+    WindowCallsBare,
     /// A chord that tiling swallows because nothing is bound to it: `{chord}`
     /// does nothing, `{key}` shows the keys.
     KeyUnbound,
@@ -292,7 +297,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 112] = [
+pub const ALL: [Word; 114] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -372,6 +377,8 @@ pub const ALL: [Word; 112] = [
     Word::NamesHiddenBare,
     Word::NoRoom,
     Word::NoRoomBare,
+    Word::WindowCalls,
+    Word::WindowCallsBare,
     Word::KeyUnbound,
     Word::KeyUnboundBare,
     Word::MoveThisWindowTo,
@@ -507,6 +514,8 @@ impl Word {
             Self::NamesHiddenBare => "The names are hidden.",
             Self::NoRoom => "No room in view. {key} lists the window.",
             Self::NoRoomBare => "No room in view. The window list has the window.",
+            Self::WindowCalls => "{window} asks for you. {key} shows all windows.",
+            Self::WindowCallsBare => "{window} asks for you.",
             Self::KeyUnbound => "{chord} does nothing here. {key} shows all keys.",
             Self::KeyUnboundBare => "{chord} does nothing here.",
             Self::MoveThisWindowTo => "Move this window to ",
@@ -635,6 +644,8 @@ impl Word {
             Self::NamesHiddenBare => "Die Namen sind ausgeblendet.",
             Self::NoRoom => "Kein Platz in der Ansicht. {key} zeigt die Liste der Fenster.",
             Self::NoRoomBare => "Kein Platz in der Ansicht. Das Fenster steht in der Fensterliste.",
+            Self::WindowCalls => "{window} ruft dich. {key} zeigt alle Fenster.",
+            Self::WindowCallsBare => "{window} ruft dich.",
             Self::KeyUnbound => "{chord} ist hier nicht belegt. {key} zeigt alle Tasten.",
             Self::KeyUnboundBare => "{chord} ist hier nicht belegt.",
             Self::MoveThisWindowTo => "Dieses Fenster verschieben nach ",

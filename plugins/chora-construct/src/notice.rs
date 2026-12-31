@@ -1,8 +1,16 @@
 //! The notices of the construct: it draws none, the notification server does.
 
-use chora_kit::notice::{self, Notice, Urgency};
+use std::time::{Duration, Instant};
 
-use crate::{Construct, NAME, NOTICE_MS};
+use chora_kit::{
+    notice::{self, Notice, Urgency},
+    words::{Language, Word, say},
+};
+
+use crate::{Construct, NAME, NOTICE_MS, config::Own};
+
+/// How long after a window asked for the person it is not named again.
+const CALLS_AGAIN: Duration = Duration::from_secs(10);
 
 impl Construct {
     /// Tells the person `text` in a notice of the notification server, in the place
@@ -19,6 +27,33 @@ impl Construct {
         };
         let shown = notice::show_or_log(&mut self.rt.conn, self.notice_id, &notice);
         self.notice_id = shown.or(self.notice_id);
+    }
+
+    /// A window asks for the person on its own, as a letter that is open and
+    /// is opened once more: a notice names it, unless they are in it or
+    /// another screen shows it, and not twice in a row.
+    pub(crate) fn calls_the_person(&mut self, surface: &str) {
+        let Some(i) = self.panes.iter().position(|p| p.window() == Some(surface)) else {
+            return;
+        };
+        let again = (self.called.as_ref())
+            .is_some_and(|(window, at)| window == surface && at.elapsed() < CALLS_AGAIN);
+        let seen = self.rests.screen_with(surface).is_some();
+        if again || seen || self.window_in_use().as_deref() == Some(surface) {
+            return;
+        }
+        self.called = Some((surface.to_owned(), Instant::now()));
+        let title = self.pane_title(i);
+        let key = self.key_of(Own::Overview);
+        let language = Language::of_session();
+        let mut values = vec![("window", title.as_str())];
+        values.extend(key.as_ref().map(|key| ("key", key.as_str())));
+        let word = if key.is_some() {
+            Word::WindowCalls
+        } else {
+            Word::WindowCallsBare
+        };
+        self.tell(&say(language, word, &values));
     }
 }
 
@@ -91,6 +126,37 @@ mod tests {
         assert_eq!(said[0], "No room in view. Tab lists the window.");
         assert_eq!(said[1], bare);
         assert_eq!(said[2], "No room in view. Super+W lists the window.");
+    }
+
+    /// The user Hanna (12-31): the word processor said that her letter was
+    /// open, and nothing showed where. A window that asks on its own is
+    /// named once, and one that the person is in is not.
+    #[test]
+    fn a_window_that_asks_on_its_own_is_named() {
+        use chora_kit::{runtime::Plugin, testing::created};
+        let core = chora_kit::testing::FakeCore::start();
+        let mut c = crate::lifecycle::tests::flavor(&core, "notice-calls");
+        core.answer_with(notice::SHOW, json!({"id": 3}));
+        for id in ["s1", "s2"] {
+            chora_kit::testing::surface(&core.model(), id);
+            c.event(created(id, None)).unwrap();
+        }
+        c.fly_in(1).unwrap();
+        let before = shown(&core).len();
+        for surface in ["s2", "s1", "s1"] {
+            c.event(chora_scene::Event::SurfaceRequested {
+                surface: surface.into(),
+                request: chora_scene::SurfaceRequest::Activate,
+                output: None,
+                asked: false,
+            })
+            .unwrap();
+        }
+        let calls = shown(&core);
+        assert_eq!(calls.len(), before + 1, "{calls:?}");
+        let said = calls.last().unwrap()["params"]["summary"].clone();
+        assert_eq!(said, "Probe asks for you. Super+W shows all windows.");
+        assert_eq!(c.inside().as_deref(), Some("s2"), "nobody is moved");
     }
 
     /// The close key with a face of the cube ahead has no window: only the
