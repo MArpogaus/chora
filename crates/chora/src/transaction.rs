@@ -512,6 +512,7 @@ impl State {
             .map_err(RpcError::rejected)
             .and_then(|()| self.check_grab_still_gives(&head.owner, &head.commands, head.drag))
             .and_then(|()| {
+                self.catch_up_animations();
                 self.scene
                     .apply(&head.owner, &head.commands)
                     .map_err(|error| transaction_error(&error))

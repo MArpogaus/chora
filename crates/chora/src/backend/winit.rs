@@ -1,9 +1,13 @@
 //! The winit backend: chora as a window inside another session.
 
 use super::Backend;
-use crate::{output::frame_duration, render, state::State};
+use crate::{
+    output::frame_duration,
+    render,
+    rest::{Pace, Round, Screen},
+    state::State,
+};
 
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::{
     backend::{
         allocator::dmabuf::Dmabuf,
@@ -37,6 +41,9 @@ pub struct Winit {
     output: Output,
     /// The scale factor of the host that the output followed last.
     host_scale: f64,
+    /// The rounds of the window. A redraw that the host was asked for and
+    /// did not bring yet counts as a frame on its way.
+    pace: Pace,
 }
 
 /// Opens the window, creates its output and starts the render loop.
@@ -88,6 +95,7 @@ pub fn init(state: &mut State, command: &[String]) -> Result<(), Box<dyn std::er
         damage_tracker: OutputDamageTracker::from_mode_source(window_mode(&output)),
         output: output.clone(),
         host_scale: 1.0,
+        pace: Pace::default(),
     })));
     state.add_output(output);
     take_host_keymap(state);
@@ -135,7 +143,7 @@ fn handle(state: &mut State, event: WinitEvent) {
             state.output_changed();
         }
         WinitEvent::Input(event) => crate::input::process(state, event),
-        WinitEvent::Redraw => redraw(state),
+        WinitEvent::Redraw => state.clocked(Screen::Winit),
         WinitEvent::CloseRequested => state.quit("the host closed the window"),
         WinitEvent::Focus(false) => crate::input::release_keys(state),
         WinitEvent::Focus(true) => {}
@@ -164,53 +172,44 @@ fn resize(output: &Output, size: Size<i32, Physical>) {
     layer_map_for_output(output).arrange();
 }
 
-/// The swap waits for the host, which paces the next frame.
-fn redraw(state: &mut State) {
+/// One round of the window. The swap waits for the host, which paces the
+/// next frame.
+pub fn round(state: &mut State) {
     let Some(output) = winit(state).map(|w| w.output.clone()) else {
         return;
     };
     let frame = state.watchdog.clock(&output.name());
     let rendered = render_frame(state, &output);
     state.frame_rendered(&output.name(), frame_duration(&output), frame);
-    let submitted = shown(state, &output, rendered);
+    let round = shown(state, &output, rendered);
     render::send_frames(state, &output);
-    if submitted {
-        if let Some(backend) = winit(state) {
-            backend.graphics.window().request_redraw();
-        }
-    } else {
-        redraw_later(state, frame_duration(&output));
+    state.round_ended(Screen::Winit, &output, round);
+    if round == Round::Sent {
+        ask(state);
+    }
+}
+
+/// Asks the host for the next redraw of the window.
+pub fn ask(state: &mut State) {
+    if let Some(Backend::Winit(backend)) = &mut state.backend {
+        backend.pace.wait();
+        backend.graphics.window().request_redraw();
     }
 }
 
 /// Notes a rendered frame for the lock, or logs why it failed. Returns
-/// whether a frame went to the host.
-fn shown(state: &mut State, output: &Output, rendered: Result<bool, String>) -> bool {
+/// how the round ended.
+fn shown(state: &mut State, output: &Output, rendered: Result<bool, String>) -> Round {
     match rendered {
         Ok(submitted) => {
             let generation = state.lock_generation();
             state.frame_shown(output, generation);
-            submitted
+            if submitted { Round::Sent } else { Round::Quiet }
         }
         Err(err) => {
             tracing::warn!("{err}");
-            false
+            Round::Failed
         }
-    }
-}
-
-/// Asks for a redraw after a frame without damage, one refresh later, so
-/// that the loop does not spin.
-fn redraw_later(state: &mut State, delay: std::time::Duration) {
-    let timer = Timer::from_duration(delay);
-    let inserted = state.loop_handle.insert_source(timer, |_, (), state| {
-        if let Some(backend) = winit(state) {
-            backend.graphics.window().request_redraw();
-        }
-        TimeoutAction::Drop
-    });
-    if let Err(err) = inserted {
-        tracing::warn!(?err, "no redraw timer");
     }
 }
 
@@ -327,6 +326,11 @@ fn flipped(transform: Transform) -> Transform {
 }
 
 impl Winit {
+    /// The rounds of the window.
+    pub fn pace(&mut self) -> &mut Pace {
+        &mut self.pace
+    }
+
     /// Compiles the shader of an effect, to check it.
     /// The renderer of the window.
     pub fn gles(&mut self) -> &mut GlesRenderer {

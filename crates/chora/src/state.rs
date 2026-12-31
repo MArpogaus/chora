@@ -216,7 +216,9 @@ pub enum Hand {
 pub struct State {
     pub start_time: Instant,
     /// The time to which the animations of the scene advanced.
-    animated_at: Instant,
+    pub(crate) animated_at: Instant,
+    /// When the screens rest.
+    pub rest: crate::rest::Rest,
     /// The recording with a stepped scene clock, while one runs.
     pub recording: Option<crate::record::Recording>,
     /// Whether `record.hold` keeps the scene clock still while no recording steps it.
@@ -510,6 +512,7 @@ impl State {
         Self {
             start_time: Instant::now(),
             animated_at: Instant::now(),
+            rest: crate::rest::Rest::from_env(),
             recording: None,
             scene_clock: crate::record::SceneClock::default(),
             pointer_refreshed: Instant::now(),
@@ -626,6 +629,7 @@ impl State {
         self.update_focus();
         self.tell_key_node();
         self.forget_dead_inhibitors();
+        self.run_rounds();
         self.ipc_flush();
         if let Err(err) = self.display_handle.flush_clients() {
             tracing::warn!(?err, "flushing the wayland clients failed");

@@ -35,6 +35,7 @@ mod process;
 mod protocols;
 mod record;
 mod render;
+mod rest;
 mod safety;
 mod screencopy;
 mod security;

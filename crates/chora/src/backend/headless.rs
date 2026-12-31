@@ -7,13 +7,14 @@
 //! so that frame callbacks, presentation feedback, transactions and the
 //! watchdog work as on a screen. Input comes only through `input.inject`.
 
-use std::{sync::Mutex, time::Duration};
+use std::sync::Mutex;
 
 use super::Backend;
 use crate::{
     ipc::params_of,
     offscreen::{OutputTexture, render_and_present},
     render,
+    rest::{Pace, Round, Screen},
     state::State,
 };
 use chora_scene::ipc::RpcError;
@@ -28,10 +29,7 @@ use smithay::{
     },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::{
-        calloop::{
-            LoopHandle,
-            timer::{TimeoutAction, Timer},
-        },
+        calloop::LoopHandle,
         wayland_server::{DisplayHandle, backend::GlobalId},
     },
 };
@@ -50,6 +48,8 @@ pub struct Headless {
     outputs: Vec<Virtual>,
     /// The number of the last output, for the next name.
     last: u32,
+    /// The rounds of all outputs, once the frame clock runs.
+    pace: Option<Pace>,
 }
 
 /// A virtual output: its global and the texture that its frames go to.
@@ -159,6 +159,7 @@ impl Headless {
             renderer,
             outputs: Vec::new(),
             last: 0,
+            pace: None,
         })
     }
 
@@ -171,6 +172,16 @@ impl Headless {
         for output in &mut self.outputs {
             output.texture = OutputTexture::new(output.texture.output().clone());
         }
+    }
+
+    /// The rounds of the outputs, if the frame clock runs.
+    pub fn pace(&mut self) -> Option<&mut Pace> {
+        self.pace.as_mut()
+    }
+
+    /// Whether the frame clock runs.
+    pub fn runs(&self) -> bool {
+        self.pace.is_some()
     }
 
     /// The renderer.
@@ -204,14 +215,25 @@ pub fn init(state: &mut State, specs: &[Spec]) -> Result<(), Box<dyn std::error:
     for spec in specs {
         add(state, spec)?;
     }
-    let frame = Duration::from_secs_f64(1000.0 / f64::from(REFRESH));
-    state
-        .loop_handle
-        .insert_source(Timer::immediate(), move |_, (), state| {
-            render_all(state);
-            TimeoutAction::ToDuration(frame)
-        })?;
+    run_clock(state);
     Ok(())
+}
+
+/// Starts the frame clock.
+pub(crate) fn run_clock(state: &mut State) {
+    if let Some(Backend::Headless(headless)) = &mut state.backend {
+        headless.pace = Some(Pace::default());
+    }
+    state.wake_screens();
+}
+
+/// One round of the frame clock.
+pub(crate) fn round(state: &mut State) {
+    let round = render_all(state);
+    let first = output_at(state, 0);
+    if let Some(output) = first {
+        state.round_ended(Screen::Headless, &output, round);
+    }
 }
 
 /// Adds a virtual output; it renders from the next tick of the clock.
@@ -324,14 +346,23 @@ impl State {
 }
 
 /// One tick of the frame clock: renders the damage of every output that
-/// is on, and sends the frame callbacks.
-pub(crate) fn render_all(state: &mut State) {
-    let mut index = 0;
+/// is on, and sends the frame callbacks. Returns how it ended: the first
+/// of a failure, a frame and no damage that an output had.
+pub(crate) fn render_all(state: &mut State) -> Round {
+    let (mut index, mut drew, mut failed) = (0, false, false);
     while let Some(output) = output_at(state, index) {
         if state.outputs.contains(&output) {
-            render_and_present(state, &output, |state| render_frame(state, &output, index));
+            match render_and_present(state, &output, |state| render_frame(state, &output, index)) {
+                Some(damaged) => drew |= damaged,
+                None => failed = true,
+            }
         }
         index += 1;
+    }
+    match (failed, drew) {
+        (true, _) => Round::Failed,
+        (_, true) => Round::Drew,
+        _ => Round::Quiet,
     }
 }
 

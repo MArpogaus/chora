@@ -63,10 +63,17 @@ The compositor binary `chora`. Its tasks, and nothing more:
   `WAYLAND_DISPLAY` or `DISPLAY` is set, and the hardware otherwise. On
   hardware it draws the cursor of the xcursor theme in `XCURSOR_THEME`.
   `chora --headless 1280x800` runs on virtual outputs for tests and agents:
-  the software renderer of Mesa draws each output into a texture at 60 Hz,
+  the software renderer of Mesa draws each output into a texture at up to 60 Hz,
   with damage, and input comes only from `input.inject`. It needs no host
   display, GPU or seat.
 - The scene. The core renders it for each output.
+- Rest. A round of an output looks for damage and draws a frame when there is
+  some. Each wake of the event loop that is not the clock of the frames gives
+  every output rounds, and after three in a row without damage an output
+  rests. An animation that changes something and a frame that failed keep the
+  rounds going. The loop wakes once a second in any case, so a change that no
+  wake told shows a second late at most. `CHORA_SLEEP=0` in the environment
+  of the core gives every output a round for each frame, as before.
 - Input routing (see below).
 - The IPC socket.
 - The safety layer (see below).

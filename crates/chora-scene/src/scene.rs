@@ -996,6 +996,21 @@ impl Scene {
         done
     }
 
+    /// Whether a running animation changes something. One without a target
+    /// only tells its end: plugins wait with it.
+    #[must_use]
+    pub fn moves(&self) -> bool {
+        let still = PropsUpdate::default();
+        !self.camera_moves.is_empty() || self.animations.values().any(|a| a.to != still)
+    }
+
+    /// The time to the first end of an animation of a node, in milliseconds.
+    #[must_use]
+    pub fn next_end(&self) -> Option<f64> {
+        let left = self.animations.values().map(|a| a.duration - a.elapsed);
+        left.reduce(f64::min)
+    }
+
     /// Whether an animation runs, of a node or of a camera.
     #[must_use]
     pub fn animating(&self) -> bool {

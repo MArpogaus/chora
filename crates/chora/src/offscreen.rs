@@ -696,16 +696,18 @@ pub fn present_virtuals(state: &mut State) {
 
 /// Renders a frame of an output with `render`, then tells the clients, the
 /// lock and the watchdog: presentation feedback after damage, and the
-/// frame callbacks.
+/// frame callbacks. Returns whether it had damage, or `None` when it
+/// failed.
 pub fn render_and_present(
     state: &mut State,
     output: &Output,
     render: impl FnOnce(&mut State) -> Result<bool, String>,
-) {
+) -> Option<bool> {
     let frame = state.watchdog.clock(&output.name());
-    match render(state) {
+    let rendered = render(state);
+    match &rendered {
         Ok(damaged) => {
-            if damaged {
+            if *damaged {
                 let mut feedback = render::take_feedback(state, output);
                 feedback.presented(
                     state.clock.now(),
@@ -721,6 +723,7 @@ pub fn render_and_present(
     }
     state.frame_rendered(&output.name(), frame_duration(output), frame);
     render::send_frames(state, output);
+    rendered.ok()
 }
 
 #[cfg(test)]

@@ -20,6 +20,7 @@ use crate::{
     mesh::MeshRenderer,
     output::{frame_duration, output_area},
     render::{self, SceneElement, View},
+    rest::{Pace, Round, Screen},
     state::State,
 };
 
@@ -152,14 +153,12 @@ struct Surface {
     connector: connector::Info,
     compositor: DrmOutput<Allocator, Exporter, Feedback, DrmDeviceFd>,
     global: GlobalId,
-    /// A frame waits for its vblank.
-    queued: bool,
+    /// The rounds of the output, and whether a frame waits for its vblank.
+    pace: Pace,
     /// The generation of the lock of the frame on the screen.
     shown_lock: Option<u64>,
     /// The start of the render of the queued frame, for the watchdog.
     rendered_at: Option<crate::safety::FrameClock>,
-    /// The timer of the next render after a frame without damage.
-    timer: Option<RegistrationToken>,
 }
 
 /// Opens the session and the GPUs, creates the outputs and starts reading
@@ -331,6 +330,25 @@ impl Tty {
         renderer.map(drop).map_err(|e| format!("{e:?}"))
     }
 
+    /// The rounds of an output that is on.
+    pub fn pace(&mut self, node: DrmNode, crtc: crtc::Handle) -> Option<&mut Pace> {
+        let surface = self.devices.get_mut(&node)?.surfaces.get_mut(&crtc)?;
+        Some(&mut surface.pace)
+    }
+
+    /// The outputs that are on, while the session has the devices.
+    pub fn screens(&self) -> Vec<Screen> {
+        if !self.session.is_active() {
+            return Vec::new();
+        }
+        let on = |(node, device): (&DrmNode, &Device)| {
+            let node = *node;
+            let crtcs: Vec<_> = device.surfaces.keys().copied().collect();
+            crtcs.into_iter().map(move |crtc| Screen::Tty(node, crtc))
+        };
+        self.devices.iter().flat_map(on).collect()
+    }
+
     /// Switches to another virtual terminal.
     pub fn change_vt(&mut self, vt: i32) {
         log_error("changing the VT failed", self.session.change_vt(vt));
@@ -401,8 +419,8 @@ impl Tty {
     pub fn disable_output(&mut self, output: &Output) -> Result<(), String> {
         let (node, crtc) = self.find_on(output)?;
         let device = self.devices.get_mut(&node).ok_or("the GPU is gone")?;
-        let surface = device.surfaces.remove(&crtc).ok_or("the output is gone")?;
-        if let Some(timer) = surface.timer {
+        let mut surface = device.surfaces.remove(&crtc).ok_or("the output is gone")?;
+        if let Some(timer) = surface.pace.take_timer() {
             self.loop_handle.remove(timer);
         }
         retire_global(&self.display, &self.loop_handle, surface.global);
@@ -470,10 +488,9 @@ impl Tty {
             connector: connector.clone(),
             compositor,
             global: output.create_global::<State>(&self.display),
-            queued: false,
+            pace: Pace::default(),
             shown_lock: None,
             rendered_at: None,
-            timer: None,
         })
     }
 }
@@ -825,10 +842,10 @@ fn disconnect(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
         state.remove_output(&output);
         return;
     }
-    let Some(surface) = device.surfaces.remove(&crtc) else {
+    let Some(mut surface) = device.surfaces.remove(&crtc) else {
         return;
     };
-    if let Some(timer) = surface.timer {
+    if let Some(timer) = surface.pace.take_timer() {
         state.loop_handle.remove(timer);
     }
     retire_global(&state.display_handle, &state.loop_handle, surface.global);
@@ -861,12 +878,12 @@ pub(crate) fn retire_global(
 ///
 /// Without damage, the screen keeps the frame of an earlier lock,
 /// and that hides the session as well.
-fn render(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
+pub fn render(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
     if tty(state).is_some_and(|t| !t.session.is_active()) {
         return;
     }
     let Some(output) = surface(state, node, crtc)
-        .filter(|s| !s.queued)
+        .filter(|s| !s.pace.waits())
         .map(|s| s.output.clone())
     else {
         return;
@@ -876,21 +893,25 @@ fn render(state: &mut State, node: DrmNode, crtc: crtc::Handle) {
     let pointer = pointer_on(state, &output);
     let frame = state.watchdog.clock(&output.name());
     let queued = draw(state, node, crtc, &view, pointer)
-        .and_then(|damaged| Ok(damaged && queue(state, node, crtc, &output)?))
-        .unwrap_or_else(|err| {
+        .and_then(|damaged| Ok(damaged && queue(state, node, crtc, &output)?));
+    let round = match queued {
+        Ok(true) => Round::Sent,
+        Ok(false) => Round::Quiet,
+        Err(err) => {
             log_error::<(), _>("rendering failed", Err(err));
-            false
-        });
-    if queued && let Some(surface) = surface(state, node, crtc) {
+            Round::Failed
+        }
+    };
+    if round == Round::Sent
+        && let Some(surface) = surface(state, node, crtc)
+    {
         surface.rendered_at = Some(frame);
     }
-    if !queued {
-        if surface(state, node, crtc).is_some_and(|s| s.shown_lock.is_some()) {
-            let generation = state.lock_generation();
-            state.frame_shown(&output, generation);
-        }
-        schedule(state, node, crtc, frame_duration(&output));
+    if round != Round::Sent && surface(state, node, crtc).is_some_and(|s| s.shown_lock.is_some()) {
+        let generation = state.lock_generation();
+        state.frame_shown(&output, generation);
     }
+    state.round_ended(Screen::Tty(node, crtc), &output, round);
     render::send_frames(state, &output);
 }
 
@@ -1046,7 +1067,7 @@ fn queue(
         .compositor
         .queue_frame(Some(frame))
         .map_err(|e| format!("{e:?}"))?;
-    surface.queued = true;
+    surface.pace.wait();
     Ok(true)
 }
 
@@ -1072,7 +1093,7 @@ fn vblank(state: &mut State, node: DrmNode, crtc: crtc::Handle, meta: Option<&Dr
     let Some(entry) = surface(state, node, crtc) else {
         return;
     };
-    entry.queued = false;
+    entry.pace.forget_frame();
     let output = entry.output.clone();
     if let Some(frame) = entry.rendered_at.take() {
         let budget = frame_duration(&output) * 2;
@@ -1111,25 +1132,6 @@ fn presentation_time(
     }
 }
 
-/// Renders an output after a delay, in place of an earlier timer.
-fn schedule(state: &mut State, node: DrmNode, crtc: crtc::Handle, delay: Duration) {
-    let timer = Timer::from_duration(delay);
-    let token = state
-        .loop_handle
-        .insert_source(timer, move |_, (), state| {
-            if let Some(surface) = surface(state, node, crtc) {
-                surface.timer = None;
-            }
-            render(state, node, crtc);
-            TimeoutAction::Drop
-        })
-        .ok();
-    let old = surface(state, node, crtc).and_then(|s| std::mem::replace(&mut s.timer, token));
-    if let Some(old) = old {
-        state.loop_handle.remove(old);
-    }
-}
-
 /// Another session took the devices, or gave them back.
 ///
 /// Another session can have lit the CRTCs of the outputs
@@ -1162,7 +1164,7 @@ fn session_event(state: &mut State, event: SessionEvent) {
                     );
                 }
                 for (crtc, surface) in &mut device.surfaces {
-                    surface.queued = false;
+                    surface.pace.forget_frame();
                     outputs.push((*node, *crtc));
                 }
             }
