@@ -2,8 +2,9 @@
 # Starts waybar with the configuration of the tiling flavor on the outputs
 # of chora-tiling only: an output of another window manager, such as
 # chora-xp beside tiling, gets no panel. The outputs come from
-# `choractl call tiling get_tags`; every other output is left out. Every
-# 2 seconds the script reads the outputs again, and when the left-out
+# `choractl call tiling get_tags`; every other output is left out. After a
+# SIGUSR1, which chora-tiling sends when an output comes or goes, and every
+# 30 seconds in case that signal is lost, the script reads the outputs again, and when the left-out
 # ones changed it starts waybar again with them. It ends when waybar
 # ends, and passes SIGUSR2, the reload of the unit, on to waybar. When the
 # configuration changed, as with the hours of the clock, it starts waybar
@@ -20,7 +21,7 @@
 # the colors.css of the folder chora/tiling of the config directory wins
 # when it is newer than the one that chora-tiling wrote. A SIGUSR2 copies
 # them again, so a new theme shows after the reload of the unit.
-# Waybar starts with SIGUSR1, SIGUSR2, SIGRTMIN+1 and SIGRTMIN+2 ignored: a push from
+# Waybar starts with SIGUSR1, SIGUSR2 and SIGRTMIN+1 to SIGRTMIN+5 ignored: a push from
 # chora-tiling that arrives before waybar has its handlers is lost, where
 # the default action would end waybar without a word. Waybar sets its own
 # handlers later.
@@ -47,6 +48,7 @@ style=$runtime/chora-tiling-waybar
 pids=$runtime/chora-tiling
 # shellcheck disable=SC2174
 mkdir -p -m 700 "$pids"
+export CHORA_PANEL="$pids"
 if command -v flock >/dev/null 2>&1; then
     exec 9>"$pids/panel.lock"
     flock -n 9 || {
@@ -90,9 +92,24 @@ prepare() {
     cp "$from"/icons/*.svg "$style/icons/" 2>/dev/null || cp "$dir"/icons/*.svg "$style/icons/"
 }
 
+first_tags() {
+    printf '%s' "$tiling" | jq -r '"", .[]' | while IFS= read -r name; do
+        WAYBAR_OUTPUT_NAME=$name sh "$dir/tags.sh" 2>/dev/null
+    done
+}
+
+bar_ends() {
+    while :; do
+        wait "$pid"
+        ended=$?
+        kill -0 "$pid" 2>/dev/null || return 0
+    done
+}
+
 stop_bar() {
     rm -f "$pids/waybar.pid"
     kill "$pid" 2>/dev/null
+    { timeout 5 tail -f --pid="$pid" /dev/null || kill -s KILL "$pid"; } 2>/dev/null 9>&- &
 }
 
 renew() {
@@ -109,7 +126,9 @@ renew() {
 
 pid=""
 again=""
+look=""
 trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null; exit 0' TERM INT
+trap 'look=1' USR1
 trap renew USR2
 echo $$ >"$pids/panel.pid"
 
@@ -137,21 +156,31 @@ if [ -z "$tiling" ]; then
 fi
 
 while :; do
+    pid=""
+    again=""
     if [ -n "$tiling" ]; then
         outputs=$(panel_outputs "$tiling")
+        first_tags
     else
         outputs='["*"]'
     fi
     prepare
-    trap '' USR1 USR2 RTMIN+1 RTMIN+2
+    trap '' USR1 USR2 RTMIN+1 RTMIN+2 RTMIN+3 RTMIN+4 RTMIN+5
     waybar --config "$config" --style "$style/style.css" 9>&- &
     pid=$!
-    trap - USR1 RTMIN+1 RTMIN+2
+    trap - RTMIN+1 RTMIN+2 RTMIN+3 RTMIN+4 RTMIN+5
+    trap 'look=1' USR1
     trap renew USR2
+    look=1
     echo "$pid" >"$pids/waybar.pid"
     while kill -0 "$pid" 2>/dev/null; do
-        sleep 2 9>&- &
-        wait "$!"
+        if [ -z "$look" ]; then
+            timeout 30 tail -f --pid="$pid" /dev/null 9>&- &
+            rest=$!
+            wait "$rest"
+            kill "$rest" 2>/dev/null
+        fi
+        look=""
         [ -z "$again" ] || break
         now=$(tiling_outputs) || now=""
         [ -n "$now" ] || continue
@@ -159,12 +188,10 @@ while :; do
         if [ -n "$next" ] && [ "$next" != "$outputs" ]; then
             tiling=$now
             stop_bar
-            wait "$pid"
+            bar_ends
             continue 2
         fi
     done
-    wait "$pid"
-    ended=$?
+    bar_ends
     [ -n "$again" ] || exit "$ended"
-    again=""
 done

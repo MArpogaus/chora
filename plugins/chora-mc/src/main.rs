@@ -14,6 +14,7 @@ mod audit;
 mod build;
 mod config;
 mod content;
+mod dialogs;
 mod exports;
 mod fonts;
 mod fullscreen;
@@ -29,11 +30,13 @@ mod mic;
 #[cfg(test)]
 mod minor;
 mod notices;
+mod over;
 mod region;
 mod rooms;
 mod rows;
 mod scene;
 mod screencast;
+mod screens;
 mod show;
 mod state;
 mod windows;
@@ -60,7 +63,7 @@ use chora_kit::{
 };
 use chora_scene::{
     Command, Easing, Event, MAX_DURATION, NodeKind, OutputInfo, PropsUpdate, ROOT, ShaderEffect,
-    ToplevelState, Transform, Uniform,
+    SurfaceRequest, ToplevelState, Transform, Uniform,
     ipc::{ClientError, ExportMethod, Filter, PressState, Query, RpcError},
 };
 
@@ -126,7 +129,8 @@ struct Args {
     #[arg(long)]
     scenes: Option<PathBuf>,
     /// Fills only this output, by name, and leaves the others to other
-    /// window managers; the first output without it.
+    /// window managers. Without it mc fills every output, and only the first
+    /// one without --manage-windows.
     #[arg(long = "output", value_name = "NAME")]
     output: Option<String>,
     /// Manages the windows of its output: claims the work area, so that
@@ -156,7 +160,16 @@ impl Geometry {
     }
 }
 
-/// Parameters of `scene.show`.
+/// Parameters of `scene.show`; without an output the page shows on the
+/// screen that the person uses.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShowOn {
+    name: String,
+    output: Option<String>,
+}
+
+/// Parameters of `pane.focus`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Show {
@@ -269,6 +282,8 @@ pub struct Chat {
     open: bool,
     /// The field of the chat has the keyboard.
     keys: bool,
+    /// The field lost the keyboard while the chat shows.
+    waits: bool,
 }
 
 /// A content alone in a region, and whether the region showed by a
@@ -329,6 +344,12 @@ struct Mc {
     appeared: Vec<String>,
     /// The window of an app scene, by scene.
     windows: HashMap<String, String>,
+    /// The size that the client of each surface took last.
+    sizes: HashMap<String, [i32; 2]>,
+    /// The parent of each window that is a dialog of one of mc.
+    dialogs: HashMap<String, String>,
+    /// The pages that stand over the regions (see [`over`]).
+    over: BTreeSet<String>,
     /// The windows that have the full screen (see [`fullscreen`]).
     full: BTreeSet<String>,
     /// Which surfaces are mc's, and where they came from (`kit::wm::book`).
@@ -346,17 +367,34 @@ struct Mc {
     /// the app; `None` for one that ended before its pid was known.
     launched: Vec<(String, Option<u32>)>,
     current: Option<String>,
-    /// The scene before the current one.
-    previous: Option<String>,
     /// The microphone of the voice agent, for the word of the state line.
     mic: mic::Mic,
     /// The scenes that showed before the current one, the last one last:
     /// Escape on a page goes back along them.
     trail: Vec<String>,
-    /// The one output that the plugin fills.
+    /// The output of the screen at hand (see [`screens`]).
     output: Option<OutputInfo>,
+    /// The other screens, each with its page.
+    others: Vec<screens::Screen>,
+    /// The output of the main screen, once there was another one.
+    main: Option<String>,
+    /// The output that was the main screen first: it is again as it comes
+    /// back.
+    first_main: Option<String>,
+    /// The output of the screen that the person uses, while mc works on
+    /// another one.
+    aside: Option<String>,
+    /// The output that a page was built for, if that is not the main one.
+    homes: BTreeMap<String, String>,
+    /// The page that a screen showed as it went, by output.
+    last_pages: HashMap<String, String>,
+    /// For how many turns of the volume timer mc looks for the claims of the
+    /// other window managers, after one came or went.
+    claims_due: u32,
     /// Whether the nodes exist.
     built: bool,
+    /// The outputs beside the main one that have a root group.
+    built_sides: BTreeSet<String>,
     hud: SetHud,
     typing: Option<Typing>,
     /// The files of the effects that write new text and that blur.
@@ -446,13 +484,17 @@ struct Mc {
     solo: Option<Solo>,
     /// How much of the key list shows.
     keys: keys::List,
+    /// The column that the settings or the full key list brought back, and
+    /// that goes with them.
+    brought: Option<Region>,
     /// The settings of every look, while they stand in its place.
     rows: Option<rows::Rows>,
     /// The window of the page that gave the settings or the full key list
     /// its keyboard, and gets it back as they close.
     sheet_window: Option<String>,
-    /// Whether the key list drew the plain keys of a page the last time:
-    /// it follows who holds the keyboard on the page of a window.
+    /// Whether the key list drew the plain keys of a page the last time, or
+    /// the head of the open chat its Escape: both follow who holds the
+    /// keyboard on the page of a window.
     keys_plain: std::cell::Cell<bool>,
     /// Whether the HUD host shows the chat in the margin column.
     chat: Chat,
@@ -502,9 +544,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     }
     chora_kit::display::start(&mut mc)?;
     mc.start(methods)?;
-    if let Some(err) = mc.settings.broken().map(str::to_owned) {
-        mc.notice("Settings", &err);
-    }
+    mc.settings.tell(NAME);
     loop {
         let event = mc.rt.conn.next_event()?;
         if let Some((call, err)) = spoofs_voice(&event) {
@@ -560,6 +600,9 @@ impl Mc {
             settings,
             dir,
             windows: HashMap::new(),
+            sizes: HashMap::new(),
+            dialogs: HashMap::new(),
+            over: BTreeSet::new(),
             full: BTreeSet::new(),
             book: chora_kit::wm::Book::new(NAME, false),
             transient: BTreeSet::new(),
@@ -568,11 +611,18 @@ impl Mc {
             starting: HashMap::new(),
             launched: Vec::new(),
             current: None,
-            previous: None,
             mic: mic::Mic::default(),
             trail: Vec::new(),
             output: None,
+            others: Vec::new(),
+            main: None,
+            first_main: None,
+            aside: None,
+            homes: BTreeMap::new(),
+            last_pages: HashMap::new(),
+            claims_due: 0,
             built: false,
+            built_sides: BTreeSet::new(),
             hud: SetHud {
                 state: String::new(),
                 text: String::new(),
@@ -615,6 +665,7 @@ impl Mc {
             agent_focus: None,
             solo: None,
             keys: keys::List::default(),
+            brought: None,
             rows: None,
             sheet_window: None,
             keys_plain: std::cell::Cell::new(false),
@@ -731,35 +782,55 @@ impl Plugin for Mc {
                 self.apply(vec![Command::Close { surface: node }])
             }
             Event::SurfaceRequested {
-                surface, request, ..
-            } => self.requested(&surface, request),
+                surface,
+                request: SurfaceRequest::Activate,
+                asked,
+                ..
+            } => {
+                if asked {
+                    self.turn_to(&surface);
+                }
+                Ok(())
+            }
+            Event::SurfaceRequested {
+                surface,
+                request,
+                output,
+                ..
+            } => self.requested(&surface, request, output.as_deref()),
             Event::SurfaceChanged {
                 surface,
-                size: Some(size),
+                size,
+                parent,
                 ..
-            } if self.fitting.get(&surface).is_some_and(|(_, s)| *s == size) => self.fit(&surface),
-            Event::OutputChanged { output }
-                if self.output.as_ref().is_none_or(|o| o.name == output.name) =>
-            {
-                self.output = Some(output);
-                self.build()
+            } => {
+                self.parent_told(&surface, size, parent)?;
+                match size {
+                    Some(size) => self.sized(&surface, size),
+                    None => Ok(()),
+                }
             }
-            Event::OutputRemoved { name }
-                if self.output.as_ref().is_some_and(|o| o.name == name) =>
-            {
-                self.output_left(&name)
-            }
+            Event::OutputChanged { output } => self.output_changed(output),
+            Event::OutputRemoved { name } => self.output_left(&name),
             Event::AnimationDone {
                 node: Some(node), ..
             } => self.timer(&node),
             Event::EffectsDropped { client } if client == NAME => self.effects_dropped(),
-            Event::ClientDisconnected { name } => self.client_gone(&name),
+            Event::ClientDisconnected { name } => {
+                self.expect_claims(&name);
+                self.client_gone(&name)
+            }
             Event::ClientConnected { name } if name == VOICE => self.voice_changed(),
+            Event::ClientConnected { name } => {
+                self.expect_claims(&name);
+                Ok(())
+            }
             Event::InputKey {
                 binding,
                 state: PressState::Pressed,
                 .. // injected: the runtime drops an injected binding key unless it accepts them
             } => {
+                self.follow_person()?;
                 self.act(&binding);
                 Ok(())
             }
@@ -787,6 +858,9 @@ impl Plugin for Mc {
                 text: _,
                 injected,
             } => {
+                if self.by_person(injected) {
+                    self.follow_person()?;
+                }
                 self.page_key(&key, &modifiers, injected);
                 Ok(())
             }
@@ -825,13 +899,14 @@ impl Plugin for Mc {
     fn method(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
         match method {
             "scene.show" => {
-                let Show { name } = runtime::params(params)?;
-                self.show(&name, false)?;
+                let ShowOn { name, output } = runtime::params(params)?;
+                self.show_on(&name, output.as_deref())?;
                 Ok(Value::Null)
             }
             "scene.list" => Ok(json!({
                 "scenes": self.order(),
                 "current": self.current,
+                "screens": self.shown_pages(),
             })),
             "scene.save" => {
                 let Save { name, scene } = runtime::params(params)?;
@@ -1114,10 +1189,11 @@ impl Mc {
     }
 }
 
-/// Keeps the regions over a scene group that was just created.
-fn regions_on_top() -> Command {
+/// Keeps the regions of the root group `root` over a scene group that was
+/// just created in it.
+fn regions_on_top(root: &str) -> Command {
     Command::Move {
-        id: REGIONS.into(),
+        id: region::regions_id(root),
         parent: None,
         index: None,
     }
@@ -1801,6 +1877,7 @@ mod tests {
         mc.chat = crate::Chat {
             open: true,
             keys: true,
+            waits: false,
         };
         assert_eq!(mc.keyboard_to("agenda", None).len(), 0);
         mc.chat = crate::Chat::default();

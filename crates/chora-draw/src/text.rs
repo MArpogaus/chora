@@ -207,6 +207,9 @@ struct Spec {
     bold: bool,
     /// The family has no bold face, so a thin stroke thickens the glyphs.
     faux_bold: bool,
+    /// The outlines of the bold face are those of the plain one: it is bold
+    /// only in its pixel pictures, and above scale 1 takes the stroke too.
+    plain_outlines: bool,
     slant: Slant,
 }
 
@@ -232,6 +235,7 @@ impl Spec {
             size,
             bold,
             faux_bold: bold && !has_bold(db, family),
+            plain_outlines: bold && has_bold(db, family) && plain_outlines(db, family),
             slant,
         }
     }
@@ -265,6 +269,8 @@ pub struct Fonts {
     strikes: Vec<Option<Strike>>,
     /// Whether text is drawn now from [`Self::strikes`].
     hard: bool,
+    /// Whether text is drawn larger than its size.
+    enlarged: bool,
 }
 
 impl Fonts {
@@ -348,6 +354,7 @@ impl Fonts {
             host_only: true,
             strikes: Vec::new(),
             hard: false,
+            enlarged: false,
         }
     }
 
@@ -363,6 +370,7 @@ impl Fonts {
     /// Takes the scale that text is drawn at.
     pub(crate) fn set_scale(&mut self, scale: f64) {
         self.hard = (scale - 1.0).abs() < 1e-9 && !self.strikes.is_empty();
+        self.enlarged = scale > 1.0 + 1e-9;
     }
 
     /// The pixels of a line in a font with pictures for each character.
@@ -579,7 +587,7 @@ impl Fonts {
                 "normal"
             },
         );
-        if spec.faux_bold {
+        if spec.faux_bold || spec.plain_outlines && self.enlarged {
             let _ = write!(
                 out,
                 r#" stroke="{fill}" stroke-opacity="{alpha:.3}" stroke-width="0.6" stroke-linejoin="round""#
@@ -715,6 +723,27 @@ fn has_bold(db: &Database, name: &str) -> bool {
     .is_some_and(|face| face.weight.0 >= 600)
 }
 
+/// Whether the bold face of a family has the outlines of its plain one, as
+/// the free Tahoma of the theme.
+fn plain_outlines(db: &Database, name: &str) -> bool {
+    let face = |weight| {
+        db.query(&Query {
+            families: &[family(name)],
+            weight,
+            ..Query::default()
+        })
+    };
+    let bounds = |face| {
+        db.with_face_data(face, |data, index| {
+            crate::pixels::bounds(data, index, "Hnos")
+        })?
+    };
+    let (Some(bold), Some(plain)) = (face(Weight::BOLD), face(Weight::NORMAL)) else {
+        return false;
+    };
+    bold != plain && bounds(bold).is_some_and(|bold| bounds(plain) == Some(bold))
+}
+
 /// Whether a family has an italic face.
 fn has_italic(db: &Database, name: &str) -> bool {
     db.query(&Query {
@@ -827,6 +856,32 @@ mod tests {
             .draw(&title, Transform::identity(), &mut pixmap.as_mut())
             .expect("the title parses");
         assert!(pixmap.pixels().iter().any(|p| p.alpha() > 0));
+    }
+
+    /// The names of the Start menu were not bold above scale 1: the bold
+    /// Tahoma of the theme is so only in its pictures for scale 1. There
+    /// its text stays as it is.
+    #[test]
+    fn bold_text_is_bold_at_every_scale() {
+        let mut fonts = tahoma();
+        assert!(fonts.spec(Font::UiBold).plain_outlines);
+        let franklin = Spec::new(&plain_tahoma(), "Libre Franklin", 17, true, false);
+        assert!(!franklin.plain_outlines, "a real bold face");
+        let ink = |fonts: &Fonts, font| {
+            let mut pixmap = resvg::tiny_skia::Pixmap::new(240, 60).expect("a pixmap");
+            let text = Text::new("My Computer", font, [0, 0, 0, 255], [0, 0, 120, 20]);
+            fonts
+                .draw(&text, Transform::from_scale(2.0, 2.0), &mut pixmap.as_mut())
+                .expect("it parses");
+            let ink = pixmap.pixels().iter().map(|p| u32::from(p.alpha()));
+            ink.sum::<u32>()
+        };
+        let thin = ink(&fonts, Font::UiBold);
+        fonts.set_scale(1.5);
+        let (bold, plain) = (ink(&fonts, Font::UiBold), ink(&fonts, Font::Ui));
+        assert!(bold * 10 > plain * 13, "{bold} against {plain}");
+        fonts.set_scale(1.0);
+        assert_eq!(ink(&fonts, Font::UiBold), thin, "scale 1 is as it was");
     }
 
     fn tahoma() -> Fonts {

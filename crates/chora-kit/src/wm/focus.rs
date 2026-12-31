@@ -144,7 +144,7 @@ impl Focus {
     /// answers. A `focus.node` without a node does not tell: a layer
     /// surface that takes the keyboard exclusively, as a picker, leaves
     /// the node focused under it, and the core tells it again when the
-    /// layer goes (I3, tiling-focus r4); a lock, a click on a layer
+    /// layer goes (I3, tiling-focus r4), as with a lock; a click on a layer
     /// surface or a node of another client end it. A failed query keeps
     /// the node and is reported once.
     pub fn refresh_node(&mut self, conn: &mut Conn, name: &str) {

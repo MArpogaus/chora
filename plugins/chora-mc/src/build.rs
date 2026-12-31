@@ -1,10 +1,12 @@
-use chora_scene::Order;
+use chora_scene::{Order, OutputInfo};
+
+use crate::screens::side_root;
 
 use super::{
     BTreeMap, CLOCK, ClientError, Command, Easing, FADE, HEAD, Layout, Mc, NAME, NodeKind, PARKED,
     Panel, PropsUpdate, REGIONS, ROOT, Scene, Style, THEME_FADE, TICK, Type, VOLUME, Value, WAIT,
     create, fonts, manage, page_id, pane_tag, panel_id, panels_id, region, regions_on_top,
-    scene_id, translate, volume_wait, wait, wheel_id,
+    scene_id, translate, volume_wait, wait,
 };
 
 impl Mc {
@@ -36,11 +38,11 @@ impl Mc {
     /// Creates the group of a scene with its panels, its window and the
     /// notes of its app for a restart (rmsr1-1).
     pub(crate) fn scene_commands(&self, name: &str) -> Vec<Command> {
-        let shown = self.current.as_deref() == Some(name);
+        let shown = self.shows(name);
         let mut commands = vec![create(
             &scene_id(name),
             NodeKind::Group,
-            NAME,
+            &self.root_of_page(name),
             PropsUpdate {
                 visible: Some(shown),
                 opacity: Some(if shown { 1.0 } else { 0.0 }),
@@ -83,24 +85,63 @@ impl Mc {
         Ok(())
     }
 
-    /// The root group over the output `[x, y, w, h]`, in the background
+    /// The root group over an output, in the background
     /// order (D89): a window of another window manager that is dragged
     /// over the output shows above the opaque page, whatever the build
     /// order of the plugins.
-    fn root(&self, [x, y, w, h]: [f64; 4], work: [f64; 4]) -> Command {
+    fn root(&self, output: &OutputInfo) -> Command {
+        let [w, h] = output.size.map(f64::from);
+        let [x, y] = output.position.map(f64::from);
+        let work = self.work_area([x, y, w, h]);
+        let id = self.root_of(output);
+        let tag = (id == NAME).then(|| pane_tag(self.main_page().map(String::as_str)));
         create(
-            NAME,
+            &id,
             NodeKind::Group,
             ROOT,
             PropsUpdate {
                 transform: Some(translate(x, y)),
                 claim: self.manage_windows.then_some(Some(work)),
                 size: Some([w, h]),
-                meta: Some(pane_tag(self.current.as_deref())),
+                meta: tag,
                 order: Some(Order::Background),
                 ..PropsUpdate::default()
             },
         )
+    }
+
+    /// The ground of a screen.
+    fn ground(&self, output: &OutputInfo) -> Command {
+        let root = self.root_of(output);
+        create(
+            &format!("{root}-bg"),
+            NodeKind::Rect,
+            &root,
+            PropsUpdate {
+                size: Some(output.size.map(f64::from)),
+                color: Some(self.settings.value.background()),
+                ..PropsUpdate::default()
+            },
+        )
+    }
+
+    /// The root groups of the screens beside the main one.
+    fn side_screens(&mut self) -> Vec<Command> {
+        let sides: Vec<OutputInfo> = (self.screens())
+            .filter(|(output, _)| self.root_of(output) != NAME)
+            .map(|(output, _)| output.clone())
+            .collect();
+        self.built_sides = sides.iter().map(|o| o.name.clone()).collect();
+        sides.iter().flat_map(|o| self.side_screen(o)).collect()
+    }
+
+    /// The root group of a screen beside the main one, with its ground and
+    /// the group of its regions.
+    pub(crate) fn side_screen(&self, output: &OutputInfo) -> [Command; 3] {
+        let root = self.root_of(output);
+        let regions = region::regions_id(&root);
+        let group = create(&regions, NodeKind::Group, &root, PropsUpdate::default());
+        [self.root(output), self.ground(output), group]
     }
 
     /// Builds all nodes again, for example after a change of the theme or
@@ -114,7 +155,13 @@ impl Mc {
     /// that shows. The page of every scene has its own tag.
     /// A build ends the wait of the old node.
     pub(crate) fn build(&mut self) -> Result<(), ClientError> {
-        let Some(output) = self.output.clone() else {
+        self.build_screens(true)
+    }
+
+    /// Builds the nodes of the main screen again, and with `sides` those of
+    /// the others.
+    pub(crate) fn build_screens(&mut self, sides: bool) -> Result<(), ClientError> {
+        let Some(output) = self.main_output().cloned() else {
             return Ok(());
         };
         if let Ok(rooms) = self.read_rooms() {
@@ -122,33 +169,31 @@ impl Mc {
         }
         self.level = None;
         let held = self.held_page();
+        if !sides {
+            self.end_writes()?;
+        }
         let mut commands = if self.built {
-            self.unbuild()
+            self.unbuild(sides)
         } else {
             Vec::new()
         };
         self.note_writes(&commands);
         self.finish_typing();
-        let [w, h] = output.size.map(f64::from);
-        let [x, y] = output.position.map(f64::from);
-        let work = self.work_area([x, y, w, h]);
-        commands.push(self.root([x, y, w, h], work));
+        self.number_sets(sides);
+        let mut over = std::mem::take(&mut self.over);
+        over.retain(|page| !sides && !self.at_home_on_main(page));
+        self.over = over;
+        commands.push(self.root(&output));
         for id in [TICK, CLOCK, WAIT, VOLUME] {
             commands.push(create(id, NodeKind::Group, NAME, PropsUpdate::default()));
         }
         commands.extend((!self.launched.is_empty()).then(wait));
         commands.extend(self.tick_clocks().into_iter().chain([volume_wait()]));
-        commands.push(create(
-            "mc-bg",
-            NodeKind::Rect,
-            NAME,
-            PropsUpdate {
-                size: Some([w, h]),
-                color: Some(self.settings.value.background()),
-                ..PropsUpdate::default()
-            },
-        ));
+        commands.push(self.ground(&output));
         commands.extend(self.parked());
+        if sides {
+            commands.extend(self.side_screens());
+        }
         if let Some(panel) = self.overview_panel()
             && let Some(scene) = self.scenes.get_mut(manage::OVERVIEW)
         {
@@ -156,14 +201,13 @@ impl Mc {
             scene.panels.push(panel);
         }
         let scenes = (self.scenes.keys())
+            .filter(|name| sides || self.at_home_on_main(name))
             .map(|name| (name.clone(), self.scene_commands(name)))
             .collect();
         self.apply_scenes(commands, scenes)?;
-        self.apply(vec![regions_on_top()])?;
+        let roots = self.screens().map(|(output, _)| self.root_of(output));
+        self.apply(roots.map(|root| regions_on_top(&root)).collect())?;
         self.built = true;
-        self.rendered = None;
-        self.left = None;
-        self.sigs.clear();
         self.shape = Some(self.shape_of());
         self.themed = Some(self.theme_of());
         let names: Vec<String> = self.scenes.keys().cloned().collect();
@@ -234,11 +278,8 @@ impl Mc {
     /// missing in one theme: then a build follows.
     /// The regions cross-fade in the same transaction, as slowly.
     pub(crate) fn recolor(&mut self) -> Result<bool, ClientError> {
-        let background = PropsUpdate {
-            color: Some(self.settings.value.background()),
-            ..PropsUpdate::default()
-        };
-        let mut created = vec![create("mc-bg", NodeKind::Rect, NAME, background)];
+        let mut created: Vec<Command> =
+            (self.screens().map(|(output, _)| self.ground(output))).collect();
         created.extend(
             self.scenes
                 .keys()
@@ -265,11 +306,14 @@ impl Mc {
                 _ => None,
             })
             .collect();
-        self.rendered = self.rendered.take().map(|_| Vec::new());
         self.fade = THEME_FADE;
-        let regions = self.regions();
+        let regions = self.each_screen(|mc| {
+            mc.rendered = mc.rendered.take().map(|_| Vec::new());
+            fades.extend(mc.regions()?);
+            Ok(())
+        });
         self.fade = FADE;
-        fades.extend(regions?);
+        regions?;
         if let Some(err) = self.try_apply(&fades)? {
             crate::log::log_warn!("{err}; the theme builds anew");
             return Ok(false);
@@ -277,9 +321,12 @@ impl Mc {
         Ok(true)
     }
 
-    /// Removes all nodes; the windows wait under the root.
-    pub(crate) fn unbuild(&self) -> Vec<Command> {
-        let surfaces = (self.windows.values())
+    /// Removes the nodes of the main screen, and with `sides` those of the
+    /// others; the windows wait under the root.
+    pub(crate) fn unbuild(&self, sides: bool) -> Vec<Command> {
+        let surfaces = (self.windows.iter())
+            .filter(|(name, _)| sides || self.at_home_on_main(name))
+            .map(|(_, surface)| surface)
             .chain(self.docks.values())
             .chain(self.fitting.keys());
         let moves = surfaces.map(|surface| Command::Move {
@@ -287,10 +334,12 @@ impl Mc {
             parent: Some(ROOT.into()),
             index: None,
         });
-        let removes = [NAME].map(|id| Command::Remove {
-            id: id.into(),
-            to: None,
-        });
+        let roots = (self.built_sides.iter())
+            .filter(|_| sides)
+            .map(|output| side_root(output));
+        let removes = std::iter::once(NAME.to_owned())
+            .chain(roots)
+            .map(|id| Command::Remove { id, to: None });
         moves.chain(removes).collect()
     }
 
@@ -306,7 +355,7 @@ impl Mc {
         let Some(scene) = self.scenes.get(name) else {
             return Vec::new();
         };
-        let [w, h] = (self.output.as_ref()).map_or([0.0; 2], |o| o.size.map(f64::from));
+        let [w, h] = (self.home(name)).map_or([0.0; 2], |o| o.size.map(f64::from));
         let b = self.settings.value.scale.baseline;
         let page = page_id(name);
         let scroll = self.scroll.get(name).copied().unwrap_or_default();
@@ -326,7 +375,7 @@ impl Mc {
                     ..PropsUpdate::default()
                 },
             ),
-            region::rect(&wheel_id(name), &page, [0.0, 0.0, w, h], [0.0; 4]),
+            self.wheel_ground(name, [w, h]),
             create(
                 &panels_id(name),
                 NodeKind::Group,

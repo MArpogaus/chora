@@ -864,7 +864,8 @@ impl Agent {
     }
 
     /// Subscribes to the event `chat.slot` of the client that the folder
-    /// on the screen names, beside the events of the host.
+    /// on the screen names, beside the events of the host. The client may
+    /// have named its places before, so it hears again that the host is up.
     pub fn watch_slot(&mut self) -> Result<(), ClientError> {
         let wanted = chat_look(&self.values).slot;
         self.switcher
@@ -883,7 +884,7 @@ impl Agent {
             .collect();
         self.rt.subscribe(&events)?;
         self.slot_client = wanted;
-        Ok(())
+        self.tell_ready()
     }
 
     /// The event `chat.slot` of the client of the slot: the view, or the
@@ -898,7 +899,9 @@ impl Agent {
         let slot = chat_look(&self.values).slot;
         let from = (event, client);
         if let Some((output, rect)) = client_box((slot.as_deref(), ".line.slot"), from, data) {
-            self.line_slot = rect.map(|rect| (client.to_owned(), output, rect));
+            let next = rect.map(|rect| (client.to_owned(), output, rect));
+            let before = std::mem::replace(&mut self.line_slot, next);
+            self.go_with_the_place(before.map(|(_, output, _)| output));
             return Ok(());
         }
         let Some((output, rect)) = slot_box(slot.as_deref(), from, data) else {

@@ -65,8 +65,13 @@ class Session:
         self.core = core_pid(self.path)
 
     def ctl(self, *words):
-        """The answer of choractl as JSON; an error of the core raises Silent."""
-        done = subprocess.run([self.tools / "choractl", *words], capture_output=True, text=True)
+        """The answer of choractl as JSON; an error of the core raises Silent.
+
+        It has a name of its own, since the bar of a session from the package
+        holds the name `choractl` with the program of the package.
+        """
+        command = [self.tools / "choractl", "--name", "live-check", *words]
+        done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode != 0:
             raise Silent(f"choractl {' '.join(words)}: {done.stderr.strip().splitlines()[-1:]}")
         return json.loads(done.stdout) if done.stdout.strip() else None
@@ -116,12 +121,12 @@ def parts(session):
 
 
 def spent(pids):
-    """The processor seconds of each process that still runs."""
+    """The processor seconds of each process that still runs, with those of its children that ended."""
     times = {}
     for pid in pids:
         with contextlib.suppress(OSError):
             fields = pathlib.Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
-            times[pid] = (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+            times[pid] = sum(map(int, fields[11:15])) / os.sysconf("SC_CLK_TCK")
     return times
 
 

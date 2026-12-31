@@ -189,7 +189,9 @@ impl Panel {
         }
     }
 
-    fn apply(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
+    fn apply(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
+        let outputs: Vec<Rect> = self.strips.iter().map(|s| s.bar().area).collect();
+        (self.theme).whole_pixels(&mut commands, &outputs, |_| false);
         self.theme.apply(&mut self.rt.conn, commands)
     }
 

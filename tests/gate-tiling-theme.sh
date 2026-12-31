@@ -3,7 +3,7 @@
 # follows the colour scheme of the system and is Ink when the system says
 # nothing; Paper is the light palette; one change of accent in the yaml
 # recolours the focus border, the panel colours, the launcher and the lock
-# screen after one reload. The system is a stand-in of busctl. The open
+# screen after one reload. The system is a stand-in of busctl and of gdbus, which tells of a change. The open
 # terminals are stand-ins too: a process with the command line of foot that
 # writes down the signals that it gets, and one that handles none, as an
 # older foot, which the change of the theme must leave alive.
@@ -16,7 +16,9 @@ fake=$(mktemp -d "${TMPDIR:-/tmp}/gate-theme.XXXXXX")
 tmp_dirs+=("$fake")
 # shellcheck disable=SC2016 # the stand-in expands its own arguments
 printf '#!/bin/sh\nfor a in "$@"; do case $a in color-scheme) cat "%s/scheme" 2>/dev/null; exit 0 ;; esac; done\nexit 1\n' "$fake" >"$fake/busctl"
-chmod +x "$fake/busctl"
+mkfifo "$fake/events"
+printf '#!/bin/sh\nexec cat <>"%s/events"\n' "$fake" >"$fake/gdbus"
+chmod +x "$fake/busctl" "$fake/gdbus"
 export PATH=$fake:$bin:$PATH
 temp_config
 session_start 1280x800 -- "$bin/chora-tiling" --no-companions
@@ -88,6 +90,7 @@ ctl call tiling settings.reload >/dev/null || fail "settings.reload"
 sleep 1
 [ "$(cat "$theme/scheme")" = ink ] || fail "the system asks for dark and the theme is $(cat "$theme/scheme")"
 echo "v u 2" >"$fake/scheme"
+echo "/org/freedesktop/portal/desktop: org.freedesktop.portal.Settings.SettingChanged ('org.freedesktop.appearance', 'color-scheme', <uint32 2>)" 1<>"$fake/events"
 for _ in $(seq 16); do
     [ "$(cat "$theme/scheme")" = paper ] && break
     sleep 0.5

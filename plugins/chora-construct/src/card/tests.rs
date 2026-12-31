@@ -3,7 +3,10 @@
 
 use super::*;
 use crate::tests::on_fake_core;
-use chora_kit::system::{System, load_beside};
+use chora_kit::{
+    system::{System, load_beside},
+    volume::{Reading, Volume},
+};
 use chora_scene::ipc::PressState;
 
 /// A construct with the open card.
@@ -158,4 +161,69 @@ fn a_click_on_the_volume_opens_the_settings_at_the_sound() {
     assert!(construct.door_input(&click).unwrap());
     let marked = construct.rows.map(List::marked);
     assert_eq!(marked, Some(Row::Sound));
+}
+
+/// The output takes another scale: the open card, and the key list, stand
+/// in its middle again. Each stayed where the old size had it.
+#[test]
+fn an_open_sheet_follows_the_size_of_its_output() {
+    let (mut construct, _) = on_fake_core("card-scale");
+    let resize = |construct: &mut Construct, w: i32, h: i32| {
+        let output = serde_json::json!({"name": "X", "size": [w, h], "position": [0, 0],
+            "scale": 1.5, "camera": chora_scene::Transform::default(),
+            "work_area": [0, 0, w, h], "default_work_area": [0, 0, w, h]});
+        let output = serde_json::from_value(output).unwrap();
+        chora_kit::runtime::Plugin::event(construct, Event::OutputChanged { output }).unwrap();
+    };
+    let left = |construct: &mut Construct, id: &str| {
+        let nodes = construct.rt.conn.query(&format!("id:{id}")).unwrap();
+        nodes[0].props.transform.translation_2d().0
+    };
+    let width = |construct: &mut Construct| {
+        let scrim = format!("id:{}-scrim", crate::hud::HELP);
+        construct.rt.conn.query(&scrim).unwrap()[0]
+            .props
+            .size
+            .unwrap()[0]
+    };
+    resize(&mut construct, 1280, 720);
+    construct.toggle_card().unwrap();
+    let before = left(&mut construct, CARD);
+    resize(&mut construct, 1600, 900);
+    assert!((left(&mut construct, CARD) - before - 160.0).abs() < 1.0);
+    construct.toggle_help().unwrap();
+    resize(&mut construct, 800, 600);
+    assert_eq!(width(&mut construct), 800.0);
+}
+
+/// The mute key had no place for the pointer: a button beside the slider
+/// mutes and unmutes, and shows only while there is a level.
+#[test]
+fn the_button_beside_the_slider_mutes() {
+    let construct = open_card("card-mute");
+    let word = |construct: &Construct, sound| {
+        let mut shown = construct.shown_rows(construct.rows.unwrap());
+        (shown.now.sound, shown.language) = (sound, Language::En);
+        let updates = slider(&construct.styled(), &shown);
+        let found = updates.into_iter().find_map(|command| match command {
+            Command::Update { id, props } if id == part(Row::Sound, "mute-word") => Some(props),
+            _ => None,
+        });
+        let props = found.expect("an update of the word");
+        (props.text.unwrap(), props.visible.unwrap())
+    };
+    let level = |muted| {
+        let percent = 40;
+        Some(Reading::Level(Volume { percent, muted }))
+    };
+    assert_eq!(word(&construct, level(false)), ("Mute".to_owned(), true));
+    assert_eq!(word(&construct, level(true)), ("Unmute".to_owned(), true));
+    assert!(!word(&construct, Some(Reading::NoOutput)).1);
+    let mut list = construct.rows.unwrap();
+    let mut now = construct.shown_rows(list).now;
+    now.sound = level(false);
+    let act = pressed(&mut list, &part(Row::Sound, "mute"), 3.0, &now);
+    let change = chora_kit::rows::Change::Sound(chora_kit::volume::Change::Mute);
+    assert_eq!(act, Some(Act::Change(change)));
+    assert_eq!(list.marked(), Row::Sound);
 }

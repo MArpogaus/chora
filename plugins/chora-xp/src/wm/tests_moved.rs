@@ -104,6 +104,25 @@ mod dispatch {
         assert_eq!(wm.focused.as_deref(), Some("s2"), "s2 has the focus");
     }
 
+    /// `activate` without a window gives xp the keyboard, for its topmost
+    /// window, and for the desktop when it has none: the host of a face
+    /// asks for it when the person steps in.
+    #[test]
+    fn activate_without_a_window_takes_the_keyboard() {
+        let core = chora_kit::testing::FakeCore::start();
+        let calls = core.record(|method, params| Some(format!("{method} {params}")));
+        let mut wm = wm_on_kit_core(&core, "calls-activate");
+        wm.method("activate", json!({})).unwrap();
+        assert!(calls.lock().unwrap().join(" ").contains(super::super::KEYS));
+        for id in ["s1", "s2"] {
+            own_window(&mut wm, id);
+        }
+        wm.method("activate", json!({"surface": "s1"})).unwrap();
+        wm.focused = None;
+        wm.method("activate", json!({})).unwrap();
+        assert_eq!(wm.focused.as_deref(), Some("s1"), "the topmost one");
+    }
+
     /// Turn to a desktop of the four, and a desktop that is not one of
     /// them, which is refused as bad parameters.
     #[test]
@@ -805,6 +824,44 @@ mod family {
         assert_eq!(wm.focused.as_deref(), Some("s1"));
     }
 
+    /// The desktop portal names the window that asks a moment after its
+    /// dialog came, when the person has clicked that window already: the
+    /// dialog goes above it then, and no other window or dialog changes
+    /// its place. A parent that goes frees the dialog again.
+    #[test]
+    fn a_dialog_that_names_its_window_late_goes_above_it() {
+        let core = FakeCore::start().selecting();
+        let mut wm = wm_on_kit_core(&core, "family-late");
+        for id in ["s2", "s1", "s3", "s4"] {
+            surface(&core.model(), id);
+            wm.event(created(id, None)).unwrap();
+            let commands = wm.resized(id, [400, 300]);
+            wm.apply(commands).unwrap();
+        }
+        let commands = wm.open_help(0, None);
+        wm.apply(commands).unwrap();
+        let commands = wm.activate("s4");
+        wm.apply(commands).unwrap();
+        let order = |ids: [&str; 5]| ids.map(String::from);
+        let help = "xp-dlg-help";
+        let apart = order(["xp-win-s2", "xp-win-s1", "xp-win-s3", help, "xp-win-s4"]);
+        assert_eq!(stack(&core), apart);
+        let changed = |parent: Option<&str>| {
+            let mut event = json!({"event": "surface.changed", "surface": "s2",
+                "size": [400, 300]});
+            if let Some(parent) = parent {
+                event["parent"] = json!(parent);
+            }
+            wire(event)
+        };
+        wm.event(changed(Some("s1"))).unwrap();
+        let above = order(["xp-win-s1", "xp-win-s2", "xp-win-s3", help, "xp-win-s4"]);
+        assert_eq!(stack(&core), above);
+        assert_eq!(wm.focused.as_deref(), Some("s4"), "the keys stay");
+        wm.event(changed(None)).unwrap();
+        assert_eq!(stack(&core), apart);
+    }
+
     /// What `state.get` tells of the stack, and what a restart finds.
     #[test]
     fn the_state_and_a_restart_know_the_dialog_above_its_window() {
@@ -984,7 +1041,7 @@ mod output {
         };
         told(&mut wm, 30);
         placed(&mut wm, "s1", [1100, 100], [400, 300]);
-        wm.open_help(0);
+        wm.open_help(0, None);
         let dialog = wm.panels[0].window();
         dialog.press(&mut wm.theme, "xp-dlg-help-title", [0.0, 0.0]);
         dialog.drag([600.0, 300.0], [0, 0, 1280, 770]);
@@ -1056,6 +1113,42 @@ mod output {
         for frame in dialogs(&mut wm) {
             assert_eq!(window::inside(frame, area), frame, "in {area:?}");
         }
+    }
+
+    /// A menu or the Turn Off dialog on a monitor that goes shuts with it,
+    /// so that the next click is not lost on it; those of the screen that is
+    /// left stay.
+    #[test]
+    fn what_is_open_on_a_monitor_that_goes_shuts() {
+        for (output, stays) in [("Y", false), ("X", true)] {
+            let (mut wm, _methods) = wm_on_fake_core("output-open");
+            let far = output_named("Y", [1280, 0], [1280, 800]);
+            wm.event(Event::OutputChanged { output: far }).unwrap();
+            let left = if output == "Y" { 1280 } else { 0 };
+            wm.show_menu(context::speaker(), [left + 600, 300]);
+            wm.output_removed("Y");
+            assert_eq!(wm.context.is_some(), stays, "the menu on {output}");
+        }
+        for (output, stays) in [("Y", false), ("X", true)] {
+            let (mut wm, _methods) = wm_on_fake_core("output-turn-off");
+            let far = output_named("Y", [1280, 0], [1280, 800]);
+            wm.event(Event::OutputChanged { output: far }).unwrap();
+            wm.open_dialog(Mode::TurnOff, Some(output));
+            wm.output_removed("Y");
+            assert_eq!(wm.dialog.is_some(), stays, "Turn Off on {output}");
+        }
+    }
+
+    /// Help opens on the screen whose Start menu asks for it.
+    #[test]
+    fn help_opens_where_it_is_asked_for() {
+        let (mut wm, _methods) = wm_on_fake_core("output-help");
+        let far = output_named("Y", [1280, 0], [1280, 800]);
+        wm.event(Event::OutputChanged { output: far }).unwrap();
+        wm.press_start("Y");
+        wm.close_and_run(&Action::Help, None);
+        let [x, ..] = wm.panels[0].window_ref().frame();
+        assert!(x >= 1280, "{x}");
     }
 
     /// Apply of a larger scale in Display Properties: its buttons are still
@@ -1585,7 +1678,7 @@ mod press {
         let listed = |wm: &mut Wm| wm.bars()[0].tasks.iter().any(|t| t.surface == DISPLAY_TASK);
         wm.open_display_dialog([0, 0, 1280, 770]);
         assert!(listed(&mut wm), "no task button for Display");
-        wm.open_help(0);
+        wm.open_help(0, None);
         assert!(
             !matches!(wm.panels.last(), Some(Panel::Display(_))),
             "Help is on top"
@@ -1653,7 +1746,7 @@ mod press {
         };
         wm.open_date_dialog([0, 0, 1280, 770]);
         assert!(listed(&mut wm), "no task button for Date and Time");
-        wm.open_help(0);
+        wm.open_help(0, None);
         assert!(
             !matches!(wm.panels.last(), Some(Panel::Clock(_))),
             "Help is on top"
@@ -1827,4 +1920,44 @@ fn a_window_keeps_the_size_that_it_was_given() {
     w.commit([1280, 744]);
     assert!(w.unmaximize(true).is_some());
     assert_eq!(asked(&w), Some([632, 736]), "restored");
+}
+
+/// At scale 1.5 a dialog at an odd place, and its parts, stood on half
+/// pixels and were soft. A window stays where it is.
+#[test]
+fn a_dialog_stands_on_whole_pixels() {
+    let core = chora_kit::testing::FakeCore::start().selecting();
+    let mut output = fake_output();
+    output.scale = 1.5;
+    core.outputs(json!([output]));
+    let mut wm = wm_on_kit_core(&core, "whole-pixels");
+    let commands = wm.open_display_dialog([0, 0, 1279, 771]);
+    wm.apply(commands).unwrap();
+    let model = core.model();
+    let model = model.lock().unwrap();
+    let mut at = Vec::new();
+    for node in model.scene.nodes().filter(|n| n.id.starts_with("xp-dlg-")) {
+        let place = node.props.transform.matrix();
+        at.extend([place[12], place[13]].map(|side| (node.id.clone(), side * 1.5)));
+    }
+    assert!(at.len() > 20, "{at:?}");
+    at.retain(|(_, side)| (side - side.round()).abs() > 1e-6);
+    assert_eq!(at, []);
+}
+
+/// Firefox had the icon of no program: its windows are of
+/// `org.mozilla.firefox`, and its icon is `firefox`.
+#[test]
+fn a_window_has_the_icon_that_its_menu_entry_names() {
+    let (mut wm, _methods) = wm_on_fake_core("entry-icon");
+    let dir = chora_kit::testing::TempDir::new("chora-xp-entry-icon");
+    std::fs::create_dir_all(dir.join("applications")).unwrap();
+    let entry = "[Desktop Entry]\nName=Pages\nIcon=help-browser\n";
+    std::fs::write(dir.join("applications/org.example.pages.desktop"), entry).unwrap();
+    let dirs = [dir.to_path_buf()];
+    let mut icon = |id| app_icon(&mut wm.icons, &dirs, id, 16);
+    let named = icon("help-browser");
+    assert!(named.is_some());
+    assert_eq!(icon("org.example.pages"), named);
+    assert_eq!(icon("org.example.none"), None);
 }

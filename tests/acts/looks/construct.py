@@ -579,7 +579,7 @@ KEYS_HINT = "construct-hint-keys"
 
 def press_hinted(node):
     """A cue: the key that the hint `node` names, pressed as a shortcut; its
-    keycaps are read from the scene."""
+    keycaps are read from the scene, and a mark goes by the name of its key."""
 
     def cue(s):
         caps = []
@@ -596,7 +596,8 @@ def press_hinted(node):
                 caps.append(text)
 
         s.until(read, 5, f"the hint {node} names a key")
-        s.inject([{"shortcut": {"keys": "+".join(caps)}}])
+        keys = "+".join("question" if cap == "?" else cap for cap in caps)
+        s.inject([{"shortcut": {"keys": keys}}])
 
     return cue
 

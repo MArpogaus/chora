@@ -21,7 +21,7 @@ MINOR
 - xp-29: the helper chat opens from the tray icon; a click on the paperclip itself should open it.
 - xp-30: no welcome balloon at the first start; the paperclip should greet once.
 - xp-5, xp-6, xp-7, xp-8, xp-12, xp-14, xp-15, xp-17, xp-18 (unverified: no check in the ledger since rc 3): Start lists LibreOffice though not installed; no sign that a program is starting; notify balloon size and place; caption button size; chat field after the no-helper balloon; question card text; Start menu label truncation; menu leftovers; Alt+Tab not seen in capture.
-- Notepad needs an editor with a window; without one a click says so and no window opens. mousepad is recommended (xp-25).
+- Notepad needs an editor with a window; without one a click says so and no window opens ([what you install by hand](install.md#what-you-install-by-hand), xp-25).
 
 COSMETIC
 - xp-20: "Chat with a helper" icon is a green dot; Control Panel rows mix icon and none; two windows are titled "foot".

@@ -4,6 +4,8 @@
 
 - **settings**: the theme is one setting for every look, `appearance.dark` in `settings.yaml`, carried by `Common` of the kit; the keys `theme` of construct and mc and `look.theme` of tiling, the events `construct.theme`, `mc.theme`, `tiling.theme` and `xp.theme` (a look names its theme with `look.theme`), the readers of `voice_hud: own`, `true` and `false` and the key `keys` of construct are gone, and a file that still has one is refused (config breaking, pre-1.0; set `appearance.dark` with `choractl set`, see docs/configuration.md#system-settings)
 
+- **settings**: a `bindings` in the settings file of a look replaces its whole list of keys, so a file made with `--print-config` of an earlier version hides the new ones; the look now shows a notice with the file and the missing keys (add them, or take `bindings` out of the file)
+
 ### Feat
 
 - **mc**: default keys changed: Super+a opens the chat (was the agenda), Super+Return goes to the terminal scene (was the drawer), Super+Home goes to the agenda (R4, 89807480)

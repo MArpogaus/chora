@@ -8,7 +8,7 @@
 
 use std::sync::atomic::Ordering;
 
-use crate::state::{ClientState, State};
+use crate::{client::ClientState, state::State};
 use chora_scene::{Event, SurfaceRequest};
 
 use smithay::{
@@ -49,23 +49,39 @@ impl State {
     /// Tells plugins what a client asks for. A request before
     /// `surface.created` waits for it.
     pub fn request(&mut self, toplevel: &ToplevelSurface, request: SurfaceRequest) {
+        self.request_on(toplevel, request, None);
+    }
+
+    /// As [`Self::request`], with the output that the client names for its
+    /// full screen.
+    pub fn request_on(
+        &mut self,
+        toplevel: &ToplevelSurface,
+        request: SurfaceRequest,
+        output: Option<&smithay::reexports::wayland_server::protocol::wl_output::WlOutput>,
+    ) {
         let Some(surface) = self.surface_id(toplevel.wl_surface()) else {
             return;
         };
+        let output = output.and_then(Output::from_resource).map(|o| o.name());
+        let mut event = requested(surface.clone(), request, output);
+        if let Event::SurfaceRequested { asked, .. } = &mut event {
+            *asked &= self.lock.is_none();
+        }
         if self.announced(&surface) {
-            self.emit(&requested(surface, request));
+            self.emit(&event);
         } else {
             let queued = self.early_requests.entry(surface).or_default();
             if queued.len() < MAX_EARLY_REQUESTS {
-                queued.push(request);
+                queued.push(event);
             }
         }
     }
 
     /// Sends the requests that a client made before `surface.created`.
     pub fn send_early_requests(&mut self, surface: &str) {
-        for request in self.early_requests.remove(surface).unwrap_or_default() {
-            self.emit(&requested(surface.into(), request));
+        for event in self.early_requests.remove(surface).unwrap_or_default() {
+            self.emit(&event);
         }
     }
 
@@ -307,6 +323,7 @@ impl XdgActivationHandler for State {
             self.emit(&Event::SurfaceRequested {
                 surface: id,
                 request: SurfaceRequest::Activate,
+                output: None,
                 asked,
             });
             return;
@@ -359,10 +376,11 @@ pub(crate) struct PressStamp(pub Option<u32>);
 
 /// The event of a request that needs no token. A taskbar asks for the
 /// person who clicked it.
-fn requested(surface: String, request: SurfaceRequest) -> Event {
+fn requested(surface: String, request: SurfaceRequest, output: Option<String>) -> Event {
     Event::SurfaceRequested {
         surface,
         request,
+        output,
         asked: request == SurfaceRequest::Activate,
     }
 }
@@ -454,7 +472,8 @@ impl State {
     /// of the person: a start of theirs whose token waits, as a program
     /// that runs already loses it, or a click on a node or a bar, as on a
     /// notice or a tray icon. A token that no act of theirs carries, as of
-    /// a script, counts for its own program only.
+    /// a script, counts for its own program only. Nobody asks behind the
+    /// lock.
     fn asked_by_the_person(&self, data: &XdgActivationTokenData) -> bool {
         let press = self.last_real_press.map(u32::from);
         let stands = |data: &XdgActivationTokenData| {
@@ -465,9 +484,10 @@ impl State {
             data.client_id.is_some() || data.user_data.get::<ActStamp>().is_some()
         };
         let waits = |data: &XdgActivationTokenData| of_an_act(data) && stands(data);
-        stands(data)
-            || self.last_press_was_a_click_on_a_command()
-            || self.activation_state.tokens().any(|(_, data)| waits(data))
+        self.lock.is_none()
+            && (stands(data)
+                || self.last_press_was_a_click_on_a_command()
+                || self.activation_state.tokens().any(|(_, data)| waits(data)))
     }
 
     /// Whether the last press of the person was a click that a client took

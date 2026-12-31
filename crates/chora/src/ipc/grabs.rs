@@ -59,21 +59,20 @@ impl State {
         };
         let own = trigger == Trigger::Move;
         let normal = binding.to_string();
+        let chord = (binding.mods, trigger);
         let shared = matches!(trigger, Trigger::Button(_)) && claims(conn);
         let mut held: Vec<(u64, bool)> = (self.ipc.grabs.iter())
             .filter(|(b, t, c)| b.mods == binding.mods && *t == trigger && (!own || *c == conn))
             .map(|(_, _, c)| (*c, claims(*c)))
             .collect();
-        if swallow && self.ipc.swallow_holds.contains(&normal) && held.iter().all(|h| h.0 != conn) {
+        if swallow && self.ipc.swallow_holds.contains(&chord) && held.iter().all(|h| h.0 != conn) {
             for (holder, _) in held.drain(..) {
                 self.ipc.drop_grab(holder, &binding, trigger);
             }
         }
-        if !swallow && self.ipc.swallow_holds.contains(&normal) && !held.is_empty() {
-            for (holder, _) in held.clone() {
-                let _ = self.ipc_ungrab(holder, &binding);
-            }
-            self.ipc.swallow_holds.remove(&normal);
+        if !swallow && self.ipc.swallow_holds.contains(&chord) && !held.is_empty() {
+            let gone = self.ipc.drop_grabs_where(|b, t, _| (b.mods, t) == chord);
+            self.tell_ungrabbed(gone);
             held.clear();
         }
         let shared_holds_it = shared && held.iter().all(|(c, claim)| *c != conn && *claim);
@@ -89,7 +88,7 @@ impl State {
             self.ipc.anywhere.push((conn, binding.clone()));
         }
         if swallow {
-            self.ipc.swallow_holds.insert(normal.clone());
+            self.ipc.swallow_holds.insert(chord);
         }
         self.ipc.grabs.push((binding, trigger, conn));
         Ok(Value::String(normal))
@@ -105,7 +104,7 @@ impl State {
                 "{binding} is no grab of this connection"
             )));
         }
-        self.ipc.swallow_holds.remove(&binding.to_string());
+        self.ipc.swallow_holds.remove(&(binding.mods, trigger));
         self.tell_ungrabbed([binding.clone()]);
         Ok(Value::Null)
     }

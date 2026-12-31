@@ -1,8 +1,8 @@
 #!/bin/sh
 # A screencast in every look: `start` records the screen with the keyboard
 # (with two outputs wf-recorder would ask which one) into
-# Screencasts in the videos folder (`xdg-user-dir VIDEOS` when that is
-# installed, else XDG_VIDEOS_DIR, else ~/Videos) as an MP4 with wf-recorder;
+# Screencasts in the videos folder (user_folder of notice.sh) as an MP4 with
+# wf-recorder;
 # `stop` ends it, so that the file is whole; `state` says `recording FILE`
 # or `idle`, and exits 0 only while a recording runs.
 # While a recording runs, a critical notice of chora-notify stays on the
@@ -65,12 +65,7 @@ start)
         notice Screencast "$failed" "wf-recorder is not installed"
         exit 1
     }
-    videos=""
-    if command -v xdg-user-dir >/dev/null 2>&1; then
-        videos=$(xdg-user-dir VIDEOS 2>/dev/null)
-        [ "$videos" = "$HOME" ] && videos=""
-    fi
-    dir=${videos:-${XDG_VIDEOS_DIR:-$HOME/Videos}}/Screencasts
+    dir=$(user_folder VIDEOS Videos)/Screencasts
     # mkdir-ok: the Screencasts folder of the user videos, not a runtime directory
     mkdir -p "$dir" || exit 1
     file=$dir/$(date +%Y-%m-%d_%H-%M-%S).mp4

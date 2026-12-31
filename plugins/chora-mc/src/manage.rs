@@ -69,8 +69,10 @@ impl Mc {
         let names = self.order();
         let at = names.iter().position(|n| n == name)?;
         let count = isize::try_from(names.len()).ok()?;
-        let to = usize::try_from((isize::try_from(at).ok()? + step).rem_euclid(count)).ok()?;
-        let target = names.get(to)?;
+        let at = isize::try_from(at).ok()?;
+        let turned = |n: isize| usize::try_from((at + n * step).rem_euclid(count)).ok();
+        let mut round = (1..=count).filter_map(|n| names.get(turned(n)?));
+        let target = round.find(|page| !self.elsewhere(page))?;
         let scene = self.scenes.get(target)?;
         let title = (scene.chapter.title.clone()).unwrap_or_else(|| crate::title_of(target));
         Some(format!("{arrow} {}  {title}", self.number(target)))
@@ -135,6 +137,11 @@ impl Mc {
     /// Shows the scene before `name`, or the default scene, when `name`
     /// shows; that scene takes the keyboard when `keyboard` says so.
     pub fn leave(&mut self, name: &str, keyboard: bool) {
+        if self.elsewhere(name)
+            && let Some(screen) = self.screen_of(name)
+        {
+            return self.on(&screen, |mc| mc.leave(name, false));
+        }
         if self.current.as_deref() != Some(name) {
             return;
         }
@@ -144,16 +151,23 @@ impl Mc {
         }
     }
 
-    /// The scene that shows once `name` leaves ([`Self::leave`]): the
-    /// scene before it, else the default scene; the scene that shows when
-    /// it is another one.
+    /// The scene that shows once `name` leaves ([`Self::leave`]): the last
+    /// one of the trail that is still there, else the default scene; the
+    /// scene that shows when it is another one. One that would only start
+    /// its program again does not count.
     fn after(&self, name: &str) -> String {
         if let Some(current) = self.current.as_deref().filter(|c| *c != name) {
             return current.to_owned();
         }
-        (self.previous.clone())
-            .filter(|p| p != name && self.scenes.contains_key(p))
-            .unwrap_or_else(|| self.settings.value.default_scene.clone())
+        let default = self.settings.value.default_scene.clone();
+        let lives = |page: &&String| {
+            let there = self.scenes.contains_key(*page) && !self.starts_program(page);
+            *page != name && there && !self.elsewhere(page)
+        };
+        (self.trail.iter().rev().find(lives).cloned())
+            .or_else(|| Some(default.clone()).filter(|p| !self.elsewhere(p)))
+            .or_else(|| self.free_page())
+            .unwrap_or(default)
     }
 
     /// `window.give`: hands the window of a scene to another window
@@ -253,10 +267,9 @@ impl Mc {
         self.transient.remove(name);
         self.pids.remove(name);
         self.scroll.remove(name);
+        self.homes.remove(name);
+        self.over.remove(name);
         self.windows.remove(name);
-        if self.previous.as_deref() == Some(name) {
-            self.previous = None;
-        }
         self.apply(vec![Command::Remove {
             id: crate::scene_id(name),
             to: None,
@@ -403,7 +416,7 @@ impl Mc {
 
     /// Moves everything that the plugin keeps by the name of a scene to
     /// its new name; the nodes follow with a build.
-    fn rename_in_memory(&mut self, name: &str, to: &str) {
+    pub(crate) fn rename_in_memory(&mut self, name: &str, to: &str) {
         let rename = |n: &mut String| {
             if n == name {
                 to.clone_into(n);
@@ -414,7 +427,16 @@ impl Mc {
         }
         self.appeared.iter_mut().for_each(rename);
         self.current.iter_mut().for_each(rename);
-        self.previous.iter_mut().for_each(rename);
+        for screen in &mut self.others {
+            screen.page.iter_mut().for_each(rename);
+            screen.trail.iter_mut().for_each(rename);
+        }
+        self.trail.iter_mut().for_each(rename);
+        self.last_pages.values_mut().for_each(rename);
+        self.over.remove(name);
+        if let Some(home) = self.homes.remove(name) {
+            self.homes.insert(to.into(), home);
+        }
         self.launched.iter_mut().for_each(|(n, _)| rename(n));
         for target in self.starting.values_mut() {
             if let crate::Target::Scene(n) = target {

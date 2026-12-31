@@ -624,7 +624,8 @@ impl<A> Runtime<A> {
     }
 
     /// Lets the bindings go that the plugin held at [`Self::start_grabs`]
-    /// and did not grab since.
+    /// and did not grab since, all in one round trip: they are about 600
+    /// for a look that swallowed the chords of a window ([`crate::swallow`]).
     ///
     /// # Errors
     ///
@@ -634,15 +635,22 @@ impl<A> Runtime<A> {
         if self.swallow.is_none() {
             self.say_swallow(false)?;
         }
+        let mut gone = Vec::new();
         for normal in std::mem::take(&mut self.old_grabs) {
             self.swallowed.remove(&normal);
-            let binding = normal
+            let binding: Binding = normal
                 .parse()
                 .map_err(|err| RpcError::invalid_params(format!("{normal}: {err}")))?;
             self.anywhere.remove(&normal);
-            self.release(binding)?;
+            gone.push(("input.ungrab", serde_json::to_value(Grab::new(binding))?));
         }
-        Ok(())
+        if gone.is_empty() {
+            return Ok(());
+        }
+        let refused = (self.conn.call_all(&gone)?.into_iter())
+            .filter_map(Result::err)
+            .find(|err| err.code != RpcError::REJECTED);
+        refused.map_or(Ok(()), |err| Err(err.into()))
     }
 
     /// Lets a binding go at the core. The core refuses that for one that

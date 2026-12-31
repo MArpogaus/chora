@@ -694,6 +694,44 @@ impl Theme {
         conn.apply(commands)
     }
 
+    /// Moves the places of nodes to whole pixels at a fractional scale,
+    /// from the corner of the output of `outputs` that a place lies on, so
+    /// that a picture of an odd width is not resampled. The nodes that
+    /// `leaves` names stay.
+    pub fn whole_pixels(
+        &self,
+        commands: &mut [Command],
+        outputs: &[Rect],
+        leaves: impl Fn(&str) -> bool,
+    ) {
+        if (self.scale - self.scale.round()).abs() < 1e-9 {
+            return;
+        }
+        for command in commands {
+            let (Command::Create { id, props, .. } | Command::Update { id, props }) = command
+            else {
+                continue;
+            };
+            let Some(place) = props.transform.as_mut().filter(|_| !leaves(id)) else {
+                continue;
+            };
+            let [x, y] = [12, 13].map(|i| place.matrix()[i]);
+            if *place != chora_scene::Transform::translate(x, y, 0.0) {
+                continue;
+            }
+            let on = |[ox, oy, w, h]: &&Rect| {
+                (f64::from(*ox)..f64::from(ox + w)).contains(&x)
+                    && (f64::from(*oy)..f64::from(oy + h)).contains(&y)
+            };
+            let [ox, oy, ..] = outputs.iter().find(on).copied().unwrap_or_default();
+            let whole = |at: f64, corner: i32| {
+                let corner = f64::from(corner);
+                corner + ((at - corner) * self.scale).round() / self.scale
+            };
+            *place = chora_scene::Transform::translate(whole(x, ox), whole(y, oy), 0.0);
+        }
+    }
+
     /// Gives the image nodes of rendered pictures their logical size,
     /// unless a command sets a size or a slice itself, and notes which
     /// picture each node shows, for [`Self::texts`].

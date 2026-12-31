@@ -225,6 +225,43 @@ pub fn run_within(program: &str, args: &[&str], limit: std::time::Duration) -> O
     status.success().then_some(text)
 }
 
+/// Whether a line of `gdbus monitor` tells of another colour scheme.
+fn tells_of_scheme(line: &str) -> bool {
+    line.contains("Settings.SettingChanged") && line.contains("'color-scheme'")
+}
+
+/// Sets `changed` whenever the settings portal tells of another colour
+/// scheme, from `gdbus monitor` in a thread. The program ends with tiling.
+/// Without it or without a session bus nothing sets the flag.
+pub fn watch(changed: &std::sync::Arc<std::sync::atomic::AtomicBool>) {
+    use std::io::BufRead;
+    let changed = std::sync::Arc::clone(changed);
+    std::thread::spawn(move || {
+        let child = std::process::Command::new("setpriv")
+            .args(["--pdeathsig", "TERM", "gdbus", "monitor", "--session"])
+            .args(["--dest", "org.freedesktop.portal.Desktop"])
+            .args(["--object-path", "/org/freedesktop/portal/desktop"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+        let Ok(mut child) = child else {
+            return;
+        };
+        let lines = child.stdout.take().map(std::io::BufReader::new);
+        for line in lines
+            .into_iter()
+            .flat_map(BufRead::lines)
+            .map_while(Result::ok)
+        {
+            if tells_of_scheme(&line) {
+                changed.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+        let _ = child.wait();
+    });
+}
+
 /// The scheme of the look: dark mode of the settings of chora
 /// (`appearance.dark`, [`chora_kit::settings::Common::system`]) when it is
 /// set, else what the desktop asks for, else Ink.
@@ -744,6 +781,22 @@ mod tests {
     /// The contrast ratio of two `#rrggbb` colours, from 1 to 21 (WCAG 2).
     fn contrast(a: &str, b: &str) -> f64 {
         chora_kit::wcag::contrast(channels(a), channels(b))
+    }
+
+    /// Only the line of the portal about the scheme asks the system.
+    #[test]
+    fn only_a_change_of_the_colour_scheme_asks_the_system() {
+        let line = |key: &str| {
+            format!(
+                "/org/freedesktop/portal/desktop: org.freedesktop.portal.Settings.SettingChanged \
+                 ('org.freedesktop.appearance', '{key}', <uint32 1>)"
+            )
+        };
+        assert!(tells_of_scheme(&line("color-scheme")));
+        assert!(!tells_of_scheme(&line("contrast")));
+        assert!(!tells_of_scheme(
+            "The name org.freedesktop.portal.Desktop is owned by :1.5"
+        ));
     }
 
     #[test]

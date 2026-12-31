@@ -49,7 +49,7 @@ use crate::{
     config::{Action, Config, Own},
     layout::Layout,
     methods::exported_methods,
-    wm::{Effect, OutputTags, Placement, WINDOW_KEY, Wm},
+    wm::{Effect, Placement, WINDOW_KEY, Wm},
 };
 use chora_kit::wm::{focus::Focus, resize::Resize};
 use chora_kit::{
@@ -210,8 +210,10 @@ struct Tiling {
     last_tag: usize,
     /// Where the person started the programs whose window has not come.
     starts: starts::Starts,
-    /// What the panel was last told: the layout and the tags.
-    bar: Option<(Option<Layout>, usize, Vec<OutputTags>)>,
+    /// What the panel was last told.
+    panel: overlay::PanelNews,
+    /// What tiling told and asked about the colour scheme.
+    scheme_news: overlay::SchemeNews,
     /// The room of the panel while it is away for a moment.
     bar_room: bar_room::BarRoom,
     /// Whether the next placement is a rebuild, not a change a person made:
@@ -314,7 +316,7 @@ fn launch_conn() -> Result<Conn, chora_scene::ipc::ClientError> {
 }
 
 /// The client name of a launch. It carries the process id: the word of the
-/// bar asks every 2 seconds, and a click must not meet the name of a launch
+/// bar asks on its own, and a click must not meet the name of a launch
 /// that is still open.
 fn launch_name(pid: u32) -> String {
     format!("chora-tiling.launch-{pid}")
@@ -571,7 +573,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         springs: None,
         bent: HashMap::new(),
         meshes: Vec::new(),
-        volume: chora_kit::volume::Mixer::new(NAME),
+        volume: chora_kit::volume::Mixer::telling(NAME, overlay::push_volume),
         groups: HashSet::new(),
         stale: Vec::new(),
         leaving: HashMap::new(),
@@ -581,7 +583,8 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         dropped: false,
         last_tag: 0,
         starts: starts::Starts::default(),
-        bar: None,
+        panel: overlay::PanelNews::default(),
+        scheme_news: overlay::SchemeNews::default(),
         bar_room: bar_room::BarRoom::default(),
         still: true,
         open: chora_kit::wm::open::Open::default(),
@@ -601,7 +604,6 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         ask_system: theme::desktop_scheme,
     };
     tiling.adopt_system();
-    tiling.apply_theme(false);
     chora_kit::display::start(&mut tiling)?;
     tiling.start()?;
     theme::start_companions(!args.no_companions);
@@ -610,7 +612,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
 
 impl Tiling {
     /// Asks the desktop once for its colour scheme when the settings leave
-    /// dark mode unset.
+    /// dark mode unset, and takes the colours of the scheme.
     fn adopt_system(&mut self) {
         self.system = self
             .settings
@@ -622,10 +624,11 @@ impl Tiling {
             .is_none()
             .then(theme::desktop_scheme)
             .flatten();
+        self.apply_theme(false);
     }
 }
 
-/// How often the system is asked for its colour scheme.
+/// How often the loop looks whether to ask the system for its colour scheme.
 const THEME_CHECK: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// How often the loop looks for the answer of a question to the system.
@@ -654,6 +657,7 @@ const FRAME: std::time::Duration = std::time::Duration::from_micros(16_667);
 
 /// Handles events; while an effect runs, a frame follows each 16 ms.
 fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
+    theme::watch(&tiling.scheme_news.changed);
     let mut next = std::time::Instant::now();
     loop {
         let now = std::time::Instant::now();
@@ -667,8 +671,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
             Some(tiling.rt.conn.next_event()?)
         };
         if let Some(event) = event {
-            runtime::dispatch(tiling, event)?;
-            tiling.push_bar();
+            tiling.hear(event)?;
         }
         let now = std::time::Instant::now();
         if tiling.effects.animating() && now >= next {
@@ -749,8 +752,8 @@ impl Plugin for Tiling {
     }
 
     /// Drops the desktop node that tiling holds the keyboard with when the
-    /// core does not focus it any more: a lock, a click on a layer
-    /// surface or a node of another client end it, but a picker over it
+    /// core does not focus it any more: a click on a layer surface or a
+    /// node of another client end it, but a picker over it or a lock
     /// does not (`Focus::refresh_node`, as mc). The key list of tiling
     /// holds the keyboard over the desktop and gives it back when it
     /// hides, so the desktop stays while it shows.
@@ -765,6 +768,7 @@ impl Plugin for Tiling {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
+        self.scheme_news.ask_next();
         self.reconfigure().map_err(RpcError::rejected)
     }
 
@@ -773,6 +777,7 @@ impl Plugin for Tiling {
     /// so its answer is dropped.
     fn system_changed(&mut self) -> Result<(), RpcError> {
         self.theme_query = None;
+        self.scheme_news.ask_next();
         self.theme_check = Some(std::time::Instant::now());
         self.wm.config.common.system = self.settings.value.common.system.clone();
         self.effects.set(self.settings.value.kinds());
@@ -866,6 +871,7 @@ impl Tiling {
     /// The relayout grabs when it sets the claim: with a claim, a
     /// pointer binding can be shared with another window manager (D55).
     fn start(&mut self) -> Result<(), ClientError> {
+        self.settings.tell(NAME);
         self.helper.ask(&mut self.rt.conn);
         for output in self.rt.outputs()? {
             self.wm
@@ -992,7 +998,6 @@ impl Tiling {
         }
         if matches!(&event, Event::Emitted { event, client, .. } if event == "assistant.door" && client == "assistant")
         {
-            Self::push_helper();
             return Ok(());
         }
         if let Event::Emitted {
@@ -1089,8 +1094,9 @@ impl Tiling {
             Event::SurfaceRequested {
                 surface,
                 request,
+                output,
                 asked,
-            } => return self.answer_surface(&surface, request, asked),
+            } => return self.answer_surface(&surface, request, output.as_deref(), asked),
             Event::NodeRequested {
                 node, action, args, ..
             } => {
@@ -1106,6 +1112,7 @@ impl Tiling {
         &mut self,
         surface: &str,
         request: SurfaceRequest,
+        output: Option<&str>,
         asked: bool,
     ) -> Result<(), ClientError> {
         if !self.wm.has(surface) {
@@ -1115,6 +1122,9 @@ impl Tiling {
             return self.apply(vec![Command::Close {
                 surface: surface.into(),
             }]);
+        }
+        if let Some(output) = output.filter(|_| request == SurfaceRequest::Fullscreen) {
+            self.wm.goes_to(surface, output);
         }
         if request == SurfaceRequest::Activate && !asked {
             self.wm.wants(surface);
@@ -1571,7 +1581,8 @@ mod tests {
             dropped: false,
             last_tag: 0,
             starts: starts::Starts::default(),
-            bar: None,
+            panel: overlay::PanelNews::default(),
+            scheme_news: overlay::SchemeNews::default(),
             bar_room: bar_room::BarRoom::default(),
             still: true,
             open: chora_kit::wm::open::Open::default(),
@@ -2751,7 +2762,7 @@ mod tests {
         let hints = hints_shown(&methods);
         assert_eq!(hints.len(), 1, "{hints:?}");
         assert!(
-            hints[0].contains("Super+Q does nothing here. Super+F1 shows all keys."),
+            hints[0].contains("Super+Q does nothing here. Super+? shows all keys."),
             "{hints:?}"
         );
         assert!(tiling.chip_until.is_some(), "the chip has a time to go");
@@ -2797,7 +2808,7 @@ mod tests {
     }
 
     /// rtd1-3: with no key bound to the key list the hint does not name
-    /// Super+F1, which would be a swallowed chord itself.
+    /// Super+?, which would be a swallowed chord itself.
     #[test]
     fn the_hint_names_no_help_key_when_none_is_bound_rtd1_3() {
         let (mut tiling, methods) = tiling_with_grabs("stray-no-help");
@@ -2812,7 +2823,7 @@ mod tests {
         let hints = hints_shown(&methods);
         assert_eq!(hints.len(), 1, "{hints:?}");
         assert!(hints[0].contains("Super+Q does nothing here."), "{hints:?}");
-        assert!(!hints[0].contains("Super+F1"), "{hints:?}");
+        assert!(!hints[0].contains("Super+?"), "{hints:?}");
         assert!(!hints[0].contains("shows all keys"), "{hints:?}");
     }
 
@@ -2982,7 +2993,8 @@ mod tests {
     }
 
     /// A stand-in of waybar for a runtime directory `runtime`, which writes
-    /// `door` for each SIGRTMIN+2 and `end` for each SIGRTMIN+3 to the fifo
+    /// `door` for each SIGRTMIN+2, `looks` for each SIGRTMIN+4 and `end` for
+    /// each SIGRTMIN+6 to the fifo
     /// `lines`, and `up` once its traps stand.
     fn bar_stand_in(dir: &Path, runtime: &Path, lines: &Path) -> std::process::Child {
         let hold = fifo(dir, "hold");
@@ -2990,7 +3002,8 @@ mod tests {
         std::fs::write(
             &script,
             format!(
-                "trap 'echo door >{0}' RTMIN+2\ntrap 'echo end >{0}' RTMIN+3\n\
+                "trap '' RTMIN+1\ntrap 'echo door >{0}' RTMIN+2\ntrap 'echo looks >{0}' RTMIN+4\n\
+                 trap 'echo end >{0}' RTMIN+6\n\
                  exec 3<>{1}\necho up >{0}\nwhile :; do read -r -u 3 -t 30 _; done\n",
                 lines.display(),
                 hold.display()
@@ -3026,24 +3039,35 @@ mod tests {
         assert!(status.success(), "the child of {client} failed");
     }
 
+    /// The event that a child of the test hears: `NAME comes`, `NAME goes`,
+    /// or the `assistant.door` of the client `NAME`.
+    fn heard(what: String) -> Event {
+        match what.split_once(' ') {
+            Some((name, "goes")) => Event::ClientDisconnected { name: name.into() },
+            Some((name, _)) => Event::ClientConnected { name: name.into() },
+            None => Event::Emitted {
+                event: "assistant.door".into(),
+                client: what,
+                data: Value::Null,
+            },
+        }
+    }
+
     /// rtmr1-2: an `assistant.door` of the assistant makes tiling send
     /// SIGRTMIN+2 to the panel (the helper word asks again at once, so that
     /// the bar word cannot drift from the chat header, rpt3-2); the same
     /// event of another client sends nothing. A stand-in of waybar in the
     /// runtime directory of the test writes a line for each signal to a
     /// fifo; the child test process that is tiling hears the event, and the
-    /// parent ends with SIGRTMIN+3, which a pending SIGRTMIN+2 precedes.
+    /// parent ends with SIGRTMIN+6, which a pending SIGRTMIN+2 precedes. The
+    /// assistant that goes signals the door too, and a look that comes the
+    /// Looks word (SIGRTMIN+4), as their modules ask only every 30 seconds.
     #[test]
     fn the_assistant_door_signals_the_bar_rtmr1_2() {
         use std::{io::BufRead as _, os::unix::fs::PermissionsExt as _};
         if let Ok(client) = std::env::var(DOOR_FROM) {
             let (mut tiling, _) = on_fake_core("door-signal");
-            let door = Event::Emitted {
-                event: "assistant.door".into(),
-                client,
-                data: Value::Null,
-            };
-            tiling.handle(door).unwrap();
+            tiling.hear(heard(client)).unwrap();
             return;
         }
         let dir = chora_kit::testing::TempDir::new("chora-door-signal").keep();
@@ -3067,7 +3091,7 @@ mod tests {
             hear_door_from(client, &runtime);
             let pid = bar.id().to_string();
             let end = std::process::Command::new("kill")
-                .args(["-s", "RTMIN+3", &pid])
+                .args(["-s", "RTMIN+6", &pid])
                 .status();
             assert!(end.unwrap().success());
             let mut got = Vec::new();
@@ -3080,9 +3104,15 @@ mod tests {
         };
         let other = said("other");
         let assistant = said("assistant");
+        let gone = said("assistant goes");
+        let look = said("xp comes");
+        let stranger = said("choractl comes");
         let _ = bar.kill();
         let _ = bar.wait();
         assert_eq!(other, ["end"], "another client signalled the bar");
+        assert_eq!(gone, ["door", "end"], "the assistant that went");
+        assert_eq!(look, ["looks", "end"], "a look that came");
+        assert_eq!(stranger, ["end"], "a program that is no look");
         assert_eq!(
             assistant,
             ["door", "end"],
@@ -3280,12 +3310,10 @@ mod panel {
     };
 
     /// The tools of the scripts, linked into the PATH of a test.
-    const TOOLS: [&str; 10] = [
-        "sh", "awk", "timeout", "sleep", "cat", "kill", "dirname", "mkdir", "cp", "date",
+    const TOOLS: [&str; 12] = [
+        "sh", "awk", "timeout", "sleep", "tail", "setpriv", "cat", "kill", "dirname", "mkdir",
+        "cp", "date",
     ];
-
-    /// The power menu, as the panel names it.
-    const POWER: &str = "../../shared/power.sh";
 
     fn waybar_dir() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../flavors/tiling/waybar")
@@ -3388,6 +3416,208 @@ mod panel {
     fn said(json: &str) -> [String; 2] {
         let value: serde_json::Value = serde_json::from_str(json).expect(json);
         ["text", "tooltip"].map(|key| value[key].as_str().unwrap_or_default().to_owned())
+    }
+
+    /// The volume is told once for each change that `PipeWire` tells, and not
+    /// for a client that comes, as the wpctl of the script itself is one.
+    #[test]
+    fn the_volume_follows_pipewire_and_asks_nothing_at_rest() {
+        let wpctl = r#"echo asked >>"$(dirname "$0")/asked"
+case $(cat "$(dirname "$0")/asked") in *asked*asked*asked*) echo "Volume: 0.55" ;; *) echo "Volume: 0.40" ;; esac"#;
+        let monitor = r#"for kind in Client Node Client Port Metadata Client; do
+echo "    \"type\": \"PipeWire:Interface:$kind\","
+done"#;
+        let bin = bin("monitor", false, &[("wpctl", wpctl), ("pw-dump", monitor)]);
+        let told = printed(&run(&bin, "volume.sh", &[], "C"));
+        let told: Vec<String> = told.lines().map(|line| said(line)[0].clone()).collect();
+        assert_eq!(told, ["Volume 40%", "Volume 55%"]);
+        let asked = std::fs::read_to_string(bin.join("asked")).expect("the calls of wpctl");
+        assert_eq!(asked.lines().count(), 3, "at the start and for two events");
+    }
+
+    /// An answer that took too long says nothing of the sound, and no event
+    /// may follow, so the volume is asked again.
+    #[test]
+    fn the_volume_is_asked_again_after_no_answer() {
+        let wpctl = r#"echo asked >>"$(dirname "$0")/asked"
+case $(cat "$(dirname "$0")/asked") in *asked*asked*asked*) ;; *asked*asked*) exit 124 ;; esac
+echo "Volume: 0.40""#;
+        let monitor = r#"echo '    "type": "PipeWire:Interface:Node",'"#;
+        let bin = bin("again", false, &[("wpctl", wpctl), ("pw-dump", monitor)]);
+        let told = printed(&run(&bin, "volume.sh", &[], "C"));
+        let told: Vec<String> = told.lines().map(|line| said(line)[0].clone()).collect();
+        assert_eq!(told, ["Volume 40%", "No sound", "Volume 40%"]);
+    }
+
+    /// A question that tiling does not answer once takes no right number away,
+    /// and is asked again soon, not after 30 seconds.
+    #[test]
+    fn tags_without_an_answer_stay_and_are_asked_again() {
+        if !has_jq() {
+            return;
+        }
+        let tags = r#"{"tag": 1, "shown": true, "occupied": true, "urgent": false}"#;
+        let answer =
+            format!(r#"{{"outputs": [{{"name": "A", "focused": true, "tags": [{tags}]}}]}}"#);
+        let one = r#"{"text":"1","class":["current"]}"#;
+        for (name, fails, old, new) in [("once", 1, "", one), ("gone", 9, "right", "right")] {
+            let choractl = format!(
+                "echo asked >>\"$(dirname \"$0\")/asked\"\n\
+                 [ \"$(grep -c asked \"$(dirname \"$0\")/asked\")\" -gt {fails} ] || exit 1\necho '{answer}'"
+            );
+            let bin = bin(&format!("tags-{name}"), true, &[("choractl", &choractl)]);
+            for tool in ["mv", "grep"] {
+                std::os::unix::fs::symlink(format!("/bin/{tool}"), bin.join(tool)).expect("a link");
+            }
+            std::fs::write(bin.join("tags-A"), old).expect("the file of before");
+            let mut script = command(&bin, "tags.sh", &[], "C");
+            script
+                .env("CHORA_PANEL", &*bin)
+                .env("WAYBAR_OUTPUT_NAME", "A");
+            script.output().expect("sh runs");
+            let lines = std::fs::read_to_string(bin.join("tags-A")).expect("the lines");
+            assert_eq!(lines.lines().next().unwrap_or_default(), new, "{name}");
+        }
+    }
+
+    /// An older waybar (0.9.24) names no output to its modules, which then read
+    /// `tags-`: the numbers of the screen in use are there at its start.
+    #[test]
+    fn an_old_waybar_that_names_no_output_has_its_tags() {
+        if !has_jq() {
+            return;
+        }
+        let waybar = r#"cat "$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME""#;
+        let bin = bin("old", true, &[("choractl", CHORACTL), ("waybar", waybar)]);
+        std::os::unix::fs::symlink("/bin/mv", bin.join("mv")).expect("a link");
+        outputs(&bin, &["A"], &["A"]);
+        let tags = r#"{"tag": 1, "shown": true, "occupied": true, "urgent": false}"#;
+        let answer =
+            format!(r#"{{"outputs": [{{"name": "A", "focused": true, "tags": [{tags}]}}]}}"#);
+        std::fs::write(bin.join("tiling"), answer).expect("tiling");
+        let dir = waybar_dir();
+        let read = printed(&run(
+            &bin,
+            "waybar.sh",
+            &[dir.to_str().expect("a path")],
+            "C",
+        ));
+        let first = read.lines().next().unwrap_or_default();
+        assert_eq!(first, r#"{"text":"1","class":["current"]}"#);
+    }
+
+    /// While no answer comes the script asks again, but not when the waybar
+    /// that ran it is gone.
+    #[test]
+    fn a_volume_without_an_answer_ends_with_its_waybar() {
+        let wpctl = r#"echo asked >>"$(dirname "$0")/asked"; exit 124"#;
+        let monitor = r#"echo '    "type": "PipeWire:Interface:Node",'; exec sleep 60"#;
+        let bin = bin("gone", false, &[("wpctl", wpctl), ("pw-dump", monitor)]);
+        let asked = || std::fs::read_to_string(bin.join("asked")).unwrap_or_default();
+        let mut script = command(&bin, "volume.sh", &[], "C")
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("sh runs");
+        let start = Instant::now();
+        while asked().lines().count() < 2 && start.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        crate::theme::signal(script.id(), "TERM");
+        let _ = script.wait();
+        let before = asked().lines().count();
+        std::thread::sleep(Duration::from_secs(6));
+        assert_eq!((before, asked().lines().count()), (2, 2));
+    }
+
+    /// A waybar that does not end when it is asked to is ended, so that the
+    /// session has a panel again.
+    #[test]
+    fn a_waybar_that_hangs_makes_room_for_the_next() {
+        if !has_jq() {
+            return;
+        }
+        let waybar = r#"trap '' TERM
+echo starts >>"$(dirname "$0")/log"
+while [ -d "$(dirname "$0")" ]; do sleep 0.1; done"#;
+        let bin = bin("hangs", true, &[("choractl", CHORACTL), ("waybar", waybar)]);
+        outputs(&bin, &["A"], &["A", "B"]);
+        let dir = waybar_dir();
+        let mut script = command(&bin, "waybar.sh", &[dir.to_str().expect("a path")], "C")
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("the script starts");
+        let starts = |count: usize| {
+            let log = || std::fs::read_to_string(bin.join("log")).unwrap_or_default();
+            let start = Instant::now();
+            while log().lines().count() < count && start.elapsed() < Duration::from_secs(12) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            log().lines().count() == count
+        };
+        let first = starts(1);
+        outputs(&bin, &["A"], &["A", "B", "C"]);
+        crate::theme::signal(script.id(), "USR1");
+        let second = starts(2);
+        crate::theme::signal(script.id(), "TERM");
+        let _ = script.wait();
+        assert!(first && second, "no panel after the one that hung");
+    }
+
+    /// The bar started 22 processes a second at rest: each module asked every
+    /// 1 to 5 seconds. Now the signals tell of a change, and a module asks
+    /// again every 30 seconds.
+    #[test]
+    fn no_module_of_the_panel_asks_often_at_rest() {
+        let config = std::fs::read_to_string(waybar_dir().join("config.jsonc")).expect("config");
+        let intervals = config.lines().filter_map(|line| {
+            let (_, value) = line.split_once("\"interval\": ")?;
+            value.split([',', '}']).next()?.trim().parse::<u32>().ok()
+        });
+        let intervals: Vec<u32> = intervals.collect();
+        assert!(
+            !intervals.is_empty() && intervals.iter().all(|i| *i >= 30),
+            "{intervals:?}"
+        );
+    }
+
+    /// One question gives the lines of all nine tags; a tag that tiling does
+    /// not have has no text, so that its module hides.
+    #[test]
+    fn one_question_gives_the_lines_of_all_tags() {
+        if !has_jq() {
+            return;
+        }
+        let tag = |n: u32, shown: bool, occupied: bool| {
+            format!(r#"{{"tag": {n}, "shown": {shown}, "occupied": {occupied}, "urgent": false}}"#)
+        };
+        let tags = [
+            tag(1, true, true),
+            tag(2, false, true),
+            tag(3, false, false),
+        ]
+        .join(", ");
+        let answer =
+            format!(r#"{{"outputs": [{{"name": "A", "focused": true, "tags": [{tags}]}}]}}"#);
+        let choractl = format!("echo asked >>\"$(dirname \"$0\")/asked\"; echo '{answer}'");
+        let bin = bin("tags", true, &[("choractl", &choractl)]);
+        std::os::unix::fs::symlink("/bin/mv", bin.join("mv")).expect("a link");
+        let mut bar = Command::new("sleep").arg("30").spawn().expect("a stand-in");
+        let mut script = command(&bin, "tags.sh", &[&bar.id().to_string()], "C");
+        script
+            .env("CHORA_PANEL", &*bin)
+            .env("WAYBAR_OUTPUT_NAME", "A");
+        script.output().expect("sh runs");
+        let _ = bar.kill();
+        let _ = bar.wait();
+        let lines = std::fs::read_to_string(bin.join("tags-A")).expect("the lines");
+        let lines: Vec<&str> = lines.lines().collect();
+        assert_eq!(lines.len(), 9, "{lines:?}");
+        assert_eq!(lines[0], r#"{"text":"1","class":["current"]}"#);
+        assert_eq!(lines[1], r#"{"text":"2","class":["occupied"]}"#);
+        assert_eq!(lines[2], r#"{"text":"3","class":["empty"]}"#);
+        assert_eq!(lines[8], r#"{"text":""}"#);
+        let asked = std::fs::read_to_string(bin.join("asked")).expect("the questions");
+        assert_eq!(asked.lines().count(), 1);
     }
 
     #[test]
@@ -3561,11 +3791,6 @@ esac"#;
         let keys = config["custom/keys"]["exec"].as_str().unwrap_or_default();
         assert!(keys.contains("Tasten"), "{config}");
         assert_eq!(config["clock"]["format"], "{0:L%a %d %b} {0:%I:%M %p}");
-        let flavor = std::fs::read_to_string(waybar_dir().join("config.jsonc")).expect("config");
-        assert!(
-            flavor.contains("{:L%a %d %b %H:%M}"),
-            "the day of the clock"
-        );
         let english = panel_config("words-en", "24", "C");
         assert!(english["network"].is_null() && english["custom/keys"].is_null());
     }
@@ -3585,8 +3810,13 @@ esac"#;
 
     /// What the panels that `waybar.sh` started one after the other read as
     /// their configuration: at the start, and after `change` and the signal
-    /// USR2 when it answers true. `first` and `then` wait for a text in them.
-    fn panels_after(name: &str, first: &str, change: impl Fn(&Path) -> bool, then: &str) -> String {
+    /// that it answers. `first` and `then` wait for a text in them.
+    fn panels_after(
+        name: &str,
+        first: &str,
+        change: impl Fn(&Path) -> &'static str,
+        then: &str,
+    ) -> String {
         let waybar = r#"while [ $# -gt 0 ]; do [ "$1" = --config ] && cat "$2" >>"$(dirname "$0")/seen" && echo >>"$(dirname "$0")/seen"; shift; done
 exec sleep 30"#;
         let choractl = CHORACTL.replace(
@@ -3611,14 +3841,57 @@ exec sleep 30"#;
             seen().contains(text)
         };
         assert!(wait_for(first), "{}", seen());
-        if change(&bin) {
-            crate::theme::signal(script.id(), "USR2");
-        }
+        crate::theme::signal(script.id(), change(&bin));
         let followed = wait_for(then);
         let _ = Command::new("kill").arg(script.id().to_string()).status();
         let _ = script.wait();
         assert!(followed, "{}", seen());
         seen()
+    }
+
+    /// A second change of the outputs while waybar still ends, as with a dock
+    /// of two screens, starts no second panel beside it.
+    #[test]
+    fn a_new_panel_waits_for_the_end_of_the_old_one() {
+        if !has_jq() {
+            return;
+        }
+        let waybar = r#"dir=$(dirname "$0")
+trap 'echo leaves >>"$dir/log"; while [ -d "$dir" ] && [ ! -e "$dir/go" ]; do sleep 0.1; done; echo ends >>"$dir/log"; exit 0' TERM
+echo starts >>"$dir/log"
+while :; do sleep 0.1; done"#;
+        let bin = bin("dock", true, &[("choractl", CHORACTL), ("waybar", waybar)]);
+        outputs(&bin, &["A"], &["A", "B"]);
+        let dir = waybar_dir();
+        let mut script = command(&bin, "waybar.sh", &[dir.to_str().expect("a path")], "C")
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("the script starts");
+        let log = || std::fs::read_to_string(bin.join("log")).unwrap_or_default();
+        let reaches = |text: &str, seconds: u64| {
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(seconds) && log() != text {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            log() == text
+        };
+        let started = reaches("starts\n", 10);
+        outputs(&bin, &["A"], &["A", "B", "C"]);
+        crate::theme::signal(script.id(), "USR1");
+        let left = reaches("starts\nleaves\n", 10);
+        crate::theme::signal(script.id(), "USR1");
+        let second = reaches("starts\nleaves\nstarts\n", 1);
+        std::fs::write(bin.join("go"), "").expect("go");
+        let again = reaches("starts\nleaves\nends\nstarts\n", 10);
+        let pid = bin.join("chora-tiling/waybar.pid");
+        while again && !pid.exists() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        crate::theme::signal(script.id(), "TERM");
+        let _ = script.wait();
+        assert!(started && left, "{}", log());
+        assert!(!second, "a second panel beside the first");
+        assert!(again, "{}", log());
     }
 
     /// When the outputs change, waybar starts again with the outputs of
@@ -3630,7 +3903,7 @@ exec sleep 30"#;
         }
         let plug = |bin: &Path| {
             outputs(bin, &["A"], &["A", "B", "C"]);
-            false
+            "USR1"
         };
         let seen = panels_after("follow", "\"!B\"", plug, "\"!C\"");
         assert_eq!(seen.matches("\"!B\"").count(), 2, "{seen}");
@@ -3645,7 +3918,7 @@ exec sleep 30"#;
         }
         let set = |bin: &Path| {
             std::fs::write(bin.join("hours"), "12").expect("hours");
-            true
+            "USR2"
         };
         let seen = panels_after("hours-change", "\"!B\"", set, "%I:%M %p");
         assert_eq!(seen.matches("\"!B\"").count(), 2, "{seen}");
@@ -3686,6 +3959,9 @@ exec sleep 30"#;
             assert!(trap < written, "{script} writes {pid} before it traps USR2");
         }
     }
+
+    /// The power menu, from the folder of the panel.
+    const POWER: &str = "../../shared/power.sh";
 
     #[test]
     fn the_log_out_names_a_session_only_when_there_is_one() {

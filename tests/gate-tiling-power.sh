@@ -89,8 +89,7 @@ wait_menu || fail "the power icon opened no menu"
 settle
 click_xy 1238 24
 until_ok '! menu_open' 20 || fail "a second click on the power icon left the menu open"
-settle
-menu_open && fail "a second click on the power icon opened the menu anew"
+holds '! menu_open' || fail "a second click on the power icon opened the menu anew"
 ok "a second click on the power icon closes the menu"
 
 click_xy 1238 24
