@@ -1,6 +1,8 @@
 //! The settings of the agent (D62, docs/voice.md section 9). Each key has
 //! a default, so a file needs only the keys that differ.
 
+mod setting;
+
 use std::collections::BTreeMap;
 
 use chora_kit::{ask::show_key, settings::Settings};
@@ -392,10 +394,7 @@ fn default_confirm() -> Vec<Confirm> {
         rule("agent_start", "Shall I start a helper for {project}?"),
         rule("run_program", "Shall I start the program {program}?"),
         rule("configure_output", "Shall I change the screen to {args}?"),
-        rule(
-            "set_setting",
-            "Shall I change the setting {key} to {value}?",
-        ),
+        rule("set_setting", setting::PROMPT),
         rule(
             "reserve_space",
             "Shall I keep space free on the screen: {args}?",
@@ -607,8 +606,13 @@ impl Confirm {
     /// that are a text, a number or a boolean. `{client}` and `{method}`
     /// also name the plugin tool `tool` of a rule `*.METHOD`. `{input}`
     /// is what `inject_input` types or presses, and `{params}` the
-    /// params of a method as `: key value, key value`, or nothing.
+    /// params of a method as `: key value, key value`, or nothing. A
+    /// setting of the system has a question of its own with the default
+    /// prompt.
     pub fn question(&self, tool: &str, args: &serde_json::Value) -> String {
+        if let Some(own) = setting::question(&self.prompt, args) {
+            return own;
+        }
         let mut text = (self.prompt.replace("{program}", &spoken_program(args)))
             .replace("{input}", &spoken_events(args))
             .replace("{params}", &spoken_params(tool, args));
@@ -829,10 +833,7 @@ const GERMAN: [(&str, &str); 30] = [
         "Shall I change the screen to {args}?",
         "Soll ich den Bildschirm auf {args} ändern?",
     ),
-    (
-        "Shall I change the setting {key} to {value}?",
-        "Soll ich die Einstellung {key} auf {value} setzen?",
-    ),
+    (setting::PROMPT, setting::GERMAN),
     (
         "Shall I keep space free on the screen: {args}?",
         "Soll ich auf dem Bildschirm Platz freihalten: {args}?",
@@ -1535,10 +1536,7 @@ mod tests {
             .find(|r| r.tool == "set_setting")
             .unwrap();
         let dark = serde_json::json!({"key": "appearance.dark", "value": true});
-        assert_eq!(
-            rule.question("", &dark),
-            "Shall I change the setting appearance.dark to true?"
-        );
+        assert_eq!(rule.question("", &dark), "Shall I switch to dark?");
     }
 
     #[test]
