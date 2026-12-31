@@ -21,13 +21,17 @@ const LETTERS: usize = 240;
 #[derive(Debug, Default)]
 pub struct Printer {
     view: Option<String>,
+    /// The view folds them into a line that only counts them.
+    folded: bool,
     told: Vec<Value>,
 }
 
 impl Printer {
-    /// The view `view` prints from now on, or leaves it to the card.
-    pub fn set(&mut self, view: &str, on: bool) {
+    /// The view `view` prints from now on, or leaves it to the card; with
+    /// `folded` it shows only that some wait.
+    pub fn set(&mut self, view: &str, on: bool, folded: bool) {
         if on {
+            self.folded = folded;
             self.told.clear();
             self.view = Some(view.to_owned());
         } else {
@@ -40,6 +44,11 @@ impl Printer {
         if self.view.as_deref() == Some(client) {
             *self = Self::default();
         }
+    }
+
+    /// Whether the view shows no notice, only that some wait.
+    pub fn folds(&self) -> bool {
+        self.folded
     }
 
     /// Whether the notices are printed: the look on the screen is the one
@@ -100,10 +109,10 @@ mod tests {
     fn a_view_prints_only_while_its_look_is_on_the_screen() {
         let mut printer = Printer::default();
         assert!(!printer.prints("mc"));
-        printer.set("mc", true);
+        printer.set("mc", true, false);
         assert!(printer.prints("mc") && printer.prints("mc-dark"));
         assert!(!printer.prints("xp") && printer.prints(""));
-        printer.set("tiling", false);
+        printer.set("tiling", false, false);
         assert!(printer.prints("mc"), "another view says nothing for it");
         printer.gone("mc");
         assert!(!printer.prints("mc"), "a card shows when the view is gone");
@@ -114,7 +123,7 @@ mod tests {
     #[test]
     fn a_notice_that_stays_is_urgent_only_when_it_says_so() {
         let mut printer = Printer::default();
-        printer.set("mc", true);
+        printer.set("mc", true, false);
         let starting = Note {
             life: Life::UntilClosed,
             ..note(1)
@@ -133,7 +142,7 @@ mod tests {
         let mut printer = Printer::default();
         let notes = [note(1)];
         assert_eq!(printer.news(notes.iter()), None, "nobody prints");
-        printer.set("mc", true);
+        printer.set("mc", true, false);
         let data = printer.news(notes.iter()).expect("a change");
         assert_eq!(data["notices"][0]["id"], 1);
         let body = data["notices"][0]["body"].as_str().unwrap();
