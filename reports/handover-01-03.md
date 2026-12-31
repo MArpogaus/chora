@@ -36,7 +36,7 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 - The program list: after the wheel a click can start another program (fuzzel 1.14 of Fedora 44). Type a part of the name, or install fuzzel 1.15.1
   (tried with chora from source, 6 of 6 right; Arch has it).
 - A slow program: a window that comes more than 3 seconds after its start, while you type elsewhere, opens without the keyboard and marks itself; in
-  tiling as a tag with a mark, in xp as a lit task button. Within 3 seconds it takes the keyboard. LibreOffice still takes it late (its splash screen).
+  tiling as a tag with a mark, in xp as a lit task button. Within 3 seconds it takes the keyboard. LibreOffice and Inkscape keep to it with each window; GIMP on a very slow start does not yet.
 - A file manager, an editor with a window and an agenda are not in the package: install them by hand.
 - Lock the screen: `Super+Shift+Escape` in every look. `Win+L` does nothing in xp; `bindings: {Super+l: lock}` in `chora-xp.yaml` makes it lock.
 - One keyboard layout for all keyboards; a change of it needs a new login.
