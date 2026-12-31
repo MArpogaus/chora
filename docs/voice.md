@@ -43,7 +43,7 @@ same channel.
 | `asr` | One websocket per utterance to Qwen3-ASR realtime, PCM in 1 s pieces |
 | `tts` | One websocket per sentence to Qwen3-TTS, one sentence ahead |
 | `llm` | `/chat/completions` with SSE and tools |
-| `tools` | MCP client of `choractl --name voice mcp`, the coder tools, `read`, the confirmation gate |
+| `tools` | MCP client of `choractl --name voice-mcp mcp`, the coder tools, `read`, the confirmation gate |
 | `coder` | One background coding task |
 | `chora` | A thread with the `chora-kit` runtime: methods, settings, PTT grab |
 | `hud` | A thread: times the events of the HUD for the `chora` thread; the indicator node on its own connection `NAME-hud` |
@@ -349,7 +349,7 @@ Each question also goes out as the event `voice.confirm {prompt,
 detail, id}`; `id` is a text, such as `"3"`. A question about a
 security key also has `physical: true` and `keys: {yes, no}`. A question
 of a helper has its `name`, for the title "Question from NAME" of the
-card. `detail` is the full command or value, never cut, at most 400 lines or 64 KiB (the agent refuses a longer command without a question and tells the LLM to send a shorter one). A command with a character that hides or reorders text is refused in the same way: a C0 control but tab, line feed and carriage return, a C1 control, a bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069), a zero-width space, a word joiner or invisible operator (U+2060 to U+2064), or a byte order mark; emoji, joiners, non-breaking spaces and marks of direction are text and pass, since a screen would show another command than the one that runs. The agent emits `prompt`, `detail` and `name` without such characters, and chora-mc and the construct strip them again before they draw: the
+card. `detail` is the full command or value, never cut, at most 400 lines or 64 KiB (the agent refuses a longer command without a question and tells the LLM to send a shorter one). A command with a character that hides or reorders text is refused in the same way: a C0 control but tab, line feed and carriage return, a C1 control, a bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069), a zero-width space, a word joiner or invisible operator (U+2060 to U+2064), or a byte order mark; emoji, joiners, non-breaking spaces and marks of direction are text and pass, since a screen would show another command than the one that runs. The agent emits `prompt`, `detail` and `name` without such characters, and chora-assistant strips them again before it draws: the
 settings keys and values, the program and its arguments, or the method
 and its parameters. Every subscriber of `voice.*` gets it, so secrets
 are hidden as in the journal: the value of each `*_headers` key, of
@@ -431,7 +431,7 @@ the user agrees:
   way; the HUD keeps the question and `confirm.answer` is refused. The
   400 ms count from when the agent shows the question, not from when
   the plugin draws it.
-- No key press within `confirm_timeout_ms` is a no.
+- No key press within `agent_permission_s` (120 s) is a no.
 - The event `voice.confirm` has `physical: true` and `keys: {yes, no}`,
   so a HUD shows "Alt+y = yes, Alt+n = no". The agent's own HUD text
   shows that line too.
@@ -477,8 +477,7 @@ the user agrees:
 - An injected key or press could answer the question. The core marks an
   `input.key` event and a `pointer.pressed` event of `input.inject`
   with `injected: true`. The agent ignores an injected key of
-  `confirm_keys`, and the answer buttons of the assistant and the
-  construct ignore an injected press. Besides, the agent
+  `confirm_keys`, and the answer buttons of the assistant ignore an injected press. Besides, the agent
   refuses `inject_input` while such a question waits, and `inject_input`
   always asks by the default rules and never takes an always word.
 
@@ -523,7 +522,7 @@ at most a short summary of it.
 | LLM | Three cut answers in a row | A retry with a note after the first, the emergency brake after the second, `phrases.lost` after the third (section 3) |
 | MCP | Child exits | Restart with backoff; call in flight gets "connection lost, result unknown"; tools reload |
 | MCP | `tool_timeout_s` | Cancel the call; result "timeout, result unknown" |
-| Tool | A call fails the same way twice in a row in a turn: the same error, or the same tool with arguments of the same form (keys and types) | The error stays whole, plus "This failed twice the same way; stop and tell the user what failed."; a third such call does not run and gets that note as its error |
+| Tool | A call fails the same way twice in a row in a turn: the same error, or the same tool with the same arguments | The error stays whole, plus "This failed twice the same way; stop and tell the user what failed."; a third such call does not run and gets that note as its error |
 | chora | Connection closed | Runtime reconnects and grabs PTT again; after 30 s, exit 1 |
 | Any thread | Panic or end | Exit 1; the unit has `Restart=always` |
 
@@ -734,7 +733,7 @@ English phrases until the settings set them. The default word lists
 hold English and German words.
 
 `check()` rejects wrong ranges, empty commands and word lists, a word in
-two lists, a `ptt_key` that does not parse, a rule without a prompt, and
+two lists other than `filler_words`, a `ptt_key` that does not parse, a rule without a prompt, and
 both a key variable and a key file for one server.
 
 ## 10. Methods and events
@@ -838,11 +837,10 @@ or heard: an utterance, words over a reply or queued into its next
 round, an ASR echo that drops, a reply sentence, each round of the LLM,
 a coding task and its result log only their length (`turn=2 chars=31`).
 A tool call logs its name and time, never its arguments or its result.
-One summary per turn:
+One summary per reply:
 
 ```
-turn=17 speech=2.1s asr=380ms llm_first=650ms tts_first=310ms
-first_sound=1.43s tools=2/3.4s barge_ins=0 outcome=answered
+reply=6 llm_first=650ms tts_first=310ms first_sound=1430ms tools=2/3400ms rounds=2 outcome=answered
 ```
 
 `first_sound` (end of speech to first sound) is the main metric. The gate
@@ -1113,8 +1111,8 @@ in the voice of the agent and the address by name.
   and the `XDG_ACTIVATION_TOKEN` of its environment. It draws nothing.
 - `chora-chat --door` prints the word of a helper door and opens
   nothing: `No helper` when the voice agent names no helper or does not
-  answer, else the name and the state word of the first helper that is
-  not idle, such as `coder · working`. A panel shows it.
+  answer, else the name and the state word of the helper that works, or
+  that reported last, such as `coder · working`. A panel shows it.
 - `chora-chat --input NAME` is the text field of the chat view with the
   helper NAME, a layer surface that the host starts, one at a time. It
   draws with `chora-draw` into `wl_shm`, in the font size of the body
@@ -1195,8 +1193,8 @@ The host draws the view in the `chat:` look of the folder that shows, at
 the edge that `anchor` and `width` name, and puts the field at its
 bottom.
 
-- A click on the "Chat ..." row, which every look has but tiling, whose bar
-  word of the helper is the door and whose figure opens the chat, shows the numbered
+- A click on the "Chat ..." row of the neutral folder, or on the door or the
+  figure of a look, opens the chat of the only helper, else the numbered
   list: a helper by its name, a project without one as "New helper for
   PROJECT" (`agent_list`). A click on an entry, or its number or name and
   Enter in the field, opens the chat; a project starts its helper first.
