@@ -14,7 +14,8 @@ the next timer after each frame without damage; winit the same. No client asks f
 armed again. An animation that changes something keeps it going; one without properties gets one timer at its end. The beat of the watchdog, once a second,
 gives 3 rounds too, so a missed cause shows a second late at most. One rule for headless, winit and tty; an environment variable turns it off.
 
-**Can break.** Animations jump at their start (time since the last wake: set `animated_at` to now when nothing ran); frame callbacks of hidden windows and
+**Can break.** The last step of an animation shows a second late when the 3 rounds before it had no damage: the count goes back to 0 when an animation
+moved or ended. Animations jump at their start (time since the last wake: set `animated_at` to now when nothing ran); frame callbacks of hidden windows and
 the 2 s of unused textures (need the beat); virtual outputs draw every second round (hence 3); tty: an error must keep the rounds going (GPU reset, VT).
 
 **Tests.** Rounds in 3 s at rest below 15; a 2 s animation after a sleep has lost less than 50 ms; a hidden window gets its callback within 1.5 s; a commit, a
