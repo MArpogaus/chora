@@ -52,8 +52,10 @@ pub(crate) const POWER_ENV: [(&str, &str); 3] = [
     (DOOR_ENV, "power"),
 ];
 
-/// This process shows a picker of its door, or of the last one.
-fn note_open() {
+/// This process shows a picker of its door, or of the last one. It says so
+/// before the picker opens: after [`note_end`] of one that ended at once the
+/// note would stay, and the next press would be the second one of a double click.
+pub(crate) fn note_open() {
     let last = last();
     let door = std::env::var(DOOR_ENV).ok();
     let name = door.as_deref().or_else(|| last.split(' ').next());
@@ -152,7 +154,6 @@ fn close_fuzzel_of(process: u32) -> bool {
 /// rects go with the connection. Without a connection it only waits
 /// (ti-63, ti-65).
 pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
-    note_open();
     let Ok(mut conn) = launch_conn() else {
         return;
     };
@@ -191,6 +192,7 @@ pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
 pub(crate) fn ask_while_watched<T: Send>(ask: impl FnOnce() -> T + Send) -> T {
     use std::sync::atomic::{AtomicBool, Ordering};
     let asked = AtomicBool::new(false);
+    note_open();
     std::thread::scope(|scope| {
         scope.spawn(|| {
             close_when_left(|| !asked.load(Ordering::Relaxed));

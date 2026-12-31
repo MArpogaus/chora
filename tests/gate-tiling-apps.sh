@@ -51,6 +51,7 @@ cat >"$work/fake/fuzzel" <<FAKE
 #!/bin/sh
 n=\$((\$(cat "$work/fake/calls" 2>/dev/null || echo 0) + 1))
 echo "\$n" >"$work/fake/calls"
+cp "\$XDG_RUNTIME_DIR/chora-tiling/picker" "$work/fake/note.\$n"
 case " \$* " in *" --dmenu "*) sed 's/\\x00icon\\x1f.*\$//' >"$work/fake/rows.\$n" ;; esac
 [ "\$n" != 1 ] || echo zzqq
 FAKE
@@ -91,6 +92,8 @@ ok "a desktop with a window that has the focus offers the rows that move it (rtm
 PATH=$work/fake:$real_path timeout 20 "$bin/chora-tiling" --launch fuzzel >/dev/null 2>&1
 rows=$work/fake/rows.1
 [ -s "$rows" ] || fail "the launcher got no rows: fuzzel lists and sorts the programs itself"
+grep -qxE 'fuzzel [0-9]+ [0-9]+' "$work/fake/note.1" ||
+    fail "the list opened before its launch noted it, so a second press could not close it: $(cat "$work/fake/note.1")"
 line_of() { grep -nxF "$1" "$rows" | head -n 1 | cut -d: -f1; }
 a=$(line_of alpha) s=$(line_of Screenshot) z=$(line_of Zebra)
 if [ -z "$a" ] || [ -z "$s" ] || [ -z "$z" ]; then fail "alpha, Screenshot or Zebra is no row: $(tr '\n' '|' <"$rows")"; fi

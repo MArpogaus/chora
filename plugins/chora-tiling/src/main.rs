@@ -505,6 +505,7 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(rows.join("\n").as_bytes());
     }
+    picker::note_open();
     picker::close_when_left(|| child.try_wait().is_ok_and(|ended| ended.is_none()));
     picker::note_end();
     let Ok(out) = child.wait_with_output() else {
