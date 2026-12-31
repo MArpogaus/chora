@@ -19,10 +19,10 @@ impl Wm {
         start: [f64; 2],
     ) -> Vec<Command> {
         let mut commands = Vec::new();
-        if self.effects.driver.cancel_wobble(surface)
-            && let Some(i) = self.index(surface)
-        {
-            commands.push(self.windows[i].unmesh());
+        let wobbles = self.effects.driver.cancel_wobble(surface);
+        if let Some(i) = self.index(surface) {
+            self.windows[i].away = None;
+            commands.extend(wobbles.then(|| self.windows[i].unmesh()));
         }
         self.resize = Some(Resize::new(surface, edges, from, start));
         commands

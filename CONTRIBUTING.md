@@ -63,6 +63,7 @@ One line per module of `crates/chora-kit/src/wm`, the window bookkeeping of a lo
 
 - `book`: which windows are the look's: the claim filter, adopt and forget as proposals, the give to another window manager, phase events, and the pass-on of a reserved surface.
 - `focus`: the keyboard focus of a look (D107); which window is next, the look says.
+- `lodging`: windows whose screen went, until it is back, and the monitors by their serial number; the look says what a place is.
 - `open`: the list of open menus, popups, dialogs, sheets and launchers; use it for Escape and for what a drag shuts (D108).
 - `resize`: the size of a window that the pointer pulls at its edges, and when the client gets the next one.
 - `state`: the typed answer of `state.get`; every look answers the same keys.
@@ -247,7 +248,7 @@ them, these tests fail.
 
 All testing runs headless: `chora --headless OUTPUTS -- STARTUP` runs a
 whole session on virtual outputs, without a host display, GPU or seat.
-OUTPUTS is `WxH[@SCALE][+X+Y]`, comma separated, for example
+OUTPUTS is `WxH[@SCALE][+X+Y][#SERIAL]`, comma separated, for example
 `1280x800@1.5,1920x1080+1280+0`; the outputs are `HEADLESS-1`,
 `HEADLESS-2` and so on. Input comes only from `input.inject`. Captures
 render the same scene as the frame loop, in a separate pass. `choractl

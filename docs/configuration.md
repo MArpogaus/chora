@@ -368,7 +368,8 @@ The layouts and the default bindings follow the awesome window manager.
 Each output has its own tags, and each tag its own layout and parameters.
 When an output goes, its windows go to another one. Those that showed join the
 tag that shows there, and the others keep the number of their tag. They go back when the output
-returns, except those that you moved meanwhile.
+returns, except those that you moved meanwhile. A monitor that tells its
+serial number is known on every connector, another one by the name of its output.
 A window can be on several tags, and an output can show several tags. A
 program that a binding or the program list starts opens its window on the
 tag that showed at that moment, also when the person goes on to another tag before it comes. A
@@ -2285,6 +2286,9 @@ reads the insets of a slice in pixels of the file. The pictures:
   with the applications of
   the desktop files in `$XDG_DATA_HOME/applications` and `$XDG_DATA_DIRS`,
   in program groups by their main category;
+- the windows of a screen that goes, on another screen: they go back to
+  their place and size when it returns, except those that you moved or
+  resized meanwhile; the monitor is known as in [tiling](#chora-tiling);
 - the icons of the desktop, between the wallpaper and the windows;
 - the wallpaper below everything: Bliss when it is installed, else Bløff.
 
