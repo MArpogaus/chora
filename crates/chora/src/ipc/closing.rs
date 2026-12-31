@@ -137,7 +137,8 @@ impl State {
         });
     }
 
-    /// Writes the output of every connection and returns those to close.
+    /// Writes the output of every connection and returns those to close. One
+    /// whose client is gone closes only after the lines that it still sent.
     fn ipc_write(&mut self) -> Vec<u64> {
         let transactions = &self.transactions;
         let methods = &self.methods;
@@ -145,7 +146,11 @@ impl State {
             .conns
             .iter_mut()
             .filter_map(|(id, conn)| {
-                let broken = !conn.flush();
+                let mut broken = !conn.flush();
+                if broken && !conn.overflow && conn.has_line() {
+                    conn.output.clear();
+                    broken = false;
+                }
                 if broken && conn.overflow {
                     tracing::warn!(
                         id,

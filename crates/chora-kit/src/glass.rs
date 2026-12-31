@@ -437,6 +437,7 @@ pub fn cap(key: &str) -> String {
         "Right" => "→".into(),
         "period" => ".".into(),
         "slash" => "/".into(),
+        "question" => "?".into(),
         "comma" => ",".into(),
         "semicolon" => ";".into(),
         "apostrophe" => "'".into(),

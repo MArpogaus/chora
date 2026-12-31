@@ -673,8 +673,9 @@ enum Call {
     },
     /// Raises a window and focuses it, like a click on its task button.
     Activate {
-        /// The surface.
-        surface: String,
+        /// The surface; without one xp takes the keyboard, for its topmost
+        /// window or for its desktop.
+        surface: Option<String>,
     },
     /// Restarts the plugin, like Restart in the Turn Off dialog.
     Restart,
@@ -721,11 +722,18 @@ struct StartMenu {
     open: bool,
 }
 
-/// Parameters of `xp.minimize`, `xp.restore` and `xp.activate`.
+/// Parameters of `xp.minimize` and `xp.restore`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ForSurface {
     surface: String,
+}
+
+/// Parameters of `xp.activate`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Activate {
+    surface: Option<String>,
 }
 
 /// Parameters of `xp.turn_to`.
@@ -748,7 +756,7 @@ fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
             surface: parse::<ForSurface>(params)?.surface,
         },
         "activate" => Call::Activate {
-            surface: parse::<ForSurface>(params)?.surface,
+            surface: parse::<Activate>(params)?.surface,
         },
         "restart" => Call::Restart,
         chora_desk::talk::TOPIC => Call::Desk(parse(params)?),
@@ -890,7 +898,8 @@ const TERMINALS: [&str; 9] = [
 
 /// The icon of a window for its title bar and task button, 16 pixels: a
 /// terminal gets the command prompt, a program its own icon of that size,
-/// and a program without art the generic program icon of the theme.
+/// or the one that its menu entry names, and a program without art the
+/// generic program icon of the theme.
 fn window_icon(icons: &mut Icons, app_id: Option<&str>) -> Option<std::path::PathBuf> {
     let id = app_id.unwrap_or_default();
     let lower = id.to_ascii_lowercase();
@@ -901,10 +910,24 @@ fn window_icon(icons: &mut Icons, app_id: Option<&str>) -> Option<std::path::Pat
     {
         return Some(prompt);
     }
-    icons
-        .find_sized(id, 16)
+    app_icon(icons, &chora_kit::xdg::data_dirs(), id, 16)
         .filter(|file| !crate::startmenu::is_fragment(file))
         .or_else(|| icons.find_sized("application-x-executable", 16))
+}
+
+/// The icon of the program with an application id in a size: the one of
+/// that name, else the one that the menu entry of the program names, as
+/// `firefox` for `org.mozilla.firefox`. The menu entries lie in `dirs`.
+fn app_icon(
+    icons: &mut Icons,
+    dirs: &[std::path::PathBuf],
+    id: &str,
+    size: u32,
+) -> Option<std::path::PathBuf> {
+    icons.find_sized(id, size).or_else(|| {
+        let name = chora_kit::desktop_entry::app_icon(dirs, id)?;
+        icons.find_sized(&name, size)
+    })
 }
 
 /// Whether an action is one of the cube: a turn, a carry or the pointer.
@@ -1383,7 +1406,7 @@ mod tests {
     #[test]
     fn a_key_does_the_action_of_its_binding() {
         let (mut wm, _methods) = wm_on_fake_core("keys-act");
-        for key in ["Super+F1", "Super+slash"] {
+        for key in ["Super+F1", "Super+slash", "Super+question"] {
             wm.panels.clear();
             let _ = wm.key(key);
             assert!(
@@ -1459,12 +1482,10 @@ mod tests {
             parse_call("start_menu", serde_json::json!({"open": true})),
             Ok(Call::StartMenu { open: true })
         ));
-        for method in ["minimize", "restore", "activate"] {
+        for method in ["minimize", "restore"] {
             let call = parse_call(method, serde_json::json!({"surface": "s1"})).expect(method);
             match call {
-                Call::Minimize { surface }
-                | Call::Restore { surface }
-                | Call::Activate { surface } => assert_eq!(surface, "s1"),
+                Call::Minimize { surface } | Call::Restore { surface } => assert_eq!(surface, "s1"),
                 _ => panic!("{method} parsed as another call"),
             }
         }
@@ -1476,6 +1497,14 @@ mod tests {
             parse_call("turn_to", serde_json::json!({"desktop": 2})),
             Ok(Call::TurnTo { desktop: 2 })
         ));
+    }
+
+    #[test]
+    fn activate_names_a_window_or_none() {
+        for named in [Some("s1"), None] {
+            let call = parse_call("activate", serde_json::json!({"surface": named}));
+            assert!(matches!(call, Ok(Call::Activate { surface }) if surface.as_deref() == named));
+        }
     }
 
     /// The cube has four faces.

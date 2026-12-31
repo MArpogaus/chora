@@ -167,13 +167,30 @@ pub fn is_pictured<L>(binding: &str, action: &Action<L>) -> bool {
     matches!(action, Action::System(System::Brightness(_))) && binding.starts_with("XF86")
 }
 
+/// The key of the key list that a person is told, of the `bindings` that
+/// open it: the question mark, which is one key with Shift on every
+/// layout, else the first of them. The slash is Shift and 7 on a German
+/// keyboard, and F1 needs Fn on many a laptop.
+#[must_use]
+pub fn list_key<'a>(bindings: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    let mut bindings = bindings.into_iter().peekable();
+    let first = bindings.peek().copied();
+    bindings.find(|b| is_question(b)).or(first)
+}
+
+/// Whether the key of a binding is the question mark.
+fn is_question(binding: &str) -> bool {
+    binding.rsplit('+').next() == Some("question")
+}
+
 /// The rows of `bindings`, one per wording: the actions of the system
 /// first, in the order of [`System`], then the actions of the look in the
 /// order of the bindings. `named` answers for a binding and its action
 /// the words that the look gives it: for an action of the look they are
 /// the only words (none: no row), for an action of the system they
 /// replace the words of kit (none: those words). Bindings of one wording
-/// share a row; one that [`is_pictured`] has none.
+/// share a row; one that [`is_pictured`] has none. The row of the key list
+/// names the question mark alone where it is bound ([`list_key`]).
 pub fn rows<'a, L: Clone + 'a>(
     bindings: impl IntoIterator<Item = (String, &'a Action<L>)>,
     language: Language,
@@ -200,7 +217,13 @@ pub fn rows<'a, L: Clone + 'a>(
             .find(|(_, row)| row.words == words && row.action_is_system() == place.is_some())
         {
             *rank = (*rank).min(place);
-            row.chords.push(chord);
+            let of_the_list = matches!(action, Action::System(System::Keys));
+            if of_the_list && is_question(&binding) {
+                row.chords = vec![chord];
+                row.binding = binding;
+            } else if !(of_the_list && is_question(&row.binding)) {
+                row.chords.push(chord);
+            }
             continue;
         }
         let row = Row {

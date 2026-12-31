@@ -2,12 +2,17 @@
 
 use super::{
     Effect, INJECTION, MAX_NODES, Node, NodeKind, OVERLAY, OrdMap, Props, ROOT, Scene, SceneError,
-    Transform, configure, grid, is_overlay, is_surface_id,
+    Transform, checks::MAX_ID, configure, grid, is_overlay, is_surface_id,
 };
 
 impl Scene {
     /// The root and the surfaces do not count.
     pub(super) fn create(&mut self, node: Node, parent: &str) -> Result<(), SceneError> {
+        if node.id.len() > MAX_ID {
+            return Err(SceneError::Invalid(format!(
+                "the id of a node has at most {MAX_ID} bytes"
+            )));
+        }
         let id = node.id.clone();
         if is_surface_id(&id) {
             return Err(SceneError::Invalid(format!(

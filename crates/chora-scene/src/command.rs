@@ -91,8 +91,8 @@ pub enum Command {
     /// caller: the core sends its keys as `node.key` events to the client,
     /// and no surface gets them. Without a node, the caller gives the
     /// keyboard back to the focused surface. The focus of a surface, the
-    /// removal of the node, the disconnect of the client and the lock of the
-    /// session end it too.
+    /// removal of the node and the disconnect of the client end it too. No
+    /// key reaches the node while the session is locked.
     FocusNode {
         /// The node; the end of the focus of a node of the caller if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]

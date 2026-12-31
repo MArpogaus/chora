@@ -195,9 +195,8 @@ fn window_words(action: &Action) -> Option<Words> {
         Action::Look(Own::Resize) => ["Resize window", "Fenstergröße ändern"],
         Action::Look(Own::ToggleFullscreen) => ["Full screen", "Vollbild"],
         Action::Look(Own::ToggleMaximized) => ["Maximize", "Maximieren"],
-        Action::Look(Own::ToggleMaximizedHorizontal | Own::ToggleMaximizedVertical) => {
-            ["Maximize wide, tall", "Breit, hoch maximieren"]
-        }
+        Action::Look(Own::ToggleMaximizedHorizontal) => ["Maximize wide", "Breit maximieren"],
+        Action::Look(Own::ToggleMaximizedVertical) => ["Maximize tall", "Hoch maximieren"],
         Action::Look(Own::ToggleOnTop) => ["Keep on top", "Immer oben"],
         Action::Look(Own::Minimize) => ["Hide window", "Fenster verstecken"],
         Action::Look(Own::RestoreMinimized) => ["Bring back window", "Fenster zurückholen"],
@@ -289,7 +288,7 @@ type Entry = (usize, String, String);
 
 /// The English words of the rows in the order that the key list shows
 /// them, by group; a row that is not here follows the others, by its keys.
-const ORDER: [&str; 47] = [
+const ORDER: [&str; 48] = [
     "Move focus",
     "Last used window",
     "Window that calls for you",
@@ -299,7 +298,8 @@ const ORDER: [&str; 47] = [
     "Float window",
     "Full screen",
     "Maximize",
-    "Maximize wide, tall",
+    "Maximize wide",
+    "Maximize tall",
     "Keep on top",
     "Hide window",
     "Bring back window",
@@ -387,12 +387,18 @@ fn entry(config: &Config, row: &keysheet::Row<Own>) -> Entry {
 }
 
 /// Whether the row of an action holds those of its group that belong to it:
-/// the keys of the volume, and the steps between the tags.
+/// the keys of the volume, the steps between the tags, and maximize wide
+/// and tall.
 fn shares_row(action: &Action) -> bool {
     matches!(
         action,
         Action::System(System::Volume(Change::Up | Change::Down | Change::Mute))
-            | Action::Look(Own::ViewNext | Own::ViewPrevious)
+            | Action::Look(
+                Own::ViewNext
+                    | Own::ViewPrevious
+                    | Own::ToggleMaximizedHorizontal
+                    | Own::ToggleMaximizedVertical
+            )
     )
 }
 
@@ -831,7 +837,7 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
     let (name, hint, mouse, basics) = if de {
         (
             "Tasten",
-            "Super+F1 zeigt diese Liste wieder. Esc schließt sie.",
+            "Super+? zeigt diese Liste wieder. Esc schließt sie.",
             "Maus",
             "Apps: Programme · Klick zeigt einen Tag · × schließt, Punkte ziehen \
              Fenster · Lücke ziehen teilt neu · Zahnrad: Einstellungen · Ausschalter: Menü",
@@ -839,7 +845,7 @@ fn header(body: &str, colors: &Colors, lang: Language) -> Vec<Command> {
     } else {
         (
             "Keys",
-            "Super+F1 shows this list again. Esc closes it.",
+            "Super+? shows this list again. Esc closes it.",
             "Mouse",
             "Apps starts a program · click a tag · × closes a window, the dots \
              drag it · drag the gap: resize · gear: settings · power sign: log out, shut down",
@@ -1390,6 +1396,17 @@ mod tests {
         assert!(rows.contains(&mic), "{mic:?} is no row of {rows:?}");
     }
 
+    /// The row said "wide, tall" beside the keys of tall and wide.
+    #[test]
+    fn the_keys_that_maximize_one_way_stand_in_the_order_of_their_words() {
+        let rows: Vec<(String, String)> = groups().into_iter().flat_map(|(_, rows)| rows).collect();
+        let row = (
+            "Super+Shift+M / Super+Ctrl+M".to_owned(),
+            "Maximize wide / Maximize tall".to_owned(),
+        );
+        assert!(rows.contains(&row), "{row:?} is no row of {rows:?}");
+    }
+
     #[test]
     fn the_keys_are_words() {
         let all: String = groups()
@@ -1397,9 +1414,12 @@ mod tests {
             .flat_map(|(_, rows)| rows.iter().map(|(k, _)| k.clone()))
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(!all.contains("BTN_LEFT") && !all.contains("slash"), "{all}");
         assert!(
-            all.contains("Super+drag") && all.contains("Super+/"),
+            !all.contains("BTN_LEFT") && !all.contains("question"),
+            "{all}"
+        );
+        assert!(
+            all.contains("Super+drag") && all.contains("Super+?"),
             "{all}"
         );
     }

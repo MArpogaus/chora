@@ -281,7 +281,7 @@ fi
 (ctl events | grep -m 1 -q '"event":"focus.changed","surface":"s' && key Super+t) &
 watcher=$!
 key Super+t
-until_ok 'test "$(count_of construct)" = 1' 80 || fail "co-83: the first Super+T started no pane: $(windows)"
+until_ok 'test "$(count_of construct)" -ge 1' 80 || fail "co-83: the first Super+T started no pane: $(windows)"
 wait "$watcher" || fail "co-83: no terminal got the keyboard after the first Super+T"
 want_two co-83
 [ -z "$(typed)" ] || fail "co-83: the second Super+T reached the first terminal: '$(typed)'"

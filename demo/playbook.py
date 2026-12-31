@@ -262,9 +262,10 @@ HUD_BAND = 120
 
 
 def hud_rule(take):
-    """dm-1, after every stage: the HUD of construct (the hints capsule, the face label) shows only on the view of the
-    cube stood back, never over a flat look (a face stepped into, a pane flown into, xp, mc, tiling), and there only at
-    the bottom edge of the screen (within HUD_BAND pixels of it), never in the middle."""
+    """dm-1, after every stage: the HUD of construct (the hints capsule, the face label) shows only in the space, on the
+    view of the cube stood back and in the walk without a cube, as after a fly-out (docs/configuration.md, Context hints),
+    never over a flat look (a face stepped into, a pane flown into, xp, mc, tiling), and there only at the bottom edge of
+    the screen (within HUD_BAND pixels of it), never in the middle."""
 
     def check(after):
         shown = after.boxes.get(take.screen) if isinstance(after.boxes, dict) else None
@@ -272,6 +273,7 @@ def hud_rule(take):
             return []
         height = (shown.get("size") or [0, 720])[1]
         mode = (after.cube or {}).get("mode")
+        walks = not (after.cube or {}).get("faces") and any(n.get("id") == "construct-look" and n.get("focused") for n in after.nodes)
         out = []
         for b in shown.get("boxes") or []:
             node = str(b.get("node") or "")
@@ -280,7 +282,7 @@ def hud_rule(take):
             x, y, w, h = b.get("rect") or [0, 0, 0, 0]
             if w <= 0 or h <= 0:
                 continue
-            if mode != "navigate":
+            if mode != "navigate" and not walks:
                 out.append(f"the HUD node {node} shows over a flat look (cube mode {mode})")
             elif y + h < height - HUD_BAND:
                 out.append(f"the HUD node {node} shows mid-screen at y {y:.0f} to {y + h:.0f} of {height:.0f}")
@@ -825,8 +827,8 @@ def a_answered(take, arg):
 
 def a_notice(take, arg):
     """`notice: TEXT`: a notice of chora-notify on the screen says the text (the sign of a recording). `notice: {summary:
-    TEXT, names_file: true}` (dm-7): its body is the name of a file, never a path of directories; `{summary, path: PREFIX, dated: TEXT}`
-    (dm-20): the body of a toast of a saved recording starts with the home-relative PREFIX and has the seeded date of the demo in the name."""
+    TEXT, names_file: true}` (dm-7): its body is the name of a file, never a path of directories; `{summary, path: FOLDER, dated: TEXT}`
+    (dm-20): the body of a toast of a saved recording names the file and its home-relative FOLDER and has the seeded date of the demo in the name."""
 
     def check(after):
         want = arg["summary"] if isinstance(arg, dict) else arg
@@ -836,7 +838,7 @@ def a_notice(take, arg):
             return [f"no notice {want!r}: {got}"]
         if isinstance(arg, dict) and (arg.get("path") or arg.get("dated")):
             body = str((next((n for n in shown if n.get("summary") == want), None) or take.seen.get(want) or {}).get("body") or "")
-            red = [] if not arg.get("path") or body.startswith(arg["path"]) else [f"the body of the notice {want!r} is {body!r}, expected a path that starts with {arg['path']}"]
+            red = [] if not arg.get("path") or body.endswith(f" in {arg['path']}") else [f"the body of the notice {want!r} is {body!r}, expected a file in {arg['path']}"]
             return red + ([] if not arg.get("dated") or arg["dated"] in body else [f"the body of the notice {want!r} is {body!r}, expected the seeded date {arg['dated']} in the file name"])
         if isinstance(arg, dict) and arg.get("names_file"):
             body = next(str(n.get("body") or "") for n in shown if n.get("summary") == want)

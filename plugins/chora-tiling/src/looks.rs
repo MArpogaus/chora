@@ -12,7 +12,7 @@ use chora_kit::{
 use serde_json::Value;
 
 /// The other looks that a window can go to, by the name of their client.
-const OTHERS: [&str; 3] = ["xp", "mc", "construct"];
+pub const OTHERS: [&str; 3] = ["xp", "mc", "construct"];
 
 /// The other looks among the clients of `clients.list`, in the order of
 /// [`OTHERS`].

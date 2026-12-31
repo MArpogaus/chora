@@ -10,11 +10,22 @@ impl Construct {
     pub(crate) fn follow(&mut self, event: &str, data: &Value) -> Result<(), ClientError> {
         if event == "voice.confirm" {
             self.asked = data["done"] != true && data.get("prompt").is_some();
-            self.draw_hints()?;
-            let names = self.label_commands();
-            self.rt.conn.apply(names)?;
+            return self.hints_follow_the_question();
         }
         Ok(())
+    }
+
+    /// The voice agent went with its question open: nobody answers it any
+    /// more, and the hints come back.
+    pub(crate) fn question_ends(&mut self) -> Result<(), ClientError> {
+        self.asked = false;
+        self.hints_follow_the_question()
+    }
+
+    fn hints_follow_the_question(&mut self) -> Result<(), ClientError> {
+        self.draw_hints()?;
+        let names = self.label_commands();
+        self.rt.conn.apply(names)
     }
 
     /// Whether the elements of the construct show.

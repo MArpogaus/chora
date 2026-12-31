@@ -149,7 +149,7 @@ fn the_taskbar_is_away_under_the_full_screen_only() {
     assert_eq!(away(&mut wm), [true, false]);
     let over: [(&str, Act); 4] = [
         ("another window", |wm| drop(wm.activate("s2"))),
-        ("a dialog", |wm| drop(wm.open_help(0))),
+        ("a dialog", |wm| drop(wm.open_help(0, None))),
         ("minimized", |wm| drop(wm.minimize("s1"))),
         ("another desktop", |wm| drop(wm.show_desktop(1))),
     ];
@@ -239,7 +239,7 @@ fn a_maximize_during_the_full_screen_counts_after_it() {
 #[test]
 fn the_taskbar_stays_away_over_dialogs_below_and_of_the_window() {
     let (mut wm, _methods) = wm_on_fake_core("full-dialogs");
-    wm.open_help(0);
+    wm.open_help(0, None);
     placed(&mut wm, "s1", [100, 100], [600, 400]);
     placed(&mut wm, "s2", [200, 200], [100, 100]);
     wm.windows[1].parent = Some("s1".into());

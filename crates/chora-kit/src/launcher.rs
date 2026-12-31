@@ -49,7 +49,7 @@ pub fn apps(
     terminal: &str,
     on_path: impl Fn(&str) -> bool,
 ) -> Vec<App> {
-    let mut apps: Vec<(App, String)> = entries
+    let mut apps: Vec<(App, String, String)> = entries
         .into_iter()
         .filter(|e| !e.hidden && !is_a_part(&e.exec) && e.installed(&on_path))
         .map(|e| {
@@ -58,6 +58,11 @@ pub fn apps(
             let mut words: Vec<String> = e.keywords.iter().map(|k| k.to_lowercase()).collect();
             words.extend([e.generic.to_lowercase(), program.to_lowercase()]);
             words.retain(|w| !w.is_empty());
+            let family = first_word(if e.plain_name.is_empty() {
+                &e.name
+            } else {
+                &e.plain_name
+            });
             let app = App {
                 page: e.categories.iter().any(|c| c == "Settings"),
                 command: e.command(terminal),
@@ -65,23 +70,30 @@ pub fn apps(
                 icon: e.icon,
                 words,
             };
-            (app, e.generic)
+            (app, e.generic, family)
         })
         .collect();
-    apps.sort_by_cached_key(|(app, _)| app.name.to_lowercase());
-    apps.dedup_by(|(b, _), (a, _)| a.name == b.name);
-    let programs: HashSet<String> = (apps.iter().filter(|(app, _)| !app.page))
-        .map(|(app, _)| app.first_word())
+    apps.sort_by_cached_key(|(app, ..)| app.name.to_lowercase());
+    apps.dedup_by(|(b, ..), (a, ..)| a.name == b.name);
+    let programs: HashSet<String> = (apps.iter().filter(|(app, ..)| !app.page))
+        .map(|(.., family)| family.clone())
         .collect();
-    for (app, _) in &mut apps {
-        app.page &= programs.contains(&app.first_word());
+    for (app, _, family) in &mut apps {
+        app.page &= programs.contains(family);
     }
     (apps.into_iter())
-        .map(|(app, generic)| App {
+        .map(|(app, generic, _)| App {
             name: with_kind(app.name, &generic),
             ..app
         })
         .collect()
+}
+
+/// The first word of a name without a language, which a program shares with
+/// its settings page: `Thunar File Manager` and `Thunar Preferences`.
+fn first_word(name: &str) -> String {
+    let word = name.split_whitespace().next().unwrap_or_default();
+    word.to_lowercase()
 }
 
 /// The name of a program with what it is, `Foot (Terminal)`, so that a
@@ -110,13 +122,6 @@ fn is_a_part(exec: &str) -> bool {
 }
 
 impl App {
-    /// The first word of the name, which a program shares with its settings
-    /// page: `Thunar File Manager` and `Thunar Preferences`.
-    fn first_word(&self) -> String {
-        let word = self.name.split_whitespace().next().unwrap_or_default();
-        word.to_lowercase()
-    }
-
     /// The row for fuzzel's dmenu: the name, and when the entry has an icon
     /// the rofi syntax `name\0icon\x1fICON` that fuzzel (1.7 and later)
     /// draws as the icon of the row. It prints the name only, so the line it
@@ -135,9 +140,12 @@ impl App {
 /// helper word of the bar.
 pub const HELPER_PROGRAM: &str = "chora-chat";
 
-/// The client name of the program list: it is connected from the list on
-/// until the window of the chosen program shows, or nothing comes.
+/// The client name of the program list.
 pub const CLIENT: &str = "launcher";
+
+/// The event of the program list that no window follows: it closed without a
+/// choice, or the choice is a command of chora without a window.
+pub const NO_WINDOW: &str = "launcher.no_window";
 
 /// The programs of the rows that the flavor of tiling adds to its Apps
 /// list: its theme rows, its settings row and its rows that move a window.
@@ -412,8 +420,23 @@ fn ask_or_plain(fuzzel: &[String], rows: &[String]) -> Asked {
     }
 }
 
-/// The command without its `--config FILE` (or `--config=FILE`), or
-/// none when it has no config.
+/// The option of fuzzel, from 1.11 on, that counts the rows that match and
+/// all rows at the prompt.
+const COUNTER: &str = "--counter";
+
+/// The command of a list that tells how many rows it has: it shows nine,
+/// and a person took them for all the programs. Only with a config, as a
+/// fuzzel without the option then shows the plain list ([`ask_or_plain`]).
+#[must_use]
+pub fn counting(mut fuzzel: Vec<String>) -> Vec<String> {
+    if without_config(&fuzzel).is_some() {
+        fuzzel.push(COUNTER.to_owned());
+    }
+    fuzzel
+}
+
+/// The command without its `--config FILE` (or `--config=FILE`) and
+/// without the count, or none when it has no config.
 fn without_config(fuzzel: &[String]) -> Option<Vec<String>> {
     let at = fuzzel
         .iter()
@@ -421,6 +444,7 @@ fn without_config(fuzzel: &[String]) -> Option<Vec<String>> {
     let width = if fuzzel[at] == "--config" { 2 } else { 1 };
     let mut plain = fuzzel.to_vec();
     plain.drain(at..(at + width).min(fuzzel.len()));
+    plain.retain(|arg| arg != COUNTER);
     Some(plain)
 }
 
@@ -527,6 +551,14 @@ fn entry_dirs(first: Option<PathBuf>, shared: &[PathBuf], xdg: Vec<PathBuf>) -> 
         .collect()
 }
 
+/// Tells the look that waits for the window of a choice that none comes.
+pub(crate) fn tell_no_window(conn: &mut Conn) {
+    let told = serde_json::json!({"event": NO_WINDOW, "data": null});
+    if let Err(err) = conn.call::<_, serde_json::Value>("events.emit", told) {
+        eprintln!("launcher: {NO_WINDOW}: {err}");
+    }
+}
+
 /// The launcher: the person chooses one of the installed applications,
 /// which starts as an app with `choractl run`. While a list or the power
 /// menu shows it closes that and shows none, as the key of the Start menu
@@ -609,6 +641,11 @@ pub fn run_ordered(
         .inspect_err(|err| eprintln!("launcher: cannot connect: {err}"))
         .ok();
     let chosen = choose_reporting(fuzzel, &apps, &mut |why| tell(conn.as_mut(), why));
+    if chosen.as_deref().is_none_or(own_row)
+        && let Some(conn) = conn.as_mut()
+    {
+        tell_no_window(conn);
+    }
     let Some(command) = chosen else { return };
     let token = conn.as_mut().and_then(Conn::activation_token);
     if let (Some(conn), Some(token), Some(tiling)) = (&mut conn, &token, tiling) {
@@ -649,7 +686,7 @@ mod tests {
         let core = crate::testing::FakeCore::start();
         let calls =
             core.record(|method, params| (method == "methods.call").then(|| params.to_string()));
-        tell_start(&mut core.connect("launcher"), "tiling", "t-1");
+        tell_start(&mut core.connect(CLIENT), "tiling", "t-1");
         let calls = calls.lock().unwrap();
         let call: serde_json::Value = serde_json::from_str(&calls[0]).unwrap();
         assert_eq!(call["client"], "tiling");
@@ -905,7 +942,10 @@ mod tests {
         let list = apps(
             [
                 page("Thunar Preferences"),
-                entry("Thunar File Manager", "foot"),
+                Entry {
+                    plain_name: "Thunar File Manager".into(),
+                    ..entry("Dateimanager Thunar", "foot")
+                },
                 page("Display"),
             ],
             "foot",
@@ -915,7 +955,7 @@ mod tests {
         let rows: Vec<&App> = list.iter().collect();
         let order = Order::of(dir.path(), None, &rows).unwrap();
         let text = std::fs::read_to_string(&order.0).unwrap();
-        assert_eq!(text, "Display|1\nThunar File Manager|1\n");
+        assert_eq!(text, "Dateimanager Thunar|1\nDisplay|1\n");
         assert!(Order::of(dir.path(), None, &rows[..1]).is_none(), "no page");
         let found = |text| match answer(&list, text, None, on_path) {
             Answer::Narrow(found) => found.iter().map(|a| a.name.clone()).collect(),
@@ -923,7 +963,7 @@ mod tests {
         };
         assert_eq!(
             found("thunar"),
-            ["Thunar File Manager", "Thunar Preferences"]
+            ["Dateimanager Thunar", "Thunar Preferences"]
         );
         assert_eq!(found("dis"), ["Display", "Thunar Preferences"]);
     }
@@ -1052,6 +1092,21 @@ mod tests {
         );
         fuzzel.extend(["--config".to_owned(), "/run/chora-mc/fuzzel.ini".to_owned()]);
         assert_eq!(reports(&fuzzel), (Some("shot".to_owned()), vec![]));
+    }
+
+    /// The list counts its rows, and a fuzzel that knows no count shows the
+    /// list all the same.
+    #[test]
+    fn the_list_counts_its_rows_where_fuzzel_can() {
+        let (_dir, mut fuzzel) = stand_in(
+            "chora-launcher-count",
+            "case \" $* \" in *\" --counter \"*) echo ' err: no such option' >&2; exit 1;; esac; echo Screenshot",
+        );
+        assert_eq!(counting(fuzzel.clone()), fuzzel, "no config, no way back");
+        fuzzel.extend(["--config".to_owned(), "/run/chora-mc/fuzzel.ini".to_owned()]);
+        let counted = counting(fuzzel);
+        assert_eq!(counted.last().map(String::as_str), Some("--counter"));
+        assert_eq!(reports(&counted), (Some("shot".to_owned()), vec![]));
     }
 
     /// Without a config the failure is the failure: it is said once.

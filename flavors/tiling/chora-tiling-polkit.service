@@ -1,0 +1,9 @@
+[Unit]
+Description=The polkit agent of the tiling flavor, which asks for the password of an administrator
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/bin/sh /usr/share/chora/flavors/shared/polkit.sh
+Restart=on-failure
+RestartSec=1

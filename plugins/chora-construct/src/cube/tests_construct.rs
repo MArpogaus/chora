@@ -1596,6 +1596,7 @@ fn back_to_the_start_shows_the_cube_in_the_middle() {
         z: 400.0,
         yaw: 1.5,
         pitch: 0.2,
+        y: 0.0,
     };
     construct.act(crate::config::Own::Home);
     assert_eq!(construct.target(), start);

@@ -27,6 +27,9 @@ pub(super) struct Desktop {
     pub(super) layout: Layout,
     /// The desktop has the focus: no window has it.
     pub(super) focused: bool,
+    /// The last press was for the desktop while a node of another client
+    /// had the keyboard in the events so far.
+    wants_keys: bool,
 }
 
 impl Desktop {
@@ -36,6 +39,7 @@ impl Desktop {
             host,
             layout: Layout::default(),
             focused: true,
+            wants_keys: false,
         }
     }
 }
@@ -148,18 +152,32 @@ impl Wm {
         if button != LEFT_BUTTON || kept {
             return (false, Vec::new());
         }
+        self.desk.wants_keys = self.node_away();
         (true, self.focus(None))
     }
 
     /// A button went down on a screen of xp. While the desktop does not
     /// stand yet, as in a face that has just opened, the press meets no
     /// node: the core took the keyboard for xp from the node that had it,
-    /// so xp takes it, unless somebody has it.
+    /// so xp takes it, unless somebody has it. The core tells the press
+    /// before it tells that the node let go.
     pub(super) fn pressed_before_the_desktop(&mut self) -> Vec<Command> {
-        let nobody =
-            self.focused.is_none() && !self.focus_away() && !self.node_away() && !self.own_node();
-        if self.desk.awaited && nobody && !self.joined() {
+        let no_window = self.focused.is_none() && !self.focus_away() && !self.own_node();
+        let takes = self.desk.awaited && no_window && !self.joined();
+        self.desk.wants_keys = takes && self.node_away();
+        if takes && !self.node_away() {
             self.focus(None)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// The core told which node has the keyboard: when it is none, the
+    /// desktop gets the keys that the last press could not give it.
+    pub(super) fn keys_for_the_desktop(&mut self, node: Option<&str>) -> Vec<Command> {
+        let wanted = std::mem::take(&mut self.desk.wants_keys);
+        if wanted && node.is_none() && self.focused.is_none() && !self.focus_away() {
+            vec![self.desktop_keys()]
         } else {
             Vec::new()
         }

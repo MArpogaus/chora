@@ -184,6 +184,7 @@ impl Mc {
     }
 
     /// The rows of one notice; `shed` when it may give way in a full side.
+    /// Its text may always: the settings need the lines of the newest one.
     fn notice_rows(&self, slot: i32, id: &str, notice: &Notice, shed: bool) -> Vec<Item> {
         let margin = self.ty("margin", None);
         let mut name = self.ty("body", None);
@@ -212,6 +213,7 @@ impl Mc {
         if !notice.body.trim().is_empty() {
             items.push(Item {
                 hit,
+                shed: true,
                 ..row("text", margin.props(&cut(&notice.body)))
             });
         }

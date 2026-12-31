@@ -38,6 +38,9 @@
 #                rows that it gets, as a product that adds a program to a launcher
 #   PERSONA_CHECK  1: act.py runs tests/persona/check.py after each action
 #                (written to the env file, so the driver need not export it)
+#   PERSONA_STAND_INS  all: mousepad and xdg-open are stand-ins also where the
+#                machine has them, for a test of the stand-ins (default: a
+#                person meets the real program, and a stand-in only without it)
 #   CHORA_BIN    the directory with the binaries (default: target/debug); a
 #                snapshot is fine, the session gives chora-xp its theme
 #                (CHORA_XP_THEME) for the xp of a cube too
@@ -241,6 +244,11 @@ mkdir -p "$dir/pictures" "$dir/Documents" "$dir/Music"
 printf '#!/bin/sh\necho "%s"\n' "$dir/pictures" >"$fakes/xdg-user-dir"
 chmod +x "$fakes/xdg-user-dir"
 chmod +x "$fakes/xdg-open" "$fakes/swaylock" "$fakes/mousepad" "$fakes/persona-probe" "$fakes/notify-send" "$fakes/loginctl" "$fakes/systemctl" "$fakes/wpctl" "$fakes/grim"
+for what in mousepad xdg-open; do
+    if [[ ${PERSONA_STAND_INS:-} != all ]] && command -v "$what" >/dev/null; then
+        rm "$fakes/$what"
+    fi
+done
 while read -r name hud; do
     ln -sfn "$hud" "$dir/data/chora/huds/$name"
 done < <("$repo/tests/hud-folders.sh")

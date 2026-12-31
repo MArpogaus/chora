@@ -10,7 +10,7 @@ use std::{
 };
 
 use crate::{
-    state::ClientState,
+    client::ClientState,
     testing::{Core, alone, out_of_descriptors, wayland::Wayland},
 };
 use chora_scene::ipc::RpcError;
@@ -868,6 +868,13 @@ fn a_client_socket_focuses_a_node_only_after_its_own_press() {
         let (_, message) = agent.fails(core, "scene.apply", focus.clone());
         assert!(message.contains("right after a press"), "{message}");
     };
+    refused(&mut agent, &mut core);
+    click(&mut core, (10.0, 10.0));
+    agent.ok(&mut core, "scene.apply", focus.clone());
+    let deaf = core.state.scene.focused_node();
+    assert_eq!(deaf, None, "a press serves no client that listens later");
+    let keys = json!({"events": ["node.key"]});
+    agent.ok(&mut core, "events.subscribe", keys);
     refused(&mut agent, &mut core);
     click(&mut core, (10.0, 10.0));
     agent.ok(&mut core, "scene.apply", focus.clone());

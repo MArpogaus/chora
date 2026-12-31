@@ -12,7 +12,7 @@
 # card of the settings), bar-still (the words left of the volume stay in
 # their place at 5 %, at 100 % and muted), launcher-order (ti-50: the helper row is the first
 # row, the rows of the flavor stand last), stray-hint (ti-56: Super+q is
-# bound to nothing, is swallowed and the chip names Super+F1, and the window
+# bound to nothing, is swallowed and the chip names Super+?, and the window
 # hears no key), looks-none and looks-door (ti-55: the bar word Looks lists
 # the other looks that run as move rows, or says that none runs; in a session
 # of tiling and xp the row moves the window to xp), looks-word (ti-55: the
@@ -96,7 +96,7 @@ module_text() { sh "$flavor/waybar/$1.sh" 2>/dev/null | jq -r .text; }
 
 cell_keys_key() {
     keys_close
-    key Super+F1
+    key Super+question
     until_ok keys_open && keys_close
 }
 cell_keys_alias() {
@@ -109,7 +109,7 @@ cell_keys_names() {
     keys_close
     key Super+F1
     until_ok keys_open || return 1
-    for chord in Super+F1 Super+Space Super+A Super+Shift+Esc Super+Shift+E Super+Print Super+Alt+2-4 Vol+ Vol- Mute "Volume up" "Volume down"; do
+    for chord in "Super+?" Super+Space Super+A Super+Shift+Esc Super+Shift+E Super+Print Super+Alt+2-4 Vol+ Vol- Mute "Volume up" "Volume down"; do
         has_text "$chord" || bad=1
     done
     keys_close
@@ -328,7 +328,7 @@ check_stray_hint() {
     local keys_before
     keys_before=$(grep -c '^key ' "$work/window")
     key Super+q
-    until_ok 'has_text "Super+Q does nothing here. Super+F1 shows all keys."' 20 ||
+    until_ok 'has_text "Super+Q does nothing here. Super+? shows all keys."' 20 ||
         why "Super+q gave no hint on the chip" || return 1
     [ "$(grep -c '^key ' "$work/window")" = "$keys_before" ] || why "the window heard a key of Super+q" || return 1
 }

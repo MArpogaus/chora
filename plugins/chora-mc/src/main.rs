@@ -63,7 +63,7 @@ use chora_kit::{
 };
 use chora_scene::{
     Command, Easing, Event, MAX_DURATION, NodeKind, OutputInfo, PropsUpdate, ROOT, ShaderEffect,
-    ToplevelState, Transform, Uniform,
+    SurfaceRequest, ToplevelState, Transform, Uniform,
     ipc::{ClientError, ExportMethod, Filter, PressState, Query, RpcError},
 };
 
@@ -549,9 +549,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     }
     chora_kit::display::start(&mut mc)?;
     mc.start(methods)?;
-    if let Some(err) = mc.settings.broken().map(str::to_owned) {
-        mc.notice("Settings", &err);
-    }
+    mc.settings.tell(NAME);
     loop {
         let event = mc.rt.conn.next_event()?;
         if let Some((call, err)) = spoofs_voice(&event) {
@@ -791,8 +789,22 @@ impl Plugin for Mc {
                 self.apply(vec![Command::Close { surface: node }])
             }
             Event::SurfaceRequested {
-                surface, request, ..
-            } => self.requested(&surface, request),
+                surface,
+                request: SurfaceRequest::Activate,
+                asked,
+                ..
+            } => {
+                if asked {
+                    self.turn_to(&surface);
+                }
+                Ok(())
+            }
+            Event::SurfaceRequested {
+                surface,
+                request,
+                output,
+                ..
+            } => self.requested(&surface, request, output.as_deref()),
             Event::SurfaceChanged {
                 surface,
                 app_id,

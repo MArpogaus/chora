@@ -26,7 +26,9 @@ driver here gives it exactly that.
   out), the editor `mousepad` (the `editor` of the
   generated `xp.yaml`; a `foot` window titled `Untitled - Notepad` that
   shows the text that is typed and appends it to `$PERSONA_DIR/notepad.txt`,
-  a probe window when `foot` is not installed), the command `persona-probe`
+  a probe window when `foot` is not installed; where the machine has
+  `mousepad` or `xdg-open`, the session has the real one, unless
+  `PERSONA_STAND_INS=all`), the command `persona-probe`
   (a window `Probe window` with a frame that the look draws, so that a drag
   moves it, and the report of `chora-probe window --report` appended to
   `PERSONA_PROBE`, the file that `check.py end --probe` reads for T5) and a

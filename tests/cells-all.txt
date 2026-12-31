@@ -91,6 +91,8 @@ tests/gate-construct-pane-keys.sh
 tests/gate-construct-pixels.sh
 tests/gate-construct-placed.sh
 tests/gate-construct-pull.sh
+tests/gate-construct-screens.sh
+tests/gate-construct-screenshot.sh
 tests/gate-construct-walk.sh
 tests/gate-construct-windows.sh
 tests/gate-construct-wm-pane.sh
@@ -102,6 +104,7 @@ tests/gate-effects-looks.sh construct
 tests/gate-effects-looks.sh mc
 tests/gate-effects-looks.sh xp
 tests/gate-effects.sh
+tests/gate-file-drag.sh
 tests/gate-give-holders.sh
 tests/gate-handover-matrix.sh
 tests/gate-handover-shared.sh
@@ -115,6 +118,7 @@ tests/gate-launcher-click.sh
 tests/gate-launcher-mc.sh
 tests/gate-leak-selftest.sh
 tests/gate-leak.sh
+tests/gate-link.sh
 tests/gate-live-check.sh
 tests/gate-looks-move.sh
 tests/gate-mc-column.sh
@@ -148,6 +152,7 @@ tests/gate-tiling-audit.sh
 tests/gate-tiling-bar-keys.sh
 tests/gate-tiling-bar-palette.sh
 tests/gate-tiling-bar-programs.sh
+tests/gate-tiling-bar-rest.sh
 tests/gate-tiling-bar-spec.sh
 tests/gate-tiling-bar.sh
 tests/gate-tiling-calendar-keys.sh

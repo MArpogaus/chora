@@ -690,6 +690,7 @@ mod tests {
         for (binding, action) in defaults() {
             let has_row = match &action {
                 KeyAction::Look(look) => own_words(*look).is_some(),
+                KeyAction::System(System::Keys) => binding == "Super+question",
                 KeyAction::System(_) => !pictured(&binding, &action),
             };
             if has_row {
@@ -699,7 +700,9 @@ mod tests {
                 );
             }
         }
-        assert!(!shown.iter().any(|k| k == "F1"), "{shown:?}");
+        for alias in ["F1", "Super+F1", "Super+/"] {
+            assert!(!shown.iter().any(|k| k == alias), "{alias}: {shown:?}");
+        }
         assert!(shown.iter().any(|k| k == "Super+Alt+1-4"), "{shown:?}");
     }
 
@@ -766,7 +769,8 @@ mod tests {
             let KeyAction::System(system) = action else {
                 continue;
             };
-            if pictured(binding, action) {
+            let alias = *system == System::Keys && binding != "Super+question";
+            if alias || pictured(binding, action) {
                 continue;
             }
             let words = keysheet::words(system, Language::En).expect("words");
