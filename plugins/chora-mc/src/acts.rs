@@ -9,7 +9,8 @@ use chora_kit::actions::perform::{Failure, Host};
 impl Mc {
     /// A drag (D55): the press takes the window of mc that asked for a
     /// move, else the window of the scene that shows, and a release on the claim of another window manager hands the
-    /// window to that one. Elsewhere the window stays; mc moves none.
+    /// window to that one. On another screen of mc its page goes there;
+    /// elsewhere the window stays.
     pub(crate) fn drag(
         &mut self,
         binding: &str,
@@ -21,6 +22,10 @@ impl Mc {
             return;
         }
         if state == PressState::Pressed {
+            if binding == chora_kit::give::MOVE {
+                self.dragged = on;
+                return;
+            }
             let used = self.screen_in_use().ok().flatten();
             let shown = || self.windows.get(self.page_on(&used?)?).cloned();
             self.dragged = on
@@ -38,7 +43,7 @@ impl Mc {
                 grab: None,
                 stay: false,
             }),
-            Ok(None) => return,
+            Ok(None) => return self.dropped_at(&surface, point),
             Err(err) => Err(err),
         };
         if let Err(err) = given {

@@ -374,14 +374,33 @@ impl Mc {
     }
 
     /// The page of the window in use goes to the screen that it names for
-    /// its full screen, when that is one of mc and the screen that it leaves
-    /// has another page to show, the one from before if it can, which starts
-    /// no program.
+    /// its full screen.
     pub(crate) fn goes_to(&mut self, surface: &str, output: Option<&str>) {
-        let screen = output.filter(|name| self.screens().any(|(o, _)| o.name == *name));
         let sent = self.focus.surface.as_deref() == Some(surface);
-        let used = sent && !self.focus.lost_to_other(NAME);
-        let page = self.page_with(surface).filter(|_| used);
+        if sent && !self.focus.lost_to_other(NAME) {
+            self.move_to_screen(surface, output);
+        }
+    }
+
+    /// The person dropped a window at a point of the scene: its page goes to
+    /// the screen of mc there.
+    pub(crate) fn dropped_at(&mut self, surface: &str, [x, y]: [f64; 2]) {
+        let holds = |o: &OutputInfo| {
+            let [left, top] = o.position.map(f64::from);
+            let [w, h] = o.size.map(f64::from);
+            (left..left + w).contains(&x) && (top..top + h).contains(&y)
+        };
+        let screen = self.screens().find(|(o, _)| holds(o));
+        let screen = screen.map(|(o, _)| o.name.clone());
+        self.move_to_screen(surface, screen.as_deref());
+    }
+
+    /// The page of a window goes to a screen of mc with the keyboard, when
+    /// the screen that it leaves has another page to show, the one from
+    /// before if it can, which starts no program.
+    fn move_to_screen(&mut self, surface: &str, output: Option<&str>) {
+        let screen = output.filter(|name| self.screens().any(|(o, _)| o.name == *name));
+        let page = self.page_with(surface);
         let from = page.as_ref().and_then(|page| self.screen_of(page));
         let (Some(page), Some(from), Some(screen)) = (page, from, screen) else {
             return;

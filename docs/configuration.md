@@ -1020,7 +1020,8 @@ footer does, `Super+n` for the right side, `Super+Up` and `Super+Down` for the
 header and the footer, `Super+Right` and `Super+Left` for the next and the
 previous page, and `Super+o` for the overview. `order` above has the plain keys of a page and of a remote.
 `Super` with the left mouse button drags a window (only with
-`--manage-windows`). The other keys are [those of every
+`--manage-windows`), and so does its title bar: a drop on another screen
+moves its page there. The other keys are [those of every
 look](#the-keys-and-doors-of-every-look): the settings show in the column, the
 list of the launcher has the entry Chat with a helper, and a volume key
 changes the volume by 5 percent: the door of the volume says it, or a notice while the column hides. The key list calls
