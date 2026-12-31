@@ -1,6 +1,6 @@
 //! Outputs that come and go.
 
-use super::super::{Layout, Own, Placement, Wm, tests::wm};
+use super::super::{Layout, Own, Wm, tests::wm};
 
 const B: [i32; 4] = [100, 0, 100, 60];
 
@@ -192,53 +192,116 @@ fn an_output_comes_back_with_the_tags_of_the_configuration() {
     assert_eq!(wm.current_tag_index(), 0);
 }
 
-/// A film in full screen came from the monitor that went, over the window
-/// in which the person typed, and the keys went on into the hidden one. The
-/// focus that follows the pointer raises nothing.
+/// The rects of the windows that show, the lowest first.
+fn shown(wm: &mut Wm) -> Vec<(String, [i32; 2], [i32; 2], bool)> {
+    wm.end_covered();
+    let placed = wm.arrange().into_iter();
+    placed
+        .filter_map(|p| Some((p.id, p.at?, p.frame, p.states.fullscreen)))
+        .collect()
+}
+
+/// `film` fills the output `full` and the keyboard is in the window of the
+/// other one, by the pointer or by a click.
+fn cinema(full: &str, clicked: bool) -> Wm {
+    let mut wm = wm(&[]);
+    wm.set_output("B", B, B);
+    for (id, output) in [
+        ("text", if full == "A" { "B" } else { "A" }),
+        ("film", full),
+    ] {
+        wm.current = wm.outputs.iter().position(|o| o.name == output).unwrap();
+        wm.add_window(id);
+    }
+    wm.act(&Own::ToggleFullscreen);
+    wm.pointer_focus("text", clicked, true, false);
+    wm
+}
+
+/// The only output that is left shows `text` in front, with the keyboard.
+fn types_in_front(wm: &mut Wm, what: &str) {
+    if wm.outputs.len() != 1 {
+        return;
+    }
+    let top = shown(wm).pop();
+    assert_eq!(top.map(|t| t.0).as_deref(), Some("text"), "{what}");
+    assert_eq!(wm.focused(), Some("text"), "{what}");
+}
+
+/// The outputs `go` and `come` back in these orders.
+fn trip(mut wm: Wm, go: &str, come: &str, what: &str) {
+    let sorted = |wm: &mut Wm| {
+        let mut shown = shown(wm);
+        shown.sort();
+        shown
+    };
+    let before = sorted(&mut wm);
+    for name in go.split(' ') {
+        wm.remove_output(name);
+        types_in_front(&mut wm, what);
+    }
+    for name in come.split(' ') {
+        let left = if name == "A" { 0 } else { 100 };
+        let bar = if name == "A" { 80 } else { 60 };
+        wm.set_output(name, [left, 0, 100, 60], [left, 0, 100, bar]);
+        types_in_front(&mut wm, what);
+    }
+    assert_eq!(sorted(&mut wm), before, "{what}");
+    assert_eq!(wm.focused(), Some("text"), "{what}");
+}
+
+/// A film in full screen lay over the window in which the person typed when
+/// a monitor went, and the keys went on into the hidden one. The focus that
+/// follows the pointer raises nothing. With the monitors back in any order
+/// all is as before.
 #[test]
-fn what_has_the_keyboard_is_in_front_when_an_output_goes() {
-    for clicked in [false, true] {
-        let mut wm = wm(&["a", "b"]);
-        wm.set_output("B", B, B);
-        wm.act(&Own::FocusNextOutput);
-        wm.add_window("film");
-        wm.act(&Own::ToggleFullscreen);
-        wm.pointer_focus("a", clicked, true, false);
-        let relaid = |wm: &mut Wm| {
-            wm.end_covered();
-            wm.arrange()
-        };
-        let film = |placed: &[Placement]| placed.iter().find(|p| p.id == "film").cloned();
-        let before = film(&relaid(&mut wm)).unwrap();
-        assert!(before.states.fullscreen);
-        wm.remove_output("B");
-        assert_eq!(wm.focused(), Some("a"));
-        let placed = relaid(&mut wm);
-        assert!(
-            !film(&placed).unwrap().states.fullscreen,
-            "clicked {clicked}"
-        );
-        wm.set_output("B", B, B);
-        let after = film(&relaid(&mut wm));
-        assert_eq!(after, Some(before), "it fills its monitor again");
-        assert_eq!(wm.focused(), Some("a"));
+fn what_has_the_keyboard_is_in_front_while_an_output_is_away() {
+    let trips = [
+        ("B", "B"),
+        ("A", "A"),
+        ("A B", "A B"),
+        ("A B", "B A"),
+        ("B A", "A B"),
+        ("B A", "B A"),
+    ];
+    for (full, clicked) in [("A", false), ("A", true), ("B", false), ("B", true)] {
+        for (go, come) in trips {
+            let what = format!("{full} {clicked} {go} {come}");
+            trip(cinema(full, clicked), go, come, &what);
+        }
     }
 }
 
-/// A film that has the keyboard stays in front, and one that the person
-/// took out of the full screen meanwhile does not fill the monitor again.
+/// The person goes to the film and back while the monitor is away.
 #[test]
-fn a_film_with_the_keyboard_stays_in_front() {
-    let mut wm = wm(&["a", "b"]);
+fn a_film_that_steps_aside_comes_with_the_focus() {
+    let mut wm = cinema("B", false);
+    wm.remove_output("B");
+    wm.focus("film");
+    let (id, _, _, fullscreen) = shown(&mut wm).pop().unwrap();
+    assert!(id == "film" && fullscreen);
+    wm.focus("text");
+    assert_eq!(
+        shown(&mut wm).len(),
+        1,
+        "the tile alone, and no film behind it"
+    );
+}
+
+/// A window that lies over the one with the keyboard lies there again.
+#[test]
+fn a_monitor_that_goes_changes_no_order() {
+    let mut wm = wm(&[]);
     wm.set_output("B", B, B);
     wm.act(&Own::FocusNextOutput);
-    wm.add_window("film");
-    wm.act(&Own::ToggleFullscreen);
+    wm.add_window("wide");
+    wm.act(&Own::ToggleMaximized);
+    wm.add_window("small");
+    wm.set_size("small", [20, 10]);
+    wm.act(&Own::ToggleFloating);
+    wm.pointer_focus("wide", false, true, false);
+    let before = shown(&mut wm);
     wm.remove_output("B");
-    wm.end_covered();
-    let top = wm.arrange().pop().unwrap();
-    assert!(top.id == "film" && top.states.fullscreen);
-    wm.act(&Own::ToggleFullscreen);
     wm.set_output("B", B, B);
-    assert!(wm.arrange().iter().all(|p| !p.states.fullscreen));
+    assert_eq!(shown(&mut wm), before);
 }

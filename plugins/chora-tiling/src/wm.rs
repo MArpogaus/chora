@@ -85,11 +85,8 @@ pub struct Window {
     /// Where the window goes back to when its output is there again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     away: Option<away::Away>,
-    /// Whether it filled the screen that went, and does so again on it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    filled: bool,
     /// The window came late and nobody went to it yet, see [`Wm::waits`].
-    #[serde(skip)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     waits: bool,
     /// The window did not show yet, see [`Wm::make_room`].
     #[serde(skip)]
@@ -327,7 +324,6 @@ impl Wm {
             at: None,
             parent: None,
             away: None,
-            filled: false,
             waits: false,
             fresh: true,
             free: None,
@@ -799,7 +795,8 @@ impl Wm {
         let top = self.last_on(index, &self.raised);
         let cover = self.cover_on(index);
         let shown = self.shown_on(index).into_iter();
-        let windows: Vec<&Window> = shown.map(|i| &self.windows[i]).collect();
+        let shown = shown.map(|i| &self.windows[i]);
+        let windows: Vec<&Window> = shown.filter(|w| !self.yields(w)).collect();
         let tiled = self.tiled_on(index);
         let top_at = self.focused_among(&tiled);
         let stacks = matches!(
@@ -862,7 +859,7 @@ impl Wm {
         let shown = self.shown_on(index).into_iter();
         shown
             .map(|i| &self.windows[i])
-            .filter(|w| self.fits_tiles(w) && (!w.fullscreen || covers(w)))
+            .filter(|w| self.fits_tiles(w) && (!w.fullscreen || covers(w)) && !self.yields(w))
             .collect()
     }
 
