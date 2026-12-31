@@ -569,18 +569,19 @@ impl Places {
     /// The place of the window of a turn, once the window has a size:
     /// the windows cascade in the order of their turns, also when a
     /// later one has its size first. `icons` is how far the desktop icons
-    /// reach into the area (0 with none). A window larger than the area
-    /// starts at its corner.
+    /// reach into the area (0 with none), and `step` the height of a title
+    /// bar, so that each title shows above the next window. A window larger
+    /// than the area starts at its corner.
     pub fn place(
         &mut self,
         turn: i32,
         [w, h]: [i32; 2],
         [ax, ay, aw, ah]: Rect,
-        icons: i32,
+        [icons, step]: [i32; 2],
     ) -> [i32; 2] {
-        let steps = [icons + 24 + 30 + w <= aw, 24 + 30 + h <= ah];
+        let steps = [icons + 24 + step + w <= aw, 24 + step + h <= ah];
         let at = |n: i32| {
-            let [right, down] = steps.map(|on| if on { 30 * n } else { 0 });
+            let [right, down] = steps.map(|on| if on { step * n } else { 0 });
             [ax + icons + 24 + right, ay + 24 + down]
         };
         let mut pos = at((turn - self.corner).max(0));
