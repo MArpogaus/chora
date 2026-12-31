@@ -5,13 +5,12 @@
 
 use std::collections::BTreeMap;
 
+use chora_kit::notice::KEPT as KEY;
 use chora_scene::{Command, MAX_META_VALUE, Node, NodeKind, PropsUpdate, ROOT};
 use serde::{Deserialize, Serialize};
 
 use crate::bus::{Life, Note};
 
-/// The key of the meta data.
-const KEY: &str = "notice";
 /// The most notices that come back.
 const NOTICES: usize = 16;
 /// How often a notice comes back. One that ends the server each time must
