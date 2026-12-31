@@ -275,7 +275,7 @@ impl Mc {
         let still_open = data.get("open").and_then(Value::as_bool) == Some(true);
         let mut ours = self.windows.values().chain(self.docks.values());
         let taken = (self.core_focus.as_ref()).is_some_and(|s| !ours.any(|o| o == s));
-        if open || still_open || taken {
+        if open || still_open || taken || self.sheet_window.is_some() {
             return Ok(());
         }
         let commands = self.keyboard_back();

@@ -411,6 +411,57 @@ fn a_click_on_the_settings_in_the_key_list_opens_them_over_a_window() {
     assert_eq!(focused().as_deref(), Some("s1"));
 }
 
+/// mc with a window that has the keyboard under the open chat, whose field
+/// has it now.
+fn chatting(tag: &str) -> (Mc, FakeCore) {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, tag, [1280, 800]);
+    mc.manage_windows = true;
+    for id in ["s1", "s2"] {
+        surface(&core.model(), id);
+        mc.event(created(id, None)).unwrap();
+    }
+    mc.event(chora_kit::testing::focus_changed(Some("s2")))
+        .unwrap();
+    let chat = serde_json::json!({"output": "test", "open": true});
+    mc.emitted("assistant.chat", "assistant", chat).unwrap();
+    let on = serde_json::json!({"on": true});
+    mc.emitted("assistant.chat.keyboard", "assistant", on)
+        .unwrap();
+    (mc, core)
+}
+
+fn focus_of(core: &FakeCore) -> [Option<String>; 2] {
+    let model = core.model();
+    let model = model.lock().unwrap();
+    [model.scene.focused_surface(), model.scene.focused_node()].map(|id| id.map(str::to_owned))
+}
+
+/// The settings and the list of all keys closed the chat and left the
+/// keyboard to the window: Escape and the arrows went there, or the sheet
+/// closed at once. The sheet has the keys, and its end gives the window
+/// them back.
+#[test]
+fn a_sheet_over_the_chat_has_the_keys_and_the_window_has_them_after() {
+    let open: [fn(&mut Mc); 2] = [
+        |mc| mc.rows_toggle().unwrap(),
+        |mc| {
+            let Ok(()) = mc.keys();
+        },
+    ];
+    for (i, toggle) in open.into_iter().enumerate() {
+        let (mut mc, core) = chatting(&format!("sheet-over-chat-{i}"));
+        toggle(&mut mc);
+        let closed = serde_json::json!({"output": "test", "open": false});
+        mc.emitted("assistant.chat", "assistant", closed).unwrap();
+        let [window, page] = focus_of(&core);
+        assert_eq!(window, None, "{i}: no window has the keys");
+        assert!(page.is_some(), "{i}: the page has them for the sheet");
+        toggle(&mut mc);
+        assert_eq!(focus_of(&core)[0].as_deref(), Some("s2"), "{i}");
+    }
+}
+
 /// Escape puts a content away that shows alone in a region, such as the
 /// test overlay in the drawer, and leaves the page where it is.
 #[test]

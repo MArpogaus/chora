@@ -222,9 +222,7 @@ impl Mc {
             return Ok(());
         }
         self.level_close();
-        if self.chat.open {
-            self.chat_close();
-        }
+        self.chat_gives_way();
         self.sheet_takes_keyboard()?;
         self.keys = keys::List::Six;
         self.rows = Some(Rows {
@@ -232,6 +230,15 @@ impl Mc {
         });
         self.sheet_brings_column()?;
         self.render()
+    }
+
+    /// An open chat closes for a sheet in its place, which has the keyboard
+    /// from now on.
+    pub(crate) fn chat_gives_way(&mut self) {
+        if self.chat.open {
+            self.chat_close();
+            self.chat.keys = false;
+        }
     }
 
     /// The settings or the full key list bring a hidden column back.
