@@ -312,6 +312,9 @@ impl Host for Mc {
             crate::log::log_warn!("settings: {err}");
         }
         self.keys = self.keys.flip();
+        if self.keys == crate::keys::List::All {
+            self.chat_gives_way();
+        }
         let done = if self.keys == crate::keys::List::Six {
             self.sheet_gives_keyboard();
             self.sheet_returns_column()
@@ -320,9 +323,6 @@ impl Host for Mc {
         };
         if let Err(err) = done {
             crate::log::log_warn!("keys: {err}");
-        }
-        if self.keys == crate::keys::List::All && self.chat.open {
-            self.chat_close();
         }
         if let Err(err) = self.render() {
             crate::log::log_warn!("keys: {err}");
