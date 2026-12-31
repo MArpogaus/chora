@@ -196,6 +196,30 @@ fn an_animation_under_a_held_clock_wakes_nothing() {
     assert!(!core.state.scene.animating(), "it ends when the clock runs");
 }
 
+/// What is left of the only animation, in milliseconds.
+fn left(core: &Core) -> f64 {
+    core.state.scene.next_end().expect("the animation runs")
+}
+
+/// The time of a rest before the hold passes, and the time of the hold does
+/// not.
+#[test]
+fn a_hold_after_a_rest_takes_the_animation_as_it_is() {
+    let (mut core, mut wm) = resting();
+    let mut admin = core.admin();
+    wm.ok(&mut core, "scene.apply", animate(&json!({}), 60_000));
+    settle(&mut core);
+    std::thread::sleep(ms(400));
+    admin.ok(&mut core, "record.hold", json!({"on": true}));
+    let held = left(&core);
+    assert!(held < 59_650.0, "{held} ms left, the rest is lost");
+    std::thread::sleep(ms(400));
+    admin.ok(&mut core, "record.hold", json!({"on": false}));
+    run(&mut core, ms(50));
+    let after = left(&core);
+    assert!(held - after < 300.0, "{after} ms left, the hold counts");
+}
+
 /// The nodes of a client that reads nothing go at the write of an event,
 /// after the rounds of that turn.
 #[test]
