@@ -199,6 +199,10 @@ fn the_nodes_of_a_client_that_went_leave_the_screen_at_once() {
     core.state.overflow_output("panel");
     core.state.after_events();
     assert!(core.state.scene.node("bar").is_none(), "its nodes went");
+    let start = Instant::now();
+    (core.event_loop.dispatch(Some(BEAT), &mut core.state)).expect("the event loop runs");
+    core.state.after_events();
+    assert!(start.elapsed() < BEAT / 2, "the loop wakes at once");
     run(&mut core, ms(40));
     assert_eq!(drawn(&core) - before, 1, "and the screen shows it");
 }
