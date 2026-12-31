@@ -62,12 +62,12 @@ impl Wm {
                 decoration,
                 parent,
             } => {
-                let mut commands = self.redecorate(&surface, decoration);
+                let mut commands = self.reparent(&surface, parent);
+                commands.extend(self.redecorate(&surface, decoration));
                 commands.extend(self.retitle(&surface, app_id, title.as_deref()));
                 if let Some(size) = size.filter(|[w, h]| *w > 0 && *h > 0) {
                     commands.extend(self.resized(&surface, size));
                 }
-                commands.extend(self.reparent(&surface, parent));
                 commands
             }
             Event::SurfaceRequested {

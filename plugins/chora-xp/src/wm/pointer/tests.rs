@@ -359,6 +359,37 @@ mod parts {
         assert!(frame[0] > 1400 + icons && frame[1] > 0, "{frame:?}");
     }
 
+    /// A dialog opens over the middle of the window that opened it, on the
+    /// screen of that window, wherever the pointer is, and all of it shows.
+    #[test]
+    fn a_dialog_opens_in_the_middle_of_its_window() {
+        let (mut wm, _methods) = wm_on_fake_core("pointer-dialog");
+        wm.screens = two_screens();
+        wm.pointer_output = Some("X".into());
+        own_window(&mut wm, "s1");
+        own_window(&mut wm, "s2");
+        wm.windows[1].parent = Some("s1".into());
+        let mut opens = |parent: [i32; 4], size: [i32; 2]| {
+            wm.windows[0].pos = [parent[0], parent[1]];
+            wm.windows[0].size = Some([parent[2], parent[3]]);
+            let outer = wm.windows[0].outer();
+            wm.windows[1].shown = false;
+            wm.windows[1].size = None;
+            wm.resized("s2", size);
+            let [x, y, w, h] = wm.windows[1].rect();
+            [
+                2 * x + w - 2 * parent[0] - outer[0],
+                2 * y + h - 2 * parent[1] - outer[1],
+                x,
+                y,
+            ]
+        };
+        let [dx, dy, ..] = opens([1700, 100, 600, 400], [300, 200]);
+        assert!(dx.abs() <= 1 && dy.abs() <= 1, "{dx} {dy}");
+        let [.., x, y] = opens([1400, 0, 200, 100], [700, 500]);
+        assert_eq!([x, y], [1400, 0]);
+    }
+
     /// A window that hangs over the left edge of an output is one of its
     /// windows: it moves to the output that is left when that one goes.
     #[test]
@@ -454,4 +485,78 @@ fn a_menu_row_acts_on_a_click_on_a_second_screen() {
         assert!(wm.context.is_none(), "the menu at {origin} stays open");
         assert!(wm.windows[0].minimized, "Minimize at {origin} does nothing");
     }
+}
+
+/// A dialog of the desktop portal that has its size when it comes names its
+/// window right after: it goes to the middle then, but not once the person
+/// moved it.
+#[test]
+fn a_dialog_that_names_its_window_late_goes_to_the_middle() {
+    let (mut wm, _methods) = wm_on_fake_core("dialog-names-later");
+    own_window(&mut wm, "s1");
+    own_window(&mut wm, "s2");
+    let mut names = |moved: bool| {
+        (wm.windows[0].pos, wm.windows[0].size) = ([600, 300], Some([600, 400]));
+        (wm.windows[1].shown, wm.windows[1].size) = (false, None);
+        wm.windows[1].parent = None;
+        wm.resized("s2", [300, 200]);
+        if moved {
+            wm.windows[1].pos = [5, 7];
+        }
+        let commands = wm.reparent("s2", Some("s1".into()));
+        let placed = |c: &Command| matches!(c, Command::Update { id, .. } if *id == decoration::group_id("s2"));
+        assert_eq!(commands.iter().any(placed), !moved, "{commands:?}");
+        let [x, _, w, _] = wm.windows[1].rect();
+        let [ox, _, ow, _] = wm.windows[0].rect();
+        (x, (2 * x + w - 2 * ox - ow).abs() <= 1)
+    };
+    assert!(names(false).1, "in the middle");
+    assert_eq!(names(true), (5, false));
+}
+
+/// A dialog of the desktop portal names its window after it came, together
+/// with its first size.
+#[test]
+fn a_dialog_that_names_its_window_with_its_size_opens_in_the_middle() {
+    let (mut wm, _methods) = wm_on_fake_core("dialog-names-late");
+    own_window(&mut wm, "s1");
+    own_window(&mut wm, "s2");
+    (wm.windows[0].pos, wm.windows[0].size) = ([600, 300], Some([600, 400]));
+    (wm.windows[1].shown, wm.windows[1].size) = (false, None);
+    let changed = serde_json::json!({"event": "surface.changed", "surface": "s2",
+        "size": [300, 200], "parent": "s1"});
+    wm.event(serde_json::from_value(changed).unwrap()).unwrap();
+    let place = |s: &str| wm.windows[wm.index(s).unwrap()].rect();
+    let ([x, _, w, _], [ox, _, ow, _]) = (place("s2"), place("s1"));
+    assert!((2 * x + w - 2 * ox - ow).abs() <= 1, "{x} beside {ox}");
+}
+
+/// A dialog that has its size by the time xp takes it opens in the middle of
+/// its window too.
+#[test]
+fn a_dialog_that_came_with_its_size_opens_in_the_middle() {
+    let core = chora_kit::testing::FakeCore::start();
+    let mut dialog = serde_json::json!(chora_scene::Props::default());
+    dialog["id"] = "s2".into();
+    dialog["kind"] = "surface".into();
+    dialog["children"] = serde_json::json!([]);
+    dialog["surface"] = serde_json::json!({"size": [300, 200]});
+    core.respond(move |method, params| match method {
+        "scene.apply" => Some(serde_json::Value::Null),
+        "scene.query" if params["selector"] == "id:s2" => Some(serde_json::json!([dialog])),
+        _ => None,
+    });
+    let mut wm = wm_on_kit_core(&core, "dialog-with-size");
+    own_window(&mut wm, "s1");
+    (wm.windows[0].pos, wm.windows[0].size) = ([600, 300], Some([600, 400]));
+    let created = serde_json::json!({"event": "surface.created", "surface": "s2", "app_id": "a",
+        "title": "Save As", "decoration": "client", "to": "xp", "pid": 1, "parent": "s1"});
+    wm.event(serde_json::from_value(created).unwrap()).unwrap();
+    let middle = |i: usize| {
+        let [x, y, w, h] = wm.windows[i].rect();
+        [x + w / 2, y + h / 2]
+    };
+    let (dialog, window) = (middle(1), middle(0));
+    let near = |axis: usize| (dialog[axis] - window[axis]).abs() <= 1;
+    assert!(near(0) && near(1), "{dialog:?} {window:?}");
 }

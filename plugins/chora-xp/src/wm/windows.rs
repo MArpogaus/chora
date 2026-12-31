@@ -26,12 +26,13 @@ impl Wm {
     pub(super) fn adopt(
         &mut self,
         surface: &str,
-        app_id: Option<String>,
-        title: Option<&str>,
+        (app_id, title): (Option<String>, Option<&str>),
+        parent: Option<String>,
         keys: bool,
     ) -> Result<bool, ClientError> {
         let previous = self.focused.clone();
         let mut window = Window::new(surface, app_id, title);
+        window.parent = parent;
         window.icon = window_icon(&mut self.icons, window.app_id.as_deref());
         window.desktop = self.kept.get(surface).map_or(self.desktop, |k| k.desktop);
         if !self.kept.contains_key(surface) {
@@ -91,10 +92,12 @@ impl Wm {
         self.windows[i].commit(size);
         self.anchor(i);
         let kept = first.then(|| self.kept.remove(surface)).flatten();
-        let area = match &kept {
-            None if first => self.home(),
-            None => screen::usable(self.screens.at(self.windows[i].rect())),
-            Some(k) => screen::usable(self.screens.at(k.frame)),
+        let opener = self.opener(i).filter(|_| unplaced);
+        let area = match (&kept, opener) {
+            (Some(k), _) => screen::usable(self.screens.at(k.frame)),
+            (None, Some(opener)) => screen::usable(self.screens.at(opener)),
+            (None, None) if first => self.home(),
+            (None, None) => screen::usable(self.screens.at(self.windows[i].rect())),
         };
         let active = self.is_active(surface);
         let mut commands = Vec::new();
@@ -112,8 +115,14 @@ impl Wm {
             w.minimized = k.minimized;
         } else if unplaced && !self.windows[i].fills() {
             let (turn, outer) = (self.windows[i].turn, self.windows[i].outer());
-            let icons = self.icon_strip(area);
-            self.windows[i].pos = self.places.place(turn, outer, area, icons);
+            self.windows[i].pos = if let Some(opener) = opener {
+                window::amid(outer, opener, area)
+            } else {
+                let icons = self.icon_strip(area);
+                let place = self.places.place(turn, outer, area, icons);
+                self.windows[i].cascaded = Some(place);
+                place
+            };
         }
         self.windows[i].shown = true;
         if self.windows[i].minimized {
@@ -121,6 +130,14 @@ impl Wm {
         }
         commands.extend(self.windows[i].style(&mut self.theme, active));
         commands
+    }
+
+    /// The frame of the window that opened the one at `i`, while it shows on
+    /// the same desktop.
+    fn opener(&self, i: usize) -> Option<Rect> {
+        let opener = &self.windows[self.index(self.windows[i].parent.as_deref()?)?];
+        let shows = opener.shown && !opener.minimized;
+        (shows && opener.desktop == self.windows[i].desktop).then(|| opener.rect())
     }
 
     /// Moves the focus: the old and the new window change their look.
@@ -226,7 +243,8 @@ impl Wm {
     }
 
     /// A window names the one that opened it, or another one, after it came:
-    /// it lies above that window from now on.
+    /// it lies above that window from now on, and goes to the middle of it
+    /// from the place that the cascade gave it.
     pub(super) fn reparent(&mut self, surface: &str, parent: Option<String>) -> Vec<Command> {
         let Some(i) = self
             .index(surface)
@@ -241,20 +259,36 @@ impl Wm {
             self.over_dialogs.push(surface.into());
         }
         self.windows[i].parent = parent;
+        let mut commands = self.center_on_opener(i);
         let desktop = self.windows[i].desktop;
         let here = self.stacked().into_iter().map(|i| &self.windows[i]);
         let (over, under): (Vec<_>, Vec<_>) = (here.filter(|w| w.desktop == desktop))
             .partition(|w| self.over_dialogs.contains(&w.surface));
         let group = |w: &&Window| decoration::group_id(&w.surface);
-        (under.iter().map(group))
+        let ids = (under.iter().map(group))
             .chain(self.dialogs_of(desktop))
-            .chain(over.iter().map(group))
-            .map(|id| Command::Move {
-                id,
-                parent: None,
-                index: None,
-            })
-            .collect()
+            .chain(over.iter().map(group));
+        commands.extend(ids.map(|id| Command::Move {
+            id,
+            parent: None,
+            index: None,
+        }));
+        commands
+    }
+
+    /// Moves a window that stands where the cascade put it to the middle of
+    /// the one that opened it.
+    fn center_on_opener(&mut self, i: usize) -> Vec<Command> {
+        let Some(opener) = self.opener(i) else {
+            return Vec::new();
+        };
+        let area = screen::usable(self.screens.at(opener));
+        let w = &mut self.windows[i];
+        if w.cascaded.take() != Some(w.pos) || w.fills() {
+            return Vec::new();
+        }
+        w.pos = window::amid(w.outer(), opener, area);
+        vec![w.place()]
     }
 
     /// The windows as they lie in the scene, the lowest first.

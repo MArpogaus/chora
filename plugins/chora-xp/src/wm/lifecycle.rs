@@ -77,7 +77,7 @@ impl Wm {
                         .filter(|created| created.surface == id)
                         .and_then(|created| created.parent.clone());
                     let keys = self.takes_keys(&origin);
-                    let next = match self.adopt(&id, app_id, title, keys) {
+                    let next = match self.adopt(&id, (app_id, title), parent, keys) {
                         Ok(true) => self.book.confirm_keys(&id, keys),
                         Ok(false) => self.book.refused(&id),
                         Err(err) => {
@@ -85,9 +85,6 @@ impl Wm {
                             return Err(err);
                         }
                     };
-                    if let Some(i) = self.index(&id) {
-                        self.windows[i].parent = parent;
-                    }
                     self.settle(next, facts)?;
                 }
                 Change::Forget {

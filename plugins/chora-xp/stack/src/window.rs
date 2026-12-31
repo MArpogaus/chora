@@ -102,6 +102,9 @@ pub struct Window {
     pub placeless: bool,
     /// The turn of the window among the new windows, for its place.
     pub turn: i32,
+    /// The place that the turn gave the window, until it names the window
+    /// that opened it.
+    pub cascaded: Option<[i32; 2]>,
     /// The button of the title bar that is down.
     pub pressed: Option<Button>,
     /// The button of the title bar under the pointer.
@@ -132,6 +135,7 @@ impl Window {
             shown: false,
             placeless: false,
             turn: 0,
+            cascaded: None,
             pressed: None,
             hovered: None,
         }
@@ -465,6 +469,14 @@ impl Window {
 pub fn inside([x, y, w, h]: Rect, [ax, ay, aw, ah]: Rect) -> Rect {
     let [w, h] = [w.min(aw), h.min(ah)];
     [x.clamp(ax, ax + aw - w), y.clamp(ay, ay + ah - h), w, h]
+}
+
+/// The place of a frame of a size in the middle of another frame, moved
+/// into an area.
+#[must_use]
+pub fn amid([w, h]: [i32; 2], [x, y, ow, oh]: Rect, area: Rect) -> [i32; 2] {
+    let [x, y, ..] = inside([x + (ow - w) / 2, y + (oh - h) / 2, w, h], area);
+    [x, y]
 }
 
 /// The title of a window: its title, else its application id.
