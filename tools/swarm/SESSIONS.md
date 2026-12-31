@@ -87,6 +87,12 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - long-runs, 14:49: nobody has the keyboard in construct (r69, r114 of seed 5031). Three holes proven live (gate red before, green after) and closed in
   e8bbcb6c6: step into a face from a window of the space, a noted window that closed, the cube closed in use. r69 may have a second cause; two long runs on 1c1e1997d ordered.
 - services, 14:58: db2abf160 (a notice behind the lock waits) taken as 1c1e1997d. mc, services rest.
+- 16:20: GROUP 19 is 4cd3f16a1 (hold/g19, session branch), 23 commits; round and CI run. CI found c161c9c2e: a construct that is busy 0.8 s as its cube opens and
+  dies later left xp on faces that were gone, a black screen (on dev too; gate-construct-cube has the step). Open: gate-xp-readable once red (first click on the clock,
+  1 in 120, cause unknown; the gate now says late or lost). xp heard "12 s of state.get after the lid opens" once: maybe the same standstill.
+- GROUP 20 waits: xp (new SHA on swarm/xp-7, not d2561cdea), tiling-6 after b60b06c1e (chat over key list, button of a float, waybar starts anew, Super+Ctrl+J, words of
+  Log out: yes given). GIMP's splash and a real wait for programs at Log out: January. long-runs: r114 0 of 50 on 1c1e1997d, closed; r69 open; xp and tiling on 4f90007b1.
+- construct-back bdcc3dc8f is ready for question 8; NOT to dev before the owner's yes. Cost to tell: a terminal that runs `less` closes on a typed "q".
 - 15:15: construct-6 (d50c88f7e, f946664a9, 0049f6581) and tiling-6 (1836163d0, a19a853bd, b60b06c1e) taken. GROUP 19 IS CUT at 9cb3673f2 (hold/g19, 18 commits):
   local round, then session branch, CI, dev. What comes later (xp-6, tiling-6 after b60b06c1e, outputs-7) is group 20. long-runs replays its 11 acts on 1c1e1997d.
 - Session branch 15:0x: 1c1e1997d, eleven commits of group 19, CI running. construct asked to merge it into construct-6 and to read e8bbcb6c6 cold.

@@ -171,3 +171,8 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - Page numbers swap when a splash goes (GIMP 9 and FeatherPad 10, then the reverse). The footer beside a question repeats the head of the page.
 - The second click on "Text size" is safe within 4 px of movement only; the pointer mark meanwhile stands on "24 hours".
 - GIMP 3.2.8 is the reverse of LibreOffice: the splash comes without the token of the start, the main window with it after 7 s, "Welcome" (parent) without.
+- Plan of the xp session for GIMP (60 to 80 lines): the core looks up the token in /proc/PID/environ of a new window without token and parent; while that start is open it
+  tells the look the start and the true `asked` in a field of its own, not `token` (mc and construct use that one up for the place of the program).
+- Log out, Restart and Shut down do not wait for programs with unsaved work; the question says that it will be lost. A real wait asks each window to close first.
+- A program that asks for full screen on another screen after the flight ended: the window before goes back to the room (needs a new field in `Flown`).
+- mc with the chat open: answers to keys wait too, and can pile up while a person chats for long.
