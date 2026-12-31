@@ -335,8 +335,9 @@ class Walk(soak.Soak):
             return []
         if self.look == "tiling" and "waybar" not in self.programs.all().values():
             folder = f"{soak.REPO}/flavors/tiling/waybar"
-            self.session.ctl("run", "sh", f"{folder}/waybar.sh", folder, check=False)
-            time.sleep(2 * SLOW)
+            argv = ["dbus-run-session", "--", "sh", f"{folder}/waybar.sh", folder]
+            subprocess.Popen(argv, env=self.session.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            self.wait_until(lambda: "waybar" in self.programs.all().values(), 4 * SLOW)
         screens = (o for o in shot.outputs if not o.get("virtual"))
         return ["a screen has no bar" for o in screens if o["work_area"][3] >= o["size"][1]]
 
