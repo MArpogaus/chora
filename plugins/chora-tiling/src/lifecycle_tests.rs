@@ -334,3 +334,32 @@ fn the_seam_lies_below_the_tiles() {
     assert_eq!(children(NAME), ["tsg-A", "tw-s1", "tw-s2"]);
     assert_eq!(tiling.order, ["s1", "s2"], "the core refused nothing");
 }
+
+/// A player names the second screen for its full screen and goes there. One
+/// that the person does not use takes the keyboard to no other window, and
+/// an output that is none of tiling changes nothing.
+#[test]
+fn a_full_screen_goes_to_the_output_that_it_names() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "full-named");
+    let output: OutputInfo = serde_json::from_value(json!({"name": "B",
+        "size": [800, 600], "position": [800, 0], "scale": 1.0,
+        "camera": chora_scene::Transform::default(),
+        "work_area": [800, 0, 800, 600], "default_work_area": [800, 0, 800, 600]}))
+    .unwrap();
+    tiling.handle(Event::OutputChanged { output }).unwrap();
+    for id in ["s1", "s2"] {
+        open(&core, &mut tiling, id);
+    }
+    assert_eq!(tiling.wm.focused(), Some("s2"));
+    for (id, names, there) in [("s2", "C", "A"), ("s1", "B", "B"), ("s2", "B", "B")] {
+        let request = json!({"event": "surface.requested", "surface": id,
+            "request": "fullscreen", "output": names});
+        tiling
+            .handle(serde_json::from_value(request).unwrap())
+            .unwrap();
+        let (output, _) = tiling.wm.output_of(id).unwrap();
+        assert_eq!(output, there, "{id} {names}");
+        assert_eq!(tiling.wm.focused(), Some("s2"), "{id} {names}");
+    }
+}

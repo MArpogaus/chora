@@ -387,7 +387,8 @@ hand-over fails, the window stays and goes back to the middle of its
 output. `MOD+BTN_RIGHT` (`resize`), held on a floating window, moves the
 corner next to the pointer, up to the edge of the work area; the corner
 across from it stays. A window that tiles, or that is maximized or
-fullscreen, keeps its size.
+fullscreen, keeps its size. A program that names an output of tiling for
+its full screen, as a player does for a second screen, goes there.
 
 The key list shows on `MOD+F1`, on `MOD+slash` and on the button **Keys** of the
 panel: a glass panel as wide as its longest word and 24 px more, so the
