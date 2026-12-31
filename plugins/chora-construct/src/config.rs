@@ -42,11 +42,26 @@ pub enum Own {
     Cylinder,
     /// Hides the names of the panes, or shows them again.
     Labels,
+    /// Makes the next screen the one in use.
+    NextScreen,
+    /// Makes the screen before this one the one in use.
+    PreviousScreen,
+    /// Takes the window in use to the next screen and flies into it there.
+    ToNextScreen,
     /// Steps back until all windows are in view, or goes back again.
     Overview,
 }
 
 impl Own {
+    /// Whether the action needs a second screen.
+    #[must_use]
+    pub const fn is_of_screens(self) -> bool {
+        matches!(
+            self,
+            Self::NextScreen | Self::PreviousScreen | Self::ToNextScreen
+        )
+    }
+
     /// What the action does, in words.
     #[must_use]
     pub const fn words(self) -> &'static str {
@@ -67,6 +82,9 @@ impl Own {
             Self::Cube => "Open the cube",
             Self::Cylinder => "Add a cylinder",
             Self::Labels => "Hide or show the names",
+            Self::NextScreen => "Next or previous screen",
+            Self::PreviousScreen => "Previous screen",
+            Self::ToNextScreen => "Window to next screen",
             Self::Overview => "See all windows at once",
         }
     }
@@ -128,6 +146,8 @@ pub struct Now {
     pub cylinder: bool,
     /// A window of a pane has the keyboard.
     pub window: bool,
+    /// On how many screens the construct shows its room.
+    pub screens: usize,
     /// The window managers that do not run, by their client names: no
     /// window can go to them.
     pub gone: Vec<&'static str>,
@@ -656,6 +676,25 @@ impl Config {
             ],
         };
         let mut groups = vec![walk, panes];
+        if now.screens > 1 {
+            let own = |own: Own| one(Action::Look(own));
+            groups.push(KeyGroup {
+                head: "Screens".into(),
+                shared: false,
+                rows: vec![
+                    row(
+                        Own::NextScreen.words(),
+                        own(Own::NextScreen),
+                        own(Own::PreviousScreen),
+                    ),
+                    row(
+                        Own::ToNextScreen.words(),
+                        own(Own::ToNextScreen),
+                        Vec::new(),
+                    ),
+                ],
+            });
+        }
         let turn = |what: &str| row(what, chord("Ctrl+Alt+Left"), chord("Ctrl+Alt+Right"));
         if on_a_seat {
             groups.push(KeyGroup {
@@ -1155,7 +1194,7 @@ mod tests {
             keys(&config, "Walk forward, back, sideways").unwrap(),
             ["W", "A", "S", "D"]
         );
-        assert_eq!(keys(&config, "All keys").unwrap(), ["Super", "F1"]);
+        assert_eq!(keys(&config, "All keys").unwrap(), ["Super", "?"]);
         assert_eq!(keys(&config, "Move or resize a pane").unwrap(), ["Super"]);
         config.modifier = "Alt".into();
         config.common.bindings.remove("h");
@@ -1214,9 +1253,9 @@ mod tests {
         }
     }
 
-    /// `F1` and `Super+F1` show the help, the row stands in the group
-    /// Everywhere under `Super+F1`, `Super+/` is the silent alias, and no
-    /// row stands twice.
+    /// The row of the help stands in the group Everywhere under `Super+?`;
+    /// `F1`, `Super+F1` and `Super+/` show it too and are silent aliases,
+    /// and no row stands twice.
     #[test]
     fn f1_and_super_f1_show_the_help() {
         let config: Config = serde_saphyr::from_str(DEFAULT).unwrap();
@@ -1232,13 +1271,17 @@ mod tests {
             config.common.bindings.get("F1"),
             Some(&Action::System(System::Keys))
         );
+        assert_eq!(
+            config.common.bindings.get("Super+question"),
+            Some(&Action::System(System::Keys))
+        );
         let groups = config.help_groups(&Now::default());
         let keys_of = |head: &str| -> Vec<Vec<String>> {
             (groups.iter().filter(|g| g.head == head))
                 .flat_map(|g| g.rows.iter().map(|r| r.keys.clone()))
                 .collect()
         };
-        assert!(keys_of("Everywhere").contains(&vec!["Super".to_owned(), "F1".to_owned()]));
+        assert!(keys_of("Everywhere").contains(&vec!["Super".to_owned(), "?".to_owned()]));
         assert!(!keys_of("Walk").iter().any(|k| k.contains(&"F1".to_owned())));
         let mut whats: Vec<&str> = (groups.iter())
             .flat_map(|g| g.rows.iter().map(|r| r.what.as_str()))
@@ -1284,7 +1327,7 @@ mod tests {
             .flat_map(|g| g.rows.iter().map(|r| r.keys.join("+")))
             .collect();
         for chord in [
-            "Super+F1",
+            "Super+?",
             "Super+Space",
             "Super+A",
             "Super+Shift+Esc",

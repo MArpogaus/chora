@@ -19,11 +19,12 @@
 //! thread sleeps, which still looks like a costly frame. Beside 8 busy
 //! loops on 4 CPUs at 2560x1600 the main thread waited 4.3 s in 20 s and
 //! the four llvmpipe threads 11.8 s each. Of a frame the clock excuses the
-//! longest wait of one thread, never the sum: waits side by side would add
+//! longest wait of one thread, and with the software renderer, whose
+//! threads wait one after the other, what the frame took beside its work
+//! ([`wait_of`]); never the bare sum: waits side by side would add
 //! up to more than the frame and excuse a costly scene. A thread that ends
-//! between the two readings of a frame takes its wait with it, which only
-//! makes the watchdog stricter. The wait counts only in a frame that is
-//! over its budget, and reading the threads takes about 0.13 ms, so the
+//! between the two readings of a frame takes its times with it. The wait counts only in a frame that is
+//! over its budget, and reading the threads takes some 0.1 ms, so the
 //! clock reads them only after a frame that was over the budget: a calm
 //! output reads nothing, and the first frame of a slow run has no wait
 //! to excuse, which only makes the watchdog stricter.
@@ -91,18 +92,32 @@ fn tasks() -> &'static Path {
     }
 }
 
-/// The time that each thread of the process waited on a run queue for a
-/// CPU since its start, by thread id: the second field of its
-/// `schedstat`, in nanoseconds. `None` where the kernel does not count
-/// it. A thread that cannot be read is left out, which only makes the
-/// watchdog stricter.
-fn waits_in(tasks: &Path) -> Option<HashMap<std::ffi::OsString, Duration>> {
+/// What a thread did since its start, or during a frame.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Times {
+    /// How long it ran on a CPU.
+    ran: Duration,
+    /// How long it waited on a run queue for a CPU.
+    waited: Duration,
+    /// It is a thread of the software renderer of Mesa, `llvmpipe-N`.
+    draws: bool,
+}
+
+/// The times of each thread of the process, by thread id, from its
+/// `schedstat`. `None` where the kernel does not count them. A thread that
+/// cannot be read is left out.
+fn times_in(tasks: &Path) -> Option<HashMap<std::ffi::OsString, Times>> {
     #[cfg(test)]
     READS.with(|reads| reads.set(reads.get() + 1));
     let threads = std::fs::read_dir(tasks).ok()?.filter_map(|task| {
         let path = task.ok()?.path();
         let schedstat = std::fs::read_to_string(path.join("schedstat")).ok()?;
-        Some((path.file_name()?.to_owned(), wait_of(&schedstat)?))
+        let name = std::fs::read_to_string(path.join("comm")).unwrap_or_default();
+        let times = Times {
+            draws: name.starts_with("llvmpipe"),
+            ..times_of(&schedstat)?
+        };
+        Some((path.file_name()?.to_owned(), times))
     });
     Some(threads.collect())
 }
@@ -113,28 +128,61 @@ thread_local! {
     static READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// The run queue wait of a `schedstat` line: run time, wait, time slices.
-fn wait_of(schedstat: &str) -> Option<Duration> {
-    let wait = schedstat.split_ascii_whitespace().nth(1)?;
-    wait.parse().ok().map(Duration::from_nanos)
+/// The times of a `schedstat` line: run time, wait, time slices.
+fn times_of(schedstat: &str) -> Option<Times> {
+    let mut fields = schedstat.split_ascii_whitespace();
+    let mut next = || fields.next()?.parse().ok().map(Duration::from_nanos);
+    Some(Times {
+        ran: next()?,
+        waited: next()?,
+        draws: false,
+    })
+}
+
+/// How much of a frame that took a time the process waited for a CPU, from
+/// the times of its threads during the frame. `main` is the id of the main
+/// thread.
+///
+/// At least the longest wait of one thread. The software renderer draws a
+/// frame in steps, and each waits for its slowest thread: the main thread
+/// waits, then one renderer thread, then another. No thread sleeps for a
+/// GPU there, so what is left of the frame beside the work of the main
+/// thread and of the longest renderer thread was waiting, as far as these
+/// threads waited at all. On a GPU that rest is the cost of the scene.
+///
+/// The longest renderer thread is the least that the renderer needs: work
+/// that goes from thread to thread in many small passes takes longer, and
+/// a busy host excuses some of it. A calm one has no wait to excuse.
+fn wait_of(
+    took: Duration,
+    main: &std::ffi::OsStr,
+    frame: &HashMap<std::ffi::OsString, Times>,
+) -> Duration {
+    let longest = frame.values().map(|t| t.waited).max().unwrap_or_default();
+    let draws = || frame.values().filter(|t| t.draws);
+    let Some(drew) = draws().map(|t| t.ran).max() else {
+        return longest.min(took);
+    };
+    let main = frame.get(main).copied().unwrap_or_default();
+    let waited = main.waited + draws().map(|t| t.waited).sum::<Duration>();
+    let rest = took.saturating_sub(main.ran + drew);
+    longest.max(rest.min(waited)).min(took)
 }
 
 /// Measures a frame for the watchdog, on the thread that renders: the
-/// time it took, and how much of it the process waited for a CPU. That
-/// is the longest wait of one thread: the threads wait side by side, so
-/// their sum can exceed the time of the frame, and the longest wait of
-/// one never does.
+/// time it took, and how much of it the process waited for a CPU
+/// ([`wait_of`]).
 #[derive(Debug, Clone)]
 pub struct FrameClock {
     start: Instant,
-    waits: Option<HashMap<std::ffi::OsString, Duration>>,
+    before: Option<HashMap<std::ffi::OsString, Times>>,
 }
 
 impl FrameClock {
     fn start_in(tasks: &Path) -> Self {
         Self {
             start: Instant::now(),
-            waits: waits_in(tasks),
+            before: times_in(tasks),
         }
     }
 
@@ -142,7 +190,7 @@ impl FrameClock {
     fn unmeasured() -> Self {
         Self {
             start: Instant::now(),
-            waits: None,
+            before: None,
         }
     }
 
@@ -154,19 +202,20 @@ impl FrameClock {
 
     fn stop_in(self, tasks: &Path) -> (Duration, Duration) {
         let took = self.start.elapsed();
-        let waited = self
-            .waits
-            .and_then(|before| {
-                waits_in(tasks)?
-                    .into_iter()
-                    .filter_map(|(thread, wait)| {
-                        let before = before.get(&thread)?;
-                        Some(wait.saturating_sub(*before))
-                    })
-                    .max()
-            })
-            .unwrap_or_default();
-        (took, waited.min(took))
+        let frame = self.before.and_then(|before| {
+            let threads = times_in(tasks)?.into_iter().filter_map(|(id, now)| {
+                let before = before.get(&id)?;
+                let times = Times {
+                    ran: now.ran.saturating_sub(before.ran),
+                    waited: now.waited.saturating_sub(before.waited),
+                    draws: now.draws,
+                };
+                Some((id, times))
+            });
+            Some(threads.collect())
+        });
+        let main = std::ffi::OsString::from(std::process::id().to_string());
+        (took, wait_of(took, &main, &frame.unwrap_or_default()))
     }
 }
 
@@ -292,7 +341,9 @@ impl Watchdog {
         if now - since < SLOW_FOR {
             return None;
         }
-        run.since = None;
+        for run in self.outputs.values_mut() {
+            run.since = None;
+        }
         let Some(client) = self.suspect.take() else {
             return Some(Action::Blame);
         };
@@ -341,7 +392,7 @@ impl State {
     }
 
     /// Notes a frame of an output by the time it took and the part of it
-    /// that the main thread waited for a CPU.
+    /// that the process waited for a CPU.
     pub(crate) fn frame_took(
         &mut self,
         output: &str,
@@ -350,7 +401,7 @@ impl State {
     ) {
         self.note_left_out(output);
         match self.watchdog.note(output, budget, times, self.time.now()) {
-            Some(Action::Blame) => self.blame(),
+            Some(Action::Blame) => self.blame(output),
             Some(Action::Disconnect(client)) => self.disconnect_client(&client),
             Some(Action::Busy { took, waited }) => tracing::warn!(
                 took_ms = took.as_millis(),
@@ -401,8 +452,8 @@ impl State {
     /// most, and makes it the suspect, so that it goes when frames stay
     /// slow. Below the owner budget no client alone causes the slowdown:
     /// then the effects of all clients go and no suspect is made (D57).
-    fn blame(&mut self) {
-        let load = self.scene.load_by_owner();
+    fn blame(&mut self, output: &str) {
+        let load = self.scene.load_by_owner(output);
         let Some((top, max)) = load.iter().max_by_key(|(_, load)| *load) else {
             return;
         };
@@ -475,8 +526,9 @@ impl State {
 
     /// The emergency reset: disconnects all clients of the IPC socket,
     /// revokes all grants, drops the unused activation tokens of no client,
-    /// puts all surfaces in a grid that fills the output and focuses the
-    /// first one.
+    /// closes the layer surfaces and the menus that hold the keyboard, puts
+    /// all surfaces in a grid that fills the output and focuses the first
+    /// one.
     /// The transactions of the clients end without effect, so that a
     /// close does not start the next one.
     pub fn reset(&mut self) {
@@ -505,6 +557,7 @@ impl State {
             smithay::backend::input::InputTime::now(),
         );
         self.held.grabs.clear();
+        self.free_keyboard();
         let effects = self.scene.reset(self.reset_area());
         self.send_configures(&effects);
         let first = self
@@ -755,11 +808,11 @@ mod tests {
     #[test]
     fn the_wait_is_the_second_field_of_schedstat() {
         assert_eq!(
-            wait_of("3759000000 7000000 1234\n"),
+            times_of("3759000000 7000000 1234\n").map(|t| t.waited),
             Some(Duration::from_millis(7))
         );
-        assert_eq!(wait_of(""), None);
-        let Some(before) = waits_in(Path::new(PROC_TASKS)) else {
+        assert_eq!(times_of(""), None);
+        let Some(before) = times_in(Path::new(PROC_TASKS)) else {
             return;
         };
         assert!(before.contains_key(std::ffi::OsStr::new(&std::process::id().to_string())));
@@ -777,24 +830,25 @@ mod tests {
         let tasks = crate::testing::TempDir::unmade("chora-waits");
         schedstat(&tasks, "1", "3759000000 7000000 1234\n");
         schedstat(&tasks, "2", "100 0 1\n");
-        let waits = waits_in(&tasks).unwrap();
+        let waits = times_in(&tasks).unwrap();
         assert_eq!(waits.len(), 2);
-        assert_eq!(waits[std::ffi::OsStr::new("1")], Duration::from_millis(7));
-        assert_eq!(waits[std::ffi::OsStr::new("2")], Duration::ZERO);
+        let waited = |id: &str| waits[std::ffi::OsStr::new(id)].waited;
+        assert_eq!(waited("1"), Duration::from_millis(7));
+        assert_eq!(waited("2"), Duration::ZERO);
     }
 
     #[test]
     fn a_malformed_schedstat_gives_no_wait_and_a_missing_folder_no_waits() {
         for line in ["", "3759000000\n", "3759000000 soon 1234\n"] {
-            assert_eq!(wait_of(line), None, "{line:?}");
+            assert_eq!(times_of(line), None, "{line:?}");
         }
         let tasks = crate::testing::TempDir::unmade("chora-malformed");
         schedstat(&tasks, "1", "3759000000 7000000 1234\n");
         schedstat(&tasks, "2", "3759000000 soon 1234\n");
-        let waits = waits_in(&tasks).unwrap();
+        let waits = times_in(&tasks).unwrap();
         assert_eq!(waits.len(), 1, "the thread that cannot be read is left out");
         let missing = crate::testing::TempDir::unmade("chora-no-such-folder");
-        assert_eq!(waits_in(&missing), None);
+        assert_eq!(times_in(&missing), None);
     }
 
     #[test]
@@ -825,6 +879,47 @@ mod tests {
         schedstat(&tasks, "2", "1 400000000 1\n");
         let (_, waited) = clock.stop_in(&tasks);
         assert_eq!(waited, Duration::ZERO, "a thread the first read missed");
+    }
+
+    /// The part of a frame of 40 ms that the process waited, from the work
+    /// and the wait in milliseconds of the main thread, thread 1, and of
+    /// others with a name.
+    fn waited_of_40(main: (u64, u64), name: &str, others: &[(u64, u64)]) -> u128 {
+        let tasks = crate::testing::TempDir::unmade("chora-steps");
+        let main_id = std::ffi::OsString::from("1");
+        let threads = std::iter::once((&main, "chora")).chain(others.iter().map(|t| (t, name)));
+        for (id, ((ran, waited), name)) in (1..).zip(threads) {
+            let line = format!("{} {} 9\n", ran * 1_000_000, waited * 1_000_000);
+            schedstat(&tasks, &format!("{id}"), &line);
+            std::fs::write(tasks.join(format!("{id}/comm")), format!("{name}\n")).unwrap();
+        }
+        let frame = times_in(&tasks).unwrap();
+        wait_of(Duration::from_millis(40), &main_id, &frame).as_millis()
+    }
+
+    /// Measured beside 16 busy loops on 4 CPUs: a frame of 41 ms in which
+    /// the longest thread ran 5 ms and waited 20 passed as 21 ms of work,
+    /// and one run in 58 of the CI blamed chora-mc for it.
+    #[test]
+    fn the_software_renderer_waits_for_one_thread_after_the_other() {
+        let waited = waited_of_40((2, 10), "llvmpipe-0", &[(3, 12), (3, 12), (1, 0)]);
+        assert_eq!(waited, 34, "10 ms, then 12 and 12");
+        let side_by_side = waited_of_40((2, 10), "llvmpipe-0", &[(3, 20), (3, 20), (3, 20)]);
+        assert_eq!(side_by_side, 35, "never the 5 ms that the frame worked");
+    }
+
+    /// The work of a costly scene stays, however long its threads waited.
+    #[test]
+    fn the_software_renderer_pays_for_its_work_on_a_busy_host() {
+        let waited = waited_of_40((5, 10), "llvmpipe-0", &[(25, 15), (24, 16), (25, 15)]);
+        assert_eq!(waited, 16, "the longest wait, as the rest is 10 ms");
+    }
+
+    /// Threads that sleep while the GPU draws leave the time to the scene.
+    #[test]
+    fn a_frame_of_a_gpu_waited_as_long_as_its_longest_thread() {
+        let waited = waited_of_40((2, 5), "chora:gdrv0", &[(1, 6), (1, 5)]);
+        assert_eq!(waited, 6);
     }
 
     /// A `/proc/self/task` of the main thread and four renderer threads,
@@ -1084,7 +1179,13 @@ mod tests {
         );
         let mut snake = stress_client(&mut core, "snake", 50, 450);
         let mut budget = stress_client(&mut core, "budget", 40, 460);
-        let loads: Vec<u64> = core.state.scene.load_by_owner().values().copied().collect();
+        let loads: Vec<u64> = core
+            .state
+            .scene
+            .load_by_owner("out")
+            .values()
+            .copied()
+            .collect();
         assert_eq!(loads, [2500, 3000], "alphabetical owners");
         wm.take_events();
         slow_frames(&mut core, 8000);
@@ -1136,5 +1237,51 @@ mod tests {
         assert_eq!(heavy.responses().len(), 1, "the error");
         assert!(heavy.closed(&mut core));
         assert!(core.state.scene.node("h0").is_none(), "no grace time");
+    }
+
+    /// Slow frames of 16 ms on each of these outputs, by turns.
+    fn slow_outputs(core: &mut Core, outputs: &[&str], ms: u64) {
+        for _ in 0..ms / 16 {
+            core.state.time.advance(REFRESH);
+            for output in outputs {
+                core.state
+                    .frame_took(output, REFRESH, (SLOW, Duration::ZERO));
+            }
+        }
+        core.dispatch();
+    }
+
+    /// A frame shows one screen: a client that draws a load of 2550 on each
+    /// of two is under the owner budget (4000) on both.
+    #[test]
+    fn the_nodes_of_another_output_are_no_load_of_a_slow_one() {
+        let mut core = Core::new();
+        let mut wm = core.named("wm");
+        for output in ["out", "side"] {
+            core.state.scene.add_overlay(output);
+            let commands: Vec<Value> = (0..50)
+                .map(|i| {
+                    let mut node = effect(&format!("{output}{i}"));
+                    node["create"]["parent"] = json!(chora_scene::overlay_id(output));
+                    node
+                })
+                .collect();
+            wm.ok(&mut core, "scene.apply", json!({"commands": commands}));
+        }
+        slow_outputs(&mut core, &["out"], 8000);
+        let node = core.state.scene.node("side0");
+        assert_eq!(node.map(|n| n.props.effects.len()), Some(0));
+    }
+
+    /// Two slow outputs do not shorten the time that a client has after its
+    /// effects went.
+    #[test]
+    fn a_second_slow_output_disconnects_no_client_early() {
+        let (mut core, _wm, _loader, _heavy) = three_clients();
+        slow_outputs(&mut core, &["out", "side"], 3600);
+        let node = core.state.scene.node("h0");
+        assert_eq!(node.map(|n| n.props.effects.len()), Some(0));
+        slow_outputs(&mut core, &["out", "side"], 600);
+        assert!(core.state.scene.node("h0").is_none(), "it goes");
     }
 }

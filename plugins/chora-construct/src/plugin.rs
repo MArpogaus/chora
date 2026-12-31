@@ -412,27 +412,8 @@ impl Construct {
                 }
                 self.name_follows(&surface)
             }
-            Event::OutputChanged { output }
-                if output.is_virtual != Some(true)
-                    && self.output.as_ref().is_none_or(|o| o.name == output.name) =>
-            {
-                let same = self
-                    .output
-                    .as_ref()
-                    .is_some_and(|o| o.size == output.size && o.position == output.position);
-                self.output = Some(output);
-                if same { Ok(()) } else { self.build() }
-            }
-            Event::OutputRemoved { name }
-                if self.output.as_ref().is_some_and(|o| o.name == name) =>
-            {
-                self.output = (self.rt.outputs()?.into_iter())
-                    .find(|o| o.name != name && o.is_virtual != Some(true));
-                if self.output.is_some() {
-                    self.build()?;
-                }
-                Ok(())
-            }
+            Event::OutputChanged { output } => self.screen_changed(output),
+            Event::OutputRemoved { name } => self.screen_removed(&name),
             event if host_ready(&event) => self.name_theme().and_then(|()| self.tell_view()),
             event => self.other(event),
         }

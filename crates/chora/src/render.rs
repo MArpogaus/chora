@@ -53,6 +53,7 @@ use smithay::{
 
 mod apart;
 mod picking;
+mod pictures;
 mod reserve;
 mod textures;
 
@@ -1175,13 +1176,14 @@ pub(crate) fn node_size(state: &State, node: &Node) -> [f64; 2] {
 }
 
 /// Sends frame callbacks for one output: every frame to the toplevels that
-/// it shows, once per second to the others, so that hidden clients do not
-/// draw for nothing. Taskbars learn the toplevels on the output too.
+/// it shows, itself or as a picture, once per second to the others, so that
+/// hidden clients do not draw for nothing. Taskbars learn the toplevels on
+/// the output too.
 ///
 /// Smithay sends every frame to a surface whose primary output is
 /// this one, and applies the throttle only to the others.
 pub fn send_frames(state: &mut State, output: &Output) {
-    let visible = shown_surfaces(state, output);
+    let (visible, pictured) = pictures::surfaces_in_sight(state, output);
     let time = state.time.now().saturating_duration_since(state.start_time);
     for (id, window) in &state.windows {
         let on_output = visible.contains(id);
@@ -1190,7 +1192,7 @@ pub fn send_frames(state: &mut State, output: &Output) {
         } else {
             window.output_leave(output);
         }
-        let primary = on_output.then(|| output.clone());
+        let primary = (on_output || pictured.contains(id)).then(|| output.clone());
         window.send_frame(output, time, Some(Duration::from_secs(1)), |_, _| {
             primary.clone()
         });
@@ -1223,20 +1225,7 @@ pub fn send_frames(state: &mut State, output: &Output) {
 ///
 /// The overlay sits in output coordinates.
 pub(crate) fn shown_surfaces(state: &State, output: &Output) -> HashSet<String> {
-    let screen = Rectangle::from_size(output_area(output).size);
-    let shown = scene_rect(&state.camera(output), screen);
-    let overlay = state.scene.overlay_draw_list(&output.name());
-    let draw_list = state.scene.draw_list();
-    let placed = draw_list.iter().map(|p| (p, shown));
-    placed
-        .chain(overlay.iter().map(|p| (p, screen.to_f64())))
-        .filter(|(p, _)| p.node.kind == NodeKind::Surface)
-        .filter(|(p, within)| {
-            let window = state.windows.get(&p.node.id);
-            window.is_some_and(|w| within.overlaps(window_rect(w, &p.transform)))
-        })
-        .map(|(p, _)| p.node.id.clone())
-        .collect()
+    pictures::surfaces_in_sight(state, output).0
 }
 
 /// Takes the presentation feedback of the surfaces that an output shows,
@@ -1251,11 +1240,10 @@ pub fn take_feedback(state: &State, output: &Output) -> OutputPresentationFeedba
         }
         return feedback;
     }
-    let visible = shown_surfaces(state, output);
-    for (id, window) in &state.windows {
-        if visible.contains(id) {
-            window.take_presentation_feedback(&mut feedback, primary, flags);
-        }
+    let (visible, pictured) = pictures::surfaces_in_sight(state, output);
+    let seen = visible.union(&pictured);
+    for window in seen.filter_map(|id| state.windows.get(id)) {
+        window.take_presentation_feedback(&mut feedback, primary, flags);
     }
     for layer in layer_map_for_output(output).layers() {
         layer.take_presentation_feedback(&mut feedback, primary, flags);

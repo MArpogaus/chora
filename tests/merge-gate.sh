@@ -7,7 +7,7 @@
 # of tests/gate-lock.sh, and a second one prints a line and waits.
 #
 # Steps: red-first, identity, ratchets, pre-commit, gate-lib, selftests, ci-check, build, test, clippy, 2d-guard, package-deps, package-lists, xp, matrix, virtual, xp-faces, xp-paperclip, xp-fields, xp-question, hud,
-# layout, tiling-audit, tiling-look, tiling-empty, chat-keys, chat-lines, doors, acts, last-words, cube, one-cube, cylinder, playbook-tiling, pull, placed, construct-hud, construct-extra, out, winit, wm-pane, pane-keys, walk, keys, pixels, mc-paths, mc-sofa, mc-column, mc-handover, launcher-click, launcher-mc, mc-remote, voice-acp, voice-events, voice-look, agent, e2e. `layout` audits
+# layout, tiling-audit, tiling-look, tiling-empty, chat-keys, chat-lines, doors, acts, last-words, cube, one-cube, cylinder, playbook-tiling, pull, placed, construct-hud, construct-extra, out, winit, wm-pane, pane-keys, walk, keys, pixels, mc-paths, mc-sofa, mc-column, mc-handover, launcher-click, file-drag, launcher-mc, mc-remote, voice-acp, voice-events, voice-look, agent, e2e. `layout` audits
 # the layout of the construct HUD in each state. `tiling-empty` shows that an output and a pane of tiling with no window have the bar and the wallpaper. `chat-keys` opens the
 # chat in tiling with Super+a and types into its field. `doors` asks every
 # look for the shared keys and one visible door per action. `acts` runs the act contracts of
@@ -26,7 +26,7 @@
 # construct and reads the pose of the camera at exact times; `keys` types text
 # into the space, starts the terminal and the launcher, closes panes and
 # checks the grabs after a flight into a pane.  `pixels` reads the labels, a pane
-# beside a cube and the 2x step-in from captures. `mc-paths` runs the cells of the main paths of chora-mc. `mc-sofa` runs the cells of the sofa and kitchen scenarios of chora-mc. `mc-column` runs the margin column of chora-mc at 1280x720 and 1920x1080. `mc-handover` runs the cells of a window that goes to mc. `launcher-click` clicks a row of the Apps launcher of tiling and of the Programs launcher of the construct with the hands of a persona (act.py) and asks for the program of that row. `launcher-mc` opens the launcher of mc by a click on Programs and by Super+Space, light and dark, with the fuzzel of the machine and with one that is 1.9.2 to the config of mc (rtr1-3). `mc-remote` runs the remote and mouse path of chora-mc with the hands of a persona (tests/gate-mc-remote.sh: a click on Programs at two scales, the keys of a remote on the page of a program, the chat and the doors of the column). `construct-extra` runs the construct gates K1 (a pane at 1:1), mcpane, nested, k2a, windows, 3d (K5, direct input on the 3D base), i3 (one focus holder after a click in the xp face of the cube), focus and close (co-75, co-76: Super+x in a face closes only the focused face window; a pane keeps its way out) and drop (co-drop r1: a window dropped onto a face lands at the drop point, also while xp starts, and a put back returns it there, at scale 1 and 2) and handover (co-majors r1: panes behind the front face go to the faces at a step in, none lost; Super+C steps back with a pane or a face focused). `e2e` runs the scripts of the e2e job of
+# beside a cube and the 2x step-in from captures. `mc-paths` runs the cells of the main paths of chora-mc. `mc-sofa` runs the cells of the sofa and kitchen scenarios of chora-mc. `mc-column` runs the margin column of chora-mc at 1280x720 and 1920x1080. `mc-handover` runs the cells of a window that goes to mc. `launcher-click` clicks a row of the Apps launcher of tiling and of the Programs launcher of the construct with the hands of a persona (act.py) and asks for the program of that row. `file-drag` drags a file with the mouse from one window into another in each look (tests/gate-file-drag.sh). `launcher-mc` opens the launcher of mc by a click on Programs and by Super+Space, light and dark, with the fuzzel of the machine and with one that is 1.9.2 to the config of mc (rtr1-3). `mc-remote` runs the remote and mouse path of chora-mc with the hands of a persona (tests/gate-mc-remote.sh: a click on Programs at two scales, the keys of a remote on the page of a program, the chat and the doors of the column). `construct-extra` runs the construct gates K1 (a pane at 1:1), mcpane, nested, k2a, windows, 3d (K5, direct input on the 3D base), i3 (one focus holder after a click in the xp face of the cube), focus and close (co-75, co-76: Super+x in a face closes only the focused face window; a pane keeps its way out) and drop (co-drop r1: a window dropped onto a face lands at the drop point, also while xp starts, and a put back returns it there, at scale 1 and 2) and handover (co-majors r1: panes behind the front face go to the faces at a step in, none lost; Super+C steps back with a pane or a face focused). `e2e` runs the scripts of the e2e job of
 # .github/workflows/ci.yaml in its order (tests/e2e-sequence.sh); a skip fails the step unless tests/e2e-skips.txt lists it.
 # The long steps are cut into shards that run side by side: `acts-tiling` (with the selftests), `acts-xp`, `acts-construct-cube`, `-keys` and `-panes`, `acts-mc`; `layout-THEME-s` and `-l` (1280x720, 2560x1440@2); `tiling-look-1` to `-3`; `construct-hud-light` and `-dark`; `doors-a` and `doors-b`; `e2e-1` and `e2e-2` (tests/e2e-sequence.sh --shard K/N). `--only acts` (the old name) runs all the shards of acts, and so for each alias: line below the steps; tests/shard-selftest.sh holds that the cells of all steps stay the list of tests/cells-all.txt. `acts-construct-*`, `pull` and `leak` (long ones) start first, so that they do not end the run.
 # `tiling-bar`, `tiling-keys-more`, `tiling-windows` and `tiling-system` run the tiling gates that the other tiling steps do not (bar look, spacing, screenshot and launch notices; key list, keycaps, bar Keys, chip, programs; focus, follow, doors, swallow, the swallowed chords of Super with every modifier, gaps, motion; reload, system), `tiling-theme` the theme gate (Ink, Paper, accent of the focus border); `handover` the handover between window managers (D55) and the keyboard after "Move window to the xp desktop" in tiling+xp (D119), `mc-scale` the 300-panel scene of mc, `mc-screens` mc on two screens, `mc-morning` the morning page of mc from plain files (beat 1 of the playbook), `watchdog-starved` the frame watchdog on a starved host, `leak` one core through rounds of look switches and window churn, with the RSS slope, fds, windows and clients per round (sh-33), `hotplug` a second screen that comes and goes in each look and a lid that closes, `xp-run` the Run box of xp, `xp-drop` a window dropped on the taskbar of xp keeps its title bar above it (xp-50), `demo` the demo scenes, `effects` the burn effect (off by default, dry run, hide, close, captures, frame budget; hide, restore and close in tiling, xp, mc and construct leave no frame of the look), `settings-dark-paths` the paths to dark mode (voice with the fakes, a mouse path per look: the launcher rows of construct, mc and tiling, the Effects check box of xp), `playbook` the nine beats of design/demo-playbook.md in one session (demo/playbook.yaml: every beat that is not pending is green, the pending ones are listed). A step `known-red-NAME` is a gate script whose red is filed in findings/: --list shows it, a full run leaves it out, `--only known-red-NAME` runs it.
@@ -100,7 +100,7 @@
 # script has its own sockets and runtime directory and judges its
 # programs by pid (the hook no-foreign-kill), and the steps mostly wait,
 # so N=3 on 4 CPUs keeps their times. red-first to clippy and 2d-guard (a
-# cold cargo build of its base) run one at a time, and gate-lib too (its self-test runs a gate that refuses while a compositor lives); pre-commit and docs wait for little CPU and run with the others. A line is printed when
+# cold cargo build of its base) run one at a time, and gate-lib too (its self-test runs a gate that refuses while a compositor lives) and tiling-bar-rest (it counts the new processes of the container); pre-commit and docs wait for little CPU and run with the others. A line is printed when
 # a step ends; after a failed step no further step starts and the running
 # ones are stopped: each step runs in its own process group, and the gate ends
 # the whole group of each running step on exit (TERM, KILL after 5 s) and waits.
@@ -352,9 +352,10 @@ cube|BIN=$repo/target/debug tests/gate-construct-cube.sh
 one-cube|BIN=$repo/target/debug tests/gate-one-cube.sh
 cylinder|BIN=$repo/target/debug tests/gate-cylinder.sh
 placed|BIN=$repo/target/debug tests/gate-construct-placed.sh
+screens|BIN=$repo/target/debug tests/gate-construct-screens.sh
 construct-hud-light|THEMES=light BIN=$repo/target/debug tests/gate-construct-hud.sh
 construct-hud-dark|THEMES=dark BIN=$repo/target/debug tests/gate-construct-hud.sh
-construct-extra|BIN=$repo/target/debug tests/gate-construct-k1.sh && BIN=$repo/target/debug tests/gate-construct-mcpane.sh && BIN=$repo/target/debug tests/gate-construct-nested.sh && BIN=$repo/target/debug tests/gate-construct-k2a.sh && BIN=$repo/target/debug tests/gate-construct-windows.sh && BIN=$repo/target/debug tests/gate-construct-3d.sh && BIN=$repo/target/debug tests/gate-construct-i3.sh && BIN=$repo/target/debug tests/gate-construct-focus.sh && BIN=$repo/target/debug tests/gate-construct-close.sh && BIN=$repo/target/debug tests/gate-construct-drop.sh && BIN=$repo/target/debug tests/gate-construct-handover.sh
+construct-extra|BIN=$repo/target/debug tests/gate-construct-k1.sh && BIN=$repo/target/debug tests/gate-construct-mcpane.sh && BIN=$repo/target/debug tests/gate-construct-nested.sh && BIN=$repo/target/debug tests/gate-construct-k2a.sh && BIN=$repo/target/debug tests/gate-construct-windows.sh && BIN=$repo/target/debug tests/gate-construct-3d.sh && BIN=$repo/target/debug tests/gate-construct-i3.sh && BIN=$repo/target/debug tests/gate-construct-focus.sh && BIN=$repo/target/debug tests/gate-construct-close.sh && BIN=$repo/target/debug tests/gate-construct-screenshot.sh && BIN=$repo/target/debug tests/gate-construct-drop.sh && BIN=$repo/target/debug tests/gate-construct-handover.sh
 out|BIN=$repo/target/debug tests/gate-construct-out.sh
 winit|BIN=$repo/target/debug tests/gate-virtual-winit.sh
 wm-pane|BIN=$repo/target/debug tests/gate-construct-wm-pane.sh
@@ -368,7 +369,8 @@ screencast|BIN=$repo/target/debug tests/gate-screencast.sh && BIN=$repo/target/d
 mc-column|BIN=$repo/target/debug tests/gate-mc-column.sh
 mc-handover|BIN=$repo/target/debug tests/gate-mc-handover.sh
 mc-screens|BIN=$repo/target/debug tests/gate-mc-screens.sh
-launcher-click|BIN=$repo/target/debug tests/gate-launcher-click.sh
+launcher-click|BIN=$repo/target/debug tests/gate-launcher-click.sh && BIN=$repo/target/debug tests/gate-link.sh
+file-drag|BIN=$repo/target/debug tests/gate-file-drag.sh
 launcher-mc|BIN=$repo/target/debug tests/gate-launcher-mc.sh
 mc-remote|BIN=$repo/target/debug tests/gate-mc-remote.sh
 voice-acp|BIN=$repo/target/debug tests/voice-acp.sh
@@ -389,6 +391,7 @@ effects|BIN=$repo/target/debug tests/gate-effects.sh && BIN=$repo/target/debug t
 known-red-playbook|BIN=$repo/target/debug tests/gate-playbook.sh
 playbook-tiling|BIN=$repo/target/debug tests/gate-playbook-tiling.sh
 tiling-bar|BIN=$repo/target/debug tests/gate-tiling-bar.sh && BIN=$repo/target/debug tests/gate-tiling-spacing.sh && BIN=$repo/target/debug tests/gate-tiling-notice.sh && BIN=$repo/target/debug tests/gate-tiling-one-bar.sh
+tiling-bar-rest|BIN=$repo/target/debug tests/gate-tiling-bar-rest.sh
 tiling-theme|BIN=$repo/target/debug tests/gate-tiling-theme.sh
 settings-dark|BIN=$repo/target/debug tests/gate-settings-dark.sh && BIN=$repo/target/debug tests/gate-settings-rows.sh
 settings-dark-paths|BIN=$repo/target/debug tests/gate-settings-dark-paths.sh && BIN=$repo/target/debug tests/gate-settings-dark-paths-selftest.sh
@@ -773,7 +776,7 @@ wait_step() {
     fi
 }
 
-serial_steps=",red-first,identity,ratchets,gate-lib,build,test,clippy,2d-guard,launcher-click,"
+serial_steps=",red-first,identity,ratchets,gate-lib,build,test,clippy,2d-guard,launcher-click,tiling-bar-rest,"
 for i in "${!step_names[@]}"; do
     selected "${step_names[$i]}" || continue
     if [ "$jobs_max" = 1 ] || [[ $serial_steps == *",${step_names[$i]},"* ]]; then

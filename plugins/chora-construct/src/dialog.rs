@@ -12,7 +12,9 @@ const BEFORE: f64 = 60.0;
 impl Construct {
     /// A dialog of the window `parent` becomes a pane before it. The person
     /// goes into it from that window, from another dialog of it and from the
-    /// walk, but not from another program, a face, a list or the chat.
+    /// walk, but not from another program, a face, a list or the chat. When
+    /// they come back to a window in full view on another screen, they go
+    /// into the dialog that it opened meanwhile.
     pub(crate) fn adopt_dialog(
         &mut self,
         window: &Created,
@@ -38,10 +40,28 @@ impl Construct {
         if ours && !elsewhere {
             return self.fly_into_window(surface);
         }
+        if self.rests.screen_with(parent).is_some() {
+            self.rests.dialogs.insert(parent.into(), surface.into());
+        }
         if self.in_pane() || self.in_a_face() {
             self.opened_aside = Some((surface.to_owned(), Instant::now()));
         }
         Ok(())
+    }
+
+    /// The person asked for a window that is open already, as with a link
+    /// that they clicked in another program: the camera flies into its pane,
+    /// but not from where no window takes them, nor with a pane in the hand.
+    pub(crate) fn asked_for(&mut self, surface: &str) -> Result<(), ClientError> {
+        let typed = self.typed_into().and_then(|i| self.panes[i].window());
+        let there = self.inside().as_deref() == Some(surface) || typed == Some(surface);
+        if there || self.moving.is_some() || self.is_elsewhere() {
+            return Ok(());
+        }
+        if self.goes_to_its_screen(surface)? {
+            return Ok(());
+        }
+        self.fly_into_window(surface)
     }
 
     /// Whether the person is where no window that opens may take them from:

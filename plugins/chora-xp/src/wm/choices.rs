@@ -36,7 +36,7 @@ impl Wm {
                 }
                 Vec::new()
             }
-            Setting::Keys => self.open_help(crate::help::KEYBOARD),
+            Setting::Keys => self.open_help(crate::help::KEYBOARD, output),
             Setting::Panel => self.open_control_panel(screen::usable(self.screens.on(output))),
             Setting::Taskbar
             | Setting::DateTime

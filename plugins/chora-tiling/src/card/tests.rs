@@ -159,6 +159,36 @@ fn the_card_and_the_key_list_take_turns() {
     assert!(!tiling.sheet_open());
 }
 
+/// The output takes another scale: the open sheet stands in its middle
+/// again and keeps the row of the person. Each stayed where the old size
+/// had it.
+#[test]
+fn an_open_sheet_follows_the_size_of_its_output() {
+    let (mut tiling, log) = open_card("card-scale");
+    tiling.card_key("Down").unwrap();
+    let marked = tiling.card.as_ref().unwrap().list.marked();
+    let mut sizes = [[853, 480], [1280, 720]].into_iter();
+    for sheet in [CARD, crate::keys::KEYS] {
+        let [w, h] = sizes.next().unwrap();
+        log.lock().unwrap().clear();
+        let output = serde_json::json!({"name": "X", "size": [w, h], "position": [0, 0],
+            "scale": 1.5, "camera": chora_scene::Transform::default(),
+            "work_area": [0, 0, w, h], "default_work_area": [0, 0, w, h]});
+        let output = serde_json::from_value(output).unwrap();
+        tiling
+            .handle(chora_scene::Event::OutputChanged { output })
+            .unwrap();
+        let made = format!("{{\"create\":{{\"id\":\"{sheet}\"");
+        let drawn = log.lock().unwrap().iter().any(|line| line.contains(&made));
+        assert!(drawn, "{sheet}: {:?}", log.lock().unwrap());
+        assert!(tiling.open.contains(sheet));
+        if sheet == CARD {
+            assert_eq!(tiling.card.as_ref().unwrap().list.marked(), marked);
+            tiling.toggle_keys().unwrap();
+        }
+    }
+}
+
 /// A change of the theme reaches every node that shows a colour: the
 /// panel, the words and the controls (the panel stayed dark in the light
 /// theme).

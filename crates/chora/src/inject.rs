@@ -505,7 +505,9 @@ impl Keys {
     }
 
     /// The steps of a shortcut: the modifiers down, the key down and up,
-    /// the modifiers up.
+    /// the modifiers up. A symbol that the layout has only with Shift, as
+    /// the question mark of `Super+question`, takes that Shift, as a person
+    /// presses it.
     fn shortcut(&self, binding: &Binding) -> Result<Vec<Step>, String> {
         let m = binding.mods;
         let mut mods = Vec::new();
@@ -522,7 +524,13 @@ impl Keys {
                 );
             }
         }
-        Ok(press(&mods, self.named(&binding.key)?))
+        let code = self.named(&binding.key)?;
+        let sym = keysym(&binding.key, xkb::KEYSYM_NO_FLAGS);
+        let symbol = sym.key_char().is_some_and(|c| !c.is_alphabetic());
+        if let Some((_, with)) = self.find(sym).filter(|_| symbol && !m.shift) {
+            mods.extend(with);
+        }
+        Ok(press(&mods, code))
     }
 
     /// The steps that type a text.
@@ -1377,6 +1385,24 @@ mod tests {
                 key(29, Released)
             ]
         );
+    }
+
+    /// `Super_L` is key 125, `Shift_L` 42 and the slash 53. A letter and a
+    /// key that needs no Shift take none.
+    #[test]
+    fn a_shortcut_of_a_symbol_takes_the_shift_that_types_it() {
+        use KeyState::{Pressed, Released};
+        let keys = us();
+        let pressed = |binding: &str| -> Vec<Step> {
+            let steps = keys.shortcut(&binding.parse().unwrap()).unwrap();
+            steps.into_iter().take(3).collect()
+        };
+        let question = [key(125, Pressed), key(42, Pressed), key(53, Pressed)];
+        assert_eq!(pressed("Super+question"), question);
+        let slash = [key(125, Pressed), key(53, Pressed), key(53, Released)];
+        assert_eq!(pressed("Super+slash"), slash);
+        let letter = [key(125, Pressed), key(18, Pressed), key(18, Released)];
+        assert_eq!(pressed("Super+E"), letter);
     }
 
     #[test]

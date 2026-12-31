@@ -17,6 +17,9 @@ use locale::{Translated, session_locale};
 pub struct Entry {
     /// The name.
     pub name: String,
+    /// The name without a language, by which a program and its settings page
+    /// know each other.
+    pub plain_name: String,
     /// The command line without field codes.
     pub exec: String,
     /// The icon name, or the path of an icon file.
@@ -51,17 +54,27 @@ pub fn applications() -> Vec<Entry> {
 /// `/` names nothing.
 #[must_use]
 pub fn app_name(dirs: &[PathBuf], app_id: &str) -> Option<String> {
+    Some(app(dirs, app_id)?.name).filter(|name| !name.is_empty())
+}
+
+/// The icon of the program with this application id, from the same file as
+/// its [`app_name`]: a name or a path.
+#[must_use]
+pub fn app_icon(dirs: &[PathBuf], app_id: &str) -> Option<String> {
+    Some(app(dirs, app_id)?.icon).filter(|icon| !icon.is_empty())
+}
+
+fn app(dirs: &[PathBuf], app_id: &str) -> Option<Entry> {
     if app_id.contains('/') {
         return None;
     }
     let file = format!("applications/{app_id}.desktop");
     let path = (dirs.iter().map(|dir| dir.join(&file))).find(|path| path.is_file())?;
-    let entry = parse(
+    parse(
         &crate::read_text(&path, crate::MAX_TEXT).ok()?,
         &[],
         &session_locale(),
-    )?;
-    Some(entry.name).filter(|name| !name.is_empty())
+    )
 }
 
 /// When something was last installed or removed: the times of the folders
@@ -173,6 +186,7 @@ fn parse(text: &str, desktops: &[&str], locale: &[String]) -> Option<Entry> {
         }
     }
     let (keywords, plain) = keywords.both();
+    entry.plain_name.clone_from(&name.plain);
     entry.keywords = list(&keywords);
     entry.keywords.extend(list(&plain.unwrap_or_default()));
     for (field, words) in [(&mut entry.name, name), (&mut entry.generic, generic)] {

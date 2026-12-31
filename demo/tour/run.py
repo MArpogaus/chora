@@ -27,7 +27,7 @@ CHAPTERS = {
     "xp": ["rows-xp.json"],
     "tiling": ["rows-tiling.json"],
     "mc": ["rows-mc-light.json", "rows-mc-dark.json"],
-    "construct": ["rows-construct.json", "rows-construct-space.json"],
+    "construct": ["rows-construct.json", "rows-construct-space.json", "rows-construct-screens.json"],
     "handover": ["rows-handover.json"],
 }
 

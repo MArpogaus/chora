@@ -64,7 +64,7 @@ fn the_taskbar_lists_the_windows_and_the_dialogs() {
     window(&mut wm, "s2", 0);
     window(&mut wm, "s3", 1);
     wm.opened.swap(0, 1);
-    let _ = wm.open_help(0);
+    let _ = wm.open_help(0, None);
     let help = super::super::HELP_TASK;
     assert_eq!(tasks(&mut wm), ["s2", "s1", help]);
     let _ = wm.turn_to(1);
@@ -245,7 +245,7 @@ fn the_lamp_and_help_find_their_screen_in_a_large_text_size() {
     let right = Screen::new(&output("R", [1920, 0], [1366, 768]), 45);
     let left = Screen::new(&output("L", [0, 0], [1920, 1200]), 45);
     wm.screens = vec![right, left].into();
-    let _ = wm.open_help(0);
+    let _ = wm.open_help(0, Some("R"));
     let [x, _, w, _] = wm.panels[0].window_ref().frame();
     assert!(
         x >= 1920 && x + w <= 1920 + 1366,

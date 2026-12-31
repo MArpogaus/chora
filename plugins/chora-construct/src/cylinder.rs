@@ -265,6 +265,29 @@ impl Cylinder {
         format!("{CARD}{}-{i}", self.name)
     }
 
+    /// The updates that show the cards whose front an eye at `eye` sees,
+    /// with the word on those that are free, and hide the others.
+    pub(crate) fn shown_from(&self, eye: [f64; 2]) -> Vec<Command> {
+        let shows = |id: &str, visible| {
+            let props = PropsUpdate {
+                visible: Some(visible),
+                ..PropsUpdate::default()
+            };
+            update(id, props)
+        };
+        (0..self.seats.len())
+            .flat_map(|i| {
+                let (at, yaw) = self.place(i, BEHIND);
+                let (id, front) = (self.card(i), !space::shows_back(eye, at, yaw));
+                [
+                    shows(&mirror(&id), front),
+                    shows(&word(&id), self.seats[i].is_none()),
+                    shows(&id, front),
+                ]
+            })
+            .collect()
+    }
+
     /// The place of the word on a card, for its size as `look` draws it: in the middle.
     fn word_at(&self, look: &Look<'_>, word: &str) -> PropsUpdate {
         let role = Role::Face(Type::Text, 400);
@@ -574,7 +597,7 @@ impl Construct {
 
     /// The cards of `cylinder` and their mirror images, clear until the
     /// first frame of its fade.
-    fn cylinder_nodes(&self, cylinder: &Cylinder) -> Vec<Command> {
+    pub(crate) fn cylinder_nodes(&self, cylinder: &Cylinder) -> Vec<Command> {
         let look = self.current_look();
         let free = Word::DropHere.text(Language::of_session());
         let nodes = (0..cylinder.seats.len()).flat_map(|i| {
@@ -678,6 +701,12 @@ impl Construct {
             ]
         };
         (0..cylinder.seats.len()).flat_map(place).collect()
+    }
+
+    /// The places of all cards and their mirror images, for another lens.
+    pub(crate) fn cylinder_places(&self) -> Vec<Command> {
+        let places = |c| self.card_places(c);
+        self.cylinders.iter().flat_map(places).collect()
     }
 
     /// Whether a cylinder turns, comes or goes and needs frames.

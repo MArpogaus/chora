@@ -7,9 +7,9 @@ use crate::adopt::follows_buffer;
 
 use super::{
     BTreeMap, ClientError, Command, Construct, Content, FOCUS, FOG, FRONT, InputMode, LOOK, Lens,
-    MIRROR_SCALE, MIRRORS, NAME, NodeKind, PANE_MAX, PANE_MIN, PANES, POSE, Pane, PaneFile,
-    PropsUpdate, RpcError, SKY, SPACE, ToplevelState, Transform, Uniform, WINDOWS, overlay_id,
-    space, unique,
+    MIRROR_SCALE, MIRRORS, NAME, NodeKind, OutputInfo, PANE_MAX, PANE_MIN, PANES, POSE, Pane,
+    PaneFile, PropsUpdate, RpcError, SKY, SPACE, ToplevelState, Transform, Uniform, WINDOWS,
+    overlay_id, space, unique,
 };
 
 /// What the effects of the panes and their mirror images show: the
@@ -300,7 +300,7 @@ impl Construct {
         let to = if on {
             let before = off_the_seat.unwrap_or(size);
             self.full.entry(surface.into()).or_insert(before);
-            [self.lens.w, self.lens.h]
+            self.size_of_its_screen(surface)
         } else {
             (self.full.remove(surface)).unwrap_or(off_the_seat.unwrap_or(size))
         };
@@ -443,7 +443,6 @@ impl Construct {
             return Ok(());
         }
         let [w, h] = output.size.map(f64::from);
-        let [x, y] = output.position.map(f64::from);
         let was = [self.lens.w, self.lens.h];
         self.lens = Lens::new(w, h);
         let root = overlay_id(&output.name);
@@ -481,8 +480,22 @@ impl Construct {
             }
             Some(_) => {}
         }
+        commands.extend(self.sized(output));
+        commands.extend(self.fit_the_output(was));
+        commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
+        self.rt.conn.apply(commands)?;
+        self.draw_modes()?;
+        self.draw_sheet(false)?;
+        self.frame()
+    }
+
+    /// The claim and the sizes of the nodes of the space for the lens, on
+    /// `output`.
+    pub(crate) fn sized(&self, output: &OutputInfo) -> [Command; 5] {
+        let [w, h] = output.size.map(f64::from);
+        let [x, y] = output.position.map(f64::from);
         let claim = (!self.overlay).then_some([x, y, w, h]);
-        commands.extend([
+        [
             update(
                 NAME,
                 PropsUpdate {
@@ -520,12 +533,7 @@ impl Construct {
                     ..PropsUpdate::default()
                 },
             ),
-        ]);
-        commands.extend(self.fit_the_output(was));
-        commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
-        self.rt.conn.apply(commands)?;
-        self.draw_modes()?;
-        self.frame()
+        ]
     }
 
     /// After the output, of the size `was` before, got another one: each
@@ -538,8 +546,11 @@ impl Construct {
         if same(was, now) {
             return Vec::new();
         }
-        for before in self.full.values_mut().filter(|size| same(**size, was)) {
-            *before = now;
+        let rests = &self.rests;
+        for (surface, before) in &mut self.full {
+            if same(*before, was) && rests.screen_with(surface).is_none() {
+                *before = now;
+            }
         }
         let mut commands = Vec::new();
         for i in 0..self.panes.len() {
@@ -551,6 +562,7 @@ impl Construct {
             if let Some(surface) = pane.window().map(str::to_owned)
                 && pane.attached
                 && same(pane.size, was)
+                && self.rests.screen_with(&surface).is_none()
             {
                 commands.push(self.asks_to_fill(&surface, now));
                 self.panes[i].size = now;

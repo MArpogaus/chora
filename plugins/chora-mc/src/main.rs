@@ -63,7 +63,7 @@ use chora_kit::{
 };
 use chora_scene::{
     Command, Easing, Event, MAX_DURATION, NodeKind, OutputInfo, PropsUpdate, ROOT, ShaderEffect,
-    ToplevelState, Transform, Uniform,
+    SurfaceRequest, ToplevelState, Transform, Uniform,
     ipc::{ClientError, ExportMethod, Filter, PressState, Query, RpcError},
 };
 
@@ -282,6 +282,8 @@ pub struct Chat {
     open: bool,
     /// The field of the chat has the keyboard.
     keys: bool,
+    /// The field lost the keyboard while the chat shows.
+    waits: bool,
 }
 
 /// A content alone in a region, and whether the region showed by a
@@ -490,8 +492,9 @@ struct Mc {
     /// The window of the page that gave the settings or the full key list
     /// its keyboard, and gets it back as they close.
     sheet_window: Option<String>,
-    /// Whether the key list drew the plain keys of a page the last time:
-    /// it follows who holds the keyboard on the page of a window.
+    /// Whether the key list drew the plain keys of a page the last time, or
+    /// the head of the open chat its Escape: both follow who holds the
+    /// keyboard on the page of a window.
     keys_plain: std::cell::Cell<bool>,
     /// Whether the HUD host shows the chat in the margin column.
     chat: Chat,
@@ -543,9 +546,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     }
     chora_kit::display::start(&mut mc)?;
     mc.start(methods)?;
-    if let Some(err) = mc.settings.broken().map(str::to_owned) {
-        mc.notice("Settings", &err);
-    }
+    mc.settings.tell(NAME);
     loop {
         let event = mc.rt.conn.next_event()?;
         if let Some((call, err)) = spoofs_voice(&event) {
@@ -784,8 +785,22 @@ impl Plugin for Mc {
                 self.apply(vec![Command::Close { surface: node }])
             }
             Event::SurfaceRequested {
-                surface, request, ..
-            } => self.requested(&surface, request),
+                surface,
+                request: SurfaceRequest::Activate,
+                asked,
+                ..
+            } => {
+                if asked {
+                    self.turn_to(&surface);
+                }
+                Ok(())
+            }
+            Event::SurfaceRequested {
+                surface,
+                request,
+                output,
+                ..
+            } => self.requested(&surface, request, output.as_deref()),
             Event::SurfaceChanged {
                 surface,
                 size,
@@ -1866,6 +1881,7 @@ mod tests {
         mc.chat = crate::Chat {
             open: true,
             keys: true,
+            waits: false,
         };
         assert_eq!(mc.keyboard_to("agenda", None).len(), 0);
         mc.chat = crate::Chat::default();

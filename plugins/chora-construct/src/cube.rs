@@ -11,6 +11,7 @@ mod aside;
 mod construct;
 mod hand;
 mod lay;
+mod picture;
 mod role;
 mod start;
 
@@ -133,6 +134,9 @@ pub(crate) struct Host {
     view: View,
     far: f64,
     stand: f64,
+    /// The person stepped in and no window of the face got the keyboard:
+    /// its look takes it at the end of the flight.
+    pub(crate) owes_keys: bool,
     step: Option<Turn>,
     /// The pose that shows the front face at 1:1, and the window that
     /// had the keyboard before the step back.
@@ -1572,6 +1576,7 @@ mod tests {
             view: View::default(),
             far: STAND * 832.0,
             stand: 0.0,
+            owes_keys: false,
             step: None,
             home: Pose::default(),
             opened: None,

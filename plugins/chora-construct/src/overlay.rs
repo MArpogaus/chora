@@ -380,6 +380,7 @@ impl Construct {
             }
             self.help_now = crate::config::Now {
                 window,
+                screens: self.rests.screens(),
                 gone: crate::config::Now::gone(&self.connected_clients()?),
                 ..crate::config::Now::default()
             };
@@ -523,7 +524,7 @@ impl Construct {
     }
 
     /// The sheet that shows made anew.
-    fn draw_sheet(&mut self, fresh: bool) -> Result<(), ClientError> {
+    pub(crate) fn draw_sheet(&mut self, fresh: bool) -> Result<(), ClientError> {
         if self.rows.is_some() {
             return self.draw_card(fresh);
         }

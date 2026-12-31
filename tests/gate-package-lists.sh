@@ -2,7 +2,8 @@
 # Fails when a path that dist/build-arch.sh expects in the Arch package has
 # no install rule in dist/arch/PKGBUILD, or when a path under
 # /usr/share/chora/ has no asset in crates/chora/Cargo.toml, or when one
-# package has a program that the other lacks. It builds nothing, so a
+# package has a program that the other lacks, or when the RPM leaves
+# a folder that only chora uses behind after a removal. It builds nothing, so a
 # missing install rule shows before the package job.
 #
 # Usage: tests/gate-package-lists.sh
@@ -55,6 +56,14 @@ while read -r path; do
             ;;
     esac
 done < <(expected_paths)
+
+cleaned=$(sed -n '/^post_uninstall_script/,/^"""$/p' crates/chora/Cargo.toml)
+while read -r folder; do
+    if ! grep -qwF -- "$folder" <<<"$cleaned"; then
+        echo "FAIL Cargo.toml: the RPM leaves $folder behind"
+        failed=1
+    fi
+done < <(sed -nE 's#.*dest = "((/[a-z]+)+/(chora|ModernXP))/.*#\1#p' crates/chora/Cargo.toml | sort -u)
 
 [ "$failed" = 0 ] && echo "ok   every expected path has its install rules"
 exit "$failed"

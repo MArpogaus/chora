@@ -378,13 +378,14 @@ mod tests {
     /// Every key that xp handles, with the action that the default
     /// `bindings` give it (F2). A key of a
     /// `System` action has the same spelling as in every other look.
-    const HANDLED: [(&str, &str); 29] = [
+    const HANDLED: [(&str, &str); 30] = [
         ("Super+Super_L", r#""tap""#),
         ("Super+Super_R", r#""tap""#),
         ("Ctrl+Escape", r#""start""#),
         ("Super+d", r#""desktop""#),
         ("Super+space", r#""launcher""#),
         ("Super+F1", r#""keys""#),
+        ("Super+question", r#""keys""#),
         ("Super+slash", r#""keys""#),
         ("Super+comma", r#""settings""#),
         ("Super+Shift+Escape", r#""lock""#),

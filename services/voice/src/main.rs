@@ -458,8 +458,14 @@ impl Agent {
     fn input(&mut self, input: &Input) {
         match input {
             Input::Frame(frame) => {
+                let silence = [0; FRAME];
+                let samples = if self.core.mic_off() {
+                    &silence[..]
+                } else {
+                    &frame.samples
+                };
                 if let Some(r) = &mut self.recorder
-                    && let Err(e) = r.mic(&frame.samples)
+                    && let Err(e) = r.mic(samples)
                 {
                     log::error(&format!("record: {e}; recording stops"));
                     self.recorder = None;
@@ -709,13 +715,22 @@ impl Agent {
         self.reply = Some((speech, stop, inject));
     }
 
-    /// A prompt for a sub-agent said to it by name; none cancels.
+    /// A prompt for a sub-agent said to it by name; none cancels. The agent
+    /// says so when the sub-agent is gone.
     fn to_agent(&self, name: &str, text: Option<&str>) {
         let Some(agents) = &self.agents else { return };
-        log::info(&match text {
+        let answer = match text {
             Some(text) => agents.prompt(name, text),
             None => agents.cancel(name),
-        });
+        };
+        log::info(&answer);
+        if answer.starts_with("error") {
+            let ended = &self.core.config().phrases.agent_ended;
+            let text = ended.replace("{name}", &agents::title(name));
+            let voice = String::new();
+            let said = agents::Event::Said { voice, text };
+            let _ = self.tx.send(Input::Agent(said));
+        }
     }
 
     fn stop_code(&self) {
@@ -1011,6 +1026,53 @@ mod tests {
         assert_eq!(told(Some(true)), [true], "nobody heard of the mute");
         assert_eq!(told(Some(true)).len(), 0, "nothing changed");
         assert_eq!(told(Some(false)), [false]);
+    }
+
+    /// Words to a helper whose process has ended went nowhere without a
+    /// sign: the agent says that it is gone.
+    #[test]
+    fn words_to_a_helper_that_is_gone_are_answered() {
+        let (mut run, _llm) = agent();
+        let data = chora_kit::testing::TempDir::new("chora-voice-gone");
+        let tx = run.agent.tx.clone();
+        let agents = agents::Agents::new(&Config::default(), data.to_path_buf(), tx);
+        run.agent.agents = Some(agents);
+        let (name, text) = ("coder".to_owned(), "do this".to_owned());
+        let prompt = Effect::AgentPrompt { name, text };
+        run.agent.effect(prompt).unwrap();
+        let said = run.rx.try_iter().find_map(|input| match input {
+            Input::Agent(agents::Event::Said { text, .. }) => Some(text),
+            _ => None,
+        });
+        assert_eq!(said.as_deref(), Some("Coder has ended."));
+    }
+
+    /// A recording for replay holds nothing that was said while the mic was
+    /// muted, and keeps its time: silence stands there.
+    #[test]
+    fn a_recording_holds_silence_while_the_mic_is_muted() {
+        let (mut run, _llm) = agent();
+        let root = chora_kit::testing::TempDir::new("chora-voice-muted-record");
+        let recorder = Recorder::start(&root).unwrap();
+        let file = recorder.dir().join("mic.wav");
+        run.agent.recorder = Some(recorder);
+        let mut frame = |mic| {
+            let (reply, _state) = mpsc::channel();
+            let mic = Some(mic);
+            let speaker = None;
+            run.step(Input::Call(Call::Mute { mic, speaker }, reply));
+            run.step(Input::Frame(Frame {
+                samples: vec![7; FRAME],
+                prob: 0.0,
+            }));
+        };
+        frame(false);
+        frame(true);
+        frame(false);
+        run.agent.recorder = None;
+        let (_, samples) = pcm::read_wav(&file).unwrap();
+        let heard: Vec<i16> = samples.chunks(FRAME).map(|frame| frame[0]).collect();
+        assert_eq!(heard, [7, 0, 7]);
     }
 
     /// Without a HUD plugin the dot is the only sign: with a muted mic it

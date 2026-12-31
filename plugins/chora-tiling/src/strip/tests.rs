@@ -415,6 +415,52 @@ fn a_double_click_on_a_close_button_closes_one_window() {
     assert_eq!(press(&mut tiling, "s0"), ["s1", "s0"]);
 }
 
+/// The press on the clear area of the second screen named its place there,
+/// and the window at the same place of the first one took the keyboard.
+#[test]
+fn a_press_beside_a_panel_of_the_second_screen_stays_there() {
+    for panel in [
+        "tiling-settings-scrim",
+        "tiling-keys-scrim",
+        "picker-scrim-Y-77",
+    ] {
+        let (mut tiling, _methods) = with_two_tiles(&format!("strip-second-{panel}"));
+        second_screen(&mut tiling, Some("s2"));
+        for slot in tiling.wm.arrange() {
+            tiling.wm.set_size(&slot.id, slot.size.expect("a tile"));
+        }
+        tiling.relayout().unwrap();
+        match panel {
+            "tiling-settings-scrim" => tiling.toggle_card().unwrap(),
+            "tiling-keys-scrim" => tiling.toggle_keys().unwrap(),
+            _ => {}
+        }
+        let event = json!({"event": "pointer.pressed", "node": panel, "button": 272,
+            "position": [300.0, 400.0], "local": [300.0, 400.0]});
+        tiling
+            .event(serde_json::from_value(event).unwrap())
+            .unwrap();
+        assert_eq!(tiling.focus.surface.as_deref(), Some("s2"), "{panel}");
+    }
+}
+
+/// A menu is left by a press on the screen of another look, too.
+#[test]
+fn a_press_on_a_screen_that_is_not_of_tiling_focuses_no_window_of_it() {
+    let (mut tiling, _methods) = with_two_tiles("strip-foreign");
+    for slot in tiling.wm.arrange() {
+        tiling.wm.set_size(&slot.id, slot.size.expect("a tile"));
+    }
+    tiling.wm.focus("s0");
+    tiling.relayout().unwrap();
+    let event = json!({"event": "pointer.pressed", "node": "picker-scrim-Z-77",
+        "button": 272, "position": [300.0, 400.0], "local": [300.0, 400.0]});
+    tiling
+        .event(serde_json::from_value(event).unwrap())
+        .unwrap();
+    assert_eq!(tiling.wm.focused(), Some("s0"));
+}
+
 /// A click beside a panel or a list closes it and is a click into the
 /// window that it hits: what the person types next goes there.
 #[test]
@@ -422,7 +468,7 @@ fn a_press_beside_an_open_panel_gives_the_window_under_it_the_keyboard() {
     for panel in [
         "tiling-settings-scrim",
         "tiling-keys-scrim",
-        "picker-scrim-X",
+        "picker-scrim-X-77",
     ] {
         let (mut tiling, _methods) = with_two_tiles(&format!("strip-beside-{panel}"));
         for slot in tiling.wm.arrange() {
@@ -438,7 +484,7 @@ fn a_press_beside_an_open_panel_gives_the_window_under_it_the_keyboard() {
             _ => {}
         }
         let event = json!({"event": "pointer.pressed", "node": panel, "button": 272,
-            "position": [300.0, 400.0], "local": [200.0, 350.0], "output": "X"});
+            "position": [200.0, 350.0], "local": [200.0, 350.0]});
         tiling
             .event(serde_json::from_value(event).unwrap())
             .unwrap();

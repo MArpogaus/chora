@@ -456,6 +456,7 @@ fn turned_under_the_chat(dir: &str, page: &str) -> (Mc, FakeCore) {
     mc.chat = crate::Chat {
         open: true,
         keys: true,
+        waits: false,
     };
     mc.show(page, true).unwrap();
     let focused = mc.rt.conn.focused_surface().unwrap().map(|node| node.id);
@@ -491,6 +492,42 @@ fn give_takes_the_window_in_sight_and_never_a_hidden_one() {
         assert_eq!(to("s1"), None, "{page}: the hidden window stays");
         assert_eq!(to("s2").is_some(), want.is_some(), "{page}");
     }
+}
+
+/// A person who clicked a program while the chat was open gives it Escape
+/// too, but the head of the chat still named that key for its end.
+#[test]
+fn the_head_of_the_chat_names_escape_while_it_closes_the_chat() {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, "chat-escape", [1280, 800]);
+    mc.show("agenda", true).unwrap();
+    surface(&core.model(), "s1");
+    mc.event(created("s1", None)).unwrap();
+    let told = |event: &str, data| chora_scene::Event::Emitted {
+        event: event.into(),
+        client: "assistant".into(),
+        data,
+    };
+    let output = serde_json::json!({"open": true, "output": "test"});
+    mc.event(told("assistant.chat", output)).unwrap();
+    let head = |mc: &Mc| {
+        let page = mc.current.clone().unwrap();
+        let items = mc.items(&page).into_values().flat_map(|(items, _)| items);
+        let mut close = items.filter(|item| item.id.ends_with("-chat-close"));
+        close.next().and_then(|item| item.props.text).unwrap()
+    };
+    let mut keys = |on: bool| {
+        let data = serde_json::json!({ "on": on });
+        mc.event(told("assistant.chat.keyboard", data)).unwrap();
+        let drawn = mc.keys_plain.get();
+        (head(&mc), drawn)
+    };
+    assert_eq!(keys(true), ("Esc  Close".into(), true));
+    assert_eq!(keys(false), ("Close".into(), false), "the program has it");
+    assert_eq!(keys(true), ("Esc  Close".into(), true));
+    mc.focus.to_node(Some(mc.page_node("probe")));
+    mc.chat.waits = true;
+    assert_eq!(head(&mc), "Esc  Close", "a click on the page");
 }
 
 /// A page that leaves fades out over the one that comes and still has the

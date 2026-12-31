@@ -2,7 +2,8 @@
 # The lock of every look that needs no key: swayidle runs `power.sh lock`
 # after 5 minutes without input, before the machine sleeps and on
 # `loginctl lock-session`. -w holds the sleep back until the screen is
-# locked. Without swayidle or swaylock a notice says at the start that
+# locked. -C keeps out ~/.config/swayidle/config, which has the times of
+# another desktop. Without swayidle or swaylock a notice says at the start that
 # nothing locks; while chora-notify does not answer yet the script fails, and
 # its unit starts it again. German with a German locale.
 # Usage: sh idle.sh
@@ -21,4 +22,4 @@ for program in swayidle $locker; do
     }
 done
 lock="sh '$shared/power.sh' lock"
-exec swayidle -w timeout 300 "$lock" before-sleep "$lock" lock "$lock"
+exec swayidle -C /dev/null -w timeout 300 "$lock" before-sleep "$lock" lock "$lock"

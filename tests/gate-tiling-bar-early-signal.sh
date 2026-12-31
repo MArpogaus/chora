@@ -4,7 +4,7 @@
 # fullscreen window) does not end a waybar that has not yet installed its
 # handlers. A stand-in for waybar installs them only after 1.5 s; the
 # signals arrive at once, and the stand-in must still be alive and
-# answer a signal that arrives after the handlers. When an output comes, the
+# answer a signal that arrives after the handlers. When an output comes and tiling tells it (SIGUSR1), the
 # panel starts waybar again: waybar.pid never names the waybar that ended, so
 # no signal goes to a stranger and nobody takes the panel for dead.
 #
@@ -69,6 +69,7 @@ ok "waybar survives signals before its handlers and answers after them"
 
 touch "$FAKE_OUTPUTS.slow"
 echo '[{"name":"X"},{"name":"Y"}]' >"$FAKE_OUTPUTS"
+kill -s USR1 "$(cat "$panel_pids/panel.pid")"
 waybar_ended() { ! kill -0 "$waybar_pid" 2>/dev/null; }
 until_ok waybar_ended 20 || fail "the panel does not start waybar again for a new output"
 [ "$(cat "$panel_pids/waybar.pid" 2>/dev/null)" != "$waybar_pid" ] || fail "waybar.pid names the waybar that ended"

@@ -308,6 +308,53 @@ impl Mc {
         Ok(())
     }
 
+    /// The page of a window of mc.
+    fn page_with(&self, surface: &str) -> Option<String> {
+        let page = self.windows.iter().find(|(_, s)| *s == surface);
+        page.map(|(name, _)| name.clone())
+    }
+
+    /// The person asked for a window that is open already, as with a link
+    /// that they clicked in another program: mc turns to its page, but not
+    /// while they hold a window.
+    pub(crate) fn turn_to(&mut self, surface: &str) {
+        let Some(page) = self.page_with(surface).filter(|_| self.dragged.is_none()) else {
+            return;
+        };
+        self.chat.keys = false;
+        if let Err(err) = self.show(&page, true) {
+            crate::log::log_warn!("{page}: {}", err.message);
+        }
+    }
+
+    /// The page of the window in use goes to the screen that it names for
+    /// its full screen, when that is one of mc and the screen that it leaves
+    /// has another page to show, which starts no program.
+    pub(crate) fn goes_to(&mut self, surface: &str, output: Option<&str>) {
+        let screen = output.filter(|name| self.screens().any(|(o, _)| o.name == *name));
+        let sent = self.focus.surface.as_deref() == Some(surface);
+        let used = sent && !self.focus.lost_to_other(NAME);
+        let page = self.page_with(surface).filter(|_| used);
+        let from = page.as_ref().and_then(|page| self.screen_of(page));
+        let (Some(page), Some(from), Some(screen)) = (page, from, screen) else {
+            return;
+        };
+        if from == screen {
+            return;
+        }
+        let left = self.on(&from, |mc| {
+            let next = mc.free_page().filter(|next| !mc.starts_program(next));
+            next.map(|next| mc.show(&next, false))
+        });
+        let Some(left) = left else {
+            return;
+        };
+        self.take_screen(screen);
+        if let Err(err) = left.and_then(|()| self.show(&page, true)) {
+            crate::log::log_warn!("{page} on {screen}: {}", err.message);
+        }
+    }
+
     /// The first page of the order that can show on the screen at hand and
     /// starts no program, else the first that can.
     pub(crate) fn free_page(&self) -> Option<String> {

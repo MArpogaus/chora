@@ -1535,6 +1535,27 @@ mod tests {
         }
     }
 
+    /// A look took its margin along to another screen: the figure stayed on
+    /// the page of the first one, where nothing leaves it room.
+    #[test]
+    fn the_figure_goes_along_with_the_place_of_the_look() {
+        let screen = |name: &str, x: i32| {
+            serde_json::json!({"name": name, "position": [x, 0], "size": [1920, 1080], "scale": 1.0,
+                "camera": {}, "work_area": [x, 0, 1920, 1080]})
+        };
+        let screens = [screen("DP-2", 1920), screen("DP-1", 0)];
+        let (mut agent, _dirs, _core) = on_outputs("figure-place", true, &screens);
+        keep_a_slot(&mut agent, "mc");
+        let now = Instant::now();
+        agent.evaluate(now).unwrap();
+        for (place, figure) in [("DP-2", "DP-2"), ("DP-1", "DP-1")] {
+            let line = serde_json::json!({"output": place, "rect": [60, 60, 700, 500]});
+            agent.slot_event("mc.line.slot", "mc", &line).unwrap();
+            agent.evaluate(now).unwrap();
+            assert_eq!(agent.switcher.applied().output, figure);
+        }
+    }
+
     /// On a busy host mc named the box after half a second: the card stood
     /// over the page and jumped into the margin (film of 12-24). A client
     /// that keeps a place on the page gets the time, until it leaves.

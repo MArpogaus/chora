@@ -93,6 +93,9 @@ pub struct Focus {
     node: Option<String>,
     /// The surface that the core focuses, as it told or the look sent.
     core: Option<String>,
+    /// The surface that the core focuses, only as it told: it refuses a
+    /// window that ends at that moment and keeps the one before.
+    told: Option<String>,
     /// The node that took the keyboard, as `focus.node` told, unless it is
     /// the own node of `node`: the focused surface stays, but no window has
     /// the keys meanwhile.
@@ -116,6 +119,7 @@ impl Focus {
         }
         if let Event::SurfaceDestroyed { surface } = event {
             self.core.take_if(|core| core == surface);
+            self.told.take_if(|told| told == surface);
             return None;
         }
         let surface = changed(event)?;
@@ -140,7 +144,7 @@ impl Focus {
     /// answers. A `focus.node` without a node does not tell: a layer
     /// surface that takes the keyboard exclusively, as a picker, leaves
     /// the node focused under it, and the core tells it again when the
-    /// layer goes (I3, tiling-focus r4); a lock, a click on a layer
+    /// layer goes (I3, tiling-focus r4), as with a lock; a click on a layer
     /// surface or a node of another client end it. A failed query keeps
     /// the node and is reported once.
     pub fn refresh_node(&mut self, conn: &mut Conn, name: &str) {
@@ -183,6 +187,7 @@ impl Focus {
     /// focus of a node.
     pub fn moved(&mut self, surface: Option<&str>) {
         self.core = surface.map(String::from);
+        self.told.clone_from(&self.core);
         let Some(surface) = surface else {
             return;
         };
@@ -197,6 +202,7 @@ impl Focus {
             self.lose();
             self.surface = None;
             self.core = None;
+            self.told = None;
         }
     }
 
@@ -228,10 +234,13 @@ impl Focus {
 
     /// Whether a transaction sends the focus `focus`. An empty focus only
     /// drops a window that the look sent: a look that joins beside the
-    /// focused window of another look leaves it the keys (D119, sh-42).
+    /// focused window of another look leaves it the keys (D119, sh-42). It
+    /// also drops the window that the core kept, when the last one that the
+    /// look sent went before the core took it.
     #[must_use]
     pub fn sends(&self, focus: Option<&str>) -> bool {
-        let drops_nothing = focus.is_none() && self.surface.is_none();
+        let kept = !self.sent && self.told.is_some();
+        let drops_nothing = focus.is_none() && self.surface.is_none() && !kept;
         !self.lost && !drops_nothing && (!self.sent || self.surface.as_deref() != focus)
     }
 

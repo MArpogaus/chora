@@ -3,6 +3,8 @@
 //! ahead, or under the pointer, has its name in full strength, the others
 //! a quieter one. The setting `labels` hides them.
 
+mod resting;
+
 use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
@@ -181,6 +183,7 @@ impl Construct {
                 let commands = self.label_commands();
                 self.rt.conn.try_apply(commands)?;
             }
+            self.draw_rests()?;
         }
         self.list_follows()
     }

@@ -474,7 +474,8 @@ impl Construct {
         let Some(size) = follows_buffer(self.panes[i].size, size) else {
             return Ok(());
         };
-        let most = [size[0].min(self.lens.w), size[1].min(self.lens.h)];
+        let [wide, high] = self.size_of_its_screen(surface);
+        let most = [size[0].min(wide), size[1].min(high)];
         if follows_buffer(most, size).is_some() && self.loose.remove(surface) {
             return self.size_pane(i, most);
         }
@@ -500,7 +501,8 @@ impl Construct {
     /// Removes the pane of a window; the camera in it, or on the way into
     /// it, goes back, and the keyboard to the walk when `walk` is set and
     /// nobody types into the chat. After a dialog the camera goes back into
-    /// the window that opened it. A window given away leaves the keyboard to
+    /// the window that opened it, unless another screen has that in full
+    /// view. A window given away leaves the keyboard to
     /// its new owner.
     pub(crate) fn forget_with(&mut self, surface: &str, walk: bool) -> Result<(), ClientError> {
         let Some(i) = (self.panes.iter()).position(|p| p.window() == Some(surface)) else {
@@ -517,6 +519,7 @@ impl Construct {
         self.rt.conn.apply(pane.remove().into())?;
         let opener = (self.dialogs.remove(surface))
             .filter(|_| walk && !self.chat_types && self.inside().as_deref() == Some(surface))
+            .filter(|opener| self.rests.screen_with(opener).is_none())
             .and_then(|opener| self.panes.iter().position(|p| p.window() == Some(&opener)));
         if let Some(i) = opener {
             return self.fly_in(i);

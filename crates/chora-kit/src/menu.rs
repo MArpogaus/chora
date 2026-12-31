@@ -172,7 +172,7 @@ pub fn or_launch(program: &str, look: impl FnOnce() -> ExitCode) -> ExitCode {
         return ExitCode::from(2);
     };
     let terminal = terminal.unwrap_or_else(|| crate::system::load().terminal("foot"));
-    crate::launcher::run(&fuzzel, &terminal, None);
+    crate::launcher::run(&crate::launcher::counting(fuzzel), &terminal, None);
     ExitCode::SUCCESS
 }
 

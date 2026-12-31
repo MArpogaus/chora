@@ -679,6 +679,20 @@ impl Agent {
         Ok(())
     }
 
+    /// The look took its place for the HUD from the screen `before` to
+    /// another one: a HUD that stood on that screen goes along, but not from
+    /// an open chat or a question.
+    pub fn go_with_the_place(&mut self, before: Option<String>) {
+        let stood = before.is_some_and(|output| self.switcher.applied().output == output);
+        if let Some((_, output, _)) = &self.line_slot
+            && stood
+            && !self.chat.is_open()
+            && self.card.is_none()
+        {
+            self.switcher.go_to(output, chora_kit::clock::now());
+        }
+    }
+
     /// The place of the focus: the focused window and the claims of the
     /// window managers.
     fn read_place(&mut self) -> Result<Place, ClientError> {

@@ -148,6 +148,7 @@ impl Construct {
             Some(Action::Look(Own::Cube)) => self.cube_key(),
             Some(Action::Look(Own::Cylinder)) => self.cylinder_key(),
             Some(Action::Look(Own::Labels)) => self.labels_key(),
+            Some(Action::Look(own)) if own.is_of_screens() => return self.screen_key(own),
             Some(Action::Look(Own::Overview)) => return self.toggle_overview(),
             Some(Action::Look(own @ (Own::Forward | Own::Back | Own::Left | Own::Right))) => {
                 self.stride_press(key, own);
@@ -341,6 +342,12 @@ impl Construct {
             }
             Event::SurfaceRequested {
                 surface,
+                request: SurfaceRequest::Activate,
+                asked: true,
+                ..
+            } => self.asked_for(&surface),
+            Event::SurfaceRequested {
+                surface,
                 request: request @ (SurfaceRequest::Fullscreen | SurfaceRequest::Unfullscreen),
                 ..
             } => self.full_screen(&surface, request == SurfaceRequest::Fullscreen),
@@ -370,6 +377,7 @@ impl Construct {
             }
             _ => return Ok(()),
         };
+        self.client_comes(name, matches!(event, Event::ClientConnected { .. }))?;
         if *name != self.face_manager() {
             return Ok(());
         }
@@ -417,7 +425,8 @@ impl Construct {
         if let Some(done) = self.plane_drag(&event) {
             return done;
         }
-        if self.start_input(&event)?
+        if self.rest_input(&event)?
+            || self.start_input(&event)?
             || self.door_input(&event)?
             || self.hint_input(&event)?
             || self.sheet_volume(&event)?
@@ -448,6 +457,7 @@ impl Construct {
                     Some(Grab::Own(own @ (Own::NextWindow | Own::PreviousWindow))) => {
                         self.switch_by(own)
                     }
+                    Some(Grab::Own(own)) if own.is_of_screens() => self.screen_key(own),
                     Some(Grab::Own(Own::Cylinder)) => {
                         self.cylinder_key();
                         Ok(())
@@ -551,7 +561,8 @@ impl Construct {
 
     /// The pane whose shader node of its source is `node`.
     pub(crate) fn texture_pane(&self, node: &str) -> Option<usize> {
-        (self.panes.iter()).position(|p| p.texture().as_deref() == Some(node))
+        let texture = |p: &crate::Pane| p.texture().as_deref() == Some(node);
+        (self.panes.iter().position(texture)).or_else(|| self.held_pane(node))
     }
 
     /// A press on the space or on a pane that shows a node texture, at a

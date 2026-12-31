@@ -95,6 +95,20 @@ impl Tiling {
         }
     }
 
+    /// The frame of a window that was there before a restart. One without its
+    /// window goes: it was fading out, with its clip hidden, and a window
+    /// that comes back would stay out of sight in it.
+    pub(super) fn keep_frame(&mut self, surface: Option<&str>, windows: &[(String, String)]) {
+        let Some(surface) = surface.map(str::to_owned) else {
+            return;
+        };
+        if windows.iter().any(|(id, _)| *id == surface) {
+            self.groups.insert(surface);
+        } else {
+            self.leaving.insert(surface, chora_kit::clock::now());
+        }
+    }
+
     /// Gives a new window the style of the settings. A shader that fails
     /// only logs, and the window stays.
     pub(super) fn style(&mut self, surface: &str) -> Result<(), ClientError> {
@@ -130,6 +144,7 @@ impl Tiling {
 
     fn place_windows(&mut self, now: std::time::Instant) -> Result<(), ClientError> {
         self.wm.end_covered();
+        self.wm.make_room();
         self.wm.answer_urgent();
         let placements = self.wm.arrange();
         let mut commands = self.cover(&placements, now);

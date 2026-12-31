@@ -21,11 +21,6 @@ use resvg::{
     },
 };
 
-use skrifa::{
-    FontRef, MetadataProvider as _,
-    instance::{LocationRef, Size},
-};
-
 /// The family name that stands for the sans-serif family of the system.
 pub const SANS_SERIF: &str = "sans-serif";
 
@@ -205,10 +200,6 @@ pub struct Run {
     pub fg: [u8; 4],
 }
 
-/// The stroke that makes the plain outlines of a bold face bold, as a part
-/// of the font size: the stems of XP's Tahoma are twice as wide in bold.
-const THIN_BOLD: f64 = 0.08;
-
 /// The look of one font.
 struct Spec {
     family: String,
@@ -216,10 +207,9 @@ struct Spec {
     bold: bool,
     /// The family has no bold face, so a thin stroke thickens the glyphs.
     faux_bold: bool,
-    /// The outlines of the bold face are as thin as those of the plain one,
-    /// as in the free Tahoma, where only its pixel pictures are bold: a
-    /// stroke thickens the glyphs above scale 1.
-    thin_bold: bool,
+    /// The outlines of the bold face are those of the plain one: it is bold
+    /// only in its pixel pictures, and above scale 1 takes the stroke too.
+    plain_outlines: bool,
     slant: Slant,
 }
 
@@ -245,7 +235,7 @@ impl Spec {
             size,
             bold,
             faux_bold: bold && !has_bold(db, family),
-            thin_bold: bold && has_bold(db, family) && !is_bolder(db, family),
+            plain_outlines: bold && has_bold(db, family) && plain_outlines(db, family),
             slant,
         }
     }
@@ -279,8 +269,8 @@ pub struct Fonts {
     strikes: Vec<Option<Strike>>,
     /// Whether text is drawn now from [`Self::strikes`].
     hard: bool,
-    /// Whether text is drawn now for a scale above 1.
-    large: bool,
+    /// Whether text is drawn larger than its size.
+    enlarged: bool,
 }
 
 impl Fonts {
@@ -364,7 +354,7 @@ impl Fonts {
             host_only: true,
             strikes: Vec::new(),
             hard: false,
-            large: false,
+            enlarged: false,
         }
     }
 
@@ -379,8 +369,8 @@ impl Fonts {
 
     /// Takes the scale that text is drawn at.
     pub(crate) fn set_scale(&mut self, scale: f64) {
-        self.large = scale > 1.0 + 1e-9;
         self.hard = (scale - 1.0).abs() < 1e-9 && !self.strikes.is_empty();
+        self.enlarged = scale > 1.0 + 1e-9;
     }
 
     /// The pixels of a line in a font with pictures for each character.
@@ -597,16 +587,10 @@ impl Fonts {
                 "normal"
             },
         );
-        if spec.faux_bold {
+        if spec.faux_bold || spec.plain_outlines && self.enlarged {
             let _ = write!(
                 out,
                 r#" stroke="{fill}" stroke-opacity="{alpha:.3}" stroke-width="0.6" stroke-linejoin="round""#
-            );
-        } else if spec.thin_bold && self.large {
-            let _ = write!(
-                out,
-                r#" stroke="{fill}" stroke-opacity="{alpha:.3}" stroke-width="{:.2}" stroke-linejoin="round""#,
-                size * THIN_BOLD
             );
         }
         let _ = write!(out, ">{}</text>", escape(line));
@@ -739,29 +723,25 @@ fn has_bold(db: &Database, name: &str) -> bool {
     .is_some_and(|face| face.weight.0 >= 600)
 }
 
-/// Whether the stem of an `l` is wider in the bold face of a family than in
-/// its plain one; so it counts for a family with one of the two alone.
-fn is_bolder(db: &Database, name: &str) -> bool {
-    let face = |weight: Weight| {
+/// Whether the bold face of a family has the outlines of its plain one, as
+/// the free Tahoma of the theme.
+fn plain_outlines(db: &Database, name: &str) -> bool {
+    let face = |weight| {
         db.query(&Query {
             families: &[family(name)],
             weight,
             ..Query::default()
         })
     };
-    let stem = |id| {
-        db.with_face_data(id, |data, index| {
-            let font = FontRef::from_index(data, index).ok()?;
-            let glyph = font.charmap().map('l')?;
-            let metrics = font.glyph_metrics(Size::unscaled(), LocationRef::default());
-            let bounds = metrics.bounds(glyph)?;
-            Some(bounds.x_max - bounds.x_min)
+    let bounds = |face| {
+        db.with_face_data(face, |data, index| {
+            crate::pixels::bounds(data, index, "Hnos")
         })?
     };
-    let faces = face(Weight::NORMAL).zip(face(Weight::BOLD));
-    (faces.filter(|(plain, bold)| plain != bold))
-        .and_then(|(plain, bold)| stem(plain).zip(stem(bold)))
-        .is_none_or(|(plain, bold)| bold > 1.2 * plain)
+    let (Some(bold), Some(plain)) = (face(Weight::BOLD), face(Weight::NORMAL)) else {
+        return false;
+    };
+    bold != plain && bounds(bold).is_some_and(|bold| bounds(plain) == Some(bold))
 }
 
 /// Whether a family has an italic face.
@@ -878,6 +858,32 @@ mod tests {
         assert!(pixmap.pixels().iter().any(|p| p.alpha() > 0));
     }
 
+    /// The names of the Start menu were not bold above scale 1: the bold
+    /// Tahoma of the theme is so only in its pictures for scale 1. There
+    /// its text stays as it is.
+    #[test]
+    fn bold_text_is_bold_at_every_scale() {
+        let mut fonts = tahoma();
+        assert!(fonts.spec(Font::UiBold).plain_outlines);
+        let franklin = Spec::new(&plain_tahoma(), "Libre Franklin", 17, true, false);
+        assert!(!franklin.plain_outlines, "a real bold face");
+        let ink = |fonts: &Fonts, font| {
+            let mut pixmap = resvg::tiny_skia::Pixmap::new(240, 60).expect("a pixmap");
+            let text = Text::new("My Computer", font, [0, 0, 0, 255], [0, 0, 120, 20]);
+            fonts
+                .draw(&text, Transform::from_scale(2.0, 2.0), &mut pixmap.as_mut())
+                .expect("it parses");
+            let ink = pixmap.pixels().iter().map(|p| u32::from(p.alpha()));
+            ink.sum::<u32>()
+        };
+        let thin = ink(&fonts, Font::UiBold);
+        fonts.set_scale(1.5);
+        let (bold, plain) = (ink(&fonts, Font::UiBold), ink(&fonts, Font::Ui));
+        assert!(bold * 10 > plain * 13, "{bold} against {plain}");
+        fonts.set_scale(1.0);
+        assert_eq!(ink(&fonts, Font::UiBold), thin, "scale 1 is as it was");
+    }
+
     fn tahoma() -> Fonts {
         let mut db = Database::new();
         db.load_fonts_dir(theme_fonts());
@@ -948,27 +954,6 @@ mod tests {
         assert!(smooth(rows(&fonts, "Start", Font::Start, [60, 20])));
         fonts.set_scale(1.25);
         assert!(smooth(rows(&fonts, "Start", Font::Ui, [60, 20])));
-    }
-
-    /// Bold text was as thin as plain text above scale 1.
-    #[test]
-    fn bold_text_is_bold_at_each_scale() {
-        let mut fonts = hard_tahoma();
-        assert!(fonts.spec(Font::UiBold).thin_bold && !fonts.spec(Font::Start).thin_bold);
-        fonts.set_scale(1.5);
-        let ink = |font: Font| {
-            let mut pixmap = resvg::tiny_skia::Pixmap::new(90, 30).expect("a pixmap");
-            let text = Text::new("Terminal", font, [0, 0, 0, 255], [0, 0, 60, 20]);
-            let scaled = Transform::from_scale(1.5, 1.5);
-            (fonts.draw(&text, scaled, &mut pixmap.as_mut())).expect("it parses");
-            pixmap
-                .pixels()
-                .iter()
-                .map(|p| u32::from(p.alpha()))
-                .sum::<u32>()
-        };
-        let (plain, bold) = (ink(Font::Ui), ink(Font::UiBold));
-        assert!(2 * bold > 3 * plain, "{bold} after {plain}");
     }
 
     /// A place that is measured before a change of the scale holds the

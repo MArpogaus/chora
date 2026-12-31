@@ -121,13 +121,13 @@ change it there, not here.
     weight 500, the words in `muted`, both in the style `margin`, on the
     baseline grid. It shows until the user hides the column with
     `Super+n`; then `Show column` stands in the footer and a click brings
-    it back. `Super+F1` shows all keys in its place. The list is on
-    `Super+F1`, not on `F1`, because a plain F1 belongs to a program in a
+    it back. `Super+?` shows all keys in its place. The list is on
+    `Super+?`, not on `F1`, because a plain F1 belongs to a program in a
     scene and needs the grant `input.grab-any`.
     The full list goes by task, in the words of the six rows. It names
     the lock, the power menu, the screenshot and the volume keys too,
     and the give keys in one row, `Super+Alt+1-4`;
-    `Super+slash` is a silent alias of `Super+F1`. A key is spelled one
+    `Super+F1` and `Super+slash` are silent aliases of `Super+?`. A key is spelled one
     way on every page and in the list: a letter in capital, `Super+A`.
     While the full list
     shows, the column holds only the state line above it, so that the

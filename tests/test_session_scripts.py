@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The scripts of a session: the lock, the log out, the next login and its view.
+"""The scripts of a session: the lock, the password, the log out, the next login
+and its view.
 
-flavors/shared/power.sh and idle.sh and dist/session/chora-session and
+flavors/shared/power.sh, idle.sh and polkit.sh, and dist/session/chora-session and
 chora-flavor run with stand-ins of the programs of the system in a
 folder of the test. The stand-in of swaylock covers the screen until it gets
 SIGUSR1, as the real one does, and writes one line for each start.
@@ -33,6 +34,13 @@ esac
 [ "$*" = --forked ] || echo "$$" >>"$FAKES/locks"
 trap 'exit 0' USR1
 while [ -d "$FAKES" ]; do sleep 0.05; done
+"""
+UNIT = """#!/bin/sh
+echo "$*" >"$FAKES/unit"
+while [ "$1" != sh ]; do shift; done
+"$@"
+grep -q "ExitType=cgroup" "$FAKES/unit" || touch "$FAKES/killed"
+touch "$FAKES/unit-ended"
 """
 CHORACTL = """#!/bin/sh
 echo "choractl $*" >>"$FAKES/calls"
@@ -70,8 +78,8 @@ class Scripts(unittest.TestCase):
         file = self.fakes / name
         return file.read_text().splitlines() if file.exists() else []
 
-    def run_script(self, script, *args, **more):
-        env = {
+    def env(self, **more):
+        return {
             "PATH": f"{self.fakes}:{os.environ['PATH']}",
             "FAKES": str(self.fakes),
             "HOME": str(self.fakes),
@@ -80,9 +88,11 @@ class Scripts(unittest.TestCase):
             "LC_ALL": "C",
             **more,
         }
+
+    def run_script(self, script, *args, **more):
         return subprocess.run(
             ["sh", script, *args],
-            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+            env=self.env(**more), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
         ).returncode
 
 
@@ -137,6 +147,18 @@ class Lock(Scripts):
         time.sleep(1.5)
         self.assertEqual(len(self.lockers()), 1)
 
+    def test_a_locker_that_goes_to_the_background_outlives_its_unit(self):
+        self.fake("systemd-run", UNIT)
+        self.fake("swaylock", """#!/bin/sh
+"$FAKES/covers" >/dev/null &
+echo
+""")
+        self.fake("covers", SWAYLOCK)
+        self.assertEqual(self.lock(), 0)
+        until(lambda: (self.fakes / "unit-ended").exists() and self.lockers(), "the unit does not end")
+        os.kill(self.lockers()[0], signal.SIGUSR1)
+        self.assertFalse((self.fakes / "killed").exists(), "the end of the unit takes the locker with it")
+
     def test_a_locker_that_never_locks_is_an_error_with_a_notice(self):
         self.fake("swaylock", "#!/bin/sh\necho try >>\"$FAKES/locks\"\nexit 2\n")
         self.assertEqual(self.lock(), 1)
@@ -169,12 +191,28 @@ class Idle(Scripts):
     def test_the_screen_locks_after_a_while_before_sleep_and_on_request(self):
         self.fake("swayidle", """#!/bin/sh\nprintf '%s\\n' "$@" >"$FAKES/idle"\n""")
         self.assertEqual(self.idle(), 0)
-        wait, timeout, seconds, first, sleep, second, lock, third = self.lines("idle")
+        config, empty, wait, timeout, seconds, first, sleep, second, lock, third = self.lines("idle")
         self.assertEqual((wait, timeout, seconds, sleep, lock), ("-w", "timeout", "300", "before-sleep", "lock"))
+        self.assertEqual((config, empty), ("-C", "/dev/null"))
         self.assertEqual((second, third), (first, first))
         self.assertEqual(self.run_script("-c", second), 0)
         self.assertEqual(len(self.lines("locks")), 1)
         os.kill(int(self.lines("locks")[0]), signal.SIGUSR1)
+
+    def test_the_lock_stays_when_the_idle_program_dies(self):
+        """The unit of the idle program ends with each process in it."""
+        self.fake("systemd-run", '#!/bin/sh\nwhile [ "$1" != sh ]; do shift; done\nexec setsid "$@"\n')
+        self.fake("swayidle", """#!/bin/sh\nshift 5\nsh -c "$1" && touch "$FAKES/locked"\nexec sleep 20\n""")
+        idle = subprocess.Popen(
+            ["sh", SHARED / "idle.sh"], env=self.env(), start_new_session=True,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        until((self.fakes / "locked").exists, "the screen does not lock")
+        os.killpg(idle.pid, signal.SIGKILL)
+        idle.wait()
+        time.sleep(0.3)
+        [locker] = map(int, self.lines("locks"))
+        os.kill(locker, signal.SIGUSR1)
 
     def test_a_missing_program_is_a_notice_at_the_start(self):
         self.assertEqual(self.idle(**self.only()), 0)
@@ -187,6 +225,35 @@ class Idle(Scripts):
         self.assertIn("swaylock ist nicht installiert", self.lines("calls")[-1])
         (self.fakes / "no-core").touch()
         self.assertEqual(self.idle(**self.only()), 1, "the unit does not try again")
+
+
+class Polkit(Scripts):
+    """The window that asks for the password of an administrator."""
+
+    def test_the_agent_that_is_installed_starts(self):
+        self.assertEqual(self.run_script(SHARED / "polkit.sh"), 0)
+        self.fake("polkit-mate-authentication-agent-1", "#!/bin/sh\necho agent >>\"$FAKES/calls\"\nexit 3\n")
+        self.assertEqual(self.run_script(SHARED / "polkit.sh"), 3, "the unit does not see that the agent ended")
+        self.assertEqual(self.lines("calls"), ["agent"])
+
+
+class Refused(Scripts):
+    """Restart and Shut down that the system does not do."""
+
+    def test_a_refused_restart_or_shut_down_says_so(self):
+        self.fake("systemctl", "#!/bin/sh\n[ -e \"$FAKES/may\" ]\n")
+        for word, lang, words in (
+            ("restart", "C", "Cannot restart"),
+            ("shutdown", "C", "Cannot shut down"),
+            ("restart", "de_DE.UTF-8", "Neustart nicht möglich"),
+            ("shutdown", "de_DE.UTF-8", "Herunterfahren nicht möglich"),
+        ):
+            self.assertEqual(self.run_script(SHARED / "power.sh", word, LC_ALL=lang), 1)
+            self.assertIn(words, self.lines("calls")[-1])
+        (self.fakes / "may").touch()
+        (self.fakes / "calls").unlink()
+        self.assertEqual(self.run_script(SHARED / "power.sh", "restart"), 0)
+        self.assertEqual(self.lines("calls"), [])
 
 
 SYSTEMCTL = """#!/bin/sh

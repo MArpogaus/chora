@@ -903,7 +903,9 @@ impl Agent {
         let slot = chat_look(&self.values).slot;
         let from = (event, client);
         if let Some((output, rect)) = client_box((slot.as_deref(), ".line.slot"), from, data) {
-            self.line_slot = rect.map(|rect| (client.to_owned(), output, rect));
+            let next = rect.map(|rect| (client.to_owned(), output, rect));
+            let before = std::mem::replace(&mut self.line_slot, next);
+            self.go_with_the_place(before.map(|(_, output, _)| output));
             return Ok(());
         }
         let Some((output, rect)) = slot_box(slot.as_deref(), from, data) else {

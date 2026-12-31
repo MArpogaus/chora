@@ -63,12 +63,10 @@ sudo pacman -U ./chora-*.pkg.tar.zst    # Arch Linux
 The login screen then shows the session "chora", with the tiling flavor,
 and "chora (uwsm)" when [uwsm](https://github.com/Vladimir-csp/uwsm) is
 installed. Every look locks the screen with swaylock and swayidle. The tiling
-flavor also uses waybar, fuzzel, swaybg and kanshi. The RPM recommends them; on Arch Linux, install them
-with the optional dependencies:
-
-```bash
-sudo pacman -S --asdeps uwsm foot fuzzel waybar swaybg swayidle swaylock kanshi
-```
+flavor also uses waybar, fuzzel, swaybg and kanshi. The RPM recommends them. On
+Arch Linux, the package must wait for a Smithay that takes libdisplay-info 0.4;
+the [install guide](https://marpogaus.github.io/chora/install/) has the command
+for the optional programs.
 
 [Flavors](https://marpogaus.github.io/chora/configuration/#flavors)
 describes the sessions and the flavors. The packages also hold the voice
@@ -100,7 +98,7 @@ flavor ([Sessions](https://marpogaus.github.io/chora/configuration/#sessions)).
 1. Install the package and log out, or open a terminal inside a Wayland
    session.
 2. Choose a look from the table above and start it.
-3. Press Super+F1 for the key list, in every look. It names every binding
+3. Press Super+? for the key list, in every look. It names every binding
    of the look.
 4. If a look blocks you, press Ctrl+Alt+Escape to reset the scene or
    Ctrl+Alt+BackSpace to quit chora.
@@ -134,8 +132,9 @@ window manager:
 | Super+Shift+Escape | lock the screen |
 | Super+Shift+e | open the power menu |
 
-`chora-tiling --print-config` prints all options and bindings. Copy the
-output to `~/.config/chora/chora-tiling.yaml` and change it there. GNOME keeps
+`chora-tiling --print-config` prints all options and bindings. Write only
+the options that you change to `~/.config/chora/chora-tiling.yaml`; a copy of
+the whole output hides the new keys of the next version. GNOME keeps
 Super for itself; there, set `modifier: Alt` in that file.
 
 Nested, chora takes the keymap of the host session. `XKB_DEFAULT_LAYOUT`
