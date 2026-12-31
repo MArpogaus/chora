@@ -536,3 +536,26 @@ fn every_dialog_has_its_button_above_it() {
         assert!(room(&tiling).is_none(), "{tag}: it fills the screen");
     }
 }
+
+/// The cross and the grip reached into a password window, over the end of
+/// its text: a window that floats without a parent. They stay on the edge
+/// only where there is no room above it.
+#[test]
+fn a_window_that_floats_by_itself_has_its_button_above_it() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "above-alone");
+    open_with(&core, &mut tiling, "s1", &json!({ "fixed": true }));
+    let event = json!({"event": "surface.changed", "surface": "s1", "app_id": "pinentry",
+        "title": null, "size": [300, 200], "fixed": true});
+    tiling
+        .handle(serde_json::from_value(event).unwrap())
+        .unwrap();
+    let top = tiling.wm.outputs[0].area[1];
+    let room = |tiling: &Tiling| tiling.wm.arrange()[0].room;
+    assert!(room(&tiling).is_some(), "above it");
+    for (y, above) in [(24, true), (23, false), (0, false)] {
+        let to = [40, top + y];
+        tiling.wm.place("s1", to, to.map(f64::from));
+        assert_eq!(room(&tiling).is_some(), above, "{y} px of room");
+    }
+}

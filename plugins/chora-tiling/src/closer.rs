@@ -131,11 +131,17 @@ fn dot_at(dot: u8) -> Transform {
     )
 }
 
+/// The room above a window that the button needs to lie wholly above it.
+#[must_use]
+pub fn headroom(zoom: f64) -> f64 {
+    (SIZE + 2.0 * REACH) * zoom
+}
+
 /// Whether a placement shows the button: the window with the focus, placed,
 /// and a dialog only with room above it.
 fn shows(placement: &Placement, zoom: f64) -> bool {
     let room = placement.room.map(f64::from);
-    let fits = room.is_none_or(|room| room >= (SIZE + 2.0 * REACH) * zoom);
+    let fits = room.is_none_or(|room| room >= headroom(zoom));
     placement.at.is_some() && placement.mark == Mark::Focus && fits
 }
 
@@ -251,7 +257,8 @@ fn cross(second: bool) -> Transform {
 /// Where the button sits in the frame of the window: at the top right, half
 /// over the top edge, or 8 px down in fullscreen, where the edge is the
 /// screen's. A large one grows into the window and stays in the gap above.
-/// On a dialog it lies wholly above the edge: GTK has its main button there.
+/// With `room` it lies wholly above the edge: a dialog of GTK has its main
+/// button there, a password window the end of its text.
 fn place(placement: &Placement, zoom: f64) -> Transform {
     let top = if placement.room.is_some() {
         -(SIZE + REACH) * zoom
