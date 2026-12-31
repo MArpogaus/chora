@@ -1983,8 +1983,8 @@ scripts that every look shares) and the X11 `DISPLAY` of
 flavor starts with them. It links the units of the directory, tells
 systemd that chora is ready, and starts the target. The target starts the
 services and the plugins. systemd handles start, restart and order, so
-chora needs no service manager. A look and the lock that die start again after
-a second, and after some deaths in one session after up to 10 seconds; they never stay away. `chora-flavor` is not for nested use:
+chora needs no service manager. A unit that dies starts again after
+a second, and after some deaths in one session after up to 10 seconds; none stays away. `chora-flavor` is not for nested use:
 its variables would reach the units of the host session.
 
 ### Sessions
