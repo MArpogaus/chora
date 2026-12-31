@@ -110,7 +110,8 @@ impl Wm {
                 window::amid(outer, opener, area)
             } else {
                 let icons = self.icon_strip(area);
-                let place = self.places.place(turn, outer, area, icons);
+                let step = self.windows[i].frame().title();
+                let place = self.places.place(turn, outer, area, [icons, step]);
                 self.windows[i].cascaded = Some(place);
                 place
             };

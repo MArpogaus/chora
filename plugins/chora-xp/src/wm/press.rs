@@ -473,7 +473,8 @@ impl Wm {
             } else {
                 commands.extend(w.unmaximize(active));
                 let turn = places.turn();
-                w.pos = places.place(turn, w.outer(), area, icons);
+                let step = w.frame().title();
+                w.pos = places.place(turn, w.outer(), area, [icons, step]);
             }
             commands.extend(w.style(&mut self.theme, active));
         }
