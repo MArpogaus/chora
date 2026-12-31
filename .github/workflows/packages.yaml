@@ -20,12 +20,12 @@ jobs:
       contents: read
     steps:
     # Without git the checkout has no history, which gives the RPM its release.
-    - run: dnf install -y git
+    - run: dnf install -y --setopt=minrate=100k git
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       with:
         fetch-depth: 0
         persist-credentials: false
-    - run: xargs dnf install -y rpm-build < dist/fedora-build-requires.txt
+    - run: xargs dnf install -y --setopt=minrate=100k rpm-build < dist/fedora-build-requires.txt
     - run: cargo install --locked cargo-generate-rpm@0.21.0
     - run: git config --global --add safe.directory '*'
     - run: PATH="$HOME/.cargo/bin:$PATH" dist/build-rpm.sh target/rpm
