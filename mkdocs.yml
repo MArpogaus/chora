@@ -47,7 +47,6 @@ nav:
   - Alternatives: alternatives.md
   - Decisions: decisions.md
   - Roadmap: roadmap.md
-  - Build rig: rig.md
 
 markdown_extensions:
 - admonition
