@@ -33,6 +33,11 @@ impl Recent {
         self.order.get(1).map(String::as_str)
     }
 
+    /// The window that had the keyboard last, `surface` left out.
+    pub(crate) fn latest_but(&self, surface: &str) -> Option<&str> {
+        (self.order.iter().map(String::as_str)).find(|s| *s != surface)
+    }
+
     /// The window `surface` closed.
     pub(crate) fn gone(&mut self, surface: &str) {
         self.order.retain(|s| s != surface);

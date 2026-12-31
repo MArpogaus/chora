@@ -123,6 +123,31 @@ impl Construct {
         self.use_screen(Wish { output, then }).map(|()| true)
     }
 
+    /// A window asks for full screen, or for the end of it. The one in use
+    /// may name the screen `output` for it, as a film or a presentation
+    /// does: it goes there with the person. The window that they were in as
+    /// it opened keeps this screen.
+    pub(crate) fn fills(
+        &mut self,
+        surface: &str,
+        on: bool,
+        output: Option<String>,
+    ) -> Result<(), ClientError> {
+        self.full_screen(surface, on)?;
+        let there = on && self.inside().as_deref() == Some(surface);
+        let Some(output) = output.filter(|name| there && self.rests.shows(name)) else {
+            return Ok(());
+        };
+        let came = |g: &crate::Glide| g.into.as_ref().is_some_and(|f| f.back != g.from);
+        let left = self.recent.latest_but(surface);
+        let left = left.filter(|_| self.glide.as_ref().is_some_and(came));
+        if let Some(i) = left.and_then(|s| self.panes.iter().position(|p| p.window() == Some(s))) {
+            self.fly_in(i)?;
+        }
+        let then = Then::Fly(surface.to_owned());
+        self.use_screen(Wish { output, then })
+    }
+
     /// The keys of the screens: the next one, the one before, and the next
     /// one with the window in use. They do nothing with one screen.
     pub(crate) fn screen_key(&mut self, key: Own) -> Result<(), ClientError> {

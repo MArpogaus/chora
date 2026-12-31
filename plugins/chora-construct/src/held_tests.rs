@@ -180,6 +180,59 @@ fn a_window_that_closes_on_the_other_screen_sends_its_camera_back() {
     assert_eq!(construct.inside().as_deref(), Some("s2"));
 }
 
+fn names_a_screen(construct: &mut Construct, output: &str) {
+    let film = Event::SurfaceRequested {
+        surface: "s2".into(),
+        request: chora_scene::SurfaceRequest::Fullscreen,
+        output: Some(output.into()),
+        asked: false,
+    };
+    construct.event(film).unwrap();
+    settle(construct);
+}
+
+/// A presentation opens a window in full screen for the other screen: it
+/// goes there with the person, and the window that they were in stays in
+/// full view on its own screen, with their notes.
+#[test]
+fn a_window_that_names_the_other_screen_for_its_full_screen_goes_there() {
+    for (inside, shown) in [(true, Some("s1")), (false, None)] {
+        let (mut construct, core, _, _) = started(&format!("held-film-{inside}"), true);
+        with_window(&mut construct, &core);
+        fly(&mut construct, 0);
+        construct.recent.noted("s1");
+        if !inside {
+            construct.fly_out().unwrap();
+            settle(&mut construct);
+        }
+        add_window(&mut construct, &core, "s2", [900.0, 2000.0]);
+        construct.fly_in(1).unwrap();
+        names_a_screen(&mut construct, "two");
+        assert_eq!(used(&construct), "two");
+        assert_eq!(construct.inside().as_deref(), Some("s2"));
+        assert_eq!(parent(&core, "s2"), FRONT);
+        assert!(construct.full.contains_key("s2"));
+        let rest = construct.rests.on("one").unwrap().window();
+        assert_eq!(rest, shown, "in a window before: {inside}");
+    }
+}
+
+/// A window that the person is not in, or one that names the screen it is
+/// on or one that is gone, moves nobody.
+#[test]
+fn a_full_screen_for_another_screen_moves_nobody_else() {
+    for (i, output) in [(0, "two"), (1, "one"), (1, "gone")] {
+        let (mut construct, core, _, _) = started(&format!("held-film-{i}-{output}"), true);
+        with_window(&mut construct, &core);
+        add_window(&mut construct, &core, "s2", [900.0, 2000.0]);
+        fly(&mut construct, i);
+        let window = construct.inside();
+        names_a_screen(&mut construct, output);
+        assert_eq!(used(&construct), "one");
+        assert_eq!(construct.inside(), window);
+    }
+}
+
 /// The windows that a crash leaves in a resting room are taken again.
 #[test]
 fn a_new_construct_takes_the_window_of_a_room_that_was_left() {

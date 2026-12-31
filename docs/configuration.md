@@ -1379,7 +1379,10 @@ shows a picture in its place meanwhile. A flight into that picture takes
 the window to your screen, and the camera that was in it steps back;
 `Alt+Tab` to such a window goes to its screen. A window that filled a
 screen of another size gets the size of the screen where you enter it. A
-program that asks for full screen fills the screen that shows it.
+program that asks for full screen fills the screen that shows it. When the
+window in use names another screen for it, as a film or a presentation does,
+it goes there with you, and the window that you were in as it opened stays
+in full view on your screen.
 
 A change of the screen waits until the camera rests: a flight and a turn
 of the cube end first, and the camera steps out of a face, and out of a
