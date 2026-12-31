@@ -988,6 +988,7 @@ impl Tiling {
     }
 
     fn handle(&mut self, event: Event) -> Result<(), ClientError> {
+        self.starts.late.hear(&event);
         if self.helper.hear_asking(&event, &mut self.rt.conn) {
             self.card_follows()?;
         }

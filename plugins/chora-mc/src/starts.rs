@@ -46,13 +46,13 @@ impl Mc {
         Ok(Value::Null)
     }
 
-    /// Whether a new window comes late ([`Created::late`]) while the person
+    /// Whether a new window comes late ([`chora_kit::wm::Late`]) while the person
     /// has the keyboard in a window: it gets its page, but neither the
     /// keyboard nor the screen.
     pub(crate) fn comes_late(&mut self, new: &Created) -> bool {
         let since = (new.token.as_ref()).and_then(|token| self.starts.take(token));
         let types = self.core_focus.is_some() && self.keys_node.is_none();
-        types && since.is_some_and(|since| new.late(since.elapsed()))
+        types && (self.late_programs).comes(new, since.map(|since| since.elapsed()))
     }
 
     /// Says on which page the window that came late waits.

@@ -72,6 +72,44 @@ fn a_window_that_comes_late_leaves_the_letter_its_page_and_its_keys() {
     }
 }
 
+/// The late program opens a second window, plain or a dialog of the first:
+/// it brings no token, and leaves the page and the keys too, until the
+/// person has gone to a window of that program.
+#[test]
+fn a_second_window_of_a_late_program_waits_too() {
+    for (tag, parent) in [("late-second", None), ("late-dialog", Some("slow"))] {
+        let (mut mc, core) = typing(tag, 12);
+        let letter = mc.current.clone();
+        let comes = |mc: &mut Mc, id: &str, first: bool| {
+            if !first {
+                surface(&core.model(), id);
+            }
+            let mut event = created(id, None);
+            if let Event::SurfaceCreated {
+                pid,
+                token,
+                parent: of,
+                ..
+            } = &mut event
+            {
+                *pid = Some(2);
+                if !first {
+                    (*token, *of) = (None, parent.map(Into::into));
+                }
+            }
+            mc.event(event).unwrap();
+        };
+        comes(&mut mc, "slow", true);
+        comes(&mut mc, "second", false);
+        assert_eq!(mc.current, letter, "{tag}");
+        assert!(!has_keys(&core, "second"), "{tag}");
+        mc.event(focus_changed(Some("slow"))).unwrap();
+        mc.event(focus_changed(Some("letter"))).unwrap();
+        comes(&mut mc, "third", false);
+        assert!(has_keys(&core, "third"), "{tag}: they were there");
+    }
+}
+
 /// Nobody types in a window: the window shows, however late it comes. So
 /// does one of a start that mc does not know.
 #[test]
