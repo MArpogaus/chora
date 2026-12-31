@@ -286,13 +286,14 @@ case "$*" in "show-session "*) cat "$FAKES/login"; [ "$(cat "$FAKES/login")" = a
 
 
 class Logins(Scripts):
-    """The end of a session and the start of the next one, without uwsm."""
+    """The end of a session and the start of the next one, without uwsm. No chora of the machine counts."""
 
     def setUp(self):
         super().setUp()
         self.fake("systemctl", SYSTEMCTL)
         self.fake("loginctl", LOGINCTL)
         self.fake("dbus-update-activation-environment", "#!/bin/sh\n")
+        self.fake("pgrep", "#!/bin/sh\nexit 1\n")
         (self.fakes / "manager").write_text("XDG_SESSION_ID=c2\n")
 
     def called(self, words):
