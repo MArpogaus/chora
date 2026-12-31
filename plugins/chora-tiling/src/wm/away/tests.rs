@@ -55,6 +55,21 @@ fn the_window_with_the_keyboard_keeps_it_when_its_output_goes() {
     assert_eq!(wm.focused(), Some("edit"));
 }
 
+/// Text on the other screen, reached by its key, then the picture beside it:
+/// Alt+Tab went to the terminal of the first screen, and the words with it.
+#[test]
+fn the_window_that_a_key_reached_on_another_output_is_the_last_used_one() {
+    let mut wm = desk();
+    wm.add_window("picture");
+    wm.focus("edit");
+    wm.focus("a");
+    wm.act(&Own::FocusNextOutput);
+    assert_eq!(wm.focused(), Some("edit"));
+    wm.focus("picture");
+    wm.switch_window(1);
+    assert_eq!(wm.focused(), Some("edit"));
+}
+
 #[test]
 fn a_window_of_a_hidden_tag_stays_hidden_on_the_other_output() {
     let mut wm = desk();
