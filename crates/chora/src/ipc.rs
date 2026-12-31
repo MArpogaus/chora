@@ -353,7 +353,8 @@ impl Ipc {
 
     /// Sends an event to the subscribed connections, of a client name or
     /// all. A connection of a client socket gets a `surface.*` event only
-    /// when `window_client` gives its name for the surface.
+    /// when `window_client` gives its name for the surface, and it or a
+    /// confined one never `session.lock`, see `State::ipc_session_state`.
     pub fn send_subscribed(
         &mut self,
         client: Option<&str>,
@@ -362,6 +363,7 @@ impl Ipc {
     ) {
         let message = Message::event(event);
         let core = !matches!(event, Event::Emitted { .. });
+        let lock = matches!(event, Event::SessionLock { .. });
         let params = message.params.as_ref();
         let name = params.and_then(|p| p["event"].as_str());
         let window = name.filter(|n| n.starts_with("surface.")).map(|_| {
@@ -374,7 +376,9 @@ impl Ipc {
             let foreign = window
                 .as_ref()
                 .is_some_and(|w| conn.fixed().is_some_and(|f| w.as_deref() != Some(f)));
-            if wanted && !foreign && client.is_none_or(|c| conn.name.as_deref() == Some(c)) {
+            let kept = lock && (conn.confined || conn.fixed().is_some());
+            if wanted && !foreign && !kept && client.is_none_or(|c| conn.name.as_deref() == Some(c))
+            {
                 conn.seq += 1;
                 conn.push(&stamped(&message, conn.seq));
             }
@@ -1106,6 +1110,7 @@ impl State {
             "assets.put" | "assets.remove" => self.ipc_assets(conn, &request.method, params),
             "activation.token" => self.ipc_activation_token(conn),
             "session.quit" => self.ipc_quit(conn),
+            "session.state" => self.ipc_session_state(conn),
             "methods.export" | "methods.call" | "methods.return" => {
                 return self.ipc_methods(conn, id, &request.method, params);
             }

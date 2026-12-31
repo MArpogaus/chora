@@ -418,6 +418,13 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         injected: bool,
     },
+    /// The session locked or unlocked. `session.state` answers the same
+    /// for a client that connects later.
+    #[serde(rename = "session.lock")]
+    SessionLock {
+        /// Whether the session is locked now.
+        locked: bool,
+    },
     /// A client named itself.
     #[serde(rename = "client.connected")]
     ClientConnected {
@@ -590,6 +597,7 @@ pub const NAMES: &[&str] = &[
     "output.changed",
     "output.removed",
     "output.pressed",
+    "session.lock",
     "client.connected",
     "client.disconnected",
     "method.called",
