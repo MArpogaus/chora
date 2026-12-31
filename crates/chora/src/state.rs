@@ -2530,6 +2530,42 @@ mod tests {
         assert_eq!(wm.answer(&mut core, id), None, "the surface caught up");
     }
 
+    /// A program with many windows that hangs delays the keyboard of all
+    /// others once, not once for each window, until it commits again.
+    #[test]
+    fn a_hung_client_delays_one_transaction_for_all_its_windows() {
+        let (mut core, mut hung, mut wm, first, _second) = two_windows();
+        let third = hung.toplevel(&mut core, "third");
+        hung.attach(&mut core, &third, (100, 100));
+        let mut other = Wayland::connect(&mut core);
+        let window = other.toplevel(&mut core, "other");
+        other.attach(&mut core, &window, (100, 100));
+        let size =
+            |id: &str, w: i32| apply(&json!([{"configure": {"surface": id, "size": [w, 300]}}]));
+        let attach = apply(&json!([
+            {"attach": {"surface": "s3", "parent": "root"}},
+            {"attach": {"surface": "s4", "parent": "root"}},
+        ]));
+        wm.ok(&mut core, "scene.apply", attach);
+        let done = Some(Ok(json!({"warnings": []})));
+        let id = wm.send("scene.apply", size("s1", 400));
+        assert_eq!(wm.answer(&mut core, id), None);
+        core.advance(crate::transaction::DEADLINE);
+        assert_eq!(wm.answer(&mut core, id), done);
+        for (window, waits) in [("s2", false), ("s3", false), ("s4", true)] {
+            let id = wm.send("scene.apply", size(window, 400));
+            let answer = wm.answer(&mut core, id);
+            assert_eq!(answer, if waits { None } else { done.clone() }, "{window}");
+            core.advance(crate::transaction::DEADLINE);
+            core.dispatch();
+        }
+        hung.roundtrip(&mut core);
+        hung.answer(&mut core, &first);
+        hung.answer(&mut core, &third);
+        let id = wm.send("scene.apply", size("s3", 500));
+        assert_eq!(wm.answer(&mut core, id), None, "the client commits again");
+    }
+
     #[test]
     fn a_popup_grabs_with_the_serial_of_a_key_release() {
         let (mut core, mut wayland, mut wm, first, _second) = two_windows();
