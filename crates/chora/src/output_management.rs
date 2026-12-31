@@ -32,7 +32,7 @@ use smithay::{
             zwlr_output_mode_v1::{self, ZwlrOutputModeV1},
         },
         wayland_server::{
-            Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource, WEnum,
+            Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource, WEnum, Weak,
             backend::ClientId, protocol::wl_output,
         },
     },
@@ -48,6 +48,10 @@ pub struct OutputManagement {
     /// Every output of the backend, on or off, in the order of arrival.
     heads: Vec<Head>,
     managers: Vec<Manager>,
+    /// The output of every `wl_output` that a client holds, also when the
+    /// output went: smithay panics when a client asks for the `xdg_output` of
+    /// one whose output is dropped.
+    bound: Vec<(Weak<wl_output::WlOutput>, Output)>,
     /// The serial of the last `done` event.
     serial: u32,
     /// A head appeared or went away since the last `done` event.
@@ -126,9 +130,16 @@ impl OutputManagement {
             display: display.clone(),
             heads: Vec::new(),
             managers: Vec::new(),
+            bound: Vec::new(),
             serial: SERIAL_COUNTER.next_serial().into(),
             dirty: false,
         }
+    }
+
+    /// Keeps the output that a client bound until its object goes.
+    pub fn keep(&mut self, object: &wl_output::WlOutput, output: Output) {
+        self.bound.retain(|(bound, _)| bound.is_alive());
+        self.bound.push((object.downgrade(), output));
     }
 
     /// Every output of the backend, on or off, in the order of arrival.

@@ -505,8 +505,7 @@ impl OutputHandler for State {
     /// learns the toplevels on that output.
     fn output_bound(&mut self, output: Output, wl_output: WlOutput) {
         self.foreign_toplevel_manager_state.output_bound(&output);
-        self.bound_outputs.retain(|(bound, _)| bound.is_alive());
-        self.bound_outputs.push((wl_output.downgrade(), output));
+        self.output_management.keep(&wl_output, output);
     }
 }
 
