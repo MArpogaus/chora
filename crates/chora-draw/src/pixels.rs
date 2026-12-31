@@ -115,6 +115,18 @@ impl OutlinePen for Outline {
     }
 }
 
+/// The boxes around the outlines of some characters of a face, in the units
+/// of the font.
+pub(crate) fn bounds(data: &[u8], index: u32, text: &str) -> Option<Vec<[f32; 4]>> {
+    let font = FontRef::from_index(data, index).ok()?;
+    let metrics = font.glyph_metrics(Size::unscaled(), LocationRef::default());
+    let of = |c| {
+        let b = metrics.bounds(font.charmap().map(c)?)?;
+        Some([b.x_min, b.y_min, b.x_max, b.y_max])
+    };
+    text.chars().map(of).collect()
+}
+
 /// The nearest whole number of pixels.
 #[expect(
     clippy::cast_possible_truncation,

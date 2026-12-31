@@ -166,6 +166,59 @@ fn a_dialog_that_gets_its_parent_before_it_shows_floats() {
     }
 }
 
+/// A new tile lay with half its width over a maximized window, and the
+/// other tiles stayed behind that one. Its dialog leaves it as it is.
+#[test]
+fn a_new_tile_brings_a_maximized_window_back_into_the_tiles() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "tile-over-max");
+    let shows = |tiling: &mut Tiling, id: &str| {
+        let event = json!({"event": "surface.changed", "surface": id,
+            "app_id": "probe", "title": null, "size": [300, 200]});
+        tiling
+            .handle(serde_json::from_value(event).unwrap())
+            .unwrap();
+    };
+    let maximized = |tiling: &Tiling| {
+        let placed = tiling.wm.arrange().into_iter().find(|p| p.id == "s2");
+        placed.unwrap().states.maximized
+    };
+    for id in ["s1", "s2"] {
+        open(&core, &mut tiling, id);
+        shows(&mut tiling, id);
+    }
+    tiling.wm.act(&crate::config::Own::ToggleMaximized);
+    open_from(&core, &mut tiling, "s3", Some("s2"));
+    shows(&mut tiling, "s3");
+    assert!(maximized(&tiling), "under its dialog");
+    open(&core, &mut tiling, "s4");
+    assert!(maximized(&tiling), "it may become a dialog");
+    shows(&mut tiling, "s4");
+    let tiles = tiling.wm.arrange().into_iter().filter(|p| p.states.tiled);
+    assert_eq!(tiles.count(), 3);
+}
+
+/// The parent of a dialog may come together with its first picture. The
+/// dialog floats at its size, over a window that stays maximized.
+#[test]
+fn a_dialog_that_shows_as_it_gets_its_parent_keeps_its_size() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-with-size");
+    open(&core, &mut tiling, "s1");
+    tiling.wm.act(&crate::config::Own::ToggleMaximized);
+    open(&core, &mut tiling, "s2");
+    let event = json!({"event": "surface.changed", "surface": "s2",
+        "app_id": "portal", "title": null, "size": [300, 200], "parent": "s1"});
+    tiling
+        .handle(serde_json::from_value(event).unwrap())
+        .unwrap();
+    assert_eq!(tiling.wm.floats("s2"), Some(true));
+    assert_eq!(tiling.wm.committed("s2"), Some([300, 200]));
+    let placed = tiling.wm.arrange();
+    assert!(placed.iter().any(|p| p.id == "s1" && p.states.maximized));
+    assert_eq!(placed.last().map(|p| p.id.as_str()), Some("s2"));
+}
+
 /// The program list names the token of the program that it starts.
 #[test]
 fn a_program_of_the_list_opens_on_the_tag_where_it_was_chosen() {
@@ -313,6 +366,39 @@ fn a_restart_restores_from_the_versioned_key() {
     restored(&today("kept.1.window", "kept.1.current", "kept.1.tags:A"));
 }
 
+/// Tiling ends while the frame of a window that it gave away fades, with
+/// its clip hidden. The window came back into that frame, out of sight.
+#[test]
+fn a_window_that_comes_back_after_a_crash_gets_a_new_frame() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "crash-given");
+    let node = |id: &str, kind: &str, visible: bool| json!({"id": id, "kind": kind, "visible": visible, "owner": NAME});
+    let model = core.model();
+    let made = Command::Create {
+        id: "tw-s1".into(),
+        kind: NodeKind::Group,
+        parent: NAME.into(),
+        props: PropsUpdate::default(),
+    };
+    let clip = Command::Create {
+        id: "tc-s1".into(),
+        kind: NodeKind::Group,
+        parent: "tw-s1".into(),
+        props: PropsUpdate {
+            visible: Some(false),
+            ..PropsUpdate::default()
+        },
+    };
+    tiling.call_apply(vec![made, clip]).unwrap();
+    tiling.restore(&[
+        node(NAME, "group", true),
+        node("tw-s1", "group", true),
+        node("tc-s1", "group", false),
+    ]);
+    open(&core, &mut tiling, "s1");
+    assert!(props(&model, "tc-s1").visible);
+}
+
 /// The core takes the space between two tiles as a node below both.
 #[test]
 fn the_seam_lies_below_the_tiles() {
@@ -333,4 +419,33 @@ fn the_seam_lies_below_the_tiles() {
     };
     assert_eq!(children(NAME), ["tsg-A", "tw-s1", "tw-s2"]);
     assert_eq!(tiling.order, ["s1", "s2"], "the core refused nothing");
+}
+
+/// A player names the second screen for its full screen and goes there. One
+/// that the person does not use stays, and takes the keyboard from no other
+/// window; an output that is none of tiling changes nothing.
+#[test]
+fn a_full_screen_goes_to_the_output_that_it_names() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "full-named");
+    let output: OutputInfo = serde_json::from_value(json!({"name": "B",
+        "size": [800, 600], "position": [800, 0], "scale": 1.0,
+        "camera": chora_scene::Transform::default(),
+        "work_area": [800, 0, 800, 600], "default_work_area": [800, 0, 800, 600]}))
+    .unwrap();
+    tiling.handle(Event::OutputChanged { output }).unwrap();
+    for id in ["s1", "s2"] {
+        open(&core, &mut tiling, id);
+    }
+    assert_eq!(tiling.wm.focused(), Some("s2"));
+    for (id, names, there) in [("s2", "C", "A"), ("s1", "B", "A"), ("s2", "B", "B")] {
+        let request = json!({"event": "surface.requested", "surface": id,
+            "request": "fullscreen", "output": names});
+        tiling
+            .handle(serde_json::from_value(request).unwrap())
+            .unwrap();
+        let (output, _) = tiling.wm.output_of(id).unwrap();
+        assert_eq!(output, there, "{id} {names}");
+        assert_eq!(tiling.wm.focused(), Some("s2"), "{id} {names}");
+    }
 }

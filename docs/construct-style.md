@@ -216,8 +216,8 @@ mockups rendered over real captures.
     the hints at the bottom centre; the notices are cards of `chora-notify`
     in the same glass, under the voice island.
     One more capsule in the top left corner holds the clock and the
-    doors, plain words on glass that a click works: `Programs`, `Keys`,
-    `Lock`, `Power`, `Screenshot`, the volume word and the word of the
+    doors, plain words on glass that a click works: `Programs`,
+    `All windows`, `Keys`, `Lock`, `Power`, `Screenshot`, the volume word and the word of the
     helper with its state, `atlas · listening`. It hides in a
     face of a cube, whose look has its own doors, and shows again stood
     back from the cube, as in the walk. It hides
@@ -235,8 +235,8 @@ mockups rendered over real captures.
 24. **Materialise, do not move.** A surface appears over 160 ms while
     its blur rises over 200 ms, and disappears over 120 ms. The island
     grows into the chat over 240 ms. Nothing bounces, slides or scales.
-25. **One help for every look.** `Super+F1`, with `Super+/` as a
-    silent alias, opens the bindings overlay. `F1` opens it too, in the walk and while a cube stands
+25. **One help for every look.** `Super+?`, with `Super+F1` and `Super+/` as
+    silent aliases, opens the bindings overlay. `F1` opens it too, in the walk and while a cube stands
     back (the setting `bindings` in
     [Configuration](configuration.md#chora-construct-experimental) says when
     the construct holds F1 elsewhere). The hint `All keys` opens the list and

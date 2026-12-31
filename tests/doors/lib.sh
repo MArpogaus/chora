@@ -7,9 +7,9 @@
 # counts as missing.
 #
 # The cells, the same for every look:
-#   keys-key        Super+F1 opens the key list
+#   keys-key        Super+? opens the key list
 #   keys-alias      Super+/ opens it too
-#   keys-names      the key list names Super+F1, Super+Space, Super+a,
+#   keys-names      the key list names Super+?, Super+Space, Super+a,
 #                   Super+Shift+Esc, Super+Shift+e, Super+Print, the give
 #                   keys Super+Alt+1 to 4 and the volume keys as Vol+,
 #                   Vol- and Mute, with the words Volume up, Volume down

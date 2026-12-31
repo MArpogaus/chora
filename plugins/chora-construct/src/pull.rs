@@ -1117,8 +1117,10 @@ impl Construct {
         let on_the_way = (self.lifts.get(&name)).map(|lift| self.lift_at(&name, lift, start));
         let mut from = on_the_way.unwrap_or_else(|| self.placed_with(&self.panes[i], false));
         let mut commands = Vec::new();
-        if let Some(surface) = self.panes[i].window().filter(|_| self.panes[i].attached) {
-            commands.push(self.asks_to_fill(surface, size));
+        let window = self.panes[i].window().filter(|_| self.panes[i].attached);
+        if let Some(surface) = window.map(str::to_owned) {
+            self.loose.remove(&surface);
+            commands.push(self.asks_to_fill(&surface, size));
         }
         self.panes[i].size = size;
         commands.extend(self.note_words(Some(i))?);

@@ -6,11 +6,15 @@
 //! window that the face manager could not place, leaves the keyboard with
 //! the construct, so no key goes into a window the person cannot see.
 
-use super::{host_of, with_hint_bar};
+use super::{cube_core, host_of, on_core, stepped_back, stepped_in, with_cube, with_hint_bar};
+use crate::faces::Health;
 use crate::view::Mode;
 use crate::{Construct, LOOK, Moving, PANES};
-use chora_kit::testing::{FakeCore, Log};
-use chora_scene::{Command, NodeKind, PropsUpdate, ROOT};
+use chora_kit::{
+    runtime::Plugin,
+    testing::{FakeCore, Log},
+};
+use chora_scene::{Command, Event, NodeKind, PropsUpdate, ROOT};
 
 use serde_json::{Value, json};
 
@@ -174,6 +178,49 @@ fn a_drop_onto_the_front_face_stood_back_steps_in_with_the_window() {
         "the window has the keyboard in the face: {:?}",
         called(&lines)
     );
+}
+
+/// A click on a face while the camera still flew back from it, and any step
+/// into a face without a window, left the keyboard with the walk: what the
+/// person typed was lost. The look of the face takes it once the flight
+/// ended and the look is up, and the walk has it back when that fails.
+#[test]
+fn a_click_on_a_face_gives_its_look_the_keyboard_after_the_flight() {
+    let (mut construct, core, lines) = on_core("face-keys", cube_core(json!([])));
+    with_cube(&mut construct);
+    stepped_back(&mut construct);
+    construct.take_the_keyboard().unwrap();
+    let node = |node: &str| Event::FocusNode {
+        node: Some(node.into()),
+        owner: Some(crate::NAME.into()),
+    };
+    construct.event(node(LOOK)).unwrap();
+    let asked = |lines: &Log| {
+        let mut to_xp = called(lines).into_iter();
+        to_xp.any(|(m, p)| m == "activate" && p["params"] == json!({}))
+    };
+    construct.step_into(0).unwrap();
+    construct.keys_to_the_face().unwrap();
+    assert!(!asked(&lines), "the camera flies");
+    stepped_in(&mut construct);
+    construct.glide = None;
+    construct
+        .cube
+        .as_mut()
+        .unwrap()
+        .health
+        .fill(Health::Starting);
+    construct.keys_to_the_face().unwrap();
+    assert!(!asked(&lines), "the look of the face starts");
+    construct.cube.as_mut().unwrap().health.fill(Health::Up);
+    core.refuse_next("methods.call");
+    construct.keys_to_the_face().unwrap();
+    assert!(asked(&lines), "{:?}", called(&lines));
+    let last = lines.lock().unwrap().last().cloned().unwrap();
+    assert!(last.contains(LOOK), "xp refused: {last}");
+    let before = called(&lines).len();
+    construct.keys_to_the_face().unwrap();
+    assert_eq!(called(&lines).len(), before, "it asks once");
 }
 
 /// rcr5-2 (another face): stood back, a drop onto a face that is not at

@@ -24,6 +24,11 @@ fn every_reading_has_plain_words_in_english_and_german() {
             "Sound unavailable",
             "Ton nicht verfügbar",
         ),
+        (
+            Reading::NoAnswer,
+            "Sound unavailable",
+            "Ton nicht verfügbar",
+        ),
         (Reading::Failed, "Change failed", "Änderung fehlgeschlagen"),
     ] {
         assert_eq!(reading.words(Language::En), en);
@@ -40,6 +45,10 @@ fn the_reason_of_no_sound_is_a_detail() {
     assert_eq!(
         Reading::NoOutput.why(Language::De).as_deref(),
         Some("Kein Ausgabegerät")
+    );
+    assert_eq!(
+        Reading::NoAnswer.why(Language::En).as_deref(),
+        Some("No answer")
     );
     assert_eq!(Reading::Failed.why(Language::En), None);
 }
@@ -160,7 +169,7 @@ fn the_mixer_reads_off_the_main_loop_and_names_each_failure() {
     let (_hung_dir, hung) = fake_wpctl("hung", "sleep 5");
     let mixer = Mixer::with(hung, "test", wait);
     mixer.refresh();
-    assert_eq!(next(&mixer), Some(Reading::Failed));
+    assert_eq!(next(&mixer), Some(Reading::NoAnswer));
     let mixer = Mixer::with("/no/such/wpctl".into(), "test", wait);
     mixer.refresh();
     assert_eq!(next(&mixer), Some(Reading::NoWpctl));

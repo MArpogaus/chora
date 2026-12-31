@@ -4,7 +4,8 @@
 use crate::notices::SERVER;
 use crate::{
     ASSISTANT, AddLine, Holder, Look, Mc, NAME, Put, Query, SetContent, Show, SoloParams, Toggle,
-    VOICE, agent, config, keys, mic, page_id, region, region::MAX_LINES,
+    VOICE, agent, config, keys, mic, page_id, region,
+    region::{MAX_LINES, Region},
 };
 use chora_kit::runtime;
 use chora_scene::ipc::{ClientError, RpcError};
@@ -19,11 +20,12 @@ impl Mc {
         match method {
             "pane.focus" => {
                 let Show { name } = runtime::params(params)?;
-                if self.current.as_deref() != Some(name.as_str()) {
+                let Some(screen) = self.screen_of(&name) else {
                     return Err(RpcError::rejected(format!(
                         "the scene {name} is not the current one"
                     )));
-                }
+                };
+                self.take_screen(&screen);
                 self.focus_scene(&name).map_err(RpcError::rejected)?;
                 Ok(Value::Null)
             }
@@ -142,10 +144,11 @@ impl Mc {
             ASSISTANT if event == "assistant.chat" => self.chat_drawer(&data),
             ASSISTANT if event == "assistant.chat.keyboard" => {
                 self.chat.keys = data["on"] == true;
+                self.chat.waits = self.chat.open && !self.chat.keys;
                 if self.chat.keys {
                     self.focus.lose();
                 }
-                Ok(())
+                self.sync_keys()
             }
             ASSISTANT if event == "assistant.word" => self.learn_rooms(),
             ASSISTANT if event == "assistant.ready" => {
@@ -196,6 +199,9 @@ impl Mc {
         injected: bool,
     ) -> Result<(), ClientError> {
         let person = self.by_person(injected);
+        let column = self.in_column(node);
+        let other = person && !column && self.follow_person()?;
+        let used = self.output.as_ref().map(|o| o.name.clone());
         if person && self.level_press(node, local) {
             return Ok(());
         }
@@ -207,6 +213,12 @@ impl Mc {
                 return Ok(());
             }
             self.rows_close()?;
+            if !column {
+                self.take_screen(&used.unwrap_or_default());
+            }
+        }
+        if other {
+            self.keys_to_pressed()?;
         }
         if person && let Err(err) = self.keys_to_page_over_chat(node) {
             crate::log::log_warn!("keys to the page: {err}");
@@ -227,7 +239,7 @@ impl Mc {
     /// closes mc reads the pill again, which may have changed its width
     /// meanwhile (rmmr2-3).
     pub(crate) fn chat_drawer(&mut self, data: &Value) -> Result<(), ClientError> {
-        let Some(output) = self.output.as_ref().map(|o| o.name.clone()) else {
+        let Some(output) = self.main_output().map(|o| o.name.clone()) else {
             return Ok(());
         };
         let here = data.get("output").and_then(Value::as_str) == Some(output.as_str());
@@ -237,8 +249,10 @@ impl Mc {
         }
         self.chat.open = open;
         self.chat.keys &= open;
+        self.chat.waits = false;
         if open {
             self.rows = None;
+            self.brought = None;
             self.keys = crate::keys::List::Six;
             self.sheet_window = None;
         }
@@ -256,9 +270,37 @@ impl Mc {
         self.apply(commands)
     }
 
+    /// Whether a node is of the column or its level control. They belong to
+    /// every screen: a press there leaves the keyboard and the screen at
+    /// hand, and does what the person asks for on that one. The set that
+    /// fades out counts too.
+    fn in_column(&self, node: &str) -> bool {
+        let sides = [Region::Right, Region::Left, Region::Drawer];
+        let sets = [self.main_set(), self.main_set() ^ 1];
+        node.starts_with(crate::level::LEVEL)
+            || (sets.iter()).any(|set| {
+                sides.iter().any(|side| {
+                    let id = format!("mc-r{set}-{}-", side.name());
+                    node.starts_with(&id)
+                })
+            })
+    }
+
+    /// A press on another screen than the one before gives the keyboard to
+    /// its page or the window there, so that the keys that follow work on
+    /// it.
+    fn keys_to_pressed(&mut self) -> Result<(), ClientError> {
+        if self.chat.keys {
+            return Ok(());
+        }
+        let commands = self.keyboard_back();
+        self.apply(commands)
+    }
+
     /// A click on the page while the chat shows takes the keyboard from the
     /// field of the chat: the page holds it, so that Escape closes the chat,
-    /// as its head says (mc-67). A click on a window of mc closes the chat.
+    /// as its head says (mc-67). A click on a window of mc gives the window
+    /// the keyboard, and the head names no Escape then.
     fn keys_to_page_over_chat(&mut self, node: &str) -> Result<(), ClientError> {
         let ours = self.windows.values().chain(self.docks.values());
         let Some(name) = (self.current.clone())
@@ -360,18 +402,25 @@ impl Mc {
     /// ended to work, as when the keyboard moves between a window and its
     /// page.
     pub(crate) fn sync_keys(&mut self) -> Result<(), ClientError> {
-        let named = !self.chat.open && self.built && self.current.is_some();
-        if named && self.page_keys_work() != self.keys_plain.get() {
+        let shows = self.built && self.current.is_some();
+        if shows && self.keys_named() != self.keys_plain.get() {
             self.render()?;
         }
         Ok(())
+    }
+
+    /// Whether the column names plain keys: those of the page in the key
+    /// list, or in the place of the list Escape at the head of the chat,
+    /// which closes it from the page and from its field.
+    pub(crate) fn keys_named(&self) -> bool {
+        self.chat.open && !self.chat.waits || self.page_keys_work()
     }
 
     /// Whether the plain keys turn the page: the page of a window holds
     /// them only while the page has the keyboard, and not for a key list
     /// that borrows it.
     pub(crate) fn page_keys_work(&self) -> bool {
-        let page = (self.current.as_deref()).is_some_and(|scene| !self.is_app(scene));
+        let page = self.used_page().is_some_and(|scene| !self.is_app(scene));
         let holds_page = matches!(self.focus.holder(NAME, |_| false), Holder::Node(_));
         let borrowed = self.sheet_window.is_some();
         self.page_keys == keys::PageKeys::Plain && !borrowed && (page || holds_page)
@@ -432,7 +481,7 @@ impl Mc {
         }
         self.keys = keys::List::Six;
         self.sheet_gives_keyboard();
-        if let Err(err) = self.render() {
+        if let Err(err) = self.sheet_returns_column().and_then(|()| self.render()) {
             crate::log::log_warn!("keys: {err}");
         }
         true
@@ -452,9 +501,11 @@ impl Mc {
             return;
         }
         let current = self.current.clone();
-        let known =
-            |name: &String| self.scenes.contains_key(name) && Some(name) != current.as_ref();
-        let mut trail = std::mem::take(&mut self.trail);
+        let known = |name: &String| {
+            let other = Some(name) != current.as_ref() && !self.elsewhere(name);
+            other && self.scenes.contains_key(name)
+        };
+        let mut trail = self.trail.clone();
         let back = std::iter::from_fn(|| trail.pop()).find(known);
         let first = Some(self.settings.value.default_scene.clone()).filter(known);
         if let Some(name) = back.or(first)
@@ -463,16 +514,6 @@ impl Mc {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", name, err.message));
         }
         self.trail = trail;
-    }
-
-    /// The output of the scenes is gone: the next one that stays takes them
-    /// (W11).
-    pub(crate) fn output_left(&mut self, gone: &str) -> Result<(), ClientError> {
-        self.output = (self.rt.outputs()?.into_iter()).find(|o| o.name != gone);
-        if self.output.is_some() {
-            self.build()?;
-        }
-        Ok(())
     }
 
     /// Hears what every event brings before its own arm: the helper, the
@@ -495,7 +536,12 @@ impl Mc {
         let Some(surface) = focus else {
             return Ok(false);
         };
+        let before = self.core_focus.take();
         self.core_focus = surface.map(String::from);
+        self.tell_used(before)?;
+        if let Some(surface) = self.core_focus.clone() {
+            self.follow_window(&surface)?;
+        }
         self.sync_keys().map(|()| true)
     }
 

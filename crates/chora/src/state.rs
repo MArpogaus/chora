@@ -6,12 +6,13 @@ use std::{
     ffi::OsString,
     os::fd::AsFd as _,
     rc::Rc,
-    sync::{PoisonError, atomic::AtomicU32},
+    sync::PoisonError,
     time::Instant,
 };
 
 use crate::{
     backend::Backend,
+    clipboard::Clipboard,
     copies::Copies,
     foreign_toplevel::ForeignToplevelManagerState,
     grants::Grants,
@@ -26,11 +27,9 @@ use crate::{
     time::Time,
     transaction::Transactions,
 };
-use chora_scene::{
-    Binding, Decoration, Effect, Event, Scene, SurfaceInfo, SurfaceRequest, ToplevelState,
-};
+use chora_scene::{Binding, Decoration, Effect, Event, Scene, SurfaceInfo, ToplevelState};
 
-use smithay::wayland::security_context::{SecurityContext, SecurityContextState};
+use smithay::wayland::security_context::SecurityContextState;
 use smithay::{
     backend::input::InputTime,
     desktop::{PopupGrab, PopupManager, Window},
@@ -47,14 +46,13 @@ use smithay::{
             shell::server::xdg_toplevel,
         },
         wayland_server::{
-            BindError, Display, DisplayHandle, ListeningSocket,
-            backend::{ClientData, ClientId, DisconnectReason},
+            BindError, Display, DisplayHandle, ListeningSocket, backend::ClientId,
             protocol::wl_surface::WlSurface,
         },
     },
     utils::{Clock, Logical, Monotonic, Point, SERIAL_COUNTER, Serial},
     wayland::{
-        compositor::{CompositorClientState, CompositorState, with_states},
+        compositor::{CompositorState, with_states},
         cursor_shape::CursorShapeManagerState,
         dmabuf::DmabufState,
         foreign_toplevel_list::{ForeignToplevelHandle, ForeignToplevelListState},
@@ -232,6 +230,12 @@ pub struct State {
     pub display_handle: DisplayHandle,
     /// The clients that ended since the core last cleaned up.
     pub ended: crate::ended::Ended,
+    /// The windows that changed since the plugins last heard of them, and
+    /// whether their `surface.created` was out by then.
+    pub changed_surfaces: std::collections::BTreeMap<String, bool>,
+    /// When the core began to read the clients, and how often each of them
+    /// changed a surface since, see [`State::end_flood`].
+    pub reading: (Instant, HashMap<ClientId, u32>),
     /// The requests of the clients; [`State::read_clients`] takes them.
     pub(crate) display: Rc<RefCell<Display<State>>>,
     pub loop_handle: LoopHandle<'static, State>,
@@ -244,6 +248,8 @@ pub struct State {
     pub seat_state: SeatState<State>,
     pub data_device_state: DataDeviceState,
     pub primary_selection_state: PrimarySelectionState,
+    /// The clipboard of tools without a window.
+    pub clipboard: Clipboard,
     pub popups: PopupManager,
     /// The newest grab of a popup, with which the core closes its menus.
     pub popup_grab: Option<PopupGrab<Self>>,
@@ -343,7 +349,7 @@ pub struct State {
     pub foreign_toplevel_manager_state: ForeignToplevelManagerState,
     pub activation_state: XdgActivationState,
     /// Requests of surfaces before their `surface.created`.
-    pub early_requests: HashMap<String, Vec<SurfaceRequest>>,
+    pub early_requests: HashMap<String, Vec<Event>>,
     /// Toplevels after their first commit whose `surface.created` waits
     /// for the end of the batch of requests, with their window manager.
     pub unannounced: Vec<(String, Option<String>)>,
@@ -469,6 +475,7 @@ impl State {
         self.drop_ended_clients();
         let display = Rc::clone(&self.display);
         if let Ok(mut display) = display.try_borrow_mut() {
+            self.reading = (Instant::now(), HashMap::new());
             display.dispatch_clients(self)?;
         }
         Ok(())
@@ -498,6 +505,7 @@ impl State {
         let idle_notifier_state = crate::security::idle_notifier(&dh, &loop_handle);
         let clock = Clock::<Monotonic>::new();
         create_globals(&dh, &clock);
+        let primary_selection_state = PrimarySelectionState::new::<Self>(&dh);
         let toplevel_list = ForeignToplevelListState::new_with_filter::<Self>(&dh, unrestricted);
         Self {
             start_time: Instant::now(),
@@ -514,7 +522,8 @@ impl State {
             xdg_shell_state: XdgShellState::new::<Self>(&dh),
             shm_state: ShmState::new::<Self>(&dh, vec![]),
             data_device_state: DataDeviceState::new::<Self>(&dh),
-            primary_selection_state: PrimarySelectionState::new::<Self>(&dh),
+            clipboard: Clipboard::new(&dh, &primary_selection_state),
+            primary_selection_state,
             popups: PopupManager::default(),
             popup_grab: None,
             seat_state,
@@ -558,6 +567,8 @@ impl State {
             configured: HashMap::new(),
             idle_notifier_state,
             idle_inhibitors: Vec::new(),
+            changed_surfaces: std::collections::BTreeMap::new(),
+            reading: (Instant::now(), HashMap::new()),
             foreign_toplevel_list_state: toplevel_list,
             foreign_toplevels: HashMap::new(),
             foreign_toplevel_manager_state: ForeignToplevelManagerState::new(&dh),
@@ -607,6 +618,8 @@ impl State {
     /// The focus follows the protocols, for example after a popup grab
     /// ended.
     pub fn after_events(&mut self) {
+        self.tell_changed_surfaces();
+        self.end_unheard_focus();
         self.advance_animations();
         self.report_effect_errors();
         self.popups.cleanup();
@@ -667,9 +680,9 @@ impl State {
 
     /// Refreshes the pointer after a step of the animations, at most
     /// every `POINTER_REFRESH`: the loop can run far more often than
-    /// frames show.
+    /// frames show. The last step refreshes it always: no later step does.
     fn refresh_pointer_at(&mut self, now: Instant) {
-        if now - self.pointer_refreshed >= POINTER_REFRESH {
+        if now - self.pointer_refreshed >= POINTER_REFRESH || !self.scene.animating() {
             self.pointer_refreshed = now;
             self.refresh_pointer();
         }
@@ -748,7 +761,7 @@ impl State {
                 toplevel.wl_surface(),
             ))
             .ok()
-            .and_then(|c| c.get_data::<ClientState>()?.name.clone());
+            .and_then(|c| c.get_data::<crate::client::ClientState>()?.name.clone());
         with_states(toplevel.wl_surface(), |states| {
             #[allow(clippy::expect_used, reason = "smithay adds the role data")]
             let data = states
@@ -983,7 +996,7 @@ impl State {
                         action: action.to_owned(),
                         args,
                     };
-                    self.ipc.send_to_client(&owner, &event);
+                    self.ipc.ask_owner(&owner, &event);
                 }
             }
         }
@@ -1284,6 +1297,16 @@ impl State {
         self.layer_focus.is_some()
     }
 
+    /// Ends the focus of a node of a confined client that does not hear its
+    /// keys: the press that allowed it is long gone when it listens later.
+    fn end_unheard_focus(&mut self) {
+        let owner = self.scene.focused_node_owner();
+        let deaf = |owner: &str| !self.ipc.subscribes(owner, "node.key");
+        if owner.is_some_and(|owner| deaf(owner) && self.ipc.confined_client(owner)) {
+            self.scene.unfocus_node();
+        }
+    }
+
     /// Tells the clients with `focus.node` when the node that has the
     /// keyboard changed, by `focus_node`, a click, a lock or a client that
     /// went: the focused surface stays, so no `focus.changed` says it.
@@ -1297,12 +1320,17 @@ impl State {
     }
 
     /// The node of `focus_node` that gets the keys, and its owner: not while
-    /// the session is locked or a layer surface takes the keyboard.
+    /// the session is locked or a layer surface takes the keyboard, and not
+    /// while no connection of the owner hears them, as what a person types
+    /// would go to nobody.
     pub fn key_node(&self) -> Option<(String, String)> {
         if self.lock.is_some() || self.exclusive_layer().is_some() {
             return None;
         }
         let owner = self.scene.focused_node_owner()?;
+        if !self.ipc.subscribes(owner, "node.key") {
+            return None;
+        }
         Some((self.scene.focused_node()?.into(), owner.into()))
     }
 
@@ -1338,7 +1366,6 @@ impl State {
         }
 
         if self.lock.is_some() {
-            self.scene.unfocus_node();
             let target = self.lock_focus();
             self.close_grabbed_popups();
             keyboard.unset_grab(self);
@@ -1377,9 +1404,23 @@ impl State {
             exclusive.or(clicked).or(window)
         };
         if keyboard.current_focus() != target {
-            keyboard.set_focus(self, target, SERIAL_COUNTER.next_serial());
+            let serial = self.enter_serial(target.as_ref());
+            keyboard.set_focus(self, target, serial);
         }
         self.release_pointer_constraint();
+    }
+
+    /// The serial of the keyboard enter of `target`: that of the real button
+    /// press that is still down when its client got that press, for the press
+    /// brings the window into use. A client that starts a drag with the newest
+    /// serial that it has, as GTK does, then names its press. Every other
+    /// enter has a serial of its own, also that of a client on a client socket
+    /// whose window had no keyboard: such a client starts no drag.
+    fn enter_serial(&self, target: Option<&WlSurface>) -> Serial {
+        self.last_real_button
+            .map(|(press, _)| press)
+            .filter(|press| target.is_some_and(|t| self.pressed(t, *press)))
+            .unwrap_or_else(|| SERIAL_COUNTER.next_serial())
     }
 }
 
@@ -1446,47 +1487,6 @@ fn add_display(
     Rc::new(RefCell::new(display))
 }
 
-/// Data of a Wayland client.
-#[derive(Default)]
-pub struct ClientState {
-    /// Where the client says that it ended.
-    pub ended: crate::ended::Ended,
-    pub compositor_state: CompositorClientState,
-    /// The serial of the last key or button press that the client got.
-    pub last_press: AtomicU32,
-    /// The serial of the last key or button event, press or release, that
-    /// the client got.
-    pub last_input: AtomicU32,
-    /// The sandbox of a client that connected through
-    /// `wp-security-context-v1`.
-    pub security_context: Option<SecurityContext>,
-    /// The client name of the client socket that the client connected
-    /// through (D33).
-    pub name: Option<String>,
-    /// The grants of that name when the client connected.
-    pub granted: Vec<chora_scene::ipc::Capability>,
-    /// The place of the client among the clients of its socket; held for
-    /// its drop.
-    pub _slot: Option<Slot>,
-}
-
-/// A place among the Wayland clients of a client socket; it frees itself
-/// when the client goes.
-#[derive(Debug)]
-pub struct Slot(pub std::sync::Arc<AtomicU32>);
-
-impl Drop for Slot {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-impl ClientData for ClientState {
-    fn disconnected(&self, client: ClientId, _reason: DisconnectReason) {
-        self.ended.push(client);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
@@ -1545,6 +1545,11 @@ mod tests {
         let first = wayland.toplevel(&mut core, "first");
         let second = wayland.toplevel(&mut core, "second");
         let mut wm = core.named("wm");
+        wm.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["node.key"]}),
+        );
         let attach = apply(&json!([
             {"attach": {"surface": "s1", "parent": "root"}},
             {"attach": {"surface": "s2", "parent": "root"}},
@@ -1718,7 +1723,7 @@ mod tests {
         wm.ok(
             &mut core,
             "events.subscribe",
-            json!({"events": ["focus.node"]}),
+            json!({"events": ["focus.node", "node.key"]}),
         );
         let desk = apply(&json!([
             {"create": {"id": "desk", "kind": "rect", "parent": "root", "props": {"size": [1, 1]}}},
@@ -1934,6 +1939,134 @@ mod tests {
         for button_state in [ButtonState::Pressed, ButtonState::Released] {
             crate::input::press_button(&mut core.state, 272, button_state, InputTime::now(), false);
         }
+    }
+
+    /// A program that makes surfaces in a loop ends, long before their end
+    /// would hold the core for seconds.
+    #[test]
+    fn a_client_with_too_many_surfaces_ends() {
+        let mut core = Core::new();
+        let mut honest = Wayland::connect(&mut core);
+        honest.surfaces(3000);
+        honest.roundtrip(&mut core);
+        let mut leak = Wayland::connect(&mut core);
+        let mut made = 0;
+        while made < 20_000 && !leak.closed(&mut core) {
+            leak.surfaces(1000);
+            made += 1000;
+        }
+        assert!(made < 12_000, "{made} surfaces");
+        for _ in 0..4 {
+            honest.roundtrip(&mut core);
+            honest.surfaces_that_go(3000);
+        }
+        honest.roundtrip(&mut core);
+    }
+
+    /// The keys go to the window while nobody hears those of the node: its
+    /// client never subscribed, or its connection that did is gone.
+    #[test]
+    fn a_node_that_nobody_hears_has_no_keyboard() {
+        let mut core = Core::new();
+        let mut speaks = core.named("a");
+        speaks.ok(&mut core, "scene.apply", crate::testing::rect("box"));
+        let focus = json!({"commands": [{"focus_node": {"node": "box"}}]});
+        speaks.ok(&mut core, "scene.apply", focus);
+        assert_eq!(core.state.key_node(), None);
+        let mut hears = core.named("a");
+        let keys = json!({"events": ["node.key"]});
+        hears.ok(&mut core, "events.subscribe", keys);
+        assert!(core.state.key_node().is_some());
+        drop(hears);
+        core.dispatch();
+        assert_eq!(core.state.key_node(), None);
+    }
+
+    /// One program that never waits must not cost everyone the session.
+    #[test]
+    fn a_client_that_sends_without_a_pause_ends_alone() {
+        use std::io::Write as _;
+        let mut core = Core::new();
+        let (ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+        core.state
+            .display_handle
+            .insert_client(
+                theirs,
+                std::sync::Arc::new(crate::client::ClientState::default()),
+            )
+            .unwrap();
+        let mut raw = ours.try_clone().unwrap();
+        let mut wayland = Wayland::from_socket(&mut core, ours);
+        let window = wayland.toplevel(&mut core, "flood");
+        let commit = [window.surface.id().protocol_id(), 8 << 16 | 6];
+        let commits = commit.map(u32::to_ne_bytes).concat().repeat(512);
+        raw.set_nonblocking(false).unwrap();
+        let start = std::time::Instant::now();
+        let flood = std::thread::spawn(move || {
+            while start.elapsed().as_secs() < 8 {
+                raw.write_all(&commits)?;
+            }
+            std::io::Result::Ok(())
+        });
+        while !flood.is_finished() {
+            core.dispatch();
+        }
+        assert!(start.elapsed().as_secs() < 6, "{:?}", start.elapsed());
+        assert!(flood.join().unwrap().is_err(), "the core hung up");
+        Wayland::connect(&mut core).roundtrip(&mut core);
+    }
+
+    /// A program whose title runs on fills no output: each plugin hears of
+    /// the newest title once a turn.
+    #[test]
+    fn many_titles_in_one_turn_are_one_event() {
+        let mut core = Core::new();
+        let mut wm = core.named("wm");
+        wm.ok(&mut core, "events.subscribe", json!({"events": []}));
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "titles");
+        wm.events_now(&mut core);
+        for n in 0..40 {
+            window.set_title(&format!("{n}{}", "\u{1}".repeat(3990)));
+        }
+        wayland.roundtrip(&mut core);
+        let events = wm.events_now(&mut core);
+        let titles: Vec<&str> = (events.iter())
+            .filter(|e| e["params"]["event"] == "surface.changed")
+            .filter_map(|e| e["params"]["title"].as_str())
+            .collect();
+        assert!(titles.len() < 4, "{} events", titles.len());
+        assert!(titles.last().is_some_and(|t| t.starts_with("39")));
+    }
+
+    /// The same for a window that changes its size, and one that goes in the
+    /// turn of its change is told as gone only.
+    #[test]
+    fn many_sizes_in_one_turn_are_one_event() {
+        let mut core = Core::new();
+        let mut wm = core.named("wm");
+        wm.ok(&mut core, "events.subscribe", json!({"events": []}));
+        let mut wayland = Wayland::connect(&mut core);
+        let window = wayland.toplevel(&mut core, "sizes");
+        wayland.attach(&mut core, &window, (300, 300));
+        let told = |wm: &mut Client, core: &mut Core| -> Vec<String> {
+            (wm.events_now(core).into_iter())
+                .filter_map(|e| e["params"]["event"].as_str().map(str::to_owned))
+                .filter(|e| e.starts_with("surface."))
+                .collect()
+        };
+        told(&mut wm, &mut core);
+        for n in 0..200 {
+            window.set_geometry((0, 0, 100 + n % 2, 100));
+            window.surface.commit();
+        }
+        wayland.roundtrip(&mut core);
+        assert_eq!(told(&mut wm, &mut core), ["surface.changed"]);
+        window.set_title("last words");
+        window.surface.attach(None, 0, 0);
+        window.surface.commit();
+        wayland.roundtrip(&mut core);
+        assert_eq!(told(&mut wm, &mut core), ["surface.destroyed"]);
     }
 
     #[test]
@@ -2314,6 +2447,51 @@ mod tests {
         assert_eq!(keyboard(&core), Some(id(&first)));
     }
 
+    /// A launcher that hangs holds the keyboard and answers nothing: it
+    /// never closes itself. The emergency reset takes the keyboard from it,
+    /// and from a panel that a click gave it to or the menu of a bar.
+    #[test]
+    fn the_emergency_reset_takes_the_keyboard_from_a_hung_layer() {
+        for holder in ["launcher", "clicked", "menu"] {
+            let (mut core, mut wayland, mut wm, first, _second) = two_windows();
+            core.add_output("HDMI-1", (800, 600));
+            wm.ok(&mut core, "scene.apply", focus(Some("s1")));
+            let serial = menu_key(&mut core, &mut wayland);
+            match holder {
+                "launcher" => drop(wayland.launcher(&mut core)),
+                "clicked" => {
+                    let panel =
+                        wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::OnDemand);
+                    let layers = core.state.layer_shell_state.layer_surfaces();
+                    let surface = layers.last().map(|l| l.wl_surface().clone());
+                    core.state.set_layer_focus(surface);
+                    assert_eq!(keyboard(&core), Some(panel.surface.id().protocol_id()));
+                }
+                _ => {
+                    let bar = wayland.layer(&mut core, Layer::Top, KeyboardInteractivity::None);
+                    wayland.layer_popup(&mut core, &bar, Some(serial));
+                }
+            }
+            assert_ne!(keyboard(&core), Some(id(&first)), "{holder}");
+            core.state.reset();
+            assert_eq!(keyboard(&core), Some(id(&first)), "{holder}");
+        }
+    }
+
+    /// The reset never opens the session of a person who is away.
+    #[test]
+    fn the_emergency_reset_leaves_the_keyboard_to_the_lock_screen() {
+        let (mut core, _wayland, _wm, _first, _second) = two_windows();
+        core.add_output("HDMI-1", (800, 600));
+        let mut locker = Wayland::connect(&mut core);
+        let lock = locker.lock(&mut core);
+        locker.lock_surface(&mut core, &lock);
+        let screen = core.state.lock_focus();
+        core.state.reset();
+        assert!(screen.is_some() && core.state.lock.is_some());
+        assert_eq!(core.state.keyboard().current_focus(), screen);
+    }
+
     #[test]
     fn a_configure_waits_for_the_commit_that_answers_it() {
         let (mut core, mut wayland, mut wm, first, _second) = two_windows();
@@ -2538,5 +2716,38 @@ mod tests {
         wm.ok(&mut core, "scene.apply", focus(Some("s2")));
         assert_eq!(keyboard(&core), Some(id(&second)));
         assert!(keyboard_handle.is_grabbed());
+    }
+
+    #[test]
+    fn the_last_step_of_an_animation_moves_the_pointer_to_what_lies_below() {
+        let mut core = Core::new();
+        core.add_output("HDMI-1", (800, 600));
+        let mut look = core.named("look");
+        let page = |id: &str| {
+            json!({"create": {"id": id, "parent": "root", "kind": "rect",
+                "props": {"size": [100, 100], "color": [1, 1, 1, 1]}}})
+        };
+        let pages = apply(&json!([page("below"), page("page")]));
+        look.ok(&mut core, "scene.apply", pages);
+        crate::input::move_pointer(&mut core.state, (50.0, 50.0).into(), InputTime::now());
+        let turn = apply(&json!([{"animate": {"id": "page", "duration": 10_000.0,
+            "props": {"transform": {"translate": [400, 0]}}}}]));
+        look.ok(&mut core, "scene.apply", turn);
+        look.ok(&mut core, "events.subscribe", json!({"events": []}));
+        look.events_now(&mut core);
+        let now = std::time::Instant::now();
+        core.state.pointer_refreshed = now + super::POINTER_REFRESH;
+        core.state.animated_at = now
+            .checked_sub(std::time::Duration::from_secs(20))
+            .expect("a machine that runs for 20 seconds");
+        core.state.advance_animations();
+        assert!(!core.state.scene.animating(), "that was the last step");
+        let nodes: Vec<Value> = look
+            .events_now(&mut core)
+            .into_iter()
+            .filter(|e| e["params"]["event"] == "pointer.entered")
+            .map(|e| e["params"]["node"].clone())
+            .collect();
+        assert_eq!(nodes, [json!("below")]);
     }
 }

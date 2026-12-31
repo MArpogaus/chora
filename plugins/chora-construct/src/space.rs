@@ -25,6 +25,15 @@ pub struct Pose {
     pub yaw: f64,
     /// Positive looks up.
     pub pitch: f64,
+    /// How far the eye is over its height on the walk: only where the
+    /// camera sees all windows at once.
+    #[serde(skip_serializing_if = "is_default")]
+    pub y: f64,
+}
+
+/// Whether a field has its default, as the height of the eye on the walk.
+fn is_default<T: Default + PartialEq>(field: &T) -> bool {
+    *field == T::default()
 }
 
 impl Pose {
@@ -45,6 +54,7 @@ impl Pose {
             z: self.z + (to.z - self.z) * k,
             yaw: self.yaw + turn * k,
             pitch: self.pitch + (to.pitch - self.pitch) * k,
+            y: self.y + (to.y - self.y) * k,
         }
     }
 }
@@ -108,7 +118,7 @@ fn view(pose: &Pose) -> Mat {
     let (s, c) = pose.yaw.sin_cos();
     let yaw = [
         [c, 0.0, -s, -c * pose.x + s * pose.z],
-        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, -pose.y],
         [s, 0.0, c, -s * pose.x - c * pose.z],
         [0.0, 0.0, 0.0, 1.0],
     ];
@@ -322,6 +332,7 @@ pub fn fly_in(lens: &Lens, at: [f64; 2], yaw: f64) -> Pose {
         z: at[1] - fz * lens.focal,
         yaw,
         pitch: 0.0,
+        y: 0.0,
     }
 }
 
@@ -653,7 +664,7 @@ pub fn hit(
     let t = ((at[0] - eye[0]) * n[0] + (at[1] - eye[1]) * n[1]) / denom;
     let hit = [
         eye[0] + ray[0] * t - at[0],
-        ray[1] * t,
+        pose.y + ray[1] * t,
         eye[1] + ray[2] * t - at[1],
     ];
     let u = hit[0] * r[0] + hit[2] * r[1];
@@ -742,6 +753,7 @@ mod tests {
                 z: at[1] - yaw.cos() * 1500.0,
                 yaw,
                 pitch: 0.0,
+                y: 0.0,
             };
             let face = facing([pose.x, pose.z], at);
             let m = pane_matrix(&LENS, &pose, at, [1280.0, 800.0], face);
@@ -803,6 +815,7 @@ mod tests {
             z: -300.0,
             yaw: 0.2,
             pitch: 0.1,
+            y: 0.0,
         };
         let model = pane_model(at, size, yaw);
         let m = pane_matrix(&LENS, &pose, at, size, yaw);
@@ -912,6 +925,7 @@ mod tests {
             z: 0.0,
             yaw: 0.0,
             pitch: 0.0,
+            y: 0.0,
         };
         let at = [0.0, 1664.0];
         let size = [1280.0, 800.0];
@@ -1024,6 +1038,7 @@ mod tests {
             z: 0.0,
             yaw: 3.0,
             pitch: 0.0,
+            y: 0.0,
         };
         let b = Pose { yaw: -3.0, ..a };
         let mid = a.lerp(&b, 0.5);

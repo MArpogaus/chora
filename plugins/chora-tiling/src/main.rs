@@ -210,8 +210,10 @@ struct Tiling {
     last_tag: usize,
     /// Where the person started the programs whose window has not come.
     starts: starts::Starts,
-    /// What the panel was last told, and the news of the colour scheme.
+    /// What the panel was last told.
     panel: overlay::PanelNews,
+    /// What tiling told and asked about the colour scheme.
+    scheme_news: overlay::SchemeNews,
     /// The room of the panel while it is away for a moment.
     bar_room: bar_room::BarRoom,
     /// Whether the next placement is a rebuild, not a change a person made:
@@ -226,6 +228,8 @@ struct Tiling {
     chip_until: Option<std::time::Instant>,
     /// The open card of the shared settings.
     card: Option<card::Card>,
+    /// The output with the open key list or settings.
+    sheet_on: String,
     /// When the hint of an unbound chord showed last.
     hinted: Option<std::time::Instant>,
     /// The notice of the last failed reload, which the next one dismisses.
@@ -357,8 +361,8 @@ fn launch(argv: &[String]) -> ExitCode {
             return cannot_start(program, &err);
         }
     };
-    if program == "power" || program == "looks" || (program == "fuzzel" && rest.is_empty()) {
-        close_key_list();
+    if picker::is_door(program, rest) && picker::toggled(program) {
+        return ExitCode::SUCCESS;
     }
     if program == "looks" {
         return launch_looks(&dirs);
@@ -369,7 +373,7 @@ fn launch(argv: &[String]) -> ExitCode {
         let window = window_has_focus(&mut launch_conn());
         picker::ask_while_watched(|| {
             chora_kit::launcher::run_ordered(
-                &line,
+                &chora_kit::launcher::counting(line),
                 "chora-tiling --launch foot",
                 flavor.cloned(),
                 Some(chora_kit::launcher::Tiling {
@@ -385,9 +389,7 @@ fn launch(argv: &[String]) -> ExitCode {
     let mut command = std::process::Command::new(&line[0]);
     command.args(&line[1..]);
     if program == "power" {
-        command
-            .env("CHORA_MENU", "chora-tiling --launch fuzzel")
-            .env("CHORA_LOCKER", "chora-tiling --launch swaylock");
+        command.envs(picker::POWER_ENV);
     }
     if program == "fuzzel" {
         let data = chora_kit::shared::data_dirs(&dirs);
@@ -502,6 +504,7 @@ fn launch_looks(dirs: &[std::path::PathBuf]) -> ExitCode {
         let _ = stdin.write_all(rows.join("\n").as_bytes());
     }
     picker::close_when_left(|| child.try_wait().is_ok_and(|ended| ended.is_none()));
+    picker::note_end();
     let Ok(out) = child.wait_with_output() else {
         return ExitCode::FAILURE;
     };
@@ -581,12 +584,14 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         last_tag: 0,
         starts: starts::Starts::default(),
         panel: overlay::PanelNews::default(),
+        scheme_news: overlay::SchemeNews::default(),
         bar_room: bar_room::BarRoom::default(),
         still: true,
         open: chora_kit::wm::open::Open::default(),
         helper: chora_kit::helper::Helper::default(),
         chip_until: None,
         card: None,
+        sheet_on: String::new(),
         hinted: None,
         reload_notice: None,
         colors: theme::Colors::of(theme::Scheme::Ink),
@@ -599,17 +604,15 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
         ask_system: theme::desktop_scheme,
     };
     tiling.adopt_system();
-    tiling.apply_theme(false);
     chora_kit::display::start(&mut tiling)?;
     tiling.start()?;
     theme::start_companions(!args.no_companions);
-    tiling.still = false;
     Ok(serve(&mut tiling)?)
 }
 
 impl Tiling {
     /// Asks the desktop once for its colour scheme when the settings leave
-    /// dark mode unset.
+    /// dark mode unset, and takes the colours of the scheme.
     fn adopt_system(&mut self) {
         self.system = self
             .settings
@@ -621,6 +624,7 @@ impl Tiling {
             .is_none()
             .then(theme::desktop_scheme)
             .flatten();
+        self.apply_theme(false);
     }
 }
 
@@ -653,7 +657,7 @@ const FRAME: std::time::Duration = std::time::Duration::from_micros(16_667);
 
 /// Handles events; while an effect runs, a frame follows each 16 ms.
 fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
-    theme::watch(&tiling.panel.scheme.changed);
+    theme::watch(&tiling.scheme_news.changed);
     let mut next = std::time::Instant::now();
     loop {
         let now = std::time::Instant::now();
@@ -748,8 +752,8 @@ impl Plugin for Tiling {
     }
 
     /// Drops the desktop node that tiling holds the keyboard with when the
-    /// core does not focus it any more: a lock, a click on a layer
-    /// surface or a node of another client end it, but a picker over it
+    /// core does not focus it any more: a click on a layer surface or a
+    /// node of another client end it, but a picker over it or a lock
     /// does not (`Focus::refresh_node`, as mc). The key list of tiling
     /// holds the keyboard over the desktop and gives it back when it
     /// hides, so the desktop stays while it shows.
@@ -764,7 +768,7 @@ impl Plugin for Tiling {
     }
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
-        self.panel.scheme.ask_next();
+        self.scheme_news.ask_next();
         self.reconfigure().map_err(RpcError::rejected)
     }
 
@@ -773,7 +777,7 @@ impl Plugin for Tiling {
     /// so its answer is dropped.
     fn system_changed(&mut self) -> Result<(), RpcError> {
         self.theme_query = None;
-        self.panel.scheme.ask_next();
+        self.scheme_news.ask_next();
         self.theme_check = Some(std::time::Instant::now());
         self.wm.config.common.system = self.settings.value.common.system.clone();
         self.effects.set(self.settings.value.kinds());
@@ -867,6 +871,7 @@ impl Tiling {
     /// The relayout grabs when it sets the claim: with a claim, a
     /// pointer binding can be shared with another window manager (D55).
     fn start(&mut self) -> Result<(), ClientError> {
+        self.settings.tell(NAME);
         self.helper.ask(&mut self.rt.conn);
         for output in self.rt.outputs()? {
             self.wm
@@ -892,7 +897,9 @@ impl Tiling {
                 self.settle(changes)?;
             }
         }
-        self.relayout()
+        self.relayout()?;
+        self.still = false;
+        Ok(())
     }
 
     /// Rebuilds the model from the meta of the kept nodes
@@ -905,7 +912,7 @@ impl Tiling {
             .collect();
         for node in nodes {
             let surface = node["id"].as_str().and_then(|id| id.strip_prefix(GROUP));
-            self.groups.extend(surface.map(str::to_owned));
+            self.keep_frame(surface, &windows);
             self.seams.keep(node["id"].as_str().unwrap_or_default());
         }
         self.wm.restore(&kept.root, &windows);
@@ -1020,7 +1027,7 @@ impl Tiling {
             .ok()
             .filter(|_| data["open"] == true);
         let output = data["output"].as_str().unwrap_or_default();
-        if rect.is_some() {
+        if rect.is_some() && !self.wm.panel_open() {
             self.hide_sheets()?;
         }
         if self.wm.set_panel(output, rect) {
@@ -1087,8 +1094,9 @@ impl Tiling {
             Event::SurfaceRequested {
                 surface,
                 request,
+                output,
                 asked,
-            } => return self.answer_surface(&surface, request, asked),
+            } => return self.answer_surface(&surface, request, output.as_deref(), asked),
             Event::NodeRequested {
                 node, action, args, ..
             } => {
@@ -1104,6 +1112,7 @@ impl Tiling {
         &mut self,
         surface: &str,
         request: SurfaceRequest,
+        output: Option<&str>,
         asked: bool,
     ) -> Result<(), ClientError> {
         if !self.wm.has(surface) {
@@ -1113,6 +1122,9 @@ impl Tiling {
             return self.apply(vec![Command::Close {
                 surface: surface.into(),
             }]);
+        }
+        if let Some(output) = output.filter(|_| request == SurfaceRequest::Fullscreen) {
+            self.wm.goes_to(surface, output);
         }
         if request == SurfaceRequest::Activate && !asked {
             self.wm.wants(surface);
@@ -1312,7 +1324,7 @@ impl Tiling {
             Event::PointerPressed { node, position, .. } // injected: as below
                 if overlay::is_beside(node) =>
             {
-                Some(self.press_beside(*position))
+                Some(self.press_beside(node, *position))
             }
             Event::PointerPressed { node, local, .. } // injected: as below
                 if self.card_open() && node.starts_with(card::CARD) =>
@@ -1570,12 +1582,14 @@ mod tests {
             last_tag: 0,
             starts: starts::Starts::default(),
             panel: overlay::PanelNews::default(),
+            scheme_news: overlay::SchemeNews::default(),
             bar_room: bar_room::BarRoom::default(),
             still: true,
             open: chora_kit::wm::open::Open::default(),
             helper: chora_kit::helper::Helper::default(),
             chip_until: None,
             card: None,
+            sheet_on: String::new(),
             hinted: None,
             reload_notice: None,
             colors: theme::Colors::of(theme::Scheme::Ink),
@@ -2748,7 +2762,7 @@ mod tests {
         let hints = hints_shown(&methods);
         assert_eq!(hints.len(), 1, "{hints:?}");
         assert!(
-            hints[0].contains("Super+Q does nothing here. Super+F1 shows all keys."),
+            hints[0].contains("Super+Q does nothing here. Super+? shows all keys."),
             "{hints:?}"
         );
         assert!(tiling.chip_until.is_some(), "the chip has a time to go");
@@ -2794,7 +2808,7 @@ mod tests {
     }
 
     /// rtd1-3: with no key bound to the key list the hint does not name
-    /// Super+F1, which would be a swallowed chord itself.
+    /// Super+?, which would be a swallowed chord itself.
     #[test]
     fn the_hint_names_no_help_key_when_none_is_bound_rtd1_3() {
         let (mut tiling, methods) = tiling_with_grabs("stray-no-help");
@@ -2809,7 +2823,7 @@ mod tests {
         let hints = hints_shown(&methods);
         assert_eq!(hints.len(), 1, "{hints:?}");
         assert!(hints[0].contains("Super+Q does nothing here."), "{hints:?}");
-        assert!(!hints[0].contains("Super+F1"), "{hints:?}");
+        assert!(!hints[0].contains("Super+?"), "{hints:?}");
         assert!(!hints[0].contains("shows all keys"), "{hints:?}");
     }
 
@@ -3776,7 +3790,7 @@ esac"#;
         assert_eq!(config["battery"]["format"], "Akku {capacity}%");
         let keys = config["custom/keys"]["exec"].as_str().unwrap_or_default();
         assert!(keys.contains("Tasten"), "{config}");
-        assert_eq!(config["clock"]["format"], "{:%a %d %b %I:%M %p}");
+        assert_eq!(config["clock"]["format"], "{0:L%a %d %b} {0:%I:%M %p}");
         let english = panel_config("words-en", "24", "C");
         assert!(english["network"].is_null() && english["custom/keys"].is_null());
     }
@@ -3789,7 +3803,7 @@ esac"#;
             return;
         }
         let format = |hours: &str| panel_config("hours", hours, "C")["clock"]["format"].clone();
-        assert_eq!(format("12"), "{:%a %d %b %I:%M %p}");
+        assert_eq!(format("12"), "{0:L%a %d %b} {0:%I:%M %p}");
         assert!(format("24").is_null(), "the format of the flavor has 24");
         assert!(format("null").is_null());
     }
@@ -3946,12 +3960,15 @@ while :; do sleep 0.1; done"#;
         }
     }
 
+    /// The power menu, from the folder of the panel.
+    const POWER: &str = "../../shared/power.sh";
+
     #[test]
     fn the_log_out_names_a_session_only_when_there_is_one() {
         let marks = "echo \"$@\" >>\"$(dirname \"$0\")/marks\"";
         let bin = bin("logout", false, &[("loginctl", marks)]);
         let power = |session: Option<&str>| {
-            let mut run = command(&bin, "../../shared/power.sh", &["logout"], "C");
+            let mut run = command(&bin, POWER, &["logout"], "C");
             run.env("USER", "zed");
             if let Some(id) = session {
                 run.env("XDG_SESSION_ID", id);
@@ -3964,6 +3981,80 @@ while :; do sleep 0.1; done"#;
         assert_eq!(power(None), "terminate-user zed\n");
         std::fs::remove_file(bin.join("marks")).expect("marks");
         assert_eq!(power(Some("")), "terminate-user zed\n");
+    }
+
+    /// Two letters and Return on the menu shut the machine down: what ends
+    /// the session asks once, and Return alone keeps it.
+    #[test]
+    fn the_power_menu_asks_before_it_ends_the_session() {
+        let marks = "echo \"${0##*/}\" \"$@\" >>\"$(dirname \"$0\")/marks\"";
+        let menu = "n=$(cat \"$(dirname \"$0\")/n\" 2>/dev/null || echo 0)\n\
+                    echo $((n + 1)) >\"$(dirname \"$0\")/n\"\n\
+                    [ \"$n\" = 0 ] && { cat >/dev/null; echo \"$FIRST\"; exit; }\n\
+                    read -r safe; read -r act\n\
+                    [ \"$SECOND\" = yes ] && echo \"$act\" || echo \"$safe\"";
+        let fakes = [
+            ("loginctl", marks),
+            ("systemctl", marks),
+            ("swaylock", marks),
+            ("fuzzel", menu),
+            ("env", "exec \"$@\""),
+            ("basename", "echo \"${1##*/}\""),
+        ];
+        let done = |name: &str, first: &str, second: &str, lang: &str| {
+            let bin = bin(name, false, &fakes);
+            let mut run = command(&bin, POWER, &[], lang);
+            run.env("FIRST", first).env("SECOND", second);
+            run.env("XDG_SESSION_ID", "7").output().expect("sh runs");
+            std::fs::read_to_string(bin.join("marks")).unwrap_or_default()
+        };
+        for (at, (en, de, does)) in [
+            ("Log out", "Abmelden", "loginctl terminate-session 7\n"),
+            ("Restart", "Neustart", "systemctl reboot\n"),
+            ("Shut down", "Herunterfahren", "systemctl poweroff\n"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(done(&format!("ask-no-{at}"), en, "no", "C"), "", "{en}");
+            let yes = done(&format!("ask-yes-{at}"), en, "yes", "C");
+            assert!(yes.ends_with(does), "{yes}");
+            let german = done(&format!("ask-de-{at}"), de, "yes", "de_DE.UTF-8");
+            assert!(german.ends_with(does), "{german}");
+        }
+        let locks = done("ask-lock", "Lock", "no", "C");
+        assert!(locks.ends_with("swaylock --ready-fd 1\n"), "{locks}");
+        let typed = done("ask-typed", "shutdown", "no", "de_DE.UTF-8");
+        assert_eq!(typed, "", "a word that is no row of the menu");
+    }
+
+    /// foot starts at a size of its own, and the tile gives it another: vi
+    /// drew for the first one, and a person changed a line that they did
+    /// not see. Who does not know vi cannot leave it, so nano comes first.
+    #[test]
+    fn the_editor_of_the_settings_starts_once_the_size_stands() {
+        let tiling = "[ \"$1\" = --print-config ] && { echo a: b; exit; }\n\
+                      while [ \"$1\" != -e ]; do shift; done; shift; exec \"$@\"";
+        let stty = "n=$(cat \"$(dirname \"$0\")/n\" 2>/dev/null || echo 0)\n\
+                    echo $((n + 1)) >\"$(dirname \"$0\")/n\"\n\
+                    [ \"$n\" -lt \"$MOVES\" ] && echo \"$n 80\" || echo '54 200'";
+        let editor = "echo \"${0##*/} $(cat \"$(dirname \"$0\")/n\")\"";
+        let opened = |name: &str, editors: &[&str], moves: &str, own: Option<&str>| {
+            let mut fakes = vec![("chora-tiling", tiling), ("stty", stty)];
+            fakes.extend(editors.iter().map(|name| (*name, editor)));
+            let bin = bin(name, false, &fakes);
+            let mut run = command(&bin, "../settings.sh", &[], "C");
+            run.env("XDG_CONFIG_HOME", bin.join("config"))
+                .env("MOVES", moves);
+            run.envs(own.map(|own| ("EDITOR", own)));
+            printed(&run.output().expect("sh runs"))
+        };
+        assert_eq!(opened("edit-nano", &["vi", "nano"], "0", None), "nano 2");
+        assert_eq!(opened("edit-vi", &["vi"], "3", None), "vi 5");
+        let own = opened("edit-own", &["vi", "nano", "hx"], "0", Some("hx"));
+        assert_eq!(own, "hx 2");
+        let never = opened("edit-moves", &["vi"], "999", None);
+        assert!(never.starts_with("vi "), "it starts all the same: {never}");
     }
 
     #[test]

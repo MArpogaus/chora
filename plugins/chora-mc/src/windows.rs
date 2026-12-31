@@ -6,7 +6,7 @@ const DOOR_START: std::time::Duration = std::time::Duration::from_secs(60);
 
 use super::{
     ClientError, Command, Easing, FIT_MS, Mc, NAME, PARKED, PropsUpdate, Query, Scene, Target,
-    ToplevelState, Value, name_of, regions_on_top, wait,
+    ToplevelState, Value, name_of, wait,
 };
 
 /// What mc knows of the app of a surface that the book proposes.
@@ -37,6 +37,9 @@ impl Mc {
         let created = Created::of(event);
         if created.as_ref().is_some_and(|created| created.asked) {
             self.chat.keys = false;
+        }
+        if let Some(created) = &created {
+            self.note_dialog(&created.surface, created.parent.clone());
         }
         let token = created.and_then(|created| created.token);
         let named = Book::announced_app(event).map_or(Named::Ask, |app_id| Named::Is {
@@ -165,6 +168,9 @@ impl Mc {
         }
         let started = token.and_then(|t| self.starting.remove(t));
         let user = !token.is_some_and(|t| self.quiet.remove(t)) && keys;
+        if user {
+            self.follow_person()?;
+        }
         if let Some(Target::Dock(content)) = &started
             && !self.docks.contains_key(content)
         {
@@ -179,10 +185,16 @@ impl Mc {
                 if self.scenes.contains_key(&name) {
                     name = format!("{name}-{surface}");
                 }
-                self.add_scene(&name, self.program_scene(app_id));
+                let mut scene = self.program_scene(app_id);
+                if let Some(title) = self.dialog_title(surface) {
+                    scene.chapter.title = Some(title);
+                }
+                self.add_scene(&name, scene);
                 self.transient.insert(name.clone());
+                self.settle_page(&name);
                 commands.extend(self.scene_commands(&name));
-                commands.push(regions_on_top());
+                let root = self.root_at_hand();
+                commands.push(self.regions_over(&root));
                 name
             }
         };
@@ -228,7 +240,8 @@ impl Mc {
     fn note_window(&mut self, name: &str) -> Result<(), ClientError> {
         let running = format!("{}{name}", crate::lifecycle::RUNNING);
         self.starting.remove(&running);
-        if self.transient.contains(name) {
+        let dialog = (self.windows.get(name)).is_some_and(|s| self.dialogs.contains_key(s));
+        if self.transient.contains(name) && !dialog {
             return Ok(());
         }
         let meta = self.app_meta(name);
@@ -336,13 +349,15 @@ impl Mc {
     /// The scene goes when the app ended too; until then it waits.
     pub(crate) fn forget(&mut self, surface: &str) -> Result<(), ClientError> {
         self.full.remove(surface);
+        self.sizes.remove(surface);
+        self.dialogs.remove(surface);
         if self.fitting.remove(surface).is_some() {
             return Ok(());
         }
         let dock = (self.docks.iter()).find(|(_, s)| *s == surface);
         if let Some(content) = dock.map(|(c, _)| c.clone()) {
             self.docks.remove(&content);
-            let name = self.current.clone().unwrap_or_default();
+            let name = self.main_page().cloned().unwrap_or_default();
             if let Some(region) = (self.placed(&name).into_iter())
                 .find(|(_, slots)| slots.iter().any(|(_, c)| *c == content))
                 .map(|(r, _)| r)
@@ -413,6 +428,27 @@ mod tests {
             };
             self.0.give(give).is_ok()
         }
+    }
+
+    /// A dialog went and then the program behind it: the Agenda showed, not
+    /// the program of before, which looked lost.
+    #[test]
+    fn a_program_that_ends_after_its_dialog_shows_the_one_before() {
+        let core = FakeCore::start().selecting();
+        let mut mc = testing::mc_on(&core, "after-dialog", [1280, 800]);
+        mc.show("agenda", true).unwrap();
+        for (id, app) in [("s1", "letter"), ("s2", "sheet"), ("s3", "dialog")] {
+            surface(&core.model(), id);
+            mc.event(created_by(id, app, None, None)).unwrap();
+        }
+        let mut ends = |id: &str| {
+            mc.event(Event::SurfaceDestroyed { surface: id.into() })
+                .unwrap();
+            mc.current.clone().unwrap()
+        };
+        assert_eq!(ends("s3"), "sheet");
+        assert_eq!(ends("s2"), "letter");
+        assert_eq!(ends("s1"), "agenda");
     }
 
     /// The script that every look runs: create, refused attach, reserved

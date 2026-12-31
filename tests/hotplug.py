@@ -4,9 +4,10 @@
     hotplug.py LOOK...      LOOK: xp tiling mc construct
 
 After each change every window belongs to the look and lies on a screen that is there, a window with the keyboard shows, no
-program of chora ended and no error is in the log. In xp and tiling a window lies on the second screen before it goes, in xp
-in its far corner, and every window shows whole all the time; in tiling it is back there when the screen is switched off and on. mc and the construct show their windows on the first screen
-only. A window that opens with the lid closed shows. Red is exit 1, with the state at the red step.
+program of chora ended and no error is in the log. In xp, tiling and mc a window lies on the second screen before it goes, in
+xp in its far corner; in xp and tiling every window shows whole all the time, in mc one page on each screen. In tiling the
+window is back there when the screen is switched off and on. The construct shows its windows on the first screen only. A
+window that opens with the lid closed shows. Red is exit 1, with the state at the red step.
 """
 
 import json
@@ -22,6 +23,7 @@ import soak  # noqa: E402
 SECOND = "2560x1440@1.5+1280+0"
 FIRST = "1280x720+0+0"
 ALL_SHOW = {"xp", "tiling"}
+TWO_SCREENS = ALL_SHOW | {"mc"}
 
 
 def over_the_edge(rect, size):
@@ -61,8 +63,8 @@ class Plugged(soak.Soak):
         return new.pop()
 
     def goes_to_the_second(self, window, second):
-        """In tiling a click on the empty screen, where the next window opens then; in xp that is the first one, so a drag."""
-        if self.look == "tiling":
+        """In tiling and mc a click on that screen, where the next window opens then; in xp that is the first one, so a drag."""
+        if self.look in ("tiling", "mc"):
             empty = {"pointer_move": {"position": [800, 500], "output": second}}
             self.core.call("input.inject", {"events": [empty, {"click": {"button": 272}}]})
         if self.look == "xp":
@@ -89,6 +91,8 @@ class Plugged(soak.Soak):
             self.wait_until(lambda: all(o["work_area"][3] < o["size"][1] for o in self.checker.session.outputs()))
         if self.look == "xp":
             self.wait_until(self.has_wallpapers, 40)
+        if self.look == "mc":
+            self.wait_until(lambda: len(self.core.call("methods.call", {"client": "mc", "method": "scene.list"})["screens"]) == len(self.screens()))
 
     def unplug(self, name):
         self.session.ctl("remove-output", name)
@@ -127,7 +131,7 @@ def run(look):
         session.goes_to_the_second(window, second)
         session.opens()
         held.append(session.holds("a second screen comes", 2))
-        if look in ALL_SHOW:
+        if look in TWO_SCREENS:
             session.wait_until(lambda: session.shows_on(second))
             held.append(session.shows_on(second))
             print(f"{'ok' if held[-1] else 'RED'}: {look}: a window lies on it")

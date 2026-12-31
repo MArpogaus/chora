@@ -535,7 +535,8 @@ The safety layer is the only built-in behavior (see
 - **Emergency reset.** The core disconnects all plugins and ends their
   grace times. It revokes all grants, removes all effects and restores the
   default cameras. It puts all surfaces in a simple grid. This grid is the one layout in the core. It is hardcoded, so a broken
-  configuration cannot break it. The reset also changes the focus (see
+  configuration cannot break it. It closes each launcher and each menu that
+  holds the keyboard, also of a program that hangs. The reset also changes the focus (see
   [Input flow](#input-flow)).
 - **Session lock.** The core enforces `ext-session-lock`. One client owns
   the lock; other clients cannot lock or unlock while it lives. While the
@@ -547,10 +548,10 @@ The safety layer is the only built-in behavior (see
   session stays locked, and only then can a new lock client take over.
 - **Watchdog.** When frames take longer to render than a refresh of their
   output for two seconds, the core blames the client whose visible nodes
-  cost the most: a node counts 1, a layer and each effect 25 more, and a
-  backdrop 25 for each started 256x256 logical pixels of its size. It removes the effects, the meshes, the backdrops and the shaders
+  cost the most on that output: a node counts 1, a layer and each effect
+  25 more, and a backdrop 25 for each started 256x256 logical pixels of its size. It removes the effects, the meshes, the backdrops and the shaders
   of shader nodes of that client and sends `effects.dropped` with its name. When frames stay slow
-  for two more seconds, the core disconnects that client, at most once a
+  for two more seconds, on that output or another, the core disconnects that client, at most once a
   minute. It does so only when that client's own load reaches the owner
   budget (D57). `CHORA_OWNER_LOAD_BUDGET` sets that budget, 4000 by
   default. The nodes of a disconnected client go as on any disconnect,
@@ -584,7 +585,12 @@ message. The caps of the IPC socket (16 connections per process, 128
 in total) and of the client sockets (16) bound the harm; the main
 Wayland socket has no cap. The core raises its limit of file descriptors
 to the most that the system allows. When it has none left all the same, a
-listener pauses for a second and tries again. Client sockets fix the name and the
+listener pauses for a second and tries again. A client that commits or
+renames its surfaces for two seconds without a pause holds up all others,
+so the core disconnects it. The Wayland backend reads each client until it
+has nothing left, so other requests without a pause still hold the core.
+The core also disconnects a client with more than 8192 surfaces. Client
+sockets fix the name and the
 capabilities of a client (D33, D40). The Wayland socket of a client
 socket offers the privileged protocols only with grants. Only the admin
 socket of `choractl` changes grants and makes client sockets (see [API](api.md#client-sockets)).
@@ -596,7 +602,10 @@ socket of `choractl` changes grants and makes client sockets (see [API](api.md#c
   `wp-security-context-v1`. Those clients do not see the privileged
   protocols: the layer shell, the session lock, the input method, both
   foreign toplevel protocols, output management, both screencopy protocols
-  with their sources, the importer of `xdg-foreign`, and the security context manager itself.
+  with their sources, the importer of `xdg-foreign`, both data control
+  protocols of clipboard tools, and the security context manager itself.
+  A client that connects while the session is locked does not see the data
+  control protocols either.
 - The IPC methods `input.inject` and `screen.capture` need a **grant**
   of the user for the client name: `choractl grant NAME CAPABILITY`.
   A grant protects against mistakes of agents. It is no barrier against

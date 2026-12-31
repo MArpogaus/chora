@@ -84,6 +84,9 @@ pub struct Window {
     /// Where the window goes back to when its output is there again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     away: Option<away::Away>,
+    /// The window did not show yet, see [`Wm::make_room`].
+    #[serde(skip)]
+    fresh: bool,
     /// The size that a window which fills the screen has afterwards.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     free: Option<[i32; 2]>,
@@ -273,6 +276,11 @@ impl Wm {
         }
     }
 
+    /// Whether the helper panel is open on an output.
+    pub fn panel_open(&self) -> bool {
+        self.outputs.iter().any(|output| output.panel.is_some())
+    }
+
     /// Reserves the width of the helper panel `rect` on the output `name`
     /// (none gives it back); whether anything changed.
     pub fn set_panel(&mut self, name: &str, rect: Option<Rect>) -> bool {
@@ -306,6 +314,7 @@ impl Wm {
             at: None,
             parent: None,
             away: None,
+            fresh: true,
             free: None,
         };
         match self.config.new_window {
@@ -362,7 +371,7 @@ impl Wm {
         if changed && !window.fills() && (!fills || window.free == Some(size)) {
             window.free = None;
         }
-        changed && floats
+        changed && (floats || (window.fresh && shown(size)))
     }
 
     /// The place that a drag gave a window in the work area; none for one in
@@ -435,8 +444,8 @@ impl Wm {
     }
 
     /// Raises the focused window, which the pointer may have focused
-    /// without a raise: a window that fills the screen from now on, or that
-    /// a new layout shows, is the one with the keyboard.
+    /// without a raise: a window that fills the screen from now on is the
+    /// one with the keyboard.
     fn raise_focused(&mut self) {
         if let Some(id) = self.focused().map(String::from) {
             self.focus(&id);
@@ -510,10 +519,15 @@ impl Wm {
         true
     }
 
-    /// A request of a client, for example from its title bar.
+    /// A request of a client, for example from its title bar. A program
+    /// that asks for maximize before its window showed gets a tile: it asks
+    /// at each start, whatever the person has open.
     pub fn request(&mut self, id: &str, request: SurfaceRequest) {
         if request == SurfaceRequest::Activate {
             self.focus(id);
+            return;
+        }
+        if request == SurfaceRequest::Maximize && !self.committed(id).is_some_and(shown) {
             return;
         }
         self.change(id, |window| match request {
@@ -581,8 +595,8 @@ impl Wm {
             Own::IncColumns(d) => {
                 self.with_tag(|t, _| t.params.columns = add(t.params.columns, *d, 1));
             }
-            Own::NextLayout => self.step_layout(1),
-            Own::PreviousLayout => self.step_layout(-1),
+            Own::NextLayout => self.with_tag(|t, all| t.layout = cycle(all, t.layout, 1)),
+            Own::PreviousLayout => self.with_tag(|t, all| t.layout = cycle(all, t.layout, -1)),
             Own::FocusNextOutput => self.focus_output(1),
             Own::FocusPreviousOutput => self.focus_output(-1),
             Own::MoveToNextOutput => self.move_to_next_output(),
@@ -598,13 +612,6 @@ impl Wm {
     /// Changes the layout of the current tag, from the exported method.
     pub fn set_layout(&mut self, layout: Layout) {
         self.with_tag(|t, _| t.layout = layout);
-        self.raise_focused();
-    }
-
-    /// Goes `step` places on in the layouts of the configuration.
-    fn step_layout(&mut self, step: isize) {
-        self.with_tag(|t, all| t.layout = cycle(all, t.layout, step));
-        self.raise_focused();
     }
 
     /// Shows only this tag on the current output, from `tiling.view_tag`.
@@ -793,11 +800,13 @@ impl Wm {
         let shown = self.shown_on(index).into_iter();
         let windows: Vec<&Window> = shown.map(|i| &self.windows[i]).collect();
         let tiled = self.tiled_on(index);
-        let top_at = self.raised_among(&tiled);
+        let top_at = self.focused_among(&tiled);
         let stacks = matches!(
             tag.layout,
             Layout::Max | Layout::Fullscreen | Layout::Magnifier
         );
+        let raised = tiled.iter().find(|w| Some(&*w.id) == top);
+        let front = if stacks { tiled.get(top_at) } else { raised };
         let TileLook {
             edge,
             half,
@@ -813,15 +822,15 @@ impl Wm {
             tag.params,
         );
         let mut placed = Vec::new();
-        let placed_in = tiled.iter().zip(cells).enumerate();
-        for (i, (window, cell)) in placed_in.filter(|(_, (w, _))| !w.fullscreen) {
+        let placed_in = tiled.iter().zip(cells);
+        for (window, cell) in placed_in.filter(|(w, _)| !w.fullscreen) {
             let [x, y, w, h] = layout::inset_by(cell, half);
             let states = States {
                 tiled: true,
                 activated: Some(&*window.id) == focused,
                 ..States::default()
             };
-            let rank = tiled_rank(window, Some(&*window.id) == top, stacks && i == top_at);
+            let rank = tiled_rank(window, front.is_some_and(|w| w.id == window.id));
             let mut placed_window = placement(window, [x, y], Some([w, h]), states);
             placed_window.radius = radius;
             placed_window.border = border;
@@ -833,14 +842,10 @@ impl Wm {
                 cover::full_rank(window, id == top, id == cover)
             } else {
                 let over = cover.is_some_and(|c| self.raised_after(&window.id, c));
-                cover::float_rank(window, id == top, over)
+                let keyed = stacks && id == focused && window.fills();
+                cover::float_rank(window, id == top, over).max(if keyed { TILED_TOP } else { 0 })
             };
-            let look = (
-                self.config.gaps().0,
-                self.config.look.radius,
-                self.config.look.border,
-            );
-            placed.push((rank, float(window, output, id == focused, look)));
+            placed.push((rank, self.stepped(window, output, id == focused)));
         }
         self.over_parents(placed)
     }
@@ -960,10 +965,11 @@ impl Wm {
             .collect()
     }
 
-    /// The position of the last raised window among windows, or 0. The max,
-    /// fullscreen and magnifier layouts show this tiled window.
-    fn raised_among(&self, windows: &[&Window]) -> usize {
-        self.raised
+    /// The position of the window among `windows` that had the focus last,
+    /// or 0. The max, fullscreen and magnifier layouts show this tile, so
+    /// that the keys never go to one that they hide.
+    fn focused_among(&self, windows: &[&Window]) -> usize {
+        self.history
             .iter()
             .rev()
             .find_map(|id| windows.iter().position(|w| w.id == *id))
@@ -1047,6 +1053,15 @@ impl Wm {
         };
         let next = wrap(self.current, 1, self.outputs.len());
         self.move_to_output(&id, next);
+    }
+
+    /// The window in use goes to the output that it names for its full
+    /// screen, when tiling has it.
+    pub fn goes_to(&mut self, id: &str, output: &str) {
+        let index = self.outputs.iter().position(|o| o.name == output);
+        if let Some(index) = index.filter(|_| self.focused() == Some(id)) {
+            self.move_to_output(id, index);
+        }
     }
 
     /// Moves a window to another output, on the tags that it shows, and
@@ -1311,6 +1326,7 @@ impl Wm {
             .and_then(|name| self.outputs.iter().position(|o| &o.name == name))
             .unwrap_or(0);
         self.reconfigure(self.config.clone());
+        self.lodge_in(0);
         let names: Vec<String> = self.outputs.iter().map(|o| o.name.clone()).collect();
         for name in names {
             self.bring_back(&name);
@@ -1331,12 +1347,12 @@ fn json(value: &impl Serialize) -> String {
     serde_json::to_string(value).expect("the model always serializes")
 }
 
-/// The stacking rank of a tiled window: `top` is the last raised window,
-/// `shown` the one that a stacking layout shows.
-fn tiled_rank(window: &Window, top: bool, shown: bool) -> u8 {
+/// The stacking rank of a tiled window: `front` is the last raised one, or
+/// the one that a stacking layout shows.
+fn tiled_rank(window: &Window, front: bool) -> u8 {
     if window.on_top {
         ON_TOP
-    } else if top || shown {
+    } else if front {
         TILED_TOP
     } else {
         TILED
@@ -1439,6 +1455,11 @@ fn placement(window: &Window, at: [i32; 2], size: Option<[i32; 2]>, states: Stat
             Mark::Line
         },
     }
+}
+
+/// Whether a window with this size has a picture.
+fn shown([w, h]: [i32; 2]) -> bool {
+    w > 0 && h > 0
 }
 
 /// The bit of a tag by its number, from 1.

@@ -5,7 +5,14 @@
 
 use crate::view::Mode;
 
-use super::{ClientError, Construct};
+use super::{ClientError, Construct, Host};
+
+impl Host {
+    /// Whether a hand holds the cube.
+    pub(crate) const fn is_held(&self) -> bool {
+        self.press.is_some()
+    }
+}
 
 impl Construct {
     /// A press with the modifier at a point of the screen: on the front

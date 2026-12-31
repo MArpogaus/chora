@@ -40,7 +40,7 @@ pub(super) fn session_locale() -> Vec<String> {
 #[derive(Default)]
 pub(super) struct Translated {
     /// The value without a language.
-    plain: String,
+    pub(super) plain: String,
     /// The best translation so far, and its place among the names of the
     /// locale.
     best: Option<(usize, String)>,

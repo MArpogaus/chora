@@ -13,6 +13,10 @@ sudo dnf install ./chora-*.rpm          # Fedora
 sudo pacman -U ./chora-*.pkg.tar.zst    # Arch Linux
 ```
 
+**Arch Linux must wait.** Arch has libdisplay-info 0.4, and the library
+Smithay, which chora is built on, takes only versions below 0.4. Until Smithay
+takes 0.4, pacman refuses the package, and a build from source fails.
+
 On an image-based system, layer the RPM and reboot:
 
 ```bash
@@ -26,28 +30,33 @@ the experiments `chora-mc` and `chora-construct`.
 
 ## Other programs
 
-The packages require two programs, which the package manager installs:
+The packages require these programs, which the package manager installs:
 
 - fuzzel 1.11 or later: the launcher of the tiling look; 1.11 is the
   first version with mouse selection.
 - fontconfig: chora-mc looks up its font faces with it.
+- on Arch Linux also foot, waybar and jq: without them the tiling look has no
+  terminal and no bar. The RPM recommends them.
 
 Every look locks the screen with swaylock, and by itself with swayidle: after
-5 minutes and before sleep. Without them a closed lid opens to your windows.
+5 minutes and before sleep. swaylock has to be 1.8 or later: older ones do
+not say when the screen is locked, and nothing locks. Without them a closed lid opens to your windows.
 The tiling look also starts waybar, fuzzel, swaybg, kanshi and foot. The RPM
 recommends all but fuzzel.
 The terminal of the tiling look and of chora-mc needs foot 1.26 or later:
 older versions do not know the sections for the colors of the themes.
-On Arch Linux, install them as optional dependencies:
+
+`dnf` installs all that the RPM recommends. pacman installs no optional
+program by itself. This command installs them all:
 
 ```bash
-sudo pacman -S --asdeps uwsm foot waybar swaybg swayidle swaylock kanshi
+sudo pacman -S --asdeps uwsm swaybg swayidle swaylock kanshi \
+  grim slurp wf-recorder wl-clipboard libnotify xdg-utils xwayland-satellite \
+  xdg-desktop-portal-wlr xdg-desktop-portal-gtk inter-font ttf-dejavu \
+  ttf-jetbrains-mono python pipewire podman bubblewrap
 ```
 
-Notepad of the xp look opens a text editor with a window, for example
-mousepad (recommended by the packages); it never opens a terminal editor
-unless the setting `editor` names one. On Arch Linux: `sudo pacman -S
---asdeps mousepad`.
+`pacman -Qi chora` says what each of them is for.
 
 [uwsm](https://github.com/Vladimir-csp/uwsm) is optional. The session
 "chora (uwsm)" shows on the login screen only when uwsm is installed.
@@ -60,6 +69,40 @@ chora-assistant falls back to the DejaVu faces Sans, Serif and Sans
 Mono when a look names no font. The RPM recommends `dejavu-sans-fonts`,
 `dejavu-serif-fonts` and `dejavu-sans-mono-fonts`; on Arch Linux,
 install `ttf-dejavu`.
+
+### What you install by hand
+
+The packages choose no program for you where many serve. Install these
+yourself:
+
+| Program | Without it |
+|---------|------------|
+| a file manager; xp starts `thunar` unless `file_manager` in `chora-xp.yaml` names another | My Documents, My Computer and `Super+e` of the xp look open nothing; a balloon says so |
+| a text editor with a window, for example `mousepad`; the setting `editor` of the xp look names another | Notepad of the xp look does not open; a balloon says so. It never opens a terminal editor by itself |
+| a polkit agent, for example `lxqt-policykit` or `mate-polkit` | no window asks for the password of an administrator: mounting an internal disk or installing a package from a window is refused. chora cannot see this and shows no notice |
+| `gnome-keyring` | Flatpak programs cannot keep their logins |
+| `wf-recorder` | the screen does not record; a notice says so |
+
+The RPM recommends the next ones, so `dnf` installs them with chora. Install
+them by hand on Arch Linux, or when you switched the recommended packages off:
+
+| Program | Without it |
+|---------|------------|
+| `swayidle`, `swaylock` | a closed lid opens to your windows, and Lock does not lock; a notice says so |
+| `slurp` | no picture of an area of the screen; a notice says so |
+| `grim` | no picture of the screen at all; a notice says so |
+| `wl-clipboard` | the picture is in its file, not in the clipboard |
+| `foot` | no terminal in the tiling look and in chora-mc |
+| `waybar`, `jq` | no bar in the tiling look |
+| `xwayland-satellite` | X11 programs do not start |
+| `xdg-desktop-portal-wlr`, `xdg-desktop-portal-gtk` | no shared screen in a call, and no window to choose a file in Flatpak programs |
+
+```bash
+sudo dnf install thunar mousepad lxqt-policykit gnome-keyring wf-recorder    # Fedora
+sudo pacman -S thunar mousepad lxqt-policykit gnome-keyring wf-recorder      # Arch Linux
+```
+
+A polkit agent starts at the next login.
 
 ## Optional user import
 
@@ -102,8 +145,10 @@ Put the binaries on `PATH`. The plugins start programs with
 | `~/.config/chora/clients.yaml` | names and grants of client sockets |
 | `~/.config/chora/views/` | views; `login.yaml` loads at each login, for example the settings of the touchpad |
 
-`chora-tiling --print-config` prints every option. Copy the output into
-the file and change it there. The full list is in
+`chora-tiling --print-config` prints every option. Write only the options
+that you change to the file. A copy of the whole output also holds the list
+`bindings`, which replaces the keys of the look, so that the new keys of the
+next version do nothing. The full list is in
 [Configuration](configuration.md).
 
 ## First start

@@ -180,7 +180,7 @@ fn a_taskbar_asks_for_the_person() {
         (SurfaceRequest::Activate, true),
         (SurfaceRequest::Close, false),
     ] {
-        let event = requested("s1".into(), request);
+        let event = requested("s1".into(), request, None);
         assert!(matches!(event, Event::SurfaceRequested { asked, .. } if asked == by_the_person));
     }
 }
@@ -248,4 +248,54 @@ fn a_dead_surface_inhibits_no_idleness() {
     core.dispatch();
     core.dispatch();
     assert!(!core.state.idle_notifier_state.is_inhibited(), "no client");
+}
+
+/// A player names the screen for its full screen, before its window shows
+/// or later. The look hears the name, and nothing when there is none.
+#[test]
+fn a_request_for_the_full_screen_names_the_output_of_the_client() {
+    let mut core = Core::new();
+    core.add_output("HDMI-1", (800, 600));
+    let mut wm = core.named("wm");
+    wm.ok(
+        &mut core,
+        "events.subscribe",
+        json!({"events": ["surface.requested"]}),
+    );
+    let mut player = Wayland::connect(&mut core);
+    player.roundtrip(&mut core);
+    let window = player.full_screen_toplevel(&mut core, "player");
+    let early = wm.events_now(&mut core);
+    let early = early.last().expect("the request before the window");
+    assert_eq!(early["params"]["output"], "HDMI-1", "{early}");
+    for (named, output) in [(true, json!("HDMI-1")), (false, json!(null))] {
+        player.asks_full_screen(&mut core, &window, named);
+        let events = wm.events_now(&mut core);
+        let last = events.last().expect("a request");
+        assert_eq!(last["params"]["request"], "fullscreen");
+        assert_eq!(last["params"]["output"], output, "{last}");
+    }
+    let mut taskbar = Wayland::connect(&mut core);
+    taskbar.roundtrip(&mut core);
+    taskbar.asks_full_screen_for_the_newest(&mut core);
+    let events = wm.events_now(&mut core);
+    let last = events.last().expect("the request of the taskbar");
+    assert_eq!(last["params"]["output"], "HDMI-1", "{last}");
+}
+
+/// A program that activates its window behind the lock screen, with the
+/// token of the last press: the person is not there.
+#[test]
+fn nobody_asks_for_a_window_behind_the_lock() {
+    let mut typing = Typing::new();
+    let [press, _] = typing.letter();
+    let token = typing.editor.mint(&mut typing.core, Some(press));
+    let mut locker = Wayland::connect(&mut typing.core);
+    let _lock = locker.lock(&mut typing.core);
+    assert!(!typing.asked(&token));
+    locker.activates_the_newest(&mut typing.core);
+    let events = typing.wm.events_now(&mut typing.core);
+    let last = events.last().expect("the request of a taskbar");
+    assert_eq!(last["params"]["request"], "activate");
+    assert_ne!(last["params"]["asked"], true, "{last}");
 }

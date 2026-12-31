@@ -341,7 +341,9 @@ impl Watchdog {
         if now - since < SLOW_FOR {
             return None;
         }
-        run.since = None;
+        for run in self.outputs.values_mut() {
+            run.since = None;
+        }
         let Some(client) = self.suspect.take() else {
             return Some(Action::Blame);
         };
@@ -399,7 +401,7 @@ impl State {
     ) {
         self.note_left_out(output);
         match self.watchdog.note(output, budget, times, self.time.now()) {
-            Some(Action::Blame) => self.blame(),
+            Some(Action::Blame) => self.blame(output),
             Some(Action::Disconnect(client)) => self.disconnect_client(&client),
             Some(Action::Busy { took, waited }) => tracing::warn!(
                 took_ms = took.as_millis(),
@@ -450,8 +452,8 @@ impl State {
     /// most, and makes it the suspect, so that it goes when frames stay
     /// slow. Below the owner budget no client alone causes the slowdown:
     /// then the effects of all clients go and no suspect is made (D57).
-    fn blame(&mut self) {
-        let load = self.scene.load_by_owner();
+    fn blame(&mut self, output: &str) {
+        let load = self.scene.load_by_owner(output);
         let Some((top, max)) = load.iter().max_by_key(|(_, load)| *load) else {
             return;
         };
@@ -524,8 +526,9 @@ impl State {
 
     /// The emergency reset: disconnects all clients of the IPC socket,
     /// revokes all grants, drops the unused activation tokens of no client,
-    /// puts all surfaces in a grid that fills the output and focuses the
-    /// first one.
+    /// closes the layer surfaces and the menus that hold the keyboard, puts
+    /// all surfaces in a grid that fills the output and focuses the first
+    /// one.
     /// The transactions of the clients end without effect, so that a
     /// close does not start the next one.
     pub fn reset(&mut self) {
@@ -554,6 +557,7 @@ impl State {
             smithay::backend::input::InputTime::now(),
         );
         self.held.grabs.clear();
+        self.free_keyboard();
         let effects = self.scene.reset(self.reset_area());
         self.send_configures(&effects);
         let first = self
@@ -1175,7 +1179,13 @@ mod tests {
         );
         let mut snake = stress_client(&mut core, "snake", 50, 450);
         let mut budget = stress_client(&mut core, "budget", 40, 460);
-        let loads: Vec<u64> = core.state.scene.load_by_owner().values().copied().collect();
+        let loads: Vec<u64> = core
+            .state
+            .scene
+            .load_by_owner("out")
+            .values()
+            .copied()
+            .collect();
         assert_eq!(loads, [2500, 3000], "alphabetical owners");
         wm.take_events();
         slow_frames(&mut core, 8000);
@@ -1227,5 +1237,51 @@ mod tests {
         assert_eq!(heavy.responses().len(), 1, "the error");
         assert!(heavy.closed(&mut core));
         assert!(core.state.scene.node("h0").is_none(), "no grace time");
+    }
+
+    /// Slow frames of 16 ms on each of these outputs, by turns.
+    fn slow_outputs(core: &mut Core, outputs: &[&str], ms: u64) {
+        for _ in 0..ms / 16 {
+            core.state.time.advance(REFRESH);
+            for output in outputs {
+                core.state
+                    .frame_took(output, REFRESH, (SLOW, Duration::ZERO));
+            }
+        }
+        core.dispatch();
+    }
+
+    /// A frame shows one screen: a client that draws a load of 2550 on each
+    /// of two is under the owner budget (4000) on both.
+    #[test]
+    fn the_nodes_of_another_output_are_no_load_of_a_slow_one() {
+        let mut core = Core::new();
+        let mut wm = core.named("wm");
+        for output in ["out", "side"] {
+            core.state.scene.add_overlay(output);
+            let commands: Vec<Value> = (0..50)
+                .map(|i| {
+                    let mut node = effect(&format!("{output}{i}"));
+                    node["create"]["parent"] = json!(chora_scene::overlay_id(output));
+                    node
+                })
+                .collect();
+            wm.ok(&mut core, "scene.apply", json!({"commands": commands}));
+        }
+        slow_outputs(&mut core, &["out"], 8000);
+        let node = core.state.scene.node("side0");
+        assert_eq!(node.map(|n| n.props.effects.len()), Some(0));
+    }
+
+    /// Two slow outputs do not shorten the time that a client has after its
+    /// effects went.
+    #[test]
+    fn a_second_slow_output_disconnects_no_client_early() {
+        let (mut core, _wm, _loader, _heavy) = three_clients();
+        slow_outputs(&mut core, &["out", "side"], 3600);
+        let node = core.state.scene.node("h0");
+        assert_eq!(node.map(|n| n.props.effects.len()), Some(0));
+        slow_outputs(&mut core, &["out", "side"], 600);
+        assert!(core.state.scene.node("h0").is_none(), "it goes");
     }
 }

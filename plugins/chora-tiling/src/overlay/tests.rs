@@ -243,7 +243,7 @@ fn an_unchanged_theme_is_told_once() {
 #[test]
 fn the_system_is_asked_after_a_change_and_else_rarely() {
     let (mut tiling, _) = on_fake_core("overlay-asks");
-    let changed = std::sync::Arc::clone(&tiling.panel.scheme.changed);
+    let changed = std::sync::Arc::clone(&tiling.scheme_news.changed);
     let start = Instant::now();
     let mut asks = |seconds: u64| {
         let now = start + Duration::from_secs(seconds);
@@ -385,6 +385,27 @@ fn an_opening_helper_panel_closes_the_key_list() {
     assert!(tiling.keys_open(), "a closed panel leaves the key list");
     tiling.handle(chat(true)).unwrap();
     assert!(!tiling.keys_open(), "an open panel closes the key list");
+}
+
+/// The bar restarts with a change of the clock, the open helper panel tells
+/// its new box, and the settings where the person made the change closed.
+#[test]
+fn a_helper_panel_that_is_open_already_leaves_the_settings() {
+    use chora_scene::Event;
+    let (mut tiling, _) = on_fake_core("overlay-helper-again");
+    one_window(&mut tiling);
+    let chat = |open: bool, y: i32| Event::Emitted {
+        event: "assistant.chat".into(),
+        client: "assistant".into(),
+        data: json!({"output": "X", "open": open, "rect": [300, y, 100, 300]}),
+    };
+    tiling.handle(chat(true, 0)).unwrap();
+    tiling.toggle_card().unwrap();
+    tiling.handle(chat(true, 40)).unwrap();
+    assert!(tiling.card_open(), "it only moved");
+    tiling.handle(chat(false, 40)).unwrap();
+    tiling.handle(chat(true, 40)).unwrap();
+    assert!(!tiling.card_open(), "it opened");
 }
 
 /// The launcher and the power menu ask tiling to close the key list

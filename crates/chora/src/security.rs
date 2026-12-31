@@ -4,12 +4,13 @@
 //!
 //! Hidden are the layer shell, the session lock, the input method, both
 //! foreign toplevel protocols, output management, both screencopy
-//! protocols with their sources, the importer of `xdg-foreign`, and the
-//! security context manager itself, so that a sandboxed client cannot nest a context of its own.
+//! protocols with their sources, the importer of `xdg-foreign`, both data
+//! control protocols, and the security context manager itself, so that a
+//! sandboxed client cannot nest a context of its own.
 
 use std::{cell::Cell, os::unix::net::UnixStream, rc::Rc, sync::Arc};
 
-use crate::state::{ClientState, State};
+use crate::{client::ClientState, state::State};
 use chora_scene::ipc::Capability;
 
 use smithay::{
@@ -196,7 +197,8 @@ pub fn may_inject(client: &Client) -> bool {
 
 /// Whether a client sees the protocols that no grant covers: output
 /// management, the session lock, both foreign toplevel protocols, the
-/// importer of `xdg-foreign` and the security context manager. A client of a client socket never sees them.
+/// importer of `xdg-foreign`, both data control protocols and the security
+/// context manager. A client of a client socket never sees them.
 pub fn unrestricted(client: &Client) -> bool {
     allowed(client, None)
 }

@@ -84,6 +84,9 @@ impl Construct {
         let Some(i) = (self.panes.iter()).position(|p| p.window() == Some(&next)) else {
             return Ok(());
         };
+        if self.goes_to_its_screen(&next)? {
+            return Ok(());
+        }
         if stays && self.in_sight(&self.panes[i]) {
             self.walk_keys = false;
             return self.rt.conn.apply(vec![focus::give(next)]);

@@ -18,14 +18,13 @@ use serde_json::Value;
 /// and the tags.
 type BarState = (Vec<(Layout, usize)>, [Option<String>; 2], Vec<OutputTags>);
 
-/// What the panel was last told, and the news of the colour scheme.
+/// What the panel was last told.
 #[derive(Default)]
 pub(super) struct PanelNews {
     /// What it shows of tiling; none before the first time.
     pub(super) bar: Option<BarState>,
     /// The outputs of the core, of every look.
     pub(super) screens: std::collections::HashSet<String>,
-    pub(super) scheme: SchemeNews,
 }
 
 /// How long the system is not asked for its colour scheme while it tells of
@@ -116,8 +115,8 @@ impl Tiling {
             .then(|| std::time::Instant::now() + THEME_CHECK);
         self.scheme = scheme;
         self.colors = colors;
-        if self.panel.scheme.told != Some(scheme) && self.name_theme().is_ok() {
-            self.panel.scheme.told = Some(scheme);
+        if self.scheme_news.told != Some(scheme) && self.name_theme().is_ok() {
+            self.scheme_news.told = Some(scheme);
         }
         let Some(dir) = theme::default_dir() else {
             return;
@@ -166,7 +165,7 @@ impl Tiling {
             if self.theme_check.is_none_or(|at| now < at) {
                 return Ok(());
             }
-            if !self.panel.scheme.due(now) {
+            if !self.scheme_news.due(now) {
                 self.theme_check = Some(now + THEME_CHECK);
                 return Ok(());
             }
@@ -299,9 +298,11 @@ impl Tiling {
         }
         self.hinted = Some(now);
         let config = &self.wm.config;
-        let help = (config.common.bindings.iter())
-            .find(|(_, action)| **action == Action::System(System::Keys))
-            .and_then(|(text, _)| config.binding(text).ok())
+        let keys = (config.common.bindings.iter())
+            .filter(|(_, action)| **action == Action::System(System::Keys))
+            .map(|(text, _)| text.as_str());
+        let help = keysheet::list_key(keys)
+            .and_then(|text| config.binding(text).ok())
             .map(|b| b.to_string());
         let language = chora_kit::words::Language::of_session();
         let chord = keysheet::chord(binding);
@@ -411,8 +412,19 @@ impl Tiling {
                 node: Some(id.into()),
             },
         ])?;
+        self.sheet_on = self.wm.current_output().unwrap_or_default().0;
         self.open.open(Surface::new(id, Kind::Sheet).modal());
         Ok(())
+    }
+
+    /// Draws the open sheet anew in the middle of an output that has another
+    /// size.
+    pub(super) fn place_sheets(&mut self) -> Result<(), ClientError> {
+        if self.keys_open() {
+            self.toggle_keys()?;
+            self.toggle_keys()?;
+        }
+        self.place_card()
     }
 
     /// Draws the open sheet again in the colours and the words of now.
@@ -492,10 +504,16 @@ impl Tiling {
     }
 
     /// A press beside a sheet or a picker closes it and goes on to the
-    /// window under it, which takes the keyboard as from any click.
-    pub(super) fn press_beside(&mut self, point: [f64; 2]) -> Result<(), ClientError> {
+    /// window under it, which takes the keyboard as from any click. The
+    /// `point` is that of the output with the clear area `node`.
+    pub(super) fn press_beside(&mut self, node: &str, [x, y]: [f64; 2]) -> Result<(), ClientError> {
         self.hide_sheets()?;
-        let Some(under) = self.window_at(point) else {
+        let output = crate::picker::output_of(node).unwrap_or(&self.sheet_on);
+        let Some(output) = self.wm.outputs.iter().find(|o| o.name == output) else {
+            return Ok(());
+        };
+        let [left, top, ..] = output.full.map(f64::from);
+        let Some(under) = self.window_at([left + x, top + y]) else {
             return Ok(());
         };
         self.wm.focus(&under);

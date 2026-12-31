@@ -49,7 +49,8 @@ pub enum State {
     NoHelper,
     /// A helper exists, rests, and the latest report rests.
     Idle,
-    /// A helper exists and rests, and the voice agent listens.
+    /// A helper exists and rests, and the voice agent listens with its
+    /// microphone on.
     Listening,
     /// A named helper works: its latest report thinks or works, whoever
     /// reported after it.
@@ -210,9 +211,10 @@ impl Helper {
     /// helper, `Working` while any named helper works, `Answered` while
     /// the latest report of a helper is an answer, else the latest report
     /// that does not work (the voice agent thinking makes no helper work).
+    /// Nobody listens while the microphone is off.
     #[must_use]
     pub fn state(&self) -> State {
-        match self.named().map(|(_, raw, _)| State::of(raw)) {
+        let state = match self.named().map(|(_, raw, _)| State::of(raw)) {
             None => State::NoHelper,
             Some(state @ (State::Working | State::Answered)) => state,
             Some(_) => self
@@ -222,7 +224,11 @@ impl Helper {
                 .map(|(_, raw, _)| State::of(raw))
                 .find(|state| *state != State::Working)
                 .unwrap_or(State::Idle),
+        };
+        if self.mic_off && state == State::Listening {
+            return State::Idle;
         }
+        state
     }
 
     /// The word of `state.get`.
@@ -277,9 +283,11 @@ mod tests {
         let answer = json!({"state": "listening", "muted": {"mic": true},
             "agents": [{"name": "coder", "state": "idle"}]});
         h.seed(&answer);
-        assert_eq!((h.state(), h.mic_off()), (State::Listening, true));
+        assert_eq!((h.state(), h.mic_off()), (State::Idle, true));
         assert_eq!(h.hears(), Some(false));
         assert_eq!(h.door(Language::En, false), "coder · idle");
+        h.follow(&json!({"state": "listening", "muted": {"mic": false}}));
+        assert_eq!(h.state(), State::Listening, "the mic is on again");
     }
 
     /// The seed keeps the order of `agents`, the latest report last, so

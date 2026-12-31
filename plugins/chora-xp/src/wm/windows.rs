@@ -225,6 +225,38 @@ impl Wm {
         }
     }
 
+    /// A window names the one that opened it, or another one, after it came:
+    /// it lies above that window from now on.
+    pub(super) fn reparent(&mut self, surface: &str, parent: Option<String>) -> Vec<Command> {
+        let Some(i) = self
+            .index(surface)
+            .filter(|&i| self.windows[i].parent != parent)
+        else {
+            return Vec::new();
+        };
+        if parent
+            .as_ref()
+            .is_some_and(|p| self.over_dialogs.contains(p))
+        {
+            self.over_dialogs.push(surface.into());
+        }
+        self.windows[i].parent = parent;
+        let desktop = self.windows[i].desktop;
+        let here = self.stacked().into_iter().map(|i| &self.windows[i]);
+        let (over, under): (Vec<_>, Vec<_>) = (here.filter(|w| w.desktop == desktop))
+            .partition(|w| self.over_dialogs.contains(&w.surface));
+        let group = |w: &&Window| decoration::group_id(&w.surface);
+        (under.iter().map(group))
+            .chain(self.dialogs_of(desktop))
+            .chain(over.iter().map(group))
+            .map(|id| Command::Move {
+                id,
+                parent: None,
+                index: None,
+            })
+            .collect()
+    }
+
     /// The windows as they lie in the scene, the lowest first.
     pub(super) fn stacked(&self) -> Vec<usize> {
         let mut list = Vec::new();

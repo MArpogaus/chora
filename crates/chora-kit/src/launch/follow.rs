@@ -42,6 +42,9 @@ pub fn follow(
         changes.extend(launches.check(Instant::now()));
         for change in changes.drain(..) {
             say(conn, &mut note, (&change, row));
+            if matches!(change, Change::Failed { .. }) {
+                crate::launcher::tell_no_window(conn);
+            }
         }
         let ended = !launches.waits();
         if ended && !(row && launches.open()) {
@@ -100,5 +103,31 @@ fn clear(conn: &mut Conn, note: &mut Option<u32>) {
         && let Err(err) = notice::dismiss(conn, id)
     {
         eprintln!("launcher: notice {id}: {err}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::FakeCore;
+
+    /// A look waited a minute for the window of a program that did not
+    /// start, and took the next window of any other for it.
+    #[test]
+    fn a_program_that_does_not_open_is_told_to_the_look() {
+        let core = FakeCore::start();
+        let told = core.record(|method, params| {
+            (method == "events.emit").then(|| params["event"].as_str().unwrap_or("").to_owned())
+        });
+        let mut rt: crate::runtime::Runtime<()> = core.runtime(crate::launcher::CLIENT);
+        let start = ("Probe".to_owned(), None);
+        let mut launches = Launches::new();
+        let command = "chora-probe-that-does-not-exist";
+        follow(&mut rt.conn, &mut launches, command, start, false).unwrap();
+        let told = told.lock().unwrap();
+        assert!(
+            told.iter().any(|e| e == crate::launcher::NO_WINDOW),
+            "{told:?}"
+        );
     }
 }

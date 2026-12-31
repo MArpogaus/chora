@@ -1,7 +1,9 @@
 //! The scrim and the fuzzel of the pickers that the bar starts (the Looks menu, the Apps launcher): a press outside or a switch of
 //! workspace ends the picker (ti-63, ti-65).
 
-use crate::{NAME, keys, launch_conn, looks};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use crate::{NAME, close_key_list, closer::AGAIN, keys, launch_conn, looks};
 use chora_kit::conn::Conn;
 use chora_scene::{Command, Event, NodeKind, OutputInfo};
 
@@ -11,6 +13,94 @@ use serde_json::{Value, json};
 /// and the number of the process follow, so that a picker which opens while
 /// another one closes draws its own.
 pub(crate) const SCRIM: &str = "picker-scrim-";
+
+/// The file of the runtime directory with the door of the open picker, when
+/// it opened, and the process that has its fuzzel; empty without a picker.
+const LAST: &str = "picker";
+
+/// Whether a launch is that of a door with a menu: the power menu, the
+/// Looks menu or the Apps list, which is a fuzzel without arguments.
+pub(crate) fn is_door(program: &str, rest: &[String]) -> bool {
+    matches!(program, "power" | "looks") || (program == "fuzzel" && rest.is_empty())
+}
+
+/// Whether the door `name` was pressed again: its open picker closes, and
+/// one that opened just now stays, so that a double click opens one menu.
+/// Else the door opens now, and the key list closes.
+pub(crate) fn toggled(name: &str) -> bool {
+    let now = since_epoch();
+    if let Some((at, process)) = last_of(&last(), name) {
+        let again = now.abs_diff(Duration::from_millis(at)) < AGAIN;
+        if again || process.is_some_and(close_fuzzel_of) {
+            return true;
+        }
+    }
+    note(name, now, None);
+    close_key_list();
+    false
+}
+
+/// The variable with the door for the fuzzels that a script starts: the
+/// power menu, and then its question.
+const DOOR_ENV: &str = "CHORA_PICKER_DOOR";
+
+/// What `power.sh` gets of tiling: its menu, its locker and the door.
+pub(crate) const POWER_ENV: [(&str, &str); 3] = [
+    ("CHORA_MENU", "chora-tiling --launch fuzzel"),
+    ("CHORA_LOCKER", "chora-tiling --launch swaylock"),
+    (DOOR_ENV, "power"),
+];
+
+/// This process shows a picker of its door, or of the last one.
+fn note_open() {
+    let last = last();
+    let door = std::env::var(DOOR_ENV).ok();
+    let name = door.as_deref().or_else(|| last.split(' ').next());
+    if let Some(name) = name.filter(|name| !name.is_empty()) {
+        note(name, since_epoch(), Some(std::process::id()));
+    }
+}
+
+/// The picker of this process ended: its door opens it again at once. The
+/// note of a door that was pressed meanwhile stays.
+pub(crate) fn note_end() {
+    let last = last();
+    let mine = last.split(' ').next().and_then(|name| last_of(&last, name));
+    if mine.is_some_and(|(_, process)| process == Some(std::process::id())) {
+        let _ = chora_kit::runtime_file("chora-tiling", LAST, "");
+    }
+}
+
+/// What the file says of the door `name`: the time and the process.
+fn last_of(last: &str, name: &str) -> Option<(u64, Option<u32>)> {
+    let mut words = last.split(' ');
+    words.next().filter(|word| *word == name)?;
+    let at = words.next()?.parse().ok()?;
+    Some((at, words.next().and_then(|word| word.parse().ok())))
+}
+
+fn since_epoch() -> Duration {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+}
+
+fn last() -> String {
+    let file = chora_scene::paths::runtime_subdir("chora-tiling").map(|dir| dir.join(LAST));
+    file.and_then(std::fs::read_to_string).unwrap_or_default()
+}
+
+fn note(name: &str, at: Duration, process: Option<u32>) {
+    let process = process.map_or_else(String::new, |id| format!(" {id}"));
+    let text = format!("{name} {}{process}", at.as_millis());
+    let _ = chora_kit::runtime_file("chora-tiling", LAST, &text);
+}
+
+/// The output of a clear area beside a picker.
+pub(crate) fn output_of(node: &str) -> Option<&str> {
+    let (output, _) = node.strip_prefix(SCRIM)?.rsplit_once('-')?;
+    Some(output)
+}
 
 /// The command line of a fuzzel with the screen where the person works, as
 /// tiling knows it: the core cannot tell a screen without a window from its
@@ -42,10 +132,15 @@ fn tags(conn: &mut Conn) -> Value {
 
 /// Ends the fuzzel that this process started.
 pub(crate) fn close_fuzzel() {
-    let me = std::process::id().to_string();
-    let _ = std::process::Command::new("pkill")
-        .args(["-P", &me, "fuzzel"])
-        .status();
+    close_fuzzel_of(std::process::id());
+}
+
+/// Ends the fuzzel that a process started; false when it has none.
+fn close_fuzzel_of(process: u32) -> bool {
+    std::process::Command::new("pkill")
+        .args(["-P", &process.to_string(), "fuzzel"])
+        .status()
+        .is_ok_and(|status| status.success())
 }
 
 /// Waits while `running` and closes the fuzzel when the picker (the Looks menu,
@@ -56,6 +151,7 @@ pub(crate) fn close_fuzzel() {
 /// rects go with the connection. Without a connection it only waits
 /// (ti-63, ti-65).
 pub(crate) fn close_when_left(mut running: impl FnMut() -> bool) {
+    note_open();
     let Ok(mut conn) = launch_conn() else {
         return;
     };
@@ -95,6 +191,7 @@ pub(crate) fn ask_while_watched<T: Send>(ask: impl FnOnce() -> T + Send) -> T {
             close_when_left(|| !asked.load(Ordering::Relaxed));
         });
         let answer = ask();
+        note_end();
         asked.store(true, Ordering::Relaxed);
         answer
     })
@@ -114,7 +211,15 @@ pub(crate) fn watched(mut fuzzel: std::process::Command) -> std::process::ExitCo
 mod tests {
     use serde_json::json;
 
-    use super::current_of_many;
+    use super::{current_of_many, last_of};
+
+    #[test]
+    fn the_last_picker_has_a_door_a_time_and_a_process() {
+        assert_eq!(last_of("power 5100 77", "power"), Some((5100, Some(77))));
+        assert_eq!(last_of("power 5100", "power"), Some((5100, None)));
+        assert_eq!(last_of("power 5100 77", "looks"), None, "another door");
+        assert_eq!(last_of("", "power"), None);
+    }
 
     /// A simulated user on two screens: the list of programs came up on the
     /// laptop while the person worked on the monitor.

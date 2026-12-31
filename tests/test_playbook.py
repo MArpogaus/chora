@@ -197,6 +197,20 @@ class File(unittest.TestCase):
         asks = [st["name"] for st in beat["stages"] for c in st["assert"] if "hud-line" in (c.get("node") or {}).get("present", [])]
         self.assertEqual(asks, ["The step in ends, the windows lie flat at 1:1"])
 
+    def test_the_hints_show_in_the_space_at_its_foot_and_over_no_flat_look(self):
+        """The hints of the walk stand 6 s after a fly-out out of mc (docs/configuration.md, Context hints)."""
+        def red(cube, walks, top=700):
+            boxes = {"H": {"size": [1280, 800], "boxes": [{"node": "construct-hints", "rect": [300, top, 600, 40]}]}}
+            nodes = [{"id": "construct-look", "focused": walks}]
+            after = types.SimpleNamespace(boxes=boxes, cube=cube, nodes=nodes)
+            return playbook.hud_rule(types.SimpleNamespace(screen="H"))(after)
+
+        none, back = {"faces": [], "mode": "use"}, {"faces": [1], "mode": "navigate"}
+        self.assertEqual([red(none, True), red(back, True)], [[], []])
+        self.assertIn("mid-screen", red(none, True, top=300)[0])
+        for flat in [(none, False), ({"faces": [1], "mode": "use"}, True)]:
+            self.assertIn("flat look", red(*flat)[0])
+
     def test_a_wait_lasts_until_the_node_or_the_text_shows(self):
         nodes = [{"id": "hud-line", "text": "Good morning", "visible": False, "rects": {"H": [0, 0, 1, 1]}}]
         t = object.__new__(playbook.Take)
@@ -689,6 +703,18 @@ class Asserts(unittest.TestCase):
         self.assertEqual(shows("2026-12-05_10-00-00.mp4"), [])
         self.assertTrue(any("no path" in m for m in shows("/tmp/claude-0/tour/x/Screencasts/a.mp4")))
         self.assertTrue(shows(""))
+
+    def test_the_notice_of_a_saved_recording_names_its_file_and_its_folder(self):
+        take = Take()
+        want = [{"notice": {"summary": "Screencast saved", "path": "~/Videos/Screencasts", "dated": "2026-12-06_07-4"}}]
+
+        def shows(body):
+            take.notices = lambda: [{"summary": "Screencast saved", "body": body}]
+            return self.check(want, snap(), take)
+
+        self.assertEqual(shows("2026-12-06_07-42-00.mp4 in ~/Videos/Screencasts"), [])
+        self.assertTrue(shows("2026-12-06_07-42-00.mp4 in /tmp/tour/Videos/Screencasts"))
+        self.assertTrue(shows("2026-12-30_07-42-00.mp4 in ~/Videos/Screencasts"))
 
     def film_of(self, boxes):
         """Six seconds of a white 1280x720 picture with black boxes, each as (x, y, w, h, when it shows)."""
