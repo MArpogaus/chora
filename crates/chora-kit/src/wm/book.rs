@@ -95,6 +95,10 @@ pub enum Change {
     Apply(Vec<Command>),
 }
 
+/// How long after its start a window may take the keyboard from a person
+/// who went on typing.
+pub const LATE: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// What the core says of a new surface (`surface.created`): the facts
 /// that a look settles a proposal with, so that it needs no match on the
 /// event itself.
@@ -150,6 +154,14 @@ impl Created {
             }),
             _ => None,
         }
+    }
+
+    /// Whether the window comes late to a person who went on with something
+    /// else, `since` its start: it takes neither the keyboard nor the view
+    /// from them.
+    #[must_use]
+    pub fn late(&self, since: std::time::Duration) -> bool {
+        !self.asked && since >= LATE
     }
 
     /// How a look names the window: its app id, else its title.
@@ -568,4 +580,19 @@ pub const KEPT: &str = "kept.1";
 /// Whether a meta key is [`KEPT`] or one of its sub keys.
 fn reserved(key: &str) -> bool {
     (key.strip_prefix(KEPT)).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_is_late_after_three_seconds_unless_the_person_asked() {
+        use crate::testing::{created, created_asked};
+        let of = |event: &Event| Created::of(event).unwrap();
+        let (typed_on, waited) = (of(&created("s1", None)), of(&created_asked("s1", None)));
+        let soon = LATE.saturating_sub(std::time::Duration::from_millis(1));
+        assert!(typed_on.late(LATE) && !typed_on.late(soon));
+        assert!(!waited.late(LATE * 100));
+    }
 }
