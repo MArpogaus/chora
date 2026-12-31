@@ -520,24 +520,22 @@ impl Mc {
 
     /// The top of the head of a scene: its line, moved so that the
     /// baseline of the title stands on the grid.
-    pub(crate) fn head_y(&self) -> f64 {
+    pub(crate) fn head_y(&self, title: &Type) -> f64 {
         let top = HEAD * self.settings.value.scale().baseline;
-        let ink = self.ty("chapter", None).ink();
+        let ink = title.ink();
         top + self.to_grid(top + ink.top + ink.height)
     }
 
     /// The bar between the number and the title of a head at `x`: a
     /// hairline from the capitals of the title down to its baseline.
-    pub(crate) fn bar(&self, x: f64) -> [f64; 4] {
-        let title = self.ty("chapter", None);
+    pub(crate) fn bar(&self, title: &Type, x: f64) -> [f64; 4] {
         let ink = title.ink();
-        [x, self.head_y() + ink.top, 1.0, ink.height]
+        [x, self.head_y(title) + ink.top, 1.0, ink.height]
     }
 
     /// The ink of a head part: how far its first ink starts after its box
     /// and its last ink ends before the end of it, in pixels.
-    pub(crate) fn bearings(&self, style: &str, text: &str) -> [f64; 2] {
-        let ty = self.ty(style, None);
+    pub(crate) fn bearings(ty: &Type, text: &str) -> [f64; 2] {
         let (family, weight) = (ty.family(), ty.weight());
         let text = ty.props(text).text.unwrap_or_default();
         let em = family.and_then(|f| fonts::bearings(f, weight, &text));

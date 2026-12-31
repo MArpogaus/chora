@@ -116,17 +116,18 @@ impl Mc {
         {
             chora_kit::runtime::report(crate::NAME, &format_args!("{}: {}", OVERVIEW, err.message));
         }
-        let ty = self.ty("chapter_number", None);
-        let heads: Vec<String> = (self.scenes.iter())
-            .filter(|(_, s)| Self::has_chapter(s) && self.layout(s) == Layout::Number)
-            .map(|(n, _)| n.clone())
-            .collect();
-        let updates = (heads.iter())
-            .map(|name| Command::Update {
-                id: chapter_id(name, "number"),
-                props: ty.props(&self.number(name)),
+        let numbered = |s: &scene::Scene| Self::has_chapter(s) && self.layout(s) == Layout::Number;
+        let (heads, updates): (Vec<String>, Vec<Command>) = (self.scenes.iter())
+            .filter(|(_, scene)| numbered(scene))
+            .map(|(name, scene)| {
+                let [ty, _] = self.head_types(name, scene);
+                let number = Command::Update {
+                    id: chapter_id(name, "number"),
+                    props: ty.props(&self.number(name)),
+                };
+                (name.clone(), number)
             })
-            .collect();
+            .unzip();
         if self.built {
             self.apply(updates)?;
             heads.iter().try_for_each(|name| self.align(name))?;
