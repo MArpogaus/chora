@@ -90,6 +90,9 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 21:05: programs-flat on d68ae4c43: a WARM Writer still takes words (tiling 2 of 4, xp 1 of 3): its picture comes before the first key, so the person counts as waiting for
+  3 s (WAITS in starts.rs). ORDER to xp: `swarm/xp-9` until 01-01 12:00: `surface.created` tells how long ago the person last pressed; the window after a waited-for picture is
+  late exactly when they pressed since the picture came; WAITS goes. Round of group 22 runs (/tmp/xr/g22round.sh); unit tests 4634, one known red.
 - 20:50: GROUP 21 is on dev (d68ae4c43). CI 25 of 25; Fedora round 54 gates, hotplug 4, e2e, 4 tours green, cost equal (three pairs). The two reds had causes outside the
   group: gate-tiling-apps-click took the clock of the bar for the selected row (font and date), and picker.rs noted "open" after "ended" (proven with a slow fsync, 3 of 3).
   GROUP 22 so far, hold/g22 = 2da6acc5e on d68ae4c43: hands (line break = Return), click gate by color, note before the list, mc-late (3: to the box that blocks, the notice
