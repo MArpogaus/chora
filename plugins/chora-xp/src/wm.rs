@@ -371,6 +371,10 @@ pub struct Wm {
     panels: Vec<Panel>,
     /// Those of the other desktops.
     away: Vec<away::Away>,
+    /// The monitors that were there.
+    monitors: chora_kit::wm::lodging::Monitors,
+    /// The area of the last screen that went, while none is there.
+    last_area: Option<Rect>,
     /// When a taskbar that hides itself slides away.
     hide_at: Option<Instant>,
     /// The tab of Display Properties when it last closed, as XP keeps it.

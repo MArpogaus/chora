@@ -873,6 +873,7 @@ impl Tiling {
     fn start(&mut self) -> Result<(), ClientError> {
         self.settings.tell(NAME);
         self.helper.ask(&mut self.rt.conn);
+        self.meet_monitors()?;
         for output in self.rt.outputs()? {
             self.wm
                 .set_output(&output.name, output.layout_area(), full_area(&output));

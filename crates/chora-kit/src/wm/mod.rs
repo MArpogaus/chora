@@ -4,12 +4,14 @@
 //! Each part has two looks that use it (`tools/cut-check`).
 //!
 //! The parts: [`book`] (which windows are the look's, and the give of one to
-//! another window manager), [`focus`] (who holds the keyboard), [`open`] (the
-//! open menus, popups, dialogs, sheets and launchers), [`resize`] (a window
+//! another window manager), [`focus`] (who holds the keyboard), [`lodging`]
+//! (windows whose screen went, until it is back), [`open`] (the open menus,
+//! popups, dialogs, sheets and launchers), [`resize`] (a window
 //! that the pointer resizes) and [`state`] (the shape of `state.get`).
 
 pub mod book;
 pub mod focus;
+pub mod lodging;
 pub mod open;
 pub mod resize;
 pub mod state;
