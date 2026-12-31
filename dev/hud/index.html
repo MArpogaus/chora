@@ -1904,7 +1904,7 @@ the key, for example <code>hud.yaml: chat.size: 11 is not from 14 to 48</code>.<
 </tr>
 <tr>
 <td><code>quiet</code></td>
-<td><code>true</code> on a panel with <code>source: voice</code>: the figure shows only with a sentence, a question or the muted mic, see below. Left out: it always shows.</td>
+<td><code>true</code> on a panel with <code>source: voice</code>: the figure shows only with a sentence, a question or the muted mic and while the agent thinks, see below. Left out: it always shows.</td>
 </tr>
 <tr>
 <td><code>tail</code></td>
@@ -1948,8 +1948,9 @@ waits, and an arc turns while it thinks (1.2 s a turn) or works (2.4 s
 a turn). In every other state the picture of the folder stands still,
 so a still screen draws nothing.
 With <code>quiet: true</code> the voice panel shows only with what stands beside it:
-a sentence, a question or the badge of the muted mic, and so does every figure while the window in use fills its output, or a look tells
-<code>look.view {covered}</code> with that output. At rest nothing
+a sentence, a question, the badge of the muted mic or the state while the
+agent thinks, and so does every figure while the window in use fills its
+output, or a look tells <code>look.view {covered}</code> with that output. At rest nothing
 floats over a window, and the look says the state at its helper door, as
 the bar of tiling and the capsule of the construct do. The word of that
 door (<code>chora-chat --door</code>, the event <code>assistant.door</code>) then says the state
@@ -2211,7 +2212,8 @@ steps in the mono family with a check, the running one with an arc. The
 field is a well of 48 with the focus ring while it has the keyboard; the
 key line under it names Return (send), Ctrl+. (stop) and Esc (close),
 and a click on the words of Stop or Close does the same, without a
-button. The island of the folder hides while the chat is open: the
+button. While the field has no keyboard, as after a click beside the
+chat, the line has only the words Stop and Close. The island of the folder hides while the chat is open: the
 header takes its place, and the meta <code>text</code> of the node <code>hud-chat</code>
 starts with the words of the header. A header without a state word,
 such as <code>No helper is set up.</code> and its second sentence, wraps at its

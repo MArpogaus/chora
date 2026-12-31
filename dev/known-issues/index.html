@@ -1362,6 +1362,7 @@ but nobody has checked it by eye on a fresh capture. "unverified" means the same
 <p>MINOR
 - ti-11: after changing appearance.dark, running foreign programs keep the old palette (the protocol gives chora no way to tell them).
 - ti-12: there is no focus-left/right key; Super+Right switches the tag and Super+l widens the master (by design). Super+j and Super+k move the focus, Alt+Tab goes to the last used window; the key list names them first.
+- A screen that goes can break waybar 0.15.0: it crashes, and its unit starts it again after a second, or it hangs, and a screen that comes later has its bar only after some 5 seconds, when chora-tiling starts waybar again.
 - ti-31: the Apps launcher (fuzzel) shows an empty list, not "Nothing found", while the typed text matches no row; the row "Nothing found for ..." shows after Return. fuzzel (1.9.2 here, 1.11 for the mouse) has no option for a text of an empty list, and the list is drawn by fuzzel alone, so the shipped config cannot change it. Open: it needs a feature of fuzzel or a launcher of our own.
 - ti-25: stale or torn buffers after a re-tile; the launcher shows raw .desktop text; a floated window can land half off-screen.
 - ti-9, ti-10 (unverified: no check in the ledger since rc 3): key list is 692 px high; key list is translucent over seams.</p>
@@ -1392,6 +1393,7 @@ but nobody has checked it by eye on a fresh capture. "unverified" means the same
 - co-14 (unverified: no check in the ledger since rc 3): pull frame shows a blank slab and a yellow test marker (the marker is the pointer of the test harness, fb-swarm4-c4).</p>
 <h2 id="all-looks-and-shared-doors">All looks and shared doors<a class="headerlink" href="#all-looks-and-shared-doors" title="Permanent link">&para;</a></h2>
 <p>MINOR
+- The program list (fuzzel 1.14.0, the same in sway): after the wheel moved the selection to rows that do not show yet, the list still shows the old rows, and a click on a row does nothing or starts another entry. Type a part of the name, or press Escape and open the list again.
 - sh-12: the question card shows no time left; xp and mc add no transcript line after an answer.
 - sh-14: the mute state has no word in tiling and xp (a dot or red sign only).
 - sh-15: Esc differs between looks; the keys sheet is blocked while the chat is open.

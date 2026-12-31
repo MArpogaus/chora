@@ -2971,7 +2971,9 @@ new window opens there. When a window ends and its screen then shows a page
 without a program, the keyboard goes back to the window on another screen that
 had it before. When a screen goes, its page stays in the list and
 its program runs on, and the screen shows the page again as it comes back.
-While the main screen is away, the column stands on another one.</p>
+While the main screen is away, the column stands on another one.
+After a restart of mc, as after a crash, each screen shows its page again and
+the window in use has the keyboard.</p>
 <p>A scene of <code>chora-mc</code> is not a view of D35. It is a YAML file
 <code>NAME.yaml</code> in <code>$XDG_CONFIG_HOME/chora/mc/scenes/</code>: a grid of panels, each
 with a title and lines, or one app (a shell command, or a content of kind <code>app</code>) whose window
@@ -4030,7 +4032,7 @@ windows of the other flavor.</p>
 </tr>
 <tr>
 <td><code>window.list</code></td>
-<td>none; answers all <code>windows</code> with <code>name</code>, <code>surface</code>, <code>owner</code> and <code>pane</code>: <code>shown</code>, <code>behind</code>, <code>far</code>, <code>aside</code>, <code>covered</code> or <code>none</code></td>
+<td>none; answers all <code>windows</code> with <code>name</code>, <code>surface</code>, <code>owner</code> and <code>pane</code>: <code>shown</code>, <code>behind</code>, <code>far</code>, <code>aside</code> (also when only its back is ahead, which is not drawn), <code>covered</code> or <code>none</code></td>
 </tr>
 <tr>
 <td><code>window.show</code></td>
@@ -4109,7 +4111,10 @@ gave the keyboard has it where its pane stands, as long as it has it,
 pane or a face of the cube, <code>Alt Esc Step back</code> and <code>Super F1 All keys</code>,
 for 3 seconds from the start of the fly-in, then as the resting chip
 in the lifted glass, so a click always finds the way out and the key
-list (co-42, co-76);
+list (co-42, co-76). The hints of the walk stay longer after a window of
+the construct closed, and after typed letters, while a pane is ahead: a
+person may mean to type into a window. They stay until the person clicks,
+walks with an arrow or a held key, or goes into a window. The other sets:
 stood back from a cube, <code>Ctrl Alt ← Turn left</code>, <code>Return Step in</code> and
 <code>Turn right Ctrl Alt →</code>, whose hints are the chips of the cube, and
 <code>Esc Close</code>; and while all windows show at once, <code>Return Fly in</code>,
@@ -4287,7 +4292,8 @@ settings.set</code> and press the yes key of <code>confirm_keys</code> when the 
 edit <code>~/.config/chora/chora-voice.yaml</code> and restart the agent.</p>
 <p>The focused pane is the one that the camera flew into, else the one
 where the pointer last pressed or let go, else the pane ahead. It shows
-clear, without the fog of its distance, with an accent hairline and a soft glow under it.</p>
+clear, without the fog of its distance, with an accent hairline and a soft glow under it.
+Round the pane ahead, which has no keyboard, the hairline is quieter.</p>
 <p>The glow of the panels is one shader, <code>glass.frag</code>. When the watchdog
 takes the shaders (<code>effects.dropped</code>), the panels and their labels stay,
 plain, until the settings change; so do the windows and the desktops of
@@ -4900,7 +4906,10 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   beside tiling. It reads the outputs again when <code>chora-tiling</code> tells with
   <code>SIGUSR1</code> that one came or went, and every 30 seconds, and starts
   waybar again when the left-out ones changed. Without jq it ends with
-  an error.</li>
+  an error. <code>chora-tiling</code> looks 4 seconds after a screen came whether waybar
+  has a panel there, or once waybar ran for 10 seconds; without one it sends
+  <code>SIGRTMIN+6</code> to <code>waybar.sh</code>, which ends that waybar and starts the next,
+  once for each screen that comes. A panel that does not run stays away.</li>
 <li><strong>The theme</strong>: <code>appearance.dark</code> of the <a href="#system-settings">System settings</a>
   picks the palette: <code>true</code> Ink, <code>false</code> Paper. Unset, the default, the look
   asks the desktop for its colour scheme (<code>org.freedesktop.appearance</code>

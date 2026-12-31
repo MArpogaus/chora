@@ -2739,6 +2739,10 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 <td>a button went down on an output, over whatever is there, a window, a panel or nothing: <code>output</code>, the virtual one under a pane, and <code>injected: true</code> when the press came from <code>input.inject</code>. A window manager picks the output for the next window from it. The lock screen keeps its presses</td>
 </tr>
 <tr>
+<td><code>session.lock</code></td>
+<td>the session locked or unlocked: <code>locked</code>. The core sends it when the lock takes hold, before the lock screen shows. A lock program that dies leaves the session locked and sends nothing. A client socket or a confined connection never gets it, since it tells when the person is away; <code>session.state</code> reads the same</td>
+</tr>
+<tr>
 <td><code>client.connected</code>, <code>client.disconnected</code></td>
 <td>client name</td>
 </tr>
@@ -2999,6 +3003,10 @@ does not count. The core answers every request.</p>
 <tr>
 <td><code>methods.return(call, result, error)</code></td>
 <td>answer a <code>method.called</code> event</td>
+</tr>
+<tr>
+<td><code>session.state</code></td>
+<td>whether the session is locked: <code>{"locked": ...}</code>. A client that must know subscribes to <code>session.lock</code> first and reads this then, so that it misses no change; a client socket or a confined connection gets code 9</td>
 </tr>
 <tr>
 <td><code>session.quit</code></td>

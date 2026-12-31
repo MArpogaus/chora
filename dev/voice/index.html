@@ -1960,6 +1960,16 @@ text still goes to <code>last_reply</code> and to the HUD.
 A restart of the agent turns no muted mic on. The file
 <code>chora-voice/NAME.mic-off</code> in the runtime directory keeps the mute until the
 mic is switched on or the login session ends.</p>
+<p>Lock: while the session is locked, the agent hears nothing and does
+nothing, since whoever speaks may not be the person. It drops the sound
+before the VAD and the ASR. At the lock the reply ends and an open
+question of the agent is a no. PTT, <code>wake</code>, <code>talk</code>, <code>confirm</code>,
+<code>confirm.answer</code> and an unmute of the mic do nothing. A helper or a coding
+task works on; its questions and results wait until the unlock. After it,
+the mode, the mute and the sleep of before hold. The agent learns of the
+lock by the event <code>session.lock</code> and, at each connect, by
+<code>session.state</code>. It starts deaf and listens once it knows that the session
+is open. A core before this event cannot say, and the agent listens there.</p>
 <h2 id="4-speech-gate-echo-word-matcher">4. Speech gate, echo, word matcher<a class="headerlink" href="#4-speech-gate-echo-word-matcher" title="Permanent link">&para;</a></h2>
 <p>Onset: probability over <code>vad_threshold</code> for <code>onset_ms</code>. End: under
 <code>vad_release</code> for <code>silence_ms</code>. An utterance keeps at most <code>preroll_ms</code>
@@ -2023,7 +2033,10 @@ program of <code>run_program</code> in place of <code>{program}</code>, the argu
 in place of <code>{NAME}</code> (a missing one stays as it is) and all text,
 number and boolean arguments in place of <code>{args}</code> ("Shall I change the
 screen to output winit, scale 1.5?"), and waits for
-yes or no. <code>{program}</code> is the file name of a program without arguments
+yes or no. With the default prompt of <code>set_setting</code>, a setting of the
+system asks in the words of a person ("Shall I switch to dark?", "Shall I
+set the clocks to 24 hours?"); one without words of its own asks "Shall I
+change the setting new.key to x?". <code>{program}</code> is the file name of a program without arguments
 and without a path, else the whole command line ("Shall I start the
 program /tmp/x/firefox -e sh?"). <code>{input}</code> is what <code>inject_input</code> types
 or presses ("Shall I type or click: the text ls Return?"). <code>{params}</code>
@@ -2764,7 +2777,7 @@ them. The export flag cannot depend on <code>mic</code>, so muting needs it too.
 The plugins chora-mc, chora-xp and chora-construct connect to the main
 socket, which may call privileged methods.</p>
 <p>The state record: <code>state</code>, <code>since_ms</code> (time in the state), <code>seq</code> (one
-more per change), <code>awake</code>, <code>listen</code> (<code>always</code> or <code>push_to_talk</code>), <code>muted: {mic, speaker}</code>, <code>turn</code>,
+more per change), <code>awake</code>, <code>locked</code> (the session is), <code>listen</code> (<code>always</code> or <code>push_to_talk</code>), <code>muted: {mic, speaker}</code>, <code>turn</code>,
 <code>last_transcript</code>, <code>last_reply</code>, <code>queued</code> (texts that wait), <code>coder</code>
 (the parameters of <code>agent.set</code> for the coder, or null before the first
 task), <code>agents</code> (the parameters of <code>agent.set</code> of each ACP agent) and
