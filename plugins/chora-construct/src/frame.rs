@@ -172,7 +172,26 @@ impl Construct {
     /// As [`Self::frame`], in one transaction after the `commands` of the
     /// panes on their way, so that the glow and the shadow of a pane never
     /// show without it.
-    pub(crate) fn frame_with(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
+    pub(crate) fn frame_with(&mut self, commands: Vec<Command>) -> Result<(), ClientError> {
+        self.own_frame(commands)?;
+        self.draw_rests()
+    }
+
+    /// The frame of a step of the camera. The rooms of the resting cameras
+    /// stay as they are, unless another pane has the focus now or one has
+    /// no room yet.
+    pub(crate) fn camera_frame(&mut self) -> Result<(), ClientError> {
+        let focus = |c: &Self| c.sent.as_ref().map(|look| look.focus.clone());
+        let had = focus(self);
+        self.own_frame(Vec::new())?;
+        if focus(self) == had && self.rests.drawn() {
+            return Ok(());
+        }
+        self.draw_rests()
+    }
+
+    /// The frame of the camera in use alone.
+    fn own_frame(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
         self.tell_cube();
         if self.output.is_none() || !self.active {
             return if commands.is_empty() {
@@ -212,8 +231,7 @@ impl Construct {
             }
         }
         commands.extend(self.label_commands());
-        self.rt.conn.apply(commands)?;
-        self.draw_rests()
+        self.rt.conn.apply(commands)
     }
 
     /// The camera group for the lens and the pose.

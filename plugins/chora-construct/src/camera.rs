@@ -429,10 +429,14 @@ impl Construct {
         if done {
             self.stride = None;
         }
-        if self.glide.is_none() {
-            return self.frame();
+        if self.glide.is_some() {
+            return Ok(());
         }
-        Ok(())
+        if done {
+            self.frame()
+        } else {
+            self.camera_frame()
+        }
     }
 
     /// Walks `ahead` forward and `aside` to the right, on the leash.
@@ -465,7 +469,7 @@ impl Construct {
         self.glide.take_if(|g| g.into.is_some());
         turn(&mut self.pose, self.glide.as_mut(), dx, dy);
         self.unseen_focus_to_walk()?;
-        self.frame()
+        self.camera_frame()
     }
 
     /// The keyboard goes back to the walk when a look or a step has taken
@@ -638,7 +642,7 @@ impl Construct {
             self.pose = host.clear_of_the_turn(&self.pose, share);
         }
         if k < 1.0 {
-            return self.frame();
+            return self.camera_frame();
         }
         let into = self.glide.take().and_then(|g| g.into);
         if into.is_none() {

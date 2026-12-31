@@ -22,7 +22,8 @@ use super::{
 use crate::{panes::PaneLook, space::Pose};
 use chora_scene::overlay_id;
 
-/// How long the construct looks for the claim of a client, and how often: no event tells of a claim.
+/// How long the construct looks for the claim of a client, and how often:
+/// no event tells of a claim.
 const COMES: Duration = Duration::from_secs(10);
 const LOOKS: Duration = Duration::from_millis(100);
 
@@ -54,8 +55,9 @@ pub(crate) struct Rests {
     pub(crate) list: Vec<Rest>,
     /// Where the camera of each screen stood, for a screen that comes back.
     places: BTreeMap<String, Pose>,
-    /// The clients that connected or were there as a camera came, each with the end of the watch for
-    /// its claim, and when the construct looks again.
+    /// The clients that connected or were there as a camera came, each with
+    /// the end of the watch for its claim, and when the construct looks
+    /// again.
     comers: BTreeMap<String, Instant>,
     looks: Option<Instant>,
     /// The press on a resting room, and the change of the screen in use
@@ -79,6 +81,11 @@ impl Rests {
     /// Whether a camera rests on another screen.
     pub(crate) const fn any(&self) -> bool {
         !self.list.is_empty()
+    }
+
+    /// Whether the core has the room of each resting camera.
+    pub(crate) fn drawn(&self) -> bool {
+        self.list.iter().all(|rest| !rest.sent.is_empty())
     }
 
     /// How many screens show the room, with the one in use.

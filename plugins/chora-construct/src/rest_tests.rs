@@ -12,7 +12,7 @@ use chora_scene::{Command, Event, Node, NodeKind, OutputInfo, PropsUpdate, Unifo
 use serde_json::json;
 
 use super::{changes, twins};
-use crate::{Construct, Content, NAME, Pane, config, panes::create};
+use crate::{Construct, Content, NAME, Pane, config, panes::create, space::Pose};
 
 /// The screens of the core, which a test plugs in and out.
 pub(crate) type Screens = Arc<Mutex<Vec<OutputInfo>>>;
@@ -338,4 +338,35 @@ fn the_view_of_all_windows_changes_no_other_room() {
     let haze = |looks: &(Vec<chora_scene::ShaderEffect>, _)| looks.0[0].uniforms["fade"].clone();
     let (was, now): ((_, ()), (_, ())) = ((before.0, ()), (looks(&core).0, ()));
     assert_eq!(haze(&now), haze(&was));
+}
+
+#[test]
+fn a_step_of_the_camera_in_use_computes_no_other_room() {
+    let (mut construct, core, _, _) = started("other-screen-steps", true);
+    with_window(&mut construct, &core);
+    let name = "construct-rest-two-construct-label-0-text";
+    construct.settings.value.labels = false;
+    let to = Pose {
+        x: 40.0,
+        ..construct.pose
+    };
+    construct.glide_to(to, 60_000.0, None);
+    construct.step_glide().unwrap();
+    assert!(
+        has(&core.model(), name),
+        "the step looked at the other room"
+    );
+    construct.land_now().unwrap();
+    assert!(!has(&core.model(), name), "the end of the way draws it");
+}
+
+#[test]
+fn a_step_that_moves_the_focus_shows_it_in_the_other_room() {
+    let (mut construct, core, _, _) = started("other-screen-focus", true);
+    with_window(&mut construct, &core);
+    let looks = || node(&core, "construct-rest-two-construct-pane-s1").map(|n| n.props.effects);
+    let before = looks();
+    construct.pose.yaw = std::f64::consts::PI;
+    construct.camera_frame().unwrap();
+    assert_ne!(looks(), before);
 }
