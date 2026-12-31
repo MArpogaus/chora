@@ -1214,7 +1214,8 @@ The space is a 3D context of the core (D75): a group with the
 the pose. The core sorts, splits and clips the panes, and casts the ray
 of the pointer. A window of the construct stands in its pane: a click on
 the pane, also on a tilted one, reaches the window at the point under
-the pointer, gives it the keyboard and does not move the view; where
+the pointer, gives it the keyboard and does not move the view, and a
+window that opens then takes neither, unless it is a dialog of that one; where
 panes overlap, the nearer one gets the click. Each pane draws through
 the effect `pane.frag`, which reads `depth` and `facing` for the haze
 and the edge of the focus, so a walk updates no pane.
